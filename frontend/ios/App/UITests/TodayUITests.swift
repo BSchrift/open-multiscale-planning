@@ -181,9 +181,11 @@ final class TodayUITests: XCTestCase {
         app.tapLabeled(startingWith: "Check in on 2 missed blocks", until: sheet)
 
         // Answering the last row closes the sheet, so its toast shows. Undo brings that block back, on its own now, so
-        // it asks in the end prompt, whose Done counts it done.
+        // it asks in the end prompt, whose Done counts it done. Undo is tapped as soon as it shows: its toast lasts five
+        // seconds, and reading the toast's words first took longer than that on CI. The prompt coming back shows the
+        // answer was made and undone.
         app.tapLabeled("Done: Shape the dough", until: app.labeled("1 missed block"))
-        app.tapLabeled("Done: Proof the loaf", until: app.webText("Proof the loaf: finished."))
+        app.tapLabeled("Done: Proof the loaf")
         let prompt = app.labeled(startingWith: "Block finished")
         app.tapLabeled("Undo", until: prompt)
         app.tap(app.labeled("Done", in: prompt))

@@ -226,11 +226,14 @@ final class RemindersUITests: XCTestCase {
      */
     private func scrollTo(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         exists(element, file: file, line: line)
-        for _ in 0..<8 where !element.isHittable {
+        // Clear of the tab bar and the + button too: a slider just above the bar's edge reads as hittable, but a press on
+        // it lands on the bar, and the thumb never moves.
+        let clear = app.windows.firstMatch.frame.height - 200
+        for _ in 0..<8 where !(element.isHittable && element.frame.maxY < clear) {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.35)),
                                                                                    withVelocity: .slow, thenHoldForDuration: 0.3)
         }
-        XCTAssertTrue(element.isHittable, "\(element) never came on screen. On screen:\n\(app.debugDescription)", file: file, line: line)
+        XCTAssertTrue(element.isHittable && element.frame.maxY < clear, "\(element) never came clear on screen. On screen:\n\(app.debugDescription)", file: file, line: line)
     }
 
     /// Waits for something to leave Today, hiding Today and showing it again after a few seconds, as seen does.

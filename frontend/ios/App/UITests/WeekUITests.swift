@@ -70,10 +70,10 @@ final class WeekUITests: XCTestCase {
             .matching(NSPredicate(format: "label BEGINSWITH 'Mix the dough, ' AND label ENDSWITH ', to schedule'")).firstMatch
         exists(card)
 
-        // The first suggestion, as "1 · Sat 9am to 9:30am", says where the toast and the day's row will say it went,
-        // whichever day it picks. Its times tell it from the lane's count, "1 · 30m".
-        let suggestion = app.page.descendants(matching: .any)
-            .matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS ' to '", "1 · ")).firstMatch
+        // The card's sheet lists suggested times. The first, as "Wed 5pm to 5:30pm", says where the toast and the day's row
+        // will say it went, whichever day it picks.
+        let suggestion = app.labeled(startingWith: "Suggested times for Mix the dough").descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS ' to '")).firstMatch
         app.tap(card, until: suggestion)
         let (day, times) = suggested(suggestion.label)
         let start = times.prefix { $0 != " " }
@@ -110,11 +110,11 @@ final class WeekUITests: XCTestCase {
 /// The start of an offer's label: its day, then its time.
 private let offerPattern = "^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) [A-Z][a-z]{2} [0-9]{1,2}, [0-9]{1,2}(:[0-9]{2})?(am|pm)"
 
-/// A suggestion's day and times: "1 · Fri 10:30am to 11am" gives "Fri" and "10:30am to 11am".
+/// A suggestion's day and times: "Fri 10:30am to 11am" gives "Fri" and "10:30am to 11am".
 private func suggested(_ label: String) -> (day: String, times: String) {
-    let words = label.split(separator: " ", maxSplits: 3).map(String.init)
-    XCTAssertEqual(words.count, 4, "the suggestion reads \(label)")
-    return (words[2], words[3])
+    let words = label.split(separator: " ", maxSplits: 1).map(String.init)
+    XCTAssertEqual(words.count, 2, "the suggestion reads \(label)")
+    return (words[0], words[1])
 }
 
 /// A day of Week's strip. Its label goes on with its free time and hints, as "Tue Nov 17, 11h free", while the day's own

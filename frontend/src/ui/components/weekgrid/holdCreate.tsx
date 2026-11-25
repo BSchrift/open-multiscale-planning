@@ -296,11 +296,13 @@ export function useHoldToCreate(opts: {
   /**
    * Drafts an hour from the quarter hour of this minute and opens Capture on it, as letting go of a hold does, even while
    * a hold would draft nothing: for New task, from a menu or a button. Time gone by drafts nothing, and returns false.
+   * With `until`, as free time in the phone's list gives, the draft ends there if that comes first.
    */
-  const create = (date: LocalDate, minute: number) => {
+  const create = (date: LocalDate, minute: number, until?: TimeOfDay) => {
     const at = holdSlot(date, minute, live.current.earliest, to());
     if (!at) return false;
-    setDraft({ slot: { date, start: at.start, end: at.end }, moved: at.moved, name: '', open: true, fresh: true });
+    const end = until !== undefined && until > at.start ? Math.min(at.end, until) : at.end;
+    setDraft({ slot: { date, start: at.start, end }, moved: at.moved, name: '', open: true, fresh: true });
     return true;
   };
 

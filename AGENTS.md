@@ -108,6 +108,12 @@ Then wait for CI. A PR merges only with every check green.
 - Rebase on main and run the suites again before opening the PR.
 - Never install into a shared `node_modules`.
 - Never merge with a red check that main doesn't share.
+- **Wait without polling.** Run what you wait on in the background and wait for its notification, use a monitor, or
+  make one blocking call such as `gh pr checks <n> --watch --interval 60`. Never a loop of checks and `sleep` in the
+  foreground: each turn of it re-reads your whole context.
+- **Hand off waiting.** When all that's left is waiting for CI, a merge or a deploy, report and end: say which PR, what's
+  left and anything to watch for. The session that started you watches CI, the merge lane and the release pipeline, and
+  picks it up from there.
 
 ## Design system
 

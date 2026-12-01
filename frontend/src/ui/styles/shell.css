@@ -187,7 +187,8 @@ p {
   gap: calc(var(--space-4) + var(--space-1));
   overflow-y: auto;
   /* Room for the tab bar and a docked tray above it, as when the page stopped at the tab bar. */
-  padding: calc(var(--space-4) + var(--space-1)) var(--space-4) calc(calc(var(--space-12) + var(--space-3)) + max(var(--space-2), env(safe-area-inset-bottom)) + calc(var(--space-16) + var(--space-6) + var(--space-1)));
+  --pane-end: calc(calc(var(--space-12) + var(--space-3)) + max(var(--space-2), env(safe-area-inset-bottom)) + calc(var(--space-16) + var(--space-6) + var(--space-1)));
+  padding: calc(var(--space-4) + var(--space-1)) var(--space-4) var(--pane-end);
   scroll-padding-bottom: calc(60px + max(8px, env(safe-area-inset-bottom)) + 76px);
 }
 

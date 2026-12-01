@@ -166,7 +166,10 @@
 [data-layout='phone'] .tdweek > .sffoot { margin-top: calc(-1 * var(--space-3)); }
 [data-layout='phone'] .tdhead .tdtoday { margin-left: auto; align-self: center; }
 [data-layout='phone'] .tdhead .tdtoday + .tdmenu { margin-left: 0; }
-[data-layout='phone'] .tdpaged { display: flex; flex-direction: column; gap: var(--space-3); }
+/* However little of the day is left, the page scrolls until the day starts just under the strip's slim bar, so the strip
+   can fold and the Earlier row stays in reach: the day takes at least the screen under the bar (the page's top padding
+   and the bar's 56pt, Phone.tsx's FOLDED_PX), less the room the page keeps at its end for the tab bar. */
+[data-layout='phone'] .tdpaged { display: flex; flex-direction: column; gap: var(--space-3); min-height: calc(100vh - env(safe-area-inset-top) - var(--space-4) - var(--space-1) - 56px - var(--pane-end)); min-height: calc(100dvh - env(safe-area-inset-top) - var(--space-4) - var(--space-1) - 56px - var(--pane-end)); }
 /* A row's place, held while its count is read, the same height as the row to come. */
 [data-layout='phone'] .tdheld { visibility: hidden; }
 /* Anything brought into view, by focus or a find, stops clear of the day row stuck at the top. */

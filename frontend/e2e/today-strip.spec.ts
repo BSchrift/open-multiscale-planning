@@ -140,6 +140,42 @@ test('with reduced motion the strip switches to the slim bar at once, and never 
   expect(await scrollTop(page)).toBeCloseTo(d + 30, 0);
 });
 
+test('late in the day, with little of it left, the day still scrolls: the strip folds and the Earlier row stays in reach', async ({ page }) => {
+  // 8:50pm, with a block under way till 9:30: the day opens at 7pm, the hours before it folded into the Earlier row, and
+  // what's drawn of the day is shorter than the screen. No planning row sits over the day, so the least of the page
+  // scrolls under the strip.
+  await page.clock.install({ time: new Date(at(2, '20:50')) });
+  await openSeeded(page, [
+    ...records,
+    { type: 'settings', id: 'settings', fields: { setup_done_at: '2026-01-01T00:00:00.000Z', plan_cadence: null } },
+    { type: 'task', id: 't4', fields: { kind: 'one_off', title: 'Read a chapter', estimate_min: 60 } },
+    { type: 'time_block', id: 'b4', fields: { task_id: 't4', start: at(2, '20:30'), end: at(2, '21:30'), started_at: at(2, '20:30'), tz: 'America/Chicago' } },
+  ]);
+  await todayRead(page, true);
+  const earlier = page.getByRole('button', { name: /^Earlier, 7am to 7pm/ });
+  await expect(earlier).toHaveAttribute('aria-expanded', 'false');
+  const d = await dock(page);
+  expect(await band(page)).toBeCloseTo(100, 0);
+
+  // Scrolled as far as it goes, the strip folds all the way into the slim bar, and the day starts just under it.
+  await scrollTo(page, 10_000);
+  expect(await scrollTop(page)).toBeGreaterThanOrEqual(d + 72);
+  await expect.poll(() => band(page)).toBeCloseTo(56, 0);
+  await expect(slim(page)).toBeVisible();
+  const bar = (await page.locator('.sfbg').boundingBox())!;
+  const row = (await earlier.boundingBox())!;
+  expect(row.y).toBeGreaterThanOrEqual(bar.y + bar.height - 1);
+  expect(row.y).toBeLessThan(bar.y + bar.height + 24);
+  // It stays folded: nothing settles it back open.
+  await page.clock.runFor(1000);
+  await expect(slim(page)).toBeVisible();
+
+  // The Earlier row, in reach under the bar, opens the hours before.
+  await earlier.tap();
+  await expect(earlier).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('button', { name: /^Paint the fence, 4pm to 5pm/ })).toBeVisible();
+});
+
 test("Plan's This week card edits the week on Today, and the tab bar has no Week", async ({ page }) => {
   await open(page);
   const nav = page.getByRole('navigation', { name: 'Main' });

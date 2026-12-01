@@ -336,7 +336,9 @@ final class ShellUITests: XCTestCase {
     }
 
     /// Text follows the phone's text-size setting, as Apple's text styles do: the tab bar's labels, and so its buttons,
-    /// are taller at the largest accessibility size than at the default.
+    /// are taller at an accessibility size than at the default. As a bar of fixed columns, the tab bar's labels grow only
+    /// as far as their size at 23pt Body (docs/design.md), a third larger than at the default, so the tab grows by about
+    /// 5pt, from its 50pt.
     ///
     /// It reads the tab bar rather than Today's title. Today's screen arrives a moment after the shell, behind its lazily
     /// loaded code, and when the test's first look at the page lands in that moment, WebKit exposes the Today region
@@ -351,7 +353,7 @@ final class ShellUITests: XCTestCase {
             heights.append(tab.frame.height)
             app.terminate()
         }
-        XCTAssertGreaterThan(heights[1], heights[0] * 1.2, "The Today tab is \(heights[0])pt high at the default size and \(heights[1])pt at the largest")
+        XCTAssertGreaterThanOrEqual(heights[1], heights[0] + 4, "The Today tab is \(heights[0])pt high at the default size and \(heights[1])pt at the largest")
     }
 
     /// Each tab's page is drawn once its tab is tapped: going from tab to tab as each one's code first loads, and back

@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { BAR } from '../components/week/fold';
 
 const ui = join(import.meta.dirname, '..');
 const sheets = readdirSync(ui, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.css'));
@@ -22,6 +23,12 @@ describe('the stylesheets', () => {
         .map((m) => `${file}: ${m[0]}`);
     });
     expect(missing).toEqual([]);
+  });
+
+  // Where a short day comes to rest on the phone's Today, and where focus stops, is under the strip's folded bar as the
+  // stylesheet has it, so it must be the bar the fold paints and the least zoom fits the day under.
+  it("draw the week strip's folded bar as tall as the fold folds it", () => {
+    expect(readFileSync(join(ui, 'screens/today/today.css'), 'utf8')).toContain(`--fold-bar: ${BAR}px;`);
   });
 
   // A block gone by is struck through only when it was done, on every calendar: Partly, Not done and no answer never are.

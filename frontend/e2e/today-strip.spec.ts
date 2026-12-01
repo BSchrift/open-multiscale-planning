@@ -4,7 +4,7 @@
 // scrolls the app itself.
 
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { openSeeded } from './seed';
 import type { Seed } from './seed';
 import { todayRead } from './today';
@@ -140,24 +140,36 @@ test('with reduced motion the strip switches to the slim bar at once, and never 
   expect(await scrollTop(page)).toBeCloseTo(d + 30, 0);
 });
 
-test('late in the day, with little of it left, the day still scrolls: the strip folds and the Earlier row stays in reach', async ({ page }) => {
-  // 8:50pm, with a block under way till 9:30: the day opens at 7pm, the hours before it folded into the Earlier row, and
-  // what's drawn of the day is shorter than the screen. No planning row sits over the day, so the least of the page
-  // scrolls under the strip.
+/**
+ * 8:50pm, with a block under way till 9:30: the day opens at 7pm, the hours before it folded into the Earlier row, and
+ * what's drawn of the day is shorter than the screen. `settings` adds to setup being done, such as no planning row.
+ */
+async function lateDay(page: Page, settings: Record<string, unknown> = {}) {
   await page.clock.install({ time: new Date(at(2, '20:50')) });
   await openSeeded(page, [
     ...records,
-    { type: 'settings', id: 'settings', fields: { setup_done_at: '2026-01-01T00:00:00.000Z', plan_cadence: null } },
+    { type: 'settings', id: 'settings', fields: { setup_done_at: '2026-01-01T00:00:00.000Z', ...settings } },
     { type: 'task', id: 't4', fields: { kind: 'one_off', title: 'Read a chapter', estimate_min: 60 } },
     { type: 'time_block', id: 'b4', fields: { task_id: 't4', start: at(2, '20:30'), end: at(2, '21:30'), started_at: at(2, '20:30'), tz: 'America/Chicago' } },
   ]);
   await todayRead(page, true);
   const earlier = page.getByRole('button', { name: /^Earlier, 7am to 7pm/ });
   await expect(earlier).toHaveAttribute('aria-expanded', 'false');
-  const d = await dock(page);
   expect(await band(page)).toBeCloseTo(100, 0);
+  return earlier;
+}
 
-  // Scrolled as far as it goes, the strip folds all the way into the slim bar, and the day starts just under it.
+/** What shows in the page's top padding, above the slim bar, and how opaque it is. */
+const overPadding = (page: Page) =>
+  page.evaluate(() => {
+    const el = document.elementFromPoint(30, document.querySelector('.pane')!.getBoundingClientRect().top + 17)!;
+    return `${el.className} ${getComputedStyle(el).opacity}`;
+  });
+
+/** Scrolled as far as it goes, the strip folds all the way into the slim bar, the day starts just under it, and only the
+ *  ground shows above the bar: nothing that scrolled up past the strip. */
+async function restsUnderTheBar(page: Page, earlier: Locator) {
+  const d = await dock(page);
   await scrollTo(page, 10_000);
   expect(await scrollTop(page)).toBeGreaterThanOrEqual(d + 72);
   await expect.poll(() => band(page)).toBeCloseTo(56, 0);
@@ -166,14 +178,47 @@ test('late in the day, with little of it left, the day still scrolls: the strip 
   const row = (await earlier.boundingBox())!;
   expect(row.y).toBeGreaterThanOrEqual(bar.y + bar.height - 1);
   expect(row.y).toBeLessThan(bar.y + bar.height + 24);
+  expect(await overPadding(page)).toBe('sfcap 1');
+  return row.y;
+}
+
+test('late in the day, with little of it left, the day still scrolls: the strip folds and the Earlier row opens where it rests', async ({ page }) => {
+  // No planning row sits over the day, so the least of the page scrolls under the strip.
+  const earlier = await lateDay(page, { plan_cadence: null });
+  const y = await restsUnderTheBar(page, earlier);
   // It stays folded: nothing settles it back open.
   await page.clock.runFor(1000);
   await expect(slim(page)).toBeVisible();
 
-  // The Earlier row, in reach under the bar, opens the hours before.
+  // The Earlier row opens the hours before where it rests, without the page moving first.
+  const top = await scrollTop(page);
   await earlier.tap();
   await expect(earlier).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByRole('button', { name: /^Paint the fence, 4pm to 5pm/ })).toBeVisible();
+  expect(await scrollTop(page)).toBeCloseTo(top, 0);
+  await expect(page.locator('.dayhr', { hasText: /^7am$/ })).toBeInViewport();
+  // Closed again from the keyboard, it keeps its place under the bar and keeps focus.
+  await earlier.focus();
+  expect(await scrollTop(page)).toBeCloseTo(top, 0);
+  await page.keyboard.press('Enter');
+  await expect(earlier).toHaveAttribute('aria-expanded', 'false');
+  await expect(earlier).toBeFocused();
+  expect((await earlier.boundingBox())!.y).toBeCloseTo(y, 0);
+  await expect(slim(page)).toBeVisible();
+});
+
+test('late in the day, with the planning row over it, the day still rests under the slim bar with only ground above', async ({ page }) => {
+  const earlier = await lateDay(page);
+  await expect(page.locator('.planrow')).toHaveCount(1);
+  await restsUnderTheBar(page, earlier);
+});
+
+test('late in the day, with reduced motion, the strip still switches to the slim bar as the day scrolls', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const earlier = await lateDay(page, { plan_cadence: null });
+  const d = await dock(page);
+  await scrollTo(page, d + 50);
+  await expect(slim(page)).toBeVisible();
+  await restsUnderTheBar(page, earlier);
 });
 
 test("Plan's This week card edits the week on Today, and the tab bar has no Week", async ({ page }) => {

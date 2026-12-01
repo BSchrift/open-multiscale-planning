@@ -38,6 +38,7 @@ import type { WeekData } from '../week/data';
 import { useWeekScreen } from '../week/index';
 import { PhoneWeek } from '../week/Phone';
 import { fitZoom, usePinchZoom } from '../../components/week/pinch';
+import { BAR } from '../../components/week/fold';
 import type { HostWeek } from '../week/Phone';
 import { dayOfWeek } from './data';
 import type { TodayData } from './data';
@@ -64,13 +65,11 @@ function leastZoom(zoom: number) {
   const day = document.querySelector<HTMLElement>('.tdphone .dppane:not(.dpside) .day, .tdphone .tdpager .day');
   const strip = document.querySelector('.tdphone .sffold')?.getBoundingClientRect();
   if (!day || !strip) return 1;
-  const top = strip.top + FOLDED_PX;
+  const top = strip.top + BAR;
   const bottom = Math.min(innerHeight, ...[...document.querySelectorAll('.tray, .tabs')].map((el) => el.getBoundingClientRect().top));
   // Down to whole points an hour, as the day is drawn, so rounding its hours never draws it taller than the room.
   return Math.floor(PHONE_ZOOM * fitZoom(bottom - top, day.getBoundingClientRect().height / zoom)) / PHONE_ZOOM;
 }
-/** The strip's day row folded: the slim bar and its margin. */
-const FOLDED_PX = 56;
 
 /** The first control at or after an element, for focus once the control that was before it has gone. */
 export function firstControl(from: Element | null): HTMLElement | null {

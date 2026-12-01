@@ -17,7 +17,7 @@ final class WidgetUITests: XCTestCase {
     private func checksPage(shifted: Bool = true) -> XCUIApplication {
         let checks = XCUIApplication()
         checks.launchEnvironment = ["MULTISCALE_START_PAGE": "native-checks/index.html"]
-        if shifted { checks.launchEnvironment["MULTISCALE_CLOCK_SHIFT_MS"] = String(Int(morningShift(now: Date()) * 1000)) }
+        if shifted { checks.launchEnvironment["MULTISCALE_CLOCK_SHIFT_MS"] = String(Int(clockShift(now: Date()) * 1000)) }
         checks.launchLoaded()
         exists(checks.webText("ready"), timeout: launchPatience)
         return checks

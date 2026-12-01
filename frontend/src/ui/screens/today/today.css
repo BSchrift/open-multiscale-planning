@@ -168,9 +168,11 @@
 [data-layout='phone'] .tdhead .tdtoday + .tdmenu { margin-left: 0; }
 /* However little of the day is left, the page scrolls until the day starts just under the strip's slim bar, so the strip
    can fold and the Earlier row stays in reach: the day takes at least the screen under the bar (the page's top padding
-   and the bar's 56pt, Phone.tsx's FOLDED_PX), less the room the page keeps at its end for the tab bar. */
-[data-layout='phone'] .tdpaged { display: flex; flex-direction: column; gap: var(--space-3); min-height: calc(100vh - env(safe-area-inset-top) - var(--space-4) - var(--space-1) - 56px - var(--pane-end)); min-height: calc(100dvh - env(safe-area-inset-top) - var(--space-4) - var(--space-1) - 56px - var(--pane-end)); }
+   and the folded bar), less the room the page keeps at its end for the tab bar. The fold's 72pt of scroll fits on the
+   way as long as the strip's footer is at least 36pt tall, which its row of tap targets makes sure of. */
+[data-layout='phone'] .tdpaged { display: flex; flex-direction: column; gap: var(--space-3); min-height: calc(100vh - env(safe-area-inset-top) - var(--pane-start) - var(--fold-bar) - var(--pane-end)); min-height: calc(100dvh - env(safe-area-inset-top) - var(--pane-start) - var(--fold-bar) - var(--pane-end)); }
 /* A row's place, held while its count is read, the same height as the row to come. */
 [data-layout='phone'] .tdheld { visibility: hidden; }
-/* Anything brought into view, by focus or a find, stops clear of the day row stuck at the top. */
-[data-layout='phone'] .pane:has(.sffold) { scroll-padding-top: 100px; }
+/* The strip's day row folded: the slim bar and its margin, fold.ts's BAR. Anything brought into view, by focus or a find,
+   stops just under it, where a short day comes to rest, so focus there never moves the page. */
+[data-layout='phone'] .pane:has(.sffold) { --fold-bar: 56px; scroll-padding-top: calc(var(--pane-start) + var(--fold-bar)); }

@@ -41,9 +41,10 @@ export function StripFold(props: {
     const fd = box.current;
     const row = wk.current;
     if (!fd || !row) return;
-    const pane = scrollerOf(fd) as HTMLElement;
+    // The page, whether or not the day under the strip is tall enough to scroll it yet, as when it opens on a short day.
+    const pane = (fd.closest('.pane') ?? scrollerOf(fd)) as HTMLElement;
     const q = <T extends HTMLElement>(sel: string) => fd.querySelector<T>(sel)!;
-    const [bg, card, slimBg, days, slim] = [q('.sfbg'), q('.sfcard'), q('.sfslimbg'), q('.sfdays'), q<HTMLButtonElement>('.sfslim')];
+    const [cap, bg, card, slimBg, days, slim] = [q('.sfcap'), q('.sfbg'), q('.sfcard'), q('.sfslimbg'), q('.sfdays'), q<HTMLButtonElement>('.sfslim')];
     const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     const reduced = () => !!motion?.matches;
     let open = false;
@@ -86,7 +87,13 @@ export function StripFold(props: {
       half.current = f.folded;
       apply.current(f.folded);
     };
-    const target = () => (open ? 0 : progress());
+    // The ground over the page's top padding follows the scroll alone, so it stays while the days are open over the day.
+    // Shown, it takes taps too, so nothing it covers is tapped unseen.
+    const capAt = (p: number) => {
+      const shownCap = foldPaint(p).slimBgOpacity;
+      cap.style.opacity = String(shownCap);
+      cap.style.pointerEvents = shownCap > 0 ? 'auto' : '';
+    };
     const tick = (now: number) => {
       frame = 0;
       // A scroll from anything else, such as a drag or the keyboard, stops the settle rather than fighting it.
@@ -100,12 +107,16 @@ export function StripFold(props: {
           settle = null;
         }
       }
+      // Read once, before the frame's paint.
+      const scrolled = progress();
+      const target = open ? 0 : scrolled;
       if (tween) {
         const ms = now - tween.t0;
-        shown = springAt(tween.from, target(), ms);
-        if (springDone(tween.from, target(), ms)) tween = null;
-      } else shown = target();
+        shown = springAt(tween.from, target, ms);
+        if (springDone(tween.from, target, ms)) tween = null;
+      } else shown = target;
       paint(shown);
+      capAt(scrolled);
       if (settle || tween) kick();
     };
     const kick = () => {
@@ -166,7 +177,9 @@ export function StripFold(props: {
     slim.addEventListener('click', onSlim);
     days.addEventListener('click', onDay);
     motion?.addEventListener('change', kick);
-    paint(progress());
+    const first = progress();
+    paint(first);
+    capAt(first);
     return () => {
       cancelAnimationFrame(frame);
       clearTimeout(idle);
@@ -189,6 +202,7 @@ export function StripFold(props: {
         {props.week}
       </div>
       <section ref={box} className="sffold" aria-label={props.label}>
+        <i className="sfcap" />
         <i className="sfbg" />
         <i className="sfcard" />
         <i className="sfslimbg" />

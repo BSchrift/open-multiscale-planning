@@ -83,6 +83,8 @@ test('screens whose code is slow to arrive, tapped through quickly, each end dra
   for (const route of held.splice(0)) await route.continue();
   for (const name of ['Inbox', 'Plan', 'Goals', 'More', 'Today']) {
     await tabButton(page, name).click();
-    await expect(pane(page, name).getByRole('heading', { name, level: 1 })).toBeInViewport();
+    // Today opens scrolled down its day, past its title.
+    const drawn = name === 'Today' ? pane(page, name).getByRole('region', { name: "Today's timeline" }) : pane(page, name).getByRole('heading', { name, level: 1 });
+    await expect(drawn).toBeInViewport();
   }
 });

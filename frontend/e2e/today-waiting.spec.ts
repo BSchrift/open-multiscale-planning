@@ -4,7 +4,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane } from './seed';
-import { waitingSheet } from './today';
+import { openStrip, waitingSheet } from './today';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -151,7 +151,7 @@ test("on phone, To schedule's count is the week's, on Today's strip footer as on
   // The strip footer counts the week's, whichever day is shown: three cards and the work needing a new time.
   const count = page.getByRole('button', { name: '4 to schedule this week', exact: true });
   await expect(count).toBeVisible();
-  await page.getByRole('group', { name: 'Choose a day' }).getByRole('button', { name: /^Wed Nov 4/ }).tap();
+  await (await openStrip(page)).getByRole('button', { name: /^Wed Nov 4/ }).tap();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wednesday');
   await expect(count).toBeVisible();
   for (const scheme of ['light', 'dark'] as const) {

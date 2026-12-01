@@ -67,7 +67,7 @@ const span = (row: HTMLElement) => [Number(row.dataset.dropFrom), Number(row.dat
 const within = (x: number) => Math.max(0, Math.min(1, x));
 
 /** The screen y of a minute in a drawn day. */
-function yOf(pane: Element | null, minute: number) {
+export function yOf(pane: Element | null, minute: number) {
   const rows = rowsOf(pane);
   const row = rows.find((r) => minute < span(r)[1]) ?? rows.at(-1);
   if (!row) return null;
@@ -76,7 +76,10 @@ function yOf(pane: Element | null, minute: number) {
   return box.top + within((minute - from) / (to - from || 1)) * box.height;
 }
 
-/** The time of day at the top of what shows of a drawn day, or at its first row while that's further down. */
+/**
+ * The time of day at the top of what shows of a drawn day, or at its first row while that's further down. Between two
+ * rows, as a list draws them, it's the next row's start, wherever that is.
+ */
 export function keepTime(pane: Element | null, top: number): KeptTime | null {
   const rows = rowsOf(pane);
   if (!rows.length) return null;
@@ -84,13 +87,15 @@ export function keepTime(pane: Element | null, top: number): KeptTime | null {
   const row = rows.find((r) => line < r.getBoundingClientRect().bottom) ?? rows.at(-1)!;
   const [from, to] = span(row);
   const box = row.getBoundingClientRect();
-  return { minute: from + within((line - box.top) / (box.height || 1)) * (to - from), below: line - top };
+  const at = Math.max(line, box.top);
+  return { minute: from + within((at - box.top) / (box.height || 1)) * (to - from), below: at - top };
 }
 
-/** Scrolls the page so the kept time of day is back where it was under `top`. */
+/** Scrolls the page so the kept time of day is back where it was under `top`, if it has moved. */
 export function restoreTime(pane: Element | null, kept: KeptTime, top: number) {
   const y = yOf(pane, kept.minute);
-  if (pane && y !== null) scrollerOf(pane).scrollTop += y - (top + kept.below);
+  // Only a move, since setting the scroll at all stops a fling that's still going.
+  if (pane && y !== null && Math.abs(y - (top + kept.below)) >= 0.5) scrollerOf(pane).scrollTop += y - (top + kept.below);
 }
 
 const reduced = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;

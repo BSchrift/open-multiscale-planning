@@ -5,7 +5,7 @@ import { everyScreenLoaded, expectSaved, goOffline, reloadOnline, SCREEN_URLS } 
 import type { Offline } from './offline';
 import { holdMouse, openSeeded, pane, planPrompt, readRecord, settled, startPlanningOnToday, startPlanningThenUndo } from './seed';
 import type { Seed } from './seed';
-import { askOnBlock, showNow } from './today';
+import { askOnBlock, openStrip, showNow } from './today';
 
 // Each main flow done with no connection, start to finish, by a signed-out app: everything it does is on this device,
 // so offline it should work as it does online, ask for nothing over the network, and keep the work through a reload.
@@ -218,7 +218,7 @@ test('plans the week offline, through each step: Inbox, Pick, Schedule and Revie
     await expect(week.getByRole('button', { name: /\d+ to schedule/ })).toHaveCount(0);
   } else await expect(week.getByText('Everything this week is on the calendar.')).toBeVisible();
   // Its suggested time was Tuesday's first free one.
-  if (phone) await page.getByRole('group', { name: 'Choose a day' }).getByRole('button', { name: /^Tue Nov 3/ }).tap();
+  if (phone) await (await openStrip(page)).getByRole('button', { name: /^Tue Nov 3/ }).tap();
   await expect(week.getByText('Write chapter one').first()).toBeVisible();
   expectOffline(offline);
 });
@@ -291,7 +291,7 @@ test('schedules the week offline: one task by hand, then the rest, with Undo', a
   await reloadOnline(page, offline);
   // On phone, on Today, which draws the week.
   await tab(page, phone, phone ? 'Today' : 'Week');
-  if (phone) await page.getByRole('group', { name: 'Choose a day' }).getByRole('button', { name: /^Tue Nov 3/ }).tap();
+  if (phone) await (await openStrip(page)).getByRole('button', { name: /^Tue Nov 3/ }).tap();
   await expect(pane(page, phone ? 'Today' : 'Week').getByText('Collect the sources').first()).toBeVisible();
   expectOffline(offline);
 });

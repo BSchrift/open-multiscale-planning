@@ -134,16 +134,17 @@ const midDay = async (w: Writer) => {
 };
 
 describe("Today's day as a list, on phone", () => {
-  it('lists the day by time: the block in progress in its row, free time that adds a task there, events as busy, and the morning folded', async () => {
+  it('lists the day by time: the block in progress in its row, free time that adds a task there, events as busy, and the morning above', async () => {
     await open(midDay, '14:10');
     const el = await showList();
-    // The morning folds into the Earlier row, as on the calendar, an hour before the block in progress.
-    expect(screen.getByRole('button', { name: 'Earlier, 7am to 12pm, 1 block', expanded: false })).toBeVisible();
-    expect(screen.queryByText('Write the report')).toBeNull();
+    // The morning is listed above where the day opens, an hour before the block in progress, as on the calendar.
+    expect(screen.queryByRole('button', { name: /^Earlier, / })).toBeNull();
+    expect(el.querySelector('[data-open]')).toHaveTextContent(/^12:30pmLunch/);
     // Selected by Today, not a tap, the block in progress stays a row, with its time left; only a tap grows it.
     expect(await card()).toHaveClass('inlane');
     expect(screen.queryByRole('button', { name: 'Mark done now' })).toBeNull();
     expect(rows(el)).toEqual([
+      '9amWrite the report1h',
       '12:30pmLunchBusy, 30 min',
       '1:30pmPaint the fence50 min left',
       '3pmFree until 4pm, 1h',

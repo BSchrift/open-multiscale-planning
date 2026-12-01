@@ -1,11 +1,12 @@
 // Today on phone: the day's calendar is the screen. Above it, the title with a menu for the view and zoom, then a few
 // quiet rows: a conflict, the week's plan, what's waiting for a time, and in the evening what got done. Then what's due
-// today, as chips, and the day, opening an hour before its selected block with the hours before folded into a row.
+// today, as chips, and the day, opening scrolled to an hour before its selected block, the morning above it.
 // The selected block is raised out of its lane as a card with what it can do now: the one in progress, else one that
 // just ended and asks how it went, else the next when it starts within the hour. A tap selects another block, and a
-// second tap or Details opens its popup. Tapping Today again goes back to where the day opens.
+// second tap or Details opens its popup. Tapping Today again goes back to where the day opens, and tapped there, to the
+// top. A conflict to settle, or in the evening what got done, leads: then the day opens at the top.
 
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { currentBlock, nextBlock, timeLeftMs } from '../../../core/blocks';
 import { addDays, addWeeks, formatDate, formatMinutes, formatTime, instantMs, localMinutes, thisWeek, today, weekStart } from '../../../core/dates';
 import type { LocalDate } from '../../../core/types';
@@ -39,6 +40,7 @@ import type { WeekData } from '../week/data';
 import { useWeekScreen } from '../week/index';
 import { dayHeading, PhoneWeek } from '../week/Phone';
 import { fitZoom, usePinchZoom } from '../../components/week/pinch';
+import { BAR } from '../../components/week/fold';
 import type { HostWeek } from '../week/Phone';
 import { dayOfWeek } from './data';
 import type { TodayData } from './data';
@@ -57,6 +59,10 @@ import { useWeekActions } from '../week/useWeekActions';
 import { usePrompts } from './usePrompts';
 import type { PutAway } from './usePrompts';
 import { NextUp } from './Views';
+import { todayPlace } from './place';
+
+/** Away from Today this long, behind another tab or with the app in the background, it opens again where the day opens. */
+const AWAY_MS = 30 * 60_000;
 
 /**
  * The zoom at which the drawn day fits between the strip's day row, folded, and whatever covers the bottom of the
@@ -66,13 +72,11 @@ function leastZoom(zoom: number) {
   const day = document.querySelector<HTMLElement>('.tdphone .dppane:not(.dpside) .day, .tdphone .tdpager .day');
   const strip = document.querySelector('.tdphone .sffold')?.getBoundingClientRect();
   if (!day || !strip) return 1;
-  const top = strip.top + FOLDED_PX;
+  const top = strip.top + BAR;
   const bottom = Math.min(innerHeight, ...[...document.querySelectorAll('.tray, .tabs')].map((el) => el.getBoundingClientRect().top));
   // Down to whole points an hour, as the day is drawn, so rounding its hours never draws it taller than the room.
   return Math.floor(PHONE_ZOOM * fitZoom(bottom - top, day.getBoundingClientRect().height / zoom)) / PHONE_ZOOM;
 }
-/** The strip's day row folded: the slim bar and its margin. */
-const FOLDED_PX = 56;
 
 /** The first control at or after an element, for focus once the control that was before it has gone. */
 export function firstControl(from: Element | null): HTMLElement | null {
@@ -112,7 +116,6 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
   const [picked, setPicked] = useState<string | null>(null);
   // Another day's selected block, which goes with its day.
   const [otherPicked, setOtherPicked] = useState<{ date: LocalDate; id: string } | null>(null);
-  const [earlierOpen, setEarlierOpen] = useState(false);
 
   const cur = currentBlock(data.blocks, clock);
   const next = nextBlock(data.blocks, clock);
@@ -130,7 +133,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
   }, [pickedRaise]);
 
   // Where the day opens: an hour before the block Today picks, else now. Worked out as the day opens, when Today is
-  // tapped again and on a new day, never while it's being read, so nothing moves under a finger.
+  // tapped again or its Today button, and on a new day, never while it's being read, so nothing moves under a finger.
   // With nothing left on the day, it opens on the last block, to show how the day went.
   const anchorNow = () => {
     const ended = !currentBlock(data.blocks, clock) && !nextBlock(data.blocks, clock);
@@ -138,21 +141,57 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
     return openMinute(localMinutes(b ? b.start : clock.now(), clock.zone()), 0);
   };
   const [open, setOpen] = useState(anchorNow);
-  const reopen = useRef(() => {});
-  reopen.current = () => {
+  // Each time it opens there, the page is scrolled to it once (below), and held there (place.ts).
+  const [place] = useState(todayPlace);
+  useEffect(() => () => place.stop(), [place]);
+  useLayoutEffect(() => place.watch());
+  const [landing, setLanding] = useState(0);
+  // Landed there by a person's tap, focus goes to the block Today picks, as it would for a screen reader's swipe.
+  const focusAfter = useRef(false);
+  const reopen = useRef((_tapped?: boolean) => {});
+  reopen.current = (tapped = false) => {
     setOpen(anchorNow());
     setPicked(null);
-    setEarlierOpen(false);
+    setLanding((n) => n + 1);
+    focusAfter.current = tapped;
   };
-  useEffect(() => reopen.current(), [day]);
+  // A new day opens where it opens once its own data is in, since that's worked out from its blocks.
+  const dayWas = useRef(day);
+  useEffect(() => {
+    if (dayWas.current === day || data.date !== day) return;
+    dayWas.current = day;
+    reopen.current();
+  }, [day, data.date]);
+  // Back after a while away, Today opens again where the day opens; a quick look elsewhere keeps the page where it was.
+  const away = useRef(0);
+  useLayoutEffect(() => {
+    const check = () => {
+      if (shown === false || document.visibilityState === 'hidden') away.current ||= clock.now();
+      else {
+        if (away.current && clock.now() - away.current >= AWAY_MS && !panel && !menuAt) reopen.current();
+        away.current = 0;
+      }
+    };
+    check();
+    document.addEventListener('visibilitychange', check);
+    return () => document.removeEventListener('visibilitychange', check);
+  }, [shown, clock, panel, menuAt]);
   // Planning started from the footer's sheet covers Today; the sheet's done once it has.
   useEffect(() => {
     if (nav.flow) setPanel((p) => (p?.kind === 'plan' ? null : p));
   }, [nav.flow]);
+  // Today tapped again, where it last landed, goes to the top, as a tab tapped again does; anywhere else, back there.
+  // Before the frame is painted, so the top never shows on the way, which is why it's this screen's and not the Shell's
+  // (data-own-top).
   const signal = useRef(nav.topSignal);
-  useEffect(() => {
-    if (signal.current !== nav.topSignal && shown !== false && nav.tab === 'today') reopen.current();
+  useLayoutEffect(() => {
+    if (signal.current !== nav.topSignal && shown !== false && nav.tab === 'today') {
+      const onToday = document.querySelector<HTMLElement>('.tdphone .tdpager .dppane:not(.dpside)')?.dataset.day === day;
+      if (onToday && place.landed()) place.top();
+      else reopen.current(true);
+    }
     signal.current = nav.topSignal;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nav.topSignal, nav.tab, shown]);
 
   const shift = shiftRestOfToday(data.blocks, data.events, data.settings.availability, clock);
@@ -192,6 +231,35 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
   });
   const weekProps = useWeekScreen(props.screen, 'today', start);
 
+  // The page scrolled so where the day opens is at the top of the day under the strip, folded into its slim bar, the
+  // morning above, and held there as the page fills in (place.ts). Late in the day the page ends short of that, with the
+  // evening in view. With a conflict to settle, or in the evening what got done, the page is at its top instead, since
+  // they're above the strip. Once today is drawn, after any day kept its time of day (DayPager), and only then, never as
+  // data comes in. Given up if another day of this week is showing, as the evening's tomorrow is; another week may be on
+  // its way to today, or today's data on its way at midnight.
+  const landed = useRef(start === undefined ? -1 : 0);
+  useLayoutEffect(() => {
+    if (landed.current === landing) return;
+    const shownDay = document.querySelector<HTMLElement>('.tdphone .tdpager .dppane:not(.dpside)');
+    const on = shownDay?.dataset.day as LocalDate | undefined;
+    if (!on) return;
+    if (on !== day) {
+      if (weekStart(on) === weekStart(day)) {
+        landed.current = landing;
+        focusAfter.current = false;
+      }
+      return;
+    }
+    if (data.date !== day) return;
+    landed.current = landing;
+    const tapped = focusAfter.current;
+    focusAfter.current = false;
+    if (shift || evening) return place.top();
+    place.land();
+    if (!tapped) return;
+    (shownDay?.querySelector<HTMLElement>(`[data-block="${selected}"]`) ?? document.querySelector<HTMLElement>('.tdphone .sfslim'))?.focus({ preventScroll: true });
+  });
+
   const zoomIn = ZOOM.find((z) => z > ph);
   const zoomOut = [...ZOOM].reverse().find((z) => z < ph);
   const viewMenu: MenuEntry[] = [
@@ -228,13 +296,20 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
         hourPx: ph,
         head: (w) => (
           <>
-            <div className="tdhead">
+            <div className="tdhead" data-own-top>
               <h1>{w.heading.name}</h1>
               <span className="tddate">{w.heading.date}</span>
               {/* Together at the end, on a line of their own when the title's words don't leave room. */}
               <span className="tdacts">
                 {(w.day !== data.date || w.offset !== 0) && (
-                  <Button className="tdtoday" type="button" onClick={w.goToday}>
+                  <Button
+                    className="tdtoday"
+                    type="button"
+                    onClick={() => {
+                      w.goToday();
+                      reopen.current(true);
+                    }}
+                  >
                     Today
                   </Button>
                 )}
@@ -298,9 +373,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
                 selected,
                 tapped: !!picked && picked === selected,
                 select: setPicked,
-                open,
-                earlierOpen,
-                setEarlierOpen,
+                open: current ? open : null,
                 startSomething: (until) => {
                   setStartUntil(until);
                   setPanel({ kind: 'start' });
@@ -319,8 +392,6 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
                   tapped: true,
                   select: (id: string | null) => setOtherPicked(id ? { date, id } : null),
                   open: null,
-                  earlierOpen: false,
-                  setEarlierOpen: () => undefined,
                   startSomething: () => undefined,
                 }}
               />

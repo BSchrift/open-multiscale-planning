@@ -562,8 +562,7 @@ describe("the week's blocks on Today's day", () => {
     // Half an hour in and not started, Today asks once the popup is closed; asked again later, it goes.
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'Have you started?' })).getByRole('button', { name: 'Ask again in 10 minutes' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    // This morning's block is folded into the Earlier row, as the day opens an hour before the one under way.
-    await userEvent.click(screen.getByRole('button', { name: /^Earlier, / }));
+    // This morning's block is drawn above where the day opens, an hour before the one under way.
     expect((await screen.findByRole('button', { name: /^Paint the fence, 7:30am to 8:30am/ })).className).toMatch(/\bs-(done|partly|notdone|goneby)\b/);
   });
 

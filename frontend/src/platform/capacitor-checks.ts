@@ -314,6 +314,13 @@ button('Seed today', () =>
 // A started block, so its end notification is the app's soonest. It ends 20 minutes out, so the notification comes only
 // when the UI test's launch has the debug build bring it forward, once the app leaves the screen.
 button('Seed soon', () => seed(platform.db, [{ title: 'Proof the loaf', from: -20, to: 20, started: true }]));
+// A started block, and one seven hours earlier still to answer, out of sight above where Today opens, for Today's cue.
+button('Seed morning', () =>
+  seed(platform.db, [
+    { title: 'Water the plants', from: -420, to: -360 },
+    { title: 'Proof the loaf', from: -20, to: 20, started: true },
+  ]),
+);
 // A block half an hour out, still to come with free time after it, for Week's day to move.
 button('Seed later', () => seed(platform.db, [{ title: 'Shape the loaf', from: 30, to: 90 }]));
 // A one off dated two weeks out, so its popup has a date field with a date in it, which iOS draws its own way.

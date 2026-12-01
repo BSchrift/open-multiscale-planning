@@ -1,17 +1,15 @@
 // Which block Today's phone day has selected, and so raises out of its lane as a card: the one in progress, else the one
 // that just ended and needs an answer, else the next one when it starts within the hour, so Start early shows in the
 // morning without a popup. A tap selects another; a tap on empty time hands the selection back to this one.
-// Also where the day opens: an hour before the selected block, else now, with the hours before that folded into one row.
+// Also where the day opens: scrolled to an hour before the selected block, else now, with the morning above.
 
 import type { Clock } from '../../../core/clock';
 import { currentBlock, nextBlock } from '../../../core/blocks';
-import { formatTimeOfDay, instantMs, localDate, localMinutes } from '../../../core/dates';
+import { instantMs, localDate } from '../../../core/dates';
 import type { BlockRow } from '../../../core/queries';
 import { missedBlocks, practicesToLog } from '../../../core/reminders';
-import type { AwayPeriod, LocalDate } from '../../../core/types';
+import type { AwayPeriod } from '../../../core/types';
 
-/** Earlier hours fold into a row only when that saves at least this much of the day, more than the row takes. */
-export const MIN_FOLD_MIN = 120;
 /** The next block is selected when Today opens only this close to its start. */
 export const NEXT_WITHIN_MS = 60 * 60_000;
 
@@ -57,26 +55,4 @@ export function raiseOf(block: BlockRow, blocks: readonly BlockRow[], clock: Clo
 /** The minute the day opens at: the hour before `anchor`, on the hour, never before the drawn day's start. */
 export function openMinute(anchor: number, drawnFrom: number): number {
   return Math.max(drawnFrom, Math.floor(anchor / 60) * 60 - 60);
-}
-
-export interface EarlierRow {
-  from: number;
-  to: number;
-  blocks: number;
-  toAnswer: number;
-  label: string;
-}
-
-const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
-
-/** The row today's hours before `open` fold into, saying what they hold, or null when nothing is folded. */
-export function earlierRow(
-  blocks: readonly BlockRow[],
-  o: { from: number; open: number; zone: string; date: LocalDate; answer: ReadonlySet<string> },
-): EarlierRow | null {
-  if (o.open - o.from < MIN_FOLD_MIN) return null;
-  const folded = blocks.filter((b) => localDate(b.start, o.zone) !== o.date || localMinutes(b.start, o.zone) < o.open);
-  const asking = folded.filter((b) => o.answer.has(b.id)).length;
-  const parts = [`Earlier, ${formatTimeOfDay(o.from)} to ${formatTimeOfDay(o.open)}`, folded.length ? count(folded.length, 'block') : '', asking ? `${asking} to answer` : ''];
-  return { from: o.from, to: o.open, blocks: folded.length, toAnswer: asking, label: parts.filter(Boolean).join(' · ') };
 }

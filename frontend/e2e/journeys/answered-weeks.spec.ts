@@ -1,7 +1,7 @@
 import { expect, test } from '../platform';
 import type { Page } from '@playwright/test';
 import { skipPlanningOnToday, startPlanningThenUndo } from '../seed';
-import { askOnBlock } from '../today';
+import { askOnBlock, openStrip } from '../today';
 import { addProject, chicago, firstRun, jumpTo, pane, slide, start, tab, TZ } from './journey';
 
 // Five weeks of planning and answering blocks, where Monday evenings never hold and Tuesday evenings always do.
@@ -116,7 +116,7 @@ test('weeks of answered blocks add up in Analytics, and a pattern changes Schedu
   if (phone) {
     await expect(pane(page, 'Today').getByRole('region', { name: /^This week, / })).toBeVisible();
     // Placed on some day, which the strip says has an hour planned, and not on Monday evening: today, which Today shows.
-    const strip = page.getByRole('group', { name: 'Choose a day' });
+    const strip = await openStrip(page);
     await expect(strip.getByRole('button', { name: /, 1h planned$/ })).toHaveCount(1);
     await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
     await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('slider', { name: /^Draft chapter six, ([5-9]|1[01])(:\d\d)?pm to/ })).toHaveCount(0);

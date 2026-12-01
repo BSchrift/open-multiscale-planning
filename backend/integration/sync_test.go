@@ -594,7 +594,9 @@ func TestConcurrentDevicesLoseNothing(t *testing.T) {
 			defer wg.Done()
 			for r := 0; r < rounds; r++ {
 				clock := clockAt(wall, r, fmt.Sprintf("device-%d", d))
-				body := mustJSON(t, syncRequest{Cursor: 0, Changes: []record{
+				// From start, not 0: on a deployment the shared test user holds tens of thousands of records, and six
+				// devices each pulling a full page of them at once go over a partition's read rate and throttle.
+				body := mustJSON(t, syncRequest{Cursor: start, Changes: []record{
 					{"task", ids[d][r], map[string]field{"who": {d, clock}}},
 					// Each device owns a field of the shared record, so a lost update would show as a missing one.
 					{"task", shared, map[string]field{fmt.Sprintf("device_%d", d): {r, clock}}},

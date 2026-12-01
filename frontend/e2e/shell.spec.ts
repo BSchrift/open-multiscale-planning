@@ -56,6 +56,8 @@ test("a tab's page is out of the layout while another tab shows, and comes back 
   await expect(inbox.getByText('Thing to sort 40')).toBeAttached();
   await inbox.evaluate((el) => el.scrollTo({ top: 600 }));
   await expect.poll(() => inbox.evaluate((el) => el.scrollTop)).toBe(600);
+  const row = inbox.getByText('Thing to sort 20', { exact: true });
+  const at = (await row.boundingBox())!.y;
 
   await tabButton(page, 'Today').click();
   await expect(pane(page, 'Today')).toBeVisible();
@@ -65,7 +67,7 @@ test("a tab's page is out of the layout while another tab shows, and comes back 
   await tabButton(page, 'Inbox').click();
   await expect(inbox).toBeVisible();
   expect(await inbox.evaluate((el) => el.scrollTop)).toBe(600);
-  await expect(inbox.getByText('Thing to sort 40')).toBeInViewport();
+  expect((await row.boundingBox())!.y).toBe(at);
 });
 
 // On the iPhone a tab's code loads as it's first tapped. Slow to arrive, and tapped past, each tab still ends drawn.

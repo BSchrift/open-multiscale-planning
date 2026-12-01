@@ -311,6 +311,14 @@
   --radius-card: 14px;
 }
 
+/* Bars of fixed columns, the tab bar and the days of Today's week strip, take Caption only as far as its size at the
+   largest of the usual text sizes (23pt Body), as iOS's own bars do: at the accessibility sizes their words would run
+   into each other. Each control's name says its words in full. */
+[data-layout='phone'] :is(.tabs, .sfdays) {
+  --fs-caption: min(calc(12 * var(--pt)), calc(12px * 23 / 17));
+  --lh-caption: min(calc(16 * var(--pt)), calc(16px * 23 / 17));
+}
+
 /* The iPhone app takes Body's size from the phone (17pt at the default setting), and the rest from it. */
 :root[data-platform='ios'] {
   font: -apple-system-body;

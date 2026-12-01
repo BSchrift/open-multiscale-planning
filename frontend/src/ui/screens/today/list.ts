@@ -9,7 +9,7 @@ export const MIN_FREE_MIN = 30;
 
 export type ListRow =
   | { kind: 'item'; id: string }
-  /** Now, free until `until` (null: the rest of the day), or not free, during an event. */
+  /** Now, free until `until` (null: the rest of the day), or during an event, busy until `until`. */
   | { kind: 'now'; free: boolean; until: number | null }
   | { kind: 'free'; start: number; end: number };
 
@@ -27,7 +27,7 @@ export function listRows(items: readonly { id: string; from: number; to: number 
   };
   const nowRow = (until: number | null) => {
     const isFree = at === null || at <= now!;
-    rows.push({ kind: 'now', free: isFree, until });
+    rows.push({ kind: 'now', free: isFree, until: isFree ? until : at });
     if (isFree && at !== null) at = until ?? o.to;
     now = null;
   };

@@ -51,11 +51,11 @@ describe("the list's rows", () => {
     expect(listRows(day.slice(0, 1), { now: m('9:00'), from: m('9:00'), to: m('22:00') })).toEqual([{ kind: 'item', id: 'run' }, { kind: 'now', free: true, until: null }]);
   });
 
-  it("during an event, the Now row isn't free, and the time after the event is", () => {
+  it("during an event, the Now row is busy until it ends, and the time after the event is free", () => {
     const items = [item('call', '13:00', '14:30'), item('ch2', '15:00', '16:00')];
     expect(listRows(items, { now: m('14:00'), from: m('14:00'), to: m('16:00') })).toEqual([
       { kind: 'item', id: 'call' },
-      { kind: 'now', free: false, until: m('15:00') },
+      { kind: 'now', free: false, until: m('14:30') },
       { kind: 'free', start: m('14:30'), end: m('15:00') },
       { kind: 'item', id: 'ch2' },
     ]);
@@ -103,7 +103,13 @@ const showList = async () => {
   return list();
 };
 const list = () => waitFor(() => document.querySelector<HTMLElement>('.tdlist')!, { timeout: 5000 });
-const rows = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>(':scope > .tlrow')].map((r) => r.textContent);
+/** Each row's text as it's seen: an event's words for a screen reader, which say it in one go, are left out. */
+const rows = (el: HTMLElement) =>
+  [...el.querySelectorAll<HTMLElement>(':scope > .tlrow')].map((r) => {
+    const seen = r.cloneNode(true) as HTMLElement;
+    seen.querySelectorAll('.sr').forEach((sr) => sr.remove());
+    return seen.textContent;
+  });
 const card = () => waitFor(() => document.querySelector<HTMLElement>('.tdlist .cev.raised')!);
 
 const midDay = async (w: Writer) => {
@@ -114,7 +120,17 @@ const midDay = async (w: Writer) => {
   await block(w, 'b2', 't2', '13:30', '15:00', { started_at: at('13:30') });
   await task(w, 't3', 'Rake the leaves');
   await block(w, 'b3', 't3', '16:30', '17:00');
-  await w.create('calendar', { connected: true, events: [{ id: 'e1', calendar: 'work', title: 'Team call', start: at('16:00'), end: at('16:30') }] }, CALENDAR_ID);
+  await w.create(
+    'calendar',
+    {
+      connected: true,
+      events: [
+        { id: 'e0', calendar: 'work', title: 'Lunch', start: at('12:30'), end: at('13:00') },
+        { id: 'e1', calendar: 'work', title: 'Team call', start: at('16:00'), end: at('16:30') },
+      ],
+    },
+    CALENDAR_ID,
+  );
 };
 
 describe("Today's day as a list, on phone", () => {
@@ -128,6 +144,7 @@ describe("Today's day as a list, on phone", () => {
     expect(await card()).toHaveClass('inlane');
     expect(screen.queryByRole('button', { name: 'Mark done now' })).toBeNull();
     expect(rows(el)).toEqual([
+      '12:30pmLunchBusy, 30 min',
       '1:30pmPaint the fence50 min left',
       '3pmFree until 4pm, 1h',
       '4pmTeam callBusy, 30 min',
@@ -139,8 +156,14 @@ describe("Today's day as a list, on phone", () => {
     await waitFor(() => expect(document.querySelector('.tdlist .cev.raised')).not.toHaveClass('inlane'));
     expect(within(await card()).getByRole('button', { name: 'Mark done now' })).toBeVisible();
     expect(within(await card()).getByRole('button', { name: 'Stop for now' })).toBeVisible();
-    // Free time adds a task there, as the calendar's hold does.
-    await userEvent.click(screen.getByRole('button', { name: 'Free, 3pm to 4pm. Add a task then' }));
+    // An event that has ended recedes, as a block gone by does; one to come keeps its stripes.
+    expect(within(el).getByText('Lunch').closest('.tlcard')).toHaveClass('past');
+    expect(within(el).getByText('Team call').closest('.tlcard')).not.toHaveClass('past');
+    // A screen reader says an event in one go, with its times, as it does a block or free time.
+    expect(within(el).getByText('Team call').closest('[aria-hidden="true"]')).not.toBeNull();
+    expect(within(el).getByText('Team call, 4pm to 4:30pm, busy.')).toHaveClass('sr');
+    // Free time adds a task there, as the calendar's hold does; its name starts with the words it shows.
+    await userEvent.click(screen.getByRole('button', { name: 'Free until 4pm, 1h, from 3pm. Add a task then' }));
     expect(within(await screen.findByRole('dialog', { name: 'Capture' })).getByText('Today, 3pm to 4pm')).toBeVisible();
   });
 
@@ -162,9 +185,30 @@ describe("Today's day as a list, on phone", () => {
       await block(w, 'b1', 't1', '09:00', '10:00');
     }, '08:20');
     const el = await showList();
-    expect(rows(el)).toEqual(['Now8:20am, free until 9am', '9amWrite the reportStart early', '10amFree until 10pm, 12h']);
+    expect(rows(el)).toEqual(['NowFree until 9am, 40 min', '9amWrite the reportStart early', '10amFree until 10pm, 12h']);
     await userEvent.click(within(await card()).getByRole('button', { name: 'Start early' }));
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.started_at).toBeTruthy());
+  });
+
+  it('the Now row adds a task in the time free from now, from the next quarter hour, as a free row does', async () => {
+    await open(async (w) => {
+      await task(w, 't1', 'Write the report');
+      await block(w, 'b1', 't1', '09:00', '10:00');
+    }, '08:20');
+    await showList();
+    await userEvent.click(screen.getByRole('button', { name: 'Free until 9am, 40 min, from now. Add a task then' }));
+    expect(within(await screen.findByRole('dialog', { name: 'Capture' })).getByText('Today, 8:30am to 9am')).toBeVisible();
+  });
+
+  it('during an event, the Now row says how long it is busy, and the free time after it is a row', async () => {
+    const el = await open(async (w) => {
+      await task(w, 't1', 'Write the report');
+      await block(w, 'b1', 't1', '15:30', '16:30');
+      await w.create('calendar', { connected: true, events: [{ id: 'e1', calendar: 'work', title: 'Team call', start: at('14:00'), end: at('14:45') }] }, CALENDAR_ID);
+    }, '14:10').then(showList);
+    expect(rows(el).slice(0, 3)).toEqual(['2pmTeam callBusy, 45 min', 'NowBusy until 2:45pm', '2:45pmFree until 3:30pm, 45 min']);
+    // Not free, it adds nothing.
+    expect(within(el.querySelector<HTMLElement>('.tlnow')!).queryByRole('button')).toBeNull();
   });
 
   it('free time shorter than an hour adds a task that fits it, not one over the block after', async () => {
@@ -175,7 +219,7 @@ describe("Today's day as a list, on phone", () => {
       await block(w, 'b2', 't2', '10:30', '11:00');
     }, '08:20');
     await showList();
-    await userEvent.click(screen.getByRole('button', { name: 'Free, 10am to 10:30am. Add a task then' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Free until 10:30am, 30 min, from 10am. Add a task then' }));
     expect(within(await screen.findByRole('dialog', { name: 'Capture' })).getByText('Today, 10am to 10:30am')).toBeVisible();
   });
 
@@ -193,7 +237,7 @@ describe("Today's day as a list, on phone", () => {
   it('on a day with nothing on it, the Now row offers Start something', async () => {
     await open(async () => undefined, '14:00');
     const el = await showList();
-    expect(rows(el)).toEqual(['Now2pm, free for the rest of the dayStart something']);
+    expect(rows(el)).toEqual(['NowFree for the rest of the dayStart something']);
     await userEvent.click(within(el).getByRole('button', { name: 'Start something' }));
     expect(await screen.findByRole('dialog', { name: 'Start something' })).toBeVisible();
   });

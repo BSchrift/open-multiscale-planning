@@ -770,12 +770,15 @@ final class ShellUITests: XCTestCase {
         allowNotificationsIfAsked()
         // Free time is a row of its own, where a tap adds a task then, only in the list: the calendar draws it so only on
         // a day with nothing left to do, and this one has a block to come.
-        let free = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Free, ' AND label ENDSWITH '. Add a task then'")).firstMatch
+        let free = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Free until ' AND label ENDSWITH '. Add a task then'")).firstMatch
         onToday(free, in: app)
         let block = app.webElement(startingWith: "Shape the loaf, ")
         exists(block)
-        // The words wrap rather than run off the screen.
-        for row in [block, free] {
+        // The words wrap rather than run off the screen, and the title's menu, the way to the calendar at these sizes,
+        // stays on it.
+        let menu = app.webElement(startingWith: "View and week")
+        exists(menu)
+        for row in [block, free, menu] {
             XCTAssertLessThanOrEqual(row.frame.maxX, app.frame.maxX + 0.5, "\(row.label) runs off the screen at \(row.frame)")
         }
     }

@@ -222,7 +222,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
       key={weekProps.data.week}
       {...weekProps}
       host={{
-        className: 'today tdphone',
+        className: big ? 'today tdphone tdbig' : 'today tdphone',
         busy: false,
         hourPx: ph,
         head: (w) => (
@@ -230,24 +230,27 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
             <div className="tdhead">
               <h1>{w.heading.name}</h1>
               <span className="tddate">{w.heading.date}</span>
-              {(w.day !== data.date || w.offset !== 0) && (
-                <Button className="tdtoday" type="button" onClick={w.goToday}>
-                  Today
-                </Button>
-              )}
-              <Button
-                variant="icon"
-                icon="more"
-                label="View and week"
-                aria-haspopup="menu"
-                aria-expanded={!!menuAt}
-                className="tdmenu"
-                type="button"
-                onClick={(e) => {
-                  const r = e.currentTarget.getBoundingClientRect();
-                  setMenuAt({ x: r.right - 240, y: r.bottom + 8, from: e.currentTarget, week: w });
-                }}
-              />
+              {/* Together at the end, on a line of their own when the title's words don't leave room. */}
+              <span className="tdacts">
+                {(w.day !== data.date || w.offset !== 0) && (
+                  <Button className="tdtoday" type="button" onClick={w.goToday}>
+                    Today
+                  </Button>
+                )}
+                <Button
+                  variant="icon"
+                  icon="more"
+                  label="View and week"
+                  aria-haspopup="menu"
+                  aria-expanded={!!menuAt}
+                  className="tdmenu"
+                  type="button"
+                  onClick={(e) => {
+                    const r = e.currentTarget.getBoundingClientRect();
+                    setMenuAt({ x: r.right - 240, y: r.bottom + 8, from: e.currentTarget, week: w });
+                  }}
+                />
+              </span>
             </div>
             {w.day === data.date && <SelectedHeading block={selectedBlock} blocks={data.blocks} />}
           </>

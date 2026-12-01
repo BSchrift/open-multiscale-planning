@@ -19,7 +19,7 @@ import { applyPlanChange } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
 import type { BlockRow } from '../../../core/queries';
 import type { Writer } from '../../../core/records';
-import { dayOffer, dragResult, DRAWN_DAY, GRID, slotContext, slotNotes } from '../../../core/slots';
+import { dayOffer, dragResult, DRAWN_DAY, freeSlot, GRID, slotContext, slotNotes } from '../../../core/slots';
 import type { Slot } from '../../../core/slots';
 import type { CalendarEvent } from '../../../core/types';
 import { useNav } from '../../app/nav';
@@ -838,38 +838,45 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         </span>
         {rows.map((r) => {
           if (r.kind === 'now') {
+            // Drawn as the calendar draws now, an ink line with its dot, over time as the calendar draws it: free time
+            // dashed, which adds a task from now as a free row does, or on a day with nothing on it offers Start
+            // something, as the calendar's does.
+            const end = r.until ?? to;
             const nextAt = shown.find((i) => i.from === r.until)?.start ?? null;
-            const free = r.free ? (r.until === null ? ', free for the rest of the day' : `, free until ${formatTimeOfDay(r.until)}`) : '';
+            const words = !r.free ? `Busy until ${formatTimeOfDay(end)}` : r.until === null ? 'Free for the rest of the day' : `Free until ${formatTimeOfDay(end)}, ${minutesWords(end - nowMin)}`;
+            const adds = r.free && !emptyToday && freeSlot(data.date, nowMin, end, { date: today(clock), minutes: nowMin }) !== null;
             return (
               <div key="now" className="tlrow tlnow">
+                <span className="nowline" aria-hidden="true">
+                  <i />
+                </span>
                 {timeCol('Now')}
-                <div className="tlcard">
-                  <span>
-                    {formatTimeOfDay(nowMin)}
-                    {free}
-                  </span>
-                  {emptyToday && r.free && (
-                    <Button size="compact" type="button" onClick={() => pd.startSomething(nextAt)}>
-                      Start something
-                    </Button>
-                  )}
-                </div>
+                {adds ? (
+                  <button className="tlcard tlfree blk k-info" type="button" aria-label={`${words}, from now. Add a task then`} onClick={() => holdNew.create(data.date, nowMin, end)}>
+                    <span>{words}</span>
+                    <Icon name="plus" size={16} />
+                  </button>
+                ) : (
+                  <div className={`tlcard${r.free ? ' blk k-info' : ''}`}>
+                    <span>{words}</span>
+                    {emptyToday && r.free && (
+                      <Button size="compact" type="button" onClick={() => pd.startSomething(nextAt)}>
+                        Start something
+                      </Button>
+                    )}
+                  </div>
+                )}
               </div>
             );
           }
           if (r.kind === 'free') {
+            const words = `Free until ${formatTimeOfDay(r.end)}, ${minutesWords(r.end - r.start)}`;
+            // Named from the words it shows, so a voice command that says them finds it.
             return (
               <div key={`free${r.start}`} className="tlrow">
                 {timeCol(formatTimeOfDay(r.start), true)}
-                <button
-                  className="tlcard tlfree blk k-info"
-                  type="button"
-                  aria-label={`Free, ${formatTimeOfDay(r.start)} to ${formatTimeOfDay(r.end)}. Add a task then`}
-                  onClick={() => holdNew.create(data.date, r.start, r.end)}
-                >
-                  <span>
-                    Free until {formatTimeOfDay(r.end)}, {minutesWords(r.end - r.start)}
-                  </span>
+                <button className="tlcard tlfree blk k-info" type="button" aria-label={`${words}, from ${formatTimeOfDay(r.start)}. Add a task then`} onClick={() => holdNew.create(data.date, r.start, r.end)}>
+                  <span>{words}</span>
                   <Icon name="plus" size={16} />
                 </button>
               </div>
@@ -877,13 +884,17 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           }
           const i = shown.find((x) => x.id === r.id)!;
           if (!i.block) {
+            // Said in one go, with its times, as a block or free time is; one that has ended recedes, as a block gone by
+            // does, since no now line passes it here.
+            const past = isToday && i.to <= nowMin;
             return (
               <div key={i.id} className="tlrow">
-                {timeCol(formatTime(i.start, zone))}
-                <div className={`tlcard ${blockClass('event', 'planned')}`} title={i.time}>
+                {timeCol(formatTime(i.start, zone), true)}
+                <div className={`tlcard ${blockClass('event', 'planned')}${past ? ' past' : ''}`} title={i.time} aria-hidden="true">
                   <span className="blktitle">{i.title}</span>
                   <span className="time">Busy, {minutesWords(i.to - i.from)}</span>
                 </div>
+                <span className="sr">{`${i.title}, ${i.time}, busy.`}</span>
               </div>
             );
           }

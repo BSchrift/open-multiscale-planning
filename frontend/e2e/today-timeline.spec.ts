@@ -80,16 +80,16 @@ test('the timeline switches to a list of the day in order, whose practice opens 
     await timeline.getByRole('button', { name: /^Earlier, 7am to 1pm/ }).click();
     await expect(rows).toHaveText([
       /^9am\s*Write the report\s*1h$/,
-      /^Now\s*2pm, free until 4pm$/,
+      /^Now\s*Free until 4pm, 2h$/,
       /^4pm\s*Next\s*Paint the fence\s*1h 30m$/,
       /^5:30pm\s*Free until 6pm, 30 min$/,
       /^6pm\s*Piano practice\s*30 min$/,
       /^6:30pm\s*Free until 7pm, 30 min$/,
-      /^7pm\s*Quiz night\s*Busy, 1h$/,
+      /^7pm\s*Quiz night\s*Busy, 1h\s*Quiz night, 7pm to 8pm, busy\.$/,
       /^8pm\s*Free until 10pm, 2h$/,
     ]);
     await expectTapTarget(timeline.getByRole('button', { name: 'Paint the fence, 4pm to 5:30pm, One off.' }));
-    await expectTapTarget(timeline.getByRole('button', { name: 'Free, 5:30pm to 6pm. Add a task then' }));
+    await expectTapTarget(timeline.getByRole('button', { name: 'Free until 6pm, 30 min, from 5:30pm. Add a task then' }));
   } else {
     await expect(rows).toHaveText([/^9am to 10am\s*Write the report\s*Annual report/, /^4pm to 5:30pm\s*Paint the fence\s*One off/, /^6pm to 6:30pm\s*Piano practice\s*Practice/, /^7pm to 8pm\s*Quiz night$/]);
   }

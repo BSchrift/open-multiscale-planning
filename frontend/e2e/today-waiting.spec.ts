@@ -1,5 +1,5 @@
-// What waits on Today besides the day's blocks: one offs dated today, Needs a new time, and Welcome back after time
-// away.
+// What waits on Today besides the day's blocks: one offs dated today, Needs a new time, the week's count of what's to
+// schedule, and Welcome back after time away.
 
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
@@ -126,6 +126,57 @@ test('Needs a new time places a row at its best time in one tap with Undo, delet
   await expect(page.getByText('Kept Read the notes.')).toBeVisible();
   await expect(queue.getByText('Not done Oct 28')).toBeVisible();
   await expect(queue.getByRole('button', { name: /^Place Read the notes, / })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("on phone, To schedule's count is the week's, on Today's strip footer as on Plan's This week, and its sheet lists the day shown first, then the rest of the week", async ({ page }, info) => {
+  // Desktop's Today keeps the day's To schedule above the day, and its Plan has no This week card.
+  test.skip(info.project.name !== 'phone', "the strip footer and Plan's week cards are the phone's");
+  const shot = (name: string, scheme: string) => info.outputPath(`week-count-${name}-${info.project.name}-${scheme}.png`);
+  const bill: Seed = { type: 'task', id: 'o1', fields: { kind: 'one_off', title: 'Pay the bill', estimate_min: 15, schedule: { type: 'once', from: '2026-11-03' } } };
+  const bank: Seed = { type: 'task', id: 'o2', fields: { kind: 'one_off', title: 'Call the bank', estimate_min: 30, schedule: { type: 'once', from: '2026-11-05' } } };
+  const errors = await open(page, [
+    planned,
+    project,
+    report,
+    notes,
+    bill,
+    bank,
+    // Picked for the week, with no day of its own.
+    { type: 'week_pick', id: 'pick:2026-11-02:t3', fields: { week_start: '2026-11-02', task_id: 't3', minutes: 60 } },
+    // Not done this morning, so it needs a new time.
+    block('b1', 't1', at(2, '09:00'), at(2, '10:00')),
+    notDone('b1', at(2, '10:00')),
+  ]);
+  // The strip footer counts the week's, whichever day is shown: three cards and the work needing a new time.
+  const count = page.getByRole('button', { name: '4 to schedule' });
+  await expect(count).toBeVisible();
+  await page.getByRole('group', { name: 'Choose a day' }).getByRole('button', { name: /^Wed Nov 4/ }).tap();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wednesday');
+  await expect(count).toBeVisible();
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.screenshot({ path: shot('footer', scheme) });
+  }
+  await count.click();
+  const sheet = page.getByRole('dialog', { name: 'To schedule' });
+  // Wednesday's cards first, then the other days' in order: tomorrow's one off, then Thursday's.
+  await expect
+    .poll(() => sheet.getByRole('region').evaluateAll((all) => all.map((x) => x.getAttribute('aria-label'))))
+    .toEqual(['Needs a new time', 'Waiting for Wednesday', 'Waiting for tomorrow', 'Waiting for Thursday']);
+  await expect(sheet.getByRole('region', { name: 'Needs a new time' }).getByText('Write the report')).toBeVisible();
+  await expect(sheet.getByRole('region', { name: 'Waiting for Wednesday' }).getByRole('button', { name: /^Read the notes, Project/ })).toBeVisible();
+  await expect(sheet.getByRole('region', { name: 'Waiting for tomorrow' }).getByRole('button', { name: /^Pay the bill, / })).toBeVisible();
+  await expect(sheet.getByRole('region', { name: 'Waiting for Thursday' }).getByRole('button', { name: /^Call the bank, / })).toBeVisible();
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.screenshot({ path: shot('sheet', scheme) });
+  }
+  await page.emulateMedia({ colorScheme: 'light' });
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  // Plan's This week says the same number.
+  await tab(page, 'Plan');
+  await expect(page.getByRole('region', { name: 'This week' }).getByText(/, 4 to schedule\.$/)).toBeVisible();
   expect(errors).toEqual([]);
 });
 

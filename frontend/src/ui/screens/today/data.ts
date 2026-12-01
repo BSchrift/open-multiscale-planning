@@ -5,7 +5,7 @@ import { addWeeks, dayRange, instantMs, thisWeek, toInstant, today } from '../..
 import { loadTaskPlanning, loadWeekPlanning, planningId, stretchPlanningDue } from '../../../core/planning';
 import type { Sql } from '../../../core/db';
 import { activeMilestones, blocksInRange, completionsSince, inboxCount, needsNewTime, shownTasks, todayPlans, weekPicks } from '../../../core/queries';
-import { busyEvents, lastPlan, queueItems } from '../../../core/queue';
+import { busyEvents, queueItems } from '../../../core/queue';
 import { CALENDAR_ID, getRecord, getSettings, listRecords } from '../../../core/records';
 import { isSignedIn, syncStatus } from '../../../core/sync';
 import type { LocalDate } from '../../../core/types';
@@ -23,7 +23,7 @@ export async function loadToday(sql: Sql, clock: Clock) {
   const sources = await listRecords(sql, 'calendar_source');
   // The weeks of plans and picks the queue and the prompt to plan look at, not every week's.
   const plans = await todayPlans(sql, thisWeek(clock));
-  const picks = await weekPicks(sql, lastPlan(plans)?.week_start ?? null);
+  const picks = await weekPicks(sql, null);
   const [from, to] = [instantMs(day.from_utc), instantMs(day.to_utc)];
   return {
     date,

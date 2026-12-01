@@ -61,7 +61,10 @@ What the runs showed beside the numbers:
   week plan, and for Week the analytics data too. Since 24 November 2026 they read what they show instead: open tasks,
   every task and milestone of an active project, the tasks their blocks and picks name, the weeks of picks and plans
   they look at, and for Week the blocks of the four weeks it counts as pushed back lately
-  (`src/platform/history-checks.test.ts` checks they work out the same as from every record). Every query on a screen still mounted reads again on every change;
+  (`src/platform/history-checks.test.ts` checks they work out the same as from every record). Week sends all of its
+  statements at once: every open screen's reads share one queue to the database, and read in rounds, as it first was,
+  Week waited behind the others once for each round, which on prod's shared test user outlasted the deployed journey's
+  15 seconds, so it was reverted on 26 November and came back in one round. Every query on a screen still mounted reads again on every change;
   since 19 November 2026 a read that finds what the last one did draws nothing (`useQuery` in
   `frontend/src/ui/app/store.tsx`), where before each one drew its screen again, which on a long history took a
   slowed-down browser seconds for one change.

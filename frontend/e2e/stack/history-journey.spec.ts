@@ -96,6 +96,8 @@ test("the deployed suite's journey, from Capture to the calendar and back, works
   const title = `Deployed check ${new Date().toISOString().slice(11, 19)}`;
   const toSchedule = d.page.getByRole('region', { name: 'To schedule' }).getByRole('button', { name: `${title}, One off, 30m, to schedule` });
   const slowed = toSchedule.waitFor({ timeout: 5 * 60_000 }).then(() => d.page.evaluate(() => (window as unknown as { slowDatabase(ms: number): void }).slowDatabase(80)));
+  // Awaited after the journey; handled here too, so a journey that fails first leaves no rejection unhandled.
+  slowed.catch(() => undefined);
   await workJourney(d.page, title);
   await slowed;
 

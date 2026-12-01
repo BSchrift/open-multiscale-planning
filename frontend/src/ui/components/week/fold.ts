@@ -5,9 +5,9 @@
 
 /** The scroll over which the docked day row folds. */
 export const FOLD = 72;
-/** The day row's height, and the slim bar's band it folds to. */
+/** The day row's height, and the slim bar's band it folds to: the slim bar and its margin. */
 const ROW = 100;
-const BAR = 56;
+export const BAR = 56;
 /** With reduced motion, how far past docking the bar takes the day row's place, at once. */
 const REDUCED_AT = 45;
 /** The spring's stiffness, per second: critically damped, about 1% short at 0.3s. */

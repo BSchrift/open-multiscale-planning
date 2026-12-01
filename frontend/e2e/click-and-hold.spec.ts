@@ -74,8 +74,6 @@ test('Today: a click that wobbles opens any block, one that moves included, and 
   const errors = await open(page);
   await todayRead(page, phone);
   const day = page.getByRole('region', { name: "Today's timeline" });
-  // On phone the morning is folded into the Earlier row until it's opened.
-  if (phone) await day.getByRole('button', { name: /^Earlier, / }).click();
   // On phone a block that moves is a slider, as on Week.
   const report = day.getByRole(phone ? 'slider' : 'button', { name: /^Write the report, 4pm to 5pm/ });
   const blocks: [string, Locator][] = [

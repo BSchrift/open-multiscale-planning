@@ -7,7 +7,7 @@
 // week arrows to another week. To schedule sits above the
 // day: a card opens its suggested times, and while editing, cards drag onto the day and blocks drag back up to it.
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { addDays, diffDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, localMinutes, today, weekday, weekStart } from '../../../core/dates';
 import { FIRST_BLOCK_MIN } from '../../../core/plan';
@@ -154,9 +154,10 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
     setSeenDay(day0);
     if (selDay === seenDay) setSelDay(day0);
   }
-  // On the phone's Today, tapping Today again comes back to today, as it does to this week.
+  // On the phone's Today, tapping Today again comes back to today, as it does to this week: before the frame is painted,
+  // with Today's own landing there (today/Phone.tsx).
   const signal = useRef(nav.topSignal);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (props.host && signal.current !== nav.topSignal && nav.tab === 'today' && !placing) {
       setSelDay(day0);
       setNear(null);

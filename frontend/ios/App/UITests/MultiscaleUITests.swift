@@ -130,15 +130,15 @@ func exists(_ element: XCUIElement, timeout: TimeInterval = patience, in owner: 
  * The app with its data as a new install has it, then seeded from the test page when a seed is given. The Simulator's
  * clock can't be set, and Today shows and says "today" only for blocks that start today, so a seeded app's web view
  * runs its clock from the next 10am (BridgeViewController.swift), where the seed's blocks and the test fit in the day
- * at any hour. A test that needs the `realClock` has it, and waits out the last minutes of a day instead. An `offline`
- * app starts with no network (`offlineFlag`).
+ * at any hour, or from the next `clockAt`, for a test of another time of day. A test that needs the `realClock` has it,
+ * and waits out the last minutes of a day instead. An `offline` app starts with no network (`offlineFlag`).
  */
-func launchApp(seed: String? = nil, realClock: Bool = false, remindingOnLeave: Bool = false, offline: Bool = false, arguments: [String] = []) -> XCUIApplication {
+func launchApp(seed: String? = nil, realClock: Bool = false, clockAt: (hour: Int, minute: Int) = (10, 0), remindingOnLeave: Bool = false, offline: Bool = false, arguments: [String] = []) -> XCUIApplication {
     let checks = XCUIApplication()
     let app = XCUIApplication()
     app.launchArguments = arguments
     if seed != nil, !realClock {
-        let shift = String(Int(morningShift(now: Date()) * 1000))
+        let shift = String(Int(clockShift(now: Date(), to: clockAt.hour, clockAt.minute) * 1000))
         for launched in [checks, app] { launched.launchEnvironment["MULTISCALE_CLOCK_SHIFT_MS"] = shift }
     }
     if remindingOnLeave { app.launchEnvironment[remindersOnLeave] = "YES" }
@@ -161,11 +161,11 @@ func launchApp(seed: String? = nil, realClock: Bool = false, remindingOnLeave: B
     return app
 }
 
-/// How far ahead of the real clock a seeded app's runs: to the next 10am, never back, since a reminder the app sets for
-/// a time already past on the real clock makes iOS refuse the whole batch.
-func morningShift(now: Date, calendar: Calendar = .current) -> TimeInterval {
-    let ten = calendar.date(bySettingHour: 10, minute: 0, second: 0, of: now)!
-    return (ten >= now ? ten : calendar.date(byAdding: .day, value: 1, to: ten)!).timeIntervalSince(now)
+/// How far ahead of the real clock a seeded app's runs: to the next 10am, or the time of day a test asks for, never
+/// back, since a reminder the app sets for a time already past on the real clock makes iOS refuse the whole batch.
+func clockShift(now: Date, to hour: Int = 10, _ minute: Int = 0, calendar: Calendar = .current) -> TimeInterval {
+    let then = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: now)!
+    return (then >= now ? then : calendar.date(byAdding: .day, value: 1, to: then)!).timeIntervalSince(now)
 }
 
 /// When a seed on the real clock can run: at once, except in the last ten minutes of a day, which it waits out so the
@@ -184,10 +184,15 @@ final class SeedTimeTests: XCTestCase {
     private func at(_ time: String) -> Date { ISO8601DateFormatter().date(from: time + ":00Z")! }
 
     func testASeededAppsClockRunsFromTheNextTenAM() {
-        XCTAssertEqual(morningShift(now: at("2026-11-02T09:00"), calendar: calendar), 60 * 60)
-        XCTAssertEqual(morningShift(now: at("2026-11-02T10:00"), calendar: calendar), 0)
-        XCTAssertEqual(morningShift(now: at("2026-11-02T00:10"), calendar: calendar), (9 * 60 + 50) * 60)
-        XCTAssertEqual(morningShift(now: at("2026-11-02T23:30"), calendar: calendar), 10.5 * 60 * 60)
+        XCTAssertEqual(clockShift(now: at("2026-11-02T09:00"), calendar: calendar), 60 * 60)
+        XCTAssertEqual(clockShift(now: at("2026-11-02T10:00"), calendar: calendar), 0)
+        XCTAssertEqual(clockShift(now: at("2026-11-02T00:10"), calendar: calendar), (9 * 60 + 50) * 60)
+        XCTAssertEqual(clockShift(now: at("2026-11-02T23:30"), calendar: calendar), 10.5 * 60 * 60)
+    }
+
+    func testASeededAppsClockCanRunFromTheNextOfAnotherTimeOfDay() {
+        XCTAssertEqual(clockShift(now: at("2026-11-02T20:00"), to: 20, 50, calendar: calendar), 50 * 60)
+        XCTAssertEqual(clockShift(now: at("2026-11-02T21:00"), to: 20, 50, calendar: calendar), (23 * 60 + 50) * 60)
     }
 
     func testASeedOnTheRealClockWaitsOutTheLastTenMinutesOfTheDay() {
@@ -586,6 +591,8 @@ final class ShellUITests: XCTestCase {
         // A button that opens a sheet, which iOS types as a pop-up button: matched by its label alone.
         let waiting = app.webElement(startingWith: "1 to schedule")
         onToday(waiting, in: app)
+        // Today opens scrolled down its day, the footer gone up under the folded strip: back at the top, it's in reach.
+        scrollTodayToTop(app)
         let day = app.page.otherElements.matching(NSPredicate(format: "label BEGINSWITH %@", "Today's timeline")).firstMatch
         exists(day)
         // Where the drop goes, read while the day can still be found: under the sheet's scrim, iOS leaves the day out of
@@ -642,6 +649,19 @@ final class ShellUITests: XCTestCase {
     }
 
     /**
+     * Today opens scrolled down its day to the time under way, its strip folded into the slim bar over it. Scrolled back
+     * to the top, by the margin left of the day where nothing is held, the whole week shows again, with its footer.
+     */
+    private func scrollTodayToTop(_ app: XCUIApplication) {
+        let strip = app.webElement("Choose a day")
+        let margin = app.page.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.3))
+        for _ in 0..<5 where !strip.exists {
+            margin.press(forDuration: 0.05, thenDragTo: margin.withOffset(CGVector(dx: 0, dy: 420)), withVelocity: .fast, thenHoldForDuration: 0)
+        }
+        exists(strip)
+    }
+
+    /**
      * Where Today's day is clear to press: below the week's strip, which stays over the day as it scrolls, folded into
      * its slim bar, and above the Capture button. The tree still places a block that's gone under either, so a press
      * there lands on them instead.
@@ -650,7 +670,9 @@ final class ShellUITests: XCTestCase {
         let strip = app.webElement("Choose a day")
         let slim = app.page.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH '. Show the week'")).firstMatch
         let capture = app.webButton("Capture a task")
-        exists(strip)
+        // Folded, as Today opens, or open, scrolled to the top.
+        let either = NSPredicate { _, _ in slim.exists || strip.exists }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: either, object: nil)], timeout: patience), .completed, "Today's week strip isn't drawn")
         exists(capture)
         return ({ (slim.exists ? slim.frame.maxY : strip.frame.maxY) + 44 }, capture.frame.minY - 22)
     }
@@ -785,7 +807,8 @@ final class ShellUITests: XCTestCase {
         XCTAssertTrue(["30m", "35m", "40m", "45m", "50m", "55m"].contains(set), "the slider reads \(set)")
         app.tapWeb("Save")
 
-        // The rest of it waits for a new time, in the sheet behind the strip footer's count.
+        // The rest of it waits for a new time, in the sheet behind the strip footer's count, at the top of the page.
+        scrollTodayToTop(app)
         app.tapWeb(anyStartingWith: "1 to schedule")
         exists(app.webText("Partly done today, \(set) left"))
     }
@@ -806,24 +829,79 @@ final class ShellUITests: XCTestCase {
         exists(app.webButton("Delete task"))
     }
 
-    func testTodaysWeekStripFoldsIntoASlimBarAsTheDayScrollsAndTheBarOpensItAgain() throws {
+    func testTodayOpensFoldedAtTheTimeUnderWayAndAScrollUpGoesBackThroughTheMorningToTheWeek() throws {
         let app = launchApp(seed: "Seed today")
         allowNotificationsIfAsked()
         // Started, the block in progress keeps to its own times, its buttons waiting for a tap, so it's known by what
         // Today says is under way.
         app.tapWeb("Yes, started", until: app.startedNow("Shape the dough"))
         let strip = app.webElement("Choose a day")
-        exists(strip)
-        // A scroll up the day, by the margin left of it where nothing is held: the strip folds into the slim bar, which
-        // is then the one control left of it, and the scroll settles with it folded.
         let slim = app.page.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH '. Show the week'")).firstMatch
+        // Today opens scrolled to an hour before the block under way, the strip folded into its slim bar over the day,
+        // which is then the one control of it, with the block that ended before it in view under the bar.
+        exists(slim)
+        XCTAssertFalse(strip.exists, "the seven days are reachable with the strip folded")
+        XCTAssertFalse(app.webElement(startingWith: "Earlier, ").exists, "the morning is folded into a row rather than drawn above")
+        let ended = app.webElement(startingWith: "Feed the starter, ")
+        exists(ended)
+        XCTAssertGreaterThanOrEqual(ended.frame.maxY, slim.frame.maxY, "the block before the one under way is up under the slim bar")
+        // A scroll down the page goes up the day, through the morning, to the whole week at the top.
+        scrollTodayToTop(app)
+        XCTAssertTrue(slim.waitForNonExistence(timeout: patience), "the slim bar is still there with the week open at the top")
+        // A scroll back up the day folds it into the slim bar again, and a tap on the bar opens the days over the day.
         let margin = app.page.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.75))
         margin.press(forDuration: 0.05, thenDragTo: margin.withOffset(CGVector(dx: 0, dy: -320)), withVelocity: .slow, thenHoldForDuration: 0.3)
         exists(slim)
         XCTAssertTrue(strip.waitForNonExistence(timeout: patience), "the seven days are still reachable with the strip folded")
-        // A tap on the bar opens the days again over the day.
         slim.tap()
         exists(strip)
+    }
+
+    func testLateInTheDayTodayOpensFoldedWithTheBlockUnderWayInViewAndTheMorningAScrollUp() throws {
+        // 8:50pm, with a block under way since 8:30: 7pm, an hour before it, can't come up to the slim bar with only the
+        // evening under it, so Today opens at the end of its page, reckoned from the iPhone's own safe area and screen
+        // height: the strip folded, and the block under way in view under the bar.
+        let app = launchApp(seed: "Seed soon", clockAt: (20, 50))
+        allowNotificationsIfAsked()
+        let strip = app.webElement("Choose a day")
+        let slim = app.page.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH '. Show the week'")).firstMatch
+        let block = app.webElement(startingWith: "Proof the loaf, ")
+        exists(slim)
+        exists(block)
+        XCTAssertFalse(strip.exists, "the strip is open over a day that opened late")
+        XCTAssertTrue(block.isHittable, "the block under way is out of reach")
+        XCTAssertGreaterThanOrEqual(block.frame.minY, slim.frame.maxY - 1, "the block under way is up under the slim bar")
+        // The morning, and the week, are a scroll up.
+        scrollTodayToTop(app)
+    }
+
+    func testABlockThisMorningStillToAnswerHasACueThatSelectsItAndTodayTappedAgainGoesToTheTopAndBack() throws {
+        // 4pm, a block under way since 3:40, and one from 9 to 10 this morning still to answer, out of sight above where
+        // Today opens. The cue says so in the words it shows, and a tap selects that block, in reach, asking how it went.
+        let app = launchApp(seed: "Seed morning", clockAt: (16, 0))
+        allowNotificationsIfAsked()
+        let slim = app.page.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH '. Show the week'")).firstMatch
+        let cue = app.webButton("Earlier: 1 to answer. Show it")
+        exists(slim)
+        exists(cue)
+        XCTAssertTrue(cue.isHittable, "the cue is out of reach")
+        let morning = app.webElement(startingWith: "Water the plants, ")
+        XCTAssertTrue(morning.label.contains("Ended, to answer"), "the block doesn't say it's to answer: \(morning.label)")
+        cue.tap()
+        // The card's own "How did it go?" is hidden from VoiceOver, which hears it from the block's name and the answers'
+        // names, so its answers are what show it asks.
+        exists(app.webButton("Partly"))
+        XCTAssertTrue(morning.isHittable, "the block the cue showed is out of reach")
+        XCTAssertTrue(cue.waitForNonExistence(timeout: patience), "the cue is still there with its block in view")
+
+        // Today tapped again goes back to where it opens, folded; tapped there, to the top, the whole week in view.
+        let tab = app.page.otherElements["Main, navigation"].buttons["Today"]
+        tab.tap()
+        XCTAssertTrue(cue.waitForExistence(timeout: patience), "Today tapped again didn't go back to where it opens")
+        tab.tap()
+        exists(app.webElement("Choose a day"))
+        tab.tap()
+        exists(cue)
     }
 
     /// At the accessibility text sizes Today's day is a list by itself, where a row grows with its words and a calendar's

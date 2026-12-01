@@ -56,7 +56,8 @@ import { hourHeight, hourLabelStep, ZOOM as LEVELS } from '../../components/zoom
 import { Segmented } from '../../components/ds/Controls';
 import { CardBody, InLane, minutesWords, Raised, Settling } from './Raised';
 import { listRows } from './list';
-import { earlierRow, raiseOf, toAnswer } from './selection';
+import { raiseOf, toAnswer } from './selection';
+import { EarlierToAnswer } from './EarlierToAnswer';
 
 /** Phone's zoom: big enough for a block's name and time on two lines, as the day opens at the right hour. */
 export const PHONE_ZOOM = 72;
@@ -66,7 +67,7 @@ const HOUR_PX = 30;
 export const ZOOM = LEVELS.map((z) => hourHeight(HOUR_PX, z));
 /**
  * What the phone's Today hands its day: the header's view and zoom, the block raised out of its lane and how a tap
- * changes it, where today opens with the hours before it folded into the Earlier row, and Start something.
+ * changes it, where today opens, and Start something.
  */
 export interface PhoneDay {
   view: 'calendar' | 'list';
@@ -83,10 +84,8 @@ export interface PhoneDay {
    */
   tapped: boolean;
   select(id: string | null): void;
-  /** The minute today opens at, or null for the whole day. */
+  /** The minute today opens at, scrolled to the top of the day under the strip, the morning above it; null on another day. */
   open: number | null;
-  earlierOpen: boolean;
-  setEarlierOpen(open: boolean): void;
   /** Start something in the free time you're in, which runs until `until`, or to the end of the day. */
   startSomething(until: string | null): void;
   /** Choose another time for a block: on the phone's Today, it waits on the day, ready to drag or carry to another day. */
@@ -214,6 +213,8 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   const clashOf = (b: BlockRow) =>
     !b.result && instantMs(b.end) > clock.now() ? events.find((e) => instantMs(e.start) < instantMs(b.end) && instantMs(b.start) < instantMs(e.end)) : undefined;
 
+  // On the phone, a block still to answer asks only on itself, so it says so to a screen reader there too.
+  const answering = pd ? toAnswer(data.blocks, data.away, clock).map((b) => b.id) : [];
   const blockItems = data.blocks.map((b): Item => {
     const task = records.tasks.get(b.task_id ?? '');
     const practice = records.practices.get(b.practice_id ?? '');
@@ -236,7 +237,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
       path: info.path,
       clash: !!clash,
       cur: isCur,
-      note: b.result ? OUTCOME_WORD[b.result] : clash ? `Conflicts with ${clash.title}` : isCur ? 'Now' : '',
+      note: b.result ? OUTCOME_WORD[b.result] : clash ? `Conflicts with ${clash.title}` : isCur ? 'Now' : answering.includes(b.id) ? 'Ended, to answer' : '',
     };
   });
   // Blocks at the same time sit side by side, laid out where they're saved, so one being dragged keeps its column.
@@ -249,15 +250,10 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   ].sort((a, b) => a.from - b.from || (a.block ? 1 : 0) - (b.block ? 1 : 0) || (laneOf.get(a.id)?.col ?? 0) - (laneOf.get(b.id)?.col ?? 0));
 
   const drawn = held ? [...items, { from: held.start, to: held.end }] : items;
-  const drawnFrom = Math.min(DAY_FROM, ...drawn.map((i) => Math.floor(i.from / 60) * 60));
-  // On phone, today opens an hour before its selected block, else now, its earlier hours folded into one row that says
-  // what they hold, with how many still ask for an answer, until it's opened.
-  const answering = new Set(pd ? toAnswer(data.blocks, data.away, clock).map((b) => b.id) : []);
-  const earlier =
-    pd && pd.open !== null && data.date === today(clock)
-      ? earlierRow(data.blocks, { from: drawnFrom, open: pd.open, zone, date: data.date, answer: answering })
-      : null;
-  const from = earlier && !pd!.earlierOpen ? earlier.to : drawnFrom;
+  const from = Math.min(DAY_FROM, ...drawn.map((i) => Math.floor(i.from / 60) * 60));
+  // On phone, today opens scrolled to an hour before its selected block, else now (Phone.tsx), the morning above, where a
+  // scroll up reaches. Where it opens is marked on the day, never before its start.
+  const opensAt = pd && pd.open !== null && data.date === today(clock) ? Math.max(pd.open, from) : null;
   const to = Math.max(DAY_TO, ...drawn.map((i) => Math.ceil(i.to / 60) * 60));
   const y = (m: number) => ((m - from) * ph) / 60;
   const nowMin = localMinutes(clock.now(), zone);
@@ -575,6 +571,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         data-drop-date={data.date}
         data-drop-from={from}
         data-drop-to={to}
+        data-open={opensAt ?? undefined}
         onPointerDown={(e) => !(e.target as Element).closest('.cev') && holdNew.press(e)}
         // A tap on empty time hands the selection back to the block Today picks.
         onClick={(e: ReactMouseEvent) => pd && !(e.target as Element).closest('.cev, .tdgap') && pd.select(null)}
@@ -615,9 +612,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           ),
         )}
         {items.map((i) => {
-          // Folded into the Earlier row, or drawn from where the day opens.
-          if (i.to <= from) return null;
-          const top = Math.max(i.from, from);
+          const top = i.from;
           const height = Math.max(13, y(i.to) - y(top) - 1);
           const compact = height < 24 ? ' compact' : '';
           const apart = overlaps(i);
@@ -816,15 +811,24 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
     );
   });
 
-  // The phone's day as a list: the hours folded into the Earlier row stay folded, free time counts from now on today and
-  // from the start of a day to come, and the Now row sits where now falls when nothing's under way.
+  // The phone's day as a list: free time counts from now on today and from the start of a day to come, and the Now row
+  // sits where now falls when nothing's under way. Each row says the minutes it covers, up to the next row's, as the
+  // calendar does, so the time being read stays put as the page changes (place.ts) and from day to day (DayPager). Where
+  // today opens is its first row from then on, else its last.
   const phoneList = (() => {
     if (!pd || view !== 'list') return null;
-    const shown = items.filter((i) => !(earlier && !pd.earlierOpen && i.from < earlier.to));
-    const rows = listRows(shown, {
+    const rows = listRows(items, {
       now: isToday && !cur && nowMin < to ? nowMin : null,
       from: isToday ? nowMin : data.date > today(clock) ? from : null,
       to,
+    });
+    const minuteOf = (r: (typeof rows)[number]) => (r.kind === 'now' ? nowMin : r.kind === 'free' ? r.start : items.find((i) => i.id === r.id)!.from);
+    const first = opensAt === null ? -1 : rows.findIndex((r) => minuteOf(r) >= opensAt);
+    const openRow = opensAt !== null && first < 0 ? rows.length - 1 : first;
+    const mark = (k: number) => ({
+      'data-drop-from': minuteOf(rows[k]!),
+      'data-drop-to': k + 1 < rows.length ? minuteOf(rows[k + 1]!) : to,
+      ...(k === openRow ? { 'data-open': minuteOf(rows[k]!) } : {}),
     });
     const timeCol = (label: string, hidden = false) => (
       <span className="tltime" aria-hidden={hidden || undefined}>
@@ -836,17 +840,17 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         <span id={`${helpId}-list`} hidden>
           {tapWords}
         </span>
-        {rows.map((r) => {
+        {rows.map((r, k) => {
           if (r.kind === 'now') {
             // Drawn as the calendar draws now, an ink line with its dot, over time as the calendar draws it: free time
             // dashed, which adds a task from now as a free row does, or on a day with nothing on it offers Start
             // something, as the calendar's does.
             const end = r.until ?? to;
-            const nextAt = shown.find((i) => i.from === r.until)?.start ?? null;
+            const nextAt = items.find((i) => i.from === r.until)?.start ?? null;
             const words = !r.free ? `Busy until ${formatTimeOfDay(end)}` : r.until === null ? 'Free for the rest of the day' : `Free until ${formatTimeOfDay(end)}, ${minutesWords(end - nowMin)}`;
             const adds = r.free && !emptyToday && freeSlot(data.date, nowMin, end, { date: today(clock), minutes: nowMin }) !== null;
             return (
-              <div key="now" className="tlrow tlnow">
+              <div key="now" className="tlrow tlnow" {...mark(k)}>
                 <span className="nowline" aria-hidden="true">
                   <i />
                 </span>
@@ -873,7 +877,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
             const words = `Free until ${formatTimeOfDay(r.end)}, ${minutesWords(r.end - r.start)}`;
             // Named from the words it shows, so a voice command that says them finds it.
             return (
-              <div key={`free${r.start}`} className="tlrow">
+              <div key={`free${r.start}`} className="tlrow" {...mark(k)}>
                 {timeCol(formatTimeOfDay(r.start), true)}
                 <button className="tlcard tlfree blk k-info" type="button" aria-label={`${words}, from ${formatTimeOfDay(r.start)}. Add a task then`} onClick={() => holdNew.create(data.date, r.start, r.end)}>
                   <span>{words}</span>
@@ -882,13 +886,13 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
               </div>
             );
           }
-          const i = shown.find((x) => x.id === r.id)!;
+          const i = items.find((x) => x.id === r.id)!;
           if (!i.block) {
             // Said in one go, with its times, as a block or free time is; one that has ended recedes, as a block gone by
             // does, since no now line passes it here.
             const past = isToday && i.to <= nowMin;
             return (
-              <div key={i.id} className="tlrow">
+              <div key={i.id} className="tlrow" {...mark(k)}>
                 {timeCol(formatTime(i.start, zone), true)}
                 <div className={`tlcard ${blockClass('event', 'planned')}${past ? ' past' : ''}`} title={i.time} aria-hidden="true">
                   <span className="blktitle">{i.title}</span>
@@ -920,7 +924,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           // The block's own button stays the same element as it's selected, so focus stays on it: a row's face, or over
           // its card, under the card's buttons.
           return (
-            <div key={i.id} className={`tlrow${sel ? (lane ? ' tlsel tlin' : ' tlsel') : ''}`}>
+            <div key={i.id} className={`tlrow${sel ? (lane ? ' tlsel tlin' : ' tlsel') : ''}`} {...mark(k)}>
               {timeCol(formatTime(i.start, zone), true)}
               <div className={`tlcard ${blockClass(look, state)}${sel ? ` cev raised r-${raise}${lane ? ' inlane' : ''}` : ''}`} data-raised={sel ? b.id : undefined}>
                 <button
@@ -966,18 +970,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           </div>
         </div>
       )}
-      {earlier && (
-        <button
-          className={`earlier${pd!.earlierOpen ? ' open' : ''}`}
-          type="button"
-          aria-expanded={pd!.earlierOpen}
-          aria-label={earlier.label.replaceAll(' · ', ', ')}
-          onClick={() => pd!.setEarlierOpen(!pd!.earlierOpen)}
-        >
-          <span>{earlier.label}</span>
-          <Icon name="chevron-down" size={16} />
-        </button>
-      )}
+      {opensAt !== null && <EarlierToAnswer ids={answering} select={pd!.select} />}
       {view === 'calendar' ? calendar : (phoneList ?? <div className="tllist">{list}</div>)}
       {actions.asking}
       {split && <SplitAsk ask={split} onDone={() => setSplit(null)} />}

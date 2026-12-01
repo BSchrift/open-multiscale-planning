@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { fixedClock } from '../../../core/clock';
 import { localToInstant } from '../../../core/dates';
 import type { BlockRow } from '../../../core/queries';
-import { defaultSelection, earlierRow, openMinute, raiseOf, toAnswer } from './selection';
+import { defaultSelection, openMinute, raiseOf, toAnswer } from './selection';
 
 const ZONE = 'America/Chicago';
 const DAY = '2026-11-24';
@@ -74,25 +74,11 @@ describe('what a selected block offers', () => {
   });
 });
 
-describe('where the day opens, and the row its earlier hours fold into', () => {
+describe('where the day opens', () => {
   it('opens an hour before the selected block, else now, on the hour', () => {
     expect(openMinute(13 * 60 + 30, 7 * 60)).toBe(12 * 60);
     expect(openMinute(14 * 60 + 10, 7 * 60)).toBe(13 * 60);
     expect(openMinute(7 * 60 + 40, 7 * 60)).toBe(7 * 60);
     expect(openMinute(8 * 60, 7 * 60)).toBe(7 * 60);
-  });
-
-  it('folds the hours before it into one row that says what it holds', () => {
-    const blocks = [block('run', '08:00', '08:30', { result: 'done' }), block('chapter', '09:00', '10:30'), block('draft', '11:00', '12:00', { result: 'done' }), block('write', '13:30', '15:00')];
-    const row = earlierRow(blocks, { from: 7 * 60, open: 12 * 60, zone: ZONE, date: DAY, answer: new Set(['chapter']) });
-    expect(row).toEqual({ from: 7 * 60, to: 12 * 60, blocks: 3, toAnswer: 1, label: 'Earlier, 7am to 12pm · 3 blocks · 1 to answer' });
-  });
-
-  it('has no row when there is nothing before the opening hour', () => {
-    expect(earlierRow([], { from: 7 * 60, open: 7 * 60, zone: ZONE, date: DAY, answer: new Set() })).toBeNull();
-    // An hour folded saves less than the row takes.
-    expect(earlierRow([], { from: 7 * 60, open: 8 * 60, zone: ZONE, date: DAY, answer: new Set() })).toBeNull();
-    const one = earlierRow([block('run', '08:00', '08:30')], { from: 7 * 60, open: 9 * 60, zone: ZONE, date: DAY, answer: new Set() });
-    expect(one?.label).toBe('Earlier, 7am to 9am · 1 block');
   });
 });

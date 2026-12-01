@@ -46,7 +46,6 @@ async function openWeek(page: Page, list = records, now = NOW) {
 const weekTitled = (page: Page, phone: boolean, title: string) =>
   phone ? page.getByRole('region', { name: new RegExp(`^${title}, `) }) : page.getByRole('heading', { name: title });
 /** The phone's strip of days, and the title over the day, which names the day shown: Today, Tomorrow or its weekday. */
-const strip = (page: Page) => page.getByRole('group', { name: 'Choose a day' });
 const dayShown = (page: Page) => page.getByRole('heading', { level: 1 });
 
 test('week arrows reach any week and This week comes back', async ({ page }, info) => {
@@ -200,7 +199,7 @@ test("desktop: zoom draws the week's hours taller and back, as Today's does, blo
 test("a task's block opens the task's popup, with the block's own section at its top, and Remove from calendar offers Undo", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await openWeek(page);
-  if (phone) await strip(page).getByRole('button', { name: /^Tue Nov 3/ }).tap();
+  if (phone) await (await openStrip(page)).getByRole('button', { name: /^Tue Nov 3/ }).tap();
   // On phone a block still to come is a slider. A tap selects it, raised as a card whose Details opens it, and which
   // focus goes back to.
   const block = page.getByRole(phone ? 'slider' : 'button', { name: /^Draft the summary, (Tue Nov 3, )?6pm to 7pm/ });
@@ -290,7 +289,7 @@ test('desktop: add a task at its suggested time', async ({ page }, info) => {
 test("phone: Today's strip of days, a block's sheet, and Move to another day", async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'The strip is the phone layout');
   const errors = await openWeek(page);
-  const days = strip(page);
+  const days = await openStrip(page);
   await expect(days.getByRole('button')).toHaveCount(7);
   await expectTapTarget(days.getByRole('button').first());
   // The narrowest iPhones in use are 375pt wide.
@@ -358,7 +357,7 @@ test("phone: each day in Today's strip draws its free, planned and busy time, ea
     },
   ];
   const errors = await openWeek(page, week, new Date('2026-11-24T19:00:00Z'));
-  const days = strip(page);
+  const days = await openStrip(page);
   const wed = days.getByRole('button', { name: 'Wed Nov 25, 13h free' });
   await expect(wed).toBeVisible();
   for (const scheme of ['light', 'dark'] as const) {
@@ -417,7 +416,7 @@ test('phone: a day with no slot stays readable', async ({ page }, info) => {
     fields: { connected: true, events: [{ id: 'e2', calendar: 'work', title: 'Away day', start: at(5, '07:00'), end: at(5, '22:00') }] },
   };
   const errors = await openWeek(page, records.map((r) => (r.type === 'calendar' ? awayDay : r)));
-  await strip(page).getByRole('button').nth(1).tap();
+  await (await openStrip(page)).getByRole('button').nth(1).tap();
   // The block's card, raised on the day by a tap, has Move, whose Choose a time… starts placing it.
   const block = page.getByRole('slider', { name: /^Draft the summary, 6pm to 7pm/ });
   await block.tap();
@@ -460,7 +459,7 @@ const together: Seed[] = [
 test("phone: blocks at the same time sit side by side on Today's day, and each opens its popup", async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', "Today's day is the phone layout");
   const errors = await openWeek(page, together);
-  await strip(page).getByRole('button').nth(4).tap();
+  await (await openStrip(page)).getByRole('button').nth(4).tap();
   await expect(dayShown(page)).toHaveText('Friday');
   const plan = page.getByRole('slider', { name: 'Plan the week of Nov 9, 5:30pm to 6:45pm, Planning. Overlaps Plan meals for the week.' });
   const meals = page.getByRole('slider', { name: 'Plan meals for the week, 5:30pm to 6:30pm, Practice. Overlaps Plan the week of Nov 9.' });
@@ -513,7 +512,7 @@ test("phone: blocks at the same time past what Today's day has room for go behin
     { type: 'time_block', id: 'bc', fields: { task_id: 't2', start: at(6, '18:00'), end: at(6, '18:30'), tz: 'America/Chicago' } },
     { type: 'time_block', id: 'bd', fields: { task_id: 't1', start: at(6, '18:00'), end: at(6, '18:30'), tz: 'America/Chicago' } },
   ]);
-  await strip(page).getByRole('button').nth(4).tap();
+  await (await openStrip(page)).getByRole('button').nth(4).tap();
   // A 390pt phone's day has room for three readable columns, so four at once draw two and +2 more.
   await expect(page.getByRole('slider', { name: /^Plan the week of Nov 9, 5:30pm/ })).toBeVisible();
   await expect(page.getByRole('slider', { name: /^Plan meals for the week, 5:30pm/ })).toBeVisible();
@@ -687,7 +686,7 @@ test("a set-day practice taken off its set times waits above its own days: Frida
   const errors = await openWeek(page, [...records.filter((r) => r.id !== 'pr' && r.id !== 'b2'), run, off(3, '07:00', '07:30'), off(6, '09:30', '10:00')]);
   const friday = 'Morning run, Practice, 30 minutes on Friday around 9:30 AM, to schedule';
   // On phone, Friday on the strip, whose sheet of what's waiting holds Friday's session.
-  if (phone) await strip(page).getByRole('button', { name: /^Fri Nov 6/ }).tap();
+  if (phone) await (await openStrip(page)).getByRole('button', { name: /^Fri Nov 6/ }).tap();
   const lane = phone ? await waitingSheet(page) : page;
   await expect(lane.getByRole('button', { name: friday })).toBeVisible();
   await page.screenshot({ path: info.outputPath(`week-practice-${info.project.name}.png`), fullPage: !phone });

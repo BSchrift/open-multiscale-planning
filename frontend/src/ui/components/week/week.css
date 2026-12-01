@@ -72,6 +72,20 @@
   pointer-events: none;
 }
 
+/* Docked, the day row sticks under the page's top padding, and whatever scrolls up past the strip would show in that
+   padding above it. The ground covers it once the week row has scrolled out of it, from 0.4 of the fold. */
+[data-layout='phone'] .sfcap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  display: block;
+  height: var(--pane-start);
+  background: var(--ground);
+  opacity: 0;
+  will-change: opacity;
+}
+
 [data-layout='phone'] .sfbg,
 [data-layout='phone'] .sfcard,
 [data-layout='phone'] .sfslimbg {

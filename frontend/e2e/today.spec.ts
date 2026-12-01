@@ -261,7 +261,7 @@ test('an unplanned week opens on the prompt to plan; skipping leaves a banner an
   expect(errors).toEqual([]);
 });
 
-test('a block gone by is struck through only when done; Not done and Partly carry their answer badge and say so instead', async ({ page }, info) => {
+test('a block gone by is struck through only when done; Not done and Partly carry their answer badge and say so instead', async ({ page }) => {
   const outcome = (id: string, result: string, time: string): Seed => ({ type: 'block_outcome', id: `outcome:${id}`, fields: { result, answered_at: at(time) } });
   const notes: Seed = { type: 'task', id: 't3', fields: { kind: 'project', project_id: 'p', title: 'Read the notes', estimate_min: 60 } };
   const errors = await open(page, [
@@ -277,8 +277,6 @@ test('a block gone by is struck through only when done; Not done and Partly carr
     outcome('b3', 'partly', '12:00'),
   ]);
   const timeline = page.getByRole('region', { name: "Today's timeline" });
-  // On phone the morning is folded into the Earlier row until it's opened.
-  if (info.project.name === 'phone') await timeline.getByRole('button', { name: /^Earlier, / }).click();
   // The title is struck only when done; each answer has its round badge; Partly is half filled with its kind's tint.
   const look = (name: string) =>
     timeline.getByRole('button', { name }).evaluate((e) => ({
@@ -578,7 +576,7 @@ test("to schedule sits just above the day, or on phone in the waiting row's shee
     await page.screenshot({ path: info.outputPath(`today-to-schedule-${info.project.name}.png`) });
     // 3pm brought up to the middle of the screen, above the sheet and away from the bottom edge, where a held card
     // scrolls the day on. The day is measured once the page, and the strip folding as it scrolls, have come to rest.
-    await day.evaluate((el) => document.querySelector('.pane')!.scrollBy(0, Math.max(0, el.getBoundingClientRect().y + 144 - innerHeight / 2)));
+    await day.evaluate((el) => document.querySelector('.pane')!.scrollBy(0, Math.max(0, el.getBoundingClientRect().y + 576 - innerHeight / 2)));
     let rest = -1;
     const still = async () => {
       const top = await page.evaluate(() => document.querySelector('.pane')!.scrollTop);
@@ -588,9 +586,9 @@ test("to schedule sits just above the day, or on phone in the waiting row's shee
     };
     await expect.poll(still).toBe(true);
     const d = (await day.boundingBox())!;
-    // The phone's day opens at 1pm, an hour before now, at 72pt an hour, so 3pm is 144pt down. Held, the card lifts
-    // and the sheet steps aside.
-    await touchDrag(page, card, { x: d.x + d.width / 2, y: d.y + 144 + 2 });
+    // The phone's day is drawn from 7am at 72pt an hour, so 3pm is 576pt down. Held, the card lifts and the sheet steps
+    // aside.
+    await touchDrag(page, card, { x: d.x + d.width / 2, y: d.y + 576 + 2 });
     await expect(page.getByRole('slider', { name: /^Paint the fence, 3pm to 3:30pm/ })).toBeVisible();
     await expect(page.getByRole('dialog', { name: 'To schedule' })).toHaveCount(0);
     expect(errors).toEqual([]);

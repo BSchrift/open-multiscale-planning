@@ -7,7 +7,7 @@ import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { openSeeded, settled } from './seed';
 import type { Seed } from './seed';
-import { phoneView, todayRead } from './today';
+import { openStrip, phoneView, todayRead } from './today';
 
 test.use({ timezoneId: 'America/Chicago', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -100,7 +100,7 @@ test('pinching out draws the day taller around the time under the fingers, up to
 test('pinching in stops where the whole day fits on screen, with every block still a full tap target', async ({ page }, info) => {
   await openToday(page);
   // Tuesday, drawn whole.
-  await page.getByRole('group', { name: 'Choose a day' }).getByRole('button', { name: /^Tue Nov 3/ }).tap();
+  await (await openStrip(page)).getByRole('button', { name: /^Tue Nov 3/ }).tap();
   const block = page.getByRole('slider', { name: /^Draft the summary, 10am to 11am/ });
   const day = page.locator('.tdpager .day');
   await day.evaluate((el) => el.scrollIntoView({ block: 'center' }));

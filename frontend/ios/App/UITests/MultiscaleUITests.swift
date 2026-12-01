@@ -616,14 +616,18 @@ final class ShellUITests: XCTestCase {
         let app = launchApp(seed: "Seed plan")
         let day = app.page.otherElements.matching(NSPredicate(format: "label BEGINSWITH %@", "Today's timeline")).firstMatch
         onToday(day, in: app)
-        // The day runs from 7am to 10pm down the card. Brought up the screen, then held low on it, in the afternoon or
-        // evening, above the tab bar, and let go after the hold.
-        app.swipeUp()
-        let screen = app.windows.firstMatch.frame
-        let y = min(day.frame.maxY - 40, screen.maxY - 160)
-        XCTAssertGreaterThan(y, day.frame.midY, "the lower half of the day isn't on screen. On screen:\n\(app.debugDescription)")
-        let at = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: day.frame.midX, dy: y))
-        at.press(forDuration: 0.8)
+        // Today opens with the hour before now at the top of its day, under the week's strip folded into its slim bar, so
+        // the time after now is already on screen below the current time's line. Held there, an hour and a half on at the
+        // usual zoom, where the day is clear of the strip and the Capture button, and let go after the hold. No swipe up
+        // first: that swipe, the first gesture after the launch, once moved nothing on CI's Simulator, as the first tap
+        // after a launch now and then doesn't land, and the test read the day as if it had moved.
+        let now = day.images["Current time"]
+        let (top, bottom) = todaysClearBand(app)
+        let holdY = { now.frame.maxY + 108 }
+        let clear = NSPredicate { _, _ in now.exists && holdY() >= top() && holdY() <= bottom }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: clear, object: nil)], timeout: patience), .completed,
+                       "Today didn't open with the time after now clear of the week's strip and the Capture button. On screen:\n\(app.debugDescription)")
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: day.frame.midX, dy: holdY())).press(forDuration: 0.8)
 
         // Capture opens on the draft, saying its day and time.
         let when = app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Today, '")).firstMatch

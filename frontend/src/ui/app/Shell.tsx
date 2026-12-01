@@ -1,6 +1,6 @@
 // The frame around every screen: navigation for each layout, panes that keep their state, flows and overlays.
 
-import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { inputTime, perf } from '../../core/perf';
 import type { Updater } from '../../core/updates';
 import { inboxCount } from '../../core/queries';
@@ -77,6 +77,24 @@ function Pane(props: { route: Route; visible: boolean; isTop: boolean }) {
     signal.current = nav.topSignal;
   }, [nav.topSignal, isTop, visible]);
 
+  // A hidden pane is taken out of the layout, not just out of sight. The iPhone's web view gives each pane's scrolling
+  // its own layer, and one hidden by visibility, its page drawn or changed meanwhile, now and then showed blank until a
+  // second tap on its tab scrolled it. Out of the layout, a pane is drawn afresh each time it shows. Its scroll position
+  // goes with it, so it's read as the pane hides and put back as it shows, both before the frame is painted. That's why
+  // display is set here rather than in style: by the time an effect runs, a style would already have lost the position.
+  const scrolled = useRef(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const hidden = el?.style.display === 'none';
+    if (el && visible && hidden) {
+      el.style.display = '';
+      el.scrollTop = scrolled.current;
+    } else if (el && !visible && !hidden) {
+      scrolled.current = el.scrollTop;
+      el.style.display = 'none';
+    }
+  }, [visible]);
+
   return (
     <div
       ref={ref}
@@ -85,8 +103,6 @@ function Pane(props: { route: Route; visible: boolean; isTop: boolean }) {
       tabIndex={-1}
       aria-label={label}
       aria-hidden={!visible}
-      // Hidden by visibility rather than display, so a pane's scroll position survives.
-      style={visible ? undefined : { visibility: 'hidden' }}
     >
       {nav.backLabel && visible && isTop && (
         <button className="backbtn" type="button" aria-label={`Back to ${nav.backLabel}`} onClick={nav.back}>

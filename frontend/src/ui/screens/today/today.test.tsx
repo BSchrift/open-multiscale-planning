@@ -1774,7 +1774,8 @@ describe.each(['desktop', 'phone'] as const)('blocks at the same time on the tim
     else await userEvent.click(await screen.findByRole('button', { name: 'List' }));
     if (layout === 'phone') {
       const piano = screen.getByRole('button', { name: 'Piano practice, 4pm to 4:30pm, Practice. Overlaps Write the report.' });
-      expect(within(piano).getByText('Practice, Overlaps Write the report')).toBeVisible();
+      // Its length, then what it overlaps.
+      expect(within(piano).getByText('30 min, Overlaps Write the report')).toBeVisible();
     } else {
       expect(screen.getByRole('button', { name: /^4pm to 4:30pm\s*Piano practice.*Overlaps Write the report$/ })).toBeVisible();
     }
@@ -1849,6 +1850,8 @@ describe.each(['desktop', 'phone'] as const)('blocks gone by on the timeline, on
     await open(morning, { layout });
     if (layout === 'phone') await phoneView('Show as a list');
     else await userEvent.click(await within(await timeline()).findByRole('button', { name: 'List', hidden: true }));
+    // On phone the list folds the earlier hours as the calendar does.
+    if (layout === 'phone') await userEvent.click(await screen.findByRole('button', { name: 'Earlier, 7am to 10am, 2 blocks', expanded: false }));
     const title = async (name: string) => within(await timeline()).findByText(name);
     const row = async (name: string) => (await title(name)).closest('.tlbtn') as HTMLElement;
     expect(await title('Write the report')).toHaveClass('done');

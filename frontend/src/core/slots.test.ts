@@ -8,6 +8,7 @@ import {
   drawnSlot,
   dropSlot,
   fits,
+  freeSlot,
   holdSlot,
   infoSpans,
   isOpen,
@@ -341,6 +342,30 @@ describe('holdSlot', () => {
   it('runs to the end of the day in its last hour, rather than start in time gone by, and takes none once it ends', () => {
     expect(holdSlot(MON, 1360, { date: MON, minutes: 1350 })).toEqual({ date: MON, start: 1350, end: 1380, moved: 'short' });
     expect(holdSlot(MON, 1378, { date: MON, minutes: 1372 })).toBeNull();
+  });
+});
+
+describe('freeSlot', () => {
+  // Monday at 10:40am.
+  const now = { date: MON, minutes: 640 };
+
+  it('drafts up to an hour from the start of free time, ending where it ends', () => {
+    expect(freeSlot(TUE, 900, 930, now)).toEqual({ date: TUE, start: 900, end: 930, moved: null });
+    expect(freeSlot(TUE, 900, 1080, now)).toEqual({ date: TUE, start: 900, end: 960, moved: null });
+  });
+
+  it('starts at the first quarter hour inside it, never over what comes before, such as an event ending at 2:20pm', () => {
+    expect(freeSlot(TUE, 860, 900, now)).toEqual({ date: TUE, start: 870, end: 900, moved: null });
+  });
+
+  it("at the end of the day keeps inside the free time rather than start earlier to keep its hour", () => {
+    expect(freeSlot(TUE, 1350, 1380, now)).toEqual({ date: TUE, start: 1350, end: 1380, moved: null });
+  });
+
+  it('from now, starts at the next quarter hour, and takes none with less than a quarter hour left', () => {
+    expect(freeSlot(MON, 640, 720, now)).toEqual({ date: MON, start: 645, end: 705, moved: null });
+    expect(freeSlot(MON, 640, 655, now)).toBeNull();
+    expect(freeSlot(MON, 540, 600, now)).toBeNull();
   });
 });
 

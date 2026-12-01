@@ -149,7 +149,7 @@ test("on phone, To schedule's count is the week's, on Today's strip footer as on
     notDone('b1', at(2, '10:00')),
   ]);
   // The strip footer counts the week's, whichever day is shown: three cards and the work needing a new time.
-  const count = page.getByRole('button', { name: '4 to schedule' });
+  const count = page.getByRole('button', { name: '4 to schedule this week', exact: true });
   await expect(count).toBeVisible();
   await page.getByRole('group', { name: 'Choose a day' }).getByRole('button', { name: /^Wed Nov 4/ }).tap();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wednesday');
@@ -160,14 +160,19 @@ test("on phone, To schedule's count is the week's, on Today's strip footer as on
   }
   await count.click();
   const sheet = page.getByRole('dialog', { name: 'To schedule' });
-  // Wednesday's cards first, then the other days' in order: tomorrow's one off, then Thursday's.
+  // The sheet's count is the footer's, with the time it all takes, Needs a new time's hour too.
+  await expect(sheet.getByText('4 · 2h 45m')).toBeVisible();
+  // Wednesday's cards first, then the days from today on: tomorrow's one off, then Thursday's. Tomorrow is said from
+  // today, Monday, so each day says its date too.
   await expect
     .poll(() => sheet.getByRole('region').evaluateAll((all) => all.map((x) => x.getAttribute('aria-label'))))
-    .toEqual(['Needs a new time', 'Waiting for Wednesday', 'Waiting for tomorrow', 'Waiting for Thursday']);
+    .toEqual(['Needs a new time', 'Waiting for Wednesday, Nov 4', 'Waiting for tomorrow, Nov 3', 'Waiting for Thursday, Nov 5']);
   await expect(sheet.getByRole('region', { name: 'Needs a new time' }).getByText('Write the report')).toBeVisible();
-  await expect(sheet.getByRole('region', { name: 'Waiting for Wednesday' }).getByRole('button', { name: /^Read the notes, Project/ })).toBeVisible();
-  await expect(sheet.getByRole('region', { name: 'Waiting for tomorrow' }).getByRole('button', { name: /^Pay the bill, / })).toBeVisible();
-  await expect(sheet.getByRole('region', { name: 'Waiting for Thursday' }).getByRole('button', { name: /^Call the bank, / })).toBeVisible();
+  await expect(sheet.getByRole('region', { name: 'Waiting for Wednesday, Nov 4' }).getByRole('button', { name: /^Read the notes, Project/ })).toBeVisible();
+  await expect(sheet.getByRole('region', { name: 'Waiting for tomorrow, Nov 3' }).getByRole('button', { name: /^Pay the bill, / })).toBeVisible();
+  await expect(sheet.getByRole('region', { name: 'Waiting for Thursday, Nov 5' }).getByRole('button', { name: /^Call the bank, / })).toBeVisible();
+  // Only Wednesday's cards drag onto it; the other days' say what a tap does.
+  await expect(sheet.getByRole('region', { name: 'Waiting for Thursday, Nov 5' }).getByText('Tap a card for suggested times.')).toBeVisible();
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.screenshot({ path: shot('sheet', scheme) });
@@ -176,7 +181,12 @@ test("on phone, To schedule's count is the week's, on Today's strip footer as on
   await sheet.getByRole('button', { name: 'Close' }).click();
   // Plan's This week says the same number.
   await tab(page, 'Plan');
-  await expect(page.getByRole('region', { name: 'This week' }).getByText(/, 4 to schedule\.$/)).toBeVisible();
+  const card = page.getByRole('region', { name: 'This week' });
+  await expect(card.getByText(/, 4 to schedule\.$/)).toBeVisible();
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await card.screenshot({ path: shot('plan', scheme) });
+  }
   expect(errors).toEqual([]);
 });
 

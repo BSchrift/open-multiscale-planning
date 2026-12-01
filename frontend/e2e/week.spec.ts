@@ -635,6 +635,16 @@ test("phone: a card held in Today's sheet of what's waiting, then dragged down o
   // Today, Monday, has its session waiting, in the sheet behind the strip's count of what's waiting for a time.
   const card = (await waitingSheet(page)).getByRole('button', { name: 'Piano practice, Practice, 30 minutes on Monday, to schedule' });
   await expect(card).toBeVisible();
+  // The sheet lists the whole week, taller than the screen here, so it scrolls its own cards: dragged to the edge, the
+  // card must scroll the day under it, not the sheet.
+  const sheetScrolls = await card.evaluate((el) => {
+    for (let e = el.parentElement; e; e = e.parentElement) {
+      const o = getComputedStyle(e).overflowY;
+      if ((o === 'auto' || o === 'scroll') && e.scrollHeight > e.clientHeight) return !!e.closest('[role="dialog"]');
+    }
+    return false;
+  });
+  expect(sheetScrolls).toBe(true);
   // A swipe that moves before the hold leaves it be.
   await touchDrag(page, card, { x: 20, y: 700 }, 50);
   await expect(card).toBeVisible();

@@ -3,7 +3,7 @@
 // suggested times, as on Week, and Choose a time opens Week to place it by hand.
 
 import { useMemo, useState } from 'react';
-import { addDays, weekStart } from '../../../core/dates';
+import { addDays, today, weekStart } from '../../../core/dates';
 import type { LocalDate } from '../../../core/types';
 import { useNav } from '../../app/nav';
 import { useApp, useQuery } from '../../app/store';
@@ -19,9 +19,36 @@ import { Button } from '../../components/ds/Button';
 type Item = WeekModel['unscheduled'][number];
 
 /**
+ * The week's cards by the first day each can go on: `date` first, then the days from `today` on in order, then one offs
+ * whose days have all gone by ('earlier'), then any that fit no day left (null), such as a count practice with a session
+ * on each of them.
+ */
+export function byDay(
+  cards: readonly Item[],
+  blocks: readonly { practice_id?: string | null; date: LocalDate }[],
+  date: LocalDate,
+  today: LocalDate,
+): { date: LocalDate | 'earlier' | null; items: Item[] }[] {
+  const week = weekStart(date);
+  // A count's sessions wait on any day from today without one of its sessions; a dated card, on its own days only.
+  const fits = (x: Item, d: LocalDate) =>
+    x.dates ? x.dates.from <= d && d <= x.dates.to : d >= today && !(x.practice && blocks.some((b) => b.practice_id === x.practice!.id && b.date === d));
+  let left = [...cards];
+  const days: { date: LocalDate | 'earlier' | null; items: Item[] }[] = [];
+  for (const d of [date, ...Array.from({ length: 7 }, (_, k) => addDays(week, k)).filter((d) => d !== date && d >= today)]) {
+    const on = left.filter((x) => fits(x, d));
+    left = left.filter((x) => !on.includes(x));
+    if (on.length) days.push({ date: d, items: on });
+  }
+  const earlier = left.filter((x) => x.dates);
+  if (earlier.length) days.push({ date: 'earlier', items: earlier });
+  if (left.length > earlier.length) days.push({ date: null, items: left.filter((x) => !x.dates) });
+  return days;
+}
+
+/**
  * The week's work waiting for a time: `items` can go on `date`, dated that day or with no day of its own; `days` are the
- * week's cards by the first day each can go on, `date` first and then the other days in order, with any that fit no day
- * last (`date` null). Planning has its own row.
+ * week's cards by the first day each can go on, as `byDay` groups them. Planning has its own row.
  */
 export function useToSchedule(date: LocalDate) {
   const { clock } = useApp();
@@ -29,17 +56,12 @@ export function useToSchedule(date: LocalDate) {
   const data = useQuery((sql, c) => loadWeek(sql, c, week), [week]).data;
   const model = useMemo(() => data && weekModel(data, clock), [data, clock]);
   if (!model) return null;
-  // A count's sessions wait on any day without one of its sessions; a set day's, on its own day only.
-  const fits = (x: Item, d: LocalDate) =>
-    !(x.practice && !x.dates && model.blocks.some((b) => b.practice_id === x.practice!.id && b.date === d)) && (!x.dates || (x.dates.from <= d && d <= x.dates.to));
-  let left = model.unscheduled.filter((x) => x.kind !== 'planning');
-  const days: { date: LocalDate | null; items: Item[] }[] = [];
-  for (const d of [date, ...Array.from({ length: 7 }, (_, k) => addDays(week, k)).filter((d) => d !== date)]) {
-    const on = left.filter((x) => fits(x, d));
-    left = left.filter((x) => !on.includes(x));
-    if (on.length) days.push({ date: d, items: on });
-  }
-  if (left.length) days.push({ date: null, items: left });
+  const days = byDay(
+    model.unscheduled.filter((x) => x.kind !== 'planning'),
+    model.blocks,
+    date,
+    today(clock),
+  );
   const items = days[0]?.date === date ? days[0].items : [];
   return { week, model, items, days };
 }

@@ -51,7 +51,10 @@ function ThisWeek(props: { data: WeekData; model: WeekModel }) {
   const { clock } = useApp();
   const nav = useNav();
   const gate = weekGate(data.planning, clock) === 'gate';
-  const waiting = model.toSchedule;
+  const waiting = model.toSchedule.count;
+  // Scheduling one at a time places the week's practices and picks, as Today's sheet offers it: not planning, which has
+  // its own row, nor work needing a new time.
+  const cards = model.unscheduled.some((x) => x.kind !== 'planning');
   return (
     <section className="card stack8 planweek" aria-label="This week">
       <Head title="This week" week={data.week} />
@@ -66,7 +69,7 @@ function ThisWeek(props: { data: WeekData; model: WeekModel }) {
           <Button type="button" onClick={() => nav.go('week', { edit: 'this' })}>
             Edit this week's plan
           </Button>
-          {waiting > 0 && (
+          {cards && (
             <Button type="button" onClick={() => nav.openFlow('planning', { week: data.week, step: 'schedule' })}>
               Schedule one at a time
             </Button>

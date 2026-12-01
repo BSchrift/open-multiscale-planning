@@ -12,6 +12,7 @@ import { loadWeekPlanning, PLANNING_LEAD_DAYS, weekEstimate, weekGate, weekRow }
 import type { WeekPlanning } from '../../../core/planning';
 import { blocksInRange, inboxCount, needsNewTime } from '../../../core/queries';
 import { blockConflicts, busyEvents, queueItems } from '../../../core/queue';
+import type { QueueItem } from '../../../core/queue';
 import { CALENDAR_ID, getRecord, getSettings, listRecords } from '../../../core/records';
 import { onceOverlaps } from '../../../core/schedule';
 import { oneOffWhy, setTimeFit } from '../../../core/setTimes';
@@ -278,11 +279,7 @@ export function weekModel(d: WeekData, clock: Clock) {
     alerts: week >= current ? weekAlerts(ctx, aims, pushback) : [],
     addGroups,
     unscheduled: [...planning, ...unscheduled],
-    /**
-     * To schedule's count, as Today's strip footer and the Plan page's This week say it: the week's cards but planning,
-     * which has its own row, and the tasks needing a new time that aren't among them.
-     */
-    toSchedule: unscheduled.length + queue.filter((q) => !unscheduled.some((x) => x.id === q.id)).length,
+    toSchedule: toSchedule(unscheduled, queue),
     /** A task as To schedule shows it, with its suggested times: its own card there, or one for all its time left. */
     itemFor: (t: Task): LaneItem => unscheduled.find((x) => x.id === t.id) ?? taskItem(t, minutesLeft(t) || NO_ESTIMATE_MIN, null),
     /** Whether Week's Choose a time can place it: it's a task to add, or waiting in To schedule. */
@@ -294,3 +291,16 @@ export function weekModel(d: WeekData, clock: Clock) {
 }
 
 export type WeekModel = ReturnType<typeof weekModel>;
+
+/**
+ * To schedule's count and time, as Today's strip footer, its sheet and the Plan page's This week say them: the week's
+ * cards but planning, which has its own row, a practice counting its sessions as To schedule's lane does; and the tasks
+ * needing a new time that aren't among them.
+ */
+function toSchedule(cards: readonly LaneItem[], queue: readonly QueueItem[]): { count: number; minutes: Minutes } {
+  const rest = queue.filter((q) => !cards.some((x) => x.id === q.id));
+  return {
+    count: cards.reduce((n, x) => n + (x.sessions ?? 1), 0) + rest.length,
+    minutes: cards.reduce((sum, x) => sum + x.left, 0) + rest.reduce((sum, q) => sum + q.minutes, 0),
+  };
+}

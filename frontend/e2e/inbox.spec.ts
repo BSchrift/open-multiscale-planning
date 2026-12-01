@@ -548,3 +548,62 @@ test('phone: the Capture sheet rises above the keyboard, which covers the page r
   }
   await page.screenshot({ path: info.outputPath('capture-keyboard.png') });
 });
+
+/**
+ * A finger on the Capture sheet's grabber, as touch pointer events: put down, then moved to each of `moves` px below
+ * where it went down, then let go there if `up`. Returns how many animations the sheet then runs, read at once.
+ */
+function fingerOnGrabber(page: Page, moves: number[], o: { down?: boolean; up?: boolean }) {
+  return page
+    .getByRole('dialog', { name: 'Capture' })
+    .locator('.capgrabber')
+    .evaluate(
+      (grabber, { moves, down, up }) => {
+        const box = grabber.getBoundingClientRect();
+        const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+        const at = (type: string, dy: number) => new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, buttons: 1, clientX: x, clientY: y + dy });
+        const w = window as Window & { fingerFrom?: number };
+        if (down) {
+          w.fingerFrom = y;
+          grabber.dispatchEvent(at('pointerdown', 0));
+        }
+        const from = w.fingerFrom! - y;
+        for (const dy of moves) window.dispatchEvent(at('pointermove', from + dy));
+        if (up) window.dispatchEvent(at('pointerup', from + moves.at(-1)!));
+        return grabber.closest('[role="dialog"]')!.getAnimations().length;
+      },
+      { moves, down: !!o.down, up: !!o.up },
+    );
+}
+
+test('phone: the Capture sheet drags down from its top to close as a tap outside does, and springs back from a short drag', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'A phone sheet');
+  await open(page, true);
+  await page.getByRole('button', { name: 'Capture a task' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Capture' });
+  const field = sheet.getByRole('textbox', { name: 'Capture to Inbox' });
+  await field.fill('Return the books');
+  // The grabber and the heading are one strip across the top, a tap target tall.
+  await expectTapTarget(sheet.locator('.capgrab'));
+  const rest = (await sheet.boundingBox())!.y;
+
+  // It follows the finger down; brought back near the top and let go, it springs back, holding what was typed.
+  await fingerOnGrabber(page, [40, 120], { down: true });
+  expect(Math.round((await sheet.boundingBox())!.y - rest)).toBe(120);
+  expect(await fingerOnGrabber(page, [60, 5], { up: true })).toBe(1);
+  await sheet.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
+  expect(Math.round((await sheet.boundingBox())!.y)).toBe(Math.round(rest));
+  await expect(field).toHaveValue('Return the books');
+
+  // With reduced motion it's back at once.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await fingerOnGrabber(page, [40, 5], { down: true, up: true })).toBe(0);
+  expect(Math.round((await sheet.boundingBox())!.y)).toBe(Math.round(rest));
+
+  // Far enough down, it closes as a tap outside does: nothing is saved, and Capture opens empty again.
+  await fingerOnGrabber(page, [100, 240], { down: true, up: true });
+  await expect(sheet).toHaveCount(0);
+  await expect(nav(page).getByRole('button', { name: 'Inbox, 3 to sort' })).toBeVisible();
+  await page.getByRole('button', { name: 'Capture a task' }).click();
+  await expect(field).toHaveValue('');
+});

@@ -46,6 +46,24 @@
   font-size: var(--fs-body);
 }
 
+/* On phone the sheet's top, the grabber and the heading, drags it down to close it (components/dragToClose.ts): from its
+   top edge and across its width, and never scrolling the sheet instead. */
+[data-layout='phone'] .capgrab {
+  margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) 0;
+  padding: var(--space-2) var(--space-4) 0;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+[data-layout='phone'] .capgrabber {
+  width: 36px;
+  height: 5px;
+  margin: 0 auto var(--space-3);
+  border-radius: var(--radius-block);
+  background: var(--line);
+}
+
 /* On phone Save stays at the foot of the sheet, in reach with the details open, with Cancel beside it when a draft
    block is waiting on the calendar. */
 [data-layout='phone'] .capform > .btn.pri,

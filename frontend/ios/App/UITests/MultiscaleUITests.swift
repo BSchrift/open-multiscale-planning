@@ -581,6 +581,24 @@ final class ShellUITests: XCTestCase {
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open", file: file, line: line)
     }
 
+    /// A real finger in the web view, which the browser tests' made-up pointer events can't be: the sheet's top must take
+    /// the drag rather than WebKit scrolling the sheet.
+    func testCaptureSpringsBackFromAShortDragAndClosesWhenDraggedDownByItsTop() {
+        let app = launchApp(seed: "Seed plan")
+        let field = app.page.textFields["Capture to Inbox"]
+        app.tapWeb("Capture a task", until: field)
+        app.type("Buy rye flour", into: field)
+        // Its top, the grabber and the heading, ends just above the field.
+        let top = { field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: -30)) }
+        // Held still before letting go, a short drag springs back, keeping what was typed.
+        top().press(forDuration: 0.05, thenDragTo: top().withOffset(CGVector(dx: 0, dy: 40)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        exists(field)
+        XCTAssertEqual(field.value as? String, "Buy rye flour")
+        // Dragged well down, it closes, as a tap outside it does.
+        top().press(forDuration: 0.05, thenDragTo: top().withOffset(CGVector(dx: 0, dy: 300)), withVelocity: .fast, thenHoldForDuration: 0)
+        XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open after a drag down by its top")
+    }
+
     func testAToScheduleCardHeldThenDraggedOntoTheDayIsPlacedOnToday() throws {
         // Work dropped on today lands no earlier than now and ends by 11pm, which the seeded app's morning clock leaves
         // room for at any hour.

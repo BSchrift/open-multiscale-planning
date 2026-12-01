@@ -200,6 +200,63 @@ describe('Capture on phone', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(async () => expect(await tasks(t.db)).toMatchObject([{ kind: 'inbox', title: 'Call the bank', estimate_min: 45 }]));
   });
+
+  describe('dragged down by its top', () => {
+    // A finger at y px at t ms: jsdom stamps events with the wall clock, so each gets the time a finger would take.
+    const finger = (type: 'pointerdown' | 'pointermove' | 'pointerup', on: Element | Window, y: number, t: number) => {
+      const event = new PointerEvent(type, { bubbles: true, cancelable: true, clientX: 100, clientY: y, button: 0, pointerId: 1, pointerType: 'touch' });
+      Object.defineProperty(event, 'timeStamp', { value: t });
+      fireEvent(on, event);
+    };
+    const top = () => screen.getByText('Capture to Inbox');
+    const sheet = () => screen.getByRole('dialog', { name: 'Capture' });
+
+    it('follows the finger, and let go far enough down closes it as a tap outside does', async () => {
+      const t = await open('phone');
+      await userEvent.type(field(), 'Call the bank');
+      finger('pointerdown', top(), 100, 1000);
+      finger('pointermove', window, 140, 1100);
+      expect(sheet().style.transform).toBe('translateY(40px)');
+      finger('pointermove', window, 300, 1400);
+      finger('pointerup', window, 300, 1600);
+      expect(t.close).toHaveBeenCalledTimes(1);
+      expect(await tasks(t.db)).toEqual([]);
+    });
+
+    it('springs back from a short drag, and stays open with what was typed', async () => {
+      const t = await open('phone');
+      await userEvent.type(field(), 'Call the bank');
+      finger('pointerdown', top(), 100, 1000);
+      finger('pointermove', window, 150, 1200);
+      finger('pointerup', window, 150, 1400);
+      expect(t.close).not.toHaveBeenCalled();
+      expect(sheet().style.transform).toBe('');
+      expect(field()).toHaveValue('Call the bank');
+    });
+
+    it('closes on a short flick down, but not on one back up', async () => {
+      const t = await open('phone');
+      finger('pointerdown', top(), 100, 1000);
+      finger('pointermove', window, 160, 1100);
+      finger('pointermove', window, 120, 1110);
+      finger('pointerup', window, 120, 1115);
+      expect(t.close).not.toHaveBeenCalled();
+      finger('pointerdown', top(), 100, 2000);
+      finger('pointermove', window, 115, 2010);
+      finger('pointermove', window, 130, 2020);
+      finger('pointerup', window, 140, 2025);
+      expect(t.close).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves the field and its text alone', async () => {
+      const t = await open('phone');
+      finger('pointerdown', field(), 100, 1000);
+      finger('pointermove', window, 400, 1100);
+      finger('pointerup', window, 400, 1300);
+      expect(sheet().style.transform).toBe('');
+      expect(t.close).not.toHaveBeenCalled();
+    });
+  });
 });
 
 describe("Capture's details", () => {

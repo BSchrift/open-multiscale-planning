@@ -7,6 +7,7 @@
 // There the field is also a search of the tasks you have: its list starts on the new task, which Enter saves as ever,
 // then lists the tasks the calendar's finder offers, and picking one has the finder put that task in the time instead.
 // Time waits there in Add details, first: the drafted time already gives the length, and the list is under the name.
+// On phone it's a sheet, which a drag down from its top closes, as a tap outside it does.
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
@@ -27,6 +28,7 @@ import type { Layout, ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import type { BlockKind } from '../../components/blocks/describe';
 import { DraftAttachments, recordOf } from '../../components/attachments/Attachments';
+import { dragToClose } from '../../components/dragToClose';
 import { dayWord } from '../../components/blocks/describe';
 import type { NewAttachment } from '../../components/attachments/Attachments';
 import { EstimateSlider } from '../../components/EstimateSlider';
@@ -388,9 +390,13 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     return (
       <Sheet label="Capture" onClose={close}>
         <form ref={form} className="stack capform" onSubmit={submit}>
-          <label className="strong" htmlFor={ids.field}>
-            Capture to {place}
-          </label>
+          {/* Its top, the grabber and the heading, drags the sheet down to close it. */}
+          <div className="capgrab" onPointerDown={(e) => dragToClose(e, close)}>
+            <div className="capgrabber" aria-hidden="true" />
+            <label className="strong" htmlFor={ids.field}>
+              Capture to {place}
+            </label>
+          </div>
           {when}
           <input
             id={ids.field}

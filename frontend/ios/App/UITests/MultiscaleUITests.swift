@@ -1,4 +1,5 @@
 import CryptoKit
+import UIKit
 import XCTest
 
 /// CI's Simulator now and then holds every process it starts for up to 40 s: its logs show each one waiting between
@@ -219,6 +220,47 @@ func onToday(_ element: XCUIElement, in app: XCUIApplication, file: StaticString
     onTab("Today", element, in: app, file: file, line: line)
 }
 
+/// Waits for the page to have something drawn on it, read from screenshots: below the status bar, above the tab bar
+/// and left of the + button, all of which are drawn whatever the page. A page left blank is its background throughout.
+private func pageDrawn(_ app: XCUIApplication, _ tab: String, file: StaticString = #filePath, line: UInt = #line) {
+    let bar = app.webButton("Today").frame.minY
+    var shot = app.screenshot()
+    let drawn = NSPredicate { _, _ in
+        shot = app.screenshot()
+        return inked(shot.image, top: 64, bottom: bar) > 0.002
+    }
+    if XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: drawn, object: nil)], timeout: patience) == .completed { return }
+    let attachment = XCTAttachment(screenshot: shot)
+    attachment.name = "\(tab) blank"
+    attachment.lifetime = .keepAlways
+    XCTContext.runActivity(named: "\(tab)'s page stayed blank") { $0.add(attachment) }
+    XCTFail("\(tab)'s page stayed blank", file: file, line: line)
+}
+
+/// The share of a screenshot's pixels, from `top` to `bottom` points down and across the left three quarters, that
+/// differ from the commonest colour there, the page's background. Every other pixel each way is enough.
+private func inked(_ image: UIImage, top: CGFloat, bottom: CGFloat) -> Double {
+    guard let cg = image.cgImage else { return 0 }
+    let (width, height) = (cg.width, cg.height)
+    var pixels = [UInt32](repeating: 0, count: width * height)
+    let read = pixels.withUnsafeMutableBytes { buffer -> Bool in
+        guard let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return false }
+        context.draw(cg, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return true
+    }
+    let scale = CGFloat(height) / image.size.height
+    let rows = stride(from: max(0, Int(top * scale)), to: min(height, Int(bottom * scale)), by: 2)
+    guard read else { return 0 }
+    var counts: [UInt32: Int] = [:]
+    for y in rows {
+        for x in stride(from: 0, to: width * 3 / 4, by: 2) { counts[pixels[y * width + x], default: 0] += 1 }
+    }
+    let total = counts.values.reduce(0, +)
+    guard total > 0, let background = counts.values.max() else { return 0 }
+    return Double(total - background) / Double(total)
+}
+
 /// Set on a launch so the debug build brings the app's soonest reminder forward to two seconds after the app leaves the
 /// screen (BridgeViewController.swift).
 private let remindersOnLeave = "MULTISCALE_REMINDERS_ON_LEAVE"
@@ -305,6 +347,26 @@ final class ShellUITests: XCTestCase {
             app.terminate()
         }
         XCTAssertGreaterThan(heights[1], heights[0] * 1.2, "The Today tab is \(heights[0])pt high at the default size and \(heights[1])pt at the largest")
+    }
+
+    /// Each tab's page is drawn once its tab is tapped: going from tab to tab as each one's code first loads, and back
+    /// from the Home Screen. A page now and then stayed blank until its tab was tapped again. Read from the screen
+    /// rather than the tree, since the screen is what was blank.
+    func testEachTabsPageIsDrawnGoingBetweenTabsAndBackFromTheHomeScreen() {
+        // A block already started, so Today draws its day with no question over the tabs.
+        let app = launchApp(seed: "Seed soon")
+        allowNotificationsIfAsked()
+        for tab in ["Plan", "Goals", "More", "Today", "Plan", "Goals"] {
+            app.show(tab: tab)
+            pageDrawn(app, tab)
+        }
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        pageDrawn(app, "Goals")
+        for tab in ["Today", "Plan"] {
+            app.show(tab: tab)
+            pageDrawn(app, tab)
+        }
     }
 
     func testCaptureFromThePlusButtonThenProcessToAProjectAndAOneOff() {

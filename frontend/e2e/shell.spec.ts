@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
 // By pane rather than by content, so this keeps working whatever each screen goes on to render.
-import { pane } from './seed';
+import { openSeeded, pane } from './seed';
+import type { Seed } from './seed';
 
 test('starts at setup on an empty database, then shows the shell', async ({ page }, info) => {
   const errors: string[] = [];
@@ -40,4 +42,47 @@ test('starts at setup on an empty database, then shows the shell', async ({ page
   await expect(page.getByRole('heading', { name: 'Welcome' })).toHaveCount(0);
   await expect(nav).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+const tabButton = (page: Page, name: string) => page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: new RegExp(`^${name}`) });
+
+// The iPhone's web view gives each pane's scrolling its own layer, and a pane hidden by visibility now and then showed
+// blank once its tab was tapped, until a second tap. So a hidden pane is out of the layout, and keeps its scroll itself.
+test("a tab's page is out of the layout while another tab shows, and comes back where it was scrolled", async ({ page }) => {
+  const items: Seed[] = Array.from({ length: 40 }, (_, i) => ({ type: 'task', id: `i${i}`, fields: { kind: 'inbox', title: `Thing to sort ${i + 1}` } }));
+  await openSeeded(page, items);
+  await tabButton(page, 'Inbox').click();
+  const inbox = pane(page, 'Inbox');
+  await expect(inbox.getByText('Thing to sort 40')).toBeAttached();
+  await inbox.evaluate((el) => el.scrollTo({ top: 600 }));
+  await expect.poll(() => inbox.evaluate((el) => el.scrollTop)).toBe(600);
+  const row = inbox.getByText('Thing to sort 20', { exact: true });
+  const at = (await row.boundingBox())!.y;
+
+  await tabButton(page, 'Today').click();
+  await expect(pane(page, 'Today')).toBeVisible();
+  const hidden = page.locator(".pane[aria-label='Inbox']");
+  expect(await hidden.evaluate((el) => getComputedStyle(el).display)).toBe('none');
+
+  await tabButton(page, 'Inbox').click();
+  await expect(inbox).toBeVisible();
+  expect(await inbox.evaluate((el) => el.scrollTop)).toBe(600);
+  expect((await row.boundingBox())!.y).toBe(at);
+});
+
+// On the iPhone a tab's code loads as it's first tapped. Slow to arrive, and tapped past, each tab still ends drawn.
+test('screens whose code is slow to arrive, tapped through quickly, each end drawn', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', "the phone's tabs");
+  const held: Route[] = [];
+  let holding = true;
+  await page.route(/\/src\/ui\/(screens\/(plan|inbox|goals)\/|app\/MorePage)/, (route) => (holding ? void held.push(route) : route.continue()));
+  await openSeeded(page);
+  await expect(pane(page, 'Today').getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
+  for (const name of ['Plan', 'Inbox', 'Goals', 'More', 'Today', 'Plan', 'Inbox']) await tabButton(page, name).click();
+  holding = false;
+  for (const route of held.splice(0)) await route.continue();
+  for (const name of ['Inbox', 'Plan', 'Goals', 'More', 'Today']) {
+    await tabButton(page, name).click();
+    await expect(pane(page, name).getByRole('heading', { name, level: 1 })).toBeInViewport();
+  }
 });

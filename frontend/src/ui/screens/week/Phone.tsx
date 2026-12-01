@@ -379,7 +379,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
       <p className="small quiet wkhint">
         {placing
           ? 'Hold the block, then drag it to any time, or pick another day above. Hold its bottom edge and drag to change its length.'
-          : 'Hold anything from now on, then drag to move or resize it, or tap it to change it. Changes save as you go.'}
+          : 'Hold anything from now on, then drag to move or resize it, or tap it to change it.'}
       </p>
       <div className="card wkdaycard">
         <DragDay

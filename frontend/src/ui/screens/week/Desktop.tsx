@@ -297,7 +297,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
         {editing && (
           <div className="planleft stack">
             <div className="stack8">
-              <p className="small quiet">Hold anything from now on, then drag to move or resize it, or click <Icon name="close" size={16} /> to remove it. Changes save as you go.</p>
+              <p className="small quiet">Hold anything from now on, then drag to move or resize it, or click <Icon name="close" size={16} /> to remove it.</p>
               <div>
                 <Button ref={doneBtn} variant="primary" type="button" onClick={stopEditing}>
                   Done editing

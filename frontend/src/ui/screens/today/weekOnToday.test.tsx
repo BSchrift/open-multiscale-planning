@@ -747,6 +747,7 @@ describe("editing this week's plan on Today's day", () => {
     const t = await open({ seed: planned });
     await edit();
     expect(screen.getByText('Editing this week')).toBeVisible();
+    expect(screen.getByText('Hold anything from now on, then drag to move or resize it, or tap it to change it.')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Add a task' }));
     const drawer = await screen.findByRole('dialog', { name: 'Add to this week' });
     await userEvent.click(within(drawer).getByRole('button', { name: /^Paint the fence/ }));

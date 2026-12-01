@@ -567,6 +567,7 @@ describe('Week on desktop', () => {
     // The button pressed has gone, so focus moves to the one that ends editing, and back again after.
     await waitFor(() => expect(screen.getByRole('button', { name: 'Done editing' })).toHaveFocus());
     expect(screen.getByText(/^Hold anything from now on, then drag to move or resize it, or click/)).toBeVisible();
+    expect(screen.queryByText(/save as you go/i)).toBeNull();
     // Monday morning has passed.
     expect(screen.queryByRole('group', { name: /^Paint the fence/ })).toBeNull();
 

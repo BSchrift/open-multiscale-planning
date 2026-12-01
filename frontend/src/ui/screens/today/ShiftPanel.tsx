@@ -32,7 +32,7 @@ export function useConflict(data: TodayData): [ShiftPlan | null, () => void, Ref
     const { conflict } = shift;
     setDismissed([...shift.dismissed, conflictKey(conflict)]);
     // Its button goes with the row, so focus goes to Undo, and from Undo, which goes with its toast, back to the button.
-    toast.show(`Dismissed the conflict with ${'event' in conflict ? conflict.event.title : conflict.running.title}. Your plan is unchanged.`, {
+    toast.show(`Dismissed the conflict with ${'event' in conflict ? conflict.event.title : conflict.running.title}.`, {
       undo: () => {
         setDismissed(dismissed);
         requestAnimationFrame(() => button.current?.focus());

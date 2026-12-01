@@ -851,7 +851,7 @@ describe('a conflict with the calendar', () => {
       const t = await open(day, { layout });
       await userEvent.click(await screen.findByRole('button', { name: 'Shift rest of today' }));
       await userEvent.click(screen.getByRole('button', { name: 'Dismiss: Scheduling conflict' }));
-      expect(await screen.findByText('Dismissed the conflict with Quiz night. Your plan is unchanged.')).toBeVisible();
+      expect(await screen.findByText('Dismissed the conflict with Quiz night.')).toBeVisible();
       expect(screen.queryByText('Scheduling conflict')).toBeNull();
       expect(screen.queryByRole('region', { name: 'Shift rest of today' })).toBeNull();
       // The button has gone with its row, so focus goes to Undo rather than the page.
@@ -885,7 +885,7 @@ describe('a conflict with the calendar', () => {
       expect(rows.map((r) => r.textContent)).toEqual(['Paint the fence5pm to 5:30pm now 5:15pm to 5:45pm']);
       // Both dismissed, neither shows; Undo brings back only the last.
       await userEvent.click(screen.getByRole('button', { name: 'Dismiss: Scheduling conflict' }));
-      expect(await screen.findByText('Dismissed the conflict with Dinner. Your plan is unchanged.')).toBeVisible();
+      expect(await screen.findByText('Dismissed the conflict with Dinner.')).toBeVisible();
       expect(screen.queryByText('Scheduling conflict')).toBeNull();
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
       expect(await screen.findByText('Paint the fence conflicts with Dinner.')).toBeVisible();
@@ -895,7 +895,7 @@ describe('a conflict with the calendar', () => {
     it('stays dismissed on this device when Today opens again, until the conflict changes', async () => {
       await open(day, { layout });
       await userEvent.click(await screen.findByRole('button', { name: 'Dismiss: Scheduling conflict' }));
-      expect(await screen.findByText('Dismissed the conflict with Quiz night. Your plan is unchanged.')).toBeVisible();
+      expect(await screen.findByText('Dismissed the conflict with Quiz night.')).toBeVisible();
       cleanup();
       const t = await open(day, { layout });
       expect((await screen.findAllByText('Write the report'))[0]).toBeVisible();

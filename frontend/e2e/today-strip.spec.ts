@@ -268,7 +268,7 @@ test('with the conflict dismissed, Today opens where the day opens again, as wit
   ]);
   await todayRead(page, true);
   await page.getByRole('button', { name: 'Dismiss: Scheduling conflict' }).tap();
-  await expect(page.getByText('Dismissed the conflict with Quiz night. Your plan is unchanged.')).toBeVisible();
+  await expect(page.getByText('Dismissed the conflict with Quiz night.')).toBeVisible();
   await expect(page.getByText('Paint the fence conflicts with Quiz night.')).toHaveCount(0);
   // Today tapped again lands where the day opens, an hour before now, rather than at the top for the conflict.
   await todayTab(page).click();

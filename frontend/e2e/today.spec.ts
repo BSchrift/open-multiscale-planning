@@ -577,7 +577,7 @@ test('a clash with the calendar dismissed goes, leaving the day as it is, and Un
   // From the keyboard, as well as by a tap.
   await dismiss.focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Dismissed the conflict with Quiz night. Your plan is unchanged.')).toBeVisible();
+  await expect(page.getByText('Dismissed the conflict with Quiz night.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused();
   await expect(page.getByText('Write the report conflicts with Quiz night.')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Shift rest of today' })).toHaveCount(0);
@@ -595,13 +595,13 @@ test('a clash with the calendar dismissed goes, leaving the day as it is, and Un
     const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
     const under = () => page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.closest('button')?.getAttribute('aria-label') ?? null, [x, y]);
     await page.touchscreen.tap(x, y);
-    await expect(page.getByText('Dismissed the conflict with Quiz night. Your plan is unchanged.')).toBeVisible();
+    await expect(page.getByText('Dismissed the conflict with Quiz night.')).toBeVisible();
     expect(await under()).toBeNull();
     const stretch = page.getByRole('region', { name: 'Plan your first stretch' });
     const top = (await stretch.boundingBox())!.y;
     await page.touchscreen.tap(x, y);
     // That tap puts the toast away, and the page closes up.
-    await expect(page.getByText('Dismissed the conflict with Quiz night. Your plan is unchanged.')).toHaveCount(0);
+    await expect(page.getByText('Dismissed the conflict with Quiz night.')).toHaveCount(0);
     await expect.poll(async () => (await stretch.boundingBox())!.y).toBeLessThan(top);
     await expect(stretch).toBeVisible();
   }

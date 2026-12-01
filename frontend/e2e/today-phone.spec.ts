@@ -71,8 +71,6 @@ test('the block in progress stays within its own times and right of the hour lab
   expect(raised.x).toBeLessThan(gutter.x);
   for (const name of ['Mark done now', 'Stop for now']) await expectTapTarget(card(page).getByRole('button', { name }));
   await expectTapTarget(card(page).getByRole('button', { name: /^Pause, / }));
-  // The day opens an hour before it, with the morning folded into one row.
-  await expect(page.getByRole('button', { name: /^Earlier, 7am to 12pm/, expanded: false })).toBeVisible();
 });
 
 test('a tap selects a block, which grows as the one before settles back; a second tap opens it, and empty time hands the selection back', async ({ page }) => {
@@ -179,17 +177,16 @@ test('a next block too short for the button keeps to its times with a chip, and 
   await expect(card(page)).toHaveClass(/inlane/);
 });
 
-test('the hours before the day opens fold into a row that says what it holds, and open on a tap', async ({ page }) => {
+test('the morning is drawn above where the day opens, and a block there still to answer has a cue that shows it', async ({ page }) => {
   await open(page, '14:10', [...day, task('t0', 'Write chapter one'), block('b0', 't0', '09:00', '10:30')]);
-  const earlier = page.getByRole('button', { name: 'Earlier, 7am to 12pm, 1 block, 1 to answer' });
-  await expectTapTarget(earlier);
-  await expect(page.getByRole('slider', { name: /^Write chapter one/ })).toHaveCount(0);
-  await earlier.click();
-  await expect(earlier).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByRole('button', { name: /^Write chapter one, 9am to 10:30am/ })).toBeVisible();
-  // Tapping Today again goes back to where the day opens, folded.
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Today' }).click();
-  await expect(earlier).toHaveAttribute('aria-expanded', 'false');
+  const morning = page.getByRole('button', { name: /^Write chapter one, 9am to 10:30am/ });
+  await expect(page.getByRole('button', { name: /^Earlier, / })).toHaveCount(0);
+  await expect(morning).not.toBeInViewport();
+  const cue = page.getByRole('button', { name: '1 block earlier today to answer. Show it' });
+  await expectTapTarget(cue);
+  await cue.click();
+  await expect(morning).toBeFocused();
+  await expect(morning).toBeInViewport();
 });
 
 test("what's waiting for a time is one row and one sheet; a card held there lifts out, and the sheet steps aside for the day", async ({ page }) => {

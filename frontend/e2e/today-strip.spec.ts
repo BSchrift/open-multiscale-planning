@@ -1,13 +1,14 @@
 // The week's strip on the phone's Today: tapping a day shows it under its name, a swipe moves day to day, and the strip
-// folds into a 44pt slim bar as the day scrolls, settling to whichever end is nearer once the scroll rests. Playwright's
-// WebKit can't move a real finger, so a swipe here is the touch pointer events one makes; the iPhone test swipes and
-// scrolls the app itself.
+// folds into a 44pt slim bar as the day scrolls, settling to whichever end is nearer once the scroll rests. Today opens
+// scrolled to an hour before the time under way, the strip folded over it, and a scroll up goes back through the morning
+// to the whole week at the top. Playwright's WebKit can't move a real finger, so a swipe here is the touch pointer
+// events one makes; the iPhone test swipes and scrolls the app itself.
 
 import { expect, test } from '@playwright/test';
-import type { Locator, Page } from '@playwright/test';
-import { openSeeded } from './seed';
+import type { Page } from '@playwright/test';
+import { openSeeded, seed } from './seed';
 import type { Seed } from './seed';
-import { todayRead } from './today';
+import { openStrip, todayRead } from './today';
 
 test.use({ timezoneId: 'America/Chicago' });
 test.beforeEach(({}, info) => test.skip(info.project.name !== 'phone', "the strip is the phone's"));
@@ -26,6 +27,9 @@ const records: Seed[] = [
   { type: 'time_block', id: 'b2', fields: { task_id: 't2', start: at(3, '18:00'), end: at(3, '19:00'), tz: 'America/Chicago' } },
   { type: 'time_block', id: 'b3', fields: { task_id: 't3', start: at(9, '10:00'), end: at(9, '11:00'), tz: 'America/Chicago' } },
 ];
+
+/** Paint the fence under way since 4pm, started, so it doesn't ask whether it has. */
+const underWay = records.map((r) => (r.id === 'b1' ? { ...r, fields: { ...r.fields, started_at: at(2, '16:00') } } : r));
 
 async function open(page: Page) {
   await page.clock.install({ time: NOW });
@@ -47,6 +51,29 @@ const scrollTo = (page: Page, top: number) => page.evaluate((top) => document.qu
 const scrollTop = (page: Page) => page.evaluate(() => document.querySelector('.pane')!.scrollTop);
 /** How tall the day row's band is drawn: 100pt open, 56pt folded. */
 const band = (page: Page) => page.evaluate(() => document.querySelector('.sfbg')!.getBoundingClientRect().height);
+/** The screen y of a time of day on today's calendar, and the bottom of the strip's band, where the day shows from. */
+const yOf = (page: Page, time: string) =>
+  page.evaluate((time) => {
+    const day = document.querySelector<HTMLElement>('.dppane:not(.dpside) .day')!;
+    const [h, m] = time.split(':').map(Number);
+    const [from, to] = [Number(day.dataset.dropFrom), Number(day.dataset.dropTo)];
+    const box = day.getBoundingClientRect();
+    return box.top + ((h! * 60 + (m ?? 0) - from) / (to - from)) * box.height;
+  }, time);
+const bandBottom = (page: Page) => page.evaluate(() => document.querySelector('.sfbg')!.getBoundingClientRect().bottom);
+/** Waits for a time of day on today's calendar to be just under the strip's band, once the fold is painted. */
+const atBand = (page: Page, time: string) => expect.poll(async () => Math.abs((await yOf(page, time)) - (await bandBottom(page)))).toBeLessThan(1);
+/** Whether the page is scrolled to `top`, to the point: a landing's fraction of a point can round either way. */
+const scrolledTo = async (page: Page, top: number) => Math.abs((await scrollTop(page)) - top) <= 1;
+/** The page has stopped moving: the fold's settle, a smooth scroll, or a landing. */
+const still = (page: Page) =>
+  expect
+    .poll(async () => {
+      const a = await scrollTop(page);
+      await page.clock.runFor(200);
+      return a === (await scrollTop(page));
+    })
+    .toBe(true);
 
 /** A touch swipe across the day: the pointer events a finger makes, `ms` apart, as WebKit can't move one. */
 async function swipe(page: Page, from: { x: number; y: number }, dx: number, steps = 6, ms = 16) {
@@ -69,13 +96,14 @@ async function swipe(page: Page, from: { x: number; y: number }, dx: number, ste
 test('a day tapped on the strip shows under its name, a swipe goes on to the next, and Today comes back', async ({ page }) => {
   await open(page);
   await expect(heading(page)).toHaveText('Today');
-  await strip(page).getByRole('button', { name: /^Tue Nov 3/ }).tap();
+  await (await openStrip(page)).getByRole('button', { name: /^Tue Nov 3/ }).tap();
   await expect(heading(page)).toHaveText('Tomorrow');
   await expect(page.getByRole('slider', { name: /^Draft the summary, 6pm to 7pm/ })).toBeVisible();
 
   // A quick swipe left, across the day: Wednesday, with nothing on it.
+  // On the day where it shows, below the slim bar, however far down the page it's kept at.
   const box = (await page.locator('.tdpager').boundingBox())!;
-  await swipe(page, { x: box.x + box.width * 0.85, y: box.y + 120 }, -box.width * 0.6);
+  await swipe(page, { x: box.x + box.width * 0.85, y: Math.max(box.y + 120, 240) }, -box.width * 0.6);
   await expect(heading(page)).toHaveText('Wednesday');
   // Read straight from the strip, which the day kept at its time of day may have folded away.
   await expect(page.locator('.sfdays [aria-pressed="true"]')).toHaveAttribute('aria-label', /^Wed Nov 4/);
@@ -93,7 +121,9 @@ test('a day tapped on the strip shows under its name, a swipe goes on to the nex
 test('the strip folds into the slim bar over 72pt of scroll, settles to the nearer end, and the bar opens it again', async ({ page }) => {
   await open(page);
   const d = await dock(page);
-  expect(await band(page)).toBeCloseTo(100, 0);
+  // Scrolled to the top, the strip is open.
+  await scrollTo(page, 0);
+  await expect.poll(() => band(page)).toBeCloseTo(100, 0);
   await expect(slim(page)).toHaveCount(0);
 
   // Folded all the way: the slim bar is the one control, the seven days hidden from taps and screen readers.
@@ -140,85 +170,133 @@ test('with reduced motion the strip switches to the slim bar at once, and never 
   expect(await scrollTop(page)).toBeCloseTo(d + 30, 0);
 });
 
-/**
- * 8:50pm, with a block under way till 9:30: the day opens at 7pm, the hours before it folded into the Earlier row, and
- * what's drawn of the day is shorter than the screen. `settings` adds to setup being done, such as no planning row.
- */
-async function lateDay(page: Page, settings: Record<string, unknown> = {}) {
+test('Today opens scrolled to an hour before now, under the folded strip, and a scroll up goes back through the morning to the week', async ({ page }) => {
+  await open(page);
+  // At 2pm, with nothing under way or starting within the hour, the day opens at 1pm: just under the slim bar, the strip
+  // folded over the day, the title and the morning above.
+  await expect(slim(page)).toBeVisible();
+  await expect.poll(() => band(page)).toBeCloseTo(56, 0);
+  await atBand(page, '13:00');
+  await expect(heading(page)).not.toBeInViewport();
+  const opened = await scrollTop(page);
+
+  // A scroll up goes into the morning, the day drawn from 7am, and on to the title and the whole week at the top.
+  await scrollTo(page, opened - 300);
+  await still(page);
+  expect(await yOf(page, '09:00')).toBeGreaterThan(await bandBottom(page));
+  await scrollTo(page, 0);
+  await expect(strip(page)).toBeVisible();
+  await expect(heading(page)).toBeInViewport();
+  await expect(page.locator('.dayhr', { hasText: /^7am$/ })).toBeInViewport();
+
+  // Today tapped again comes back to where it opened.
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Today/ }).click();
+  await expect.poll(() => scrolledTo(page, opened)).toBe(true);
+  await expect(slim(page)).toBeVisible();
+
+  // So does the title's Today button, from another day the strip shows.
+  await (await openStrip(page)).getByRole('button', { name: /^Tue Nov 3/ }).tap();
+  await expect(heading(page)).toHaveText('Tomorrow');
+  await scrollTo(page, 0);
+  await page.locator('.tdhead').getByRole('button', { name: 'Today' }).tap();
+  await expect(heading(page)).toHaveText('Today');
+  await expect.poll(() => scrolledTo(page, opened)).toBe(true);
+  await atBand(page, '13:00');
+});
+
+test('Today opens on the block under way an hour down, and keeps the time being read as something earlier syncs in', async ({ page }) => {
+  await page.clock.install({ time: new Date(at(2, '11:20')) });
+  await openSeeded(page, [
+    ...records,
+    { type: 'task', id: 't6', fields: { kind: 'one_off', title: 'Draft the letter', estimate_min: 60 } },
+    { type: 'time_block', id: 'b6', fields: { task_id: 't6', start: at(2, '11:00'), end: at(2, '12:00'), started_at: at(2, '11:00'), tz: 'America/Chicago' } },
+  ]);
+  await todayRead(page, true);
+  // Draft the letter, under way since 11am, opens an hour down the day, at 10am.
+  await atBand(page, '10:00');
+  await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: /^Draft the letter, 11am to 12pm/ })).toBeInViewport();
+
+  // An event at 6am comes in, as a sync brings one: the day is drawn from 6am now, an hour more above, and the time being
+  // read stays where it was.
+  await seed(page, [{ type: 'calendar', id: 'calendar', fields: { connected: true, events: [{ id: 'e0', calendar: 'work', title: 'Early flight', start: at(2, '06:00'), end: at(2, '06:30') }] } }]);
+  await expect(page.locator('.dayhr', { hasText: /^6am$/ })).toHaveCount(1);
+  await atBand(page, '10:00');
+});
+
+test('late in the day, with little of it left, Today opens folded at the end of the day, the evening and the block under way in view', async ({ page }) => {
   await page.clock.install({ time: new Date(at(2, '20:50')) });
   await openSeeded(page, [
     ...records,
-    { type: 'settings', id: 'settings', fields: { setup_done_at: '2026-01-01T00:00:00.000Z', ...settings } },
     { type: 'task', id: 't4', fields: { kind: 'one_off', title: 'Read a chapter', estimate_min: 60 } },
     { type: 'time_block', id: 'b4', fields: { task_id: 't4', start: at(2, '20:30'), end: at(2, '21:30'), started_at: at(2, '20:30'), tz: 'America/Chicago' } },
   ]);
   await todayRead(page, true);
-  const earlier = page.getByRole('button', { name: /^Earlier, 7am to 7pm/ });
-  await expect(earlier).toHaveAttribute('aria-expanded', 'false');
-  expect(await band(page)).toBeCloseTo(100, 0);
-  return earlier;
-}
-
-/** What shows in the page's top padding, above the slim bar, and how opaque it is. */
-const overPadding = (page: Page) =>
-  page.evaluate(() => {
-    const el = document.elementFromPoint(30, document.querySelector('.pane')!.getBoundingClientRect().top + 17)!;
-    return `${el.className} ${getComputedStyle(el).opacity}`;
+  // 7pm can't come up to the slim bar, with only the evening under it, so the page stops at its end, with no room made
+  // under the day: the strip folded, the block under way and the hours before it in view.
+  const end = await page.evaluate(() => {
+    const pane = document.querySelector('.pane')!;
+    return pane.scrollHeight - pane.clientHeight;
   });
-
-/** Scrolled as far as it goes, the strip folds all the way into the slim bar, the day starts just under it, and only the
- *  ground shows above the bar: nothing that scrolled up past the strip. */
-async function restsUnderTheBar(page: Page, earlier: Locator) {
-  const d = await dock(page);
-  await scrollTo(page, 10_000);
-  expect(await scrollTop(page)).toBeGreaterThanOrEqual(d + 72);
-  await expect.poll(() => band(page)).toBeCloseTo(56, 0);
+  await expect.poll(() => scrollTop(page)).toBeCloseTo(end, 0);
   await expect(slim(page)).toBeVisible();
-  const bar = (await page.locator('.sfbg').boundingBox())!;
-  const row = (await earlier.boundingBox())!;
-  expect(row.y).toBeGreaterThanOrEqual(bar.y + bar.height - 1);
-  expect(row.y).toBeLessThan(bar.y + bar.height + 24);
-  expect(await overPadding(page)).toBe('sfcap 1');
-  return row.y;
-}
-
-test('late in the day, with little of it left, the day still scrolls: the strip folds and the Earlier row opens where it rests', async ({ page }) => {
-  // No planning row sits over the day, so the least of the page scrolls under the strip.
-  const earlier = await lateDay(page, { plan_cadence: null });
-  const y = await restsUnderTheBar(page, earlier);
+  await expect.poll(() => band(page)).toBeCloseTo(56, 0);
+  expect(await yOf(page, '19:00')).toBeGreaterThan(await bandBottom(page));
+  await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: /^Read a chapter, 8:30pm to 9:30pm/ })).toBeInViewport();
   // It stays folded: nothing settles it back open.
   await page.clock.runFor(1000);
   await expect(slim(page)).toBeVisible();
-
-  // The Earlier row opens the hours before where it rests, without the page moving first.
-  const top = await scrollTop(page);
-  await earlier.tap();
-  await expect(earlier).toHaveAttribute('aria-expanded', 'true');
-  expect(await scrollTop(page)).toBeCloseTo(top, 0);
-  await expect(page.locator('.dayhr', { hasText: /^7am$/ })).toBeInViewport();
-  // Closed again from the keyboard, it keeps its place under the bar and keeps focus.
-  await earlier.focus();
-  expect(await scrollTop(page)).toBeCloseTo(top, 0);
-  await page.keyboard.press('Enter');
-  await expect(earlier).toHaveAttribute('aria-expanded', 'false');
-  await expect(earlier).toBeFocused();
-  expect((await earlier.boundingBox())!.y).toBeCloseTo(y, 0);
-  await expect(slim(page)).toBeVisible();
+  // The morning, and the week, are a scroll up.
+  await scrollTo(page, 0);
+  await expect(strip(page)).toBeVisible();
 });
 
-test('late in the day, with the planning row over it, the day still rests under the slim bar with only ground above', async ({ page }) => {
-  const earlier = await lateDay(page);
-  await expect(page.locator('.planrow')).toHaveCount(1);
-  await restsUnderTheBar(page, earlier);
+test("a block still to answer, out of sight above where Today opens, has a cue under the slim bar that brings it into view", async ({ page }) => {
+  await page.clock.install({ time: new Date(at(2, '16:20')) });
+  await openSeeded(page, [
+    ...underWay,
+    { type: 'task', id: 't5', fields: { kind: 'one_off', title: 'Call the bank', estimate_min: 60 } },
+    { type: 'time_block', id: 'b5', fields: { task_id: 't5', start: at(2, '09:00'), end: at(2, '10:00'), tz: 'America/Chicago' } },
+  ]);
+  await todayRead(page, true);
+  const cue = page.getByRole('button', { name: '1 block earlier today to answer. Show it' });
+  await expect(cue).toBeVisible();
+  // Just under the slim bar, over the day, a full tap target.
+  const bar = (await slim(page).boundingBox())!;
+  const at9 = page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: /^Call the bank, 9am to 10am/ });
+  expect((await cue.boundingBox())!.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  expect((await cue.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expect(at9).not.toBeInViewport();
+
+  // A tap brings it into view, with focus on it, and the cue goes as it shows.
+  await cue.tap();
+  await expect(at9).toBeFocused();
+  await still(page);
+  await expect(at9).toBeInViewport();
+  await expect(cue).toHaveCount(0);
+
+  // Scrolled back down past it, the cue comes back, and answered, it goes for good.
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Today/ }).click();
+  await expect(cue).toBeVisible();
+  await seed(page, [{ type: 'block_outcome', id: 'outcome:b5', fields: { result: 'done', answered_at: at(2, '16:20') } }]);
+  await expect(cue).toHaveCount(0);
 });
 
-test('late in the day, with reduced motion, the strip still switches to the slim bar as the day scrolls', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  const earlier = await lateDay(page, { plan_cadence: null });
-  const d = await dock(page);
-  await scrollTo(page, d + 50);
+test('at the largest accessibility text size Today opens its list at an hour before now, under the slim bar as tall as its words', async ({ page }) => {
+  await page.addInitScript(() => {
+    const style = document.createElement('style');
+    style.textContent = "[data-layout='phone'] { --pt: calc(53px / 17) !important; }";
+    if (document.documentElement) document.documentElement.appendChild(style);
+    else document.addEventListener('DOMContentLoaded', () => document.head.appendChild(style));
+  });
+  await open(page);
+  await expect(page.locator('.tdlist.big')).toBeVisible();
   await expect(slim(page)).toBeVisible();
-  await restsUnderTheBar(page, earlier);
+  // The first row from 1pm on, Now, sits just under the bar, however tall its words make it.
+  const bar = (await slim(page).boundingBox())!;
+  const row = (await page.locator('.tdlist > .tlrow[data-open]').boundingBox())!;
+  expect(row.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  expect(row.y).toBeLessThan(bar.y + bar.height + 16);
+  await expect(page.locator('.tdlist > .tlrow[data-open]')).toContainText('Now');
 });
 
 test("Plan's This week card edits the week on Today, and the tab bar has no Week", async ({ page }) => {

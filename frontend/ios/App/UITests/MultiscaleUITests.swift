@@ -589,6 +589,8 @@ final class ShellUITests: XCTestCase {
         // A button that opens a sheet, which iOS types as a pop-up button: matched by its label alone.
         let waiting = app.webElement(startingWith: "1 to schedule")
         onToday(waiting, in: app)
+        // Today opens scrolled down its day, the footer gone up under the folded strip: back at the top, it's in reach.
+        scrollTodayToTop(app)
         let day = app.page.otherElements.matching(NSPredicate(format: "label BEGINSWITH %@", "Today's timeline")).firstMatch
         exists(day)
         // Where the drop goes, read while the day can still be found: under the sheet's scrim, iOS leaves the day out of
@@ -645,6 +647,19 @@ final class ShellUITests: XCTestCase {
     }
 
     /**
+     * Today opens scrolled down its day to the time under way, its strip folded into the slim bar over it. Scrolled back
+     * to the top, by the margin left of the day where nothing is held, the whole week shows again, with its footer.
+     */
+    private func scrollTodayToTop(_ app: XCUIApplication) {
+        let strip = app.webElement("Choose a day")
+        let margin = app.page.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.3))
+        for _ in 0..<5 where !strip.exists {
+            margin.press(forDuration: 0.05, thenDragTo: margin.withOffset(CGVector(dx: 0, dy: 420)), withVelocity: .fast, thenHoldForDuration: 0)
+        }
+        exists(strip)
+    }
+
+    /**
      * Where Today's day is clear to press: below the week's strip, which stays over the day as it scrolls, folded into
      * its slim bar, and above the Capture button. The tree still places a block that's gone under either, so a press
      * there lands on them instead.
@@ -653,7 +668,9 @@ final class ShellUITests: XCTestCase {
         let strip = app.webElement("Choose a day")
         let slim = app.page.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH '. Show the week'")).firstMatch
         let capture = app.webButton("Capture a task")
-        exists(strip)
+        // Folded, as Today opens, or open, scrolled to the top.
+        let either = NSPredicate { _, _ in slim.exists || strip.exists }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: either, object: nil)], timeout: patience), .completed, "Today's week strip isn't drawn")
         exists(capture)
         return ({ (slim.exists ? slim.frame.maxY : strip.frame.maxY) + 44 }, capture.frame.minY - 22)
     }
@@ -788,7 +805,8 @@ final class ShellUITests: XCTestCase {
         XCTAssertTrue(["30m", "35m", "40m", "45m", "50m", "55m"].contains(set), "the slider reads \(set)")
         app.tapWeb("Save")
 
-        // The rest of it waits for a new time, in the sheet behind the strip footer's count.
+        // The rest of it waits for a new time, in the sheet behind the strip footer's count, at the top of the page.
+        scrollTodayToTop(app)
         app.tapWeb(anyStartingWith: "1 to schedule")
         exists(app.webText("Partly done today, \(set) left"))
     }
@@ -809,45 +827,50 @@ final class ShellUITests: XCTestCase {
         exists(app.webButton("Delete task"))
     }
 
-    func testTodaysWeekStripFoldsIntoASlimBarAsTheDayScrollsAndTheBarOpensItAgain() throws {
+    func testTodayOpensFoldedAtTheTimeUnderWayAndAScrollUpGoesBackThroughTheMorningToTheWeek() throws {
         let app = launchApp(seed: "Seed today")
         allowNotificationsIfAsked()
         // Started, the block in progress keeps to its own times, its buttons waiting for a tap, so it's known by what
         // Today says is under way.
         app.tapWeb("Yes, started", until: app.startedNow("Shape the dough"))
         let strip = app.webElement("Choose a day")
-        exists(strip)
-        // A scroll up the day, by the margin left of it where nothing is held: the strip folds into the slim bar, which
-        // is then the one control left of it, and the scroll settles with it folded.
         let slim = app.page.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH '. Show the week'")).firstMatch
+        // Today opens scrolled to an hour before the block under way, the strip folded into its slim bar over the day,
+        // which is then the one control of it, with the block that ended before it in view under the bar.
+        exists(slim)
+        XCTAssertFalse(strip.exists, "the seven days are reachable with the strip folded")
+        XCTAssertFalse(app.webElement(startingWith: "Earlier, ").exists, "the morning is folded into a row rather than drawn above")
+        let ended = app.webElement(startingWith: "Feed the starter, ")
+        exists(ended)
+        XCTAssertGreaterThanOrEqual(ended.frame.maxY, slim.frame.maxY, "the block before the one under way is up under the slim bar")
+        // A scroll down the page goes up the day, through the morning, to the whole week at the top.
+        scrollTodayToTop(app)
+        XCTAssertTrue(slim.waitForNonExistence(timeout: patience), "the slim bar is still there with the week open at the top")
+        // A scroll back up the day folds it into the slim bar again, and a tap on the bar opens the days over the day.
         let margin = app.page.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.75))
         margin.press(forDuration: 0.05, thenDragTo: margin.withOffset(CGVector(dx: 0, dy: -320)), withVelocity: .slow, thenHoldForDuration: 0.3)
         exists(slim)
         XCTAssertTrue(strip.waitForNonExistence(timeout: patience), "the seven days are still reachable with the strip folded")
-        // A tap on the bar opens the days again over the day.
         slim.tap()
         exists(strip)
     }
 
-    func testLateInTheDayTodayStillScrollsUntilTheStripFoldsWithTheEarlierRowUnderTheSlimBar() throws {
-        // 8:50pm, with a block under way: the day opens at 7pm, the hours before it folded into the Earlier row, and what's
-        // drawn of the day is shorter than the screen. The day takes the screen under the slim bar, reckoned from the
-        // iPhone's own safe area and screen height, so the page still scrolls until the strip folds and the day starts
-        // just under the bar.
+    func testLateInTheDayTodayOpensFoldedWithTheBlockUnderWayInViewAndTheMorningAScrollUp() throws {
+        // 8:50pm, with a block under way since 8:30: 7pm, an hour before it, can't come up to the slim bar with only the
+        // evening under it, so Today opens at the end of its page, reckoned from the iPhone's own safe area and screen
+        // height: the strip folded, and the block under way in view under the bar.
         let app = launchApp(seed: "Seed soon", clockAt: (20, 50))
         allowNotificationsIfAsked()
         let strip = app.webElement("Choose a day")
-        exists(strip)
-        let earlier = app.webElement(startingWith: "Earlier, ")
-        exists(earlier)
         let slim = app.page.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH '. Show the week'")).firstMatch
-        let margin = app.page.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.75))
-        margin.press(forDuration: 0.05, thenDragTo: margin.withOffset(CGVector(dx: 0, dy: -320)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        let block = app.webElement(startingWith: "Proof the loaf, ")
         exists(slim)
-        XCTAssertTrue(strip.waitForNonExistence(timeout: patience), "the strip didn't fold at the end of a short day's scroll")
-        XCTAssertTrue(earlier.isHittable, "the Earlier row is out of reach with the strip folded")
-        XCTAssertGreaterThanOrEqual(earlier.frame.minY, slim.frame.maxY - 1, "the day scrolled under the slim bar")
-        XCTAssertLessThan(earlier.frame.minY, slim.frame.maxY + 30, "the day stopped short of the slim bar")
+        exists(block)
+        XCTAssertFalse(strip.exists, "the strip is open over a day that opened late")
+        XCTAssertTrue(block.isHittable, "the block under way is out of reach")
+        XCTAssertGreaterThanOrEqual(block.frame.minY, slim.frame.maxY - 1, "the block under way is up under the slim bar")
+        // The morning, and the week, are a scroll up.
+        scrollTodayToTop(app)
     }
 
     /// At the accessibility text sizes Today's day is a list by itself, where a row grows with its words and a calendar's

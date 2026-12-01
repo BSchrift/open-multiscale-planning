@@ -76,8 +76,6 @@ test('the timeline switches to a list of the day in order, whose practice opens 
   // row, and desktop its range and project.
   const rows = timeline.locator(phone ? '.tdlist > .tlrow' : '.tllist > *');
   if (phone) {
-    // The morning folds into the Earlier row, as on the calendar.
-    await timeline.getByRole('button', { name: /^Earlier, 7am to 1pm/ }).click();
     await expect(rows).toHaveText([
       /^9am\s*Write the report\s*1h$/,
       /^Now\s*Free until 4pm, 2h$/,
@@ -108,7 +106,7 @@ test('the timeline switches to a list of the day in order, whose practice opens 
   // The choice is kept on this device.
   await page.reload();
   if (!phone) await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('region', { name: "Today's timeline" }).locator(phone ? '.tdlist > .tlrow' : '.tllist > *')).toHaveCount(phone ? 7 : 4);
+  await expect(page.getByRole('region', { name: "Today's timeline" }).locator(phone ? '.tdlist > .tlrow' : '.tllist > *')).toHaveCount(phone ? 8 : 4);
   if (phone) {
     await phoneView(page, 'Show as a calendar');
     await expect(page.getByRole('region', { name: "Today's timeline" }).locator('.day')).toBeVisible();

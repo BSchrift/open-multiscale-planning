@@ -130,6 +130,9 @@ test.beforeEach(async ({ page }) => {
   // Today makes the first stretch's planning task by itself, and its row then comes in above the day, moving the day
   // down the page. Until then, a point measured on the day can land elsewhere.
   await expect(page.getByRole('region', { name: 'Plan your first stretch' })).toBeVisible();
+  // Today opens scrolled down its day, the strip folded over it: these start at the top, with the week open.
+  await page.evaluate(() => document.querySelector('.pane')!.scrollTo(0, 0));
+  await expect(strip(page)).toBeVisible();
 });
 test.afterEach(() => expect(errors).toEqual([]));
 
@@ -248,8 +251,8 @@ test("swiped past Sunday, the day carries on into next week's Monday, as the wee
 
 test('the time of day at the top of the day stays put from day to day', async ({ page }) => {
   // Monday's afternoon at the top of what shows, under the strip's day row, folded: the page scrolled as far as it goes,
-  // since the day ends at 10pm. Monday's day opens at 1pm, with the hours before folded into a row; Tuesday's opens at
-  // 7am, so the same scroll would show its morning there.
+  // since the day ends at 10pm. Monday has rows above its day that Tuesday hasn't, so the same scroll would show
+  // Tuesday's evening there.
   await page.evaluate(() => document.querySelector('.pane')!.scrollTo(0, 1e6));
   await expect.poll(() => page.evaluate(() => document.querySelector('.sfbg')!.getBoundingClientRect().height)).toBeCloseTo(56, 0);
   const before = await timeAtTop(page);

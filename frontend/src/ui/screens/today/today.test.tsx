@@ -51,13 +51,13 @@ const taskPopup = async (name: string) => {
 };
 const slideTo = (slider: HTMLElement, minutes: number) => fireEvent.change(slider, { target: { value: String(EST_STEPS.indexOf(minutes)) } });
 /**
- * jsdom has no layout, so the day's top is at 0. Desktop's day starts at 7am at its first zoom, 30px an hour. Phone's
- * opens an hour before now, at 1pm, with the morning folded into the Earlier row, at 72px an hour.
+ * jsdom has no layout, so the day's top is at 0. The day starts at 7am: on desktop at its first zoom, 30px an hour, and
+ * on phone at 72px an hour, scrolled to an hour before now.
  */
 const dayPx = (minutes: number, layout: Layout) => (layout === 'phone' ? (minutes * 72) / 60 : minutes / 2);
 const dayY = (time: string, layout: Layout) => {
   const [h, m] = time.split(':').map(Number);
-  return dayPx(h! * 60 + (m ?? 0) - (layout === 'phone' ? 780 : 420), layout);
+  return dayPx(h! * 60 + (m ?? 0) - 420, layout);
 };
 /** Opens a block from the day: one tap on desktop; on phone the first tap selects it, and a second opens it. */
 const openFromDay = async (el: HTMLElement, layout: Layout) => {
@@ -1826,8 +1826,6 @@ describe.each(['desktop', 'phone'] as const)('blocks gone by on the timeline, on
 
   it('on the calendar, strikes through only what was done; Partly and Not done say so in words instead', async () => {
     await open(morning, { layout });
-    // On phone the day opens an hour before the block still to answer, the earlier hours folded until opened.
-    if (layout === 'phone') await userEvent.click(await screen.findByRole('button', { name: 'Earlier, 7am to 10am, 2 blocks', expanded: false }));
     // The block in its lane, not the raised card that repeats a selected block's name on phone.
     const drawn = async (title: string) => (await within(await timeline()).findAllByText(title)).map((el) => el.closest('.cev')!).find((el) => !el.classList.contains('raised'))!;
     expect(await drawn('Write the report')).toHaveClass('s-done');
@@ -1850,8 +1848,6 @@ describe.each(['desktop', 'phone'] as const)('blocks gone by on the timeline, on
     await open(morning, { layout });
     if (layout === 'phone') await phoneView('Show as a list');
     else await userEvent.click(await within(await timeline()).findByRole('button', { name: 'List', hidden: true }));
-    // On phone the list folds the earlier hours as the calendar does.
-    if (layout === 'phone') await userEvent.click(await screen.findByRole('button', { name: 'Earlier, 7am to 10am, 2 blocks', expanded: false }));
     const title = async (name: string) => within(await timeline()).findByText(name);
     const row = async (name: string) => (await title(name)).closest('.tlbtn') as HTMLElement;
     expect(await title('Write the report')).toHaveClass('done');
@@ -2799,15 +2795,15 @@ describe('To schedule on Today', () => {
       await userEvent.click(await screen.findByRole('button', { name: /^\d+ to schedule/ }));
       const sheet = await dialog('To schedule');
       const card = within(sheet).getByRole('button', { name: /^Call the bank, One off/ });
-      // The phone's day opens at 1pm, so the 450px it's drawn runs from 1pm to 10pm, and y 250 is 6pm.
+      // The phone's day is drawn from 7am, so the 450px it's drawn runs from 7am to 10pm, and y 330 is 6pm.
       const day = document.querySelector('[data-drop-date="2026-11-02"]')!;
       vi.spyOn(day, 'getBoundingClientRect').mockReturnValue({ width: 300, height: 450, top: 0, left: 0, right: 300, bottom: 450, x: 0, y: 0, toJSON: () => ({}) });
       pointAt(() => day);
       const press = (holdMs: number) => {
         fireEvent.pointerDown(card, { clientX: 10, clientY: 10, button: 0, pointerType: 'touch' });
         act(() => void vi.advanceTimersByTime(holdMs));
-        fireEvent.pointerMove(window, { clientX: 100, clientY: 250, pointerType: 'touch' });
-        fireEvent.pointerUp(window, { clientX: 100, clientY: 250, pointerType: 'touch' });
+        fireEvent.pointerMove(window, { clientX: 100, clientY: 330, pointerType: 'touch' });
+        fireEvent.pointerUp(window, { clientX: 100, clientY: 330, pointerType: 'touch' });
       };
       press(100);
       expect(document.querySelector('.cardghost')).toBeNull();
@@ -2816,9 +2812,9 @@ describe('To schedule on Today', () => {
       expect(sheet).not.toHaveClass('aside');
       fireEvent.pointerDown(card, { clientX: 10, clientY: 10, button: 0, pointerType: 'touch' });
       act(() => void vi.advanceTimersByTime(450));
-      fireEvent.pointerMove(window, { clientX: 100, clientY: 250, pointerType: 'touch' });
+      fireEvent.pointerMove(window, { clientX: 100, clientY: 330, pointerType: 'touch' });
       expect(sheet).toHaveClass('aside');
-      fireEvent.pointerUp(window, { clientX: 100, clientY: 250, pointerType: 'touch' });
+      fireEvent.pointerUp(window, { clientX: 100, clientY: 330, pointerType: 'touch' });
       await waitFor(async () => expect((await live(t, 'o2')).map((b) => b.start)).toEqual([at('18:00')]));
       await waitFor(() => expect(screen.queryByRole('dialog', { name: 'To schedule' })).toBeNull());
       expect(t.platform.haptics).toEqual(['light']);
@@ -3167,7 +3163,7 @@ describe('Today on phone', () => {
     expect(document.querySelector('.cev.raised')).toBeNull();
   });
 
-  it('folds the hours before the day opens into one row that says what it holds; it stays open until Today is tapped again', async () => {
+  it('draws the whole day from the morning, and a block still to answer before where it opens has a cue that shows it', async () => {
     const t = await open(
       async (w) => {
         await day(w);
@@ -3177,21 +3173,28 @@ describe('Today on phone', () => {
       },
       { layout: 'phone' },
     );
-    // At 2pm the 3pm block is selected, starting within the hour, so the day opens at 2pm; the 9am block, passed over
-    // for a later answer, still asks.
-    const earlier = await screen.findByRole('button', { name: 'Earlier, 7am to 2pm, 2 blocks, 1 to answer', expanded: false });
-    expect(earlier).toHaveTextContent('Earlier, 7am to 2pm · 2 blocks · 1 to answer');
-    expect(screen.queryByRole('button', { name: /^Write the report, 9am to 10am/ })).toBeNull();
-    await userEvent.click(earlier);
-    expect(earlier).toHaveAttribute('aria-expanded', 'true');
-    const morning = await screen.findByRole('button', { name: /^Write the report, 9am to 10am/ });
+    // At 2pm the 3pm block is selected, starting within the hour, so the day opens scrolled to 2pm. The morning is drawn
+    // above it, where a scroll up reaches, with no row folding it away.
+    expect(await screen.findByRole('button', { name: /^Write the report, 9am to 10am/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Rake the leaves, 11am to 12pm/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Earlier, / })).toBeNull();
+    // The 9am block, passed over for a later answer, still asks, out of sight above: the cue says so, and a tap brings it
+    // into view with focus on it. jsdom has no layout, so every block counts as above.
+    const cue = await screen.findByRole('button', { name: '1 block earlier today to answer. Show it' });
+    expect(cue).toHaveTextContent('1 to answer earlier');
+    // Answered blocks need nothing, so they never count.
+    expect(screen.queryByRole('button', { name: /blocks earlier today to answer/ })).toBeNull();
+    await userEvent.click(cue);
+    const morning = screen.getByRole('button', { name: /^Write the report, 9am to 10am/ });
+    expect(morning).toHaveFocus();
     await userEvent.click(morning);
     expect(await raisedCard()).toHaveTextContent('How did it go?');
-    // Tapping Today again goes back to where the day opens, folded, with the selection Today picks.
+    // Tapping Today again goes back to where the day opens, with the selection Today picks.
     act(() => t.nav().selectTab('today'));
-    await waitFor(() => expect(screen.getByRole('button', { name: /^Earlier, 7am to 2pm/ })).toHaveAttribute('aria-expanded', 'false'));
-    expect(screen.queryByRole('button', { name: /^Write the report, 9am to 10am/ })).toBeNull();
-    expect(await raisedCard()).toHaveTextContent('Paint the fence');
+    await waitFor(async () => expect(await raisedCard()).toHaveTextContent('Paint the fence'));
+    // Answered, nothing earlier asks, so the cue goes.
+    await act(() => t.write((w) => w.create('block_outcome', { result: 'done', answered_at: at('14:00') }, outcomeId('b1'))));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /earlier today to answer/ })).toBeNull());
   });
 
   it('a hold on the raised card lifts its block to move it, and letting go opens nothing', async () => {

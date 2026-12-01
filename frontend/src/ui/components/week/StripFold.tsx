@@ -11,7 +11,7 @@ import type { ReactNode } from 'react';
 import { Icon } from '../ds/Icon';
 import './week.css';
 import { scrollerOf } from '../weekgrid/drop';
-import { foldPaint, foldProgress, settleTo, springAt, springDone } from './fold';
+import { BAR, foldPaint, foldProgress, settleTo, springAt, springDone } from './fold';
 
 /** How long the scroll rests, with no finger on it, before a half fold settles. */
 const IDLE_MS = 140;
@@ -21,6 +21,16 @@ const REFOLD_PX = 8;
 const OPENED_MS = 320;
 
 export type Dot = 'past' | 'on' | '';
+
+/**
+ * How far the strip folded into its slim bar reaches down the page, from where it sticks under the page's top padding:
+ * the bar and its margin, or more at the accessibility text sizes, where the bar grows with its words. The day shows
+ * from there down.
+ */
+export function foldedBand(page: ParentNode): number {
+  const slim = page.querySelector<HTMLElement>('.sffold .sfslim');
+  return Math.max(BAR, slim ? 2 * slim.offsetTop + slim.offsetHeight : 0);
+}
 
 export function StripFold(props: {
   /** What the strip is called: "This week, Nov 23 to 29". */

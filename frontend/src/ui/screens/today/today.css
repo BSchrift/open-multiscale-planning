@@ -152,13 +152,11 @@
 [data-layout='phone'] .tdlist .rcline { flex-wrap: wrap; white-space: normal; }
 [data-layout='phone'] .tdlist.big :is(.rcacts, .rcans) { display: flex; flex-direction: column; }
 [data-layout='phone'] .tdlist.big :is(.rcmini, .rcans .btn, .rcacts .btn) { flex: none; white-space: normal; }
-/* The hours before the day opens, folded into one row that says what they hold. */
-[data-layout='phone'] .earlier { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); width: 100%; min-height: var(--tap); padding: var(--space-2) var(--space-4) var(--space-2) calc(var(--space-12) + var(--space-1)); border: 0; border-bottom: 1px solid var(--hairline); background: var(--wash); color: var(--ink-2); font: inherit; font-size: var(--fs-meta); line-height: var(--lh-meta); text-align: left; }
-[data-layout='phone'] .earlier svg { flex: none; color: var(--ink-3); transition: transform var(--dur-fast) var(--ease); }
-/* Over the list, its words line up with the cards', or at the accessibility text sizes with the rows' edge. */
-[data-layout='phone'] .tdday:has(> .tdlist) > .earlier { padding-left: calc(var(--space-4) + var(--tltime) + 2 * var(--space-3)); }
-[data-layout='phone'] .tdday:has(> .tdlist.big) > .earlier { padding-left: var(--space-4); }
-[data-layout='phone'] .tdday:has(> .tdlist.big) > .earlier svg { width: 1em; height: 1em; }
+/* Today's blocks still to answer, out of sight above (EarlierToAnswer): a pill stuck under the slim bar, over the day
+   and under the strip. It takes no height, so the day never moves as it comes or goes. */
+[data-layout='phone'] .tdask { position: sticky; z-index: calc(var(--z-raised) + 1); display: flex; align-items: flex-start; justify-content: center; height: 0; padding-inline: var(--space-4); pointer-events: none; }
+[data-layout='phone'] .tdask > .btn { margin-top: var(--space-2); border-radius: var(--radius-pill); box-shadow: var(--shadow-1); color: var(--ink-2); font-size: var(--fs-meta); line-height: var(--lh-meta); pointer-events: auto; }
+[data-layout='phone'] .tdask > .btn svg { flex: none; width: 1em; height: 1em; }
 /* At the accessibility text sizes the strip's slim bar grows with its words, its dots going under the day's name when
    they don't fit beside it, so the name never spills over the day. It carries its own card, since the one behind it is
    44pt; the date is left to the week's card, and to the bar's name for a screen reader. */
@@ -166,7 +164,6 @@
 [data-layout='phone'] .tdbig .sfslim > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 [data-layout='phone'] .tdbig .sfslim .quiet { display: none; }
 [data-layout='phone'] .tdbig .sfslimbg { display: none; }
-[data-layout='phone'] .earlier.open svg { transform: rotate(180deg); }
 /* With nothing under way, the next block says Next, and the now line says the time free till then. */
 [data-layout='phone'] .nexttag { margin-right: var(--space-1); font-weight: var(--fw-strong); }
 [data-layout='phone'] .nowfree { position: absolute; left: var(--space-2); margin-top: var(--space-1); color: var(--ink-3); font-size: var(--fs-caption); line-height: var(--lh-caption); pointer-events: none; }
@@ -222,6 +219,7 @@
 [data-layout='phone'] .tdpaged { display: flex; flex-direction: column; gap: var(--space-3); }
 /* A row's place, held while its count is read, the same height as the row to come. */
 [data-layout='phone'] .tdheld { visibility: hidden; }
-/* The strip's day row folded: the slim bar and its margin, fold.ts's BAR. Anything brought into view, by focus or a find,
-   stops just under it, where a short day comes to rest, so focus there never moves the page. */
-[data-layout='phone'] .pane:has(.sffold) { --fold-bar: 56px; scroll-padding-top: calc(var(--pane-start) + var(--fold-bar)); }
+/* Anything brought into view, by focus or a find, stops clear of the day row stuck at the top. Today holds the time
+   being read itself, as the page fills in (place.ts), so the browser's own scroll anchoring, which web views don't all
+   have, doesn't move it as well. */
+[data-layout='phone'] .pane:has(.sffold) { scroll-padding-top: 100px; overflow-anchor: none; }

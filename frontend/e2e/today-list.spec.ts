@@ -55,9 +55,9 @@ async function open(page: Page, time: string, records: Seed[]) {
 }
 const list = (page: Page) => page.locator('.tdlist');
 const rows = (page: Page) => list(page).locator(':scope > .tlrow');
-/** Nothing in Today's title, the Earlier row or the list is wider than the screen. */
+/** Nothing in Today's title, the cue for blocks to answer earlier or the list is wider than the screen. */
 const fitsAcross = (page: Page) =>
-  page.evaluate(() => [...document.querySelectorAll('.tdhead *, .tdday > .earlier *, .tdlist *')].every((el) => el.getBoundingClientRect().right <= innerWidth + 0.5));
+  page.evaluate(() => [...document.querySelectorAll('.tdhead *, .tdday > .tdask *, .tdlist *')].every((el) => el.getBoundingClientRect().right <= innerWidth + 0.5));
 /** A button's words fit inside it, rather than spill over its edges. */
 const wordsFit = (button: Locator) => button.evaluate((el) => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1);
 /** At an accessibility text size, as the iPhone app's text follows the phone's setting; read as the app comes back from Settings, where it's changed. */
@@ -120,7 +120,7 @@ test('the List view is the day by time, with free time to fill; a tap grows a bl
 test('in the morning a Now row says the time free and adds a task in it, and the next block shows Start early on itself', async ({ page }) => {
   await open(page, '15:10', day.filter((r) => r.id !== 'b1'));
   await phoneView(page, 'Show as a list');
-  await expect(rows(page).first()).toHaveText(/^Now\s*Free until 3:30pm, 20 min$/);
+  await expect(list(page).locator(':scope > .tlnow')).toHaveText(/^Now\s*Free until 3:30pm, 20 min$/);
   const now = page.getByRole('button', { name: 'Free until 3:30pm, 20 min, from now. Add a task then' });
   await expectTapTarget(now);
   await now.click();

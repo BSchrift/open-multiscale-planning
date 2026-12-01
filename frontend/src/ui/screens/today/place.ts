@@ -1,0 +1,75 @@
+// Where the phone's Today is read: the time of day at the top of the day, under the strip folded into its slim bar.
+// Today lands there where the day opens, and from then on that time stays put as the page changes around it: a row
+// above the day that comes or goes, or the day drawn from earlier for something new before it, as data comes in. A page
+// still filling in reaches the place it opened at once it's tall enough. Any scroll that isn't this one's own, by a
+// finger or anything else, is where it's read from then on, and near the top, with the strip open, nothing's held. The
+// iPhone's web view doesn't anchor the scroll itself.
+
+import { keepTime, yOf } from '../../components/week/DayPager';
+import type { KeptTime } from '../../components/week/DayPager';
+import { foldedBand } from '../../components/week/StripFold';
+
+/** The day the strip shows, and Today's page around it. */
+const shownDay = () => document.querySelector<HTMLElement>('.tdphone .tdpager .dppane:not(.dpside)');
+const root = () => document.querySelector<HTMLElement>('.tdphone');
+/** The screen y under the folded slim bar, where the day shows from. */
+const lineOf = (page: HTMLElement) => page.getBoundingClientRect().top + parseFloat(getComputedStyle(page).paddingTop) + foldedBand(page);
+
+/** Made once for Today's page: `watch` after each render, `land` where the day opens, `stop` as Today goes. */
+export function todayPlace() {
+  let page: HTMLElement | null = null;
+  let watched: Element | null = null;
+  let sizes: ResizeObserver | null = null;
+  let kept: KeptTime | null = null;
+  let at = NaN;
+
+  const put = () => {
+    // Out of sight, as behind another tab, there's nothing to measure.
+    if (!page?.getClientRects().length) return;
+    const y = kept && yOf(shownDay(), kept.minute);
+    const by = y === null || y === undefined ? 0 : y - (lineOf(page) + kept!.below);
+    // Only a move, since setting the scroll at all stops a fling that's still going.
+    if (Math.abs(by) >= 0.5) page.scrollTop += by;
+    at = page.scrollTop;
+  };
+  const onScroll = () => {
+    if (!page || page.scrollTop === at) return;
+    at = NaN;
+    const day = shownDay();
+    const first = day?.querySelector('[data-drop-from][data-drop-to]')?.getBoundingClientRect();
+    kept = first?.height && first.top < lineOf(page) ? keepTime(day, lineOf(page)) : null;
+  };
+
+  return {
+    /** Watches the page's scroll, and Today's size, which changes with anything above or in the day. */
+    watch() {
+      const el = root();
+      const now = el?.closest<HTMLElement>('.pane') ?? null;
+      if (now !== page) {
+        page?.removeEventListener('scroll', onScroll);
+        now?.addEventListener('scroll', onScroll, { passive: true });
+        page = now;
+      }
+      if (el && el !== watched && typeof ResizeObserver !== 'undefined') {
+        sizes ??= new ResizeObserver(put);
+        if (watched) sizes.unobserve(watched);
+        sizes.observe(el);
+        watched = el;
+      }
+    },
+    /** Lands where the day opens, as it's marked on today's day ([data-open], a minute). False if that isn't drawn. */
+    land(): boolean {
+      const mark = shownDay()?.querySelector<HTMLElement>('[data-open]');
+      if (!page || !mark) return false;
+      kept = { minute: Number(mark.dataset.open), below: 0 };
+      put();
+      return true;
+    },
+    /** Stops watching, until `watch` again. */
+    stop() {
+      page?.removeEventListener('scroll', onScroll);
+      sizes?.disconnect();
+      page = watched = null;
+    },
+  };
+}

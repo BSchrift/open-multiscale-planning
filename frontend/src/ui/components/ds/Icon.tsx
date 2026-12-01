@@ -20,6 +20,7 @@ const PATHS = {
   'chevron-right': <path d="M10 6l6 6-6 6" />,
   'chevron-left': <path d="M14 6l-6 6 6 6" />,
   'chevron-down': <path d="M6 9.5l6 6 6-6" />,
+  'chevron-up': <path d="M6 14.5l6-6 6 6" />,
   pen: (
     <>
       <path d="M4.5 19.5h4l10.2-10.2a2 2 0 0 0 0-2.8l-1.2-1.2a2 2 0 0 0-2.8 0L4.5 15.5z" />

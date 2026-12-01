@@ -1,11 +1,11 @@
 // Today on phone: the day's calendar is the screen. Above it, the title with a menu for the view and zoom, then a few
 // quiet rows: a conflict, the week's plan, what's waiting for a time, and in the evening what got done. Then what's due
-// today, as chips, and the day, opening an hour before its selected block with the hours before folded into a row.
+// today, as chips, and the day, opening scrolled to an hour before its selected block, the morning above it.
 // The selected block is raised out of its lane as a card with what it can do now: the one in progress, else one that
 // just ended and asks how it went, else the next when it starts within the hour. A tap selects another block, and a
 // second tap or Details opens its popup. Tapping Today again goes back to where the day opens.
 
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { currentBlock, nextBlock, timeLeftMs } from '../../../core/blocks';
 import { addDays, addWeeks, formatDate, formatMinutes, formatTime, instantMs, localMinutes, thisWeek, today, weekStart } from '../../../core/dates';
 import type { LocalDate } from '../../../core/types';
@@ -58,6 +58,7 @@ import { useWeekActions } from '../week/useWeekActions';
 import { usePrompts } from './usePrompts';
 import type { PutAway } from './usePrompts';
 import { NextUp } from './Views';
+import { todayPlace } from './place';
 
 /**
  * The zoom at which the drawn day fits between the strip's day row, folded, and whatever covers the bottom of the
@@ -111,7 +112,6 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
   const [picked, setPicked] = useState<string | null>(null);
   // Another day's selected block, which goes with its day.
   const [otherPicked, setOtherPicked] = useState<{ date: LocalDate; id: string } | null>(null);
-  const [earlierOpen, setEarlierOpen] = useState(false);
 
   const cur = currentBlock(data.blocks, clock);
   const next = nextBlock(data.blocks, clock);
@@ -129,7 +129,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
   }, [pickedRaise]);
 
   // Where the day opens: an hour before the block Today picks, else now. Worked out as the day opens, when Today is
-  // tapped again and on a new day, never while it's being read, so nothing moves under a finger.
+  // tapped again or its Today button, and on a new day, never while it's being read, so nothing moves under a finger.
   // With nothing left on the day, it opens on the last block, to show how the day went.
   const anchorNow = () => {
     const ended = !currentBlock(data.blocks, clock) && !nextBlock(data.blocks, clock);
@@ -137,13 +137,19 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
     return openMinute(localMinutes(b ? b.start : clock.now(), clock.zone()), 0);
   };
   const [open, setOpen] = useState(anchorNow);
+  // Each time it opens there, the page is scrolled to it once (below).
+  const [landing, setLanding] = useState(0);
   const reopen = useRef(() => {});
   reopen.current = () => {
     setOpen(anchorNow());
     setPicked(null);
-    setEarlierOpen(false);
+    setLanding((n) => n + 1);
   };
-  useEffect(() => reopen.current(), [day]);
+  const dayWas = useRef(day);
+  useEffect(() => {
+    if (dayWas.current !== day) reopen.current();
+    dayWas.current = day;
+  }, [day]);
   // Planning started from the footer's sheet covers Today; the sheet's done once it has.
   useEffect(() => {
     if (nav.flow) setPanel((p) => (p?.kind === 'plan' ? null : p));
@@ -191,6 +197,28 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
   });
   const weekProps = useWeekScreen(props.screen, 'today', start);
 
+  // The page scrolled so where the day opens is at the top of the day under the strip, folded into its slim bar, the
+  // morning above, and held there as the page fills in (place.ts). Late in the day the page ends short of that, with the
+  // evening in view. Once today is drawn, after any day kept its time of day (DayPager), and only then, never as data
+  // comes in. Given up if another day of this week is showing, as the evening's tomorrow is; another week may be on its
+  // way to today, or today's data on its way at midnight.
+  const [place] = useState(todayPlace);
+  useEffect(() => () => place.stop(), [place]);
+  useLayoutEffect(() => place.watch());
+  const landed = useRef(start === undefined ? -1 : 0);
+  useLayoutEffect(() => {
+    if (landed.current === landing) return;
+    const on = document.querySelector<HTMLElement>('.tdphone .tdpager .dppane:not(.dpside)')?.dataset.day as LocalDate | undefined;
+    if (!on) return;
+    if (on !== day) {
+      if (weekStart(on) === weekStart(day)) landed.current = landing;
+      return;
+    }
+    if (data.date !== day) return;
+    landed.current = landing;
+    place.land();
+  });
+
   const zoomIn = ZOOM.find((z) => z > ph);
   const zoomOut = [...ZOOM].reverse().find((z) => z < ph);
   const viewMenu: MenuEntry[] = [
@@ -233,7 +261,14 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
               {/* Together at the end, on a line of their own when the title's words don't leave room. */}
               <span className="tdacts">
                 {(w.day !== data.date || w.offset !== 0) && (
-                  <Button className="tdtoday" type="button" onClick={w.goToday}>
+                  <Button
+                    className="tdtoday"
+                    type="button"
+                    onClick={() => {
+                      w.goToday();
+                      reopen.current();
+                    }}
+                  >
                     Today
                   </Button>
                 )}
@@ -297,9 +332,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
                 selected,
                 tapped: !!picked && picked === selected,
                 select: setPicked,
-                open,
-                earlierOpen,
-                setEarlierOpen,
+                open: current ? open : null,
                 startSomething: (until) => {
                   setStartUntil(until);
                   setPanel({ kind: 'start' });
@@ -318,8 +351,6 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
                   tapped: true,
                   select: (id: string | null) => setOtherPicked(id ? { date, id } : null),
                   open: null,
-                  earlierOpen: false,
-                  setEarlierOpen: () => undefined,
                   startSomething: () => undefined,
                 }}
               />

@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, textSize } from './seed';
 import type { Seed } from './seed';
-import { todayRead } from './today';
+import { openStrip, todayRead } from './today';
 
 test.use({ timezoneId: 'America/Chicago' });
 test.beforeEach(({}, info) => test.skip(info.project.name !== 'phone', "the phone's layout"));
@@ -61,10 +61,11 @@ for (const width of [390, 375]) {
   test(`at ${width}pt wide, each day of Today's week strip keeps its hours planned inside it at the accessibility text sizes`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await open(page);
-    const days = page.getByRole('group', { name: 'Choose a day' }).getByRole('button');
-    await expect(days).toHaveCount(7);
     for (const body of [28, 53]) {
       await textSize(page, body);
+      // Today opens at the current time with the strip folded into its slim bar, so it's opened at each size.
+      const days = (await openStrip(page)).getByRole('button');
+      await expect(days).toHaveCount(7);
       // Every day says its hours planned in full, to a screen reader too.
       await expect(days.first()).toHaveText(/3h 15m$/);
       await expect(days.first()).toHaveAccessibleName(/3h 15m planned/);

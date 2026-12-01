@@ -304,6 +304,19 @@ export function holdSlot(date: LocalDate, minute: number, earliest: SlotContext[
 }
 
 /**
+ * Where free time drafts a block, as a row of it in the phone's list offers: from its first quarter hour, or on today
+ * the next one from now, for an hour or to the free time's end if that comes first. Never outside it, so never over what
+ * comes before or after, even at the end of the day. None with less than a quarter hour of it left.
+ */
+export function freeSlot(date: LocalDate, from: TimeOfDay, until: TimeOfDay, earliest: SlotContext['earliest']): HeldSlot | null {
+  if (date < earliest.date) return null;
+  const first = Math.ceil(from / GRID) * GRID;
+  const start = Math.max(first, date === earliest.date ? Math.ceil(earliest.minutes / GRID) * GRID : 0);
+  const end = Math.min(until, start + DRAFT_MIN);
+  return end - start >= GRID ? { date, start, end, moved: null } : null;
+}
+
+/**
  * Where a mouse pressed on empty time and dragged draws a new block: over every quarter hour from the one pressed to the
  * one under the pointer, up or down, so at least one, the shortest block. Within the drawn day, and as a hold, none in a
  * quarter hour that has gone by and in the one now falls in, from the next.

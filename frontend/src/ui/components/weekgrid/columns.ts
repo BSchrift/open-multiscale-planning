@@ -108,7 +108,12 @@ export function useWidth<E extends HTMLElement>(): [(el: E | null) => void, numb
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
     if (!el) return;
-    const read = () => setWidth(el.getBoundingClientRect().width);
+    // A page out of the layout while its tab is hidden measures nothing, so it keeps the width it had, and shows again
+    // as it was rather than drawn for no width until the next measure.
+    const read = () => {
+      const width = el.getBoundingClientRect().width;
+      if (width) setWidth(width);
+    };
     read();
     if (typeof ResizeObserver === 'undefined') return;
     const watch = new ResizeObserver(read);

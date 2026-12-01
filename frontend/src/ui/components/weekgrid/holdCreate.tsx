@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent, RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { formatMinutes, formatTimeOfDay } from '../../../core/dates';
-import { DRAWN_DAY, drawnSlot, holdSlot } from '../../../core/slots';
+import { DRAWN_DAY, drawnSlot, freeSlot, holdSlot } from '../../../core/slots';
 import type { HeldSlot, Slot } from '../../../core/slots';
 import type { LocalDate, Minutes, TimeOfDay } from '../../../core/types';
 import { useApp } from '../../app/store';
@@ -296,9 +296,10 @@ export function useHoldToCreate(opts: {
   /**
    * Drafts an hour from the quarter hour of this minute and opens Capture on it, as letting go of a hold does, even while
    * a hold would draft nothing: for New task, from a menu or a button. Time gone by drafts nothing, and returns false.
+   * With `until`, as free time in the phone's list gives from `minute`, the draft stays inside that time (freeSlot).
    */
-  const create = (date: LocalDate, minute: number) => {
-    const at = holdSlot(date, minute, live.current.earliest, to());
+  const create = (date: LocalDate, minute: number, until?: TimeOfDay) => {
+    const at = until === undefined ? holdSlot(date, minute, live.current.earliest, to()) : freeSlot(date, minute, until, live.current.earliest);
     if (!at) return false;
     setDraft({ slot: { date, start: at.start, end: at.end }, moved: at.moved, name: '', open: true, fresh: true });
     return true;

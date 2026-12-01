@@ -42,10 +42,15 @@ export async function showNow(page: Page, phone: boolean): Promise<Locator> {
 
 /**
  * Opens a block from the day: a click on desktop; on phone the first tap selects it, raising it as a card over it, and a
- * second, on the card, opens it.
+ * second, on the card, opens it. In the phone's list the block's own button is the card's tap, under its buttons.
  */
 export async function openBlock(page: Page, block: Locator, phone: boolean): Promise<void> {
   if (!phone) return block.click();
+  if (await block.evaluate((el) => !!el.closest('.tdlist'))) {
+    if (!(await block.getAttribute('aria-label'))?.endsWith('Selected.')) await block.tap();
+    await expect(block).toHaveAccessibleName(/Selected\.$/);
+    return block.tap();
+  }
   if (!(await block.getAttribute('aria-label'))?.endsWith('Selected.')) {
     // Selected by Today rather than a tap, it's drawn in its lane over its block, so the tap that grows it lands there.
     const over = page.locator(`.cev.raised.inlane[data-raised="${await block.getAttribute('data-block')}"]`);

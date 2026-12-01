@@ -71,9 +71,11 @@ function Pane(props: { route: Route; visible: boolean; isTop: boolean }) {
     wasVisible.current = visible;
   }, [visible]);
 
+  // A tab tapped again goes to the top of its page, unless its screen does that itself (data-own-top), as the phone's
+  // Today does, which goes first back to where its day opens.
   const signal = useRef(nav.topSignal);
   useEffect(() => {
-    if (signal.current !== nav.topSignal && isTop && visible) ref.current?.scrollTo?.({ top: 0 });
+    if (signal.current !== nav.topSignal && isTop && visible && !ref.current?.querySelector('[data-own-top]')) ref.current?.scrollTo?.({ top: 0 });
     signal.current = nav.topSignal;
   }, [nav.topSignal, isTop, visible]);
 

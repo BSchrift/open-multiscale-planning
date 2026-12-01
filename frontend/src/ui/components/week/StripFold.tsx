@@ -187,10 +187,18 @@ export function StripFold(props: {
     slim.addEventListener('click', onSlim);
     days.addEventListener('click', onDay);
     motion?.addEventListener('change', kick);
+    // How far the folded strip reaches down the page, for what's placed under it in CSS, as the slim bar grows with the
+    // text size: Today's pill for blocks to answer, and where focus brings something into view.
+    const band = () => pane.style.setProperty('--fold-band', `${foldedBand(pane)}px`);
+    band();
+    const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(band);
+    sizes?.observe(slim);
     const first = progress();
     paint(first);
     capAt(first);
     return () => {
+      sizes?.disconnect();
+      pane.style.removeProperty('--fold-band');
       cancelAnimationFrame(frame);
       clearTimeout(idle);
       pane.removeEventListener('scroll', onScroll);

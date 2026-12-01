@@ -152,11 +152,14 @@
 [data-layout='phone'] .tdlist .rcline { flex-wrap: wrap; white-space: normal; }
 [data-layout='phone'] .tdlist.big :is(.rcacts, .rcans) { display: flex; flex-direction: column; }
 [data-layout='phone'] .tdlist.big :is(.rcmini, .rcans .btn, .rcacts .btn) { flex: none; white-space: normal; }
-/* Today's blocks still to answer, out of sight above (EarlierToAnswer): a pill stuck under the slim bar, over the day
-   and under the strip. It takes no height, so the day never moves as it comes or goes. */
-[data-layout='phone'] .tdask { position: sticky; z-index: calc(var(--z-raised) + 1); display: flex; align-items: flex-start; justify-content: center; height: 0; padding-inline: var(--space-4); pointer-events: none; }
-[data-layout='phone'] .tdask > .btn { margin-top: var(--space-2); border-radius: var(--radius-pill); box-shadow: var(--shadow-1); color: var(--ink-2); font-size: var(--fs-meta); line-height: var(--lh-meta); pointer-events: auto; }
+/* Today's blocks still to answer, out of sight above (EarlierToAnswer): a pill stuck under the slim bar, at the day's
+   end, clear of the blocks' names, which start at their left, and the hours' labels. It floats over the day and blocks
+   raised on it, under the strip opened over them, and takes no height, so the day never moves as it comes or goes. One
+   line; at the accessibility text sizes, its count alone, its name still saying it all. */
+[data-layout='phone'] .tdask { position: sticky; top: var(--fold-band, 56px); z-index: calc(var(--z-sticky) - 1); display: flex; align-items: flex-start; justify-content: flex-end; height: 0; padding-inline: var(--space-4); pointer-events: none; }
+[data-layout='phone'] .tdask > .btn { gap: var(--space-1); margin-top: var(--space-2); padding-inline: var(--space-3); border-radius: var(--radius-pill); box-shadow: var(--shadow-2); color: var(--ink-2); font-size: var(--fs-meta); line-height: var(--lh-meta); white-space: nowrap; pointer-events: auto; }
 [data-layout='phone'] .tdask > .btn svg { flex: none; width: 1em; height: 1em; }
+[data-layout='phone'] .tdbig .tdaskw { display: none; }
 /* At the accessibility text sizes the strip's slim bar grows with its words, its dots going under the day's name when
    they don't fit beside it, so the name never spills over the day. It carries its own card, since the one behind it is
    44pt; the date is left to the week's card, and to the bar's name for a screen reader. */
@@ -219,7 +222,13 @@
 [data-layout='phone'] .tdpaged { display: flex; flex-direction: column; gap: var(--space-3); }
 /* A row's place, held while its count is read, the same height as the row to come. */
 [data-layout='phone'] .tdheld { visibility: hidden; }
-/* Anything brought into view, by focus or a find, stops clear of the day row stuck at the top. Today holds the time
-   being read itself, as the page fills in (place.ts), so the browser's own scroll anchoring, which web views don't all
-   have, doesn't move it as well. */
-[data-layout='phone'] .pane:has(.sffold) { scroll-padding-top: 100px; overflow-anchor: none; }
+/* Anything brought into view, by focus or a find, stops clear of the day row stuck at the top: on Today, of the slim
+   bar as tall as StripFold measures it (--fold-band). Not of the pill for blocks to answer as well, which would then be
+   inside that padding itself, so a tap or focus on it would scroll the page to show it, and the sticky pill with it,
+   till the day came down from under it. Today holds the time being read itself, as the page fills in (place.ts), so the
+   browser's own scroll anchoring, which web views don't all have, doesn't move it as well. */
+[data-layout='phone'] .pane:has(.sffold) { scroll-padding-top: 100px; }
+[data-layout='phone'] .pane:has(.tdphone) {
+  scroll-padding-top: calc(var(--pane-start) + var(--fold-band, 56px) + var(--space-2));
+  overflow-anchor: none;
+}

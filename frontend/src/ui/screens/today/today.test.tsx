@@ -3178,23 +3178,25 @@ describe('Today on phone', () => {
     expect(await screen.findByRole('button', { name: /^Write the report, 9am to 10am/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Rake the leaves, 11am to 12pm/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Earlier, / })).toBeNull();
-    // The 9am block, passed over for a later answer, still asks, out of sight above: the cue says so, and a tap brings it
-    // into view with focus on it. jsdom has no layout, so every block counts as above.
-    const cue = await screen.findByRole('button', { name: '1 block earlier today to answer. Show it' });
-    expect(cue).toHaveTextContent('1 to answer earlier');
+    // The 9am block, passed over for a later answer, still asks, and says so on itself, so a screen reader hears it
+    // wherever the page is scrolled. Answered blocks don't.
+    expect(screen.getByRole('button', { name: /^Write the report, 9am to 10am/ })).toHaveAccessibleName(/\. Ended, to answer\.$/);
+    expect(screen.getByRole('button', { name: /^Rake the leaves, 11am to 12pm/ })).not.toHaveAccessibleName(/to answer/);
+    // Out of sight above, the cue says so, named from the words it shows, and a tap selects it, so its card asks how it
+    // went, with focus on it. jsdom has no layout, so every block counts as above.
+    const cue = await screen.findByRole('button', { name: 'Earlier: 1 to answer. Show it' });
+    expect(cue).toHaveTextContent('Earlier: 1 to answer');
     // Answered blocks need nothing, so they never count.
-    expect(screen.queryByRole('button', { name: /blocks earlier today to answer/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Earlier: 2 to answer/ })).toBeNull();
     await userEvent.click(cue);
-    const morning = screen.getByRole('button', { name: /^Write the report, 9am to 10am/ });
-    expect(morning).toHaveFocus();
-    await userEvent.click(morning);
     expect(await raisedCard()).toHaveTextContent('How did it go?');
+    expect(screen.getByRole('button', { name: /^Write the report, 9am to 10am/ })).toHaveFocus();
     // Tapping Today again goes back to where the day opens, with the selection Today picks.
     act(() => t.nav().selectTab('today'));
     await waitFor(async () => expect(await raisedCard()).toHaveTextContent('Paint the fence'));
     // Answered, nothing earlier asks, so the cue goes.
     await act(() => t.write((w) => w.create('block_outcome', { result: 'done', answered_at: at('14:00') }, outcomeId('b1'))));
-    await waitFor(() => expect(screen.queryByRole('button', { name: /earlier today to answer/ })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Earlier: / })).toBeNull());
   });
 
   it('a hold on the raised card lifts its block to move it, and letting go opens nothing', async () => {

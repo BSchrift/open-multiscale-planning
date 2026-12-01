@@ -873,6 +873,33 @@ final class ShellUITests: XCTestCase {
         scrollTodayToTop(app)
     }
 
+    func testABlockThisMorningStillToAnswerHasACueThatSelectsItAndTodayTappedAgainGoesToTheTopAndBack() throws {
+        // 4pm, a block under way since 3:40, and one from 9 to 10 this morning still to answer, out of sight above where
+        // Today opens. The cue says so in the words it shows, and a tap selects that block, in reach, asking how it went.
+        let app = launchApp(seed: "Seed morning", clockAt: (16, 0))
+        allowNotificationsIfAsked()
+        let slim = app.page.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH '. Show the week'")).firstMatch
+        let cue = app.webButton("Earlier: 1 to answer. Show it")
+        exists(slim)
+        exists(cue)
+        XCTAssertTrue(cue.isHittable, "the cue is out of reach")
+        let morning = app.webElement(startingWith: "Water the plants, ")
+        XCTAssertTrue(morning.label.contains("Ended, to answer"), "the block doesn't say it's to answer: \(morning.label)")
+        cue.tap()
+        exists(app.webText("How did it go?"))
+        XCTAssertTrue(morning.isHittable, "the block the cue showed is out of reach")
+        XCTAssertTrue(cue.waitForNonExistence(timeout: patience), "the cue is still there with its block in view")
+
+        // Today tapped again goes back to where it opens, folded; tapped there, to the top, the whole week in view.
+        let tab = app.page.otherElements["Main, navigation"].buttons["Today"]
+        tab.tap()
+        XCTAssertTrue(cue.waitForExistence(timeout: patience), "Today tapped again didn't go back to where it opens")
+        tab.tap()
+        exists(app.webElement("Choose a day"))
+        tab.tap()
+        exists(cue)
+    }
+
     /// At the accessibility text sizes Today's day is a list by itself, where a row grows with its words and a calendar's
     /// fixed hours can't: the first of those sizes is where the phone's Body text passes the largest usual size, which
     /// only the iPhone app follows.

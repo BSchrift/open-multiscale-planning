@@ -182,7 +182,7 @@ test('the morning is drawn above where the day opens, and a block there still to
   const morning = page.getByRole('button', { name: /^Write chapter one, 9am to 10:30am/ });
   await expect(page.getByRole('button', { name: /^Earlier, / })).toHaveCount(0);
   await expect(morning).not.toBeInViewport();
-  const cue = page.getByRole('button', { name: '1 block earlier today to answer. Show it' });
+  const cue = page.getByRole('button', { name: 'Earlier: 1 to answer. Show it' });
   await expectTapTarget(cue);
   await cue.click();
   await expect(morning).toBeFocused();

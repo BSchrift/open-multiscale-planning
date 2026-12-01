@@ -30,6 +30,17 @@ const records: Seed[] = [
 
 /** Paint the fence under way since 4pm, started, so it doesn't ask whether it has. */
 const underWay = records.map((r) => (r.id === 'b1' ? { ...r, fields: { ...r.fields, started_at: at(2, '16:00') } } : r));
+/** A block this morning, still to answer. */
+const callTheBank: Seed[] = [
+  { type: 'task', id: 't5', fields: { kind: 'one_off', title: 'Call the bank', estimate_min: 60 } },
+  { type: 'time_block', id: 'b5', fields: { task_id: 't5', start: at(2, '09:00'), end: at(2, '10:00'), tz: 'America/Chicago' } },
+];
+/** A block answered at noon, after it, so Today doesn't pick the morning's as the one that just ended. */
+const answeredAtNoon: Seed[] = [
+  { type: 'task', id: 't6', fields: { kind: 'one_off', title: 'Rake the leaves', estimate_min: 60 } },
+  { type: 'time_block', id: 'b6', fields: { task_id: 't6', start: at(2, '11:00'), end: at(2, '12:00'), tz: 'America/Chicago' } },
+  { type: 'block_outcome', id: 'outcome:b6', fields: { result: 'done', answered_at: at(2, '12:00') } },
+];
 
 async function open(page: Page) {
   await page.clock.install({ time: NOW });
@@ -61,8 +72,24 @@ const yOf = (page: Page, time: string) =>
     return box.top + ((h! * 60 + (m ?? 0) - from) / (to - from)) * box.height;
   }, time);
 const bandBottom = (page: Page) => page.evaluate(() => document.querySelector('.sfbg')!.getBoundingClientRect().bottom);
-/** Waits for a time of day on today's calendar to be just under the strip's band, once the fold is painted. */
-const atBand = (page: Page, time: string) => expect.poll(async () => Math.abs((await yOf(page, time)) - (await bandBottom(page)))).toBeLessThan(1);
+/** How tall an hour's label is drawn, centred on its hour's line. */
+const labelHeight = (page: Page) => page.evaluate(() => document.querySelector<HTMLElement>('.dppane:not(.dpside) .dayhr')!.offsetHeight);
+/**
+ * Waits for a time of day on today's calendar to open just under the strip's band, once the fold is painted: an hour's
+ * label lower, so the label, centred on its line, reads whole under the band.
+ */
+const atBand = (page: Page, time: string) =>
+  expect.poll(async () => Math.abs((await yOf(page, time)) - (await bandBottom(page)) - (await labelHeight(page)))).toBeLessThan(1);
+const todayTab = (page: Page) => page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Today/ });
+/** Every scroll position the page is drawn at from now on, as its scroll events report them. */
+const recordScrolls = (page: Page) =>
+  page.evaluate(() => {
+    const pane = document.querySelector('.pane')!;
+    const seen: number[] = [];
+    (window as unknown as { seenTops: number[] }).seenTops = seen;
+    pane.addEventListener('scroll', () => seen.push(pane.scrollTop), { passive: true });
+  });
+const scrollsSeen = (page: Page) => page.evaluate(() => (window as unknown as { seenTops: number[] }).seenTops);
 /** Whether the page is scrolled to `top`, to the point: a landing's fraction of a point can round either way. */
 const scrolledTo = async (page: Page, top: number) => Math.abs((await scrollTop(page)) - top) <= 1;
 /** The page has stopped moving: the fold's settle, a smooth scroll, or a landing. */
@@ -178,23 +205,38 @@ test('Today opens scrolled to an hour before now, under the folded strip, and a 
   await expect.poll(() => band(page)).toBeCloseTo(56, 0);
   await atBand(page, '13:00');
   await expect(heading(page)).not.toBeInViewport();
+  // The hour it opens at reads whole under the slim bar.
+  expect((await page.locator('.dppane:not(.dpside) .dayhr', { hasText: /^1pm$/ }).boundingBox())!.y).toBeGreaterThanOrEqual(await bandBottom(page));
   const opened = await scrollTop(page);
 
   // A scroll up goes into the morning, the day drawn from 7am, and on to the title and the whole week at the top.
   await scrollTo(page, opened - 300);
   await still(page);
   expect(await yOf(page, '09:00')).toBeGreaterThan(await bandBottom(page));
-  await scrollTo(page, 0);
+
+  // Today tapped again comes back to where it opened, never drawing the top of the page on the way.
+  await recordScrolls(page);
+  await todayTab(page).click();
+  await expect.poll(() => scrolledTo(page, opened)).toBe(true);
+  await expect(slim(page)).toBeVisible();
+  expect(Math.min(...(await scrollsSeen(page)))).toBeGreaterThan(0);
+  // Tapped again there, it goes to the top, the title and the whole week, and once more, back to where it opened.
+  await todayTab(page).click();
+  await expect.poll(() => scrollTop(page)).toBe(0);
   await expect(strip(page)).toBeVisible();
   await expect(heading(page)).toBeInViewport();
   await expect(page.locator('.dayhr', { hasText: /^7am$/ })).toBeInViewport();
-
-  // Today tapped again comes back to where it opened.
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Today/ }).click();
+  await todayTab(page).click();
   await expect.poll(() => scrolledTo(page, opened)).toBe(true);
-  await expect(slim(page)).toBeVisible();
 
-  // So does the title's Today button, from another day the strip shows.
+  // From another day the strip shows, Today tapped again comes back to today, where it opened.
+  await (await openStrip(page)).getByRole('button', { name: /^Tue Nov 3/ }).tap();
+  await expect(heading(page)).toHaveText('Tomorrow');
+  await todayTab(page).click();
+  await expect(heading(page)).toHaveText('Today');
+  await expect.poll(() => scrolledTo(page, opened)).toBe(true);
+
+  // So does the title's Today button, with focus on the day, as the button goes.
   await (await openStrip(page)).getByRole('button', { name: /^Tue Nov 3/ }).tap();
   await expect(heading(page)).toHaveText('Tomorrow');
   await scrollTo(page, 0);
@@ -202,6 +244,80 @@ test('Today opens scrolled to an hour before now, under the folded strip, and a 
   await expect(heading(page)).toHaveText('Today');
   await expect.poll(() => scrolledTo(page, opened)).toBe(true);
   await atBand(page, '13:00');
+  await expect(slim(page)).toBeFocused();
+});
+
+test('with a scheduling conflict to settle, Today opens at the top, the conflict in view', async ({ page }) => {
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, [
+    ...records,
+    { type: 'calendar', id: 'calendar', fields: { connected: true, events: [{ id: 'e1', calendar: 'work', title: 'Quiz night', start: at(2, '16:00'), end: at(2, '16:30') }] } },
+  ]);
+  await todayRead(page, true);
+  await expect(page.getByText('Paint the fence conflicts with Quiz night.')).toBeInViewport();
+  await expect(heading(page)).toBeInViewport();
+  await expect(strip(page)).toBeVisible();
+  expect(await scrollTop(page)).toBe(0);
+});
+
+test('in the evening, with nothing left on the day, Today opens at the top, what got done in view', async ({ page }) => {
+  // Paint the fence ended at 5pm and still asks how it went, so Today stays on today.
+  await page.clock.install({ time: new Date(at(2, '20:00')) });
+  await openSeeded(page, records);
+  await todayRead(page, true);
+  await expect(page.locator('.doneline')).toBeInViewport();
+  await expect(heading(page)).toBeInViewport();
+  expect(await scrollTop(page)).toBe(0);
+});
+
+test('back on Today after half an hour away, it opens again at the time you are in; a quick trip keeps the page where it was', async ({ page }) => {
+  // 10am, with nothing under way or starting within the hour: Today opens at 9am.
+  await page.clock.install({ time: new Date(at(2, '10:00')) });
+  await openSeeded(page, records);
+  await todayRead(page, true);
+  await atBand(page, '09:00');
+  const opened = await scrollTop(page);
+  await scrollTo(page, opened - 200);
+  await still(page);
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  await nav.getByRole('button', { name: 'Plan' }).tap();
+  await todayTab(page).tap();
+  await expect.poll(() => scrolledTo(page, opened - 200)).toBe(true);
+  // Away an hour, till 11:01am, Today opens at 10am.
+  await nav.getByRole('button', { name: 'Plan' }).tap();
+  await page.clock.fastForward('01:01:00');
+  await todayTab(page).tap();
+  await atBand(page, '10:00');
+  // The same for the app coming back from the background.
+  await scrollTo(page, 0);
+  await still(page);
+  await page.evaluate(() => {
+    const as = (state: string) => {
+      Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    (window as unknown as { as: typeof as }).as = as;
+    as('hidden');
+  });
+  await page.clock.fastForward('00:31:00');
+  await page.evaluate(() => (window as unknown as { as(state: string): void }).as('visible'));
+  await expect(slim(page)).toBeVisible();
+  await atBand(page, '10:00');
+});
+
+test('a new day that starts while Today is out of sight opens where it opens once Today shows again', async ({ page }) => {
+  // 11:45pm, Paint the fence still asking: Today stays on Monday, at the top with what got done.
+  await page.clock.install({ time: new Date(at(2, '23:45')) });
+  await openSeeded(page, records);
+  await todayRead(page, true);
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  await nav.getByRole('button', { name: 'Plan' }).tap();
+  // Twenty minutes later it's Tuesday, and Today, back in sight, opens at the start of its day under the slim bar.
+  await page.clock.fastForward('00:20:00');
+  await todayTab(page).tap();
+  await expect(heading(page)).toHaveText('Today');
+  await expect(page.getByRole('button', { name: 'Today, Tuesday 3. Show the week' })).toBeVisible();
+  await atBand(page, '07:00');
 });
 
 test('Today opens on the block under way an hour down, and keeps the time being read as something earlier syncs in', async ({ page }) => {
@@ -252,33 +368,60 @@ test('late in the day, with little of it left, Today opens folded at the end of 
 
 test("a block still to answer, out of sight above where Today opens, has a cue under the slim bar that brings it into view", async ({ page }) => {
   await page.clock.install({ time: new Date(at(2, '16:20')) });
-  await openSeeded(page, [
-    ...underWay,
-    { type: 'task', id: 't5', fields: { kind: 'one_off', title: 'Call the bank', estimate_min: 60 } },
-    { type: 'time_block', id: 'b5', fields: { task_id: 't5', start: at(2, '09:00'), end: at(2, '10:00'), tz: 'America/Chicago' } },
-  ]);
+  await openSeeded(page, [...underWay, ...callTheBank]);
   await todayRead(page, true);
-  const cue = page.getByRole('button', { name: '1 block earlier today to answer. Show it' });
+  const cue = page.getByRole('button', { name: 'Earlier: 1 to answer. Show it' });
   await expect(cue).toBeVisible();
-  // Just under the slim bar, over the day, a full tap target.
+  // Just under the slim bar, over the day at its end, clear of the blocks' names and the hours' labels, on one line and
+  // a full tap target.
   const bar = (await slim(page).boundingBox())!;
   const at9 = page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: /^Call the bank, 9am to 10am/ });
-  expect((await cue.boundingBox())!.y).toBeGreaterThanOrEqual(bar.y + bar.height);
-  expect((await cue.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  const box = (await cue.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(box.height).toBeLessThan(48);
+  expect(box.x + box.width).toBeCloseTo(page.viewportSize()!.width - 16, 0);
+  expect(box.width).toBeLessThan(page.viewportSize()!.width / 2);
+  await expect(cue).toHaveText('Earlier: 1 to answer', { useInnerText: true });
   await expect(at9).not.toBeInViewport();
 
-  // A tap brings it into view, with focus on it, and the cue goes as it shows.
+  // A tap selects it, so its card asks how it went, and brings it into view with focus on it; the cue goes as it shows.
   await cue.tap();
   await expect(at9).toBeFocused();
+  await expect(page.locator('.cev.raised:not(.settling)')).toContainText('How did it go?');
   await still(page);
   await expect(at9).toBeInViewport();
   await expect(cue).toHaveCount(0);
 
   // Scrolled back down past it, the cue comes back, and answered, it goes for good.
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Today/ }).click();
+  await todayTab(page).click();
   await expect(cue).toBeVisible();
   await seed(page, [{ type: 'block_outcome', id: 'outcome:b5', fields: { result: 'done', answered_at: at(2, '16:20') } }]);
   await expect(cue).toHaveCount(0);
+});
+
+test('with reduced motion the cue brings the block into view at once, and focus left on the cue goes to the block as it goes', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.install({ time: new Date(at(2, '16:20')) });
+  await openSeeded(page, [...underWay, ...callTheBank]);
+  await todayRead(page, true);
+  const cue = page.getByRole('button', { name: 'Earlier: 1 to answer. Show it' });
+  const at9 = page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: /^Call the bank, 9am to 10am/ });
+  await cue.tap();
+  // No smooth scroll to wait out: in view as soon as it's focused.
+  await expect(at9).toBeFocused();
+  expect(await at9.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return r.top >= 0 && r.bottom <= innerHeight;
+  })).toBe(true);
+
+  // Focused from the keyboard and then answered, the cue goes, and focus goes to the block it pointed at, not nowhere.
+  await todayTab(page).click();
+  await expect(cue).toBeVisible();
+  await cue.focus();
+  await seed(page, [{ type: 'block_outcome', id: 'outcome:b5', fields: { result: 'done', answered_at: at(2, '16:20') } }]);
+  await expect(cue).toHaveCount(0);
+  await expect(at9).toBeFocused();
 });
 
 test('at the largest accessibility text size Today opens its list at an hour before now, under the slim bar as tall as its words', async ({ page }) => {
@@ -288,7 +431,9 @@ test('at the largest accessibility text size Today opens its list at an hour bef
     if (document.documentElement) document.documentElement.appendChild(style);
     else document.addEventListener('DOMContentLoaded', () => document.head.appendChild(style));
   });
-  await open(page);
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, [...records, ...callTheBank, ...answeredAtNoon]);
+  await todayRead(page, true);
   await expect(page.locator('.tdlist.big')).toBeVisible();
   await expect(slim(page)).toBeVisible();
   // The first row from 1pm on, Now, sits just under the bar, however tall its words make it.
@@ -297,6 +442,15 @@ test('at the largest accessibility text size Today opens its list at an hour bef
   expect(row.y).toBeGreaterThanOrEqual(bar.y + bar.height);
   expect(row.y).toBeLessThan(bar.y + bar.height + 16);
   await expect(page.locator('.tdlist > .tlrow[data-open]')).toContainText('Now');
+  // The cue for the morning's block to answer is its count alone, on one line at the end, so it covers as little of the
+  // row under it as it can; its name still says it all.
+  const cue = page.getByRole('button', { name: 'Earlier: 1 to answer. Show it' });
+  await expect(cue).toHaveText('1', { useInnerText: true });
+  const box = (await cue.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  expect(box.x + box.width).toBeCloseTo(page.viewportSize()!.width - 16, 0);
+  expect(box.width).toBeLessThan(page.viewportSize()!.width / 3);
+  expect(box.height).toBeLessThan(2 * (await cue.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight))));
 });
 
 test("Plan's This week card edits the week on Today, and the tab bar has no Week", async ({ page }) => {

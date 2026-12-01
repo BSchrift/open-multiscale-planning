@@ -213,6 +213,8 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   const clashOf = (b: BlockRow) =>
     !b.result && instantMs(b.end) > clock.now() ? events.find((e) => instantMs(e.start) < instantMs(b.end) && instantMs(b.start) < instantMs(e.end)) : undefined;
 
+  // On the phone, a block still to answer asks only on itself, so it says so to a screen reader there too.
+  const answering = pd ? toAnswer(data.blocks, data.away, clock).map((b) => b.id) : [];
   const blockItems = data.blocks.map((b): Item => {
     const task = records.tasks.get(b.task_id ?? '');
     const practice = records.practices.get(b.practice_id ?? '');
@@ -235,7 +237,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
       path: info.path,
       clash: !!clash,
       cur: isCur,
-      note: b.result ? OUTCOME_WORD[b.result] : clash ? `Conflicts with ${clash.title}` : isCur ? 'Now' : '',
+      note: b.result ? OUTCOME_WORD[b.result] : clash ? `Conflicts with ${clash.title}` : isCur ? 'Now' : answering.includes(b.id) ? 'Ended, to answer' : '',
     };
   });
   // Blocks at the same time sit side by side, laid out where they're saved, so one being dragged keeps its column.
@@ -968,7 +970,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           </div>
         </div>
       )}
-      {opensAt !== null && <EarlierToAnswer ids={toAnswer(data.blocks, data.away, clock).map((b) => b.id)} />}
+      {opensAt !== null && <EarlierToAnswer ids={answering} select={pd!.select} />}
       {view === 'calendar' ? calendar : (phoneList ?? <div className="tllist">{list}</div>)}
       {actions.asking}
       {split && <SplitAsk ask={split} onDone={() => setSplit(null)} />}

@@ -8,6 +8,7 @@
 import type { WhatsNewEntry } from './core/whatsNew';
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
+  { id: 21, text: "On your phone, Today's list view shows free time, and is Today's view at accessibility text sizes." },
   { id: 19, text: "End practice is now Discontinue practice, so it isn't mistaken for ending the session under way." },
   { id: 17, text: "On your phone, Plan has its own tab, with this week's and next week's plans on top." },
   { id: 16, text: "On your phone, Today shows the week above your day: tap or swipe to see any day." },

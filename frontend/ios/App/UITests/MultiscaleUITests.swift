@@ -353,7 +353,8 @@ final class ShellUITests: XCTestCase {
     /// from the Home Screen. A page now and then stayed blank until its tab was tapped again. Read from the screen
     /// rather than the tree, since the screen is what was blank.
     func testEachTabsPageIsDrawnGoingBetweenTabsAndBackFromTheHomeScreen() {
-        let app = launchApp(seed: "Seed today")
+        // A block already started, so Today draws its day with no question over the tabs.
+        let app = launchApp(seed: "Seed soon")
         allowNotificationsIfAsked()
         for tab in ["Plan", "Goals", "More", "Today", "Plan", "Goals"] {
             app.show(tab: tab)

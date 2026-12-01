@@ -7,7 +7,7 @@
 
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { currentBlock, nextBlock, timeLeftMs } from '../../../core/blocks';
-import { addDays, formatTime, instantMs, localMinutes, thisWeek } from '../../../core/dates';
+import { addDays, addWeeks, formatDate, formatMinutes, formatTime, instantMs, localMinutes, thisWeek, today, weekStart } from '../../../core/dates';
 import type { LocalDate } from '../../../core/types';
 import type { ScreenProps } from '../../app/registry';
 import { blockAhead, coveredWeek, rowState, stretchRow, weekGate, weekRow } from '../../../core/planning';
@@ -33,10 +33,11 @@ import { Icon } from '../../components/ds/Icon';
 import { DoneLine } from '../done/DoneLine';
 import { TodaysNotes } from '../notes/NoteList';
 import { useCalendarCall } from '../settings/useCalendarCall';
-import { LaneCard, laneCount } from '../week/lane';
+import { LaneCard } from '../week/lane';
+import { sayMinutes } from '../../components/editors/PracticeSchedule';
 import type { WeekData } from '../week/data';
 import { useWeekScreen } from '../week/index';
-import { PhoneWeek } from '../week/Phone';
+import { dayHeading, PhoneWeek } from '../week/Phone';
 import { fitZoom, usePinchZoom } from '../../components/week/pinch';
 import type { HostWeek } from '../week/Phone';
 import { dayOfWeek } from './data';
@@ -402,8 +403,8 @@ function OtherDay(props: { date: LocalDate; week: WeekData; phoneDay: PhoneDay }
 }
 
 /**
- * The strip footer's actions: planning this week before it's planned, or next week once that's due, then what's waiting
- * for a time on the day shown and before it, which opens one sheet.
+ * The strip footer's actions: planning this week before it's planned, or next week once that's due, then how much of the
+ * week is waiting for a time, whichever day is shown, which opens one sheet.
  */
 function TodayFoot(props: {
   data: TodayData;
@@ -416,11 +417,13 @@ function TodayFoot(props: {
   onWaiting(): void;
 }) {
   const { data, missed } = props;
+  const { clock } = useApp();
   const lane = useToSchedule(props.day);
-  const waiting = data.queue.length + (lane?.items.length ?? 0);
-  const label =
-    [waiting ? `${waiting} to schedule` : '', missed ? `${missed.count} missed ${missed.count === 1 ? 'block' : 'blocks'} to check in on` : ''].filter(Boolean).join(', ') ||
-    (props.connect ? 'Connect Google Calendar' : '');
+  // The week's, as Plan's This week counts it, Needs a new time included.
+  const waiting = lane?.model.toSchedule.count ?? data.queue.length;
+  const count = waiting ? `${waiting} to schedule` : '';
+  const rest = missed ? `${missed.count} missed ${missed.count === 1 ? 'block' : 'blocks'} to check in on` : '';
+  const label = [count, rest].filter(Boolean).join(', ') || (props.connect ? 'Connect Google Calendar' : '');
   return (
     <>
       {props.plan && (
@@ -429,7 +432,14 @@ function TodayFoot(props: {
         </Button>
       )}
       {label && (
-        <button className="link sfwait" type="button" aria-haspopup="dialog" onClick={props.onWaiting}>
+        <button
+          className="link sfwait"
+          type="button"
+          aria-haspopup="dialog"
+          // The strip shows which week the count is; heard after the day's heading, the count says so.
+          aria-label={count ? [`${count} ${weekSaid(weekStart(props.day), thisWeek(clock))}`, rest].filter(Boolean).join(', ') : undefined}
+          onClick={props.onWaiting}
+        >
           {label}
           <Icon name="chevron-right" size={16} />
         </button>
@@ -437,6 +447,10 @@ function TodayFoot(props: {
     </>
   );
 }
+
+/** The week a count or sheet speaks of: "this week", "next week", or "the week of Nov 16". */
+const weekSaid = (week: LocalDate, current: LocalDate) =>
+  week === current ? 'this week' : week === addWeeks(current, 1) ? 'next week' : `the week of ${formatDate(week)}`;
 
 /** For screen readers, after the title: the block selected, as its card says it. */
 function SelectedHeading(props: { block: TodayData['blocks'][number] | undefined; blocks: TodayData['blocks'] }) {
@@ -506,7 +520,7 @@ function PlanSheet(props: { week: string; skipped: boolean; onClose(): void }) {
 
 /**
  * What's waiting for a time, in one sheet from the strip's footer: missed blocks from earlier days to check in on, work
- * that needs a new time, the week's work for the day shown with no time yet, and connecting Google Calendar.
+ * that needs a new time, the week's work with no time yet, the day shown's first, and connecting Google Calendar.
  */
 function WaitingSheet(props: {
   data: TodayData;
@@ -525,14 +539,38 @@ function WaitingSheet(props: {
   // Held, a card lifts and the sheet steps aside, so it can be let go on the day; dropped there, it's placed.
   const [aside, setAside] = useState(false);
   const { landing, takeOff, asking } = useLanding(lane?.model.blocks ?? [], lane?.week ?? data.date);
-  const item = lane?.items.find((x) => x.id === openId);
+  const all = lane?.days.flatMap((g) => g.items) ?? [];
+  const item = all.find((x) => x.id === openId);
+  // The footer's count, with the time it all takes.
+  const total = lane?.model.toSchedule;
+  const on = today(clock);
+  const current = thisWeek(clock);
+  // Another week's sheet says which, as the strip does.
+  const other = lane && lane.week !== current ? lane.week : null;
+  const dayName = (date: LocalDate) => dayHeading(date, on).name;
+  const daySaid = (date: LocalDate) => dayName(date).replace(/^(Today|Tomorrow|Yesterday)$/, (n) => n.toLowerCase());
   return (
     <>
-    <Sheet label="To schedule" onClose={onClose} tall className={`tdsheet${aside ? ' aside' : ''}`}>
+    <Sheet label={other ? `To schedule ${weekSaid(other, current)}` : 'To schedule'} onClose={onClose} tall className={`tdsheet${aside ? ' aside' : ''}`}>
       <div className="between">
         <div>
           <h2>To schedule</h2>
-          {lane && lane.items.length > 0 && <div className="small quiet">{laneCount(lane.items)}</div>}
+          {other && (
+            <div className="small quiet">
+              {other === addWeeks(current, 1) ? 'Next week, ' : ''}
+              {formatDate(other)} to {formatDate(addDays(other, 6))}
+            </div>
+          )}
+          {total && total.count > 0 && (
+            <div className="small quiet">
+              <span aria-hidden="true">
+                {total.count} · {formatMinutes(total.minutes)}
+              </span>
+              <span className="sr">
+                {total.count} to schedule, {sayMinutes(total.minutes)}
+              </span>
+            </div>
+          )}
         </div>
         <Button variant="icon" icon="close" label="Close" type="button" onClick={onClose} />
       </div>
@@ -558,17 +596,27 @@ function WaitingSheet(props: {
           </div>
         </section>
       )}
-      {lane && lane.items.length > 0 && (
-        <section className="stack8" aria-label="Waiting for a day">
-          <h3 className="tdsh">Waiting for a day</h3>
+      {/* The week's cards by the first day each can go on, the day shown first. Only its cards drag onto it. */}
+      {lane && all.length > 0 && lane.days[0]?.date !== props.day && <p className="small quiet">Nothing is waiting for {daySaid(props.day)}.</p>}
+      {lane?.days.map((g) => {
+        const here = g.date === props.day;
+        const day = g.date !== null && g.date !== 'earlier' ? g.date : null;
+        // Today and Tomorrow are said from today, not the day shown, so each day says its date too.
+        const name = day ? dayName(day) : g.date === 'earlier' ? 'Earlier this week' : 'No open day left';
+        return (
+        <section key={g.date ?? 'none'} className="stack8" aria-label={day ? `Waiting for ${daySaid(day)}, ${formatDate(day)}` : name}>
+          <h3 className="tdsh">
+            {name}
+            {day && <> <span className="quiet">{formatDate(day)}</span></>}
+          </h3>
           <div className="lanerow">
-            {lane.items.map((x) => (
+            {g.items.map((x) => (
               <LaneCard
                 key={x.id}
                 item={x}
                 ctx={lane.model.ctx}
                 open={false}
-                draggable
+                draggable={here}
                 onToggle={() => setOpenId(x.id)}
                 onPreview={() => undefined}
                 onLift={() => setAside(true)}
@@ -585,16 +633,25 @@ function WaitingSheet(props: {
               />
             ))}
           </div>
-          <p className="small quiet">Hold a card, then drag it onto the day, or tap it for suggested times.</p>
+          <p className="small quiet">
+            {here
+              ? 'Hold a card, then drag it onto the day, or tap it for suggested times.'
+              : g.date === 'earlier'
+                ? 'Dated to days gone by. Tap a card for suggested times.'
+                : g.date === null
+                  ? 'Each day left has one of its sessions. Tap a card for suggested times.'
+                  : 'Tap a card for suggested times.'}
+          </p>
         </section>
-      )}
+        );
+      })}
       <div className="row">
-        {lane && lane.items.length > 0 && (
+        {all.length > 0 && lane && (
           <Button type="button" onClick={() => nav.openFlow('planning', { week: lane.week, step: 'schedule' })}>
             Schedule one at a time
           </Button>
         )}
-        {lane && lane.week === thisWeek(clock) && (
+        {lane && !other && (
           <Button type="button" onClick={props.onAdd}>
             Add a task
           </Button>

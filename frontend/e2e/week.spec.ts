@@ -558,9 +558,8 @@ test('to schedule: picked work waits above the week, a suggestion places it, Und
   const errors = await openWeek(page, [...records, pick]);
   // Above the week on desktop, and on phone in the sheet behind the strip's count of what's waiting for a time.
   const lane = phone ? await waitingSheet(page) : page.getByRole('region', { name: 'To schedule' });
-  // Piano practice counts a session for each day still without one: on desktop the week's, and on phone those of the
-  // day shown, today, and the days before it.
-  await expect(lane.getByText(phone ? '2 · 2h 30m' : '7 · 5h')).toBeVisible();
+  // Piano practice counts a session for each day still without one, the week's, on phone too.
+  await expect(lane.getByText('7 · 5h')).toBeVisible();
   const card = lane.getByRole('button', { name: 'Draft the summary, Project, 2h of 3h left, to schedule' });
   if (phone) await expectTapTarget(card);
   await page.screenshot({ path: info.outputPath(`to-schedule-${info.project.name}.png`) });
@@ -571,7 +570,7 @@ test('to schedule: picked work waits above the week, a suggestion places it, Und
   await expect(first).toHaveAccessibleName(/^\w{3} \d/);
   await first.click();
   await expect(card).toHaveCount(0);
-  await expect(lane.getByText(phone ? '1 · 30m' : '6 · 3h')).toBeVisible();
+  await expect(lane.getByText('6 · 3h')).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(card).toBeVisible();
 
@@ -636,6 +635,16 @@ test("phone: a card held in Today's sheet of what's waiting, then dragged down o
   // Today, Monday, has its session waiting, in the sheet behind the strip's count of what's waiting for a time.
   const card = (await waitingSheet(page)).getByRole('button', { name: 'Piano practice, Practice, 30 minutes on Monday, to schedule' });
   await expect(card).toBeVisible();
+  // The sheet lists the whole week, taller than the screen here, so it scrolls its own cards: dragged to the edge, the
+  // card must scroll the day under it, not the sheet.
+  const sheetScrolls = await card.evaluate((el) => {
+    for (let e = el.parentElement; e; e = e.parentElement) {
+      const o = getComputedStyle(e).overflowY;
+      if ((o === 'auto' || o === 'scroll') && e.scrollHeight > e.clientHeight) return !!e.closest('[role="dialog"]');
+    }
+    return false;
+  });
+  expect(sheetScrolls).toBe(true);
   // A swipe that moves before the hold leaves it be.
   await touchDrag(page, card, { x: 20, y: 700 }, 50);
   await expect(card).toBeVisible();

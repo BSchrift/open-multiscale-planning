@@ -120,6 +120,27 @@ describe('the history on a device', () => {
     }
   }, 120_000);
 
+  it('sends every statement Week reads at once, so after a change it waits its turn behind the other screens once', async () => {
+    // Each change has every open screen read again, through the one queue to the database (core/db.ts), so a statement
+    // sent once another has answered joins the back of it, behind what every other screen has sent since. In rounds,
+    // Week's read-back on prod's shared test user waited behind the rest that many times over, the sync's own changes
+    // landed in it and threw it away, and its card stayed in To schedule 15 seconds after it was placed
+    // (e2e/stack/history-journey.spec.ts).
+    let answered = false;
+    const late: string[] = [];
+    const once = <T,>(read: () => Promise<T>, query: string) => {
+      if (answered) late.push(query.trim().split('\n')[0]!);
+      return read().finally(() => (answered = true));
+    };
+    const sql: Sql = {
+      all: (query, params) => once(() => db.all(query, params), query) as never,
+      get: (query, params) => once(() => db.get(query, params), query) as never,
+      run: (query, params) => db.run(query, params),
+    };
+    await loadWeek(sql, clock, weekStart(localDate(clock.now(), HISTORY.zone)));
+    expect(late).toEqual([]);
+  }, 60_000);
+
   it('opens Done on its last whole day reading only that day’s records, not the five years', async () => {
     let rows = 0;
     const counted: Sql = {

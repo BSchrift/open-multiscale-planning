@@ -112,6 +112,12 @@ export async function expectOnTop(target: Locator): Promise<void> {
   expect(covered, 'what the browser hits on it').toBe('nothing over it');
 }
 
+/** At an accessibility text size, as the iPhone app's text follows the phone's setting; read as the app comes back from Settings, where it's changed. */
+export async function textSize(page: Page, body: number): Promise<void> {
+  await page.addStyleTag({ content: `[data-layout='phone'] { --pt: calc(${body}px / 17) !important; }` });
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+}
+
 /** Checks a control is at least 44pt each way, the smallest a finger can hit reliably. */
 export async function expectTapTarget(target: Locator): Promise<void> {
   // A control that isn't there fails here, by name, rather than as a timeout in the wait below, which reads like an

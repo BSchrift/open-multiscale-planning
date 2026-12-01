@@ -4,7 +4,7 @@
 
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, openSeeded } from './seed';
+import { expectTapTarget, openSeeded, textSize } from './seed';
 import type { Seed } from './seed';
 import { phoneView } from './today';
 
@@ -60,11 +60,6 @@ const fitsAcross = (page: Page) =>
   page.evaluate(() => [...document.querySelectorAll('.tdhead *, .tdday > .tdask *, .tdlist *')].every((el) => el.getBoundingClientRect().right <= innerWidth + 0.5));
 /** A button's words fit inside it, rather than spill over its edges. */
 const wordsFit = (button: Locator) => button.evaluate((el) => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1);
-/** At an accessibility text size, as the iPhone app's text follows the phone's setting; read as the app comes back from Settings, where it's changed. */
-async function textSize(page: Page, body: number) {
-  await page.addStyleTag({ content: `[data-layout='phone'] { --pt: calc(${body}px / 17) !important; }` });
-  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-}
 /** The menu, the way to the calendar at the accessibility text sizes, is on the screen. */
 async function expectMenuOnScreen(page: Page) {
   const menu = (await page.getByRole('button', { name: 'View and week' }).boundingBox())!;

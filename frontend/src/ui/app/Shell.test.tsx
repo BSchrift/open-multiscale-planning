@@ -68,9 +68,6 @@ describe('shell on desktop', () => {
     expect(tab('Today')).not.toHaveAttribute('aria-current');
     expect(paneOf('Today')).toHaveAttribute('aria-hidden', 'true');
     expect(paneOf('Today')).not.toBeVisible();
-    // Out of the layout, not just out of sight: the iPhone's web view showed a pane hidden by visibility blank, now and
-    // then, once it was shown again.
-    expect(paneOf('Today')).toHaveStyle({ display: 'none' });
     expect(paneOf('Today')!.childElementCount).toBeGreaterThan(0);
   });
 

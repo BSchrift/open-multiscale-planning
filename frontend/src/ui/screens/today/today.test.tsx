@@ -851,7 +851,7 @@ describe('a conflict with the calendar', () => {
       const t = await open(day, { layout });
       await userEvent.click(await screen.findByRole('button', { name: 'Shift rest of today' }));
       await userEvent.click(screen.getByRole('button', { name: 'Dismiss: Scheduling conflict' }));
-      expect(await screen.findByText('Dismissed the scheduling conflict.')).toBeVisible();
+      expect(await screen.findByText('Dismissed the conflict with Quiz night. Your plan is unchanged.')).toBeVisible();
       expect(screen.queryByText('Scheduling conflict')).toBeNull();
       expect(screen.queryByRole('region', { name: 'Shift rest of today' })).toBeNull();
       // The button has gone with its row, so focus goes to Undo rather than the page.
@@ -860,14 +860,42 @@ describe('a conflict with the calendar', () => {
       expect(await getRecord(t.db, 'time_block', 'b2')).toMatchObject({ start: at('17:00'), end: at('17:30') });
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
       expect(await screen.findByText('Write the report conflicts with Quiz night.')).toBeVisible();
-      // Its preview was closed with it, and stays closed.
+      // Its preview was closed with it, and stays closed. Undo goes with its toast, so focus goes back to Dismiss.
       expect(screen.queryByRole('region', { name: 'Shift rest of today' })).toBeNull();
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Dismiss: Scheduling conflict' })).toHaveFocus());
+    });
+
+    it('leaves a later conflict showing, whose preview keeps the dismissed one where it is', async () => {
+      const t = await open(
+        async (w) => {
+          await day(w);
+          await w.set('calendar', CALENDAR_ID, {
+            events: [
+              { id: 'e1', calendar: 'g1', title: 'Quiz night', start: at('16:00'), end: at('16:30') },
+              { id: 'e2', calendar: 'g1', title: 'Dinner', start: at('17:00'), end: at('17:15') },
+            ],
+          });
+        },
+        { layout },
+      );
+      await userEvent.click(await screen.findByRole('button', { name: 'Dismiss: Scheduling conflict' }));
+      expect(await screen.findByText('Paint the fence conflicts with Dinner.')).toBeVisible();
+      await userEvent.click(screen.getByRole('button', { name: 'Shift rest of today' }));
+      const rows = within(screen.getByRole('region', { name: 'Shift rest of today' })).getAllByRole('listitem');
+      expect(rows.map((r) => r.textContent)).toEqual(['Paint the fence5pm to 5:30pm now 5:15pm to 5:45pm']);
+      // Both dismissed, neither shows; Undo brings back only the last.
+      await userEvent.click(screen.getByRole('button', { name: 'Dismiss: Scheduling conflict' }));
+      expect(await screen.findByText('Dismissed the conflict with Dinner. Your plan is unchanged.')).toBeVisible();
+      expect(screen.queryByText('Scheduling conflict')).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      expect(await screen.findByText('Paint the fence conflicts with Dinner.')).toBeVisible();
+      expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ start: at('16:00'), end: at('17:00') });
     });
 
     it('stays dismissed on this device when Today opens again, until the conflict changes', async () => {
       await open(day, { layout });
       await userEvent.click(await screen.findByRole('button', { name: 'Dismiss: Scheduling conflict' }));
-      expect(await screen.findByText('Dismissed the scheduling conflict.')).toBeVisible();
+      expect(await screen.findByText('Dismissed the conflict with Quiz night. Your plan is unchanged.')).toBeVisible();
       cleanup();
       const t = await open(day, { layout });
       expect((await screen.findAllByText('Write the report'))[0]).toBeVisible();

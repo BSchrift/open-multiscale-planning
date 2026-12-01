@@ -3,9 +3,9 @@
 // its own Today, the day's calendar first (Phone.tsx), where the prompt to plan is a row above the day.
 
 import { useEffect, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { formatDayLong, instantMs, thisWeek } from '../../../core/dates';
-import { shiftRestOfToday, welcomeBack } from '../../../core/queue';
+import { welcomeBack } from '../../../core/queue';
 import { perf } from '../../../core/perf';
 import { useDrawn } from '../../app/drawn';
 import type { ScreenProps } from '../../app/registry';
@@ -42,6 +42,7 @@ interface Alert {
   act(): void;
   skip?(): void;
   dismiss?(): void;
+  dismissRef?: RefObject<HTMLButtonElement | null>;
 }
 
 /** Desktop shows one alert at a time, with the rest a click away. */
@@ -64,7 +65,7 @@ function Alerts(props: { alerts: readonly Alert[] }) {
             Skip for now
           </Button>
         )}
-        {a.dismiss && <Button variant="icon" icon="close" label={`Dismiss: ${a.title}`} type="button" onClick={a.dismiss} />}
+        {a.dismiss && <Button ref={a.dismissRef} variant="icon" size="compact" icon="close" label={`Dismiss: ${a.title}`} type="button" onClick={a.dismiss} />}
       </div>
     </div>
   );
@@ -103,7 +104,7 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
   const [panel, setPanel] = useState<'shift' | 'queue' | null>(null);
   const [skippedCalendar, setSkippedCalendar] = useStickyState<string | null>('today.skippedCalendar', null);
 
-  const [shift, dismissShift] = useConflict(shiftRestOfToday(data.blocks, data.events, data.settings.availability, clock));
+  const [shift, dismissShift, dismissRef] = useConflict(data);
   const clash = shift && `${shift.conflict.block.title} conflicts with ${'event' in shift.conflict ? shift.conflict.event.title : shift.conflict.running.title}.`;
   const queued = data.queue.length;
 
@@ -113,7 +114,7 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
       setPanel(null);
       dismissShift();
     };
-    alerts.push({ key: 'shift', title: 'Scheduling conflict', text: clash!, warn: true, label: 'Shift rest of today', act: () => setPanel('shift'), dismiss });
+    alerts.push({ key: 'shift', title: 'Scheduling conflict', text: clash!, warn: true, label: 'Shift rest of today', act: () => setPanel('shift'), dismiss, dismissRef });
   }
   if (missed) alerts.push({ key: 'missed', title: missed.title, label: 'Review', act: missed.review });
   if (queued) {

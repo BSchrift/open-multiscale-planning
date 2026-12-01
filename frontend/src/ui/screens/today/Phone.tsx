@@ -12,7 +12,6 @@ import { addDays, addWeeks, formatDate, formatMinutes, formatTime, instantMs, lo
 import type { LocalDate } from '../../../core/types';
 import type { ScreenProps } from '../../app/registry';
 import { blockAhead, coveredWeek, rowState, stretchRow, weekGate, weekRow } from '../../../core/planning';
-import { shiftRestOfToday } from '../../../core/queue';
 import { DRAWN_DAY, GRID, isOpen } from '../../../core/slots';
 import { notesForDay } from '../../../core/queries';
 import type { OneOffRow } from '../../../core/schedule';
@@ -21,6 +20,7 @@ import { useApp, useQuery, useStickyState, useToday } from '../../app/store';
 import { Menu } from '../../components/Menu';
 import type { MenuEntry } from '../../components/Menu';
 import { Sheet } from '../../components/Sheet';
+import { onTaps } from '../../components/Toast';
 import { BothRows } from '../../components/planning/BothRow';
 import { PlanningRow, PlanningSet } from '../../components/planning/PlanningRow';
 import { PlanningTimes } from '../../components/planning/PlanningTimes';
@@ -194,8 +194,12 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nav.topSignal, nav.tab, shown]);
 
-  // Dismissed, the conflict is gone from here on, as if there were none: the day opens where it opens.
-  const [shift, dismissShift] = useConflict(shiftRestOfToday(data.blocks, data.events, data.settings.availability, clock));
+  // Dismissed, the conflict is gone from here on, as if there were none: the day opens where it opens. Its notice keeps
+  // its place until the next tap, since the row below can have its bin just where Dismiss was: tapped twice, or again to
+  // check, the second tap lands on nothing. Let go on that tap's click, as the toast is, so the page closes up after it.
+  const [shift, dismissShift, dismissRef] = useConflict(data);
+  const [gap, setGap] = useState(0);
+  useEffect(() => (gap ? onTaps(() => setGap(0)) : undefined), [gap]);
   const clash = shift && `${shift.conflict.block.title} conflicts with ${'event' in shift.conflict ? shift.conflict.event.title : shift.conflict.running.title}.`;
 
   // One planning row at a time, as Today has always had them: this week's set time, else a stretch's. Planning this
@@ -335,6 +339,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
         above: evening && <DoneLine />,
         rows: (
           <>
+            {!shift && gap > 0 && <div aria-hidden="true" style={{ height: gap }} />}
             {shift && (
               <div className="warn shiftwarn" role="status">
                 <div className="grow100 between">
@@ -342,9 +347,14 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
                     <div className="strong">Scheduling conflict</div>
                     <div>{clash}</div>
                   </div>
-                  <Button variant="icon" icon="close" label="Dismiss: Scheduling conflict"
+                  <Button
+                    ref={dismissRef}
+                    variant="icon"
+                    icon="close"
+                    label="Dismiss: Scheduling conflict"
                     type="button"
-                    onClick={() => {
+                    onClick={(e) => {
+                      setGap(e.currentTarget.closest('.shiftwarn')!.getBoundingClientRect().height);
                       setPanel(null);
                       dismissShift();
                     }}

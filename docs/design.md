@@ -83,6 +83,9 @@ One family, Instrument Sans, self-hosted. Seven text styles at two weights, 400 
 Phone sizes are set under `[data-layout='phone']`. In the iPhone app they're in points that follow the phone's text-size
 setting: the root takes Body's size from the phone (`font: -apple-system-body`, 17pt at the default setting) and every
 style keeps its ratio to it, so at the default each matches its Apple text style. Layouts must survive text at 200%.
+Bars of fixed columns, the tab bar and the days of Today's week strip, take Caption only as far as its size at 23pt
+Body, the largest of the usual sizes, as iOS's own bars do; past it their words would run into each other. Each of their
+controls' names says its words in full.
 
 ## Space, shape and depth
 

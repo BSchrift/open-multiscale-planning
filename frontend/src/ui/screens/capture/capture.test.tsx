@@ -201,6 +201,14 @@ describe('Capture on phone', () => {
     await waitFor(async () => expect(await tasks(t.db)).toMatchObject([{ kind: 'inbox', title: 'Call the bank', estimate_min: 45 }]));
   });
 
+  it('has Cancel beside Save, a way to close it that a screen reader or switch can reach, as a tap outside does', async () => {
+    const t = await open('phone');
+    await userEvent.type(field(), 'Call the bank');
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Capture' })).getByRole('button', { name: 'Cancel' }));
+    expect(t.close).toHaveBeenCalledTimes(1);
+    expect(await tasks(t.db)).toEqual([]);
+  });
+
   describe('dragged down by its top', () => {
     // A finger at y px at t ms: jsdom stamps events with the wall clock, so each gets the time a finger would take.
     const finger = (type: 'pointerdown' | 'pointermove' | 'pointerup', on: Element | Window, y: number, t: number) => {
@@ -246,6 +254,44 @@ describe('Capture on phone', () => {
       finger('pointermove', window, 130, 2020);
       finger('pointerup', window, 140, 2025);
       expect(t.close).toHaveBeenCalledTimes(1);
+    });
+
+    it('never closes on a twitch, or let go while pushing it back up, so what was typed is kept', async () => {
+      const t = await open('phone');
+      await userEvent.type(field(), 'Call the bank');
+      // A sharp 20px twitch on the heading.
+      finger('pointerdown', top(), 100, 1000);
+      finger('pointermove', window, 110, 1005);
+      finger('pointerup', window, 120, 1010);
+      // Down 300px, then pushed quickly back to 120px, and let go on the way up.
+      finger('pointerdown', top(), 100, 2000);
+      finger('pointermove', window, 400, 2300);
+      finger('pointermove', window, 300, 2330);
+      finger('pointerup', window, 220, 2360);
+      expect(t.close).not.toHaveBeenCalled();
+      expect(field()).toHaveValue('Call the bank');
+    });
+
+    it('lightens the page behind as it goes down, and darkens it again as it springs back', async () => {
+      await open('phone');
+      Object.defineProperty(sheet(), 'offsetHeight', { configurable: true, value: 400 });
+      const scrim = sheet().previousElementSibling as HTMLElement;
+      expect(scrim).toHaveClass('scrim');
+      finger('pointerdown', top(), 100, 1000);
+      finger('pointermove', window, 200, 1100);
+      expect(scrim.style.opacity).toBe('0.75');
+      finger('pointermove', window, 150, 1300);
+      finger('pointerup', window, 150, 1500);
+      expect(scrim.style.opacity).toBe('');
+    });
+
+    it('keeps the field focused when a mouse or trackpad drags it', async () => {
+      await open('phone');
+      const down = new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 100, clientY: 100, button: 0, pointerId: 2, pointerType: 'mouse' });
+      fireEvent(top(), down);
+      expect(down.defaultPrevented).toBe(true);
+      fireEvent(window, new PointerEvent('pointerup', { bubbles: true, clientX: 100, clientY: 100, button: 0, pointerId: 2, pointerType: 'mouse' }));
+      expect(field()).toHaveFocus();
     });
 
     it('leaves the field and its text alone', async () => {

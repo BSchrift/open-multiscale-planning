@@ -590,11 +590,13 @@ final class ShellUITests: XCTestCase {
         app.type("Buy rye flour", into: field)
         // Its top, the grabber and the heading, ends just above the field.
         let top = { field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: -30)) }
-        // Held still before letting go, a short drag springs back, keeping what was typed.
+        // Held still before letting go, a short drag springs back, keeping what was typed and the keyboard up: the sheet
+        // sits on the keyboard, so had the drag taken focus from the field, the sheet would drop under the finger.
         top().press(forDuration: 0.05, thenDragTo: top().withOffset(CGVector(dx: 0, dy: 40)), withVelocity: .slow, thenHoldForDuration: 0.3)
         exists(field)
         XCTAssertEqual(field.value as? String, "Buy rye flour")
-        // Dragged well down, it closes, as a tap outside it does.
+        XCTAssertTrue(app.keyboards.element.exists, "the keyboard went down after a short drag on Capture's top")
+        // Dragged well down, it slides out and closes, as a tap outside it does.
         top().press(forDuration: 0.05, thenDragTo: top().withOffset(CGVector(dx: 0, dy: 300)), withVelocity: .fast, thenHoldForDuration: 0)
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open after a drag down by its top")
     }

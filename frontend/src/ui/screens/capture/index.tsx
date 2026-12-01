@@ -434,21 +434,16 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
               {attachments}
             </>
           )}
-          {slot ? (
-            // A draft is on the calendar, which Cancel takes away.
-            <div className="capbtns">
-              <Button type="button" onClick={close}>
-                Cancel
-              </Button>
-              <Button variant="primary" type="submit" onPointerDown={saveTapped}>
-                Save
-              </Button>
-            </div>
-          ) : (
+          {/* Cancel closes it as a tap outside or a drag down does, and takes away a draft waiting on the calendar. It's
+              the way to close that a screen reader or a switch can reach. */}
+          <div className="capbtns">
+            <Button type="button" onClick={close}>
+              Cancel
+            </Button>
             <Button variant="primary" type="submit" onPointerDown={saveTapped}>
               Save
             </Button>
-          )}
+          </div>
         </form>
       </Sheet>
     );

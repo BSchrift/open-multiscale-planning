@@ -47,10 +47,16 @@
 }
 
 /* On phone the sheet's top, the grabber and the heading, drags it down to close it (components/dragToClose.ts): from its
-   top edge and across its width, and never scrolling the sheet instead. */
+   top edge and across its width, and never scrolling the sheet instead. It stays at the top as the sheet scrolls, as it
+   does with the keyboard up and the details open, so the drag is always in reach. */
 [data-layout='phone'] .capgrab {
+  position: sticky;
+  /* Up over the sheet's padding, flush with its top edge. */
+  top: calc(-1 * var(--space-4));
+  z-index: var(--z-raised);
   margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) 0;
   padding: var(--space-2) var(--space-4) 0;
+  background: var(--card);
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;
@@ -64,9 +70,7 @@
   background: var(--line);
 }
 
-/* On phone Save stays at the foot of the sheet, in reach with the details open, with Cancel beside it when a draft
-   block is waiting on the calendar. */
-[data-layout='phone'] .capform > .btn.pri,
+/* On phone Cancel and Save stay at the foot of the sheet, in reach with the details open. */
 [data-layout='phone'] .capform > .capbtns {
   position: sticky;
   bottom: 0;

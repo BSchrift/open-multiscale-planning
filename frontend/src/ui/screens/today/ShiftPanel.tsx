@@ -1,15 +1,33 @@
-// Shift rest of today: a preview of later blocks moved past a calendar clash, applied in one go with Undo.
+// Shift rest of today: a preview of later blocks moved past a calendar clash, applied in one go with Undo. Or the clash
+// dismissed, until it changes.
 
 import { formatTimeOfDay } from '../../../core/dates';
 import { applyPlanChange } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
-import { applyShift } from '../../../core/queue';
+import { applyShift, conflictKey } from '../../../core/queue';
 import type { ShiftPlan } from '../../../core/queue';
 import { useNav } from '../../app/nav';
-import { useApp, useMutation } from '../../app/store';
+import { useApp, useMutation, useStickyState } from '../../app/store';
 import { formatRange } from '../../components/blocks/describe';
 import { useToast } from '../../components/Toast';
 import { Button } from '../../components/ds/Button';
+
+/**
+ * Today's conflict, unless it was dismissed: then it stays hidden until it changes, since another block, event or time
+ * is a new conflict. Dismissing changes nothing in the plan, so like Connect Google Calendar's Skip for now it's kept on
+ * this device rather than synced. Returns the conflict to show, and what dismisses it, with Undo.
+ */
+export function useConflict(shift: ShiftPlan | null): [ShiftPlan | null, () => void] {
+  const toast = useToast();
+  const [dismissed, setDismissed] = useStickyState<string | null>('today.dismissedConflict', null);
+  const key = shift && conflictKey(shift.conflict);
+  const dismiss = () => {
+    setDismissed(key);
+    // Its button goes with the row, so focus goes to Undo.
+    toast.show('Dismissed the scheduling conflict.', { undo: () => setDismissed(dismissed), focusUndo: true });
+  };
+  return [key === dismissed ? null : shift, dismiss];
+}
 
 export function ShiftPanel(props: { plan: ShiftPlan; connected: boolean; onClose(): void }) {
   const { plan, onClose } = props;

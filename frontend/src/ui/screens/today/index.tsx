@@ -25,7 +25,7 @@ import { NotesToday } from '../notes/NoteList';
 import { OneOffsToday } from './OneOffsToday';
 import { QueuePanel } from './QueuePanel';
 import { ToSchedule } from './ToSchedule';
-import { ShiftPanel } from './ShiftPanel';
+import { ShiftPanel, useConflict } from './ShiftPanel';
 import { usePrompts, usePutAway } from './usePrompts';
 import type { PutAway } from './usePrompts';
 import { Banner, Gate, NextUp, PickOne, Welcome } from './Views';
@@ -41,6 +41,7 @@ interface Alert {
   label: string;
   act(): void;
   skip?(): void;
+  dismiss?(): void;
 }
 
 /** Desktop shows one alert at a time, with the rest a click away. */
@@ -63,6 +64,7 @@ function Alerts(props: { alerts: readonly Alert[] }) {
             Skip for now
           </Button>
         )}
+        {a.dismiss && <Button variant="icon" icon="close" label={`Dismiss: ${a.title}`} type="button" onClick={a.dismiss} />}
       </div>
     </div>
   );
@@ -101,12 +103,18 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
   const [panel, setPanel] = useState<'shift' | 'queue' | null>(null);
   const [skippedCalendar, setSkippedCalendar] = useStickyState<string | null>('today.skippedCalendar', null);
 
-  const shift = shiftRestOfToday(data.blocks, data.events, data.settings.availability, clock);
+  const [shift, dismissShift] = useConflict(shiftRestOfToday(data.blocks, data.events, data.settings.availability, clock));
   const clash = shift && `${shift.conflict.block.title} conflicts with ${'event' in shift.conflict ? shift.conflict.event.title : shift.conflict.running.title}.`;
   const queued = data.queue.length;
 
   const alerts: Alert[] = [];
-  if (shift) alerts.push({ key: 'shift', title: 'Scheduling conflict', text: clash!, warn: true, label: 'Shift rest of today', act: () => setPanel('shift') });
+  if (shift) {
+    const dismiss = () => {
+      setPanel(null);
+      dismissShift();
+    };
+    alerts.push({ key: 'shift', title: 'Scheduling conflict', text: clash!, warn: true, label: 'Shift rest of today', act: () => setPanel('shift'), dismiss });
+  }
   if (missed) alerts.push({ key: 'missed', title: missed.title, label: 'Review', act: missed.review });
   if (queued) {
     alerts.push({ key: 'queue', title: 'Needs a new time', text: `${queued} ${queued === 1 ? 'task' : 'tasks'} that didn't get done. Choose when it suits you.`, label: 'Review', act: () => setPanel('queue') });

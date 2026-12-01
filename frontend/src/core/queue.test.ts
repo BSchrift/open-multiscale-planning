@@ -9,6 +9,7 @@ import {
   applyShift,
   blockConflicts,
   busyEvents,
+  conflictKey,
   deleteWork,
   isAway,
   keepWork,
@@ -418,6 +419,23 @@ describe('Shift rest of today', () => {
 
     await transact(db, clock, (w) => applyPlanChange(w, undo));
     expect(await getRecord(db, 'time_block', 'b')).toMatchObject({ start: day('11:00'), end: day('11:30') });
+  });
+
+  it("names a conflict by its blocks, event and times, so a dismissed one comes back once any of them change", () => {
+    const key = (blocks: BlockRow[], events: CalendarEvent[], now = '09:00') => conflictKey(shiftRestOfToday(blocks, events, availability, at(now))!.conflict);
+    const a = block('a', day('10:00'), day('11:00'));
+    const call = event('call', '10:00', '10:30');
+    const same = key([a, block('b', day('15:00'), day('16:00'))], [call, event('later', '18:00', '19:00')]);
+    expect(key([a], [call])).toBe(same);
+    expect(key([a], [call], '09:30')).toBe(same);
+    expect(key([a], [event('call', '10:00', '10:45')])).not.toBe(same);
+    expect(key([a], [event('other', '10:00', '10:30')])).not.toBe(same);
+    expect(key([block('a', day('10:15'), day('11:00'))], [call])).not.toBe(same);
+    expect(key([block('c', day('10:00'), day('11:00'))], [call])).not.toBe(same);
+
+    const running = block('a', day('10:00'), day('11:09'), { started_at: day('10:00') });
+    const overrun = key([running, block('b', day('11:00'), day('11:30'))], [], '10:30');
+    expect(key([{ ...running, end: day('11:20') }, block('b', day('11:00'), day('11:30'))], [], '10:30')).not.toBe(overrun);
   });
 });
 

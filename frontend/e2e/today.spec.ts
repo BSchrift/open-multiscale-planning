@@ -563,6 +563,29 @@ test('a clash with the calendar shifts the rest of today', async ({ page }, info
   expect(errors).toEqual([]);
 });
 
+test('a clash with the calendar dismissed goes, leaving the day as it is, and Undo brings it back', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  const calendar: Seed = {
+    type: 'calendar',
+    id: 'calendar',
+    fields: { connected: true, events: [{ id: 'e1', calendar: 'g1', title: 'Quiz night', start: at('16:00'), end: at('16:30') }] },
+  };
+  const errors = await open(page, [planned, calendar, report, fence, block('b1', 't1', '16:00', '17:00'), block('b2', 't2', '17:00', '17:30')]);
+  const dismiss = page.getByRole('button', { name: 'Dismiss: Scheduling conflict' });
+  await expectTapTarget(dismiss);
+  // From the keyboard, as well as by a tap.
+  await dismiss.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Dismissed the scheduling conflict.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused();
+  await expect(page.getByText('Write the report conflicts with Quiz night.')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Shift rest of today' })).toHaveCount(0);
+  await expect(page.getByRole(phone ? 'slider' : 'button', { name: /^Write the report, 4pm to 5pm, Project\. Conflicts with Quiz night/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByText('Write the report conflicts with Quiz night.')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("to schedule sits just above the day, or on phone in the waiting row's sheet, and a card dragged onto the day is placed there, held first on phone", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const pick: Seed = { type: 'week_pick', id: 'pick:2026-11-02:t2', fields: { week_start: '2026-11-02', task_id: 't2', minutes: 30 } };

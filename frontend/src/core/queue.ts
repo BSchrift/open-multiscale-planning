@@ -144,6 +144,12 @@ export interface ShiftPlan {
   runs_past: TimeOfDay | null;
 }
 
+/** Names a conflict by its block, what that runs into, and their times, so the same conflict has the same key. */
+export function conflictKey(conflict: BlockConflict | BlockOverrun): string {
+  const other = 'event' in conflict ? conflict.event : conflict.running;
+  return [conflict.block.id, conflict.block.start, conflict.block.end, other.id, other.start, other.end].join(' ');
+}
+
 /** Whether these hours are closed today to a block's kind of work. Practices count as projects, as placing them does. */
 function closedToday(a: AvailabilityBlock, date: LocalDate, block: BlockRow): boolean {
   if (a.from === a.to || !(block.task_kind === 'one_off' ? a.one_offs : a.projects)) return false;

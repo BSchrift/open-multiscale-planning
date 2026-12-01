@@ -51,7 +51,7 @@ import { OneOffRowItem, oneOffsToday } from './OneOffsToday';
 import { QueueRows } from './QueuePanel';
 import { minutesWords } from './Raised';
 import { defaultSelection, openMinute, raiseOf } from './selection';
-import { ShiftPanel } from './ShiftPanel';
+import { ShiftPanel, useConflict } from './ShiftPanel';
 import { ToScheduleActions, useToSchedule } from './ToSchedule';
 import { useLargeText } from './list';
 import { useLanding } from '../week/landing';
@@ -194,7 +194,8 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nav.topSignal, nav.tab, shown]);
 
-  const shift = shiftRestOfToday(data.blocks, data.events, data.settings.availability, clock);
+  // Dismissed, the conflict is gone from here on, as if there were none: the day opens where it opens.
+  const [shift, dismissShift] = useConflict(shiftRestOfToday(data.blocks, data.events, data.settings.availability, clock));
   const clash = shift && `${shift.conflict.block.title} conflicts with ${'event' in shift.conflict ? shift.conflict.event.title : shift.conflict.running.title}.`;
 
   // One planning row at a time, as Today has always had them: this week's set time, else a stretch's. Planning this
@@ -336,9 +337,18 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
           <>
             {shift && (
               <div className="warn shiftwarn" role="status">
-                <div className="grow100">
-                  <div className="strong">Scheduling conflict</div>
-                  <div>{clash}</div>
+                <div className="grow100 between">
+                  <div>
+                    <div className="strong">Scheduling conflict</div>
+                    <div>{clash}</div>
+                  </div>
+                  <Button variant="icon" icon="close" label="Dismiss: Scheduling conflict"
+                    type="button"
+                    onClick={() => {
+                      setPanel(null);
+                      dismissShift();
+                    }}
+                  />
                 </div>
                 <Button type="button" aria-expanded={panel?.kind === 'shift'} onClick={() => setPanel(panel?.kind === 'shift' ? null : { kind: 'shift' })}>
                   Shift rest of today

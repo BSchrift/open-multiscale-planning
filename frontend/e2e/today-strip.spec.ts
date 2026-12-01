@@ -260,6 +260,22 @@ test('with a scheduling conflict to settle, Today opens at the top, the conflict
   expect(await scrollTop(page)).toBe(0);
 });
 
+test('with the conflict dismissed, Today opens where the day opens again, as with none', async ({ page }) => {
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, [
+    ...records,
+    { type: 'calendar', id: 'calendar', fields: { connected: true, events: [{ id: 'e1', calendar: 'work', title: 'Quiz night', start: at(2, '16:00'), end: at(2, '16:30') }] } },
+  ]);
+  await todayRead(page, true);
+  await page.getByRole('button', { name: 'Dismiss: Scheduling conflict' }).tap();
+  await expect(page.getByText('Dismissed the scheduling conflict.')).toBeVisible();
+  await expect(page.getByText('Paint the fence conflicts with Quiz night.')).toHaveCount(0);
+  // Today tapped again lands where the day opens, an hour before now, rather than at the top for the conflict.
+  await todayTab(page).click();
+  await atBand(page, '13:00');
+  await expect(heading(page)).not.toBeInViewport();
+});
+
 test('in the evening, with nothing left on the day, Today opens at the top, what got done in view', async ({ page }) => {
   // Paint the fence ended at 5pm and still asks how it went, so Today stays on today.
   await page.clock.install({ time: new Date(at(2, '20:00')) });

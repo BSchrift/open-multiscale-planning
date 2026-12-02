@@ -9,7 +9,7 @@ export const MEASURE_LIMIT = 500;
 
 /**
  * The iPhone's test page sets KEEP, and then the app also keeps each measure in KEPT, where the page reads them after
- * the session (MultiscaleUITests.swift, PerfUITests): XCUITest can't read the app's page itself.
+ * the session (PerfUITests.swift): XCUITest can't read the app's page itself.
  */
 export const KEEP = 'multiscale.perf.keep';
 export const KEPT = 'multiscale.perf.kept';

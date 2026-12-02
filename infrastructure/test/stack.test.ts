@@ -852,9 +852,9 @@ describe('observability', () => {
     for (const [, f] of ofType('AWS::Lambda::Function')) assert.ok(f.Properties.LoggingConfig.LogGroup);
   });
 
-  it('has exactly fifteen alarms, all sent to one topic that emails the configured address', () => {
+  it('has exactly twenty alarms, all sent to one topic that emails the configured address', () => {
     const alarms = ofType('AWS::CloudWatch::Alarm');
-    assert.equal(alarms.length, 15);
+    assert.equal(alarms.length, 20);
     const [[topicId]] = ofType('AWS::SNS::Topic');
     for (const [, a] of alarms) assert.deepEqual(a.Properties.AlarmActions, [{ Ref: topicId }]);
     t.hasResourceProperties('AWS::SNS::Subscription', { Protocol: 'email', Endpoint: 'alarms@example.com' });
@@ -969,9 +969,11 @@ describe('observability', () => {
     const [expression] = a.Metrics.filter((m: any) => m.Expression);
     assert.match(expression.Expression, /FILL\(missed, 0\) >= 3/);
     assert.match(expression.Expression, /100 \* FILL\(missed, 0\) \/ \(FILL\(missed, 0\) \+ FILL\(notified, 0\)\) > 5/);
-    assert.equal(expression.Period, 86400);
-    assert.equal(a.Metrics.find((m: any) => m.Id === 'missed').MetricStat.Metric.MetricName, 'CalendarMissedChanges');
-    assert.equal(a.Metrics.find((m: any) => m.Id === 'notified').MetricStat.Metric.MetricName, 'CalendarNotifications');
+    for (const [id, name] of [['missed', 'CalendarMissedChanges'], ['notified', 'CalendarNotifications']]) {
+      const stat = a.Metrics.find((m: any) => m.Id === id).MetricStat;
+      assert.equal(stat.Metric.MetricName, name);
+      assert.equal(stat.Period, 86400);
+    }
   });
 
   it("alarms on the notify route's own 5xx, from API Gateway's metrics for that route", () => {

@@ -296,13 +296,11 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
       <div className="planlay">
         {editing && (
           <div className="planleft stack">
-            <div className="stack8">
-              <p className="small quiet">Hold anything from now on, then drag to move or resize it, or click <Icon name="close" size={16} /> to remove it.</p>
-              <div>
-                <Button ref={doneBtn} variant="primary" type="button" onClick={stopEditing}>
-                  Done editing
-                </Button>
-              </div>
+            {/* No sentence on how to edit: each block that can change shows it, with a grip, its bottom edge and ×. */}
+            <div>
+              <Button ref={doneBtn} variant="primary" type="button" onClick={stopEditing}>
+                Done editing
+              </Button>
             </div>
             {ask && <PracticeAsk ask={ask} model={model} onDone={() => setAsk(null)} />}
             {split && <SplitAsk ask={split} onDone={() => setSplit(null)} />}
@@ -449,6 +447,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
               now={{ date: today(clock), minutes: localMinutes(clock.now(), clock.zone()) }}
               ghosts={ghosts}
               editing={editing || !!plan}
+              nudge={editing}
               lockPast={editing || !!plan}
               // Hold to create: never while a block is open or being placed, or a card's suggested times are showing.
               holdOff={!!plan || !!drafted || !!pop || !!openItem}

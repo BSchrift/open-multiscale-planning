@@ -566,8 +566,6 @@ describe('Week on desktop', () => {
     expect(await screen.findByRole('heading', { name: 'Editing this week' })).toBeVisible();
     // The button pressed has gone, so focus moves to the one that ends editing, and back again after.
     await waitFor(() => expect(screen.getByRole('button', { name: 'Done editing' })).toHaveFocus());
-    expect(screen.getByText(/^Hold anything from now on, then drag to move or resize it, or click/)).toBeVisible();
-    expect(screen.queryByText(/save as you go/i)).toBeNull();
     // Monday morning has passed.
     expect(screen.queryByRole('group', { name: /^Paint the fence/ })).toBeNull();
 
@@ -590,6 +588,36 @@ describe('Week on desktop', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Done editing' }));
     expect(await screen.findByRole('heading', { name: 'This week' })).toBeVisible();
     await waitFor(() => expect(screen.getByRole('button', { name: "Edit this week's plan" })).toHaveFocus());
+  });
+
+  it('while editing, each block from now on shows its grip, its bottom edge and ×, with no words to read, and the first lifts once', async () => {
+    await open({ seed: planned });
+    await userEvent.click(await screen.findByRole('button', { name: "Edit this week's plan" }));
+    expect(await screen.findByRole('heading', { name: 'Editing this week' })).toBeVisible();
+    expect(screen.queryByText(/^Hold anything/)).toBeNull();
+    expect(screen.queryByText(/save as you go/i)).toBeNull();
+
+    const summary = screen.getByRole('group', { name: /^Draft the summary/ });
+    expect(within(summary).getByRole('img', { name: 'Move Draft the summary' })).toBeVisible();
+    expect(within(summary).getByRole('img', { name: 'Resize Draft the summary' })).toBeVisible();
+    expect(within(summary).getByRole('button', { name: 'Remove Draft the summary' })).toBeVisible();
+    const piano = screen.getByRole('group', { name: /^Piano practice/ });
+    expect(within(piano).getByRole('img', { name: 'Move Piano practice' })).toBeVisible();
+    // Monday morning's block has passed: drawn, with nothing on it to change it by.
+    const fence = screen.getByTitle(/^Paint the fence, Mon Nov 2, 7:30am to 8:30am/);
+    expect(within(fence).queryByRole('img')).toBeNull();
+    expect(within(fence).queryByRole('button')).toBeNull();
+
+    // The first block that can change lifts once and settles; the others stay still.
+    expect(summary).toHaveClass('nudge');
+    expect(piano).not.toHaveClass('nudge');
+    fireEvent.animationEnd(summary);
+    expect(summary).not.toHaveClass('nudge');
+
+    // Not again until editing starts again.
+    await userEvent.click(screen.getByRole('button', { name: 'Done editing' }));
+    await userEvent.click(await screen.findByRole('button', { name: "Edit this week's plan" }));
+    expect(await screen.findByRole('group', { name: /^Draft the summary/ })).toHaveClass('nudge');
   });
 
   it('a practice moved asks whether to keep it, and Yes changes the practice', async () => {

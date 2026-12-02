@@ -127,6 +127,7 @@ word. Answer badges are round, in ink rather than the kind's colour: 16px on Tod
 | Not done | The card with a hairline, a cross-in-a-ring badge and the words Not done. Never struck, never amber. |
 | Gone by, no answer yet | A dashed outline and a dashed-ring badge. |
 | Being placed | The placing tint with a 2px placing frame, lifted with `--shadow-2`. |
+| Can change, while editing Week | Its state's look, with the `drag` grip before its title and a bar on its bottom edge in the block's ink, and on desktop × in its top corner, all shown rather than explained. As editing starts, the first one lifts and settles once; with reduced motion it doesn't move. A block gone by shows none of them. |
 | Drop target | A 2px dashed accent outline over a faint accent wash. |
 | Suggested | No fill, a dashed outline in the kind's colour. |
 | Planning | A wash with an ink-3 edge. |

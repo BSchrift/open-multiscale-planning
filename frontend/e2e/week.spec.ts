@@ -151,6 +151,59 @@ test('desktop: drag a block to another day and time, then remove it with Undo', 
   expect(errors).toEqual([]);
 });
 
+test('while editing, a block from now on shows its grip and its bottom edge, and on desktop ×, with nothing to read; the first lifts once, unless motion is reduced', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  // Paint the fence later today, and the summary's block this morning, gone by.
+  const later: Seed = { type: 'time_block', id: 'b3', fields: { task_id: 't2', start: at(2, '17:00'), end: at(2, '18:00'), tz: 'America/Chicago' } };
+  const gone: Seed = { type: 'time_block', id: 'b4', fields: { task_id: 't1', start: at(2, '08:00'), end: at(2, '09:00'), tz: 'America/Chicago' } };
+  const errors = await openWeek(page, [...records, later, gone]);
+  await page.evaluate(() => {
+    const w = window as unknown as { nudges: string[] };
+    w.nudges = [];
+    document.addEventListener('animationstart', (e) => void ((e.target as Element).classList.contains('nudge') && w.nudges.push(e.animationName)));
+  });
+  const nudges = () => page.evaluate(() => (window as unknown as { nudges: string[] }).nudges);
+  const edit = () => (phone ? phoneView(page, "Edit this week's plan") : page.getByRole('button', { name: "Edit this week's plan" }).click());
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await edit();
+  await expect(weekTitled(page, phone, 'Editing this week')).toBeVisible();
+  await expect(page.getByText(/^Hold anything/)).toHaveCount(0);
+  if (phone) {
+    const fence = page.getByRole('slider', { name: /^Paint the fence\./ });
+    await expect(fence.locator('[data-icon="drag"]')).toBeVisible();
+    // The handle on its bottom edge is a whole tap target.
+    const edge = (await fence.locator('.rz').boundingBox())!;
+    expect(Math.min(edge.width, edge.height)).toBeGreaterThanOrEqual(44);
+    const past = page.locator('.dragday .cev:not(.dragblock)', { hasText: 'Draft the summary' });
+    await expect(past).toBeVisible();
+    await expect(past.locator('[data-icon="drag"], .rz')).toHaveCount(0);
+  } else {
+    const fence = page.getByRole('group', { name: /^Paint the fence, Mon Nov 2, 5pm to 6pm/ });
+    await expect(fence.getByRole('img', { name: 'Move Paint the fence' })).toBeVisible();
+    await expect(fence.getByRole('img', { name: 'Resize Paint the fence' })).toBeVisible();
+    await expect(fence.locator('.evbar')).toBeVisible();
+    // Shown with the mouse elsewhere, not only on hover.
+    await expect(fence.getByRole('button', { name: 'Remove Paint the fence' })).toHaveCSS('opacity', '1');
+    const past = page.locator('.colbody .ev[title^="Draft the summary, Mon Nov 2, 8am"]');
+    await expect(past).toBeVisible();
+    await expect(past.locator('[data-icon="drag"], [data-icon="close"], .evh')).toHaveCount(0);
+  }
+  await page.screenshot({ path: info.outputPath(`week-${info.project.name}-editing.png`) });
+  // With reduced motion the first block keeps still.
+  await expect(page.locator('.nudge')).toHaveCSS('animation-name', 'none');
+  expect(await nudges()).toEqual([]);
+
+  await page.getByRole('button', { name: 'Done editing' }).click();
+  await expect(weekTitled(page, phone, 'This week')).toBeVisible();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await edit();
+  // Otherwise it lifts and settles once, then lets its motion go.
+  await expect.poll(nudges).toEqual(['wknudge']);
+  await expect(page.locator('.nudge')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test("desktop: zoom draws the week's hours taller and back, as Today's does, blocks keep their times, and a drag zoomed in lands where it's let go", async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'The grid is the desktop layout; phone pinches its day');
   const errors = await openWeek(page);

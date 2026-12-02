@@ -368,7 +368,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
     </section>
   );
   const dragDay = (
-    <div>
+    <div className="wkdrag">
       <h3 className="wkday">{dayTitle}</h3>
       {placing && at && noFit(selDay) && (
         <button className="tlnoslot" type="button" onClick={() => nextFit && pickDay(nextFit)}>
@@ -376,14 +376,12 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
           {nextFit ? `. Next: ${formatWeekday(nextFit)}` : ' or any other day.'}
         </button>
       )}
-      <p className="small quiet wkhint">
-        {placing
-          ? 'Hold the block, then drag it to any time, or pick another day above. Hold its bottom edge and drag to change its length.'
-          : 'Hold anything from now on, then drag to move or resize it, or tap it to change it.'}
-      </p>
+      {/* While editing, no sentence: each block that can change shows its grip and its bottom handle. */}
+      {placing && <p className="small quiet wkhint">Hold the block, then drag it to any time, or pick another day above. Hold its bottom edge and drag to change its length.</p>}
       <div className="card wkdaycard">
         <DragDay
           date={selDay}
+          nudge={editing}
           hour={props.host.hourPx}
           ctx={ctx}
           info={model.info}
@@ -716,6 +714,8 @@ export function DragDay(props: {
   holdToCreate?: boolean;
   /** New task, from the caller: an hour from this minute, with Capture open on it, as a hold drafts one, hold on or off. */
   newAt?: { date: LocalDate; minute: number } | null;
+  /** Week's edit mode: as it starts, the first block that can change lifts once and settles, showing that blocks move now. */
+  nudge?: boolean;
 }) {
   const { date, ctx, floor, moving, ghosts = [], hour = HOUR_PX } = props;
   const y = (m: number) => ((m - DAY_FROM) * hour) / 60;
@@ -729,6 +729,14 @@ export function DragDay(props: {
   const groups = overlapGroups(props.blocks).map((group) => ({ group, shown: shownColumns(group.cols, width && width - 4, MORE_PX) }));
   const live = (b: PlacedBlock) => props.editing && b.start >= floor && !b.past;
   const bounds = { from: floor, to: DAY_TO };
+  // Chosen as editing starts and let go when its motion ends, so a block that becomes first later never moves by itself.
+  const [nudged, setNudged] = useState<string | null>(null);
+  useEffect(() => {
+    const first = [...props.blocks].filter(live).sort((a, b) => a.start - b.start)[0];
+    setNudged(props.nudge && first ? first.id : null);
+    // Only as edit mode starts: not again when a move made from it, which pauses editing here, is done.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.nudge]);
   const zones: { top: number; h: number; lock?: boolean }[] = [];
   for (let m = DAY_FROM; m < DAY_TO; m += 30) {
     if (isOpen(ctx.availability, date, m, 'project')) continue;
@@ -836,7 +844,7 @@ export function DragDay(props: {
     return (
       <div
         key={key}
-        className={`cev dragblock ${blockClass(LOOK[kind], chosen ? 'placing' : 'planned')}${calm ? ' calm' : ''}${chosen ? ' draft' : ''}${beside ? ' beside' : ''}${lifted === key ? ' lifted' : ''}`}
+        className={`cev dragblock ${blockClass(LOOK[kind], chosen ? 'placing' : 'planned')}${calm ? ' calm' : ''}${chosen ? ' draft' : ''}${beside ? ' beside' : ''}${lifted === key ? ' lifted' : ''}${nudged === key ? ' nudge' : ''}`}
         role="slider"
         tabIndex={0}
         aria-label={(on.commit ? title : `Time for ${title}, being placed`) + '.' + overlapNote(column?.others ?? []) + help}
@@ -850,7 +858,11 @@ export function DragDay(props: {
         style={{ top: y(shown.start), height: Math.max(24, y(shown.end) - y(shown.start)), ...column?.style }}
         onPointerDown={drag('move')}
         onKeyDown={step}
+        onAnimationEnd={() => nudged === key && setNudged(null)}
       >
+        {/* Shown rather than said: a grip to hold it by, and the handle on its bottom edge, a whole tap target. Its name
+            says the same, since a slider's insides aren't read out. */}
+        <Icon name="drag" size={16} className="cevgrip" />
         <span className="cevt">{title}</span>
         <span className="rz" aria-hidden="true" onPointerDown={drag('resize')}>
           <i />

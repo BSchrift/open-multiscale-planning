@@ -33,7 +33,9 @@
 [data-layout='phone'] .tlcols > .tlblock > * { flex-shrink: 0; }
 [data-layout='phone'] .tlmore { grid-column: 2; min-height: 44px; margin-top: var(--space-1); padding: var(--space-1) var(--space-3); border: 1px solid var(--hairline); border-radius: var(--radius-control); background: var(--card); color: var(--project-ink); font: inherit; font-size: var(--fs-caption); font-weight: var(--fw-strong); text-align: left; }
 /* While dragging, the day keeps room below it for the tray. */
-[data-layout='phone'] .wkhint + .wkdaycard { margin-bottom: calc(var(--space-16) + var(--space-12) + var(--space-2)); }
+[data-layout='phone'] .wkdrag > .wkdaycard { margin-bottom: calc(var(--space-16) + var(--space-12) + var(--space-2)); }
+/* A block that can be dragged shows its grip before its name, in the block's own ink; the name is cut beside it. */
+[data-layout='phone'] .cevgrip { float: left; margin-left: calc(-1 * var(--space-1)); }
 [data-layout] .wknote { color: var(--warn); }
 [data-layout] .wklegend { margin-top: var(--space-2); }
 [data-layout] .legend i.keyinfo { background: transparent; border: 1px dashed var(--line); }
@@ -54,8 +56,16 @@
 [data-layout='phone'] .wkrange { min-height: var(--tap); }
 /* A line each hour, however tall a pinch draws them (--hour). */
 [data-layout] .day.dragday { background: repeating-linear-gradient(to bottom, var(--hairline) 0, var(--hairline) 1px, var(--card) 1px, var(--card) var(--hour, 48px)); }
+/* As Week's edit mode starts, its first block that can change lifts and settles once, as a held block lifts, to show
+   that blocks move now. With reduced motion it stays still: its grip says the same. */
+@keyframes wknudge {
+  35% { transform: translateY(-3px); box-shadow: var(--shadow-2); }
+  70% { transform: translateY(1px); }
+}
+[data-layout] .nudge { animation: wknudge calc(var(--dur-slow) * 2) var(--ease) var(--dur-slow); }
 @media (prefers-reduced-motion: reduce) {
   [data-layout] .dragblock, [data-layout] .evdrag { transition: none; }
+  [data-layout] .nudge { animation: none; }
 }
 /* To schedule: cards waiting for a time, above the week. They drag, so text never selects under the pointer. */
 [data-layout] .tosched { padding: var(--space-2) var(--space-3); margin-bottom: var(--space-3); border-radius: var(--radius-control); background: var(--wash); outline: 2px dashed transparent; outline-offset: -2px; }

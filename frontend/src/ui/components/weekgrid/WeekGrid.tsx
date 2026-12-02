@@ -125,8 +125,10 @@ export interface WeekGridProps {
   /** Suggested times for the selected block, which are also where a drag snaps. */
   ghosts?: readonly GridGhost[];
   lane?: readonly GridLaneItem[];
-  /** Taller hours, with drag, resize and × to remove. */
+  /** Taller hours, with drag, resize and × to remove. Each block that can change shows its grip, its bottom edge and ×. */
   editing?: boolean;
+  /** Week's edit mode: as it starts, the first block that can change lifts once and settles, showing that blocks move now. */
+  nudge?: boolean;
   /** How far its hours are zoomed in, as Week's Zoom in and Zoom out step them: a multiple of the usual hour. */
   zoom?: number;
   /** Time before ctx.earliest is greyed, its blocks stay put, and nothing moves into it. */
@@ -213,6 +215,14 @@ export function WeekGrid(props: WeekGridProps) {
     lockPast && (date < ctx.earliest.date || (date === ctx.earliest.date && minute < ctx.earliest.minutes));
   const movable = (b: GridBlock) => editing && !b.fixed && !isPast(b.date, b.start) && !!props.onChange;
   const targets = ghosts.map((g) => ({ date: g.date, start: g.start }));
+  // Chosen as editing starts and let go when its motion ends, so a block that becomes first later never moves by itself.
+  const [nudged, setNudged] = useState<string | null>(null);
+  useEffect(() => {
+    const first = [...blocks].filter((b) => movable(b) && !b.draft).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start)[0];
+    setNudged(props.nudge && first ? first.id : null);
+    // Only as edit mode starts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.nudge]);
 
   const startDrag = (event: ReactPointerEvent, b: GridBlock, mode: 'move' | 'resize') => {
     if (event.button !== 0) return;
@@ -408,11 +418,13 @@ export function WeekGrid(props: WeekGridProps) {
                     const help = b.draft
                       ? ' Being placed. Arrow keys move it, Shift and arrows change its length, Enter places it.'
                       : ` Arrow keys move it, Shift and arrows change its length${b.popup ? ', Enter opens it' : ''}.`;
+                    // What it can do is drawn on it rather than said beside the grid: a grip to move it, its bottom edge
+                    // to change its length, and × to take it off. Pointer handles; its keys are in its name.
                     return (
                       <div
                         key={b.id}
                         data-id={b.id}
-                        className={`${cls}${b.draft ? '' : ' evdrag'}${drag?.id === b.id && drag.held ? ' lifted' : ''}`}
+                        className={`${cls}${b.draft ? '' : ' evdrag'}${drag?.id === b.id && drag.held ? ' lifted' : ''}${nudged === b.id ? ' nudge' : ''}`}
                         tabIndex={0}
                         role="group"
                         aria-label={said + help}
@@ -420,10 +432,12 @@ export function WeekGrid(props: WeekGridProps) {
                         style={style}
                         onPointerDown={(e) => startDrag(e, at, 'move')}
                         onKeyDown={(e) => onKey(e, b)}
+                        onAnimationEnd={() => nudged === b.id && setNudged(null)}
                       >
-                        <BlockMarks state={state} short={h < 30} look={LOOK[b.kind]} />
-                        <span className="blktitle">{b.draft ? `${b.title}, ${formatTimeOfDay(at.start)}` : b.title}</span>
-                        {h >= EDGE_MIN && <span className="evh" onPointerDown={(e) => startDrag(e, at, 'resize')} />}
+                        {/* Before the title, so the title wraps around them. */}
+                        <span className="evgrip" role="img" aria-label={`Move ${b.title}`}>
+                          <Icon name="drag" size={16} />
+                        </span>
                         {!b.draft && props.onRemove && (
                           <button
                             type="button"
@@ -432,8 +446,17 @@ export function WeekGrid(props: WeekGridProps) {
                             onPointerDown={(e) => e.stopPropagation()}
                             onClick={() => props.onRemove?.(b.id)}
                           >
-                            <Icon name="close" />
+                            <Icon name="close" size={16} />
                           </button>
+                        )}
+                        <BlockMarks state={state} short={h < 30} look={LOOK[b.kind]} />
+                        <span className="blktitle">{b.draft ? `${b.title}, ${formatTimeOfDay(at.start)}` : b.title}</span>
+                        {h >= EDGE_MIN && (
+                          <>
+                            <span className="evh" role="img" aria-label={`Resize ${b.title}`} onPointerDown={(e) => startDrag(e, at, 'resize')} />
+                            {/* Drawn over the edge, at full strength where the edge's hover is faint; presses pass through. */}
+                            <i className="evbar" />
+                          </>
                         )}
                       </div>
                     );

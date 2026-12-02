@@ -709,6 +709,26 @@ describe("editing this week's plan on Today's day", () => {
     expect(screen.getAllByText('Paint the fence').length).toBeGreaterThan(1);
   });
 
+  it('each block from now on shows its grip and its bottom handle, with no words to read, and the first lifts once', async () => {
+    await open({ seed: fenceAt5 });
+    await edit();
+    expect(screen.queryByText(/^Hold anything/)).toBeNull();
+    expect(screen.queryByText(/save as you go/i)).toBeNull();
+    // Its name still says how it moves and changes length, and that Enter opens what else it can do.
+    const fence = await waitFor(handle);
+    expect(fence).toHaveAccessibleName('Paint the fence. Hold, then drag, or use the up and down arrow keys. Shift and arrows change its length. Enter opens its options.');
+    expect(fence.querySelector('[data-icon="drag"]')).not.toBeNull();
+    expect(fence.querySelector('.rz')).not.toBeNull();
+    // Monday morning's block has passed: drawn, with no grip and no handle.
+    const past = screen.getAllByText('Paint the fence').map((el) => el.closest('.cev')).find((el) => el && el !== fence)!;
+    expect(past.querySelector('[data-icon="drag"], .rz')).toBeNull();
+
+    // The first block that can change lifts once and settles.
+    expect(fence).toHaveClass('nudge');
+    fireEvent.animationEnd(fence);
+    expect(fence).not.toHaveClass('nudge');
+  });
+
   it('a block dragged, or made shorter, goes back where it was when its save fails, and nothing asks about the rest', async () => {
     const t = await open({ seed: async (w) => { await fenceAt5(w); await setWeekPick(w, MON, 't2', 60); } });
     await edit();
@@ -747,7 +767,6 @@ describe("editing this week's plan on Today's day", () => {
     const t = await open({ seed: planned });
     await edit();
     expect(screen.getByText('Editing this week')).toBeVisible();
-    expect(screen.getByText('Hold anything from now on, then drag to move or resize it, or tap it to change it.')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Add a task' }));
     const drawer = await screen.findByRole('dialog', { name: 'Add to this week' });
     await userEvent.click(within(drawer).getByRole('button', { name: /^Paint the fence/ }));

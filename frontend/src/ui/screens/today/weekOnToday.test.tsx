@@ -379,6 +379,7 @@ describe("To schedule, from Today's strip footer and while editing", () => {
   it('while editing, cards drag onto the day and blocks drag back up', async () => {
     const t = await open({ seed: async (w) => { await picks(w); await w.create('time_block', { task_id: 't2', start: at('17:00'), end: at('18:00'), tz: ZONE }, 'b4'); } });
     await edit();
+    expect(within(screen.getByRole('region', { name: 'To schedule' })).getByText('Drag to schedule')).toBeVisible();
     // Monday's 6am to 11pm drawn 1224px tall, 72px an hour, so y 936 is 7pm.
     const day = document.querySelector('.dragday[data-drop-date="2026-11-02"]')!;
     rect(day, 1224);

@@ -769,6 +769,7 @@ describe('To schedule on Week', () => {
     const lane = await screen.findByRole('region', { name: 'To schedule' });
     // Piano practice counts a session for each day still without one: Monday, Tuesday, and Thursday to Sunday.
     expect(within(lane).getByText('7 · 5h')).toBeVisible();
+    expect(within(lane).getByText('Drag to schedule')).toBeVisible();
     expect(within(lane).getByRole('button', { name: 'Draft the summary, Project, 2h of 3h left, to schedule' })).toBeVisible();
     for (const day of ['Monday', 'Tuesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']) {
       expect(screen.getByRole('button', { name: `Piano practice, Practice, 30 minutes on ${day}, to schedule` })).toBeVisible();
@@ -878,6 +879,7 @@ describe('To schedule on Week', () => {
   it('while editing, a block dragged onto To schedule comes off the calendar and waits there, with Undo', async () => {
     const t = await open({ seed: planned });
     await userEvent.click(await screen.findByRole('button', { name: "Edit this week's plan" }));
+    expect(within(screen.getByRole('region', { name: 'To schedule' })).getByText('Drag to schedule')).toBeVisible();
     pointAt(() => screen.getByRole('region', { name: 'To schedule' }));
     drag(screen.getByRole('group', { name: /^Draft the summary, Tue/ }), { x: 50, y: 0 });
     await waitFor(async () => expect((await block('b1')(t))?.cancelled).toBe(true));

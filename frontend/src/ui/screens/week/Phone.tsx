@@ -357,7 +357,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
       {laneItems.length > 0 && <div className="lanerow">{laneItems.map(card)}</div>}
       {isThis && laneItems.length > 0 && (
         <p className="small quiet">
-          {editing ? 'Hold a card, then drag it down onto the day. Hold a block, then drag it up here to take it off the calendar.' : 'Hold a card, then drag it down onto the day, or tap it for suggested times.'}
+          Drag to schedule
         </p>
       )}
       {model.unscheduled.length > 0 && (

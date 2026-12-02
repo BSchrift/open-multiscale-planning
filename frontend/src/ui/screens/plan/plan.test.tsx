@@ -41,7 +41,7 @@ async function unplanned(w: Writer) {
   await w.create('task', { kind: 'one_off', title: 'Clean the windows', schedule: { type: 'once', from: '2027-01-10' }, next_due: '2027-01-10' }, 'o1');
   await w.create('task', { kind: 'one_off', title: 'Fix the gate', schedule: { type: 'once' } }, 'o2');
   await w.create('practice', { title: 'Stretch', target_min: 15, per: 'day', state: 'active', preferred_times: [420] }, 'pr1');
-  // Two hours on the project last week: a recent pace of 30m a week.
+  // Two hours on the project last week, its first block: a pace of 2h a week, over that one week.
   await w.create('time_block', { task_id: 't1', start: '2026-10-27T15:00:00.000Z', end: '2026-10-27T17:00:00.000Z', tz: 'America/Chicago' }, 'b1');
   await w.create('block_outcome', { result: 'done', answered_at: '2026-10-27T17:00:00.000Z' }, outcomeId('b1'));
 }
@@ -74,6 +74,9 @@ const nextAsync = (layout: 'desktop' | 'phone', name: string) => waitFor(() => n
 const tab = (name: string) =>
   within(screen.getByRole('navigation', { name: 'Planning steps' })).getByRole('button', { name: new RegExp(`^(\\d\\. )?${name}(,|$)`) });
 const fitBar = () => screen.getByRole('region', { name: 'Does it fit?' });
+/** Each project milestone's name in the Projects step's plan lines, in the order they're listed. */
+const planLine = () =>
+  [...screen.getByRole('region', { name: 'Projects in this plan' }).querySelectorAll('[aria-pressed]')].map((b) => b.textContent?.trim());
 const undoButton = (text: string) => screen.getByRole('button', { name: `Undo: ${text}` });
 const finishButton = (layout: 'desktop' | 'phone') =>
   layout === 'phone' ? within(document.querySelector('.flowdock:not(.plundo)') as HTMLElement).getByRole('button', { name: 'Finish' }) : screen.getByRole('button', { name: 'Finish' });
@@ -255,7 +258,8 @@ describe('A first plan', () => {
     it('plans milestones and pace against it, then saves like any other', async () => {
       const { t, close } = await flow(layout, 'projects', { seed: unplanned });
       expect(await screen.findByRole('heading', { name: 'Step 3 of 5, Projects. What will you reach by Dec 31?' })).toBeVisible();
-      expect(fitBar()).toHaveTextContent('About 0h planned, about 4h at your recent pace.');
+      // Nothing planned yet: 0h on an empty track, with no status line, and only the pace outline in the key.
+      expect(fitBar()).toHaveTextContent(/^Does it fit\? 9 weeks Planned 0h Your pace 17h Your pace$/);
       await userEvent.click(screen.getByRole('button', { name: 'Add milestone Share a loaf to this plan' }));
       expect(await screen.findByText('Added Share a loaf to this plan, by Dec 31.', { selector: ':not(.sr)' })).toBeVisible();
       expect(await record(t, 'milestone', 'm3')).toMatchObject({ due: null, stretch: '2026-11-02' });
@@ -328,7 +332,7 @@ describe('Planning ahead', () => {
       await flow(layout, 'goals', { seed: async (w) => (await seed(w), updateSettings(w, { plan_stretch: { last_planned: '2026-10-01', last_note: 'Bake on Sundays' } })) });
       expect(await screen.findByText('Last time you wrote: Bake on Sundays')).toBeVisible();
       expect(await screen.findByText('0 of 1 milestones due in this time were met.')).toBeVisible();
-      expect(screen.getByText('About 30m a week went to your goals.')).toBeVisible();
+      expect(screen.getByText('2h a week of project time marked done, last week.')).toBeVisible();
       const bread = screen.getByRole('region', { name: 'Learn to bake bread' });
       // The goal is the card's heading, under the step's; its projects are buttons beneath it.
       expect(within(bread).getByRole('heading', { level: 3, name: 'Learn to bake bread' })).toBeVisible();
@@ -628,11 +632,11 @@ describe('Planning ahead', () => {
     it('shows every project on one timeline, with what is overdue first', async () => {
       await flow(layout, 'projects');
       expect(await screen.findByRole('heading', { name: 'Step 3 of 5, Projects. What will you reach by Mar 31?' })).toBeVisible();
-      expect(fitBar()).toHaveTextContent('About 2h planned, about 6h at your recent pace.');
+      expect(fitBar()).toHaveTextContent('Does it fit? 13 weeks Fits, with about 24h to spare. Planned 2h Your pace 26h');
       const overdue = screen.getByRole('region', { name: 'Overdue (2)' });
       expect(within(overdue).getByRole('heading', { name: 'Overdue (2)' })).toBeVisible();
-      expect(within(overdue).getByText('Project ended Oct 20, 3h left.')).toBeVisible();
-      expect(within(overdue).getByText("Bake a sourdough loaf. Was due Oct 25 and isn't marked done.")).toBeVisible();
+      expect(within(overdue).getByText('Was due to end Oct 20. 3h of tasks still open.')).toBeVisible();
+      expect(within(overdue).getByText("In Bake a sourdough loaf. Was due Oct 25 and isn't marked done.")).toBeVisible();
       expect(screen.queryByRole('region', { name: 'Needs a call' })).toBeNull();
       const projects = screen.getByRole('region', { name: 'Projects in this plan' });
       expect(within(projects).getByRole('button', { name: 'Bake a sourdough loaf: Pause, Finish, Drop' })).toBeVisible();
@@ -794,6 +798,42 @@ describe('Planning ahead', () => {
       expect((await record(t, 'project', 'p1'))?.end).toBe('2027-07-15');
     });
 
+    it('keeps each milestone in its place as it goes in and out of the plan, and moves it only for a date you change', async () => {
+      const { t } = await flow(layout, 'projects');
+      await screen.findByRole('heading', { name: 'Step 3 of 5, Projects. What will you reach by Mar 31?' });
+      const order = ['Make a starter', 'First loaf', 'Share a loaf', 'Done'];
+      expect(planLine()).toEqual(order);
+      // Out of the plan, First loaf's date is cleared, so by date it would sort after Share a loaf.
+      await userEvent.click(screen.getByRole('button', { name: 'Take milestone First loaf out of this plan' }));
+      await screen.findByRole('button', { name: 'Add milestone First loaf to this plan' });
+      expect(planLine()).toEqual(order);
+      // In the plan by Mar 31, Share a loaf would sort before First loaf.
+      await userEvent.click(screen.getByRole('button', { name: 'Add milestone Share a loaf to this plan' }));
+      await screen.findByRole('button', { name: 'Take milestone Share a loaf out of this plan' });
+      expect(planLine()).toEqual(order);
+      // Undo puts each back as it was, in the same place.
+      await userEvent.click(undoButton('Added Share a loaf to this plan, by Mar 31.'));
+      await waitFor(async () => expect((await record(t, 'milestone', 'm3'))?.due).toBe('2027-05-01'));
+      expect(planLine()).toEqual(order);
+      await userEvent.click(undoButton('Took First loaf out of this plan and cleared its date.'));
+      await waitFor(async () => expect((await record(t, 'milestone', 'm2'))?.due).toBe('2027-01-20'));
+      expect(planLine()).toEqual(order);
+
+      // A date you type moves it, and Undo moves it back.
+      await userEvent.click(screen.getByRole('button', { name: 'Change the date of Share a loaf, May 1' }));
+      const form = screen.getByRole('form', { name: 'Date for Share a loaf' });
+      fireEvent.change(within(form).getByLabelText('Date for Share a loaf'), { target: { value: '2027-01-05' } });
+      await userEvent.click(within(form).getByRole('button', { name: 'Set date' }));
+      expect(await screen.findByText('Added Share a loaf to this plan, Jan 5.', { selector: ':not(.sr)' })).toBeVisible();
+      expect(planLine()).toEqual(['Make a starter', 'Share a loaf', 'First loaf', 'Done']);
+      await userEvent.click(undoButton('Added Share a loaf to this plan, Jan 5.'));
+      await waitFor(() => expect(planLine()).toEqual(order));
+
+      // One that arrives from another device joins at its date's place.
+      await t.write((w) => w.create('milestone', { project_id: 'p1', title: 'Proof the dough', due: '2027-02-10' }, 'm5'));
+      await waitFor(() => expect(planLine()).toEqual(['Make a starter', 'First loaf', 'Proof the dough', 'Share a loaf', 'Done']));
+    });
+
     it('adds a milestone by name, in the plan by its end', async () => {
       const { t } = await flow(layout, 'projects');
       await userEvent.click(await screen.findByRole('button', { name: 'Add a milestone to Bake a sourdough loaf' }));
@@ -808,7 +848,7 @@ describe('Planning ahead', () => {
     it('answers an overdue milestone: Already done, Keep in plan with a date in this stretch, or Drop, each with Undo', async () => {
       const { t } = await flow(layout, 'projects');
       const overdue = await screen.findByRole('region', { name: 'Overdue (2)' });
-      expect(within(overdue).queryByRole('button', { name: /^Bring in Make a starter/ })).toBeNull();
+      expect(within(overdue).queryByRole('button', { name: /^Bring in/ })).toBeNull();
 
       await userEvent.click(within(overdue).getByRole('button', { name: 'Already done: Make a starter' }));
       await waitFor(async () => expect((await record(t, 'milestone', 'm1'))?.met_at).toBeTruthy());
@@ -839,7 +879,47 @@ describe('Planning ahead', () => {
       await waitFor(async () => expect((await record(t, 'task', 't1'))?.milestone_id).toBe('m1'));
     });
 
-    it('answers a project past its end as before: Bring in, Drop, and Finish after asking', async () => {
+    it('extends a project past its end to the end of this plan, with Undo', async () => {
+      const { t } = await flow(layout, 'projects');
+      const overdue = await screen.findByRole('region', { name: 'Overdue (2)' });
+      const extend = within(overdue).getByRole('button', { name: 'Extend to Mar 31: Train for the race' });
+      expect(extend).toHaveTextContent(/^Extend to Mar 31$/);
+      await userEvent.click(extend);
+      expect(await screen.findByText('Extended Train for the race to Mar 31.', { selector: ':not(.sr)' })).toBeVisible();
+      expect((await record(t, 'project', 'p2'))?.end).toBe('2027-03-31');
+      const left = await screen.findByRole('region', { name: 'Overdue (1)' });
+      expect(within(left).queryByText('Train for the race')).toBeNull();
+      // Its row went with the button pressed, so focus lands on the next one's first answer.
+      await waitFor(() => expect(within(left).getByRole('button', { name: 'Already done: Make a starter' })).toHaveFocus());
+      await userEvent.click(undoButton('Extended Train for the race to Mar 31.'));
+      await waitFor(async () => expect((await record(t, 'project', 'p2'))?.end).toBe('2026-10-20'));
+      expect(await screen.findByRole('region', { name: 'Overdue (2)' })).toBeVisible();
+    });
+
+    it('lands focus on the next answer as each overdue row goes, then on the project once none are left', async () => {
+      await flow(layout, 'projects');
+      const overdue = await screen.findByRole('region', { name: 'Overdue (2)' });
+      await userEvent.click(within(overdue).getByRole('button', { name: 'Drop Make a starter' }));
+      // The one before it, when it was the last.
+      const left = await screen.findByRole('region', { name: 'Overdue (1)' });
+      await waitFor(() => expect(within(left).getByRole('button', { name: 'Extend to Mar 31: Train for the race' })).toHaveFocus());
+      await userEvent.click(within(left).getByRole('button', { name: 'Extend to Mar 31: Train for the race' }));
+      await waitFor(() => expect(screen.queryByRole('region', { name: /^Overdue/ })).toBeNull());
+      // With Overdue gone, on the project it extended, now with the others.
+      const projects = screen.getByRole('region', { name: 'Projects in this plan' });
+      await waitFor(() => expect(within(projects).getByRole('button', { name: 'Train for the race: Pause, Finish, Drop' })).toHaveFocus());
+    });
+
+    it('says what to change when a milestone dated past the end of this plan stops Extend', async () => {
+      // Only edits on two devices that crossed in sync can leave a milestone dated past its project's end.
+      const { t } = await flow(layout, 'projects', { seed: async (w) => (await seed(w), w.create('milestone', { project_id: 'p2', title: 'Race day', due: '2027-05-01' }, 'm9')) });
+      const overdue = await screen.findByRole('region', { name: 'Overdue (2)' });
+      await userEvent.click(within(overdue).getByRole('button', { name: 'Extend to Mar 31: Train for the race' }));
+      expect(await screen.findByText("Can't extend Train for the race to Mar 31: a milestone is dated May 1. Change that date first.")).toBeVisible();
+      expect((await record(t, 'project', 'p2'))?.end).toBe('2026-10-20');
+    });
+
+    it('answers a project past its end with Drop, and Finish after asking', async () => {
       const { t } = await flow(layout, 'projects');
       const overdue = await screen.findByRole('region', { name: 'Overdue (2)' });
       // Finishing or dropping a project is red; dropping a milestone isn't.
@@ -847,10 +927,9 @@ describe('Planning ahead', () => {
       expect(finish).toHaveClass('danger');
       expect(within(overdue).getByRole('button', { name: 'Drop Train for the race' })).toHaveClass('danger');
       expect(within(overdue).getByRole('button', { name: 'Drop Make a starter' })).not.toHaveClass('danger');
-      expect(within(overdue).getByRole('button', { name: 'Bring in Train for the race' })).toBeVisible();
       await userEvent.click(finish);
       expect((await record(t, 'project', 'p2'))?.state).toBe('active');
-      expect(within(overdue).getByText('Finishing cancels the 3h left.')).toBeVisible();
+      expect(within(overdue).getByText('Finishing cancels the 3h of open tasks.')).toBeVisible();
       expect(within(overdue).getByRole('button', { name: 'Yes, finish' })).toHaveClass('pri', 'danger');
       await userEvent.click(within(overdue).getByRole('button', { name: 'Yes, finish' }));
       expect(await screen.findByText('Finished Train for the race.', { selector: ':not(.sr)' })).toBeVisible();
@@ -930,15 +1009,41 @@ describe('Planning ahead', () => {
       await screen.findByRole('navigation', { name: 'Planning steps' });
       for (const step of ['Goals', 'Practices', 'Projects', 'Inbox']) {
         await userEvent.click(tab(step));
-        expect(fitBar()).toHaveTextContent('About 2h planned, about 6h at your recent pace.');
+        // How long the stretch is, and how it stands, come before the bars, as they're drawn.
+        expect(fitBar()).toHaveTextContent('Does it fit? 13 weeks Fits, with about 24h to spare. Planned 2h Your pace 26h');
       }
+      // The bars are drawn for the eye; the words carry them, as a list of terms and values.
+      expect(within(fitBar()).queryByRole('img')).toBeNull();
+      expect(within(fitBar()).getAllByRole('term').map((d) => d.textContent)).toEqual(['Planned', 'Your pace']);
       // An Inbox item filed under a planned milestone adds its time at once.
       await t.write((w) => w.set('task', 'i1', { kind: 'project', project_id: 'p1', milestone_id: 'm2' }));
-      await waitFor(() => expect(fitBar()).toHaveTextContent('About 3h planned, about 6h at your recent pace.'));
-      await t.write((w) => w.set('task', 'i2', { kind: 'project', project_id: 'p1', milestone_id: 'm2', estimate_min: 360 }));
-      await waitFor(() => expect(fitBar()).toHaveTextContent('About 9h planned, about 6h at your recent pace. More than your recent pace. Something may slip.'));
+      await waitFor(() => expect(fitBar()).toHaveTextContent('Does it fit? 13 weeks Fits, with about 23h to spare. Planned 3h Your pace 26h'));
+      await t.write((w) => w.set('task', 'i2', { kind: 'project', project_id: 'p1', milestone_id: 'm2', estimate_min: 1800 }));
+      await waitFor(() => expect(fitBar()).toHaveTextContent('Does it fit? 13 weeks Over by about 7h. Planned 33h Your pace 26h'));
+      // Within an hour either way, it says so rather than round to none.
+      await t.write((w) => w.set('task', 'i2', { estimate_min: 1380 }));
+      await waitFor(() => expect(fitBar()).toHaveTextContent('Does it fit? 13 weeks Over by less than 1h. Planned 26h Your pace 26h'));
+      await t.write((w) => w.set('task', 'i2', { estimate_min: 1320 }));
+      await waitFor(() => expect(fitBar()).toHaveTextContent('Does it fit? 13 weeks Fits, with less than 1h to spare. Planned 25h Your pace 26h'));
+      // Finish has the whole block in place of the pinned one.
       await userEvent.click(tab('Finish'));
-      expect(screen.queryByRole('region', { name: 'Does it fit?' })).toBeNull();
+      expect(await screen.findByRole('heading', { name: 'Step 5 of 5, Finish. Ready for Jan 1 to Mar 31' })).toBeVisible();
+      expect(screen.getAllByRole('region', { name: 'Does it fit?' })).toHaveLength(1);
+      // The step's heading already names the dates, so the block says only how long.
+      expect(fitBar()).toHaveTextContent(/^Does it fit\? 13 weeks Planned 25h/);
+    });
+
+    it('tells a screen reader when a change flips the plan between fitting and over, and only then', async () => {
+      await flow(layout, 'projects', { seed: async (w) => (await seed(w), w.set('task', 't3', { estimate_min: 3000 })) });
+      const said = () => screen.getAllByRole('status').find((e) => e.classList.contains('sr'))!;
+      await userEvent.click(await screen.findByRole('button', { name: 'Add milestone Share a loaf to this plan' }));
+      await waitFor(() => expect(said()).toHaveTextContent(/^Added Share a loaf to this plan.* Over by about 26h\.$/));
+      await userEvent.click(screen.getByRole('button', { name: 'Take milestone Share a loaf out of this plan' }));
+      await waitFor(() => expect(said()).toHaveTextContent(/^Took Share a loaf out of this plan.* Fits, with about 24h to spare\.$/));
+      // Still fitting, it says only what changed.
+      await userEvent.click(screen.getByRole('button', { name: 'Take milestone First loaf out of this plan' }));
+      await waitFor(() => expect(said()).toHaveTextContent(/^Took First loaf out of this plan/));
+      expect(said()).not.toHaveTextContent(/Fits|Over/);
     });
 
     it('lists the whole Inbox to process, counting down in the steps, and says what was sorted', async () => {
@@ -982,14 +1087,18 @@ describe('Planning ahead', () => {
       writeFlow({ note: 'Fewer projects' });
       const { t, close } = await flow(layout, 'finish');
       expect(await screen.findByRole('heading', { name: 'Step 5 of 5, Finish. Ready for Jan 1 to Mar 31' })).toBeVisible();
-      expect(screen.getByText(/about 2h planned, about 6h at your recent pace\.$/)).toHaveTextContent('Fits: about 2h planned, about 6h at your recent pace.');
+      expect(fitBar()).toHaveTextContent(
+        'Does it fit? 13 weeks Planned 2h About 9m a week of open tasks Your pace 26h 2h a week of project time marked done, last week Fits your pace Your pace Fits, with about 24h to spare.',
+      );
+      expect(within(fitBar()).getByRole('heading', { name: 'Does it fit?' })).toBeVisible();
+      expect(within(fitBar()).queryByRole('img')).toBeNull();
       const plan = screen.getByRole('region', { name: 'The plan' });
       expect(within(plan).getByText('First loaf, Jan 20', { exact: false })).toBeVisible();
       expect(within(plan).getByText('Clean the windows, Jan 10', { exact: false })).toBeVisible();
       expect(within(screen.getByRole('region', { name: 'What changed' })).getByText('You kept everything as it was.')).toBeVisible();
       const overdue = screen.getByRole('region', { name: 'Projects · 2 overdue' });
-      expect(within(overdue).getByText('Train for the race. Project ended Oct 20, 3h left.')).toBeVisible();
-      expect(within(overdue).getByText("Make a starter. Bake a sourdough loaf. Was due Oct 25 and isn't marked done.")).toBeVisible();
+      expect(within(overdue).getByText('Train for the race. Was due to end Oct 20. 3h of tasks still open.')).toBeVisible();
+      expect(within(overdue).getByText("Make a starter. In Bake a sourdough loaf. Was due Oct 25 and isn't marked done.")).toBeVisible();
       expect(screen.queryByText(/needs a call/i)).toBeNull();
       expect(screen.getByText('Nothing planned for Run a 10k, Paint the house.')).toBeVisible();
       expect(screen.getByText('Next planning: Mar 24.')).toBeVisible();
@@ -1009,13 +1118,17 @@ describe('Planning ahead', () => {
       expect(await screen.findByRole('heading', { name: 'Step 2 of 5, Practices. Your practices' })).toBeVisible();
     });
 
-    it('says when the plan is more than your recent pace, with Back to Projects, and sets weekly aims', async () => {
-      const { t } = await flow(layout, 'finish', { seed: async (w) => (await seed(w), w.set('task', 't2', { estimate_min: 600 })) });
-      expect(await screen.findByText('About 10h planned, about 6h at your recent pace.')).toBeVisible();
-      expect(screen.getByText('Take something out of the plan, or expect to fall short.')).toBeVisible();
+    it('says when the plan is more than your pace, with Back to Projects, and sets weekly aims', async () => {
+      const { t } = await flow(layout, 'finish', { seed: async (w) => (await seed(w), w.set('task', 't2', { estimate_min: 3000 })) });
+      expect(await screen.findByText('Over by about 24h.')).toBeVisible();
+      expect(fitBar()).toHaveTextContent('Planned 50h About 3h 53m a week of open tasks Your pace 26h');
+      // The way back sits beside how it stands, with no advice around it.
+      expect(within(fitBar()).getByRole('button', { name: 'Back to Projects' })).toBeVisible();
+      expect(screen.queryByText(/Take something out/)).toBeNull();
       await userEvent.click(screen.getByRole('button', { name: 'Set weekly aims' }));
       expect(screen.getByRole('button', { name: 'Hide weekly aims' })).toHaveAttribute('aria-expanded', 'true');
-      expect(screen.getByText('10h planned')).toBeVisible();
+      expect(screen.getByText('50h planned')).toBeVisible();
+      expect(screen.getByText('Your pace runs out here (about 26h)')).toBeVisible();
       fireEvent.change(screen.getByRole('slider', { name: 'Weekly aim for Bake a sourdough loaf' }), { target: { value: String(EST_STEPS.indexOf(120)) } });
       await waitFor(async () => expect((await record(t, 'project', 'p1'))?.weekly_aim).toBe(120));
       const changed = screen.getByRole('region', { name: 'What changed' });
@@ -1024,6 +1137,37 @@ describe('Planning ahead', () => {
       await waitFor(async () => expect((await record(t, 'project', 'p1'))?.weekly_aim ?? null).toBeNull());
       await userEvent.click(screen.getByRole('button', { name: 'Back to Projects' }));
       expect(await screen.findByRole('heading', { name: 'Step 3 of 5, Projects. What will you reach by Mar 31?' })).toBeVisible();
+    });
+
+    it('with no pace yet, shows only what is planned', async () => {
+      await flow(layout, 'finish', { seed: async (w) => (await seed(w), w.set('time_block', 'b1', { cancelled: true })) });
+      expect(await screen.findByText('No pace yet.')).toBeVisible();
+      expect(fitBar()).toHaveTextContent(/^Does it fit\? 13 weeks Planned 2h, about 9m a week of open tasks\. No pace yet\.$/);
+      expect(screen.queryByRole('term')).toBeNull();
+    });
+
+    it('notes planned milestones with no tasks, and blocks left unanswered, which make it read low', async () => {
+      await flow(layout, 'finish', {
+        seed: async (w) => {
+          await seed(w);
+          await w.create('milestone', { project_id: 'p1', title: 'Bake for friends', stretch: '2027-01-01' }, 'm4');
+          await w.create('time_block', { task_id: 't1', start: '2026-10-28T15:00:00.000Z', end: '2026-10-28T16:00:00.000Z', tz: 'America/Chicago' }, 'b2');
+        },
+      });
+      // Each sits under the figure it makes read low, as one more line of its description.
+      expect(await screen.findByText('1 time block from last week has no answer.')).toBeVisible();
+      expect(screen.getByText('1 planned milestone has no tasks yet.')).toBeVisible();
+      expect(within(fitBar()).getAllByRole('definition').map((d) => d.textContent).filter(Boolean)).toEqual([
+        '2h',
+        'About 9m a week of open tasks',
+        '1 planned milestone has no tasks yet.',
+        '26h',
+        '2h a week of project time marked done, last week',
+        '1 time block from last week has no answer.',
+      ]);
+      // The Projects step says it the same way.
+      await userEvent.click(tab('Projects'));
+      expect(await screen.findByText('1 planned milestone has no tasks yet.')).toBeVisible();
     });
 
     it('keeps each change’s Undo on What changed after Save and exit, and welcomes you back where you were', async () => {

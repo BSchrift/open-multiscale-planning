@@ -321,6 +321,15 @@ button('Seed morning', () =>
     { title: 'Proof the loaf', from: -20, to: 20, started: true },
   ]),
 );
+// A block under way a minute, not started, so its check-in four minutes in is the app's soonest notification: alone on
+// its day, and then with a block later that day, which Do next block instead trades with.
+button('Seed under way', () => seed(platform.db, [{ title: 'Knead the dough', from: -1, to: 29 }]));
+button('Seed under way then later', () =>
+  seed(platform.db, [
+    { title: 'Knead the dough', from: -1, to: 29 },
+    { title: 'Shape the loaf', from: 60, to: 120 },
+  ]),
+);
 // A block half an hour out, still to come with free time after it, for Week's day to move.
 button('Seed later', () => seed(platform.db, [{ title: 'Shape the loaf', from: 30, to: 90 }]));
 // A one off dated two weeks out, so its popup has a date field with a date in it, which iOS draws its own way.

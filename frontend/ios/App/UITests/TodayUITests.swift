@@ -362,4 +362,32 @@ final class TodayUITests: ShellTestCase {
         let answered = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Proof the loaf, ' AND label ENDSWITH '. Not done.'")).firstMatch
         onToday(answered, in: app)
     }
+
+    /// A check-in offers Do next block instead only when a block comes after it that day: alone, it offers the rest.
+    func testACheckInWithNothingAfterItThatDayOffersNoTradeAndYesStartedStartsIt() {
+        let app = launchApp(seed: "Seed under way", remindingOnLeave: true)
+        allowNotificationsIfAsked()
+        onToday(app.webElement(startingWith: "Knead the dough, "), in: app)
+
+        answerNotification(with: "Yes, started", alsoOffering: ["Ask again in 10 minutes", "Skip, choose a new time later"], notOffering: ["Do next block instead"])
+
+        app.activate()
+        onToday(app.startedNow("Knead the dough"), in: app)
+    }
+
+    /// With a block later that day, the check-in offers Do next block instead, which trades the two blocks' work, each
+    /// keeping its time.
+    func testACheckInWithABlockLaterThatDayOffersDoNextBlockInsteadWhichTradesTheirWork() {
+        let app = launchApp(seed: "Seed under way then later", remindingOnLeave: true)
+        allowNotificationsIfAsked()
+        let first = app.webElement(startingWith: "Knead the dough, ")
+        onToday(first, in: app)
+        // The block's times, as the timeline reads them: "Knead the dough, 9:59 to 10:29am, Goal."
+        let times = first.label.components(separatedBy: ", ")[1]
+
+        answerNotification(with: "Do next block instead", alsoOffering: ["Yes, started", "Ask again in 10 minutes", "Skip, choose a new time later"])
+
+        app.activate()
+        onToday(app.webElement(startingWith: "Shape the loaf, \(times), "), in: app)
+    }
 }

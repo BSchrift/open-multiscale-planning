@@ -177,6 +177,12 @@ func (l *calendarLoop) runQueued(ctx context.Context, notifications bool) (int, 
 		if ran[job.Sub] {
 			continue
 		}
+		// A notification for someone no longer connected runs nothing, deployed, so here it doesn't count as a run.
+		if job.Trigger == gcal.TriggerNotify {
+			if connected, err := l.worker.Connections.Has(ctx, job.Sub); err != nil || !connected {
+				continue
+			}
+		}
 		ran[job.Sub] = true
 		if err := l.runLocked(ctx, job.Sub, job.Trigger); err != nil {
 			return len(ran), err

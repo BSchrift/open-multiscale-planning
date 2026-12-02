@@ -334,6 +334,10 @@ person. Everyone's resync goes through the worker's queue, each person at their 
 spread, so it asks no more of Google at once than the schedule did before push: about 5 reads and 3 watches a person.
 The integration suite runs it against the local stack.
 
+To rotate the channel key, after a leak say: every live channel's token stops matching the new key at once, so put the
+new key in SSM, wait 5 minutes for the API's and the worker's copies of the old one to lapse, then resync everyone with
+`ALL=yes`, which makes each channel anew under the new key. Notifications are turned away in between.
+
 ## Setting it up
 
 Once. The steps marked **by hand** need the AWS console or your own credentials.

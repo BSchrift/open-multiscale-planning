@@ -277,10 +277,11 @@ reading every calendar on its half-hourly schedule. Google posts each notificati
 takes no sign-in: Google can't send one of ours. Instead the API checks each one against the channel the worker
 stored when it asked Google to watch the calendar, in `internal/gcal/push.go`: the channel's id, a token made from the
 channel key in SSM (`google/channel-key`, set up in [setup.md](setup.md#9-create-the-google-oauth-client)), the
-resource id Google gave, the channel's expiry, and a message number that only rises. It answers 200 with no body
-whether it takes a notification or not, so a prober learns nothing, and queues at most one run of a channel's
-calendar a minute, so no flood of notifications makes more than that. The route has its own gateway throttle, below
-the other routes'.
+resource id Google gave, and the channel's expiry. It answers 200 with no body whether it takes a notification or
+not, so a prober learns nothing, and queues at most one run of a channel's calendar a minute, so no flood of
+notifications, replayed ones included, makes more than that. A forgery is turned away before anything is read, so
+the route's gateway throttle is no lower than the other routes': Google doesn't retry a 429, and a lower limit would
+take less of a flood to crowd Google's own notifications out.
 
 `calendar.push` in each `config/env/` file switches it, and a change to it releases like any other commit:
 
@@ -333,6 +334,10 @@ worker's live alias (the stack's `CalendarWorker` output) with `{"trigger":"resy
 person. Everyone's resync goes through the worker's queue, each person at their own offset in the schedule's 15-minute
 spread, so it asks no more of Google at once than the schedule did before push: about 5 reads and 3 watches a person.
 The integration suite runs it against the local stack.
+
+To rotate the channel key, after a leak say: every live channel's token stops matching the new key at once, so put the
+new key in SSM, wait 5 minutes for the API's and the worker's copies of the old one to lapse, then resync everyone with
+`ALL=yes`, which makes each channel anew under the new key. Notifications are turned away in between.
 
 ## Setting it up
 

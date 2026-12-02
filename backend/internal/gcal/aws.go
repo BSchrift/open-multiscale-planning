@@ -371,6 +371,10 @@ func (c *DynamoConnections) Each(ctx context.Context, fn func(sub string) error)
 //
 // Both expire by TTL a day after the channel does, so one the worker lost track of still goes. Neither holds a secret:
 // the token is made again from the channel key whenever it's checked.
+//
+// shortcut: every channel shares the google#channel partition, whose 1,000 writes a second, two a notification, are
+// the busiest minute of about 1.4 million people's at 10 changes a day each; spread it over partitions by a prefix of
+// the id well before then.
 type DynamoChannels struct {
 	DB    ChannelsDB
 	Table string
@@ -508,21 +512,52 @@ func (c *DynamoChannels) Find(ctx context.Context, id string) (channel, error) {
 	return channelFrom(id, out.Item), nil
 }
 
-func (c *DynamoChannels) Notified(ctx context.Context, ch channel, number int64, queuedAt time.Time) error {
-	update := "SET last_message = :n"
-	values := map[string]dynamotypes.AttributeValue{":n": numberValue(number)}
-	if !queuedAt.IsZero() {
-		update += ", queued_at = :q"
-		values[":q"] = numberValue(queuedAt.UnixMilli())
-	}
+func (c *DynamoChannels) Claim(ctx context.Context, ch channel, at time.Time) (bool, error) {
 	_, err := c.DB.UpdateItem(ctx, &dynamodb.UpdateItemInput{
 		TableName:        aws.String(c.Table),
 		Key:              itemKey(channelPK, ch.ID),
-		UpdateExpression: aws.String(update),
+		UpdateExpression: aws.String("SET queued_at = :at"),
+		// Never makes an item for a channel gone meanwhile.
+		ConditionExpression:      aws.String("attribute_exists(#sub) AND (attribute_not_exists(queued_at) OR queued_at <= :due)"),
+		ExpressionAttributeNames: map[string]string{"#sub": "sub"},
+		ExpressionAttributeValues: map[string]dynamotypes.AttributeValue{
+			":at": numberValue(at.UnixMilli()), ":due": numberValue(at.Add(-notifyDelay).UnixMilli()),
+		},
+	})
+	var refused *dynamotypes.ConditionalCheckFailedException
+	if errors.As(err, &refused) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("gcal: claim a notification's run: %w", err)
+	}
+	return true, nil
+}
+
+func (c *DynamoChannels) Release(ctx context.Context, ch channel, at time.Time) error {
+	_, err := c.DB.UpdateItem(ctx, &dynamodb.UpdateItemInput{
+		TableName:                 aws.String(c.Table),
+		Key:                       itemKey(channelPK, ch.ID),
+		UpdateExpression:          aws.String("REMOVE queued_at"),
+		ConditionExpression:       aws.String("queued_at = :at"),
+		ExpressionAttributeValues: map[string]dynamotypes.AttributeValue{":at": numberValue(at.UnixMilli())},
+	})
+	var refused *dynamotypes.ConditionalCheckFailedException
+	if err != nil && !errors.As(err, &refused) {
+		return fmt.Errorf("gcal: release a notification's run: %w", err)
+	}
+	return nil
+}
+
+func (c *DynamoChannels) Notified(ctx context.Context, ch channel, number int64) error {
+	_, err := c.DB.UpdateItem(ctx, &dynamodb.UpdateItemInput{
+		TableName:        aws.String(c.Table),
+		Key:              itemKey(channelPK, ch.ID),
+		UpdateExpression: aws.String("SET last_message = :n"),
 		// Never makes an item for a channel gone meanwhile, nor moves the number back past one recorded meanwhile.
 		ConditionExpression:       aws.String("attribute_exists(#sub) AND (attribute_not_exists(last_message) OR last_message < :n)"),
 		ExpressionAttributeNames:  map[string]string{"#sub": "sub"},
-		ExpressionAttributeValues: values,
+		ExpressionAttributeValues: map[string]dynamotypes.AttributeValue{":n": numberValue(number)},
 	})
 	var refused *dynamotypes.ConditionalCheckFailedException
 	if err != nil && !errors.As(err, &refused) {
@@ -555,16 +590,21 @@ func (c *cachedSecrets) Get(ctx context.Context, name string) (string, error) {
 	held, ok := c.values[name]
 	c.mu.Unlock()
 	if ok && c.now().Before(held.until) {
+		if held.value == "" {
+			return "", ErrNoSecret
+		}
 		return held.value, nil
 	}
 	value, err := c.Secrets.Get(ctx, name)
-	if err != nil {
+	// A secret not set is kept too, as "": the channel key may be missing, and each request the webhook turns away for
+	// it mustn't cost a read of SSM.
+	if err != nil && !errors.Is(err, ErrNoSecret) {
 		return "", err
 	}
 	c.mu.Lock()
 	c.values[name] = cachedSecret{value, c.now().Add(c.ttl)}
 	c.mu.Unlock()
-	return value, nil
+	return value, err
 }
 
 // SQSQueue starts people's runs through the worker's queue, ten to a request.

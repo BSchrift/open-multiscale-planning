@@ -78,10 +78,9 @@ func TestAnEventAddedInGoogleArrivesAMinuteLaterWithoutARefresh(t *testing.T) {
 	}
 	clock.advance(61 * time.Second)
 	a.reSignIn()
-	// The background tick may get there first, so what counts is that the run happened.
-	if ran := tick(t); ran != "" && ran != "notify" {
-		t.Fatalf("ran %q", ran)
-	}
+	// The stream's run for the calendar's new source may come first, and the background tick may get there first, so
+	// what counts is that the notification's run happened.
+	ranAll(t)
 	if events := mirrored(t, a, work); len(events) != 1 || events[0]["title"] != "Team lunch" {
 		t.Fatalf("%+v", events)
 	}
@@ -99,11 +98,15 @@ func TestABurstOfEditsInGoogleMakesOneRun(t *testing.T) {
 	}
 	clock.advance(61 * time.Second)
 	a.reSignIn()
-	if ran := tick(t); ran != "" && ran != "notify" {
-		t.Fatalf("ran %q", ran)
+	// The background tick may run it, or the stream's run for the calendar's new source come first, but never two.
+	notified := 0
+	for _, kind := range ranAll(t) {
+		if kind == "notify" {
+			notified++
+		}
 	}
-	if ran := tick(t); ran != "" {
-		t.Fatalf("ten edits made a second run: %q", ran)
+	if notified > 1 {
+		t.Fatalf("ten edits made %d runs", notified)
 	}
 	if events := mirrored(t, a, work); len(events) != 10 {
 		t.Fatalf("%d events", len(events))
@@ -123,7 +126,7 @@ func TestADroppedNotificationIsMadeUpByAResync(t *testing.T) {
 	addGoogleEvent(t, a, work, "Team lunch", start, start.Add(time.Hour))
 	clock.advance(61 * time.Second)
 	a.reSignIn()
-	tick(t)
+	ranAll(t)
 	if events := mirrored(t, a, work); len(events) != 0 {
 		t.Fatalf("read with no notification: %+v", events)
 	}
@@ -142,4 +145,19 @@ func TestADroppedNotificationIsMadeUpByAResync(t *testing.T) {
 	if len(after) != len(before) || after[work] == before[work] || after[""] == before[""] {
 		t.Fatalf("before %+v, after %+v", before, after)
 	}
+}
+
+// ranAll ticks until nothing more is due, and returns what each tick ran.
+func ranAll(t *testing.T) []string {
+	t.Helper()
+	var ran []string
+	for range 5 {
+		kind := tick(t)
+		if kind == "" {
+			return ran
+		}
+		ran = append(ran, kind)
+	}
+	t.Fatalf("still running after 5 ticks: %v", ran)
+	return ran
 }

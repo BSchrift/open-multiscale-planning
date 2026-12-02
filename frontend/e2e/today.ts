@@ -11,8 +11,9 @@ export async function isPhone(page: Page): Promise<boolean> {
 }
 
 /**
- * Today has read the week, so nothing above the day moves after: To schedule's line on desktop, and on phone, Today no
- * longer busy. Without `phone`, the layout drawn says which.
+ * Today has read the week: To schedule's line on desktop, and on phone, Today no longer busy. Without `phone`, the layout
+ * drawn says which. With no stretch planned yet, the row for the first stretch's planning task, which Today makes once
+ * it has drawn, can still come in above the day after this, so a spec that measures the day waits for that row too.
  */
 export async function todayRead(page: Page, phone?: boolean): Promise<void> {
   await expect(page.getByRole('region', { name: "Today's timeline" })).toBeVisible();

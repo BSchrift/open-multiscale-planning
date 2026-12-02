@@ -10,7 +10,7 @@ import { FIRST_BLOCK_MIN, gatherBacklogs, gatherPlans, minutesLeft, NO_ESTIMATE_
 import type { Candidate, PlanContext, ProjectPlan, WeekInput } from '../../../core/plan';
 import { loadWeekPlanning, PLANNING_LEAD_DAYS, weekEstimate, weekGate, weekRow } from '../../../core/planning';
 import type { WeekPlanning } from '../../../core/planning';
-import { blocksInRange, inboxCount, needsNewTime } from '../../../core/queries';
+import { activeMilestones, blocksInRange, inboxCount, needsNewTime, pushbackBlocks, pushbackOutcomes, shownTasks, weekPicks } from '../../../core/queries';
 import { blockConflicts, busyEvents, queueItems } from '../../../core/queue';
 import type { QueueItem } from '../../../core/queue';
 import { CALENDAR_ID, getRecord, getSettings, listRecords } from '../../../core/records';
@@ -25,18 +25,33 @@ import { placedBlocks } from '../../components/weekgrid';
 import type { PlacedBlock } from '../../components/weekgrid';
 import type { BlockKind } from '../../components/blocks/describe';
 
-// shortcut: reads every task, project and block on each change, as planning does; add narrower queries if Week slows.
+/**
+ * Reads the week it shows, not the whole history: its blocks and picks, and the last finished plan's picks for the queue;
+ * open tasks, every task and milestone of an active project, and the tasks the blocks and picks name; and the blocks and
+ * answers of the weeks pushbackLately counts. Every goal, project, practice, time away and week plan, which are few.
+ *
+ * Every statement goes to the database at once, none waiting on another's answer. Each change has every open screen
+ * read again through one queue (core/db.ts), and a statement sent after an answer joins the back of it: read in rounds,
+ * Week waited behind the other screens' reads once for each, and on a long history its read-back outlasted the 15
+ * seconds the deployed journey gives it (e2e/stack/history-journey.spec.ts).
+ */
 export async function loadWeek(sql: Sql, clock: Clock, week: LocalDate) {
   const range = weekRange(week, clock.zone());
+  const current = thisWeek(clock);
   const [blocks, settings, calendar, sources, weekPlans, picks, queue, records, planning, nextPlanning, inbox] = await Promise.all([
     blocksInRange(sql, range),
     getSettings(sql),
     getRecord(sql, 'calendar', CALENDAR_ID),
     listRecords(sql, 'calendar_source'),
     listRecords(sql, 'week_plan'),
-    listRecords(sql, 'week_pick'),
+    weekPicks(sql, week),
     needsNewTime(sql),
-    loadAnalyticsData(sql),
+    loadAnalyticsData(sql, {
+      milestones: activeMilestones(sql),
+      tasks: shownTasks(sql, { blocks: range, pushbackBefore: current, week }),
+      blocks: pushbackBlocks(sql, current),
+      outcomes: pushbackOutcomes(sql, current),
+    }),
     loadWeekPlanning(sql, week),
     loadWeekPlanning(sql, addWeeks(week, 1)),
     inboxCount(sql),

@@ -1,5 +1,6 @@
 // The phone's chrome at the accessibility text sizes, 28pt body text and the largest, 53pt: the days of Today's week
 // strip and the tab bar's buttons keep their words inside themselves, rather than over each other, and keep their targets.
+// Capture's list of the tasks you have shows a whole row, between the name and Save.
 
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
@@ -83,6 +84,42 @@ for (const width of [390, 375]) {
       await textSize(page, body);
       expect(await spills(tabs), `at ${body}pt`).toEqual([]);
       for (const tab of await tabs.all()) await expectTapTarget(tab);
+    }
+  });
+
+  test(`at ${width}pt wide, Capture's list of the tasks you have shows a whole match, keeps its rows' words inside them and Save in reach at the accessibility text sizes`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.clock.install({ time: new Date(at(2, '14:10')) });
+    await openSeeded(page, [...week, ...[1, 2, 3].map((n): Seed => ({ type: 'task', fields: { kind: 'inbox', title: `Chapter ${n} notes` } }))]);
+    await todayRead(page, true);
+    for (const body of [28, 53]) {
+      await textSize(page, body);
+      await page.getByRole('button', { name: 'Capture a task' }).click();
+      const sheet = page.getByRole('dialog', { name: 'Capture' });
+      await sheet.getByRole('combobox', { name: 'Capture to Inbox' }).pressSequentially('chapter');
+      const list = sheet.getByRole('listbox', { name: 'A new task or one you have' });
+      const rows = list.getByRole('option');
+      await expect(rows).toHaveCount(5);
+      // Scrolled to, as a finger would, the first match fits inside the list whole.
+      const first = rows.nth(1);
+      await first.scrollIntoViewIfNeeded();
+      const [row, box] = [(await first.boundingBox())!, (await list.boundingBox())!];
+      expect(row.y, `at ${body}pt`).toBeGreaterThanOrEqual(box.y - 0.5);
+      expect(row.y + row.height, `at ${body}pt`).toBeLessThanOrEqual(box.y + box.height + 0.5);
+      expect(await spills(rows), `at ${body}pt`).toEqual([]);
+      // The list sits between the name and Save, over neither.
+      const field = (await sheet.getByRole('combobox', { name: 'Capture to Inbox' }).boundingBox())!;
+      const save = sheet.getByRole('button', { name: 'Save' });
+      await save.scrollIntoViewIfNeeded();
+      await expect(save).toBeInViewport();
+      const saved = (await save.boundingBox())!;
+      const list2 = (await list.boundingBox())!;
+      expect(field.y + field.height, `at ${body}pt`).toBeLessThanOrEqual(list2.y + 0.5);
+      expect(list2.y + list2.height, `at ${body}pt`).toBeLessThanOrEqual(saved.y + 0.5);
+      await expectTapTarget(save);
+      await page.screenshot({ path: info.outputPath(`capture-list-${width}-${body}.png`) });
+      await page.keyboard.press('Escape');
+      await expect(sheet).toHaveCount(0);
     }
   });
 }

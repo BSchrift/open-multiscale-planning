@@ -150,15 +150,16 @@ describe('API', () => {
     return hit[1].Properties;
   };
 
-  it('has exactly the thirteen routes, the files ones whether or not the environment stores files', () => {
+  it('has exactly the fourteen routes, the files ones whether or not the environment stores files', () => {
     const keys = ofType('AWS::ApiGatewayV2::Route').map(([, r]) => r.Properties.RouteKey).sort();
     assert.deepEqual(keys, [
       'GET /account/export', 'GET /calendar/callback', 'GET /files/usage', 'POST /account/delete', 'POST /account/export', 'POST /account/status',
-      'POST /calendar/connect', 'POST /calendar/disconnect', 'POST /calendar/refresh', 'POST /files/download', 'POST /files/upload', 'POST /sync', 'POST /v1/logs',
+      'POST /calendar/connect', 'POST /calendar/disconnect', 'POST /calendar/notify', 'POST /calendar/refresh', 'POST /files/download', 'POST /files/upload',
+      'POST /sync', 'POST /v1/logs',
     ]);
   });
 
-  it("protects every route with the JWT authorizer except the Google callback and a lapsed token's account status", () => {
+  it("protects every route with the JWT authorizer except Google's callback and notifications and a lapsed token's account status", () => {
     for (const key of [
       'POST /sync', 'POST /calendar/connect', 'POST /calendar/refresh', 'POST /calendar/disconnect', 'POST /v1/logs', 'POST /files/upload',
       'POST /files/download', 'GET /files/usage', 'POST /account/export', 'GET /account/export', 'POST /account/delete',
@@ -167,7 +168,7 @@ describe('API', () => {
       assert.ok(route(key).AuthorizerId, key);
     }
     // The API checks a lapsed token's signature itself, against the pool's keys.
-    for (const key of ['GET /calendar/callback', 'POST /account/status']) assert.equal(route(key).AuthorizationType, 'NONE', key);
+    for (const key of ['GET /calendar/callback', 'POST /calendar/notify', 'POST /account/status']) assert.equal(route(key).AuthorizationType, 'NONE', key);
   });
 
   it('authorizer accepts the app and test clients, from this pool', () => {
@@ -178,9 +179,14 @@ describe('API', () => {
   });
 
   it('allows browser-style preflight from the app, which has no fixed web origin', () => {
+    // The build and device headers must be allowed a release before any app sends them, or every request fails its
+    // preflight.
     t.hasResourceProperties('AWS::ApiGatewayV2::Api', {
       ProtocolType: 'HTTP',
-      CorsConfiguration: Match.objectLike({ AllowOrigins: ['*'], AllowHeaders: Match.arrayWith(['authorization', 'content-type']) }),
+      CorsConfiguration: Match.objectLike({
+        AllowOrigins: ['*'],
+        AllowHeaders: Match.arrayWith(['authorization', 'content-type', 'x-multiscale-build', 'x-multiscale-device']),
+      }),
     });
     const cors = ofType('AWS::ApiGatewayV2::Api')[0][1].Properties.CorsConfiguration;
     assert.notEqual(cors.AllowCredentials, true);
@@ -195,6 +201,15 @@ describe('API', () => {
     assert.match(format, /\$context\.routeKey/);
     assert.doesNotMatch(format, /path|querystring|authorizer\.claims/i);
     assert.ok(stage.Properties.DefaultRouteSettings.ThrottlingRateLimit > 0);
+  });
+
+  it("gives Google's notifications per-route metrics, and a throttle no lower than every other route's", () => {
+    const [[, stage]] = ofType('AWS::ApiGatewayV2::Stage');
+    const notify = stage.Properties.RouteSettings['POST /calendar/notify'];
+    assert.equal(notify.DetailedMetricsEnabled, true);
+    // A lower limit would take less of a flood to crowd Google's own out, and Google doesn't retry a 429.
+    assert.equal(notify.ThrottlingRateLimit, stage.Properties.DefaultRouteSettings.ThrottlingRateLimit);
+    assert.equal(notify.ThrottlingBurstLimit, stage.Properties.DefaultRouteSettings.ThrottlingBurstLimit);
   });
 
   it('writes access log lines that stay valid JSON when the gateway reports an error', () => {
@@ -238,6 +253,8 @@ describe('Lambdas', () => {
     assert.ok(env.API_URL);
     const worker = all[logicalId('Calendar')].Properties.Environment.Variables;
     assert.ok(worker.TABLE_NAME);
+    // Where Google posts the notifications for the channels the worker makes.
+    assert.deepEqual(worker.API_URL, env.API_URL);
     assert.equal(worker.SSM_PREFIX, '/multiscale/staging');
     // Both start runs through the queue and read people's tokens with the key.
     for (const vars of [env, worker]) {
@@ -497,12 +514,17 @@ describe('least privilege', () => {
     it(`${fn} has only the data actions a sync transaction uses, on this table, and reads or deletes only connections`, () => {
       const isStream = (a: string) => /Stream|Shard|GetRecords/.test(a);
       const dynamo = policyFor(fn).filter((s) => s.Action.some((a: string) => a.startsWith('dynamodb:') && !isStream(a)));
-      const [general, connection] = [dynamo.filter((s) => !s.Condition), dynamo.filter((s) => s.Condition)];
+      const [general, keyed] = [dynamo.filter((s) => !s.Condition), dynamo.filter((s) => s.Condition)];
       // The API also reads single items: an account's deletion mark and its export.
       const expected = fn === 'Api' ? [...data, 'dynamodb:GetItem'].sort() : data;
       assert.deepEqual(general.flatMap((s) => s.Action).filter((a: string) => !isStream(a)).sort(), expected);
+      const connection = keyed.filter((s) => s.Condition['ForAllValues:StringEquals']);
       assert.deepEqual(connection.flatMap((s) => s.Action).sort(), connections);
       assert.deepEqual(connection[0].Condition, { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': ['google#connection', 'google#account'] } });
+      // A disconnect, in the API, and the worker forget push channels, and only those.
+      const channels = keyed.filter((s) => !s.Condition['ForAllValues:StringEquals']);
+      assert.deepEqual(channels.flatMap((s) => s.Action), ['dynamodb:DeleteItem']);
+      assert.deepEqual(channels[0].Condition, { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['google#channel', 'google#channels#*'] } });
       for (const s of dynamo) assert.notEqual(s.Resource, '*');
     });
 
@@ -548,10 +570,10 @@ describe('least privilege', () => {
     assert.match(JSON.stringify(policyFor('Api').find((s) => s.Action.includes('ssm:GetParameter'))!.Resource), /google\/\*"/);
   });
 
-  it('lets the worker read only the client and the connection, not the key that signs consents', () => {
+  it("lets the worker read only the client, the connection and the key that signs channels' tokens, not the key that signs consents", () => {
     const get = policyFor('Calendar').filter((s) => s.Action.includes('ssm:GetParameter'));
     const names = [get[0].Resource].flat().map((r: unknown) => JSON.stringify(r).match(/google\/([a-z-]+)"/)?.[1]);
-    assert.deepEqual(names.sort(), ['client-id', 'client-secret', 'refresh-token']);
+    assert.deepEqual(names.sort(), ['channel-key', 'client-id', 'client-secret', 'refresh-token']);
   });
 
   it('only the worker reads the stream', () => {
@@ -835,9 +857,9 @@ describe('observability', () => {
     for (const [, f] of ofType('AWS::Lambda::Function')) assert.ok(f.Properties.LoggingConfig.LogGroup);
   });
 
-  it('has exactly fifteen alarms, all sent to one topic that emails the configured address', () => {
+  it('has exactly twenty alarms, all sent to one topic that emails the configured address', () => {
     const alarms = ofType('AWS::CloudWatch::Alarm');
-    assert.equal(alarms.length, 15);
+    assert.equal(alarms.length, 20);
     const [[topicId]] = ofType('AWS::SNS::Topic');
     for (const [, a] of alarms) assert.deepEqual(a.Properties.AlarmActions, [{ Ref: topicId }]);
     t.hasResourceProperties('AWS::SNS::Subscription', { Protocol: 'email', Endpoint: 'alarms@example.com' });
@@ -927,6 +949,68 @@ describe('observability', () => {
     assert.match(expression.Expression, /FILL\(revoked, 0\) >= 3/);
     assert.match(expression.Expression, /100 \* FILL\(revoked, 0\) \/ runs >= 50/);
     assert.equal(a.Metrics.find((m: any) => m.Id === 'revoked').MetricStat.Metric.MetricName, 'CalendarRevoked');
+  });
+
+  // Google push (internal/gcal/push.go). None is a release alarm: each is more likely Google, or a prober, than a release.
+  it('alarms on any push channel the worker could not make or renew in an hour', () => {
+    const a = alarm('CalendarChannelRenewals');
+    assert.equal(a.MetricName, 'CalendarChannelRenewFailures');
+    assert.equal(a.Statistic, 'Sum');
+    assert.equal(a.Period, 3600);
+    assert.equal(a.Threshold, 1);
+    assert.equal(a.TreatMissingData, 'notBreaching');
+  });
+
+  it('alarms on over 100 rejected notifications in 5 minutes, a sign of probing', () => {
+    const a = alarm('CalendarNotificationsRejected');
+    assert.equal(a.MetricName, 'CalendarNotificationsRejected');
+    assert.equal(a.Period, 300);
+    assert.equal(a.Threshold, 101);
+    assert.equal(a.TreatMissingData, 'notBreaching');
+  });
+
+  it("alarms when shadow's schedule finds over 5% of a day's changes, and at least 3, that no notification reported", () => {
+    const a = alarm('CalendarMissedNotifications');
+    const [expression] = a.Metrics.filter((m: any) => m.Expression);
+    assert.match(expression.Expression, /FILL\(missed, 0\) >= 3/);
+    assert.match(expression.Expression, /100 \* FILL\(missed, 0\) \/ \(FILL\(missed, 0\) \+ FILL\(notified, 0\)\) > 5/);
+    for (const [id, name] of [['missed', 'CalendarMissedChanges'], ['notified', 'CalendarNotifications']]) {
+      const stat = a.Metrics.find((m: any) => m.Id === id).MetricStat;
+      assert.equal(stat.Metric.MetricName, name);
+      assert.equal(stat.Period, 86400);
+    }
+  });
+
+  it("alarms on the notify route's own 5xx, from API Gateway's metrics for that route", () => {
+    const a = alarm('CalendarNotify5xx');
+    assert.equal(a.Namespace, 'AWS/ApiGateway');
+    assert.equal(a.MetricName, '5xx');
+    assert.deepEqual(a.Dimensions.find((d: any) => d.Name === 'Route'), { Name: 'Route', Value: 'POST /calendar/notify' });
+    assert.equal(a.Threshold, 5);
+    assert.equal(a.TreatMissingData, 'notBreaching');
+  });
+
+  it("graphs Google push on the stack's dashboard", () => {
+    const [[, dashboard]] = ofType('AWS::CloudWatch::Dashboard').filter(([, d]) => d.Properties.DashboardName === 'Multiscale-staging');
+    const body = JSON.stringify(dashboard.Properties.DashboardBody);
+    for (const name of ['CalendarNotifications', 'CalendarNotificationsRejected', 'CalendarMissedChanges', 'CalendarChannelsRenewed', 'CalendarChannelRenewFailures', 'CalendarPollOnlySources']) {
+      assert.match(body, new RegExp(`${name}\\b`), name);
+    }
+  });
+
+  it("alarms on any notification the gateway's throttle turned away, since Google doesn't retry a 429", () => {
+    const a = alarm('CalendarNotifyThrottled');
+    assert.equal(a.Namespace, 'AWS/ApiGateway');
+    assert.equal(a.MetricName, '4xx');
+    assert.deepEqual(a.Dimensions.find((d: any) => d.Name === 'Route'), { Name: 'Route', Value: 'POST /calendar/notify' });
+    assert.equal(a.Threshold, 1);
+  });
+
+  it('keeps the push alarms out of the release alarms', () => {
+    const release = JSON.stringify(t.toJSON().Outputs.ReleaseAlarms.Value);
+    for (const name of ['CalendarChannelRenewals', 'CalendarNotificationsRejected', 'CalendarMissedNotifications', 'CalendarNotify5xx', 'CalendarNotifyThrottled']) {
+      assert.doesNotMatch(release, new RegExp(name), name);
+    }
   });
 
   it('worker silence alarm fires after 2 hours with no success, and missing data breaches', () => {
@@ -1063,6 +1147,12 @@ describe('environments', () => {
     for (const name of ['ApiUrl', 'Region', 'UserPoolId', 'AppClientId', 'TestClientId', 'CognitoDomain', 'ApiLogGroup', 'CalendarLogGroup', 'MetricNamespace', 'GoogleRedirectUri', 'AlarmTopicArn']) {
       assert.ok(outputs.includes(name), name);
     }
+  });
+
+  it("outputs the calendar worker's live alias, which make calendar-resync invokes", () => {
+    const value = JSON.stringify(t.toJSON().Outputs.CalendarWorker.Value);
+    assert.match(value, new RegExp(logicalId('Calendar')));
+    assert.match(value, /:live/);
   });
 });
 

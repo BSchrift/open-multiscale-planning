@@ -134,7 +134,8 @@ export const capture: Action = async (page, phone) => {
   const dialog = page.getByRole('dialog', { name: 'Capture' });
   if (phone) await page.getByRole('button', { name: 'Capture a task' }).click();
   else await page.keyboard.press('Shift+Meta+Space');
-  await expect(dialog.getByRole('textbox', { name: /Capture to Inbox/ })).toBeFocused();
+  // By its label: a text field in builds from before Capture searched the tasks you have, and a combobox since.
+  await expect(dialog.getByLabel(/Capture to Inbox/)).toBeFocused();
   await waitForMeasure(page, 'capture.open');
   // About as fast as a quick typist, so each key has its own frame.
   await page.keyboard.type('Buy', { delay: 40 });

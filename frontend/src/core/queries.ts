@@ -181,6 +181,12 @@ export const SQL = {
     FROM records
     WHERE type = 'task' AND json_extract(data, '$.project_id') = :project_id`,
 
+  // In no order: Capture sorts them.
+  openTasks: `
+    SELECT id, data FROM records
+    WHERE type = 'task' AND json_extract(data, '$.done_at') IS NULL AND json_extract(data, '$.cancelled_at') IS NULL
+      AND json_extract(data, '$.deleted_at') IS NULL`,
+
   projectTasks: `
     SELECT id, data
     FROM records
@@ -322,6 +328,7 @@ export const QUERY_INDEX = {
   doneCompletions: ['completion_done'],
   metMilestones: ['milestone_met'],
   tasksOfProject: ['task_project'],
+  openTasks: [],
   projectTasks: ['task_project'],
   shownTasks: ['task_done', 'task_project', 'block_start', 'pick_week'],
   activeMilestones: [],
@@ -535,6 +542,11 @@ export async function metMilestones(sql: Sql, range: UtcRange): Promise<Mileston
 /** Every task of one project, deleted ones too, as whole records. */
 export async function tasksOfProject(sql: Sql, projectId: string): Promise<Task[]> {
   return wholeRecords<Task>(await sql.all(SQL.tasksOfProject, { project_id: projectId }));
+}
+
+/** Every open task, as whole records, for Capture's search of the tasks you have. */
+export async function openTasks(sql: Sql): Promise<Task[]> {
+  return wholeRecords<Task>(await sql.all(SQL.openTasks));
 }
 
 /** Tasks of active and paused projects, done and cancelled ones too, as whole records for plan.gatherPlans. */

@@ -794,11 +794,12 @@ func TestWorkerWakesOnBlocksAfterItsWindowAndOnSchedule(t *testing.T) {
 		t.Fatalf("a rename didn't wake it: %+v, synced_at %v", event, syncedAt())
 	}
 
-	// The schedule picks up what wakes nothing, such as an event added in Google.
+	// An event added in Google wakes nothing in the app: the schedule picks it up, or with push on, Google's
+	// notification that a calendar was added.
 	home := addGoogleCalendar(t, a, "Home")
 	addGoogleEvent(t, a, home, "Team lunch", start, start.Add(time.Hour))
 	move(30 * time.Minute)
-	if ran := tick(t); ran != "" && ran != "schedule" {
+	if ran := tick(t); ran != "" && ran != "schedule" && ran != "notify" {
 		t.Fatalf("ran %q", ran)
 	}
 	if len(mirrored(t, a, home)) != 1 || syncedAt() != instantOf(clock.now) {
@@ -954,8 +955,8 @@ func TestTwoPeopleConnectedAtOnceEachSyncTheirOwn(t *testing.T) {
 			t.Fatalf("%s: %+v", who.username, event)
 		}
 	}
-	// The schedule reads each one's own calendars into their own record: their events arrive in Google after the
-	// stream's runs, so only the schedule can have read them.
+	// The schedule, or with push on Google's notifications, reads each one's own calendars into their own record: their
+	// events arrive in Google after the stream's runs, so only those can have read them.
 	addGoogleEvent(t, a, homeA, "A's lunch", start, start.Add(time.Hour))
 	addGoogleEvent(t, b, homeB, "B's lunch", start, start.Add(time.Hour))
 	if len(mirrored(t, a, homeA)) != 0 || len(mirrored(t, b, homeB)) != 0 {
@@ -964,7 +965,7 @@ func TestTwoPeopleConnectedAtOnceEachSyncTheirOwn(t *testing.T) {
 	clock.advance(31 * time.Minute)
 	a.reSignIn()
 	b.reSignIn()
-	if ran := tick(t); ran != "" && ran != "schedule" {
+	if ran := tick(t); ran != "" && ran != "schedule" && ran != "notify" {
 		t.Fatalf("ran %q", ran)
 	}
 	if len(mirrored(t, a, homeA)) != 1 || len(mirrored(t, b, homeB)) != 1 {

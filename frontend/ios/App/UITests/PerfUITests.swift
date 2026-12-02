@@ -36,7 +36,7 @@ final class PerfUITests: XCTestCase {
         exists(app.webButton("Today"), timeout: launchPatience)
 
         for _ in 0..<rounds {
-            let field = app.page.textFields["Capture to Inbox"]
+            let field = app.captureField
             app.tapWeb("Capture a task", until: field)
             app.type("Buy\n", into: field)
             XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")

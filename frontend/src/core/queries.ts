@@ -6,7 +6,7 @@
 
 import { parseClock } from './clock';
 import type { Sql } from './db';
-import type { Attachment, BlockResult, Instant, LocalDate, Memo, MemoHome, Milestone, Minutes, Task, TaskCompletion, TaskKind, TimeBlock, WeekPick } from './types';
+import type { Attachment, BlockOutcome, BlockResult, Instant, LocalDate, Memo, MemoHome, Milestone, Minutes, Task, TaskCompletion, TaskKind, TimeBlock, WeekPick, WeekPlan } from './types';
 import type { UtcRange } from './dates';
 
 /** A block as Today and Week draw it, with its task's or practice's title and its answer. */
@@ -19,6 +19,16 @@ const BLOCK_ROW = `
     LEFT JOIN task t ON t.id = b.task_id
     LEFT JOIN practice p ON p.id = b.practice_id
     LEFT JOIN block_outcome o ON o.id = 'outcome:' || b.id AND o.deleted_at IS NULL`;
+
+// The weeks pushbackLately (core/capacity.ts) counts, the last four planned and finished before :this_week, as a range of
+// block starts from the first to the last. SQL has no time zones, so the range is a day wider at each end, which holds
+// those weeks in any zone; Week works out each week's own blocks from it. Read in SQL, Week needn't wait for its week
+// plans before sending the statements that read these, so it sends all of its statements at once (screens/week/data.ts).
+const PUSHBACK_PLANS = `FROM week_plan WHERE COALESCE(finished_at, '') != '' AND deleted_at IS NULL AND week_start < :this_week`;
+const PUSHBACK_FROM = `date(COALESCE(
+  (SELECT week_start ${PUSHBACK_PLANS} ORDER BY week_start DESC LIMIT 1 OFFSET 3),
+  (SELECT MIN(week_start) ${PUSHBACK_PLANS})), '-1 day')`;
+const PUSHBACK_TO = `date((SELECT MAX(week_start) ${PUSHBACK_PLANS}), '+8 days')`;
 
 export const SQL = {
   inbox: `
@@ -171,6 +181,12 @@ export const SQL = {
     FROM records
     WHERE type = 'task' AND json_extract(data, '$.project_id') = :project_id`,
 
+  // In no order: Capture sorts them.
+  openTasks: `
+    SELECT id, data FROM records
+    WHERE type = 'task' AND json_extract(data, '$.done_at') IS NULL AND json_extract(data, '$.cancelled_at') IS NULL
+      AND json_extract(data, '$.deleted_at') IS NULL`,
+
   projectTasks: `
     SELECT id, data
     FROM records
@@ -178,6 +194,72 @@ export const SQL = {
       AND json_extract(data, '$.project_id') IN (
         SELECT id FROM project WHERE state IN ('active', 'paused') AND deleted_at IS NULL)
       AND json_extract(data, '$.deleted_at') IS NULL
+    ORDER BY id`,
+
+  // The tasks Today or Week shows, rather than all of them: open ones; those finished since :done_from; every task of an
+  // active project, done and cancelled ones too, which plan.plannable needs for a milestone's progress; those named by
+  // blocks starting in the range or in the weeks pushbackLately counts before :this_week; and those picked for :week. A
+  // null leaves its part out.
+  shownTasks: `
+    SELECT id, data FROM records
+    WHERE type = 'task' AND json_extract(data, '$.done_at') IS NULL AND json_extract(data, '$.cancelled_at') IS NULL
+      AND json_extract(data, '$.deleted_at') IS NULL
+    UNION
+    SELECT id, data FROM records
+    WHERE type = 'task' AND json_extract(data, '$.done_at') >= :done_from AND json_extract(data, '$.deleted_at') IS NULL
+    UNION
+    SELECT id, data FROM records
+    WHERE type = 'task'
+      AND json_extract(data, '$.project_id') IN (SELECT id FROM project WHERE state = 'active' AND deleted_at IS NULL)
+      AND json_extract(data, '$.deleted_at') IS NULL
+    UNION
+    SELECT id, data FROM records
+    WHERE type = 'task' AND json_extract(data, '$.deleted_at') IS NULL
+      AND id IN (
+        SELECT task_id FROM time_block WHERE start >= :from_utc AND start < :to_utc
+        UNION ALL
+        SELECT task_id FROM time_block WHERE start >= ${PUSHBACK_FROM} AND start < ${PUSHBACK_TO}
+        UNION ALL
+        SELECT task_id FROM week_pick WHERE week_start = :week)
+    ORDER BY id`,
+
+  // The milestones of active projects, the only ones Today and Week plan with.
+  activeMilestones: `
+    SELECT id, data FROM records
+    WHERE type = 'milestone' AND json_extract(data, '$.deleted_at') IS NULL
+      AND json_extract(data, '$.project_id') IN (SELECT id FROM project WHERE state = 'active' AND deleted_at IS NULL)
+    ORDER BY id`,
+
+  // Today's week plan and the one finished last, which the queue checks against.
+  todayPlans: `
+    SELECT id, data FROM records
+    WHERE type = 'week_plan' AND json_extract(data, '$.deleted_at') IS NULL
+      AND (json_extract(data, '$.week_start') = :week
+        OR id = (
+          SELECT id FROM week_plan WHERE COALESCE(finished_at, '') != '' AND deleted_at IS NULL
+          ORDER BY finished_at DESC, id LIMIT 1))
+    ORDER BY id`,
+
+  // The picks of :week and of the week of the plan finished last, which the queue checks against.
+  weekPicks: `
+    SELECT id, data FROM records
+    WHERE type = 'week_pick'
+      AND json_extract(data, '$.week_start') IN (:week, (
+        SELECT week_start FROM week_plan WHERE COALESCE(finished_at, '') != '' AND deleted_at IS NULL
+        ORDER BY finished_at DESC, id LIMIT 1))
+      AND json_extract(data, '$.deleted_at') IS NULL
+    ORDER BY id`,
+
+  pushbackBlocks: `
+    SELECT id, data FROM records
+    WHERE type = 'time_block' AND json_extract(data, '$.start') >= ${PUSHBACK_FROM} AND json_extract(data, '$.start') < ${PUSHBACK_TO}
+      AND json_extract(data, '$.deleted_at') IS NULL
+    ORDER BY id`,
+
+  pushbackOutcomes: `
+    SELECT id, data FROM records
+    WHERE type = 'block_outcome' AND json_extract(data, '$.deleted_at') IS NULL
+      AND id IN (SELECT 'outcome:' || id FROM time_block WHERE start >= ${PUSHBACK_FROM} AND start < ${PUSHBACK_TO})
     ORDER BY id`,
 
   futureBlocks: `
@@ -237,7 +319,7 @@ export const QUERY_INDEX = {
   taskAttachments: [],
   memoAttachments: [],
   notes: [],
-  notesForDay: [],
+  notesForDay: ['memo_show_on'],
   deletedNotes: [],
   noteAttachments: [],
   oneOffs: ['task_kind'],
@@ -246,7 +328,14 @@ export const QUERY_INDEX = {
   doneCompletions: ['completion_done'],
   metMilestones: ['milestone_met'],
   tasksOfProject: ['task_project'],
+  openTasks: [],
   projectTasks: ['task_project'],
+  shownTasks: ['task_done', 'task_project', 'block_start', 'pick_week'],
+  activeMilestones: [],
+  todayPlans: [],
+  weekPicks: ['pick_week'],
+  pushbackBlocks: ['block_start'],
+  pushbackOutcomes: ['block_start'],
   futureBlocks: ['block_task'],
   taskBlocks: ['block_task'],
   futurePicks: ['pick_week'],
@@ -455,10 +544,59 @@ export async function tasksOfProject(sql: Sql, projectId: string): Promise<Task[
   return wholeRecords<Task>(await sql.all(SQL.tasksOfProject, { project_id: projectId }));
 }
 
+/** Every open task, as whole records, for Capture's search of the tasks you have. */
+export async function openTasks(sql: Sql): Promise<Task[]> {
+  return wholeRecords<Task>(await sql.all(SQL.openTasks));
+}
+
 /** Tasks of active and paused projects, done and cancelled ones too, as whole records for plan.gatherPlans. */
 export async function projectTasks(sql: Sql): Promise<Task[]> {
   const rows = await sql.all<{ id: string; data: string }>(SQL.projectTasks);
   return rows.map(({ id, data }) => ({ ...(JSON.parse(data) as Omit<Task, 'id'>), id }));
+}
+
+/**
+ * The tasks a screen shows, as whole records: open ones, every task of an active project, those finished since doneFrom,
+ * those named by the blocks starting in the ranges given, and those picked for the week given.
+ */
+export async function shownTasks(
+  sql: Sql,
+  params: { doneFrom?: Instant; blocks: UtcRange; pushbackBefore?: LocalDate; week?: LocalDate },
+): Promise<Task[]> {
+  return wholeRecords<Task>(
+    await sql.all(SQL.shownTasks, {
+      done_from: params.doneFrom ?? null,
+      from_utc: params.blocks.from_utc,
+      to_utc: params.blocks.to_utc,
+      this_week: params.pushbackBefore ?? null,
+      week: params.week ?? null,
+    }),
+  );
+}
+
+/** The milestones of active projects, as whole records for plan.gatherPlans. */
+export async function activeMilestones(sql: Sql): Promise<Milestone[]> {
+  return wholeRecords<Milestone>(await sql.all(SQL.activeMilestones));
+}
+
+/** This week's plan and the one finished last, as whole records. */
+export async function todayPlans(sql: Sql, week: LocalDate): Promise<WeekPlan[]> {
+  return wholeRecords<WeekPlan>(await sql.all(SQL.todayPlans, { week }));
+}
+
+/** The picks of a week, if one is given, and of the week of the plan finished last, as whole records. */
+export async function weekPicks(sql: Sql, week: LocalDate | null): Promise<WeekPick[]> {
+  return wholeRecords<WeekPick>(await sql.all(SQL.weekPicks, { week }));
+}
+
+/** The blocks of the weeks pushbackLately counts before thisWeek, cancelled ones too, as whole records for analytics. */
+export async function pushbackBlocks(sql: Sql, thisWeek: LocalDate): Promise<TimeBlock[]> {
+  return wholeRecords<TimeBlock>(await sql.all(SQL.pushbackBlocks, { this_week: thisWeek }));
+}
+
+/** The answers to the blocks of the weeks pushbackLately counts before thisWeek, as whole records for analytics. */
+export async function pushbackOutcomes(sql: Sql, thisWeek: LocalDate): Promise<BlockOutcome[]> {
+  return wholeRecords<BlockOutcome>(await sql.all(SQL.pushbackOutcomes, { this_week: thisWeek }));
 }
 
 /** A task's blocks not yet started. A closed task gives these up. */

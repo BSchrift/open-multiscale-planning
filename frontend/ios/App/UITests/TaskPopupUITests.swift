@@ -1,0 +1,104 @@
+import XCTest
+
+/// A practice's popup and a task's popup.
+final class TaskPopupUITests: ShellTestCase {
+    func testAPracticeOnMondayTuesdayAndFridaySavesWithUndo() {
+        let app = launchApp(seed: "Seed plan")
+        app.show(tab: "Goals")
+        onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
+        app.tapWeb(startingWith: "Learn to bake bread")
+        // The goal's own, which comes before the one for practices with no goal.
+        let add = app.page.buttons.matching(NSPredicate(format: "label == '+ Practice'")).firstMatch
+        exists(add)
+        add.tap()
+        app.type("Morning run", into: app.page.textFields["Name"])
+        // The practice's row opens its popup, so iOS gives it the pop-up button type: matched by label alone.
+        app.tapWeb("Add practice", until: app.webElement(startingWith: "Morning run"))
+
+        // Weekdays, then untick Wednesday and Thursday: the chips are checkboxes named in full. The row's tap waits for
+        // the popup, since on CI's Simulator a tap now and then is lost.
+        app.tapWeb(anyStartingWith: "Morning run", until: app.webButton("Weekdays"))
+        app.tapWeb("Weekdays")
+        for day in ["Wednesday", "Thursday"] {
+            let chip = app.page.descendants(matching: .any).matching(NSPredicate(format: "label == %@", day)).firstMatch
+            exists(chip)
+            chip.tap()
+        }
+        // The summary as VoiceOver reads it.
+        exists(app.webText("Summary: 30 minutes on Monday, Tuesday and Friday, around 7 AM"))
+        app.tapWeb("Save")
+        // The sessions placed at 7am on the days now dropped come off, which the same toast goes on to say.
+        exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Saved Morning run: 30m on Mon, Tue and Fri, around 7am.")).firstMatch)
+        // Undo puts back every day.
+        app.tapWeb("Undo")
+        app.tapWeb(anyStartingWith: "Morning run", until: app.webText("Summary: 30 minutes every day, around 7 AM"))
+        app.tapWeb("Cancel")
+    }
+
+    func testATaskOpensWithTheKeyboardDownThenItsDescriptionTakesBoldFromTheBarWithTheKeyboardUp() {
+        let app = launchApp(seed: "Seed to schedule")
+        app.show(tab: "Goals")
+        onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
+        app.tapWeb(startingWith: "Learn to bake bread")
+        app.tapWeb(startingWith: "Bake a sourdough loaf")
+        app.tapWeb(startingWith: "Edit task Mix the dough")
+        // The popup opens on the task's name, read as its heading, so the keyboard stays down until a field is tapped.
+        exists(app.webButton("Rename Mix the dough"))
+        let keyboard = app.keyboards.element
+        XCTAssertFalse(keyboard.waitForExistence(timeout: 2), "the keyboard came up as the popup opened")
+        let field = app.page.textViews["Description"]
+        exists(field)
+        field.tap()
+        XCTAssertTrue(keyboard.waitForExistence(timeout: patience), "no software keyboard came up. On screen:\n\(app.debugDescription)")
+        // With the keyboard, as type(_:into:) does, since the field can drop from the tree as the keyboard comes up.
+        app.typeText("Use ")
+        // The bar's buttons leave the field focused, so the keyboard stays up and typing goes on between the marks.
+        app.tapWeb("Bold")
+        XCTAssertTrue(keyboard.exists, "Bold put the keyboard away")
+        app.typeText("rye")
+        XCTAssertEqual(field.value as? String, "Use **rye**")
+        // The keyboard goes by its bar's Done before Save is tapped. With it up, WebKit has the page panned to keep the
+        // field in view, and a tap on Save there can land as the page moves: on CI the keyboard went, the page slid back,
+        // and the editor stayed open. Put away first, Save is tapped where it rests.
+        let done = app.toolbars.buttons["Done"]
+        exists(done)
+        done.tap()
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: patience), "the keyboard is still up. On screen:\n\(app.debugDescription)")
+        app.tapWeb("Save")
+        XCTAssertTrue(field.waitForNonExistence(timeout: patience), "the editor is still open")
+
+        app.tapWeb(startingWith: "Edit task Mix the dough")
+        exists(app.webButton("Edit description"))
+        exists(app.webText("rye"))
+        XCTAssertFalse(app.page.textViews["Description"].exists)
+    }
+
+    /// iOS draws a date field its own way, wider than the browsers the web tests run in, and once pushed a task popup's
+    /// body wider than the sheet, so it slid sideways and cut off its left. Every field stays inside the sheet's gutter.
+    func testATaskPopupWithADateFitsThePhoneAndNeverSlidesSideways() {
+        let app = launchApp(seed: "Seed dated one off")
+        // The first tap after a launch is now and then lost on CI's Simulator, so More is tapped until One offs shows.
+        app.tapWeb("More", until: app.webButton(startingWith: "One offs"))
+        app.tapWeb(startingWith: "One offs")
+        app.tapWeb("Return the drill", until: app.webButton("Start now"))
+        // The field, which holds the date, not its label, which has the same name. iOS calls both the field and Belongs
+        // to's button "other" rather than a text field or a button.
+        let other = XCUIElement.ElementType.other.rawValue
+        let field = NSPredicate(format: "label == 'Date (optional)' AND elementType == %d AND value != nil AND value != ''", other)
+        let date = app.page.descendants(matching: .any).matching(field).firstMatch
+        let belongs = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Belongs to: '")).firstMatch
+        let start = app.webButton("Start now")
+        for element in [date, belongs, start] { exists(element) }
+        let screen = app.windows.firstMatch.frame
+        XCTAssertLessThanOrEqual(date.frame.maxX, belongs.frame.maxX + 1, "the date field reaches past the other fields: \(date.frame) against \(belongs.frame)")
+        XCTAssertLessThanOrEqual(date.frame.maxX, screen.maxX, "the date field runs off the screen: \(date.frame) in \(screen)")
+        // A drag leftwards across the popup, along Repeats' label where nothing takes a tap, leaves it where it was.
+        let label = app.webText("Repeats")
+        exists(label)
+        let before = start.frame.minX
+        label.coordinate(withNormalizedOffset: CGVector(dx: 3, dy: 0.5)).press(forDuration: 0.1, thenDragTo: label.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)))
+        XCTAssertEqual(start.frame.minX, before, accuracy: 1, "the popup slid sideways")
+        XCTAssertGreaterThanOrEqual(start.frame.minX, screen.minX, "Start now is cut off on the left")
+        app.tapWeb("Cancel")
+    }
+}

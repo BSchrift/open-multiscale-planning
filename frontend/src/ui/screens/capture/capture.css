@@ -80,19 +80,46 @@
   padding: 0 var(--space-4) var(--space-2);
 }
 
-/* The search from a calendar: its list sits under the time, and scrolls past a handful of rows. */
+/* The search: its list sits under the name, or a draft's time, and scrolls past a handful of rows. */
 [data-layout='desktop'] .capsheet .pkopts {
   max-height: min(296px, 40vh);
   border-top: 1px solid var(--hairline);
 }
 
-/* On phone a few rows show, so the draft stays in view above the sheet and the keyboard, and the rest scroll. */
+/* On its own, Time follows the list, and a line keeps rows scrolled under it from running into it. */
+[data-layout='desktop'] .capsheet .pkopts ~ .captime {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--hairline);
+}
+
+/* On phone a few rows show, so the draft stays in view above the sheet and the keyboard, and the rest scroll. The list
+   keeps one height while it's open, so the field stays put as matches come and go. Above the keyboard it gives way,
+   down to a row, so the field and Save stay in view rather than the sheet scrolling them away. */
+[data-layout='phone'] .sheet > .capform.listing {
+  min-height: 0;
+}
+
+/* Listing on its own, with no draft above it to keep in view, the sheet may rise to just under the status bar, so a small
+   phone shows a match above the keyboard. */
+[data-layout='phone'] .sheet.caplisting {
+  max-height: calc(100vh - var(--keyboard, 0px) - max(env(safe-area-inset-top), var(--space-6)));
+  max-height: calc(100dvh - var(--keyboard, 0px) - max(env(safe-area-inset-top), var(--space-6)));
+}
+
 [data-layout='phone'] .capform > .pkopts {
-  max-height: min(30vh, 232px);
-  max-height: min(30dvh, 232px);
+  flex: 0 1 auto;
+  height: min(30vh, 232px);
+  height: min(30dvh, 232px);
+  min-height: max(56px, calc(2 * var(--lh-label)));
   margin: 0 calc(-1 * var(--space-4));
   overflow-y: auto;
   border-block: 1px solid var(--hairline);
+}
+
+/* A title wraps rather than being cut short, so it can be read whole at the larger text sizes. */
+[data-layout='phone'] .capform .pktitle {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* Beside the draft, with no scrim, so the time chosen stays in view. */

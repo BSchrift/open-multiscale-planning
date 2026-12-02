@@ -9,7 +9,7 @@ import { Annotations, CfnOutput, CustomResource, Duration, Names, RemovalPolicy,
 import type { Construct } from 'constructs';
 import { forEnv } from '@multiscale/config';
 import { AccessLogFormat } from 'aws-cdk-lib/aws-apigateway';
-import { ApiMapping, CorsHttpMethod, DomainName, HttpApi, HttpMethod, HttpNoneAuthorizer, HttpStage, LogGroupLogDestination } from 'aws-cdk-lib/aws-apigatewayv2';
+import { ApiMapping, CfnStage, CorsHttpMethod, DomainName, HttpApi, HttpMethod, HttpNoneAuthorizer, HttpStage, LogGroupLogDestination } from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpUserPoolAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import { CfnBudget } from 'aws-cdk-lib/aws-budgets';
@@ -20,7 +20,7 @@ import { Alarm, ComparisonOperator, Dashboard, GraphWidget, LogQueryVisualizatio
 import { SnsAction } from 'aws-cdk-lib/aws-cloudwatch-actions';
 import { CfnDeploymentGroup, LambdaApplication, LambdaDeploymentConfig, LambdaDeploymentGroup, TimeBasedCanaryTrafficRouting } from 'aws-cdk-lib/aws-codedeploy';
 import { CfnUserPoolClient, FeaturePlan, OAuthScope, UserPool, UserPoolClientIdentityProvider } from 'aws-cdk-lib/aws-cognito';
-import { AttributeType, BillingMode, ProjectionType, StreamViewType, Table } from 'aws-cdk-lib/aws-dynamodb';
+import { AttributeType, BillingMode, ContributorInsightsMode, ProjectionType, StreamViewType, Table } from 'aws-cdk-lib/aws-dynamodb';
 import { AccountPrincipal, AccountRootPrincipal, PolicyDocument, PolicyStatement, Role } from 'aws-cdk-lib/aws-iam';
 import { Key } from 'aws-cdk-lib/aws-kms';
 import { Alias, Architecture, CfnEventSourceMapping, Code, EventSourceMapping, FilterCriteria, FilterRule, Function as LambdaFunction, Runtime, StartingPosition } from 'aws-cdk-lib/aws-lambda';
@@ -179,6 +179,12 @@ export class MultiscaleStack extends Stack {
       pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true, recoveryPeriodInDays: 35 },
       deletionProtection: true,
       removalPolicy: RemovalPolicy.RETAIN,
+      // So that when the DynamoThrottles alarm fires, CloudWatch Contributor Insights names the most throttled partition
+      // keys, and partition and sort keys. Only throttled requests count, so it's about $1 a month: $0.50 for each of
+      // those two rules, plus $0.02 per million throttled items. Staging has it too, so that a release sets it there
+      // before prod, and staging's test load throttles as well. Not on by_seq: DynamoDB takes it on a table or a global
+      // index only. AWS doesn't say whether a throttled query of by_seq counts here; it's the same partition either way.
+      contributorInsightsSpecification: { enabled: true, mode: ContributorInsightsMode.THROTTLED_KEYS },
     });
     // Local, not global: pulls by sequence must be strongly consistent.
     table.addLocalSecondaryIndex({
@@ -239,11 +245,12 @@ export class MultiscaleStack extends Stack {
       createDefaultStage: false,
       defaultAuthorizer: new HttpUserPoolAuthorizer('Cognito', userPool, { userPoolClients: [appClient, testClient] }),
       // Electron loads from its own app scheme and iPhone from capacitor://. Sign-in is a bearer token, never a cookie, so an
-      // open origin grants a web page nothing.
+      // open origin grants a web page nothing. The apps name their build and device on every request, so a header here is
+      // allowed a release before any app sends it.
       corsPreflight: {
         allowOrigins: ['*'],
         allowMethods: [CorsHttpMethod.POST, CorsHttpMethod.GET],
-        allowHeaders: ['authorization', 'content-type'],
+        allowHeaders: ['authorization', 'content-type', 'x-multiscale-build', 'x-multiscale-device'],
         maxAge: Duration.days(1),
       },
     });
@@ -346,6 +353,21 @@ export class MultiscaleStack extends Stack {
     httpApi.addRoutes({ path: '/account/delete', methods: [HttpMethod.POST], integration });
     // Its signed state proves who it is for: Google's redirect can't carry a token.
     httpApi.addRoutes({ path: '/calendar/callback', methods: [HttpMethod.GET], integration, authorizer: new HttpNoneAuthorizer() });
+    // Google's push notifications, when a watched calendar changes. Google can't send a token of ours, so the API checks
+    // each against the channel the worker stored (internal/gcal/push.go), and turns a forgery away before reading
+    // anything. Google retries only a 5xx, so a 429 loses a real notification, which the person's next full pass, their
+    // Refresh, or the resync in docs/releasing.md makes up. So its throttle is no lower than the other routes': a flood
+    // of forgeries costs no read, and the lower the limit, the less it takes to crowd Google out. Per-route metrics,
+    // for its alarms.
+    // shortcut: 50 a second is about 400,000 people's notifications at 10 changes a day each; raise it with them, and
+    // put a per-address limit in front (WAF, through CloudFront) once the stack has one.
+    const notifyRoutes = httpApi.addRoutes({ path: '/calendar/notify', methods: [HttpMethod.POST], integration, authorizer: new HttpNoneAuthorizer() });
+    // The stage's settings name the route, which CloudFormation refuses before the route exists.
+    stage.node.addDependency(...notifyRoutes);
+    // A map CloudFormation takes as it is, so its keys are CloudFormation's own.
+    (stage.node.defaultChild as CfnStage).routeSettings = {
+      'POST /calendar/notify': { ThrottlingRateLimit: 50, ThrottlingBurstLimit: 100, DetailedMetricsEnabled: true },
+    };
     // A device whose token has lapsed asks whether its account was deleted. The gateway refuses a lapsed token, so the
     // API checks its signature itself.
     httpApi.addRoutes({ path: '/account/status', methods: [HttpMethod.POST], integration, authorizer: new HttpNoneAuthorizer() });

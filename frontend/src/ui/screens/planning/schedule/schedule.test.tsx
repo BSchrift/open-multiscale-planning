@@ -934,7 +934,7 @@ describe.each(['desktop', 'phone'] as const)('hold to create in Schedule, on %s'
     letGo(minutes);
     const capture = await screen.findByRole('dialog', { name: 'Capture' });
     await userEvent.type(within(capture).getByRole('combobox', { name: 'Capture to Inbox' }), 'collect');
-    await userEvent.click(await within(capture).findByRole('option', { name: 'Collect the sources, Project · 1h, all placed, Moves from Tuesday 9am' }));
+    await userEvent.click(await within(capture).findByRole('option', { name: 'Collect the sources, Write the report, Project · 1h, all placed, Moves from Tuesday 9am' }));
     expect(await screen.findByText(/^Moved Collect the sources to /)).toBeVisible();
     await waitFor(() => expect(draft()).toBeNull());
     const moved = layout === 'phone' ? [at(WEEK, 18), at(WEEK, 19)] : [at('2026-11-05', 16), at('2026-11-05', 17)];

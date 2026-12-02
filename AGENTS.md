@@ -14,10 +14,10 @@ name are in [.claude/skills](.claude/skills): Claude Code loads them from there,
   fixtures, docs. A known limit gets a `// shortcut: <the limit>, <when to upgrade>` comment. Never cut validation at a
   trust boundary, error handling that prevents data loss, security or accessibility.
 - **Match the code around you:** its naming, structure and comment density. Comments say why, not what.
-- **Say what's new.** Every change someone will notice on the iPhone adds its own line to the top of
-  [frontend/src/whatsNew.ts](frontend/src/whatsNew.ts) in the same pull request, with the next id: one plain sentence
-  saying what they can now do. Each iPhone shows the lines it hasn't seen once, after the update that brings them
-  ([docs/releasing.md](docs/releasing.md#whats-new)).
+- **Say what's new.** Every change someone will notice on the iPhone adds its own line in the same pull request: a file
+  in [frontend/src/whatsNew/](frontend/src/whatsNew/) named by the UTC minute it's written (`date -u +%Y%m%d%H%M`, such
+  as `202612011530.txt`), holding one plain sentence saying what they can now do. Each iPhone shows the lines it hasn't
+  seen once, after the update that brings them ([docs/releasing.md](docs/releasing.md#whats-new)).
 - **Check your work as a person would.** Run the app, look at screenshots on desktop and phone, and say plainly what you
   didn't verify.
 
@@ -49,8 +49,9 @@ nothing from the package.
 | On demand | The performance KPIs on the browser at desktop and phone sizes and on the Mac app, against [config/perf.ts](config/perf.ts), report-only; with a base commit, what this checkout made slower | `make test-perf`, `BASE=<commit>`; the iPhone's, `scripts/test-perf-ios.sh` |
 | Release | The release pipeline: staging's suites on each main commit, prod's after its canary, and every night staging's slow ones, after publishing CI's performance results to staging's performance dashboard, the per-route latency targets' request mix, and sync timed against staging. See [docs/releasing.md](docs/releasing.md) | `scripts/pipeline.sh` |
 
-[docs/testing.md](docs/testing.md) maps each feature to the end-to-end tests that cover it on each platform. A change
-that adds a feature or an end-to-end test updates its row.
+[docs/testing.md](docs/testing.md) maps each feature to the end-to-end tests that cover it on each platform, with a page
+per feature area in [docs/testing/](docs/testing/). A change that adds a feature or an end-to-end test updates its row
+on that page.
 
 **Anything you check by hand belongs in a layer.** That includes a scratch script, a device check, or a curl. Add it
 to the right layer in the same change, or say why it can't be automated.
@@ -67,7 +68,7 @@ For contributors and agents alike. None of this needs a deployment or AWS access
 - While working, run just that test:
   - `npx vitest run <file>` and `npx tsc --noEmit -p .` in `frontend`;
   - `go test ./internal/<package>` in `backend`.
-- To find what no test reaches: `npx vitest run --coverage --maxWorkers=3` in `frontend`, and `go test -cover ./...` in
+- To find what no test reaches: `npx vitest run --coverage` in `frontend`, and `go test -cover ./...` in
   `backend` with `DYNAMODB_ENDPOINT` and `SSM_ENDPOINT` set, as `make test-integration` sets them. No threshold gates
   either.
 
@@ -103,11 +104,18 @@ Then wait for CI. A PR merges only with every check green.
 
 **For agents in particular:**
 
-- The Mac is shared, so keep test workers at 3 or fewer: `--maxWorkers=3` for Vitest, `--workers=3` for Playwright.
+- The Mac is shared, so keep test workers few. Vitest takes a quarter of the cores off CI by itself
+  ([frontend/scripts/vitest-workers.ts](frontend/scripts/vitest-workers.ts)); give Playwright `--workers=3` or fewer.
 - Don't run the iOS Simulator while another agent is using it.
 - Rebase on main and run the suites again before opening the PR.
 - Never install into a shared `node_modules`.
 - Never merge with a red check that main doesn't share.
+- **Wait without polling.** Run what you wait on in the background and wait for its notification, use a monitor, or
+  make one blocking call such as `gh pr checks <n> --watch --interval 60`. Never a loop of checks and `sleep` in the
+  foreground: each turn of it re-reads your whole context.
+- **Hand off waiting.** When all that's left is waiting for CI, a merge or a deploy, report and end: say which PR, what's
+  left and anything to watch for. The session that started you watches CI, the merge lane and the release pipeline, and
+  picks it up from there.
 
 ## Design system
 

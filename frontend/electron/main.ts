@@ -61,7 +61,7 @@ const selfUpdating = () => app.isPackaged || __E2E__;
 /** In an e2e build, the answer the test gives, with what the dialog would have said printed for the test. */
 function testAnswer(options: Electron.MessageBoxOptions): number | null {
   if (!__E2E__ || !process.env.MULTISCALE_E2E_ANSWER) return null;
-  const said = `${options.message} ${options.detail ?? ''}`;
+  const said = [options.message, options.detail].filter(Boolean).join(' ');
   console.log(`dialog: ${said}`);
   ((globalThis as unknown as { multiscaleE2eDialogs?: string[] }).multiscaleE2eDialogs ??= []).push(said);
   return Number(process.env.MULTISCALE_E2E_ANSWER);
@@ -184,7 +184,6 @@ function createMainWindow(rollbackOpenTransaction: () => void, startHidden: bool
       const options = {
         type: 'warning' as const,
         message: "Your changes aren't saved",
-        detail: 'Quitting now drops them. Cancel to go back and save them.',
         buttons: ['Cancel', 'Quit anyway'],
         defaultId: 0,
         cancelId: 0,

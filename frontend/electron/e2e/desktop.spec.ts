@@ -505,7 +505,7 @@ async function unsavedEdit(page: Page) {
 
 const dialogsSaid = (electronApp: ElectronApplication) =>
   electronApp.evaluate(() => (globalThis as unknown as { multiscaleE2eDialogs?: string[] }).multiscaleE2eDialogs ?? []);
-const UNSAVED_ON_QUIT = "Your changes aren't saved Quitting now drops them. Cancel to go back and save them.";
+const UNSAVED_ON_QUIT = "Your changes aren't saved";
 
 test('quitting with edits not yet saved in an open task asks first, and Cancel keeps the app and the edits', async () => {
   // The test answers macOS's dialog: Cancel.

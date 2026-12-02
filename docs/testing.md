@@ -112,7 +112,9 @@ the frontend installs, pinned by digest. It holds the browsers and every system 
 them from Ubuntu's package mirrors, which stalled and failed runs when a mirror was slow or out of reach.
 `scripts/playwright-image.sh` names the image, and everything else uses that one:
 
-- e2e-browser, and the browser rows of the performance workflows, run whole in the image as a job container.
+- e2e-browser, and the browser rows of the performance workflows, run whole in the image as a job container, with the
+  runner's shared memory (`--ipc=host`) rather than Docker's 64 MB. e2e-browser's is privileged too: without it, its
+  WebKit tests took about half as long again as on the runner (Dec 2, 2026), and with it the same time.
 - e2e-stack, e2e-compat, e2e-staging-retention and the nightly sync timing run the local stack with Docker and Go on the
   runner, so only their browsers run in the image: `scripts/playwright-image.sh serve` starts them as a Playwright
   server on the runner's network, and `PW_TEST_CONNECT_WS_ENDPOINT` points the tests at it.

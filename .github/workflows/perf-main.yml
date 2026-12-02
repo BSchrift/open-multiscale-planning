@@ -28,8 +28,11 @@ jobs:
           - { platform: web-phone, scenario: one-year, launches: "10" }
     runs-on: ubuntu-latest
     # The browser's rows in Playwright's image, which holds Chromium and its system libraries
-    # (scripts/playwright-image.sh). The Mac app's drive Electron, which brings its own Chromium, on the runner.
-    container: ${{ matrix.platform != 'mac' && 'mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f' || '' }}
+    # (scripts/playwright-image.sh), with the runner's shared memory, not Docker's 64 MB, which slowed Chromium. The Mac
+    # app's drive Electron, which brings its own Chromium, on the runner: an empty image runs a row there.
+    container:
+      image: ${{ matrix.platform != 'mac' && 'mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f' || '' }}
+      options: --ipc=host
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4

@@ -86,6 +86,32 @@ final class CaptureUITests: ShellTestCase {
         captureAboveTheKeyboard(app, saving: "Clean the banneton")
     }
 
+    /// Capture's own day and time at the largest text size, where the browser's stand-in for the phone can't show the
+    /// sheet's foot over the home indicator: Add a day and time opens Day and Starts at with the line saying when, Save
+    /// stays whole on screen at the sheet's foot, and Save places the task, its toast saying when, with Undo. The screen is
+    /// kept with the result, to look for words scrolled under Save.
+    func testCaptureWithADayAndTimeAtTheLargestTextKeepsSaveAtTheFoot() {
+        let app = launchApp(seed: "Seed plan", arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        let field = app.captureField
+        app.tapWeb("Capture a task", until: field)
+        app.type("Call the bank", into: field)
+        // The tap takes focus from the name, so the keyboard goes, and the row opens on the line saying when.
+        app.tapWeb("Add a day and time", until: app.webButton("Remove the day and time"))
+        exists(app.webElement(startingWith: "Today, "))
+        let save = app.webButton("Save")
+        exists(save)
+        XCTAssertTrue(save.isHittable, "Save is out of reach at \(save.frame)")
+        XCTAssertLessThanOrEqual(save.frame.maxY, app.frame.maxY, "Save at \(save.frame) runs off the screen at \(app.frame)")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Capture with a day and time, largest text"
+        shot.lifetime = .keepAlways
+        add(shot)
+        save.tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
+        exists(app.webElement(startingWith: "Saved to Inbox, "))
+        exists(app.webButton("Undo"))
+    }
+
     /// Capture's field and Save stay on screen above the software keyboard, which covers the page rather than shrinking
     /// it, and Save then saves.
     private func captureAboveTheKeyboard(_ app: XCUIApplication, saving title: String, file: StaticString = #filePath, line: UInt = #line) {

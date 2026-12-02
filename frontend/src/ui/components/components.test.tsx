@@ -76,6 +76,22 @@ describe('Toast', () => {
     expect(screen.queryByText('Moved')).toBeNull();
   });
 
+  it('with focus moved to Undo, ignores an Enter still held from the key that saved, and takes a new press', async () => {
+    const undo = vi.fn();
+    function Saver() {
+      const toast = useToast();
+      return <button onClick={() => toast.show('Saved', { undo, focusUndo: true })}>save</button>;
+    }
+    await inApp(<Saver />);
+    screen.getByText('save').focus();
+    // Held down: the first press saves, and the ones the key repeats land on Undo, which now has focus.
+    await userEvent.keyboard('{Enter>4}');
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus();
+    expect(undo).not.toHaveBeenCalled();
+    await userEvent.keyboard('{/Enter}{Enter}');
+    expect(undo).toHaveBeenCalledOnce();
+  });
+
   it('goes away on its own', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {

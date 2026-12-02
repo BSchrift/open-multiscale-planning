@@ -211,6 +211,8 @@ export function ToastProvider(props: { children: ReactNode }) {
                 // Reached by Tab from a dialog's last control, Tab goes back there, either way.
                 onFocus={(e) => void (cameFrom.current = e.relatedTarget as HTMLElement | null)}
                 onKeyDown={(e) => {
+                  // An Enter held down to save repeats onto Undo once focus moves there, which would undo the save.
+                  if (e.key === 'Enter' && e.repeat) return e.preventDefault();
                   if (e.key !== 'Tab' || !cameFrom.current?.isConnected || !cameFrom.current.closest('[role=dialog]')) return;
                   e.preventDefault();
                   cameFrom.current.focus();

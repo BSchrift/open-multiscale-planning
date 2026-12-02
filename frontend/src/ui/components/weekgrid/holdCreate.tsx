@@ -11,7 +11,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent, RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { formatMinutes, formatTimeOfDay } from '../../../core/dates';
+import { endsAt, startsNext } from '../../../core/captureSlot';
+import { formatTimeOfDay } from '../../../core/dates';
 import { DRAWN_DAY, drawnSlot, freeSlot, holdSlot } from '../../../core/slots';
 import type { HeldSlot, Slot } from '../../../core/slots';
 import type { LocalDate, Minutes, TimeOfDay } from '../../../core/types';
@@ -97,20 +98,15 @@ export function DraftBlock(props: { hold: { draft: HeldDraft | null; draftRef: R
 
 const same = (a: Slot, b: Slot) => a.date === b.date && a.start === b.start && a.end === b.end;
 
-/** Why the draft isn't quite where it was held, in Capture's words. */
+/** Why the draft isn't quite where it was held, in Capture's words, which its own day and time share. */
 function movedNote(draft: HeldDraft, to: TimeOfDay): string | undefined {
-  const start = formatTimeOfDay(draft.slot.start);
-  if (draft.moved === 'next') return `Starts at ${start}, the next quarter hour.`;
-  if (draft.moved === 'end') return `Starts at ${start} to keep its hour: the calendar ends at ${formatTimeOfDay(to)}.`;
-  if (draft.moved === 'short') return `Ends at ${formatTimeOfDay(to)}, where the calendar ends.`;
+  if (draft.moved === 'next') return startsNext(draft.slot.start);
+  if (draft.moved === 'end') return `Starts at ${formatTimeOfDay(draft.slot.start)} to keep its hour: the calendar ends at ${formatTimeOfDay(to)}.`;
+  if (draft.moved === 'short') return endsAt(to);
   return undefined;
 }
 
-/** "Overlaps Team sync prep by 15m.", for the first of these the draft overlaps. */
-export function overlapWords(slot: Slot, others: readonly { title: string; start: number; end: number }[]): string | undefined {
-  const o = [...others].sort((a, b) => a.start - b.start).find((x) => x.start < slot.end && slot.start < x.end);
-  return o && `Overlaps ${o.title} by ${formatMinutes(Math.min(o.end, slot.end) - Math.max(o.start, slot.start))}.`;
-}
+export { overlapWords } from '../../../core/captureSlot';
 
 export function useHoldToCreate(opts: {
   /** The day and minute at a point in the pressed element, measured from its top left, or null for none. */

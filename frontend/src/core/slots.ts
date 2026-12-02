@@ -3,9 +3,12 @@
 // slotContext turns records into that form, and slotInstants turns a chosen time back into instants.
 
 import type { Clock } from './clock';
-import { addDays, formatTimeOfDay, instantMs, localDate, localMinutes, localToInstant, localToMs, today, weekday, weekDates } from './dates';
+import { addDays, formatTimeOfDay, instantMs, localDate, localMinutes, localToInstant, localToMs, today, weekday, weekDates, weekRange } from './dates';
+import type { Sql } from './db';
+import { blocksInRange } from './queries';
+import type { BlockRow } from './queries';
 import { busyEvents } from './queue';
-import { sessionDay } from './records';
+import { CALENDAR_ID, getRecord, getSettings, listRecords, sessionDay } from './records';
 import type {
   AvailabilityBlock,
   AvoidedSlot,
@@ -345,6 +348,12 @@ export function dropSlot(date: LocalDate, minute: number, length: Minutes, ctx: 
   return { date, start, end: start + length };
 }
 
+/** The first quarter hour from `from` that day where the work fits and ends by `to`, as Move to's Next free time finds it. */
+export function firstFit(date: LocalDate, from: TimeOfDay, minutes: Minutes, kind: WorkKind, ctx: SlotContext, to: TimeOfDay = DRAWN_DAY.to): TimeOfDay | null {
+  for (let at = from; at + minutes <= to; at += GRID) if (fits(date, at, minutes, kind, ctx)) return at;
+  return null;
+}
+
 /** The nearest time to `want` on that day where the work fits, or null. */
 export function closestFit(date: LocalDate, want: TimeOfDay, minutes: Minutes, kind: WorkKind, ctx: SlotContext): TimeOfDay | null {
   let best: TimeOfDay | null = null;
@@ -671,6 +680,19 @@ export function slotContext(input: {
     zone,
     ...(away.length ? { away } : {}),
   };
+}
+
+/** A week's free time as slotContext sees it, read from the records, with its blocks: the context Week and planning work from. */
+export async function weekContext(sql: Sql, week: LocalDate, clock: Clock): Promise<{ ctx: SlotContext; blocks: BlockRow[] }> {
+  const [settings, sources, calendar, blocks, away] = await Promise.all([
+    getSettings(sql),
+    listRecords(sql, 'calendar_source'),
+    getRecord(sql, 'calendar', CALENDAR_ID),
+    blocksInRange(sql, weekRange(week, clock.zone())),
+    listRecords(sql, 'away_period'),
+  ]);
+  const ctx = slotContext({ week, availability: settings.availability, avoided: settings.avoided_slots, sources, calendar: calendar ?? null, blocks, clock, away });
+  return { ctx, blocks };
 }
 
 /** Events on information-only calendars, for the Week view. Planning leaves them out, and work can go over them. */

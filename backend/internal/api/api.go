@@ -38,6 +38,14 @@ type Calendar interface {
 	Refresh(ctx context.Context, sub string) error
 	// Disconnect ends this user's connection to Google.
 	Disconnect(ctx context.Context, sub string) error
+	// Notify takes a push notification from Google. It returns nil for one it rejects as well as one it takes, and an
+	// error only for one it couldn't check or queue, which Google sends again.
+	Notify(ctx context.Context, n Notification) error
+}
+
+// Notification is a push notification Google posts when a watched calendar changes: all of it is in its headers.
+type Notification struct {
+	ChannelID, Token, ResourceID, State, MessageNumber string
 }
 
 // Files is the attachments' storage behind the /files routes. *files.Service implements it.
@@ -174,6 +182,8 @@ func (s *Server) Handler() http.Handler {
 	route("GET /calendar/callback", public, s.calendarCallback)
 	route("POST /calendar/refresh", signedIn, s.live(s.calendarRefresh))
 	route("POST /calendar/disconnect", signedIn, s.live(s.calendarDisconnect))
+	// Google's push notifications: its headers name a channel, and the token only we can make proves it's genuine.
+	route("POST /calendar/notify", public, s.calendarNotify)
 	route("POST /v1/logs", signedIn, s.live(s.telemetry))
 	route("POST /files/upload", signedIn, s.live(s.filesUpload))
 	route("POST /files/download", signedIn, s.live(s.filesDownload))
@@ -554,6 +564,28 @@ func callbackPage(w http.ResponseWriter, status int, errorType, text string) out
 func notImplemented(w http.ResponseWriter) outcome {
 	writeJSON(w, http.StatusNotImplemented, map[string]string{"error": "calendar_not_configured"})
 	return outcome{status: http.StatusNotImplemented, errorType: "calendar_not_configured"}
+}
+
+// calendarNotify answers 200 with no body whether the notification was taken or rejected, so a prober learns nothing,
+// and 500 only when it couldn't be checked or queued, which Google sends again. The body is never read: Google's is
+// empty for a calendar.
+func (s *Server) calendarNotify(w http.ResponseWriter, r *http.Request, _ string) outcome {
+	if s.Calendar == nil {
+		return notImplemented(w)
+	}
+	err := s.Calendar.Notify(r.Context(), Notification{
+		ChannelID:     r.Header.Get("X-Goog-Channel-ID"),
+		Token:         r.Header.Get("X-Goog-Channel-Token"),
+		ResourceID:    r.Header.Get("X-Goog-Resource-ID"),
+		State:         r.Header.Get("X-Goog-Resource-State"),
+		MessageNumber: r.Header.Get("X-Goog-Message-Number"),
+	})
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		return outcome{status: http.StatusInternalServerError, errorType: "calendar_failed", attrs: sync.ErrorAttrs(err)}
+	}
+	w.WriteHeader(http.StatusOK)
+	return outcome{status: http.StatusOK}
 }
 
 func calendarFailed(w http.ResponseWriter) outcome {

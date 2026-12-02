@@ -53,8 +53,10 @@ final class TodayUITests: ShellTestCase {
         // Capture opens on the draft, saying its day and time.
         let when = app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Today, '")).firstMatch
         exists(when)
-        app.type("Book the dentist", into: app.draftCaptureField)
-        app.tapWeb("Save")
+        // Return saves the new task, which the list selects first, as Save does. The draft's list keeps its height while
+        // it's open, and the Simulator pans the page to the field rather than telling it about the keyboard
+        // (captureAboveTheKeyboard), so the sheet isn't raised and Save is left under the keyboard: a tap there typed an I.
+        app.type("Book the dentist\n", into: app.captureField)
         // Saved there as an Inbox item, its block drawn as one: a slider, since it's still to come.
         exists(day.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Book the dentist, ' AND label CONTAINS ', Inbox.'")).firstMatch)
     }
@@ -145,10 +147,10 @@ final class TodayUITests: ShellTestCase {
         XCTAssertTrue(clear(), "The time after Shape the loaf at \(block.frame) didn't scroll clear of the week's strip and the Capture button")
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: block.frame.midX, dy: holdY())).press(forDuration: 0.8)
 
-        // Capture opens on the draft, saying its day and time, and Save puts it there as an Inbox item.
+        // Capture opens on the draft, saying its day and time, and Return puts it there as an Inbox item, with Save under
+        // the Simulator's keyboard, as on the hold on empty time.
         exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Today, '")).firstMatch)
-        app.type("Book the dentist", into: app.draftCaptureField)
-        app.tapWeb("Save")
+        app.type("Book the dentist\n", into: app.captureField)
         exists(app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Book the dentist, ' AND label CONTAINS ', Inbox.'")).firstMatch)
     }
 

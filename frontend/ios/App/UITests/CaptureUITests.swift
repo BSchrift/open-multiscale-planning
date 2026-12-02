@@ -5,7 +5,7 @@ final class CaptureUITests: ShellTestCase {
     func testCaptureFromThePlusButtonThenProcessToAProjectAndAOneOff() {
         let app = launchApp(seed: "Seed plan")
         for title in ["Buy a proofing basket", "Return the library books"] {
-            let field = app.page.textFields["Capture to Inbox"]
+            let field = app.captureField
             app.tapWeb("Capture a task", until: field)
             app.type(title + "\n", into: field)
             XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
@@ -46,7 +46,7 @@ final class CaptureUITests: ShellTestCase {
 
     func testSaveAsNoteFromProcessThenFindItInNotesUnderMore() {
         let app = launchApp(seed: "Seed plan")
-        let field = app.page.textFields["Capture to Inbox"]
+        let field = app.captureField
         app.tapWeb("Capture a task", until: field)
         app.type("Gate code at the allotment\n", into: field)
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
@@ -79,7 +79,7 @@ final class CaptureUITests: ShellTestCase {
         openLink("multiscale://capture") { app.state == .runningForeground }
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: patience))
         waitForPage(loaded)
-        exists(app.page.textFields["Capture to Inbox"], timeout: launchPatience)
+        exists(app.captureField, timeout: launchPatience)
         captureAboveTheKeyboard(app, saving: "Buy rye flour")
 
         app.tapWeb("Capture a task")
@@ -89,7 +89,7 @@ final class CaptureUITests: ShellTestCase {
     /// Capture's field and Save stay on screen above the software keyboard, which covers the page rather than shrinking
     /// it, and Save then saves.
     private func captureAboveTheKeyboard(_ app: XCUIApplication, saving title: String, file: StaticString = #filePath, line: UInt = #line) {
-        let field = app.page.textFields["Capture to Inbox"]
+        let field = app.captureField
         exists(field, file: file, line: line)
         let keyboard = app.keyboards.element
         // The field asks for focus as it opens, which brings the keyboard up only where iOS allows it.

@@ -38,6 +38,7 @@ import { clearLane, columnStyle, dayName, finishedCount, holdToDrag, MORE_INSET,
 import type { GridGhost, PlacedBlock } from '../../components/weekgrid';
 import { MoreButton } from '../../components/weekgrid/MoreButton';
 import { DraftBlock, HoldRing, overlapWords, useHoldToCreate } from '../../components/weekgrid/holdCreate';
+import { useNudge } from '../../components/weekgrid/nudge';
 import { DraftCapture } from '../capture/DraftCapture';
 import { landOn, loadWeek, rowItem } from './data';
 import type { AddRow, LaneItem, Placeable, WeekData, WeekModel } from './data';
@@ -376,8 +377,14 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
           {nextFit ? `. Next: ${formatWeekday(nextFit)}` : ' or any other day.'}
         </button>
       )}
-      {/* While editing, no sentence: each block that can change shows its grip and its bottom handle. */}
-      {placing && <p className="small quiet wkhint">Hold the block, then drag it to any time, or pick another day above. Hold its bottom edge and drag to change its length.</p>}
+      {/* While editing, no sentence: each block that can change shows its grip and its bottom handle, and a press shows
+          it's held before it lifts. With reduced motion the first block doesn't lift by itself, so three words say it
+          instead (week.css). */}
+      {placing ? (
+        <p className="small quiet wkhint">Hold the block, then drag it to any time, or pick another day above. Hold its bottom edge and drag to change its length.</p>
+      ) : (
+        <p className="small quiet wkhint wkhold">Hold and drag</p>
+      )}
       <div className="card wkdaycard">
         <DragDay
           date={selDay}
@@ -729,14 +736,7 @@ export function DragDay(props: {
   const groups = overlapGroups(props.blocks).map((group) => ({ group, shown: shownColumns(group.cols, width && width - 4, MORE_PX) }));
   const live = (b: PlacedBlock) => props.editing && b.start >= floor && !b.past;
   const bounds = { from: floor, to: DAY_TO };
-  // Chosen as editing starts and let go when its motion ends, so a block that becomes first later never moves by itself.
-  const [nudged, setNudged] = useState<string | null>(null);
-  useEffect(() => {
-    const first = [...props.blocks].filter(live).sort((a, b) => a.start - b.start)[0];
-    setNudged(props.nudge && first ? first.id : null);
-    // Only as edit mode starts: not again when a move made from it, which pauses editing here, is done.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [props.nudge]);
+  const nudge = useNudge(props.nudge, props.blocks.filter(live).sort((a, b) => a.start - b.start)[0]?.id);
   const zones: { top: number; h: number; lock?: boolean }[] = [];
   for (let m = DAY_FROM; m < DAY_TO; m += 30) {
     if (isOpen(ctx.availability, date, m, 'project')) continue;
@@ -771,7 +771,10 @@ export function DragDay(props: {
     const perPx = (DAY_TO - DAY_FROM) / (day?.getBoundingClientRect().height || y(DAY_TO));
     const leaving = (e: PointerEvent) => !!off && overLane(e.clientX, e.clientY);
     holdToDrag(event, {
-      lift: () => setLifted(key),
+      lift: () => {
+        nudge.held();
+        setLifted(key);
+      },
       drag: (_dx, dy, e) => {
         if (!leaving(e)) apply(dy * perPx);
       },
@@ -844,7 +847,7 @@ export function DragDay(props: {
     return (
       <div
         key={key}
-        className={`cev dragblock ${blockClass(LOOK[kind], chosen ? 'placing' : 'planned')}${calm ? ' calm' : ''}${chosen ? ' draft' : ''}${beside ? ' beside' : ''}${lifted === key ? ' lifted' : ''}${nudged === key ? ' nudge' : ''}`}
+        className={`cev dragblock ${blockClass(LOOK[kind], chosen ? 'placing' : 'planned')}${calm ? ' calm' : ''}${chosen ? ' draft' : ''}${beside ? ' beside' : ''}${lifted === key ? ' lifted' : ''}${nudge.cls(key)}`}
         role="slider"
         tabIndex={0}
         aria-label={(on.commit ? title : `Time for ${title}, being placed`) + '.' + overlapNote(column?.others ?? []) + help}
@@ -858,7 +861,7 @@ export function DragDay(props: {
         style={{ top: y(shown.start), height: Math.max(24, y(shown.end) - y(shown.start)), ...column?.style }}
         onPointerDown={drag('move')}
         onKeyDown={step}
-        onAnimationEnd={() => nudged === key && setNudged(null)}
+        {...nudge.bind(key)}
       >
         {/* Shown rather than said: a grip to hold it by, and the handle on its bottom edge, a whole tap target. Its name
             says the same, since a slider's insides aren't read out. */}

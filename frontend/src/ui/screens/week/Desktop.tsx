@@ -296,11 +296,16 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
       <div className="planlay">
         {editing && (
           <div className="planleft stack">
-            {/* No sentence on how to edit: each block that can change shows it, with a grip, its bottom edge and ×. */}
-            <div>
-              <Button ref={doneBtn} variant="primary" type="button" onClick={stopEditing}>
-                Done editing
-              </Button>
+            {/* No sentence on how to edit: each block that can change shows it, with a grip, its bottom edge and ×, and a
+                press shows it's held before it lifts. With reduced motion the first block doesn't lift by itself, so
+                three words say it instead (week.css). */}
+            <div className="stack8">
+              <p className="small quiet wkhold">Hold and drag</p>
+              <div>
+                <Button ref={doneBtn} variant="primary" type="button" onClick={stopEditing}>
+                  Done editing
+                </Button>
+              </div>
             </div>
             {ask && <PracticeAsk ask={ask} model={model} onDone={() => setAsk(null)} />}
             {split && <SplitAsk ask={split} onDone={() => setSplit(null)} />}

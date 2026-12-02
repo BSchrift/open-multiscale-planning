@@ -201,12 +201,15 @@
 :where([data-layout='desktop']) .evdrag{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 :where([data-layout='desktop']) .evdrag:focus-visible{outline:2px solid var(--focus);outline-offset:1px;z-index:calc(var(--z-raised) + 3)}
 /* The edge that changes a block's length: at most a quarter of the block, so most of it still moves it. Blocks too short for that draw none. */
-:where([data-layout='desktop']) .evh{position:absolute;left:0;right:0;bottom:0;height:clamp(4px,25%,7px);cursor:ns-resize;opacity:.35}
+:where([data-layout='desktop']) .evh{position:absolute;left:0;right:0;bottom:0;height:clamp(4px,25%,var(--space-3));cursor:ns-resize;opacity:.35}
 :where([data-layout='desktop']) .evdrag:hover .evh{background:var(--accent)}
-/* × on a block while editing: always shown, in the top corner, with the title wrapping around it. Its block clips, so its focus ring is inset. */
-:where([data-layout='desktop']) .evx{float:right;display:flex;align-items:center;justify-content:center;width:16px;height:16px;margin-right:calc(-1 * var(--space-1));margin-bottom:-1px;padding:0;border:0;border-radius:var(--radius-block);background:transparent;color:inherit;cursor:pointer}
+/* × on a block while editing, in the top corner, with the title wrapping around it. Drawn 16px across, it takes a press 24px across, the extra reaching into the block. Its block clips, so its focus ring is inset, with a line of card inside it, so it shows on a block of the focus colour. */
+:where([data-layout='desktop']) .evx{position:relative;float:right;display:flex;align-items:center;justify-content:center;width:16px;height:16px;margin-right:calc(-1 * var(--space-1));margin-bottom:-1px;padding:0;border:0;border-radius:var(--radius-block);background:transparent;color:inherit;cursor:pointer}
 :where([data-layout='desktop']) .evx:hover{background:var(--pressed)}
-:where([data-layout='desktop']) .evx:focus-visible{outline-offset:-2px}
+:where([data-layout='desktop']) .evx::after{content:'';position:absolute;top:0;right:0;left:calc(-1 * var(--space-2));bottom:calc(-1 * var(--space-2))}
+:where([data-layout='desktop']) .evx:focus-visible{outline-offset:-2px;box-shadow:inset 0 0 0 3px var(--card)}
+/* With a pointer that hovers, × and the bar wait for it on the block, where they're wanted, so a full week isn't a field of marks. The grip stays, showing that editing is on. */
+@media (hover:hover){:where([data-layout='desktop']) .evdrag:not(:hover):not(:focus-within) :is(.evx,.evbar){opacity:0}}
 :where([data-layout='desktop']) .evdraft{z-index:calc(var(--z-raised) + 2);background:var(--placing);color:var(--on-kind);font-weight:var(--fw-strong);border:2px solid var(--placing);box-shadow:inset 0 0 0 1px var(--card),var(--shadow-2)}
 :where([data-layout='desktop']) .evdraft .evh{background:var(--card)}
 :where([data-layout='desktop']) .stepsnav{display:flex;align-items:center;gap:var(--space-2)}

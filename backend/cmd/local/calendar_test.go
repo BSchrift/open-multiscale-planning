@@ -187,10 +187,11 @@ func TestCalendarThroughTheLocalStack(t *testing.T) {
 	syncedAt := fieldValue(fields, "synced_at")
 
 	// The schedule runs on the same clock, and a run with no differences leaves the record alone. Google's notification
-	// that Home was added, a minute after it was, runs first.
+	// that Home was added, a minute after it was, runs first, and like any run puts the schedule off.
 	c.advance(31 * time.Minute)
 	ran := c.tick()
 	if ran == gcal.TriggerNotify {
+		c.advance(31 * time.Minute)
 		ran = c.tick()
 	}
 	if ran != "schedule" {

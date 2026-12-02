@@ -989,9 +989,17 @@ describe('observability', () => {
     }
   });
 
+  it("alarms on any notification the gateway's throttle turned away, since Google doesn't retry a 429", () => {
+    const a = alarm('CalendarNotifyThrottled');
+    assert.equal(a.Namespace, 'AWS/ApiGateway');
+    assert.equal(a.MetricName, '4xx');
+    assert.deepEqual(a.Dimensions.find((d: any) => d.Name === 'Route'), { Name: 'Route', Value: 'POST /calendar/notify' });
+    assert.equal(a.Threshold, 1);
+  });
+
   it('keeps the push alarms out of the release alarms', () => {
     const release = JSON.stringify(t.toJSON().Outputs.ReleaseAlarms.Value);
-    for (const name of ['CalendarChannelRenewals', 'CalendarNotificationsRejected', 'CalendarMissedNotifications', 'CalendarNotify5xx']) {
+    for (const name of ['CalendarChannelRenewals', 'CalendarNotificationsRejected', 'CalendarMissedNotifications', 'CalendarNotify5xx', 'CalendarNotifyThrottled']) {
       assert.doesNotMatch(release, new RegExp(name), name);
     }
   });

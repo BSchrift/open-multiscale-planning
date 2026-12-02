@@ -677,15 +677,19 @@ export class MultiscaleStack extends Stack {
       },
       period: Duration.days(1),
     }));
-    // The webhook answers 500 only when it couldn't check or queue a notification, which Google sends again, with backoff.
-    // From the route's own metrics, so a failure before the API's code runs counts too.
-    anyFailure('CalendarNotify5xx', 'The push webhook answered 5 or more 500s in 5 minutes', new Metric({
+    // From the route's own metrics, so what happens before the API's code runs counts too.
+    const notifyRoute = (metricName: string) => new Metric({
       namespace: 'AWS/ApiGateway',
-      metricName: '5xx',
+      metricName,
       dimensionsMap: { ApiId: httpApi.apiId, Stage: '$default', Route: 'POST /calendar/notify' },
       statistic: 'Sum',
       period: fiveMinutes,
-    }), 5);
+    });
+    // The webhook answers 500 only when it couldn't check or queue a notification, which Google sends again, with backoff.
+    anyFailure('CalendarNotify5xx', 'The push webhook answered 5 or more 500s in 5 minutes', notifyRoute('5xx'), 5);
+    // The webhook itself never answers a 4xx, so any is the gateway's throttle: a flood crowding Google out, and since
+    // Google doesn't retry a 429, notifications lost. A resync makes them up once it stops (docs/releasing.md).
+    anyFailure('CalendarNotifyThrottled', 'The gateway turned away push notifications in the last 5 minutes', notifyRoute('4xx'));
     // The worker emits CalendarEventsChanged once per successful run, including runs that change nothing, so the
     // sample count is the number of successes. With push on, a person's half-hourly run that asks Google nothing still
     // counts, so this needs no longer period for them.

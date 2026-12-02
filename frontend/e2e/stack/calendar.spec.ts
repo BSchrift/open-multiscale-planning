@@ -109,7 +109,8 @@ test('an event added in Google shows in the Week without pressing Refresh, once 
   await expect(pane(a.page, 'Week').getByRole('heading', { name: 'Next week', level: 1 })).toBeVisible();
 
   // The person adds a meeting in Google. Google tells the webhook, whose run comes a minute later: the stack's clock
-  // jumps the minute, and its tick runs what's due. The app still syncs every few seconds after the consent.
+  // jumps the minute, and its ticks run what's due, the stream's run for the new calendar's source first. The app
+  // still syncs every few seconds after the consent.
   await google(`/calendars/${encodeURIComponent(workId)}/events`, {
     summary: 'Planning review',
     start: { dateTime: localToInstant(wednesday, 15 * 60, ZONE) },
@@ -118,10 +119,11 @@ test('an event added in Google shows in the Week without pressing Refresh, once 
   const local = async (path: string, body: unknown) => {
     const res = await fetch(`${t.localApi}${path}`, { method: 'POST', body: JSON.stringify(body) });
     expect(res.ok, `${path}: ${res.status}`).toBe(true);
+    return res.headers.get('content-type')?.includes('json') ? ((await res.json()) as { ran?: string }) : {};
   };
   await local('/_local/clock', { now: new Date(Date.now() + 61_000).toISOString() });
   try {
-    await local('/_local/calendar/tick', {});
+    for (let i = 0; i < 5 && (await local('/_local/calendar/tick', {})).ran; i++);
   } finally {
     await local('/_local/clock', { now: '' });
   }

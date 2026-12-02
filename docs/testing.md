@@ -39,7 +39,11 @@ first, with the long first sync, a reload during one, OPFS, planning and the con
 fails. That page never reloads: a reload would give each of the account's records an expiry of staging's minutes and
 send them. Each change has every open screen read again, and once Save and exit's writes waited behind those reads for
 over 15 seconds on prod's desktop; writes now go ahead of reads still waiting, which core.test.ts checks, and the
-browser suite's stretch spec times Save and exit on the five-year account with Inbox and Week open.
+browser suite's stretch spec times Save and exit on the five-year account with Inbox and Week open. Throttling never
+reaches the page's database worker, which Chrome slows only for pages, so from the placement by a suggested time the
+history journey also hands the page each of the database's answers 80 ms after the one before, as prod's runner reads
+its longer history. Week read in three rounds there missed the 15 seconds, as on prod on 26 November; in one, it
+doesn't (`history-checks.test.ts` checks Week sends every statement at once).
 
 **One suite, several platforms.** A spec that imports `test` and `expect` from `frontend/e2e/platform.ts` runs on the
 Mac app too when `frontend/electron/playwright.config.ts` runs it: `page` is then the window of a freshly launched app

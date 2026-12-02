@@ -164,7 +164,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
 
   // Finish: whether it fits, a weekly aim, what changed with an Undo on each line, then on to the week.
   await expect(page.getByRole('heading', { name: 'Step 5 of 5, Finish. Ready for Jan 1 to Mar 31' })).toBeFocused();
-  await expect(page.getByRole('region', { name: 'Does it fit?' })).toContainText(/Planned\s+2h\s+About \d+m a week of open tasks\s+Your pace\s+\d+h/);
+  await expect(page.getByRole('region', { name: 'Does it fit?' })).toContainText(/Planned\s+2h\s+About \d+m a week of open tasks\s+2 planned milestones have no tasks yet\.\s+Your pace\s+\d+h/);
   await page.getByRole('button', { name: 'Set weekly aims' }).click();
   const aim = page.getByRole('slider', { name: 'Weekly aim for Bake a sourdough loaf' });
   await aim.fill('24');

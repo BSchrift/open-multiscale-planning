@@ -162,10 +162,13 @@
   gap: var(--space-1) var(--space-4);
 }
 
+[data-layout='phone'] .planflow .fitbar {
+  gap: var(--space-1) var(--space-2);
+}
+
 [data-layout='phone'] .planflow .flowtop .fitbar {
   order: 3;
   flex: 1 0 100%;
-  gap: var(--space-1) var(--space-2);
 }
 
 /* Does it fit: two bars on one scale, each total in a column of its own. Pinned on desktop it's one line; on phone, how
@@ -201,8 +204,16 @@
 }
 
 [data-layout='phone'] .planflow .fitbar .fitgrid {
-  order: 2;
   flex: 1 1 100%;
+}
+
+/* At the accessibility text sizes each name has a line of its own, with its bar and total under it. */
+[data-layout='phone'] .planflow .fitgrid.big {
+  grid-template-columns: minmax(0, 1fr) max-content;
+}
+
+[data-layout='phone'] .planflow .fitgrid.big :is(dt, .sub) {
+  grid-column: 1 / -1;
 }
 
 [data-layout='phone'] .planflow .fitbar .fitstatus {
@@ -226,6 +237,10 @@
 [data-layout] .planflow .fitgrid .sub {
   grid-column: 2 / 4;
   margin-bottom: var(--space-2);
+}
+
+[data-layout] .planflow .fitgrid .sub:has(+ .sub) {
+  margin-bottom: 0;
 }
 
 /* The track shows the scale both bars share. */
@@ -267,9 +282,27 @@
 
 [data-layout] .planflow .fitstatus {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--space-1);
   margin: 0;
+}
+
+/* Back to Projects, beside how it stands. */
+[data-layout] .planflow .fitstatus:has(> button) {
+  align-items: center;
+}
+
+[data-layout] .planflow .fitstatus > button {
+  margin-left: auto;
+}
+
+[data-layout] .planflow .fitstatus > .link {
+  font-weight: var(--fw-regular);
+}
+
+[data-layout='phone'] .planflow .plcall .plextend {
+  flex-basis: 100%;
 }
 
 [data-layout] .planflow .fitstatus.over {

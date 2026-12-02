@@ -25,6 +25,7 @@ import { AddMenu } from '../../components/AddMenu';
 import { Pill } from '../../components/Pill';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
+import { useLargeText } from '../today/list';
 import { CadenceFields, draftOf } from './Cadence';
 import type { CadenceDraft } from './Cadence';
 import { loadLookBack } from './data';
@@ -49,7 +50,7 @@ import type { StepKey } from './flowState';
 import { GoalField, NewGoalForm, useAdd } from './GoalPicker';
 import { GoalsStep, shownGoals } from './GoalsStep';
 import { InboxStep, itemCount } from './InboxStep';
-import { FitBlock } from './FitBlock';
+import { FitBlock, standing } from './FitBlock';
 import { firstStretch, fitOf, msWhen, needsCall, oneOffsIn, oneOffWhen, planContext, range, total, whereNow } from './model';
 import type { Act, Fit } from './model';
 import { ProjectsStep } from './ProjectsStep';
@@ -358,15 +359,15 @@ function FinishStep(props: {
     <div className={phone ? 'stack' : 'wrap stack'}>
       <StepHead head={props.head}>Ready for {range(st)}</StepHead>
       <div className="card stack8">
-        <FitBlock fit={fit} whole />
-        {fit.over && (
-          <div className={warn}>
-            <span className="grow">Take something out, or expect some to slip.</span>
+        <FitBlock
+          fit={fit}
+          whole
+          onOver={
             <button className={link} type="button" onClick={() => props.onGo('projects')}>
               Back to Projects
             </button>
-          </div>
-        )}
+          }
+        />
         {fit.plans.length > 0 && (
           <div>
             <button className="link small" type="button" aria-expanded={aims} onClick={() => setAims(!aims)}>
@@ -458,6 +459,8 @@ function FinishStep(props: {
 export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void }) {
   const { layout, close } = props;
   const phone = layout === 'phone';
+  // At the accessibility text sizes, Does it fit pinned would leave a step too little room, so on phone it scrolls with it.
+  const big = useLargeText();
   const { clock } = useApp();
   const nav = useNav();
   const overlay = useOverlay();
@@ -536,6 +539,22 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   // Changes made since the flow opened, newest last, for the pinned Undo line. What changed keeps every one.
   const [session, setSession] = useState<string[]>([]);
   const [said, setSaid] = useState('');
+  // Does it fit changes as the plan does, on screen. A screen reader hears it with a change only when that change flips
+  // it between fitting and over, once the plan read back has the change in it.
+  const [flip, setFlip] = useState('');
+  const before = useRef<{ over: boolean; data: PlanData } | null>(null);
+  const watchFit = () => {
+    before.current = { over: fit.over, data: props.data };
+    setSaid('');
+    setFlip('');
+  };
+  useEffect(() => {
+    const was = before.current;
+    if (!was || was.data === props.data) return;
+    before.current = null;
+    const now = standing(fit);
+    if (fit.over !== was.over && now) setFlip(now);
+  });
   const [menu, setMenu] = useState(false);
   const [adding, setAdding] = useState<Exclude<AddKind, 'task'> | null>(null);
   const [changing, setChanging] = useState(false);
@@ -609,6 +628,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   };
 
   const act: Act = async (key, words, build, goingOn = false) => {
+    watchFit();
     const reverse = await write.run(build);
     if (!reverse) return false;
     const text = typeof words === 'function' ? words(reverse) : words;
@@ -619,6 +639,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   };
   const undo = async (key: string) => {
     const entry = readFlow().changes.find((c) => c.key === key);
+    watchFit();
     if (!entry?.reverse || !(await write.run((w) => applyPlanChange(w, entry.reverse!)))) return;
     unlogChange(key);
     setSession((s) => {
@@ -822,7 +843,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   );
   const status = (
     <div className="sr" role="status">
-      {said}
+      {flip ? `${said} ${flip}` : said}
     </div>
   );
   const showPinned = pinned && step !== 'finish';
@@ -862,7 +883,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
           </Button>
           {dates}
           {tabs}
-          {fitBar}
+          {!big && fitBar}
         </div>
         {changing && (
           <Sheet label="Change dates" onClose={() => (leaveDates.current ? leaveDates.current() : setChanging(false))}>
@@ -870,6 +891,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
           </Sheet>
         )}
         <div className="scroll">
+          {big && fitBar}
           {welcomeLine}
           {status}
           {body}

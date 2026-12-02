@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, openSeeded } from './seed';
+import { expectTapTarget, openSeeded, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -333,11 +333,19 @@ test('a project past its end has Extend, Drop and Finish inside its card, and a 
   await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: /Projects/ }).click();
   const overdue = page.getByRole('region', { name: 'Overdue (1)' });
   const card = (await overdue.locator('.card').boundingBox())!;
-  for (const name of ['Extend Train for the race to Mar 31', 'Drop Train for the race', 'Finish Train for the race']) {
+  for (const name of ['Extend to Mar 31: Train for the race', 'Drop Train for the race', 'Finish Train for the race']) {
     const button = overdue.getByRole('button', { name });
     if (phone) await expectTapTarget(button);
     const box = (await button.boundingBox())!;
     expect(box.x >= card.x && box.x + box.width <= card.x + card.width, `${name} sits inside its card`).toBe(true);
+  }
+  if (phone) {
+    // Extend has a row to itself and Drop and Finish share the next, so the red Finish never has a row alone.
+    const [extend, drop, end] = await Promise.all(
+      ['Extend to Mar 31: Train for the race', 'Drop Train for the race', 'Finish Train for the race'].map(async (name) => (await overdue.getByRole('button', { name }).boundingBox())!),
+    );
+    expect(drop!.y).toBe(end!.y);
+    expect(drop!.y).toBeGreaterThanOrEqual(extend!.y + extend!.height);
   }
 
   // Out of the plan, First loaf's date is cleared, but its row stays put, so focus stays on the toggle pressed.
@@ -347,4 +355,30 @@ test('a project past its end has Extend, Drop and Finish inside its card, and a 
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'Add milestone First loaf to this plan' })).toBeFocused();
   await expect(line).toHaveText(['First loaf', 'Share a loaf', 'Done']);
+});
+
+test('phone: at the accessibility text sizes, Does it fit fits across and scrolls away with the step rather than stay pinned', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', "the phone's layout");
+  // Two hours of the project marked done last week, for a pace to draw against.
+  const pace: Seed[] = [
+    { type: 'time_block', id: 'b1', fields: { task_id: 't1', start: '2026-10-27T15:00:00Z', end: '2026-10-27T17:00:00Z', tz: 'America/Chicago' } },
+    { type: 'block_outcome', id: 'outcome:b1', fields: { result: 'done', answered_at: '2026-10-27T17:00:00Z' } },
+  ];
+  await openPlan(page, [...records, planned, ...pace]);
+  await page.getByRole('button', { name: 'Plan now' }).click();
+  const steps = page.getByRole('navigation', { name: 'Planning steps' });
+  const fit = page.getByRole('region', { name: 'Does it fit?' });
+  const across = () => fit.evaluate((el) => [el, ...el.querySelectorAll('*')].every((e) => e.getBoundingClientRect().right <= innerWidth + 0.5));
+  for (const body of [28, 53]) {
+    await textSize(page, body);
+    await steps.getByRole('button', { name: /Projects/ }).click();
+    await expect(fit).toContainText('Your pace');
+    expect(await across(), `Projects at ${body}pt`).toBe(true);
+    // Pinned, it would leave the step too little room; scrolled to the step's end, it has gone up with the rest.
+    await page.locator('.scroll').evaluate((e) => e.scrollTo(0, e.scrollHeight));
+    await expect(fit).not.toBeInViewport();
+    await steps.getByRole('button', { name: /Finish/ }).click();
+    await expect(fit).toContainText('a week of project time marked done');
+    expect(await across(), `Finish at ${body}pt`).toBe(true);
+  }
 });

@@ -45,6 +45,7 @@ import { axisMonths } from '../../components/TimelineBar';
 import { useToast } from '../../components/Toast';
 import { useFocusLanding } from '../../components/useFocusLanding';
 import type { PlanData } from './data';
+import { noTasksLine } from './FitBlock';
 import { GoalPicker, useAdd } from './GoalPicker';
 import { msWhen, needsCall, noTasksIn, oneOffsIn, range } from './model';
 import type { Act, Call } from './model';
@@ -496,7 +497,7 @@ function ProjectRow(props: RowProps) {
               Drop
             </Button>
           </div>
-          {stat.leftMin > 0 && <div className="small quiet">Finishing cancels the {formatMinutes(stat.leftMin)} left.</div>}
+          {stat.leftMin > 0 && <div className="small quiet">Finishing cancels the {formatMinutes(stat.leftMin)} of open tasks.</div>}
           <form className="stack8" aria-label={`Start date of ${project.title}`} onSubmit={saveStart}>
             <label className="popfield">
               Start date
@@ -709,8 +710,8 @@ function ProjectRow(props: RowProps) {
   );
 }
 
-function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: boolean; act: Act }) {
-  const { call, st, ctx, phone, act } = props;
+function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: boolean; act: Act; leaving(): void }) {
+  const { call, st, ctx, phone, act, leaving } = props;
   const { clock } = useApp();
   const toast = useToast();
   const [asking, setAsking] = useState<'finished' | 'dropped' | null>(null);
@@ -721,9 +722,14 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
   const { plan, milestone: m } = call;
   const on = today(ctx.clock);
   const btn = { size: 'compact' as const, className: phone ? 'grow' : undefined };
-  const run = (p: Planned) => void act(p.key, p.text, (w) => applyPlanChange(w, p.change));
+  // Each answer takes the row away, so each says where focus goes once it has.
+  const run = (p: Planned) => {
+    leaving();
+    void act(p.key, p.text, (w) => applyPlanChange(w, p.change));
+  };
   const close = (state: 'finished' | 'dropped') => {
     setAsking(null);
+    leaving();
     void act(`proj-${plan.project.id}`, `${state === 'finished' ? 'Finished' : 'Dropped'} ${plan.project.title}.`, (w) => closeProject(w, plan.project.id, state, clock));
   };
   // A project past its end is extended to the end of this plan; an overdue milestone is kept in with a date in this
@@ -742,19 +748,21 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
     return null;
   };
   // Ticks its open tasks too, and frees any time still ahead for them, as Mark done does on Goals.
-  const markDone = (ms: Milestone) =>
+  const markDone = (ms: Milestone) => {
+    leaving();
     void act(`ms-${ms.id}`, `Marked ${ms.title} done.`, async (w) => {
       const open = plan.tasks.filter((t) => t.milestone_id === ms.id && !t.done_at && !t.cancelled_at).map((t) => t.id);
       const work = open.length ? await scheduledWork(w.sql, open, clock) : {};
       return applyPlanChange(w, withStatusLine(plan, markMilestoneDone(plan, ms.id, work, ctx), ctx));
     });
+  };
   // Same as dropping on Goals: done tasks stay on record and open ones move to the next open milestone.
   const drop = () =>
     m
       ? run({ key: `ms-${m.id}`, text: `Dropped ${m.title}.`, change: withStatusLine(plan, dropMilestone(plan, m.id, { cancelOpen: false }, ctx), ctx) })
       : setAsking('dropped');
   return (
-    <div className={phone ? 'plcall' : 'plancall'}>
+    <div className={phone ? 'plcall' : 'plancall'} data-call={call.key}>
       <div>
         <div>
           {m && (
@@ -784,7 +792,8 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
         </div>
       ) : (
         <div className="row">
-          <Button {...btn} type="button" aria-label={`Extend ${call.title} to ${by}`} onClick={extend}>
+          {/* On phone it has a row to itself, so Drop and Finish share the next rather than Finish taking one alone. */}
+          <Button {...btn} className={phone ? 'grow plextend' : undefined} type="button" aria-label={`Extend to ${by}: ${call.title}`} onClick={extend}>
             Extend to {by}
           </Button>
           <Button ref={dropRef} {...btn} variant="destructive" type="button" aria-label={`Drop ${call.title}`} onClick={drop}>
@@ -966,6 +975,26 @@ export function ProjectsStep(props: {
   const oneOffsRef = useRef<HTMLElement>(null);
   const looseRef = useRef<HTMLButtonElement>(null);
   const oneOffsHeadRef = useRef<HTMLHeadingElement>(null);
+  // An Overdue answer takes its row away, so focus lands on the next row's first answer, else the one before's, else the
+  // project, if it's still in the plan, else the heading.
+  const callsRef = useRef<HTMLDivElement>(null);
+  const projectsRef = useRef<HTMLElement>(null);
+  const headRef = useRef<HTMLDivElement>(null);
+  const landAfter = (call: Call) => {
+    const i = calls.indexOf(call);
+    const menu = `${call.plan.project.title}: Pause, Finish, Drop`;
+    land(() => {
+      // Until it's gone, the row answered is skipped, so focus never lands back on it.
+      const rows = [...(callsRef.current?.children ?? [])].filter((r) => (r as HTMLElement).dataset.call !== call.key);
+      const first = (row?: Element) => row?.querySelector<HTMLElement>('button') ?? null;
+      return (
+        first(rows[i]) ??
+        first(rows[i - 1]) ??
+        [...(projectsRef.current?.querySelectorAll<HTMLElement>('button.qbtn') ?? [])].find((b) => b.getAttribute('aria-label') === menu) ??
+        headRef.current?.querySelector<HTMLElement>('h2')
+      );
+    });
+  };
   const landFrom = (i: number) =>
     land(() => {
       // Each row's Add date, not its name, which opens the task's popup.
@@ -995,26 +1024,22 @@ export function ProjectsStep(props: {
 
   return (
     <div className="stack planstep">
-      <div className="stack8">
+      <div ref={headRef} className="stack8">
         <StepHead head={props.head}>What will you reach by {formatDate(st.end)}?</StepHead>
         <p className={phone ? 'small quiet' : 'quiet'}>Add milestones to this plan. Date one only if the date matters.</p>
-        {noTasks > 0 && (
-          <p className="small quiet">
-            {noTasks} planned {noTasks === 1 ? 'milestone has' : 'milestones have'} no tasks yet, so Does it fit may be low.
-          </p>
-        )}
+        {noTasks > 0 && <p className="small quiet">{noTasksLine(noTasks)}</p>}
       </div>
       {calls.length > 0 && (
         <section className="stack8" aria-label={`Overdue (${calls.length})`}>
           <h3>Overdue ({calls.length})</h3>
-          <div className="card">
+          <div ref={callsRef} className="card">
             {calls.map((call) => (
-              <CallRow key={call.key} call={call} st={st} ctx={ctx} phone={phone} act={act} />
+              <CallRow key={call.key} call={call} st={st} ctx={ctx} phone={phone} act={act} leaving={() => landAfter(call)} />
             ))}
           </div>
         </section>
       )}
-      <section className="card" aria-label="Projects in this plan">
+      <section ref={projectsRef} className="card" aria-label="Projects in this plan">
         {phone ? (
           <div className="pkaxis">
             <AxisHead axis={axis} st={st} />

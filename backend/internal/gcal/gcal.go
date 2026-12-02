@@ -111,12 +111,19 @@ type Google struct {
 	// Retry asks whatever runs the worker for one more run of this person after a delay: the queue, deployed, or the local
 	// stack's loop, so a test's clock decides. Nil waits within the run and runs again there.
 	Retry func(ctx context.Context, sub string, after time.Duration) error
+	// Push is the environment's calendar.push: off, shadow or on.
+	Push string
+	// Channels keeps the channels Google posts notifications for.
+	Channels Channels
 }
 
 // Job is one person's run, for whatever runs the worker to start.
 type Job struct {
 	Sub     string `json:"sub"`
 	Trigger string `json:"trigger"`
+	// Calendar is the Google calendar a notification said changed, or "" for the person's calendar list. Only
+	// TriggerNotify sets it.
+	Calendar string `json:"calendar,omitempty"`
 	// Delay is how long the run waits before it starts.
 	Delay time.Duration `json:"-"`
 }

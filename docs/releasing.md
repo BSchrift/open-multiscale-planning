@@ -270,6 +270,28 @@ For the Mac app, after the release reaches prod, run `make release-tag`, then `g
 pass, it uploads the iPhone app from the same commit to TestFlight; `SKIP_TESTFLIGHT=1` leaves that out, as it may once
 GitHub Actions uploads them ([setup.md](setup.md#testflight)).
 
+## Google calendar push
+
+Google tells the API when a connected calendar changes, so the calendar worker can read that calendar then instead of
+reading every calendar on its half-hourly schedule. Google posts each notification to `POST /calendar/notify`, which
+takes no sign-in: Google can't send one of ours. Instead the API checks each one against the channel the worker
+stored when it asked Google to watch the calendar, in `internal/gcal/push.go`: the channel's id, a token made from the
+channel key in SSM (`google/channel-key`, set up in [setup.md](setup.md#9-create-the-google-oauth-client)), the
+resource id Google gave, the channel's expiry, and a message number that only rises. It answers 200 with no body
+whether it takes a notification or not, so a prober learns nothing, and queues at most one run of a channel's
+calendar a minute, so no flood of notifications makes more than that. The route has its own gateway throttle, below
+the other routes'.
+
+`calendar.push` in each `config/env/` file switches it, and a change to it releases like any other commit:
+
+| Value | What the worker does |
+| --- | --- |
+| `off` | Reads every calendar on the schedule, as before push. The webhook answers and does nothing, and any channels left from before lapse within 7 days |
+| `shadow` | Watches each calendar and reads it when Google says it changed, and still reads everything on the schedule, counting the changes no notification reported |
+| `on` | Reads a calendar when Google says it changed. The schedule only renews Google's channels |
+
+Local and staging run `on`. Prod is `off` until the owner turns it on.
+
 ## Setting it up
 
 Once. The steps marked **by hand** need the AWS console or your own credentials.

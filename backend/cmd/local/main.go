@@ -123,6 +123,7 @@ func build(cfg config, logs io.Writer) (http.Handler, error) {
 		if err != nil {
 			return nil, fmt.Errorf("calendar: %w", err)
 		}
+		google.Push = env.Calendar.Push
 		apiServer.Calendar = google
 		accounts.Google = google
 		mux.Handle("/google/", http.StripPrefix("/google", fake))
@@ -147,6 +148,7 @@ func build(cfg config, logs io.Writer) (http.Handler, error) {
 	mux.Handle("POST /account/delete", gateway.Require(server))
 	mux.Handle("POST /account/status", server)
 	mux.Handle("GET /calendar/callback", server)
+	mux.Handle("POST /calendar/notify", server)
 	mux.Handle("/cognito/", http.StripPrefix("/cognito", cognito))
 	mux.HandleFunc("POST /_local/clock", setClock(clock))
 	mux.HandleFunc("POST /_local/faults", setFaults(faults))

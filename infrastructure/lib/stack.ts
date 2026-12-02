@@ -9,7 +9,7 @@ import { Annotations, CfnOutput, CustomResource, Duration, Names, RemovalPolicy,
 import type { Construct } from 'constructs';
 import { forEnv } from '@multiscale/config';
 import { AccessLogFormat } from 'aws-cdk-lib/aws-apigateway';
-import { ApiMapping, CorsHttpMethod, DomainName, HttpApi, HttpMethod, HttpNoneAuthorizer, HttpStage, LogGroupLogDestination } from 'aws-cdk-lib/aws-apigatewayv2';
+import { ApiMapping, CfnStage, CorsHttpMethod, DomainName, HttpApi, HttpMethod, HttpNoneAuthorizer, HttpStage, LogGroupLogDestination } from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpUserPoolAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import { CfnBudget } from 'aws-cdk-lib/aws-budgets';
@@ -352,6 +352,17 @@ export class MultiscaleStack extends Stack {
     httpApi.addRoutes({ path: '/account/delete', methods: [HttpMethod.POST], integration });
     // Its signed state proves who it is for: Google's redirect can't carry a token.
     httpApi.addRoutes({ path: '/calendar/callback', methods: [HttpMethod.GET], integration, authorizer: new HttpNoneAuthorizer() });
+    // Google's push notifications, when a watched calendar changes. Google can't send a token of ours, so the API checks
+    // each against the channel the worker stored (internal/gcal/push.go). Its own throttle, below the other routes', so
+    // a flood of forged ones is turned away at the gateway; Google retries only a 5xx, so a 429 loses a real one, which
+    // the person's next Refresh, or the resync in docs/releasing.md, makes up. Per-route metrics, for its alarms.
+    // shortcut: 20 a second is about 170,000 people's notifications at 10 changes a day each; raise it with them.
+    const notifyRoutes = httpApi.addRoutes({ path: '/calendar/notify', methods: [HttpMethod.POST], integration, authorizer: new HttpNoneAuthorizer() });
+    // The stage's settings name the route, which CloudFormation refuses before the route exists.
+    stage.node.addDependency(...notifyRoutes);
+    (stage.node.defaultChild as CfnStage).routeSettings = {
+      'POST /calendar/notify': { throttlingRateLimit: 20, throttlingBurstLimit: 40, detailedMetricsEnabled: true },
+    };
     // A device whose token has lapsed asks whether its account was deleted. The gateway refuses a lapsed token, so the
     // API checks its signature itself.
     httpApi.addRoutes({ path: '/account/status', methods: [HttpMethod.POST], integration, authorizer: new HttpNoneAuthorizer() });

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	gosync "sync"
 	"testing"
@@ -361,5 +362,69 @@ func TestCachedSecretsKeepTheClientButNeverTheLegacyConnection(t *testing.T) {
 	delete(inner.values, SecretRefreshToken)
 	if _, err := cached.Get(ctx, SecretRefreshToken); !errors.Is(err, ErrNoSecret) {
 		t.Fatalf("legacy connection kept: %v", err)
+	}
+}
+
+func TestChannelsThroughDynamoDB(t *testing.T) {
+	endpoint := os.Getenv("DYNAMODB_ENDPOINT")
+	if endpoint == "" {
+		t.Skip("DYNAMODB_ENDPOINT not set: start DynamoDB Local to run this test")
+	}
+	client := dynamodb.New(dynamodb.Options{
+		Region: "us-west-2", BaseEndpoint: aws.String(endpoint),
+		Credentials: credentials.NewStaticCredentialsProvider("dummy", "dummy", ""),
+	})
+	ctx := context.Background()
+	table := fmt.Sprintf("channels-test-%d", time.Now().UnixNano())
+	if err := fakes.CreateTable(ctx, client, table); err != nil {
+		t.Fatal(err)
+	}
+	defer client.DeleteTable(ctx, &dynamodb.DeleteTableInput{TableName: aws.String(table)})
+	channels := &DynamoChannels{DB: client, Table: table}
+
+	if _, err := channels.Find(ctx, "chan-1"); !errors.Is(err, ErrNoChannel) {
+		t.Fatalf("nothing stored: %v", err)
+	}
+	expires := time.UnixMilli(time.Now().Add(6 * 24 * time.Hour).UnixMilli())
+	ch := channel{ID: "chan-1", Sub: "one", Calendar: "work@example.test", ResourceID: "res-1", Expires: expires}
+	if err := channels.Put(ctx, ch); err != nil {
+		t.Fatal(err)
+	}
+	got, err := channels.Find(ctx, "chan-1")
+	if err != nil || got != ch {
+		t.Fatalf("%+v %v", got, err)
+	}
+	// Each item expires by TTL a day after its channel.
+	for _, key := range []map[string]dynamotypes.AttributeValue{itemKey(channelPK, "chan-1"), itemKey(channelsPK+"one", "chan-1")} {
+		out, err := client.GetItem(ctx, &dynamodb.GetItemInput{TableName: aws.String(table), Key: key})
+		if err != nil || out.Item == nil {
+			t.Fatalf("%v %v", out, err)
+		}
+		if ttl := out.Item["expires_at"].(*dynamotypes.AttributeValueMemberN).Value; ttl != strconv.FormatInt(expires.Add(24*time.Hour).Unix(), 10) {
+			t.Fatalf("expires_at %s", ttl)
+		}
+	}
+
+	queued := time.UnixMilli(time.Now().UnixMilli())
+	if err := channels.Notified(ctx, ch, 4, queued); err != nil {
+		t.Fatal(err)
+	}
+	// An older number, arriving late, moves nothing back; a newer one without a run keeps the last run's time.
+	if err := channels.Notified(ctx, ch, 3, queued.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if err := channels.Notified(ctx, ch, 6, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = channels.Find(ctx, "chan-1")
+	if got.LastMessage != 6 || !got.QueuedAt.Equal(queued) {
+		t.Fatalf("%+v", got)
+	}
+	// A notification for a channel that's gone makes no item.
+	if err := channels.Notified(ctx, channel{ID: "chan-gone"}, 2, queued); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := channels.Find(ctx, "chan-gone"); !errors.Is(err, ErrNoChannel) {
+		t.Fatalf("%v", err)
 	}
 }

@@ -1,0 +1,1 @@
+Capture can give a task a day and time as you add it, and offers one it finds in what you typed.

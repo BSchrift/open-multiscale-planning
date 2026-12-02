@@ -1,0 +1,209 @@
+// Capture's own day and time, at the sizes the proposal's mocks are drawn at: Add a day and time opens Day and Starts at
+// on the next free time, a clash warns and offers Next free time, Save places the block beside what it overlaps with
+// Undo, and a day and time typed in the name is offered. Then the phone with its keyboard up and at the largest text,
+// and the desktop foot with a long Send to.
+
+import { expect, test } from '@playwright/test';
+import type { Locator, Page, TestInfo } from '@playwright/test';
+import { expectTapTarget, openSeeded, textSize } from './seed';
+import type { Seed } from './seed';
+import { todayRead } from './today';
+
+test.use({ timezoneId: 'America/Chicago' });
+
+// Tuesday Dec 1, 2026, at 1:40pm in Chicago, six hours behind UTC, with Team sync, another calendar's event, at 2pm.
+const NOW = new Date('2026-12-01T19:40:00Z');
+const at = (time: string, day = 1) => {
+  const [h, m] = time.split(':').map(Number);
+  return new Date(Date.UTC(2026, 11, day, h! + 6, m ?? 0)).toISOString().replace('.000Z', 'Z');
+};
+const running = { state: 'active', start: '2026-10-01', end: '2027-01-31' };
+const block = (id: string, task: string, from: string, to: string): Seed => ({ type: 'time_block', id, fields: { task_id: task, start: at(from), end: at(to), tz: 'America/Chicago' } });
+const records: Seed[] = [
+  { type: 'week_plan', id: 'week:2026-11-30', fields: { week_start: '2026-11-30', finished_at: at('08:00') } },
+  { type: 'project', id: 'p1', fields: { title: 'Quarterly report', ...running } },
+  { type: 'project', id: 'p2', fields: { title: 'Kitchen renovation', ...running } },
+  { type: 'milestone', id: 'm1', fields: { project_id: 'p2', title: 'Order the cabinets', due: '2026-12-18' } },
+  { type: 'task', id: 't1', fields: { kind: 'project', project_id: 'p1', title: 'Draft the summary', estimate_min: 60 } },
+  { type: 'task', id: 't2', fields: { kind: 'project', project_id: 'p1', title: 'Piano practice', estimate_min: 30 } },
+  { type: 'task', id: 't3', fields: { kind: 'one_off', title: 'Renew passport', estimate_min: 30, schedule: { type: 'once' } } },
+  { type: 'task', id: 'i1', fields: { kind: 'inbox', title: 'Buy stamps' } },
+  { type: 'task', id: 'i2', fields: { kind: 'inbox', title: 'Fix the gate' } },
+  block('b1', 't1', '15:30', '16:30'),
+  block('b2', 't2', '17:00', '17:30'),
+  block('b3', 't3', '18:00', '18:30'),
+  { type: 'calendar', id: 'calendar', fields: { connected: true, events: [{ id: 'e1', calendar: 'primary', title: 'Team sync', start: at('14:00'), end: at('15:00') }] } },
+];
+
+async function open(page: Page, phone: boolean) {
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, records);
+  await todayRead(page, phone);
+}
+
+const sheet = (page: Page) => page.getByRole('dialog', { name: 'Capture' });
+const name = (page: Page) => sheet(page).getByRole('combobox', { name: /^Capture to/ });
+const day = (page: Page) => sheet(page).getByLabel('Day', { exact: true });
+const starts = (page: Page) => sheet(page).getByLabel('Starts at', { exact: true });
+
+async function capture(page: Page, phone: boolean) {
+  await (phone ? page.getByRole('button', { name: 'Capture a task' }) : page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /Capture/ })).click();
+  await expect(name(page)).toBeFocused();
+}
+
+/** A field set as a person sets it: the value, then the change the browser sends once the edit is done. */
+async function set(field: Locator, value: string) {
+  await field.fill(value);
+  await field.dispatchEvent('change');
+}
+
+/** The screen in light and dark, once nothing is moving, named as the proposal's mocks are. */
+async function shoot(page: Page, info: TestInfo, state: string) {
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+    await page.screenshot({ path: info.outputPath(`capture-time-${state}-${info.project.name}-${scheme}.png`) });
+  }
+  await page.emulateMedia({ colorScheme: 'light' });
+}
+
+test('Add a day and time opens on the next free time, warns of a clash with Next free time, and Save places the block beside it with Undo', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await open(page, phone);
+  await capture(page, phone);
+  await name(page).fill('Call the bank');
+  await expect(day(page)).toHaveCount(0);
+  await shoot(page, info, 'none');
+
+  const toggle = sheet(page).getByRole('button', { name: 'Add a day and time' });
+  if (phone) await expectTapTarget(toggle);
+  await toggle.click();
+  await expect(starts(page)).toHaveValue('15:00');
+  await expect(day(page)).toHaveValue('2026-12-01');
+  await expect(sheet(page).getByRole('slider', { name: 'Time' })).toHaveAttribute('aria-valuetext', '30m');
+  await expect(sheet(page).getByText('Today, 3pm to 3:30pm', { exact: true })).toBeVisible();
+  if (phone) await expect(sheet(page).locator('p.capwhen[tabindex]')).toBeFocused();
+  else await expect(starts(page)).toBeFocused();
+  for (const field of [day(page), starts(page)]) if (phone) await expectTapTarget(field);
+  await shoot(page, info, 'opened');
+
+  await set(day(page), '2026-12-02');
+  await set(starts(page), '09:00');
+  await expect(sheet(page).getByText('Tomorrow, 9am to 9:30am', { exact: true })).toBeVisible();
+  await shoot(page, info, 'picked');
+
+  await set(day(page), '2026-12-01');
+  await set(starts(page), '14:00');
+  await expect(sheet(page).getByText('Overlaps Team sync by 30m.', { exact: true })).toBeVisible();
+  const nextFree = sheet(page).getByRole('button', { name: 'Next free time, 3pm' });
+  await expect(nextFree).toBeVisible();
+  if (phone) await expectTapTarget(nextFree);
+  await expect(sheet(page).getByRole('button', { name: 'Save' })).toHaveAccessibleDescription('Today, 2pm to 2:30pm Overlaps Team sync by 30m.');
+  await shoot(page, info, 'clash');
+
+  await sheet(page).getByRole('button', { name: 'Save' }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  const toast = page.locator('.toast');
+  await expect(toast).toContainText('Saved to Inbox, 2pm to 2:30pm');
+  await expect(toast.getByRole('button', { name: 'Undo' })).toBeFocused();
+  // Kept beside Team sync, as a hold keeps an overlap, and drawn on Today.
+  const placed = page.getByRole('region', { name: "Today's timeline" }).getByText('Call the bank').first();
+  await expect(placed).toBeVisible();
+  await shoot(page, info, 'saved');
+  await toast.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByRole('region', { name: "Today's timeline" }).getByText('Call the bank')).toHaveCount(0);
+});
+
+test('a day and time typed in the name is offered, and taking it opens the row on it with those words out of the name', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await open(page, phone);
+  await capture(page, phone);
+  await name(page).fill('Dentist Thursday 3pm');
+  const offer = sheet(page).getByRole('button', { name: 'Add this day and time: Thu Dec 3, 3pm' });
+  await expect(offer).toBeVisible();
+  await expect(sheet(page).getByText('Thu Dec 3, 3pm?', { exact: true })).toBeVisible();
+  if (phone) await expectTapTarget(offer);
+  await shoot(page, info, 'offer');
+  await offer.click();
+  await expect(day(page)).toHaveValue('2026-12-03');
+  await expect(starts(page)).toHaveValue('15:00');
+  await expect(name(page)).toHaveValue('Dentist');
+  await sheet(page).getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('.toast')).toContainText('Saved to Inbox, Thu Dec 3, 3pm to 3:30pm');
+});
+
+test('phone at 390×844: in the clash, with the keyboard up, Save stays in reach at the foot of the sheet', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'The keyboard is a phone matter');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, true);
+  await capture(page, true);
+  await name(page).fill('Call the bank');
+  await sheet(page).getByRole('button', { name: 'Add a day and time' }).click();
+  await set(starts(page), '14:00');
+  await expect(sheet(page).getByText('Overlaps Team sync by 30m.', { exact: true })).toBeVisible();
+  // A browser can't open a keyboard in a test, so this sets what app/keyboard.ts would, as the name is edited again.
+  const keyboard = 336;
+  await page.evaluate((px) => document.documentElement.style.setProperty('--keyboard', `${px}px`), keyboard);
+  await name(page).focus();
+  const save = sheet(page).getByRole('button', { name: 'Save' });
+  await expect.poll(async () => Math.round((await sheet(page).boundingBox())!.y + (await sheet(page).boundingBox())!.height)).toBe(844 - keyboard);
+  await expect(save).toBeInViewport();
+  const box = (await save.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(844 - keyboard);
+  await expectTapTarget(save);
+  await page.screenshot({ path: info.outputPath('capture-time-clash-keyboard-phone.png') });
+});
+
+test('phone at the largest text: the clash wraps with no sideways scroll, Day and Starts at stack, and Save stays at the foot', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', "the phone's text sizes");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, true);
+  await textSize(page, 53);
+  await capture(page, true);
+  await name(page).fill('Call the bank');
+  await sheet(page).getByRole('button', { name: 'Add a day and time' }).click();
+  await set(starts(page), '14:00');
+  const warning = sheet(page).getByText('Overlaps Team sync by 30m.', { exact: true });
+  await expect(warning).toBeVisible();
+  const s = sheet(page);
+  expect(await s.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  // Stacked: Starts at under Day, both the sheet's width.
+  const [d, t] = [(await day(page).boundingBox())!, (await starts(page).boundingBox())!];
+  expect(t.y).toBeGreaterThan(d.y + d.height - 1);
+  const edge = (await s.boundingBox())!;
+  for (const line of [sheet(page).getByText('Today, 2pm to 2:30pm', { exact: true }), warning, sheet(page).getByRole('button', { name: 'Next free time, 3pm' })]) {
+    await line.scrollIntoViewIfNeeded();
+    const b = (await line.boundingBox())!;
+    expect(b.x).toBeGreaterThanOrEqual(edge.x);
+    expect(b.x + b.width).toBeLessThanOrEqual(edge.x + edge.width + 0.5);
+  }
+  const save = sheet(page).getByRole('button', { name: 'Save' });
+  await expect(save).toBeInViewport();
+  await page.screenshot({ path: info.outputPath('capture-time-clash-largest-phone-light.png') });
+  // Scrolled to its end, the last action ends above Save rather than under it.
+  await s.evaluate((el) => (el.scrollTop = el.scrollHeight));
+  const last = sheet(page).getByRole('button', { name: 'Remove the day and time' });
+  await expect(last).toBeInViewport();
+  expect((await last.boundingBox())!.y + (await last.boundingBox())!.height).toBeLessThanOrEqual((await save.boundingBox())!.y + 0.5);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.screenshot({ path: info.outputPath('capture-time-clash-largest-phone-dark.png') });
+});
+
+test('desktop with a long project and milestone in Send to and the row open: Cancel and Save stay on one line', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', "the desktop's foot");
+  await open(page, false);
+  await capture(page, false);
+  await name(page).fill('Measure the wall');
+  await sheet(page).getByRole('button', { name: 'Add a day and time' }).click();
+  await expect(starts(page)).toHaveValue('15:00');
+  await sheet(page).getByRole('button', { name: 'Add details' }).click();
+  await sheet(page).getByRole('combobox', { name: 'Send to' }).selectOption('Kitchen renovation');
+  await sheet(page).getByRole('combobox', { name: 'Milestone' }).selectOption('Order the cabinets');
+  await sheet(page).getByRole('button', { name: 'Hide details' }).click();
+  await expect(sheet(page).getByText('Saves to Kitchen renovation, Order the cabinets')).toBeVisible();
+  const cancel = (await sheet(page).getByRole('button', { name: 'Cancel' }).boundingBox())!;
+  const save = (await sheet(page).getByRole('button', { name: 'Save' }).boundingBox())!;
+  expect(Math.abs(cancel.y - save.y)).toBeLessThanOrEqual(1);
+  expect(save.x).toBeGreaterThan(cancel.x);
+  await shoot(page, info, 'project');
+});

@@ -75,11 +75,25 @@ func TestAnEventAddedInGoogleArrivesAMinuteLaterWithoutARefresh(t *testing.T) {
 	}
 	clock.advance(61 * time.Second)
 	a.reSignIn()
-	// The background tick may get there first, so what counts is that the run happened.
-	if ran := tick(t); ran != "" && ran != "notify" {
-		t.Fatalf("ran %q", ran)
-	}
+	// The stream's run for the calendar's new source may come first, and the background tick may get there first, so
+	// what counts is that the notification's run happened.
+	ranAll(t)
 	if events := mirrored(t, a, work); len(events) != 1 || events[0]["title"] != "Team lunch" {
 		t.Fatalf("%+v", events)
 	}
+}
+
+// ranAll ticks until nothing more is due, and returns what each tick ran.
+func ranAll(t *testing.T) []string {
+	t.Helper()
+	var ran []string
+	for range 5 {
+		kind := tick(t)
+		if kind == "" {
+			return ran
+		}
+		ran = append(ran, kind)
+	}
+	t.Fatalf("still running after 5 ticks: %v", ran)
+	return ran
 }

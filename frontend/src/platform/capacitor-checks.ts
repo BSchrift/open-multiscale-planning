@@ -198,8 +198,15 @@ button('Cancel', async () => {
 // when scheduling the new list fails part way, as it does here for one with no title, which the plugin rejects.
 button('Replace', async () => {
   const at = (minutes: number) => new Date(Date.now() + minutes * MINUTE_MS).toISOString();
-  const one = (id: string, minutes: number, title: string | undefined = 'Paint the fence') =>
-    ({ id, kind: 'block_end', block_id: id, at: at(minutes), title, actions: [{ id: 'not_done', title: 'Not done' }] }) as Reminder;
+  const one = (id: string, minutes: number): Reminder => ({
+    id,
+    kind: 'block_end',
+    block_id: id,
+    at: at(minutes),
+    title: 'Paint the fence',
+    actions: [{ id: 'not_done', title: 'Not done' }],
+  });
+  const broken = { ...one('broken', 30), title: null } as unknown as Reminder;
   const ids = async () => (await LocalNotifications.getPending()).notifications.map((n) => (n.extra as { reminder?: Reminder } | null)?.reminder?.id);
   const problems: string[] = [];
   await platform.notifications.replaceAll([one('stays', 60), one('goes', 120)]);
@@ -209,7 +216,7 @@ button('Replace', async () => {
   await replaced;
   const after = (await ids()).sort().join(',');
   if (after !== 'new,stays') problems.push(`after:${after}`);
-  const failed = await platform.notifications.replaceAll([one('broken', 30, undefined), one('stays', 90)]).then(() => false, () => true);
+  const failed = await platform.notifications.replaceAll([broken, one('stays', 90)]).then(() => false, () => true);
   if (!failed) problems.push('the broken list scheduled');
   if (!(await ids()).includes('stays')) problems.push('missing after a failed replace');
   await platform.notifications.replaceAll([]);

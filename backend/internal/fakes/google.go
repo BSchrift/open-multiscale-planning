@@ -28,7 +28,7 @@ const DefaultGoogleAccount = "person@example.test"
 var googleEventID = regexp.MustCompile(`^[a-v0-9]{5,1000}$`)
 
 type googleCalendar struct {
-	id, summary, zone string
+	id, summary, zone, description string
 	// account is the Google account the calendar is in. Calendar ids are unique across accounts.
 	account    string
 	appCreated bool
@@ -152,6 +152,19 @@ func (a *GoogleAccount) CalendarNamed(summary string) string {
 	return ""
 }
 
+// CalendarsNamed returns the ids of all this account's calendars with this name.
+func (a *GoogleAccount) CalendarsNamed(summary string) []string {
+	a.g.mu.Lock()
+	defer a.g.mu.Unlock()
+	var ids []string
+	for _, c := range a.g.calendars {
+		if c.account == a.email && c.summary == summary {
+			ids = append(ids, c.id)
+		}
+	}
+	return ids
+}
+
 // Writes counts changes made through the API to this account.
 func (a *GoogleAccount) Writes() int {
 	a.g.mu.Lock()
@@ -245,6 +258,11 @@ func (g *Google) Events(cal string) []*calendar.Event {
 // CalendarNamed returns the id of the default account's calendar with this name, or "".
 func (g *Google) CalendarNamed(summary string) string {
 	return g.defaultAccount().CalendarNamed(summary)
+}
+
+// CalendarsNamed returns the ids of all the default account's calendars with this name.
+func (g *Google) CalendarsNamed(summary string) []string {
+	return g.defaultAccount().CalendarsNamed(summary)
 }
 
 // Writes counts changes made through the API to every account, so a test can see a run that had nothing to do.
@@ -531,7 +549,8 @@ func (g *Google) listCalendars(w http.ResponseWriter, r *http.Request) {
 	var items []*calendar.CalendarListEntry
 	for _, c := range g.calendars {
 		if c.account == caller(r) {
-			items = append(items, &calendar.CalendarListEntry{Id: c.id, Summary: c.summary, TimeZone: c.zone})
+			// Every calendar in the stand-in is the account's own, so its role is owner; calendars shared by others aren't modelled.
+			items = append(items, &calendar.CalendarListEntry{Id: c.id, Summary: c.summary, TimeZone: c.zone, Description: c.description, AccessRole: "owner"})
 		}
 	}
 	slices.SortFunc(items, func(a, b *calendar.CalendarListEntry) int { return cmpStrings(a.Id, b.Id) })
@@ -559,14 +578,14 @@ func (g *Google) createCalendar(w http.ResponseWriter, r *http.Request) {
 	}
 	g.ids++
 	id := fmt.Sprintf("app%d@group.calendar.example.test", g.ids)
-	g.calendars[id] = &googleCalendar{id: id, summary: body.Summary, account: caller(r), appCreated: true, events: map[string]*calendar.Event{}}
-	writeGoogleJSON(w, http.StatusOK, calendar.Calendar{Id: id, Summary: body.Summary})
+	g.calendars[id] = &googleCalendar{id: id, summary: body.Summary, description: body.Description, account: caller(r), appCreated: true, events: map[string]*calendar.Event{}}
+	writeGoogleJSON(w, http.StatusOK, calendar.Calendar{Id: id, Summary: body.Summary, Description: body.Description})
 }
 
 func (g *Google) getCalendar(w http.ResponseWriter, r *http.Request) {
 	c, ok := g.calendarOf(w, r)
 	if ok {
-		writeGoogleJSON(w, http.StatusOK, calendar.Calendar{Id: c.id, Summary: c.summary})
+		writeGoogleJSON(w, http.StatusOK, calendar.Calendar{Id: c.id, Summary: c.summary, Description: c.description})
 	}
 }
 

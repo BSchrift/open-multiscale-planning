@@ -1,0 +1,189 @@
+import XCTest
+
+/// The adapter and plugins against real iOS, on a test page the script adds to this build only.
+final class NativeUITests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchEnvironment["MULTISCALE_START_PAGE"] = "native-checks/index.html"
+        app.launchEnvironment[remindersOnLeave] = "YES"
+        app.launchLoaded()
+        exists(app.webText("ready"), timeout: launchPatience)
+    }
+
+    /// How many lines on the page read `text`, and the one after that many.
+    private func count(_ text: String) -> Int { app.webText(text).exists ? app.page.staticTexts.matching(identifier: text).count : 0 }
+    private func logged(_ text: String, after count: Int) -> XCUIElement { app.page.staticTexts.matching(identifier: text).element(boundBy: count) }
+
+    /// The page notes each tap it hears. CI's iOS 26 Simulator now and then loses a tap, most often the first after a
+    /// launch, so one the page didn't hear is tapped again, while one it did is never repeated.
+    private func tap(_ button: String) {
+        let heard = count("tapped:\(button)")
+        app.webButton(button).tap()
+        if !logged("tapped:\(button)", after: heard).waitForExistence(timeout: 5) { app.webButton(button).tap() }
+    }
+
+    private func run(_ button: String, expect result: String, timeout: TimeInterval = patience, file: StaticString = #filePath, line: UInt = #line) {
+        let before = count(result)
+        tap(button)
+        if logged(result, after: before).waitForExistence(timeout: timeout) { return }
+        let page = app.page.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: "\n")
+        XCTFail("\(result) did not appear. The page says:\n\(page)", file: file, line: line)
+    }
+
+    func testDiagnosticsMeasureMemoryAndReportARunThatWasKilled() {
+        run("Diagnostics", expect: "diagnostics:ok")
+        // Killed while open, as iOS does at a memory limit: the next run reports it once.
+        app.terminate()
+        app.launchLoaded()
+        exists(app.webText("ready"), timeout: launchPatience)
+        run("Diagnostics", expect: "previous:active")
+    }
+
+    func testEnergyReportsWaitForThePageThroughARestartAndGoOnce() {
+        run("Deliver energy", expect: "energy:delivered")
+        // Delivered in a run that ended before telemetry sent it, as MetricKit's often are.
+        app.terminate()
+        app.launchLoaded()
+        exists(app.webText("ready"), timeout: launchPatience)
+        run("Energy", expect: "energy:ok")
+    }
+
+    func testNotificationPermissionThenCancelThenActionReachesTheApp() {
+        // The script gives each run a new Simulator, so the dialog shows, unless a test that ran first already allowed
+        // it. Tapped once only: a second tap could land with the dialog up.
+        app.webButton("Ask").tap()
+        let allow = springboard.alerts.buttons["Allow"]
+        let granted = app.webText("permission:true")
+        let answered = NSPredicate { _, _ in allow.exists || granted.exists }
+        _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: answered, object: nil)], timeout: patience)
+        if allow.exists { allow.tap() }
+        exists(granted)
+
+        // An hour out, so it's still waiting when Cancel comes, however slow the Simulator. One due in seconds could
+        // arrive first, and then Cancel took back a notification already shown.
+        run("Remind", expect: "pending:check-block:end")
+        run("Cancel", expect: "pending:0")
+
+        // Brought forward once the app leaves the screen, so it comes at the Home Screen.
+        run("Remind", expect: "pending:check-block:end")
+        answerNotification(with: "Done", alsoOffering: ["Partly"])
+
+        app.activate()
+        exists(app.webText("response:check-block:end:done"))
+    }
+
+    /// A reminder in both the old list and the new stays scheduled while the list is replaced, and when scheduling the
+    /// new list fails. Replacing once cancelled every pending reminder first, so a suspension or a failure there lost them.
+    func testReplacingTheRemindersNeverLeavesOneThatStaysUnscheduled() {
+        // Tapped once only, as in the permission test: a second tap could land with the dialog up.
+        app.webButton("Ask").tap()
+        allowNotificationsIfAsked()
+        exists(app.webText("permission:true"))
+        run("Replace", expect: "replace:ok")
+    }
+
+    func testTokensRoundTripThroughTheKeychain() {
+        run("Keychain", expect: "keychain:ok")
+    }
+
+    func testDatabaseThroughThePlugin() {
+        run("Database", expect: "database:ok")
+    }
+
+    /// A hold's light tap goes through the haptics plugin, since iPhones ignore the browser's vibrate.
+    func testAHoldsTapReachesTheHapticsPlugin() {
+        run("Haptic", expect: "haptic:ok")
+    }
+
+    func testQueryPlansOnThePluginsSQLite() {
+        run("Plans", expect: "queryplans:ok", timeout: 300)
+        let version = app.page.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'sqlite:'")).firstMatch
+        print("Plugin SQLite version: \(version.label)")
+        add(XCTAttachment(string: version.label))
+    }
+
+    func testSignInLinkReturnsThroughTheURLSchemeAndClosesTheBrowser() {
+        let browser = app.webButton("Browser")
+        // Tapped once only: the sheet hides the page from the tree, so tap(_:) couldn't see that it heard.
+        browser.tap()
+        // Told by our own page being covered and uncovered, since the sheet's buttons are named differently across
+        // iOS versions (Done, then Close).
+        XCTAssertTrue(wait(for: browser, hittable: false), "the browser sheet never came up. On screen:\n\(app.debugDescription)")
+        let linked = app.webText("link:multiscale://auth/callback?code=abc&state=def")
+        openLink("multiscale://auth/callback?code=abc&state=def") { linked.exists }
+        exists(linked)
+        XCTAssertTrue(wait(for: browser, hittable: true), "the browser sheet is still in front. On screen:\n\(app.debugDescription)")
+    }
+
+    private func wait(for element: XCUIElement, hittable: Bool) -> Bool {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == %@", NSNumber(value: hittable)), object: element)
+        return XCTWaiter.wait(for: [expectation], timeout: patience) == .completed
+    }
+
+    func testCaptureLinkIsNotTreatedAsSignIn() {
+        let captured = app.webText("capture")
+        openLink("multiscale://capture") { captured.exists }
+        exists(captured)
+    }
+
+    func testBackgroundThenForegroundIsReported() {
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        exists(app.webText("foreground"))
+    }
+
+    func testShareImportIsOffWithoutTheExtensions() throws {
+        try XCTSkipIf(extensionsEnabled)
+        run("Shared", expect: "shared:off")
+    }
+
+    func testShareExtensionQueuesForTheApp() throws {
+        try XCTSkipUnless(extensionsEnabled, "extensions are off")
+        // shortcut: iOS 26 Safari keeps Share behind its More button, which ignores XCUITest taps (plain or by
+        // coordinate) on CI's iOS 26.2 Simulator, so sharing is proven on iOS 18 only; retry when Xcode's UI testing
+        // can open that menu.
+        if #available(iOS 26, *) { throw XCTSkip("Safari's More menu can't be opened by XCUITest on iOS 26") }
+        let url = try XCTUnwrap(ProcessInfo.processInfo.environment["MULTISCALE_SHARE_URL"])
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+
+        XCUIDevice.shared.system.open(URL(string: url)!)
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: patience))
+        // First launch shows a welcome page.
+        for label in ["Continue", "Not Now"] where safari.buttons[label].waitForExistence(timeout: 3) { safari.buttons[label].tap() }
+        exists(safari.staticTexts["Share me"], in: safari)
+        let share = safari.buttons["ShareButton"]
+        exists(share, in: safari)
+        share.tap()
+
+        let target = safari.collectionViews.cells["Multiscale"]
+        exists(target, in: safari)
+        target.tap()
+        // The extension saves and closes with no screen of its own.
+        XCTAssertTrue(target.waitForNonExistence(timeout: patience))
+
+        app.activate()
+        exists(app.webButton("Shared"))
+        run("Shared", expect: "shared:\(url)")
+        run("Shared", expect: "shared:")
+    }
+
+    /// A 21,000-character share reaches the app whole through the extension's queue, and the app cuts its description on
+    /// a word to the 20,000 characters the server takes, and says so, so the share can't stop sync.
+    func testALongShareReachesTheAppWholeAndItsDescriptionIsCut() throws {
+        try XCTSkipUnless(extensionsEnabled, "extensions are off")
+        run("Share long", expect: "shared-long:21000:19999:cut")
+    }
+
+    /// The Control Center button's intent, run in the app's process as iOS runs it when the button is tapped, opens
+    /// Capture. The script checks the button's extension is in the app.
+    // shortcut: Control Center itself isn't driven. On CI's Simulator a tapped control now and then never opened the app,
+    // on every try (the logs say "begin request watchdogged after 15.000000s"), so the debug build runs the intent
+    // instead. Drive Control Center again once a Simulator starts a control's extension reliably.
+    func testControlCenterButtonsIntentOpensCapture() throws {
+        try XCTSkipUnless(extensionsEnabled, "extensions are off")
+        run("Control", expect: "capture")
+    }
+}

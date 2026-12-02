@@ -34,12 +34,16 @@ async function seed(w: Writer) {
   await w.create('practice', { title: 'Stretching', target_min: 20, per: 'day', days: [3], preferred_times: [7 * 60], state: 'active' }, 'stretch');
   await w.create('practice', { title: 'Climbing', target_min: 120, per: 'week', sessions: 2, preferred_times: [7 * 60], state: 'active' }, 'climb');
   await w.create('time_block', { practice_id: 'climb', start: at('07:00'), end: at('08:00'), tz: ZONE }, `session:climb:${DAY}`);
-  // Other open tasks: one whose time is all placed, a one off with no date, an Inbox item with no estimate, and a
+  // A practice every day, with a session waiting on each of them.
+  await w.create('practice', { title: 'Piano', target_min: 30, per: 'day', state: 'active' }, 'piano');
+  // Other open tasks: one whose time is all placed, a one off with no date, two Inbox items with no estimate, and a
   // finished one, which isn't searched.
   await task('t3', 'Team sync prep', { estimate_min: 60 });
   await w.create('time_block', { task_id: 't3', start: at('19:00'), end: at('20:00'), tz: ZONE }, 'b3');
   await w.create('task', { kind: 'one_off', title: 'Book flights', estimate_min: 30 }, 'o2');
   await w.create('task', { kind: 'inbox', title: 'Renew the car tax' }, 'i1');
+  // An Inbox item named as a practice is.
+  await w.create('task', { kind: 'inbox', title: 'Stretching' }, 'i2');
   await task('t4', 'Old report draft', { estimate_min: 30, done_at: at('09:00') });
 }
 
@@ -60,28 +64,56 @@ const groups = () => screen.queryAllByRole('group').map((g) => g.getAttribute('a
 const live = async (t: Harness) => (await listRecords(t.db, 'time_block')).filter((b) => !b.deleted_at);
 
 describe('Capture on a calendar’s draft, with the tasks you have', () => {
-  it('lists this week’s To schedule: ones that fit first, soonest due first, then longer ones, then one that can’t go here', async () => {
+  it('lists this week’s To schedule: ones that fit first, soonest due first, then longer ones, then its practices in that order', async () => {
     await open();
-    expect(groups()).toEqual(['To schedule · 1h 15m free here']);
+    expect(groups()).toEqual(['To schedule · 1h 15m free here', 'Practices']);
+    // A practice's row doesn't repeat its heading, which a screen reader hears in its name.
     expect(names()).toEqual([
       'New Inbox task',
       'Renew the passport, One off · 30m, Fits',
-      "Stretching, Practice · Thursday's session · 20m · usually 7am, Fits",
       'Write the report, Project · 1h, Fits',
       'Plan the offsite, Project · 2h, Longer by 45m',
-      'Climbing, Practice · 1 more this week · 1h each, Already on Monday, 7am',
+      'Piano, Practice, 30m, Fits',
+      "Stretching, Practice, Thursday's session · 20m · usually 7am, Fits",
+      'Climbing, Practice, 1 more this week · 1h each, Already on Monday, 7am',
     ]);
+    expect(screen.getByRole('option', { name: /^Stretching/ }).textContent).toBe("StretchingThursday's session · 20m · usually 7amFits");
   });
 
-  it('typing finds other open tasks too, under where they live, by name or place, and leaves out finished ones', async () => {
+  it('lists a practice with a session waiting on each day once, for the draft’s own day, which picking places here', async () => {
+    const t = await open();
+    expect(names().filter((n) => n?.startsWith('Piano,'))).toHaveLength(1);
+    await userEvent.click(screen.getByRole('option', { name: /^Piano,/ }));
+    expect(await screen.findByText(/^Placed Piano, .*5:45pm$/)).toBeVisible();
+    expect(await getRecord(t.db, 'time_block', `session:piano:${DAY}`)).toMatchObject({ start: at('17:45'), end: at('18:15') });
+  });
+
+  it('puts the free time on the first group shown, so it stays when To schedule has nothing that matches', async () => {
+    await open();
+    await userEvent.type(field(), 'climb');
+    expect(groups()).toEqual(['Practices · 1h 15m free here']);
+  });
+
+  it('puts practices after every other match, so a task named as a practice comes first', async () => {
+    await open();
+    await userEvent.type(field(), 'stretch');
+    expect(groups()).toEqual(['Inbox · 1h 15m free here', 'Practices']);
+    expect(names()).toEqual(['New Inbox task: stretch', 'Stretching, Inbox, No estimate, so 30m, Fits', "Stretching, Practice, Thursday's session · 20m · usually 7am, Fits"]);
+  });
+
+  it('typing finds other open tasks too, under where they live, by name or project, and leaves out finished ones', async () => {
     await open();
     await userEvent.type(field(), 'renew');
     expect(groups()).toEqual(['To schedule · 1h 15m free here', 'Inbox']);
-    expect(names()).toEqual(['New Inbox task: renew', 'Renew the passport, One off · 30m, Fits', 'Renew the car tax, Inbox · No estimate, so 30m, Fits']);
+    expect(names()).toEqual(['New Inbox task: renew', 'Renew the passport, One off · 30m, Fits', 'Renew the car tax, Inbox, No estimate, so 30m, Fits']);
     await userEvent.clear(field());
     await userEvent.type(field(), 'report');
     expect(groups()).toEqual(['To schedule · 1h 15m free here', 'Report']);
-    expect(names()).toEqual(['New Inbox task: report', 'Write the report, Project · 1h, Fits', 'Team sync prep, Project · 1h, all placed, Moves from 7pm']);
+    expect(names()).toEqual(['New Inbox task: report', 'Write the report, Project · 1h, Fits', 'Team sync prep, Report, Project · 1h, all placed, Moves from 7pm']);
+    // Not by the Inbox's name: "box" would otherwise list every Inbox item.
+    await userEvent.clear(field());
+    await userEvent.type(field(), 'box');
+    expect(groups()).toEqual([]);
   });
 
   it('picking a task to schedule places a block of its length at the draft’s start, with Undo', async () => {
@@ -90,7 +122,7 @@ describe('Capture on a calendar’s draft, with the tasks you have', () => {
     expect(await screen.findByText(/^Placed Renew the passport, .*5:45pm$/)).toBeVisible();
     expect(t.close).toHaveBeenCalledOnce();
     expect((await live(t)).filter((b) => b.task_id === 'o1')).toMatchObject([{ start: at('17:45'), end: at('18:15') }]);
-    expect((await listRecords(t.db, 'task')).filter((x) => x.kind === 'inbox')).toHaveLength(1);
+    expect((await listRecords(t.db, 'task')).filter((x) => x.kind === 'inbox')).toHaveLength(2);
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await live(t)).filter((b) => b.task_id === 'o1')).toEqual([]));
   });

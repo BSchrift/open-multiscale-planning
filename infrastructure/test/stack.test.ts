@@ -150,15 +150,16 @@ describe('API', () => {
     return hit[1].Properties;
   };
 
-  it('has exactly the thirteen routes, the files ones whether or not the environment stores files', () => {
+  it('has exactly the fourteen routes, the files ones whether or not the environment stores files', () => {
     const keys = ofType('AWS::ApiGatewayV2::Route').map(([, r]) => r.Properties.RouteKey).sort();
     assert.deepEqual(keys, [
       'GET /account/export', 'GET /calendar/callback', 'GET /files/usage', 'POST /account/delete', 'POST /account/export', 'POST /account/status',
-      'POST /calendar/connect', 'POST /calendar/disconnect', 'POST /calendar/refresh', 'POST /files/download', 'POST /files/upload', 'POST /sync', 'POST /v1/logs',
+      'POST /calendar/connect', 'POST /calendar/disconnect', 'POST /calendar/notify', 'POST /calendar/refresh', 'POST /files/download', 'POST /files/upload',
+      'POST /sync', 'POST /v1/logs',
     ]);
   });
 
-  it("protects every route with the JWT authorizer except the Google callback and a lapsed token's account status", () => {
+  it("protects every route with the JWT authorizer except Google's callback and notifications and a lapsed token's account status", () => {
     for (const key of [
       'POST /sync', 'POST /calendar/connect', 'POST /calendar/refresh', 'POST /calendar/disconnect', 'POST /v1/logs', 'POST /files/upload',
       'POST /files/download', 'GET /files/usage', 'POST /account/export', 'GET /account/export', 'POST /account/delete',
@@ -167,7 +168,7 @@ describe('API', () => {
       assert.ok(route(key).AuthorizerId, key);
     }
     // The API checks a lapsed token's signature itself, against the pool's keys.
-    for (const key of ['GET /calendar/callback', 'POST /account/status']) assert.equal(route(key).AuthorizationType, 'NONE', key);
+    for (const key of ['GET /calendar/callback', 'POST /calendar/notify', 'POST /account/status']) assert.equal(route(key).AuthorizationType, 'NONE', key);
   });
 
   it('authorizer accepts the app and test clients, from this pool', () => {
@@ -178,9 +179,14 @@ describe('API', () => {
   });
 
   it('allows browser-style preflight from the app, which has no fixed web origin', () => {
+    // The build and device headers must be allowed a release before any app sends them, or every request fails its
+    // preflight.
     t.hasResourceProperties('AWS::ApiGatewayV2::Api', {
       ProtocolType: 'HTTP',
-      CorsConfiguration: Match.objectLike({ AllowOrigins: ['*'], AllowHeaders: Match.arrayWith(['authorization', 'content-type']) }),
+      CorsConfiguration: Match.objectLike({
+        AllowOrigins: ['*'],
+        AllowHeaders: Match.arrayWith(['authorization', 'content-type', 'x-multiscale-build', 'x-multiscale-device']),
+      }),
     });
     const cors = ofType('AWS::ApiGatewayV2::Api')[0][1].Properties.CorsConfiguration;
     assert.notEqual(cors.AllowCredentials, true);
@@ -195,6 +201,15 @@ describe('API', () => {
     assert.match(format, /\$context\.routeKey/);
     assert.doesNotMatch(format, /path|querystring|authorizer\.claims/i);
     assert.ok(stage.Properties.DefaultRouteSettings.ThrottlingRateLimit > 0);
+  });
+
+  it("gives Google's notifications per-route metrics, and a throttle no lower than every other route's", () => {
+    const [[, stage]] = ofType('AWS::ApiGatewayV2::Stage');
+    const notify = stage.Properties.RouteSettings['POST /calendar/notify'];
+    assert.equal(notify.DetailedMetricsEnabled, true);
+    // A lower limit would take less of a flood to crowd Google's own out, and Google doesn't retry a 429.
+    assert.equal(notify.ThrottlingRateLimit, stage.Properties.DefaultRouteSettings.ThrottlingRateLimit);
+    assert.equal(notify.ThrottlingBurstLimit, stage.Properties.DefaultRouteSettings.ThrottlingBurstLimit);
   });
 
   it('writes access log lines that stay valid JSON when the gateway reports an error', () => {
@@ -324,6 +339,15 @@ describe('table', () => {
       DeletionPolicy: 'Retain',
       UpdateReplacePolicy: 'Retain',
     });
+  });
+
+  it('names the keys DynamoDB throttles, and only those, on staging and prod', () => {
+    for (const template of [t, Template.fromStack(build('prod'))]) {
+      const [table] = Object.values(template.findResources('AWS::DynamoDB::Table'));
+      assert.deepEqual(table.Properties.ContributorInsightsSpecification, { Enabled: true, Mode: 'THROTTLED_KEYS' });
+      // CloudFormation and DynamoDB take contributor insights on a table or a global index only, not on by_seq.
+      assert.equal(table.Properties.LocalSecondaryIndexes[0].ContributorInsightsSpecification, undefined);
+    }
   });
 });
 

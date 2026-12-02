@@ -66,6 +66,9 @@ export const envs = {
       "defaultQuotaBytes": 20971520,
       "uploadsPerHour": 60,
       "downloadBytesPerHour": 1073741824
+    },
+    "calendar": {
+      "push": "on"
     }
   },
   "staging": {
@@ -80,6 +83,9 @@ export const envs = {
       "defaultQuotaBytes": 20971520,
       "uploadsPerHour": 60,
       "downloadBytesPerHour": 1073741824
+    },
+    "calendar": {
+      "push": "on"
     }
   },
   "prod": {
@@ -94,6 +100,9 @@ export const envs = {
       "defaultQuotaBytes": 1073741824,
       "uploadsPerHour": 60,
       "downloadBytesPerHour": 1073741824
+    },
+    "calendar": {
+      "push": "off"
     }
   },
 } as const;

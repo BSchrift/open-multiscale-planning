@@ -62,14 +62,21 @@ export interface AnalyticsData {
   avoided_slots: AvoidedSlot[];
 }
 
-export async function loadAnalyticsData(sql: Sql): Promise<AnalyticsData> {
+/**
+ * Every record analytics reads, or, given some of the milestones, tasks, blocks and answers, those in place of the whole
+ * tables. A read given as a promise is still under way, so a caller can send it with the rest.
+ */
+export async function loadAnalyticsData(
+  sql: Sql,
+  only: { [K in 'milestones' | 'tasks' | 'blocks' | 'outcomes']?: AnalyticsData[K] | Promise<AnalyticsData[K]> } = {},
+): Promise<AnalyticsData> {
   const [objectives, projects, milestones, tasks, blocks, outcomes, practices, away, settings] = await Promise.all([
     listRecords(sql, 'objective'),
     listRecords(sql, 'project'),
-    listRecords(sql, 'milestone'),
-    listRecords(sql, 'task'),
-    listRecords(sql, 'time_block'),
-    listRecords(sql, 'block_outcome'),
+    only.milestones ?? listRecords(sql, 'milestone'),
+    only.tasks ?? listRecords(sql, 'task'),
+    only.blocks ?? listRecords(sql, 'time_block'),
+    only.outcomes ?? listRecords(sql, 'block_outcome'),
     listRecords(sql, 'practice'),
     listRecords(sql, 'away_period'),
     getSettings(sql),

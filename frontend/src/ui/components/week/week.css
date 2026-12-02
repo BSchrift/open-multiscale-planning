@@ -143,6 +143,13 @@
 /* Shorter than Week's days, so the day row fits its 100pt: each day's shape takes what's left of its button. */
 [data-layout='phone'] .sfdays .wday {
   height: 96px;
+  line-height: var(--lh-caption);
+}
+
+/* At the larger text sizes a day's hours and its minutes take a line each, rather than run into the next day's. */
+[data-layout='phone'] .sfdays .wfree {
+  white-space: normal;
+  text-align: center;
 }
 
 [data-layout='phone'] .sfdays .wshape {

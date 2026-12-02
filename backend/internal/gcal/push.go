@@ -51,8 +51,8 @@ type channel struct {
 	Calendar   string
 	ResourceID string
 	Expires    time.Time
-	// LastMessage is the highest message number taken from Google for the channel, and QueuedAt when a notification
-	// last queued a run. Only the webhook sets them.
+	// LastMessage is the highest message number a notification for the channel carried, and QueuedAt when one last
+	// queued a run. Only the webhook sets them.
 	LastMessage int64
 	QueuedAt    time.Time
 	// Refused marks no channel but Google's refusal to watch Calendar, until Expires, when the worker asks again. The
@@ -70,9 +70,13 @@ type Channels interface {
 	Of(ctx context.Context, sub string) ([]channel, error)
 	// Delete removes a channel or refusal. It succeeds when there's nothing to remove.
 	Delete(ctx context.Context, ch channel) error
-	// Notified records number as ch's last message number, if it's above the one stored, and queuedAt as when a run was
-	// last queued for it, unless queuedAt is zero.
-	Notified(ctx context.Context, ch channel, number int64, queuedAt time.Time) error
+	// Claim records at as when a run was last queued for ch, and reports true, unless one was queued less than
+	// notifyDelay before at: one conditional write, so of notifications at once only one claims.
+	Claim(ctx context.Context, ch channel, at time.Time) (bool, error)
+	// Release undoes a claim made at at, if it's still the last, for a run that couldn't be queued.
+	Release(ctx context.Context, ch channel, at time.Time) error
+	// Notified records number as ch's last message number, if it's above the one stored.
+	Notified(ctx context.Context, ch channel, number int64) error
 }
 
 // channelToken is the token a channel is made with, which Google echoes in every notification.
@@ -81,11 +85,21 @@ func channelToken(key, id string) string { return signState(key, id) }
 // Notify takes a notification Google posted to the webhook and queues a run of the calendar it names, a minute from
 // now, for the person whose channel it is. Every notification it rejects returns nil, as one it takes does, so a prober
 // learns nothing from the answer. Only a notification it couldn't check or queue returns an error, which the webhook
-// answers with a 500 so that Google sends it again; nothing is recorded for it first, so the one sent again isn't
-// taken for a replay.
+// answers with a 500 so that Google sends it again; its claim on the channel's next run is undone first, so the one
+// sent again isn't debounced.
+//
+// A replayed notification is taken like any other, since the token proves only that Google once sent it: the
+// debounce, not the message number, is what bounds it, to one read a calendar a minute. The number only rises in the
+// log, as stale for one at or below the last, so one inflated by someone holding a channel's token can't stop the next
+// real notification being taken.
 func (g *Google) Notify(ctx context.Context, n api.Notification) error {
 	now := g.Now()
-	attrs := []any{"state", n.State}
+	// Only a state Google sends, so a prober can't write what they like to the log.
+	state := n.State
+	if state != "sync" && state != "exists" && state != "not_exists" {
+		state = "other"
+	}
+	attrs := []any{"state", state}
 	finish := func(outcome string, extra ...any) {
 		accepted := 0
 		if outcome == "accepted" || outcome == "sync" || outcome == "debounced" {
@@ -143,7 +157,7 @@ func (g *Google) Notify(ctx context.Context, n api.Notification) error {
 		finish("failed", awsError(err)...)
 		return err
 	}
-	attrs = append(attrs, "user", obs.HashSub(ch.Sub))
+	attrs = append(attrs, "user", obs.HashSub(ch.Sub), "stale", number <= ch.LastMessage)
 	switch {
 	case ch.ResourceID != n.ResourceID:
 		finish("rejected", "reason", "resource")
@@ -151,23 +165,25 @@ func (g *Google) Notify(ctx context.Context, n api.Notification) error {
 	case !now.Before(ch.Expires):
 		finish("rejected", "reason", "expired")
 		return nil
-	case number <= ch.LastMessage:
-		finish("rejected", "reason", "replay")
-		return nil
 	}
-	// The job names what the channel was stored with, never anything from the request, so a notification can only ever
-	// run the person whose channel it is, and read their calendar.
-	var queuedAt time.Time
+	claimed, err := g.Channels.Claim(ctx, ch, now)
+	if err != nil {
+		finish("failed", awsError(err)...)
+		return err
+	}
 	outcome := "debounced"
-	if now.Sub(ch.QueuedAt) >= notifyDelay {
+	if claimed {
+		// The job names what the channel was stored with, never anything from the request, so a notification can only
+		// ever run the person whose channel it is, and read their calendar.
 		job := Job{Sub: ch.Sub, Trigger: TriggerNotify, Calendar: ch.Calendar, Delay: notifyDelay}
 		if err := g.Queue.Send(ctx, []Job{job}); err != nil {
+			_ = g.Channels.Release(context.WithoutCancel(ctx), ch, now)
 			finish("failed", awsError(err)...)
 			return err
 		}
-		queuedAt, outcome = now, "accepted"
+		outcome = "accepted"
 	}
-	if err := g.Channels.Notified(ctx, ch, number, queuedAt); err != nil {
+	if err := g.Channels.Notified(ctx, ch, number); err != nil {
 		finish("failed", awsError(err)...)
 		return err
 	}

@@ -277,10 +277,11 @@ reading every calendar on its half-hourly schedule. Google posts each notificati
 takes no sign-in: Google can't send one of ours. Instead the API checks each one against the channel the worker
 stored when it asked Google to watch the calendar, in `internal/gcal/push.go`: the channel's id, a token made from the
 channel key in SSM (`google/channel-key`, set up in [setup.md](setup.md#9-create-the-google-oauth-client)), the
-resource id Google gave, the channel's expiry, and a message number that only rises. It answers 200 with no body
-whether it takes a notification or not, so a prober learns nothing, and queues at most one run of a channel's
-calendar a minute, so no flood of notifications makes more than that. The route has its own gateway throttle, below
-the other routes'.
+resource id Google gave, and the channel's expiry. It answers 200 with no body whether it takes a notification or
+not, so a prober learns nothing, and queues at most one run of a channel's calendar a minute, so no flood of
+notifications, replayed ones included, makes more than that. A forgery is turned away before anything is read, so
+the route's gateway throttle is no lower than the other routes': Google doesn't retry a 429, and a lower limit would
+take less of a flood to crowd Google's own notifications out.
 
 `calendar.push` in each `config/env/` file switches it, and a change to it releases like any other commit:
 

@@ -6,19 +6,23 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	stdsync "sync"
 	"testing"
 	"time"
 
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/api"
 )
 
-// memChannels keeps channels in memory, as DynamoChannels does in the table.
+// memChannels keeps channels in memory, as DynamoChannels does in the table, each change as one conditional write.
 type memChannels struct {
+	mu       stdsync.Mutex
 	channels map[string]channel
 	finds    int
 }
 
 func (m *memChannels) Put(_ context.Context, ch channel) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	if m.channels == nil {
 		m.channels = map[string]channel{}
 	}
@@ -27,6 +31,8 @@ func (m *memChannels) Put(_ context.Context, ch channel) error {
 }
 
 func (m *memChannels) Find(_ context.Context, id string) (channel, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	m.finds++
 	ch, ok := m.channels[id]
 	if !ok {
@@ -35,16 +41,35 @@ func (m *memChannels) Find(_ context.Context, id string) (channel, error) {
 	return ch, nil
 }
 
-func (m *memChannels) Notified(_ context.Context, ch channel, number int64, queuedAt time.Time) error {
+func (m *memChannels) Claim(_ context.Context, ch channel, at time.Time) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	stored, ok := m.channels[ch.ID]
-	if !ok || number <= stored.LastMessage {
-		return nil
+	if !ok || at.Sub(stored.QueuedAt) < notifyDelay {
+		return false, nil
 	}
-	stored.LastMessage = number
-	if !queuedAt.IsZero() {
-		stored.QueuedAt = queuedAt
-	}
+	stored.QueuedAt = at
 	m.channels[ch.ID] = stored
+	return true, nil
+}
+
+func (m *memChannels) Release(_ context.Context, ch channel, at time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if stored, ok := m.channels[ch.ID]; ok && stored.QueuedAt.Equal(at) {
+		stored.QueuedAt = time.Time{}
+		m.channels[ch.ID] = stored
+	}
+	return nil
+}
+
+func (m *memChannels) Notified(_ context.Context, ch channel, number int64) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if stored, ok := m.channels[ch.ID]; ok && number > stored.LastMessage {
+		stored.LastMessage = number
+		m.channels[ch.ID] = stored
+	}
 	return nil
 }
 
@@ -118,14 +143,11 @@ func TestEachCheckOnANotificationRejectsItAlone(t *testing.T) {
 			n.ChannelID, n.Token = "chan-9", signState(channelKey, "chan-9")
 		},
 		"malformed channel":  func(_ *pushWorld, n *api.Notification) { n.ChannelID = strings.Repeat("x", 65) },
-		"unknown state":      func(_ *pushWorld, n *api.Notification) { n.State = "deleted" },
+		"unknown state":      func(_ *pushWorld, n *api.Notification) { n.State = "deleted-by-a-prober" },
 		"no message number":  func(_ *pushWorld, n *api.Notification) { n.MessageNumber = "" },
 		"bad message number": func(_ *pushWorld, n *api.Notification) { n.MessageNumber = "-3" },
 		"expired channel": func(w *pushWorld, _ *api.Notification) {
 			w.now = w.ch.Expires
-		},
-		"replayed number": func(w *pushWorld, _ *api.Notification) {
-			w.channels.Notified(context.Background(), w.ch, 5, time.Time{})
 		},
 		"push off": func(w *pushWorld, _ *api.Notification) { w.g.Push = PushOff },
 	}
@@ -143,6 +165,10 @@ func TestEachCheckOnANotificationRejectsItAlone(t *testing.T) {
 			}
 			if lines := w.notifyLines(); len(lines) != 1 || lines[0]["outcome"] == "accepted" {
 				t.Fatalf("%+v", lines)
+			}
+			// A header a prober sets is never written to the log as it came.
+			if strings.Contains(w.logs.String(), "deleted-by-a-prober") {
+				t.Fatalf("%s", w.logs)
 			}
 		})
 	}
@@ -231,5 +257,50 @@ func TestNoChannelKeyRejectsEveryNotification(t *testing.T) {
 	w.notify(w.genuine(w.ch, 2))
 	if len(w.queued) != 0 {
 		t.Fatalf("%+v", w.queued)
+	}
+}
+
+// A message number only ever informs the log: a replayed or out-of-order one, or one inflated by someone holding a
+// channel's token, is debounced like any other, so it can't stop the next real notification being taken.
+func TestAReplayedOrInflatedNumberIsDebouncedNotRejected(t *testing.T) {
+	w := newPushWorld(t)
+	w.notify(w.genuine(w.ch, 5))
+	w.notify(w.genuine(w.ch, 5))
+	w.notify(w.genuine(w.ch, 9223372036854775807))
+	if len(w.queued) != 1 {
+		t.Fatalf("%+v", w.queued)
+	}
+	lines := w.notifyLines()
+	if lines[1]["outcome"] != "debounced" || lines[1]["stale"] != true || lines[1]["CalendarNotificationsRejected"] != 0.0 {
+		t.Fatalf("%+v", lines[1])
+	}
+	w.now = w.now.Add(time.Minute)
+	w.notify(w.genuine(w.ch, 6))
+	if len(w.queued) != 2 {
+		t.Fatalf("a real notification after an inflated number wasn't taken: %+v", w.queued)
+	}
+}
+
+// Notifications at once, as Google sends for a bulk edit or a prober replays, queue one run between them.
+func TestNotificationsAtOnceQueueOneRun(t *testing.T) {
+	w := newPushWorld(t)
+	var mu stdsync.Mutex
+	w.g.Queue = queueFunc(func(_ context.Context, jobs []Job) error {
+		mu.Lock()
+		defer mu.Unlock()
+		w.queued = append(w.queued, jobs...)
+		return nil
+	})
+	var wg stdsync.WaitGroup
+	for i := range 20 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			w.g.Notify(context.Background(), w.genuine(w.ch, i+2))
+		}()
+	}
+	wg.Wait()
+	if len(w.queued) != 1 {
+		t.Fatalf("%d runs queued", len(w.queued))
 	}
 }

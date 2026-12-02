@@ -363,6 +363,18 @@ func TestCachedSecretsKeepTheClientButNeverTheLegacyConnection(t *testing.T) {
 	if _, err := cached.Get(ctx, SecretRefreshToken); !errors.Is(err, ErrNoSecret) {
 		t.Fatalf("legacy connection kept: %v", err)
 	}
+	// A secret not set is kept as not set, so a flood of requests that need it doesn't read SSM each time.
+	if _, err := cached.Get(ctx, SecretChannelKey); !errors.Is(err, ErrNoSecret) {
+		t.Fatalf("%v", err)
+	}
+	inner.values[SecretChannelKey] = "channel-key"
+	if _, err := cached.Get(ctx, SecretChannelKey); !errors.Is(err, ErrNoSecret) {
+		t.Fatalf("not kept: %v", err)
+	}
+	now = now.Add(5 * time.Minute)
+	if got, _ := cached.Get(ctx, SecretChannelKey); got != "channel-key" {
+		t.Fatalf("kept too long: %q", got)
+	}
 }
 
 func TestChannelsThroughDynamoDB(t *testing.T) {
@@ -406,23 +418,47 @@ func TestChannelsThroughDynamoDB(t *testing.T) {
 	}
 
 	queued := time.UnixMilli(time.Now().UnixMilli())
-	if err := channels.Notified(ctx, ch, 4, queued); err != nil {
+	claim := func(at time.Time) bool {
+		t.Helper()
+		claimed, err := channels.Claim(ctx, ch, at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return claimed
+	}
+	// One claim a minute; a released one can be claimed again at once.
+	if !claim(queued) || claim(queued.Add(59*time.Second)) {
+		t.Fatal("claimed twice in a minute")
+	}
+	if err := channels.Release(ctx, ch, queued); err != nil {
 		t.Fatal(err)
 	}
-	// An older number, arriving late, moves nothing back; a newer one without a run keeps the last run's time.
-	if err := channels.Notified(ctx, ch, 3, queued.Add(time.Minute)); err != nil {
+	if !claim(queued.Add(time.Second)) || !claim(queued.Add(61*time.Second)) {
+		t.Fatal("a released or due claim refused")
+	}
+	// Releasing a claim that's no longer the last leaves the last.
+	if err := channels.Release(ctx, ch, queued); err != nil {
 		t.Fatal(err)
 	}
-	if err := channels.Notified(ctx, ch, 6, time.Time{}); err != nil {
-		t.Fatal(err)
+	if claim(queued.Add(62 * time.Second)) {
+		t.Fatal("an old release undid the last claim")
+	}
+	// An older number, arriving late, moves nothing back.
+	for _, n := range []int64{4, 3, 6} {
+		if err := channels.Notified(ctx, ch, n); err != nil {
+			t.Fatal(err)
+		}
 	}
 	got, _ = channels.Find(ctx, "chan-1")
-	if got.LastMessage != 6 || !got.QueuedAt.Equal(queued) {
+	if got.LastMessage != 6 || !got.QueuedAt.Equal(queued.Add(61*time.Second)) {
 		t.Fatalf("%+v", got)
 	}
 	// A notification for a channel that's gone makes no item.
-	if err := channels.Notified(ctx, channel{ID: "chan-gone"}, 2, queued); err != nil {
+	if err := channels.Notified(ctx, channel{ID: "chan-gone"}, 2); err != nil {
 		t.Fatal(err)
+	}
+	if claimed, err := channels.Claim(ctx, channel{ID: "chan-gone"}, queued); claimed || err != nil {
+		t.Fatalf("%v %v", claimed, err)
 	}
 	if _, err := channels.Find(ctx, "chan-gone"); !errors.Is(err, ErrNoChannel) {
 		t.Fatalf("%v", err)

@@ -944,6 +944,58 @@ describe('observability', () => {
     assert.equal(a.Metrics.find((m: any) => m.Id === 'revoked').MetricStat.Metric.MetricName, 'CalendarRevoked');
   });
 
+  // Google push (internal/gcal/push.go). None is a release alarm: each is more likely Google, or a prober, than a release.
+  it('alarms on any push channel the worker could not make or renew in an hour', () => {
+    const a = alarm('CalendarChannelRenewals');
+    assert.equal(a.MetricName, 'CalendarChannelRenewFailures');
+    assert.equal(a.Statistic, 'Sum');
+    assert.equal(a.Period, 3600);
+    assert.equal(a.Threshold, 1);
+    assert.equal(a.TreatMissingData, 'notBreaching');
+  });
+
+  it('alarms on over 100 rejected notifications in 5 minutes, a sign of probing', () => {
+    const a = alarm('CalendarNotificationsRejected');
+    assert.equal(a.MetricName, 'CalendarNotificationsRejected');
+    assert.equal(a.Period, 300);
+    assert.equal(a.Threshold, 101);
+    assert.equal(a.TreatMissingData, 'notBreaching');
+  });
+
+  it("alarms when shadow's schedule finds over 5% of a day's changes, and at least 3, that no notification reported", () => {
+    const a = alarm('CalendarMissedNotifications');
+    const [expression] = a.Metrics.filter((m: any) => m.Expression);
+    assert.match(expression.Expression, /FILL\(missed, 0\) >= 3/);
+    assert.match(expression.Expression, /100 \* FILL\(missed, 0\) \/ \(FILL\(missed, 0\) \+ FILL\(notified, 0\)\) > 5/);
+    assert.equal(expression.Period, 86400);
+    assert.equal(a.Metrics.find((m: any) => m.Id === 'missed').MetricStat.Metric.MetricName, 'CalendarMissedChanges');
+    assert.equal(a.Metrics.find((m: any) => m.Id === 'notified').MetricStat.Metric.MetricName, 'CalendarNotifications');
+  });
+
+  it("alarms on the notify route's own 5xx, from API Gateway's metrics for that route", () => {
+    const a = alarm('CalendarNotify5xx');
+    assert.equal(a.Namespace, 'AWS/ApiGateway');
+    assert.equal(a.MetricName, '5xx');
+    assert.deepEqual(a.Dimensions.find((d: any) => d.Name === 'Route'), { Name: 'Route', Value: 'POST /calendar/notify' });
+    assert.equal(a.Threshold, 5);
+    assert.equal(a.TreatMissingData, 'notBreaching');
+  });
+
+  it("graphs Google push on the stack's dashboard", () => {
+    const [[, dashboard]] = ofType('AWS::CloudWatch::Dashboard').filter(([, d]) => d.Properties.DashboardName === 'Multiscale-staging');
+    const body = JSON.stringify(dashboard.Properties.DashboardBody);
+    for (const name of ['CalendarNotifications', 'CalendarNotificationsRejected', 'CalendarMissedChanges', 'CalendarChannelsRenewed', 'CalendarChannelRenewFailures', 'CalendarPollOnlySources']) {
+      assert.match(body, new RegExp(`${name}\\b`), name);
+    }
+  });
+
+  it('keeps the push alarms out of the release alarms', () => {
+    const release = JSON.stringify(t.toJSON().Outputs.ReleaseAlarms.Value);
+    for (const name of ['CalendarChannelRenewals', 'CalendarNotificationsRejected', 'CalendarMissedNotifications', 'CalendarNotify5xx']) {
+      assert.doesNotMatch(release, new RegExp(name), name);
+    }
+  });
+
   it('worker silence alarm fires after 2 hours with no success, and missing data breaches', () => {
     const a = alarm('CalendarSilent');
     assert.equal(a.TreatMissingData, 'breaching');

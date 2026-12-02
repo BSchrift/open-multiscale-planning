@@ -657,8 +657,38 @@ export class MultiscaleStack extends Stack {
       usingMetrics: { revoked: custom('CalendarRevoked'), runs: custom('CalendarRunFailures', 'SampleCount') },
       period: fiveMinutes,
     }));
+    // Google push (internal/gcal/push.go). None is a release alarm: each is more likely Google, or a prober, than a
+    // release, and push has the person's next full pass, their Refresh and a resync to fall back on (docs/releasing.md).
+    // A channel the worker couldn't make or renew: the next run tries again while the old one still delivers, but one
+    // that keeps failing leaves a calendar unwatched once the old one expires.
+    anyFailure('CalendarChannelRenewals', "A push channel couldn't be made or renewed in the last hour",
+      custom('CalendarChannelRenewFailures', 'Sum', Duration.hours(1)));
+    // Google's own notifications always pass, so a run of rejections is someone probing the webhook.
+    anyFailure('CalendarNotificationsRejected', 'Over 100 push notifications were rejected in 5 minutes',
+      custom('CalendarNotificationsRejected'), 101);
+    // Shadow's schedule counts each calendar whose events changed though no notification read them. Over 5% of a day's
+    // changes, and at least 3, holds push back from prod (docs/releasing.md).
+    anyFailure('CalendarMissedNotifications', "Over 5% of a day's calendar changes, and at least 3, came with no notification", new MathExpression({
+      label: 'Changes notifications missed',
+      expression: 'IF(FILL(missed, 0) >= 3 AND 100 * FILL(missed, 0) / (FILL(missed, 0) + FILL(notified, 0)) > 5, 1, 0)',
+      usingMetrics: {
+        missed: custom('CalendarMissedChanges', 'Sum', Duration.days(1)),
+        notified: custom('CalendarNotifications', 'Sum', Duration.days(1)),
+      },
+      period: Duration.days(1),
+    }));
+    // The webhook answers 500 only when it couldn't check or queue a notification, which Google sends again, with backoff.
+    // From the route's own metrics, so a failure before the API's code runs counts too.
+    anyFailure('CalendarNotify5xx', 'The push webhook answered 5 or more 500s in 5 minutes', new Metric({
+      namespace: 'AWS/ApiGateway',
+      metricName: '5xx',
+      dimensionsMap: { ApiId: httpApi.apiId, Stage: '$default', Route: 'POST /calendar/notify' },
+      statistic: 'Sum',
+      period: fiveMinutes,
+    }), 5);
     // The worker emits CalendarEventsChanged once per successful run, including runs that change nothing, so the
-    // sample count is the number of successes.
+    // sample count is the number of successes. With push on, a person's half-hourly run that asks Google nothing still
+    // counts, so this needs no longer period for them.
     new Alarm(this, 'CalendarSilent', {
       alarmDescription: 'The calendar worker has not succeeded for 2 hours',
       metric: custom('CalendarEventsChanged', 'SampleCount', Duration.hours(1)),
@@ -776,6 +806,14 @@ export class MultiscaleStack extends Stack {
             right: [calendarFunction.metricDuration({ period: fiveMinutes }), calendarQueue.metricApproximateAgeOfOldestMessage({ period: fiveMinutes })],
           }),
           new GraphWidget({ title: 'Largest user (GB of the 10 GB cap)', width, left: [largestUser] }),
+        ],
+        [
+          new GraphWidget({
+            title: 'Google push',
+            width,
+            left: [custom('CalendarNotifications'), custom('CalendarNotificationsRejected'), custom('CalendarMissedChanges')],
+            right: [custom('CalendarChannelsRenewed'), custom('CalendarChannelRenewFailures'), custom('CalendarPollOnlySources')],
+          }),
         ],
         [
           // Counts only: the account function's lines never say whose.

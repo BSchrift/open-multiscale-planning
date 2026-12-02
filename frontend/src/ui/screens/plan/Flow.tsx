@@ -49,7 +49,8 @@ import type { StepKey } from './flowState';
 import { GoalField, NewGoalForm, useAdd } from './GoalPicker';
 import { GoalsStep, shownGoals } from './GoalsStep';
 import { InboxStep, itemCount } from './InboxStep';
-import { firstStretch, fitOf, msWhen, needsCall, oneOffsIn, oneOffWhen, planContext, range, whereNow } from './model';
+import { FitBlock } from './FitBlock';
+import { firstStretch, fitOf, msWhen, needsCall, oneOffsIn, oneOffWhen, planContext, range, total, whereNow } from './model';
 import type { Act, Fit } from './model';
 import { ProjectsStep } from './ProjectsStep';
 import { StepHead } from './StepHead';
@@ -66,7 +67,6 @@ const ADD_ORDER: AddKind[] = ['task', 'project', 'practice', 'goal'];
 const ADD_LABEL: Record<AddKind, string> = { task: 'Task to Inbox', project: 'Project', practice: 'Practice', goal: 'Goal' };
 const STEP_KIND: Partial<Record<StepKey, AddKind>> = { goals: 'goal', practices: 'practice', projects: 'project', inbox: 'task' };
 
-const pct = (share: number) => `${(share * 100).toFixed(1)}%`;
 /** 'Goals', 'Goals and Practices', 'Goals, Practices and Inbox'. */
 const andList = (names: readonly string[]) => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
@@ -262,32 +262,7 @@ function PracticesStep(props: { data: PlanData; phone: boolean; head: Head; act:
   );
 }
 
-/** Does it fit, in one line that stays in view on every step until Finish, as the plan changes. */
-function FitBar(props: { fit: Fit }) {
-  const { fit } = props;
-  const scale = Math.max(fit.planned, fit.capacity ?? 0, 1);
-  return (
-    <section className="fitbar small" aria-label="Does it fit?">
-      <span className="strong">Does it fit?</span>{' '}
-      {/* With no recent pace there's nothing to compare against, so only the words show. */}
-      {fit.capacity != null && (
-        <span className="mmeter" aria-hidden="true">
-          <span className={`mfill${fit.over ? '' : ' calm'}`} style={{ width: pct(fit.planned / scale) }} />
-          <span className="mtick" style={{ left: pct(fit.capacity / scale) }} />
-        </span>
-      )}{' '}
-      <span>{fit.text}</span>
-      {fit.over && (
-        <>
-          {' '}
-          <span className="strong overtext">More than your recent pace. Something may slip.</span>
-        </>
-      )}
-    </section>
-  );
-}
-
-/** Each planned project's hours with its weekly aim, and where recent pace runs out. */
+/** Each planned project's hours with its weekly aim, and where your pace runs out. */
 function Aims(props: { fit: Fit; st: Stretch; phone: boolean; act: Act }) {
   const { fit, st, phone, act } = props;
   let run = 0;
@@ -302,7 +277,7 @@ function Aims(props: { fit: Fit; st: Stretch; phone: boolean; act: Act }) {
         const { project } = plan;
         return (
           <div key={project.id}>
-            {lineAbove && <div className="paceline">Recent pace runs out here</div>}
+            {lineAbove && <div className="paceline">Your pace runs out here (about {total(fit.capacity!)})</div>}
             <div className={phone ? 'prow' : 'inboxrow'}>
               <div>
                 <div className={phone ? 'small strong' : undefined}>{project.title}</div>
@@ -383,16 +358,10 @@ function FinishStep(props: {
     <div className={phone ? 'stack' : 'wrap stack'}>
       <StepHead head={props.head}>Ready for {range(st)}</StepHead>
       <div className="card stack8">
-        {fit.over || fit.capacity == null ? (
-          <p>{fit.text}</p>
-        ) : (
-          <p>
-            <span className="strong fits">Fits:</span> {fit.text.replace(/^About/, 'about')}
-          </p>
-        )}
+        <FitBlock fit={fit} whole />
         {fit.over && (
           <div className={warn}>
-            <span className="grow">Take something out of the plan, or expect to fall short.</span>
+            <span className="grow">Take something out, or expect some to slip.</span>
             <button className={link} type="button" onClick={() => props.onGo('projects')}>
               Back to Projects
             </button>
@@ -513,7 +482,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   const steps: StepKey[] = where.first ? ['start', ...STEPS] : STEPS;
   const step = stepOf(flow, steps);
   const at = steps.indexOf(step);
-  // A first plan's stretch is only starting, so there's nothing to look back on; recent pace still sizes the plan.
+  // A first plan's stretch is only starting, so there's nothing to look back on; your pace still sizes the plan.
   const behind = first ? null : where.cur;
   const look = useQuery((sql, c) => loadLookBack(sql, c, behind), [behind?.start, behind?.end]).data;
   const fit = fitOf(data, ctx, st, look?.pace ?? null);
@@ -842,7 +811,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   const nextDates = changing && (
     <NextDates data={data} st={st} first={first} held={held?.change ?? null} onClose={() => setChanging(false)} leaveRef={leaveDates} />
   );
-  const fitBar = step !== 'finish' && <FitBar fit={fit} />;
+  const fitBar = step !== 'finish' && <FitBlock fit={fit} />;
   const welcomeLine = welcome && (
     <div className="planundo welcome">
       <span className="grow">{welcome}</span>

@@ -428,7 +428,7 @@ export function GoalsStep(props: {
         {behind && look && (
           <div className="stack8">
             <div className={phone ? 'small' : undefined}>{metLine(look.met)}</div>
-            {look.pace != null && <div className="small quiet">About {formatMinutes(look.pace)} a week went to your goals.</div>}
+            {look.pace != null && <div className="small quiet">About {formatMinutes(look.pace.perWeek)} a week of project time marked done.</div>}
           </div>
         )}
       </div>

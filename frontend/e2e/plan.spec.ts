@@ -321,3 +321,30 @@ test("phone: a one off's date and name in Projects are whole tap targets, and th
   await name.click();
   await expect(page.getByRole('dialog', { name: 'Renew the library card' }).getByRole('button', { name: 'Delete task' })).toBeVisible();
 });
+
+test('a project past its end has Extend, Drop and Finish inside its card, and a milestone going out of the plan keeps its place and focus', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  const ended: Seed[] = [
+    { type: 'project', id: 'p2', fields: { objective_id: 'g1', title: 'Train for the race', state: 'active', start: '2026-09-01', end: '2026-10-20' } },
+    { type: 'task', id: 't3', fields: { kind: 'project', project_id: 'p2', milestone_id: null, title: 'Run three times a week', estimate_min: 180 } },
+  ];
+  await openPlan(page, [...records, planned, ...ended]);
+  await page.getByRole('button', { name: 'Plan now' }).click();
+  await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: /Projects/ }).click();
+  const overdue = page.getByRole('region', { name: 'Overdue (1)' });
+  const card = (await overdue.locator('.card').boundingBox())!;
+  for (const name of ['Extend Train for the race to Mar 31', 'Drop Train for the race', 'Finish Train for the race']) {
+    const button = overdue.getByRole('button', { name });
+    if (phone) await expectTapTarget(button);
+    const box = (await button.boundingBox())!;
+    expect(box.x >= card.x && box.x + box.width <= card.x + card.width, `${name} sits inside its card`).toBe(true);
+  }
+
+  // Out of the plan, First loaf's date is cleared, but its row stays put, so focus stays on the toggle pressed.
+  const line = page.getByRole('region', { name: 'Projects in this plan' }).locator('[aria-pressed]');
+  await expect(line).toHaveText(['First loaf', 'Share a loaf', 'Done']);
+  await page.getByRole('button', { name: 'Take milestone First loaf out of this plan' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Add milestone First loaf to this plan' })).toBeFocused();
+  await expect(line).toHaveText(['First loaf', 'Share a loaf', 'Done']);
+});

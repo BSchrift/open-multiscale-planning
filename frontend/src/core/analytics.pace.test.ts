@@ -27,7 +27,7 @@ function data(): AnalyticsData {
 }
 
 let seq = 0;
-function block(d: AnalyticsData, owner: { task?: string; practice?: string }, date: string, mins: number, result: BlockResult, logged?: number) {
+function block(d: AnalyticsData, owner: { task?: string; practice?: string }, date: string, mins: number, result: BlockResult | null, logged?: number) {
   const id = `b${++seq}`;
   d.blocks.push({
     id,
@@ -37,7 +37,7 @@ function block(d: AnalyticsData, owner: { task?: string; practice?: string }, da
     end: localToInstant(date, 9 * 60 + mins, ZONE),
     tz: ZONE,
   });
-  d.outcomes.push({ id: outcomeId(id), result, answered_at: localToInstant(date, 12 * 60, ZONE), ...(logged === undefined ? {} : { logged_min: logged }) });
+  if (result) d.outcomes.push({ id: outcomeId(id), result, answered_at: localToInstant(date, 12 * 60, ZONE), ...(logged === undefined ? {} : { logged_min: logged }) });
 }
 
 describe('recentPace', () => {
@@ -51,7 +51,33 @@ describe('recentPace', () => {
     block(d, { practice: 'pr1' }, '2026-10-28', 30, 'done');
     block(d, { task: 't1' }, '2026-11-02', 300, 'done');
     block(d, { task: 't1' }, '2026-09-28', 600, 'done');
-    expect(recentPace(d, clock)).toBe(Math.round((60 + 60 + 90) / 4));
+    // The Sep 28 block is older history, so all four weeks count.
+    expect(recentPace(d, clock)).toEqual({ perWeek: Math.round((60 + 60 + 90) / 4), weeks: 4, unanswered: 0 });
+  });
+
+  it('averages over the weeks there is history for, when that is under four', () => {
+    const d = data();
+    block(d, { task: 't1' }, '2026-10-20', 60, 'done'); // the first block ever, in the week of Oct 19
+    block(d, { task: 't1' }, '2026-10-27', 90, 'done');
+    expect(recentPace(d, clock)).toEqual({ perWeek: 75, weeks: 2, unanswered: 0 });
+  });
+
+  it('counts history from the first block of any kind, a practice included', () => {
+    const d = data();
+    block(d, { practice: 'pr1' }, '2026-09-29', 30, 'done');
+    block(d, { task: 't1' }, '2026-10-27', 120, 'done');
+    expect(recentPace(d, clock)).toEqual({ perWeek: 30, weeks: 4, unanswered: 0 });
+  });
+
+  it('counts the project blocks in those weeks left unanswered, which add nothing to it', () => {
+    const d = data();
+    block(d, { task: 't1' }, '2026-10-27', 60, 'done');
+    block(d, { task: 't1' }, '2026-10-28', 60, null);
+    block(d, { task: 't1' }, '2026-10-29', 60, null);
+    block(d, { task: 'o1' }, '2026-10-29', 60, null);
+    block(d, { practice: 'pr1' }, '2026-10-29', 30, null);
+    block(d, { task: 't1' }, '2026-11-02', 60, null);
+    expect(recentPace(d, clock)).toEqual({ perWeek: 60, weeks: 1, unanswered: 2 });
   });
 
   it('is null with no project work in those weeks to go on', () => {

@@ -10,6 +10,7 @@ import { addDays, dayNumber, diffDays, formatDate, formatMinutes, fromDayNumber,
 import {
   applyPlanChange,
   doneDateError,
+  doneFloor,
   doneInPlan,
   dropMilestone,
   effectiveDue,
@@ -45,7 +46,7 @@ import { useToast } from '../../components/Toast';
 import { useFocusLanding } from '../../components/useFocusLanding';
 import type { PlanData } from './data';
 import { GoalPicker, useAdd } from './GoalPicker';
-import { msWhen, needsCall, oneOffsIn, range } from './model';
+import { msWhen, needsCall, noTasksIn, oneOffsIn, range } from './model';
 import type { Act, Call } from './model';
 import { Diamond } from './PlanPage';
 import { StepHead } from './StepHead';
@@ -315,9 +316,34 @@ function ProjectRow(props: RowProps) {
         : { key: `proj-${project.id}`, text: `Paused ${project.title}.`, change: pauseProject(plan, ctx) },
     );
 
+  // While you're on the step, each milestone keeps the place it opened at, by date with ties in the order they were
+  // added, as it goes in or out of the plan, though that can clear or set its date. A date you change yourself, by
+  // dragging, typing or Clear date, moves it, and so does that change's Undo. A new one joins at its date's place.
+  const placed = useRef(new Map<string, LocalDate>());
+  const redated = useRef(new Set<string>());
+  const placeOf = (m: Milestone) => {
+    const live = effectiveDue(plan, m, ctx);
+    if (redated.current.has(m.id)) return live;
+    if (!placed.current.has(m.id)) placed.current.set(m.id, live);
+    return placed.current.get(m.id)!;
+  };
+  const hold = (m: Milestone) => {
+    placed.current.set(m.id, placeOf(m));
+    redated.current.delete(m.id);
+  };
+  const redate = (m: Milestone, p: Planned | null) => {
+    if (p) redated.current.add(m.id);
+    run(p);
+  };
+
   const stat = status(plan, ctx);
   const ms = plan.milestones.filter((m) => !m.dropped_at);
-  const open = ms.filter((m) => !msReached(plan, m)).sort((a, b) => (effectiveDue(plan, a, ctx) < effectiveDue(plan, b, ctx) ? -1 : 1));
+  const open = ms
+    .filter((m) => !msReached(plan, m))
+    .sort((a, b) => {
+      const [pa, pb] = [placeOf(a), placeOf(b)];
+      return pa < pb ? -1 : pa > pb ? 1 : a.id < b.id ? -1 : 1;
+    });
   const doneOn = doneInPlan(plan, st);
   const hours = planMinutes(plan, st);
   const nothing = plannedIds(plan, st).length === 0;
@@ -352,7 +378,7 @@ function ProjectRow(props: RowProps) {
         cls: dotCls(m),
         fixed: reached,
         tip: `Milestone: ${m.title}, ${drag?.id === m.id ? whereTip(m, day) : what}`,
-        grab: grab(m.id, (d) => (d < on ? on : d), (d) => run(droppedAt(plan, m, d, st, ctx))),
+        grab: grab(m.id, (d) => (d < on ? on : d), (d) => redate(m, droppedAt(plan, m, d, st, ctx))),
         edit: edit(m.id),
       };
     }),
@@ -385,7 +411,10 @@ function ProjectRow(props: RowProps) {
         when,
         nameLabel: inPlan ? `Take milestone ${m.title} out of this plan` : `Add milestone ${m.title} to this plan`,
         dateLabel: `Change the date of ${m.title}, ${when}`,
-        toggle: () => run(toggleMs(plan, m, st, ctx)),
+        toggle: () => {
+          hold(m);
+          run(toggleMs(plan, m, st, ctx));
+        },
         openDate: edit(m.id),
       };
     }),
@@ -528,13 +557,13 @@ function ProjectRow(props: RowProps) {
       phone={phone}
       clear={
         editingMs.due
-          ? { label: `Clear date, by ${formatDate(project.end < st.end && project.end >= st.start ? project.end : st.end)}`, run: () => run(clearMs(plan, editingMs, st, ctx)) }
+          ? { label: `Clear date, by ${formatDate(project.end < st.end && project.end >= st.start ? project.end : st.end)}`, run: () => redate(editingMs, clearMs(plan, editingMs, st, ctx)) }
           : null
       }
       onSet={(date) => {
         if (!isDay(date) || date < on) return 'Pick today or a later date.';
         if (date === editingMs.due) setEditing(null);
-        else run(dateMs(plan, editingMs, date, st, ctx));
+        else redate(editingMs, dateMs(plan, editingMs, date, st, ctx));
         return null;
       }}
       onClose={() => setEditing(null)}
@@ -697,11 +726,13 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
     setAsking(null);
     void act(`proj-${plan.project.id}`, `${state === 'finished' ? 'Finished' : 'Dropped'} ${plan.project.title}.`, (w) => closeProject(w, plan.project.id, state, clock));
   };
-  // A project past its end is brought in as it always was; an overdue milestone is kept in with a date in this stretch.
-  const bringIn = () => {
-    const error = doneDateError(plan, st.end);
-    if (error) return toast.show(error);
-    run({ key: `proj-${plan.project.id}`, text: `Brought in ${plan.project.title}, ending ${formatDate(st.end)}.`, change: moveDone(plan, st.end, ctx) });
+  // A project past its end is extended to the end of this plan; an overdue milestone is kept in with a date in this
+  // stretch. Only edits on two devices that crossed in sync can leave a milestone dated later than that end.
+  const by = formatDate(st.end);
+  const extend = () => {
+    const floor = doneFloor(plan);
+    if (st.end < floor) return toast.show(`Can't extend ${plan.project.title} to ${by}: a milestone is dated ${formatDate(floor)}. Change that date first.`);
+    run({ key: `proj-${plan.project.id}`, text: `Extended ${plan.project.title} to ${by}.`, change: moveDone(plan, st.end, ctx) });
   };
   const earliest = st.start > on ? st.start : on;
   const keep = (ms: Milestone, date: string) => {
@@ -735,7 +766,7 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
           <span className="strong">{call.title}</span>
         </div>
         <div className="small quiet">{call.sub}</div>
-        {!m && call.leftMin > 0 && <div className="small quiet">Finishing cancels the {formatMinutes(call.leftMin)} left.</div>}
+        {!m && call.leftMin > 0 && <div className="small quiet">Finishing cancels the {formatMinutes(call.leftMin)} of open tasks.</div>}
       </div>
       {asking ? (
         <CloseQuestion state={asking} onYes={() => close(asking)} onNo={() => setAsking(null)} back={() => (asking === 'finished' ? finishRef : dropRef).current} />
@@ -753,8 +784,8 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
         </div>
       ) : (
         <div className="row">
-          <Button {...btn} type="button" aria-label={`Bring in ${call.title}`} onClick={bringIn}>
-            Bring in
+          <Button {...btn} type="button" aria-label={`Extend ${call.title} to ${by}`} onClick={extend}>
+            Extend to {by}
           </Button>
           <Button ref={dropRef} {...btn} variant="destructive" type="button" aria-label={`Drop ${call.title}`} onClick={drop}>
             Drop
@@ -959,12 +990,7 @@ export function ProjectsStep(props: {
   const oneOffs = oneOffsIn(data.oneOffs, st);
   const loose = data.oneOffs.filter((t) => t.schedule?.type === 'once' && !t.schedule.from);
 
-  const noTasks = data.plans.reduce((n, plan) => {
-    const ids = plannedIds(plan, st);
-    const openUnder = (id: string | null) => plan.tasks.some((t) => (t.milestone_id ?? null) === id && !t.done_at && !t.cancelled_at);
-    const anyOpen = plan.tasks.some((t) => !t.done_at && !t.cancelled_at);
-    return n + ids.filter((id) => (id.startsWith('done:') ? !anyOpen : !openUnder(id))).length;
-  }, 0);
+  const noTasks = noTasksIn(data.plans, st);
   const row = (plan: ProjectPlan) => <ProjectRow key={plan.project.id} plan={plan} goals={data.objectives} axis={axis} st={st} ctx={ctx} phone={phone} act={act} />;
 
   return (

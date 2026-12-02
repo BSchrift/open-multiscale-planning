@@ -4,7 +4,7 @@
 
 import { timeSpentMs } from './blocks';
 import type { Clock } from './clock';
-import { addWeeks, instantMs, localDate, localMinutes, thisWeek, today, weekday, weekRange, weekStart } from './dates';
+import { addWeeks, diffDays, instantMs, localDate, localMinutes, thisWeek, today, weekday, weekRange, weekStart } from './dates';
 import type { Sql } from './db';
 import { msTasks } from './plan';
 import { isAway } from './queue';
@@ -348,13 +348,29 @@ export function weeksTime(data: AnalyticsData, clock: Clock, weeks: readonly Loc
 
 const PACE_WEEKS = 4;
 
-/** Minutes a week of project work done over the last four whole weeks, which a plan's hours are compared with. Null with none. */
-export function recentPace(data: AnalyticsData, clock: Clock): Minutes | null {
+export interface Pace {
+  /** Minutes a week of project work marked done. */
+  perWeek: Minutes;
+  /** The whole weeks it's averaged over: up to four, fewer when history starts later. */
+  weeks: number;
+  /** Project blocks in those weeks with no answer, which count as nothing done. */
+  unanswered: number;
+}
+
+/**
+ * Project work done over the last four whole weeks, or fewer when the first block is more recent, which a plan's hours
+ * are compared with. Null with none.
+ */
+export function recentPace(data: AnalyticsData, clock: Clock): Pace | null {
   const now = thisWeek(clock);
-  const from = addWeeks(now, -PACE_WEEKS);
+  const all = blockFacts(data, clock.zone());
+  const first = all.reduce<LocalDate | null>((min, f) => (min === null || f.week < min ? f.week : min), null);
+  const weeks = first === null ? 0 : Math.min(PACE_WEEKS, Math.round(diffDays(first, now) / 7));
+  const from = addWeeks(now, -weeks);
   // shortcut: away weeks still count as weeks, so they lower the pace; leave them out if planning after time away reads low.
-  const facts = blockFacts(data, clock.zone()).filter((f) => f.block.task_id && f.row !== ONE_OFFS_BUCKET && f.week >= from && f.week < now);
-  return facts.some((f) => f.delivered > 0) ? Math.round(sumDelivered(facts) / PACE_WEEKS) : null;
+  const facts = all.filter((f) => f.block.task_id && f.row !== ONE_OFFS_BUCKET && f.week >= from && f.week < now);
+  if (weeks < 1 || !facts.some((f) => f.delivered > 0)) return null;
+  return { perWeek: Math.round(sumDelivered(facts) / weeks), weeks, unanswered: facts.filter((f) => !f.result).length };
 }
 
 /** The current stretch, or the last eight weeks with no stretch. Counts each week touching it, up to this week. */

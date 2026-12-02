@@ -73,6 +73,9 @@ test('Today: a click that wobbles opens any block, one that moves included, and 
   const phone = info.project.name === 'phone';
   const errors = await open(page);
   await todayRead(page, phone);
+  // The row for the first stretch's planning task, which Today makes once it has drawn, comes in above the day after To
+  // schedule's line can, moving the blocks down: they're measured once it's in.
+  await expect(page.getByRole('region', { name: 'Plan your first stretch' })).toBeVisible();
   const day = page.getByRole('region', { name: "Today's timeline" });
   // On phone a block that moves is a slider, as on Week.
   const report = day.getByRole(phone ? 'slider' : 'button', { name: /^Write the report, 4pm to 5pm/ });

@@ -67,6 +67,13 @@ func (g *Google) RefuseWatch(cal string) {
 	g.unwatchable[cal] = true
 }
 
+// AcceptWatch has Google watch a calendar it refused before.
+func (g *Google) AcceptWatch(cal string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	delete(g.unwatchable, cal)
+}
+
 // DropNotifications loses an account's next notifications, as Google says it sometimes does.
 func (g *Google) DropNotifications(account string, count int) {
 	g.mu.Lock()

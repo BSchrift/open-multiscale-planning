@@ -58,7 +58,7 @@ const SYNC_STATE: Record<SyncErrorCode, { pill: string; tone: PillTone; line: st
   other_account: { pill: 'Not synced', tone: 'red', line: 'This device has data from another account. Erase it to sign in, or sign out to keep it.' },
   too_large: { pill: 'Partly synced', tone: 'amber', line: 'One item is too long to sync. Everything else syncs, and it will too once shortened.' },
   account_deleted: { pill: 'Account deleted', tone: 'grey', line: 'Your account and its data were deleted, and erased from this device.' },
-  update_required: { pill: 'Not synced', tone: 'red', line: 'Update Multiscale to sync. Your work here is kept.' },
+  update_required: { pill: 'Not synced', tone: 'red', line: 'Update Multiscale to sync.' },
   error: { pill: 'Not synced', tone: 'red', line: "Sync didn't work. It will try again." },
 };
 

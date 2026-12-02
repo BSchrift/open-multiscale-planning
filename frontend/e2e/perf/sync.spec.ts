@@ -116,7 +116,7 @@ test(`sync on a ${NETWORK} network: a push, its wait, and the other device's pul
   for (let i = 0; i < PULLS; i++) {
     const dialog = phone.getByRole('dialog', { name: 'Capture' });
     await phone.keyboard.press('Shift+Meta+Space');
-    await dialog.getByRole('textbox', { name: /Capture to Inbox/ }).fill(`Pushed ${i}`);
+    await dialog.getByLabel(/Capture to Inbox/).fill(`Pushed ${i}`);
     await phone.keyboard.press('Enter');
     await phone.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
@@ -182,7 +182,7 @@ test.describe('on a good network', () => {
         pages.map(async (page, d) => {
           const dialog = page.getByRole('dialog', { name: 'Capture' });
           await page.keyboard.press('Shift+Meta+Space');
-          await dialog.getByRole('textbox', { name: /Capture to Inbox/ }).fill(`Device ${d} edit ${i}`);
+          await dialog.getByLabel(/Capture to Inbox/).fill(`Device ${d} edit ${i}`);
           await page.keyboard.press('Enter');
           await page.keyboard.press('Escape');
           await expect(dialog).toHaveCount(0);

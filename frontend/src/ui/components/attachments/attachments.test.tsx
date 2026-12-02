@@ -260,7 +260,7 @@ describe("Capture's attachments", () => {
         seed: (w) => setMeta(w.sql, META.lastSyncAt, '2026-11-02T19:00:00Z'),
       });
       const capture = await screen.findByRole('dialog', { name: 'Capture' });
-      await userEvent.type(within(capture).getByRole('textbox', { name: /^Capture to/ }), 'Fix the gate');
+      await userEvent.type(within(capture).getByRole('combobox', { name: /^Capture to/ }), 'Fix the gate');
       await userEvent.click(within(capture).getByRole('button', { name: 'Add details' }));
       const section = within(capture).getByRole('region', { name: 'Attachments' });
       await within(section).findByRole('button', { name: 'Add photo' });

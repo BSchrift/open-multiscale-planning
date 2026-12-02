@@ -10,7 +10,11 @@ Actions, and the pipeline switches the iPhone feed once testers can install it
 ([iPhone apps from TestFlight](#iphone-apps-from-testflight)).
 
 The pipeline is AWS CodePipeline and CodeBuild in the control account (`infrastructure/lib/pipeline-stack.ts`), and its
-steps are `scripts/pipeline.sh`. Deploy rights stay in AWS: GitHub's CI holds no AWS credentials. The exceptions are the
+steps are `scripts/pipeline.sh`. The steps that drive browsers, the releases with their suites and the nightly suites,
+run in Playwright's own image, pinned by digest, as CI's browser jobs do, so they install nothing from Ubuntu's package
+mirrors; their install step adds Go and the AWS CLI. The rest run on CodeBuild's standard image. The builds' log group
+counts each retry of an outside call (`scripts/retry.sh`) as the metric `Retries` in `Multiscale/Pipeline`. Deploy
+rights stay in AWS: GitHub's CI holds no AWS credentials. The exceptions are the
 Mac release and the TestFlight review, which may only upload to the pipeline's inbox, through GitHub's OIDC token, with
 no long-lived key.
 

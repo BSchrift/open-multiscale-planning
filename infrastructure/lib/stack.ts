@@ -360,8 +360,9 @@ export class MultiscaleStack extends Stack {
     const notifyRoutes = httpApi.addRoutes({ path: '/calendar/notify', methods: [HttpMethod.POST], integration, authorizer: new HttpNoneAuthorizer() });
     // The stage's settings name the route, which CloudFormation refuses before the route exists.
     stage.node.addDependency(...notifyRoutes);
+    // A map CloudFormation takes as it is, so its keys are CloudFormation's own.
     (stage.node.defaultChild as CfnStage).routeSettings = {
-      'POST /calendar/notify': { throttlingRateLimit: 20, throttlingBurstLimit: 40, detailedMetricsEnabled: true },
+      'POST /calendar/notify': { ThrottlingRateLimit: 20, ThrottlingBurstLimit: 40, DetailedMetricsEnabled: true },
     };
     // A device whose token has lapsed asks whether its account was deleted. The gateway refuses a lapsed token, so the
     // API checks its signature itself.

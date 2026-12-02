@@ -270,6 +270,24 @@ For the Mac app, after the release reaches prod, run `make release-tag`, then `g
 pass, it uploads the iPhone app from the same commit to TestFlight; `SKIP_TESTFLIGHT=1` leaves that out, as it may once
 GitHub Actions uploads them ([setup.md](setup.md#testflight)).
 
+## Retries
+
+Calls to services outside the repo fail now and then for a moment, so the release steps run them through
+`scripts/retry.sh`, which tries a failed call again up to twice more, waiting 15 seconds, then 30:
+
+- **Package downloads:** npm, n and Node in the pipeline's steps, the Go modules before a build or a suite fetches them,
+  7-Zip, Electron and the Swift packages in GitHub Actions, and the downloads of the staging update check.
+- **Apple:** building, signing and notarizing the Mac app (notarytool submits it and stapler staples it), Gatekeeper's
+  and stapler's checks of it, notarytool's history, and the TestFlight upload. These try again only on a passing error,
+  a lost connection, a timeout or a server error (5xx). Anything else, such as Apple rejecting the app, fails at once.
+
+**Tests are never retried.** A flaky test gets fixed, or replaced with one that isn't flaky. Nor are the bakes, the
+window before prod, or a deploy the canary's alarms rolled back.
+
+Each retry logs a line starting `Retrying:`, naming the call, its exit status and the attempt, and on GitHub Actions it's
+a warning in the run's summary. Count them with a search for `Retrying:` in the step logs, and fix a call that keeps
+needing them rather than letting the retries hide it.
+
 ## Setting it up
 
 Once. The steps marked **by hand** need the AWS console or your own credentials.

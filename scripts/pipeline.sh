@@ -35,7 +35,7 @@ sign_in() {
   config_dir="${MULTISCALE_CONFIG_DIR:-$root/config}"
   case "$config_dir" in /*) ;; *) config_dir="$PWD/$config_dir" ;; esac
   export MULTISCALE_CONFIG_DIR="$config_dir"
-  [ -d "$root/infrastructure/node_modules" ] || (cd "$root/infrastructure" && npm ci)
+  [ -d "$root/infrastructure/node_modules" ] || (cd "$root/infrastructure" && retry "the infrastructure's packages" npm ci)
   local target
   target="$(cd "$root/infrastructure" && node bin/target.ts "$1")"
   read -r account region profile <<<"$target"
@@ -80,7 +80,14 @@ outputs() {
 # The Build step's output beside the checkout: the stacks' assemblies, and web/<env>, each environment's web build.
 built() { echo "${CODEBUILD_SRC_DIR_Built:?the Built artifact is missing}"; }
 
-frontend_deps() { (cd "$root/frontend" && npm ci --ignore-scripts --no-audit --no-fund); }
+# Downloads, tried again when they fail (scripts/retry.sh). go_deps fetches the Go modules before a build or a suite
+# would, so a registry's hiccup can't fail one.
+retry() { "$root/scripts/retry.sh" "$@"; }
+frontend_deps() { (cd "$root/frontend" && retry "the frontend's packages" npm ci --ignore-scripts --no-audit --no-fund); }
+go_deps() {
+  local dir
+  for dir in config backend; do (cd "$root/$dir" && retry "the Go modules in $dir" go mod download); done
+}
 
 # A checkout's build of an environment's web app, into <out>/web/<env>, carrying its key's public half, and of its Mac
 # app's main process, into <out>/mac/<env>/dist-electron, which a Mac app GitHub Actions built must hold exactly.
@@ -98,7 +105,8 @@ build_at() {
   local commit="$1" dir="$2" env_name="$3" stamp="${4:-}"
   if [ ! -e "$dir/checkout" ]; then
     { mkdir -p "$dir" && git -C "$root" worktree add --quiet --detach "$dir/checkout" "$commit" &&
-      (cd "$dir/checkout/frontend" && npm ci --ignore-scripts --no-audit --no-fund) && touch "$dir/installed"; } || return 1
+      (cd "$dir/checkout/frontend" && retry "the frontend's packages at $commit" npm ci --ignore-scripts --no-audit --no-fund) &&
+      touch "$dir/installed"; } || return 1
   fi
   [ -f "$dir/installed" ] || return 1
   [ -f "$dir/web/$env_name/version.json" ] || (
@@ -169,7 +177,7 @@ seven_zip() {
   if [ -n "${SEVENZIP:-}" ]; then echo "$SEVENZIP"; return; fi
   local dir=/tmp/7zip
   mkdir -p "$dir"
-  curl -fsSL --retry 3 -o "$dir/7z.tar.xz" https://github.com/ip7z/7zip/releases/download/26.04/7z2604-linux-x64.tar.xz
+  retry "the 7-Zip download" curl -fsSL -o "$dir/7z.tar.xz" https://github.com/ip7z/7zip/releases/download/26.04/7z2604-linux-x64.tar.xz
   echo "fc0327ba27e89bd086cf426dff17d77de582953cdbbc10a6576540a06853ffcd  $dir/7z.tar.xz" | sha256sum -c --quiet >&2
   tar -xJf "$dir/7z.tar.xz" -C "$dir"
   echo "$dir/7zz"
@@ -593,10 +601,10 @@ case "$command" in
 
   install)
     # Node and Go as CI has them. Go fetches go.mod's toolchain itself.
-    command -v n >/dev/null || npm install --global --silent n@10.2.0
-    n 25 >/dev/null
+    command -v n >/dev/null || retry "n, the Node version manager" npm install --global --silent n@10.2.0
+    retry "Node 25" n 25 >/dev/null
     # No install scripts, as the frontend's: none of these packages needs one, and the deploy steps run this too.
-    (cd "$root/infrastructure" && npm ci --ignore-scripts --no-audit --no-fund)
+    (cd "$root/infrastructure" && retry "the infrastructure's packages" npm ci --ignore-scripts --no-audit --no-fund)
     ;;
   build)
     # The pause switch holds back runs that main commits start, never one started by hand.
@@ -607,6 +615,7 @@ case "$command" in
       exit 1
     fi
     fetch_config
+    go_deps
     for env_name in "${environments[@]}"; do (cd "$root/config" && go run ./cmd/check "$env_name"); done
     # Built once: both environments deploy these binaries, from these assemblies.
     for name in api calendar retention canary account; do
@@ -729,6 +738,7 @@ case "$command" in
     # The cross-version suite tests against the bundle prod serves.
     outputs prod
     frontend_deps
+    go_deps
     browsers
     # First this commit's web app suite against the web app staging still serves, the release before, as prod's Test step
     # runs it before each release publishes there. So a step only this commit's suite takes, such as clearing the checks
@@ -754,6 +764,7 @@ case "$command" in
     profiles
     outputs prod
     frontend_deps
+    go_deps
     browsers
     # The released apps against the promoted backend, before anything new is signed or published. The web app is still
     # the release before this one, so checks of this release's own screens wait for release-prod.
@@ -764,6 +775,7 @@ case "$command" in
     profiles
     outputs prod
     frontend_deps
+    go_deps
     browsers
     publish prod "${CODEBUILD_SRC_DIR_SignedProd:?}"
     # Prod's Test step runs these suites against prod before each release publishes. A release left live after failing
@@ -823,6 +835,7 @@ case "$command" in
       AWS_PROFILE="$profile" "$root/scripts/perf-publish.sh"
     ) || echo "Publishing the performance results failed, above. The suites go on." >&2
     frontend_deps
+    go_deps
     browsers
     # The per-route latency targets' fixed request mix, and sync timed between two browsers against staging, published
     # to its performance dashboard (docs/performance.md). Neither stops the suites.

@@ -432,6 +432,29 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     assert.doesNotMatch(s.log(), /npx cdk/);
   });
 
+  it('tries the package downloads again when they fail, logging each retry so they can be counted', () => {
+    const s = configured();
+    s.stub('n', `echo "n $*" >> "$LOG"`);
+    // The registry fails the infrastructure's install once.
+    s.stub('npm', `echo "npm $*" >> "$LOG"; case "$*" in ci*) [ "$(grep -c '^npm ci' "$LOG")" -gt 1 ] || exit 1;; esac`);
+    const r = s.run(['install']);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(s.log().match(/^npm ci /gm)?.length, 2);
+    assert.match(r.stderr, /^Retrying: the infrastructure's packages failed \(exit 1, attempt 1 of 3\)/m);
+  });
+
+  it('fetches the Go modules, trying again when that fails, before building with them or running the suites', () => {
+    for (const [step, then] of [['build', 'go run'], ['test-prod', 'test-deployed']] as const) {
+      const s = configured();
+      s.stub('go', `echo "go $*" >> "$LOG"; case "$*" in "mod download") [ "$(grep -c '^go mod download' "$LOG")" -gt 1 ] || exit 1;; esac`);
+      const r = s.run([step], { RUN: 'hand' });
+      assert.equal(r.status, 0, r.stderr);
+      assert.match(r.stderr, /^Retrying: the Go modules in config failed/m, step);
+      const log = s.log();
+      assert.ok(log.indexOf('go mod download') < log.indexOf(then), log);
+    }
+  });
+
   it("installs the infrastructure's packages without running their install scripts, as the deploy steps do", () => {
     const s = configured();
     s.stub('n', `echo "n $*" >> "$LOG"`);

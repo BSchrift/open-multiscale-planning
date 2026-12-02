@@ -22,6 +22,8 @@ jobs:
       matrix:
         platform: [web-desktop, web-phone]
     runs-on: ubuntu-latest
+    # Playwright's image, which holds Chromium and its system libraries (scripts/playwright-image.sh).
+    container: mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
     timeout-minutes: 30
     steps:
       # The merge of the PR into its base, so the base commit is the same code without the PR.
@@ -34,17 +36,6 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --ignore-scripts
-        working-directory: frontend
-      - id: playwright
-        run: |
-          echo "version=$(node -p "require('playwright-core/package.json').version")" >>"$GITHUB_OUTPUT"
-          . /etc/os-release && echo "os=$ID-$VERSION_ID" >>"$GITHUB_OUTPUT"
-        working-directory: frontend
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ steps.playwright.outputs.os }}-${{ steps.playwright.outputs.version }}-chromium
-      - run: npx playwright install --with-deps chromium
         working-directory: frontend
       - name: Time the PR beside its base, in turns
         run: scripts/test-perf.sh

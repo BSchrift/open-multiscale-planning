@@ -283,18 +283,22 @@ describe('Capture in the app', () => {
 });
 
 describe.each(['desktop', 'phone'] as const)('Capture on its own, with the tasks you have, on %s', (layout) => {
-  // Open tasks in a project, One offs and the Inbox, a finished one, and a practice named as the Inbox item is.
+  // Open tasks in a project, One offs, the Inbox and a goal's backlog, a finished one, and a practice named as the Inbox
+  // item is.
   async function withTasks(w: Writer) {
     await seed(w);
     await w.create('task', { kind: 'project', project_id: 'p1', title: 'Stretch the canvas', estimate_min: 60 }, 't1');
     await w.create('task', { kind: 'one_off', title: 'Stretch before the run' }, 'o1');
     await w.create('task', { kind: 'inbox', title: 'Stretch' }, 'i1');
     await w.create('task', { kind: 'inbox', title: 'Stretch the old way', done_at: '2026-10-30T12:00:00Z' }, 'i2');
+    await w.create('objective', { title: 'Get fit', state: 'active' }, 'g1');
+    await w.create('project', { objective_id: 'g1', title: 'Get fit, Backlog', ...running }, 'backlog:g1');
+    await w.create('task', { kind: 'project', project_id: 'backlog:g1', title: 'Stretch every morning', estimate_min: 15 }, 'b1');
     await w.create('practice', { title: 'Stretch', target_min: 20, per: 'day', state: 'active' }, 'pr');
   }
-  const find = async () => {
+  const find = async (seeded: (w: Writer) => Promise<void> = withTasks) => {
     const close = vi.fn();
-    const t = await renderScreen('capture', { layout, seed: withTasks, presentation: 'overlay', close });
+    const t = await renderScreen('capture', { layout, seed: seeded, presentation: 'overlay', close });
     await screen.findByRole('combobox', { name: 'Capture to Inbox' });
     return { ...t, close };
   };
@@ -303,6 +307,9 @@ describe.each(['desktop', 'phone'] as const)('Capture on its own, with the tasks
   const names = () => options().map((o) => o.getAttribute('aria-label'));
   const groups = () => screen.queryAllByRole('group').map((g) => g.getAttribute('aria-label'));
   const lit = () => options().find((o) => o.getAttribute('aria-selected') === 'true');
+  const heard = () => document.querySelector('[aria-live="polite"]')!;
+  /** Longer than the live region waits for typing to pause. */
+  const pause = () => act(() => new Promise((r) => setTimeout(r, 700)));
 
   it('lists nothing until what’s typed matches tasks you have, under where they live, with practices last', async () => {
     await find();
@@ -310,57 +317,148 @@ describe.each(['desktop', 'phone'] as const)('Capture on its own, with the tasks
     expect(search()).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('listbox')).toBeNull();
     await userEvent.type(search(), 'stretch');
-    await waitFor(() => expect(groups()).toEqual(['Inbox', 'One offs', 'Paint the fence', 'Practices']));
+    await waitFor(() => expect(groups()).toEqual(['Inbox', 'One offs', 'Paint the fence', 'Get fit, Backlog', 'Practices']));
+    // A screen reader hears where each lives, which the headings show.
     expect(names()).toEqual([
       'New Inbox task: stretch',
-      'Stretch, Inbox · No estimate',
-      'Stretch before the run, One off · No estimate',
-      'Stretch the canvas, Project · 1h',
-      'Stretch, Practice',
+      'Stretch, Inbox',
+      'Stretch before the run, One off',
+      'Stretch the canvas, Paint the fence, Project · 1h',
+      'Stretch every morning, Get fit, Backlog, 15m',
+      'Stretch, Practice, 20m every day, any time',
+    ]);
+    // A row doesn't repeat its heading, and says a time only when there's time left.
+    expect(options().map((o) => o.textContent)).toEqual([
+      'New Inbox task: stretch',
+      'Stretch',
+      'Stretch before the run',
+      'Stretch the canvasProject · 1h',
+      'Stretch every morning15m',
+      'Stretch20m every day, any time',
     ]);
     expect(search()).toHaveAttribute('aria-expanded', 'true');
     expect(search()).toHaveAttribute('aria-activedescendant', lit()!.id);
     expect(lit()).toHaveAccessibleName('New Inbox task: stretch');
-    expect(screen.getByText('4 matches')).toBeInTheDocument();
+    expect(await within(heard() as HTMLElement).findByText('5 matches')).toBeInTheDocument();
   });
 
-  it('shows no list while nothing matches, which screen readers hear, and saves the new task as ever', async () => {
+  it('shows no list while nothing typed has matched, says nothing of it, and saves the new task as ever', async () => {
     const t = await find();
-    await userEvent.type(search(), 'Call the bank');
-    expect(screen.getByText('No matches')).toBeInTheDocument();
+    // No letter of it, from the first on, matches a task or practice.
+    await userEvent.type(search(), 'Quiz night');
+    await pause();
+    expect(heard()).toHaveTextContent(/^$/);
     expect(screen.queryByRole('listbox')).toBeNull();
     expect(search()).toHaveAttribute('aria-expanded', 'false');
     if (layout === 'phone') await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     else await userEvent.keyboard('{Enter}');
-    await waitFor(async () => expect((await tasks(t.db)).filter((x) => x.title === 'Call the bank')).toMatchObject([{ kind: 'inbox' }]));
+    await waitFor(async () => expect((await tasks(t.db)).filter((x) => x.title === 'Quiz night')).toMatchObject([{ kind: 'inbox' }]));
+  });
+
+  it('once the list has opened it stays as you type on, down to the new task alone, until the field is cleared', async () => {
+    await find();
+    await userEvent.type(search(), 'stretch');
+    await screen.findByRole('listbox');
+    await userEvent.type(search(), ' my calves after the run');
+    expect(names()).toEqual(['New Inbox task: stretch my calves after the run']);
+    expect(search()).toHaveAttribute('aria-expanded', 'true');
+    expect(await within(heard() as HTMLElement).findByText('No matches')).toBeInTheDocument();
+    // Nothing on screen says how to use it.
+    expect(screen.getByRole('listbox').textContent).toBe('New Inbox task: stretch my calves after the run');
+    await userEvent.clear(search());
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(search()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('finds a task by its project’s or goal’s name only from the start of a word, and never by the Inbox’s or One offs’', async () => {
+    await find();
+    await userEvent.type(search(), 'fen');
+    expect(await screen.findByRole('group', { name: 'Paint the fence' })).toBeVisible();
+    expect(names()).toEqual(['New Inbox task: fen', 'Stretch the canvas, Paint the fence, Project · 1h']);
+    await userEvent.clear(search());
+    await userEvent.type(search(), 'fit');
+    expect(await screen.findByRole('group', { name: 'Get fit, Backlog' })).toBeVisible();
+    expect(names()).toEqual(['New Inbox task: fit', 'Stretch every morning, Get fit, Backlog, 15m']);
+    // "box" ends "Inbox", "on" starts "One offs", and "ain" is in "Paint the fence" but starts none of its words. A
+    // first letter can match, which opens the list, so what's asked is that nothing but the new task is left in it.
+    for (const typed of ['box', 'on', 'ain']) {
+      await userEvent.clear(search());
+      await userEvent.type(search(), typed);
+      expect(screen.queryAllByRole('option').slice(1), typed).toEqual([]);
+    }
+  });
+
+  it('draws 20 matches at most, says how many more there are, and a screen reader hears both counts once typing pauses', async () => {
+    await find(async (w) => {
+      await seed(w);
+      for (let i = 1; i <= 25; i++) await w.create('task', { kind: 'inbox', title: `Stretch ${i}` });
+    });
+    fireEvent.change(search(), { target: { value: 'stretch' } });
+    await screen.findByRole('listbox');
+    expect(options()).toHaveLength(21);
+    const more = screen.getByText('5 more');
+    expect(more).toBeVisible();
+    // The count is the live region's to say, so the line isn't a row a screen reader steps onto.
+    expect(more).toHaveAttribute('aria-hidden', 'true');
+    // Not said on the key itself, so the next key's count can take its place.
+    expect(heard()).toHaveTextContent(/^$/);
+    expect(await within(heard() as HTMLElement).findByText('25 matches, first 20 shown')).toBeInTheDocument();
+    fireEvent.change(search(), { target: { value: 'stretch 2' } });
+    expect(heard()).toHaveTextContent('25 matches, first 20 shown');
+    expect(await within(heard() as HTMLElement).findByText('7 matches')).toBeInTheDocument();
+    expect(screen.queryByText(/ more$/)).toBeNull();
   });
 
   it('Enter on a task picked with the arrows opens it in its popup instead of making a new one', async () => {
     const t = await find();
     await userEvent.type(search(), 'canvas{ArrowDown}');
-    expect(lit()).toHaveAccessibleName('Stretch the canvas, Project · 1h');
+    expect(lit()).toHaveAccessibleName('Stretch the canvas, Paint the fence, Project · 1h');
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(t.nav().overlay).toEqual({ area: 'task', params: { task: 't1' } }));
     expect(await screen.findByRole('dialog', { name: 'Stretch the canvas' })).toBeVisible();
-    expect(await tasks(t.db)).toHaveLength(4);
+    expect(await tasks(t.db)).toHaveLength(5);
   });
 
   it('a tap or click on a practice opens its popup', async () => {
     const t = await find();
     await userEvent.type(search(), 'stretch');
-    await userEvent.click(await screen.findByRole('option', { name: 'Stretch, Practice' }));
+    await userEvent.click(await screen.findByRole('option', { name: /^Stretch, Practice/ }));
     await waitFor(() => expect(t.nav().overlay).toEqual({ area: 'practice', params: { practice: 'pr' } }));
-    expect(await tasks(t.db)).toHaveLength(4);
+    expect(await tasks(t.db)).toHaveLength(5);
   });
 
-  it('folds the list away under Add details, which are for a new task', async () => {
+  it('folds the list away under Add details, which are for a new task, and says no count while they’re open', async () => {
     await find();
     await userEvent.type(search(), 'stretch');
     await screen.findByRole('listbox');
+    await within(heard() as HTMLElement).findByText('5 matches');
     await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
     expect(screen.queryByRole('listbox')).toBeNull();
     expect(search()).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.type(search(), ' the');
+    await pause();
+    expect(heard()).toHaveTextContent(/^$/);
   });
+
+  it(
+    layout === 'phone'
+      ? 'Time waits in Add details while the list is open, so the sheet fits above the keyboard, and comes back once the field is cleared'
+      : 'Time stays under the list while it’s open',
+    async () => {
+      await find();
+      expect(screen.getByRole('slider', { name: 'Time' })).toBeVisible();
+      await userEvent.type(search(), 'stretch');
+      await screen.findByRole('listbox');
+      if (layout === 'phone') {
+        expect(screen.queryByRole('slider', { name: 'Time' })).toBeNull();
+        await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
+        expect(screen.getAllByRole('slider', { name: 'Time' })).toHaveLength(1);
+        await userEvent.click(screen.getByRole('button', { name: 'Hide details' }));
+        await userEvent.clear(search());
+      }
+      expect(screen.getByRole('slider', { name: 'Time' })).toBeVisible();
+    },
+  );
 });
 
 describe.each(['desktop', 'phone'] as const)('Capture from a hold on a calendar, on %s', (layout) => {
@@ -513,7 +611,9 @@ describe.each(['desktop', 'phone'] as const)('Capture from a hold on a calendar,
       expect(search()).toHaveAttribute('aria-activedescendant', lit()!.id);
       expect(screen.getByRole('group', { name: 'To schedule · 1h 15m free here' })).toBeVisible();
       expect(options()[2]).toHaveAttribute('aria-disabled', 'true');
-      expect(screen.getByText('Type to search your other open tasks.')).toBeVisible();
+      // Nothing on screen says how to use it: the list and the field show it.
+      expect(screen.getByRole('listbox').querySelector('.pkempty')).toBeNull();
+      expect(search()).toHaveAttribute('placeholder', layout === 'phone' ? "What's on your mind?" : 'Type a thought');
     });
 
     it('names the new task as it’s typed, finds other open tasks too, and Enter on the new one saves it as before', async () => {
@@ -522,9 +622,11 @@ describe.each(['desktop', 'phone'] as const)('Capture from a hold on a calendar,
       expect(lit()).toHaveAccessibleName('New Inbox task: B');
       expect(within(screen.getByRole('group', { name: 'One offs' })).getByRole('option', { name: 'Book flights, One off · 30m, Fits' })).toBeVisible();
       expect(screen.queryByRole('group', { name: /^To schedule/ })).toBeNull();
-      expect(screen.getByText('1 match')).toBeInTheDocument();
+      expect(await screen.findByText('1 match')).toBeInTheDocument();
       await userEvent.type(search(), 'ook dentist');
-      expect(screen.getByText('No open task matches “Book dentist”.')).toBeVisible();
+      // With nothing that matches, the list holds the new task alone.
+      expect(options().map((o) => o.textContent)).toEqual(['New Inbox task: Book dentist']);
+      expect(await screen.findByText('No matches')).toBeInTheDocument();
       await userEvent.keyboard('{Enter}');
       expect(await screen.findByText('Saved to Inbox, 5:45pm to 6:45pm')).toBeVisible();
       expect(t.pick).not.toHaveBeenCalled();
@@ -570,11 +672,16 @@ describe.each(['desktop', 'phone'] as const)('Capture from a hold on a calendar,
       expect(await tasks(t.db)).toEqual([]);
     });
 
-    it('folds the list away under Add details, which are for a new task', async () => {
+    it('folds the list away under Add details, which are for a new task, and says no count while they’re open', async () => {
       await find();
+      await userEvent.type(search(), 'B');
+      expect(await screen.findByText('1 match')).toBeInTheDocument();
       await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
       expect(search()).toHaveAttribute('aria-expanded', 'false');
       expect(screen.queryByRole('listbox')).toBeNull();
+      await userEvent.type(search(), 'ook');
+      await act(() => new Promise((r) => setTimeout(r, 700)));
+      expect(document.querySelector('[aria-live="polite"]')).toHaveTextContent(/^$/);
       await userEvent.click(screen.getByRole('button', { name: 'Hide details' }));
       expect(search()).toHaveAttribute('aria-expanded', 'true');
     });

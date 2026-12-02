@@ -305,12 +305,13 @@ test("Capture on Week's draft lists practices after everything else, so a task n
   await page.keyboard.type('piano');
   const list = capture.getByRole('listbox', { name: 'A new task or one you have' });
   const labels = (role: 'group' | 'option') => list.getByRole(role).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
-  await expect.poll(() => labels('group')).toEqual(['Inbox', 'Practices']);
-  // The new task, the Inbox item, then this week's sessions of the practice still to place.
+  // The draft's free time heads the first group, wherever it's from.
+  await expect.poll(() => labels('group')).toEqual([expect.stringMatching(/^Inbox · .* free here$/), 'Practices']);
+  // The new task, the Inbox item, then the practice, once, though it has sessions still to place on other days.
   const options = await labels('option');
-  expect(options.slice(0, 2)).toEqual(['New Inbox task: piano', 'Piano practice, Inbox · No estimate, so 30m, Fits']);
-  expect(options.length).toBeGreaterThan(2);
-  for (const name of options.slice(2)) expect(name).toMatch(/^Piano practice, Practice · /);
+  expect(options.slice(0, 2)).toEqual(['New Inbox task: piano', 'Piano practice, Inbox, No estimate, so 30m, Fits']);
+  expect(options).toHaveLength(3);
+  expect(options[2]).toMatch(/^Piano practice, Practice, /);
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.screenshot({ path: info.outputPath(`capture-search-practices-last-${info.project.name}-${scheme}.png`) });

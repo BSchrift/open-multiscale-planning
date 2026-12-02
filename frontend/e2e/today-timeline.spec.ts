@@ -541,7 +541,7 @@ test("Capture on a draft is a search too: it starts on a new Inbox task, typing 
   await page.keyboard.type('paint');
   await expect(list.getByRole('option').first()).toHaveAccessibleName('New Inbox task: paint');
   await expect(list.getByRole('option').first()).toHaveAttribute('aria-selected', 'true');
-  await expect(list.getByRole('group', { name: 'One offs' }).getByRole('option', { name: 'Paint the fence, One off · 1h 30m, Fits' })).toBeVisible();
+  await expect(list.getByRole('group', { name: 'One offs' }).getByRole('option', { name: 'Paint the fence, One off, 1h 30m, Fits' })).toBeVisible();
   await expect(list.getByRole('option', { name: /^Write the report/ })).toHaveCount(0);
   await field.fill('report');
   const option = list.getByRole('option', { name: 'Write the report, Project · 1h, Fits' });

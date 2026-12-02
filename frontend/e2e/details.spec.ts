@@ -247,7 +247,8 @@ test("Capture shows Time under the name, and Add details opens under it with Sen
   else await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /Capture/ }).click();
   const capture = page.getByRole('dialog', { name: 'Capture' });
   const field = capture.getByRole('combobox', { name: /^Capture to/ });
-  await field.fill('Draft the summary');
+  // A new title, matching no task, so no list opens, which on phone would take Time into Add details.
+  await field.fill('Draft the appendix');
   // Time is there before Add details, under the name and above the toggle.
   const time = capture.getByRole('slider', { name: 'Time' });
   await expect(time).toBeVisible();
@@ -287,6 +288,6 @@ test("Capture shows Time under the name, and Add details opens under it with Sen
   else await description.press('ControlOrMeta+Enter');
   await expect(page.getByText('Saved to Report, Drafts')).toBeVisible();
   await openProject(page, phone);
-  await page.getByRole('button', { name: /^Edit task Draft the summary, No estimate, has details/ }).click();
-  await expect(popupOf(page, 'Draft the summary').locator('.notes strong')).toHaveText('Q3 numbers');
+  await page.getByRole('button', { name: /^Edit task Draft the appendix, No estimate, has details/ }).click();
+  await expect(popupOf(page, 'Draft the appendix').locator('.notes strong')).toHaveText('Q3 numbers');
 });

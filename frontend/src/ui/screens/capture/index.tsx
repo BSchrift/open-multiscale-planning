@@ -8,7 +8,10 @@
 // then lists the tasks the calendar's finder offers, and picking one has the finder put that task in the time instead.
 // Time waits there in Add details, first: the drafted time already gives the length, and the list is under the name.
 // On its own, Capture searches the tasks you have too, but lists them only once what's typed matches one, so a new
-// thought meets no list; picking one opens it in its popup, in Capture's place, rather than making a duplicate.
+// thought meets no list until then; once open, the list stays, down to the new task alone, until the field is cleared,
+// so the sheet changes size once rather than on each key. On phone Time then waits in Add details, as on a draft, so
+// the sheet fits above the keyboard. Picking one opens it in its popup, in Capture's place, rather than making a
+// duplicate.
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
@@ -58,6 +61,8 @@ const FADE_MS = 120;
  * years of tasks, which can match hundreds, draws no more, so typing stays quick. Typing on narrows it.
  */
 const MAX_SHOWN = 20;
+/** How long typing pauses before a screen reader hears the count, so it isn't talked over by each key's. */
+const SAY_MS = 500;
 
 // The capture KPIs (docs/performance.md), each from its key's own timestamp: Enter to saved, and a key to its character
 // drawn. Open ends when the field takes focus; Shell starts it.
@@ -98,8 +103,10 @@ export interface FoundTask {
   key: string;
   title: string;
   kind: BlockKind;
-  /** Under the title: what it is and how long, such as "Project · 2h of 3h left". */
+  /** Under the title: what it is and how long, such as "Project · 2h of 3h left", leaving out what its heading says. */
   meta: string;
+  /** Where it lives, as its heading shows it, for a screen reader, which doesn't reliably read headings: "Inbox". */
+  where?: string | undefined;
   /** Beside it: "Fits", "Longer by 15m" or "Moves from Tuesday 9am". */
   tag?: string | undefined;
   /** A tag that only informs, drawn quieter than Fits. */
@@ -147,8 +154,12 @@ function useOwnFinder(): TaskFinder {
   }, []);
   const tasks = useQuery((sql) => (drawn ? openTasks(sql) : Promise.resolve([])), [drawn]).data;
   const projects = useQuery((sql) => listRecords(sql, 'project'), []).data;
+  const goals = useQuery((sql) => listRecords(sql, 'objective'), []).data;
   const practices = useQuery((sql) => listRecords(sql, 'practice'), []).data;
-  const found = useMemo(() => openFindable(tasks ?? [], projects?.filter((p) => p.state === 'active' && !isBacklog(p)) ?? [], practices ?? []), [tasks, projects, practices]);
+  const found = useMemo(
+    () => openFindable(tasks ?? [], projects ?? [], goals?.filter((g) => g.state !== 'archived') ?? [], practices ?? []),
+    [tasks, projects, goals, practices],
+  );
   return {
     find: (typed) => search(found, typed),
     pick: async (key) => {
@@ -306,9 +317,20 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       ))}
     </select>
   );
+  // The search: the new task first, then the tasks you have that match, which details fold away, as they're only for a
+  // new task. From a calendar it's there from the start; on its own, from when what's typed first matches until the
+  // field is cleared. Matches are only found while the list can show.
+  const typed = text.trim();
+  const matches = finder && !details && !saved ? finder.find(typed) : [];
+  const total = matches.reduce((n, g) => n + g.tasks.length, 0);
+  const [listed, setListed] = useState(false);
+  const listing = !!finder && (!!slot || (!!typed && (listed || total > 0)));
+  if (!slot && listing !== listed) setListed(listing);
+  const listShown = listing && !details && !saved;
   const slider = <EstimateSlider label="Time" value={est} onChange={setTime} {...(slot ? { onMove: setTime } : {})} />;
-  // Under the name from the start, but in Add details on a draft, whose time already gives the length.
-  const [time, detailsTime] = slot ? [null, slider] : [slider, null];
+  // Under the name from the start, but in Add details on a draft, whose time already gives the length, and on phone
+  // while the list is open, which needs the room above the keyboard.
+  const [time, detailsTime] = slot || (phone && listing) ? [null, slider] : [slider, null];
   // Under the name: when the new task's block will be, and what it overlaps or why it moved.
   const when = slot && (
     <>
@@ -341,22 +363,16 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     />
   );
   const attachments = <DraftAttachments drafts={drafts} onChange={setDrafts} />;
-  // The search: the new task first, then the tasks you have that match, which details fold away, as they're only for a
-  // new task. From a calendar it's there from the start; on its own, only while something matches.
-  const typed = text.trim();
-  const matches = finder ? finder.find(typed) : [];
-  const total = matches.reduce((n, g) => n + g.tasks.length, 0);
   let room = MAX_SHOWN;
   const shown = matches.flatMap((g) => {
     const tasks = g.tasks.slice(0, room);
     room -= tasks.length;
     return tasks.length ? [{ ...g, tasks }] : [];
   });
-  const listShown = !!finder && !details && !saved && (!!slot || total > 0);
   const newWords = where ? `New task in ${place}` : 'New Inbox task';
   const taskChoice = (t: FoundTask): Choice => ({
     key: t.key,
-    said: `${t.title}, ${t.meta}${t.tag ? `, ${t.tag}` : ''}`,
+    said: [t.title, t.where, t.meta, t.tag].filter(Boolean).join(', '),
     off: t.off,
     body: (
       <>
@@ -399,6 +415,17 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     }
     startKey(event);
   };
+  // What a screen reader hears of the list, once typing pauses: how many match, and how many of them are drawn.
+  const said = listShown && typed ? (total > MAX_SHOWN ? `${count(total)}, first ${MAX_SHOWN} shown` : count(total)) : '';
+  const [heard, setHeard] = useState('');
+  useEffect(() => {
+    if (!said) {
+      setHeard('');
+      return;
+    }
+    const timer = setTimeout(() => setHeard(said), SAY_MS);
+    return () => clearTimeout(timer);
+  }, [said]);
   const combo = finder && {
     role: 'combobox',
     autoComplete: 'off',
@@ -406,21 +433,21 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     'aria-autocomplete': 'list' as const,
     ...(listShown ? { 'aria-controls': listId, 'aria-activedescendant': optionId(listId, at) } : {}),
   };
-  const placeholder = (plain: string) => (slot?.finder ? 'Type a new task, or find one' : plain);
   const list = finder && (
     <>
       {listShown && (
         <SearchList id={listId} label="A new task or one you have" groups={groups} lit={at} onChoose={(c) => void pick(c.key)}>
-          {!typed ? (
-            <div className="pkempty">Type to search your other open tasks.</div>
-          ) : (
-            choices.length === 1 && <div className="pkempty">{`No open task matches “${typed}”.`}</div>
+          {/* The count is the live region's to say, so this isn't a row a screen reader steps onto. */}
+          {total > MAX_SHOWN && (
+            <div className="pkempty" aria-hidden="true">
+              {`${total - MAX_SHOWN} more`}
+            </div>
           )}
         </SearchList>
       )}
       {/* Mounted empty from the start, as a live region that arrives already filled can go unread. */}
       <span className="sr" aria-live="polite">
-        {typed ? count(total) : ''}
+        {heard}
       </span>
     </>
   );
@@ -433,8 +460,9 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   if (picking) return null;
   if (phone) {
     return (
-      <Sheet label="Capture" onClose={close}>
-        <form ref={form} className="stack capform" onSubmit={submit}>
+      // Listing on its own, it may rise higher above the keyboard; a draft's sheet keeps clear of the draft above it.
+      <Sheet label="Capture" onClose={close} {...(listShown && !slot ? { className: 'caplisting' } : {})}>
+        <form ref={form} className={`stack capform${listShown ? ' listing' : ''}`} onSubmit={submit}>
           <label className="strong" htmlFor={ids.field}>
             Capture to {place}
           </label>
@@ -445,7 +473,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
             autoFocus
             maxLength={MAX_TITLE}
             value={text}
-            placeholder={placeholder("What's on your mind?")}
+            placeholder="What's on your mind?"
             {...combo}
             onFocus={opened}
             onKeyDown={onKeys}
@@ -506,7 +534,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
             readOnly={!!saved}
             maxLength={MAX_TITLE}
             value={text}
-            placeholder={placeholder('Type a thought')}
+            placeholder="Type a thought"
             {...combo}
             onFocus={opened}
             onKeyDown={onKeys}

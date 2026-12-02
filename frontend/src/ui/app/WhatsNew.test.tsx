@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { updateSettings } from '../../core/records';
-import { newestId, WHATS_NEW_KEY } from '../../core/whatsNew';
+import { newestId, WHATS_NEW_IDS_KEY, WHATS_NEW_KEY } from '../../core/whatsNew';
 import { WHATS_NEW } from '../../whatsNew';
 import { renderApp } from './testing';
 import type { HarnessOptions } from './testing';
@@ -61,6 +61,19 @@ describe("what's new on the iPhone", () => {
     await screen.findByRole('navigation', { name: 'Main' });
     await settle();
     expect(whatsNew()).toBeNull();
+  });
+
+  it('shows a line that shipped after a newer one this phone has seen, and then remembers every line', async () => {
+    // Lines are named by when they were written: this phone saw every line but the second newest, merged late.
+    const late = WHATS_NEW[1]!;
+    localStorage.setItem(WHATS_NEW_IDS_KEY, JSON.stringify(WHATS_NEW.filter((e) => e !== late).map((e) => e.id)));
+    await renderApp(IPHONE);
+    await settle();
+    const sheet = await screen.findByRole('dialog', { name: TITLE });
+    expect(within(sheet).getAllByRole('listitem').map((li) => li.textContent)).toEqual([late.text]);
+
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Got it' }));
+    expect(JSON.parse(localStorage.getItem(WHATS_NEW_IDS_KEY)!)).toEqual(WHATS_NEW.map((e) => e.id).sort((a, b) => a - b));
   });
 
   it('shows the newest lines to a phone updating from a bundle from before What’s new', async () => {

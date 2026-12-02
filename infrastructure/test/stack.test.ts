@@ -1420,7 +1420,7 @@ describe('attachments', () => {
     assert.equal(br[bareDistribution].Properties.DistributionConfig.Aliases, undefined);
   });
 
-  it('lets the API presign uploads only into u/, and read only the key it signs with beside the Google secrets', () => {
+  it('lets the API presign uploads only into u/, and read only the configured keys beside the Google secrets', () => {
     const api = policyIn(zr, 'Api');
     const s3 = api.filter((s) => s.Action.some((a: string) => a.startsWith('s3:')));
     assert.deepEqual(s3.map((s) => [s.Action, s.Resource]), [[['s3:PutObject'], underU(bucket)]]);
@@ -1428,7 +1428,10 @@ describe('attachments', () => {
     assert.equal(get.length, 2);
     const files = get.find((s) => JSON.stringify(s.Resource).includes('/files/'))!;
     assert.deepEqual(files.Action, ['ssm:GetParameter']);
-    assert.match(JSON.stringify(files.Resource), /:parameter\/multiscale\/staging\/files\/k2"\]\]\}$/);
+    // Both while signWith moves to k2: the role changes before the canary ends, and the version still taking most
+    // traffic reads k1, the key it signs with.
+    const named = [files.Resource].flat().map((r: unknown) => JSON.stringify(r).match(/:parameter\/multiscale\/staging\/files\/(\w+)"\]\]\}$/)?.[1]);
+    assert.deepEqual(named.sort(), ['k1', 'k2']);
     assert.match(JSON.stringify(get.find((s) => s !== files)!.Resource), /google\/\*"/);
   });
 

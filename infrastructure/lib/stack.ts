@@ -1068,10 +1068,11 @@ export class MultiscaleStack extends Stack {
       retentionFunction.addEnvironment('FILES_BUCKET', filesBucket.bucketName);
       // The presigned PUTs are signed with the API's own role, so it may put objects, and only under u/.
       apiFunction.addToRolePolicy(new PolicyStatement({ actions: ['s3:PutObject'], resources: [filesBucket.arnForObjects('u/*')] }));
-      // Only the key it signs with, beside the Google secrets: not one being rotated in or out.
+      // Only the configured keys, beside the Google secrets. Every one, not only signWith: the role is shared by every
+      // version, so when signWith moves, the version still taking traffic through the canary, or a rollback, reads the old.
       apiFunction.addToRolePolicy(new PolicyStatement({
         actions: ['ssm:GetParameter'],
-        resources: [this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: signingKey.slice(1) })],
+        resources: Object.keys(files.keys).map((name) => this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: `${ssmPrefix}/files/${name}`.slice(1) })),
       }));
       // A file goes when its record does.
       retentionFunction.addToRolePolicy(new PolicyStatement({ actions: ['s3:DeleteObject'], resources: [filesBucket.arnForObjects('u/*')] }));

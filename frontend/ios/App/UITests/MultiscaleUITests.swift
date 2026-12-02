@@ -25,9 +25,9 @@ extension XCUIApplication {
     func webText(_ text: String) -> XCUIElement { page.staticTexts[text] }
     /// Any kind of element, for controls whose type differs between iOS versions, such as a checkbox or a select.
     func webElement(_ label: String) -> XCUIElement { page.descendants(matching: .any)[label] }
-    /// Capture's field on a calendar's draft, where it's also a search of your tasks: a combobox, which WebKit may give
-    /// iOS as a text field, a combo box or a search field. Never the label above it, which is static text.
-    var draftCaptureField: XCUIElement {
+    /// Capture's field, which is also a search of your tasks: a combobox, which WebKit may give iOS as a text field, a
+    /// combo box or a search field. Never the label above it, which is static text.
+    var captureField: XCUIElement {
         let types = [XCUIElement.ElementType.textField, .comboBox, .searchField].map(\.rawValue)
         return page.descendants(matching: .any).matching(NSPredicate(format: "label == 'Capture to Inbox' AND elementType IN %@", types)).firstMatch
     }
@@ -379,7 +379,7 @@ final class ShellUITests: XCTestCase {
     func testCaptureFromThePlusButtonThenProcessToAProjectAndAOneOff() {
         let app = launchApp(seed: "Seed plan")
         for title in ["Buy a proofing basket", "Return the library books"] {
-            let field = app.page.textFields["Capture to Inbox"]
+            let field = app.captureField
             app.tapWeb("Capture a task", until: field)
             app.type(title + "\n", into: field)
             XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
@@ -420,7 +420,7 @@ final class ShellUITests: XCTestCase {
 
     func testSaveAsNoteFromProcessThenFindItInNotesUnderMore() {
         let app = launchApp(seed: "Seed plan")
-        let field = app.page.textFields["Capture to Inbox"]
+        let field = app.captureField
         app.tapWeb("Capture a task", until: field)
         app.type("Gate code at the allotment\n", into: field)
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
@@ -553,7 +553,7 @@ final class ShellUITests: XCTestCase {
         openLink("multiscale://capture") { app.state == .runningForeground }
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: patience))
         waitForPage(loaded)
-        exists(app.page.textFields["Capture to Inbox"], timeout: launchPatience)
+        exists(app.captureField, timeout: launchPatience)
         captureAboveTheKeyboard(app, saving: "Buy rye flour")
 
         app.tapWeb("Capture a task")
@@ -563,7 +563,7 @@ final class ShellUITests: XCTestCase {
     /// Capture's field and Save stay on screen above the software keyboard, which covers the page rather than shrinking
     /// it, and Save then saves.
     private func captureAboveTheKeyboard(_ app: XCUIApplication, saving title: String, file: StaticString = #filePath, line: UInt = #line) {
-        let field = app.page.textFields["Capture to Inbox"]
+        let field = app.captureField
         exists(field, file: file, line: line)
         let keyboard = app.keyboards.element
         // The field asks for focus as it opens, which brings the keyboard up only where iOS allows it.
@@ -634,7 +634,7 @@ final class ShellUITests: XCTestCase {
         // Capture opens on the draft, saying its day and time.
         let when = app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Today, '")).firstMatch
         exists(when)
-        app.type("Book the dentist", into: app.draftCaptureField)
+        app.type("Book the dentist", into: app.captureField)
         app.tapWeb("Save")
         // Saved there as an Inbox item, its block drawn as one: a slider, since it's still to come.
         exists(day.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Book the dentist, ' AND label CONTAINS ', Inbox.'")).firstMatch)
@@ -728,7 +728,7 @@ final class ShellUITests: XCTestCase {
 
         // Capture opens on the draft, saying its day and time, and Save puts it there as an Inbox item.
         exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Today, '")).firstMatch)
-        app.type("Book the dentist", into: app.draftCaptureField)
+        app.type("Book the dentist", into: app.captureField)
         app.tapWeb("Save")
         exists(app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Book the dentist, ' AND label CONTAINS ', Inbox.'")).firstMatch)
     }
@@ -1303,7 +1303,7 @@ final class SignedInUITests: XCTestCase {
         let other = try SecondDevice(target)
 
         app.tapWeb("Capture a task")
-        app.type(title + "\n", into: app.page.textFields["Capture to Inbox"])
+        app.type(title + "\n", into: app.captureField)
 
         other.eventually("the capture") { $0["title"] as? String == title && !($0["deleted_at"] is String) }
 
@@ -1452,7 +1452,7 @@ final class PerfUITests: XCTestCase {
         exists(app.webButton("Today"), timeout: launchPatience)
 
         for _ in 0..<rounds {
-            let field = app.page.textFields["Capture to Inbox"]
+            let field = app.captureField
             app.tapWeb("Capture a task", until: field)
             app.type("Buy\n", into: field)
             XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")

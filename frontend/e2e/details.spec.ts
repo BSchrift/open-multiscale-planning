@@ -246,7 +246,7 @@ test("Capture shows Time under the name, and Add details opens under it with Sen
   if (phone) await page.getByRole('button', { name: 'Capture a task' }).click();
   else await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /Capture/ }).click();
   const capture = page.getByRole('dialog', { name: 'Capture' });
-  const field = capture.getByRole('textbox', { name: /^Capture to/ });
+  const field = capture.getByRole('combobox', { name: /^Capture to/ });
   await field.fill('Draft the summary');
   // Time is there before Add details, under the name and above the toggle.
   const time = capture.getByRole('slider', { name: 'Time' });

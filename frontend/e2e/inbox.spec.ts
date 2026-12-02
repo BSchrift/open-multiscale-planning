@@ -33,7 +33,7 @@ test('captures to the Inbox from the button and the keyboard', async ({ page }, 
   await open(page, phone);
   await (phone ? page.getByRole('button', { name: 'Capture a task' }) : nav(page).getByRole('button', { name: /Capture/ })).click();
   const capture = page.getByRole('dialog', { name: 'Capture' });
-  const field = capture.getByRole('textbox', { name: 'Capture to Inbox' });
+  const field = capture.getByRole('combobox', { name: 'Capture to Inbox' });
   await expect(field).toBeFocused();
   await field.fill('Return the books');
   if (phone) await capture.getByRole('button', { name: 'Save' }).click();
@@ -44,12 +44,60 @@ test('captures to the Inbox from the button and the keyboard', async ({ page }, 
 
   if (!phone) {
     await page.keyboard.press('Shift+Meta+Space');
-    await expect(capture.getByRole('textbox', { name: 'Capture to Inbox' })).toBeFocused();
+    await expect(capture.getByRole('combobox', { name: 'Capture to Inbox' })).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(capture).toHaveCount(0);
     await expect(nav(page).getByRole('button', { name: /Capture/ })).toBeFocused();
   }
   await page.screenshot({ path: info.outputPath('capture.png') });
+});
+
+test('Capture finds the tasks you have as you type, practices last, and picking one opens it rather than making another', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await page.clock.install({ time: NOW });
+  // A practice and an Inbox item of the same name, and a project's task that starts the same way.
+  await openSeeded(page, [
+    ...records,
+    { type: 'practice', id: 'pr', fields: { title: 'Stretch', target_min: 20, per: 'day', state: 'active' } },
+    { type: 'task', id: 'st', fields: { kind: 'inbox', title: 'Stretch' } },
+    { type: 'task', fields: { kind: 'project', project_id: 'p1', title: 'Stretch the canvas', estimate_min: 60 } },
+  ]);
+  const button = phone ? page.getByRole('button', { name: 'Capture a task' }) : nav(page).getByRole('button', { name: /Capture/ });
+  await button.click();
+  const capture = page.getByRole('dialog', { name: 'Capture' });
+  const field = capture.getByRole('combobox', { name: 'Capture to Inbox' });
+  const list = capture.getByRole('listbox', { name: 'A new task or one you have' });
+  await expect(field).toBeFocused();
+  await expect(list).toHaveCount(0);
+  await page.keyboard.type('stretch');
+  const labels = (role: 'group' | 'option') => list.getByRole(role).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+  await expect.poll(() => labels('group')).toEqual(['Inbox', 'Paint the fence', 'Practices']);
+  expect(await labels('option')).toEqual(['New Inbox task: stretch', 'Stretch, Inbox · No estimate', 'Stretch the canvas, Project · 1h', 'Stretch, Practice']);
+  await expect(field).toHaveAttribute('aria-expanded', 'true');
+  await expect(capture.locator('[aria-live="polite"]')).toHaveText('3 matches');
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.screenshot({ path: info.outputPath(`capture-search-${info.project.name}-${scheme}.png`) });
+  }
+  await page.emulateMedia({ colorScheme: 'light' });
+
+  const task = list.getByRole('option', { name: 'Stretch, Inbox · No estimate' });
+  if (phone) {
+    await expectTapTarget(task);
+    await task.click();
+  } else {
+    await page.keyboard.press('ArrowDown');
+    await expect(task).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('Enter');
+  }
+  const popup = page.getByRole('dialog', { name: 'Stretch' });
+  await expect(popup).toBeVisible();
+  await expect(capture).toHaveCount(0);
+  if (!phone) {
+    await page.keyboard.press('Escape');
+    await expect(popup).toHaveCount(0);
+    await expect(button).toBeFocused();
+  }
 });
 
 test("shows the Inbox's count in a circle", async ({ page }, info) => {
@@ -541,7 +589,7 @@ test('phone: the Capture sheet rises above the keyboard, which covers the page r
   await page.evaluate(() => document.documentElement.style.setProperty('--keyboard', '336px'));
   await expect.poll(async () => Math.round((await sheet.boundingBox())!.y + (await sheet.boundingBox())!.height)).toBe(height - 336);
   // The name, Time under it and Save all clear the keyboard.
-  for (const control of [sheet.getByRole('textbox', { name: 'Capture to Inbox' }), sheet.getByRole('slider', { name: 'Time' }), sheet.getByRole('button', { name: 'Save' })]) {
+  for (const control of [sheet.getByRole('combobox', { name: 'Capture to Inbox' }), sheet.getByRole('slider', { name: 'Time' }), sheet.getByRole('button', { name: 'Save' })]) {
     await expect(control).toBeInViewport();
     const box = (await control.boundingBox())!;
     expect(box.y + box.height).toBeLessThanOrEqual(height - 336);

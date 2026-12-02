@@ -161,7 +161,7 @@ describe('shell on both layouts', () => {
     await showsPane('Today');
     // Nothing awaited: a Capture that had to load first would open 300ms late.
     fireEvent.click(screen.getByRole('button', { name: layout === 'phone' ? 'Capture a task' : /^Capture/ }));
-    expect(screen.getByRole('textbox', { name: 'Capture to Inbox' })).toHaveFocus();
+    expect(screen.getByRole('combobox', { name: 'Capture to Inbox' })).toHaveFocus();
   });
 
   it.each(['desktop', 'phone'] as const)('keeps toasts inside the %s layout, so they get its styles', async (layout) => {
@@ -211,7 +211,7 @@ describe('block prompts', () => {
     const t = await renderApp({ layout, seed: running });
     await screen.findByRole('region', { name: 'Current block' });
     await userEvent.click(screen.getByRole('button', { name: /^Capture/ }));
-    const field = await screen.findByRole('textbox', { name: /^Capture to/ });
+    const field = await screen.findByRole('combobox', { name: /^Capture to/ });
     await userEvent.type(field, 'Buy milk');
     await blockEnds(t);
     // Keys only, no click, as someone still typing would.
@@ -235,7 +235,7 @@ describe('block prompts', () => {
     await blockEnds(t);
     await waitFor(async () => expect(await screen.findByRole('dialog', { name: 'Block finished' })).toHaveFocus());
     await userEvent.click(screen.getByRole('button', { name: /^Capture/ }));
-    const field = await screen.findByRole('textbox', { name: /^Capture to/ });
+    const field = await screen.findByRole('combobox', { name: /^Capture to/ });
     await userEvent.type(field, 'Buy milk');
     await act(() => t.write((w) => answerBlock(w, 'b1', { result: 'done' }, t.clock)));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Block finished' })).toBeNull());

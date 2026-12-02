@@ -80,9 +80,15 @@
   padding: 0 var(--space-4) var(--space-2);
 }
 
-/* The search from a calendar: its list sits under the time, and scrolls past a handful of rows. */
+/* The search: its list sits under the name, or a draft's time, and scrolls past a handful of rows. */
 [data-layout='desktop'] .capsheet .pkopts {
   max-height: min(296px, 40vh);
+  border-top: 1px solid var(--hairline);
+}
+
+/* On its own, Time follows the list, and a line keeps rows scrolled under it from running into it. */
+[data-layout='desktop'] .capsheet .pkopts ~ .captime {
+  padding-top: var(--space-3);
   border-top: 1px solid var(--hairline);
 }
 

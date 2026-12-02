@@ -8,6 +8,7 @@
 import type { WhatsNewEntry } from './core/whatsNew';
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
+  { id: 26, text: 'Capture lists tasks you already have as you type, so you can open one instead of adding it again.' },
   { id: 23, text: 'On your phone, Today opens at the current time, and you can scroll up to earlier in the day.' },
   { id: 22, text: "On your phone, Today counts the week's work to schedule, as Plan does, with the day you're on first." },
   { id: 21, text: "On your phone, Today's list view shows free time, and is Today's view at accessibility text sizes." },

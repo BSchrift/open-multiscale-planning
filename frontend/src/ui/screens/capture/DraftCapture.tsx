@@ -36,7 +36,7 @@ function Draft(props: { layout: Layout; close(): void; slot: CaptureSlot }) {
 
   const finder: TaskFinder = {
     find: (typed) => (found ? search(found, typed) : []),
-    place: async (key) => {
+    pick: async (key) => {
       const x = found && [...found.todo, ...found.other].find((f) => f.key === key);
       if (!x) return false;
       // At the draft's start, for the task's own length, within the day.
@@ -45,11 +45,13 @@ function Draft(props: { layout: Layout; close(): void; slot: CaptureSlot }) {
         const { go, off } = await landing(x.title, there, x.block.id, x.block);
         if (!go || !(await act.moveWithUndo(x.block.id, x.title, there))) return false;
         takeOff(off);
+        close();
         return true;
       }
       const { go, off } = await landing(x.title, there);
       if (!go || !(await act.place(x.item, there))) return false;
       takeOff(off);
+      close();
       return true;
     },
   };

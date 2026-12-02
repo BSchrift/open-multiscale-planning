@@ -1,7 +1,7 @@
 // Does it fit: the time planned for the stretch against what your pace would do over it, as two bars on one scale with
 // each total beside its bar. Pinned on every step but Finish, it's how long the stretch is, how it stands and the bars;
 // Finish has the whole block, with each weekly rate under its bar and, under that, what might make it read low. The bars
-// are drawn for the eye, so they're hidden from screen readers, which read the terms and values.
+// are drawn for the eye, so they and their key are hidden from screen readers, which read the terms and values.
 
 import { useId } from 'react';
 import type { ReactNode } from 'react';
@@ -71,6 +71,28 @@ export function FitBlock(props: { fit: Fit; whole?: boolean; /** Beside how it s
       )}
     </dl>
   );
+  // The key to the marks drawn, and only those: planned that fits is filled, planned past your pace striped and your pace
+  // an outline, so none rests on colour alone. Hidden with the bars, as the totals and how it stands say the same.
+  const key = rows && (
+    <div className="legend fitkey" aria-hidden="true">
+      {planned > 0 && (
+        <span>
+          <i className="plan" />
+          Fits your pace
+        </span>
+      )}{' '}
+      {fit.over && (
+        <span>
+          <i className="overpart" />
+          Over your pace
+        </span>
+      )}{' '}
+      <span>
+        <i className="pace" />
+        Your pace
+      </span>
+    </div>
+  );
   const status = said && (
     <p className={`fitstatus${fit.over ? ' over' : ''}`}>
       {fit.over && <Icon name="warning" size={16} />}
@@ -88,7 +110,8 @@ export function FitBlock(props: { fit: Fit; whole?: boolean; /** Beside how it s
           <span>
             <span className="strong">Planned</span> {total(planned)}. No pace yet.
           </span>
-        )}
+        )}{' '}
+        {key}
       </section>
     );
   }
@@ -103,6 +126,7 @@ export function FitBlock(props: { fit: Fit; whole?: boolean; /** Beside how it s
           {planned > 0 && `, about ${perWeek(planned)} a week of open tasks`}.
         </p>
       )}{' '}
+      {key}{' '}
       {!rows && noTasks && <p className="small quiet">{noTasks}</p>}
       {status}{' '}
       {!rows && <p className="small quiet">No pace yet.</p>}

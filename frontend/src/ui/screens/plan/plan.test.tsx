@@ -258,8 +258,8 @@ describe('A first plan', () => {
     it('plans milestones and pace against it, then saves like any other', async () => {
       const { t, close } = await flow(layout, 'projects', { seed: unplanned });
       expect(await screen.findByRole('heading', { name: 'Step 3 of 5, Projects. What will you reach by Dec 31?' })).toBeVisible();
-      // Nothing planned yet: 0h on an empty track, with no status line.
-      expect(fitBar()).toHaveTextContent(/^Does it fit\? 9 weeks Planned 0h Your pace 17h$/);
+      // Nothing planned yet: 0h on an empty track, with no status line, and only the pace outline in the key.
+      expect(fitBar()).toHaveTextContent(/^Does it fit\? 9 weeks Planned 0h Your pace 17h Your pace$/);
       await userEvent.click(screen.getByRole('button', { name: 'Add milestone Share a loaf to this plan' }));
       expect(await screen.findByText('Added Share a loaf to this plan, by Dec 31.', { selector: ':not(.sr)' })).toBeVisible();
       expect(await record(t, 'milestone', 'm3')).toMatchObject({ due: null, stretch: '2026-11-02' });
@@ -1088,7 +1088,7 @@ describe('Planning ahead', () => {
       const { t, close } = await flow(layout, 'finish');
       expect(await screen.findByRole('heading', { name: 'Step 5 of 5, Finish. Ready for Jan 1 to Mar 31' })).toBeVisible();
       expect(fitBar()).toHaveTextContent(
-        'Does it fit? 13 weeks Planned 2h About 9m a week of open tasks Your pace 26h 2h a week of project time marked done, last week Fits, with about 24h to spare.',
+        'Does it fit? 13 weeks Planned 2h About 9m a week of open tasks Your pace 26h 2h a week of project time marked done, last week Fits your pace Your pace Fits, with about 24h to spare.',
       );
       expect(within(fitBar()).getByRole('heading', { name: 'Does it fit?' })).toBeVisible();
       expect(within(fitBar()).queryByRole('img')).toBeNull();

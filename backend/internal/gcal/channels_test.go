@@ -253,7 +253,10 @@ func TestAccessRevokedInGoogleForgetsTheChannels(t *testing.T) {
 	w := watchingWorld(t)
 	w.run()
 	w.fake.Revoke()
-	w.run()
+	// The next run that asks Google anything finds out: with push on, the schedule's doesn't.
+	if err := w.g.Run(context.Background(), testSub, "refresh", "req-1"); err != nil {
+		t.Fatal(err)
+	}
 	// Nothing can stop them now; they're forgotten here and lapse in Google.
 	if len(w.stored()) != 0 {
 		t.Fatalf("%+v", w.stored())

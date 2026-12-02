@@ -409,6 +409,7 @@ func (c *DynamoChannels) Put(ctx context.Context, ch channel) error {
 		item["sub"] = &dynamotypes.AttributeValueMemberS{Value: ch.Sub}
 		item["calendar"] = &dynamotypes.AttributeValueMemberS{Value: ch.Calendar}
 		item["resource_id"] = &dynamotypes.AttributeValueMemberS{Value: ch.ResourceID}
+		item["zone"] = &dynamotypes.AttributeValueMemberS{Value: ch.Zone}
 		item["channel_expires"] = numberValue(ch.Expires.UnixMilli())
 		item["expires_at"] = numberValue(ch.Expires.Add(channelGrace).Unix())
 		if ch.Refused {
@@ -445,7 +446,7 @@ func channelFrom(id string, item map[string]dynamotypes.AttributeValue) channel 
 		return n
 	}
 	ch := channel{
-		ID: id, Sub: text("sub"), Calendar: text("calendar"), ResourceID: text("resource_id"),
+		ID: id, Sub: text("sub"), Calendar: text("calendar"), ResourceID: text("resource_id"), Zone: text("zone"),
 		Expires: time.UnixMilli(number("channel_expires")), LastMessage: number("last_message"),
 	}
 	if at := number("queued_at"); at > 0 {

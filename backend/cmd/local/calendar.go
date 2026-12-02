@@ -134,12 +134,12 @@ func (l *calendarLoop) run(ctx context.Context, sub, trigger string) error {
 }
 
 // runLocked runs one person. Any run of theirs does what a waiting retry or stream run would, so it takes their place.
-func (l *calendarLoop) runLocked(ctx context.Context, sub, trigger string) error {
+func (l *calendarLoop) runLocked(ctx context.Context, sub, trigger string, calendars ...string) error {
 	l.lastRun = l.now()
 	l.runs++
 	delete(l.pending, sub)
 	delete(l.retryAt, sub)
-	return l.worker.Run(ctx, sub, trigger, "")
+	return l.worker.Run(ctx, sub, trigger, "", calendars...)
 }
 
 // Send queues jobs: the worker's, from inside a tick, and the webhook's, from a request. A notification's run is due
@@ -157,7 +157,8 @@ func (l *calendarLoop) Send(_ context.Context, jobs []gcal.Job) error {
 	return nil
 }
 
-// runQueued runs the queued jobs that are due, of the kind asked for, each person once, and reports how many ran.
+// runQueued runs the queued jobs that are due, of the kind asked for, each person once, and reports how many ran. A
+// person's notifications make one run of every calendar they name, as the deployed worker's batch does.
 func (l *calendarLoop) runQueued(ctx context.Context, notifications bool) (int, error) {
 	now := l.now()
 	l.queueMu.Lock()
@@ -172,17 +173,49 @@ func (l *calendarLoop) runQueued(ctx context.Context, notifications bool) (int, 
 	}
 	l.queued = kept
 	l.queueMu.Unlock()
-	ran := map[string]bool{}
+	var subs []string
+	calendars := map[string][]string{}
+	triggers := map[string]string{}
 	for _, job := range due {
-		if ran[job.Sub] {
-			continue
+		if _, seen := triggers[job.Sub]; !seen {
+			subs = append(subs, job.Sub)
+			triggers[job.Sub] = job.Trigger
 		}
-		ran[job.Sub] = true
-		if err := l.runLocked(ctx, job.Sub, job.Trigger); err != nil {
-			return len(ran), err
+		if job.Trigger == gcal.TriggerNotify && !slices.Contains(calendars[job.Sub], job.Calendar) {
+			calendars[job.Sub] = append(calendars[job.Sub], job.Calendar)
 		}
 	}
-	return len(ran), nil
+	for _, sub := range subs {
+		if err := l.runLocked(ctx, sub, triggers[sub], calendars[sub]...); err != nil {
+			return len(subs), err
+		}
+	}
+	return len(subs), nil
+}
+
+// resyncHandler stands in for an operator's resync (scripts/calendar-resync.sh): of the person whose sub the body
+// names, at once, or of everyone, through the queue as the deployed worker's Dispatch does.
+func (l *calendarLoop) resyncHandler(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Sub string `json:"sub"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		http.Error(w, "bad body", http.StatusBadRequest)
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	var err error
+	if body.Sub != "" {
+		err = l.runLocked(r.Context(), body.Sub, gcal.TriggerResync)
+	} else if err = l.worker.Dispatch(r.Context(), gcal.TriggerResync, ""); err == nil {
+		_, err = l.runQueued(r.Context(), false)
+	}
+	if err != nil {
+		http.Error(w, "resync failed", http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // retryAfter has a tick run the person again once after has passed. The worker asks from inside a run, which already

@@ -1079,6 +1079,12 @@ describe('environments', () => {
       assert.ok(outputs.includes(name), name);
     }
   });
+
+  it("outputs the calendar worker's live alias, which make calendar-resync invokes", () => {
+    const value = JSON.stringify(t.toJSON().Outputs.CalendarWorker.Value);
+    assert.match(value, new RegExp(logicalId('Calendar')));
+    assert.match(value, /:live/);
+  });
 });
 
 describe('Go binaries', () => {

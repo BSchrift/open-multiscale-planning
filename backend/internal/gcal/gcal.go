@@ -141,6 +141,16 @@ type runCounts struct {
 	watching                       bool
 	renewed, watchFailed, pollOnly int
 	noChannelKey                   bool
+	// pass is the kind of pass the run made, and missed the changes a shadow schedule's found that no notification had.
+	pass          string
+	countedMissed bool
+	missed        int
+}
+
+// passOptions are a full pass's: renewAll makes every channel anew, for a resync, and countMissed counts what
+// notifications missed, for shadow's schedule.
+type passOptions struct {
+	renewAll, countMissed bool
 }
 
 func (c runCounts) changed() int { return c.inserted + c.updated + c.deleted }
@@ -149,7 +159,9 @@ func (c runCounts) changed() int { return c.inserted + c.updated + c.deleted }
 // run fixes it, which comes a minute later when Google couldn't be reached. Only a failure that couldn't be recorded is
 // returned, so their run is tried again. Google refusing their token is theirs to fix by connecting again: it's recorded
 // for the app, their stored token is deleted, and it isn't a failure of the worker's.
-func (g *Google) Run(ctx context.Context, sub, trigger, requestID string) error {
+//
+// calendars are the calendars a notification's run reads, and only those, when push is on or in shadow.
+func (g *Google) Run(ctx context.Context, sub, trigger, requestID string, calendars ...string) error {
 	start := g.Now()
 	attrs := []any{"request_id", requestID, "trigger", trigger, "user", obs.HashSub(sub)}
 	finish := func(extra ...any) {
@@ -193,8 +205,8 @@ func (g *Google) Run(ctx context.Context, sub, trigger, requestID string) error 
 		return nil
 	}
 
-	counts, err := g.pass(ctx, conn)
-	attrs = append(attrs, "inserted", counts.inserted, "updated", counts.updated, "deleted", counts.deleted,
+	counts, err := g.passFor(ctx, conn, trigger, calendars)
+	attrs = append(attrs, "pass", counts.pass, "inserted", counts.inserted, "updated", counts.updated, "deleted", counts.deleted,
 		"blocks", counts.blocks, "events_read", counts.read, "sources", counts.sources)
 	g.logChannels(requestID, sub, counts)
 	if err == nil {
@@ -377,8 +389,8 @@ func (g *Google) stillConnected(ctx context.Context, conn connection) (bool, err
 	return g.Connections.Has(ctx, conn.Sub)
 }
 
-func (g *Google) pass(ctx context.Context, conn connection) (runCounts, error) {
-	var counts runCounts
+func (g *Google) pass(ctx context.Context, conn connection, opts passOptions) (runCounts, error) {
+	counts := runCounts{pass: passFull}
 	stored, err := g.calendarRecord(ctx, conn.Sub)
 	if err != nil {
 		return counts, err
@@ -417,8 +429,15 @@ func (g *Google) pass(ctx context.Context, conn connection) (runCounts, error) {
 	if err != nil {
 		return counts, err
 	}
+	var before []channel
+	if watching != nil {
+		watching.renewAll = opts.renewAll
+		for _, chans := range watching.have {
+			before = append(before, chans...)
+		}
+	}
 	// Before the list is read, as each calendar is watched before it's read, so a change made after the read notifies.
-	watching.watch(ctx, listCalendar)
+	watching.watch(ctx, listCalendar, "")
 	events, sourceChanges, err := g.readSources(ctx, svc, conn.Sub, ensured, from, to, &counts, watching.watch)
 	if err != nil {
 		return counts, err
@@ -431,6 +450,10 @@ func (g *Google) pass(ctx context.Context, conn connection) (runCounts, error) {
 		return counts, errConnectionGone
 	}
 	watching.finish(ctx)
+	if opts.countMissed && watching != nil {
+		counts.countedMissed = true
+		counts.missed = g.missedChanges(ctx, stored, events, before, now)
+	}
 	if len(sourceChanges) > 0 {
 		if _, err := g.Records.Push(ctx, conn.Sub, 0, sourceChanges); err != nil {
 			return counts, err
@@ -670,7 +693,7 @@ func same(have, want *calendar.Event) bool {
 
 // readSources lists the person's calendars and reads the events of those not set to ignore. It returns the events for
 // the calendar record and the changes to the calendar_source records: the worker owns the name, the device the mode.
-func (g *Google) readSources(ctx context.Context, svc *calendar.Service, sub, ownCalendar string, from, to time.Time, counts *runCounts, watch func(ctx context.Context, cal string)) ([]map[string]any, []sync.Change, error) {
+func (g *Google) readSources(ctx context.Context, svc *calendar.Service, sub, ownCalendar string, from, to time.Time, counts *runCounts, watch func(ctx context.Context, cal, zone string)) ([]map[string]any, []sync.Change, error) {
 	stored, err := g.Records.List(ctx, sub, "calendar_source")
 	if err != nil {
 		return nil, nil, err
@@ -712,7 +735,7 @@ func (g *Google) readSources(ctx context.Context, svc *calendar.Service, sub, ow
 			if fieldString(source.Fields, "mode") == "ignore" {
 				continue
 			}
-			watch(ctx, cal.Id)
+			watch(ctx, cal.Id, cal.TimeZone)
 			read, err := readCalendar(ctx, svc, cal, from, to)
 			if err != nil {
 				return err

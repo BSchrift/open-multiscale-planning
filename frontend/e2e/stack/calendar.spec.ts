@@ -86,3 +86,51 @@ test('connecting Google Calendar reads its calendars, whose events take time fro
   expect(a.errors).toEqual([]);
   await google(`/calendars/${encodeURIComponent(homeId)}/delete`, {});
 });
+
+test('an event added in Google shows in the Week without pressing Refresh, once Google says the calendar changed', async ({ browser }) => {
+  test.skip(!t.localApi, 'needs: the local Google stand-in');
+  const run = randomUUID().slice(0, 8);
+  const work = `Work ${run}`;
+  const workId = `work-${run}@example.test`;
+  const wednesday = addDays(weekStart(localDate(Date.now(), ZONE)), 9);
+  await google('/calendars', { id: workId, summary: work });
+
+  const a = await device(browser, `e2e-${run}`, { timezoneId: ZONE });
+  await signIn(a.page);
+  const calendar = pane(a.page, 'Settings').getByRole('region', { name: 'Google Calendar' });
+  const opened = a.page.waitForEvent('popup');
+  await calendar.getByRole('button', { name: 'Connect' }).click();
+  const consent = await opened;
+  await expect(consent.getByText('Calendar connected. You can close this window.')).toBeVisible(NETWORK);
+  await consent.close();
+  await expect(calendar.getByRole('combobox', { name: work })).toHaveValue('block', NETWORK);
+  await go(a.page, 'Week', 'This week');
+  await pane(a.page, 'Week').getByRole('button', { name: 'Next week' }).click();
+  await expect(pane(a.page, 'Week').getByRole('heading', { name: 'Next week', level: 1 })).toBeVisible();
+
+  // The person adds a meeting in Google. Google tells the webhook, whose run comes a minute later: the stack's clock
+  // jumps the minute, and its tick runs what's due. The app still syncs every few seconds after the consent.
+  await google(`/calendars/${encodeURIComponent(workId)}/events`, {
+    summary: 'Planning review',
+    start: { dateTime: localToInstant(wednesday, 15 * 60, ZONE) },
+    end: { dateTime: localToInstant(wednesday, 16 * 60, ZONE) },
+  });
+  const local = async (path: string, body: unknown) => {
+    const res = await fetch(`${t.localApi}${path}`, { method: 'POST', body: JSON.stringify(body) });
+    expect(res.ok, `${path}: ${res.status}`).toBe(true);
+  };
+  await local('/_local/clock', { now: new Date(Date.now() + 61_000).toISOString() });
+  try {
+    await local('/_local/calendar/tick', {});
+  } finally {
+    await local('/_local/clock', { now: '' });
+  }
+  await expect(pane(a.page, 'Week').getByText('Planning review')).toBeVisible(NETWORK);
+
+  await go(a.page, 'Settings');
+  await calendar.getByRole('button', { name: 'Disconnect' }).click();
+  await calendar.getByRole('button', { name: 'Disconnect Google Calendar' }).click();
+  await expect(calendar.getByText('Not connected.')).toBeVisible(NETWORK);
+  expect(a.errors).toEqual([]);
+  await google(`/calendars/${encodeURIComponent(workId)}/delete`, {});
+});

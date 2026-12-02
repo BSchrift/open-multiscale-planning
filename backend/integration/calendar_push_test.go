@@ -2,7 +2,10 @@ package integration
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/url"
+	"os"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -81,5 +84,62 @@ func TestAnEventAddedInGoogleArrivesAMinuteLaterWithoutARefresh(t *testing.T) {
 	}
 	if events := mirrored(t, a, work); len(events) != 1 || events[0]["title"] != "Team lunch" {
 		t.Fatalf("%+v", events)
+	}
+}
+
+func TestABurstOfEditsInGoogleMakesOneRun(t *testing.T) {
+	needs(t, fakeGoogle, fakeClock)
+	clock := holdClock(t)
+	a := signIn(t)
+	work := addGoogleCalendar(t, a, "Work")
+	connectCalendar(t, a)
+	start := clock.now.Add(2 * time.Hour)
+	for i := range 10 {
+		addGoogleEvent(t, a, work, fmt.Sprintf("Meeting %d", i), start.Add(time.Duration(i)*time.Hour), start.Add(time.Duration(i)*time.Hour+30*time.Minute))
+	}
+	clock.advance(61 * time.Second)
+	a.reSignIn()
+	if ran := tick(t); ran != "" && ran != "notify" {
+		t.Fatalf("ran %q", ran)
+	}
+	if ran := tick(t); ran != "" {
+		t.Fatalf("ten edits made a second run: %q", ran)
+	}
+	if events := mirrored(t, a, work); len(events) != 10 {
+		t.Fatalf("%d events", len(events))
+	}
+}
+
+// make calendar-resync against the local stack: a notification Google never sent leaves a change unread until it runs.
+func TestADroppedNotificationIsMadeUpByAResync(t *testing.T) {
+	needs(t, fakeGoogle, fakeClock)
+	clock := holdClock(t)
+	a := signIn(t)
+	work := addGoogleCalendar(t, a, "Work")
+	connectCalendar(t, a)
+	before := googleChannels(t, a)
+	googleControl(t, a, "notifications/drop", map[string]int{"count": 1})
+	start := clock.now.Add(2 * time.Hour)
+	addGoogleEvent(t, a, work, "Team lunch", start, start.Add(time.Hour))
+	clock.advance(61 * time.Second)
+	a.reSignIn()
+	tick(t)
+	if events := mirrored(t, a, work); len(events) != 0 {
+		t.Fatalf("read with no notification: %+v", events)
+	}
+
+	cmd := exec.Command("bash", "../../scripts/calendar-resync.sh")
+	cmd.Env = append(os.Environ(), "ENV=local", "EMAIL="+a.username, "LOCAL_API_URL="+target.APIURL)
+	out, err := cmd.CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "Resynced "+a.username) {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if events := mirrored(t, a, work); len(events) != 1 || events[0]["title"] != "Team lunch" {
+		t.Fatalf("%+v", events)
+	}
+	// Every channel is made anew, in case Google's were what failed.
+	after := googleChannels(t, a)
+	if len(after) != len(before) || after[work] == before[work] || after[""] == before[""] {
+		t.Fatalf("before %+v, after %+v", before, after)
 	}
 }

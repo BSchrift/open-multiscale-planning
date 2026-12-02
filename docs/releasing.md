@@ -298,7 +298,41 @@ delivers. It stops a calendar's channel once the calendar is set to Ignore or re
 before a disconnect or an account deletion revokes their access, since Google takes a stop only from that access. A
 calendar Google won't watch, such as holidays, is read at each full pass instead, and asked again a week on.
 
-Local and staging run `on`. Prod is `off` until the owner turns it on.
+With `on`, a notification's run reads only the calendar Google named and puts its events in the calendar record in
+place of that calendar's; a plan change only writes Time blocks; and the schedule's run reads Google only when a
+channel needs making or renewing, about once every five days a person, when it reads everything. There is no backup
+poll: Google says some notifications are lost even when all is well, and a change it never announces waits for that
+person's next full pass, their Refresh, or a resync. `shadow` measures how often that happens before prod relies on
+it: its schedule still reads everything every half hour, and counts each calendar whose events changed though no
+notification read them, as `CalendarMissedChanges`, beside `CalendarNotifications`.
+
+Local and staging run `on`. Prod is `off` until the owner turns it on, in two releases of `config/env/prod.yaml`:
+
+1. Put prod's channel key in SSM, as in [setup.md](setup.md#9-create-the-google-oauth-client), then set `push:
+   "shadow"`. Leave it a week: `CalendarMissedChanges` under 5% of `CalendarNotifications`, no
+   `CalendarChannelRenewFailures`, and `CalendarNotificationsRejected` near zero, since Google's own are never rejected.
+2. Set `push: "on"`.
+
+To turn it off, set `push: "off"`, or back to `"shadow"`, and let it release. The schedule reads everyone from its
+next run.
+
+### Resync during an incident
+
+When notifications were lost, read people's calendars again with `make calendar-resync`. Use it after an outage of the
+webhook or of the API, after `CalendarNotificationsRejected` climbed for Google's own notifications, or when someone's
+calendar in the app lags what they see in Google. It reads all of a person's calendars, as a full pass does, and makes
+each of their channels anew, in case Google's were what failed:
+
+```sh
+make calendar-resync ENV=prod EMAIL=<their sign-in email>   # one person, at once
+make calendar-resync ENV=prod ALL=yes                       # everyone connected, spread over 15 minutes
+```
+
+It signs in with the environment's profile from the config folder, as `make deploy` does, and invokes the calendar
+worker's live alias (the stack's `CalendarWorker` output) with `{"trigger":"resync"}`, naming the person's sub for one
+person. Everyone's resync goes through the worker's queue, each person at their own offset in the schedule's 15-minute
+spread, so it asks no more of Google at once than the schedule did before push: about 5 reads and 3 watches a person.
+The integration suite runs it against the local stack.
 
 ## Setting it up
 

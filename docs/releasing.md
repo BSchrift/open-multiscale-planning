@@ -131,7 +131,9 @@ DynamoDB throttling the API's own requests. They watch both versions together.
 and not staging's cleanup, whose scan and deletes pace themselves. On staging it still emails, but it doesn't stop a
 release: staging's test load, such as the history seed and the integration suite's largest pushes, goes through the API
 and can throttle at any time, so a throttle there says nothing about the release. `stack.throttleReleaseAlarm` in
-`config/env/<env>.yaml` sets it.
+`config/env/<env>.yaml` sets it. To see which keys were throttled, open the table's Contributor Insights tab in the
+DynamoDB console: on both environments it records the most throttled partition keys, and partition and sort keys, for
+throttled requests only.
 
 **An alarm already firing stops a release before it starts.** CodeDeploy checks the release alarms as a deployment
 begins, not only during it, and refuses to start while any is in ALARM, however long it has been. Usually that's right:

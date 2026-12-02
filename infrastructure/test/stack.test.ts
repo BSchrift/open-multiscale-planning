@@ -325,6 +325,15 @@ describe('table', () => {
       UpdateReplacePolicy: 'Retain',
     });
   });
+
+  it('names the keys DynamoDB throttles, and only those, on staging and prod', () => {
+    for (const template of [t, Template.fromStack(build('prod'))]) {
+      const [table] = Object.values(template.findResources('AWS::DynamoDB::Table'));
+      assert.deepEqual(table.Properties.ContributorInsightsSpecification, { Enabled: true, Mode: 'THROTTLED_KEYS' });
+      // CloudFormation and DynamoDB take contributor insights on a table or a global index only, not on by_seq.
+      assert.equal(table.Properties.LocalSecondaryIndexes[0].ContributorInsightsSpecification, undefined);
+    }
+  });
 });
 
 describe('calendar triggers', () => {

@@ -10,7 +10,11 @@ Actions, and the pipeline switches the iPhone feed once testers can install it
 ([iPhone apps from TestFlight](#iphone-apps-from-testflight)).
 
 The pipeline is AWS CodePipeline and CodeBuild in the control account (`infrastructure/lib/pipeline-stack.ts`), and its
-steps are `scripts/pipeline.sh`. Deploy rights stay in AWS: GitHub's CI holds no AWS credentials. The exceptions are the
+steps are `scripts/pipeline.sh`. The steps that drive browsers, the releases with their suites and the nightly suites,
+run in Playwright's own image, pinned by digest, as CI's browser jobs do, so they install nothing from Ubuntu's package
+mirrors; their install step adds Go and the AWS CLI. The rest run on CodeBuild's standard image. The builds' log group
+counts each retry of an outside call (`scripts/retry.sh`) as the metric `Retries` in `Multiscale/Pipeline`. Deploy
+rights stay in AWS: GitHub's CI holds no AWS credentials. The exceptions are the
 Mac release and the TestFlight review, which may only upload to the pipeline's inbox, through GitHub's OIDC token, with
 no long-lived key.
 
@@ -287,6 +291,77 @@ window before prod, or a deploy the canary's alarms rolled back.
 Each retry logs a line starting `Retrying:`, naming the call, its exit status and the attempt, and on GitHub Actions it's
 a warning in the run's summary. Count them with a search for `Retrying:` in the step logs, and fix a call that keeps
 needing them rather than letting the retries hide it.
+
+## Google calendar push
+
+Google tells the API when a connected calendar changes, so the calendar worker can read that calendar then instead of
+reading every calendar on its half-hourly schedule. Google posts each notification to `POST /calendar/notify`, which
+takes no sign-in: Google can't send one of ours. Instead the API checks each one against the channel the worker
+stored when it asked Google to watch the calendar, in `internal/gcal/push.go`: the channel's id, a token made from the
+channel key in SSM (`google/channel-key`, set up in [setup.md](setup.md#9-create-the-google-oauth-client)), the
+resource id Google gave, and the channel's expiry. It answers 200 with no body whether it takes a notification or
+not, so a prober learns nothing, and queues at most one run of a channel's calendar a minute, so no flood of
+notifications, replayed ones included, makes more than that. A forgery is turned away before anything is read, so
+the route's gateway throttle is no lower than the other routes': Google doesn't retry a 429, and a lower limit would
+take less of a flood to crowd Google's own notifications out.
+
+`calendar.push` in each `config/env/` file switches it, and a change to it releases like any other commit:
+
+| Value | What the worker does |
+| --- | --- |
+| `off` | Reads every calendar on the schedule, as before push. The webhook answers and does nothing, and any channels left from before lapse within 7 days |
+| `shadow` | Watches each calendar and reads it when Google says it changed, and still reads everything on the schedule, counting the changes no notification reported |
+| `on` | Reads a calendar when Google says it changed. The schedule only renews Google's channels |
+
+The worker watches each calendar it reads, and each person's list of calendars, but not Time blocks, which the app
+owns and writes to (`internal/gcal/channels.go`). It watches a calendar before reading it, so a change made after the
+read always notifies. Google's channels don't renew themselves and last up to a week, so the worker replaces each a day
+and a half before it expires, and a renewal that fails is tried again at the next run while the old channel still
+delivers. It stops a calendar's channel once the calendar is set to Ignore or removed, and every channel of a person's
+before a disconnect or an account deletion revokes their access, since Google takes a stop only from that access. A
+calendar Google won't watch, such as holidays, is read at each full pass instead, and asked again a week on.
+
+A change Google announces is in the calendar record about a minute later, and reaches the app at its next sync: coming
+back to it, an edit, or every 5 minutes while it's open. With `on`, a notification's run reads only the calendar Google
+named and puts its events in the calendar record in place of that calendar's; a plan change only writes Time blocks; and
+the schedule's run reads Google only when a channel needs making or renewing, about once every five days a person, when
+it reads everything. There is no backup poll: Google says some notifications are lost even when all is well, and a
+change it never announces waits for that person's next full pass, their Refresh, or a resync. `shadow` measures how
+often that happens before prod relies on it: its schedule still reads everything every half hour, and counts each
+calendar whose events changed though no notification read them, as `CalendarMissedChanges`, beside
+`CalendarNotifications`.
+
+Local and staging run `on`. Prod is `off` until the owner turns it on, in two releases of `config/env/prod.yaml`:
+
+1. Put prod's channel key in SSM, as in [setup.md](setup.md#9-create-the-google-oauth-client), then set `push:
+   "shadow"`. Leave it a week: `CalendarMissedChanges` under 5% of `CalendarNotifications`, no
+   `CalendarChannelRenewFailures`, and `CalendarNotificationsRejected` near zero, since Google's own are never rejected.
+2. Set `push: "on"`.
+
+To turn it off, set `push: "off"`, or back to `"shadow"`, and let it release. The schedule reads everyone from its
+next run.
+
+### Resync during an incident
+
+When notifications were lost, read people's calendars again with `make calendar-resync`. Use it after an outage of the
+webhook or of the API, after `CalendarNotificationsRejected` climbed for Google's own notifications, or when someone's
+calendar in the app lags what they see in Google. It reads all of a person's calendars, as a full pass does, and makes
+each of their channels anew, in case Google's were what failed:
+
+```sh
+make calendar-resync ENV=prod EMAIL=<their sign-in email>   # one person, at once
+make calendar-resync ENV=prod ALL=yes                       # everyone connected, spread over 15 minutes
+```
+
+It signs in with the environment's profile from the config folder, as `make deploy` does, and invokes the calendar
+worker's live alias (the stack's `CalendarWorker` output) with `{"trigger":"resync"}`, naming the person's sub for one
+person. Everyone's resync goes through the worker's queue, each person at their own offset in the schedule's 15-minute
+spread, so it asks no more of Google at once than the schedule did before push: about 5 reads and 3 watches a person.
+The integration suite runs it against the local stack.
+
+To rotate the channel key, after a leak say: every live channel's token stops matching the new key at once, so put the
+new key in SSM, wait 5 minutes for the API's and the worker's copies of the old one to lapse, then resync everyone with
+`ALL=yes`, which makes each channel anew under the new key. Notifications are turned away in between.
 
 ## Setting it up
 
@@ -680,16 +755,20 @@ The first time an update with something new runs on an iPhone, the app shows a s
 updated!" Under "What's new" and the date of the update, such as Nov 24, it has a one-sentence line for each change,
 never a version or a commit. Each phone shows each line once.
 
-- **The lines** are in [`frontend/src/whatsNew.ts`](../frontend/src/whatsNew.ts), newest first. A pull request that
-  changes what someone can do on the iPhone adds its line at the top, with the next id. One plain sentence in the app's
-  voice: sentence case, what the person can now do, no jargon, no pull request numbers. Ids are never reused or
-  changed, and `core/whatsNew.test.ts` checks the rules. A line ships with the bundle, so it reaches a phone with the
-  change it describes, whether over the air or in a new TestFlight app.
-- **When it shows.** Each launch, and each switch to a downloaded bundle, which reloads the page, compares the newest
-  line in the running bundle with the newest this phone has seen, kept in the web view's local storage and never synced.
-  It shows the newer lines together, at most six, once the app is idle on a screen: never during setup, a flow such as
-  planning, Capture, Process, a prompt or another sheet. Got it, Esc, the backdrop or a swipe down puts it away and
-  records the newest line as seen.
+- **The lines** are files in [`frontend/src/whatsNew/`](../frontend/src/whatsNew/), one per line, so changes made side
+  by side never edit the same file. A pull request that changes what someone can do on the iPhone adds a file named by
+  the UTC minute it was written, from `date -u +%Y%m%d%H%M`, such as `202612011530.txt`. It holds one plain sentence in
+  the app's voice: sentence case, what the person can now do, no jargon, no pull request numbers. The name is the line's
+  id. Ids are never reused or changed, and `core/whatsNew.test.ts` checks the rules; the first 23 lines were numbered in
+  turn. A line ships with the bundle, so it reaches a phone with the change it describes, whether over the air or in a
+  new TestFlight app.
+- **When it shows.** Each launch, and each switch to a downloaded bundle, which reloads the page, compares the lines in
+  the running bundle with the ones this phone has seen, kept in the web view's local storage and never synced. A line is
+  named by when it was written rather than when it shipped, so a line from a change merged late can be older than one
+  the phone has seen; the phone remembers each line, not only the newest. A phone whose last bundle remembered only the
+  newest line goes by that until it records its first. It shows the unseen lines together, at most six, once the app is
+  idle on a screen: never during setup, a flow such as planning, Capture, Process, a prompt or another sheet. Got it,
+  Esc, the backdrop or a swipe down puts it away and records every line in the bundle as seen.
 - **A new install** records every line as seen during first-run setup, and shows none. A phone that ran the app before
   What's new existed has recorded none, so it shows the newest lines once. The UI tests' Erase records them as a new
   install would, since their seeds skip setup.

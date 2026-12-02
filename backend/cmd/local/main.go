@@ -123,10 +123,12 @@ func build(cfg config, logs io.Writer) (http.Handler, error) {
 		if err != nil {
 			return nil, fmt.Errorf("calendar: %w", err)
 		}
+		google.Push = env.Calendar.Push
 		apiServer.Calendar = google
 		accounts.Google = google
 		mux.Handle("/google/", http.StripPrefix("/google", fake))
 		mux.HandleFunc("POST /_local/calendar/tick", loop.tickHandler)
+		mux.HandleFunc("POST /_local/calendar/resync", loop.resyncHandler)
 		if cfg.TickEvery > 0 {
 			go loop.tickEvery(cfg.TickEvery)
 		}
@@ -147,6 +149,7 @@ func build(cfg config, logs io.Writer) (http.Handler, error) {
 	mux.Handle("POST /account/delete", gateway.Require(server))
 	mux.Handle("POST /account/status", server)
 	mux.Handle("GET /calendar/callback", server)
+	mux.Handle("POST /calendar/notify", server)
 	mux.Handle("/cognito/", http.StripPrefix("/cognito", cognito))
 	mux.HandleFunc("POST /_local/clock", setClock(clock))
 	mux.HandleFunc("POST /_local/faults", setFaults(faults))
@@ -238,7 +241,7 @@ func withCORS(next http.Handler) http.Handler {
 			w.Header().Set("Access-Control-Allow-Origin", "*")
 			if r.Method == http.MethodOptions && r.Header.Get("Access-Control-Request-Method") != "" {
 				w.Header().Set("Access-Control-Allow-Methods", "POST,GET")
-				w.Header().Set("Access-Control-Allow-Headers", "authorization,content-type")
+				w.Header().Set("Access-Control-Allow-Headers", "authorization,content-type,x-multiscale-build,x-multiscale-device")
 				w.Header().Set("Access-Control-Max-Age", "86400")
 				w.WriteHeader(http.StatusNoContent)
 				return

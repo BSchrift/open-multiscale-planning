@@ -104,6 +104,17 @@ func TestPerformanceDashboardOnlyOnStaging(t *testing.T) {
 	}
 }
 
+func TestCalendarPushIsOffInProdUntilTheOwnerTurnsItOn(t *testing.T) {
+	for name, want := range map[string]string{"local": "on", "staging": "on", "prod": "off"} {
+		if env, _ := ForEnv(name); env.Calendar.Push != want {
+			t.Errorf("%s: calendar.push %q", name, env.Calendar.Push)
+		}
+	}
+	if problems := loadProblems(t, files(t, `push: "off"`, `push: "sometimes"`)); !strings.Contains(problems, `env/prod.yaml: calendar.push is "sometimes", but it is off, shadow or on`) {
+		t.Fatal(problems)
+	}
+}
+
 func TestAttachmentLimits(t *testing.T) {
 	a := Protocol.Attachments
 	if a.MaxFileBytes != 10<<20 || a.MaxPerTask != 10 || a.MaxIDsPerDownload != 20 {

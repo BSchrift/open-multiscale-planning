@@ -86,9 +86,9 @@ test('captures to the Inbox offline', async ({ page, context }, info) => {
   await tab(page, phone, 'Inbox');
   await (phone ? page.getByRole('button', { name: 'Capture a task' }) : nav(page).getByRole('button', { name: /Capture/ })).click();
   const capture = page.getByRole('dialog', { name: 'Capture' });
-  await capture.getByRole('textbox', { name: 'Capture to Inbox' }).fill('Return the books');
+  await capture.getByRole('combobox', { name: 'Capture to Inbox' }).fill('Return the books');
   if (phone) await capture.getByRole('button', { name: 'Save' }).click();
-  else await capture.getByRole('textbox', { name: 'Capture to Inbox' }).press('Enter');
+  else await capture.getByRole('combobox', { name: 'Capture to Inbox' }).press('Enter');
   await expect(capture).toHaveCount(0);
   const row = pane(page, 'Inbox').locator('.inboxrow').filter({ hasText: 'Return the books' });
   await expect(row).toBeVisible();

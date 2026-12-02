@@ -14,10 +14,10 @@ name are in [.claude/skills](.claude/skills): Claude Code loads them from there,
   fixtures, docs. A known limit gets a `// shortcut: <the limit>, <when to upgrade>` comment. Never cut validation at a
   trust boundary, error handling that prevents data loss, security or accessibility.
 - **Match the code around you:** its naming, structure and comment density. Comments say why, not what.
-- **Say what's new.** Every change someone will notice on the iPhone adds its own line to the top of
-  [frontend/src/whatsNew.ts](frontend/src/whatsNew.ts) in the same pull request, with the next id: one plain sentence
-  saying what they can now do. Each iPhone shows the lines it hasn't seen once, after the update that brings them
-  ([docs/releasing.md](docs/releasing.md#whats-new)).
+- **Say what's new.** Every change someone will notice on the iPhone adds its own line in the same pull request: a file
+  in [frontend/src/whatsNew/](frontend/src/whatsNew/) named by the UTC minute it's written (`date -u +%Y%m%d%H%M`, such
+  as `202612011530.txt`), holding one plain sentence saying what they can now do. Each iPhone shows the lines it hasn't
+  seen once, after the update that brings them ([docs/releasing.md](docs/releasing.md#whats-new)).
 - **Check your work as a person would.** Run the app, look at screenshots on desktop and phone, and say plainly what you
   didn't verify.
 

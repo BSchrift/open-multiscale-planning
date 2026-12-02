@@ -23,7 +23,7 @@ extension XCUIApplication {
 
     /// Captures to the Inbox from the + button. Capture closes once the item is saved.
     func capture(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
-        let field = page.textFields["Capture to Inbox"]
+        let field = captureField
         tapWeb("Capture a task", until: field, file: file, line: line)
         self.type(title + "\n", into: field, file: file, line: line)
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open", file: file, line: line)

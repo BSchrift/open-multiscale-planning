@@ -16,8 +16,7 @@ import { historyChanges } from '../core/history-testing';
 import { KEEP, KEPT } from '../core/perf';
 import { applyRemote, getSettings, setWeekPick, transact, updateSettings, weekPlanId } from '../core/records';
 import type { Reminder } from '../core/types';
-import { newestId, writeSeen } from '../core/whatsNew';
-import { WHATS_NEW } from '../whatsNew';
+import { writeEverySeen } from '../core/whatsNew';
 import { capacitorSqlDriver, createCapacitorPlatform } from './capacitor';
 import { timeHistoryQueries } from './history-checks';
 import type { Platform } from './types';
@@ -88,7 +87,9 @@ async function erase(platform: Platform): Promise<string> {
   await platform.widgets?.clear();
   localStorage.clear();
   // A new install has seen every What's new line, which setup records; the seeds skip setup, so it's recorded here.
-  writeSeen(newestId(WHATS_NEW));
+  // esbuild builds this page and can't load the lines (src/whatsNew.ts uses Vite's import.meta.glob), so it records
+  // them all without them.
+  writeEverySeen();
   const left = (await platform.db.all('SELECT id FROM records')).length;
   const session = await platform.tokens.get('auth.session');
   return left === 0 && session === null ? 'erased' : `erase left ${left} records and ${session === null ? 'no' : 'a'} session`;

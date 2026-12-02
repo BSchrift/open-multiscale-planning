@@ -270,6 +270,29 @@ For the Mac app, after the release reaches prod, run `make release-tag`, then `g
 pass, it uploads the iPhone app from the same commit to TestFlight; `SKIP_TESTFLIGHT=1` leaves that out, as it may once
 GitHub Actions uploads them ([setup.md](setup.md#testflight)).
 
+## Google calendar push
+
+Google tells the API when a connected calendar changes, so the calendar worker can read that calendar then instead of
+reading every calendar on its half-hourly schedule. Google posts each notification to `POST /calendar/notify`, which
+takes no sign-in: Google can't send one of ours. Instead the API checks each one against the channel the worker
+stored when it asked Google to watch the calendar, in `internal/gcal/push.go`: the channel's id, a token made from the
+channel key in SSM (`google/channel-key`, set up in [setup.md](setup.md#9-create-the-google-oauth-client)), the
+resource id Google gave, and the channel's expiry. It answers 200 with no body whether it takes a notification or
+not, so a prober learns nothing, and queues at most one run of a channel's calendar a minute, so no flood of
+notifications, replayed ones included, makes more than that. A forgery is turned away before anything is read, so
+the route's gateway throttle is no lower than the other routes': Google doesn't retry a 429, and a lower limit would
+take less of a flood to crowd Google's own notifications out.
+
+`calendar.push` in each `config/env/` file switches it, and a change to it releases like any other commit:
+
+| Value | What the worker does |
+| --- | --- |
+| `off` | Reads every calendar on the schedule, as before push. The webhook answers and does nothing, and any channels left from before lapse within 7 days |
+| `shadow` | Watches each calendar and reads it when Google says it changed, and still reads everything on the schedule, counting the changes no notification reported |
+| `on` | Reads a calendar when Google says it changed. The schedule only renews Google's channels |
+
+Local and staging run `on`. Prod is `off` until the owner turns it on.
+
 ## Setting it up
 
 Once. The steps marked **by hand** need the AWS console or your own credentials.
@@ -662,16 +685,20 @@ The first time an update with something new runs on an iPhone, the app shows a s
 updated!" Under "What's new" and the date of the update, such as Nov 24, it has a one-sentence line for each change,
 never a version or a commit. Each phone shows each line once.
 
-- **The lines** are in [`frontend/src/whatsNew.ts`](../frontend/src/whatsNew.ts), newest first. A pull request that
-  changes what someone can do on the iPhone adds its line at the top, with the next id. One plain sentence in the app's
-  voice: sentence case, what the person can now do, no jargon, no pull request numbers. Ids are never reused or
-  changed, and `core/whatsNew.test.ts` checks the rules. A line ships with the bundle, so it reaches a phone with the
-  change it describes, whether over the air or in a new TestFlight app.
-- **When it shows.** Each launch, and each switch to a downloaded bundle, which reloads the page, compares the newest
-  line in the running bundle with the newest this phone has seen, kept in the web view's local storage and never synced.
-  It shows the newer lines together, at most six, once the app is idle on a screen: never during setup, a flow such as
-  planning, Capture, Process, a prompt or another sheet. Got it, Esc, the backdrop or a swipe down puts it away and
-  records the newest line as seen.
+- **The lines** are files in [`frontend/src/whatsNew/`](../frontend/src/whatsNew/), one per line, so changes made side
+  by side never edit the same file. A pull request that changes what someone can do on the iPhone adds a file named by
+  the UTC minute it was written, from `date -u +%Y%m%d%H%M`, such as `202612011530.txt`. It holds one plain sentence in
+  the app's voice: sentence case, what the person can now do, no jargon, no pull request numbers. The name is the line's
+  id. Ids are never reused or changed, and `core/whatsNew.test.ts` checks the rules; the first 23 lines were numbered in
+  turn. A line ships with the bundle, so it reaches a phone with the change it describes, whether over the air or in a
+  new TestFlight app.
+- **When it shows.** Each launch, and each switch to a downloaded bundle, which reloads the page, compares the lines in
+  the running bundle with the ones this phone has seen, kept in the web view's local storage and never synced. A line is
+  named by when it was written rather than when it shipped, so a line from a change merged late can be older than one
+  the phone has seen; the phone remembers each line, not only the newest. A phone whose last bundle remembered only the
+  newest line goes by that until it records its first. It shows the unseen lines together, at most six, once the app is
+  idle on a screen: never during setup, a flow such as planning, Capture, Process, a prompt or another sheet. Got it,
+  Esc, the backdrop or a swipe down puts it away and records every line in the bundle as seen.
 - **A new install** records every line as seen during first-run setup, and shows none. A phone that ran the app before
   What's new existed has recorded none, so it shows the newest lines once. The UI tests' Erase records them as a new
   install would, since their seeds skip setup.

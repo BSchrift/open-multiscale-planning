@@ -53,12 +53,16 @@ func buildCalendar(ctx context.Context, cfg config, client *dynamodb.Client, sto
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	key := make([]byte, 32)
+	key, channelKey := make([]byte, 32), make([]byte, 32)
 	if _, err := rand.Read(key); err != nil {
+		return nil, nil, nil, err
+	}
+	if _, err := rand.Read(channelKey); err != nil {
 		return nil, nil, nil, err
 	}
 	for name, value := range map[string]string{
 		gcal.SecretClientID: clientID, gcal.SecretClientSecret: clientSecret, gcal.SecretState: hex.EncodeToString(key),
+		gcal.SecretChannelKey: hex.EncodeToString(channelKey),
 	} {
 		if err := secrets.Put(ctx, name, value); err != nil {
 			return nil, nil, nil, err
@@ -80,6 +84,7 @@ func buildCalendar(ctx context.Context, cfg config, client *dynamodb.Client, sto
 	}
 	google := &gcal.Google{
 		Records: store, Secrets: secrets, States: &gcal.DynamoStates{DB: client, Table: cfg.Table},
+		Channels:    &gcal.DynamoChannels{DB: client, Table: cfg.Table},
 		Connections: &gcal.DynamoConnections{DB: client, Table: cfg.Table, KMS: keys, KeyID: aws.ToString(tokenKey.KeyMetadata.KeyId), Env: cfg.Env, Now: clock.Now},
 		Log:         obs.NewLogger(logs), Env: cfg.Env, Now: clock.Now,
 		AuthURL: base + "/google/o/oauth2/auth", TokenURL: base + "/google/token", RevokeURL: base + "/google/revoke", APIURL: base + "/google/calendar/v3/",

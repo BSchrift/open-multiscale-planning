@@ -45,7 +45,13 @@ type fakeCalendar struct {
 	sub, state, code string
 	url              string
 	disconnected     bool
+	notified         []Notification
 	err              error
+}
+
+func (f *fakeCalendar) Notify(_ context.Context, n Notification) error {
+	f.notified = append(f.notified, n)
+	return f.err
 }
 
 func (f *fakeCalendar) Connect(_ context.Context, sub string) (string, error) {
@@ -414,6 +420,31 @@ func TestCalendarDisconnect(t *testing.T) {
 	s, _ := newServer(&fakeSyncer{}, calendar)
 	if rec := do(s, "POST", "/calendar/disconnect", "", testSub); rec.Code != 204 || calendar.sub != testSub || !calendar.disconnected {
 		t.Fatalf("%d %+v", rec.Code, calendar)
+	}
+}
+
+func TestCalendarNotifyNeedsNoTokenAndAnswersAlikeTakenOrNot(t *testing.T) {
+	calendar := &fakeCalendar{}
+	s, logs := newServer(&fakeSyncer{}, calendar)
+	req := httptest.NewRequest("POST", "/calendar/notify", strings.NewReader("ignored"))
+	req.Header.Set("X-Goog-Channel-ID", "chan-1")
+	req.Header.Set("X-Goog-Channel-Token", "channel-token")
+	req.Header.Set("X-Goog-Resource-ID", "res-1")
+	req.Header.Set("X-Goog-Resource-State", "exists")
+	req.Header.Set("X-Goog-Message-Number", "7")
+	rec := httptest.NewRecorder()
+	s.Handler().ServeHTTP(rec, req)
+	want := Notification{ChannelID: "chan-1", Token: "channel-token", ResourceID: "res-1", State: "exists", MessageNumber: "7"}
+	if rec.Code != 200 || rec.Body.Len() != 0 || len(calendar.notified) != 1 || calendar.notified[0] != want {
+		t.Fatalf("%d %q %+v", rec.Code, rec.Body, calendar.notified)
+	}
+	if strings.Contains(logs.String(), "channel-token") {
+		t.Fatalf("leak: %s", logs)
+	}
+	// One it couldn't check or queue is a 500, which Google sends again.
+	calendar.err = errors.New("table unreachable")
+	if rec := do(s, "POST", "/calendar/notify", "", ""); rec.Code != 500 || rec.Body.Len() != 0 {
+		t.Fatalf("%d %q", rec.Code, rec.Body)
 	}
 }
 

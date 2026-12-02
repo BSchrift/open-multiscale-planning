@@ -1,0 +1,1 @@
+Every task opens one popup where you can mark it done, set dates, schedule it or start it.

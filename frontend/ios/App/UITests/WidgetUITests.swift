@@ -57,7 +57,7 @@ final class WidgetUITests: XCTestCase {
         let app = launchApp(seed: "Seed later")
         opened()
         let changed = waitFor(snapshotWritten)
-        let field = app.page.textFields["Capture to Inbox"]
+        let field = app.captureField
         app.tapWeb("Capture a task", until: field)
         app.type("Buy a proofing basket\n", into: field)
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
@@ -86,7 +86,7 @@ final class WidgetUITests: XCTestCase {
             XCTAssertGreaterThan(Heard.count(name), before, "multiscale://\(link) never showed \(screen). On screen:\n\(app.debugDescription)")
         }
         // Capture's link, the one the Capture widget and the control share, opens Capture ready to type.
-        exists(app.page.textFields["Capture to Inbox"])
+        exists(app.captureField)
     }
 
     /// A widget's Start early, queued while the app was closed, applies when it opens, timed at the tap, with a toast

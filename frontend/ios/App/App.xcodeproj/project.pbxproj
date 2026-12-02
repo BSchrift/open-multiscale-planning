@@ -35,6 +35,15 @@
 		A1B2C3D4E5F6000000000602 /* LockTodayWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000601 /* LockTodayWidgets.swift */; };
 		A1B2C3D4E5F600000000050C /* WidgetUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F600000000050B /* WidgetUITests.swift */; };
 		A1B2C3D4E5F60000000003F2 /* OfflineUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60000000003F1 /* OfflineUITests.swift */; };
+		A1B2C3D4E5F6000000000712 /* SeedTimeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000711 /* SeedTimeTests.swift */; };
+		A1B2C3D4E5F6000000000714 /* ShellUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000713 /* ShellUITests.swift */; };
+		A1B2C3D4E5F6000000000716 /* CaptureUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000715 /* CaptureUITests.swift */; };
+		A1B2C3D4E5F6000000000718 /* TaskPopupUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000717 /* TaskPopupUITests.swift */; };
+		A1B2C3D4E5F600000000071A /* TodayUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000719 /* TodayUITests.swift */; };
+		A1B2C3D4E5F600000000071C /* NativeUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F600000000071B /* NativeUITests.swift */; };
+		A1B2C3D4E5F600000000071E /* SignedInUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F600000000071D /* SignedInUITests.swift */; };
+		A1B2C3D4E5F6000000000720 /* HistoryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F600000000071F /* HistoryUITests.swift */; };
+		A1B2C3D4E5F6000000000722 /* PerfUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000721 /* PerfUITests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -94,6 +103,15 @@
 		A1B2C3D4E5F6000000000503 /* WidgetProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetProvider.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F600000000050B /* WidgetUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetUITests.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60000000003F1 /* OfflineUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineUITests.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000711 /* SeedTimeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeedTimeTests.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000713 /* ShellUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellUITests.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000715 /* CaptureUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureUITests.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000717 /* TaskPopupUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskPopupUITests.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000719 /* TodayUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayUITests.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F600000000071B /* NativeUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeUITests.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F600000000071D /* SignedInUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignedInUITests.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F600000000071F /* HistoryUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryUITests.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000721 /* PerfUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerfUITests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -197,8 +215,17 @@
 		A1B2C3D4E5F60000000000C3 /* UITests */ = {
 			isa = PBXGroup;
 			children = (
+				A1B2C3D4E5F6000000000715 /* CaptureUITests.swift */,
+				A1B2C3D4E5F600000000071F /* HistoryUITests.swift */,
 				A1B2C3D4E5F600000000000A /* MultiscaleUITests.swift */,
+				A1B2C3D4E5F600000000071B /* NativeUITests.swift */,
 				A1B2C3D4E5F60000000003F1 /* OfflineUITests.swift */,
+				A1B2C3D4E5F6000000000721 /* PerfUITests.swift */,
+				A1B2C3D4E5F6000000000711 /* SeedTimeTests.swift */,
+				A1B2C3D4E5F6000000000713 /* ShellUITests.swift */,
+				A1B2C3D4E5F600000000071D /* SignedInUITests.swift */,
+				A1B2C3D4E5F6000000000717 /* TaskPopupUITests.swift */,
+				A1B2C3D4E5F6000000000719 /* TodayUITests.swift */,
 				A1B2C3D4E5F600000000050B /* WidgetUITests.swift */,
 			);
 			path = UITests;
@@ -401,8 +428,17 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3D4E5F6000000000716 /* CaptureUITests.swift in Sources */,
+				A1B2C3D4E5F6000000000720 /* HistoryUITests.swift in Sources */,
 				A1B2C3D4E5F6000000000046 /* MultiscaleUITests.swift in Sources */,
+				A1B2C3D4E5F600000000071C /* NativeUITests.swift in Sources */,
 				A1B2C3D4E5F60000000003F2 /* OfflineUITests.swift in Sources */,
+				A1B2C3D4E5F6000000000722 /* PerfUITests.swift in Sources */,
+				A1B2C3D4E5F6000000000712 /* SeedTimeTests.swift in Sources */,
+				A1B2C3D4E5F6000000000714 /* ShellUITests.swift in Sources */,
+				A1B2C3D4E5F600000000071E /* SignedInUITests.swift in Sources */,
+				A1B2C3D4E5F6000000000718 /* TaskPopupUITests.swift in Sources */,
+				A1B2C3D4E5F600000000071A /* TodayUITests.swift in Sources */,
 				A1B2C3D4E5F600000000050C /* WidgetUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

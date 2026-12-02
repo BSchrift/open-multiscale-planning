@@ -45,7 +45,7 @@ test('two devices sign in, sync, merge edits made offline, and sync deletes', as
   for (const d of [a, b]) {
     await go(d.page, 'One offs');
     await d.page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /Capture/ }).click();
-    await expect(d.page.getByRole('textbox', { name: 'Capture to Inbox' })).toBeFocused();
+    await expect(d.page.getByRole('combobox', { name: 'Capture to Inbox' })).toBeFocused();
     await d.page.keyboard.press('Escape');
     await expect(d.page.getByRole('dialog', { name: 'Capture' })).toHaveCount(0);
     await d.context.setOffline(true);

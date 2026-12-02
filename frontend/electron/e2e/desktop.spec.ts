@@ -428,7 +428,7 @@ test('closing the window keeps the edits not yet saved in an open task, for when
   await pastSetup(page);
   const nav = page.getByRole('navigation', { name: 'Main' });
   await nav.getByRole('button', { name: /Capture/ }).click();
-  await page.getByRole('dialog', { name: 'Capture' }).getByRole('textbox', { name: 'Capture to Inbox' }).fill('Return the books');
+  await page.getByRole('dialog', { name: 'Capture' }).getByRole('combobox', { name: 'Capture to Inbox' }).fill('Return the books');
   await page.keyboard.press('Enter');
   await nav.getByRole('button', { name: /^Inbox/ }).click();
   await page.locator('.pane:visible .inboxrow').getByRole('button', { name: 'Return the books', exact: true }).click();

@@ -55,7 +55,8 @@ export async function workJourney(page: Page, title: string): Promise<void> {
   // first is made a practice.
   for (const item of [title, `${title}, next`]) {
     await nav.getByRole('button', { name: /Capture/ }).click();
-    const field = page.getByRole('dialog', { name: 'Capture' }).getByRole('textbox', { name: 'Capture to Inbox' });
+    // The last release's bundle, which compat runs this on, draws the field as a text field; later ones as a combobox.
+    const field = page.getByRole('dialog', { name: 'Capture' }).getByLabel('Capture to Inbox', { exact: true });
     await field.fill(item);
     await field.press('Enter');
     await expect(page.getByRole('dialog', { name: 'Capture' })).toHaveCount(0);

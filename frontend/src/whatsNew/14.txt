@@ -1,0 +1,1 @@
+Swipe left or right on a day to move to the next or previous one.

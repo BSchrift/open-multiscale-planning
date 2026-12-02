@@ -519,7 +519,10 @@ test('phone: the form for a new home rises above the keyboard with its button in
   const sheet = page.getByRole('dialog', { name: 'New project' });
   const height = page.viewportSize()!.height;
   // As app/keyboard.ts sets it for a 336pt keyboard.
-  await page.evaluate(() => document.documentElement.style.setProperty('--keyboard', '336px'));
+  await page.evaluate((room) => {
+    document.documentElement.style.setProperty('--keyboard', '336px');
+    document.documentElement.style.setProperty('--viewport', `${room}px`);
+  }, height - 336);
   await expect.poll(async () => Math.round((await sheet.boundingBox())!.y + (await sheet.boundingBox())!.height)).toBe(height - 336);
   const add = sheet.getByRole('button', { name: 'Add project' });
   await expect(add).toBeInViewport();
@@ -538,7 +541,10 @@ test('phone: the Capture sheet rises above the keyboard, which covers the page r
   const sheet = page.getByRole('dialog', { name: 'Capture' });
   const height = page.viewportSize()!.height;
   // A browser can't open a keyboard in a test, so this sets what app/keyboard.ts would for a 336pt keyboard.
-  await page.evaluate(() => document.documentElement.style.setProperty('--keyboard', '336px'));
+  await page.evaluate((room) => {
+    document.documentElement.style.setProperty('--keyboard', '336px');
+    document.documentElement.style.setProperty('--viewport', `${room}px`);
+  }, height - 336);
   await expect.poll(async () => Math.round((await sheet.boundingBox())!.y + (await sheet.boundingBox())!.height)).toBe(height - 336);
   // The name, Time under it and Save all clear the keyboard.
   for (const control of [sheet.getByRole('textbox', { name: 'Capture to Inbox' }), sheet.getByRole('slider', { name: 'Time' }), sheet.getByRole('button', { name: 'Save' })]) {

@@ -247,12 +247,26 @@ p {
   box-shadow: 0 0 0 1px var(--accent);
 }
 
-/* Above the keyboard when it's open: it covers the page rather than shrinking it (app/keyboard.ts). */
+/* Above the keyboard when it's open: it covers the page rather than shrinking it (app/keyboard.ts). A sheet is never
+   taller than the page above the keyboard less the status bar, so its top stays on the screen. */
+[data-layout='phone'] {
+  --sheet-room: calc(var(--viewport, 100vh) - env(safe-area-inset-top) - var(--space-2));
+}
+
 [data-layout='phone'] .sheet {
-  max-height: calc(86vh - var(--keyboard, 0px));
-  max-height: calc(86dvh - var(--keyboard, 0px));
+  max-height: min(86vh, var(--sheet-room));
+  max-height: min(86dvh, var(--sheet-room));
   overflow-y: auto;
   padding-bottom: max(var(--space-8), env(safe-area-inset-bottom));
+}
+
+/* A form's buttons stay at the foot of its sheet, in reach while the form scrolls under them, as Capture's Save does
+   (capture.css): with the keyboard up, a sheet has room for only a few fields. */
+[data-layout='phone'] .sheet form > .row:last-child:has(> .btn.pri) {
+  position: sticky;
+  bottom: 0;
+  background: var(--card);
+  box-shadow: 0 var(--space-3) 0 var(--space-3) var(--card);
 }
 
 /* iOS draws a date field as its own control, which kept its width past the field's width: 100%, so a popup holding one

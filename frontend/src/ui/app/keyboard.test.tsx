@@ -21,11 +21,16 @@ function fakeViewport(height: number) {
 }
 
 describe('the keyboard inset', () => {
+  const innerHeight = Object.getOwnPropertyDescriptor(window, 'innerHeight')!;
   afterEach(() => {
     Reflect.deleteProperty(window, 'visualViewport');
+    Object.defineProperty(window, 'innerHeight', innerHeight);
+    Reflect.deleteProperty(document.documentElement, 'clientHeight');
     document.documentElement.style.removeProperty('--keyboard');
+    document.documentElement.style.removeProperty('--viewport');
   });
   const inset = () => document.documentElement.style.getPropertyValue('--keyboard');
+  const room = () => document.documentElement.style.getPropertyValue('--viewport');
 
   it('says how much of the page the keyboard covers, and nothing once it closes', () => {
     const vv = fakeViewport(window.innerHeight);
@@ -40,6 +45,32 @@ describe('the keyboard inset', () => {
     expect(inset()).toBe('0px');
     hook.unmount();
     expect(inset()).toBe('');
+  });
+
+  it("in the iPhone app, where the window's height shrinks by what the page scrolled, measures from the page's", () => {
+    // As an iPhone 16's web view reads with the keyboard and its bar up, 380pt in all, and the page scrolled 175pt to
+    // the focused field: the window's height says 677, though fixed elements still sit in the page's 852.
+    Object.defineProperty(document.documentElement, 'clientHeight', { value: 852, configurable: true });
+    Object.defineProperty(window, 'innerHeight', { value: 852, configurable: true });
+    const vv = fakeViewport(852);
+    renderHook(() => useKeyboardInset());
+    Object.defineProperty(window, 'innerHeight', { value: 677, configurable: true });
+    act(() => vv.change({ height: 472, offsetTop: 175 }));
+    expect(inset()).toBe('205px');
+    // Scrolled all the way, the window says 472 and the sheet needs no lift.
+    Object.defineProperty(window, 'innerHeight', { value: 472, configurable: true });
+    act(() => vv.change({ height: 472, offsetTop: 380 }));
+    expect(inset()).toBe('0px');
+  });
+
+  it('says how tall the page is above the keyboard, which sheets size themselves by', () => {
+    const vv = fakeViewport(window.innerHeight);
+    const hook = renderHook(() => useKeyboardInset());
+    expect(room()).toBe(`${window.innerHeight}px`);
+    act(() => vv.change({ height: window.innerHeight - 336, offsetTop: 100 }));
+    expect(room()).toBe(`${window.innerHeight - 336}px`);
+    hook.unmount();
+    expect(room()).toBe('');
   });
 
   it('does nothing where there is no visual viewport', () => {

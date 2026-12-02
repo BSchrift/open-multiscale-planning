@@ -168,7 +168,10 @@ test('phone: a tall sheet rises above the keyboard without its top going off the
   await sheet.getByLabel('Repeats').selectOption('seasonal');
   const height = page.viewportSize()!.height;
   // As in the Capture sheet's test: what app/keyboard.ts would set for a 336pt keyboard.
-  await page.evaluate(() => document.documentElement.style.setProperty('--keyboard', '336px'));
+  await page.evaluate((room) => {
+    document.documentElement.style.setProperty('--keyboard', '336px');
+    document.documentElement.style.setProperty('--viewport', `${room}px`);
+  }, height - 336);
   await expect.poll(async () => Math.round((await sheet.boundingBox())!.y + (await sheet.boundingBox())!.height)).toBe(height - 336);
   expect((await sheet.boundingBox())!.y).toBeGreaterThanOrEqual(0);
   await expect(sheet.getByLabel('Title')).toBeInViewport();

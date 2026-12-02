@@ -108,4 +108,25 @@ final class CaptureUITests: ShellTestCase {
         save.tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open", file: file, line: line)
     }
+
+    /// With the keyboard up, Process's form for a new practice keeps Make it a practice clear above the keyboard and its
+    /// bar, which once covered the middle of it, and a tap on it with the keyboard still up makes the practice.
+    func testProcessNewPracticeFormKeepsItsButtonInReachAboveTheKeyboard() {
+        let app = launchApp(seed: "Seed plan")
+        let field = app.page.textFields["Capture to Inbox"]
+        app.tapWeb("Capture a task", until: field)
+        app.type("Fix the gate\n", into: field)
+        XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
+        app.tapWeb(startingWith: "Inbox")
+        app.tapWeb("Process 1 item")
+        exists(app.webButton("Fix the gate"))
+        app.tapWeb(anyStartingWith: "New practice from this item")
+        let name = app.page.textFields["Name"]
+        exists(name)
+        if !app.keyboards.element.waitForExistence(timeout: 5) { name.tap() }
+        let make = app.webButton("Make it a practice")
+        app.clearOfTheKeyboard([name, make])
+        make.tap()
+        exists(app.webText("Fix the gate is now a practice."))
+    }
 }

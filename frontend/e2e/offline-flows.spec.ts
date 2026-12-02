@@ -142,7 +142,8 @@ test('processes the Inbox offline: a home for each item, Undo, and Delete', asyn
   await toast(page).getByRole('button', { name: 'Undo' }).click();
   await expect(card.getByRole('heading', { name: 'Fix the gate' })).toBeVisible();
   expect(await readRecord(page, 'task', 'i2')).toMatchObject({ kind: 'inbox' });
-  await addTo('one', 'One offs, and to this week');
+  // One offs is the place last used now, which a first run's list says.
+  await addTo('one', 'One offs, same as last, and to this week');
   await expect(card.getByRole('heading', { name: 'Buy stamps' })).toBeVisible();
   await deleteFromProcess(page);
   await card.getByRole('button', { name: 'Yes, delete' }).click();

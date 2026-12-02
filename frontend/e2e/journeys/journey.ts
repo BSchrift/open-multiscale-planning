@@ -170,3 +170,11 @@ export async function deleteFromProcess(page: Page) {
   await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: /^More for / }).click();
   await page.getByRole('menuitem', { name: 'Delete…' }).or(page.getByRole('dialog', { name: /^More for / }).getByRole('button', { name: 'Delete…' })).click();
 }
+
+/** Opens Process's place list, under the field on desktop and in its sheet on phone, and chooses a row in it. */
+export async function fromPlaceList(page: Page, phone: boolean, row: string) {
+  const card = page.getByRole('dialog', { name: 'Process Inbox' });
+  if (phone) await card.getByRole('button', { name: /^Where it goes/ }).click();
+  else await page.getByRole('combobox', { name: 'Where it goes' }).click();
+  await page.getByRole('listbox', { name: 'Places' }).getByRole('option', { name: row }).first().click();
+}

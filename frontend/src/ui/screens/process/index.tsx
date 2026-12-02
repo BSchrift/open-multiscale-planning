@@ -1,11 +1,14 @@
-// Process: one Inbox item at a time, added to a project or One offs from one searchable field, or given a new project,
-// practice or goal from its card. Every choice commits at once and keeps its exact reverse, so Undo can step back as
+// Process: one Inbox item at a time, added to a project or One offs from one searchable field, whose list also holds a
+// goal's backlog, a note and the new homes: a project, practice or goal. Every choice commits at once and keeps its exact reverse, so Undo can step back as
 // far as you like, and a toast says what each did, with Undo. The desktop card and the phone card differ: on phone the
 // field sits low, in thumb reach, and its list opens in a sheet, as does the form for a new home.
 //
-// A goal's backlog takes an item too: B, or Goal backlog, swaps the picker for the goals on desktop, and opens a sheet of
-// them on phone. Beside it, K, or Save as note, asks where the note lives, Attach note to, in one search over goals,
-// projects and practices with On its own first: in place of the picker on desktop, in a sheet on phone.
+// A goal's backlog takes an item too: B, or A goal's backlog in the list, swaps the picker for the goals on desktop, and
+// opens a sheet of them on phone. K, or Save as a note, asks where the note lives, Attach note to, in one search over
+// goals, projects and practices with On its own first: in place of the picker on desktop, in a sheet on phone.
+//
+// The place last added to carries to the next card, said and with Same as last to clear it, but never into a run's first
+// card, and not at all in a person's first three runs: there the list opens on it instead, and says what each home is.
 //
 // params.planning is the week being planned, so Add to this week adds to that plan; params.item opens on one item.
 // params.stretchStart and stretchEnd are the stretch being planned: its projects come first, new projects end with it,
@@ -48,12 +51,11 @@ import { Item } from './Item';
 import { AllKeys, capText, keyshortcuts, Legend } from './Keys';
 import type { Editing } from './Item';
 import type { Destination, ProcessData } from './data';
-import { ONE_OFFS, Picker, placeKey, placeName } from './Picker';
+import { homeName, ONE_OFFS, Picker, placeKey, placeName } from './Picker';
 import type { Place } from './Picker';
 import './process.css';
 import { Button } from '../../components/ds/Button';
 import { Switch } from '../../components/ds/Controls';
-import { Icon } from '../../components/ds/Icon';
 import { Sheet } from '../../components/Sheet';
 import { HomeList, useHomes } from '../notes/HomePicker';
 import type { HomeOption } from '../notes/HomePicker';
@@ -79,9 +81,11 @@ interface Step {
   closed: number;
   /** A project just made from the card, which the picker holds until the item is added. */
   made: { id: string } | null;
+  /** The place last added to in this run, by its key, which the next card carries. */
+  last: string | null;
 }
 
-const START: Step = { idx: 0, est: null, planOn: false, sorted: 0, closed: 0, made: null };
+const START: Step = { idx: 0, est: null, planOn: false, sorted: 0, closed: 0, made: null, last: null };
 
 /** A home made from the card, for its Undo and the toast that reports it. */
 interface HomeUndo {
@@ -106,6 +110,9 @@ interface Entry {
 
 /** Where Process remembers the place last added to, on this device. */
 const LAST_KEY = 'processLast';
+/** How many runs have handled an item, on this device; the first three carry nothing and label the list. */
+const RUNS_KEY = 'processRuns';
+const FIRST_RUNS = 3;
 
 /** The date the item has, if it's set for a day or days. */
 const onceOf = (task: Task | undefined) => (task?.schedule?.type === 'once' && task.schedule.from ? task.schedule : null);
@@ -143,6 +150,11 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const [keysOn] = useProcessKeys();
   const [cutShares] = useCutShares();
   const [lastKey, setLastKey] = useStickyState(LAST_KEY, '');
+  // shortcut: counted on this device, not synced, so each device has its own first three runs; sync it with settings if
+  // that ever matters, once older apps can carry a new settings field.
+  const [runs, setRuns] = useStickyState(RUNS_KEY, 0);
+  const [firstRun] = useState(() => runs < FIRST_RUNS);
+  const counted = useRef(false);
   const [queue] = useState<InboxRow[]>(() => {
     const first = data.inbox.find((i) => i.id === props.params.item);
     return first ? [first, ...data.inbox.filter((i) => i !== first)] : data.inbox;
@@ -163,18 +175,15 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const write = useMutation((w, fn: (w: Writer) => Promise<PlanChange>) => fn(w));
   const busy = useRef(false);
   // The form for a new home, and what opened it, by its key, which gets focus back when it closes.
-  const [form, setForm] = useState<{ kind: HomeKind; name?: string; opener: string } | null>(null);
+  const [form, setForm] = useState<{ kind: HomeKind; name?: string; keep: boolean; opener: string } | null>(null);
   // The goal picked last, where the next form starts.
   const [lastGoal, setLastGoal] = useState('');
   // Choosing a goal's backlog: the goals in place of the picker on desktop, a sheet on phone.
   const [choosing, setChoosing] = useState(false);
   const [lastBacklog, setLastBacklog] = useState('');
-  const backlogRef = useRef<HTMLButtonElement | null>(null);
   // Attach note to, Save as note's second step.
   const [noting, setNoting] = useState(false);
-  const noteRef = useRef<HTMLButtonElement | null>(null);
   const homes = useHomes();
-  const openers = useRef<Record<string, HTMLButtonElement | null>>({});
   // Where focus goes once the next render has drawn it: the picker, the filled button, the title, the date, the card,
   // More, the delete question's Cancel, back to where it was, or a form's opener.
   const refocus = useRef<string | null>('pick');
@@ -231,7 +240,13 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // while it's still there.
   const [pick, setPick] = useState<{ itemId: string; key: string } | null>(null);
   const picked = pick && pick.itemId === item?.id ? placeOf(pick.key) : undefined;
-  const shown = picked !== undefined ? picked : placeOf(s.made ? s.made.id : lastKey);
+  // The place last added to in this run, past a person's first runs, unless cleared on this card.
+  const [cleared, setCleared] = useState<string | null>(null);
+  const carriedPlace = !firstRun && s.last !== null && cleared !== item?.id ? placeOf(s.last) : undefined;
+  const shown = picked !== undefined ? picked : s.made ? placeOf(s.made.id) : carriedPlace;
+  const carried = picked === undefined && !s.made && carriedPlace !== undefined;
+  // What's typed in the place field, which a new practice or goal from P or G is named by.
+  const typedRef = useRef('');
   // The milestone picked in the project the picker holds, for this item, else the one suggested.
   const [msPick, setMsPick] = useState<{ itemId: string; projectId: string; choice: MilestoneChoice } | null>(null);
   // The milestone each project's last item went under in this run, null for none.
@@ -265,7 +280,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     const to = refocus.current;
     if (!to || form) return;
     const targets: Record<string, RefObject<HTMLElement | null>> = { pick: pickRef, add: addRef, date: dateRef, card: ref, more: moreRef, cancel: cancelRef, back: backRef };
-    const el = !item || to === 'title' ? titleRef.current : (targets[to]?.current ?? openers.current[to]);
+    const el = !item || to === 'title' ? titleRef.current : targets[to]?.current;
     if (!el) return;
     refocus.current = null;
     // On phone a new card opens at its top, the item first, even where the place field is below it, as at larger text:
@@ -385,6 +400,11 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     setHistory((h) => [...(merged ? h.slice(0, -1) : h), entry]);
     setS(step);
     setDelAsk(false);
+    // A run counts once it has handled an item.
+    if (!counted.current) {
+      counted.current = true;
+      setRuns(runs + 1);
+    }
     if (step.made || !moved) refocus.current = step.made ? 'add' : 'pick';
     toast.show(says(), { undo: () => undoFromToast(entry) });
     if (!queue[step.idx]) finish(step);
@@ -467,7 +487,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       const repeatGoes = dest && latest && isRepeating(latest) ? " Repeats stay with One offs, so it won't repeat." : '';
       return `Added ${latest?.title ?? name} to ${where}${s.planOn ? ` ${weekWords}` : ''}.${repeatGoes}${stays}`;
     };
-    return commit(run, () => ({ sorted: s.sorted + 1 }), says, { merge: !!made }).then((done) => {
+    return commit(run, () => ({ sorted: s.sorted + 1, last: placeKey(dest) }), says, { merge: !!made }).then((done) => {
       if (!done) return done;
       setLastKey(placeKey(dest));
       if (dest) setLastMs((all) => ({ ...all, [dest.plan.project.id]: madeMs ?? (ms && 'id' in ms ? ms.id : null) }));
@@ -530,11 +550,15 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   };
   const closeChooser = () => {
     setChoosing(false);
-    refocus.current = null;
-    requestAnimationFrame(() => backlogRef.current?.focus());
+    refocus.current = 'pick';
   };
 
-  const openForm = (kind: HomeKind, opener: string, name?: string) => setForm({ kind, opener, ...(name !== undefined ? { name } : {}) });
+  const openForm = (kind: HomeKind, name?: string, keep = false) => setForm({ kind, opener: 'pick', keep, ...(name !== undefined ? { name } : {}) });
+  /** A new practice or goal from its key, named by what's typed in the place field, as its row in the list is. */
+  const openHome = (kind: 'practice' | 'goal') => {
+    const made = homeName(kind, typedRef.current, name);
+    openForm(kind, made.name, made.keep);
+  };
 
   const skip = () => item && void commit(null, () => ({}), () => `Skipped ${name}. It stays in your Inbox.`);
   // Done finishes the item as any task finishes, so Done lists it; Delete asks first and leaves no trace there.
@@ -562,8 +586,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   };
   const closeNoting = () => {
     setNoting(false);
-    refocus.current = null;
-    requestAnimationFrame(() => noteRef.current?.focus());
+    refocus.current = 'pick';
   };
   const togglePlan = () => setS({ ...s, planOn: !s.planOn });
 
@@ -634,8 +657,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       // Asked with focus on the card, as from More, so Enter says yes there rather than adding from the place field.
       d: () => askDelete(target),
       h: () => setAllKeys(true),
-      p: () => openForm('practice', 'p'),
-      g: () => openForm('goal', 'g'),
+      p: () => openHome('practice'),
+      g: () => openHome('goal'),
       k: () => setNoting(true),
       ...(data.backlogs.length ? { b: () => setChoosing(true) } : {}),
       ...(stretch ? {} : { w: togglePlan }),
@@ -688,60 +711,9 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       {stretch ? 'Back to planning' : 'Exit'}
     </Button>
   );
-  const makeOne = (
-    <div className="pxmake" role="group" aria-label="No home yet? Make one">
-      <span className="small quiet" aria-hidden="true">
-        No home yet? Make one
-      </span>
-      <div className="pxmakes">
-        {(
-          [
-            ['p', 'practice'],
-            ['g', 'goal'],
-          ] as const
-        ).map(([k, kind]) => (
-          <Button
-            key={k}
-            ref={(el) => void (openers.current[k] = el)}
-            size="compact"
-            type="button"
-            aria-label={`New ${kind} from this item`}
-            {...keyed(k.toUpperCase())}
-            onClick={() => openForm(kind, k)}
-          >
-            New {kind}
-          </Button>
-        ))}
-      </div>
-    </div>
-  );
-  // With no goals there's no backlog to offer.
-  const backlogButton = data.backlogs.length > 0 && (
-    <Button ref={backlogRef} size="compact" type="button" aria-haspopup={phone ? 'dialog' : undefined} {...keyed('B')} onClick={() => setChoosing(true)}>
-      Goal backlog
-    </Button>
-  );
-  const noteButton = (
-    <Button
-      ref={noteRef}
-      size="compact"
-      type="button"
-      aria-haspopup={phone ? 'dialog' : undefined}
-      aria-expanded={phone ? undefined : noting}
-      {...keyed('K')}
-      onClick={() => setNoting(true)}
-    >
-      <Icon name="note" size={16} />
-      Save as note
-    </Button>
-  );
-  // Choices that aren't a place, side by side.
-  const side = (
-    <div className="pxside">
-      {backlogButton}
-      {noteButton}
-    </div>
-  );
+  // A goal's backlog takes no date, which its chooser says before a goal is picked.
+  const once = onceOf(current);
+  const dateOff = once ? onceWhen(once) : null;
   const ownRow: HomeOption = { key: 'own', label: 'On its own', type: 'In Notes, no home', home: null };
   const attachList = item && homes && (
     <HomeList key={item.id} label="Attach note to" homes={homes} first={[ownRow]} onChoose={saveNote} onCancel={closeNoting} />
@@ -758,10 +730,21 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     </div>
   );
   const chooser = !phone && choosing && item && (
-    <BacklogChooser key={item.id} goals={data.backlogs} keysOn={keysOn} cap={keycap} onAdd={(id) => void file(id)} onBack={closeChooser} />
+    <BacklogChooser key={item.id} goals={data.backlogs} dateOff={dateOff} keysOn={keysOn} cap={keycap} onAdd={(id) => void file(id)} onBack={closeChooser} />
   );
   const homeForm = form && item && (
-    <HomeForm key={item.id} item={name} kind={form.kind} name={form.name} goals={data.goals} goal={lastGoal} end={data.end} onSave={addHome} onClose={closeForm} />
+    <HomeForm
+      key={item.id}
+      item={name}
+      kind={form.kind}
+      name={form.name}
+      keep={form.keep}
+      goals={data.goals}
+      goal={lastGoal}
+      end={data.end}
+      onSave={addHome}
+      onClose={closeForm}
+    />
   );
   // Under a project the picker holds, its milestones.
   const milestones = item && shown && (
@@ -786,12 +769,21 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       phone={phone}
       groups={data.groups}
       value={shown}
+      carried={carried}
+      onClear={() => setCleared(item.id)}
+      first={firstRun ? { last: placeOf(lastKey) } : null}
+      item={name}
+      backlogs={data.backlogs.length > 0}
       tag={s.planOn ? { text: planning ? '+ the plan' : '+ this week', says: weekWords } : null}
       fieldRef={pickRef}
+      typedRef={typedRef}
+      keys={phone ? undefined : { shortcut: (k) => keyshortcuts(k, keysOn), cap }}
       late={lateFor}
       onAdd={(place) => void send(place)}
       onPick={(place) => setPick({ itemId: item.id, key: placeKey(place) })}
-      onNew={(name) => openForm('project', 'pick', name)}
+      onBacklog={() => setChoosing(true)}
+      onNote={() => setNoting(true)}
+      onNew={openForm}
     />
   );
   // What Add will change, on the place line: the late warning, with the milestone before it.
@@ -810,7 +802,6 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     </div>
   );
   // The one filled button, always in the same slot: it names the next step, and once there's a place, where Add goes.
-  const carried = shown !== undefined && picked === undefined && !s.made;
   const goLabel =
     shown === undefined ? 'Choose where it goes' : `Add to ${placeName(shown)}${carried ? ' again' : ''}${s.planOn ? (planning ? ' and the plan' : ' and this week') : ''}`;
   const openPicker = () => {
@@ -928,8 +919,6 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
             <div className="pxscroll">
               {itemCard()}
               {!full && decision}
-              {side}
-              {makeOne}
             </div>
             <div ref={thumbRef} className="pxthumb">
               {full && decision}
@@ -946,7 +935,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
                 </div>
               )}
             </div>
-            {choosing && <BacklogSheet goals={data.backlogs} last={lastBacklog} onAdd={(id) => void file(id)} onClose={closeChooser} />}
+            {choosing && <BacklogSheet goals={data.backlogs} dateOff={dateOff} last={lastBacklog} onAdd={(id) => void file(id)} onClose={closeChooser} />}
             {noting && attachList && (
               <Sheet label="Attach note to" tall className="pksheet" onClose={closeNoting}>
                 <div className="between">
@@ -1022,10 +1011,6 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
                 {picker}
                 {placeLine}
                 {goButton}
-                <div className="pxopts">
-                  {side}
-                  {makeOne}
-                </div>
                 <div className="pxfoot">
                   {delAsk ? (
                     deleteAsk

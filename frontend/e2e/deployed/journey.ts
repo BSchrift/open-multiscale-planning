@@ -66,7 +66,14 @@ export async function workJourney(page: Page, title: string): Promise<void> {
   // before, which the prod Test step meets, has had the picker since Nov 13, so both take the same steps.
   await nav.getByRole('button', { name: /Inbox/ }).click();
   await page.getByRole('button', { name: `Assign ${title}`, exact: true }).click();
-  await page.getByRole('button', { name: 'New practice from this item' }).click();
+  // New practice is at the foot of the place list now; the release before has it on the card.
+  await expect(page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('heading', { level: 1 })).toBeVisible();
+  const onCard = page.getByRole('button', { name: 'New practice from this item' });
+  if (await onCard.isVisible()) await onCard.click();
+  else {
+    await page.getByRole('combobox', { name: /^(Where it goes|Add to a project or One offs)$/ }).click();
+    await page.getByRole('option', { name: /^New practice/ }).click();
+  }
   await page.getByRole('button', { name: 'Make it a practice' }).click();
   await expect(page.getByText(`${title} is now a practice.`)).toBeVisible();
   await page.getByRole('button', { name: 'Undo and go back' }).click();

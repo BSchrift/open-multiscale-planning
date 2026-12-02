@@ -484,7 +484,15 @@ test('a press held on empty time drafts an hour there with a ring, and Capture o
   await expect(field).toBeFocused();
   await page.keyboard.type('Book dentist');
   await expect(draft).toContainText('Book dentist');
-  // The draft stays in view beside Capture on desktop, and above its sheet on phone.
+  // The draft stays in view beside Capture on desktop, and above its sheet on phone, where Today scrolls it up there
+  // smoothly, which is waited for: read at once, on a busy machine, it was still on its way, under the sheet.
+  if (phone) {
+    const clear = async () => {
+      const [d, c] = [(await draft.boundingBox())!, (await capture.boundingBox())!];
+      return d.y + d.height <= c.y;
+    };
+    await expect.poll(clear, { message: 'Capture covers the draft' }).toBe(true);
+  }
   const sheet = (await capture.boundingBox())!;
   const drawn = (await draft.boundingBox())!;
   const apart = drawn.x + drawn.width <= sheet.x || sheet.x + sheet.width <= drawn.x || drawn.y + drawn.height <= sheet.y || sheet.y + sheet.height <= drawn.y;
@@ -541,7 +549,7 @@ test("Capture on a draft is a search too: it starts on a new Inbox task, typing 
   await page.keyboard.type('paint');
   await expect(list.getByRole('option').first()).toHaveAccessibleName('New Inbox task: paint');
   await expect(list.getByRole('option').first()).toHaveAttribute('aria-selected', 'true');
-  await expect(list.getByRole('group', { name: 'One offs' }).getByRole('option', { name: 'Paint the fence, One off · 1h 30m, Fits' })).toBeVisible();
+  await expect(list.getByRole('group', { name: 'One offs' }).getByRole('option', { name: 'Paint the fence, One off, 1h 30m, Fits' })).toBeVisible();
   await expect(list.getByRole('option', { name: /^Write the report/ })).toHaveCount(0);
   await field.fill('report');
   const option = list.getByRole('option', { name: 'Write the report, Project · 1h, Fits' });

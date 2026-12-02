@@ -1,0 +1,1 @@
+A task holds up to ten attachments, and if a photo can't upload, the app says why.

@@ -3,7 +3,7 @@
 
 import { loadAnalyticsData } from '../../../core/analytics';
 import type { AnalyticsData } from '../../../core/analytics';
-import { openTime, pushbackLately, weeklyAims, weekUse } from '../../../core/capacity';
+import { aimBucket, openTime, pushbackLately, weeklyAims, weekUse } from '../../../core/capacity';
 import type { Clock } from '../../../core/clock';
 import { blockMinutes, nowInstant, weekRange } from '../../../core/dates';
 import type { Sql } from '../../../core/db';
@@ -14,7 +14,6 @@ import type { BlockRow, QueueRow } from '../../../core/queries';
 import { queueItems } from '../../../core/queue';
 import { CALENDAR_ID, getRecord, getSettings, listRecords, weekPlanId } from '../../../core/records';
 import { practicesLeft, slotContext } from '../../../core/slots';
-import { ONE_OFFS_BUCKET } from '../../../core/types';
 import type { CalendarSource, CalendarState, LocalDate, Minutes, Practice, Settings, TimeBlock, WeekPick, WeekPlan } from '../../../core/types';
 
 export interface PlanningData {
@@ -139,7 +138,7 @@ export function weekModel(d: PlanningData, clock: Clock) {
   const oneOffs = records.tasks.filter((t) => t.kind === 'one_off');
   const hints = suggestions(plans, oneOffs, input, ctx);
 
-  const bucketOf = new Map(records.tasks.map((t) => [t.id, t.project_id ?? ONE_OFFS_BUCKET]));
+  const bucketOf = new Map(records.tasks.map((t) => [t.id, aimBucket(t)]));
   const add = (into: Record<string, Minutes>, taskId: string | null | undefined, minutes: Minutes) => {
     const bucket = taskId ? bucketOf.get(taskId) : undefined;
     if (bucket) into[bucket] = (into[bucket] ?? 0) + minutes;

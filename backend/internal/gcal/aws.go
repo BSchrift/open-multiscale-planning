@@ -520,7 +520,8 @@ func (c *DynamoChannels) Notified(ctx context.Context, ch channel, number int64,
 		Key:              itemKey(channelPK, ch.ID),
 		UpdateExpression: aws.String(update),
 		// Never makes an item for a channel gone meanwhile, nor moves the number back past one recorded meanwhile.
-		ConditionExpression:       aws.String("attribute_exists(sub) AND (attribute_not_exists(last_message) OR last_message < :n)"),
+		ConditionExpression:       aws.String("attribute_exists(#sub) AND (attribute_not_exists(last_message) OR last_message < :n)"),
+		ExpressionAttributeNames:  map[string]string{"#sub": "sub"},
 		ExpressionAttributeValues: values,
 	})
 	var refused *dynamotypes.ConditionalCheckFailedException

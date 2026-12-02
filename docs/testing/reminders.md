@@ -1,0 +1,11 @@
+# Reminders and notifications
+
+Part of [the feature matrix](../testing.md#feature-matrix), which says how to read each cell. Update this page in the same
+change as the tests: a new feature gets a row, and a test that covers a cell gets named in it.
+
+| Feature | Web desktop | Web phone | Mac app | iPhone |
+| --- | --- | --- | --- | --- |
+| A block's reminder fires and its action reaches the app | n/a (the browser build has no notifications) | n/a | covered (desktop: "a reminder fires from the main process, and its action reaches the page") | covered (testABlocksNotificationActionAnswersItInToday, testNotificationPermissionThenCancelThenActionReachesTheApp) |
+| A reminder's Not done writes what the in-app prompt writes | n/a | n/a | covered (sync: "a reminder for a block near now is scheduled, and its Not done…") | partly (testABlocksNotificationActionAnswersItInToday) |
+| A reminder clicked, not a button, opens the app | n/a | n/a | covered (desktop: "a reminder clicked, not one of its buttons…") | missing |
+| Which reminders are on (Settings) | covered (settings: "edits settings in place"; settings-sections: "Reminders: Notify at block start, Ask at block end and the planning reminder…") | covered (same) | missing | missing |

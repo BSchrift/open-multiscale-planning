@@ -262,3 +262,15 @@ func TestAccessRevokedInGoogleForgetsTheChannels(t *testing.T) {
 		t.Fatalf("%+v", w.stored())
 	}
 }
+
+// A disconnect that couldn't forget a channel leaves no connection behind, so deleting the account later still forgets
+// it rather than finding nothing to do.
+func TestDeletingAnAccountForgetsChannelsLeftWithNoConnection(t *testing.T) {
+	w := newPushWorld(t)
+	if err := w.g.Forget(context.Background(), testSub); err != nil {
+		t.Fatal(err)
+	}
+	if chans, _ := w.channels.Of(context.Background(), testSub); len(chans) != 0 {
+		t.Fatalf("%+v", chans)
+	}
+}

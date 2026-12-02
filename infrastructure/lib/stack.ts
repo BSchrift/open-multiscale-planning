@@ -354,16 +354,19 @@ export class MultiscaleStack extends Stack {
     // Its signed state proves who it is for: Google's redirect can't carry a token.
     httpApi.addRoutes({ path: '/calendar/callback', methods: [HttpMethod.GET], integration, authorizer: new HttpNoneAuthorizer() });
     // Google's push notifications, when a watched calendar changes. Google can't send a token of ours, so the API checks
-    // each against the channel the worker stored (internal/gcal/push.go). Its own throttle, below the other routes', so
-    // a flood of forged ones is turned away at the gateway; Google retries only a 5xx, so a 429 loses a real one, which
-    // the person's next Refresh, or the resync in docs/releasing.md, makes up. Per-route metrics, for its alarms.
-    // shortcut: 20 a second is about 170,000 people's notifications at 10 changes a day each; raise it with them.
+    // each against the channel the worker stored (internal/gcal/push.go), and turns a forgery away before reading
+    // anything. Google retries only a 5xx, so a 429 loses a real notification, which the person's next full pass, their
+    // Refresh, or the resync in docs/releasing.md makes up. So its throttle is no lower than the other routes': a flood
+    // of forgeries costs no read, and the lower the limit, the less it takes to crowd Google out. Per-route metrics,
+    // for its alarms.
+    // shortcut: 50 a second is about 400,000 people's notifications at 10 changes a day each; raise it with them, and
+    // put a per-address limit in front (WAF, through CloudFront) once the stack has one.
     const notifyRoutes = httpApi.addRoutes({ path: '/calendar/notify', methods: [HttpMethod.POST], integration, authorizer: new HttpNoneAuthorizer() });
     // The stage's settings name the route, which CloudFormation refuses before the route exists.
     stage.node.addDependency(...notifyRoutes);
     // A map CloudFormation takes as it is, so its keys are CloudFormation's own.
     (stage.node.defaultChild as CfnStage).routeSettings = {
-      'POST /calendar/notify': { ThrottlingRateLimit: 20, ThrottlingBurstLimit: 40, DetailedMetricsEnabled: true },
+      'POST /calendar/notify': { ThrottlingRateLimit: 50, ThrottlingBurstLimit: 100, DetailedMetricsEnabled: true },
     };
     // A device whose token has lapsed asks whether its account was deleted. The gateway refuses a lapsed token, so the
     // API checks its signature itself.

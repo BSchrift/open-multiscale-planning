@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/BSchrift/open-multiscale-planning/backend/internal/gcal"
 )
 
 // calendarStack is the running local stack with one user signed in and the clock fixed, driven only over HTTP.
@@ -184,10 +186,15 @@ func TestCalendarThroughTheLocalStack(t *testing.T) {
 	}
 	syncedAt := fieldValue(fields, "synced_at")
 
-	// The schedule runs on the same clock, and a run with no differences leaves the record alone.
+	// The schedule runs on the same clock, and a run with no differences leaves the record alone. Google's notification
+	// that Home was added, a minute after it was, runs first.
 	c.advance(31 * time.Minute)
-	if ran := c.tick(); ran == "" {
-		t.Fatal("nothing ran after 30 minutes")
+	ran := c.tick()
+	if ran == gcal.TriggerNotify {
+		ran = c.tick()
+	}
+	if ran != "schedule" {
+		t.Fatalf("ran %q after 30 minutes", ran)
 	}
 	fields = c.calendarFields()
 	if fields["events"].(map[string]any)["c"] != eventsClock || fieldValue(fields, "synced_at") != syncedAt {

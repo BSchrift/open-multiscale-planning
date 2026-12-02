@@ -407,7 +407,8 @@ func (g *Google) deleteConnection(ctx context.Context, sub, msg string, attrs []
 		tokens = append(tokens, legacy.RefreshToken)
 	}
 	if len(tokens) == 0 && own.Sub == "" {
-		return nil
+		// Channels an earlier end couldn't forget, with no access left to stop them.
+		return g.stopChannels(ctx, sub, "")
 	}
 	stored, err := g.calendarRecord(ctx, sub)
 	if err != nil {

@@ -198,11 +198,13 @@ describe('API', () => {
     assert.ok(stage.Properties.DefaultRouteSettings.ThrottlingRateLimit > 0);
   });
 
-  it("gives Google's notifications a throttle of their own, below every other route's, and per-route metrics", () => {
+  it("gives Google's notifications per-route metrics, and a throttle no lower than every other route's", () => {
     const [[, stage]] = ofType('AWS::ApiGatewayV2::Stage');
     const notify = stage.Properties.RouteSettings['POST /calendar/notify'];
-    assert.deepEqual(notify, { ThrottlingRateLimit: 20, ThrottlingBurstLimit: 40, DetailedMetricsEnabled: true });
-    assert.ok(notify.ThrottlingRateLimit < stage.Properties.DefaultRouteSettings.ThrottlingRateLimit);
+    assert.equal(notify.DetailedMetricsEnabled, true);
+    // A lower limit would take less of a flood to crowd Google's own out, and Google doesn't retry a 429.
+    assert.equal(notify.ThrottlingRateLimit, stage.Properties.DefaultRouteSettings.ThrottlingRateLimit);
+    assert.equal(notify.ThrottlingBurstLimit, stage.Properties.DefaultRouteSettings.ThrottlingBurstLimit);
   });
 
   it('writes access log lines that stay valid JSON when the gateway reports an error', () => {

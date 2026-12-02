@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WHATS_NEW } from '../whatsNew';
-import { entriesFromFiles, newestId, readSeen, unseenEntries, WHATS_NEW_IDS_KEY, WHATS_NEW_KEY, WHATS_NEW_SHOWN, writeSeen } from './whatsNew';
+import { entriesFromFiles, newestId, readSeen, unseenEntries, WHATS_NEW_IDS_KEY, WHATS_NEW_KEY, WHATS_NEW_SHOWN, writeEverySeen, writeSeen } from './whatsNew';
 import type { WhatsNewEntry } from './whatsNew';
 
 /** Lines 1 to n, newest first, as whatsNew.ts gives them. */
@@ -88,6 +88,13 @@ describe("what's new", () => {
     ]);
   });
 
+  it('records every line as seen without the lines, for a page that cannot load them', () => {
+    const store = memoryStore({ [WHATS_NEW_IDS_KEY]: '[1,2]' });
+    writeEverySeen(store);
+    expect(unseenEntries(lines(5), readSeen(store))).toEqual([]);
+    expect(unseenEntries([{ id: 203012312359, text: 'Late.' }], readSeen(store))).toEqual([]);
+  });
+
   it('carries on when storage is blocked', () => {
     const blocked = {
       getItem: () => {
@@ -99,6 +106,7 @@ describe("what's new", () => {
     };
     expect(readSeen(blocked)).toBeNull();
     expect(() => writeSeen(lines(1), blocked)).not.toThrow();
+    expect(() => writeEverySeen(blocked)).not.toThrow();
   });
 });
 

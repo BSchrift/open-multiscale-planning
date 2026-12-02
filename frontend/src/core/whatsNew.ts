@@ -88,3 +88,16 @@ export function writeSeen(entries: readonly WhatsNewEntry[], store: Store = loca
     // Storage can be blocked; then the lines show again at the next launch.
   }
 }
+
+/**
+ * Records every line as seen without knowing the lines, for a page built without Vite, which can't load src/whatsNew/:
+ * the UI tests' page, whose Erase stands in for a new install. No list, and a newest no line reaches.
+ */
+export function writeEverySeen(store: Store = localStorage): void {
+  try {
+    store.setItem(WHATS_NEW_IDS_KEY, 'null');
+    store.setItem(WHATS_NEW_KEY, String(Number.MAX_SAFE_INTEGER));
+  } catch {
+    // Storage can be blocked; then the lines show at the next launch.
+  }
+}

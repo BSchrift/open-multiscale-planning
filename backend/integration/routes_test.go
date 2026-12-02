@@ -33,14 +33,20 @@ func TestSmokeBrowserClientsMayCall(t *testing.T) {
 	needs(t)
 	a := signIn(t)
 	for _, path := range protectedRoutes {
-		res := request(t, "OPTIONS", path, "", nil, "Origin", "capacitor://localhost", "Access-Control-Request-Method", "POST", "Access-Control-Request-Headers", "authorization,content-type")
+		res := request(t, "OPTIONS", path, "", nil, "Origin", "capacitor://localhost", "Access-Control-Request-Method", "POST", "Access-Control-Request-Headers", "authorization,content-type,x-multiscale-build,x-multiscale-device")
 		if res.status != 204 || res.header.Get("Access-Control-Allow-Origin") == "" {
 			t.Errorf("preflight %s: %d %v", path, res.status, res.header)
 		}
 		methods := strings.ToUpper(res.header.Get("Access-Control-Allow-Methods"))
 		headers := strings.ToLower(res.header.Get("Access-Control-Allow-Headers"))
-		if !strings.Contains(methods, "POST") || !strings.Contains(headers, "authorization") || !strings.Contains(headers, "content-type") {
-			t.Errorf("preflight %s allows %q and %q", path, methods, headers)
+		if !strings.Contains(methods, "POST") {
+			t.Errorf("preflight %s allows %q", path, methods)
+		}
+		// The apps name their build and device on every request, so a header missing here fails every call.
+		for _, header := range []string{"authorization", "content-type", "x-multiscale-build", "x-multiscale-device"} {
+			if !strings.Contains(headers, header) {
+				t.Errorf("preflight %s allows %q, not %s", path, headers, header)
+			}
 		}
 	}
 	res := request(t, "POST", "/sync", a.tokens.access, []byte(`{"cursor":0,"changes":[]}`), "Origin", "capacitor://localhost")

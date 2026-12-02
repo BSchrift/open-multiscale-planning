@@ -279,8 +279,9 @@ GitHub Actions uploads them ([setup.md](setup.md#testflight)).
 Calls to services outside the repo fail now and then for a moment, so the release steps run them through
 `scripts/retry.sh`, which tries a failed call again up to twice more, waiting 15 seconds, then 30:
 
-- **Package downloads:** npm, n and Node in the pipeline's steps, the Go modules before a build or a suite fetches them,
-  7-Zip, Electron and the Swift packages in GitHub Actions, and the downloads of the staging update check.
+- **Package downloads:** npm, n and Node in the pipeline's steps, Go and the AWS CLI where Playwright's image lacks
+  them, the Go modules before a build or a suite fetches them, 7-Zip, Electron and the Swift packages in GitHub Actions,
+  and the downloads of the staging update check.
 - **Apple:** building, signing and notarizing the Mac app (notarytool submits it and stapler staples it), Gatekeeper's
   and stapler's checks of it, notarytool's history, and the TestFlight upload. These try again only on a passing error,
   a lost connection, a timeout or a server error (5xx). Anything else, such as Apple rejecting the app, fails at once.

@@ -134,12 +134,12 @@ tools() {
   dir="$(mktemp -d)"
   if ! command -v go >/dev/null; then
     version="$(sed -n 's/^go //p' "$root/backend/go.mod")"
-    curl -fsSL --retry 3 -o "$dir/go.tar.gz" "https://go.dev/dl/go$version.linux-$arch.tar.gz"
+    retry "Go $version" curl -fsSL -o "$dir/go.tar.gz" "https://go.dev/dl/go$version.linux-$arch.tar.gz"
     tar -xzf "$dir/go.tar.gz" -C /usr/local
     ln -sf /usr/local/go/bin/go /usr/local/go/bin/gofmt /usr/local/bin/
   fi
   if ! command -v aws >/dev/null; then
-    curl -fsSL --retry 3 -o "$dir/aws.zip" "https://awscli.amazonaws.com/awscli-exe-linux-$(uname -m).zip"
+    retry "the AWS CLI" curl -fsSL -o "$dir/aws.zip" "https://awscli.amazonaws.com/awscli-exe-linux-$(uname -m).zip"
     # The image has no unzip, so Python's zipfile, keeping each file's mode, which the installer's files need.
     python3 -c 'import os, sys, zipfile
 z = zipfile.ZipFile(sys.argv[1])

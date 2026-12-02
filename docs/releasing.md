@@ -299,13 +299,15 @@ delivers. It stops a calendar's channel once the calendar is set to Ignore or re
 before a disconnect or an account deletion revokes their access, since Google takes a stop only from that access. A
 calendar Google won't watch, such as holidays, is read at each full pass instead, and asked again a week on.
 
-With `on`, a notification's run reads only the calendar Google named and puts its events in the calendar record in
-place of that calendar's; a plan change only writes Time blocks; and the schedule's run reads Google only when a
-channel needs making or renewing, about once every five days a person, when it reads everything. There is no backup
-poll: Google says some notifications are lost even when all is well, and a change it never announces waits for that
-person's next full pass, their Refresh, or a resync. `shadow` measures how often that happens before prod relies on
-it: its schedule still reads everything every half hour, and counts each calendar whose events changed though no
-notification read them, as `CalendarMissedChanges`, beside `CalendarNotifications`.
+A change Google announces is in the calendar record about a minute later, and reaches the app at its next sync: coming
+back to it, an edit, or every 5 minutes while it's open. With `on`, a notification's run reads only the calendar Google
+named and puts its events in the calendar record in place of that calendar's; a plan change only writes Time blocks; and
+the schedule's run reads Google only when a channel needs making or renewing, about once every five days a person, when
+it reads everything. There is no backup poll: Google says some notifications are lost even when all is well, and a
+change it never announces waits for that person's next full pass, their Refresh, or a resync. `shadow` measures how
+often that happens before prod relies on it: its schedule still reads everything every half hour, and counts each
+calendar whose events changed though no notification read them, as `CalendarMissedChanges`, beside
+`CalendarNotifications`.
 
 Local and staging run `on`. Prod is `off` until the owner turns it on, in two releases of `config/env/prod.yaml`:
 

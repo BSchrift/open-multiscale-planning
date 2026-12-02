@@ -550,6 +550,37 @@ describe('startAppSync', () => {
     });
   });
 
+  it("sends telemetry with this build and this device named, as every request to the API is", async () => {
+    vi.stubGlobal('window', new EventTarget());
+    let headers: (() => Promise<Record<string, string>>) | undefined;
+    vi.doMock('./telemetry', () => ({
+      startTelemetry: async (deps: { headers(): Promise<Record<string, string>> }) => {
+        headers = deps.headers;
+        return { stop: () => undefined };
+      },
+    }));
+    try {
+      const platform = await createTestPlatform();
+      const clock = fixedClock(NOW);
+      const tokens = { access_token: 'access-1', refresh_token: 'refresh-1', expires_in: 3600 };
+      const fetchFn = vi.fn(async () => new Response(JSON.stringify(tokens)));
+      const sync = startAppSync(platform, clock, { env: 'local', apiUrl: API, authUrl: AUTH, authClientId: 'client-1', release: 512 }, { fetch: fetchFn });
+      await sync.signIn();
+      const state = new URL(platform.opened.at(-1)!).searchParams.get('state');
+      platform.openDeepLink(`${platform.signInRedirectUri}?code=c&state=${state}`);
+      await vi.waitFor(() => expect(headers).toBeDefined());
+      expect(await headers!()).toEqual({
+        authorization: 'Bearer access-1',
+        'x-multiscale-build': '512',
+        'x-multiscale-device': await getMeta(platform.db, META.deviceId),
+      });
+      sync.stop();
+    } finally {
+      vi.doUnmock('./telemetry');
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('a failed sign-in shows as an error rather than vanishing', async () => {
     const t = await app();
     await flush();
@@ -982,11 +1013,11 @@ describe('a deleted account', () => {
     const server = fakeSyncServer({ now: () => clock.now() });
     const state = { deleted: false, refuseRefresh: false, signedInAt: Date.parse(NOW) / 1000, who: 'a', deleteAnswer: 202 };
     const token = () => jwt({ sub: `user-${state.who}`, auth_time: state.signedInAt });
-    const requests: { url: string; body: unknown; authorization?: string }[] = [];
+    const requests: { url: string; body: unknown; authorization?: string; headers: Record<string, string> }[] = [];
     const fetchFn = vi.fn(async (url: string, init: RequestInit) => {
       const authorization = (init.headers as Record<string, string> | undefined)?.authorization;
       const json = (init.headers as Record<string, string> | undefined)?.['content-type'] === 'application/json';
-      requests.push({ url, body: json ? JSON.parse(init.body as string) : null, authorization });
+      requests.push({ url, body: json ? JSON.parse(init.body as string) : null, authorization, headers: { ...(init.headers as Record<string, string> | undefined) } });
       if (url === `${AUTH}/oauth2/token`) {
         if (new URLSearchParams(init.body as string).get('grant_type') === 'refresh_token' && state.refuseRefresh) {
           return new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 400 });
@@ -1004,7 +1035,7 @@ describe('a deleted account', () => {
       return new Response(JSON.stringify(await server.send(JSON.parse(init.body as string))));
     });
     const forget = vi.fn();
-    const sync = startAppSync(platform, clock, { env: 'local', apiUrl: API, authUrl: AUTH, authClientId: 'client-1' }, { fetch: fetchFn, forget });
+    const sync = startAppSync(platform, clock, { env: 'local', apiUrl: API, authUrl: AUTH, authClientId: 'client-1', release: 512 }, { fetch: fetchFn, forget });
     await sync.signIn();
     const signInState = new URL(platform.opened.at(-1)!).searchParams.get('state');
     platform.openDeepLink(`${platform.signInRedirectUri}?code=c&state=${signInState}`);
@@ -1089,6 +1120,22 @@ describe('a deleted account', () => {
     await expectErased(t);
     expect(await next.signedInAt()).toBeNull();
     next.stop();
+  });
+
+  // The server reads them to refuse a build too old for the account, and to tell devices apart. Sign-in's own host
+  // allows neither, so its requests carry none.
+  it("names this build and this device on every request to the API, the lapsed sign-in's account check too", async () => {
+    const t = await device();
+    t.state.refuseRefresh = true;
+    t.clock.set(Date.parse(NOW) + 2 * 60 * MINUTE);
+    await t.sync.syncNow();
+    const api = t.requests.filter((r) => r.url.startsWith(`${API}/`));
+    expect(api.map((r) => r.url)).toEqual(expect.arrayContaining([`${API}/sync`, `${API}/account/status`]));
+    for (const r of api) expect(r.headers).toMatchObject({ 'x-multiscale-build': '512', 'x-multiscale-device': t.device });
+    const signIn = t.requests.filter((r) => r.url.startsWith(`${AUTH}/`));
+    expect(signIn.length).toBeGreaterThan(0);
+    for (const r of signIn) expect(Object.keys(r.headers).filter((name) => name.startsWith('x-multiscale-'))).toEqual([]);
+    t.sync.stop();
   });
 
   it('a device whose token lapsed asks with it, and erases its copy only when the account is gone', async () => {

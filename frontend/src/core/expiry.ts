@@ -1,9 +1,10 @@
-// Expiry on the device. At launch, backfillExpiry gives expires_at to what lacks it, and after each sync and at launch
-// expireLocal removes what has expired here. The server does the same on its side; docs/retention.md has both.
+// Expiry on the device. At launch, backfillExpiry gives expires_at to what lacks it, and after the sync that sends those
+// it works them out again. After each sync and at launch expireLocal removes what has expired here. The server does the
+// same on its side; docs/retention.md has both.
 
 import type { Clock } from './clock';
 import { nowInstant } from './dates';
-import { getMeta, META } from './db';
+import { getMeta, META, setMeta } from './db';
 import type { Db } from './db';
 import { transact } from './records';
 import { activeRetention, expiryDiffers, expiryFor } from './retention';
@@ -26,19 +27,30 @@ const placeholders = (ids: readonly string[]) => ({
  * changed what it counts from since, and writes it through the automatic writer: a field filled for the first time gets
  * the lowest clock, so any real edit from any device wins. In small transactions, so screens aren't held up. Returns
  * how many records it wrote.
+ *
+ * A fill can't be ordered against later edits, since its clock is below every one, so a launch leaves it alone once
+ * written. The server clears an expiry that a writer which works none out, the calendar worker or an app from before,
+ * overtakes, but only once it holds it: a change it took before the fill arrived, which this device hadn't pulled when
+ * it filled in, leaves the fill wrong. So each fill is worked out again, with recheck, once a sync has sent it and
+ * pulled to the end, and META.expiryRecheck says one is waiting for that.
  */
-export async function backfillExpiry(db: Db, clock: Clock): Promise<number> {
+export async function backfillExpiry(db: Db, clock: Clock, recheck = false): Promise<number> {
   const policy = activeRetention();
   if (!policy) return 0;
   const sources = SOURCES.map((f) => `'${f}'`).join(', ');
+  const overtaken = `EXISTS (
+    SELECT 1 FROM json_each(r.clocks) j WHERE j.key IN (${sources}) AND j.value > json_extract(r.clocks, '$.expires_at'))`;
+  const filled = `substr(json_extract(r.clocks, '$.expires_at'), 1, ${LOWEST.length}) = '${LOWEST}'`;
   // An attachment also comes back whenever its expiry isn't its task's: an app from before attachments changes a task's
   // expiry without passing it on.
+  const where = recheck
+    ? `${filled} AND ${overtaken}`
+    : `json_extract(r.data, '$.expires_at') IS NULL OR (NOT ${filled} AND ${overtaken})
+       OR (r.type = 'attachment' AND json_extract(r.data, '$.expires_at') IS NOT json_extract(t.data, '$.expires_at'))`;
   const rows = await db.all<{ id: string; type: string; data: string; clocks: string; task_data: string | null; task_clocks: string | null }>(
     `SELECT r.id, r.type, r.data, r.clocks, t.data AS task_data, t.clocks AS task_clocks
      FROM records r LEFT JOIN records t ON r.type = 'attachment' AND t.id = json_extract(r.data, '$.task_id') AND t.type = 'task'
-     WHERE json_extract(r.data, '$.expires_at') IS NULL OR EXISTS (
-       SELECT 1 FROM json_each(r.clocks) j WHERE j.key IN (${sources}) AND j.value > json_extract(r.clocks, '$.expires_at'))
-       OR (r.type = 'attachment' AND json_extract(r.data, '$.expires_at') IS NOT json_extract(t.data, '$.expires_at'))`,
+     WHERE ${where}`,
   );
   const parse = (json: string) => JSON.parse(json) as Record<string, unknown>;
   // Most never expire, so only those whose expiry changes are written. A milestone's and an answer's depend on another
@@ -51,11 +63,18 @@ export async function backfillExpiry(db: Db, clock: Clock): Promise<number> {
       return expiryDiffers(data.expires_at, expiryFor(row.type, { data, clocks: parse(row.clocks) }, policy, task));
     })
     .map((row) => row.id);
+  let fills = false;
   for (let i = 0; i < due.length; i += BATCH) {
     await transact(db, clock, async (w) => {
       for (const id of due.slice(i, i + BATCH)) await w.automatic.refresh(id);
+      // In the same transaction as the fills, so none can go up without its second look.
+      if (await w.sql.get(`SELECT 1 FROM outbox WHERE field = 'expires_at' AND substr(clock, 1, ${LOWEST.length}) = '${LOWEST}' LIMIT 1`)) {
+        await setMeta(w.sql, META.expiryRecheck, '1');
+        fills = true;
+      }
     });
   }
+  if (recheck && !fills) await db.run('DELETE FROM meta WHERE key = :key', { key: META.expiryRecheck });
   return due.length;
 }
 

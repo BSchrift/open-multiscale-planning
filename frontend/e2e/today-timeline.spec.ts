@@ -484,7 +484,15 @@ test('a press held on empty time drafts an hour there with a ring, and Capture o
   await expect(field).toBeFocused();
   await page.keyboard.type('Book dentist');
   await expect(draft).toContainText('Book dentist');
-  // The draft stays in view beside Capture on desktop, and above its sheet on phone.
+  // The draft stays in view beside Capture on desktop, and above its sheet on phone, where Today scrolls it up there
+  // smoothly, which is waited for: read at once, on a busy machine, it was still on its way, under the sheet.
+  if (phone) {
+    const clear = async () => {
+      const [d, c] = [(await draft.boundingBox())!, (await capture.boundingBox())!];
+      return d.y + d.height <= c.y;
+    };
+    await expect.poll(clear, { message: 'Capture covers the draft' }).toBe(true);
+  }
   const sheet = (await capture.boundingBox())!;
   const drawn = (await draft.boundingBox())!;
   const apart = drawn.x + drawn.width <= sheet.x || sheet.x + sheet.width <= drawn.x || drawn.y + drawn.height <= sheet.y || sheet.y + sheet.height <= drawn.y;

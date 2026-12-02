@@ -1,0 +1,1 @@
+Capture lists tasks you already have as you type, so you can open one instead of adding it again.

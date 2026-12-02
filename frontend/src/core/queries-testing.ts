@@ -85,6 +85,9 @@ const PLAN_PARAMS: Params = {
   day: '2026-11-02',
   project_id: 'project-3',
   now: '2026-11-02T05:00:00Z',
+  done_from: '2026-11-02T05:00:00Z',
+  this_week: '2026-11-02',
+  week: '2026-11-02',
 };
 
 const planParams = (sql: string): Params => Object.fromEntries(Object.entries(PLAN_PARAMS).filter(([k]) => new RegExp(`:${k}\\b`).test(sql)));

@@ -20,7 +20,7 @@ test('each action makes one measure: Today interactive, opening capture, typing,
 
   if (phone) await page.getByRole('button', { name: 'Capture a task' }).click();
   else await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Capture/ }).click();
-  const field = page.getByRole('dialog', { name: 'Capture' }).getByRole('textbox', { name: /Capture to Inbox/ });
+  const field = page.getByRole('dialog', { name: 'Capture' }).getByRole('combobox', { name: /Capture to Inbox/ });
   await expect(field).toBeFocused();
   await expect.poll(() => counts(page)).toEqual({ 'capture.open': 1 });
   await clear(page);

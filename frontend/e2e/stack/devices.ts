@@ -107,8 +107,9 @@ export async function signIn(page: Page) {
 export async function capture(page: Page, title: string) {
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /Capture/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Capture' });
-  await dialog.getByRole('textbox', { name: 'Capture to Inbox' }).fill(title);
-  await dialog.getByRole('textbox', { name: 'Capture to Inbox' }).press('Enter');
+  // The last release's bundle, which compat runs this on, draws the field as a text field; later ones as a combobox.
+  await dialog.getByLabel('Capture to Inbox', { exact: true }).fill(title);
+  await dialog.getByLabel('Capture to Inbox', { exact: true }).press('Enter');
   await expect(dialog).toHaveCount(0);
 }
 

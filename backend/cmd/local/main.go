@@ -241,7 +241,7 @@ func withCORS(next http.Handler) http.Handler {
 			w.Header().Set("Access-Control-Allow-Origin", "*")
 			if r.Method == http.MethodOptions && r.Header.Get("Access-Control-Request-Method") != "" {
 				w.Header().Set("Access-Control-Allow-Methods", "POST,GET")
-				w.Header().Set("Access-Control-Allow-Headers", "authorization,content-type")
+				w.Header().Set("Access-Control-Allow-Headers", "authorization,content-type,x-multiscale-build,x-multiscale-device")
 				w.Header().Set("Access-Control-Max-Age", "86400")
 				w.WriteHeader(http.StatusNoContent)
 				return

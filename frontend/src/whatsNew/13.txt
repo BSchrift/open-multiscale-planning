@@ -1,0 +1,1 @@
+Capture shows the time estimate right under the name, so you can set it without Add details.

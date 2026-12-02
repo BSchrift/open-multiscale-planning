@@ -166,7 +166,7 @@ final class SignedInUITests: XCTestCase {
         let other = try SecondDevice(target)
 
         app.tapWeb("Capture a task")
-        app.type(title + "\n", into: app.page.textFields["Capture to Inbox"])
+        app.type(title + "\n", into: app.captureField)
 
         other.eventually("the capture") { $0["title"] as? String == title && !($0["deleted_at"] is String) }
 

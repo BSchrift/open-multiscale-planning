@@ -205,15 +205,34 @@ app_of() {
   return 0
 }
 
+# Each surface's versions in the order it got them, for going back one: state/history.json, or {} before the first
+# switch. Any other failed read fails, since a switch would write the history back without the versions before, and a
+# switch back would find none. Signed in: AWS_PROFILE.
+history_of() {
+  local err history
+  err="$(mktemp)"
+  if history="$(aws s3 cp "s3://$1/state/history.json" - 2>"$err")"; then
+    echo "$history"
+  elif grep -q '(404)\|NoSuchKey' "$err"; then
+    echo '{}'
+  else
+    echo "Couldn't read state/history.json from $1, so nothing switches: $(cat "$err")" >&2
+    rm -f "$err"
+    return 1
+  fi
+  rm -f "$err"
+}
+
 # Points one surface at a version already uploaded: web, or the desktop or iphone feed. A few small copies inside
 # the bucket, which keep the headers the upload set. Web's version.json goes last, so it names the version web serves
 # only once the page is there. A desktop version that names a Mac app first points the disk image for first installs at
-# that app, and the live app's record, mac/manifest.json, at its record. Each switch adds a line to state/history.json.
-# Signed in to the environment: AWS_PROFILE.
+# that app, and the live app's record, mac/manifest.json, at its record. Each switch adds a line to state/history.json,
+# read first, so a history it can't read stops it before it switches anything. Signed in to the environment: AWS_PROFILE.
 switch() {
   local env_name="$1" surface="$2" version="$3" bucket info history app
   bucket="$(release_bucket "$env_name")"
   info="$(aws s3 cp "s3://$bucket/versions/$version/web/version.json" - 2>/dev/null)" || { echo "$env_name has no version $version uploaded." >&2; return 1; }
+  history="$(history_of "$bucket")" || return 1
   case "$surface" in
     web)
       aws s3 cp "s3://$bucket/versions/$version/web/" "s3://$bucket/web/" --recursive --exclude version.json >&2
@@ -231,11 +250,10 @@ switch() {
       ;;
     *) echo "There's no surface $surface: web, desktop or iphone." >&2; return 1 ;;
   esac
-  # Each surface's versions in the order it got them, for going back one.
-  history="$(aws s3 cp "s3://$bucket/state/history.json" - 2>/dev/null || echo '{}')"
-  node -e 'const [history, surface, info, at] = process.argv.slice(1); const h = JSON.parse(history); const { version, build } = JSON.parse(info); (h[surface] ??= []).push({ version, build, at }); console.log(JSON.stringify(h, null, 1));' \
-    "$history" "$surface" "$info" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" |
-    aws s3 cp - "s3://$bucket/state/history.json" --content-type application/json >&2
+  # Built before the upload, which would otherwise send an empty history if node failed.
+  history="$(node -e 'const [history, surface, info, at] = process.argv.slice(1); const h = JSON.parse(history); const { version, build } = JSON.parse(info); (h[surface] ??= []).push({ version, build, at }); console.log(JSON.stringify(h, null, 1));' \
+    "$history" "$surface" "$info" "$(date -u +%Y-%m-%dT%H:%M:%SZ)")" || return 1
+  aws s3 cp - "s3://$bucket/state/history.json" --content-type application/json <<<"$history" >&2
 }
 
 # A field of a page's version.json or a feed's manifest, from stdin, or nothing.
@@ -250,8 +268,9 @@ serves() {
   aws s3 cp "s3://$1/$key" - 2>/dev/null | field_of version || true
 }
 served_before() {
-  aws s3 cp "s3://$1/state/history.json" - 2>/dev/null |
-    node -e 'let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => { const [surface, now] = process.argv.slice(1); let h = {}; try { h = JSON.parse(s); } catch {} const lines = (h[surface] ?? []).map((l) => l.version); while (lines.length > 0 && lines.at(-1) === now) lines.pop(); console.log(lines.at(-1) ?? ""); });' "$2" "$3" || true
+  local history
+  history="$(history_of "$1")" || return 1
+  node -e 'let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => { const [surface, now] = process.argv.slice(1); let h = {}; try { h = JSON.parse(s); } catch {} const lines = (h[surface] ?? []).map((l) => l.version); while (lines.length > 0 && lines.at(-1) === now) lines.pop(); console.log(lines.at(-1) ?? ""); });' "$2" "$3" <<<"$history"
 }
 
 # Switches each surface named back to the version it served before a run's version: a release that failed after it

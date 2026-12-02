@@ -3,7 +3,7 @@
 // required. A row of radios: Tab reaches the one chosen, the arrows move the choice, and Enter files the item.
 
 import { useEffect, useRef, useState } from 'react';
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { KeyboardEvent } from 'react';
 import type { Milestone } from '../../../core/types';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
@@ -28,8 +28,8 @@ export function Milestones(props: {
   /** Whether New milestone's name field is open, which Option M opens from anywhere on the card. */
   naming: boolean;
   setNaming(naming: boolean): void;
-  /** New milestone's key, on desktop. */
-  cap: ReactNode;
+  /** New milestone's key, as aria-keyshortcuts names it, on desktop. */
+  keys: string | undefined;
 }) {
   const { phone, milestones, chosen, onChoose } = props;
   const [name, setName] = useState('');
@@ -147,9 +147,8 @@ export function Milestones(props: {
           </Button>
         </span>
       ) : (
-        <Button variant="quiet" size="compact" icon="plus" type="button" onClick={() => props.setNaming(true)}>
+        <Button variant="quiet" size="compact" icon="plus" type="button" aria-keyshortcuts={props.keys} onClick={() => props.setNaming(true)}>
           New milestone
-          {props.cap}
         </Button>
       )}
     </div>

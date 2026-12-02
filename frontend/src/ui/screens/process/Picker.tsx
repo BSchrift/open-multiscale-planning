@@ -1,12 +1,12 @@
-// Where an item goes: one searchable field, "Add to a project or One offs". Its list has "+ New project" first, then One
-// offs, then every project under its goal; typing narrows it to projects whose name or goal has the letters, each goal
-// moving beside its project, and lights the best match for Enter. Picking a row, by Enter or a tap, only chooses where
-// the item goes: closed, the field shows that place, else the place last used, and Enter, or Add to beside it, adds the
-// item there. Holding a project, it shows that project's milestones under it, for the card to fill in. On desktop the
-// list opens under the field; on phone the field is a button that opens it in a sheet, ready to search.
+// Where an item goes: one searchable field, "Where it goes". Its list has "+ New project" first, then One offs, then
+// every project under its goal; typing narrows it to projects whose name or goal has the letters, each goal moving beside
+// its project, and lights the best match for Enter. Picking a row, by Enter or a tap, only chooses where the item goes:
+// closed, the field shows that place, else the place last used, and Enter, or the card's filled button, adds the item
+// there. On desktop the list opens under the field; on phone the field is a button that opens it in a sheet, ready to
+// search.
 
 import { useEffect, useId, useRef, useState } from 'react';
-import type { KeyboardEvent, ReactNode, RefObject } from 'react';
+import type { KeyboardEvent, RefObject } from 'react';
 import { LateWarning, lateSaid } from '../../components/LateWarning';
 import { count, mark } from '../../components/SearchList';
 import { Sheet } from '../../components/Sheet';
@@ -21,7 +21,8 @@ export const ONE_OFFS = 'one_offs';
 export const placeKey = (p: Place) => (p ? p.plan.project.id : ONE_OFFS);
 export const placeName = (p: Place) => (p ? p.title : 'One offs');
 
-const LABEL = 'Add to a project or One offs';
+const LABEL = 'Where it goes';
+const PLACEHOLDER = 'Search projects or One offs';
 
 type Row = { key: string; kind: 'new' | 'one' } | { key: string; kind: 'project'; dest: Destination };
 
@@ -35,18 +36,12 @@ export function Picker(props: {
   /** Why adding the item to a project would leave its date after the deadline, or null. It only warns. */
   late(dest: Destination): string | null;
   fieldRef: RefObject<HTMLElement | null>;
-  addRef: RefObject<HTMLButtonElement | null>;
-  /** The key that adds, on desktop. */
-  cap?: ReactNode;
+  /** Enter in the field, closed with a place shown, adds the item there. */
   onAdd(place: Place): void;
   /** A place picked from the list, which only chooses where the item goes. */
   onPick(place: Place): void;
-  /** The milestones of the project it holds, under the field on desktop and between it and Add to on phone. */
-  milestones?: ReactNode;
   /** Opens the new project form, named as typed. */
   onNew(name: string): void;
-  /** Beside the field on desktop: the week toggle. */
-  children?: ReactNode;
 }) {
   const { phone, groups, value, tag } = props;
   const [q, setQ] = useState<string | null>(null);
@@ -233,20 +228,6 @@ export function Picker(props: {
       )}
     </>
   );
-  // Shown on a project, as one just made or the last used, the warning sits under the picker.
-  const late = q === null && value ? props.late(value) : null;
-  const lateLine = late && (
-    <p className="pklate">
-      <LateWarning text={late} />
-    </p>
-  );
-  const addButton = value !== undefined && (
-    <Button ref={props.addRef} variant="primary" className="pkadd" type="button" onClick={() => props.onAdd(value)}>
-      Add to {name}
-      {props.cap}
-    </Button>
-  );
-
   if (phone) {
     return (
       <div className="pkphone">
@@ -261,7 +242,7 @@ export function Picker(props: {
           <Icon name="search" />
           <span className="pkval">
             {value === undefined ? (
-              <span className="quiet">{LABEL}</span>
+              <span className="quiet">{PLACEHOLDER}</span>
             ) : (
               <>
                 <span className="strong">{name}</span>
@@ -270,13 +251,10 @@ export function Picker(props: {
             )}
           </span>
         </button>
-        {props.milestones}
-        {addButton}
-        {lateLine}
         {open && (
-          <Sheet label="Add to" tall className="pksheet" onClose={reset}>
+          <Sheet label={LABEL} tall className="pksheet" onClose={reset}>
             <div className="between">
-              <h2>Add to</h2>
+              <h2>{LABEL}</h2>
               <Button type="button" onClick={reset}>
                 Close
               </Button>
@@ -307,7 +285,7 @@ export function Picker(props: {
           <Icon name="search" />
           {/* As wide as the place it shows, so its goal follows it; as wide as it can be once typed in. */}
           <span className="pksize" data-value={q === null && name ? name : undefined}>
-            {field({ placeholder: LABEL })}
+            {field({ placeholder: PLACEHOLDER })}
           </span>
           {q === null && value?.goal && (
             <span className="pkgoal" aria-hidden="true">
@@ -317,10 +295,6 @@ export function Picker(props: {
         </div>
         {open && <div className="pklist">{listbox}</div>}
       </div>
-      {q === null && !open && addButton}
-      {props.children}
-      {q === null && !open && props.milestones}
-      {lateLine}
     </div>
   );
 }

@@ -38,6 +38,6 @@ it("numbers the build by its commit's place on main, or 0 in a clone too shallow
   const { default: viteConfig } = await import('../vite.config');
   const frontend = join(import.meta.dirname, '..');
   const git = (...args: string[]) => execFileSync('git', args, { cwd: frontend, encoding: 'utf8' }).trim();
-  const release = git('rev-parse', '--is-shallow-repository') === 'true' ? 0 : Number(git('rev-list', '--count', '--first-parent', 'HEAD'));
+  const release = git('rev-parse', '--is-shallow-repository') === 'true' ? 0 : Number(git('rev-list', '--count', 'HEAD'));
   expect(JSON.parse(viteConfig.define!.__APP_CONFIG__ as string)).toMatchObject({ release });
 });

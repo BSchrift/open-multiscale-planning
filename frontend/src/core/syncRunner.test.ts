@@ -997,7 +997,7 @@ describe('a deleted account', () => {
    * One device of user-a, with records, a file kept, shared text waiting and a reminder scheduled. The server deletes
    * the account when asked, or when told to, and answers as the API does from then on.
    */
-  async function device() {
+  async function device(prepare?: (platform: Awaited<ReturnType<typeof createTestPlatform>>) => void) {
     const shares = [{ id: 'share-1', text: 'Buy flour' }];
     const widgets = memoryWidgets();
     const platform = Object.assign(await createTestPlatform(), {
@@ -1007,6 +1007,7 @@ describe('a deleted account', () => {
       },
       widgets,
     });
+    prepare?.(platform);
     await widgets.write('{"v":1}');
     widgets.queued.set('1795111241000-6F9619FF-8B86-4011-B42D-00C04FC96401.json', '{}');
     const clock = fixedClock(NOW);
@@ -1135,6 +1136,28 @@ describe('a deleted account', () => {
     const signIn = t.requests.filter((r) => r.url.startsWith(`${AUTH}/`));
     expect(signIn.length).toBeGreaterThan(0);
     for (const r of signIn) expect(Object.keys(r.headers).filter((name) => name.startsWith('x-multiscale-'))).toEqual([]);
+    t.sync.stop();
+  });
+
+  // One failed read of the device's id fails only the request that made it: the next reads it again, rather than every
+  // request, account check and telemetry flush failing until the app restarts.
+  it("reads the device's id again after a read of it fails, and names the device from then on", async () => {
+    let failed = 0;
+    const t = await device((platform) => {
+      const get = platform.db.get.bind(platform.db);
+      vi.spyOn(platform.db, 'get').mockImplementation(async (sql, params) => {
+        if (failed === 0 && (params as { key?: string } | undefined)?.key === META.deviceId) {
+          failed++;
+          throw new Error('disk I/O error');
+        }
+        return get(sql, params as never);
+      });
+    });
+    await t.sync.syncNow();
+    expect(failed).toBe(1);
+    const api = t.requests.filter((r) => r.url === `${API}/sync`);
+    expect(api.length).toBeGreaterThan(0);
+    for (const r of api) expect(r.headers).toMatchObject({ 'x-multiscale-build': '512', 'x-multiscale-device': t.device });
     t.sync.stop();
   });
 

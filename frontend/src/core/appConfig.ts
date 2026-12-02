@@ -19,8 +19,8 @@ export interface AppConfig {
   /** Orders builds: the commit's time in seconds. A downloaded bundle only replaces an older one. */
   build?: number;
   /**
-   * Which code the build holds: its commit's place on main, counted along first parents, or 0 from a clone too shallow to
-   * count. Every request names it, for the server's update gate, which a later commit's time alone can't serve: a fix
+   * Which code the build holds: its commit's place on main, counted as every commit behind it, or 0 from a clone too
+   * shallow to count. Every request names it, for the server's update gate, which a later commit's time alone can't serve: a fix
    * built on an older commit would count as newer than the code it lacks.
    */
   release?: number;

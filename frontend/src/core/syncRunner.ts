@@ -247,9 +247,13 @@ export function startAppSync(
   // Every request to the API names this build and this device, so the server can refuse a build too old for what the
   // account holds, and tell devices apart. The API allows both headers (infrastructure/lib/stack.ts); sign-in's host
   // doesn't, so auth's own requests go without. Older apps send neither, which the server reads as build 0.
+  // A failed read isn't kept: the next request reads again, rather than every request failing until the app restarts.
   let deviceId: Promise<string | null> | undefined;
   const named = async (): Promise<Record<string, string>> => {
-    const device = await (deviceId ??= getMeta(platform.db, META.deviceId));
+    const device = await (deviceId ??= getMeta(platform.db, META.deviceId).catch((error: unknown) => {
+      deviceId = undefined;
+      throw error;
+    }));
     return { 'x-multiscale-build': String(config.release ?? 0), ...(device ? { 'x-multiscale-device': device } : {}) };
   };
   const auth = createAuth({

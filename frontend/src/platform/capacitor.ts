@@ -126,21 +126,27 @@ function capacitorNotifications(): Notifications {
     async replaceAll(reminders) {
       // Scheduling asks for permission by itself when undecided, and the first run decides when that happens.
       if ((await LocalNotifications.checkPermissions()).display !== 'granted') return;
+      // One past date makes iOS reject the whole batch, and time passes between planning and getting here.
+      const due = reminders.filter((r) => Date.parse(r.at) > Date.now());
+      const wanted = new Set(due.map((r) => nativeId(r.id)));
+      // Only what the new list drops is cancelled. The rest stay pending until scheduling the same id replaces them in
+      // place, so a reminder still wanted is never missing, even if the app is suspended or a call fails part way.
+      // Cancelling first also keeps the old ones from crowding new ones out of iOS's 64.
       const { notifications: pending } = await LocalNotifications.getPending();
-      if (pending.length > 0) await LocalNotifications.cancel({ notifications: pending.map(({ id }) => ({ id })) });
+      const stale = pending.filter(({ id }) => !wanted.has(id));
+      if (stale.length > 0) await LocalNotifications.cancel({ notifications: stale.map(({ id }) => ({ id })) });
+      if (due.length === 0) return;
 
+      // iOS keeps only the types registered last, so the pending ones waiting to be replaced keep their buttons too.
+      const kept = pending.flatMap((n) => (wanted.has(n.id) ? ((n.extra as { reminder?: Reminder } | null)?.reminder ?? []) : []));
       const types = new Map<string, ActionType>();
-      for (const { actions } of reminders) {
+      for (const { actions } of [...kept, ...due]) {
         types.set(actionTypeId(actions), {
           id: actionTypeId(actions),
           actions: actions.map(({ id, title, opens_app }) => ({ id, title, foreground: opens_app ?? false })),
         });
       }
       await LocalNotifications.registerActionTypes({ types: [...types.values()] });
-
-      // One past date makes iOS reject the whole batch, and time passes between planning and getting here.
-      const due = reminders.filter((r) => Date.parse(r.at) > Date.now());
-      if (due.length === 0) return;
       await LocalNotifications.schedule({
         notifications: due.map((reminder) => ({
           id: nativeId(reminder.id),

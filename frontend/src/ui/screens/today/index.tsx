@@ -178,11 +178,12 @@ export default function Screen(props: ScreenProps) {
   // Re-reads the time often enough for blocks to start and end on screen; the countdown ticks on its own.
   useNow(10_000);
   const { clock, layout } = useApp();
-  const { data } = useQuery((sql, c) => loadToday(sql, c), []);
+  // Keyed on the day, so Today turns over at midnight even with nothing written.
+  const day = useToday();
+  const { data } = useQuery((sql, c) => loadToday(sql, c), [day]);
   const [picking, setPicking] = useState(false);
   const putAway = usePutAway();
   // Whenever this device works out Today, it saves any planning task that's due. It places no time.
-  const day = useToday();
   const makeDue = useMutation(({ automatic: w }) => makeDuePlanningTasks(w, clock));
   const makeDueRun = makeDue.run;
   useEffect(() => {

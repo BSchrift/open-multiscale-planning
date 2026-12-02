@@ -28,7 +28,8 @@ export async function loadToday(sql: Sql, clock: Clock) {
   return {
     date,
     recent,
-    blocks: recent.filter((b) => b.start >= day.from_utc),
+    // Today's, and one running past midnight into it, which the timeline clips to the day, as Week draws it on both.
+    blocks: recent.filter((b) => b.end > day.from_utc),
     settings: await getSettings(sql),
     // Open tasks, every task of an active project, those finished today and those today's blocks name, and the active
     // projects' milestones: what Pick one thing, Next up, One offs, the timeline, the queue and the prompt to plan look
@@ -76,7 +77,7 @@ export function dayOfWeek(week: WeekData, date: LocalDate, zone: string): DayDat
   const { records } = week;
   return {
     date,
-    blocks: week.blocks.filter((b) => b.start >= day.from_utc && b.start < day.to_utc),
+    blocks: week.blocks.filter((b) => b.start < day.to_utc && b.end > day.from_utc),
     events: busyEvents(week.calendar ?? undefined, week.sources).filter((e) => instantMs(e.start) < to && from < instantMs(e.end)),
     tasks: records.tasks,
     projects: records.projects,

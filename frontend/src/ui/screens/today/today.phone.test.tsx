@@ -138,6 +138,20 @@ describe('Today on phone', () => {
     await open(answered, { layout: 'phone', now: at('20:30') });
     expect(await screen.findByRole('button', { name: /^Done/ })).toHaveClass('doneline');
   });
+
+  it('after midnight, a block under way since before it is drawn from midnight, and the day opens there', async () => {
+    const TUE = '2026-11-03';
+    await open(
+      async (w) => {
+        await task(w, 't1', 'Write the report');
+        await w.create('time_block', { task_id: 't1', start: at('23:15'), end: at('01:15', TUE), tz: ZONE, started_at: at('23:15') }, 'late');
+      },
+      { layout: 'phone', now: at('00:30', TUE) },
+    );
+    expect(await raisedCard()).toHaveTextContent('Write the report');
+    // Not at 10pm, an hour before the time it started the day before.
+    expect(document.querySelector<HTMLElement>(`.day[data-drop-date="${TUE}"]`)?.dataset.open).toBe('0');
+  });
 });
 
 describe("Today on phone, with the week's strip over the day", () => {

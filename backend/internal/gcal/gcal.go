@@ -227,6 +227,12 @@ func (g *Google) Run(ctx context.Context, sub, trigger, requestID string) error 
 		finish(append([]any{"outcome", "refused", "error_type", code}, obs.Metrics(g.Env, g.Now(), map[string]int{
 			"CalendarRunFailures": 0,
 		})...)...)
+	case trigger != TriggerRetry && unreachable(err):
+		// Counted apart: its follow-up a minute later counts as a failed run if Google still can't be reached. Among a
+		// deployment's few runs, one passing 5xx or dropped connection counted at once rolled releases back.
+		finish(append([]any{"outcome", "failed", "error_type", code}, append(obs.Metrics(g.Env, g.Now(), map[string]int{
+			"CalendarRunFailures": 0, "CalendarUnreachable": 1,
+		}), awsError(err)...)...)...)
 	default:
 		finish(append(failed(code), awsError(err)...)...)
 	}

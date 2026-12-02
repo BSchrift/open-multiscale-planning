@@ -124,7 +124,9 @@ it. A deploy that changes a Lambda publishes a new version, and CodeDeploy moves
 
 Any release alarm on the way moves the alias back at once, with no one watching. The alarms are API 5xx rate, API p99
 latency, Lambda errors, calendar run failures, the retention consumer falling behind, a failed canary run, and on prod,
-DynamoDB throttling the API's own requests. They watch both versions together.
+DynamoDB throttling the API's own requests. They watch both versions together. A calendar run that couldn't reach Google
+counts as failed only when its follow-up a minute later can't either, so one passing Google 5xx or dropped connection
+before a deploy doesn't roll it back.
 
 **Throttles stop releases on prod only.** The throttle alarm counts the operations the API and the worker make
 (`Query`, `BatchGetItem`, `TransactWriteItems`, `PutItem`, `UpdateItem`), by DynamoDB's `ThrottledRequests` for each,

@@ -88,13 +88,13 @@ Each feature area has its own page, so changes to different areas don't touch th
 - **Phone in the stack layer.** Two-device sync, photos and Google Calendar run at desktop size only; the phone's screens for them are the same components.
 - **Quitting the Mac app with unsaved edits in a task** drops them without asking. Whether to ask, save or keep a draft is a product decision.
 - **Over-the-air updates and the Updates prompt** only appear in builds with a release feed, which the local layer doesn't have. `electron/updates.test.ts` and `src/core/updates.test.ts` cover the logic.
-- **Away dates' effect** (reminders muted, pace and reliability leaving them out) has component tests (`settings.test.tsx`, `today.test.tsx`) but no end-to-end test.
+- **Away dates' effect** (reminders muted, pace and reliability leaving them out) has component tests (`settings.test.tsx`, `today.prompts.test.tsx`) but no end-to-end test.
 - **First run's Calendar step** needs a sign-in, so it's for the stack layer.
 - **The phone's "future weeks" question** after moving a practice session in Schedule needs a touch drag of a session.
 - **Daily and yearly one offs** aren't added by any test; they take the same form path as monthly.
 - **The planning block's Free this time**, on Today's Now card, has no test at any layer.
 - **Choosing a quick menu's Move to item** (Next free time, Tomorrow, Back to To schedule, Choose a time) is tested in
-  `today.test.tsx` only. The e2e specs open the menu and list the items.
+  `today.quickMenu.test.tsx` only. The e2e specs open the menu and list the items.
 - **Week's "Schedule both at the same time?"** has component tests (`week.test.tsx`) but no e2e drop of a block onto
   another, at either size. Today's is reached by arrow keys only.
 - **Hold to create on the Mac app**: no journey holds on empty time, so the Mac column is missing for Today, Week and

@@ -13,7 +13,7 @@ change as the tests: a new feature gets a row, and a test that covers a cell get
 | Planning cadence | covered (settings: "edits settings in place"; plan; stretch) | covered (same) | missing | missing |
 | Google Calendar | see "Google Calendar" below | | | |
 | Away dates: add, remove with Undo, a bad range refused | covered (settings: "edits settings in place"; settings-sections: "Away dates: an end before the start is refused…") | covered (same) | missing | missing |
-| Away dates' effect: reminders muted, pace and reliability exclude them | missing (component tests only: settings.test.tsx, today.test.tsx) | missing (same) | missing | missing |
+| Away dates' effect: reminders muted, pace and reliability exclude them | missing (component tests only: settings.test.tsx, today.prompts.test.tsx) | missing (same) | missing | missing |
 | Reminders: each toggle and the check-in delay | covered (settings: "edits settings in place"; settings-sections: "Reminders: Notify at block start, Ask at block end and the planning reminder…") | covered (same) | missing | missing |
 | Appearance | covered (settings: "appearance follows the system live until chosen…") | covered (same) | covered (desktop: "Appearance in Settings sets the native theme and the window background…") | missing |
 | Keyboard: single-key shortcuts in Process | covered (settings-sections: "desktop: Keyboard turns single-key shortcuts on…"; inbox: "keyboard shortcuts on the desktop card…") | n/a | missing | n/a |

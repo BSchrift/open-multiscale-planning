@@ -58,15 +58,18 @@ let movedHere = false;
 const appPath = () => (__E2E__ && process.env.MULTISCALE_E2E_APP_PATH) || resolve(app.getPath('exe'), '../../..');
 /** Whether this can be a packaged app that moves and updates itself. */
 const selfUpdating = () => app.isPackaged || __E2E__;
-/** macOS's own dialog, or in an e2e build the answer the test gives, with what it would have said printed for the test. */
+/** In an e2e build, the answer the test gives, with what the dialog would have said printed for the test. */
+function testAnswer(options: Electron.MessageBoxOptions): number | null {
+  if (!__E2E__ || !process.env.MULTISCALE_E2E_ANSWER) return null;
+  const said = `${options.message} ${options.detail ?? ''}`;
+  console.log(`dialog: ${said}`);
+  ((globalThis as unknown as { multiscaleE2eDialogs?: string[] }).multiscaleE2eDialogs ??= []).push(said);
+  return Number(process.env.MULTISCALE_E2E_ANSWER);
+}
+
+/** macOS's own dialog, or in an e2e build the answer the test gives. */
 async function ask(options: Electron.MessageBoxOptions): Promise<number> {
-  if (__E2E__ && process.env.MULTISCALE_E2E_ANSWER) {
-    const said = `${options.message} ${options.detail ?? ''}`;
-    console.log(`dialog: ${said}`);
-    ((globalThis as unknown as { multiscaleE2eDialogs?: string[] }).multiscaleE2eDialogs ??= []).push(said);
-    return Number(process.env.MULTISCALE_E2E_ANSWER);
-  }
-  return (await dialog.showMessageBox(options)).response;
+  return testAnswer(options) ?? (await dialog.showMessageBox(options)).response;
 }
 
 // The page must be up before it can take a capture or a deep link: it loads hidden at login, and reloads after a crash.
@@ -172,6 +175,28 @@ function createMainWindow(rollbackOpenTransaction: () => void, startHidden: bool
     event.preventDefault();
     mainWindow.hide();
   });
+  // An open editor with changes holds the page (useLeave.ts), so quitting asks first, as leaving the editor does, rather
+  // than dropping them. A reload the app makes itself, for an update or after a crash, goes ahead as it always has.
+  mainWindow.webContents.on('will-prevent-unload', (event) => {
+    if (quitting) {
+      // Quit from the tray can come with the window hidden: shown, the dialog is a sheet on it, over the changes.
+      showMain();
+      const options = {
+        type: 'warning' as const,
+        message: "Your changes aren't saved",
+        detail: 'Quitting now drops them. Cancel to go back and save them.',
+        buttons: ['Cancel', 'Quit anyway'],
+        defaultId: 0,
+        cancelId: 0,
+      };
+      if ((testAnswer(options) ?? dialog.showMessageBoxSync(mainWindow, options)) === 0) {
+        // The quit stops, so the window's close goes back to hiding it.
+        quitting = false;
+        return;
+      }
+    }
+    event.preventDefault();
+  });
   // Out of sight is the moment to switch to a downloaded update.
   mainWindow.on('hide', () => {
     if (bundles && bundles.newest().build > web.build) loadPage();
@@ -221,6 +246,11 @@ function createCaptureWindow() {
     if (quitting) return;
     event.preventDefault();
     captureWindow?.hide();
+  });
+  // A quit can close it and then stop, when the main window's page asks first and the answer is Cancel. The next press
+  // makes it again.
+  captureWindow.on('closed', () => {
+    captureWindow = undefined;
   });
   void captureWindow.loadFile(join(__dirname, 'capture.html'));
 }

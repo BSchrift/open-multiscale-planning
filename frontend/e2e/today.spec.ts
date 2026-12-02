@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { formatClock } from '../src/core/clock';
 import { expectTapTarget, holdMouse, openSeeded, overNowLine, saved, settled, skipPlanningOnToday, touchDrag } from './seed';
 import type { Seed } from './seed';
 import { askOnBlock, nowCard, openBlock, phoneView, showNow, todayRead, waitingSheet } from './today';
@@ -605,6 +606,103 @@ test('a clash with the calendar dismissed goes, leaving the day as it is, and Un
     await expect.poll(async () => (await stretch.boundingBox())!.y).toBeLessThan(top);
     await expect(stretch).toBeVisible();
   }
+  expect(errors).toEqual([]);
+});
+
+interface Watched {
+  /** Each time the text came or went, and what saw it: the first look, a change to the page, or a frame drawn. */
+  changes: { on: boolean; by: string; frame: number }[];
+  /** Nodes added with the text in them after it first went, even those gone again before a frame was drawn. */
+  back: number[];
+  /** Where the element watched sat, each time it moved from one frame to the next. */
+  tops: number[];
+  frames: number;
+}
+
+/**
+ * Keeps a record of a text on the page from start on: on every change to the page, by a MutationObserver, and on every
+ * frame drawn, with where an element sits. Made before open, for the browser's own frames: the page's clock, installed
+ * after, fakes them. Chromium keeps them; WebKit installs the clock first, whose frames still come every 16ms.
+ */
+async function watchText(page: Page) {
+  await page.addInitScript(() => Object.assign(window, { watchFrame: window.requestAnimationFrame.bind(window) }));
+  const read = () => page.evaluate(() => (window as unknown as { watched: Watched }).watched);
+  return {
+    read,
+    start: (text: string, top: string) =>
+      page.evaluate(
+        ([text, top]) => {
+          const w = window as unknown as { watchFrame: typeof requestAnimationFrame; watched: Watched };
+          const watched: Watched = { changes: [], back: [], tops: [], frames: 0 };
+          w.watched = watched;
+          const look = (by: string) => {
+            const on = document.body.textContent!.includes(text!);
+            if (watched.changes.at(-1)?.on !== on) watched.changes.push({ on, by, frame: watched.frames });
+          };
+          look('start');
+          new MutationObserver((records) => {
+            const gone = watched.changes.some((c) => !c.on);
+            if (gone && records.some((r) => [...r.addedNodes].some((n) => n.textContent?.includes(text!)))) watched.back.push(watched.frames);
+            look('change');
+          }).observe(document.body, { childList: true, subtree: true, characterData: true });
+          const frame = () => {
+            watched.frames++;
+            look('frame');
+            const y = Math.round(document.querySelector(top!)?.getBoundingClientRect().top ?? -1);
+            if (watched.tops.at(-1) !== y) watched.tops.push(y);
+            w.watchFrame(frame);
+          };
+          w.watchFrame(frame);
+        },
+        [text, top],
+      ),
+    /** Waits for this many more frames to be drawn. */
+    frames: async (n: number) => {
+      const from = (await read()).frames;
+      await expect.poll(async () => (await read()).frames).toBeGreaterThanOrEqual(from + n);
+    },
+  };
+}
+
+test('a clash dismissed never shows again, not for a frame: as the toast comes in, when a sync arrives, or as the space it kept closes', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  const events = [{ id: 'e1', calendar: 'g1', title: 'Quiz night', start: at('16:00'), end: at('16:30') }];
+  const watch = await watchText(page);
+  const errors = await open(page, [planned, { type: 'calendar', id: 'calendar', fields: { connected: true, events } }, report, fence, block('b1', 't1', '16:00', '17:00'), block('b2', 't2', '17:00', '17:30')]);
+  await todayRead(page, phone);
+  const notice = 'Write the report conflicts with Quiz night.';
+  const toast = page.getByText('Dismissed the conflict with Quiz night.');
+  await expect(page.getByText(notice)).toBeVisible();
+  await settled(page);
+  await watch.start(notice, 'section[aria-label="Plan your first stretch"]');
+  await watch.frames(10);
+
+  const dismiss = page.getByRole('button', { name: 'Dismiss: Scheduling conflict' });
+  await (phone ? dismiss.tap() : dismiss.click());
+  await expect(toast).toBeVisible();
+  await watch.frames(60);
+
+  // A sync brings the same event again, as a calendar refresh on another device would, and a new name for a task.
+  const c = formatClock({ wall: NOW.getTime() + 60_000, counter: 0, device: 'other' });
+  const changes = [
+    { type: 'calendar', id: 'calendar', fields: { events: { v: events, c } } },
+    { type: 'task', id: 't2', fields: { title: { v: 'Paint the gate', c } } },
+  ];
+  await page.evaluate((sync) => (window as unknown as { multiscaleApply(sync: unknown): Promise<void> }).multiscaleApply(sync), changes);
+  await expect(page.getByText('Paint the gate').first()).toBeVisible();
+  await watch.frames(60);
+  // On phone the notice's space stays put, on every frame, until the next tap.
+  if (phone) expect((await watch.read()).tops).toHaveLength(1);
+
+  await (phone ? page.getByRole('heading', { name: 'Today' }).tap() : page.getByRole('heading', { name: 'Today' }).click());
+  await expect(toast).toHaveCount(0);
+  await watch.frames(60);
+
+  const watched = await watch.read();
+  expect(watched.changes.map((c) => c.on)).toEqual([true, false]);
+  expect(watched.back).toEqual([]);
+  // That tap lets the space go.
+  if (phone) expect(watched.tops.length).toBeGreaterThan(1);
   expect(errors).toEqual([]);
 });
 

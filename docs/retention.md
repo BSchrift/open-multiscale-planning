@@ -242,11 +242,13 @@ prefixes and sign-in named by that sub, which the gateway verified. Telemetry ge
 the person's earlier requests keep the hash of their sub, never anything they wrote, for the log groups' 30 days, and
 the table's stream holds its changes, deletions included, for 24 hours.
 
-A deletion that fails three runs in a row raises the `AccountDeletionFailing` alarm, and keeps trying. The account
-function crashing or timing out raises `AccountFunctionErrors`. Neither is a release alarm. It runs with 1 GB and
-without Lambda's retries: the app asks for an export again, and the schedule carries a deletion on. It reserves no
-concurrency, since AWS keeps 100 of an account's unreserved and the deployments' accounts allow 10 in all; each person
-builds one export at a time. The accounts' Lambda quota needs raising before the beta, and then some reserving here.
+A deletion that fails three runs in a row raises the `AccountDeletionFailing` alarm, and keeps trying. A run that can't
+read the deletions under way, or one person's entry, counts as a failure at the step `read`, so it raises the same
+alarm. The account function crashing or timing out raises `AccountFunctionErrors`. Neither is a release alarm. It runs
+with 1 GB and without Lambda's retries: the app asks for an export again, and the schedule carries a deletion on. It
+reserves no concurrency, since AWS keeps 100 of an account's unreserved and the deployments' accounts allow 10 in all;
+each person builds one export at a time. The accounts' Lambda quota needs raising before the beta, and then some
+reserving here.
 
 ### Devices
 

@@ -26,10 +26,25 @@ func (m *memChannels) Put(_ context.Context, ch channel) error {
 	return nil
 }
 
+func (m *memChannels) Of(_ context.Context, sub string) ([]channel, error) {
+	var chans []channel
+	for _, id := range sortedKeys(m.channels) {
+		if ch := m.channels[id]; ch.Sub == sub {
+			chans = append(chans, ch)
+		}
+	}
+	return chans, nil
+}
+
+func (m *memChannels) Delete(_ context.Context, ch channel) error {
+	delete(m.channels, ch.ID)
+	return nil
+}
+
 func (m *memChannels) Find(_ context.Context, id string) (channel, error) {
 	m.finds++
 	ch, ok := m.channels[id]
-	if !ok {
+	if !ok || ch.Refused {
 		return channel{}, ErrNoChannel
 	}
 	return ch, nil

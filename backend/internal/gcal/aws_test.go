@@ -427,4 +427,38 @@ func TestChannelsThroughDynamoDB(t *testing.T) {
 	if _, err := channels.Find(ctx, "chan-gone"); !errors.Is(err, ErrNoChannel) {
 		t.Fatalf("%v", err)
 	}
+
+	// A refusal is the person's alone: no notification can name it.
+	refusal := channel{ID: "refused-1", Sub: "one", Calendar: "holidays@example.test", Expires: expires, Refused: true}
+	other := channel{ID: "chan-2", Sub: "two", Calendar: "home@example.test", ResourceID: "res-2", Expires: expires}
+	for _, ch := range []channel{refusal, other} {
+		if err := channels.Put(ctx, ch); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := channels.Find(ctx, "refused-1"); !errors.Is(err, ErrNoChannel) {
+		t.Fatalf("a refusal found as a channel: %v", err)
+	}
+	ofOne, err := channels.Of(ctx, "one")
+	if err != nil || len(ofOne) != 2 || ofOne[0].ID != "chan-1" || ofOne[1] != refusal {
+		t.Fatalf("%+v %v", ofOne, err)
+	}
+	for _, ch := range ofOne {
+		if err := channels.Delete(ctx, ch); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if ofOne, _ := channels.Of(ctx, "one"); len(ofOne) != 0 {
+		t.Fatalf("%+v", ofOne)
+	}
+	if _, err := channels.Find(ctx, "chan-1"); !errors.Is(err, ErrNoChannel) {
+		t.Fatalf("%v", err)
+	}
+	if ofTwo, _ := channels.Of(ctx, "two"); len(ofTwo) != 1 || ofTwo[0] != other {
+		t.Fatalf("another person's channel went too: %+v", ofTwo)
+	}
+	// Deleting what's already gone succeeds.
+	if err := channels.Delete(ctx, ofOne[0]); err != nil {
+		t.Fatal(err)
+	}
 }

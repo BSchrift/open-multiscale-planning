@@ -299,7 +299,8 @@ export class MultiscaleStack extends Stack {
     const live = (fn: LambdaFunction) => new Alias(this, `${fn.node.id.replace(/Function$/, '')}Live`, { aliasName: 'live', version: fn.currentVersion });
 
     const google = { GOOGLE_TOKEN_KEY: tokenKey.keyArn, CALENDAR_QUEUE_URL: calendarQueue.queueUrl };
-    const calendarFunction = goFunction('CalendarFunction', 'calendar', calendarLogs, calendarTimeout, google);
+    // API_URL: where Google posts the notifications for the channels the worker makes.
+    const calendarFunction = goFunction('CalendarFunction', 'calendar', calendarLogs, calendarTimeout, { ...google, API_URL: apiUrl });
     const calendarAlias = live(calendarFunction);
     // The queue's mapping names the worker's alias by ARN rather than by the alias resource, below.
     const calendarLiveArn = `${calendarFunction.functionArn}:${calendarAlias.aliasName}`;
@@ -383,7 +384,8 @@ export class MultiscaleStack extends Stack {
       resources: names.map((name) => this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: `multiscale/${envName}/google/${name}` })),
     });
     apiFunction.addToRolePolicy(readSecrets(['*']));
-    calendarFunction.addToRolePolicy(readSecrets(['client-id', 'client-secret', 'refresh-token']));
+    // The worker makes push channels, whose tokens the channel key signs.
+    calendarFunction.addToRolePolicy(readSecrets(['client-id', 'client-secret', 'refresh-token', 'channel-key']));
     for (const fn of [apiFunction, calendarFunction]) fn.addToRolePolicy(dataAccess);
     const deleteLegacy = new PolicyStatement({
       actions: ['ssm:DeleteParameter'],
@@ -429,6 +431,14 @@ export class MultiscaleStack extends Stack {
       calendarQueue.grantSendMessages(fn);
     }
     accountFunction.addToRolePolicy(connectionItems);
+    // Push channels (internal/gcal/push.go): a disconnect, in the API, and the worker forget them, with a transaction's
+    // Delete. Each is outside every user's partition, so only these keys.
+    const channelItems = new PolicyStatement({
+      actions: ['dynamodb:DeleteItem'],
+      resources: [table.tableArn],
+      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['google#channel', 'google#channels#*'] } },
+    });
+    for (const fn of [apiFunction, calendarFunction]) fn.addToRolePolicy(channelItems);
     apiFunction.addToRolePolicy(new PolicyStatement({ actions: ['kms:Encrypt'], resources: [tokenKey.keyArn], conditions: tokenPurpose }));
     for (const fn of [apiFunction, calendarFunction, accountFunction]) fn.addToRolePolicy(new PolicyStatement({ actions: ['kms:Decrypt'], resources: [tokenKey.keyArn], conditions: tokenPurpose }));
     // By role, not by function version: every version of a function shares its role, so the old and the new alike may use the

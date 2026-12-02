@@ -290,6 +290,14 @@ the other routes'.
 | `shadow` | Watches each calendar and reads it when Google says it changed, and still reads everything on the schedule, counting the changes no notification reported |
 | `on` | Reads a calendar when Google says it changed. The schedule only renews Google's channels |
 
+The worker watches each calendar it reads, and each person's list of calendars, but not Time blocks, which the app
+owns and writes to (`internal/gcal/channels.go`). It watches a calendar before reading it, so a change made after the
+read always notifies. Google's channels don't renew themselves and last up to a week, so the worker replaces each a day
+and a half before it expires, and a renewal that fails is tried again at the next run while the old channel still
+delivers. It stops a calendar's channel once the calendar is set to Ignore or removed, and every channel of a person's
+before a disconnect or an account deletion revokes their access, since Google takes a stop only from that access. A
+calendar Google won't watch, such as holidays, is read at each full pass instead, and asked again a week on.
+
 Local and staging run `on`. Prod is `off` until the owner turns it on.
 
 ## Setting it up

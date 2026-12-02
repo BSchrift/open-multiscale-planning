@@ -113,8 +113,9 @@ type Google struct {
 	Retry func(ctx context.Context, sub string, after time.Duration) error
 	// Push is the environment's calendar.push: off, shadow or on.
 	Push string
-	// Channels keeps the channels Google posts notifications for.
-	Channels Channels
+	// Channels keeps the channels Google posts notifications for, and NotifyURL is where it posts them: the webhook.
+	Channels  Channels
+	NotifyURL string
 }
 
 // Job is one person's run, for whatever runs the worker to start.
@@ -135,6 +136,11 @@ type Queue interface {
 
 type runCounts struct {
 	inserted, updated, deleted, blocks, read, sources int
+	// Channels: whether the pass kept them, how many it renewed, how many watches or stops failed, how many calendars
+	// Google won't watch, and whether there was no key to make them with.
+	watching                       bool
+	renewed, watchFailed, pollOnly int
+	noChannelKey                   bool
 }
 
 func (c runCounts) changed() int { return c.inserted + c.updated + c.deleted }
@@ -190,6 +196,7 @@ func (g *Google) Run(ctx context.Context, sub, trigger, requestID string) error 
 	counts, err := g.pass(ctx, conn)
 	attrs = append(attrs, "inserted", counts.inserted, "updated", counts.updated, "deleted", counts.deleted,
 		"blocks", counts.blocks, "events_read", counts.read, "sources", counts.sources)
+	g.logChannels(requestID, sub, counts)
 	if err == nil {
 		// Every success emits CalendarEventsChanged, even at zero: the alarm on the worker going quiet counts these.
 		finish(append([]any{"outcome", "ok"}, obs.Metrics(g.Env, g.Now(), map[string]int{
@@ -231,6 +238,10 @@ func (g *Google) Run(ctx context.Context, sub, trigger, requestID string) error 
 	defer cancel()
 	if err := g.recordFailure(recordCtx, conn, code, revoked); err != nil {
 		return err
+	}
+	if revoked {
+		// Nothing can stop them now: they're forgotten, and lapse in Google within a week.
+		_ = g.stopChannels(recordCtx, sub, "")
 	}
 	if trigger == TriggerRetry || !unreachable(err) {
 		return nil
@@ -402,7 +413,13 @@ func (g *Google) pass(ctx context.Context, conn connection) (runCounts, error) {
 		return counts, err
 	}
 
-	events, sourceChanges, err := g.readSources(ctx, svc, conn.Sub, ensured, from, to, &counts)
+	watching, err := g.watcher(ctx, svc, conn.Sub, &counts)
+	if err != nil {
+		return counts, err
+	}
+	// Before the list is read, as each calendar is watched before it's read, so a change made after the read notifies.
+	watching.watch(ctx, listCalendar)
+	events, sourceChanges, err := g.readSources(ctx, svc, conn.Sub, ensured, from, to, &counts, watching.watch)
 	if err != nil {
 		return counts, err
 	}
@@ -413,6 +430,7 @@ func (g *Google) pass(ctx context.Context, conn connection) (runCounts, error) {
 	if !still {
 		return counts, errConnectionGone
 	}
+	watching.finish(ctx)
 	if len(sourceChanges) > 0 {
 		if _, err := g.Records.Push(ctx, conn.Sub, 0, sourceChanges); err != nil {
 			return counts, err
@@ -652,7 +670,7 @@ func same(have, want *calendar.Event) bool {
 
 // readSources lists the person's calendars and reads the events of those not set to ignore. It returns the events for
 // the calendar record and the changes to the calendar_source records: the worker owns the name, the device the mode.
-func (g *Google) readSources(ctx context.Context, svc *calendar.Service, sub, ownCalendar string, from, to time.Time, counts *runCounts) ([]map[string]any, []sync.Change, error) {
+func (g *Google) readSources(ctx context.Context, svc *calendar.Service, sub, ownCalendar string, from, to time.Time, counts *runCounts, watch func(ctx context.Context, cal string)) ([]map[string]any, []sync.Change, error) {
 	stored, err := g.Records.List(ctx, sub, "calendar_source")
 	if err != nil {
 		return nil, nil, err
@@ -694,6 +712,7 @@ func (g *Google) readSources(ctx context.Context, svc *calendar.Service, sub, ow
 			if fieldString(source.Fields, "mode") == "ignore" {
 				continue
 			}
+			watch(ctx, cal.Id)
 			read, err := readCalendar(ctx, svc, cal, from, to)
 			if err != nil {
 				return err

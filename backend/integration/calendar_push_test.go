@@ -1,8 +1,11 @@
 package integration
 
 import (
+	"encoding/json"
+	"net/url"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Google can't send a token of ours, so the webhook takes a request from anyone and answers a forged notification just
@@ -18,5 +21,65 @@ func TestForgedNotificationsAreAnsweredAlike(t *testing.T) {
 		if res := request(t, "POST", "/calendar/notify", "", nil, headers...); res.status != 200 || len(res.body) != 0 {
 			t.Errorf("%v: %d %s", headers, res.status, truncated(res.body))
 		}
+	}
+}
+
+// googleChannels is the stand-in's live channels for a's Google account, by calendar: "" is the calendar list's.
+func googleChannels(t *testing.T, a *account) map[string]string {
+	t.Helper()
+	res := request(t, "GET", "/google/_test/channels?account="+url.QueryEscape(a.googleAccount()), "", nil)
+	var state struct {
+		Channels []struct{ ID, Calendar string }
+	}
+	if err := json.Unmarshal(res.body, &state); err != nil || res.status != 200 {
+		t.Fatalf("channels: %d %v", res.status, err)
+	}
+	byCalendar := map[string]string{}
+	for _, c := range state.Channels {
+		byCalendar[c.Calendar] = c.ID
+	}
+	return byCalendar
+}
+
+func TestConnectingWatchesTheCalendarsAndDisconnectingStopsThem(t *testing.T) {
+	needs(t, fakeGoogle)
+	a := signIn(t)
+	work := addGoogleCalendar(t, a, "Work")
+	connectCalendar(t, a)
+	channels := googleChannels(t, a)
+	if len(channels) != 2 || channels[""] == "" || channels[work] == "" {
+		t.Fatalf("%+v", channels)
+	}
+	if _, watched := channels[timeBlocks(t, a).ID]; watched {
+		t.Fatal("Time blocks is watched")
+	}
+	// Google takes a stop only with the person's access, so these are stopped before it's revoked.
+	if res := request(t, "POST", "/calendar/disconnect", a.tokens.access, nil); res.status != 204 {
+		t.Fatalf("disconnect: %d", res.status)
+	}
+	if channels := googleChannels(t, a); len(channels) != 0 {
+		t.Fatalf("still watched after disconnecting: %+v", channels)
+	}
+}
+
+func TestAnEventAddedInGoogleArrivesAMinuteLaterWithoutARefresh(t *testing.T) {
+	needs(t, fakeGoogle, fakeClock)
+	clock := holdClock(t)
+	a := signIn(t)
+	work := addGoogleCalendar(t, a, "Work")
+	connectCalendar(t, a)
+	start := clock.now.Add(2 * time.Hour)
+	addGoogleEvent(t, a, work, "Team lunch", start, start.Add(time.Hour))
+	if ran := tick(t); ran != "" {
+		t.Fatalf("ran %q before the notification's minute", ran)
+	}
+	clock.advance(61 * time.Second)
+	a.reSignIn()
+	// The background tick may get there first, so what counts is that the run happened.
+	if ran := tick(t); ran != "" && ran != "notify" {
+		t.Fatalf("ran %q", ran)
+	}
+	if events := mirrored(t, a, work); len(events) != 1 || events[0]["title"] != "Team lunch" {
+		t.Fatalf("%+v", events)
 	}
 }

@@ -367,6 +367,7 @@ func (c *DynamoConnections) Each(ctx context.Context, fn func(sub string) error)
 //   - google#channel / <channel id>: what the webhook checks a notification against, and the last message number and
 //     queued run it recorded. One partition, read and written once a notification.
 //   - google#channels#<sub> / <channel id>: the person's own list, which the worker reads to renew and stop them.
+//     A calendar Google refused to watch is only here, marked refused, until the worker asks again.
 //
 // Both expire by TTL a day after the channel does, so one the worker lost track of still goes. Neither holds a secret:
 // the token is made again from the channel key whenever it's checked.
@@ -380,6 +381,7 @@ type ChannelsDB interface {
 	GetItem(context.Context, *dynamodb.GetItemInput, ...func(*dynamodb.Options)) (*dynamodb.GetItemOutput, error)
 	TransactWriteItems(context.Context, *dynamodb.TransactWriteItemsInput, ...func(*dynamodb.Options)) (*dynamodb.TransactWriteItemsOutput, error)
 	UpdateItem(context.Context, *dynamodb.UpdateItemInput, ...func(*dynamodb.Options)) (*dynamodb.UpdateItemOutput, error)
+	Query(context.Context, *dynamodb.QueryInput, ...func(*dynamodb.Options)) (*dynamodb.QueryOutput, error)
 }
 
 const (
@@ -409,12 +411,16 @@ func (c *DynamoChannels) Put(ctx context.Context, ch channel) error {
 		item["resource_id"] = &dynamotypes.AttributeValueMemberS{Value: ch.ResourceID}
 		item["channel_expires"] = numberValue(ch.Expires.UnixMilli())
 		item["expires_at"] = numberValue(ch.Expires.Add(channelGrace).Unix())
+		if ch.Refused {
+			item["refused"] = &dynamotypes.AttributeValueMemberBOOL{Value: true}
+		}
 		return item
 	}
-	_, err := c.DB.TransactWriteItems(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: []dynamotypes.TransactWriteItem{
-		{Put: &dynamotypes.Put{TableName: aws.String(c.Table), Item: fields(channelPK, ch.ID)}},
-		{Put: &dynamotypes.Put{TableName: aws.String(c.Table), Item: fields(channelsPK+ch.Sub, ch.ID)}},
-	}})
+	puts := []dynamotypes.TransactWriteItem{{Put: &dynamotypes.Put{TableName: aws.String(c.Table), Item: fields(channelsPK+ch.Sub, ch.ID)}}}
+	if !ch.Refused {
+		puts = append(puts, dynamotypes.TransactWriteItem{Put: &dynamotypes.Put{TableName: aws.String(c.Table), Item: fields(channelPK, ch.ID)}})
+	}
+	_, err := c.DB.TransactWriteItems(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: puts})
 	if err != nil {
 		return fmt.Errorf("gcal: store channel: %w", err)
 	}
@@ -445,7 +451,48 @@ func channelFrom(id string, item map[string]dynamotypes.AttributeValue) channel 
 	if at := number("queued_at"); at > 0 {
 		ch.QueuedAt = time.UnixMilli(at)
 	}
+	refused, _ := item["refused"].(*dynamotypes.AttributeValueMemberBOOL)
+	ch.Refused = refused != nil && refused.Value
 	return ch
+}
+
+func (c *DynamoChannels) Of(ctx context.Context, sub string) ([]channel, error) {
+	var (
+		chans []channel
+		start map[string]dynamotypes.AttributeValue
+	)
+	for {
+		out, err := c.DB.Query(ctx, &dynamodb.QueryInput{
+			TableName:                 aws.String(c.Table),
+			KeyConditionExpression:    aws.String("pk = :pk"),
+			ExpressionAttributeValues: map[string]dynamotypes.AttributeValue{":pk": &dynamotypes.AttributeValueMemberS{Value: channelsPK + sub}},
+			ConsistentRead:            aws.Bool(true),
+			ExclusiveStartKey:         start,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("gcal: list channels: %w", err)
+		}
+		for _, item := range out.Items {
+			if id, ok := item["sk"].(*dynamotypes.AttributeValueMemberS); ok {
+				chans = append(chans, channelFrom(id.Value, item))
+			}
+		}
+		if out.LastEvaluatedKey == nil {
+			return chans, nil
+		}
+		start = out.LastEvaluatedKey
+	}
+}
+
+func (c *DynamoChannels) Delete(ctx context.Context, ch channel) error {
+	deletes := []dynamotypes.TransactWriteItem{{Delete: &dynamotypes.Delete{TableName: aws.String(c.Table), Key: itemKey(channelsPK+ch.Sub, ch.ID)}}}
+	if !ch.Refused {
+		deletes = append(deletes, dynamotypes.TransactWriteItem{Delete: &dynamotypes.Delete{TableName: aws.String(c.Table), Key: itemKey(channelPK, ch.ID)}})
+	}
+	if _, err := c.DB.TransactWriteItems(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: deletes}); err != nil {
+		return fmt.Errorf("gcal: forget channel: %w", err)
+	}
+	return nil
 }
 
 func (c *DynamoChannels) Find(ctx context.Context, id string) (channel, error) {
@@ -623,6 +670,7 @@ func FromEnvironment(cfg aws.Config, expiry *sync.Expiry) *Google {
 		},
 		States:      &DynamoStates{DB: client, Table: table},
 		Channels:    &DynamoChannels{DB: client, Table: table},
+		NotifyURL:   os.Getenv("API_URL") + "/calendar/notify",
 		Push:        settings.Calendar.Push,
 		Log:         obs.NewLogger(os.Stdout),
 		Env:         os.Getenv("ENV_NAME"),

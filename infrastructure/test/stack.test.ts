@@ -246,6 +246,8 @@ describe('Lambdas', () => {
     assert.ok(env.API_URL);
     const worker = all[logicalId('Calendar')].Properties.Environment.Variables;
     assert.ok(worker.TABLE_NAME);
+    // Where Google posts the notifications for the channels the worker makes.
+    assert.deepEqual(worker.API_URL, env.API_URL);
     assert.equal(worker.SSM_PREFIX, '/multiscale/staging');
     // Both start runs through the queue and read people's tokens with the key.
     for (const vars of [env, worker]) {
@@ -505,12 +507,17 @@ describe('least privilege', () => {
     it(`${fn} has only the data actions a sync transaction uses, on this table, and reads or deletes only connections`, () => {
       const isStream = (a: string) => /Stream|Shard|GetRecords/.test(a);
       const dynamo = policyFor(fn).filter((s) => s.Action.some((a: string) => a.startsWith('dynamodb:') && !isStream(a)));
-      const [general, connection] = [dynamo.filter((s) => !s.Condition), dynamo.filter((s) => s.Condition)];
+      const [general, keyed] = [dynamo.filter((s) => !s.Condition), dynamo.filter((s) => s.Condition)];
       // The API also reads single items: an account's deletion mark and its export.
       const expected = fn === 'Api' ? [...data, 'dynamodb:GetItem'].sort() : data;
       assert.deepEqual(general.flatMap((s) => s.Action).filter((a: string) => !isStream(a)).sort(), expected);
+      const connection = keyed.filter((s) => s.Condition['ForAllValues:StringEquals']);
       assert.deepEqual(connection.flatMap((s) => s.Action).sort(), connections);
       assert.deepEqual(connection[0].Condition, { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': ['google#connection', 'google#account'] } });
+      // A disconnect, in the API, and the worker forget push channels, and only those.
+      const channels = keyed.filter((s) => !s.Condition['ForAllValues:StringEquals']);
+      assert.deepEqual(channels.flatMap((s) => s.Action), ['dynamodb:DeleteItem']);
+      assert.deepEqual(channels[0].Condition, { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['google#channel', 'google#channels#*'] } });
       for (const s of dynamo) assert.notEqual(s.Resource, '*');
     });
 
@@ -556,10 +563,10 @@ describe('least privilege', () => {
     assert.match(JSON.stringify(policyFor('Api').find((s) => s.Action.includes('ssm:GetParameter'))!.Resource), /google\/\*"/);
   });
 
-  it('lets the worker read only the client and the connection, not the key that signs consents', () => {
+  it("lets the worker read only the client, the connection and the key that signs channels' tokens, not the key that signs consents", () => {
     const get = policyFor('Calendar').filter((s) => s.Action.includes('ssm:GetParameter'));
     const names = [get[0].Resource].flat().map((r: unknown) => JSON.stringify(r).match(/google\/([a-z-]+)"/)?.[1]);
-    assert.deepEqual(names.sort(), ['client-id', 'client-secret', 'refresh-token']);
+    assert.deepEqual(names.sort(), ['channel-key', 'client-id', 'client-secret', 'refresh-token']);
   });
 
   it('only the worker reads the stream', () => {

@@ -303,7 +303,7 @@ func (g *Google) Callback(ctx context.Context, state, code string) error {
 		return err
 	}
 	existing, _ := stored["calendar_id"].V.(string)
-	calendarID, err := ensureCalendar(ctx, svc, existing)
+	calendarID, created, err := ensureCalendar(ctx, svc, existing)
 	if err != nil {
 		return err
 	}
@@ -320,8 +320,9 @@ func (g *Google) Callback(ctx context.Context, state, code string) error {
 			break
 		}
 	}
-	if errors.Is(err, api.ErrAccountTaken) && calendarID != existing {
-		// Someone else connected the same account a moment ago, so the calendar just made there is a second one.
+	if errors.Is(err, api.ErrAccountTaken) && created {
+		// Someone else connected the same account a moment ago, so the calendar just made there is a second one. One found
+		// there already is kept: it may be theirs.
 		_ = svc.Calendars.Delete(calendarID).Context(ctx).Do()
 	}
 	if err != nil {

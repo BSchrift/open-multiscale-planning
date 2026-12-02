@@ -1003,6 +1003,65 @@ func TestDeletedTimeBlocksCalendarIsCreatedAgain(t *testing.T) {
 	}
 }
 
+// Google can make Time blocks and then lose its answer on the way back, so the app never hears the new calendar's id. The
+// drop lands on each call of the run that makes it again in turn, until it lands after the run's last call; however it
+// lands, once Google is back the person has one Time blocks, holding their block.
+func TestALostAnswerWhenMakingTimeBlocksMakesNoSecondCalendar(t *testing.T) {
+	for after := 0; ; after++ {
+		if after > 30 {
+			t.Fatal("the drop never missed the run")
+		}
+		w := newWorld(t)
+		// The test runs again itself, rather than have a failed run wait a minute for its retry.
+		w.g.Retry = func(context.Context, string, time.Duration) error { return nil }
+		w.connect(testSub)
+		w.block("b1", "Paint the fence", at(1), at(2))
+		w.run()
+		w.fake.DeleteCalendar(w.timeBlocks())
+
+		w.fake.Outage(fakes.GoogleOutage{After: after, Calls: -1, Applied: true})
+		w.now = w.now.Add(time.Minute)
+		w.run()
+		missed := w.calendarRecord(testSub)["last_error"].V == nil
+		w.fake.Outage(fakes.GoogleOutage{})
+		w.now = w.now.Add(time.Minute)
+		w.run()
+
+		made := w.fake.CalendarsNamed(CalendarName)
+		if len(made) != 1 || w.calendarRecord(testSub)["calendar_id"].V != made[0] || w.eventFor("b1") == nil {
+			t.Fatalf("after %d calls: Time blocks %v, record %+v", after, made, w.calendarRecord(testSub))
+		}
+		if missed {
+			return
+		}
+	}
+}
+
+// Connecting makes Time blocks too, so an answer lost there, at whichever call, is put right when the person connects
+// again.
+func TestALostAnswerWhenConnectingMakesNoSecondCalendar(t *testing.T) {
+	for after := 0; ; after++ {
+		if after > 30 {
+			t.Fatal("the drop never missed the connect")
+		}
+		w := newWorld(t)
+		state, code := w.consent(testSub)
+		w.fake.Outage(fakes.GoogleOutage{After: after, Calls: -1, Applied: true})
+		err := w.g.Callback(context.Background(), state, code)
+		w.fake.Outage(fakes.GoogleOutage{})
+		if err != nil {
+			w.connect(testSub)
+		}
+		made := w.fake.CalendarsNamed(CalendarName)
+		if len(made) != 1 || w.calendarRecord(testSub)["calendar_id"].V != made[0] {
+			t.Fatalf("after %d calls: Time blocks %v, record %+v", after, made, w.calendarRecord(testSub))
+		}
+		if err == nil {
+			return
+		}
+	}
+}
+
 // Not connected is a state the person chose, by disconnecting or never connecting, so the worker-silent alarm stays quiet.
 func TestNotConnectedDoesNothingAndCountsAsASuccess(t *testing.T) {
 	w := newWorld(t)

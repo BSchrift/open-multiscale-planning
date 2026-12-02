@@ -178,9 +178,14 @@ describe('API', () => {
   });
 
   it('allows browser-style preflight from the app, which has no fixed web origin', () => {
+    // The build and device headers must be allowed a release before any app sends them, or every request fails its
+    // preflight.
     t.hasResourceProperties('AWS::ApiGatewayV2::Api', {
       ProtocolType: 'HTTP',
-      CorsConfiguration: Match.objectLike({ AllowOrigins: ['*'], AllowHeaders: Match.arrayWith(['authorization', 'content-type']) }),
+      CorsConfiguration: Match.objectLike({
+        AllowOrigins: ['*'],
+        AllowHeaders: Match.arrayWith(['authorization', 'content-type', 'x-multiscale-build', 'x-multiscale-device']),
+      }),
     });
     const cors = ofType('AWS::ApiGatewayV2::Api')[0][1].Properties.CorsConfiguration;
     assert.notEqual(cors.AllowCredentials, true);

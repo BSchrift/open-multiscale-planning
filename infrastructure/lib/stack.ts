@@ -20,7 +20,7 @@ import { Alarm, ComparisonOperator, Dashboard, GraphWidget, LogQueryVisualizatio
 import { SnsAction } from 'aws-cdk-lib/aws-cloudwatch-actions';
 import { CfnDeploymentGroup, LambdaApplication, LambdaDeploymentConfig, LambdaDeploymentGroup, TimeBasedCanaryTrafficRouting } from 'aws-cdk-lib/aws-codedeploy';
 import { CfnUserPoolClient, FeaturePlan, OAuthScope, UserPool, UserPoolClientIdentityProvider } from 'aws-cdk-lib/aws-cognito';
-import { AttributeType, BillingMode, ProjectionType, StreamViewType, Table } from 'aws-cdk-lib/aws-dynamodb';
+import { AttributeType, BillingMode, ContributorInsightsMode, ProjectionType, StreamViewType, Table } from 'aws-cdk-lib/aws-dynamodb';
 import { AccountPrincipal, AccountRootPrincipal, PolicyDocument, PolicyStatement, Role } from 'aws-cdk-lib/aws-iam';
 import { Key } from 'aws-cdk-lib/aws-kms';
 import { Alias, Architecture, CfnEventSourceMapping, Code, EventSourceMapping, FilterCriteria, FilterRule, Function as LambdaFunction, Runtime, StartingPosition } from 'aws-cdk-lib/aws-lambda';
@@ -179,6 +179,12 @@ export class MultiscaleStack extends Stack {
       pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true, recoveryPeriodInDays: 35 },
       deletionProtection: true,
       removalPolicy: RemovalPolicy.RETAIN,
+      // So that when the DynamoThrottles alarm fires, CloudWatch Contributor Insights names the most throttled partition
+      // keys, and partition and sort keys. Only throttled requests count, so it's about $1 a month: $0.50 for each of
+      // those two rules, plus $0.02 per million throttled items. Staging has it too, so that a release sets it there
+      // before prod, and staging's test load throttles as well. Not on by_seq: DynamoDB takes it on a table or a global
+      // index only. AWS doesn't say whether a throttled query of by_seq counts here; it's the same partition either way.
+      contributorInsightsSpecification: { enabled: true, mode: ContributorInsightsMode.THROTTLED_KEYS },
     });
     // Local, not global: pulls by sequence must be strongly consistent.
     table.addLocalSecondaryIndex({

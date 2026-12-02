@@ -36,8 +36,15 @@ async function open(page: Page, records: Seed[]) {
   return errors;
 }
 
-/** What's above the day changes height once it has read the week, so blocks are measured after that. */
-const settled = (page: Page) => todayRead(page);
+/**
+ * What's above the day changes height once it has read the week, so blocks are measured after that. With no stretch
+ * planned yet, Today also makes the first stretch's planning task once it has drawn, and that row comes in above the
+ * day after To schedule's line can, moving the day down the page: so it's waited for too, as in today.spec.ts.
+ */
+const settled = async (page: Page) => {
+  await todayRead(page);
+  await expect(page.getByRole('region', { name: 'Plan your first stretch' })).toBeVisible();
+};
 
 test('the timeline switches to a list of the day in order, whose practice opens its popup, and the choice lasts after a reload', async ({ page }, info) => {
   const phone = info.project.name === 'phone';

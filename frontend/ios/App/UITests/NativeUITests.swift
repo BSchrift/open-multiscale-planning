@@ -75,6 +75,16 @@ final class NativeUITests: XCTestCase {
         exists(app.webText("response:check-block:end:done"))
     }
 
+    /// A reminder in both the old list and the new stays scheduled while the list is replaced, and when scheduling the
+    /// new list fails. Replacing once cancelled every pending reminder first, so a suspension or a failure there lost them.
+    func testReplacingTheRemindersNeverLeavesOneThatStaysUnscheduled() {
+        // Tapped once only, as in the permission test: a second tap could land with the dialog up.
+        app.webButton("Ask").tap()
+        allowNotificationsIfAsked()
+        exists(app.webText("permission:true"))
+        run("Replace", expect: "replace:ok")
+    }
+
     func testTokensRoundTripThroughTheKeychain() {
         run("Keychain", expect: "keychain:ok")
     }

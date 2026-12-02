@@ -15,6 +15,7 @@ import { nextStretch } from '../core/plan';
 import { historyChanges } from '../core/history-testing';
 import { KEEP, KEPT } from '../core/perf';
 import { applyRemote, getSettings, setWeekPick, transact, updateSettings, weekPlanId } from '../core/records';
+import type { Reminder } from '../core/types';
 import { writeEverySeen } from '../core/whatsNew';
 import { capacitorSqlDriver, createCapacitorPlatform } from './capacitor';
 import { timeHistoryQueries } from './history-checks';
@@ -193,6 +194,34 @@ button('Remind', () => remind(60 * MINUTE_MS));
 button('Cancel', async () => {
   await platform.notifications.cancel(['check-block:end']);
   return `pending:${(await platform.notifications.scheduled()).length}`;
+});
+// Replacing the list never leaves a reminder that's in both lists unscheduled, not between the plugin's calls and not
+// when scheduling the new list fails part way, as it does here for one with no title, which the plugin rejects.
+button('Replace', async () => {
+  const at = (minutes: number) => new Date(Date.now() + minutes * MINUTE_MS).toISOString();
+  const one = (id: string, minutes: number): Reminder => ({
+    id,
+    kind: 'block_end',
+    block_id: id,
+    at: at(minutes),
+    title: 'Paint the fence',
+    actions: [{ id: 'not_done', title: 'Not done' }],
+  });
+  const broken = { ...one('broken', 30), title: null } as unknown as Reminder;
+  const ids = async () => (await LocalNotifications.getPending()).notifications.map((n) => (n.extra as { reminder?: Reminder } | null)?.reminder?.id);
+  const problems: string[] = [];
+  await platform.notifications.replaceAll([one('stays', 60), one('goes', 120)]);
+  let replacing = true;
+  const replaced = platform.notifications.replaceAll([one('stays', 90), one('new', 180)]).finally(() => (replacing = false));
+  while (replacing) if (!(await ids()).includes('stays')) problems.push('missing while replacing');
+  await replaced;
+  const after = (await ids()).sort().join(',');
+  if (after !== 'new,stays') problems.push(`after:${after}`);
+  const failed = await platform.notifications.replaceAll([broken, one('stays', 90)]).then(() => false, () => true);
+  if (!failed) problems.push('the broken list scheduled');
+  if (!(await ids()).includes('stays')) problems.push('missing after a failed replace');
+  await platform.notifications.replaceAll([]);
+  return problems.length === 0 ? 'replace:ok' : `replace:${[...new Set(problems)].join(';')}`;
 });
 button('Keychain', async () => {
   const key = 'check.token';

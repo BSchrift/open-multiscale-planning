@@ -143,8 +143,8 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await expect(adds.getByRole('button').first()).toHaveText('Project');
   await adds.getByRole('button', { name: 'Task to Inbox' }).click();
   const capture = page.getByRole('dialog', { name: 'Capture' });
-  await capture.getByRole('textbox', { name: 'Capture to Inbox' }).fill('Buy a banneton');
-  await capture.getByRole('textbox', { name: 'Capture to Inbox' }).press('Enter');
+  await capture.getByRole('combobox', { name: 'Capture to Inbox' }).fill('Buy a banneton');
+  await capture.getByRole('combobox', { name: 'Capture to Inbox' }).press('Enter');
   await expect(capture).toHaveCount(0);
   await expect(steps.getByRole('button', { name: /Inbox, 1 item$/ })).toBeVisible();
   // Bake rye's Done is in the plan too, at the stretch's end.

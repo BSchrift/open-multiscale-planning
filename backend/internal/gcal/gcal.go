@@ -59,7 +59,7 @@ const (
 	// calendarDescription marks the Time blocks the worker makes, so that one Google made but whose answer was lost on the
 	// way back is found and used rather than made again. A calendar has no private properties, as an event does, so the
 	// mark is its description.
-	calendarDescription = "Made by Multiscale from your plan. Edit your time blocks in the app."
+	calendarDescription = "Made by Multiscale."
 	// For a block whose task or practice is gone.
 	fallbackTitle = "Time block"
 	// Titles come from devices with limits far above what Google takes.

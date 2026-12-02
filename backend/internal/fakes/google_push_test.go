@@ -143,6 +143,10 @@ func TestGooglePushRefusesWhatGoogleRefuses(t *testing.T) {
 	if _, err := watch("holidays@example.test", "c1"); googleCode(err) != http.StatusBadRequest || googleReason(err) != "pushNotSupportedForRequestedResource" {
 		t.Fatalf("a calendar that can't be watched: %v", err)
 	}
+	g.AcceptWatch("holidays@example.test")
+	if _, err := watch("holidays@example.test", "c-holidays"); err != nil {
+		t.Fatalf("accepted again: %v", err)
+	}
 	first, err := watch("work@example.test", "c1")
 	if err != nil {
 		t.Fatal(err)
@@ -164,8 +168,8 @@ func TestGooglePushRefusesWhatGoogleRefuses(t *testing.T) {
 	if err := svc.Channels.Stop(&calendar.Channel{Id: "c1", ResourceId: first.ResourceId}).Do(); err == nil {
 		t.Fatal("stopped after access was revoked")
 	}
-	if len(g.Channels(DefaultGoogleAccount)) != 1 {
-		t.Fatal("revoking access stopped the channel")
+	if len(g.Channels(DefaultGoogleAccount)) != 2 {
+		t.Fatal("revoking access stopped the channels")
 	}
 }
 

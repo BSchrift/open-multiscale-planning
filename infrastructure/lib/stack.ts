@@ -245,11 +245,12 @@ export class MultiscaleStack extends Stack {
       createDefaultStage: false,
       defaultAuthorizer: new HttpUserPoolAuthorizer('Cognito', userPool, { userPoolClients: [appClient, testClient] }),
       // Electron loads from its own app scheme and iPhone from capacitor://. Sign-in is a bearer token, never a cookie, so an
-      // open origin grants a web page nothing.
+      // open origin grants a web page nothing. The apps name their build and device on every request, so a header here is
+      // allowed a release before any app sends it.
       corsPreflight: {
         allowOrigins: ['*'],
         allowMethods: [CorsHttpMethod.POST, CorsHttpMethod.GET],
-        allowHeaders: ['authorization', 'content-type'],
+        allowHeaders: ['authorization', 'content-type', 'x-multiscale-build', 'x-multiscale-device'],
         maxAge: Duration.days(1),
       },
     });

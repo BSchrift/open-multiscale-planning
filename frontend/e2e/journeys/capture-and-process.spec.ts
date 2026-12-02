@@ -12,7 +12,7 @@ test.use({ timezoneId: TZ, actionTimeout: 15_000 });
 async function capture(page: Page, phone: boolean, title: string, hotkey: boolean) {
   if (hotkey) await page.keyboard.press('Shift+Meta+Space');
   else await page.getByRole('button', { name: phone ? 'Capture a task' : /^Capture/ }).first().click();
-  const field = page.getByRole('dialog', { name: 'Capture' }).getByRole('textbox', { name: 'Capture to Inbox' });
+  const field = page.getByRole('dialog', { name: 'Capture' }).getByRole('combobox', { name: 'Capture to Inbox' });
   await expect(field).toBeFocused();
   await field.fill(title);
   await field.press('Enter');

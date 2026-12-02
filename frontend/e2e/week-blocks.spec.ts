@@ -292,6 +292,33 @@ test("Capture on Week's draft is a search too: it starts on a new Inbox task, ty
   expect(errors).toEqual([]);
 });
 
+test("Capture on Week's draft lists practices after everything else, so a task named as a practice comes first", async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  const named: Seed = { type: 'task', id: 'i1', fields: { kind: 'inbox', title: 'Piano practice' } };
+  const errors = await openWeek(page, [...records, named]);
+  const target = phone ? todayDay(page) : page.locator('.colbody[data-drop-date="2026-11-04"]');
+  const at = await pressOn(target, 17 * 60 + 50, phone, phone ? undefined : { from: 360, to: 1380 });
+  await expect(page.locator('.holddraft')).toHaveAttribute('title', '5:45pm to 6:45pm');
+  await release(page, at, phone);
+  const capture = page.getByRole('dialog', { name: 'Capture' });
+  await expect(capture.getByRole('combobox', { name: 'Capture to Inbox' })).toBeFocused();
+  await page.keyboard.type('piano');
+  const list = capture.getByRole('listbox', { name: 'A new task or one you have' });
+  const labels = (role: 'group' | 'option') => list.getByRole(role).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+  // The draft's free time heads the first group, wherever it's from.
+  await expect.poll(() => labels('group')).toEqual([expect.stringMatching(/^Inbox · .* free here$/), 'Practices']);
+  // The new task, the Inbox item, then the practice, once, though it has sessions still to place on other days.
+  const options = await labels('option');
+  expect(options.slice(0, 2)).toEqual(['New Inbox task: piano', 'Piano practice, Inbox, No estimate, so 30m, Fits']);
+  expect(options).toHaveLength(3);
+  expect(options[2]).toMatch(/^Piano practice, Practice, /);
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.screenshot({ path: info.outputPath(`capture-search-practices-last-${info.project.name}-${scheme}.png`) });
+  }
+  expect(errors).toEqual([]);
+});
+
 test('a press held on empty time on Week drafts an hour there, and Capture saves it there as an Inbox item, with Undo; on desktop a press held on a block still opens it', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await openWeek(page);

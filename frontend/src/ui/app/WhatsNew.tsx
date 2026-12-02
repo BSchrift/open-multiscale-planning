@@ -1,4 +1,4 @@
-// What's new, once on each iPhone: "Multiscale has been updated!", then the lines (src/whatsNew.ts) an update brought
+// What's new, once on each iPhone: "Multiscale has been updated!", then the lines (src/whatsNew/) an update brought
 // that this phone hasn't seen, under What's new and the update's date. It waits until the app is idle on a screen: no
 // flow such as planning, no Capture or Process, no prompt or other sheet, nobody typing. Got it, Esc, the backdrop or a
 // swipe down puts it away and records the newest line as seen. Shell loads it only on the iPhone, so the web app's
@@ -6,7 +6,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { formatDate, localDate } from '../../core/dates';
-import { newestId, readSeen, unseenEntries, writeSeen } from '../../core/whatsNew';
+import { readSeen, unseenEntries, writeSeen } from '../../core/whatsNew';
 import type { WhatsNewEntry } from '../../core/whatsNew';
 import { WHATS_NEW } from '../../whatsNew';
 import { busy } from '../components/blocks/BlockPrompts';
@@ -24,7 +24,7 @@ const SWIPE_PX = 48;
 
 /** A new install has seen every line, which are for updates. Shell calls it during first-run setup. */
 export function markAllSeen(): void {
-  writeSeen(newestId(WHATS_NEW));
+  writeSeen(WHATS_NEW);
 }
 
 export function WhatsNew() {
@@ -49,7 +49,7 @@ export function WhatsNew() {
   }, [lines, done, away]);
   if (!lines) return null;
   const close = () => {
-    writeSeen(newestId(WHATS_NEW));
+    writeSeen(WHATS_NEW);
     setLines(null);
     setDone(true);
   };

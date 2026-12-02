@@ -733,16 +733,20 @@ The first time an update with something new runs on an iPhone, the app shows a s
 updated!" Under "What's new" and the date of the update, such as Nov 24, it has a one-sentence line for each change,
 never a version or a commit. Each phone shows each line once.
 
-- **The lines** are in [`frontend/src/whatsNew.ts`](../frontend/src/whatsNew.ts), newest first. A pull request that
-  changes what someone can do on the iPhone adds its line at the top, with the next id. One plain sentence in the app's
-  voice: sentence case, what the person can now do, no jargon, no pull request numbers. Ids are never reused or
-  changed, and `core/whatsNew.test.ts` checks the rules. A line ships with the bundle, so it reaches a phone with the
-  change it describes, whether over the air or in a new TestFlight app.
-- **When it shows.** Each launch, and each switch to a downloaded bundle, which reloads the page, compares the newest
-  line in the running bundle with the newest this phone has seen, kept in the web view's local storage and never synced.
-  It shows the newer lines together, at most six, once the app is idle on a screen: never during setup, a flow such as
-  planning, Capture, Process, a prompt or another sheet. Got it, Esc, the backdrop or a swipe down puts it away and
-  records the newest line as seen.
+- **The lines** are files in [`frontend/src/whatsNew/`](../frontend/src/whatsNew/), one per line, so changes made side
+  by side never edit the same file. A pull request that changes what someone can do on the iPhone adds a file named by
+  the UTC minute it was written, from `date -u +%Y%m%d%H%M`, such as `202612011530.txt`. It holds one plain sentence in
+  the app's voice: sentence case, what the person can now do, no jargon, no pull request numbers. The name is the line's
+  id. Ids are never reused or changed, and `core/whatsNew.test.ts` checks the rules; the first 23 lines were numbered in
+  turn. A line ships with the bundle, so it reaches a phone with the change it describes, whether over the air or in a
+  new TestFlight app.
+- **When it shows.** Each launch, and each switch to a downloaded bundle, which reloads the page, compares the lines in
+  the running bundle with the ones this phone has seen, kept in the web view's local storage and never synced. A line is
+  named by when it was written rather than when it shipped, so a line from a change merged late can be older than one
+  the phone has seen; the phone remembers each line, not only the newest. A phone whose last bundle remembered only the
+  newest line goes by that until it records its first. It shows the unseen lines together, at most six, once the app is
+  idle on a screen: never during setup, a flow such as planning, Capture, Process, a prompt or another sheet. Got it,
+  Esc, the backdrop or a swipe down puts it away and records every line in the bundle as seen.
 - **A new install** records every line as seen during first-run setup, and shows none. A phone that ran the app before
   What's new existed has recorded none, so it shows the newest lines once. The UI tests' Erase records them as a new
   install would, since their seeds skip setup.

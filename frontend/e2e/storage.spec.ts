@@ -55,9 +55,9 @@ const onOpfs = (page: Page) =>
 async function capture(page: Page, title: string, info: TestInfo) {
   await (phone(info) ? page.getByRole('button', { name: 'Capture a task' }) : page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /Capture/ })).click();
   const dialog = page.getByRole('dialog', { name: 'Capture' });
-  await dialog.getByRole('textbox', { name: 'Capture to Inbox' }).fill(title);
+  await dialog.getByRole('combobox', { name: 'Capture to Inbox' }).fill(title);
   if (phone(info)) await dialog.getByRole('button', { name: 'Save' }).click();
-  else await dialog.getByRole('textbox', { name: 'Capture to Inbox' }).press('Enter');
+  else await dialog.getByRole('combobox', { name: 'Capture to Inbox' }).press('Enter');
   await expect(dialog).toHaveCount(0);
 }
 

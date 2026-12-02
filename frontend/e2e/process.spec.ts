@@ -49,7 +49,7 @@ async function exit(page: Page, phone: boolean) {
 async function openCapture(page: Page, phone: boolean) {
   await (phone ? page.getByRole('button', { name: 'Capture a task' }) : nav(page).getByRole('button', { name: /Capture/ })).click();
   const capture = page.getByRole('dialog', { name: 'Capture' });
-  await expect(capture.getByRole('textbox', { name: /^Capture to/ })).toBeFocused();
+  await expect(capture.getByRole('combobox', { name: /^Capture to/ })).toBeFocused();
   return capture;
 }
 
@@ -468,7 +468,7 @@ test('Time under the name and Add details send a task with its time straight to 
   const phone = info.project.name === 'phone';
   const errors = await open(page, phone);
   const capture = await openCapture(page, phone);
-  await capture.getByRole('textbox', { name: 'Capture to Inbox' }).fill('Return the books');
+  await capture.getByRole('combobox', { name: 'Capture to Inbox' }).fill('Return the books');
   // Time shows before Add details, one Tab from the name on desktop.
   const slider = capture.getByRole('slider', { name: 'Time' });
   await expect(slider).toHaveAttribute('aria-valuetext', 'No estimate');
@@ -485,7 +485,7 @@ test('Time under the name and Add details send a task with its time straight to 
   await capture.getByRole('button', { name: 'Add details' }).click();
   await expect(capture.getByRole('slider', { name: 'Time' })).toHaveCount(1);
   await capture.getByLabel('Send to').selectOption({ label: 'One offs' });
-  const field = capture.getByRole('textbox', { name: 'Capture to One offs' });
+  const field = capture.getByRole('combobox', { name: 'Capture to One offs' });
   await expect(field).toHaveValue('Return the books');
   await expect(slider).toHaveAttribute('aria-valuetext', '1h');
   if (!phone) await expect(capture.getByText('Saves to One offs')).toBeVisible();
@@ -504,7 +504,7 @@ test('Esc and Cancel drop what was typed, and on desktop a click outside keeps i
   const phone = info.project.name === 'phone';
   const errors = await open(page, phone);
   let capture = await openCapture(page, phone);
-  await capture.getByRole('textbox', { name: 'Capture to Inbox' }).fill('Half a thought');
+  await capture.getByRole('combobox', { name: 'Capture to Inbox' }).fill('Half a thought');
   await page.keyboard.press('Escape');
   await expect(capture).toHaveCount(0);
   await expect(rows(page)).toHaveCount(3);
@@ -512,7 +512,7 @@ test('Esc and Cancel drop what was typed, and on desktop a click outside keeps i
   if (!phone) {
     // A click outside would lose what's typed, so it's kept; with the field empty, the click closes it.
     capture = await openCapture(page, phone);
-    const field = capture.getByRole('textbox', { name: 'Capture to Inbox' });
+    const field = capture.getByRole('combobox', { name: 'Capture to Inbox' });
     await expect(field).toHaveValue('');
     await field.fill('Half a thought');
     await page.mouse.click(20, 980);

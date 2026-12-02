@@ -38,6 +38,26 @@ var envNames = []string{"local", "staging", "prod"}
 type EnvConfig struct {
 	Stack       Stack            `yaml:"stack" json:"stack"`
 	Attachments AttachmentQuotas `yaml:"attachments" json:"attachments"`
+	Calendar    CalendarSettings `yaml:"calendar" json:"calendar"`
+}
+
+// CalendarSettings is how the calendar worker learns that a Google calendar changed.
+type CalendarSettings struct {
+	// Push is off, shadow or on. Off: the worker reads every calendar on its schedule, as it always has. Shadow: Google
+	// also tells the webhook when a calendar changes, and the worker reads it then, but the schedule still reads
+	// everything and counts the changes no notification reported. On: the worker reads a calendar when Google says it
+	// changed, and the schedule only renews Google's channels. docs/releasing.md has the rollout and the resync.
+	Push string `yaml:"push" json:"push"`
+}
+
+var calendarPushModes = []string{"off", "shadow", "on"}
+
+// check is what positive can't see: a mode the worker doesn't know.
+func (c CalendarSettings) check() []string {
+	if !slices.Contains(calendarPushModes, c.Push) {
+		return []string{fmt.Sprintf("calendar.push is %q, but it is off, shadow or on", c.Push)}
+	}
+	return nil
 }
 
 // Stack is how the environment's AWS stack is deployed.
@@ -242,7 +262,7 @@ func load(fsys fs.FS) (ProtocolConfig, map[string]EnvConfig, error) {
 		case err != nil:
 			problems = append(problems, err)
 		default:
-			found := append(positive(reflect.ValueOf(env), ""), env.Stack.check()...)
+			found := append(append(positive(reflect.ValueOf(env), ""), env.Stack.check()...), env.Calendar.check()...)
 			for _, problem := range append(found, env.Attachments.check(protocol.Attachments)...) {
 				problems = append(problems, fmt.Errorf("%s: %s", file, problem))
 			}

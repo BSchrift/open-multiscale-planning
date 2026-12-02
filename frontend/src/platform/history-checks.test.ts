@@ -1,15 +1,23 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { loadAnalyticsData } from '../core/analytics';
 import { fixedClock } from '../core/clock';
-import { addDays, localDate, weekStart } from '../core/dates';
+import { addDays, addWeeks, localDate, thisWeek, weekStart } from '../core/dates';
 import { refreshStatistics } from '../core/db';
 import type { Db, Sql } from '../core/db';
 import { historyChanges, historyFacts, HISTORY, keptHistory } from '../core/history-testing';
 import { parsePeriod } from '../../../config/retention';
+import { gatherPlans, oneOffCandidates, plannable, projectCandidates, taskDue } from '../core/plan';
 import { needsNewTime, SQL } from '../core/queries';
-import { applyRemote } from '../core/records';
+import { queueItems, welcomeOptions } from '../core/queue';
+import { applyRemote, listRecords } from '../core/records';
+import { oneOffRows } from '../core/schedule';
+import type { Task } from '../core/types';
+import { findable } from '../ui/screens/capture/existing';
 import { loadDoneDay } from '../ui/screens/done/data';
 import { loadToday } from '../ui/screens/today/data';
+import type { TodayData } from '../ui/screens/today/data';
 import { loadWeek, weekModel } from '../ui/screens/week/data';
+import type { WeekData } from '../ui/screens/week/data';
 import { timeHistoryQueries } from './history-checks';
 import { openTestDb } from './node-sqlite';
 
@@ -32,7 +40,105 @@ describe('the history on a device', () => {
     expect(today.settings.setup_done_at).toEqual(expect.any(String));
     const week = await loadWeek(db, clock, weekStart(localDate(clock.now(), HISTORY.zone)));
     expect(week.blocks.length).toBeGreaterThan(5);
-    expect(week.picks.length).toBeGreaterThan(4000);
+    expect(week.picks.filter((p) => p.week_start === week.week).length).toBeGreaterThan(4);
+  }, 60_000);
+
+  /** A Sql over the history that counts the rows each read brings back, as rows crossing the iPhone's bridge. */
+  function counting() {
+    const counted = { rows: 0, sql: null as unknown as Sql };
+    counted.sql = {
+      all: async (query, params) => {
+        const found = await db.all(query, params);
+        counted.rows += found.length;
+        return found as never;
+      },
+      get: async (query, params) => {
+        const found = await db.get(query, params);
+        if (found) counted.rows++;
+        return found as never;
+      },
+      run: (query, params) => db.run(query, params),
+    };
+    return counted;
+  }
+
+  it('opens Today reading open tasks and those it shows, and shows what every task would show', async () => {
+    const counted = counting();
+    const today = await loadToday(counted.sql, clock);
+    const all = await listRecords(db, 'task');
+    const whole: TodayData = { ...today, tasks: all, milestones: await listRecords(db, 'milestone') };
+    expect(today.tasks.length).toBeLessThan(all.length / 3);
+    expect(today.milestones.length).toBeLessThan(whole.milestones.length / 3);
+    expect(counted.rows).toBeLessThan(6000);
+
+    // What Today draws from its tasks: the One offs list, Pick one thing and Next up, the timeline's blocks, the queue's
+    // rows, and the line under the prompt to plan (gateLine in Views.tsx).
+    const byId = (data: TodayData) => new Map(data.tasks.map((t) => [t.id, t]));
+    expect(oneOffRows(today.tasks, today.completions, clock)).toEqual(oneOffRows(all, today.completions, clock));
+    expect(welcomeOptions(today.tasks, today.milestones, today.projects, clock)).toEqual(welcomeOptions(all, whole.milestones, whole.projects, clock));
+    for (const b of today.blocks) expect(byId(today).get(b.task_id ?? '')).toEqual(byId(whole).get(b.task_id ?? ''));
+    for (const q of today.queue) expect(byId(today).get(q.id)).toEqual(byId(whole).get(q.id));
+    const gate = (data: TodayData) => {
+      const ctx = { settings: data.settings, clock, away: data.away };
+      const week = { weekStart: thisWeek(clock), picks: [], blocks: [] };
+      return {
+        due: oneOffCandidates(data.tasks, week, ctx).filter((c) => taskDue(c.task, null, week.weekStart, ctx).dueDay != null).map((c) => c.task.id),
+        waiting: plannable(gatherPlans(data.projects, data.milestones, data.tasks), ctx).map((p) => projectCandidates(p, week, ctx).map((c) => c.task.id)),
+      };
+    };
+    expect(gate(today)).toEqual(gate(whole));
+    expect(today.queue.length).toBeGreaterThan(0);
+    // The weeks of plans and picks it reads are the ones the queue looks at.
+    const plans = await listRecords(db, 'week_plan');
+    expect(today.queue).toEqual(queueItems(await needsNewTime(db), plans, await listRecords(db, 'week_pick'), clock));
+    expect(today.planned).toBe(plans.some((p) => p.week_start === thisWeek(clock) && !!p.finished_at));
+  }, 60_000);
+
+  it('opens Week reading the weeks it shows, and works out what every record would', async () => {
+    const current = weekStart(localDate(clock.now(), HISTORY.zone));
+    for (const week of [current, addWeeks(current, 1), addWeeks(current, -1)]) {
+      const counted = counting();
+      const data = await loadWeek(counted.sql, clock, week);
+      const records = await loadAnalyticsData(db);
+      const whole: WeekData = { ...data, picks: await listRecords(db, 'week_pick'), records };
+      expect(data.records.tasks.length).toBeLessThan(records.tasks.length / 3);
+      expect(data.records.milestones.length).toBeLessThan(records.milestones.length / 3);
+      expect(data.records.blocks.length).toBeLessThan(records.blocks.length / 10);
+      expect(counted.rows).toBeLessThan(6000);
+
+      const { itemFor, canChoose, ...model } = weekModel(data, clock);
+      const { itemFor: wholeItemFor, canChoose: wholeCanChoose, ...wholeModel } = weekModel(whole, clock);
+      expect(model).toEqual(wholeModel);
+      const open = records.tasks.filter((t: Task) => !t.done_at && !t.cancelled_at);
+      for (const t of open) {
+        expect(canChoose(t.id)).toBe(wholeCanChoose(t.id));
+        expect(itemFor(t)).toEqual(wholeItemFor(t));
+      }
+      // Capture's list of tasks to put in a free slot, which reads Week's tasks.
+      const slot = { date: addDays(week, 2), start: 9 * 60, end: 11 * 60 };
+      expect(findable(data, weekModel(data, clock), slot, 11 * 60)).toEqual(findable(whole, weekModel(whole, clock), slot, 11 * 60));
+    }
+  }, 120_000);
+
+  it('sends every statement Week reads at once, so after a change it waits its turn behind the other screens once', async () => {
+    // Each change has every open screen read again, through the one queue to the database (core/db.ts), so a statement
+    // sent once another has answered joins the back of it, behind what every other screen has sent since. In rounds,
+    // Week's read-back on prod's shared test user waited behind the rest that many times over, the sync's own changes
+    // landed in it and threw it away, and its card stayed in To schedule 15 seconds after it was placed
+    // (e2e/stack/history-journey.spec.ts).
+    let answered = false;
+    const late: string[] = [];
+    const once = <T,>(read: () => Promise<T>, query: string) => {
+      if (answered) late.push(query.trim().split('\n')[0]!);
+      return read().finally(() => (answered = true));
+    };
+    const sql: Sql = {
+      all: (query, params) => once(() => db.all(query, params), query) as never,
+      get: (query, params) => once(() => db.get(query, params), query) as never,
+      run: (query, params) => db.run(query, params),
+    };
+    await loadWeek(sql, clock, weekStart(localDate(clock.now(), HISTORY.zone)));
+    expect(late).toEqual([]);
   }, 60_000);
 
   it('opens Done on its last whole day reading only that day’s records, not the five years', async () => {
@@ -61,10 +167,11 @@ describe('the history on a device', () => {
     // A local date is a formatter call, the costly part of Week's figures, which Week works out again on every change.
     // One for each block of the history took the slowed-down page in the history journey (e2e/stack) past 15 seconds
     // to take a block off after it was dragged away.
+    const blocks = (await listRecords(db, 'time_block')).length;
     const toLocal = vi.spyOn(Intl.DateTimeFormat.prototype, 'formatToParts');
     try {
       weekModel(data, clock);
-      expect(toLocal.mock.calls.length).toBeLessThan(data.records.blocks.length);
+      expect(toLocal.mock.calls.length).toBeLessThan(blocks);
     } finally {
       toLocal.mockRestore();
     }

@@ -112,8 +112,8 @@ test('an event added in Google shows in the Week without pressing Refresh, once 
     await expect(pane(a.page, 'Week').getByRole('heading', { name: 'Next week', level: 1 })).toBeVisible();
 
     // The person adds a meeting in Google. Google tells the webhook, whose run comes a minute later: the stack's clock
-    // jumps the minute, and its ticks run what's due, the stream's run for the new calendar's source first. The app
-    // still syncs every few seconds after the consent.
+    // jumps the minute, and its ticks run what's due, the stream's run for the new calendar's source first. Then the
+    // person comes back to the app, which syncs, as it does every 5 minutes while open.
     await google(`/calendars/${encodeURIComponent(workId)}/events`, {
       summary: 'Planning review',
       start: { dateTime: localToInstant(wednesday, 15 * 60, ZONE) },
@@ -130,6 +130,7 @@ test('an event added in Google shows in the Week without pressing Refresh, once 
     } finally {
       await local('/_local/clock', { now: '' });
     }
+    await a.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await expect(pane(a.page, 'Week').getByText('Planning review')).toBeVisible(NETWORK);
   } finally {
     await go(a.page, 'Settings');

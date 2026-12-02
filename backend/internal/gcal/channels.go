@@ -48,6 +48,8 @@ type watcher struct {
 	// wanted is each calendar the pass watched, and stale the channels it replaced.
 	wanted map[string]bool
 	stale  []channel
+	// renewAll makes every channel anew, and asks again about every calendar Google refused: a resync's.
+	renewAll bool
 }
 
 // watcher returns the person's watcher for a pass, or nil when push is off or there's no channel key.
@@ -75,9 +77,10 @@ func (g *Google) watcher(ctx context.Context, svc *calendar.Service, sub string,
 	return w, nil
 }
 
-// watch makes sure Google is watching cal, or the calendar list for listCalendar, through a channel that isn't due for
-// renewal. It's called before the calendar is read, so a change made after the read always notifies.
-func (w *watcher) watch(ctx context.Context, cal string) {
+// watch makes sure Google is watching cal, whose events are in zone, or the calendar list for listCalendar, through a
+// channel that isn't due for renewal. It's called before the calendar is read, so a change made after the read always
+// notifies.
+func (w *watcher) watch(ctx context.Context, cal, zone string) {
 	if w == nil {
 		return
 	}
@@ -85,15 +88,16 @@ func (w *watcher) watch(ctx context.Context, cal string) {
 	var old []channel
 	for _, ch := range w.have[cal] {
 		switch {
+		case w.renewAll:
 		case ch.Refused && w.now.Before(ch.Expires):
 			w.counts.pollOnly++
 			return
-		case !ch.Refused && ch.Expires.After(w.now.Add(renewWithin)):
+		case !ch.Refused && ch.Expires.After(w.now.Add(renewWithin)) && ch.Zone == zone:
 			return
 		}
 		old = append(old, ch)
 	}
-	_, err := w.make(ctx, cal)
+	_, err := w.make(ctx, cal, zone)
 	switch {
 	case refusedPush(err):
 		refusal := channel{ID: "refused-" + randomID(), Sub: w.sub, Calendar: cal, Expires: w.now.Add(refusedFor), Refused: true}
@@ -113,7 +117,7 @@ func (w *watcher) watch(ctx context.Context, cal string) {
 }
 
 // make asks Google to watch cal and stores the channel it made, stopping it again if it can't be stored.
-func (w *watcher) make(ctx context.Context, cal string) (channel, error) {
+func (w *watcher) make(ctx context.Context, cal, zone string) (channel, error) {
 	id := randomID()
 	asked := &calendar.Channel{
 		Id: id, Type: "web_hook", Address: w.g.NotifyURL, Token: channelToken(w.key, id),
@@ -129,7 +133,7 @@ func (w *watcher) make(ctx context.Context, cal string) (channel, error) {
 	if err != nil {
 		return channel{}, err
 	}
-	ch := channel{ID: id, Sub: w.sub, Calendar: cal, ResourceID: made.ResourceId, Expires: time.UnixMilli(made.Expiration)}
+	ch := channel{ID: id, Sub: w.sub, Calendar: cal, ResourceID: made.ResourceId, Expires: time.UnixMilli(made.Expiration), Zone: zone}
 	if err := w.g.Channels.Put(ctx, ch); err != nil {
 		w.stop(ctx, ch)
 		return channel{}, err
@@ -217,8 +221,12 @@ func (g *Google) logChannels(requestID, sub string, counts runCounts) {
 	case counts.noChannelKey:
 		g.Log.Info("calendar_channels", append(attrs, "outcome", "no_channel_key")...)
 	case counts.watching:
-		g.Log.Info("calendar_channels", append(append(attrs, "outcome", "ok"), obs.Metrics(g.Env, g.Now(), map[string]int{
+		metrics := map[string]int{
 			"CalendarChannelsRenewed": counts.renewed, "CalendarChannelRenewFailures": counts.watchFailed, "CalendarPollOnlySources": counts.pollOnly,
-		})...)...)
+		}
+		if counts.countedMissed {
+			metrics["CalendarMissedChanges"] = counts.missed
+		}
+		g.Log.Info("calendar_channels", append(append(attrs, "outcome", "ok"), obs.Metrics(g.Env, g.Now(), metrics)...)...)
 	}
 }

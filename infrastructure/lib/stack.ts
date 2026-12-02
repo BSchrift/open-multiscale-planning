@@ -1145,6 +1145,8 @@ export class MultiscaleStack extends Stack {
       CognitoDomain: authHost ? `https://${authHost}` : domain.baseUrl(),
       ApiLogGroup: apiLogs.logGroupName,
       CalendarLogGroup: calendarLogs.logGroupName,
+      // For make calendar-resync, which invokes the worker's live alias.
+      CalendarWorker: calendarLiveArn,
       MetricNamespace: namespace,
       GoogleRedirectUri: `${apiUrl}/calendar/callback`,
       AlarmTopicArn: topic.topicArn,

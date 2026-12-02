@@ -58,6 +58,9 @@ type channel struct {
 	// Refused marks no channel but Google's refusal to watch Calendar, until Expires, when the worker asks again. The
 	// calendar is read in each full pass meanwhile.
 	Refused bool
+	// Zone is the calendar's time zone when it was watched, which its all-day events fall in, so a notification's run
+	// reads it without asking Google for its list of calendars.
+	Zone string
 }
 
 // Channels keeps every person's channels. DynamoChannels is the deployed one.

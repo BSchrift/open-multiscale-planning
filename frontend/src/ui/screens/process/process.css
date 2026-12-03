@@ -238,7 +238,8 @@
   overflow: visible;
 }
 
-[data-layout] .pkopt.pkfootrow {
+/* New milestone… at the milestone list's foot. The place list's foot rows have their group heads instead. */
+[data-layout] .pkmsopt.pkfootrow {
   border-top: 1px solid var(--hairline);
 }
 
@@ -282,8 +283,12 @@
 }
 
 [data-layout] .pxshowall {
-  margin-left: calc(-1 * var(--space-2));
   color: var(--accent-text);
+}
+
+/* Its words in line with the text above: a compact button's padding on desktop; a quiet one has none on its left on phone. */
+[data-layout='desktop'] .pxshowall {
+  margin-left: calc(-1 * var(--space-3));
 }
 
 [data-layout] .pxdesc > .btn {
@@ -305,10 +310,10 @@
   width: 100%;
 }
 
-/* Phone: the place line keeps two lines' height, the milestone and Change, then what Add will change, so the thumb
-   bar never changes height within a run. */
+/* Phone: the place line keeps two lines' height whether or not there's anything to say, the milestone and Change (a
+   44pt target), then what Add will change, so the thumb bar never changes height within a run. */
 [data-layout='phone'] .pxline {
-  min-height: calc(var(--tap) + var(--lh-meta));
+  min-height: calc(var(--tap) + var(--space-2) + var(--lh-meta));
 }
 
 /* Desktop: the card sits at the top, as tall as it needs, leaving a band at the foot of the window for the toast. */
@@ -848,11 +853,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-}
-
-/* Two lines' height whether or not there's anything to say, so the bar keeps its height through a run. */
-[data-layout='phone'] .pxline {
-  min-height: calc(2 * var(--lh-meta) + var(--space-2));
 }
 
 [data-layout='phone'] .pxdecide .pxweek {

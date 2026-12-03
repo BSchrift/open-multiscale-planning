@@ -1,1 +1,1 @@
-In Process, an item's details fold into chips, and its milestone sits on one line with Change.
+In Process, an item's date, time and links sit in one row under its title, and its milestone sits on one line with Change.

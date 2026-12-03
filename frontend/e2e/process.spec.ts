@@ -70,7 +70,7 @@ test('an Inbox item with a block shows its time on its row and its card, and fil
 
   await pane(page, 'Inbox').getByRole('button', { name: 'Process 2 items' }).click();
   await expect(title(page, 'Book dentist')).toBeVisible();
-  await expect(card(page).getByText('On the calendar today, 5:45pm to 6:45pm. It keeps this time wherever it goes.')).toBeVisible();
+  await expect(card(page).getByText('On the calendar today, 5:45pm to 6:45pm.', { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath('process-card-with-block.png') });
   await processTo(page, phone, 'One offs');
   await expect(toast(page)).toContainText('Added Book dentist to One offs. Its block at 5:45pm stays.');
@@ -600,7 +600,10 @@ test('a shared description that was cut to fit says so under it', async ({ page 
   if (phone) await expectTapTarget(all);
   await all.click();
   await expect(card(page).locator('.pxdesc .pxclamp')).toHaveCount(0);
-  await expect(all).toHaveCount(0);
+  // The same button, now Show less, which keeps focus on desktop (a phone's tap doesn't focus a button).
+  const less = card(page).getByRole('button', { name: 'Show less of the description' });
+  await expect(less).toHaveAttribute('aria-expanded', 'true');
+  if (!phone) await expect(less).toBeFocused();
   expect(errors).toEqual([]);
 });
 

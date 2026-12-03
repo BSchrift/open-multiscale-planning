@@ -102,11 +102,11 @@ const withBlock = async (w: Writer) => {
 const heldBlock = (db: Parameters<typeof getRecord>[0]) => getRecord(db, 'time_block', 'b0');
 
 describe.each(['desktop', 'phone'] as const)('an Inbox item with a time block, on %s', (layout) => {
-  it('says on its card when it is on the calendar, and that it keeps that time wherever it goes', async () => {
+  it('says on its card when it is on the calendar', async () => {
     await open({ layout, seed: withBlock });
     // The first render in a run also loads the modules, so it gets longer.
     await screen.findByRole('heading', { name: 'Book dentist', level: 1 }, { timeout: 5000 });
-    const when = within(card()).getByText('On the calendar today, 5:45pm to 6:45pm. It keeps this time wherever it goes.');
+    const when = within(card()).getByText('On the calendar today, 5:45pm to 6:45pm.');
     expect(when.closest('.pxwhen')!.querySelector('svg[data-icon="week"]')).not.toBeNull();
   });
 });
@@ -1470,6 +1470,8 @@ describe('Editing the item on the card', () => {
     expect(within(links()).getByRole('region', { name: 'Links and photos' })).toBeInTheDocument();
     expect(within(links()).getByRole('button', { name: 'Add link' })).toBeInTheDocument();
     await userEvent.click(within(links()).getByRole('button', { name: 'Close' }));
+    // Back on Add details, which opened it, rather than the card.
+    expect(btn('Add details')).toHaveFocus();
     expect(btn('Links and photos, 1 link')).toHaveTextContent('1 link');
     await userEvent.click(btn('Links and photos, 1 link'));
     await userEvent.click(btn('Remove bank.example.com'));
@@ -1526,9 +1528,16 @@ describe('Editing the item on the card', () => {
     // Its words read and its links work.
     expect(within(card()).getByRole('link', { name: 'https://bank.example.com/loans' })).toHaveAttribute('href', 'https://bank.example.com/loans');
     expect(card().querySelector('.pxclamp')).not.toBeNull();
+    expect(btn('Show all of the description')).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(btn('Show all of the description'));
     expect(card().querySelector('.pxclamp')).toBeNull();
-    expect(within(card()).queryByRole('button', { name: 'Show all of the description' })).toBeNull();
+    // The same button, so focus stays on it, now to cut it again.
+    expect(btn('Show less of the description')).toHaveFocus();
+    expect(btn('Show less of the description')).toHaveTextContent('Show less');
+    expect(btn('Show less of the description')).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(btn('Show less of the description'));
+    expect(card().querySelector('.pxclamp')).not.toBeNull();
+    expect(btn('Show all of the description')).toHaveFocus();
     await userEvent.click(btn('Edit description'));
     expect(within(card()).getByRole('textbox', { name: 'Description' })).toHaveFocus();
   });
@@ -1739,6 +1748,28 @@ describe('Dates on the card', () => {
     await userEvent.keyboard('{Escape}');
     expect(within(card()).queryByRole('form', { name: /^Dates for/ })).toBeNull();
     expect(btn('Change date, Nov 13')).toHaveFocus();
+  });
+
+  it('puts focus on Add details when the date form closes with no date chip to go back to', async () => {
+    await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await addDetail('Date');
+    await userEvent.click(btn('Cancel'));
+    expect(within(card()).queryByRole('form', { name: /^Dates for/ })).toBeNull();
+    expect(btn('Add details')).toHaveFocus();
+    // Cleared, the date's chip goes, and focus goes to Add details in its place.
+    await addDetail('Date');
+    fireEvent.change(dateField(), { target: { value: '2026-11-13' } });
+    await userEvent.click(btn('Set date'));
+    await userEvent.click(await within(card()).findByRole('button', { name: 'Change date, Nov 13' }));
+    await userEvent.click(btn('Clear date'));
+    await waitFor(() => expect(within(card()).queryByRole('button', { name: /^Change date/ })).toBeNull());
+    await waitFor(() => expect(btn('Add details')).toHaveFocus());
+    // Nothing waits to take focus later: the next date set goes back to its own chip, as ever.
+    await addDetail('Date');
+    fireEvent.change(dateField(), { target: { value: '2026-11-14' } });
+    await userEvent.click(btn('Set date'));
+    expect(await within(card()).findByRole('button', { name: 'Change date, Nov 14' })).toHaveFocus();
   });
 
   it('leaves focus where it was put while the date saves, as in Add to', async () => {
@@ -1964,13 +1995,20 @@ describe('Milestones in Process', () => {
     fireEvent.keyDown(name, { key: 'Escape' });
     expect(within(card()).queryByRole('textbox', { name: 'New milestone name' })).toBeNull();
     expect(card()).toBeInTheDocument();
+    // Closed unnamed, by Esc or its Cancel, focus goes to Change on the line it was opened in place of.
+    expect(change()).toHaveFocus();
+    altKey('KeyM', change());
+    await userEvent.click(btn('Cancel new milestone'));
+    expect(change()).toHaveFocus();
     await userEvent.click(change());
     await userEvent.click(within(msList()).getByRole('option', { name: 'New milestone…' }));
     await userEvent.type(within(card()).getByRole('textbox', { name: 'New milestone name' }), 'Sand it down{Enter}');
     // Chosen, and not made until the item is added.
     expect(line()).toHaveTextContent('Under Sand it downnew');
     expect(await t.db.all("SELECT id FROM milestone WHERE title = 'Sand it down'")).toEqual([]);
-    await userEvent.click(btn('Add to Paint the fence'));
+    // Named, focus goes to the filled button, so the next Enter files the item.
+    expect(btn('Add to Paint the fence')).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
     await screen.findByRole('heading', { name: 'Fix the gate' });
     const [made] = await t.db.all<{ id: string }>("SELECT id FROM milestone WHERE title = 'Sand it down'");
     expect(await getRecord(t.db, 'milestone', made!.id)).toMatchObject({ project_id: 'p1', title: 'Sand it down', added_on: '2026-11-02' });

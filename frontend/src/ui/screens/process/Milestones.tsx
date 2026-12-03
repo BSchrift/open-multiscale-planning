@@ -28,6 +28,8 @@ export function Milestones(props: {
   /** Whether New milestone's name field is open, which Option M opens from anywhere on the card. */
   naming: boolean;
   setNaming(naming: boolean): void;
+  /** A new milestone named, after which focus goes to the filled button, so the next Enter files the item. */
+  onNamed(): void;
   /** Whether the milestone list is open, which Option U opens from anywhere on the card. */
   listing: boolean;
   setListing(listing: boolean): void;
@@ -37,6 +39,18 @@ export function Milestones(props: {
   const { milestones, chosen, onChoose } = props;
   const [name, setName] = useState('');
   const field = useRef<HTMLInputElement>(null);
+  const changeRef = useRef<HTMLButtonElement>(null);
+  // The name field closed unnamed puts focus on Change, on the line it took the place of.
+  const backToChange = useRef(false);
+  const stopNaming = () => {
+    backToChange.current = true;
+    props.setNaming(false);
+  };
+  useEffect(() => {
+    if (props.naming || !backToChange.current) return;
+    backToChange.current = false;
+    changeRef.current?.focus();
+  }, [props.naming]);
 
   // Esc closes the name field and leaves the card open: a listener of its own, since the card's catches Esc before React.
   useEffect(() => {
@@ -45,7 +59,7 @@ export function Milestones(props: {
     const onKey = (event: globalThis.KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       event.stopPropagation();
-      props.setNaming(false);
+      stopNaming();
     };
     el.addEventListener('keydown', onKey);
     return () => el.removeEventListener('keydown', onKey);
@@ -57,8 +71,10 @@ export function Milestones(props: {
 
   const make = () => {
     const typed = name.trim();
-    if (typed) onChoose({ name: typed });
     setName('');
+    if (!typed) return stopNaming();
+    onChoose({ name: typed });
+    props.onNamed();
     props.setNaming(false);
   };
 
@@ -84,7 +100,7 @@ export function Milestones(props: {
         <Button size="compact" type="button" onClick={make}>
           Add
         </Button>
-        <Button variant="icon" size="compact" label="Cancel new milestone" type="button" onClick={() => props.setNaming(false)}>
+        <Button variant="icon" size="compact" label="Cancel new milestone" type="button" onClick={stopNaming}>
           <Icon name="close" />
         </Button>
       </span>
@@ -104,6 +120,7 @@ export function Milestones(props: {
         )}
       </span>
       <Button
+        ref={changeRef}
         variant="quiet"
         size="compact"
         className="pkmschange"

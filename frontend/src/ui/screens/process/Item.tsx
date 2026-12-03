@@ -52,6 +52,8 @@ export function Item(props: {
   setEditing(editing: Editing): void;
   titleRef: RefObject<HTMLElement | null>;
   dateRef: RefObject<HTMLButtonElement | null>;
+  /** Add details, where focus goes when the date's chip it would go back to isn't there. */
+  detailsRef: RefObject<HTMLButtonElement | null>;
   /** Whether its date came with it, rather than being set here. */
   dated: boolean;
   /** Whether its description came from a share that was cut to fit. */
@@ -82,7 +84,7 @@ export function Item(props: {
   const adding = pop?.id === task.id ? pop.adding : undefined;
   const setOpen = (which: 'details' | 'time' | 'links' | null, add?: 'link' | 'photo') => setPop(which ? { id: task.id, which, adding: add } : null);
   const detailsAt = useRef({ x: 0, y: 0 });
-  const detailsRef = useRef<HTMLButtonElement | null>(null);
+  const { detailsRef } = props;
   const ids = { hint: useId(), came: useId(), desc: useId(), links: useId() };
   const plainCap = (k: string) =>
     !phone && (
@@ -103,6 +105,13 @@ export function Item(props: {
 
   const once = task.schedule?.type === 'once' && task.schedule.from ? task.schedule : null;
   const when = once ? onceWhen(once) : '';
+  // A date cleared takes its chip, and the focus it may have had, with it: Add details takes it instead.
+  const hadDate = useRef(!!once);
+  useLayoutEffect(() => {
+    const lost = !document.activeElement || document.activeElement === document.body;
+    if (hadDate.current && !once && lost) detailsRef.current?.focus({ preventScroll: true });
+    hadDate.current = !!once;
+  });
   const links = rows.filter((a) => a.kind === 'link').length;
   const pics = rows.length - links;
   const linksSaid = [links ? plural(links, 'link') : '', pics ? plural(pics, 'photo') : ''].filter(Boolean).join(', ');
@@ -118,7 +127,11 @@ export function Item(props: {
     setOpen(null);
     if (id === 'date') setEditing('date');
     else if (id === 'notes') openNotes();
-    else if (id === 'link' || id === 'photo') setOpen('links', id);
+    else if (id === 'link' || id === 'photo') {
+      // Focus on Add details first, which the menu or sheet that's closing had, so Links and photos gives it back there.
+      detailsRef.current?.focus({ preventScroll: true });
+      setOpen('links', id);
+    }
   };
   const openDetails = (from: HTMLElement) => {
     if (!phone && platform.showMenu) {
@@ -309,7 +322,7 @@ export function Item(props: {
   );
 }
 
-/** The description as its own text, its links working, cut at two lines with Show all when it runs longer. */
+/** The description as its own text, its links working, cut at two lines with Show all when it runs longer, and Show less once shown. */
 function Description(props: { id: string; text: string; cut: boolean; onEdit(): void }) {
   const box = useRef<HTMLDivElement>(null);
   const [all, setAll] = useState(false);
@@ -328,9 +341,19 @@ function Description(props: { id: string; text: string; cut: boolean; onEdit(): 
         <div ref={box} id={props.id} className={all ? undefined : 'pxclamp'}>
           <Notes text={props.text} />
         </div>
-        {long && !all && (
-          <Button variant="quiet" size="compact" className="pxshowall" type="button" aria-label="Show all of the description" onClick={() => setAll(true)}>
-            Show all
+        {/* One button that stays, so focus stays on it. */}
+        {long && (
+          <Button
+            variant="quiet"
+            size="compact"
+            className="pxshowall"
+            type="button"
+            aria-label={all ? 'Show less of the description' : 'Show all of the description'}
+            aria-expanded={all}
+            aria-controls={props.id}
+            onClick={() => setAll(!all)}
+          >
+            {all ? 'Show less' : 'Show all'}
           </Button>
         )}
         {props.cut && <p className="pxcutnote">{`The description was cut to ${number.format(MAX_NOTES)} characters.`}</p>}

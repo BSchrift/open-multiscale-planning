@@ -18,11 +18,23 @@ import { EST_STEPS } from '../../components/EstimateSlider';
 afterEach(cleanup);
 
 function fakeSync() {
+  const watchers = new Set<() => void>();
+  let syncing = false;
   return {
     signIn: vi.fn(async () => undefined),
     signOut: vi.fn(async () => undefined),
     syncNow: vi.fn(async () => undefined),
     settled: vi.fn(async () => undefined),
+    syncing: () => syncing,
+    onSyncing: (listener: () => void) => {
+      watchers.add(listener);
+      return () => void watchers.delete(listener);
+    },
+    /** A sync starting or ending, as the runner tells it. */
+    setSyncing(on: boolean) {
+      syncing = on;
+      for (const watcher of watchers) watcher();
+    },
     connectCalendar: vi.fn(async () => undefined),
     refreshCalendar: vi.fn(async () => undefined),
     disconnectCalendar: vi.fn(async () => undefined),
@@ -34,7 +46,7 @@ function fakeSync() {
     deletionTarget: vi.fn(async () => ({ sameAccount: true, email: 'reader@example.com' as string | null })),
     deleteAccount: vi.fn(async (): Promise<'deleted' | 'sign_in_again' | 'wrong_account' | 'protected'> => 'deleted'),
     files: noFiles(),
-  } satisfies AppSync;
+  } satisfies AppSync & { setSyncing(on: boolean): void };
 }
 
 async function syncState(t: Harness, at: string | null, error: string | null) {
@@ -256,6 +268,21 @@ describe('Settings', () => {
       expect(sync.syncNow).toHaveBeenCalledOnce();
       await userEvent.click(within(account).getByRole('button', { name: 'Sign out' }));
       expect(sync.signOut).toHaveBeenCalledOnce();
+    });
+
+    it('while a sync is under way, says so in place of Sync now, so pressing it starts no second one', async () => {
+      const sync = fakeSync();
+      const t = await renderScreen('settings', { sync });
+      await syncState(t, '2026-11-02T19:30:00Z', null);
+      const account = section('Account');
+      await within(account).findByText('Synced');
+      act(() => sync.setSyncing(true));
+      const running = within(account).getByRole('button', { name: 'Syncing…' });
+      expect(running).toBeDisabled();
+      await userEvent.click(running);
+      expect(sync.syncNow).not.toHaveBeenCalled();
+      act(() => sync.setSyncing(false));
+      expect(within(account).getByRole('button', { name: 'Sync now' })).toBeEnabled();
     });
 
     it('a sync on another day shows its date', async () => {

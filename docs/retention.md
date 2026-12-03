@@ -90,7 +90,11 @@ few minutes across a change that then expires is reset when it next syncs, which
   years. Lists are trimmed in the same write.
 - **Filling in at launch.** Before its first sync, the app gives `expires_at` to records that lack it, and to any whose
   source an app from before changed since. It writes through the automatic writer, so a field filled for the first time
-  gets the lowest clock and any real edit from any device wins.
+  gets the lowest clock and any real edit from any device wins. That clock can't be ordered against later edits, so a
+  launch doesn't read a filled-in expiry again. Instead, once a sync has sent the fills and pulled to the end, the app
+  works each out again: the server may have taken a change from a writer that doesn't work expiries out before the
+  fill arrived, which this device hadn't pulled when it filled in. An `expiry_recheck` row in the meta table marks fills
+  still waiting for that, so it survives a sync that fails or the app closing.
 - **Sweeping what's left on a note that's gone.** After each sync that pulled to the end, `sweepOrphans`
   ([attachments.ts](../frontend/src/core/attachments.ts)) deletes a live attachment whose note was deleted, or is gone
   and was put there over a day ago, giving it the note's `deleted_at`, or now: a photo another device added offline to

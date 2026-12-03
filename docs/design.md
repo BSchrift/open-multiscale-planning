@@ -179,6 +179,12 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   line up from row to row.
 - **`Pill`**, **`Sheet`** (a dialog on desktop, a bottom sheet on phone) and **`useToast`** were built before the folder
   and are exported from it.
+- **`Menu`** (`components/Menu.tsx`), also built before the folder: what can be done to one thing, as a right-click
+  opens. On desktop it hangs at a point in the popover look; the Mac app draws the same items as macOS's own menu
+  (`nativeMenu`). A choice's `shortcut`, such as `"Alt+D"`, shows as a keycap at the item's end and in macOS's menu,
+  where it's shown but never registered: the screen handles the key itself. It has no type-to-select and shows labels
+  only, so a list to search or one with a second line per row is a `SearchList` in a `Popover` instead. It's drawn at
+  a point over the page, so the reference page doesn't hold it; its component test does.
 
 Everything is imported from `components/ds`. **The reference page** draws every component and every block state:
 `npm run dev`, then `/reference.html?theme=dark&layout=phone` (or `light`, `desktop`). It's never shipped; the build's

@@ -868,48 +868,119 @@ describe('Process on desktop', () => {
     for (const k of card().querySelectorAll('.pxlegend .keycap')) expect(k.textContent).toMatch(/^(↩|Alt\+.)$/);
   });
 
-  it('swipes a copy of the card away after a choice, out of reach of keys and screen readers, then removes it', async () => {
+  /** Records each animation, as a browser would run it, with its end held until land(). */
+  const motion = () => {
     const animated: { el: Element; keyframes: Keyframe[] }[] = [];
     let land!: () => void;
     const landed = new Promise<void>((resolve) => (land = resolve));
-    const animate = vi.fn(function (this: Element, keyframes: Keyframe[]) {
-      animated.push({ el: this, keyframes });
-      return { finished: landed } as unknown as Animation;
+    Object.assign(HTMLElement.prototype, {
+      animate: vi.fn(function (this: Element, keyframes: Keyframe[]) {
+        animated.push({ el: this, keyframes });
+        return { finished: landed } as unknown as Animation;
+      }),
     });
-    Object.assign(HTMLElement.prototype, { animate });
+    const ghost = () => animated.at(-2)!;
+    return { animated, land: () => land(), ghost, mark: () => document.querySelector<HTMLElement>('.pxleave') };
+  };
+  const still = () => {
+    Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+    vi.unstubAllGlobals();
+  };
+
+  it("shrinks a copy of the item in place into a chip with the place's name, out of reach of keys and screen readers, then removes both", async () => {
+    const m = motion();
     try {
       await open();
       await screen.findByRole('heading', { name: 'Call the bank' });
       await addTo('One offs');
       await screen.findByRole('heading', { name: 'Fix the gate' });
-      const copy = document.querySelector('.pxghost')!;
+      const copy = document.querySelector<HTMLElement>('.pxghost')!;
       expect(copy).toHaveTextContent('Call the bank');
       expect(copy).toHaveAttribute('aria-hidden', 'true');
-      expect((copy as HTMLElement).inert).toBe(true);
+      expect(copy.inert).toBe(true);
       expect(copy.querySelector('[id]')).toBeNull();
-      expect(animated.map((a) => a.el)).toEqual([copy, card()]);
-      expect(animated[0]!.keyframes.at(-1)).toMatchObject({ transform: 'translateX(70%) rotate(7deg)', opacity: 0 });
-      land();
+      // The copy shrinks and fades; the next item, already drawn, settles under it by a fade alone.
+      expect(m.animated.map((a) => a.el)).toEqual([copy, card().querySelector('.pxitem')]);
+      expect(m.animated[0]!.keyframes.at(-1)).toEqual({ opacity: 0, transform: 'scale(.6)' });
+      expect(m.animated[1]!.keyframes.every((f) => !('transform' in f))).toBe(true);
+      // The chip says where it went, in One offs' look, and is decoration only.
+      expect(m.mark()).toHaveTextContent('One offs');
+      expect(m.mark()).toHaveClass('pxleave-one_off');
+      expect(m.mark()).toHaveAttribute('aria-hidden', 'true');
+      // The next card takes input at once.
+      expect(picker()).toHaveFocus();
+      m.land();
       await waitFor(() => expect(document.querySelector('.pxghost')).toBeNull());
+      await waitFor(() => expect(m.mark()).toBeNull());
+
+      await addTo('Paint the fence');
+      await screen.findByRole('heading', { name: 'Read the article' });
+      expect(m.mark()).toHaveTextContent('Paint the fence');
+      expect(m.mark()).toHaveClass('pxleave-project');
     } finally {
-      Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+      still();
     }
   });
 
-  it("doesn't swipe for someone who asks for less motion", async () => {
-    const animate = vi.fn();
-    Object.assign(HTMLElement.prototype, { animate });
+  it('gives each outcome its own picture: a backlog, a note, a goal kept on the card, Skip, Mark done and Delete', async () => {
+    const m = motion();
+    try {
+      await open();
+      await screen.findByRole('heading', { name: 'Call the bank' });
+      // A goal's backlog: a plain chip with the goal icon.
+      altKey('KeyB', picker());
+      await userEvent.click(within(card()).getByRole('button', { name: /^Add to the backlog for Keep the house/ }));
+      await screen.findByRole('heading', { name: 'Fix the gate' });
+      expect(m.mark()).toHaveTextContent('Backlog for Keep the house');
+      expect(m.mark()!.querySelector('svg[data-icon="goals"]')).not.toBeNull();
+      // A note on its own: the note icon and "In Notes".
+      altKey('KeyK', picker());
+      await userEvent.click(within(card()).getByRole('option', { name: 'On its own, In Notes, no home' }));
+      await screen.findByRole('heading', { name: 'Read the article' });
+      expect(m.mark()).toHaveTextContent('In Notes');
+      expect(m.mark()!.querySelector('svg[data-icon="note"]')).not.toBeNull();
+      // Skip drops it back; no chip, since it stays in the Inbox.
+      await userEvent.click(btn('Skip'));
+      await screen.findByRole('heading', { name: 'Buy stamps' });
+      expect(m.ghost().keyframes.at(-1)).toEqual({ opacity: 0, transform: 'translateY(16px) scale(.96)' });
+      // Mark done: the title struck through, with the Done badge beside it, then it lifts away.
+      await userEvent.click(btn('Mark done'));
+      await screen.findByRole('heading', { name: 'Return the books' });
+      expect(m.ghost().el).toHaveClass('pxghost-done');
+      expect(m.ghost().keyframes.at(-1)).toEqual({ opacity: 0, transform: 'translateY(-16px)' });
+      expect(m.mark()!.querySelector('.ansbadge.b-done')).not.toBeNull();
+      // A goal kept on the card: its chip flashes over the card, which stays, with no copy going anywhere.
+      const copies = m.animated.length;
+      altKey('KeyG', picker());
+      await userEvent.type(within(form()).getByRole('textbox', { name: 'Name' }), '{Control>}a{/Control}Tidy home');
+      await userEvent.click(within(form()).getByRole('checkbox', { name: 'Keep it on this card to file next' }));
+      await userEvent.click(within(form()).getByRole('button', { name: 'Add goal' }));
+      await waitFor(() => expect(m.mark()).toHaveTextContent('Tidy home'));
+      expect(m.mark()).toHaveClass('pxleave-goal', 'kept');
+      expect(m.animated.length).toBe(copies);
+      expect(title()).toHaveTextContent('Return the books');
+      // Delete: a short fade and drop, and no chip.
+      await askDelete();
+      await userEvent.click(btn('Yes, delete'));
+      await waitFor(() => expect(m.ghost().keyframes.at(-1)).toEqual({ opacity: 0, transform: 'translateY(12px)' }));
+    } finally {
+      still();
+    }
+  });
+
+  it('only fades, the copy and its chip, for someone who asks for less motion', async () => {
+    const m = motion();
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)', addEventListener() {}, removeEventListener() {} }));
     try {
       await open();
       await screen.findByRole('heading', { name: 'Call the bank' });
       await addTo('One offs');
       await screen.findByRole('heading', { name: 'Fix the gate' });
-      expect(animate).not.toHaveBeenCalled();
-      expect(document.querySelector('.pxghost')).toBeNull();
+      expect(m.animated.length).toBeGreaterThan(0);
+      expect(m.animated.every((a) => a.keyframes.every((f) => !('transform' in f)))).toBe(true);
+      expect(m.mark()).toHaveTextContent('One offs');
     } finally {
-      Reflect.deleteProperty(HTMLElement.prototype, 'animate');
-      vi.unstubAllGlobals();
+      still();
     }
   });
 });
@@ -2237,7 +2308,7 @@ describe('Process on phone', () => {
     expect(toast()).toHaveTextContent('Added Call the bank to Fix up the shed.');
   });
 
-  it('swipes the card away without the sheet the choice was made in', async () => {
+  it("takes the new kind's edge and tint on the copy of the item, without the sheet the choice was made in", async () => {
     const copies: Element[] = [];
     Object.assign(HTMLElement.prototype, {
       animate: vi.fn(function (this: Element) {
@@ -2253,7 +2324,9 @@ describe('Process on phone', () => {
       await screen.findByRole('heading', { name: 'Fix the gate' });
       const ghost = copies.find((c) => c.classList.contains('pxghost'))!;
       expect(ghost).toHaveTextContent('Call the bank');
+      expect(ghost).toHaveClass('pxghost-home', 'pxghost-practice');
       expect(ghost.querySelector('.sheet, .scrim')).toBeNull();
+      expect(document.querySelector('.pxleave')).toHaveTextContent('Call the bank');
     } finally {
       Reflect.deleteProperty(HTMLElement.prototype, 'animate');
     }

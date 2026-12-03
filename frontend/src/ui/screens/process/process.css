@@ -879,3 +879,115 @@
 [data-layout='phone'] .pxflow:has(.pxscroll :is(input:not([type]), input[type='text'], input[type='url'], textarea):focus) .pxthumb {
   display: none;
 }
+
+/* How a choice leaves the card (Leave.tsx). A copy of the item shrinks in place toward its top left. */
+[data-layout] .pxghost {
+  transform-origin: left top;
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+
+/* Made into a home: the new kind's edge and tint, before it shrinks. */
+[data-layout] .pxghost-home {
+  border-left: 3px solid var(--project);
+  background: var(--project-tint);
+}
+
+[data-layout] .pxghost-home.pxghost-practice {
+  border-left-color: var(--practice);
+  background: var(--practice-tint);
+}
+
+[data-layout] .pxghost-home.pxghost-goal {
+  border-left-color: var(--ink-2);
+  background: var(--wash);
+}
+
+/* Marked done: the title struck through, as Done looks everywhere, while the badge shows beside it. */
+[data-layout] .pxghost-done .pxedit > span:first-child {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+
+/* The chip that says where it went, in its kind's look: it grows in with the item's change, holds, then fades. */
+[data-layout] .pxleave {
+  position: fixed;
+  z-index: calc(var(--z-toast) + 1);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--wash);
+  color: var(--ink);
+  font-weight: var(--fw-strong);
+  white-space: nowrap;
+  pointer-events: none;
+  transform-origin: left center;
+  animation: pxleave calc(var(--dur-medium) + 2 * var(--dur-fast)) var(--ease) forwards;
+}
+
+[data-layout] .pxleave-project {
+  border-left-color: var(--project);
+  background: var(--project-tint);
+  color: var(--project-ink);
+}
+
+[data-layout] .pxleave-one_off {
+  border-left: 3px dotted var(--oneoff);
+  background: var(--oneoff-tint);
+  color: var(--oneoff-ink);
+}
+
+[data-layout] .pxleave-practice {
+  border-left-color: var(--practice);
+  background: var(--practice-tint);
+}
+
+[data-layout] .pxleave-goal {
+  border-left-color: var(--ink-2);
+}
+
+[data-layout] .pxleave-done {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+@keyframes pxleave {
+  0% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  45% {
+    opacity: 1;
+    transform: none;
+  }
+  73% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes pxleavefade {
+  0% {
+    opacity: 0;
+  }
+  45%,
+  73% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Less motion: fades only. */
+@media (prefers-reduced-motion: reduce) {
+  [data-layout] .pxleave {
+    animation-name: pxleavefade;
+  }
+}

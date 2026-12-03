@@ -51,6 +51,8 @@ import { Item } from './Item';
 import { AllKeys, capText, keyshortcuts, Legend } from './Keys';
 import type { Editing } from './Item';
 import type { Destination, ProcessData } from './data';
+import { leave, LeaveMark } from './Leave';
+import type { Leaving, Look } from './Leave';
 import { homeName, ONE_OFFS, Picker, placeKey, placeName } from './Picker';
 import type { Place } from './Picker';
 import './process.css';
@@ -257,6 +259,9 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const [naming, setNaming] = useState(false);
   // The milestone list, from Change or Option U.
   const [listing, setListing] = useState(false);
+  // How the last choice left the card: its chip, or the Done badge, over where the item was.
+  const [leaving, setLeaving] = useState<Leaving | null>(null);
+  const leaves = useRef(0);
 
   const closeForm = () => {
     refocus.current = form?.opener ?? null;
@@ -378,7 +383,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     run: ((w: Writer) => Promise<PlanChange>) | null,
     next: () => Partial<Step>,
     says: () => string,
-    options: { home?: () => HomeUndo; merge?: boolean } = {},
+    options: { home?: () => HomeUndo; merge?: boolean; look?: () => { look: Look; text?: string; kind?: Leaving['kind'] } } = {},
   ) => {
     if (busy.current) return false;
     busy.current = true;
@@ -391,8 +396,13 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     // Focus moved on the card while it saved, as by Esc, stays where it was put.
     const moved = document.activeElement !== from && !!ref.current?.contains(document.activeElement);
     const step: Step = { ...s, idx: s.idx + 1, est: null, planOn: false, made: null, ...next() };
+    // The picture of where it went, drawn before the next item replaces it.
+    const pic = options.look?.();
+    if (pic && (step.idx !== s.idx || pic.look === 'kept')) {
+      const at = leave(ref.current, pic.look, pic.kind);
+      if (at && pic.look !== 'skip' && pic.look !== 'delete') setLeaving({ n: ++leaves.current, look: pic.look, text: pic.text ?? '', kind: pic.kind, at });
+    }
     if (step.idx !== s.idx) {
-      swipeAway(ref.current);
       // The next card opens with nothing being edited.
       setEditing(null);
       setNaming(false);
@@ -493,7 +503,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       const repeatGoes = dest && latest && isRepeating(latest) ? " Repeats stay with One offs, so it won't repeat." : '';
       return `Added ${latest?.title ?? name} to ${where}${s.planOn ? ` ${weekWords}` : ''}.${repeatGoes}${stays}`;
     };
-    return commit(run, () => ({ sorted: s.sorted + 1, last: placeKey(dest) }), says, { merge: !!made }).then((done) => {
+    return commit(run, () => ({ sorted: s.sorted + 1, last: placeKey(dest) }), says, { merge: !!made, look: () => ({ look: dest ? 'project' : 'one_off', text: placeName(dest) }) }).then((done) => {
       if (!done) return done;
       setLastKey(placeKey(dest));
       if (dest) setLastMs((all) => ({ ...all, [dest.plan.project.id]: madeMs ?? (ms && 'id' in ms ? ms.id : null) }));
@@ -527,7 +537,10 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
             }
           : { sorted: s.sorted + 1 },
       () => `${homeLine(home, name, goal)}${cameOff()}`,
-      { home: () => ({ made: made!, itemId: item.id, item: name, title: home.title, goal: made!.goal ? goal : null, left: !home.keep }) },
+      {
+        home: () => ({ made: made!, itemId: item.id, item: name, title: home.title, goal: made!.goal ? goal : null, left: !home.keep }),
+        look: () => ({ look: home.keep ? 'kept' : 'home', text: home.title, kind: home.kind }),
+      },
     );
     if (!done || !made) return false;
     // The picker holds a project just made, over a place picked before it.
@@ -549,7 +562,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     };
     const says = () => `Added ${name} to the backlog for ${goal.title}${s.planOn ? ` ${weekWords}` : ''}.${once ? ' Backlog tasks have no date, so its date was cleared.' : ''}${stays}`;
     setChoosing(false);
-    return commit(run, () => ({ sorted: s.sorted + 1 }), says).then((done) => {
+    return commit(run, () => ({ sorted: s.sorted + 1 }), says, { look: () => ({ look: 'backlog', text: `Backlog for ${goal.title}` }) }).then((done) => {
       if (done) setLastBacklog(goalId);
       return done;
     });
@@ -566,18 +579,20 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     openForm(kind, made.name, made.keep);
   };
 
-  const skip = () => item && void commit(null, () => ({}), () => `Skipped ${name}. It stays in your Inbox.`);
+  const skip = () => item && void commit(null, () => ({}), () => `Skipped ${name}. It stays in your Inbox.`, { look: () => ({ look: 'skip' }) });
   // Done finishes the item as any task finishes, so Done lists it; Delete asks first and leaves no trace there.
   // shortcut: an item that repeats, which only a field-by-field merge from another device can make, fails to finish as
   // done and says so; give Done a repeat's own finish if that ever turns up.
   const markDone = () =>
-    item && void commit(closing((w) => closeTask(w, item.id, 'done', clock)), () => ({ closed: s.closed + 1 }), () => `Marked ${name} done.${cameOff()}`);
+    item &&
+    void commit(closing((w) => closeTask(w, item.id, 'done', clock)), () => ({ closed: s.closed + 1 }), () => `Marked ${name} done.${cameOff()}`, { look: () => ({ look: 'done' }) });
   const remove = () =>
     item &&
     void commit(
       closing((w) => closeTask(w, item.id, 'deleted', clock)),
       () => ({ closed: s.closed + 1 }),
       () => (freed ? `Deleted ${name} and its block${blockAt}.` : `Deleted ${name}.`),
+      { look: () => ({ look: 'delete' }) },
     );
   // The item becomes a note, with what was written and attached, on the home chosen or on its own. Never on the week.
   const saveNote = (option: HomeOption) => {
@@ -588,6 +603,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       closing((w) => saveAsNote(w, item.id, clock, home)),
       () => ({ sorted: s.sorted + 1 }),
       () => `Saved ${name} ${home ? `as a note on ${option.label}` : 'in Notes'}.${s.planOn ? " Notes aren't added to the week." : ''}${cameOff()}`,
+      { look: () => ({ look: 'note', text: home ? option.label : 'In Notes' }) },
     );
   };
   const closeNoting = () => {
@@ -905,6 +921,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     </Button>
   );
   const allKeysSheet = allKeys && <AllKeys cap={cap} week={stretch ? null : planLabel} onClose={() => setAllKeys(false)} />;
+  const leaveMark = leaving && <LeaveMark key={leaving.n} leaving={leaving} onDone={() => setLeaving((l) => (l?.n === leaving.n ? null : l))} />;
 
   if (phone) {
     // The place, its line and the week: pinned above the filled button when they fit, else after the card.
@@ -971,6 +988,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
             {homeForm}
           </>
         ) : null}
+        {leaveMark}
       </div>
     );
   }
@@ -1047,6 +1065,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
           />
         )}
         {allKeysSheet}
+        {leaveMark}
       </div>
     </div>
   );
@@ -1084,33 +1103,3 @@ function useFullBar(phone: boolean, ref: RefObject<HTMLElement | null>) {
   return full;
 }
 
-/**
- * Sends a copy of the card off to the right, tilting, while the card itself, already showing the next item, settles up
- * from beneath. Called before React draws the next item, so the copy shows the one just processed.
- */
-function swipeAway(card: HTMLElement | null) {
-  if (!card || typeof card.animate !== 'function' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-  const box = card.getBoundingClientRect();
-  const copy = card.cloneNode(true) as HTMLElement;
-  copy.classList.add('pxghost');
-  copy.removeAttribute('role');
-  copy.removeAttribute('aria-label');
-  copy.setAttribute('aria-hidden', 'true');
-  copy.inert = true;
-  for (const el of copy.querySelectorAll('[id]')) el.removeAttribute('id');
-  // A sheet the choice was made in closes rather than flying off with the card.
-  for (const el of copy.querySelectorAll('.sheet, .scrim')) el.remove();
-  Object.assign(copy.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` });
-  // Inside the layout, whose styles the copy needs.
-  (card.closest('[data-layout]') ?? document.body).append(copy);
-  copy
-    .animate([{ transform: 'none', opacity: 1 }, { transform: 'translateX(70%) rotate(7deg)', opacity: 0 }], {
-      duration: 320,
-      easing: 'cubic-bezier(.4,0,1,1)',
-      fill: 'forwards',
-    })
-    .finished.finally(() => copy.remove());
-  // On a phone the card is the whole screen, and shrinking it would show the Inbox behind.
-  const settle = card.closest("[data-layout='phone']") ? [{ opacity: 0.6 }, { opacity: 1 }] : [{ transform: 'scale(.94)', opacity: 0.6 }, { transform: 'none', opacity: 1 }];
-  card.animate(settle, { duration: 300, easing: 'ease-out' });
-}

@@ -128,6 +128,7 @@ func build(cfg config, logs io.Writer) (http.Handler, error) {
 		accounts.Google = google
 		mux.Handle("/google/", http.StripPrefix("/google", fake))
 		mux.HandleFunc("POST /_local/calendar/tick", loop.tickHandler)
+		mux.HandleFunc("POST /_local/calendar/resync", loop.resyncHandler)
 		if cfg.TickEvery > 0 {
 			go loop.tickEvery(cfg.TickEvery)
 		}

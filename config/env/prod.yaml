@@ -30,3 +30,9 @@ attachments:
   uploadsPerHour: 60
   # What one person may download in an hour, counted as the API hands out links: 1 GiB.
   downloadBytesPerHour: 1073741824
+
+calendar:
+  # How the calendar worker learns that a Google calendar changed: off reads every calendar on the schedule, shadow
+  # adds Google's notifications but keeps the schedule's reads and counts what they missed, and on reads a calendar
+  # when Google says it changed. Off until the owner turns it on, through shadow first: docs/releasing.md has the steps.
+  push: "off"

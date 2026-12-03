@@ -8,6 +8,8 @@ const native = vi.hoisted(() => {
     handlers,
     fire: (event: string, data?: unknown) => handlers.get(event)?.(data as never),
     pending: [] as unknown[],
+    // What was pending after each call to the notifications plugin, as if the app were suspended right there.
+    timeline: [] as number[][],
     sql: [] as { method: string; sql: string; values?: unknown[]; transaction?: boolean }[],
     keychain: new Map<string, string>(),
     connectionExists: false,
@@ -40,13 +42,28 @@ vi.mock('@capacitor/local-notifications', () => ({
     }),
     requestPermissions: vi.fn(async () => ({ display: 'granted' })),
     checkPermissions: vi.fn(async () => ({ display: 'granted' })),
-    registerActionTypes: vi.fn(async () => undefined),
-    schedule: vi.fn(async () => ({ notifications: [] })),
-    cancel: vi.fn(async () => undefined),
+    // As iOS keeps them: scheduling an id that's pending replaces it in place, and cancelling removes by id.
+    registerActionTypes: vi.fn(async () => void native.timeline.push(pendingIds())),
+    schedule: vi.fn(async ({ notifications }: { notifications: { id: number }[] }) => {
+      for (const n of notifications) native.pending = [...(native.pending as { id: number }[]).filter((p) => p.id !== n.id), n];
+      native.timeline.push(pendingIds());
+      return { notifications: notifications.map(({ id }) => ({ id })) };
+    }),
+    cancel: vi.fn(async ({ notifications }: { notifications: { id: number }[] }) => {
+      const gone = new Set(notifications.map(({ id }) => id));
+      native.pending = (native.pending as { id: number }[]).filter((p) => !gone.has(p.id));
+      native.timeline.push(pendingIds());
+    }),
     removeDeliveredNotificationsById: vi.fn(async () => undefined),
-    getPending: vi.fn(async () => ({ notifications: native.pending })),
+    getPending: vi.fn(async () => {
+      native.timeline.push(pendingIds());
+      return { notifications: native.pending };
+    }),
   },
 }));
+function pendingIds(): number[] {
+  return (native.pending as { id: number }[]).map((n) => n.id);
+}
 vi.mock('@aparajita/capacitor-secure-storage', () => ({
   KeychainAccess: { afterFirstUnlockThisDeviceOnly: 3 },
   SecureStorage: {
@@ -140,6 +157,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   native.handlers.clear();
   native.pending = [];
+  native.timeline = [];
   native.sql = [];
   native.keychain.clear();
   native.connectionExists = false;
@@ -225,6 +243,51 @@ describe('notifications', () => {
     const { notifications } = await createCapacitorPlatform();
     await notifications.replaceAll([reminder()]);
     expect(LocalNotifications.cancel).toHaveBeenCalledWith({ notifications: [{ id: 7 }, { id: 8 }] });
+  });
+
+  it('never leaves a reminder that stays unscheduled while it replaces the list, and cancels only what it drops', async () => {
+    const { notifications } = await createCapacitorPlatform();
+    await notifications.replaceAll([reminder(), reminder({ id: 'b2:end', block_id: 'b2' })]);
+    const [staying, dropped] = pendingIds();
+    native.timeline = [];
+    await notifications.replaceAll([reminder({ at: '2030-01-01T11:00:00Z' }), reminder({ id: 'b3:end', block_id: 'b3' })]);
+    // At every step, as if the app were suspended there, the reminder in both lists is still scheduled.
+    expect(native.timeline.length).toBeGreaterThan(0);
+    for (const step of native.timeline) expect(step).toContain(staying);
+    expect(LocalNotifications.cancel).toHaveBeenLastCalledWith({ notifications: [{ id: dropped }] });
+    expect(pendingIds()).toHaveLength(2);
+    expect(pendingIds()).not.toContain(dropped);
+    const moved = (native.pending as { id: number; schedule: { at: Date } }[]).find((n) => n.id === staying)!;
+    expect(moved.schedule.at).toEqual(new Date('2030-01-01T11:00:00Z'));
+  });
+
+  it('leaves what was scheduled when scheduling the new list fails', async () => {
+    const { notifications } = await createCapacitorPlatform();
+    await notifications.replaceAll([reminder()]);
+    const [staying] = pendingIds();
+    vi.mocked(LocalNotifications.schedule).mockRejectedValueOnce(new Error('Notification is missing a title.'));
+    await expect(notifications.replaceAll([reminder({ at: '2030-01-01T11:00:00Z' }), reminder({ id: 'b3:end', block_id: 'b3' })])).rejects.toThrow();
+    expect(pendingIds()).toEqual([staying]);
+  });
+
+  it('changes nothing scheduling the same list again', async () => {
+    const { notifications } = await createCapacitorPlatform();
+    const list = [reminder(), reminder({ id: 'b2:end', block_id: 'b2' })];
+    await notifications.replaceAll(list);
+    const before = [...native.pending];
+    await notifications.replaceAll(list);
+    expect(LocalNotifications.cancel).not.toHaveBeenCalled();
+    expect(native.pending).toEqual(before);
+  });
+
+  it('keeps the buttons of a pending reminder until the new list replaces it', async () => {
+    const { notifications } = await createCapacitorPlatform();
+    await notifications.replaceAll([reminder()]);
+    const old = vi.mocked(LocalNotifications.registerActionTypes).mock.calls[0]![0].types[0]!.id;
+    await notifications.replaceAll([reminder({ actions: [{ id: 'not_done', title: 'Not done' }] })]);
+    const types = vi.mocked(LocalNotifications.registerActionTypes).mock.calls[1]![0].types.map((t) => t.id);
+    expect(types).toHaveLength(2);
+    expect(types).toContain(old);
   });
 
   it('skips a reminder already due, because iOS rejects the whole batch for one past date', async () => {

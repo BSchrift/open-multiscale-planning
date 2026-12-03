@@ -26,9 +26,9 @@ extension XCUIApplication {
     func webText(_ text: String) -> XCUIElement { page.staticTexts[text] }
     /// Any kind of element, for controls whose type differs between iOS versions, such as a checkbox or a select.
     func webElement(_ label: String) -> XCUIElement { page.descendants(matching: .any)[label] }
-    /// Capture's field on a calendar's draft, where it's also a search of your tasks: a combobox, which WebKit may give
-    /// iOS as a text field, a combo box or a search field. Never the label above it, which is static text.
-    var draftCaptureField: XCUIElement {
+    /// Capture's field, which is also a search of your tasks: a combobox, which WebKit may give iOS as a text field, a
+    /// combo box or a search field. Never the label above it, which is static text.
+    var captureField: XCUIElement {
         let types = [XCUIElement.ElementType.textField, .comboBox, .searchField].map(\.rawValue)
         return page.descendants(matching: .any).matching(NSPredicate(format: "label == 'Capture to Inbox' AND elementType IN %@", types)).firstMatch
     }

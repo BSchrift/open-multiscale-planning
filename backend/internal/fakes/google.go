@@ -28,7 +28,7 @@ const DefaultGoogleAccount = "person@example.test"
 var googleEventID = regexp.MustCompile(`^[a-v0-9]{5,1000}$`)
 
 type googleCalendar struct {
-	id, summary, zone string
+	id, summary, zone, description string
 	// account is the Google account the calendar is in. Calendar ids are unique across accounts.
 	account    string
 	appCreated bool
@@ -69,6 +69,15 @@ type Google struct {
 	ids         int
 	// The Calendar API and the OAuth endpoints are reached separately, so each has its own outage.
 	apiOutage, tokenOutage outage
+
+	// Push notifications: the live channels by id, calendars Google won't watch, how many of an account's next
+	// notifications are lost, the cap on a new channel's life, and what waits to be posted once the lock is released.
+	channels    map[string]*pushChannel
+	unwatchable map[string]bool
+	lost        map[string]int
+	channelLife time.Duration
+	outbox      []pushMessage
+	notifier    *http.Client
 }
 
 func NewGoogle(clientID, clientSecret string, now func() time.Time) *Google {
@@ -76,6 +85,8 @@ func NewGoogle(clientID, clientSecret string, now func() time.Time) *Google {
 		clientID: clientID, clientSecret: clientSecret, now: now, PageSize: 250,
 		codes: map[string]grant{}, refresh: map[string]grant{}, access: map[string]grant{}, calendars: map[string]*googleCalendar{},
 		rateLimited: map[string]int{}, slow: map[string]time.Duration{}, writes: map[string]int{}, withheld: map[string][]string{},
+		channels: map[string]*pushChannel{}, unwatchable: map[string]bool{}, lost: map[string]int{},
+		notifier: &http.Client{Timeout: 10 * time.Second},
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /o/oauth2/auth", g.authorize)
@@ -94,6 +105,9 @@ func NewGoogle(clientID, clientSecret string, now func() time.Time) *Google {
 	api("POST /calendar/v3/calendars/{cal}/events", true, g.insertEvent)
 	api("PUT /calendar/v3/calendars/{cal}/events/{id}", true, g.updateEvent)
 	api("DELETE /calendar/v3/calendars/{cal}/events/{id}", true, g.deleteEvent)
+	api("POST /calendar/v3/calendars/{cal}/events/watch", false, g.watchEvents)
+	api("POST /calendar/v3/users/me/calendarList/watch", false, g.watchCalendarList)
+	api("POST /calendar/v3/channels/stop", false, g.stopChannel)
 
 	mux.HandleFunc("GET /_test/calendars", g.testState)
 	mux.HandleFunc("POST /_test/calendars", g.testAddCalendar)
@@ -108,6 +122,10 @@ func NewGoogle(clientID, clientSecret string, now func() time.Time) *Google {
 	mux.HandleFunc("POST /_test/rate_limit", g.testRateLimit)
 	mux.HandleFunc("POST /_test/slow", g.testSlow)
 	mux.HandleFunc("POST /_test/outage", g.testOutage)
+	mux.HandleFunc("GET /_test/channels", g.testChannels)
+	mux.HandleFunc("POST /_test/notifications/drop", g.testDropNotifications)
+	mux.HandleFunc("POST /_test/watch/refuse", g.testRefuseWatch)
+	mux.HandleFunc("POST /_test/channel_life", g.testChannelLife)
 	g.mux = mux
 	return g
 }
@@ -135,9 +153,11 @@ func testAccount(r *http.Request) string {
 
 // AddCalendar adds a calendar the person already has, which the app can read but not write.
 func (a *GoogleAccount) AddCalendar(id, summary string) {
+	defer a.g.flush()
 	a.g.mu.Lock()
 	defer a.g.mu.Unlock()
 	a.g.calendars[id] = &googleCalendar{id: id, summary: summary, account: a.email, events: map[string]*calendar.Event{}}
+	a.g.changedLocked(id, true)
 }
 
 // CalendarNamed returns the id of this account's calendar with this name, or "".
@@ -150,6 +170,19 @@ func (a *GoogleAccount) CalendarNamed(summary string) string {
 		}
 	}
 	return ""
+}
+
+// CalendarsNamed returns the ids of all this account's calendars with this name.
+func (a *GoogleAccount) CalendarsNamed(summary string) []string {
+	a.g.mu.Lock()
+	defer a.g.mu.Unlock()
+	var ids []string
+	for _, c := range a.g.calendars {
+		if c.account == a.email && c.summary == summary {
+			ids = append(ids, c.id)
+		}
+	}
+	return ids
 }
 
 // Writes counts changes made through the API to this account.
@@ -203,15 +236,24 @@ func (g *Google) AddCalendar(id, summary string) { g.defaultAccount().AddCalenda
 
 // DeleteCalendar removes a calendar, as the person can in Google.
 func (g *Google) DeleteCalendar(id string) {
+	defer g.flush()
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	c, ok := g.calendars[id]
+	if !ok {
+		return
+	}
 	delete(g.calendars, id)
+	g.changedLocked(id, false)
+	g.listChangedLocked(c.account)
 }
 
 // AddEvent adds an event as the person would in Google, returning its id.
 func (g *Google) AddEvent(cal string, e *calendar.Event) string {
+	defer g.flush()
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	defer g.changedLocked(cal, false)
 	if e.Id == "" {
 		g.ids++
 		e.Id = fmt.Sprintf("00person%d", g.ids)
@@ -225,9 +267,11 @@ func (g *Google) AddEvent(cal string, e *calendar.Event) string {
 
 // EditEvent changes an event as the person would in Google.
 func (g *Google) EditEvent(cal, id string, edit func(*calendar.Event)) {
+	defer g.flush()
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	edit(g.calendars[cal].events[id])
+	g.changedLocked(cal, false)
 }
 
 // DeleteEvent deletes an event as the person would in Google.
@@ -245,6 +289,11 @@ func (g *Google) Events(cal string) []*calendar.Event {
 // CalendarNamed returns the id of the default account's calendar with this name, or "".
 func (g *Google) CalendarNamed(summary string) string {
 	return g.defaultAccount().CalendarNamed(summary)
+}
+
+// CalendarsNamed returns the ids of all the default account's calendars with this name.
+func (g *Google) CalendarsNamed(summary string) []string {
+	return g.defaultAccount().CalendarsNamed(summary)
 }
 
 // Writes counts changes made through the API to every account, so a test can see a run that had nothing to do.
@@ -474,6 +523,7 @@ type callerKey struct{}
 // authorized holds the lock for the handler, since every handler reads or changes shared state.
 func (g *Google) authorized(write bool, next func(http.ResponseWriter, *http.Request)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		defer g.flush()
 		g.mu.Lock()
 		defer g.mu.Unlock()
 		const prefix = "Bearer "
@@ -531,7 +581,8 @@ func (g *Google) listCalendars(w http.ResponseWriter, r *http.Request) {
 	var items []*calendar.CalendarListEntry
 	for _, c := range g.calendars {
 		if c.account == caller(r) {
-			items = append(items, &calendar.CalendarListEntry{Id: c.id, Summary: c.summary, TimeZone: c.zone})
+			// Every calendar in the stand-in is the account's own, so its role is owner; calendars shared by others aren't modelled.
+			items = append(items, &calendar.CalendarListEntry{Id: c.id, Summary: c.summary, TimeZone: c.zone, Description: c.description, AccessRole: "owner"})
 		}
 	}
 	slices.SortFunc(items, func(a, b *calendar.CalendarListEntry) int { return cmpStrings(a.Id, b.Id) })
@@ -559,20 +610,23 @@ func (g *Google) createCalendar(w http.ResponseWriter, r *http.Request) {
 	}
 	g.ids++
 	id := fmt.Sprintf("app%d@group.calendar.example.test", g.ids)
-	g.calendars[id] = &googleCalendar{id: id, summary: body.Summary, account: caller(r), appCreated: true, events: map[string]*calendar.Event{}}
-	writeGoogleJSON(w, http.StatusOK, calendar.Calendar{Id: id, Summary: body.Summary})
+	g.calendars[id] = &googleCalendar{id: id, summary: body.Summary, description: body.Description, account: caller(r), appCreated: true, events: map[string]*calendar.Event{}}
+	g.changedLocked(id, true)
+	writeGoogleJSON(w, http.StatusOK, calendar.Calendar{Id: id, Summary: body.Summary, Description: body.Description})
 }
 
 func (g *Google) getCalendar(w http.ResponseWriter, r *http.Request) {
 	c, ok := g.calendarOf(w, r)
 	if ok {
-		writeGoogleJSON(w, http.StatusOK, calendar.Calendar{Id: c.id, Summary: c.summary})
+		writeGoogleJSON(w, http.StatusOK, calendar.Calendar{Id: c.id, Summary: c.summary, Description: c.description})
 	}
 }
 
 func (g *Google) deleteCalendar(w http.ResponseWriter, r *http.Request) {
 	if c, ok := g.writable(w, r); ok {
 		delete(g.calendars, c.id)
+		g.changedLocked(c.id, false)
+		g.listChangedLocked(c.account)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
@@ -681,6 +735,7 @@ func (g *Google) insertEvent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c.events[e.Id] = e
+	g.changedLocked(c.id, false)
 	writeGoogleJSON(w, http.StatusOK, e)
 }
 
@@ -700,6 +755,7 @@ func (g *Google) updateEvent(w http.ResponseWriter, r *http.Request) {
 	}
 	e.Id = id
 	c.events[id] = e
+	g.changedLocked(c.id, false)
 	writeGoogleJSON(w, http.StatusOK, e)
 }
 
@@ -716,6 +772,7 @@ func (g *Google) deleteEvent(w http.ResponseWriter, r *http.Request) {
 		writeGoogleError(w, http.StatusGone, "deleted", "Resource has been deleted")
 	default:
 		e.Status = "cancelled"
+		g.changedLocked(c.id, false)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

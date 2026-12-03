@@ -7,7 +7,7 @@ import { describe, it } from 'node:test';
 import { parse } from 'yaml';
 import { App } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
-import { MAC_INBOX_ROLE_NAME, MAC_RELEASE_ENVIRONMENT, PipelineStack } from '../lib/pipeline-stack.ts';
+import { MAC_INBOX_ROLE_NAME, MAC_RELEASE_ENVIRONMENT, PipelineStack, PLAYWRIGHT_IMAGE } from '../lib/pipeline-stack.ts';
 import type { Config, ControlConfig, PipelineConfig } from '../lib/config.ts';
 
 const env = (account: string, name: string): Config => ({
@@ -325,6 +325,31 @@ describe('the release pipeline', () => {
       assert.equal(run.status, 0, run.stderr);
       assert.deepEqual(run.stdout.trim().split('\n'), ['step install', `step ${stepOf(project)}`]);
     }
+  });
+
+  // Its browsers come with their system libraries, so no step installs them from Ubuntu's package mirrors, which once
+  // held staging's ReleaseAndTest in apt until CodeBuild's 45 minutes ran out.
+  it("runs the steps that drive browsers in Playwright's image, pinned by digest, and the rest on CodeBuild's own", () => {
+    const pinned = PLAYWRIGHT_IMAGE.replace(/:[^:@/]+@/, '@');
+    assert.match(pinned, /^mcr\.microsoft\.com\/playwright@sha256:[0-9a-f]{64}$/);
+    const imageOf = (name: string) => projectOf(stages.flatMap((s) => s.Actions).find((a) => a.Name === name && a.Configuration.ProjectName)).Properties.Environment.Image;
+    for (const name of ['ReleaseAndTest', 'Test', 'Release']) assert.equal(imageOf(name), pinned, name);
+    for (const name of ['Build', 'Deploy', 'PublishAssets']) assert.equal(imageOf(name), 'aws/codebuild/standard:7.0', name);
+    assert.deepEqual(nightlies().map(([, p]) => p.Properties.Environment.Image), [pinned, 'aws/codebuild/standard:7.0']);
+  });
+
+  it('names the image of the @playwright/test the frontend installs', () => {
+    const lock = JSON.parse(readFileSync(join(import.meta.dirname, '../../frontend/package-lock.json'), 'utf8'));
+    const version: string = lock.packages['node_modules/@playwright/test'].version;
+    assert.equal(PLAYWRIGHT_IMAGE.split('@')[0]!.split(':').at(-1), `v${version}-noble`);
+  });
+
+  // scripts/retry.sh logs each retry on a line starting "Retrying:".
+  it("counts the retries in the builds' logs, so a call that keeps needing them shows", () => {
+    t.hasResourceProperties('AWS::Logs::MetricFilter', {
+      FilterPattern: '"Retrying:"',
+      MetricTransformations: [Match.objectLike({ MetricNamespace: 'Multiscale/Pipeline', MetricName: 'Retries', MetricValue: '1' })],
+    });
   });
 
   it('needs every environment in the control account\'s region', () => {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fixedClock, parseClock } from './clock';
+import { fixedClock, formatClock, parseClock } from './clock';
 import { getMeta, META, setMeta } from './db';
 import type { Db } from './db';
 import { applyRemote, CALENDAR_ID, getRecord, transact } from './records';
@@ -232,6 +232,28 @@ describe('when it syncs', () => {
     release();
     await Promise.all([first, second, third]);
     expect(t.send).toHaveBeenCalledTimes(2);
+  });
+
+  it('says whether a sync is under way, and calls back when that changes, so Settings can say so', async () => {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const t = await setup();
+    t.send.mockImplementationOnce(async (req) => {
+      await gate;
+      return t.server.send(req);
+    });
+    const seen: boolean[] = [];
+    const stop = t.runner.onSyncing(() => seen.push(t.runner.syncing()));
+    expect(t.runner.syncing()).toBe(false);
+    const sync = t.runner.syncNow();
+    expect(t.runner.syncing()).toBe(true);
+    release();
+    await sync;
+    expect(t.runner.syncing()).toBe(false);
+    expect(seen).toEqual([true, false]);
+    stop();
+    await t.runner.syncNow();
+    expect(seen).toEqual([true, false]);
   });
 
   it('says when the sync under way has finished or failed, without starting one', async () => {
@@ -1268,6 +1290,22 @@ describe('expiry', () => {
     await t.runner.syncNow();
     expect(await getRecord(t.db, 'task', done)).toBeUndefined();
     t.runner.stop();
+  });
+
+  it('works the expiries it filled in out again once the sync that sends them has pulled to the end', async () => {
+    const t = await setup();
+    const id = await transact(t.db, t.clock, (w) => w.create('task', { kind: 'inbox', title: 'Oil the hinges', deleted_at: '2026-10-30T00:00:00Z' }));
+    // Restored on the server meanwhile by a writer that works no expiry out, the calendar worker or an app from before.
+    const restored = formatClock({ wall: Date.parse(NOW) + MINUTE, counter: 0, device: 'other' });
+    await t.server.send({ cursor: 0, changes: [{ type: 'task', id, fields: { deleted_at: { v: null, c: restored } } }] });
+    configureRetention({ scheduling: parsePeriod('P2Y'), closed: parsePeriod('P5Y'), deleted: parsePeriod('P30D') });
+
+    // The launch fills in the expiry its copy says, 30 days after a delete the server has already undone.
+    await t.runner.syncNow();
+    const task = (await t.db.get<{ data: string }>('SELECT data FROM records WHERE id = :id', { id }))!;
+    expect(JSON.parse(task.data)).toMatchObject({ deleted_at: null, expires_at: null });
+    await t.runner.syncNow();
+    expect(t.server.record(id)!.expires_at!.v).toBeNull();
   });
 
   it('never stops a sync', async () => {

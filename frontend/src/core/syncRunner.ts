@@ -5,8 +5,9 @@
 // There's no paused state to manage. Once a sign-in has expired the tokens are gone, so each trigger fails at once
 // without any network traffic, and the next sync after signing in again carries on from the outbox.
 //
-// Before the first sync it fills in missing expiries and removes what has expired here, and after each sync it removes
-// what has expired again (expiry.ts), after deleting what's left on notes that are gone (attachments.ts).
+// Before the first sync it fills in missing expiries and removes what has expired here. After each sync it works out
+// again the expiries it filled in that the sync sent, and removes what has expired again (expiry.ts), after deleting
+// what's left on notes that are gone (attachments.ts).
 //
 // On the Mac it also syncs when the computer wakes from sleep or its screen unlocks, so a laptop opened in the morning
 // shows what changed overnight without waiting for a click on the window or the 5-minute timer.
@@ -74,6 +75,11 @@ export function createSyncRunner(deps: {
   const { db, clock, lifecycle, send } = deps;
   let running: Promise<void> | null = null;
   let again = false;
+  const watchers = new Set<() => void>();
+  const setRunning = (sync: Promise<void> | null) => {
+    running = sync;
+    for (const watcher of watchers) watcher();
+  };
   let cleanup: (() => void) | null = null;
   let launched = false;
   // The sync 2 seconds after the last edit. Any sync that starts sends what was edited before it, so it takes this one's
@@ -125,6 +131,10 @@ export function createSyncRunner(deps: {
     }
     // Only once a pull has reached the end, so no note it brings can still be on its way.
     await expire(() => sweepOrphans(db, clock));
+    // Before removing anything, so a fill the server had overtaken removes nothing here.
+    await expire(async () => {
+      if (await getMeta(db, META.expiryRecheck)) await backfillExpiry(db, clock, true);
+    });
     await expire(() => expireLocal(db, clock));
     await deps.afterSync?.().catch((err: unknown) => console.error('After sync failed', err));
   }
@@ -135,19 +145,27 @@ export function createSyncRunner(deps: {
       again = true;
       return running;
     }
-    running = (async () => {
+    const sync = (async () => {
       do {
         again = false;
         clearTimeout(editTimer);
         await syncOnce();
       } while (again);
-      running = null;
+      setRunning(null);
     })();
-    return running;
+    setRunning(sync);
+    return sync;
   }
 
   return {
     syncNow,
+    /** Whether a sync is under way, so Settings can say so rather than ask for another. */
+    syncing: (): boolean => running !== null,
+    /** Calls back when a sync starts or ends, and returns what stops it. */
+    onSyncing(listener: () => void): () => void {
+      watchers.add(listener);
+      return () => void watchers.delete(listener);
+    },
     /** Resolves once the sync under way, if any, has finished or failed, without starting one. Never rejects. */
     settled: (): Promise<void> => running ?? Promise.resolve(),
     start(): void {
@@ -473,6 +491,8 @@ export function startAppSync(
       }
     },
     syncNow: runner.syncNow,
+    syncing: runner.syncing,
+    onSyncing: runner.onSyncing,
     /**
      * Resolves once the sync under way has finished or failed, such as the first after opening or the one a return to the
      * foreground starts, so what the app does on its own then works from what other devices did. Never rejects.

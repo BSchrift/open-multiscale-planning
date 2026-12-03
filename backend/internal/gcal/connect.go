@@ -408,7 +408,8 @@ func (g *Google) deleteConnection(ctx context.Context, sub, msg string, attrs []
 		tokens = append(tokens, legacy.RefreshToken)
 	}
 	if len(tokens) == 0 && own.Sub == "" {
-		return nil
+		// Channels an earlier end couldn't forget, with no access left to stop them.
+		return g.stopChannels(ctx, sub, "")
 	}
 	stored, err := g.calendarRecord(ctx, sub)
 	if err != nil {
@@ -423,6 +424,15 @@ func (g *Google) deleteConnection(ctx context.Context, sub, msg string, attrs []
 		if err != nil && !hasStatus(err, http.StatusNotFound, http.StatusGone) && errorCode(err) != ErrorRevoked {
 			failed = append(failed, "delete_calendar")
 		}
+	}
+	// Before the revoke: Google takes a stop only from the access that made the channel, so after it they'd deliver
+	// until they expired.
+	token := ""
+	if len(tokens) > 0 {
+		token = tokens[0]
+	}
+	if err := g.stopChannels(ctx, sub, token); err != nil {
+		failed = append(failed, "stop_channels")
 	}
 	for _, token := range tokens {
 		if err := g.revoke(ctx, token); err != nil {

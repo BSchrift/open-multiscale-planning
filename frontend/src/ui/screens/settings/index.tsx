@@ -62,11 +62,14 @@ const SYNC_STATE: Record<SyncErrorCode, { pill: string; tone: PillTone; line: st
   error: { pill: 'Not synced', tone: 'red', line: "Sync didn't work. It will try again." },
 };
 
+const noSyncs = () => () => {};
+
 function Account(props: { layout: Layout }) {
   const { sync, clock } = useApp();
   const nav = useNav();
   const { data: status } = useQuery((sql) => syncStatus(sql), []);
-  const [busy, setBusy] = useState(false);
+  // Any sync, the button's or one the app started, so pressing it then never asks for a second.
+  const syncing = useSyncExternalStore(sync?.onSyncing ?? noSyncs, () => sync?.syncing() ?? false);
   if (!status) return null;
   // A code this build doesn't know, written by a newer one before a switch back to this, reads as any other failure.
   const state = status.lastError
@@ -76,11 +79,6 @@ function Account(props: { layout: Layout }) {
       : { pill: 'Not synced yet', tone: 'grey' as const, line: null };
   const signedOut = isSignedOut(status);
   const btn = { size: 'compact' as const };
-  const syncNow = async () => {
-    setBusy(true);
-    await sync?.syncNow();
-    setBusy(false);
-  };
   return (
     <Section title="Account">
       <div className={props.layout === 'phone' ? 'stack8' : 'setrow'}>
@@ -99,8 +97,8 @@ function Account(props: { layout: Layout }) {
               </Button>
             ) : (
               <>
-                <Button {...btn} type="button" disabled={busy} onClick={() => void syncNow()}>
-                  Sync now
+                <Button {...btn} type="button" disabled={syncing} onClick={() => void sync.syncNow()}>
+                  {syncing ? 'Syncing…' : 'Sync now'}
                 </Button>
                 <Button {...btn} type="button" onClick={() => void sync.signOut()}>
                   Sign out

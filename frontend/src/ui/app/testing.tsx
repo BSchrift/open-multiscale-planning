@@ -138,6 +138,43 @@ export const holdTimers = () => void vi.useFakeTimers({ toFake: ['setTimeout', '
  */
 export const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 
+/**
+ * IntersectionObserver, which jsdom lacks, as a browser has it: nothing watched is in view until `show()` scrolls all of
+ * it into full view. vi.unstubAllGlobals takes it away again.
+ */
+export function watchView(): { show(): void } {
+  const live = new Set<{ seen: IntersectionObserverCallback; els: Element[] }>();
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      private watch: { seen: IntersectionObserverCallback; els: Element[] };
+      constructor(seen: IntersectionObserverCallback) {
+        this.watch = { seen, els: [] };
+        live.add(this.watch);
+      }
+      observe(el: Element) {
+        this.watch.els.push(el);
+      }
+      unobserve() {}
+      disconnect() {
+        live.delete(this.watch);
+      }
+      takeRecords() {
+        return [];
+      }
+    },
+  );
+  return {
+    show: () =>
+      act(() => {
+        for (const w of [...live]) {
+          const entries = w.els.map((target) => ({ target, isIntersecting: true, intersectionRatio: 1 }) as unknown as IntersectionObserverEntry);
+          w.seen(entries, {} as IntersectionObserver);
+        }
+      }),
+  };
+}
+
 /** Renders one area on its own, with the same data, toast and navigation context it has in the app. */
 export function renderScreen(
   area: AreaId,

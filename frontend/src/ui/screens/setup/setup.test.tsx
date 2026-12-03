@@ -16,6 +16,8 @@ function fakeSync() {
     signOut: vi.fn(async () => undefined),
     syncNow: vi.fn(async () => undefined),
     settled: vi.fn(async () => undefined),
+    syncing: () => false,
+    onSyncing: () => () => {},
     connectCalendar: vi.fn(async () => undefined),
     refreshCalendar: vi.fn(async () => undefined),
     disconnectCalendar: vi.fn(async () => undefined),

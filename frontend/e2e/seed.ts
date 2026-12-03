@@ -165,13 +165,16 @@ export async function go(page: Page, label: string, heading: string | RegExp = l
 
 /**
  * Presses Sync now and waits for it to finish, allowing for a deployment's slower network. A sync already under way
- * finishes first, so a caller that may meet one passes a timeout for it.
+ * finishes first, since the button reads Syncing… until then, so a caller that may meet one passes a timeout for it.
  */
 export async function syncNow(page: Page, timeout = 30_000) {
   await go(page, 'Settings');
-  await account(page).getByRole('button', { name: 'Sync now' }).click();
-  await expect(account(page).getByRole('button', { name: 'Sync now', disabled: true })).toHaveCount(0, { timeout });
+  await account(page).getByRole('button', { name: 'Sync now' }).click({ timeout });
+  await expect(account(page).getByRole('button', { name: SYNCING, disabled: true })).toHaveCount(0, { timeout });
 }
+
+/** Sync now's button while a sync runs: Syncing…, or in a bundle from before, Sync now greyed out. */
+export const SYNCING = /^(Syncing…|Sync now)$/;
 
 /**
  * Starts planning from Today's prompt to plan this week: its button on desktop, and on phone, where the prompt is a row

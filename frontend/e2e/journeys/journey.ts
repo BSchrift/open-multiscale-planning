@@ -148,18 +148,25 @@ export async function addTasks(page: Page | Locator, milestone: string, tasks: r
  */
 export async function processTo(page: Page, phone: boolean, place: string) {
   const card = page.getByRole('dialog', { name: 'Process Inbox' });
-  if (phone) await card.getByRole('button', { name: /^Add to a project or One offs/ }).click();
-  const picker = page.getByRole('combobox', { name: 'Add to a project or One offs' });
+  if (phone) await card.getByRole('button', { name: /^Where it goes/ }).click();
+  const picker = page.getByRole('combobox', { name: 'Where it goes' });
   // Cleared first: typed over the place it already shows, the field would see no change and open no list to pick from.
   await picker.clear();
   await picker.fill(place);
-  const add = card.getByRole('button', { name: `Add to ${place}`, exact: true });
+  // Picked here, so never "again"; with the week on, the button says so too.
+  const add = card.getByRole('button', { name: new RegExp(`^Add to ${place.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( and (this week|the plan))?$`) });
   if (phone) {
-    await page.getByRole('dialog', { name: 'Add to' }).getByRole('option', { name: new RegExp(`^${place}`) }).first().click();
+    await page.getByRole('dialog', { name: 'Where it goes' }).getByRole('option', { name: new RegExp(`^${place}`) }).first().click();
     await add.click();
   } else {
     await picker.press('Enter');
     await expect(add).toBeVisible();
     await picker.press('Enter');
   }
+}
+
+/** Delete, from Process's More: the app's menu on desktop, a sheet on phone. The question that follows is the caller's. */
+export async function deleteFromProcess(page: Page) {
+  await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: /^More for / }).click();
+  await page.getByRole('menuitem', { name: 'Delete…' }).or(page.getByRole('dialog', { name: /^More for / }).getByRole('button', { name: 'Delete…' })).click();
 }

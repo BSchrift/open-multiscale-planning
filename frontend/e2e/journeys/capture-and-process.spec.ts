@@ -1,7 +1,7 @@
 import { skipPlanningOnToday } from '../seed';
 import { expect, test } from '../platform';
 import type { Page } from '@playwright/test';
-import { addMilestones, addProject, chicago, firstRun, jumpTo, openProject, pane, processTo, start, tab, TZ } from './journey';
+import { addMilestones, addProject, chicago, deleteFromProcess, firstRun, jumpTo, openProject, pane, processTo, start, tab, TZ } from './journey';
 
 // Capture from anywhere, sort the Inbox to a project with a date, a dated one off, an undated one off, a practice made
 // from its card and the bin, then live with the One offs page across days: ticking, Today's one offs, Finished tasks
@@ -82,7 +82,9 @@ test('capture, process each item to its place, then one offs across the week', a
 
   // And the bin, after asking.
   await expect(card.getByRole('heading', { name: 'An old idea to let go' })).toBeVisible();
-  await card.getByRole('button', { name: 'Delete', exact: true }).click();
+  // From More on phone; on desktop by Option D, since the Mac app draws More as macOS's own menu, out of the page's reach.
+  if (phone) await deleteFromProcess(page);
+  else await page.keyboard.press('Alt+KeyD');
   await card.getByRole('button', { name: 'Yes, delete' }).click();
   // Process closes itself, and a check over the Inbox says it's clear.
   await expect(card).toHaveCount(0);

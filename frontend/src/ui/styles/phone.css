@@ -34,8 +34,6 @@
 :where([data-layout='phone']) .pxtop{display:flex;align-items:center;gap:var(--space-3)}
 :where([data-layout='phone']) .pxtitle{font-size:var(--fs-title);line-height:1.25;font-weight:var(--fw-strong);outline:none}
 :where([data-layout='phone']) .pxspace{flex:1 1 auto}
-:where([data-layout='phone']) .pxweek{display:flex;align-items:center;justify-content:center;gap:var(--space-2);width:100%;min-height:48px;padding:var(--space-2) var(--space-3);border:2px solid var(--accent);border-radius:var(--radius-control);background:var(--card);color:var(--accent-text);font-weight:var(--fw-strong)}
-:where([data-layout='phone']) .pxweek.on{background:var(--accent);color:var(--on-accent)}
 :where([data-layout='phone']) .pxacts{display:flex;align-items:center;gap:var(--space-2)}
 :where([data-layout='phone']) .pxacts .btn{flex:1 1 0}
 :where([data-layout='phone']) .pxacts .btn-icon{flex:none}

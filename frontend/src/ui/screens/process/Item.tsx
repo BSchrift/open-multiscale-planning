@@ -43,8 +43,8 @@ export function Item(props: {
   pending: { current: (() => Promise<boolean>) | null };
   /** An attachment added or removed, by its exact reverse. */
   onAttachment(reverse: RecordWrite): void;
-  /** A key's cap, on desktop. */
-  cap(key: string): ReactNode;
+  /** A key as aria-keyshortcuts names it, for the control it works. */
+  shortcut(key: string): string;
   slider: ReactNode;
   /** Last on the phone's card: the week toggle. */
   children?: ReactNode;
@@ -107,7 +107,14 @@ export function Item(props: {
   const heading = (
     <div className="pxhead">
       <h1 className="pxtitle" aria-live="polite">
-        <button ref={props.titleRef as RefObject<HTMLButtonElement>} className="pxedit" type="button" aria-describedby={hint} onClick={() => setEditing('title')}>
+        <button
+          ref={props.titleRef as RefObject<HTMLButtonElement>}
+          className="pxedit"
+          type="button"
+          aria-describedby={hint}
+          aria-keyshortcuts={phone ? undefined : props.shortcut('E')}
+          onClick={() => setEditing('title')}
+        >
           <span>{task.title}</span>
           <span className="pen" aria-hidden="true">
             <Icon name="pen" />
@@ -117,7 +124,6 @@ export function Item(props: {
       <span id={hint} hidden>
         Edit title
       </span>
-      {props.cap('E')}
     </div>
   );
   const title = editing === 'title' ? <TitleForm title={task.title} phone={phone} cap={plainCap} pending={props.pending} onSave={(title) => props.save({ title })} onClose={() => setEditing(null)} /> : heading;

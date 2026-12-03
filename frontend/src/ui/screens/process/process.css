@@ -5,14 +5,6 @@
   background: var(--hairline);
 }
 
-[data-layout] .pxlastrow {
-  min-height: 32px;
-}
-
-[data-layout='desktop'] .pxhint {
-  margin-left: auto;
-}
-
 [data-layout] .pxms {
   width: auto;
   min-height: 36px;
@@ -76,16 +68,6 @@
   flex: 1 1 0;
   justify-content: center;
   padding-inline: var(--space-2);
-}
-
-/* A key beside a button's words. */
-[data-layout='desktop'] .pxcard .btn .keycap,
-[data-layout='desktop'] .pxweek .keycap {
-  margin-left: var(--space-2);
-}
-
-[data-layout='desktop'] .pxmakes .keycap {
-  margin-left: 0;
 }
 
 /* The item: its title, then its details under it. */
@@ -394,25 +376,23 @@
   max-height: 100%;
 }
 
+/* More's menu over the card: its catch for a press outside comes over the card too, so that press only closes it. */
+[data-layout='desktop']:has(.pxwrap) .menucatch {
+  z-index: var(--z-dialog);
+}
+
 [data-layout='desktop']:has(.pxwrap) .toast {
   z-index: calc(var(--z-dialog) + 1);
   box-shadow: var(--shadow-2);
 }
 
-/* Phone: Process has no tab bar, so the toast takes its place, just above the bottom row and in thumb reach. Over a
-   sheet it still drops from the top. */
+/* Phone: Process has no tab bar, so the toast sits just above the thumb bar, in reach and clear of what's pinned there.
+   Over a sheet it still drops from the top. */
 [data-layout='phone']:has(.pxflow):not(:has(.sheet)) .toast {
   top: auto;
-  bottom: calc(max(24px, env(safe-area-inset-bottom)) + var(--tap) + 12px);
+  bottom: calc(var(--pxthumb) + var(--space-3));
   min-height: 56px;
   box-shadow: var(--shadow-2);
-}
-
-/* A key on a filled button, in the button's own light ink. */
-[data-layout='desktop'] .pxcard .btn.pri .keycap,
-[data-layout='desktop'] .pxweek.on .keycap {
-  color: var(--on-accent);
-  border-color: var(--on-accent);
 }
 
 /* Where it goes: one searchable field. Its list opens under it on desktop, and in a sheet on phone. */
@@ -549,20 +529,6 @@
   font-size: var(--fs-heading);
 }
 
-[data-layout='desktop'] .pkrow .pxweek {
-  flex: none;
-  width: auto;
-  padding-inline: calc(var(--space-4) + var(--space-1));
-}
-
-[data-layout='desktop'] .pkadd {
-  flex: none;
-  min-height: 56px;
-  padding: var(--space-2) calc(var(--space-4) + var(--space-1));
-  border-radius: var(--radius-control);
-  font-size: var(--fs-heading);
-}
-
 [data-layout] .pklist {
   position: absolute;
   left: 0;
@@ -608,11 +574,6 @@
   min-height: 52px;
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-card);
-  font-size: var(--fs-label);
-}
-
-[data-layout='phone'] .pkadd {
-  min-height: 48px;
   font-size: var(--fs-label);
 }
 
@@ -689,4 +650,189 @@
 
 [data-layout] .pxbacklogs .keycap {
   white-space: nowrap;
+}
+
+/* The card's slots, top to bottom: the question, the place field, the place line with the week at its end, the one filled
+   button, then Skip, Mark done and More over the line of keys. */
+[data-layout] .pxask {
+  margin: var(--space-2) 0 0;
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+  font-weight: var(--fw-strong);
+}
+
+[data-layout] .pxline {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  min-height: var(--tap);
+}
+
+[data-layout] .pxlinemain {
+  flex: 1 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+[data-layout] .pxline .pxweek {
+  flex: none;
+}
+
+[data-layout] .pxgo {
+  width: 100%;
+}
+
+[data-layout='desktop'] .pxgo {
+  min-height: 56px;
+  font-size: var(--fs-heading);
+}
+
+/* The label fades in place as it changes, so nothing jumps. */
+[data-layout] .pxgolabel {
+  animation: pxfade var(--dur-fast) var(--ease);
+}
+
+@keyframes pxfade {
+  from {
+    opacity: 0;
+  }
+}
+
+[data-layout] .pxfoot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--hairline);
+}
+
+[data-layout] .pxchoices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+[data-layout] .pxchoices .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* The keys: one quiet line under the choices, at the card's end. */
+[data-layout] .pxlegend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2) var(--space-4);
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+}
+
+[data-layout] .pxlegend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* All keys: the four groups side by side on desktop, a key and what it does per line. */
+[data-layout] .pxkeygroups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-4) var(--space-8);
+}
+
+[data-layout] .pxkeys {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+[data-layout] .pxkeys > div {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+[data-layout] .pxkeys dt {
+  flex: none;
+  min-width: var(--space-12);
+}
+
+[data-layout] .pxkeys dd {
+  margin: 0;
+}
+
+[data-layout='desktop'] .pxallkeys {
+  width: min(720px, 100%);
+}
+
+/* Phone: the progress row, then the card, which scrolls on its own, then the thumb bar pinned at the foot. */
+[data-layout='phone'] .pxflow:has(.pxthumb) {
+  overflow: hidden;
+  padding-bottom: 0;
+}
+
+[data-layout='phone'] .pxscroll {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+  margin: 0 calc(-1 * var(--space-4));
+  padding: 0 var(--space-4) var(--space-3);
+  overflow-y: auto;
+}
+
+[data-layout='phone'] .pxthumb {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0 calc(-1 * var(--space-4));
+  padding: var(--space-3) var(--space-4) max(var(--space-6), env(safe-area-inset-bottom));
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  background: var(--raised);
+  box-shadow: var(--shadow-2);
+}
+
+[data-layout='phone'] .pxdecide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* Two lines' height whether or not there's anything to say, so the bar keeps its height through a run. */
+[data-layout='phone'] .pxline {
+  min-height: calc(2 * var(--lh-meta) + var(--space-2));
+}
+
+[data-layout='phone'] .pxdecide .pxweek {
+  width: 100%;
+}
+
+[data-layout='phone'] .pxgo {
+  min-height: 48px;
+}
+
+/* Each choice as wide as its words, so Mark done keeps to one line beside Skip and More; at the largest text sizes the
+   row wraps rather than pushing More off the screen. */
+[data-layout='phone'] .pxthumb .pxacts {
+  flex-wrap: wrap;
+}
+
+[data-layout='phone'] .pxthumb .pxacts .btn:not(.btn-icon) {
+  flex: 1 1 auto;
+  padding-inline: var(--space-3);
+  white-space: nowrap;
+}
+
+/* While a field on the card has the keyboard up, the bar steps out of the way. */
+[data-layout='phone'] .pxflow:has(.pxscroll :is(input:not([type]), input[type='text'], input[type='url'], textarea):focus) .pxthumb {
+  display: none;
 }

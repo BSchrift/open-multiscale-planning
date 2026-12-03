@@ -74,13 +74,14 @@ export async function workJourney(page: Page, title: string): Promise<void> {
 
   // Add to this week picks it for the week, and puts nothing on the calendar.
   await page.getByRole('switch', { name: 'Add to this week' }).click();
-  await page.getByRole('combobox', { name: 'Add to a project or One offs' }).fill('One offs');
+  await page.getByRole('combobox', { name: /^(Where it goes|Add to a project or One offs)$/ }).fill('One offs');
   await page.keyboard.press('Enter');
-  // Enter picks One offs, and Add to adds the item there. The release before, which the prod Test step meets, added it
-  // on the pick, so Add to is pressed only while the toast hasn't come. On that release the next card's picker also
-  // holds One offs, so both can show at once: wait for either, not exactly one.
+  // Enter picks One offs, and Add to adds the item there; with the week on, the button says so ("Add to One offs and this
+  // week"). The release before, which the prod Test step meets, added it on the pick, so Add to is pressed only while the
+  // toast hasn't come. On that release the next card's picker also holds One offs, so both can show at once: wait for
+  // either, not exactly one.
   const added = page.getByText(`Added ${title} to One offs and to this week.`);
-  const add = page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: 'Add to One offs', exact: true });
+  const add = page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: /^Add to One offs( and this week)?$/ });
   await expect(added.or(add).first()).toBeVisible();
   if (!(await added.isVisible())) await add.click();
   await expect(added).toBeVisible();
@@ -157,8 +158,9 @@ export async function clearLeftChecks(page: Page): Promise<void> {
     const name = (await left.first().getAttribute('aria-label'))!.replace(/^Assign /, '');
     const row = page.getByRole('button', { name: `Assign ${name}`, exact: true });
     await left.first().click();
-    // Delete was "Delete/done" before, which a deployment may still be serving. Process can open with its delete question
-    // already showing, so answer it if it's there.
+    // Delete is in More now; it was on the card before, as "Delete/done" before that, which a deployment may still be
+    // serving. Process can open with its delete question already showing, so answer it if it's there.
+    const more = process.getByRole('button', { name: /^More for / });
     const del = page.getByRole('button', { name: /^Delete(\/done)?$/ });
     const yes = page.getByRole('button', { name: 'Yes, delete' });
     // Process draws once it has read the Inbox, which on a long history can be seconds after the press, open on the item
@@ -169,7 +171,10 @@ export async function clearLeftChecks(page: Page): Promise<void> {
     const elsewhere = async () => !(await row.count()) && ((await process.isVisible()) || !(await page.getByRole('button', { name: /^Assign / }).count()));
     await expect.poll(async () => (await card.isVisible()) || (await elsewhere()), { timeout: 15_000 }).toBe(true);
     if (await card.isVisible()) {
-      if (await del.isVisible()) await del.click();
+      if (await more.isVisible()) {
+        await more.click();
+        await page.getByRole('menuitem', { name: 'Delete…' }).or(page.getByRole('dialog', { name: /^More for / }).getByRole('button', { name: 'Delete…' })).click();
+      } else if (await del.isVisible()) await del.click();
       await yes.click();
       await expect(card).toHaveCount(0);
     }

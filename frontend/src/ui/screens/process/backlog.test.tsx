@@ -34,7 +34,7 @@ describe('Process into a goal backlog, desktop', () => {
     await screen.findByRole('heading', { name: 'Buy a banneton', level: 1 }, { timeout: 5000 });
     fireEvent.keyDown(title(), { key: 'b', code: 'KeyB' });
     const chooser = within(card()).getByRole('group', { name: "Which goal's backlog?" });
-    expect(screen.queryByRole('combobox', { name: 'Add to a project or One offs' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Where it goes' })).toBeNull();
     const goals = within(chooser).getAllByRole('button', { name: /backlog for/ });
     expect(goals.map((b) => b.getAttribute('aria-label'))).toEqual(['Add to the backlog for Learn to bake bread, 1 task', 'Add to the backlog for Stay fit, No tasks yet']);
     expect(goals[0]).toHaveAttribute('aria-keyshortcuts', '1 Alt+1');
@@ -44,7 +44,7 @@ describe('Process into a goal backlog, desktop', () => {
     expect(await screen.findByText('Added Buy a banneton to the backlog for Learn to bake bread.')).toBeInTheDocument();
     expect(await getRecord(t.db, 'task', 'i1')).toMatchObject({ kind: 'project', project_id: 'backlog:g1', milestone_id: null });
     // Back on the picker for the next item.
-    expect(screen.getByRole('combobox', { name: 'Add to a project or One offs' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Where it goes' })).toBeInTheDocument();
     await userEvent.click(within(card()).getByRole('button', { name: /^Undo/ }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'i1'))?.kind).toBe('inbox'));
   });

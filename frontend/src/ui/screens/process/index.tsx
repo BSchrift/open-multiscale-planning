@@ -11,8 +11,8 @@
 // params.stretchStart and stretchEnd are the stretch being planned: its projects come first, new projects end with it,
 // and the week isn't offered, since weekly planning follows.
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
 import { formatDate, formatTime, formatWeekRange, isDay, localDate, nowInstant, thisWeek } from '../../../core/dates';
 import { fileToBacklog } from '../../../core/backlog';
 import { applyPlanChange, dueAfter, effectiveDue, msReached, sortedMilestones } from '../../../core/plan';
@@ -33,7 +33,9 @@ import { useApp, useMutation, useQuery, useStickyState, useToday } from '../../a
 import { HomeForm } from '../../components/editors';
 import type { HomeKind } from '../../components/editors';
 import { EstimateSlider } from '../../components/EstimateSlider';
-import { lateText } from '../../components/LateWarning';
+import { LateWarning, lateText } from '../../components/LateWarning';
+import { Menu, nativeMenu } from '../../components/Menu';
+import type { MenuEntry } from '../../components/Menu';
 import { emptyDraft, oneOffFields } from '../../components/oneoff';
 import { useDialogFocus } from '../../components/useDialogFocus';
 import { useToast } from '../../components/Toast';
@@ -43,6 +45,7 @@ import { Milestones } from './Milestones';
 import type { MilestoneChoice } from './Milestones';
 import { dayWord, formatRange } from '../../components/blocks/describe';
 import { Item } from './Item';
+import { AllKeys, capText, keyshortcuts, Legend } from './Keys';
 import type { Editing } from './Item';
 import type { Destination, ProcessData } from './data';
 import { ONE_OFFS, Picker, placeKey, placeName } from './Picker';
@@ -107,8 +110,8 @@ const LAST_KEY = 'processLast';
 /** The date the item has, if it's set for a day or days. */
 const onceOf = (task: Task | undefined) => (task?.schedule?.type === 'once' && task.schedule.from ? task.schedule : null);
 
-const isField = (el: Element | null) =>
-  !!el && (/^(TEXTAREA|SELECT)$/.test(el.tagName) || (el.tagName === 'INPUT' && (el as HTMLInputElement).type !== 'range'));
+const isField = (el: EventTarget | null): boolean =>
+  el instanceof Element && (/^(TEXTAREA|SELECT)$/.test(el.tagName) || (el.tagName === 'INPUT' && (el as HTMLInputElement).type !== 'range'));
 
 /** The key as Process names it. Option with a key types another character on a Mac, so its code says which key it was. */
 function keyOf(event: ReactKeyboardEvent): string {
@@ -134,7 +137,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const { data, layout, close, stretch } = props;
   const planning: LocalDate | undefined = props.params.planning;
   const phone = layout === 'phone';
-  const { clock } = useApp();
+  const { clock, platform } = useApp();
   const today = useToday();
   const toast = useToast();
   const [keysOn] = useProcessKeys();
@@ -150,6 +153,13 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const [edits, setEdits] = useState<Record<string, RecordWrite[]>>({});
   const [history, setHistory] = useState<Entry[]>([]);
   const [delAsk, setDelAsk] = useState(false);
+  // More: Delete and All keys, a menu below its button on desktop, a sheet on phone.
+  const [more, setMore] = useState(false);
+  const moreAt = useRef({ x: 0, y: 0 });
+  const moreRef = useRef<HTMLButtonElement | null>(null);
+  const [allKeys, setAllKeys] = useState(false);
+  // Whether focus is in a field on the card, where a key needs Option or Alt held whatever the setting.
+  const [inField, setInField] = useState(false);
   const write = useMutation((w, fn: (w: Writer) => Promise<PlanChange>) => fn(w));
   const busy = useRef(false);
   // The form for a new home, and what opened it, by its key, which gets focus back when it closes.
@@ -165,12 +175,16 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const noteRef = useRef<HTMLButtonElement | null>(null);
   const homes = useHomes();
   const openers = useRef<Record<string, HTMLButtonElement | null>>({});
-  // Where focus goes once the next render has drawn it: the picker, its Add to button, the title, or a form's opener.
+  // Where focus goes once the next render has drawn it: the picker, the filled button, the title, the date, the card,
+  // More, the delete question's Cancel, back to where it was, or a form's opener.
   const refocus = useRef<string | null>('pick');
   const titleRef = useRef<HTMLElement | null>(null);
   const pickRef = useRef<HTMLElement | null>(null);
   const addRef = useRef<HTMLButtonElement | null>(null);
   const dateRef = useRef<HTMLButtonElement | null>(null);
+  const cancelRef = useRef<HTMLButtonElement | null>(null);
+  // Where focus goes back to once the delete question is answered no: More, or wherever Option D was pressed.
+  const backRef = useRef<HTMLElement | null>(null);
   // A toast's Undo can come after Process has closed, or after the step it reports has been stepped back over.
   const live = useRef(true);
   const historyRef = useRef(history);
@@ -240,7 +254,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     if (noting) closeNoting();
     else if (form) closeForm();
     else if (editing) closeEditing();
-    else if (delAsk) setDelAsk(false);
+    else if (delAsk) cancelDelete();
     // From Add to a project just made, or from its milestones, back into the picker to put the item somewhere else.
     else if ((addRef.current && document.activeElement === addRef.current) || document.activeElement?.closest('.pkms')) focusPicker();
     else if (isField(document.activeElement)) focusTitle();
@@ -250,11 +264,22 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   useEffect(() => {
     const to = refocus.current;
     if (!to || form) return;
-    const el = !item || to === 'title' ? titleRef.current : to === 'pick' ? pickRef.current : to === 'add' ? addRef.current : to === 'date' ? dateRef.current : openers.current[to];
+    const targets: Record<string, RefObject<HTMLElement | null>> = { pick: pickRef, add: addRef, date: dateRef, card: ref, more: moreRef, cancel: cancelRef, back: backRef };
+    const el = !item || to === 'title' ? titleRef.current : (targets[to]?.current ?? openers.current[to]);
     if (!el) return;
     refocus.current = null;
-    el.focus();
+    // On phone a new card opens at its top, the item first, even where the place field is below it, as at larger text:
+    // focused without scrolling, a frame later, out of the tap that moved on, since a phone's browser scrolls what a tap
+    // focuses into view whatever preventScroll says. Unless focus has moved on meanwhile, as to a sheet opened.
+    if (phone && to === 'pick') {
+      const was = document.activeElement;
+      requestAnimationFrame(() => el.isConnected && document.activeElement === was && el.focus({ preventScroll: true }));
+    } else el.focus();
   });
+  useLayoutEffect(() => {
+    const scroll = phone && ref.current?.querySelector('.pxscroll');
+    if (scroll) scroll.scrollTop = 0;
+  }, [item?.id]);
 
   /** Puts back what an entry saved, whether or not Process is still open. True when a project made stays. */
   const revert = useMutation(async (w, entry: Entry) => {
@@ -542,16 +567,56 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   };
   const togglePlan = () => setS({ ...s, planOn: !s.planOn });
 
+  // More, from its button: macOS's own menu in the Mac app, else the app's Menu below it on desktop, a sheet on phone.
+  const keyFor = (k: string) => (keysOn ? k : `Alt+${k}`);
+  const moreEntries: MenuEntry[] = [{ id: 'delete', label: 'Delete…', icon: 'bin', tone: 'danger', shortcut: keyFor('D') }, 'separator', { id: 'keys', label: 'All keys', shortcut: keyFor('H') }];
+  const openMore = (from: HTMLElement) => {
+    if (!phone && platform.showMenu) {
+      void platform.showMenu(nativeMenu(moreEntries)).then((id) => (id === 'delete' ? askDelete() : id === 'keys' ? setAllKeys(true) : undefined));
+      return;
+    }
+    moreAt.current = below(from);
+    setMore(true);
+  };
+  const closeMore = () => {
+    moreRef.current?.focus({ preventScroll: true });
+    setMore(false);
+  };
+  const openAllKeys = () => {
+    closeMore();
+    setAllKeys(true);
+  };
+
+  // On phone the decision is pinned in a thumb bar under the card: whole when it fits, else only the filled button and
+  // the bottom row, with the place, its line and the week flowing after the card.
+  const full = useFullBar(phone, ref);
+  const thumbRef = useRef<HTMLDivElement | null>(null);
+  // The toast sits just above that bar, clear of what's pinned there.
+  useLayoutEffect(() => {
+    const bar = thumbRef.current;
+    const root = bar?.closest<HTMLElement>('[data-layout]');
+    if (!bar || !root || typeof ResizeObserver === 'undefined') return;
+    const set = () => root.style.setProperty('--pxthumb', `${bar.offsetHeight}px`);
+    set();
+    const watch = new ResizeObserver(set);
+    watch.observe(bar);
+    return () => {
+      watch.disconnect();
+      root.style.removeProperty('--pxthumb');
+    };
+  }, [phone, !item]);
+
   // Single keys need the device setting, since speech input can type them; with Option or Alt they always work, in Add
   // to as well, where letters only search. Never while a form or the delete question is open, and never on a phone.
   const onKeyDown = (event: ReactKeyboardEvent) => {
-    if (form || phone) return;
+    if (form || phone || allKeys) return;
     const target = event.target as HTMLElement;
     const k = keyOf(event);
     const command = event.metaKey || event.ctrlKey;
     const inPicker = target === pickRef.current;
     const run = (fn: () => unknown) => {
       event.preventDefault();
+      setMore(false);
       fn();
     };
     if (delAsk && !command && ((k === 'd' && (keysOn || event.altKey)) || (k === 'enter' && target.tagName !== 'BUTTON'))) return run(remove);
@@ -566,7 +631,9 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       e: () => setEditing('title'),
       s: skip,
       f: markDone,
-      d: () => setDelAsk(true),
+      // Asked with focus on the card, as from More, so Enter says yes there rather than adding from the place field.
+      d: () => askDelete(target),
+      h: () => setAllKeys(true),
       p: () => openForm('practice', 'p'),
       g: () => openForm('goal', 'g'),
       k: () => setNoting(true),
@@ -578,22 +645,21 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     if (fn) run(fn);
   };
 
-  // Enter adds the item, as Add to does, from wherever focus is on the desktop card: Time, the card itself, or the title
-  // or date field, what's typed there saved first; in the description, where Enter makes a new line, Cmd or Ctrl Enter.
-  // Caught on its way down, before the field's own Enter. A button keeps Enter, as do Add to and any other field. With no
-  // place shown to add to, a field keeps its own Enter, and Time or the card goes on to Add to.
+  // Enter adds the item, as the filled button does, from wherever focus is on the desktop card: Time, the card itself, or
+  // the title or date field, what's typed there saved first; in the description, where Enter makes a new line, Cmd or
+  // Ctrl Enter. Caught on its way down, before the field's own Enter. A button keeps Enter, as do the place field and any
+  // other field. With no place shown to add to, a field keeps its own Enter, and Time or the card opens the place list.
   const onEnter = (event: ReactKeyboardEvent) => {
-    if (event.key !== 'Enter' || event.altKey || event.shiftKey || form || phone || delAsk || choosing || !item) return;
+    if (event.key !== 'Enter' || event.altKey || event.shiftKey || form || phone || delAsk || choosing || allKeys || !item) return;
     const target = event.target as HTMLElement;
     const command = event.metaKey || event.ctrlKey;
     const field = target.tagName === 'INPUT' && !!target.closest('.pxtitleform, .pxdateform');
     const plain = target === ref.current || (target as HTMLInputElement).type === 'range';
     const takes = target.tagName === 'TEXTAREA' ? command && !!target.closest('.pxnotes') : !command && (field || plain);
-    if (!takes || (!addRef.current && !plain)) return;
+    if (!takes || (shown === undefined && !plain)) return;
     event.preventDefault();
     event.stopPropagation();
-    if (addRef.current) addRef.current.click();
-    else focusPicker();
+    addRef.current?.click();
   };
 
   const total = queue.length;
@@ -604,20 +670,18 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // A switch: its name stays put, and on or off says the rest.
   const planLabel = planning ? `Add to the plan for ${formatWeekRange(planning)}` : 'Add to this week';
 
-  // Every key on the desktop card shows on its button, with the Option or Alt it needs until Settings makes keys work alone.
-  const held = useHeld();
-  const cap = (k: string) =>
-    !phone && (
-      <kbd className="keycap" aria-hidden="true">
-        {held}
-        {k}
-      </kbd>
-    );
+  // No button shows a key: the legend and All keys do, and each control names its own for screen readers. A key needs
+  // Option or Alt held until Settings makes single keys work, and still in a field.
+  const cap = (k: string) => capText(k, keysOn && !inField);
+  const keyed = (k: string) => (phone ? {} : { 'aria-keyshortcuts': keyshortcuts(k, keysOn) });
+  const keycap = (k: string) => (
+    <kbd className="keycap" aria-hidden="true">
+      {cap(k)}
+    </kbd>
+  );
   // Planning a stretch, weekly planning comes next, so the week isn't offered.
   const weekToggle = !stretch && (
-    <Switch className={`pxweek${s.planOn ? ' on' : ''}`} checked={s.planOn} onChange={togglePlan} label={planLabel}>
-      {cap('W')}
-    </Switch>
+    <Switch className="pxweek" checked={s.planOn} onChange={togglePlan} label={planLabel} keys={phone ? undefined : keyshortcuts('W', keysOn)} />
   );
   const exit = (
     <Button variant={phone ? 'secondary' : 'link'} className={phone ? undefined : 'small'} type="button" onClick={close}>
@@ -642,9 +706,9 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
             size="compact"
             type="button"
             aria-label={`New ${kind} from this item`}
+            {...keyed(k.toUpperCase())}
             onClick={() => openForm(kind, k)}
           >
-            {cap(k.toUpperCase())}
             New {kind}
           </Button>
         ))}
@@ -653,8 +717,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   );
   // With no goals there's no backlog to offer.
   const backlogButton = data.backlogs.length > 0 && (
-    <Button ref={backlogRef} size="compact" type="button" aria-haspopup={phone ? 'dialog' : undefined} onClick={() => setChoosing(true)}>
-      {cap('B')}
+    <Button ref={backlogRef} size="compact" type="button" aria-haspopup={phone ? 'dialog' : undefined} {...keyed('B')} onClick={() => setChoosing(true)}>
       Goal backlog
     </Button>
   );
@@ -665,9 +728,9 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       type="button"
       aria-haspopup={phone ? 'dialog' : undefined}
       aria-expanded={phone ? undefined : noting}
+      {...keyed('K')}
       onClick={() => setNoting(true)}
     >
-      {cap('K')}
       <Icon name="note" size={16} />
       Save as note
     </Button>
@@ -695,7 +758,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     </div>
   );
   const chooser = !phone && choosing && item && (
-    <BacklogChooser key={item.id} goals={data.backlogs} keysOn={keysOn} cap={cap} onAdd={(id) => void file(id)} onBack={closeChooser} />
+    <BacklogChooser key={item.id} goals={data.backlogs} keysOn={keysOn} cap={keycap} onAdd={(id) => void file(id)} onBack={closeChooser} />
   );
   const homeForm = form && item && (
     <HomeForm key={item.id} item={name} kind={form.kind} name={form.name} goals={data.goals} goal={lastGoal} end={data.end} onSave={addHome} onClose={closeForm} />
@@ -713,7 +776,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       onAdd={() => addRef.current?.click()}
       naming={naming}
       setNaming={setNaming}
-      cap={cap('M')}
+      keys={phone ? undefined : keyshortcuts('M', keysOn)}
     />
   );
   const picker = item && (
@@ -725,22 +788,42 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       value={shown}
       tag={s.planOn ? { text: planning ? '+ the plan' : '+ this week', says: weekWords } : null}
       fieldRef={pickRef}
-      addRef={addRef}
-      cap={
-        !phone && (
-          <kbd className="keycap" aria-hidden="true">
-            ↩
-          </kbd>
-        )
-      }
       late={lateFor}
       onAdd={(place) => void send(place)}
       onPick={(place) => setPick({ itemId: item.id, key: placeKey(place) })}
       onNew={(name) => openForm('project', 'pick', name)}
-      milestones={milestones}
-    >
+    />
+  );
+  // What Add will change, on the place line: the late warning, with the milestone before it.
+  const late = item && shown ? lateFor(shown) : null;
+  const placeLine = item && (
+    <div className="pxline">
+      <div className="pxlinemain">
+        {milestones}
+        {late && (
+          <p className="pklate">
+            <LateWarning text={late} />
+          </p>
+        )}
+      </div>
       {!phone && weekToggle}
-    </Picker>
+    </div>
+  );
+  // The one filled button, always in the same slot: it names the next step, and once there's a place, where Add goes.
+  const carried = shown !== undefined && picked === undefined && !s.made;
+  const goLabel =
+    shown === undefined ? 'Choose where it goes' : `Add to ${placeName(shown)}${carried ? ' again' : ''}${s.planOn ? (planning ? ' and the plan' : ' and this week') : ''}`;
+  const openPicker = () => {
+    pickRef.current?.focus();
+    pickRef.current?.click();
+  };
+  const goButton = item && (
+    <Button ref={addRef} variant="primary" className="pxgo" type="button" {...(phone ? {} : { 'aria-keyshortcuts': 'Enter' })} onClick={() => (shown === undefined ? openPicker() : void send(shown))}>
+      {/* Drawn again when the label changes, which fades it in place. */}
+      <span key={goLabel} className="pxgolabel">
+        {goLabel}
+      </span>
+    </Button>
   );
   // Time saves as it moves, so the item keeps it however it's handled.
   const slider = (
@@ -753,7 +836,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       }}
     />
   );
-  const itemCard = (children?: ReactNode) =>
+  const itemCard = () =>
     current && (
       <Item
         task={current}
@@ -767,25 +850,70 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         save={save}
         pending={pending}
         onAttachment={(reverse) => keepReverse(current.id, reverse)}
-        cap={cap}
+        shortcut={(k) => keyshortcuts(k, keysOn)}
         slider={slider}
         when={onCalendar}
-      >
-        {children}
-      </Item>
+      />
     );
+  const askDelete = (from: HTMLElement | null = moreRef.current) => {
+    setMore(false);
+    setDelAsk(true);
+    backRef.current = from;
+    // On desktop, on the card itself, where Enter says yes and Esc no; a phone has neither, so its Cancel. No puts focus
+    // back on More, or where Option D was pressed.
+    refocus.current = phone ? 'cancel' : 'card';
+  };
+  const cancelDelete = () => {
+    setDelAsk(false);
+    refocus.current = backRef.current?.isConnected ? 'back' : 'more';
+  };
+  // Outlined, as every choice but the one filled button is.
   const deleteAsk = (
-    <span className={phone ? 'pxacts' : 'row small'} role="alert">
-      <span className="strong small grow">Delete this item?</span>
-      <Button variant="destructive" filled size="compact" type="button" onClick={remove}>
+    <span className={phone ? 'pxacts' : 'row pxchoices'} role="alert">
+      <span className="strong grow">Delete this item?</span>
+      <Button variant="destructive" size="compact" type="button" onClick={remove}>
         Yes, delete
       </Button>
-      <Button size="compact" type="button" onClick={() => setDelAsk(false)}>
+      <Button ref={cancelRef} size="compact" type="button" onClick={cancelDelete}>
         Cancel
       </Button>
     </span>
   );
+  const moreButton = (
+    <Button
+      ref={moreRef}
+      size="compact"
+      icon="more"
+      type="button"
+      aria-label={`More for ${name}`}
+      aria-haspopup={phone ? 'dialog' : 'menu'}
+      aria-expanded={more}
+      onClick={(event) => openMore(event.currentTarget)}
+    >
+      More
+    </Button>
+  );
+  const markDoneButton = (
+    <Button size="compact" icon="done" type="button" {...keyed('F')} onClick={markDone}>
+      Mark done
+    </Button>
+  );
+  const skipButton = (
+    <Button size="compact" type="button" {...keyed('S')} onClick={skip}>
+      Skip
+    </Button>
+  );
+  const allKeysSheet = allKeys && <AllKeys cap={cap} week={stretch ? null : planLabel} onClose={() => setAllKeys(false)} />;
+
   if (phone) {
+    // The place, its line and the week: pinned above the filled button when they fit, else after the card.
+    const decision = (
+      <div className="pxdecide">
+        {picker}
+        {placeLine}
+        {weekToggle}
+      </div>
+    );
     return (
       <div ref={ref} className="pxflow" role="dialog" aria-modal="true" aria-label="Process Inbox" tabIndex={-1} onKeyDown={onKeyDown}>
         <div className="pxtop">
@@ -797,10 +925,27 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         </div>
         {item ? (
           <>
-            {itemCard(weekToggle)}
-            <div className="pxspace" />
-            {picker}
-            {side}
+            <div className="pxscroll">
+              {itemCard()}
+              {!full && decision}
+              {side}
+              {makeOne}
+            </div>
+            <div ref={thumbRef} className="pxthumb">
+              {full && decision}
+              {goButton}
+              {delAsk ? (
+                deleteAsk
+              ) : (
+                <div className="pxacts">
+                  {/* Four with icons don't fit a phone's width, so Undo keeps only its icon. */}
+                  <Button variant="icon" label="Undo and go back" type="button" disabled={!back && !itemEdits.length} onClick={() => void undo()} icon="undo" />
+                  {skipButton}
+                  {markDoneButton}
+                  {moreButton}
+                </div>
+              )}
+            </div>
             {choosing && <BacklogSheet goals={data.backlogs} last={lastBacklog} onAdd={(id) => void file(id)} onClose={closeChooser} />}
             {noting && attachList && (
               <Sheet label="Attach note to" tall className="pksheet" onClose={closeNoting}>
@@ -813,39 +958,53 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
                 {attachList}
               </Sheet>
             )}
-            {makeOne}
-            {homeForm}
-            {delAsk ? (
-              deleteAsk
-            ) : (
-              <div className="pxacts">
-                {/* Four with icons don't fit a phone's width, so Undo keeps only its icon. */}
-                <Button variant="icon" label="Undo" type="button" disabled={!back && !itemEdits.length} onClick={() => void undo()} icon="undo" />
-                <Button type="button" onClick={skip}>
-                  Skip
+            {more && (
+              <Sheet label={`More for ${name}`} onClose={() => setMore(false)}>
+                <h2>More</h2>
+                <Button variant="destructive" icon="bin" type="button" onClick={() => askDelete()}>
+                  Delete…
                 </Button>
-                <Button className="ok" icon="done" type="button" onClick={markDone}>
-                  Done
+                <Button type="button" onClick={() => setMore(false)}>
+                  Cancel
                 </Button>
-                <Button variant="destructive" icon="bin" type="button" onClick={() => setDelAsk(true)}>
-                  Delete
-                </Button>
-              </div>
+              </Sheet>
             )}
+            {homeForm}
           </>
         ) : null}
       </div>
     );
   }
 
+  const legend: (readonly [string, string])[] = delAsk
+    ? [
+        ['↩', 'Yes, delete'],
+        ['esc', 'Cancel'],
+      ]
+    : [
+        ['↩', shown === undefined ? 'Choose' : 'Add'],
+        [cap('S'), 'Skip'],
+        [cap('F'), 'Mark done'],
+        [cap('Z'), 'Undo'],
+        [cap('H'), 'All keys'],
+      ];
   return (
     // A press on the veil around the card closes Process, as Exit does.
     <div className="pxwrap" onMouseDown={(event) => event.target === event.currentTarget && close()}>
-      <div ref={ref} className="pxcard" role="dialog" aria-modal="true" aria-label="Process Inbox" tabIndex={-1} onKeyDownCapture={onEnter} onKeyDown={onKeyDown}>
+      <div
+        ref={ref}
+        className="pxcard"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Process Inbox"
+        tabIndex={-1}
+        onKeyDownCapture={onEnter}
+        onKeyDown={onKeyDown}
+        onFocus={(event) => setInField(isField(event.target))}
+      >
         <div className="pxtop">
-          <Button size="compact" type="button" disabled={!back && !itemEdits.length} onClick={() => void undo()} icon="undo">
-            Undo and go back
-            {cap('Z')}
+          <Button size="compact" type="button" label="Undo and go back" disabled={!back && !itemEdits.length} onClick={() => void undo()} icon="undo" {...keyed('Z')}>
+            Undo
           </Button>
           <span className="small quiet">{pos}</span>
           <span className="pxbar" aria-hidden="true">
@@ -859,47 +1018,75 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
             {itemCard()}
             {homeForm || chooser || noter || (
               <>
+                <h2 className="pxask">Where does it go?</h2>
                 {picker}
+                {placeLine}
+                {goButton}
                 <div className="pxopts">
                   {side}
                   {makeOne}
-                  <div className="row">
-                    <Button size="compact" type="button" onClick={skip}>
-                      Skip
-                      {cap('S')}
-                    </Button>
-                    {delAsk ? (
-                      deleteAsk
-                    ) : (
-                      <>
-                        <Button size="compact" className="ok" icon="done" type="button" onClick={markDone}>
-                          Done
-                          {cap('F')}
-                        </Button>
-                        <Button variant="destructive" size="compact" icon="bin" type="button" onClick={() => setDelAsk(true)}>
-                          Delete
-                          {cap('D')}
-                        </Button>
-                      </>
-                    )}
-                  </div>
+                </div>
+                <div className="pxfoot">
+                  {delAsk ? (
+                    deleteAsk
+                  ) : (
+                    <div className="row pxchoices">
+                      {skipButton}
+                      {markDoneButton}
+                      {moreButton}
+                    </div>
+                  )}
+                  <Legend keys={legend} />
                 </div>
               </>
             )}
           </>
         ) : null}
-        <div className="row small pxlastrow">
-          {!keysOn && <span className="small quiet pxhint">Keys work with Option or Alt held. Settings can make them work alone.</span>}
-        </div>
+        {more && (
+          <Menu
+            label={`More for ${name}`}
+            entries={moreEntries}
+            at={moreAt.current}
+            onChoose={(id) => (id === 'delete' ? askDelete() : openAllKeys())}
+            onClose={closeMore}
+          />
+        )}
+        {allKeysSheet}
       </div>
     </div>
   );
 }
 
-/** What a key needs held, shown on its cap: nothing once Settings makes single keys work. */
-function useHeld() {
-  const [keysOn] = useProcessKeys();
-  return keysOn ? '' : /Mac/.test(navigator.userAgent) ? '⌥' : 'Alt ';
+/** Below a button, where its menu hangs. */
+const below = (el: HTMLElement) => {
+  const r = el.getBoundingClientRect();
+  return { x: r.left, y: r.bottom + 4 };
+};
+
+/**
+ * Whether the phone's whole decision fits pinned in the thumb bar: a portrait screen at least 700pt tall, at the default
+ * text size or smaller. A shorter screen, such as the iPhone SE's, landscape and larger text pin less.
+ */
+function useFullBar(phone: boolean, ref: RefObject<HTMLElement | null>) {
+  const fits = () => {
+    // Body text, 17pt at the default size, which the phone's text size setting scales.
+    const body = parseFloat(getComputedStyle(ref.current ?? document.querySelector('[data-layout]') ?? document.body).fontSize) || 17;
+    return window.innerHeight >= 700 && window.innerHeight > window.innerWidth && body <= 17.5;
+  };
+  // Known from the first draw, so the place field isn't drawn in one place and then moved, losing focus.
+  const [full, setFull] = useState(() => phone && fits());
+  useLayoutEffect(() => {
+    if (!phone) return;
+    const read = () => setFull(fits());
+    read();
+    window.addEventListener('resize', read);
+    document.addEventListener('visibilitychange', read);
+    return () => {
+      window.removeEventListener('resize', read);
+      document.removeEventListener('visibilitychange', read);
+    };
+  }, [phone]);
+  return full;
 }
 
 /**

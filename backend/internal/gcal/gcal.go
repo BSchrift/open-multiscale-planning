@@ -56,6 +56,10 @@ const (
 	// The server has no zone for the person, so this covers the start of today in every zone.
 	lookBack  = 24 * time.Hour
 	eventText = "Edit in app"
+	// calendarDescription marks the Time blocks the worker makes, so that one Google made but whose answer was lost on the
+	// way back is found and used rather than made again. A calendar has no private properties, as an event does, so the
+	// mark is its description.
+	calendarDescription = "Made by Multiscale."
 	// For a block whose task or practice is gone.
 	fallbackTitle = "Time block"
 	// Titles come from devices with limits far above what Google takes.
@@ -111,12 +115,20 @@ type Google struct {
 	// Retry asks whatever runs the worker for one more run of this person after a delay: the queue, deployed, or the local
 	// stack's loop, so a test's clock decides. Nil waits within the run and runs again there.
 	Retry func(ctx context.Context, sub string, after time.Duration) error
+	// Push is the environment's calendar.push: off, shadow or on.
+	Push string
+	// Channels keeps the channels Google posts notifications for, and NotifyURL is where it posts them: the webhook.
+	Channels  Channels
+	NotifyURL string
 }
 
 // Job is one person's run, for whatever runs the worker to start.
 type Job struct {
 	Sub     string `json:"sub"`
 	Trigger string `json:"trigger"`
+	// Calendar is the Google calendar a notification said changed, or "" for the person's calendar list. Only
+	// TriggerNotify sets it.
+	Calendar string `json:"calendar,omitempty"`
 	// Delay is how long the run waits before it starts.
 	Delay time.Duration `json:"-"`
 }
@@ -128,6 +140,21 @@ type Queue interface {
 
 type runCounts struct {
 	inserted, updated, deleted, blocks, read, sources int
+	// Channels: whether the pass kept them, how many it renewed, how many watches or stops failed, how many calendars
+	// Google won't watch, and whether there was no key to make them with.
+	watching                       bool
+	renewed, watchFailed, pollOnly int
+	noChannelKey                   bool
+	// pass is the kind of pass the run made, and missed the changes a shadow schedule's found that no notification had.
+	pass          string
+	countedMissed bool
+	missed        int
+}
+
+// passOptions are a full pass's: renewAll makes every channel anew, for a resync, and countMissed counts what
+// notifications missed, for shadow's schedule.
+type passOptions struct {
+	renewAll, countMissed bool
 }
 
 func (c runCounts) changed() int { return c.inserted + c.updated + c.deleted }
@@ -136,7 +163,9 @@ func (c runCounts) changed() int { return c.inserted + c.updated + c.deleted }
 // run fixes it, which comes a minute later when Google couldn't be reached. Only a failure that couldn't be recorded is
 // returned, so their run is tried again. Google refusing their token is theirs to fix by connecting again: it's recorded
 // for the app, their stored token is deleted, and it isn't a failure of the worker's.
-func (g *Google) Run(ctx context.Context, sub, trigger, requestID string) error {
+//
+// calendars are the calendars a notification's run reads, and only those, when push is on or in shadow.
+func (g *Google) Run(ctx context.Context, sub, trigger, requestID string, calendars ...string) error {
 	start := g.Now()
 	attrs := []any{"request_id", requestID, "trigger", trigger, "user", obs.HashSub(sub)}
 	finish := func(extra ...any) {
@@ -180,9 +209,10 @@ func (g *Google) Run(ctx context.Context, sub, trigger, requestID string) error 
 		return nil
 	}
 
-	counts, err := g.pass(ctx, conn)
-	attrs = append(attrs, "inserted", counts.inserted, "updated", counts.updated, "deleted", counts.deleted,
+	counts, err := g.passFor(ctx, conn, trigger, calendars)
+	attrs = append(attrs, "pass", counts.pass, "inserted", counts.inserted, "updated", counts.updated, "deleted", counts.deleted,
 		"blocks", counts.blocks, "events_read", counts.read, "sources", counts.sources)
+	g.logChannels(requestID, sub, counts)
 	if err == nil {
 		// Every success emits CalendarEventsChanged, even at zero: the alarm on the worker going quiet counts these.
 		finish(append([]any{"outcome", "ok"}, obs.Metrics(g.Env, g.Now(), map[string]int{
@@ -224,6 +254,10 @@ func (g *Google) Run(ctx context.Context, sub, trigger, requestID string) error 
 	defer cancel()
 	if err := g.recordFailure(recordCtx, conn, code, revoked); err != nil {
 		return err
+	}
+	if revoked {
+		// Nothing can stop them now: they're forgotten, and lapse in Google within a week.
+		_ = g.stopChannels(recordCtx, sub, "")
 	}
 	if trigger == TriggerRetry || !unreachable(err) {
 		return nil
@@ -359,8 +393,8 @@ func (g *Google) stillConnected(ctx context.Context, conn connection) (bool, err
 	return g.Connections.Has(ctx, conn.Sub)
 }
 
-func (g *Google) pass(ctx context.Context, conn connection) (runCounts, error) {
-	var counts runCounts
+func (g *Google) pass(ctx context.Context, conn connection, opts passOptions) (runCounts, error) {
+	counts := runCounts{pass: passFull}
 	stored, err := g.calendarRecord(ctx, conn.Sub)
 	if err != nil {
 		return counts, err
@@ -370,7 +404,7 @@ func (g *Google) pass(ctx context.Context, conn connection) (runCounts, error) {
 		return counts, err
 	}
 	calendarID, _ := stored["calendar_id"].V.(string)
-	ensured, err := ensureCalendar(ctx, svc, calendarID)
+	ensured, _, err := ensureCalendar(ctx, svc, calendarID)
 	if err != nil {
 		return counts, err
 	}
@@ -395,7 +429,20 @@ func (g *Google) pass(ctx context.Context, conn connection) (runCounts, error) {
 		return counts, err
 	}
 
-	events, sourceChanges, err := g.readSources(ctx, svc, conn.Sub, ensured, from, to, &counts)
+	watching, err := g.watcher(ctx, svc, conn.Sub, &counts)
+	if err != nil {
+		return counts, err
+	}
+	var before []channel
+	if watching != nil {
+		watching.renewAll = opts.renewAll
+		for _, chans := range watching.have {
+			before = append(before, chans...)
+		}
+	}
+	// Before the list is read, as each calendar is watched before it's read, so a change made after the read notifies.
+	watching.watch(ctx, listCalendar, "")
+	events, sourceChanges, err := g.readSources(ctx, svc, conn.Sub, ensured, from, to, &counts, watching.watch)
 	if err != nil {
 		return counts, err
 	}
@@ -405,6 +452,11 @@ func (g *Google) pass(ctx context.Context, conn connection) (runCounts, error) {
 	}
 	if !still {
 		return counts, errConnectionGone
+	}
+	watching.finish(ctx)
+	if opts.countMissed && watching != nil {
+		counts.countedMissed = true
+		counts.missed = g.missedChanges(ctx, stored, events, before, now)
 	}
 	if len(sourceChanges) > 0 {
 		if _, err := g.Records.Push(ctx, conn.Sub, 0, sourceChanges); err != nil {
@@ -450,22 +502,44 @@ func (g *Google) serviceFor(ctx context.Context, cfg *oauth2.Config, token *oaut
 	return calendar.NewService(ctx, opts...)
 }
 
-// ensureCalendar returns the Time blocks calendar's id, creating it when there is none or the person deleted it.
-func ensureCalendar(ctx context.Context, svc *calendar.Service, id string) (string, error) {
+// ensureCalendar returns the Time blocks calendar's id, creating it when there is none or the person deleted it. Before
+// creating one it uses a marked one already in the account, which a create whose answer was lost leaves behind. created
+// says whether this call made the calendar.
+func ensureCalendar(ctx context.Context, svc *calendar.Service, id string) (_ string, created bool, _ error) {
 	if id != "" {
 		_, err := svc.Calendars.Get(id).Context(ctx).Do()
 		if err == nil {
-			return id, nil
+			return id, false, nil
 		}
 		if !hasStatus(err, http.StatusNotFound) {
-			return "", err
+			return "", false, err
 		}
 	}
-	created, err := svc.Calendars.Insert(&calendar.Calendar{Summary: CalendarName}).Context(ctx).Do()
-	if err != nil {
-		return "", err
+	marked, err := markedCalendar(ctx, svc)
+	if err != nil || marked != "" {
+		return marked, false, err
 	}
-	return created.Id, nil
+	made, err := svc.Calendars.Insert(&calendar.Calendar{Summary: CalendarName, Description: calendarDescription}).Context(ctx).Do()
+	if err != nil {
+		return "", false, err
+	}
+	return made.Id, true, nil
+}
+
+// markedCalendar returns the id of a Time blocks the worker made in this account, or "". Only the account's own count:
+// someone else's Time blocks shared with this person carries the same mark. Hidden ones count, since hiding a calendar
+// in Google's list keeps it.
+func markedCalendar(ctx context.Context, svc *calendar.Service) (string, error) {
+	var found string
+	err := svc.CalendarList.List().ShowHidden(true).Pages(ctx, func(page *calendar.CalendarList) error {
+		for _, c := range page.Items {
+			if found == "" && c.Description == calendarDescription && c.AccessRole == "owner" {
+				found = c.Id
+			}
+		}
+		return nil
+	})
+	return found, err
 }
 
 func hasStatus(err error, statuses ...int) bool {
@@ -645,7 +719,7 @@ func same(have, want *calendar.Event) bool {
 
 // readSources lists the person's calendars and reads the events of those not set to ignore. It returns the events for
 // the calendar record and the changes to the calendar_source records: the worker owns the name, the device the mode.
-func (g *Google) readSources(ctx context.Context, svc *calendar.Service, sub, ownCalendar string, from, to time.Time, counts *runCounts) ([]map[string]any, []sync.Change, error) {
+func (g *Google) readSources(ctx context.Context, svc *calendar.Service, sub, ownCalendar string, from, to time.Time, counts *runCounts, watch func(ctx context.Context, cal, zone string)) ([]map[string]any, []sync.Change, error) {
 	stored, err := g.Records.List(ctx, sub, "calendar_source")
 	if err != nil {
 		return nil, nil, err
@@ -687,6 +761,7 @@ func (g *Google) readSources(ctx context.Context, svc *calendar.Service, sub, ow
 			if fieldString(source.Fields, "mode") == "ignore" {
 				continue
 			}
+			watch(ctx, cal.Id, cal.TimeZone)
 			read, err := readCalendar(ctx, svc, cal, from, to)
 			if err != nil {
 				return err

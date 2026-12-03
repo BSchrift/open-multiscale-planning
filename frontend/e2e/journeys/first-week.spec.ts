@@ -31,7 +31,7 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
 
   // Something to sort before planning.
   await page.getByRole('button', { name: phone ? 'Capture a task' : /^Capture/ }).first().click();
-  await page.getByRole('dialog', { name: 'Capture' }).getByRole('textbox', { name: 'Capture to Inbox' }).fill('Find a title for the novel');
+  await page.getByRole('dialog', { name: 'Capture' }).getByRole('combobox', { name: 'Capture to Inbox' }).fill('Find a title for the novel');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog', { name: 'Capture' })).toHaveCount(0);
 

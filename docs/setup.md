@@ -247,8 +247,13 @@ Staging and prod each get their own client. Use a Google account you are happy t
    aws ssm put-parameter --type SecureString --name /multiscale/staging/google/client-id --value "$CLIENT_ID"
    aws ssm put-parameter --type SecureString --name /multiscale/staging/google/client-secret --value "$CLIENT_SECRET"
    aws ssm put-parameter --type SecureString --name /multiscale/staging/google/state-secret --value "$(openssl rand -base64 32)"
+   aws ssm put-parameter --type SecureString --name /multiscale/staging/google/channel-key --value "$(openssl rand -base64 32)"
    unset CLIENT_SECRET
    ```
+
+   The channel key signs the token on each channel Google keeps for push notifications, so the webhook can tell
+   Google's from a forgery. Without it, the webhook rejects every notification and the worker makes no channels, so
+   `calendar.push` works as `off` ([releasing.md](releasing.md#google-calendar-push)).
 
 ## 10. Connect Google
 
@@ -340,7 +345,7 @@ Then repeat for prod, replacing `staging` with `prod` everywhere, starting with 
 
 1. Confirm the second alarm subscription email, and commit the config folder.
 2. Step 8: create your user and the test user in the prod pool, with the password at `/multiscale/prod/test-user-password`.
-3. Step 9: a new Google project and client `multiscale-prod`, with prod's redirect URI, moved to **In production**, and the three `/multiscale/prod/google/*` parameters.
+3. Step 9: a new Google project and client `multiscale-prod`, with prod's redirect URI, moved to **In production**, and the four `/multiscale/prod/google/*` parameters.
 4. Step 10: connect your real Google account.
 5. Optionally, run the suite. It's safe, because it stays inside the test user:
 

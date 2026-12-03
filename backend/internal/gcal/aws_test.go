@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	gosync "sync"
 	"testing"
@@ -361,5 +362,139 @@ func TestCachedSecretsKeepTheClientButNeverTheLegacyConnection(t *testing.T) {
 	delete(inner.values, SecretRefreshToken)
 	if _, err := cached.Get(ctx, SecretRefreshToken); !errors.Is(err, ErrNoSecret) {
 		t.Fatalf("legacy connection kept: %v", err)
+	}
+	// A secret not set is kept as not set, so a flood of requests that need it doesn't read SSM each time.
+	if _, err := cached.Get(ctx, SecretChannelKey); !errors.Is(err, ErrNoSecret) {
+		t.Fatalf("%v", err)
+	}
+	inner.values[SecretChannelKey] = "channel-key"
+	if _, err := cached.Get(ctx, SecretChannelKey); !errors.Is(err, ErrNoSecret) {
+		t.Fatalf("not kept: %v", err)
+	}
+	now = now.Add(5 * time.Minute)
+	if got, _ := cached.Get(ctx, SecretChannelKey); got != "channel-key" {
+		t.Fatalf("kept too long: %q", got)
+	}
+}
+
+func TestChannelsThroughDynamoDB(t *testing.T) {
+	endpoint := os.Getenv("DYNAMODB_ENDPOINT")
+	if endpoint == "" {
+		t.Skip("DYNAMODB_ENDPOINT not set: start DynamoDB Local to run this test")
+	}
+	client := dynamodb.New(dynamodb.Options{
+		Region: "us-west-2", BaseEndpoint: aws.String(endpoint),
+		Credentials: credentials.NewStaticCredentialsProvider("dummy", "dummy", ""),
+	})
+	ctx := context.Background()
+	table := fmt.Sprintf("channels-test-%d", time.Now().UnixNano())
+	if err := fakes.CreateTable(ctx, client, table); err != nil {
+		t.Fatal(err)
+	}
+	defer client.DeleteTable(ctx, &dynamodb.DeleteTableInput{TableName: aws.String(table)})
+	channels := &DynamoChannels{DB: client, Table: table}
+
+	if _, err := channels.Find(ctx, "chan-1"); !errors.Is(err, ErrNoChannel) {
+		t.Fatalf("nothing stored: %v", err)
+	}
+	expires := time.UnixMilli(time.Now().Add(6 * 24 * time.Hour).UnixMilli())
+	ch := channel{ID: "chan-1", Sub: "one", Calendar: "work@example.test", ResourceID: "res-1", Expires: expires}
+	if err := channels.Put(ctx, ch); err != nil {
+		t.Fatal(err)
+	}
+	got, err := channels.Find(ctx, "chan-1")
+	if err != nil || got != ch {
+		t.Fatalf("%+v %v", got, err)
+	}
+	// Each item expires by TTL a day after its channel.
+	for _, key := range []map[string]dynamotypes.AttributeValue{itemKey(channelPK, "chan-1"), itemKey(channelsPK+"one", "chan-1")} {
+		out, err := client.GetItem(ctx, &dynamodb.GetItemInput{TableName: aws.String(table), Key: key})
+		if err != nil || out.Item == nil {
+			t.Fatalf("%v %v", out, err)
+		}
+		if ttl := out.Item["expires_at"].(*dynamotypes.AttributeValueMemberN).Value; ttl != strconv.FormatInt(expires.Add(24*time.Hour).Unix(), 10) {
+			t.Fatalf("expires_at %s", ttl)
+		}
+	}
+
+	queued := time.UnixMilli(time.Now().UnixMilli())
+	claim := func(at time.Time) bool {
+		t.Helper()
+		claimed, err := channels.Claim(ctx, ch, at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return claimed
+	}
+	// One claim a minute; a released one can be claimed again at once.
+	if !claim(queued) || claim(queued.Add(59*time.Second)) {
+		t.Fatal("claimed twice in a minute")
+	}
+	if err := channels.Release(ctx, ch, queued); err != nil {
+		t.Fatal(err)
+	}
+	if !claim(queued.Add(time.Second)) || !claim(queued.Add(61*time.Second)) {
+		t.Fatal("a released or due claim refused")
+	}
+	// Releasing a claim that's no longer the last leaves the last.
+	if err := channels.Release(ctx, ch, queued); err != nil {
+		t.Fatal(err)
+	}
+	if claim(queued.Add(62 * time.Second)) {
+		t.Fatal("an old release undid the last claim")
+	}
+	// An older number, arriving late, moves nothing back.
+	for _, n := range []int64{4, 3, 6} {
+		if err := channels.Notified(ctx, ch, n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, _ = channels.Find(ctx, "chan-1")
+	if got.LastMessage != 6 || !got.QueuedAt.Equal(queued.Add(61*time.Second)) {
+		t.Fatalf("%+v", got)
+	}
+	// A notification for a channel that's gone makes no item.
+	if err := channels.Notified(ctx, channel{ID: "chan-gone"}, 2); err != nil {
+		t.Fatal(err)
+	}
+	if claimed, err := channels.Claim(ctx, channel{ID: "chan-gone"}, queued); claimed || err != nil {
+		t.Fatalf("%v %v", claimed, err)
+	}
+	if _, err := channels.Find(ctx, "chan-gone"); !errors.Is(err, ErrNoChannel) {
+		t.Fatalf("%v", err)
+	}
+
+	// A refusal is the person's alone: no notification can name it.
+	refusal := channel{ID: "refused-1", Sub: "one", Calendar: "holidays@example.test", Expires: expires, Refused: true}
+	other := channel{ID: "chan-2", Sub: "two", Calendar: "home@example.test", ResourceID: "res-2", Expires: expires}
+	for _, ch := range []channel{refusal, other} {
+		if err := channels.Put(ctx, ch); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := channels.Find(ctx, "refused-1"); !errors.Is(err, ErrNoChannel) {
+		t.Fatalf("a refusal found as a channel: %v", err)
+	}
+	ofOne, err := channels.Of(ctx, "one")
+	if err != nil || len(ofOne) != 2 || ofOne[0].ID != "chan-1" || ofOne[1] != refusal {
+		t.Fatalf("%+v %v", ofOne, err)
+	}
+	for _, ch := range ofOne {
+		if err := channels.Delete(ctx, ch); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if ofOne, _ := channels.Of(ctx, "one"); len(ofOne) != 0 {
+		t.Fatalf("%+v", ofOne)
+	}
+	if _, err := channels.Find(ctx, "chan-1"); !errors.Is(err, ErrNoChannel) {
+		t.Fatalf("%v", err)
+	}
+	if ofTwo, _ := channels.Of(ctx, "two"); len(ofTwo) != 1 || ofTwo[0] != other {
+		t.Fatalf("another person's channel went too: %+v", ofTwo)
+	}
+	// Deleting what's already gone succeeds.
+	if err := channels.Delete(ctx, ofOne[0]); err != nil {
+		t.Fatal(err)
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	gosync "sync"
 	"testing"
 	"time"
@@ -21,9 +22,13 @@ type fakeWorker struct {
 	runs       map[string]func() error
 }
 
-func (f *fakeWorker) Run(_ context.Context, sub, trigger, _ string) error {
+func (f *fakeWorker) Run(_ context.Context, sub, trigger, _ string, calendars ...string) error {
 	f.mu.Lock()
-	f.ran = append(f.ran, sub+":"+trigger)
+	ran := sub + ":" + trigger
+	if len(calendars) > 0 {
+		ran += ":" + strings.Join(calendars, ",")
+	}
+	f.ran = append(f.ran, ran)
 	run := f.runs[sub]
 	f.mu.Unlock()
 	if run != nil {
@@ -49,6 +54,9 @@ func TestWhatWokeTheWorkerDecidesWhatItDoes(t *testing.T) {
 		`null`:                            "dispatch:schedule",
 		`not json`:                        "dispatch:schedule",
 		`{"trigger":"refresh","sub":"a"}`: "run:a:refresh",
+		// An operator's resync, for one person or everyone.
+		`{"trigger":"resync","sub":"a"}`: "run:a:resync",
+		`{"trigger":"resync"}`:           "dispatch:resync",
 		// The API from before per-person connections named no one, and has long gone.
 		`{"trigger":"refresh"}`: "dispatch:schedule",
 	} {
@@ -136,5 +144,36 @@ func TestAPersonQueuedTwiceInABatchRunsOnce(t *testing.T) {
 	slices.Sort(f.ran)
 	if !slices.Equal(f.ran, []string{"a:schedule", "b:stream"}) {
 		t.Fatalf("%v", f.ran)
+	}
+}
+
+// A person's notifications in one batch make one run of every calendar they name; any other job of theirs there makes a
+// full run instead, which reads them all anyway.
+func TestAPersonsNotificationsInABatchRunOnceForEveryCalendar(t *testing.T) {
+	f := &fakeWorker{}
+	payload := `{"Records":[
+		{"eventSource":"aws:sqs","messageId":"m1","body":"{\"sub\":\"a\",\"trigger\":\"notify\",\"calendar\":\"work\"}"},
+		{"eventSource":"aws:sqs","messageId":"m2","body":"{\"sub\":\"a\",\"trigger\":\"notify\",\"calendar\":\"home\"}"},
+		{"eventSource":"aws:sqs","messageId":"m3","body":"{\"sub\":\"a\",\"trigger\":\"notify\",\"calendar\":\"work\"}"},
+		{"eventSource":"aws:sqs","messageId":"m4","body":"{\"sub\":\"b\",\"trigger\":\"notify\",\"calendar\":\"club\"}"},
+		{"eventSource":"aws:sqs","messageId":"m5","body":"{\"sub\":\"b\",\"trigger\":\"stream\"}"}
+	]}`
+	f.runs = map[string]func() error{"a": func() error { return errors.New("table unreachable") }}
+	out, err := handle(context.Background(), f, json.RawMessage(payload), "r")
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(f.ran)
+	if !slices.Equal(f.ran, []string{"a:notify:work,home", "b:stream"}) {
+		t.Fatalf("%v", f.ran)
+	}
+	// Every message of a run that failed goes back, so none of what it was for is lost.
+	var failed []string
+	for _, item := range out.(events.SQSEventResponse).BatchItemFailures {
+		failed = append(failed, item.ItemIdentifier)
+	}
+	slices.Sort(failed)
+	if !slices.Equal(failed, []string{"m1", "m2", "m3"}) {
+		t.Fatalf("%v", failed)
 	}
 }

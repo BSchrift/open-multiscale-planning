@@ -1,0 +1,1 @@
+End practice is now Discontinue practice, so it isn't mistaken for ending the session under way.

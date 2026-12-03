@@ -410,6 +410,8 @@ describe('Process on desktop', () => {
     const field = picker() as HTMLInputElement;
     expect([field.selectionStart, field.selectionEnd]).toEqual([0, 'Write the report'.length]);
     expect(field).toHaveAttribute('data-carried');
+    // Said on the field that has focus, not only on its tag, so a reflex Enter is never a silent one.
+    expect(field).toHaveAccessibleDescription('Same as last');
     expect(btn('Clear Write the report, same as last')).toHaveTextContent('Same as last');
     expect(btn('Add to Write the report again')).toHaveClass('pri');
     expect(localStorage.getItem('multiscale.processLast')).toBe('"p3"');
@@ -422,6 +424,7 @@ describe('Process on desktop', () => {
     await userEvent.click(btn('Clear Write the report, same as last'));
     expect(picker()).toHaveValue('');
     expect(picker()).toHaveFocus();
+    expect(picker()).not.toHaveAttribute('aria-describedby');
     expect(btn('Choose where it goes')).toBeInTheDocument();
     await addTo('One offs');
     await screen.findByRole('heading', { name: 'Buy stamps' });
@@ -439,6 +442,27 @@ describe('Process on desktop', () => {
     expect(picker()).toHaveValue('');
     expect(btn('Choose where it goes')).toBeInTheDocument();
     expect(localStorage.getItem('multiscale.processLast')).toBe('"one_offs"');
+  });
+
+  it('counts someone who used Process before this count began as past their first runs, and a new person as in them', async () => {
+    // A place used last, kept since before runs were counted, says Process has been used here.
+    localStorage.removeItem('multiscale.processRuns');
+    localStorage.setItem('multiscale.processLast', '"p3"');
+    await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.click(picker());
+    expect(within(list()).getByRole('option', { name: 'One offs' })).not.toHaveAttribute('aria-describedby');
+    await userEvent.keyboard('{Escape}');
+    await addTo('Write the report');
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    expect(picker()).toHaveValue('Write the report');
+    cleanup();
+    localStorage.clear();
+
+    await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.click(picker());
+    expect(within(list()).getByRole('option', { name: 'One offs' })).toHaveAccessibleDescription('One task');
   });
 
   it('starts empty when the place last used has gone', async () => {
@@ -1222,6 +1246,8 @@ describe('Making a home from the card', () => {
     expect(options()).toEqual(['One offs', 'Save as a note…', 'New project', 'New practice', 'New goal']);
     expect(within(list()).getByRole('option', { name: 'One offs' })).toHaveAccessibleDescription('One task');
     expect(within(list()).getByText('No projects yet.')).toBeInTheDocument();
+    // Not an option: it describes the list.
+    expect(list()).toHaveAccessibleDescription('No projects yet.');
   });
 
   it('switches between the three kinds in one form, keeping the name', async () => {
@@ -2023,7 +2049,7 @@ describe('Process on phone', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Where it goes' }));
     const sheet = screen.getByRole('dialog', { name: 'Where it goes' });
     expect(picker()).toHaveFocus();
-    expect(picker()).toHaveAttribute('placeholder', 'Search projects');
+    expect(picker()).toHaveAttribute('placeholder', 'Search projects or One offs');
     expect(options()).toEqual(['One offs', 'Paint the fence, Keep the house', 'Plant the garden, Keep the house', 'Learn to bake bread', 'Write the report', "A goal's backlog…", 'Save as a note…', 'New project', 'New practice', 'New goal']);
     // Nothing used yet, so nothing is lit for return to add.
     expect(within(list()).queryByRole('option', { selected: true })).toBeNull();
@@ -2035,6 +2061,7 @@ describe('Process on phone', () => {
     expect(screen.queryByRole('dialog', { name: 'Where it goes' })).toBeNull();
     expect(title()).toHaveTextContent('Call the bank');
     expect(btn('Where it goes: Plant the garden')).toHaveTextContent('Plant the garden· Keep the house');
+    expect(btn('Where it goes: Plant the garden')).not.toHaveAttribute('aria-describedby');
     expect((await task(t.db, 'i1'))?.kind).toBe('inbox');
     await userEvent.click(btn('Add to Plant the garden'));
     await screen.findByRole('heading', { name: 'Fix the gate' });
@@ -2042,6 +2069,8 @@ describe('Process on phone', () => {
     expect(toast()).toHaveTextContent('Added Call the bank to Plant the garden.');
 
     expect(btn('Where it goes: Plant the garden')).toHaveTextContent('Plant the garden· Keep the house');
+    // Carried, it's said on the field as well as its tag.
+    expect(btn('Where it goes: Plant the garden')).toHaveAccessibleDescription('Same as last');
     await userEvent.click(btn('Add to Plant the garden again'));
     await screen.findByRole('heading', { name: 'Read the article' });
     expect((await task(t.db, 'i2'))?.project_id).toBe('p4');

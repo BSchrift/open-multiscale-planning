@@ -112,5 +112,8 @@ describe.each(['desktop', 'phone'] as const)('Process into a goal backlog, an it
     await fromList(layout);
     const chooser = layout === 'phone' ? await screen.findByRole('dialog', { name: "Which goal's backlog?" }) : within(card()).getByRole('group', { name: "Which goal's backlog?" });
     expect(within(chooser).getByText('Its date, Nov 5, comes off.')).toBeInTheDocument();
+    // Said too: with the sheet on phone, and with each goal on desktop, where focus goes straight to the first.
+    if (layout === 'phone') expect(chooser).toHaveAccessibleDescription('Its date, Nov 5, comes off.');
+    else for (const goal of within(chooser).getAllByRole('button', { name: /^Add to the backlog for / })) expect(goal).toHaveAccessibleDescription('Its date, Nov 5, comes off.');
   });
 });

@@ -152,7 +152,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const [lastKey, setLastKey] = useStickyState(LAST_KEY, '');
   // shortcut: counted on this device, not synced, so each device has its own first three runs; sync it with settings if
   // that ever matters, once older apps can carry a new settings field.
-  const [runs, setRuns] = useStickyState(RUNS_KEY, 0);
+  // Someone with a place used last has used Process before runs were counted, so starts past the first runs.
+  const [runs, setRuns] = useStickyState(RUNS_KEY, lastKey ? FIRST_RUNS : 0);
   const [firstRun] = useState(() => runs < FIRST_RUNS);
   const counted = useRef(false);
   const [queue] = useState<InboxRow[]>(() => {

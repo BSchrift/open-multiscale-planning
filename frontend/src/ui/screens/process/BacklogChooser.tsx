@@ -19,7 +19,12 @@ export interface BacklogGoal {
 const tasksLine = (n: number) => (n === 0 ? 'No tasks yet' : n === 1 ? '1 task' : `${n} tasks`);
 
 /** What filing it there changes: the date it has comes off. */
-const DateOff = (props: { when: string | null }) => props.when && <p className="pxdateoff">{`Its date, ${props.when}, comes off.`}</p>;
+const DateOff = (props: { id: string; when: string | null }) =>
+  props.when && (
+    <p id={props.id} className="pxdateoff">
+      {`Its date, ${props.when}, comes off.`}
+    </p>
+  );
 
 /** Desktop: the goals in place of the picker, numbered for their keys. */
 export function BacklogChooser(props: {
@@ -34,6 +39,8 @@ export function BacklogChooser(props: {
 }) {
   const { goals, keysOn, cap, onAdd, onBack } = props;
   const head = useId();
+  // Said with each goal, since focus goes straight to the first.
+  const off = useId();
   const ref = useRef<HTMLDivElement>(null);
   const latest = useRef({ goals, keysOn, onAdd, onBack });
   latest.current = { goals, keysOn, onAdd, onBack };
@@ -77,7 +84,7 @@ export function BacklogChooser(props: {
           </kbd>
         </Button>
       </div>
-      <DateOff when={props.dateOff} />
+      <DateOff id={off} when={props.dateOff} />
       <div className="pxbacklogrows">
         {goals.map((g, i) => (
           <Button
@@ -86,6 +93,7 @@ export function BacklogChooser(props: {
             type="button"
             data-goal={g.id}
             aria-label={`Add to the backlog for ${g.title}, ${tasksLine(g.open)}`}
+            aria-describedby={props.dateOff ? off : undefined}
             {...(i < 9 ? { 'aria-keyshortcuts': `${i + 1} Alt+${i + 1}` } : {})}
             onClick={() => onAdd(g.id)}
           >
@@ -106,15 +114,16 @@ export function BacklogSheet(props: { goals: readonly BacklogGoal[]; dateOff: st
   const { goals, onAdd, onClose } = props;
   const [chosen, setChosen] = useState(goals.some((g) => g.id === props.last) ? props.last : '');
   const goal = goals.find((g) => g.id === chosen);
+  const off = useId();
   return (
-    <Sheet label="Which goal's backlog?" tall onClose={onClose}>
+    <Sheet label="Which goal's backlog?" tall describedBy={props.dateOff ? off : undefined} onClose={onClose}>
       <div className="between">
         <h2>Which goal's backlog?</h2>
         <Button type="button" onClick={onClose}>
           Close
         </Button>
       </div>
-      <DateOff when={props.dateOff} />
+      <DateOff id={off} when={props.dateOff} />
       <div className="pxbacklogpick">
         {goals.map((g) => (
           <button key={g.id} className="pickrow" type="button" aria-pressed={g.id === chosen} onClick={() => setChosen(g.id)}>

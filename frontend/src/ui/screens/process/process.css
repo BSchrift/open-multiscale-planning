@@ -537,6 +537,7 @@
 [data-layout] .pklabel {
   color: var(--ink-3);
   font-size: var(--fs-meta);
+  font-weight: var(--fw-regular);
 }
 
 [data-layout] .pkopt .pkkey {

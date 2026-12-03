@@ -241,6 +241,7 @@ export function Picker(props: {
       )
     );
   };
+  const empty = !lq && !all.length ? 'No projects yet.' : lq && !found.length && !oneShown ? `No project matches “${typed}”.` : null;
   const places = (
     <>
       {oneShown && option({ key: ONE_OFFS, kind: 'one' })}
@@ -254,8 +255,12 @@ export function Picker(props: {
               {g.dests.map((d) => option({ key: d.plan.project.id, kind: 'project', dest: d }))}
             </div>
           ))}
-      {!lq && !all.length && <div className="pkempty">No projects yet.</div>}
-      {lq && !found.length && !oneShown && <div className="pkempty">{`No project matches “${typed}”.`}</div>}
+      {/* Not an option, so out of the listbox's tree; it describes the list instead. */}
+      {empty && (
+        <div id={`${listId}-empty`} className="pkempty" aria-hidden="true">
+          {empty}
+        </div>
+      )}
     </>
   );
   const footRows = (
@@ -265,7 +270,7 @@ export function Picker(props: {
     </>
   );
   const listbox = (
-    <div id={listId} className="pkopts" role="listbox" aria-label="Places">
+    <div id={listId} className="pkopts" role="listbox" aria-label="Places" aria-describedby={empty ? `${listId}-empty` : undefined}>
       {phone ? (
         <>
           {places}
@@ -294,6 +299,7 @@ export function Picker(props: {
         aria-activedescendant={open && lit >= 0 ? `${listId}-${lit}` : undefined}
         data-typed={q !== null || undefined}
         data-carried={(q === null && props.carried) || undefined}
+        aria-describedby={q === null && carriedSaid ? `${listId}-same` : undefined}
         placeholder={input.placeholder}
         autoFocus={input.autoFocus}
         autoComplete="off"
@@ -323,8 +329,15 @@ export function Picker(props: {
       )}
     </>
   );
-  // A place carried from the item before says so; the tag clears it, back to choosing.
-  const sameTag = props.carried && value !== undefined && (
+  // A place carried from the item before says so; the tag clears it, back to choosing. The field that has focus says so
+  // too, by its description, so a reflex Enter never adds there unsaid.
+  const carriedSaid = props.carried && value !== undefined;
+  const sameSaid = carriedSaid && (
+    <span id={`${listId}-same`} hidden>
+      Same as last
+    </span>
+  );
+  const sameTag = carriedSaid && (
     <button
       className="pktag pksame pkclear"
       type="button"
@@ -350,6 +363,7 @@ export function Picker(props: {
             type="button"
             aria-haspopup="dialog"
             aria-label={value === undefined ? LABEL : `${LABEL}: ${name}`}
+            aria-describedby={carriedSaid ? `${listId}-same` : undefined}
             onClick={openList}
           >
             <Icon name="search" />
@@ -365,6 +379,7 @@ export function Picker(props: {
             </span>
           </button>
           {sameTag}
+          {sameSaid}
         </div>
         {open && (
           <Sheet label={LABEL} tall className="pksheet" onClose={reset}>
@@ -376,7 +391,7 @@ export function Picker(props: {
             </div>
             <div className="pkfield">
               <Icon name="search" />
-              {field({ placeholder: 'Search projects', autoFocus: true })}
+              {field({ placeholder: PLACEHOLDER, autoFocus: true })}
             </div>
             {listbox}
           </Sheet>
@@ -408,6 +423,7 @@ export function Picker(props: {
             </span>
           )}
           {q === null && sameTag}
+          {sameSaid}
         </div>
         {open && <div className="pklist">{listbox}</div>}
       </div>

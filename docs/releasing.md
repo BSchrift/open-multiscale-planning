@@ -188,6 +188,47 @@ The release records it: the email before prod shows the run's canary and alarm s
 "Release alarms off.", and a deploy from the Mac writes `alarms: off` to `<env>.deployed`.
 `make deploy ENV=<env> ALARMS=off` does the same for a deploy from the Mac.
 
+## Paging
+
+Four of prod's alarms page someone as well as emailing: `Api5xxRate`, `ApiLatency`, `LambdaErrors` and
+`CanaryFailures`, the release alarms people would notice. `paging.alarms` in `config/env/prod.yaml` lists them.
+Staging's and local's list none, so nothing on staging pages. Every other alarm only emails, as before.
+
+The pager runs in a separate ops account, the only one that holds the on-call service's address. Prod reaches it
+through `infrastructure/lib/paging-link.ts`, a copy of that account's construct:
+
+- A rule on prod's default event bus forwards each listed alarm, whenever it goes to ALARM or back to OK, to the ops
+  account's paging bus. The pager there turns ALARM into a page and OK into that page resolving.
+- What the bus doesn't take waits in a dead-letter queue. Alarms on failed deliveries and on that queue email like the
+  rest.
+- The bus takes events only from the accounts the ops account lists, and only ones a rule forwarded.
+
+`paging.busArn` in the private `prod.yaml` names the bus ([setup.md](setup.md#4-the-config-folder)). Without it the
+stack has no link, and nothing pages. A staging stack never has one, even with a bus in its config, since none of its
+alarms page.
+
+**The daily check.** The link adds a `PagingSmoke` alarm with no metric. Two schedules set it to ALARM at 9:00 am
+Pacific and back to OK five minutes later. The pager always sends `PagingSmoke` to its silent test route, so it wakes
+no one. If a day passes without one, the pager pages, which catches a broken link even when nothing releases.
+
+**The release check.** Prod's smoke suite (`scripts/smoke.sh`) also sets `PagingSmoke` to ALARM and back to OK, a
+minute apart. Then it checks that the link's rule delivered both: `Invocations` arrive and `FailedInvocations` stay
+at 0. A failure means the bus refused them, most likely because the ops account doesn't list prod's account. The
+release role may set that one alarm's state and no other: set to OK, another alarm could hide an incident, and set to
+ALARM it would page and roll a canary back. `PagingSmoke` is never a release alarm, so it can't hold a release back or
+roll a canary back.
+
+**`ALARMS=off` doesn't stop paging.** It only stops CodeDeploy reading the release alarms. They still fire, email and
+page.
+
+**Turning it on.** The ops account lists prod's account first, so the bus takes the first release's test page. The ops
+repo's docs say how to list an account without the rollout itself paging anyone. Then put `paging.busArn` in
+`prod.yaml`, run `make pipeline-config`, and release. Prod's smoke suite sends the first `PagingSmoke`.
+
+**Turning it off.** Delete `paging` from `prod.yaml`, run `make pipeline-config`, and release. That deploy removes the
+link. Then take prod's account off the ops account's list the same day: once a day passes without a `PagingSmoke`,
+the pager pages.
+
 ## Rolling back
 
 - **During a canary:** an alarm moves the alias back by itself. To stop one by hand, choose **Stop and roll back
@@ -824,6 +865,7 @@ install the new app on every device.
 | CodePipeline V2, and CodeBuild for releases | About $1–3 |
 | Two KMS keys: the artifacts', which prod's account reads them with, and the release keys' | $2 |
 | Ten or so more CloudWatch alarms | About $1 |
+| Paging on prod: the link's three alarms and the events it forwards | About $0.30 |
 | The release canary, about 8,600 short Lambda runs | Under $0.10 |
 | The window before prod, a three-state Step Functions run each release, and its link's Lambda | Under $0.01 |
 | The nightly suites, about 90 small build minutes on each day main moved, half of it the retention suite's build | About $0.45 a night |

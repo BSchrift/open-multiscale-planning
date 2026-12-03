@@ -69,6 +69,9 @@ export const envs = {
     },
     "calendar": {
       "push": "on"
+    },
+    "paging": {
+      "alarms": []
     }
   },
   "staging": {
@@ -86,6 +89,9 @@ export const envs = {
     },
     "calendar": {
       "push": "on"
+    },
+    "paging": {
+      "alarms": []
     }
   },
   "prod": {
@@ -103,6 +109,14 @@ export const envs = {
     },
     "calendar": {
       "push": "off"
+    },
+    "paging": {
+      "alarms": [
+        "Api5xxRate",
+        "ApiLatency",
+        "LambdaErrors",
+        "CanaryFailures"
+      ]
     }
   },
 } as const;

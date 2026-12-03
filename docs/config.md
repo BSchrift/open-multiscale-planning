@@ -5,7 +5,7 @@ Every setting has one home, picked by who reads it and who it belongs to.
 | What | Where | Example |
 | --- | --- | --- |
 | Limits and formats the server and the apps share, the same in every environment | `config/protocol.yaml` | `sync.maxChanges`, `clock.pattern`, `attachments.maxFileBytes` and the content types a file may be |
-| Settings that differ by environment, but not between one deployment and another | `config/env/local.yaml`, `staging.yaml` and `prod.yaml` | `stack.terminationProtection`; the backend's canary, `stack.canaryPercent` of traffic for `stack.canaryMinutes`; whether throttles stop a release, `stack.throttleReleaseAlarm`; whether the stack has the performance KPIs' dashboard, `stack.performanceDashboard`; each person's storage quota and hourly limits for attachments, `attachments.defaultQuotaBytes`, `attachments.uploadsPerHour` and `attachments.downloadBytesPerHour`; and whether Google tells the calendar worker when a calendar changes, `calendar.push` |
+| Settings that differ by environment, but not between one deployment and another | `config/env/local.yaml`, `staging.yaml` and `prod.yaml` | `stack.terminationProtection`; the backend's canary, `stack.canaryPercent` of traffic for `stack.canaryMinutes`; whether throttles stop a release, `stack.throttleReleaseAlarm`; whether the stack has the performance KPIs' dashboard, `stack.performanceDashboard`; each person's storage quota and hourly limits for attachments, `attachments.defaultQuotaBytes`, `attachments.uploadsPerHour` and `attachments.downloadBytesPerHour`; whether Google tells the calendar worker when a calendar changes, `calendar.push`; and which alarms page someone as well as emailing, `paging.alarms` |
 | Values only TypeScript reads | The TypeScript module that uses them | How often the app syncs |
 | What only your deployment has: accounts, domains, emails, test users | Your private config folder, `MULTISCALE_CONFIG_DIR` | `aws.account`, `dns.zone` |
 | Secrets | SSM, in the environment's account | Google's client secret, test-user passwords |
@@ -49,7 +49,8 @@ Loading lists every problem across every file at once:
 
 - each file decodes with no unknown key and no missing one;
 - all three environment files are present, and no other;
-- every number is positive, every string is set and every list has at least one entry;
+- every number is positive, every string is set and every list has at least one entry, but `paging.alarms`, which is
+  empty where no alarm pages;
 - `sync.maxChanges` is at most 99, since a request's changes and the user's counter share one DynamoDB transaction of 100 actions;
 - a full batch, one more record and its merged room fit the request limit: `clientBatchBytes + maxRecordBytes + mergedRoomBytes <= maxBodyBytes`;
 - the request limit stays under the 6 MB Lambda takes, with room for the event around it;

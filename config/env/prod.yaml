@@ -36,3 +36,9 @@ calendar:
   # adds Google's notifications but keeps the schedule's reads and counts what they missed, and on reads a calendar
   # when Google says it changed. Off until the owner turns it on, through shadow first: docs/releasing.md has the steps.
   push: "off"
+
+paging:
+  # The alarms that page someone, by their ids in the stack, through the central pager whose bus the private config
+  # names as paging.busArn. Without that bus nothing pages. Only the user-impacting ones, which are also release
+  # alarms; every other alarm only emails.
+  alarms: [Api5xxRate, ApiLatency, LambdaErrors, CanaryFailures]

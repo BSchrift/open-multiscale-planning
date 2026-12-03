@@ -1347,6 +1347,77 @@ describe('release role', () => {
   });
 });
 
+describe('paging', () => {
+  const busArn = 'arn:aws:events:us-west-2:444444444444:event-bus/paging';
+  const pagingConfig: Config = { ...config, paging: { busArn } };
+  const synth = (envName: 'staging' | 'prod', withConfig = pagingConfig) => {
+    const stack = new MultiscaleStack(new App(), `Multiscale-${envName}`, {
+      envName, config: { ...withConfig, dns: { zone: `${envName}.example.net` } }, control, backendDist: '/nonexistent', requireBinaries: false, pipelineAccount: '333333333333',
+    });
+    return Template.fromStack(stack).toJSON() as { Resources: Record<string, Resource>; Outputs: Record<string, { Value: unknown }> };
+  };
+  const forwards = (resources: Record<string, Resource>) =>
+    Object.values(resources).filter((r) => r.Type === 'AWS::Events::Rule' && JSON.stringify(r.Properties.Targets ?? []).includes(busArn));
+  const smokes = (resources: Record<string, Resource>) => Object.entries(resources).filter(([, r]) => r.Type === 'AWS::CloudWatch::Alarm' && r.Properties.AlarmName === 'PagingSmoke');
+  const releaseStatements = (resources: Record<string, Resource>) => {
+    const [roleId] = Object.entries(resources).find(([, r]) => r.Type === 'AWS::IAM::Role' && r.Properties.RoleName === 'multiscale-release')!;
+    return Object.values(resources)
+      .filter((r) => r.Type === 'AWS::IAM::Policy' && r.Properties.Roles.some((x: any) => x.Ref === roleId))
+      .flatMap((p) => p.Properties.PolicyDocument.Statement as any[]);
+  };
+
+  it("forwards only prod's four user-impacting alarms, and its PagingSmoke, to the paging bus", () => {
+    const { Resources } = synth('prod');
+    const [rule, ...others] = forwards(Resources);
+    assert.ok(rule, 'no rule forwards to the bus');
+    assert.equal(others.length, 0);
+    const forwarded = (rule.Properties.EventPattern.resources as any[]).map((r) => r['Fn::GetAtt'][0].replace(/[0-9A-F]{8}$/, ''));
+    assert.deepEqual(forwarded, ['Api5xxRate', 'ApiLatency', 'LambdaErrors', 'CanaryFailures', 'PagingLinkPagingSmoke']);
+    assert.deepEqual(rule.Properties.EventPattern.detail, { state: { value: ['ALARM', 'OK'] } });
+  });
+
+  it('forwards nothing from staging, even with a bus in its config, since none of its alarms page', () => {
+    const { Resources } = synth('staging');
+    assert.deepEqual(forwards(Resources), []);
+    assert.deepEqual(smokes(Resources), []);
+    assert.ok(!releaseStatements(Resources).some((s) => [s.Action].flat().includes('cloudwatch:SetAlarmState')));
+  });
+
+  it('adds nothing for paging where the config names no bus', () => {
+    const { Resources, Outputs } = synth('prod', config);
+    assert.deepEqual(forwards(Resources), []);
+    assert.deepEqual(smokes(Resources), []);
+    assert.equal(Outputs.PagingSmokeAlarm, undefined);
+  });
+
+  it('has a PagingSmoke in prod, which is never a release alarm', () => {
+    const { Resources, Outputs } = synth('prod');
+    const [[smokeId], ...others] = smokes(Resources);
+    assert.equal(others.length, 0);
+    for (const [, group] of Object.entries(Resources).filter(([, r]) => r.Type === 'AWS::CodeDeploy::DeploymentGroup')) {
+      assert.ok(!JSON.stringify(group.Properties.AlarmConfiguration).includes(smokeId), 'PagingSmoke would hold a release back and roll a canary back');
+    }
+    assert.ok(!JSON.stringify(Outputs.ReleaseAlarms.Value).includes(smokeId));
+  });
+
+  // On any alarm, SetAlarmState could set Api5xxRate to OK and hide an incident, or to ALARM, which pages and rolls a
+  // canary back.
+  it("lets the release role set PagingSmoke's state, and no other alarm's", () => {
+    const { Resources } = synth('prod');
+    const [[smokeId]] = smokes(Resources);
+    const sets = releaseStatements(Resources).filter((s) => [s.Action].flat().includes('cloudwatch:SetAlarmState'));
+    assert.deepEqual(sets, [{ Action: 'cloudwatch:SetAlarmState', Effect: 'Allow', Resource: { 'Fn::GetAtt': [smokeId, 'Arn'] } }]);
+  });
+
+  it("names PagingSmoke and the link's rule for the smoke check", () => {
+    const { Resources, Outputs } = synth('prod');
+    const [[smokeId]] = smokes(Resources);
+    const [ruleId] = Object.entries(Resources).find(([, r]) => forwards({ x: r }).length === 1)!;
+    assert.deepEqual(Outputs.PagingSmokeAlarm.Value, { Ref: smokeId });
+    assert.deepEqual(Outputs.PagingRule.Value, { Ref: ruleId });
+  });
+});
+
 describe('attachments', () => {
   const publicKey = () => generateKeyPairSync('rsa', { modulusLength: 2048 }).publicKey.export({ type: 'spki', format: 'pem' }) as string;
   // Two keys, as during a rotation: both trusted, the API signing with the newer.

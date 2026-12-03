@@ -1,1 +1,1 @@
-In Process, an item's date, time and links sit in one row under its title, and its milestone sits on one line with Change.
+Process shows an item's date, time and links in one row, and its milestone on one line.

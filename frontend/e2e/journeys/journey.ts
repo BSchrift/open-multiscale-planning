@@ -2,7 +2,7 @@
 
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { home } from '../platform';
+import { chooseFromMenu, home, onMac } from '../platform';
 import { pane } from '../seed';
 
 export { pane };
@@ -177,4 +177,21 @@ export async function fromPlaceList(page: Page, phone: boolean, row: string) {
   if (phone) await card.getByRole('button', { name: /^Where it goes/ }).click();
   else await page.getByRole('combobox', { name: 'Where it goes' }).click();
   await page.getByRole('listbox', { name: 'Places' }).getByRole('option', { name: row }).first().click();
+}
+
+/** One of Process's Add details: the app's menu on desktop, macOS's own in the Mac app, a sheet of plain buttons on phone. */
+export async function addDetail(page: Page, name: 'Date' | 'Description' | 'Link' | 'Photo') {
+  await chooseFromMenu(page, name);
+  await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: 'Add details' }).click();
+  if (onMac) return;
+  await page.getByRole('menuitem', { name }).or(page.getByRole('dialog', { name: 'Add details' }).getByRole('button', { name })).click();
+}
+
+/** Sets Process's Time from its chip, in a popover on desktop and a sheet on phone, then closes it. */
+export async function processTime(page: Page, steps: number) {
+  await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: /^Time, / }).click();
+  const pop = page.getByRole('dialog', { name: 'Time' });
+  await pop.getByRole('slider', { name: 'Time' }).focus();
+  for (let i = 0; i < steps; i++) await page.keyboard.press('ArrowRight');
+  await pop.getByRole('button', { name: 'Close' }).click();
 }

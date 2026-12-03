@@ -1,7 +1,7 @@
 import { skipPlanningOnToday } from '../seed';
 import { expect, test } from '../platform';
 import type { Page } from '@playwright/test';
-import { addMilestones, addProject, chicago, deleteFromProcess, firstRun, fromPlaceList, jumpTo, openProject, pane, processTo, start, tab, TZ } from './journey';
+import { addDetail, addMilestones, addProject, chicago, deleteFromProcess, firstRun, fromPlaceList, jumpTo, openProject, pane, processTo, start, tab, TZ } from './journey';
 
 // Capture from anywhere, sort the Inbox to a project with a date, a dated one off, an undated one off, a practice made
 // from its card and the bin, then live with the One offs page across days: ticking, Today's one offs, Finished tasks
@@ -45,7 +45,7 @@ test('capture, process each item to its place, then one offs across the week', a
 
   // Dated on the card before it moves, then to the project, its date going with it, under its next milestone.
   await expect(card.getByRole('heading', { name: 'Buy a proofing basket' })).toBeVisible();
-  await card.getByRole('button', { name: 'Add date' }).click();
+  await addDetail(page, 'Date');
   await card.getByLabel('Date', { exact: true }).fill('2026-11-13');
   await card.getByRole('button', { name: 'Set date' }).click();
   await expect(card.getByRole('button', { name: 'Change date, Nov 13' })).toBeVisible();
@@ -54,19 +54,19 @@ test('capture, process each item to its place, then one offs across the week', a
 
   // To One offs, dated Friday.
   await expect(card.getByRole('heading', { name: 'Return the library books' })).toBeVisible();
-  await card.getByRole('button', { name: 'Add date' }).click();
+  await addDetail(page, 'Date');
   await card.getByLabel('Date', { exact: true }).fill('2026-11-06');
   await card.getByRole('button', { name: 'Set date' }).click();
   await expect(card.getByRole('button', { name: 'Change date, Nov 6' })).toBeVisible();
   await processTo(page, phone, 'One offs');
   await expect(page.locator('.toast')).toContainText('Added Return the library books to One offs, for Nov 6.');
 
-  // To One offs with no date. A first run carries nothing: on desktop, Enter from Time opens the list on the place last
+  // To One offs with no date. A first run carries nothing: on desktop, Enter on the card opens the list on the place last
   // used, for Enter to choose it and Enter to add it.
   await expect(card.getByRole('heading', { name: 'Pay the water bill' })).toBeVisible();
   if (phone) await processTo(page, phone, 'One offs');
   else {
-    await card.getByRole('slider', { name: 'Time' }).focus();
+    await card.focus();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('option', { name: /^One offs.*same as last/ })).toHaveAttribute('aria-selected', 'true');
     await page.keyboard.press('Enter');

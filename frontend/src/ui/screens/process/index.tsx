@@ -253,6 +253,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // The milestone each project's last item went under in this run, null for none.
   const [lastMs, setLastMs] = useState<Record<string, string | null>>({});
   const [naming, setNaming] = useState(false);
+  // The milestone list, from Change or Option U.
+  const [listing, setListing] = useState(false);
 
   const closeForm = () => {
     refocus.current = form?.opener ?? null;
@@ -392,6 +394,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       // The next card opens with nothing being edited.
       setEditing(null);
       setNaming(false);
+      setListing(false);
     }
     const prev = history[history.length - 1];
     const merged = options.merge && prev?.home;
@@ -663,7 +666,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       k: () => setNoting(true),
       ...(data.backlogs.length ? { b: () => setChoosing(true) } : {}),
       ...(stretch ? {} : { w: togglePlan }),
-      ...(shown ? { m: () => setNaming(true) } : {}),
+      ...(shown ? { m: () => setNaming(true), u: () => setListing(true) } : {}),
     };
     const fn = keys[k];
     if (fn) run(fn);
@@ -757,10 +760,11 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       due={(m) => formatDate(effectiveDue(shown.plan, m, ctx))}
       chosen={msFor(shown)}
       onChoose={(choice) => setMsPick({ itemId: item.id, projectId: shown.plan.project.id, choice })}
-      onAdd={() => addRef.current?.click()}
       naming={naming}
       setNaming={setNaming}
-      keys={phone ? undefined : keyshortcuts('M', keysOn)}
+      listing={listing}
+      setListing={setListing}
+      keys={phone ? undefined : { change: keyshortcuts('U', keysOn), make: keyshortcuts('M', keysOn), cap: keycap('M') }}
     />
   );
   const picker = item && (
@@ -844,6 +848,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         onAttachment={(reverse) => keepReverse(current.id, reverse)}
         shortcut={(k) => keyshortcuts(k, keysOn)}
         slider={slider}
+        est={est}
         when={onCalendar}
       />
     );

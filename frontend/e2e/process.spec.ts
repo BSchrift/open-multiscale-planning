@@ -199,11 +199,16 @@ test('Add to this week is off again on each new card, and the item it adds waits
   expect(errors).toEqual([]);
 });
 
-test('the Time slider saves the estimate as it moves, even for an item skipped, and each card starts from its own', async ({ page }, info) => {
+test('Time opens from its chip, saves the estimate as it moves, even for an item skipped, and each card starts from its own', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, phone);
   await pane(page, 'Inbox').getByRole('button', { name: 'Process 3 items' }).click();
-  const slider = card(page).getByRole('slider', { name: 'Time' });
+  // In a popover on desktop, a sheet on phone; the chip says what it holds.
+  const chip = card(page).getByRole('button', { name: /^Time, / });
+  const slider = page.getByRole('dialog', { name: 'Time' }).getByRole('slider', { name: 'Time' });
+  await expect(chip).toHaveAccessibleName('Time, no estimate');
+  if (phone) await expectTapTarget(chip);
+  await chip.click();
   await expect(slider).toHaveAttribute('aria-valuetext', 'No estimate');
   await slider.focus();
   // Five minutes a step, each checked before the next, as each one saves.
@@ -211,18 +216,24 @@ test('the Time slider saves the estimate as it moves, even for an item skipped, 
     await page.keyboard.press('ArrowRight');
     await expect(slider).toHaveAttribute('aria-valuetext', text);
   }
+  await page.keyboard.press('Escape');
+  await expect(slider).toHaveCount(0);
+  await expect(chip).toHaveAccessibleName('Time, 30 minutes');
+  await expect(chip).toHaveText('30m');
   await processTo(page, phone, 'One offs');
   await expect(toast(page)).toContainText('Added Call the bank to One offs.');
 
   // Not the 30m just set: Fix the gate came with 2h.
   await expect(title(page, 'Fix the gate')).toBeVisible();
-  await expect(slider).toHaveAttribute('aria-valuetext', '2h');
+  await expect(chip).toHaveAccessibleName('Time, 2 hours');
+  await chip.click();
   await slider.focus();
   await page.keyboard.press('ArrowRight');
   await expect(slider).toHaveAttribute('aria-valuetext', '2h 30m');
+  await page.getByRole('dialog', { name: 'Time' }).getByRole('button', { name: 'Close' }).click();
   await card(page).getByRole('button', { name: 'Skip' }).click();
   await expect(title(page, 'Buy stamps')).toBeVisible();
-  await expect(slider).toHaveAttribute('aria-valuetext', 'No estimate');
+  await expect(chip).toHaveAccessibleName('Time, no estimate');
   await exit(page, phone);
 
   await expect(rows(page).filter({ hasText: 'Fix the gate' })).toContainText('2h 30m estimate');
@@ -373,7 +384,8 @@ test('desktop: Enter adds the item from Time and from the title field, with the 
   // On Time, Enter adds the item to the place Add to shows. A first run carries nothing, so it's chosen first.
   await expect(title(page, 'Fix the gate')).toBeVisible();
   await fromPlaceList(page, false, 'One offs');
-  const slider = card(page).getByRole('slider', { name: 'Time' });
+  await card(page).getByRole('button', { name: 'Time, 2 hours' }).click();
+  const slider = card(page).getByRole('dialog', { name: 'Time' }).getByRole('slider', { name: 'Time' });
   await slider.focus();
   await page.keyboard.press('ArrowRight');
   await expect(slider).toHaveAttribute('aria-valuetext', '2h 30m');
@@ -424,7 +436,7 @@ test('a new project from Process needs a goal: Add project says so with focus on
   expect(errors).toEqual([]);
 });
 
-test('the project Add to holds shows its milestones, the next one chosen, and a new one is made as the item is added', async ({ page }, info) => {
+test('the project Add to holds shows its milestone on one line, Change opens the list, and a new one is made as the item is added', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -441,37 +453,45 @@ test('the project Add to holds shows its milestones, the next one chosen, and a 
   await picker.fill('Paint');
   if (phone) await page.getByRole('dialog', { name: 'Where it goes' }).getByRole('option', { name: 'Paint the fence' }).click();
   else await picker.press('Enter');
-  const row = card(page).getByRole('radiogroup', { name: 'Milestone in Paint the fence' });
-  await expect(row.getByRole('radio', { name: 'First coat, due Nov 20' })).toHaveAttribute('aria-checked', 'true');
-  if (phone) for (const name of ['First coat, due Nov 20', 'Second coat, due Dec 10', 'No milestone']) await expectTapTarget(row.getByRole('radio', { name }));
+  const change = card(page).getByRole('button', { name: /^Change milestone, / });
+  await expect(change).toHaveAccessibleName('Change milestone, First coat');
+  await expect(card(page).locator('.pkms')).toContainText('Under First coatdue Nov 20');
+  if (phone) await expectTapTarget(change);
   await page.screenshot({ path: info.outputPath('process-milestones.png') });
 
-  // New milestone: Option M on desktop, a tap on phone. It's chosen once named, and made as the item is added.
-  if (phone) await row.getByRole('button', { name: 'New milestone' }).click();
-  else await page.keyboard.press('Alt+KeyM');
-  const name = row.getByRole('textbox', { name: 'New milestone name' });
+  // Change opens the list (a popover on desktop, a sheet on phone), the chosen one lit; New milestone… there opens a
+  // name field in place of the line, as Option M does on desktop. It's chosen once named, and made as the item is added.
+  await change.click();
+  const list = page.getByRole('listbox', { name: 'Milestones' });
+  await expect(list.getByRole('option', { selected: true })).toHaveAccessibleName('First coat, due Nov 20');
+  if (phone) for (const name of ['First coat, due Nov 20', 'Second coat, due Dec 10', 'No milestone']) await expectTapTarget(list.getByRole('option', { name }));
+  await page.screenshot({ path: info.outputPath('process-milestone-list.png') });
+  await list.getByRole('option', { name: 'New milestone…' }).click();
+  const name = card(page).getByRole('textbox', { name: 'New milestone name' });
   await expect(name).toBeFocused();
   await name.fill('Sand it down');
   await name.press('Enter');
-  await expect(row.getByRole('radio', { name: 'Sand it down, new' })).toHaveAttribute('aria-checked', 'true');
+  await expect(change).toHaveAccessibleName('Change milestone, Sand it down');
   await card(page).getByRole('button', { name: 'Add to Paint the fence', exact: true }).click();
   await expect(toast(page)).toContainText('Added Call the bank to Paint the fence, under the new milestone Sand it down.');
 
-  // In a first run nothing carries to the next card, but the project starts on it once chosen again. On desktop the
-  // arrows move the choice and Enter files the item; on phone, a tap.
+  // In a first run nothing carries to the next card, but the project starts on it once chosen again. On desktop Option
+  // U opens the list, the arrows move and Enter chooses; on phone, a tap.
   await expect(title(page, 'Fix the gate')).toBeVisible();
   await fromPlaceList(page, phone, 'Paint the fence');
-  const made = row.getByRole('radio', { name: /^Sand it down, due / });
-  await expect(made).toHaveAttribute('aria-checked', 'true');
+  await expect(change).toHaveAccessibleName('Change milestone, Sand it down');
   if (phone) {
-    await row.getByRole('radio', { name: 'Second coat, due Dec 10' }).click();
-    await card(page).getByRole('button', { name: 'Add to Paint the fence', exact: true }).click();
+    await change.click();
+    await list.getByRole('option', { name: 'Second coat, due Dec 10' }).click();
   } else {
-    await made.focus();
-    await page.keyboard.press('ArrowLeft');
-    await expect(row.getByRole('radio', { name: 'Second coat, due Dec 10' })).toBeFocused();
+    await page.keyboard.press('Alt+KeyU');
+    await expect(page.getByRole('combobox', { name: 'Search milestones' })).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    await expect(list.getByRole('option', { selected: true })).toHaveAccessibleName('Second coat, due Dec 10');
     await page.keyboard.press('Enter');
   }
+  await expect(change).toHaveAccessibleName('Change milestone, Second coat');
+  await card(page).getByRole('button', { name: 'Add to Paint the fence', exact: true }).click();
   await expect(toast(page)).toContainText('Added Fix the gate to Paint the fence, under Second coat.');
   expect(errors).toEqual([]);
 });
@@ -480,11 +500,13 @@ test('desktop: a click outside the card closes Process, as Exit does, and what w
   test.skip(info.project.name === 'phone', 'On phone Process fills the screen, so there is no outside to click.');
   const errors = await open(page, false);
   await pane(page, 'Inbox').getByRole('button', { name: 'Process 3 items' }).click();
-  const slider = card(page).getByRole('slider', { name: 'Time' });
+  await card(page).getByRole('button', { name: 'Time, no estimate' }).click();
+  const slider = card(page).getByRole('dialog', { name: 'Time' }).getByRole('slider', { name: 'Time' });
   await slider.focus();
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await expect(slider).toHaveAttribute('aria-valuetext', '10m');
+  await page.keyboard.press('Escape');
   // A click on the card itself leaves it open.
   await card(page).getByText('1 of 3').click();
   await expect(card(page)).toBeVisible();
@@ -571,9 +593,14 @@ test('a shared description that was cut to fit says so under it', async ({ page 
   await expect(title(page, 'Notes from the talk')).toBeVisible();
   const said = card(page).getByText('The description was cut to 20,000 characters.');
   await expect(said).toBeVisible();
-  // Under the description's first lines, not over them.
-  const lines = (await card(page).locator('.pxnotes .notes').boundingBox())!;
+  // Under the description's first two lines, not over them; Show all opens the rest.
+  const lines = (await card(page).locator('.pxdesc .pxclamp').boundingBox())!;
   expect((await said.boundingBox())!.y).toBeGreaterThanOrEqual(lines.y + lines.height);
+  const all = card(page).getByRole('button', { name: 'Show all of the description' });
+  if (phone) await expectTapTarget(all);
+  await all.click();
+  await expect(card(page).locator('.pxdesc .pxclamp')).toHaveCount(0);
+  await expect(all).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

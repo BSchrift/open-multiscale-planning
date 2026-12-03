@@ -36,11 +36,6 @@
   gap: var(--space-2);
 }
 
-[data-layout='desktop'] .pxfacts .estslider {
-  margin-left: auto;
-  flex: 0 1 300px;
-}
-
 /* The title says it can be edited: a pencil always, and on hover a ground and a dashed underline. */
 [data-layout] .pxhead {
   display: flex;
@@ -157,29 +152,6 @@
   height: var(--icon-sm);
 }
 
-/* The date: first under the title, in blue; once set, the date itself on a blue tint, with Change. */
-[data-layout] .pxchip.date {
-  border-color: var(--accent);
-  color: var(--accent-text);
-  font-weight: var(--fw-strong);
-}
-
-[data-layout] .pxchip.date.set {
-  border-color: var(--hairline);
-  background: var(--accent-tint);
-  color: var(--project-ink);
-}
-
-[data-layout] .pxchip.date.set .quiet {
-  color: var(--project-ink);
-  font-weight: var(--fw-regular);
-  opacity: 0.75;
-}
-
-[data-layout='phone'] .pxitem > .pxchip.date {
-  justify-content: flex-start;
-}
-
 [data-layout] .pxdatenote {
   color: var(--ink-3);
   font-size: var(--fs-meta);
@@ -217,33 +189,52 @@
   margin: 0;
 }
 
-/* The milestones of the project the picker holds, a line of their own under it: chips, the rest in a list, and New. */
+/* The milestone, one line on the place line: Under, its name and date, then Change, which opens the milestone list. */
 [data-layout] .pkms {
-  flex: 1 1 100%;
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-control);
-  background: var(--wash);
+  gap: 0 var(--space-2);
+  min-width: 0;
 }
 
-[data-layout] .pkmslabel {
-  margin-right: var(--space-1);
-  color: var(--ink-2);
-  font-size: var(--fs-meta);
-  font-weight: var(--fw-strong);
+[data-layout] .pkmsline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  min-width: 0;
 }
 
-[data-layout] .pkms .msdue {
-  margin-left: var(--space-1);
+[data-layout] .pkms .msdue,
+[data-layout] .pkmsopt .msdue {
   color: var(--ink-3);
   font-size: var(--fs-meta);
 }
 
-[data-layout] .pkms .mssel {
-  width: auto;
+[data-layout] .pkmschange {
+  color: var(--accent-text);
+}
+
+/* The milestone list: each milestone with its date on a second line, New milestone… at the foot. */
+[data-layout] .pkmstext {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+[data-layout] .pxmsfield {
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-control);
+}
+
+[data-layout] .pxmsfield::after {
+  content: none;
+}
+
+[data-layout] .pkopt.pkfootrow {
+  border-top: 1px solid var(--hairline);
 }
 
 [data-layout] .pkmsnew {
@@ -256,30 +247,9 @@
   width: 220px;
 }
 
-[data-layout='phone'] .pkmslabel,
-[data-layout='phone'] .pkmsnew {
-  flex: 1 1 100%;
-}
-
 [data-layout='phone'] .pkmsnew .field {
   flex: 1;
   min-width: 0;
-}
-
-/* Add link and Add photo join the row of buttons; the link's fields take a line of their own. */
-[data-layout] .pxfacts .attachadds,
-[data-layout] .pxfour .attachadds {
-  display: contents;
-}
-
-[data-layout] .pxfacts .attachlink,
-[data-layout] .pxfacts .fielderr {
-  flex: 1 1 100%;
-}
-
-[data-layout] .pxfour .attachlink,
-[data-layout] .pxfour .fielderr {
-  grid-column: 1 / -1;
 }
 
 /* The storage used belongs to the popup; the card keeps to the item. */
@@ -287,34 +257,49 @@
   display: none;
 }
 
-[data-layout='desktop'] .pxdetails {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: calc(var(--space-6) + var(--space-1));
-}
-
-/* A long description shows its first lines; a click opens it all to edit. */
-[data-layout] .pxnotes .notes {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
-}
-
-[data-layout='phone'] .pxfour {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+/* The description as its own text, cut at two lines with Show all, its pencil at the end of its first line. */
+[data-layout] .pxdesc {
+  display: flex;
+  align-items: flex-start;
   gap: var(--space-2);
 }
 
-[data-layout='phone'] .pxfour:empty {
-  display: none;
+[data-layout] .pxdesctext {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
-[data-layout='phone'] .pxfour .btn {
-  justify-content: flex-start;
-  padding-inline: var(--space-3);
-  font-size: var(--fs-meta);
+[data-layout] .pxclamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+[data-layout] .pxshowall {
+  margin-left: calc(-1 * var(--space-2));
+  color: var(--accent-text);
+}
+
+[data-layout] .pxdesc > .btn {
+  flex: none;
+  margin-top: calc(-1 * var(--space-2));
+  color: var(--ink-3);
+}
+
+/* Time's and Links and photos' Close, at the popover's foot. */
+[data-layout] .pxpopend {
+  justify-content: flex-end;
+}
+
+[data-layout='desktop'] .pxfacts .qpop .estslider {
+  width: 100%;
+}
+
+/* Phone: the place line keeps two lines' height, the milestone and Change, then what Add will change, so the thumb
+   bar never changes height within a run. */
+[data-layout='phone'] .pxline {
+  min-height: calc(var(--tap) + var(--lh-meta));
 }
 
 /* Desktop: the card sits at the top, as tall as it needs, leaving a band at the foot of the window for the toast. */

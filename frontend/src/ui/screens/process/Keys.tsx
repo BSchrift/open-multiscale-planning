@@ -40,6 +40,7 @@ export function AllKeys(props: { cap(k: string): string; week: string | null; on
       [
         ['↩', 'Choose a place, then add it'],
         ...(props.week ? [[cap('W'), props.week] as [string, string]] : []),
+        [cap('U'), 'Change the milestone'],
         [cap('M'), 'New milestone'],
         [cap('B'), "A goal's backlog"],
         [`${cap('1')} to 9`, 'A goal, in the backlog list'],

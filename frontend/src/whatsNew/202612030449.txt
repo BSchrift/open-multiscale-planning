@@ -1,0 +1,1 @@
+In Process, an item's details fold into chips, and its milestone sits on one line with Change.

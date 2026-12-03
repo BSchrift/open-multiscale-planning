@@ -552,6 +552,20 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     assert.match(s.log(), /test-deployed ENV=prod .*DEPLOYED_BEFORE_PUBLISH=1/);
   });
 
+  // pipeline-stack.ts runs the steps that drive browsers in Playwright's image, which sets PLAYWRIGHT_BROWSERS_PATH to
+  // where it holds them, with their system libraries and a virtual display.
+  it("installs no browsers and nothing from apt in Playwright's image", () => {
+    const image = { PLAYWRIGHT_BROWSERS_PATH: '/ms-playwright' };
+    for (const step of ['release-staging', 'test-prod', 'release-prod', 'nightly']) {
+      const s = configured();
+      live(s);
+      const r = s.run([step], { ...artifacts(s, shell, step === 'release-prod' ? 'prod' : 'staging'), COMMIT: 'abc123', ...image });
+      assert.equal(r.status, 0, `${step}: ${r.stderr}`);
+      assert.match(s.log(), /test-deployed ENV=/, step);
+      assert.doesNotMatch(s.log(), /playwright install|apt-get/, step);
+    }
+  });
+
   it('tries the browser install again while a package mirror syncs, up to three times', () => {
     for (const [fails, passes] of [[2, true], [3, false]] as const) {
       const s = configured();

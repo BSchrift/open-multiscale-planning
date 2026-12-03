@@ -12,6 +12,7 @@
 // so the sheet changes size once rather than on each key. On phone Time then waits in Add details, as on a draft, so
 // the sheet fits above the keyboard. Picking one opens it in its popup, in Capture's place, rather than making a
 // duplicate.
+// On phone it's a sheet, which a drag down from its top closes, as a tap outside it does.
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
@@ -33,6 +34,7 @@ import { useNav } from '../../app/nav';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import type { BlockKind } from '../../components/blocks/describe';
 import { DraftAttachments, recordOf } from '../../components/attachments/Attachments';
+import { dragToClose } from '../../components/dragToClose';
 import { dayWord } from '../../components/blocks/describe';
 import type { NewAttachment } from '../../components/attachments/Attachments';
 import { EstimateSlider } from '../../components/EstimateSlider';
@@ -463,9 +465,13 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       // Listing on its own, it may rise higher above the keyboard; a draft's sheet keeps clear of the draft above it.
       <Sheet label="Capture" onClose={close} {...(listShown && !slot ? { className: 'caplisting' } : {})}>
         <form ref={form} className={`stack capform${listShown ? ' listing' : ''}`} onSubmit={submit}>
-          <label className="strong" htmlFor={ids.field}>
-            Capture to {place}
-          </label>
+          {/* Its top, the grabber and the heading, drags the sheet down to close it. */}
+          <div className="capgrab" onPointerDown={(e) => dragToClose(e, close)}>
+            <div className="capgrabber" aria-hidden="true" />
+            <label className="strong" htmlFor={ids.field}>
+              Capture to {place}
+            </label>
+          </div>
           {when}
           <input
             id={ids.field}
@@ -503,21 +509,16 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
               {attachments}
             </>
           )}
-          {slot ? (
-            // A draft is on the calendar, which Cancel takes away.
-            <div className="capbtns">
-              <Button type="button" onClick={close}>
-                Cancel
-              </Button>
-              <Button variant="primary" type="submit" onPointerDown={saveTapped}>
-                Save
-              </Button>
-            </div>
-          ) : (
+          {/* Cancel closes it as a tap outside or a drag down does, and takes away a draft waiting on the calendar. It's
+              the way to close that a screen reader or a switch can reach. */}
+          <div className="capbtns">
+            <Button type="button" onClick={close}>
+              Cancel
+            </Button>
             <Button variant="primary" type="submit" onPointerDown={saveTapped}>
               Save
             </Button>
-          )}
+          </div>
         </form>
       </Sheet>
     );

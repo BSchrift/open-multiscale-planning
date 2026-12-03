@@ -1,6 +1,6 @@
 import XCTest
 
-/// Capture, Process and Notes, and Capture above the keyboard.
+/// Capture, Process and Notes, Capture above the keyboard, and Capture dragged down to close.
 final class CaptureUITests: ShellTestCase {
     func testCaptureFromThePlusButtonThenProcessToAProjectAndAOneOff() {
         let app = launchApp(seed: "Seed plan")
@@ -84,6 +84,26 @@ final class CaptureUITests: ShellTestCase {
 
         app.tapWeb("Capture a task")
         captureAboveTheKeyboard(app, saving: "Clean the banneton")
+    }
+
+    /// A real finger in the web view, which the browser tests' made-up pointer events can't be: the sheet's top must take
+    /// the drag rather than WebKit scrolling the sheet.
+    func testCaptureSpringsBackFromAShortDragAndClosesWhenDraggedDownByItsTop() {
+        let app = launchApp(seed: "Seed plan")
+        let field = app.captureField
+        app.tapWeb("Capture a task", until: field)
+        app.type("Buy rye flour", into: field)
+        // Its top, the grabber and the heading, ends just above the field.
+        let top = { field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: -30)) }
+        // Held still before letting go, a short drag springs back, keeping what was typed and the keyboard up: the sheet
+        // sits on the keyboard, so had the drag taken focus from the field, the sheet would drop under the finger.
+        top().press(forDuration: 0.05, thenDragTo: top().withOffset(CGVector(dx: 0, dy: 40)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        exists(field)
+        XCTAssertEqual(field.value as? String, "Buy rye flour")
+        XCTAssertTrue(app.keyboards.element.exists, "the keyboard went down after a short drag on Capture's top")
+        // Dragged well down, it slides out and closes, as a tap outside it does.
+        top().press(forDuration: 0.05, thenDragTo: top().withOffset(CGVector(dx: 0, dy: 300)), withVelocity: .fast, thenHoldForDuration: 0)
+        XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open after a drag down by its top")
     }
 
     /// Capture's field and Save stay on screen above the software keyboard, which covers the page rather than shrinking

@@ -229,8 +229,13 @@
   border-radius: var(--radius-control);
 }
 
-[data-layout] .pxmsfield::after {
+[data-layout] .pkfield.pxmsfield::after {
   content: none;
+}
+
+/* Time, Links and photos and the milestone list hang over the card's edge rather than being cut off by it. */
+[data-layout='desktop'] .pxcard:has(.qpop) {
+  overflow: visible;
 }
 
 [data-layout] .pkopt.pkfootrow {

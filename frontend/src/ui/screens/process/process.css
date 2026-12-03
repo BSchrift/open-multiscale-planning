@@ -287,6 +287,10 @@
   color: var(--ink-3);
 }
 
+[data-layout='phone'] .pxdesc > .btn {
+  min-width: var(--tap);
+}
+
 /* Time's and Links and photos' Close, at the popover's foot. */
 [data-layout] .pxpopend {
   justify-content: flex-end;

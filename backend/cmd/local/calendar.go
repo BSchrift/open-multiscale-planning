@@ -89,6 +89,7 @@ func buildCalendar(ctx context.Context, cfg config, client *dynamodb.Client, sto
 		Log:         obs.NewLogger(logs), Env: cfg.Env, Now: clock.Now,
 		AuthURL: base + "/google/o/oauth2/auth", TokenURL: base + "/google/token", RevokeURL: base + "/google/revoke", APIURL: base + "/google/calendar/v3/",
 		RedirectURL: base + "/calendar/callback",
+		NotifyURL:   base + "/calendar/notify",
 		Trigger:     func(ctx context.Context, sub string) error { return loop.run(ctx, sub, "refresh") },
 		Queue:       loop,
 		Retry:       loop.retryAfter,
@@ -98,8 +99,8 @@ func buildCalendar(ctx context.Context, cfg config, client *dynamodb.Client, sto
 }
 
 // calendarLoop decides when each person's run happens, from the local stream and the clock a test controls. It is the
-// worker's queue too, running each job at once rather than after its delay, so the schedule's spread doesn't wait on the
-// test's clock; only a retry waits, for a tick after its time.
+// worker's queue too, and the webhook's: a tick runs each job at once rather than after its delay, so the schedule's
+// spread doesn't wait on the test's clock. Only a retry and a notification's run wait, for a tick after their time.
 type calendarLoop struct {
 	worker *gcal.Google
 	stream *streamReader
@@ -114,6 +115,16 @@ type calendarLoop struct {
 	lastRun time.Time
 	// runs counts runs, so a tick can tell whether the stream's wake ran anyone.
 	runs int
+
+	// queued is what the queue holds. The webhook sends to it from a request, outside l.mu, so it has a lock of its own.
+	queueMu stdsync.Mutex
+	queued  []queuedJob
+}
+
+// queuedJob is a job and when a tick may run it.
+type queuedJob struct {
+	gcal.Job
+	due time.Time
 }
 
 func (l *calendarLoop) run(ctx context.Context, sub, trigger string) error {
@@ -123,22 +134,94 @@ func (l *calendarLoop) run(ctx context.Context, sub, trigger string) error {
 }
 
 // runLocked runs one person. Any run of theirs does what a waiting retry or stream run would, so it takes their place.
-func (l *calendarLoop) runLocked(ctx context.Context, sub, trigger string) error {
+func (l *calendarLoop) runLocked(ctx context.Context, sub, trigger string, calendars ...string) error {
 	l.lastRun = l.now()
 	l.runs++
 	delete(l.pending, sub)
 	delete(l.retryAt, sub)
-	return l.worker.Run(ctx, sub, trigger, "")
+	return l.worker.Run(ctx, sub, trigger, "", calendars...)
 }
 
-// Send runs the jobs the worker queues, from inside a tick, which already holds l.mu.
-func (l *calendarLoop) Send(ctx context.Context, jobs []gcal.Job) error {
+// Send queues jobs: the worker's, from inside a tick, and the webhook's, from a request. A notification's run is due
+// after its delay, by the test's clock; every other job at once.
+func (l *calendarLoop) Send(_ context.Context, jobs []gcal.Job) error {
+	l.queueMu.Lock()
+	defer l.queueMu.Unlock()
 	for _, job := range jobs {
-		if err := l.runLocked(ctx, job.Sub, job.Trigger); err != nil {
-			return err
+		due := l.now()
+		if job.Trigger == gcal.TriggerNotify {
+			due = due.Add(job.Delay)
 		}
+		l.queued = append(l.queued, queuedJob{job, due})
 	}
 	return nil
+}
+
+// runQueued runs the queued jobs that are due, of the kind asked for, each person once, and reports how many ran. A
+// person's notifications make one run of every calendar they name, as the deployed worker's batch does.
+func (l *calendarLoop) runQueued(ctx context.Context, notifications bool) (int, error) {
+	now := l.now()
+	l.queueMu.Lock()
+	var due []gcal.Job
+	kept := l.queued[:0]
+	for _, q := range l.queued {
+		if (q.Trigger == gcal.TriggerNotify) == notifications && !now.Before(q.due) {
+			due = append(due, q.Job)
+		} else {
+			kept = append(kept, q)
+		}
+	}
+	l.queued = kept
+	l.queueMu.Unlock()
+	var subs []string
+	calendars := map[string][]string{}
+	triggers := map[string]string{}
+	for _, job := range due {
+		// A notification for someone no longer connected runs nothing, deployed, so here it doesn't count as a run.
+		if job.Trigger == gcal.TriggerNotify {
+			if connected, err := l.worker.Connections.Has(ctx, job.Sub); err != nil || !connected {
+				continue
+			}
+		}
+		if _, seen := triggers[job.Sub]; !seen {
+			subs = append(subs, job.Sub)
+			triggers[job.Sub] = job.Trigger
+		}
+		if job.Trigger == gcal.TriggerNotify && !slices.Contains(calendars[job.Sub], job.Calendar) {
+			calendars[job.Sub] = append(calendars[job.Sub], job.Calendar)
+		}
+	}
+	for _, sub := range subs {
+		if err := l.runLocked(ctx, sub, triggers[sub], calendars[sub]...); err != nil {
+			return len(subs), err
+		}
+	}
+	return len(subs), nil
+}
+
+// resyncHandler stands in for an operator's resync (scripts/calendar-resync.sh): of the person whose sub the body
+// names, at once, or of everyone, through the queue as the deployed worker's Dispatch does.
+func (l *calendarLoop) resyncHandler(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Sub string `json:"sub"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		http.Error(w, "bad body", http.StatusBadRequest)
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	var err error
+	if body.Sub != "" {
+		err = l.runLocked(r.Context(), body.Sub, gcal.TriggerResync)
+	} else if err = l.worker.Dispatch(r.Context(), gcal.TriggerResync, ""); err == nil {
+		_, err = l.runQueued(r.Context(), false)
+	}
+	if err != nil {
+		http.Error(w, "resync failed", http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // retryAfter has a tick run the person again once after has passed. The worker asks from inside a run, which already
@@ -148,7 +231,8 @@ func (l *calendarLoop) retryAfter(_ context.Context, sub string, after time.Dura
 	return nil
 }
 
-// tick runs whatever is due, the stream's runs first, then retries, then the schedule, and returns which kind ran.
+// tick runs whatever is due, the stream's runs first, then retries, then notifications', then the schedule, and returns
+// which kind ran.
 func (l *calendarLoop) tick(ctx context.Context) (string, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -177,8 +261,10 @@ func (l *calendarLoop) tick(ctx context.Context) (string, error) {
 		for _, sub := range subs {
 			delete(l.pending, sub)
 		}
-		before := l.runs
-		if err := l.worker.Wake(ctx, subs, ""); err != nil || l.runs > before {
+		if err := l.worker.Wake(ctx, subs, ""); err != nil {
+			return gcal.TriggerStream, err
+		}
+		if ran, err := l.runQueued(ctx, false); err != nil || ran > 0 {
 			return gcal.TriggerStream, err
 		}
 	}
@@ -190,9 +276,16 @@ func (l *calendarLoop) tick(ctx context.Context) (string, error) {
 		}
 		return gcal.TriggerRetry, nil
 	}
+	if ran, err := l.runQueued(ctx, true); err != nil || ran > 0 {
+		return gcal.TriggerNotify, err
+	}
 	if now.Sub(l.lastRun) >= scheduleInterval {
 		l.lastRun = now
-		return "schedule", l.worker.Dispatch(ctx, "schedule", "")
+		if err := l.worker.Dispatch(ctx, "schedule", ""); err != nil {
+			return "schedule", err
+		}
+		_, err := l.runQueued(ctx, false)
+		return "schedule", err
 	}
 	return "", nil
 }

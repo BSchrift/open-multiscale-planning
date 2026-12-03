@@ -51,12 +51,13 @@ final class CaptureUITests: ShellTestCase {
         app.type("Gate code at the allotment\n", into: field)
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
 
-        // Beside Goal backlog; Process closes itself on the last item, and its toast shows.
+        // At the foot of the place list, in its sheet; Process closes itself on the last item, and its toast shows.
         app.tapWeb(startingWith: "Inbox")
         app.tapWeb("Process 1 item")
         exists(app.webButton("Gate code at the allotment"))
-        // It opens a dialog now, Attach note to, so WebKit doesn't call it a button.
-        app.tapWeb(anyStartingWith: "Save as note")
+        app.tapWeb(anyStartingWith: "Where it goes")
+        // A row of the list, which WebKit doesn't call a button.
+        app.tapWeb(anyStartingWith: "Save as a note")
         // Then where it lives, in a sheet: On its own comes first.
         app.tapWeb(anyStartingWith: "On its own")
         exists(app.webText("Saved Gate code at the allotment in Notes."))

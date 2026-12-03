@@ -1,12 +1,15 @@
-// Where an item goes: one searchable field, "Where it goes". Its list has "+ New project" first, then One offs, then
-// every project under its goal; typing narrows it to projects whose name or goal has the letters, each goal moving beside
-// its project, and lights the best match for Enter. Picking a row, by Enter or a tap, only chooses where the item goes:
-// closed, the field shows that place, else the place last used, and Enter, or the card's filled button, adds the item
-// there. On desktop the list opens under the field; on phone the field is a button that opens it in a sheet, ready to
-// search.
+// Where an item goes: one searchable field, "Where it goes", and its list of every home. One offs first, then every
+// project under its goal, then at the foot the homes that aren't a project: a goal's backlog and a note ("Somewhere
+// else"), and the three new homes ("Make a new home"). Typing narrows the projects to those whose name or goal has the
+// letters, each goal moving beside its project, lights the best match for Enter, and names each new home for what it will
+// be. Picking a project or One offs, by Enter or a tap, only chooses where the item goes: closed, the field shows that
+// place and the card's filled button adds the item there. A foot row opens its own chooser or form. The list never opens
+// by itself. On desktop it opens under the field, its foot in view while the projects scroll; on phone the field is a
+// button that opens it in a sheet, ready to search, where the foot follows the projects.
 
 import { useEffect, useId, useRef, useState } from 'react';
-import type { KeyboardEvent, RefObject } from 'react';
+import type { KeyboardEvent, MutableRefObject, ReactNode, RefObject } from 'react';
+import type { HomeKind } from '../../components/editors';
 import { LateWarning, lateSaid } from '../../components/LateWarning';
 import { count, mark } from '../../components/SearchList';
 import { Sheet } from '../../components/Sheet';
@@ -24,26 +27,60 @@ export const placeName = (p: Place) => (p ? p.title : 'One offs');
 const LABEL = 'Where it goes';
 const PLACEHOLDER = 'Search projects or One offs';
 
-type Row = { key: string; kind: 'new' | 'one' } | { key: string; kind: 'project'; dest: Destination };
+/** For a person's first runs, a few words on One offs and each foot row. */
+const LABELS = { one: 'One task', backlog: 'For later', note: 'Not a task', project: 'Several tasks', practice: 'Done regularly', goal: 'Holds projects' } as const;
+
+/**
+ * What a new home made from what's typed starts as, and whether the item stays on the card. A project takes what's
+ * typed, and the item is its first task. A practice or goal is the item itself, so it keeps the item's title when that
+ * has what's typed in it; otherwise it takes what's typed and keeps the item on the card, so the item is never renamed.
+ * Nothing typed, a project starts blank and a practice or goal as the item.
+ */
+export function homeName(kind: HomeKind, typed: string, item: string): { name?: string; keep: boolean } {
+  if (kind === 'project') return { name: typed, keep: false };
+  if (!typed) return { keep: false };
+  return item.toLowerCase().includes(typed.toLowerCase()) ? { name: item, keep: false } : { name: typed, keep: true };
+}
+
+type Foot = 'backlog' | 'note' | HomeKind;
+type Row = { key: string; kind: 'one' } | { key: string; kind: 'project'; dest: Destination } | { key: string; kind: 'foot'; foot: Foot };
+
+/** The keys that open a foot row from anywhere on the card. A new project has none: the list is its way in. */
+const FOOT_KEYS: Partial<Record<Foot, string>> = { backlog: 'B', note: 'K', practice: 'P', goal: 'G' };
 
 export function Picker(props: {
   phone: boolean;
   groups: readonly PickGroup[];
-  /** Shown while nothing is typed: the place picked, else the place last used, or a project just made. Undefined for none. */
+  /** Shown while nothing is typed: the place picked, a project just made, or the one carried from the item before. */
   value: Place | undefined;
+  /** Whether the place shown was carried from the item before: said, and cleared by its tag or Esc. */
+  carried: boolean;
+  onClear(): void;
+  /** In a person's first runs, the place last added to, lit and marked when the list opens, and their labels shown. */
+  first: { last: Place | undefined } | null;
+  /** The item's title, which a new practice or goal keeps when what's typed is in it. */
+  item: string;
+  /** Whether there's a goal to hold a backlog. */
+  backlogs: boolean;
   /** What the lit row adds besides, while the week toggle is on: its tag, and the words a screen reader hears. */
   tag: { text: string; says: string } | null;
   /** Why adding the item to a project would leave its date after the deadline, or null. It only warns. */
   late(dest: Destination): string | null;
   fieldRef: RefObject<HTMLElement | null>;
+  /** What's typed in the field now, for the card's P and G. */
+  typedRef: MutableRefObject<string>;
+  /** On desktop, a key as aria-keyshortcuts names it and as its cap shows it. */
+  keys?: { shortcut(k: string): string; cap(k: string): string } | undefined;
   /** Enter in the field, closed with a place shown, adds the item there. */
   onAdd(place: Place): void;
   /** A place picked from the list, which only chooses where the item goes. */
   onPick(place: Place): void;
-  /** Opens the new project form, named as typed. */
-  onNew(name: string): void;
+  /** A foot row: a goal's backlog, a note, or a new home, named by the rule above. */
+  onBacklog(): void;
+  onNote(): void;
+  onNew(kind: HomeKind, name: string | undefined, keep: boolean): void;
 }) {
-  const { phone, groups, value, tag } = props;
+  const { phone, groups, value, tag, first } = props;
   const [q, setQ] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   // The lit row, or null for the one the list starts on.
@@ -52,28 +89,22 @@ export function Picker(props: {
   const listId = useId();
 
   const typed = (q ?? '').trim();
+  props.typedRef.current = typed;
   const lq = typed.toLowerCase();
   const all = groups.flatMap((g) => g.dests);
   const found = lq ? all.filter((d) => `${d.title} ${d.goal ?? ''}`.toLowerCase().includes(lq)) : all;
   const oneShown = !lq || 'one offs'.includes(lq);
+  // On phone, typing leaves only what can be named for it: the projects that match and the new homes.
+  const foot: Foot[] = [...(lq && phone ? [] : [...(props.backlogs ? (['backlog'] as const) : []), 'note' as const]), 'project', 'practice', 'goal'];
   const rows: Row[] = [
-    { key: 'new', kind: 'new' },
     ...(oneShown ? [{ key: ONE_OFFS, kind: 'one' as const }] : []),
     ...found.map((dest): Row => ({ key: dest.plan.project.id, kind: 'project', dest })),
+    ...foot.map((f): Row => ({ key: `foot:${f}`, kind: 'foot', foot: f })),
   ];
   const index = new Map(rows.map((r, i) => [r.key, i]));
-  // Typed, the best match; else the place shown, or on desktop One offs. A phone with nothing shown lights nothing.
-  const start = lq
-    ? found.length
-      ? index.get(found[0]!.plan.project.id)!
-      : oneShown
-        ? 1
-        : 0
-    : value !== undefined
-      ? (index.get(placeKey(value)) ?? -1)
-      : phone
-        ? -1
-        : 1;
+  const lastKey = first?.last !== undefined ? placeKey(first.last) : null;
+  // Typed, the best match, else New project named for it. Not typed, nothing, but for the place last used in a first run.
+  const start = lq ? (found.length ? index.get(found[0]!.plan.project.id)! : oneShown ? 0 : index.get('foot:project')!) : lastKey !== null ? (index.get(lastKey) ?? -1) : -1;
   const lit = at ?? start;
   const name = value === undefined ? '' : placeName(value);
 
@@ -89,24 +120,31 @@ export function Picker(props: {
   const choose = (row: Row | undefined) => {
     if (!row) return;
     reset();
-    if (row.kind === 'new') props.onNew(typed);
-    else props.onPick(row.kind === 'project' ? row.dest : null);
+    if (row.kind === 'project') props.onPick(row.dest);
+    else if (row.kind === 'one') props.onPick(null);
+    else if (row.foot === 'backlog') props.onBacklog();
+    else if (row.foot === 'note') props.onNote();
+    else {
+      const made = homeName(row.foot, typed, props.item);
+      props.onNew(row.foot, made.name, made.keep);
+    }
   };
 
-  // Esc closes the list, then clears what was typed. A listener of its own, since the card's catches Esc before React
-  // would; with nothing to close, Esc goes on to the card.
+  // Esc closes the list, then clears what was typed, then a place carried from the item before. A listener of its own,
+  // since the card's catches Esc before React would; with nothing to close, Esc goes on to the card.
   useEffect(() => {
     const field = inputRef.current;
     if (!field || phone) return;
     const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== 'Escape' || (!open && q === null)) return;
+      if (event.key !== 'Escape' || (!open && q === null && !props.carried)) return;
       event.stopPropagation();
       if (open) setOpen(false);
-      else setQ(null);
+      else if (q !== null) setQ(null);
+      else props.onClear();
     };
     field.addEventListener('keydown', onKey);
     return () => field.removeEventListener('keydown', onKey);
-  }, [open, q, phone]);
+  }, [open, q, phone, props.carried]);
   // The place shown is selected whenever it shows in a focused field, so typing replaces it.
   const shownKey = value === undefined ? '' : placeKey(value);
   useEffect(() => {
@@ -132,48 +170,83 @@ export function Picker(props: {
     }
   };
 
+  const footWords = (f: Foot) => {
+    if (f === 'backlog') return "A goal's backlog…";
+    if (f === 'note') return 'Save as a note…';
+    const made = homeName(f, typed, props.item);
+    return typed ? `New ${f} “${made.name}”` : `New ${f}`;
+  };
+  const labelOf = (row: Row) => (!first || row.kind === 'project' ? null : LABELS[row.kind === 'one' ? 'one' : row.foot]);
   const option = (row: Row) => {
     const i = index.get(row.key)!;
     const on = i === lit;
-    const said =
-      'dest' in row ? (row.dest.goal ? `${row.dest.title}, ${row.dest.goal}` : row.dest.title) : row.kind === 'one' ? 'One offs' : typed ? `+ New project “${typed}”` : '+ New project';
-    const tagged = on && row.kind !== 'new' && tag;
-    const late = 'dest' in row ? props.late(row.dest) : null;
+    const said = row.kind === 'project' ? (row.dest.goal ? `${row.dest.title}, ${row.dest.goal}` : row.dest.title) : row.kind === 'one' ? 'One offs' : footWords(row.foot);
+    const place = row.kind !== 'foot';
+    const tagged = on && place && tag;
+    const same = place && lastKey === row.key;
+    const late = row.kind === 'project' ? props.late(row.dest) : null;
+    const label = labelOf(row);
+    const key = row.kind === 'foot' ? FOOT_KEYS[row.foot] : undefined;
+    const mark_: ReactNode =
+      row.kind === 'foot' ? (
+        <Icon name={row.foot === 'backlog' ? 'goals' : row.foot === 'note' ? 'note' : 'plus'} size={16} />
+      ) : (
+        <span className={row.kind === 'one' ? 'pkdot' : 'pkdot pkproj'} />
+      );
     return (
       <div
         key={row.key}
         id={`${listId}-${i}`}
-        className={`pkopt${row.kind === 'new' ? ' pknew' : row.kind === 'one' ? ' pkone' : ''}`}
+        className={`pkopt${row.kind === 'one' ? ' pkone' : row.kind === 'foot' ? ' pkfootrow' : ''}`}
         role="option"
         aria-selected={on}
-        aria-label={`${said}${tagged ? `, ${tag.says}` : ''}${lateSaid(late)}`}
+        aria-label={`${said}${same ? ', same as last' : ''}${tagged ? `, ${tag.says}` : ''}${lateSaid(late)}`}
+        aria-describedby={label ? `${listId}-${i}-label` : undefined}
+        {...(key && props.keys ? { 'aria-keyshortcuts': props.keys.shortcut(key) } : {})}
         // The field keeps focus, so typing goes on.
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => choose(row)}
       >
-        {row.kind === 'new' && <span>{said}</span>}
-        {row.kind === 'one' && (
-          <>
-            <span className="pkdot" aria-hidden="true" />
-            <span>One offs</span>
-          </>
+        <span className="pkmark" aria-hidden="true">
+          {mark_}
+        </span>
+        <span>{row.kind === 'project' ? mark(row.dest.title, typed) : said}</span>
+        {row.kind === 'project' && lq && row.dest.goal && <span className="pkgoal">{mark(row.dest.goal, typed)}</span>}
+        {label && (
+          <span id={`${listId}-${i}-label`} className="pklabel">
+            {label}
+          </span>
         )}
-        {row.kind === 'project' && (
-          <>
-            <span>{mark(row.dest.title, typed)}</span>
-            {lq && row.dest.goal && <span className="pkgoal">{mark(row.dest.goal, typed)}</span>}
-          </>
-        )}
+        {same && <span className="pktag pksame">Same as last</span>}
         {tagged && <span className="pktag">{tag.text}</span>}
         {late && <LateWarning text={late} />}
+        {key && props.keys && (
+          <kbd className="keycap pkkey" aria-hidden="true">
+            {props.keys.cap(key)}
+          </kbd>
+        )}
       </div>
     );
   };
-  const listbox = (
-    <div id={listId} className="pkopts" role="listbox" aria-label="Projects and One offs">
-      {rows.filter((r) => r.kind !== 'project').map(option)}
+  const footGroup = (label: string, kinds: readonly Foot[]) => {
+    const shown = rows.filter((r): r is Extract<Row, { kind: 'foot' }> => r.kind === 'foot' && kinds.includes(r.foot));
+    return (
+      shown.length > 0 && (
+        <div key={label} role="group" aria-label={label}>
+          <div className="pkhead" aria-hidden="true">
+            {label}
+          </div>
+          {shown.map(option)}
+        </div>
+      )
+    );
+  };
+  const empty = !lq && !all.length ? 'No projects yet.' : lq && !found.length && !oneShown ? `No project matches “${typed}”.` : null;
+  const places = (
+    <>
+      {oneShown && option({ key: ONE_OFFS, kind: 'one' })}
       {lq
-        ? rows.filter((r) => r.kind === 'project').map(option)
+        ? found.map((dest) => option({ key: dest.plan.project.id, kind: 'project', dest }))
         : groups.map((g) => (
             <div key={g.label} role="group" aria-label={g.label}>
               <div className="pkhead" aria-hidden="true">
@@ -182,7 +255,33 @@ export function Picker(props: {
               {g.dests.map((d) => option({ key: d.plan.project.id, kind: 'project', dest: d }))}
             </div>
           ))}
-      {lq && !found.length && !oneShown && <div className="pkempty">{`No project matches “${typed}”.`}</div>}
+      {/* Not an option, so out of the listbox's tree; it describes the list instead. */}
+      {empty && (
+        <div id={`${listId}-empty`} className="pkempty" aria-hidden="true">
+          {empty}
+        </div>
+      )}
+    </>
+  );
+  const footRows = (
+    <>
+      {footGroup('Somewhere else', ['backlog', 'note'])}
+      {footGroup('Make a new home', ['project', 'practice', 'goal'])}
+    </>
+  );
+  const listbox = (
+    <div id={listId} className="pkopts" role="listbox" aria-label="Places" aria-describedby={empty ? `${listId}-empty` : undefined}>
+      {phone ? (
+        <>
+          {places}
+          {footRows}
+        </>
+      ) : (
+        <>
+          <div className="pkplaces">{places}</div>
+          <div className="pkfoot">{footRows}</div>
+        </>
+      )}
     </div>
   );
   const field = (input: { placeholder: string; autoFocus?: boolean }) => (
@@ -199,6 +298,8 @@ export function Picker(props: {
         aria-autocomplete="list"
         aria-activedescendant={open && lit >= 0 ? `${listId}-${lit}` : undefined}
         data-typed={q !== null || undefined}
+        data-carried={(q === null && props.carried) || undefined}
+        aria-describedby={q === null && carriedSaid ? `${listId}-same` : undefined}
         placeholder={input.placeholder}
         autoFocus={input.autoFocus}
         autoComplete="off"
@@ -228,29 +329,58 @@ export function Picker(props: {
       )}
     </>
   );
+  // A place carried from the item before says so; the tag clears it, back to choosing. The field that has focus says so
+  // too, by its description, so a reflex Enter never adds there unsaid.
+  const carriedSaid = props.carried && value !== undefined;
+  const sameSaid = carriedSaid && (
+    <span id={`${listId}-same`} hidden>
+      Same as last
+    </span>
+  );
+  const sameTag = carriedSaid && (
+    <button
+      className="pktag pksame pkclear"
+      type="button"
+      aria-label={`Clear ${name}, same as last`}
+      onClick={(event) => {
+        event.stopPropagation();
+        props.onClear();
+        props.fieldRef.current?.focus();
+      }}
+    >
+      Same as last
+      <Icon name="close" size={16} />
+    </button>
+  );
+
   if (phone) {
     return (
       <div className="pkphone">
-        <button
-          ref={(el) => void (props.fieldRef.current = el)}
-          className="pkfield"
-          type="button"
-          aria-haspopup="dialog"
-          aria-label={value === undefined ? LABEL : `${LABEL}: ${name}`}
-          onClick={openList}
-        >
-          <Icon name="search" />
-          <span className="pkval">
-            {value === undefined ? (
-              <span className="quiet">{PLACEHOLDER}</span>
-            ) : (
-              <>
-                <span className="strong">{name}</span>
-                {value?.goal && <span className="pkgoal">· {value.goal}</span>}
-              </>
-            )}
-          </span>
-        </button>
+        <div className="pkfieldrow">
+          <button
+            ref={(el) => void (props.fieldRef.current = el)}
+            className="pkfield"
+            type="button"
+            aria-haspopup="dialog"
+            aria-label={value === undefined ? LABEL : `${LABEL}: ${name}`}
+            aria-describedby={carriedSaid ? `${listId}-same` : undefined}
+            onClick={openList}
+          >
+            <Icon name="search" />
+            <span className="pkval">
+              {value === undefined ? (
+                <span className="quiet">{PLACEHOLDER}</span>
+              ) : (
+                <>
+                  <span className={props.carried ? undefined : 'strong'}>{name}</span>
+                  {value?.goal && <span className="pkgoal">· {value.goal}</span>}
+                </>
+              )}
+            </span>
+          </button>
+          {sameTag}
+          {sameSaid}
+        </div>
         {open && (
           <Sheet label={LABEL} tall className="pksheet" onClose={reset}>
             <div className="between">
@@ -261,7 +391,7 @@ export function Picker(props: {
             </div>
             <div className="pkfield">
               <Icon name="search" />
-              {field({ placeholder: 'Search projects', autoFocus: true })}
+              {field({ placeholder: PLACEHOLDER, autoFocus: true })}
             </div>
             {listbox}
           </Sheet>
@@ -292,6 +422,8 @@ export function Picker(props: {
               · {value.goal}
             </span>
           )}
+          {q === null && sameTag}
+          {sameSaid}
         </div>
         {open && <div className="pklist">{listbox}</div>}
       </div>

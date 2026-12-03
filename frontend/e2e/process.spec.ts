@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { deleteFromProcess, processTo } from './journeys/journey';
+import { deleteFromProcess, fromPlaceList, processTo } from './journeys/journey';
 import { expectTapTarget, oneOffRow, openSeeded, pane, textSize } from './seed';
 import type { Seed } from './seed';
 import { waitingSheet } from './today';
@@ -285,7 +285,7 @@ test('desktop: W, E and G do what their buttons do, D asks and Enter or a second
   await expect(goal.getByRole('textbox', { name: 'Name' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(goal).toHaveCount(0);
-  await expect(card(page).getByRole('button', { name: 'New goal from this item' })).toBeFocused();
+  await expect(page.getByRole('combobox', { name: 'Where it goes' })).toBeFocused();
 
   // Option H lists every key; Esc puts it away and leaves the card open.
   await page.keyboard.press('Alt+KeyH');
@@ -370,8 +370,9 @@ test('desktop: Enter adds the item from Time and from the title field, with the 
   await processTo(page, false, 'One offs');
   await expect(toast(page)).toContainText('Added Call the bank to One offs.');
 
-  // On Time, Enter adds the item to the place Add to shows.
+  // On Time, Enter adds the item to the place Add to shows. A first run carries nothing, so it's chosen first.
   await expect(title(page, 'Fix the gate')).toBeVisible();
+  await fromPlaceList(page, false, 'One offs');
   const slider = card(page).getByRole('slider', { name: 'Time' });
   await slider.focus();
   await page.keyboard.press('ArrowRight');
@@ -380,6 +381,7 @@ test('desktop: Enter adds the item from Time and from the title field, with the 
   await expect(toast(page)).toContainText('Added Fix the gate to One offs.');
 
   // In the title field, Enter saves what's typed, then adds the item.
+  await fromPlaceList(page, false, 'One offs');
   await title(page, 'Buy stamps').getByRole('button').click();
   await card(page).getByRole('textbox', { name: 'Title' }).fill('Buy stamps for the cards');
   await page.keyboard.press('Enter');
@@ -404,7 +406,7 @@ test('a new project from Process needs a goal: Add project says so with focus on
   if (phone) await card(page).getByRole('button', { name: /^Where it goes/ }).click();
   const picker = page.getByRole('combobox', { name: 'Where it goes' });
   await picker.fill('Fix up the shed');
-  if (phone) await page.getByRole('option', { name: '+ New project “Fix up the shed”' }).click();
+  if (phone) await page.getByRole('option', { name: 'New project “Fix up the shed”' }).click();
   else await picker.press('Enter');
   const form = phone ? page.getByRole('dialog', { name: 'New project' }) : card(page).getByRole('form', { name: 'New project' });
   const goal = form.getByRole('combobox', { name: 'Goal' });
@@ -455,13 +457,15 @@ test('the project Add to holds shows its milestones, the next one chosen, and a 
   await card(page).getByRole('button', { name: 'Add to Paint the fence', exact: true }).click();
   await expect(toast(page)).toContainText('Added Call the bank to Paint the fence, under the new milestone Sand it down.');
 
-  // The next card starts on it. On desktop the arrows move the choice and Enter files the item; on phone, a tap.
+  // In a first run nothing carries to the next card, but the project starts on it once chosen again. On desktop the
+  // arrows move the choice and Enter files the item; on phone, a tap.
   await expect(title(page, 'Fix the gate')).toBeVisible();
+  await fromPlaceList(page, phone, 'Paint the fence');
   const made = row.getByRole('radio', { name: /^Sand it down, due / });
   await expect(made).toHaveAttribute('aria-checked', 'true');
   if (phone) {
     await row.getByRole('radio', { name: 'Second coat, due Dec 10' }).click();
-    await card(page).getByRole('button', { name: 'Add to Paint the fence again', exact: true }).click();
+    await card(page).getByRole('button', { name: 'Add to Paint the fence', exact: true }).click();
   } else {
     await made.focus();
     await page.keyboard.press('ArrowLeft');

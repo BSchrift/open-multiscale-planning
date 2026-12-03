@@ -15,59 +15,10 @@
   min-height: 44px;
 }
 
-/* Goal backlog and Save as note: the choices that aren't a place, side by side. */
-[data-layout] .pxside {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-[data-layout] .pxside .btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-[data-layout='phone'] .pxside .btn {
-  flex: 1 1 0;
-  justify-content: center;
-}
-
 /* Attach note to, in place of the picker on desktop: its list under the field, in the card's flow. */
 [data-layout='desktop'] .pxnoting .pkopts {
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
-}
-
-/* No home yet? Make one: a labelled row of two. */
-[data-layout] .pxmake {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-}
-
-[data-layout] .pxmakes {
-  display: flex;
-  gap: var(--space-2);
-}
-
-[data-layout] .pxmakes .btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-[data-layout='phone'] .pxmake {
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-1);
-}
-
-[data-layout='phone'] .pxmakes .btn {
-  flex: 1 1 0;
-  justify-content: center;
-  padding-inline: var(--space-2);
 }
 
 /* The item: its title, then its details under it. */
@@ -494,9 +445,13 @@
   width: 100%;
 }
 
-/* The place shown, before anything is typed over it. */
+/* The place shown, before anything is typed over it; one carried from the item before at regular weight, as it's said. */
 [data-layout] .pkfield input:not([data-typed]) {
   font-weight: var(--fw-strong);
+}
+
+[data-layout] .pkfield input[data-carried] {
+  font-weight: var(--fw-regular);
 }
 
 [data-layout] .pkfield input::placeholder {
@@ -564,10 +519,104 @@
   background: var(--oneoff);
 }
 
+[data-layout] .pkdot.pkproj {
+  background: var(--project);
+}
+
+/* Every row's leading mark in one slot, so the names line up: a kind's dot, or the foot's icons. */
+[data-layout] .pkmark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-lg);
+  color: var(--ink-2);
+}
+
+/* In a person's first runs, a few words on One offs and the foot's rows. */
+[data-layout] .pklabel {
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+  font-weight: var(--fw-regular);
+}
+
+[data-layout] .pkopt .pkkey {
+  margin-left: auto;
+}
+
+/* Same as last: the place last used, on its row in a first run, and in the field once it carries, where it clears. */
+[data-layout] .pkopt .pktag.pksame,
+[data-layout] .pkclear {
+  padding: 0 var(--space-2);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-pill);
+  color: var(--ink-2);
+  font-size: var(--fs-meta);
+  font-weight: var(--fw-regular);
+}
+
+[data-layout] .pkclear {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+[data-layout='desktop'] .pkclear {
+  min-height: var(--space-6);
+  margin-left: var(--space-2);
+}
+
+/* On desktop the projects scroll under the field while the foot, with every other home, stays in view. */
+[data-layout='desktop'] .pklist .pkopts {
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+}
+
+[data-layout='desktop'] .pkplaces {
+  max-height: min(296px, 32vh);
+  padding: var(--space-1) 0;
+  overflow-y: auto;
+}
+
+[data-layout='desktop'] .pkfoot {
+  padding-bottom: var(--space-1);
+  border-top: 1px solid var(--hairline);
+}
+
+/* A goal's backlog says what filing there changes, before a goal is picked. */
+[data-layout] .pxdateoff {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+}
+
 [data-layout='phone'] .pkphone {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+}
+
+/* The field, and once a place carries, Same as last beside it, which clears it. */
+[data-layout='phone'] .pkfieldrow {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+
+[data-layout='phone'] .pkfieldrow .pkfield {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+[data-layout='phone'] .pkclear {
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
 }
 
 [data-layout='phone'] .pkfield {

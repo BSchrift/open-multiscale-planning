@@ -343,7 +343,8 @@ test.describe('one device', () => {
     await go(page, 'Inbox');
     await pane(page, 'Inbox').getByRole('button', { name: 'Assign Order more coffee beans' }).click();
     const card = page.getByRole('dialog', { name: 'Process Inbox' });
-    await card.getByRole('button', { name: 'New practice from this item' }).click();
+    await page.getByRole('combobox', { name: 'Where it goes' }).click();
+    await card.getByRole('option', { name: /^New practice/ }).click();
     await card.getByRole('form', { name: 'New practice' }).getByRole('textbox', { name: 'Name' }).fill('Brew coffee at home');
     await card.getByRole('button', { name: 'Make it a practice' }).click();
     await expect(page.locator('.toast')).toContainText('Order more coffee beans is now the practice Brew coffee at home.');
@@ -417,12 +418,14 @@ test.describe('one device', () => {
     await pane(page, 'Inbox').getByRole('button', { name: 'Process 2 items' }).click();
     const card = page.getByRole('dialog', { name: 'Process Inbox' });
     await expect(card.getByRole('heading', { level: 1, name: 'Look up a bike repair shop' })).toBeVisible();
-    await card.getByRole('button', { name: /Save as note$/ }).click();
+    await page.getByRole('combobox', { name: 'Where it goes' }).click();
+    await card.getByRole('option', { name: /^Save as a note…/ }).click();
     await card.getByRole('combobox', { name: 'Attach note to' }).fill('first draft');
     await page.keyboard.press('Enter');
     await expect(page.locator('.toast')).toContainText('Saved Look up a bike repair shop as a note on Finish the first draft.');
     await expect(card.getByRole('heading', { level: 1, name: 'Order more coffee beans' })).toBeVisible();
-    await card.getByRole('button', { name: /Save as note$/ }).click();
+    await page.getByRole('combobox', { name: 'Where it goes' }).click();
+    await card.getByRole('option', { name: /^Save as a note…/ }).click();
     await card.getByRole('option', { name: 'On its own, In Notes, no home' }).click();
     await expect(page.locator('.toast')).toContainText('Saved Order more coffee beans in Notes.');
     // A one off finished now, so the bundle before has a finished task to list beside the notes' items. The week's

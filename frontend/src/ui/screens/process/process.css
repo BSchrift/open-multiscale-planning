@@ -903,10 +903,9 @@
   background: var(--wash);
 }
 
-/* Marked done: the title struck through, as Done looks everywhere, while the badge shows beside it. */
-[data-layout] .pxghost-done .pxedit > span:first-child {
-  color: var(--ink-3);
-  text-decoration: line-through;
+/* Skipped: in the dialog's own layer, under the next item (Leave.tsx). */
+[data-layout] .pxghost-skip {
+  z-index: 0;
 }
 
 /* The chip that says where it went, in its kind's look: it grows in with the item's change, holds, then fades. */

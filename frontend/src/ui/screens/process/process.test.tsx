@@ -870,12 +870,12 @@ describe('Process on desktop', () => {
 
   /** Records each animation, as a browser would run it, with its end held until land(). */
   const motion = () => {
-    const animated: { el: Element; keyframes: Keyframe[] }[] = [];
+    const animated: { el: Element; keyframes: Keyframe[]; options: KeyframeAnimationOptions }[] = [];
     let land!: () => void;
     const landed = new Promise<void>((resolve) => (land = resolve));
     Object.assign(HTMLElement.prototype, {
-      animate: vi.fn(function (this: Element, keyframes: Keyframe[]) {
-        animated.push({ el: this, keyframes });
+      animate: vi.fn(function (this: Element, keyframes: Keyframe[], options: KeyframeAnimationOptions) {
+        animated.push({ el: this, keyframes, options });
         return { finished: landed } as unknown as Animation;
       }),
     });
@@ -899,10 +899,13 @@ describe('Process on desktop', () => {
       expect(copy).toHaveAttribute('aria-hidden', 'true');
       expect(copy.inert).toBe(true);
       expect(copy.querySelector('[id]')).toBeNull();
-      // The copy shrinks and fades; the next item, already drawn, settles under it by a fade alone.
+      // The copy shrinks and fades over --dur-medium; the next item, already drawn, waits unseen until the chip has held
+      // for --dur-fast, so nothing is drawn over its title, then fades in as the chip fades out.
       expect(m.animated.map((a) => a.el)).toEqual([copy, card().querySelector('.pxitem')]);
       expect(m.animated[0]!.keyframes.at(-1)).toEqual({ opacity: 0, transform: 'scale(.6)' });
-      expect(m.animated[1]!.keyframes.every((f) => !('transform' in f))).toBe(true);
+      expect(m.animated[0]!.options.duration).toBe(200);
+      expect(m.animated[1]!.keyframes).toEqual([{ opacity: 0 }, { opacity: 0, offset: 320 / 440 }, { opacity: 1 }]);
+      expect(m.animated[1]!.options.duration).toBe(440);
       // The chip says where it went, in One offs' look, and is decoration only.
       expect(m.mark()).toHaveTextContent('One offs');
       expect(m.mark()).toHaveClass('pxleave-one_off');
@@ -939,14 +942,19 @@ describe('Process on desktop', () => {
       await screen.findByRole('heading', { name: 'Read the article' });
       expect(m.mark()).toHaveTextContent('In Notes');
       expect(m.mark()!.querySelector('svg[data-icon="note"]')).not.toBeNull();
-      // Skip drops it back; no chip, since it stays in the Inbox.
+      // Skip drops it back under the next item, which fades in over it at once; no chip, since it stays in the Inbox.
       await userEvent.click(btn('Skip'));
       await screen.findByRole('heading', { name: 'Buy stamps' });
       expect(m.ghost().keyframes.at(-1)).toEqual({ opacity: 0, transform: 'translateY(16px) scale(.96)' });
+      expect(m.ghost().el.parentElement).toBe(card().parentElement);
+      expect(m.ghost().el).toHaveClass('pxghost-skip');
+      expect(m.animated.at(-1)!.keyframes).toEqual([{ opacity: 0 }, { opacity: 1 }]);
       // Mark done: the title struck through, with the Done badge beside it, then it lifts away.
       await userEvent.click(btn('Mark done'));
       await screen.findByRole('heading', { name: 'Return the books' });
       expect(m.ghost().el).toHaveClass('pxghost-done');
+      // Struck through as Done looks everywhere.
+      expect(m.ghost().el.querySelector('.pxedit > span')).toHaveClass('done');
       expect(m.ghost().keyframes.at(-1)).toEqual({ opacity: 0, transform: 'translateY(-16px)' });
       expect(m.mark()!.querySelector('.ansbadge.b-done')).not.toBeNull();
       // A goal kept on the card: its chip flashes over the card, which stays, with no copy going anywhere.

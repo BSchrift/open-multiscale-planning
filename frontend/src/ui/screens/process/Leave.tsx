@@ -1,11 +1,11 @@
 // How each choice leaves Process's card: in place, ending on a picture of where the item went, before the toast says so.
 // Filed, the item shrinks into a chip with the place's name in its kind's look (a project's solid edge, One offs'
 // dotted one, a goal's backlog with the goal icon, a note with the note icon); made into a home, it takes the new kind's
-// edge and tint first; kept on the card, the new home's chip flashes over it. Skip drops it back, Mark done strikes its
-// title through with the Done badge and lifts it away, and Delete fades and drops it. The item's change takes
-// --dur-medium on --ease and the chip holds --dur-fast, then fades as the next card settles; nothing crosses the screen.
-// With less motion asked for, only fades. All of it is decoration, out of reach of keys and screen readers, and the next
-// card takes input at once.
+// edge and tint first; kept on the card, the new home's chip flashes over it. Skip drops it back under the next card,
+// Mark done strikes its title through with the Done badge and lifts it away, and Delete fades and drops it. The item's
+// change takes --dur-medium on --ease and the chip holds --dur-fast, then fades as the next card fades in; until then
+// the next item waits unseen, so nothing is drawn over it. Nothing crosses the screen. With less motion asked for, only
+// fades. All of it is decoration, out of reach of keys and screen readers, and the next card takes input at once.
 
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -31,6 +31,8 @@ export interface Leaving {
 export const LEAVE_MS = 440;
 
 const reduced = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+/** A duration token, in milliseconds, as the card's styles set it. */
+const ms = (el: HTMLElement, token: string, fallback: number) => parseFloat(getComputedStyle(el).getPropertyValue(token)) || fallback;
 /** Whether this browser draws motion at all; a test's page doesn't. */
 export const moves = () => typeof document.body.animate === 'function';
 
@@ -53,10 +55,17 @@ export function leave(card: HTMLElement | null, look: Look, kind?: Leaving['kind
   for (const el of copy.querySelectorAll('[id]')) el.removeAttribute('id');
   // A sheet or popover the choice was made in closes rather than going with the item.
   for (const el of copy.querySelectorAll('.sheet, .scrim, .qpop, .menu')) el.remove();
+  // Done's title struck through, as Done looks everywhere.
+  if (look === 'done') copy.querySelector('.pxedit > span')?.classList.add('done');
   Object.assign(copy.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` });
-  // Inside the layout, whose styles the copy needs.
-  (card.closest('[data-layout]') ?? document.body).append(copy);
+  // Skipped, under the next item, which is lifted over it while it drops: in the dialog's own layer, over the card but
+  // under the item. Anything else over the whole layout, whose styles the copy needs.
+  const under = look === 'skip';
+  if (under) Object.assign(item.style, { position: 'relative', zIndex: '1' });
+  (under ? (card.closest<HTMLElement>('.pxwrap') ?? card) : (card.closest('[data-layout]') ?? document.body)).append(copy);
   const ease = getComputedStyle(card).getPropertyValue('--ease').trim() || 'ease-out';
+  const medium = ms(card, '--dur-medium', 200);
+  const fast = ms(card, '--dur-fast', 120);
   const fade = reduced();
   const to: Record<Exclude<Look, 'kept'>, Keyframe[]> = {
     project: [{ opacity: 1 }, { opacity: 0, transform: 'scale(.6)' }],
@@ -70,9 +79,16 @@ export function leave(card: HTMLElement | null, look: Look, kind?: Leaving['kind
     delete: [{ opacity: 1 }, { opacity: 0, transform: 'translateY(12px)' }],
   };
   const frames = fade ? to[look].map(({ transform: _, ...f }) => f) : to[look];
-  copy.animate(frames, { duration: 200, easing: ease, fill: 'forwards' }).finished.finally(() => copy.remove());
-  // The next card settles under it, by a fade alone.
-  item.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 200, easing: ease });
+  copy.animate(frames, { duration: medium, easing: ease, fill: 'forwards' }).finished.finally(() => {
+    copy.remove();
+    if (under) Object.assign(item.style, { position: '', zIndex: '' });
+  });
+  // The next item, by a fade alone: over a skipped one at once; else unseen until what's drawn over its place has gone,
+  // the chip or badge once it has held, Delete's copy halfway, then in as that fades.
+  const chip = look !== 'skip' && look !== 'delete';
+  const total = chip ? medium + 2 * fast : medium;
+  const wait = chip ? (medium + fast) / total : under ? 0 : 0.5;
+  item.animate(wait ? [{ opacity: 0 }, { opacity: 0, offset: wait }, { opacity: 1 }] : [{ opacity: 0 }, { opacity: 1 }], { duration: total, easing: ease });
   return at;
 }
 

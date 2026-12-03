@@ -76,11 +76,12 @@ export async function workJourney(page: Page, title: string): Promise<void> {
   await page.getByRole('switch', { name: 'Add to this week' }).click();
   await page.getByRole('combobox', { name: /^(Where it goes|Add to a project or One offs)$/ }).fill('One offs');
   await page.keyboard.press('Enter');
-  // Enter picks One offs, and Add to adds the item there. The release before, which the prod Test step meets, added it
-  // on the pick, so Add to is pressed only while the toast hasn't come. On that release the next card's picker also
-  // holds One offs, so both can show at once: wait for either, not exactly one.
+  // Enter picks One offs, and Add to adds the item there; with the week on, the button says so ("Add to One offs and this
+  // week"). The release before, which the prod Test step meets, added it on the pick, so Add to is pressed only while the
+  // toast hasn't come. On that release the next card's picker also holds One offs, so both can show at once: wait for
+  // either, not exactly one.
   const added = page.getByText(`Added ${title} to One offs and to this week.`);
-  const add = page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: 'Add to One offs', exact: true });
+  const add = page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: /^Add to One offs( and this week)?$/ });
   await expect(added.or(add).first()).toBeVisible();
   if (!(await added.isVisible())) await add.click();
   await expect(added).toBeVisible();

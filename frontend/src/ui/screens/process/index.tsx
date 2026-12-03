@@ -176,12 +176,15 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const homes = useHomes();
   const openers = useRef<Record<string, HTMLButtonElement | null>>({});
   // Where focus goes once the next render has drawn it: the picker, the filled button, the title, the date, the card,
-  // More, or a form's opener.
+  // More, the delete question's Cancel, back to where it was, or a form's opener.
   const refocus = useRef<string | null>('pick');
   const titleRef = useRef<HTMLElement | null>(null);
   const pickRef = useRef<HTMLElement | null>(null);
   const addRef = useRef<HTMLButtonElement | null>(null);
   const dateRef = useRef<HTMLButtonElement | null>(null);
+  const cancelRef = useRef<HTMLButtonElement | null>(null);
+  // Where focus goes back to once the delete question is answered no: More, or wherever Option D was pressed.
+  const backRef = useRef<HTMLElement | null>(null);
   // A toast's Undo can come after Process has closed, or after the step it reports has been stepped back over.
   const live = useRef(true);
   const historyRef = useRef(history);
@@ -261,12 +264,22 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   useEffect(() => {
     const to = refocus.current;
     if (!to || form) return;
-    const targets: Record<string, RefObject<HTMLElement | null>> = { pick: pickRef, add: addRef, date: dateRef, card: ref, more: moreRef };
+    const targets: Record<string, RefObject<HTMLElement | null>> = { pick: pickRef, add: addRef, date: dateRef, card: ref, more: moreRef, cancel: cancelRef, back: backRef };
     const el = !item || to === 'title' ? titleRef.current : (targets[to]?.current ?? openers.current[to]);
     if (!el) return;
     refocus.current = null;
-    el.focus();
+    // On phone a new card opens at its top, the item first, even where the place field is below it, as at larger text:
+    // focused without scrolling, a frame later, out of the tap that moved on, since a phone's browser scrolls what a tap
+    // focuses into view whatever preventScroll says. Unless focus has moved on meanwhile, as to a sheet opened.
+    if (phone && to === 'pick') {
+      const was = document.activeElement;
+      requestAnimationFrame(() => el.isConnected && document.activeElement === was && el.focus({ preventScroll: true }));
+    } else el.focus();
   });
+  useLayoutEffect(() => {
+    const scroll = phone && ref.current?.querySelector('.pxscroll');
+    if (scroll) scroll.scrollTop = 0;
+  }, [item?.id]);
 
   /** Puts back what an entry saved, whether or not Process is still open. True when a project made stays. */
   const revert = useMutation(async (w, entry: Entry) => {
@@ -618,7 +631,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       e: () => setEditing('title'),
       s: skip,
       f: markDone,
-      d: () => setDelAsk(true),
+      // Asked with focus on the card, as from More, so Enter says yes there rather than adding from the place field.
+      d: () => askDelete(target),
       h: () => setAllKeys(true),
       p: () => openForm('practice', 'p'),
       g: () => openForm('goal', 'g'),
@@ -804,7 +818,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     pickRef.current?.click();
   };
   const goButton = item && (
-    <Button ref={addRef} variant="primary" className="pxgo" type="button" onClick={() => (shown === undefined ? openPicker() : void send(shown))}>
+    <Button ref={addRef} variant="primary" className="pxgo" type="button" {...(phone ? {} : { 'aria-keyshortcuts': 'Enter' })} onClick={() => (shown === undefined ? openPicker() : void send(shown))}>
       {/* Drawn again when the label changes, which fades it in place. */}
       <span key={goLabel} className="pxgolabel">
         {goLabel}
@@ -841,23 +855,26 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         when={onCalendar}
       />
     );
-  const askDelete = () => {
+  const askDelete = (from: HTMLElement | null = moreRef.current) => {
     setMore(false);
     setDelAsk(true);
-    // On the card itself, Enter says yes and Esc no; Cancel puts focus back on More.
-    refocus.current = 'card';
+    backRef.current = from;
+    // On desktop, on the card itself, where Enter says yes and Esc no; a phone has neither, so its Cancel. No puts focus
+    // back on More, or where Option D was pressed.
+    refocus.current = phone ? 'cancel' : 'card';
   };
   const cancelDelete = () => {
     setDelAsk(false);
-    refocus.current = 'more';
+    refocus.current = backRef.current?.isConnected ? 'back' : 'more';
   };
+  // Outlined, as every choice but the one filled button is.
   const deleteAsk = (
     <span className={phone ? 'pxacts' : 'row pxchoices'} role="alert">
       <span className="strong grow">Delete this item?</span>
-      <Button variant="destructive" filled size="compact" type="button" onClick={remove}>
+      <Button variant="destructive" size="compact" type="button" onClick={remove}>
         Yes, delete
       </Button>
-      <Button size="compact" type="button" onClick={cancelDelete}>
+      <Button ref={cancelRef} size="compact" type="button" onClick={cancelDelete}>
         Cancel
       </Button>
     </span>
@@ -944,7 +961,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
             {more && (
               <Sheet label={`More for ${name}`} onClose={() => setMore(false)}>
                 <h2>More</h2>
-                <Button variant="destructive" icon="bin" type="button" onClick={askDelete}>
+                <Button variant="destructive" icon="bin" type="button" onClick={() => askDelete()}>
                   Delete…
                 </Button>
                 <Button type="button" onClick={() => setMore(false)}>

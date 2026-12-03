@@ -26,6 +26,9 @@ export function Legend(props: { keys: readonly (readonly [cap: string, label: st
   );
 }
 
+/** The keys whose caps are a glyph or short word, as a screen reader should say them. */
+const SAID: Record<string, string> = { '↩': 'Return', esc: 'Escape' };
+
 /** Every key, in four groups: the item, where it goes, finishing it, and around the card. */
 export function AllKeys(props: { cap(k: string): string; week: string | null; onClose(): void }) {
   const { cap } = props;
@@ -79,7 +82,16 @@ export function AllKeys(props: { cap(k: string): string; week: string | null; on
               {keys.map(([k, what]) => (
                 <div key={`${k} ${what}`}>
                   <dt>
-                    <kbd className="keycap">{k}</kbd>
+                    <kbd className="keycap">
+                      {SAID[k] ? (
+                        <>
+                          <span aria-hidden="true">{k}</span>
+                          <span className="sr">{SAID[k]}</span>
+                        </>
+                      ) : (
+                        k
+                      )}
+                    </kbd>
                   </dt>
                   <dd>{what}</dd>
                 </div>

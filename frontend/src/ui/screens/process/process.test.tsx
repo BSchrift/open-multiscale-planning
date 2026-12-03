@@ -487,7 +487,9 @@ describe('Process on desktop', () => {
     expect(card()).toHaveFocus();
     expect(within(card()).queryByRole('button', { name: 'Skip' })).toBeNull();
     expect(legend()).toEqual(['↩Yes, delete', 'escCancel']);
-    expect(btn('Yes, delete')).toHaveClass('btn', 'pri', 'danger');
+    // Outlined, so the filled button stays the one filled button.
+    expect(btn('Yes, delete').className).toBe('btn danger sm');
+    expect(card().querySelectorAll('.btn.pri')).toHaveLength(1);
     expect(btn('Cancel').className).toBe('btn sm');
     await userEvent.click(btn('Cancel'));
     expect(within(card()).queryByRole('alert')).toBeNull();
@@ -502,6 +504,24 @@ describe('Process on desktop', () => {
     expect(toast()).toHaveTextContent('Deleted Call the bank.');
   });
 
+  it('asks from Option D in the place field with focus on the card, so Enter deletes rather than adds, and Esc goes back to the field', async () => {
+    const t = await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.type(picker(), 'Paint the fence{Enter}');
+    expect(btn('Add to Paint the fence')).toHaveAttribute('aria-keyshortcuts', 'Enter');
+    altKey('KeyD', picker());
+    expect(within(card()).getByRole('alert')).toHaveTextContent('Delete this item?');
+    expect(card()).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    expect(within(card()).queryByRole('alert')).toBeNull();
+    expect(picker()).toHaveFocus();
+    altKey('KeyD', picker());
+    await userEvent.keyboard('{Enter}');
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    expect(toast()).toHaveTextContent('Deleted Call the bank.');
+    expect((await task(t.db, 'i1'))?.deleted_at).toBeTruthy();
+  });
+
   it('lists every key in All keys, from Option H or More, in four groups, and keeps the keys to itself while open', async () => {
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)');
     await open();
@@ -511,7 +531,8 @@ describe('Process on desktop', () => {
     expect(within(sheet).getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['The item', 'Where it goes', 'Finishing it', 'Around the card']);
     expect([...sheet.querySelectorAll('.pxkeys > div')].map((r) => r.textContent)).toEqual([
       '⌥EEdit the title',
-      '↩Choose a place, then add it',
+      // ↩ and esc are said by name.
+      '↩ReturnChoose a place, then add it',
       '⌥WAdd to this week',
       '⌥MNew milestone',
       "⌥BA goal's backlog",
@@ -525,7 +546,7 @@ describe('Process on desktop', () => {
       '⌥ZUndo and go back',
       '⌘ZUndo and go back',
       '⌥HAll keys',
-      'escClose a list or form',
+      'escEscapeClose a list or form',
     ]);
     altKey('KeyS', sheet);
     expect(title()).toHaveTextContent('Call the bank');
@@ -1858,6 +1879,9 @@ describe('Process on phone', () => {
     await askDelete();
     expect(within(card()).getByRole('alert')).toHaveTextContent('Delete this item?');
     expect(within(card()).queryByRole('button', { name: 'Skip' })).toBeNull();
+    // A phone has no Enter or Esc for the question, so focus goes to its Cancel, next to Yes, delete.
+    await waitFor(() => expect(btn('Cancel')).toHaveFocus());
+    expect(btn('Yes, delete').className).toBe('btn danger sm');
     await userEvent.click(btn('Yes, delete'));
     await screen.findByRole('heading', { name: 'Fix the gate' });
     expect((await task(t.db, 'i1'))?.deleted_at).toBeTruthy();

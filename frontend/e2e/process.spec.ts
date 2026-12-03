@@ -305,7 +305,7 @@ test('desktop: W, E and G do what their buttons do, D asks and Enter or a second
   expect(errors).toEqual([]);
 });
 
-test('Mark done is plain with a tick, Delete waits in More, red with a bin, and Yes, delete is solid red', async ({ page }, info) => {
+test('Mark done is plain with a tick, Delete waits in More, red with a bin, and Yes, delete is outlined red', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, phone);
   await pane(page, 'Inbox').getByRole('button', { name: 'Process 3 items' }).click();
@@ -355,7 +355,10 @@ test('Mark done is plain with a tick, Delete waits in More, red with a bin, and 
   await more.click();
   await remove.click();
   const yes = card(page).getByRole('button', { name: 'Yes, delete' });
-  await expect(yes).toHaveCSS('background-color', await token('--danger'));
+  // Outlined, so the filled button stays the one filled button.
+  await expect(yes).toHaveCSS('border-color', await token('--danger'));
+  await expect(yes).toHaveCSS('color', await token('--danger'));
+  await expect(yes).not.toHaveCSS('background-color', await token('--danger'));
   await page.screenshot({ path: info.outputPath('process-delete-ask.png') });
   expect(errors).toEqual([]);
 });
@@ -577,15 +580,20 @@ test('phone: the decision is pinned in a thumb bar, whole on a tall phone and on
   const field = card(page).getByRole('button', { name: 'Where it goes', exact: true });
   const go = card(page).getByRole('button', { name: 'Choose where it goes' });
   const bottom = ['Undo and go back', 'Skip', 'Mark done', 'More for Call the bank'].map((name) => card(page).getByRole('button', { name, exact: true }));
-  /** Everything pinned is in view and in reach, and the bar doesn't cover the card's title. */
-  const pinnedInView = async () => {
+  /**
+   * Everything pinned is in view and in reach, and the bar doesn't cover the card's title. At the largest text size the
+   * title alone is taller than the room the bar leaves, so it starts in view, above the bar.
+   */
+  const pinnedInView = async (whole = true) => {
     for (const button of [go, ...bottom]) {
       await expect(button).toBeInViewport({ ratio: 1 });
       await expectTapTarget(button);
     }
     const bar = (await thumb.boundingBox())!;
     const heading = (await title(page, 'Call the bank').boundingBox())!;
-    expect(heading.y + heading.height).toBeLessThanOrEqual(bar.y);
+    // The card opens at its top, the title in view, though focus is on the place field below it.
+    expect(heading.y).toBeGreaterThanOrEqual(0);
+    expect(whole ? heading.y + heading.height : heading.y).toBeLessThanOrEqual(bar.y);
   };
 
   await page.setViewportSize({ width: 390, height: 844 });
@@ -608,14 +616,14 @@ test('phone: the decision is pinned in a thumb bar, whole on a tall phone and on
 
   // The iPhone SE and larger text pin only the filled button and the bottom row; the field follows the card. Landscape is
   // the unit tests': this wide, the browser draws the desktop card.
-  for (const [size, body] of [[{ width: 375, height: 667 }, 17], [{ width: 390, height: 844 }, 28]] as const) {
+  for (const [size, body] of [[{ width: 375, height: 667 }, 17], [{ width: 390, height: 844 }, 28], [{ width: 390, height: 844 }, 53]] as const) {
     await page.setViewportSize(size);
     if (body !== 17) await textSize(page, body);
     await pane(page, 'Inbox').getByRole('button', { name: 'Process 3 items' }).click();
     await expect(title(page, 'Call the bank')).toBeVisible();
     await expect(thumb.getByRole('button', { name: 'Where it goes', exact: true })).toHaveCount(0);
     await expect(card(page).locator('.pxscroll').getByRole('button', { name: 'Where it goes', exact: true })).toBeAttached();
-    await pinnedInView();
+    await pinnedInView(body !== 53);
     await page.screenshot({ path: info.outputPath(`process-phone-compact-${size.width}x${size.height}-${body}.png`) });
     await card(page).getByRole('button', { name: 'Exit' }).click();
   }

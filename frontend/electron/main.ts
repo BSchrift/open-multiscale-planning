@@ -285,6 +285,41 @@ function trayMenu(hotkey: string) {
 }
 
 /**
+ * The menu bar: the app's menu, Edit, whose roles give text fields undo, cut, copy and paste, View, with zoom for larger
+ * text and full screen, and Window. Not Electron's default, whose View menu also reloads the page and opens developer
+ * tools: only a build against the dev server keeps those.
+ */
+function setAppMenu() {
+  const develop: MenuItemConstructorOptions[] = __BUILD__.devUrl
+    ? [{ role: 'reload' }, { role: 'forceReload' }, { role: 'toggleDevTools' }, { type: 'separator' }]
+    : [];
+  const template: MenuItemConstructorOptions[] = [
+    {
+      label: __BUILD__.name,
+      submenu: [
+        { role: 'about' },
+        { type: 'separator' },
+        { role: 'services' },
+        { type: 'separator' },
+        { role: 'hide' },
+        { role: 'hideOthers' },
+        { role: 'unhide' },
+        { type: 'separator' },
+        { role: 'quit' },
+      ],
+    },
+    { role: 'editMenu' },
+    {
+      label: 'View',
+      submenu: [...develop, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }],
+    },
+    // Close hides the window, as its red button does.
+    { role: 'windowMenu', submenu: [{ role: 'minimize' }, { role: 'zoom' }, { role: 'close' }, { type: 'separator' }, { role: 'front' }] },
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+/**
  * Once, so that someone who later turns it off in System Settings stays off. Never from a disk image or a temporary
  * copy, so a login item never points there; a move to Applications sets it again from there if it was set.
  */
@@ -410,7 +445,12 @@ function start() {
     return new Promise<string | null>((resolve) => {
       const template = (list: readonly NativeMenuItem[]): MenuItemConstructorOptions[] =>
         list.map((item) =>
-          'type' in item ? { type: 'separator' } : item.submenu ? { label: item.label, submenu: template(item.submenu) } : { label: item.label, click: () => resolve(item.id) },
+          'type' in item
+            ? { type: 'separator' }
+            : item.submenu
+              ? { label: item.label, submenu: template(item.submenu) }
+              : // A key the page handles itself, only shown here.
+                { label: item.label, click: () => resolve(item.id), ...(item.shortcut ? { accelerator: item.shortcut, registerAccelerator: false } : {}) },
         );
       // macOS can close the menu before it sends the chosen item's click, so closing waits a moment before it means no
       // choice. shortcut: a fixed wait; resolve on the click's own event if Electron ever orders them.
@@ -511,6 +551,7 @@ function start() {
   handleFrom(capture, 'capture:dismiss', () => captureWindow?.hide());
 
   registerAppScheme();
+  setAppMenu();
   const { wasOpenedAtLogin } = app.getLoginItemSettings();
   createMainWindow(() => {
     // A page that died mid-transaction must not leave it open for the next one.

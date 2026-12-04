@@ -726,7 +726,7 @@ function WaitingSheet(props: {
           </div>
           <p className="small quiet">
             {here
-              ? 'Hold a card, then drag it onto the day, or tap it for suggested times.'
+              ? 'Drag to schedule'
               : g.date === 'earlier'
                 ? 'Dated to days gone by. Tap a card for suggested times.'
                 : g.date === null

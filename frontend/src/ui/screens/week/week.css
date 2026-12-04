@@ -33,7 +33,20 @@
 [data-layout='phone'] .tlcols > .tlblock > * { flex-shrink: 0; }
 [data-layout='phone'] .tlmore { grid-column: 2; min-height: 44px; margin-top: var(--space-1); padding: var(--space-1) var(--space-3); border: 1px solid var(--hairline); border-radius: var(--radius-control); background: var(--card); color: var(--project-ink); font: inherit; font-size: var(--fs-caption); font-weight: var(--fw-strong); text-align: left; }
 /* While dragging, the day keeps room below it for the tray. */
-[data-layout='phone'] .wkhint + .wkdaycard { margin-bottom: calc(var(--space-16) + var(--space-12) + var(--space-2)); }
+[data-layout='phone'] .wkdrag > .wkdaycard { margin-bottom: calc(var(--space-16) + var(--space-12) + var(--space-2)); }
+/* A block that can be dragged shows its grip before its name, in the block's own ink, as tall as a line of the name at
+   any text size; the name is cut beside it. */
+[data-layout='phone'] .cevgrip { float: left; width: max(var(--icon-sm), 1em); height: max(var(--icon-sm), 1em); margin-left: calc(-1 * var(--space-1)); }
+/* Clear of a one off's dotted edge, so the grip's dots don't read as more of it. */
+[data-layout] .k-oneoff > .cevgrip, [data-layout] .k-oneoff > .evgrip { margin-left: 0; }
+/* A block too narrow for its grip and the first word of its title, beside another or at the largest text, keeps the
+   title: the grip gives way, and the block still moves. */
+[data-layout] .dragblock, [data-layout] .evdrag { container-type: inline-size; }
+@container (max-width: 6em) {
+  [data-layout] .cevgrip, [data-layout] .evgrip { display: none; }
+}
+/* Hold and drag, said only with reduced motion, where the first block doesn't lift by itself to show it. */
+[data-layout] .wkhold { display: none; }
 [data-layout] .wknote { color: var(--warn); }
 [data-layout] .wklegend { margin-top: var(--space-2); }
 [data-layout] .legend i.keyinfo { background: transparent; border: 1px dashed var(--line); }
@@ -54,8 +67,21 @@
 [data-layout='phone'] .wkrange { min-height: var(--tap); }
 /* A line each hour, however tall a pinch draws them (--hour). */
 [data-layout] .day.dragday { background: repeating-linear-gradient(to bottom, var(--hairline) 0, var(--hairline) 1px, var(--card) 1px, var(--card) var(--hour, 48px)); }
+/* As Week's edit mode starts, its first block that can change lifts and settles once, as a held block lifts, to show
+   that blocks move now. With reduced motion it stays still: its grip says the same. */
+@keyframes wknudge {
+  35% { transform: translateY(-3px); box-shadow: var(--shadow-2); }
+  70% { transform: translateY(1px); }
+}
+[data-layout] .nudge { animation: wknudge calc(var(--dur-slow) * 2) var(--ease) var(--dur-slow); }
+/* Pressed, a block darkens over the hold, then lifts (drop.ts, HOLD_MS, 400ms), so a press shows that it's held before
+   it moves. With reduced motion it darkens at once. */
+[data-layout] .dragblock::after, [data-layout] .evdrag::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--pressed); opacity: 0; pointer-events: none; }
+[data-layout] .dragblock[data-pressing]::after, [data-layout] .evdrag[data-pressing]::after { opacity: 1; transition: opacity calc(var(--dur-medium) * 2) linear; }
 @media (prefers-reduced-motion: reduce) {
   [data-layout] .dragblock, [data-layout] .evdrag { transition: none; }
+  [data-layout] .nudge { animation: none; }
+  [data-layout] .wkhold { display: block; }
 }
 /* To schedule: cards waiting for a time, above the week. They drag, so text never selects under the pointer. */
 [data-layout] .tosched { padding: var(--space-2) var(--space-3); margin-bottom: var(--space-3); border-radius: var(--radius-control); background: var(--wash); outline: 2px dashed transparent; outline-offset: -2px; }

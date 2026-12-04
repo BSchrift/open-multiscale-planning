@@ -511,6 +511,7 @@ describe('To schedule on Today', () => {
     const t = await open(picks);
     const lane = await screen.findByRole('region', { name: 'To schedule' });
     expect(within(lane).getByText('2 · 2h 30m')).toBeVisible();
+    expect(within(lane).getByText('Drag to schedule')).toBeVisible();
     expect(within(lane).queryByRole('button', { name: /^Renew the passport/ })).toBeNull();
     // Right above the timeline.
     expect(lane.nextElementSibling?.querySelector('.day, .daywrap')).not.toBeNull();

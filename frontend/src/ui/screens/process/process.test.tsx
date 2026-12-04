@@ -45,7 +45,20 @@ const title = () => screen.getByRole('heading', { level: 1 });
 const card = () => screen.getByRole('dialog', { name: 'Process Inbox' });
 const btn = (name: string | RegExp) => within(card()).getByRole('button', { name });
 const task = (db: Parameters<typeof getRecord>[0], id: string) => getRecord(db, 'task', id);
-const slide = (minutes: number) => fireEvent.change(screen.getByRole('slider', { name: 'Time' }), { target: { value: String(EST_STEPS.indexOf(minutes)) } });
+/** Sets Time from its chip's popover, then closes it, with focus back where it was. */
+const slide = async (minutes: number) => {
+  const was = document.activeElement as HTMLElement | null;
+  await userEvent.click(within(card()).getByRole('button', { name: /^Time, / }));
+  fireEvent.change(screen.getByRole('slider', { name: 'Time' }), { target: { value: String(EST_STEPS.indexOf(minutes)) } });
+  await userEvent.click(within(screen.getByRole('dialog', { name: 'Time' })).getByRole('button', { name: 'Close' }));
+  was?.focus();
+};
+/** Opens one of Add details' choices: the app's Menu on desktop, a sheet on phone. */
+const addDetail = async (name: 'Date' | 'Description' | 'Link' | 'Photo') => {
+  await userEvent.click(btn('Add details'));
+  const item = screen.queryByRole('menuitem', { name }) ?? within(screen.getByRole('dialog', { name: 'Add details' })).getByRole('button', { name });
+  await userEvent.click(item);
+};
 const key = (k: string, target: Element = title()) => fireEvent.keyDown(target, { key: k });
 /** Option or Alt with a key, which types another character on a Mac. */
 const altKey = (code: string, target: Element = title()) => fireEvent.keyDown(target, { key: '∂', code, altKey: true });
@@ -89,12 +102,12 @@ const withBlock = async (w: Writer) => {
 const heldBlock = (db: Parameters<typeof getRecord>[0]) => getRecord(db, 'time_block', 'b0');
 
 describe.each(['desktop', 'phone'] as const)('an Inbox item with a time block, on %s', (layout) => {
-  it('says on its card when it is on the calendar, and that it keeps that time wherever it goes', async () => {
+  it('says on its card when it is on the calendar', async () => {
     await open({ layout, seed: withBlock });
     // The first render in a run also loads the modules, so it gets longer.
     await screen.findByRole('heading', { name: 'Book dentist', level: 1 }, { timeout: 5000 });
-    const when = within(card()).getByText('On the calendar today, 5:45pm to 6:45pm. It keeps this time wherever it goes.');
-    expect(when.closest('.pxwhen')!.querySelector('svg[data-icon="calendar"]')).not.toBeNull();
+    const when = within(card()).getByText('On the calendar today, 5:45pm to 6:45pm.');
+    expect(when.closest('.pxwhen')!.querySelector('svg[data-icon="week"]')).not.toBeNull();
   });
 });
 
@@ -415,7 +428,7 @@ describe('Process on desktop', () => {
     expect(btn('Clear Write the report, same as last')).toHaveTextContent('Same as last');
     expect(btn('Add to Write the report again')).toHaveClass('pri');
     expect(localStorage.getItem('multiscale.processLast')).toBe('"p3"');
-    slide(90);
+    await slide(90);
     await userEvent.keyboard('{Enter}');
     await screen.findByRole('heading', { name: 'Read the article' });
     expect(await task(t.db, 'i2')).toMatchObject({ kind: 'project', project_id: 'p3', estimate_min: 90 });
@@ -477,7 +490,7 @@ describe('Process on desktop', () => {
     const close = vi.fn();
     const t = await open({ close });
     await screen.findByRole('heading', { name: 'Call the bank' });
-    slide(90);
+    await slide(90);
     await waitFor(async () => expect((await task(t.db, 'i1'))?.estimate_min).toBe(90));
     // A press on the card, or one that starts there and ends outside, leaves it open.
     fireEvent.mouseDown(title());
@@ -657,6 +670,7 @@ describe('Process on desktop', () => {
       // ↩ and esc are said by name.
       '↩ReturnChoose a place, then add it',
       '⌥WAdd to this week',
+      '⌥UChange the milestone',
       '⌥MNew milestone',
       "⌥BA goal's backlog",
       '⌥1 to 9A goal, in the backlog list',
@@ -816,7 +830,7 @@ describe('Process on desktop', () => {
     await screen.findByRole('heading', { name: 'Call the bank' });
     await addTo('One offs');
     await screen.findByRole('heading', { name: 'Fix the gate' });
-    fireEvent.keyDown(screen.getByRole('slider', { name: 'Time' }), { key: 'z', metaKey: true });
+    fireEvent.keyDown(btn(/^Time, /), { key: 'z', metaKey: true });
     await screen.findByRole('heading', { name: 'Call the bank' });
     await addTo('One offs');
     await screen.findByRole('heading', { name: 'Fix the gate' });
@@ -1386,8 +1400,7 @@ describe('Editing the item on the card', () => {
   it("writes the description with the popup's field: Enter makes a new line, Cmd or Ctrl Enter or Save keeps it, Esc drops it", async () => {
     const t = await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
-    expect(btn('Add description').querySelector('svg')).not.toBeNull();
-    await userEvent.click(btn('Add description'));
+    await addDetail('Description');
     const box = () => within(card()).getByRole('textbox', { name: 'Description' });
     expect(box()).toHaveFocus();
     expect(within(card()).getByRole('toolbar', { name: 'Formatting' })).toBeInTheDocument();
@@ -1399,13 +1412,18 @@ describe('Editing the item on the card', () => {
     expect(pen()).toHaveFocus();
     expect((await task(t.db, 'i1'))?.notes ?? null).toBeNull();
 
-    await userEvent.click(btn('Add description'));
+    await addDetail('Description');
     await userEvent.type(box(), 'Ask about **rates**');
     fireEvent.keyDown(box(), { key: 'Enter', ctrlKey: true });
     await waitFor(async () => expect((await task(t.db, 'i1'))?.notes).toBe('Ask about **rates**'));
-    // Shown formatted where it was written, with Edit; Add description has gone.
+    // Shown as its own text, formatted, with a pencil described by it; Add details no longer offers it.
     expect((await within(card()).findByText('rates')).tagName).toBe('STRONG');
-    expect(within(card()).queryByRole('button', { name: 'Add description' })).toBeNull();
+    const text = card().querySelector('.pxdesc [id]')!;
+    expect(btn('Edit description')).toHaveAttribute('aria-describedby', text.id);
+    expect(text).toHaveTextContent('Ask about rates');
+    await userEvent.click(btn('Add details'));
+    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Date', 'Link']);
+    await userEvent.keyboard('{Escape}');
     await userEvent.click(btn('Edit description'));
     await userEvent.type(box(), ' today');
     await userEvent.click(btn('Save'));
@@ -1426,7 +1444,7 @@ describe('Editing the item on the card', () => {
         },
       });
       await screen.findByRole('heading', { name: 'Call the bank' });
-      expect(within(card()).getByText(cutNote).closest('.pxnotes')).toHaveTextContent('Notes from the talk');
+      expect(within(card()).getByText(cutNote).closest('.pxdesc')).toHaveTextContent('Notes from the talk');
       await userEvent.click(btn('Skip'));
       await screen.findByRole('heading', { name: 'Fix the gate' });
       expect(within(card()).queryByText(cutNote)).toBeNull();
@@ -1434,44 +1452,106 @@ describe('Editing the item on the card', () => {
     }
   });
 
-  it('adds a link on the card at once, with Add link beside the others, and removes it with its own Undo', async () => {
+  it('adds a link from Add details at once, then shows it as a chip that opens Links and photos, and removes it with its own Undo', async () => {
     const t = await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
-    // Not signed in here, so there's nowhere to keep a photo.
-    expect(within(card()).queryByRole('button', { name: 'Add photo' })).toBeNull();
-    await userEvent.click(btn('Add link'));
-    await userEvent.type(within(card()).getByRole('textbox', { name: 'Address' }), 'https://bank.example.com/loans{Enter}');
-    expect(await within(card()).findByRole('link', { name: 'bank.example.com' })).toBeVisible();
+    // Not signed in here, so there's nowhere to keep a photo, and Add details doesn't offer one.
+    await userEvent.click(btn('Add details'));
+    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Date', 'Description', 'Link']);
+    await userEvent.keyboard('{Escape}');
+    expect(btn('Add details')).toHaveFocus();
+    await addDetail('Link');
+    const links = () => within(card()).getByRole('dialog', { name: 'Links and photos' });
+    await userEvent.type(within(links()).getByRole('textbox', { name: 'Address' }), 'https://bank.example.com/loans{Enter}');
+    expect(await within(links()).findByRole('link', { name: 'bank.example.com' })).toBeVisible();
     const [link] = await listRecords(t.db, 'attachment');
     expect(link).toMatchObject({ task_id: 'i1', kind: 'link' });
-    // With one, it's listed under Attachments, with Add link under it.
-    expect(within(within(card()).getByRole('region', { name: 'Attachments' })).getByRole('button', { name: 'Add link' })).toBeInTheDocument();
+    // Listed under the popover's own heading, with Add link under it; the chip says how many.
+    expect(within(links()).getByRole('region', { name: 'Links and photos' })).toBeInTheDocument();
+    expect(within(links()).getByRole('button', { name: 'Add link' })).toBeInTheDocument();
+    await userEvent.click(within(links()).getByRole('button', { name: 'Close' }));
+    // Back on Add details, which opened it, rather than the card.
+    expect(btn('Add details')).toHaveFocus();
+    expect(btn('Links and photos, 1 link')).toHaveTextContent('1 link');
+    await userEvent.click(btn('Links and photos, 1 link'));
     await userEvent.click(btn('Remove bank.example.com'));
     expect(await screen.findByText('Removed bank.example.com.')).toBeVisible();
+    // With none left, the chip goes; Undo brings the link and its chip back.
+    await waitFor(() => expect(within(card()).queryByRole('button', { name: /^Links and photos/ })).toBeNull());
     await userEvent.click(toastUndo());
+    await userEvent.click(await within(card()).findByRole('button', { name: 'Links and photos, 1 link' }));
     expect(await within(card()).findByRole('link', { name: 'bank.example.com' })).toBeVisible();
   });
 
   it('saves Time as it moves, so an item skipped keeps it', async () => {
     const t = await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
-    slide(90);
+    await slide(90);
     await waitFor(async () => expect((await task(t.db, 'i1'))?.estimate_min).toBe(90));
     await userEvent.click(btn('Skip'));
     await screen.findByRole('heading', { name: 'Fix the gate' });
     expect((await task(t.db, 'i1'))?.estimate_min).toBe(90);
   });
 
+  it('opens Time from its chip in a popover, saves as it moves, and the chip says the time it holds, ahead of Add details', async () => {
+    const t = await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    const chips = () => Array.from(card().querySelectorAll<HTMLElement>('.pxfacts > .pxchip')).map((b) => b.textContent);
+    expect(chips()).toEqual(['Add details', 'Time']);
+    expect(btn('Time, no estimate').querySelector('svg[data-icon="clock"]')).not.toBeNull();
+    await userEvent.click(btn('Time, no estimate'));
+    const pop = within(card()).getByRole('dialog', { name: 'Time' });
+    fireEvent.change(within(pop).getByRole('slider', { name: 'Time' }), { target: { value: String(EST_STEPS.indexOf(90)) } });
+    await waitFor(async () => expect((await task(t.db, 'i1'))?.estimate_min).toBe(90));
+    await userEvent.keyboard('{Escape}');
+    expect(within(card()).queryByRole('dialog', { name: 'Time' })).toBeNull();
+    expect(btn('Time, 1 hour 30 minutes')).toHaveFocus();
+    expect(chips()).toEqual(['1h 30m', 'Add details']);
+    // A set item shows its date, time and links first, then Add details.
+    await userEvent.click(btn('Skip'));
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    expect(chips()).toEqual(['2h', 'Add details']);
+  });
+
+  it('cuts a long description at two lines with Show all, and a pencil named for it opens its editor', async () => {
+    // jsdom lays nothing out, so the text is made to run past its two lines.
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('pxclamp') ? 120 : 0;
+    });
+    await open({
+      seed: async (w) => {
+        await seed(w);
+        await w.set('task', 'i1', { notes: 'Ask about the rate, the fees, the term, and whether it can be paid off early. See https://bank.example.com/loans' });
+      },
+    });
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    // Its words read and its links work.
+    expect(within(card()).getByRole('link', { name: 'https://bank.example.com/loans' })).toHaveAttribute('href', 'https://bank.example.com/loans');
+    expect(card().querySelector('.pxclamp')).not.toBeNull();
+    expect(btn('Show all of the description')).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(btn('Show all of the description'));
+    expect(card().querySelector('.pxclamp')).toBeNull();
+    // The same button, so focus stays on it, now to cut it again.
+    expect(btn('Show less of the description')).toHaveFocus();
+    expect(btn('Show less of the description')).toHaveTextContent('Show less');
+    expect(btn('Show less of the description')).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(btn('Show less of the description'));
+    expect(card().querySelector('.pxclamp')).not.toBeNull();
+    expect(btn('Show all of the description')).toHaveFocus();
+    await userEvent.click(btn('Edit description'));
+    expect(within(card()).getByRole('textbox', { name: 'Description' })).toHaveFocus();
+  });
+
   it('saves a change made just before Skip to its own item, never the next, and its Undo stays with it', async () => {
     const t = await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
     // Skipped in the same moment, before the change has started to save.
-    slide(90);
+    await slide(90);
     fireEvent.click(btn('Skip'));
     await screen.findByRole('heading', { name: 'Fix the gate' });
     await waitFor(async () => expect((await task(t.db, 'i1'))?.estimate_min).toBe(90));
     expect((await task(t.db, 'i2'))?.estimate_min).toBe(120);
-    expect(screen.getByRole('slider', { name: 'Time' })).toHaveAttribute('aria-valuetext', '2h');
+    expect(btn('Time, 2 hours')).toHaveTextContent('2h');
 
     // The first Undo steps back to it, and the second puts it back as it arrived.
     await userEvent.click(btn('Undo and go back'));
@@ -1497,14 +1577,14 @@ describe('Editing the item on the card', () => {
     expect(toast()).toHaveTextContent('Added Call the bank about the loan to One offs.');
 
     // So does a description being written, and a date picked but not yet set.
-    await userEvent.click(btn('Add description'));
+    await addDetail('Description');
     await userEvent.type(within(card()).getByRole('textbox', { name: 'Description' }), 'Hinges');
     await userEvent.click(btn('Skip'));
     await screen.findByRole('heading', { name: 'Read the article' });
     expect(within(card()).queryByRole('textbox', { name: 'Description' })).toBeNull();
     expect((await task(t.db, 'i2'))?.notes).toBe('Hinges');
     expect((await task(t.db, 'i3'))?.notes ?? null).toBeNull();
-    await userEvent.click(btn('Add date'));
+    await addDetail('Date');
     fireEvent.change(within(card()).getByLabelText('Date'), { target: { value: '2026-11-13' } });
     await userEvent.click(btn('Skip'));
     await screen.findByRole('heading', { name: 'Buy stamps' });
@@ -1523,11 +1603,11 @@ describe('Editing the item on the card', () => {
     await userEvent.type(within(card()).getByRole('textbox', { name: 'Title' }), ' latch');
     await userEvent.click(btn('Save'));
     await waitFor(() => expect(title()).toHaveTextContent('Fix the gate latch'));
-    await userEvent.click(btn('Add description'));
+    await addDetail('Description');
     await userEvent.type(within(card()).getByRole('textbox', { name: 'Description' }), 'Hinges');
     await userEvent.click(btn('Save'));
-    slide(30);
-    await userEvent.click(btn('Add link'));
+    await slide(30);
+    await addDetail('Link');
     await userEvent.type(within(card()).getByRole('textbox', { name: 'Address' }), 'https://hinges.example.com{Enter}');
     await within(card()).findByRole('link', { name: 'hinges.example.com' });
     await waitFor(async () => expect(await task(t.db, 'i2')).toMatchObject({ title: 'Fix the gate latch', notes: 'Hinges', estimate_min: 30 }));
@@ -1553,7 +1633,9 @@ describe('Editing the item on the card', () => {
     const t = await open({ close });
     await screen.findByRole('heading', { name: 'Call the bank' });
     await userEvent.type(picker(), 'One offs{Enter}');
-    slide(90);
+    // Time's slider, in its popover, takes Enter to add the item.
+    await userEvent.click(btn('Time, no estimate'));
+    fireEvent.change(screen.getByRole('slider', { name: 'Time' }), { target: { value: String(EST_STEPS.indexOf(90)) } });
     await userEvent.click(screen.getByRole('slider', { name: 'Time' }));
     await userEvent.keyboard('{Enter}');
     await screen.findByRole('heading', { name: 'Fix the gate' });
@@ -1566,14 +1648,14 @@ describe('Editing the item on the card', () => {
     await screen.findByRole('heading', { name: 'Read the article' });
     expect(await task(t.db, 'i2')).toMatchObject({ kind: 'one_off', title: 'Fix the gate latch' });
 
-    await userEvent.click(btn('Add date'));
+    await addDetail('Date');
     fireEvent.change(within(card()).getByLabelText('Date'), { target: { value: '2026-11-13' } });
     await userEvent.type(within(card()).getByLabelText('Date'), '{Enter}');
     await screen.findByRole('heading', { name: 'Buy stamps' });
     expect(await task(t.db, 'i3')).toMatchObject({ kind: 'one_off', schedule: { type: 'once', from: '2026-11-13', to: null } });
 
     // In the description Enter makes a new line, and Cmd or Ctrl Enter adds.
-    await userEvent.click(btn('Add description'));
+    await addDetail('Description');
     const box = within(card()).getByRole('textbox', { name: 'Description' });
     await userEvent.type(box, 'Second class{Enter}A book of ten');
     expect(title()).toHaveTextContent('Buy stamps');
@@ -1603,7 +1685,7 @@ describe('Editing the item on the card', () => {
     expect((await task(t.db, 'i1'))?.kind).toBe('inbox');
   });
 
-  it('keeps focus in order: the title, Add date and the other add buttons, Time, the place, the week, the filled button, Goal backlog, Save as note, New practice and goal, Skip, Mark done, More', async () => {
+  it('keeps focus in order: the title, Add details and Time, the place, the week, the filled button, Skip, Mark done, More', async () => {
     await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
     const stops = Array.from(card().querySelectorAll<HTMLElement>('button, input, textarea, select'))
@@ -1611,10 +1693,8 @@ describe('Editing the item on the card', () => {
       .map((e) => (e.tagName === 'INPUT' && (e as HTMLInputElement).type === 'range' ? 'Time' : (e.getAttribute('aria-label') ?? e.textContent)));
     expect(stops.slice(stops.indexOf('Call the bank'))).toEqual([
       'Call the bank',
-      'Add date',
-      'Add description',
-      'Add link',
-      'Time',
+      'Add details',
+      'Time, no estimate',
       'Where it goes',
       'Add to this week',
       'Choose where it goes',
@@ -1624,10 +1704,15 @@ describe('Editing the item on the card', () => {
     ]);
   });
 
-  it('on phone: the title edits with Save and Cancel under it, and the add buttons sit two by two', async () => {
+  it('on phone: the title edits with Save and Cancel under it, and Add details opens a sheet of plain buttons', async () => {
     const t = await open({ layout: 'phone' });
     await screen.findByRole('heading', { name: 'Call the bank' });
-    expect(within(card().querySelector<HTMLElement>('.pxfour')!).getAllByRole('button').map((b) => b.textContent)).toEqual(['Add date', 'Add description', 'Add link']);
+    expect(within(card().querySelector<HTMLElement>('.pxfacts')!).getAllByRole('button').map((b) => b.textContent)).toEqual(['Add details', 'Time']);
+    await userEvent.click(btn('Add details'));
+    const sheet = screen.getByRole('dialog', { name: 'Add details' });
+    expect(within(sheet).getAllByRole('button').map((b) => b.textContent)).toEqual(['Date', 'Description', 'Link', 'Cancel']);
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog', { name: 'Add details' })).toBeNull();
     await userEvent.click(pen());
     const field = within(card()).getByRole('textbox', { name: 'Title' });
     await userEvent.type(field, ' today');
@@ -1643,16 +1728,19 @@ describe('Dates on the card', () => {
   it('sets a date before the item moves: Add date opens the date form in place, Set date shows it, Esc goes back to it', async () => {
     const t = await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
-    expect(btn('Add date').querySelector('svg')).not.toBeNull();
-    await userEvent.click(btn('Add date'));
+    await addDetail('Date');
     expect(within(card()).getByRole('form', { name: 'Dates for Call the bank' })).toBeInTheDocument();
     expect(dateField()).toHaveFocus();
     fireEvent.change(dateField(), { target: { value: '2026-11-13' } });
     await userEvent.click(btn('Set date'));
     await waitFor(async () => expect((await task(t.db, 'i1'))?.schedule).toEqual({ type: 'once', from: '2026-11-13', to: null }));
     expect(await within(card()).findByRole('button', { name: 'Change date, Nov 13' })).toHaveFocus();
-    expect(btn('Change date, Nov 13')).toHaveTextContent('Nov 13· Change');
-    expect(within(card()).queryByRole('button', { name: 'Add date' })).toBeNull();
+    // A chip like the others, with its calendar icon; Add details no longer offers a date.
+    expect(btn('Change date, Nov 13')).toHaveTextContent(/^Nov 13$/);
+    expect(btn('Change date, Nov 13').querySelector('svg[data-icon="calendar"]')).not.toBeNull();
+    await userEvent.click(btn('Add details'));
+    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Description', 'Link']);
+    await userEvent.keyboard('{Escape}');
     // Set here, it isn't one the item came with.
     expect(within(card()).queryByText('It came with this date.')).toBeNull();
 
@@ -1662,10 +1750,32 @@ describe('Dates on the card', () => {
     expect(btn('Change date, Nov 13')).toHaveFocus();
   });
 
+  it('puts focus on Add details when the date form closes with no date chip to go back to', async () => {
+    await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await addDetail('Date');
+    await userEvent.click(btn('Cancel'));
+    expect(within(card()).queryByRole('form', { name: /^Dates for/ })).toBeNull();
+    expect(btn('Add details')).toHaveFocus();
+    // Cleared, the date's chip goes, and focus goes to Add details in its place.
+    await addDetail('Date');
+    fireEvent.change(dateField(), { target: { value: '2026-11-13' } });
+    await userEvent.click(btn('Set date'));
+    await userEvent.click(await within(card()).findByRole('button', { name: 'Change date, Nov 13' }));
+    await userEvent.click(btn('Clear date'));
+    await waitFor(() => expect(within(card()).queryByRole('button', { name: /^Change date/ })).toBeNull());
+    await waitFor(() => expect(btn('Add details')).toHaveFocus());
+    // Nothing waits to take focus later: the next date set goes back to its own chip, as ever.
+    await addDetail('Date');
+    fireEvent.change(dateField(), { target: { value: '2026-11-14' } });
+    await userEvent.click(btn('Set date'));
+    expect(await within(card()).findByRole('button', { name: 'Change date, Nov 14' })).toHaveFocus();
+  });
+
   it('leaves focus where it was put while the date saves, as in Add to', async () => {
     const t = await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
-    await userEvent.click(btn('Add date'));
+    await addDetail('Date');
     fireEvent.change(dateField(), { target: { value: '2026-11-13' } });
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
@@ -1684,7 +1794,7 @@ describe('Dates on the card', () => {
   it('takes the date with the item to a project or One offs, and the toast says so', async () => {
     const t = await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
-    await userEvent.click(btn('Add date'));
+    await addDetail('Date');
     fireEvent.change(dateField(), { target: { value: '2026-11-13' } });
     await userEvent.click(btn('Set date'));
     await within(card()).findByRole('button', { name: 'Change date, Nov 13' });
@@ -1693,7 +1803,7 @@ describe('Dates on the card', () => {
     expect(await task(t.db, 'i1')).toMatchObject({ kind: 'project', project_id: 'p1', schedule: { type: 'once', from: '2026-11-13', to: null }, next_due: '2026-11-13' });
     expect(toast()).toHaveTextContent('Added Call the bank to Paint the fence, under First coat, for Nov 13.');
 
-    await userEvent.click(btn('Add date'));
+    await addDetail('Date');
     fireEvent.change(dateField(), { target: { value: '2026-11-16' } });
     await userEvent.click(btn('+ End date'));
     fireEvent.change(within(card()).getByLabelText('End date'), { target: { value: '2026-11-20' } });
@@ -1712,7 +1822,7 @@ describe('Dates on the card', () => {
     const t = await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
     await userEvent.type(picker(), 'One offs{Enter}');
-    await userEvent.click(btn('Add date'));
+    await addDetail('Date');
     fireEvent.change(dateField(), { target: { value: '2026-11-13' } });
     fireEvent.click(btn('Set date'));
     fireEvent.click(btn('Add to One offs'));
@@ -1722,7 +1832,7 @@ describe('Dates on the card', () => {
     expect(toast()).toHaveTextContent('Added Call the bank to One offs, for Nov 13.');
   });
 
-  it('shows a date the item came with from the start', async () => {
+  it("shows a date the item came with from the start, and says so in its chip's description and its editor", async () => {
     await open({
       seed: async (w) => {
         await seed(w);
@@ -1730,14 +1840,15 @@ describe('Dates on the card', () => {
       },
     });
     await screen.findByRole('heading', { name: 'Call the bank' });
-    expect(btn('Change date, Nov 16 to Nov 20')).toBeInTheDocument();
-    expect(within(card()).getByText('It came with this date.')).toBeInTheDocument();
+    expect(btn('Change date, Nov 16 to Nov 20')).toHaveAccessibleDescription('It came with this date.');
+    await userEvent.click(btn('Change date, Nov 16 to Nov 20'));
+    expect(within(card().querySelector<HTMLElement>('.pxdateform')!).getByText('It came with this date.')).toBeInTheDocument();
   });
 
   it('warns, without blocking, when the date falls after the project ends or after the milestone chosen', async () => {
     const t = await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
-    await userEvent.click(btn('Add date'));
+    await addDetail('Date');
     fireEvent.change(dateField(), { target: { value: '2027-02-10' } });
     await userEvent.click(btn('Set date'));
     await within(card()).findByRole('button', { name: 'Change date, Feb 10' });
@@ -1758,11 +1869,12 @@ describe('Dates on the card', () => {
     expect(await task(t.db, 'i1')).toMatchObject({ project_id: 'p1', schedule: { type: 'once', from: '2027-02-10' } });
 
     // Shown closed on a project, the warning sits under the picker, and follows the milestone chosen.
-    await userEvent.click(btn('Add date'));
+    await addDetail('Date');
     fireEvent.change(dateField(), { target: { value: '2027-02-10' } });
     await userEvent.click(btn('Set date'));
     expect(await within(card()).findByText('Due after First coat (Nov 20)')).toBeInTheDocument();
-    await userEvent.click(within(card()).getByRole('radio', { name: 'No milestone' }));
+    await userEvent.click(within(card()).getByRole('button', { name: /^Change milestone, / }));
+    await userEvent.click(within(screen.getByRole('listbox', { name: 'Milestones' })).getByRole('option', { name: 'No milestone' }));
     expect(within(card()).getByText('Due after the project ends (Jan 31)')).toBeInTheDocument();
   });
 
@@ -1791,92 +1903,112 @@ describe('Milestones in Process', () => {
     await w.create('milestone', { project_id: 'p1', title: 'Primer', due: '2026-11-05', met_at: '2026-11-01T12:00:00Z' }, 'm5');
     await w.create('milestone', { project_id: 'p1', title: 'Stain', due: '2026-11-10', dropped_at: '2026-11-01T12:00:00Z' }, 'm6');
   };
-  const row = () => within(card()).getByRole('radiogroup', { name: /^Milestone in / });
-  const radios = () => within(row()).getAllByRole('radio').map((r) => [r.getAttribute('aria-label'), r.getAttribute('aria-checked')]);
+  /** The milestone's line on the place line, and its Change. */
+  const line = () => card().querySelector<HTMLElement>('.pkms');
+  const change = () => within(card()).getByRole('button', { name: /^Change milestone, / });
+  const msList = () => screen.getByRole('listbox', { name: 'Milestones' });
+  const msOptions = () => within(msList()).getAllByRole('option').map((o) => [o.getAttribute('aria-label'), o.getAttribute('aria-selected')]);
 
-  it('shows the open milestones of the project Add to holds, the next one chosen, and files the item under it', async () => {
+  it('shows the milestone of the project Add to holds as one line, the next one chosen, and files the item under it', async () => {
     const t = await open({ seed: more });
     await screen.findByRole('heading', { name: 'Call the bank' });
-    // Nothing held yet, so no row.
-    expect(within(card()).queryByRole('radiogroup')).toBeNull();
+    // Nothing held yet, so no line.
+    expect(line()).toBeNull();
     await userEvent.type(picker(), 'paint{Enter}');
-    expect(row()).toHaveAccessibleName('Milestone in Paint the fence');
-    // Up to three by date, the rest in a list, met and dropped ones not offered; the next one is chosen.
-    expect(radios()).toEqual([
-      ['First coat, due Nov 20', 'true'],
-      ['Gate hung, due Dec 1', 'false'],
-      ['Second coat, due Dec 10', 'false'],
-      ['No milestone', 'false'],
-    ]);
-    const rest = within(row()).getByRole('combobox', { name: 'More milestones' });
-    expect(within(rest).getAllByRole('option').map((o) => o.textContent)).toEqual(['1 more', 'Tidy up, due Jan 31']);
-    expect(within(row()).getByRole('button', { name: 'New milestone' })).toHaveAttribute('aria-keyshortcuts', 'Alt+M');
+    expect(line()).toHaveTextContent('Under First coatdue Nov 20Change');
+    expect(change()).toHaveAccessibleName('Change milestone, First coat');
+    expect(change()).toHaveAttribute('aria-keyshortcuts', 'Alt+U');
     // Enter files it under the one chosen.
     await userEvent.keyboard('{Enter}');
     await screen.findByRole('heading', { name: 'Fix the gate' });
     expect(await task(t.db, 'i1')).toMatchObject({ project_id: 'p1', milestone_id: 'm1' });
     expect(toast()).toHaveTextContent('Added Call the bank to Paint the fence, under First coat.');
 
-    // The next card starts on the milestone this project's last item went under; one from the list goes the same way.
-    expect(radios()[0]).toEqual(['First coat, due Nov 20', 'true']);
-    await userEvent.selectOptions(within(row()).getByRole('combobox', { name: 'More milestones' }), 'Tidy up, due Jan 31');
-    expect(radios().every(([, on]) => on === 'false')).toBe(true);
+    // The next card starts on the milestone this project's last item went under. Change opens the list: every open
+    // milestone by date with its date, met and dropped ones not offered, then No milestone and New milestone…, the
+    // chosen one lit; typing narrows it, and Enter chooses.
+    expect(change()).toHaveAccessibleName('Change milestone, First coat');
+    await userEvent.click(change());
+    expect(screen.getByRole('combobox', { name: 'Search milestones' })).toHaveFocus();
+    expect(msOptions()).toEqual([
+      ['First coat, due Nov 20', 'true'],
+      ['Gate hung, due Dec 1', 'false'],
+      ['Second coat, due Dec 10', 'false'],
+      ['Tidy up, due Jan 31', 'false'],
+      ['No milestone', 'false'],
+      ['New milestone…', 'false'],
+    ]);
+    await userEvent.keyboard('tidy');
+    expect(msOptions().map(([n]) => n)).toEqual(['Tidy up, due Jan 31', 'No milestone', 'New milestone…']);
+    await userEvent.keyboard('{Enter}');
+    expect(screen.queryByRole('listbox', { name: 'Milestones' })).toBeNull();
+    expect(change()).toHaveFocus();
+    expect(line()).toHaveTextContent('Under Tidy updue Jan 31');
     await userEvent.click(btn('Add to Paint the fence again'));
     await screen.findByRole('heading', { name: 'Read the article' });
     expect((await task(t.db, 'i2'))?.milestone_id).toBe('m4');
-    expect(within(row()).getByRole('combobox', { name: 'More milestones' })).toHaveValue('m4');
+    expect(line()).toHaveTextContent('Under Tidy up');
 
     // No milestone is a choice too, and remembered as one.
-    await userEvent.click(within(row()).getByRole('radio', { name: 'No milestone' }));
+    await userEvent.click(change());
+    await userEvent.click(within(msList()).getByRole('option', { name: 'No milestone' }));
     await userEvent.click(btn('Add to Paint the fence again'));
     await screen.findByRole('heading', { name: 'Buy stamps' });
     expect(await task(t.db, 'i3')).toMatchObject({ project_id: 'p1', milestone_id: null });
     expect(toast()).toHaveTextContent('Added Read the article to Paint the fence.');
-    expect(within(row()).getByRole('radio', { name: 'No milestone' })).toHaveAttribute('aria-checked', 'true');
+    expect(change()).toHaveAccessibleName('Change milestone, no milestone');
+    expect(line()).toHaveTextContent('No milestoneChange');
   });
 
-  it('moves between milestones with the arrow keys from Tab, and Enter on one files the item', async () => {
+  it('opens the milestone list from Option U, lit on the one chosen: the arrows move, Enter chooses, Esc closes, focus back', async () => {
     const t = await open({ seed: more });
     await screen.findByRole('heading', { name: 'Call the bank' });
     await userEvent.type(picker(), 'paint{Enter}');
-    // One stop for the row: the one chosen.
-    const chosen = within(row()).getByRole('radio', { name: 'First coat, due Nov 20' });
-    expect(chosen).toHaveAttribute('tabindex', '0');
-    expect(within(row()).getByRole('radio', { name: 'No milestone' })).toHaveAttribute('tabindex', '-1');
-    chosen.focus();
-    await userEvent.keyboard('{ArrowRight}');
-    expect(within(row()).getByRole('radio', { name: 'Gate hung, due Dec 1' })).toHaveFocus();
-    expect(within(row()).getByRole('radio', { name: 'Gate hung, due Dec 1' })).toHaveAttribute('aria-checked', 'true');
-    await userEvent.keyboard('{ArrowLeft}{ArrowLeft}');
-    expect(within(row()).getByRole('radio', { name: 'No milestone' })).toHaveFocus();
-    await userEvent.keyboard('{ArrowRight}');
-    expect(within(row()).getByRole('radio', { name: 'First coat, due Nov 20' })).toHaveFocus();
-    // Esc goes back to Add to, as it does from Add to's button.
+    altKey('KeyU', picker());
+    const search = screen.getByRole('combobox', { name: 'Search milestones' });
+    expect(search).toHaveFocus();
+    expect(within(msList()).getByRole('option', { selected: true })).toHaveAccessibleName('First coat, due Nov 20');
     await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('listbox', { name: 'Milestones' })).toBeNull();
     expect(picker()).toHaveFocus();
-    within(row()).getByRole('radio', { name: 'First coat, due Nov 20' }).focus();
+    expect(card()).toBeInTheDocument();
+    altKey('KeyU', picker());
+    await userEvent.keyboard('{ArrowDown}');
+    expect(within(msList()).getByRole('option', { selected: true })).toHaveAccessibleName('Gate hung, due Dec 1');
+    await userEvent.keyboard('{Enter}');
+    expect(picker()).toHaveFocus();
+    expect(change()).toHaveAccessibleName('Change milestone, Gate hung');
     await userEvent.keyboard('{Enter}');
     await screen.findByRole('heading', { name: 'Fix the gate' });
-    expect((await task(t.db, 'i1'))?.milestone_id).toBe('m1');
+    expect((await task(t.db, 'i1'))?.milestone_id).toBe('m3');
   });
 
-  it('makes a new milestone from Option M, named in place, created with the add in one Undo', async () => {
+  it('makes a new milestone from Option M or New milestone… in the list, named in place, created with the add in one Undo', async () => {
     const t = await open({ seed: more });
     await screen.findByRole('heading', { name: 'Call the bank' });
     await userEvent.type(picker(), 'paint{Enter}');
     altKey('KeyM', picker());
-    const name = within(row()).getByRole('textbox', { name: 'New milestone name' });
+    const name = within(card()).getByRole('textbox', { name: 'New milestone name' });
     expect(name).toHaveFocus();
-    // Esc closes it, and leaves the card open.
+    // In place of the line; Esc closes it, and leaves the card open.
+    expect(line()).toBeNull();
     fireEvent.keyDown(name, { key: 'Escape' });
-    expect(within(row()).queryByRole('textbox')).toBeNull();
+    expect(within(card()).queryByRole('textbox', { name: 'New milestone name' })).toBeNull();
     expect(card()).toBeInTheDocument();
-    await userEvent.click(within(row()).getByRole('button', { name: 'New milestone' }));
-    await userEvent.type(within(row()).getByRole('textbox', { name: 'New milestone name' }), 'Sand it down{Enter}');
+    // Closed unnamed, by Esc or its Cancel, focus goes to Change on the line it was opened in place of.
+    expect(change()).toHaveFocus();
+    altKey('KeyM', change());
+    await userEvent.click(btn('Cancel new milestone'));
+    expect(change()).toHaveFocus();
+    await userEvent.click(change());
+    await userEvent.click(within(msList()).getByRole('option', { name: 'New milestone…' }));
+    await userEvent.type(within(card()).getByRole('textbox', { name: 'New milestone name' }), 'Sand it down{Enter}');
     // Chosen, and not made until the item is added.
-    expect(within(row()).getByRole('radio', { name: 'Sand it down, new' })).toHaveAttribute('aria-checked', 'true');
+    expect(line()).toHaveTextContent('Under Sand it downnew');
     expect(await t.db.all("SELECT id FROM milestone WHERE title = 'Sand it down'")).toEqual([]);
-    await userEvent.click(btn('Add to Paint the fence'));
+    // Named, focus goes to the filled button, so the next Enter files the item.
+    expect(btn('Add to Paint the fence')).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
     await screen.findByRole('heading', { name: 'Fix the gate' });
     const [made] = await t.db.all<{ id: string }>("SELECT id FROM milestone WHERE title = 'Sand it down'");
     expect(await getRecord(t.db, 'milestone', made!.id)).toMatchObject({ project_id: 'p1', title: 'Sand it down', added_on: '2026-11-02' });
@@ -1884,8 +2016,8 @@ describe('Milestones in Process', () => {
     expect((await getRecord(t.db, 'milestone', made!.id))?.due ?? null).toBeNull();
     expect(await task(t.db, 'i1')).toMatchObject({ project_id: 'p1', milestone_id: made!.id });
     expect(toast()).toHaveTextContent('Added Call the bank to Paint the fence, under the new milestone Sand it down.');
-    // The next item for this project starts on it: undated, it sorts last, in the list after the chips.
-    expect(within(row()).getByRole('combobox', { name: 'More milestones' })).toHaveValue(made!.id);
+    // The next item for this project starts on it.
+    expect(change()).toHaveAccessibleName('Change milestone, Sand it down');
 
     await userEvent.click(toastUndo());
     await screen.findByRole('heading', { name: 'Call the bank' });
@@ -1893,27 +2025,33 @@ describe('Milestones in Process', () => {
     expect((await getRecord(t.db, 'milestone', made!.id))?.deleted_at).toBeTruthy();
   });
 
-  it('shows no row for One offs, and says when a project has no milestones yet, with No milestone chosen', async () => {
+  it('shows no line for One offs, and says when a project has no milestones yet, with No milestone chosen', async () => {
     await open({ seed: more });
     await screen.findByRole('heading', { name: 'Call the bank' });
     await userEvent.type(picker(), 'One offs{Enter}');
-    expect(within(card()).queryByRole('radiogroup')).toBeNull();
+    expect(line()).toBeNull();
     await userEvent.clear(picker());
     await userEvent.type(picker(), 'bread{Enter}');
-    expect(row()).toHaveTextContent('No milestones yet.');
-    expect(radios()).toEqual([['No milestone', 'true']]);
-    expect(within(row()).getByRole('button', { name: 'New milestone' })).toBeInTheDocument();
+    expect(line()).toHaveTextContent('No milestones yet');
+    await userEvent.click(change());
+    expect(msOptions()).toEqual([
+      ['No milestone', 'true'],
+      ['New milestone…', 'false'],
+    ]);
   });
 
-  it('on phone sits between the field and Add to, and a tap picks a milestone', async () => {
+  it('on phone sits between the field and Add to, and its list is a sheet where a tap picks a milestone', async () => {
     const t = await open({ layout: 'phone', seed: more });
     await userEvent.click(await screen.findByRole('button', { name: 'Where it goes' }));
     await userEvent.click(screen.getByRole('option', { name: 'Paint the fence, Keep the house' }));
     const field = btn('Where it goes: Paint the fence');
     const add = btn('Add to Paint the fence');
-    expect(field.compareDocumentPosition(row()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(row().compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    await userEvent.click(within(row()).getByRole('radio', { name: 'Second coat, due Dec 10' }));
+    expect(field.compareDocumentPosition(change()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(change().compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await userEvent.click(change());
+    const sheet = screen.getByRole('dialog', { name: 'Milestone in Paint the fence' });
+    await userEvent.click(within(sheet).getByRole('option', { name: 'Second coat, due Dec 10' }));
+    expect(screen.queryByRole('dialog', { name: 'Milestone in Paint the fence' })).toBeNull();
     await userEvent.click(add);
     await screen.findByRole('heading', { name: 'Fix the gate' });
     expect((await task(t.db, 'i1'))?.milestone_id).toBe('m2');
@@ -1977,10 +2115,8 @@ describe('Process on phone', () => {
       'Exit',
       'title',
       'Call the bank',
-      'Add date',
-      'Add description',
-      'Add link',
-      'Time',
+      'Add details',
+      'Time, no estimate',
       'Where it goes',
       'Add to this week',
       'Choose where it goes',

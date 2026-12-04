@@ -1,21 +1,28 @@
 // The item on Process's card, and everything the task popup can change about it, changed where it shows: the title in
-// place behind its pencil, its date in the app's date form, the description in the popup's own field, links and photos,
-// and Time. Empty ones are
-// buttons in a row; filled ones show their value. Each saves when it's finished, through the card, which keeps the
-// reverse so one Undo puts the item back as it arrived.
+// place behind its pencil, then a row of detail chips, one look whether empty or set. A set date, Time and links and
+// photos each show as a chip that opens its editor; Add details offers the rest (the app's Menu on desktop, a sheet of
+// plain buttons on phone); Time stays out while it's empty, so estimates still get set. The description shows as its
+// own text, links working, cut at two lines with Show all, and a pencil opens its editor. Each saves when it's
+// finished, through the card, which keeps the reverse so one Undo puts the item back as it arrived.
 
-import { useId, useState } from 'react';
+import { Fragment, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode, RefObject } from 'react';
 import { MAX_TITLE } from '../../../core/captureTitle';
+import { formatMinutes } from '../../../core/dates';
 import { MAX_NOTES } from '../../../core/notes';
 import { onceWhen, setOnceDates } from '../../../core/schedule';
 import type { RecordWrite } from '../../../core/plan';
 import { taskAttachments } from '../../../core/queries';
-import type { Fields, Task } from '../../../core/types';
-import { useQuery } from '../../app/store';
-import { Attachments } from '../../components/attachments/Attachments';
+import type { Fields, Minutes, Task } from '../../../core/types';
+import { useApp, useQuery } from '../../app/store';
+import { Attachments, usePhotos } from '../../components/attachments/Attachments';
+import { Menu, nativeMenu } from '../../components/Menu';
+import type { MenuChoice } from '../../components/Menu';
+import { Notes } from '../../components/notes/Notes';
 import { NotesField } from '../../components/notes/NotesField';
 import { OneOffDateForm } from '../../components/oneoff';
+import { Popover } from '../../components/Popover';
+import { Sheet } from '../../components/Sheet';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 
@@ -26,6 +33,18 @@ const number = new Intl.NumberFormat('en-US');
 /** The key that saves a description, as its field takes it. */
 const saveNotesKey = () => (/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘↩' : 'Ctrl ↩');
 
+/** A time as it's read out: "2 hours", "1 hour 30 minutes", "45 minutes". */
+function spoken(minutes: Minutes): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  const part = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
+  return [h ? part(h, 'hour') : '', m ? part(m, 'minute') : ''].filter(Boolean).join(' ');
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+type Detail = 'date' | 'notes' | 'link' | 'photo';
+
 export function Item(props: {
   task: Task;
   phone: boolean;
@@ -33,6 +52,8 @@ export function Item(props: {
   setEditing(editing: Editing): void;
   titleRef: RefObject<HTMLElement | null>;
   dateRef: RefObject<HTMLButtonElement | null>;
+  /** Add details, where focus goes when the date's chip it would go back to isn't there. */
+  detailsRef: RefObject<HTMLButtonElement | null>;
   /** Whether its date came with it, rather than being set here. */
   dated: boolean;
   /** Whether its description came from a share that was cut to fit. */
@@ -45,17 +66,26 @@ export function Item(props: {
   onAttachment(reverse: RecordWrite): void;
   /** A key as aria-keyshortcuts names it, for the control it works. */
   shortcut(key: string): string;
+  /** Time's slider, which its chip opens, and the estimate it holds. */
   slider: ReactNode;
-  /** Last on the phone's card: the week toggle. */
-  children?: ReactNode;
+  est: Minutes;
   /** When its block is on the calendar, as hold to create leaves one, and that filing keeps it. */
   when?: string | null;
 }) {
   const { task, phone, editing, setEditing } = props;
-  const count = useQuery((sql) => taskAttachments(sql, task.id), [task.id]).data?.length ?? 0;
+  const { platform } = useApp();
+  const rows = useQuery((sql) => taskAttachments(sql, task.id), [task.id]).data ?? [];
+  const photos = usePhotos();
   const [notes, setNotes] = useState('');
-  const hint = useId();
-  const btn = { size: 'compact' as const, className: 'pxchip' };
+  // A popover or sheet open from a chip: Add details, Time, or Links and photos, opened to add a link or a photo. Kept
+  // by item, so the next card opens with none, while focus on the card stays where it was.
+  const [pop, setPop] = useState<{ id: string; which: 'details' | 'time' | 'links'; adding?: 'link' | 'photo' | undefined } | null>(null);
+  const open = pop?.id === task.id ? pop.which : null;
+  const adding = pop?.id === task.id ? pop.adding : undefined;
+  const setOpen = (which: 'details' | 'time' | 'links' | null, add?: 'link' | 'photo') => setPop(which ? { id: task.id, which, adding: add } : null);
+  const detailsAt = useRef({ x: 0, y: 0 });
+  const { detailsRef } = props;
+  const ids = { hint: useId(), came: useId(), desc: useId(), links: useId() };
   const plainCap = (k: string) =>
     !phone && (
       <kbd className="keycap" aria-hidden="true">
@@ -75,34 +105,156 @@ export function Item(props: {
 
   const once = task.schedule?.type === 'once' && task.schedule.from ? task.schedule : null;
   const when = once ? onceWhen(once) : '';
-  // First under the title on every item, then the date itself once it has one.
-  const dateChip = (
+  // A date cleared takes its chip, and the focus it may have had, with it: Add details takes it instead.
+  const hadDate = useRef(!!once);
+  useLayoutEffect(() => {
+    const lost = !document.activeElement || document.activeElement === document.body;
+    if (hadDate.current && !once && lost) detailsRef.current?.focus({ preventScroll: true });
+    hadDate.current = !!once;
+  });
+  const links = rows.filter((a) => a.kind === 'link').length;
+  const pics = rows.length - links;
+  const linksSaid = [links ? plural(links, 'link') : '', pics ? plural(pics, 'photo') : ''].filter(Boolean).join(', ');
+
+  // What Add details offers: whatever isn't set yet, and links and photos, which an item can have several of.
+  const details: (MenuChoice & { id: Detail })[] = [
+    ...(once ? [] : [{ id: 'date' as const, label: 'Date', icon: 'calendar' as const }]),
+    ...(task.notes ? [] : [{ id: 'notes' as const, label: 'Description', icon: 'notes' as const }]),
+    { id: 'link', label: 'Link', icon: 'link' },
+    ...(photos.offered ? [{ id: 'photo' as const, label: 'Photo', icon: 'photo' as const }] : []),
+  ];
+  const choose = (id: string) => {
+    setOpen(null);
+    if (id === 'date') setEditing('date');
+    else if (id === 'notes') openNotes();
+    else if (id === 'link' || id === 'photo') {
+      // Focus on Add details first, which the menu or sheet that's closing had, so Links and photos gives it back there.
+      detailsRef.current?.focus({ preventScroll: true });
+      setOpen('links', id);
+    }
+  };
+  const openDetails = (from: HTMLElement) => {
+    if (!phone && platform.showMenu) {
+      void platform.showMenu(nativeMenu(details)).then((id) => id && choose(id));
+      return;
+    }
+    const r = from.getBoundingClientRect();
+    detailsAt.current = { x: r.left, y: r.bottom + 4 };
+    setOpen('details');
+  };
+  const closeDetails = () => {
+    detailsRef.current?.focus({ preventScroll: true });
+    setOpen(null);
+  };
+
+  const chip = { size: 'compact' as const, className: 'pxchip', type: 'button' as const };
+  const dateChip = once && (
     <Button
       ref={props.dateRef}
-      size="compact"
-      className={`pxchip date${once ? ' set' : ''}`}
-      type="button"
+      {...chip}
+      icon="calendar"
+      aria-label={`Change date, ${when}`}
+      aria-describedby={props.dated ? ids.came : undefined}
       aria-expanded={editing === 'date'}
-      aria-label={once ? `Change date, ${when}` : undefined}
       onClick={() => setEditing(editing === 'date' ? null : 'date')}
     >
-      <Icon name="calendar" />
-      {once ? (
-        <>
-          {when}
-          <span className="quiet">· Change</span>
-        </>
-      ) : (
-        'Add date'
-      )}
+      {when}
     </Button>
   );
-  const dateForm = editing === 'date' && (
-    <div className="pxdateform">
-      <OneOffDateForm task={task} commit={(from, to) => props.save(setOnceDates(from, to))} pending={props.pending} onClose={() => setEditing(null)} />
+  const timeChip = (
+    <Button {...chip} icon="clock" aria-label={`Time, ${props.est ? spoken(props.est) : 'no estimate'}`} aria-haspopup="dialog" aria-expanded={open === 'time'} onClick={() => setOpen(open === 'time' ? null : 'time')}>
+      {props.est ? formatMinutes(props.est) : 'Time'}
+    </Button>
+  );
+  const linksChip = rows.length > 0 && (
+    <Button
+      {...chip}
+      icon={links ? 'link' : 'photo'}
+      aria-label={`Links and photos, ${linksSaid}`}
+      aria-haspopup="dialog"
+      aria-expanded={open === 'links'}
+      onClick={() => setOpen(open === 'links' ? null : 'links')}
+    >
+      {linksSaid}
+    </Button>
+  );
+  const detailsChip = (
+    <Button
+      ref={detailsRef}
+      {...chip}
+      icon="plus"
+      aria-haspopup={phone ? 'dialog' : 'menu'}
+      aria-expanded={open === 'details'}
+      onClick={(event) => (open === 'details' ? setOpen(null) : openDetails(event.currentTarget))}
+    >
+      Add details
+    </Button>
+  );
+  const close = (
+    <Button size="compact" type="button" onClick={() => setOpen(null)}>
+      Close
+    </Button>
+  );
+  const popovers = (
+    <>
+      {open === 'time' && (
+        <Popover label="Time" onClose={() => setOpen(null)}>
+          {props.slider}
+          <div className="row pxpopend">{close}</div>
+        </Popover>
+      )}
+      {open === 'links' && (
+        <Popover label="Links and photos" onClose={() => setOpen(null)}>
+          <div className="between">
+            <h2 id={ids.links} className="strong">
+              Links and photos
+            </h2>
+            {close}
+          </div>
+          <Attachments taskId={task.id} onWrite={props.onAttachment} labelledBy={ids.links} start={adding} />
+        </Popover>
+      )}
+      {open === 'details' &&
+        (phone ? (
+          <Sheet label="Add details" onClose={() => setOpen(null)}>
+            <h2>Add details</h2>
+            {details.map((d) => (
+              <Button key={d.id} icon={d.icon} type="button" onClick={() => choose(d.id)}>
+                {d.label}
+              </Button>
+            ))}
+            <Button type="button" onClick={() => setOpen(null)}>
+              Cancel
+            </Button>
+          </Sheet>
+        ) : (
+          <Menu label="Add details" entries={details} at={detailsAt.current} onChoose={choose} onClose={closeDetails} />
+        ))}
+    </>
+  );
+  // Set details first, then Add details, then Time while it's empty. Keyed, so Time keeps its button, and its focus, as
+  // setting it moves it ahead.
+  const order: [string, ReactNode][] = [
+    ['date', dateChip],
+    ...(props.est > 0 ? [['time', timeChip] as [string, ReactNode]] : []),
+    ['links', linksChip],
+    ['details', detailsChip],
+    ...(props.est > 0 ? [] : [['time', timeChip] as [string, ReactNode]]),
+  ];
+  const chips = (
+    <div className="pxfacts editrow">
+      {order.map(([k, chip]) => (
+        <Fragment key={k}>{chip}</Fragment>
+      ))}
+      {popovers}
     </div>
   );
-  const dateNote = once && props.dated && <span className="pxdatenote">It came with this date.</span>;
+  const dateForm = editing === 'date' && (
+    <div className="pxdateform stack8">
+      <OneOffDateForm task={task} commit={(from, to) => props.save(setOnceDates(from, to))} pending={props.pending} onClose={() => setEditing(null)} />
+      {once && props.dated && <span className="pxdatenote">It came with this date.</span>}
+    </div>
+  );
 
   const heading = (
     <div className="pxhead">
@@ -111,7 +263,7 @@ export function Item(props: {
           ref={props.titleRef as RefObject<HTMLButtonElement>}
           className="pxedit"
           type="button"
-          aria-describedby={hint}
+          aria-describedby={ids.hint}
           aria-keyshortcuts={phone ? undefined : props.shortcut('E')}
           onClick={() => setEditing('title')}
         >
@@ -121,28 +273,23 @@ export function Item(props: {
           </span>
         </button>
       </h1>
-      <span id={hint} hidden>
+      <span id={ids.hint} hidden>
         Edit title
       </span>
+      {/* Read with the date chip: where its date came from. */}
+      {once && props.dated && (
+        <span id={ids.came} hidden>
+          It came with this date.
+        </span>
+      )}
     </div>
   );
   const title = editing === 'title' ? <TitleForm title={task.title} phone={phone} cap={plainCap} pending={props.pending} onSave={(title) => props.save({ title })} onClose={() => setEditing(null)} /> : heading;
-  const adds = (
-    <>
-      {!task.notes && editing !== 'notes' && (
-        <Button {...btn} type="button" onClick={openNotes}>
-          <Icon name="notes" />
-          Add description
-        </Button>
-      )}
-      {count === 0 && <Attachments taskId={task.id} inline onWrite={props.onAttachment} />}
-    </>
-  );
-  const description = (task.notes || editing === 'notes') && (
-    <div className="pxnotes stack8">
-      <NotesField value={editing === 'notes' ? notes : (task.notes ?? '')} editing={editing === 'notes'} onEdit={openNotes} onChange={setNotes} onSubmit={() => void saveNotes()} />
-      {props.cut && <p className="pxcutnote">{`The description was cut to ${number.format(MAX_NOTES)} characters.`}</p>}
-      {editing === 'notes' && (
+  const description =
+    editing === 'notes' ? (
+      <div className="pxnotes stack8">
+        <NotesField value={notes} editing onChange={setNotes} onSubmit={() => void saveNotes()} />
+        {props.cut && <p className="pxcutnote">{`The description was cut to ${number.format(MAX_NOTES)} characters.`}</p>}
         <div className="row">
           <Button variant="primary" size="compact" className={phone ? 'grow' : undefined} type="button" onClick={() => void saveNotes()}>
             Save
@@ -153,53 +300,65 @@ export function Item(props: {
             {plainCap('esc')}
           </Button>
         </div>
-      )}
-    </div>
-  );
-  const attachments = count > 0 && <Attachments taskId={task.id} onWrite={props.onAttachment} />;
+      </div>
+    ) : (
+      task.notes && <Description key={task.id} id={ids.desc} text={task.notes} cut={!!props.cut} onEdit={openNotes} />
+    );
   const onCalendar = props.when && (
     <p className="pxwhen">
-      <Icon name="calendar" size={16} />
+      <Icon name="week" size={16} />
       <span>{props.when}</span>
     </p>
   );
 
-  if (phone) {
-    return (
-      <div className="card stack pxitem">
-        {title}
-        {onCalendar}
-        {once && dateChip}
-        {dateNote}
-        {dateForm}
-        <div className="pxfour">
-          {!once && dateChip}
-          {adds}
-        </div>
-        {description}
-        {attachments}
-        {props.slider}
-        {props.children}
-      </div>
-    );
-  }
   return (
-    <div className="pxitem">
+    <div className={phone ? 'card stack pxitem' : 'pxitem'}>
       {title}
       {onCalendar}
-      <div className="pxfacts">
-        {dateChip}
-        {adds}
-        {props.slider}
-      </div>
-      {dateNote}
+      {chips}
       {dateForm}
-      {(description || attachments) && (
-        <div className="pxdetails">
-          {description}
-          {attachments}
+      {description}
+    </div>
+  );
+}
+
+/** The description as its own text, its links working, cut at two lines with Show all when it runs longer, and Show less once shown. */
+function Description(props: { id: string; text: string; cut: boolean; onEdit(): void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [all, setAll] = useState(false);
+  const [long, setLong] = useState(false);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || all) return;
+    const measure = () => setLong(el.scrollHeight > el.clientHeight + 1);
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [props.text, all]);
+  return (
+    <div className="pxdesc">
+      <div className="pxdesctext">
+        <div ref={box} id={props.id} className={all ? undefined : 'pxclamp'}>
+          <Notes text={props.text} />
         </div>
-      )}
+        {/* One button that stays, so focus stays on it. */}
+        {long && (
+          <Button
+            variant="quiet"
+            size="compact"
+            className="pxshowall"
+            type="button"
+            aria-label={all ? 'Show less of the description' : 'Show all of the description'}
+            aria-expanded={all}
+            aria-controls={props.id}
+            onClick={() => setAll(!all)}
+          >
+            {all ? 'Show less' : 'Show all'}
+          </Button>
+        )}
+        {props.cut && <p className="pxcutnote">{`The description was cut to ${number.format(MAX_NOTES)} characters.`}</p>}
+      </div>
+      <Button variant="quiet" size="compact" icon="pen" label="Edit description" aria-describedby={props.id} type="button" onClick={props.onEdit} />
     </div>
   );
 }

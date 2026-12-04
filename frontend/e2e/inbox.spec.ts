@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { deleteFromProcess, fromPlaceList, openProject } from './journeys/journey';
+import { addDetail, deleteFromProcess, fromPlaceList, openProject } from './journeys/journey';
 import { expectTapTarget, openSeeded } from './seed';
 import type { Seed } from './seed';
 
@@ -261,7 +261,7 @@ test('edits the item on the card: its title, a description and a link, and Undo 
   await expect(title).toBeVisible();
   if (phone) {
     await expectTapTarget(card(page).locator('.pxedit .pen'));
-    for (const name of ['Add description', 'Add link']) await expectTapTarget(card(page).getByRole('button', { name, exact: true }));
+    for (const name of ['Add details', 'Time, no estimate']) await expectTapTarget(card(page).getByRole('button', { name, exact: true }));
   }
   await title.click();
   const field = card(page).getByRole('textbox', { name: 'Title' });
@@ -271,22 +271,27 @@ test('edits the item on the card: its title, a description and a link, and Undo 
   await card(page).getByRole('button', { name: 'Save', exact: true }).click();
   await expect(card(page).getByRole('heading', { name: 'Call the bank about the loan', level: 1 })).toBeVisible();
 
-  await card(page).getByRole('button', { name: 'Add description' }).click();
+  await addDetail(page, 'Description');
   await card(page).getByRole('textbox', { name: 'Description' }).fill('Ask about the **rate**');
   await card(page).getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(card(page).locator('.pxnotes strong')).toHaveText('rate');
+  await expect(card(page).locator('.pxdesc strong')).toHaveText('rate');
+  if (phone) await expectTapTarget(card(page).getByRole('button', { name: 'Edit description' }));
 
-  await card(page).getByRole('button', { name: 'Add link' }).click();
-  await card(page).getByRole('textbox', { name: 'Address' }).fill('https://bank.example.com/loans');
-  await card(page).getByRole('textbox', { name: 'Address' }).press('Enter');
-  await expect(card(page).getByRole('link', { name: 'bank.example.com' })).toBeVisible();
+  // A link, in Links and photos, a popover on desktop and a sheet on phone; then its chip opens it again.
+  await addDetail(page, 'Link');
+  const links = page.getByRole('dialog', { name: 'Links and photos' });
+  await links.getByRole('textbox', { name: 'Address' }).fill('https://bank.example.com/loans');
+  await links.getByRole('textbox', { name: 'Address' }).press('Enter');
+  await expect(links.getByRole('link', { name: 'bank.example.com' })).toBeVisible();
   await page.screenshot({ path: info.outputPath('process-edited.png') });
+  await links.getByRole('button', { name: 'Close' }).click();
+  await expect(card(page).getByRole('button', { name: 'Links and photos, 1 link' })).toBeVisible();
 
   await card(page).getByRole('button', { name: 'Undo and go back' }).click();
   await expect(page.locator('.toast')).toContainText('Call the bank is back as it arrived.');
   await expect(card(page).getByRole('heading', { name: 'Call the bank', level: 1 })).toBeVisible();
-  await expect(card(page).getByRole('link', { name: 'bank.example.com' })).toHaveCount(0);
-  await expect(card(page).getByRole('button', { name: 'Add description' })).toBeVisible();
+  await expect(card(page).getByRole('button', { name: /^Links and photos/ })).toHaveCount(0);
+  await expect(card(page).locator('.pxdesc')).toHaveCount(0);
 });
 
 test("a date set on the card goes with the item to a project, warned in the picker and on the project page when it's after the end", async ({ page }, info) => {
@@ -300,8 +305,8 @@ test("a date set on the card goes with the item to a project, warned in the pick
   await nav(page).getByRole('button', { name: phone ? 'Inbox, 1 to sort' : 'Inbox' }).click();
   await inboxPane(page).getByRole('button', { name: 'Process 1 item' }).click();
   await expect(card(page).getByRole('heading', { name: 'Call the bank', level: 1 })).toBeVisible();
-  if (phone) await expectTapTarget(card(page).getByRole('button', { name: 'Add date' }));
-  await card(page).getByRole('button', { name: 'Add date' }).click();
+  if (phone) await expectTapTarget(card(page).getByRole('button', { name: 'Add details' }));
+  await addDetail(page, 'Date');
   await card(page).getByLabel('Date', { exact: true }).fill('2027-02-10');
   await page.screenshot({ path: info.outputPath('process-date-form.png') });
   await card(page).getByRole('button', { name: 'Set date' }).click();

@@ -185,13 +185,15 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // Attach note to, Save as note's second step.
   const [noting, setNoting] = useState(false);
   const homes = useHomes();
-  // Where focus goes once the next render has drawn it: the picker, the filled button, the title, the date, the card,
-  // More, the delete question's Cancel, back to where it was, or a form's opener.
+  // Where focus goes once the next render has drawn it: the picker, the filled button, the title, the date (else Add
+  // details, once the date's chip has gone), the card, More, the delete question's Cancel, back to where it was, or a
+  // form's opener.
   const refocus = useRef<string | null>('pick');
   const titleRef = useRef<HTMLElement | null>(null);
   const pickRef = useRef<HTMLElement | null>(null);
   const addRef = useRef<HTMLButtonElement | null>(null);
   const dateRef = useRef<HTMLButtonElement | null>(null);
+  const detailsRef = useRef<HTMLButtonElement | null>(null);
   const cancelRef = useRef<HTMLButtonElement | null>(null);
   // Where focus goes back to once the delete question is answered no: More, or wherever Option D was pressed.
   const backRef = useRef<HTMLElement | null>(null);
@@ -217,7 +219,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const block = item?.block_start && item.block_end ? { start: item.block_start, end: item.block_end } : null;
   const day = block && dayWord(localDate(block.start, zone), today);
   const near = day === 'Today' || day === 'Tomorrow';
-  const onCalendar = block && `On the calendar ${near ? day!.toLowerCase() : day}, ${formatRange(block.start, block.end, zone)}. It keeps this time wherever it goes.`;
+  const onCalendar = block && `On the calendar ${near ? day!.toLowerCase() : day}, ${formatRange(block.start, block.end, zone)}.`;
   const blockAt = block && `${day === 'Today' ? '' : ` ${near ? day!.toLowerCase() : `on ${day}`}`} at ${formatTime(block.start, zone)}`;
   const stays = block ? ` Its block${blockAt} stays.` : '';
   /** Runs what closes the item, noting whether that took its block off. */
@@ -253,6 +255,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // The milestone each project's last item went under in this run, null for none.
   const [lastMs, setLastMs] = useState<Record<string, string | null>>({});
   const [naming, setNaming] = useState(false);
+  // The milestone list, from Change or Option U.
+  const [listing, setListing] = useState(false);
 
   const closeForm = () => {
     refocus.current = form?.opener ?? null;
@@ -281,7 +285,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     const to = refocus.current;
     if (!to || form) return;
     const targets: Record<string, RefObject<HTMLElement | null>> = { pick: pickRef, add: addRef, date: dateRef, card: ref, more: moreRef, cancel: cancelRef, back: backRef };
-    const el = !item || to === 'title' ? titleRef.current : targets[to]?.current;
+    const el = !item || to === 'title' ? titleRef.current : (targets[to]?.current ?? (to === 'date' ? detailsRef.current : null));
     if (!el) return;
     refocus.current = null;
     // On phone a new card opens at its top, the item first, even where the place field is below it, as at larger text:
@@ -392,6 +396,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       // The next card opens with nothing being edited.
       setEditing(null);
       setNaming(false);
+      setListing(false);
     }
     const prev = history[history.length - 1];
     const merged = options.merge && prev?.home;
@@ -663,7 +668,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       k: () => setNoting(true),
       ...(data.backlogs.length ? { b: () => setChoosing(true) } : {}),
       ...(stretch ? {} : { w: togglePlan }),
-      ...(shown ? { m: () => setNaming(true) } : {}),
+      ...(shown ? { m: () => setNaming(true), u: () => setListing(true) } : {}),
     };
     const fn = keys[k];
     if (fn) run(fn);
@@ -757,10 +762,12 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       due={(m) => formatDate(effectiveDue(shown.plan, m, ctx))}
       chosen={msFor(shown)}
       onChoose={(choice) => setMsPick({ itemId: item.id, projectId: shown.plan.project.id, choice })}
-      onAdd={() => addRef.current?.click()}
       naming={naming}
       setNaming={setNaming}
-      keys={phone ? undefined : keyshortcuts('M', keysOn)}
+      onNamed={() => void (refocus.current = 'add')}
+      listing={listing}
+      setListing={setListing}
+      keys={phone ? undefined : { change: keyshortcuts('U', keysOn), make: keyshortcuts('M', keysOn), cap: keycap('M') }}
     />
   );
   const picker = item && (
@@ -837,6 +844,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         setEditing={(next) => (next ? setEditing(next) : closeEditing())}
         titleRef={titleRef}
         dateRef={dateRef}
+        detailsRef={detailsRef}
         dated={dated}
         cut={cutShares.includes(current.id)}
         save={save}
@@ -844,6 +852,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         onAttachment={(reverse) => keepReverse(current.id, reverse)}
         shortcut={(k) => keyshortcuts(k, keysOn)}
         slider={slider}
+        est={est}
         when={onCalendar}
       />
     );

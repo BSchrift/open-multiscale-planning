@@ -13,6 +13,7 @@ declare global {
   var browserUrls: string[];
   var trayMenu: Electron.Menu;
   var poppedMenu: unknown;
+  var poppedKeys: unknown;
   var menuChoice: string | null;
 }
 
@@ -298,6 +299,7 @@ test("a right-click's menu: macOS draws the items the page gives, and the page h
     Menu.prototype.popup = function (this: Electron.Menu, options?: Electron.PopupOptions) {
       const said = (items: Electron.MenuItem[]): unknown[] => items.map((i) => (i.type === 'separator' ? '-' : i.submenu ? { [i.label]: said(i.submenu.items) } : i.label));
       globalThis.poppedMenu = said(this.items);
+      globalThis.poppedKeys = this.items.filter((i) => i.accelerator).map((i) => [i.label, i.accelerator, i.registerAccelerator]);
       this.items.flatMap((i) => [i, ...(i.submenu?.items ?? [])]).find((i) => i.label === globalThis.menuChoice)?.click();
       options?.callback?.();
     };
@@ -312,6 +314,10 @@ test("a right-click's menu: macOS draws the items the page gives, and the page h
   // Closed without a choice.
   await choose(null);
   expect(await show(menu)).toBeNull();
+  // A choice's key shows in the menu, and isn't registered: the page handles it.
+  await choose('Delete…');
+  expect(await show([{ id: 'delete', label: 'Delete…', shortcut: 'Alt+D' }])).toBe('delete');
+  expect(await running.evaluate(() => globalThis.poppedKeys)).toEqual([['Delete…', 'Alt+D', false]]);
   // Anything but labelled choices is refused before macOS sees it, such as an item with a role of its own.
   await expect(show([{ id: 'quit', label: 'Quit', role: 'quit' }])).rejects.toThrow(/Bad menu/);
 });

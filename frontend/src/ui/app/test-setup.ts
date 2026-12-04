@@ -15,4 +15,8 @@ const storage: Storage = {
 };
 Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true });
 
+// jsdom has no AnimationEvent, so React would listen for webkitAnimationEnd and miss fireEvent.animationEnd. Defined
+// before React loads, onAnimationEnd hears animationend, as in a browser.
+if (!('AnimationEvent' in window)) Object.defineProperty(window, 'AnimationEvent', { value: class AnimationEvent extends Event {}, configurable: true });
+
 beforeEach(() => storage.clear());

@@ -17,8 +17,8 @@ final class CaptureUITests: ShellTestCase {
         app.tapWeb("Process 2 items")
         // The card's title is a button, which edits it.
         exists(app.webButton("Buy a proofing basket"))
-        // Add to opens a sheet of places, ready to search; a tap on one picks it, and Add to adds the item there.
-        app.tapWeb(anyStartingWith: "Add to a project or One offs")
+        // Where it goes opens a sheet of places, ready to search; a tap on one picks it, and the filled button adds the item there.
+        app.tapWeb(anyStartingWith: "Where it goes")
         app.tapWeb(anyStartingWith: "Bake a sourdough loaf")
         // Its next milestone is chosen; No milestone puts it under the project's Done, which the end of this test opens.
         app.tapWeb(anyStartingWith: "No milestone")
@@ -26,7 +26,7 @@ final class CaptureUITests: ShellTestCase {
         exists(app.webText("Added Buy a proofing basket to Bake a sourdough loaf."))
 
         exists(app.webButton("Return the library books"))
-        app.tapWeb(anyStartingWith: "Add to a project or One offs")
+        app.tapWeb(anyStartingWith: "Where it goes")
         app.tapWeb(anyStartingWith: "One offs")
         app.tapWeb("Add to One offs")
         // Process closes itself on the last item; its check fades, then the last item's toast shows.
@@ -51,12 +51,13 @@ final class CaptureUITests: ShellTestCase {
         app.type("Gate code at the allotment\n", into: field)
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
 
-        // Beside Goal backlog; Process closes itself on the last item, and its toast shows.
+        // At the foot of the place list, in its sheet; Process closes itself on the last item, and its toast shows.
         app.tapWeb(startingWith: "Inbox")
         app.tapWeb("Process 1 item")
         exists(app.webButton("Gate code at the allotment"))
-        // It opens a dialog now, Attach note to, so WebKit doesn't call it a button.
-        app.tapWeb(anyStartingWith: "Save as note")
+        app.tapWeb(anyStartingWith: "Where it goes")
+        // A row of the list, which WebKit doesn't call a button.
+        app.tapWeb(anyStartingWith: "Save as a note")
         // Then where it lives, in a sheet: On its own comes first.
         app.tapWeb(anyStartingWith: "On its own")
         exists(app.webText("Saved Gate code at the allotment in Notes."))

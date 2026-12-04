@@ -14,7 +14,8 @@ export type PlatformKind = 'electron' | 'ios' | 'web' | 'test';
 export type Appearance = 'system' | 'light' | 'dark';
 
 /** A choice in a menu the platform draws, or a line between groups of them. A choice holds one level of submenu at most. */
-export type NativeMenuItem = { id: string; label: string; submenu?: readonly NativeMenuItem[] } | { type: 'separator' };
+/** A choice for macOS to draw, with the key it shows (as in aria-keyshortcuts: "Alt+D" or "D"), never registered. */
+export type NativeMenuItem = { id: string; label: string; shortcut?: string; submenu?: readonly NativeMenuItem[] } | { type: 'separator' };
 
 export interface ReminderResponse {
   reminder_id: string;

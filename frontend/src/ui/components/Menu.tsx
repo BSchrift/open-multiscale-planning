@@ -2,7 +2,8 @@
 // look, and a submenu opens beside its item; on phone it sits by what was held, and a submenu takes its place with
 // Back at the top. Focus starts on the first item: the arrow keys move it, Home and End jump, Enter or Space chooses,
 // Right and Left open and close a submenu, and Esc, Tab or a press outside closes it, for whoever opened it to put
-// focus back. The Mac app draws the same items as macOS's own menu instead (nativeMenu).
+// focus back. The Mac app draws the same items as macOS's own menu instead (nativeMenu). A choice with a key shows it in
+// a column of keycaps, as macOS's menu shows a key equivalent; the screen handles the key itself.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
@@ -18,14 +19,25 @@ export interface MenuChoice {
   label: string;
   icon?: IconName;
   tone?: 'ok' | 'danger';
+  /** The key that does the same from the screen, as aria-keyshortcuts names it: "Alt+D", or "D" alone. */
+  shortcut?: string;
   submenu?: readonly MenuEntry[];
 }
 export type MenuEntry = MenuChoice | 'separator';
 
-/** The same items for macOS to draw, labels and ids only. */
+/** The same items for macOS to draw: labels, ids and keys only. */
 export function nativeMenu(entries: readonly MenuEntry[]): NativeMenuItem[] {
-  return entries.map((e) => (e === 'separator' ? { type: 'separator' } : e.submenu ? { id: e.id, label: e.label, submenu: nativeMenu(e.submenu) } : { id: e.id, label: e.label }));
+  return entries.map((e) =>
+    e === 'separator'
+      ? { type: 'separator' }
+      : e.submenu
+        ? { id: e.id, label: e.label, submenu: nativeMenu(e.submenu) }
+        : { id: e.id, label: e.label, ...(e.shortcut ? { shortcut: e.shortcut } : {}) },
+  );
 }
+
+/** A key as its cap shows it: Option as ⌥ on a Mac, Alt+ elsewhere. */
+export const keyText = (shortcut: string) => shortcut.replace('Alt+', /Mac/.test(navigator.userAgent) ? '⌥' : 'Alt+');
 
 /** Room kept between the menu and the window's edge. */
 const EDGE = 8;
@@ -137,6 +149,7 @@ export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: 
           data-id={e.id}
           className={`mi${e.tone ? ` m${e.tone}` : ''}${e.id === BACK ? ' mback' : ''}`}
           {...(e.submenu ? { 'aria-haspopup': 'menu' as const, 'aria-expanded': open?.id === e.id } : {})}
+          {...(e.shortcut ? { 'aria-keyshortcuts': e.shortcut } : {})}
           onClick={() => choose(e)}
           // The item under the pointer takes focus, so the keys go on from there, and its submenu, if any, opens beside it.
           onPointerEnter={
@@ -150,7 +163,15 @@ export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: 
         >
           {!phone && e.icon && <Icon name={e.icon} size={16} />}
           <span>{e.label}</span>
-          {e.submenu ? <Icon name="chevron-right" size={16} className="mkey" /> : phone && e.icon && <Icon name={e.icon} size={20} />}
+          {e.submenu ? (
+            <Icon name="chevron-right" size={16} className="mkey" />
+          ) : !phone && e.shortcut ? (
+            <kbd className="keycap mkey" aria-hidden="true">
+              {keyText(e.shortcut)}
+            </kbd>
+          ) : (
+            phone && e.icon && <Icon name={e.icon} size={20} />
+          )}
         </button>
       ),
     );

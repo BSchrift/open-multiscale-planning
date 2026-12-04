@@ -585,6 +585,19 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     assert.deepEqual(history(s).web!.map((l) => l.version), ['0.1.0-old', VERSION]);
   });
 
+  // Read as empty, it was written back with this release alone, so a switch back after the suites failed found no version
+  // before and left the release live.
+  it("stops before switching anything when the history can't be read, and keeps the history as it was", () => {
+    const s = configured();
+    kept(s);
+    const before = s.get('s3://bucket/state/history.json');
+    const r = s.run(['release-staging'], { ...artifacts(s), S3_UNREADABLE: 's3://bucket/state/history.json' });
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /Couldn't read state\/history\.json from bucket, so nothing switches: .*Service Unavailable/);
+    assert.equal(s.get('s3://bucket/state/history.json'), before);
+    for (const key of ['web/version.json', 'release/desktop/release.json', 'release/iphone/release.json']) assert.equal(served(s, key), '0.1.0-ccc', key);
+  });
+
   for (const [why, feed] of [['needs newer native code than the feeds serve', feedWith({ electron: 'e2', ios: 'i2' })], ['finds no feed yet', '']] as const) {
     it(`leaves the feeds for the Mac's release when the build ${why}, and still switches the web app`, () => {
       const s = configured();
@@ -1158,6 +1171,18 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     assert.match(r.stdout, /Switched prod's web back from 0\.1\.0-abc to 0\.1\.0-ccc/);
     assert.match(r.stderr, /Api5xxRate-1 in ALARM after web's bake/);
     assert.deepEqual((JSON.parse(s.get('s3://bucket/state/history.json')!) as Record<string, { version: string }[]>).web!.slice(-2).map((l) => l.version), [VERSION, '0.1.0-ccc']);
+  });
+
+  it("says the history can't be read rather than that web isn't on this run's version, when a release alarm is in ALARM", () => {
+    const s = configured();
+    writeFileSync(join(s.params, 'alarming'), 'Api5xxRate-1\n');
+    const env = released(s, ['web']);
+    const before = s.get('s3://bucket/state/history.json');
+    const r = s.run(['bake-check', 'web'], { ...env, S3_UNREADABLE: 's3://bucket/state/history.json' });
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /Couldn't read state\/history\.json from bucket, so nothing switches: .*Service Unavailable/);
+    assert.doesNotMatch(r.stdout, /stays as it is/);
+    assert.equal(s.get('s3://bucket/state/history.json'), before);
   });
 
   it('switches the desktop feed back to its version before, and only that feed', () => {

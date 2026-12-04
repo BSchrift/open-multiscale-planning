@@ -1,0 +1,163 @@
+// Every phone sheet with a text field keeps its buttons in reach above the keyboard, its top on the screen. A browser
+// can't open a keyboard in a test, so this sets what app/keyboard.ts measures with an iPhone's keyboard and the bar of
+// arrows and Done above it up, 380pt in all, and draws a stand-in keyboard there for the screenshots. The iPhone's own
+// versions of these, with the real keyboard, are in TaskPopupUITests and CaptureUITests.
+import { expect, test } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+import { openSeeded } from './seed';
+import type { Seed } from './seed';
+
+test.use({ timezoneId: 'America/Chicago' });
+
+const NOW = new Date('2026-11-02T20:00:00Z'); // Monday 2pm
+const KEYBOARD = 380;
+const running = { state: 'active', start: '2026-10-01', end: '2027-01-31' };
+const records: Seed[] = [
+  { type: 'objective', id: 'g1', fields: { title: 'Learn to bake bread', state: 'active' } },
+  { type: 'project', id: 'p1', fields: { objective_id: 'g1', title: 'Bake a sourdough loaf', ...running } },
+  { type: 'milestone', id: 'm1', fields: { project_id: 'p1', title: 'Make a starter', due: '2026-11-20' } },
+  { type: 'task', id: 't1', fields: { kind: 'project', project_id: 'p1', milestone_id: 'm1', title: 'Feed the starter', estimate_min: 120 } },
+  { type: 'task', fields: { kind: 'inbox', title: 'Call the bank' } },
+  { type: 'task', fields: { kind: 'inbox', title: 'Fix the gate' } },
+  { type: 'task', fields: { kind: 'inbox', title: 'Buy stamps' } },
+  { type: 'memo', id: 'note:n1', fields: { title: 'Gate code at the allotment', saved_on: '2026-11-02' } },
+];
+
+const nav = (page: Page) => page.getByRole('navigation', { name: 'Main' });
+
+test.beforeEach(async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'The keyboard is a phone matter');
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, records);
+});
+
+/** The keyboard up, as keyboard.ts sets it on an iPhone, with a stand-in drawn where it covers. Returns its top. */
+async function keyboardUp(page: Page): Promise<number> {
+  const top = page.viewportSize()!.height - KEYBOARD;
+  await page.evaluate(
+    ({ keyboard, room }) => {
+      const root = document.documentElement.style;
+      root.setProperty('--keyboard', `${keyboard}px`);
+      root.setProperty('--viewport', `${room}px`);
+      if (document.getElementById('standin-keyboard')) return;
+      const stand = document.createElement('div');
+      stand.id = 'standin-keyboard';
+      stand.setAttribute('aria-hidden', 'true');
+      stand.textContent = 'Keyboard';
+      stand.style.cssText = `position:fixed;left:0;right:0;bottom:0;height:${keyboard}px;z-index:2147483647;pointer-events:none;box-sizing:border-box;border-top:44px solid #f0f0f2;background:#d1d3d9;color:#555;font:16px sans-serif;display:flex;align-items:center;justify-content:center`;
+      document.body.append(stand);
+    },
+    { keyboard: KEYBOARD, room: top },
+  );
+  return top;
+}
+
+/** The sheet sits on the keyboard with its top on the screen, and a tap on each control, clear above it, reaches it. */
+async function inReach(sheet: Locator, top: number, controls: Locator[]): Promise<void> {
+  await expect.poll(async () => Math.round(await sheet.evaluate((el) => el.getBoundingClientRect().bottom))).toBe(top);
+  expect(await sheet.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(0);
+  for (const control of controls) {
+    const box = await control.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { top: r.top, bottom: r.bottom, hit: el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) };
+    });
+    expect(box.top, `${control} starts above the screen`).toBeGreaterThanOrEqual(0);
+    expect(box.bottom, `${control} reaches under the keyboard`).toBeLessThanOrEqual(top);
+    expect(box.hit, `a tap on ${control} lands on something else`).toBe(true);
+  }
+}
+
+async function openProject(page: Page) {
+  await nav(page).getByRole('button', { name: 'Goals' }).click();
+  await page.getByRole('button', { name: /^Learn to bake bread/ }).click();
+  await page.getByRole('button', { name: /^Bake a sourdough loaf/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Bake a sourdough loaf' })).toBeVisible();
+}
+
+test("Add task's Add and Cancel stay at the foot of its sheet, where Add adds", async ({ page }, info) => {
+  await openProject(page);
+  await page.getByRole('button', { name: 'Add task to Make a starter' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Add task' });
+  const top = await keyboardUp(page);
+  await page.screenshot({ path: info.outputPath('add-task.png') });
+  await inReach(sheet, top, [sheet.getByLabel('Title'), sheet.getByRole('button', { name: 'Add' }), sheet.getByRole('button', { name: 'Cancel' })]);
+  await sheet.getByLabel('Title').fill('Proof the dough');
+  await sheet.getByRole('button', { name: 'Add' }).click();
+  await expect(sheet.getByText('Added Proof the dough.')).toBeVisible();
+});
+
+test("the task popup's Save and Cancel stay above the keyboard, with its name on the screen", async ({ page }, info) => {
+  await openProject(page);
+  await page.getByRole('button', { name: 'Edit task Feed the starter, 2h' }).click();
+  const popup = page.getByRole('dialog', { name: 'Feed the starter' });
+  await popup.getByRole('textbox', { name: 'Description' }).click();
+  const top = await keyboardUp(page);
+  await page.screenshot({ path: info.outputPath('task-popup.png') });
+  await inReach(popup, top, [popup.getByRole('button', { name: 'Rename Feed the starter' }), popup.getByRole('button', { name: 'Save' }), popup.getByRole('button', { name: 'Cancel' })]);
+});
+
+test("the note popup's Save and Cancel stay above the keyboard, with its name on the screen", async ({ page }, info) => {
+  await nav(page).getByRole('button', { name: 'More' }).click();
+  await page.getByRole('button', { name: /^Notes/ }).click();
+  await page.getByRole('button', { name: /^Gate code at the allotment/ }).click();
+  const popup = page.getByRole('dialog', { name: /^Note: / });
+  const top = await keyboardUp(page);
+  await page.screenshot({ path: info.outputPath('note-popup.png') });
+  await inReach(popup, top, [popup.getByRole('button', { name: 'Rename Gate code at the allotment' }), popup.getByRole('button', { name: 'Save' })]);
+});
+
+test("Process's forms for a new practice, goal and project keep their buttons above the keyboard", async ({ page }, info) => {
+  await nav(page).getByRole('button', { name: 'Inbox, 3 to sort' }).click();
+  await page.getByRole('button', { name: 'Process 3 items' }).click();
+  const card = page.getByRole('dialog', { name: 'Process Inbox' });
+  const forms = [
+    { open: () => card.getByRole('button', { name: 'New practice from this item' }).click(), name: 'New practice', save: 'Make it a practice' },
+    { open: () => card.getByRole('button', { name: 'New goal from this item' }).click(), name: 'New goal', save: 'Make it a goal' },
+    {
+      open: async () => {
+        await card.getByRole('button', { name: /^Add to a project or One offs/ }).click();
+        await page.getByRole('option', { name: '+ New project' }).click();
+      },
+      name: 'New project',
+      save: 'Add project',
+    },
+  ];
+  for (const form of forms) {
+    await form.open();
+    const sheet = page.getByRole('dialog', { name: form.name });
+    const top = await keyboardUp(page);
+    await page.screenshot({ path: info.outputPath(`${form.name.toLowerCase().replace(' ', '-')}.png`) });
+    await inReach(sheet, top, [sheet.getByRole('textbox', { name: 'Name' }), sheet.getByRole('button', { name: form.save }), sheet.getByRole('button', { name: 'Cancel', exact: true })]);
+    await sheet.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(sheet).toBeHidden();
+  }
+});
+
+test('a tall Add a one off keeps Add above the keyboard', async ({ page }, info) => {
+  await nav(page).getByRole('button', { name: 'More' }).click();
+  await page.getByRole('button', { name: /^One offs/ }).click();
+  await page.locator(".pane[aria-label='One offs']:visible").getByRole('button', { name: 'Add one off' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Add a one off' });
+  // The twelve months make it taller than the room the keyboard leaves.
+  await sheet.getByLabel('Repeats').selectOption('seasonal');
+  const top = await keyboardUp(page);
+  await page.screenshot({ path: info.outputPath('add-one-off.png') });
+  await inReach(sheet, top, [sheet.getByRole('button', { name: 'Add one off' }), sheet.getByRole('button', { name: 'Cancel' })]);
+});
+
+test('Add practice and Capture with its details open keep their buttons above the keyboard', async ({ page }, info) => {
+  await nav(page).getByRole('button', { name: 'Goals' }).click();
+  await page.getByRole('button', { name: /^Learn to bake bread/ }).click();
+  await page.getByRole('button', { name: '+ Practice' }).first().click();
+  const practice = page.getByRole('dialog', { name: 'Add practice' });
+  const top = await keyboardUp(page);
+  await page.screenshot({ path: info.outputPath('add-practice.png') });
+  await inReach(practice, top, [practice.getByRole('textbox', { name: 'Name' }), practice.getByRole('button', { name: 'Add practice' })]);
+  await practice.getByRole('button', { name: 'Cancel' }).click();
+
+  await page.getByRole('button', { name: 'Capture a task' }).click();
+  const capture = page.getByRole('dialog', { name: 'Capture' });
+  await capture.getByRole('button', { name: 'Add details' }).click();
+  await page.screenshot({ path: info.outputPath('capture.png') });
+  await inReach(capture, top, [capture.getByRole('button', { name: 'Save' })]);
+});

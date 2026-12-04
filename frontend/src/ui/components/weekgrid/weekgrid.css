@@ -12,3 +12,9 @@
 [data-layout] .colhead.dnhead:hover { background: var(--wash); }
 [data-layout] .colhead.dnhead:hover .strong { text-decoration: underline; text-underline-offset: 2px; }
 [data-layout] .colhead .dnlink, [data-layout] .colhead.tight .dnlink { color: var(--accent-text); font-weight: var(--fw-strong); }
+/* While editing, a block that can change shows how instead of a sentence saying so: the drag grip before its title and a
+   bar in its bottom corner, where the phone's handle sits, in the block's own ink, beside × (desktop.css). The title's
+   first line runs between the grip and ×, each a pixel shorter than drawn so its second line runs under them, the full
+   width. */
+[data-layout] .evgrip { float: left; display: flex; margin-left: calc(-1 * var(--space-1)); margin-bottom: -1px; }
+[data-layout] .evbar { position: absolute; right: var(--space-1); bottom: 1px; width: 16px; height: 3px; border-radius: var(--radius-pill); background: currentColor; pointer-events: none; }

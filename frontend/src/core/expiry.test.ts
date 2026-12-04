@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parsePeriod } from '../../../config/retention';
 import { fixedClock, formatClock } from './clock';
-import { META, setMeta } from './db';
+import { getMeta, META, setMeta } from './db';
 import type { Db } from './db';
 import { backfillExpiry, expireLocal } from './expiry';
 import { applyRemote, getRecord, outcomeId, transact } from './records';
@@ -24,6 +24,17 @@ beforeEach(async () => {
   configureRetention(policy);
 });
 afterEach(() => configureRetention(null));
+
+/** The ids of the records a launch's backfillExpiry reads to work their expiry out, or a recheck's with recheck. */
+async function idsRead(recheck?: boolean): Promise<string[]> {
+  const all = vi.spyOn(db, 'all');
+  try {
+    await backfillExpiry(db, clock, recheck);
+    return ((await all.mock.results[0]?.value) as { id: string }[] | undefined)?.map((r) => r.id) ?? [];
+  } finally {
+    all.mockRestore();
+  }
+}
 
 /** Records held from before retention: written with no policy, as an older app did. */
 async function before<T>(fn: () => Promise<T>): Promise<T> {
@@ -57,6 +68,35 @@ describe('backfillExpiry', () => {
     await db.run('DELETE FROM outbox');
     expect(await backfillExpiry(db, clock)).toBe(0);
     expect(await db.all('SELECT * FROM outbox')).toEqual([]);
+  });
+
+  it("doesn't read an expiry it filled in again at the next launch", async () => {
+    const { done, open } = await before(async () => ({
+      done: await transact(db, clock, (w) => w.create('task', { kind: 'one_off', title: 'Paint the fence', done_at: NOW })),
+      open: await transact(db, clock, (w) => w.create('task', { kind: 'inbox', title: 'Buy brushes' })),
+    }));
+    expect(await idsRead()).toEqual(expect.arrayContaining([done, open]));
+    // What never expires has nothing written to say so, so it's still looked at.
+    expect(await idsRead()).toEqual([open]);
+  });
+
+  it('works a fill out again once a sync has sent it, as the server may have changed what it counts from first', async () => {
+    const id = await before(() => transact(db, clock, (w) => w.create('task', { kind: 'inbox', title: 'x', deleted_at: '2026-10-30T00:00:00Z' })));
+    expect(await getMeta(db, META.expiryRecheck)).toBeNull();
+    await backfillExpiry(db, clock);
+    expect((await data(id))!.expires_at).toBe('2026-11-29T00:00:00Z');
+    expect(await getMeta(db, META.expiryRecheck)).not.toBeNull();
+    // The calendar worker, or an app from before, restored it on the server before the fill got there, so the server
+    // took the fill and had nothing to clear: the sync brings the restore back.
+    await applyRemote(db, [{ type: 'task', id, fields: { deleted_at: { v: null, c: other('2026-11-02T16:00:00Z') } } }]);
+    await db.run('DELETE FROM outbox');
+
+    expect(await backfillExpiry(db, clock, true)).toBe(1);
+    expect((await data(id))!.expires_at).toBeNull();
+    expect((await outbox(id)).find((r) => r.field === 'expires_at')!.clock).not.toMatch(/^0000000000000-/);
+    expect(await getMeta(db, META.expiryRecheck)).toBeNull();
+    // Once worked out again, it's left alone.
+    expect(await idsRead(true)).toEqual([]);
   });
 
   it('puts right what an app from before changed since', async () => {

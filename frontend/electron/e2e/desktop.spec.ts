@@ -13,6 +13,7 @@ declare global {
   var browserUrls: string[];
   var trayMenu: Electron.Menu;
   var poppedMenu: unknown;
+  var poppedKeys: unknown;
   var menuChoice: string | null;
 }
 
@@ -298,6 +299,7 @@ test("a right-click's menu: macOS draws the items the page gives, and the page h
     Menu.prototype.popup = function (this: Electron.Menu, options?: Electron.PopupOptions) {
       const said = (items: Electron.MenuItem[]): unknown[] => items.map((i) => (i.type === 'separator' ? '-' : i.submenu ? { [i.label]: said(i.submenu.items) } : i.label));
       globalThis.poppedMenu = said(this.items);
+      globalThis.poppedKeys = this.items.filter((i) => i.accelerator).map((i) => [i.label, i.accelerator, i.registerAccelerator]);
       this.items.flatMap((i) => [i, ...(i.submenu?.items ?? [])]).find((i) => i.label === globalThis.menuChoice)?.click();
       options?.callback?.();
     };
@@ -312,6 +314,10 @@ test("a right-click's menu: macOS draws the items the page gives, and the page h
   // Closed without a choice.
   await choose(null);
   expect(await show(menu)).toBeNull();
+  // A choice's key shows in the menu, and isn't registered: the page handles it.
+  await choose('Delete…');
+  expect(await show([{ id: 'delete', label: 'Delete…', shortcut: 'Alt+D' }])).toBe('delete');
+  expect(await running.evaluate(() => globalThis.poppedKeys)).toEqual([['Delete…', 'Alt+D', false]]);
   // Anything but labelled choices is refused before macOS sees it, such as an item with a role of its own.
   await expect(show([{ id: 'quit', label: 'Quit', role: 'quit' }])).rejects.toThrow(/Bad menu/);
 });
@@ -447,14 +453,31 @@ test('closing the window keeps the edits not yet saved in an open task, for when
   expect(notes).toEqual([{ notes: 'Two are overdue' }]);
 });
 
-test("the app menu has Edit's undo, cut, copy, paste and select all, which text fields on the Mac need", async () => {
+test('the menu bar is the app menu, Edit, View and Window, with no reload or developer tools', async () => {
   const { app: running } = await launch();
-  // The app sets no menu of its own, so this is Electron's: without an Edit menu, ⌘C and ⌘V do nothing in a field.
-  const roles = await running.evaluate(({ Menu }) => {
-    const edit = Menu.getApplicationMenu()?.items.find((i) => i.label === 'Edit');
-    return edit?.submenu?.items.map((i) => i.role?.toLowerCase()).filter(Boolean) ?? [];
+  const menu = await running.evaluate(({ app: a, Menu }) => {
+    const items = Menu.getApplicationMenu()?.items ?? [];
+    const roles = (item?: Electron.MenuItem): string[] =>
+      item?.submenu?.items.flatMap((i) => [i.role?.toLowerCase() ?? '', ...roles(i)]).filter(Boolean) ?? [];
+    return {
+      name: a.getName(),
+      top: items.map((i) => i.label),
+      app: roles(items[0]),
+      edit: roles(items.find((i) => i.label === 'Edit')),
+      view: roles(items.find((i) => i.label === 'View')),
+      window: roles(items.find((i) => i.label === 'Window')),
+      all: items.flatMap((i) => [i.role?.toLowerCase() ?? '', ...roles(i)]),
+    };
   });
-  expect(roles).toEqual(expect.arrayContaining(['undo', 'redo', 'cut', 'copy', 'paste', 'selectall']));
+  expect(menu.top).toEqual([menu.name, 'Edit', 'View', 'Window']);
+  expect(menu.app).toEqual(['about', 'services', 'hide', 'hideothers', 'unhide', 'quit']);
+  // Without these, ⌘Z, ⌘X, ⌘C, ⌘V and ⌘A do nothing in a field on the Mac.
+  expect(menu.edit).toEqual(expect.arrayContaining(['undo', 'redo', 'cut', 'copy', 'paste', 'selectall']));
+  // Zoom stays, for larger text, as Electron's own menu had it.
+  expect(menu.view).toEqual(['resetzoom', 'zoomin', 'zoomout', 'togglefullscreen']);
+  expect(menu.window).toEqual(['minimize', 'zoom', 'close', 'front']);
+  // A release build, as this e2e build is: only a build against the dev server has them.
+  for (const role of ['reload', 'forcereload', 'toggledevtools']) expect(menu.all).not.toContain(role);
 });
 
 test('a reminder clicked, not one of its buttons, brings the window back and tells the page', async () => {

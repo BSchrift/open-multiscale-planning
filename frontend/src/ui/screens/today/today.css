@@ -2,6 +2,8 @@
 [data-layout] .shiftlist { list-style: none; margin: 0; padding: 0; }
 [data-layout] .shiftwarn { flex-wrap: wrap; }
 [data-layout] .shiftwarn .grow100 { flex: 1 1 100%; }
+/* Dismiss sits by the title, as the planning row's bin does, however far large text wraps what's beside it. */
+[data-layout] .shiftwarn .between { align-items: flex-start; }
 [data-layout] .row.nowrap { flex-wrap: nowrap; }
 [data-layout] .tlwhat { display: block; min-width: 0; }
 [data-layout] .tlwhat > span { display: block; }

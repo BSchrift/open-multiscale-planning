@@ -1,15 +1,47 @@
-// Shift rest of today: a preview of later blocks moved past a calendar clash, applied in one go with Undo.
+// Shift rest of today: a preview of later blocks moved past a calendar clash, applied in one go with Undo. Or the clash
+// dismissed, until it changes.
 
+import { useRef } from 'react';
+import type { RefObject } from 'react';
 import { formatTimeOfDay } from '../../../core/dates';
 import { applyPlanChange } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
-import { applyShift } from '../../../core/queue';
+import { applyShift, conflictKey, shiftRestOfToday } from '../../../core/queue';
 import type { ShiftPlan } from '../../../core/queue';
 import { useNav } from '../../app/nav';
-import { useApp, useMutation } from '../../app/store';
+import { useApp, useMutation, useStickyState } from '../../app/store';
 import { formatRange } from '../../components/blocks/describe';
 import { useToast } from '../../components/Toast';
 import { Button } from '../../components/ds/Button';
+import type { TodayData } from './data';
+
+/**
+ * Today's conflict, passing over those dismissed: each stays hidden until it changes, since another block, event or
+ * time is a new conflict. Dismissing changes nothing in the plan, so like Connect Google Calendar's Skip for now it's
+ * kept on this device rather than synced. Returns the conflict to show, what dismisses it, with Undo, and the dismiss
+ * button, for Undo to focus again.
+ */
+export function useConflict(data: TodayData): [ShiftPlan | null, () => void, RefObject<HTMLButtonElement | null>] {
+  const { clock } = useApp();
+  const toast = useToast();
+  const button = useRef<HTMLButtonElement>(null);
+  const [dismissed, setDismissed] = useStickyState<string[]>('today.dismissedConflicts', []);
+  const shift = shiftRestOfToday(data.blocks, data.events, data.settings.availability, clock, dismissed);
+  const dismiss = () => {
+    if (!shift) return;
+    const { conflict } = shift;
+    setDismissed([...shift.dismissed, conflictKey(conflict)]);
+    // Its button goes with the row, so focus goes to Undo, and from Undo, which goes with its toast, back to the button.
+    toast.show(`Dismissed the conflict with ${'event' in conflict ? conflict.event.title : conflict.running.title}.`, {
+      undo: () => {
+        setDismissed(dismissed);
+        requestAnimationFrame(() => button.current?.focus());
+      },
+      focusUndo: true,
+    });
+  };
+  return [shift, dismiss, button];
+}
 
 export function ShiftPanel(props: { plan: ShiftPlan; connected: boolean; onClose(): void }) {
   const { plan, onClose } = props;

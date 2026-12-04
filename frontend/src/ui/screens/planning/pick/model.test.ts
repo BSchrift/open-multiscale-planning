@@ -341,4 +341,16 @@ describe("Pick: Does it fit and the week's shape", () => {
     expect(await figures(30)).toEqual({ used: 90, fit: 90, project: 60, oneOffs: 30 });
     expect(await figures(90)).toEqual({ used: 120, fit: 120, project: 90, oneOffs: 30 });
   });
+
+  it('counts no practice sessions on days away', async () => {
+    const clock = fixedClock(NOW, 'America/Chicago');
+    const db = await openDb(nodeSqliteDriver());
+    // Wednesday to Friday, away Thursday and Friday: only Wednesday's half hour is still to place.
+    await transact(db, clock, async (w) => {
+      await w.create('practice', { title: 'Morning run', target_min: 30, per: 'day', days: [2, 3, 4], preferred_times: [7 * 60], state: 'active' }, 'run');
+      await w.create('away_period', { start: '2026-11-19', end: '2026-11-20' });
+    });
+    expect(weekFit(await loadFit(db, clock, WEEK), clock).repeating).toBe(30);
+    expect(weekModel(await loadPlanning(db, clock, WEEK), clock).repeating).toBe(30);
+  });
 });

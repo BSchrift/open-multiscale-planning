@@ -439,7 +439,12 @@ function start() {
     return new Promise<string | null>((resolve) => {
       const template = (list: readonly NativeMenuItem[]): MenuItemConstructorOptions[] =>
         list.map((item) =>
-          'type' in item ? { type: 'separator' } : item.submenu ? { label: item.label, submenu: template(item.submenu) } : { label: item.label, click: () => resolve(item.id) },
+          'type' in item
+            ? { type: 'separator' }
+            : item.submenu
+              ? { label: item.label, submenu: template(item.submenu) }
+              : // A key the page handles itself, only shown here.
+                { label: item.label, click: () => resolve(item.id), ...(item.shortcut ? { accelerator: item.shortcut, registerAccelerator: false } : {}) },
         );
       // macOS can close the menu before it sends the chosen item's click, so closing waits a moment before it means no
       // choice. shortcut: a fixed wait; resolve on the click's own event if Electron ever orders them.

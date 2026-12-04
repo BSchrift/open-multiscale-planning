@@ -26,7 +26,7 @@ const MAX_FILE = protocol.attachments.maxFileBytes;
 const MAX_PER_TASK = protocol.attachments.maxPerTask;
 
 /** Whether this device can add photos, and the storage used when the server has said. */
-function usePhotos(): { offered: boolean; usage: Usage | null } {
+export function usePhotos(): { offered: boolean; usage: Usage | null } {
   const { platform, sync } = useApp();
   const status = useQuery(syncStatus, []).data;
   const signedIn = !!status && isSignedIn(status);
@@ -61,12 +61,17 @@ export const recordOf = (a: NewAttachment): Omit<Attachment, 'id' | 'task_id' | 
  * storage used under them. It checks a photo against the file cap and the quota before it's added, and says why when
  * it isn't.
  */
-function AddAttachment(props: { count: number; onAdd(a: NewAttachment): Promise<unknown> }) {
+function AddAttachment(props: { count: number; onAdd(a: NewAttachment): Promise<unknown>; start?: 'link' | 'photo' | undefined }) {
   const photos = usePhotos();
-  const [linking, setLinking] = useState(false);
+  const [linking, setLinking] = useState(props.start === 'link');
   const [problem, setProblem] = useState('');
   const library = useRef<HTMLInputElement>(null);
   const linkButton = useRef<HTMLButtonElement>(null);
+  const photoButton = useRef<HTMLButtonElement>(null);
+  // Opened for a photo, Add photo takes focus, a press from the system's picker.
+  useEffect(() => {
+    if (props.start === 'photo') photoButton.current?.focus();
+  }, []);
   // Focus goes back to Add link once its fields close, so it's never left on the page behind the popup.
   const opened = useRef(false);
   useEffect(() => {
@@ -115,7 +120,7 @@ function AddAttachment(props: { count: number; onAdd(a: NewAttachment): Promise<
             </Button>
             {photos.offered && (
               <>
-                <Button {...btn} type="button" disabled={full} onClick={() => library.current?.click()}>
+                <Button ref={photoButton} {...btn} type="button" disabled={full} onClick={() => library.current?.click()}>
                   <Icon name="photo" />
                   Add photo
                 </Button>
@@ -151,6 +156,10 @@ export function Attachments(props: {
   onWrite?(reverse: RecordWrite): void;
   /** With none yet, only Add link and Add photo, to sit in a row of other buttons. */
   inline?: boolean;
+  /** The id of a heading the caller draws, such as a popover's, in place of its own. */
+  labelledBy?: string;
+  /** Opened to add one: a link's fields open at once, or Add photo takes focus. */
+  start?: 'link' | 'photo';
 }) {
   const { taskId, memoId, onWrite } = props;
   const { platform, clock } = useApp();
@@ -172,12 +181,14 @@ export function Attachments(props: {
     return true;
   };
 
-  if (props.inline && rows.length === 0) return <AddAttachment count={0} onAdd={add} />;
+  if (props.inline && rows.length === 0) return <AddAttachment count={0} onAdd={add} start={props.start} />;
   return (
-    <section className="attachments stack8" aria-labelledby={label}>
-      <h3 id={label} className="attachname">
-        Attachments
-      </h3>
+    <section className="attachments stack8" aria-labelledby={props.labelledBy ?? label}>
+      {!props.labelledBy && (
+        <h3 id={label} className="attachname">
+          Attachments
+        </h3>
+      )}
       {rows.length > 0 && (
         <ul className="attachrows">
           {rows.map((a) => (
@@ -193,7 +204,7 @@ export function Attachments(props: {
           ))}
         </ul>
       )}
-      <AddAttachment count={rows.length} onAdd={add} />
+      <AddAttachment count={rows.length} onAdd={add} start={props.start} />
     </section>
   );
 }

@@ -10,7 +10,11 @@ Actions, and the pipeline switches the iPhone feed once testers can install it
 ([iPhone apps from TestFlight](#iphone-apps-from-testflight)).
 
 The pipeline is AWS CodePipeline and CodeBuild in the control account (`infrastructure/lib/pipeline-stack.ts`), and its
-steps are `scripts/pipeline.sh`. Deploy rights stay in AWS: GitHub's CI holds no AWS credentials. The exceptions are the
+steps are `scripts/pipeline.sh`. The steps that drive browsers, the releases with their suites and the nightly suites,
+run in Playwright's own image, pinned by digest, as CI's browser jobs do, so they install nothing from Ubuntu's package
+mirrors; their install step adds Go and the AWS CLI. The rest run on CodeBuild's standard image. The builds' log group
+counts each retry of an outside call (`scripts/retry.sh`) as the metric `Retries` in `Multiscale/Pipeline`. Deploy
+rights stay in AWS: GitHub's CI holds no AWS credentials. The exceptions are the
 Mac release and the TestFlight review, which may only upload to the pipeline's inbox, through GitHub's OIDC token, with
 no long-lived key.
 
@@ -85,6 +89,13 @@ A version is what its `version.json` names: the package version and the commit, 
 copies its page to `web/` with `no-cache`, `version.json` last, so the next page load gets it. Switching a feed copies
 its `release.json`, and each device takes it at its next check.
 
+**The release number.** Each build also carries its commit's place on main, counted as every commit behind it, not
+only first parents, which local merges and fast-forward pushes can make drop (`release` in the app's config), and every
+request to the API names it in `x-multiscale-build`, with the device's id in `x-multiscale-device`. It says which code a build holds: a build of an older commit, as `make promote` with an older
+`COMMIT` makes, numbers lower than later ones, and so does a new commit made on top of an older one, which its commit's
+time would count as newer. Build releases from a full clone: a shallow clone can't count, so its build is numbered 0,
+the oldest.
+
 **The Mac app's record.** Where the pipeline checks Mac apps, every manifest names the Mac app that runs its build, as
 `app`: the app's version, `0.1.<build>`, so it only goes up; its build and native code; its folder on the downloads
 host, `mac/<app version>/`; and the zip there, with its SHA-512 and size. The MacApp step writes the record, from the
@@ -124,7 +135,9 @@ it. A deploy that changes a Lambda publishes a new version, and CodeDeploy moves
 
 Any release alarm on the way moves the alias back at once, with no one watching. The alarms are API 5xx rate, API p99
 latency, Lambda errors, calendar run failures, the retention consumer falling behind, a failed canary run, and on prod,
-DynamoDB throttling the API's own requests. They watch both versions together.
+DynamoDB throttling the API's own requests. They watch both versions together. A calendar run that couldn't reach Google
+counts as failed only when its follow-up a minute later can't either, so one passing Google 5xx or dropped connection
+before a deploy doesn't roll it back.
 
 **Throttles stop releases on prod only.** The throttle alarm counts the operations the API and the worker make
 (`Query`, `BatchGetItem`, `TransactWriteItems`, `PutItem`, `UpdateItem`), by DynamoDB's `ThrottledRequests` for each,

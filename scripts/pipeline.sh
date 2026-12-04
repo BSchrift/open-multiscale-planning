@@ -107,13 +107,41 @@ build_at() {
   )
 }
 # --with-deps runs apt-get update, which fails while any of the image's package mirrors is mid-sync, so it tries again.
+# Playwright's image, which the steps that drive browsers run in (pipeline-stack.ts), holds them and their libraries.
 browsers() {
   local try
+  [ "${PLAYWRIGHT_BROWSERS_PATH:-}" != /ms-playwright ] || return 0
   for try in 1 2 3; do
     (cd "$root/frontend" && npx playwright install --with-deps chromium webkit) && return 0
     [ "$try" = 3 ] || { echo "The browser install failed (try $try of 3). Trying again in a minute." >&2; sleep 60; }
   done
   return 1
+}
+
+# Go and the AWS CLI where the image lacks them, as Playwright's does (pipeline-stack.ts): Go at the version go.mod
+# names, which GOTOOLCHAIN=auto would otherwise fetch, and the AWS CLI's latest version 2. Neither from apt.
+tools() {
+  local arch dir version
+  case "$(uname -m)" in x86_64) arch=amd64 ;; aarch64 | arm64) arch=arm64 ;; *) echo "No Go for $(uname -m)" >&2; return 1 ;; esac
+  dir="$(mktemp -d)"
+  if ! command -v go >/dev/null; then
+    version="$(sed -n 's/^go //p' "$root/backend/go.mod")"
+    curl -fsSL --retry 3 -o "$dir/go.tar.gz" "https://go.dev/dl/go$version.linux-$arch.tar.gz"
+    tar -xzf "$dir/go.tar.gz" -C /usr/local
+    ln -sf /usr/local/go/bin/go /usr/local/go/bin/gofmt /usr/local/bin/
+  fi
+  if ! command -v aws >/dev/null; then
+    curl -fsSL --retry 3 -o "$dir/aws.zip" "https://awscli.amazonaws.com/awscli-exe-linux-$(uname -m).zip"
+    # The image has no unzip, so Python's zipfile, keeping each file's mode, which the installer's files need.
+    python3 -c 'import os, sys, zipfile
+z = zipfile.ZipFile(sys.argv[1])
+for info in z.infolist():
+    path = z.extract(info, sys.argv[2])
+    if info.external_attr >> 16:
+        os.chmod(path, info.external_attr >> 16 & 0o777)' "$dir/aws.zip" "$dir"
+    "$dir/aws/install" >/dev/null
+  fi
+  rm -rf "$dir"
 }
 
 # The shell (native code) a build or a feed's manifest needs, from stdin.
@@ -611,6 +639,8 @@ case "$command" in
     ;;
 
   install)
+    # The browser steps' image has no Go or AWS CLI (pipeline-stack.ts).
+    tools
     # Node and Go as CI has them. Go fetches go.mod's toolchain itself.
     command -v n >/dev/null || npm install --global --silent n@10.2.0
     n 25 >/dev/null
@@ -861,7 +891,8 @@ case "$command" in
       export AWS_PROFILE="$profile"
       round_trip
     )
-    apt-get update -qq && apt-get install -y -qq xvfb >/dev/null
+    # Playwright's image has the virtual display already.
+    command -v xvfb-run >/dev/null || { apt-get update -qq && apt-get install -y -qq xvfb >/dev/null; }
     # Every suite but the iPhone's, which needs a Mac, and retention's, which nightly-retention runs in a build of its own.
     # The history-scale test only reports its numbers.
     xvfb-run -a env ENV=staging SKIP_IOS=1 SKIP_RETENTION=1 "$root/scripts/test-deployed.sh"

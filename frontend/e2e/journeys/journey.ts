@@ -2,7 +2,7 @@
 
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { home } from '../platform';
+import { chooseFromMenu, home, onMac } from '../platform';
 import { pane } from '../seed';
 
 export { pane };
@@ -148,18 +148,50 @@ export async function addTasks(page: Page | Locator, milestone: string, tasks: r
  */
 export async function processTo(page: Page, phone: boolean, place: string) {
   const card = page.getByRole('dialog', { name: 'Process Inbox' });
-  if (phone) await card.getByRole('button', { name: /^Add to a project or One offs/ }).click();
-  const picker = page.getByRole('combobox', { name: 'Add to a project or One offs' });
+  if (phone) await card.getByRole('button', { name: /^Where it goes/ }).click();
+  const picker = page.getByRole('combobox', { name: 'Where it goes' });
   // Cleared first: typed over the place it already shows, the field would see no change and open no list to pick from.
   await picker.clear();
   await picker.fill(place);
-  const add = card.getByRole('button', { name: `Add to ${place}`, exact: true });
+  // Picked here, so never "again"; with the week on, the button says so too.
+  const add = card.getByRole('button', { name: new RegExp(`^Add to ${place.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( and (this week|the plan))?$`) });
   if (phone) {
-    await page.getByRole('dialog', { name: 'Add to' }).getByRole('option', { name: new RegExp(`^${place}`) }).first().click();
+    await page.getByRole('dialog', { name: 'Where it goes' }).getByRole('option', { name: new RegExp(`^${place}`) }).first().click();
     await add.click();
   } else {
     await picker.press('Enter');
     await expect(add).toBeVisible();
     await picker.press('Enter');
   }
+}
+
+/** Delete, from Process's More: the app's menu on desktop, a sheet on phone. The question that follows is the caller's. */
+export async function deleteFromProcess(page: Page) {
+  await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: /^More for / }).click();
+  await page.getByRole('menuitem', { name: 'Delete…' }).or(page.getByRole('dialog', { name: /^More for / }).getByRole('button', { name: 'Delete…' })).click();
+}
+
+/** Opens Process's place list, under the field on desktop and in its sheet on phone, and chooses a row in it. */
+export async function fromPlaceList(page: Page, phone: boolean, row: string) {
+  const card = page.getByRole('dialog', { name: 'Process Inbox' });
+  if (phone) await card.getByRole('button', { name: /^Where it goes/ }).click();
+  else await page.getByRole('combobox', { name: 'Where it goes' }).click();
+  await page.getByRole('listbox', { name: 'Places' }).getByRole('option', { name: row }).first().click();
+}
+
+/** One of Process's Add details: the app's menu on desktop, macOS's own in the Mac app, a sheet of plain buttons on phone. */
+export async function addDetail(page: Page, name: 'Date' | 'Description' | 'Link' | 'Photo') {
+  await chooseFromMenu(page, name);
+  await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: 'Add details' }).click();
+  if (onMac) return;
+  await page.getByRole('menuitem', { name }).or(page.getByRole('dialog', { name: 'Add details' }).getByRole('button', { name })).click();
+}
+
+/** Sets Process's Time from its chip, in a popover on desktop and a sheet on phone, then closes it. */
+export async function processTime(page: Page, steps: number) {
+  await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: /^Time, / }).click();
+  const pop = page.getByRole('dialog', { name: 'Time' });
+  await pop.getByRole('slider', { name: 'Time' }).focus();
+  for (let i = 0; i < steps; i++) await page.keyboard.press('ArrowRight');
+  await pop.getByRole('button', { name: 'Close' }).click();
 }

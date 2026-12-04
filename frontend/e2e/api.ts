@@ -29,7 +29,7 @@ function sentEvents(body: string | null): SentEvent[] {
  * app was answered and keeps the telemetry the app sends.
  */
 export async function standInApi(context: BrowserContext, baseURL: string) {
-  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type' };
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, x-multiscale-build, x-multiscale-device' };
   const api = { syncs: 0, events: [] as SentEvent[] };
   // Counted as the page gets each answer, not as the stand-in sends it. Playwright's clock also runs the app's request
   // timeout, so a clock run past it gives up on a sync still in flight, which the app then never counts as answered.

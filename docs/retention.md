@@ -90,7 +90,11 @@ few minutes across a change that then expires is reset when it next syncs, which
   years. Lists are trimmed in the same write.
 - **Filling in at launch.** Before its first sync, the app gives `expires_at` to records that lack it, and to any whose
   source an app from before changed since. It writes through the automatic writer, so a field filled for the first time
-  gets the lowest clock and any real edit from any device wins.
+  gets the lowest clock and any real edit from any device wins. That clock can't be ordered against later edits, so a
+  launch doesn't read a filled-in expiry again. Instead, once a sync has sent the fills and pulled to the end, the app
+  works each out again: the server may have taken a change from a writer that doesn't work expiries out before the
+  fill arrived, which this device hadn't pulled when it filled in. An `expiry_recheck` row in the meta table marks fills
+  still waiting for that, so it survives a sync that fails or the app closing.
 - **Sweeping what's left on a note that's gone.** After each sync that pulled to the end, `sweepOrphans`
   ([attachments.ts](../frontend/src/core/attachments.ts)) deletes a live attachment whose note was deleted, or is gone
   and was put there over a day ago, giving it the note's `deleted_at`, or now: a photo another device added offline to
@@ -242,11 +246,13 @@ prefixes and sign-in named by that sub, which the gateway verified. Telemetry ge
 the person's earlier requests keep the hash of their sub, never anything they wrote, for the log groups' 30 days, and
 the table's stream holds its changes, deletions included, for 24 hours.
 
-A deletion that fails three runs in a row raises the `AccountDeletionFailing` alarm, and keeps trying. The account
-function crashing or timing out raises `AccountFunctionErrors`. Neither is a release alarm. It runs with 1 GB and
-without Lambda's retries: the app asks for an export again, and the schedule carries a deletion on. It reserves no
-concurrency, since AWS keeps 100 of an account's unreserved and the deployments' accounts allow 10 in all; each person
-builds one export at a time. The accounts' Lambda quota needs raising before the beta, and then some reserving here.
+A deletion that fails three runs in a row raises the `AccountDeletionFailing` alarm, and keeps trying. A run that can't
+read the deletions under way, or one person's entry, counts as a failure at the step `read`, so it raises the same
+alarm. The account function crashing or timing out raises `AccountFunctionErrors`. Neither is a release alarm. It runs
+with 1 GB and without Lambda's retries: the app asks for an export again, and the schedule carries a deletion on. It
+reserves no concurrency, since AWS keeps 100 of an account's unreserved and the deployments' accounts allow 10 in all;
+each person builds one export at a time. The accounts' Lambda quota needs raising before the beta, and then some
+reserving here.
 
 ### Devices
 

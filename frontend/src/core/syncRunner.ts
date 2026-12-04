@@ -5,8 +5,9 @@
 // There's no paused state to manage. Once a sign-in has expired the tokens are gone, so each trigger fails at once
 // without any network traffic, and the next sync after signing in again carries on from the outbox.
 //
-// Before the first sync it fills in missing expiries and removes what has expired here, and after each sync it removes
-// what has expired again (expiry.ts), after deleting what's left on notes that are gone (attachments.ts).
+// Before the first sync it fills in missing expiries and removes what has expired here. After each sync it works out
+// again the expiries it filled in that the sync sent, and removes what has expired again (expiry.ts), after deleting
+// what's left on notes that are gone (attachments.ts).
 //
 // On the Mac it also syncs when the computer wakes from sleep or its screen unlocks, so a laptop opened in the morning
 // shows what changed overnight without waiting for a click on the window or the 5-minute timer.
@@ -74,6 +75,11 @@ export function createSyncRunner(deps: {
   const { db, clock, lifecycle, send } = deps;
   let running: Promise<void> | null = null;
   let again = false;
+  const watchers = new Set<() => void>();
+  const setRunning = (sync: Promise<void> | null) => {
+    running = sync;
+    for (const watcher of watchers) watcher();
+  };
   let cleanup: (() => void) | null = null;
   let launched = false;
   // The sync 2 seconds after the last edit. Any sync that starts sends what was edited before it, so it takes this one's
@@ -125,6 +131,10 @@ export function createSyncRunner(deps: {
     }
     // Only once a pull has reached the end, so no note it brings can still be on its way.
     await expire(() => sweepOrphans(db, clock));
+    // Before removing anything, so a fill the server had overtaken removes nothing here.
+    await expire(async () => {
+      if (await getMeta(db, META.expiryRecheck)) await backfillExpiry(db, clock, true);
+    });
     await expire(() => expireLocal(db, clock));
     await deps.afterSync?.().catch((err: unknown) => console.error('After sync failed', err));
   }
@@ -135,19 +145,27 @@ export function createSyncRunner(deps: {
       again = true;
       return running;
     }
-    running = (async () => {
+    const sync = (async () => {
       do {
         again = false;
         clearTimeout(editTimer);
         await syncOnce();
       } while (again);
-      running = null;
+      setRunning(null);
     })();
-    return running;
+    setRunning(sync);
+    return sync;
   }
 
   return {
     syncNow,
+    /** Whether a sync is under way, so Settings can say so rather than ask for another. */
+    syncing: (): boolean => running !== null,
+    /** Calls back when a sync starts or ends, and returns what stops it. */
+    onSyncing(listener: () => void): () => void {
+      watchers.add(listener);
+      return () => void watchers.delete(listener);
+    },
     /** Resolves once the sync under way, if any, has finished or failed, without starting one. Never rejects. */
     settled: (): Promise<void> => running ?? Promise.resolve(),
     start(): void {
@@ -244,6 +262,18 @@ export function startAppSync(
       leaving === undefined ? request(...args) : Promise.reject(new SyncError('offline'));
   // Wrapped because the browser's fetch fails when called as a method of another object.
   const fetchFn: FetchFn = whileHere(options.fetch ?? ((url, init) => fetch(url, init)));
+  // Every request to the API names this build and this device, so the server can refuse a build too old for what the
+  // account holds, and tell devices apart. The API allows both headers (infrastructure/lib/stack.ts); sign-in's host
+  // doesn't, so auth's own requests go without. Older apps send neither, which the server reads as build 0.
+  // A failed read isn't kept: the next request reads again, rather than every request failing until the app restarts.
+  let deviceId: Promise<string | null> | undefined;
+  const named = async (): Promise<Record<string, string>> => {
+    const device = await (deviceId ??= getMeta(platform.db, META.deviceId).catch((error: unknown) => {
+      deviceId = undefined;
+      throw error;
+    }));
+    return { 'x-multiscale-build': String(config.release ?? 0), ...(device ? { 'x-multiscale-device': device } : {}) };
+  };
   const auth = createAuth({
     authUrl: config.authUrl,
     clientId: config.authClientId,
@@ -255,13 +285,13 @@ export function startAppSync(
     accountGone: async (token) => {
       const res = await fetchFn(`${config.apiUrl}/account/status`, {
         method: 'POST',
-        headers: { authorization: `Bearer ${token}` },
+        headers: { ...(await named()), authorization: `Bearer ${token}` },
         signal: AbortSignal.timeout(30_000),
       });
       return res.ok && ((await res.json().catch(() => null)) as { deleted?: unknown } | null)?.deleted === true;
     },
   });
-  const api = { apiUrl: config.apiUrl, auth, fetch: fetchFn };
+  const api = { apiUrl: config.apiUrl, auth, fetch: fetchFn, headers: named };
   // What telemetry's app.sync.count takes each minute.
   let synced = { count: 0, bytes: 0 };
   const httpSend = createHttpSend(api, (bytes) => {
@@ -398,7 +428,7 @@ export function startAppSync(
         if (stopped) return;
         const started = await startTelemetry({
           url: `${config.apiUrl}/v1/logs`,
-          headers: async () => ({ authorization: `Bearer ${await auth.accessToken()}` }),
+          headers: async () => ({ ...(await named()), authorization: `Bearer ${await auth.accessToken()}` }),
           now: () => clock.now(),
           resource: {
             'service.name': 'multiscale-app',
@@ -461,6 +491,8 @@ export function startAppSync(
       }
     },
     syncNow: runner.syncNow,
+    syncing: runner.syncing,
+    onSyncing: runner.onSyncing,
     /**
      * Resolves once the sync under way has finished or failed, such as the first after opening or the one a return to the
      * foreground starts, so what the app does on its own then works from what other devices did. Never rejects.

@@ -270,9 +270,14 @@ func (s *Service) overCount(ctx context.Context, sub string, fields sync.Fields)
 	if on == nil {
 		return false, nil
 	}
+	// Sync takes any JSON in a field, and comparing two objects or lists panics, so the count compares only a string.
+	id, ok := on.(string)
+	if !ok {
+		return false, refused(http.StatusBadRequest, "invalid_attachment")
+	}
 	count := 0
 	err := s.Records.EachOf(ctx, sub, attachmentType, func(c sync.Change) error {
-		if c.Fields[field].V == on && s.live(c.Fields) {
+		if c.Fields[field].V == id && s.live(c.Fields) {
 			count++
 		}
 		return nil

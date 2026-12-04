@@ -32,16 +32,15 @@ final class CaptureUITests: ShellTestCase {
         // Process closes itself on the last item; its check fades, then the last item's toast shows.
         exists(app.webText("Added Return the library books to One offs."))
 
-        // Each landed where it was sent: the project's task under its Done, which opens folded behind its milestone.
+        // Each landed where it was sent: the project's task under its Done, which opens folded behind its milestone. Each
+        // tap waits for what it brings and is made again if it brought nothing, as OfflineUITests' landed() explains.
         app.show(tab: "Goals")
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
-        app.tapWeb(startingWith: "Learn to bake bread")
-        app.tapWeb(startingWith: "Bake a sourdough loaf")
-        app.tapWeb(anyStartingWith: "Done tasks")
-        exists(app.webButton(startingWith: "Edit task Buy a proofing basket"))
-        app.tapWeb("More")
-        app.tapWeb(startingWith: "One offs")
-        exists(app.webElement("Return the library books done"))
+        app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton(startingWith: "Bake a sourdough loaf"))
+        app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webElement(startingWith: "Done tasks"))
+        app.tapWeb(anyStartingWith: "Done tasks", until: app.webButton(startingWith: "Edit task Buy a proofing basket"))
+        app.tapWeb("More", until: app.webButton(startingWith: "One offs"))
+        app.tapWeb(startingWith: "One offs", until: app.webElement("Return the library books done"))
     }
 
     func testSaveAsNoteFromProcessThenFindItInNotesUnderMore() {

@@ -237,6 +237,57 @@ func (d *failingDB) BatchWriteItem(ctx context.Context, in *dynamodb.BatchWriteI
 	return d.DB.BatchWriteItem(ctx, in, opts...)
 }
 
+// failingReads fails the reads a run makes before any step: the schedule's query for the deletions under way, or the
+// read of one person's entry.
+type failingReads struct {
+	account.DB
+	query, get bool
+}
+
+func (d *failingReads) Query(ctx context.Context, in *dynamodb.QueryInput, opts ...func(*dynamodb.Options)) (*dynamodb.QueryOutput, error) {
+	if d.query {
+		return nil, errors.New("dynamodb unavailable")
+	}
+	return d.DB.Query(ctx, in, opts...)
+}
+
+func (d *failingReads) GetItem(ctx context.Context, in *dynamodb.GetItemInput, opts ...func(*dynamodb.Options)) (*dynamodb.GetItemOutput, error) {
+	if d.get {
+		return nil, errors.New("dynamodb unavailable")
+	}
+	return d.DB.GetItem(ctx, in, opts...)
+}
+
+// A run that can't read the deletions under way is counted as a failed step is, so the alarm on that count fires. The
+// function itself reports success, so nothing else would: a role that lost dynamodb:Query would stall every deletion
+// with no alarm.
+func TestARunThatCantReadTheDeletionsIsCounted(t *testing.T) {
+	for name, breakRead := range map[string]func(w *world){
+		"query": func(w *world) { w.svc.DB = &failingReads{DB: w.client, query: true} },
+		"entry": func(w *world) { w.svc.DB = &failingReads{DB: w.client, get: true} },
+		"entry with no start": func(w *world) {
+			entry := map[string]types.AttributeValue{"pk": &types.AttributeValueMemberS{Value: "account#deleting"}, "sk": &types.AttributeValueMemberS{Value: "alice"}}
+			if _, err := w.client.PutItem(context.Background(), &dynamodb.PutItemInput{TableName: aws.String(w.table), Item: entry}); err != nil {
+				w.t.Fatal(err)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			w.seed("alice", 1)
+			w.mustDelete("alice")
+			breakRead(w)
+			if err := w.run(account.Job{}); err == nil {
+				t.Fatal("no error")
+			}
+			logs := w.logs.String()
+			if !strings.Contains(logs, `"AccountDeletionFailures":1`) || !strings.Contains(logs, `"step":"read"`) {
+				t.Fatalf("no failure counted: %s", logs)
+			}
+		})
+	}
+}
+
 func TestDeletionRemovesEverythingOfThePersonAndNothingOfAnyoneElse(t *testing.T) {
 	w := newWorld(t)
 	w.seed("alice", 5)

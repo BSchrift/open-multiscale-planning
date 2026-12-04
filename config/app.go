@@ -39,6 +39,14 @@ type EnvConfig struct {
 	Stack       Stack            `yaml:"stack" json:"stack"`
 	Attachments AttachmentQuotas `yaml:"attachments" json:"attachments"`
 	Calendar    CalendarSettings `yaml:"calendar" json:"calendar"`
+	Paging      Paging           `yaml:"paging" json:"paging"`
+}
+
+// Paging is which of the stack's alarms page someone, through the central pager whose bus the private config names.
+// The rest only email.
+type Paging struct {
+	// Alarms are the alarms that page, by their ids in the stack. Empty where none do.
+	Alarms []string `yaml:"alarms" json:"alarms" empty:"allowed"`
 }
 
 // CalendarSettings is how the calendar worker learns that a Google calendar changed.
@@ -336,8 +344,8 @@ func fields(t reflect.Type, prefix string) []string {
 	return out
 }
 
-// positive names every number that isn't above zero, every empty string and every empty list. Every limit and count
-// here needs a value.
+// positive names every number that isn't above zero, every empty string and every empty list, but a list tagged
+// empty:"allowed", where none is a choice. Every limit and count here needs a value.
 func positive(v reflect.Value, prefix string) []string {
 	var problems []string
 	for i := range v.NumField() {
@@ -354,7 +362,7 @@ func positive(v reflect.Value, prefix string) []string {
 				problems = append(problems, name+" must be set")
 			}
 		case reflect.Slice:
-			if field.Len() == 0 {
+			if field.Len() == 0 && v.Type().Field(i).Tag.Get("empty") != "allowed" {
 				problems = append(problems, name+" must list at least one")
 			}
 			for j := range field.Len() {

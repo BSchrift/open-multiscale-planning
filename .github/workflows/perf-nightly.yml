@@ -86,12 +86,7 @@ jobs:
           key: electron-${{ runner.os }}-${{ steps.versions.outputs.electron }}
       - if: matrix.platform == 'mac'
         name: Download Electron
-        run: |
-          for attempt in 1 2 3; do
-            node node_modules/electron/install.js && exit 0
-            sleep $((attempt * 20))
-          done
-          exit 1
+        run: ../scripts/retry.sh "the Electron download" node node_modules/electron/install.js
         working-directory: frontend
       - name: Time main beside itself
         run: scripts/test-perf.sh

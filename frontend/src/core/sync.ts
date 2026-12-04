@@ -34,6 +34,8 @@ export type SyncErrorCode =
   | 'too_large'
   /** The account was deleted, here or on another device: this device's copy is erased and it's signed out. */
   | 'account_deleted'
+  /** The server refuses this build for the account, as too old for what it holds: it syncs again once updated. */
+  | 'update_required'
   | 'error';
 
 /** A failed sync, by what the user can be told about it. Stored as last_sync_error. */
@@ -335,6 +337,8 @@ export interface ApiDeps {
   apiUrl: string;
   auth: SyncAuth;
   fetch: FetchFn;
+  /** What every request names besides its sign-in: this build and this device (syncRunner). */
+  headers?: () => Promise<Record<string, string>>;
 }
 
 /** Whether the API refused a request because the account was deleted, which no refresh can mend. */
@@ -348,11 +352,12 @@ export function apiPost(deps: ApiDeps, path: string, body?: unknown): Promise<Re
 
 /** A request to the API signed in, as apiPost makes. */
 export async function apiRequest(deps: ApiDeps, method: 'GET' | 'POST', path: string, body?: unknown): Promise<Response> {
+  const named = await deps.headers?.();
   const post = async (token: string) => {
     try {
       return await deps.fetch(`${deps.apiUrl}${path}`, {
         method,
-        headers: { authorization: `Bearer ${token}`, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
+        headers: { ...named, authorization: `Bearer ${token}`, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
@@ -383,7 +388,8 @@ export async function apiRequest(deps: ApiDeps, method: 'GET' | 'POST', path: st
 const TOO_LONG: unknown[] = ['notes_too_long', 'memo_too_long', 'record_too_large', 'request_too_large'];
 
 /**
- * The real network behind runSync. A record refused as too long is reported as too_large, which runSync holds.
+ * The real network behind runSync. A record refused as too long is reported as too_large, which runSync holds. A build
+ * the server refuses for the account, with a 426, as update_required.
  * counted hears of each request the server answered, with the characters it sent and received, about its bytes for
  * JSON: each one wakes the radio, which telemetry's app.sync.count reports.
  */
@@ -399,7 +405,9 @@ export function createHttpSend(deps: ApiDeps, counted?: (bytes: number) => void)
     } catch {
       // Not JSON, such as a proxy's error page.
     }
-    throw new SyncError(error === 'clock_ahead' ? 'clock_ahead' : TOO_LONG.includes(error) ? 'too_large' : 'error');
+    throw new SyncError(
+      error === 'clock_ahead' ? 'clock_ahead' : error === 'app_update_required' ? 'update_required' : TOO_LONG.includes(error) ? 'too_large' : 'error',
+    );
   };
 }
 

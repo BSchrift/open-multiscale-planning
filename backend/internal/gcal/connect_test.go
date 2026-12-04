@@ -418,6 +418,37 @@ func TestDeleteConnectionThatFailsCanBeTriedAgain(t *testing.T) {
 	}
 }
 
+// Deleting an account removes Time blocks from Google, as its screen says. A delete Google didn't answer, or asked to
+// slow down for, must not lose the way back to it: Forget fails with the connection kept, so the deletion's next run
+// still removes it.
+func TestForgetThatCannotReachGoogleKeepsTheConnectionToTryAgain(t *testing.T) {
+	for name, cut := range map[string]func(*world){
+		"no answer":    func(w *world) { w.fake.Outage(fakes.GoogleOutage{Calls: 1}) },
+		"5xx":          func(w *world) { w.fake.Outage(fakes.GoogleOutage{Calls: 1, Status: http.StatusServiceUnavailable}) },
+		"rate limited": func(w *world) { w.fake.RateLimit(1) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			ctx := context.Background()
+			w.connect(testSub)
+			stored := w.storedToken(testSub)
+			cut(w)
+			if err := w.g.Forget(ctx, testSub); err == nil {
+				t.Fatal("forgot with Time blocks left in Google")
+			}
+			if w.storedToken(testSub) != stored || !w.refreshWorks(stored) {
+				t.Fatal("the connection went with Time blocks still in Google")
+			}
+			if err := w.g.Forget(ctx, testSub); err != nil {
+				t.Fatalf("again: %v", err)
+			}
+			if w.timeBlocks() != "" || w.storedToken(testSub) != "" || w.refreshWorks(stored) {
+				t.Fatal("Time blocks left, or the token kept or still honoured")
+			}
+		})
+	}
+}
+
 func TestDisconnectStillDisconnectsWhenGoogleAccessIsAlreadyGone(t *testing.T) {
 	w := newWorld(t)
 	w.connect(testSub)

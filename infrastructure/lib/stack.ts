@@ -300,7 +300,8 @@ export class MultiscaleStack extends Stack {
     const live = (fn: LambdaFunction) => new Alias(this, `${fn.node.id.replace(/Function$/, '')}Live`, { aliasName: 'live', version: fn.currentVersion });
 
     const google = { GOOGLE_TOKEN_KEY: tokenKey.keyArn, CALENDAR_QUEUE_URL: calendarQueue.queueUrl };
-    const calendarFunction = goFunction('CalendarFunction', 'calendar', calendarLogs, calendarTimeout, google);
+    // API_URL: where Google posts the notifications for the channels the worker makes.
+    const calendarFunction = goFunction('CalendarFunction', 'calendar', calendarLogs, calendarTimeout, { ...google, API_URL: apiUrl });
     const calendarAlias = live(calendarFunction);
     // The queue's mapping names the worker's alias by ARN rather than by the alias resource, below.
     const calendarLiveArn = `${calendarFunction.functionArn}:${calendarAlias.aliasName}`;
@@ -388,7 +389,8 @@ export class MultiscaleStack extends Stack {
       resources: names.map((name) => this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: `multiscale/${envName}/google/${name}` })),
     });
     apiFunction.addToRolePolicy(readSecrets(['*']));
-    calendarFunction.addToRolePolicy(readSecrets(['client-id', 'client-secret', 'refresh-token']));
+    // The worker makes push channels, whose tokens the channel key signs.
+    calendarFunction.addToRolePolicy(readSecrets(['client-id', 'client-secret', 'refresh-token', 'channel-key']));
     for (const fn of [apiFunction, calendarFunction]) fn.addToRolePolicy(dataAccess);
     const deleteLegacy = new PolicyStatement({
       actions: ['ssm:DeleteParameter'],
@@ -434,6 +436,14 @@ export class MultiscaleStack extends Stack {
       calendarQueue.grantSendMessages(fn);
     }
     accountFunction.addToRolePolicy(connectionItems);
+    // Push channels (internal/gcal/push.go): a disconnect, in the API, and the worker forget them, with a transaction's
+    // Delete. Each is outside every user's partition, so only these keys.
+    const channelItems = new PolicyStatement({
+      actions: ['dynamodb:DeleteItem'],
+      resources: [table.tableArn],
+      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['google#channel', 'google#channels#*'] } },
+    });
+    for (const fn of [apiFunction, calendarFunction]) fn.addToRolePolicy(channelItems);
     apiFunction.addToRolePolicy(new PolicyStatement({ actions: ['kms:Encrypt'], resources: [tokenKey.keyArn], conditions: tokenPurpose }));
     for (const fn of [apiFunction, calendarFunction, accountFunction]) fn.addToRolePolicy(new PolicyStatement({ actions: ['kms:Decrypt'], resources: [tokenKey.keyArn], conditions: tokenPurpose }));
     // By role, not by function version: every version of a function shares its role, so the old and the new alike may use the
@@ -619,7 +629,8 @@ export class MultiscaleStack extends Stack {
       // back a broken worker. Beyond that, at least three that are also at least 2% of them all: one person's lasting
       // failure, a run every 30 minutes, never gets there, and the rate is under the smallest canary share, so a new
       // version failing every run of its 10% still fires it however many people there are. A person's removed token,
-      // quota, unticked permission or organisation's policy isn't a failure at all (internal/gcal).
+      // quota, unticked permission or organisation's policy isn't a failure at all (internal/gcal). A run that couldn't
+      // reach Google counts only when its follow-up a minute later can't either; the first counts CalendarUnreachable.
       anyFailure('CalendarFailures', 'A calendar worker run failed while runs were few, or at least 3 and 2% of them did, in 5 minutes', new MathExpression({
         label: 'Failed runs over the floor and rate',
         expression: 'IF((runs < 10 AND FILL(failures, 0) >= 1) OR (FILL(failures, 0) >= 3 AND 100 * FILL(failures, 0) / runs >= 2), 1, 0)',
@@ -651,8 +662,42 @@ export class MultiscaleStack extends Stack {
       usingMetrics: { revoked: custom('CalendarRevoked'), runs: custom('CalendarRunFailures', 'SampleCount') },
       period: fiveMinutes,
     }));
+    // Google push (internal/gcal/push.go). None is a release alarm: each is more likely Google, or a prober, than a
+    // release, and push has the person's next full pass, their Refresh and a resync to fall back on (docs/releasing.md).
+    // A channel the worker couldn't make or renew: the next run tries again while the old one still delivers, but one
+    // that keeps failing leaves a calendar unwatched once the old one expires.
+    anyFailure('CalendarChannelRenewals', "A push channel couldn't be made or renewed in the last hour",
+      custom('CalendarChannelRenewFailures', 'Sum', Duration.hours(1)));
+    // Google's own notifications always pass, so a run of rejections is someone probing the webhook.
+    anyFailure('CalendarNotificationsRejected', 'Over 100 push notifications were rejected in 5 minutes',
+      custom('CalendarNotificationsRejected'), 101);
+    // Shadow's schedule counts each calendar whose events changed though no notification read them. Over 5% of a day's
+    // changes, and at least 3, holds push back from prod (docs/releasing.md).
+    anyFailure('CalendarMissedNotifications', "Over 5% of a day's calendar changes, and at least 3, came with no notification", new MathExpression({
+      label: 'Changes notifications missed',
+      expression: 'IF(FILL(missed, 0) >= 3 AND 100 * FILL(missed, 0) / (FILL(missed, 0) + FILL(notified, 0)) > 5, 1, 0)',
+      usingMetrics: {
+        missed: custom('CalendarMissedChanges', 'Sum', Duration.days(1)),
+        notified: custom('CalendarNotifications', 'Sum', Duration.days(1)),
+      },
+      period: Duration.days(1),
+    }));
+    // From the route's own metrics, so what happens before the API's code runs counts too.
+    const notifyRoute = (metricName: string) => new Metric({
+      namespace: 'AWS/ApiGateway',
+      metricName,
+      dimensionsMap: { ApiId: httpApi.apiId, Stage: '$default', Route: 'POST /calendar/notify' },
+      statistic: 'Sum',
+      period: fiveMinutes,
+    });
+    // The webhook answers 500 only when it couldn't check or queue a notification, which Google sends again, with backoff.
+    anyFailure('CalendarNotify5xx', 'The push webhook answered 5 or more 500s in 5 minutes', notifyRoute('5xx'), 5);
+    // The webhook itself never answers a 4xx, so any is the gateway's throttle: a flood crowding Google out, and since
+    // Google doesn't retry a 429, notifications lost. A resync makes them up once it stops (docs/releasing.md).
+    anyFailure('CalendarNotifyThrottled', 'The gateway turned away push notifications in the last 5 minutes', notifyRoute('4xx'));
     // The worker emits CalendarEventsChanged once per successful run, including runs that change nothing, so the
-    // sample count is the number of successes.
+    // sample count is the number of successes. With push on, a person's half-hourly run that asks Google nothing still
+    // counts, so this needs no longer period for them.
     new Alarm(this, 'CalendarSilent', {
       alarmDescription: 'The calendar worker has not succeeded for 2 hours',
       metric: custom('CalendarEventsChanged', 'SampleCount', Duration.hours(1)),
@@ -766,10 +811,18 @@ export class MultiscaleStack extends Stack {
           new GraphWidget({
             title: 'Worker health',
             width,
-            left: [custom('CalendarRunFailures'), custom('CalendarEventsChanged'), custom('CalendarEventsChanged', 'SampleCount'), custom('CalendarRevoked'), custom('CalendarRateLimited')],
+            left: [custom('CalendarRunFailures'), custom('CalendarUnreachable'), custom('CalendarEventsChanged'), custom('CalendarEventsChanged', 'SampleCount'), custom('CalendarRevoked'), custom('CalendarRateLimited')],
             right: [calendarFunction.metricDuration({ period: fiveMinutes }), calendarQueue.metricApproximateAgeOfOldestMessage({ period: fiveMinutes })],
           }),
           new GraphWidget({ title: 'Largest user (GB of the 10 GB cap)', width, left: [largestUser] }),
+        ],
+        [
+          new GraphWidget({
+            title: 'Google push',
+            width,
+            left: [custom('CalendarNotifications'), custom('CalendarNotificationsRejected'), custom('CalendarMissedChanges')],
+            right: [custom('CalendarChannelsRenewed'), custom('CalendarChannelRenewFailures'), custom('CalendarPollOnlySources')],
+          }),
         ],
         [
           // Counts only: the account function's lines never say whose.
@@ -1137,6 +1190,8 @@ export class MultiscaleStack extends Stack {
       CognitoDomain: authHost ? `https://${authHost}` : domain.baseUrl(),
       ApiLogGroup: apiLogs.logGroupName,
       CalendarLogGroup: calendarLogs.logGroupName,
+      // For make calendar-resync, which invokes the worker's live alias.
+      CalendarWorker: calendarLiveArn,
       MetricNamespace: namespace,
       GoogleRedirectUri: `${apiUrl}/calendar/callback`,
       AlarmTopicArn: topic.topicArn,

@@ -10,7 +10,11 @@ Actions, and the pipeline switches the iPhone feed once testers can install it
 ([iPhone apps from TestFlight](#iphone-apps-from-testflight)).
 
 The pipeline is AWS CodePipeline and CodeBuild in the control account (`infrastructure/lib/pipeline-stack.ts`), and its
-steps are `scripts/pipeline.sh`. Deploy rights stay in AWS: GitHub's CI holds no AWS credentials. The exceptions are the
+steps are `scripts/pipeline.sh`. The steps that drive browsers, the releases with their suites and the nightly suites,
+run in Playwright's own image, pinned by digest, as CI's browser jobs do, so they install nothing from Ubuntu's package
+mirrors; their install step adds Go and the AWS CLI. The rest run on CodeBuild's standard image. The builds' log group
+counts each retry of an outside call (`scripts/retry.sh`) as the metric `Retries` in `Multiscale/Pipeline`. Deploy
+rights stay in AWS: GitHub's CI holds no AWS credentials. The exceptions are the
 Mac release and the TestFlight review, which may only upload to the pipeline's inbox, through GitHub's OIDC token, with
 no long-lived key.
 
@@ -85,6 +89,13 @@ A version is what its `version.json` names: the package version and the commit, 
 copies its page to `web/` with `no-cache`, `version.json` last, so the next page load gets it. Switching a feed copies
 its `release.json`, and each device takes it at its next check.
 
+**The release number.** Each build also carries its commit's place on main, counted as every commit behind it, not
+only first parents, which local merges and fast-forward pushes can make drop (`release` in the app's config), and every
+request to the API names it in `x-multiscale-build`, with the device's id in `x-multiscale-device`. It says which code a build holds: a build of an older commit, as `make promote` with an older
+`COMMIT` makes, numbers lower than later ones, and so does a new commit made on top of an older one, which its commit's
+time would count as newer. Build releases from a full clone: a shallow clone can't count, so its build is numbered 0,
+the oldest.
+
 **The Mac app's record.** Where the pipeline checks Mac apps, every manifest names the Mac app that runs its build, as
 `app`: the app's version, `0.1.<build>`, so it only goes up; its build and native code; its folder on the downloads
 host, `mac/<app version>/`; and the zip there, with its SHA-512 and size. The MacApp step writes the record, from the
@@ -124,7 +135,9 @@ it. A deploy that changes a Lambda publishes a new version, and CodeDeploy moves
 
 Any release alarm on the way moves the alias back at once, with no one watching. The alarms are API 5xx rate, API p99
 latency, Lambda errors, calendar run failures, the retention consumer falling behind, a failed canary run, and on prod,
-DynamoDB throttling the API's own requests. They watch both versions together.
+DynamoDB throttling the API's own requests. They watch both versions together. A calendar run that couldn't reach Google
+counts as failed only when its follow-up a minute later can't either, so one passing Google 5xx or dropped connection
+before a deploy doesn't roll it back.
 
 **Throttles stop releases on prod only.** The throttle alarm counts the operations the API and the worker make
 (`Query`, `BatchGetItem`, `TransactWriteItems`, `PutItem`, `UpdateItem`), by DynamoDB's `ThrottledRequests` for each,
@@ -291,7 +304,55 @@ take less of a flood to crowd Google's own notifications out.
 | `shadow` | Watches each calendar and reads it when Google says it changed, and still reads everything on the schedule, counting the changes no notification reported |
 | `on` | Reads a calendar when Google says it changed. The schedule only renews Google's channels |
 
-Local and staging run `on`. Prod is `off` until the owner turns it on.
+The worker watches each calendar it reads, and each person's list of calendars, but not Time blocks, which the app
+owns and writes to (`internal/gcal/channels.go`). It watches a calendar before reading it, so a change made after the
+read always notifies. Google's channels don't renew themselves and last up to a week, so the worker replaces each a day
+and a half before it expires, and a renewal that fails is tried again at the next run while the old channel still
+delivers. It stops a calendar's channel once the calendar is set to Ignore or removed, and every channel of a person's
+before a disconnect or an account deletion revokes their access, since Google takes a stop only from that access. A
+calendar Google won't watch, such as holidays, is read at each full pass instead, and asked again a week on.
+
+A change Google announces is in the calendar record about a minute later, and reaches the app at its next sync: coming
+back to it, an edit, or every 5 minutes while it's open. With `on`, a notification's run reads only the calendar Google
+named and puts its events in the calendar record in place of that calendar's; a plan change only writes Time blocks; and
+the schedule's run reads Google only when a channel needs making or renewing, about once every five days a person, when
+it reads everything. There is no backup poll: Google says some notifications are lost even when all is well, and a
+change it never announces waits for that person's next full pass, their Refresh, or a resync. `shadow` measures how
+often that happens before prod relies on it: its schedule still reads everything every half hour, and counts each
+calendar whose events changed though no notification read them, as `CalendarMissedChanges`, beside
+`CalendarNotifications`.
+
+Local and staging run `on`. Prod is `off` until the owner turns it on, in two releases of `config/env/prod.yaml`:
+
+1. Put prod's channel key in SSM, as in [setup.md](setup.md#9-create-the-google-oauth-client), then set `push:
+   "shadow"`. Leave it a week: `CalendarMissedChanges` under 5% of `CalendarNotifications`, no
+   `CalendarChannelRenewFailures`, and `CalendarNotificationsRejected` near zero, since Google's own are never rejected.
+2. Set `push: "on"`.
+
+To turn it off, set `push: "off"`, or back to `"shadow"`, and let it release. The schedule reads everyone from its
+next run.
+
+### Resync during an incident
+
+When notifications were lost, read people's calendars again with `make calendar-resync`. Use it after an outage of the
+webhook or of the API, after `CalendarNotificationsRejected` climbed for Google's own notifications, or when someone's
+calendar in the app lags what they see in Google. It reads all of a person's calendars, as a full pass does, and makes
+each of their channels anew, in case Google's were what failed:
+
+```sh
+make calendar-resync ENV=prod EMAIL=<their sign-in email>   # one person, at once
+make calendar-resync ENV=prod ALL=yes                       # everyone connected, spread over 15 minutes
+```
+
+It signs in with the environment's profile from the config folder, as `make deploy` does, and invokes the calendar
+worker's live alias (the stack's `CalendarWorker` output) with `{"trigger":"resync"}`, naming the person's sub for one
+person. Everyone's resync goes through the worker's queue, each person at their own offset in the schedule's 15-minute
+spread, so it asks no more of Google at once than the schedule did before push: about 5 reads and 3 watches a person.
+The integration suite runs it against the local stack.
+
+To rotate the channel key, after a leak say: every live channel's token stops matching the new key at once, so put the
+new key in SSM, wait 5 minutes for the API's and the worker's copies of the old one to lapse, then resync everyone with
+`ALL=yes`, which makes each channel anew under the new key. Notifications are turned away in between.
 
 ## Setting it up
 

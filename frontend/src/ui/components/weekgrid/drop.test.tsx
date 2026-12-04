@@ -76,6 +76,26 @@ describe('a press on a block that moves', () => {
     expect(b.calls).toEqual(['lift', 'cancel', 'held']);
   });
 
+  it('marks what is pressed until it lifts, so a press shows it is held, and lets go of the mark when the press ends sooner', () => {
+    vi.useFakeTimers();
+    const held = block();
+    held.down();
+    expect(held.el).toHaveAttribute('data-pressing');
+    vi.advanceTimersByTime(HOLD_MS);
+    expect(held.el).not.toHaveAttribute('data-pressing');
+    held.up(100, 100);
+
+    const tapped = block();
+    tapped.down();
+    tapped.up(100, 100);
+    expect(tapped.el).not.toHaveAttribute('data-pressing');
+
+    const swipe = block('touch');
+    swipe.down();
+    swipe.move(100, 112);
+    expect(swipe.el).not.toHaveAttribute('data-pressing');
+  });
+
   it('lets a finger that moves before the hold scroll, and lifts with a tap from the device after one', () => {
     vi.useFakeTimers();
     const swipe = block('touch');

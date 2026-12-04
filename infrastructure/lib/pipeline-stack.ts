@@ -18,7 +18,7 @@ import { SnsTopic } from 'aws-cdk-lib/aws-events-targets';
 import { OidcProviderNative, Policy, PolicyStatement, Role, ServicePrincipal, WebIdentityPrincipal } from 'aws-cdk-lib/aws-iam';
 import { Key } from 'aws-cdk-lib/aws-kms';
 import { Architecture, Code, Function as LambdaFunction, FunctionUrlAuthType, Runtime } from 'aws-cdk-lib/aws-lambda';
-import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
+import { FilterPattern, LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
 import { BlockPublicAccess, Bucket, BucketEncryption } from 'aws-cdk-lib/aws-s3';
 import { Schedule, ScheduleExpression } from 'aws-cdk-lib/aws-scheduler';
 import { CodeBuildStartBuild } from 'aws-cdk-lib/aws-scheduler-targets';
@@ -48,6 +48,12 @@ export const PIPELINE_PARAMETERS = '/multiscale/pipeline';
 export const MAC_INBOX_ROLE_NAME = 'multiscale-mac-inbox';
 /** The GitHub environment the workflow's signing job runs in, which alone may assume that role. */
 export const MAC_RELEASE_ENVIRONMENT = 'release';
+/**
+ * Playwright's own image, at the version of @playwright/test the frontend installs, pinned by digest: the one CI's browser
+ * jobs run in (docs/testing.md, "Playwright's image", which says how to bump it). It holds the browsers and their system
+ * libraries, so the steps that drive browsers install nothing from Ubuntu's package mirrors.
+ */
+export const PLAYWRIGHT_IMAGE = 'mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f';
 const GITHUB_OIDC = 'token.actions.githubusercontent.com';
 
 export interface PipelineStackProps {
@@ -106,6 +112,9 @@ export class PipelineStack extends Stack {
     const signedStaging = new Artifact('SignedStaging');
     const signedProd = new Artifact('SignedProd');
     const environment = { buildImage: LinuxBuildImage.STANDARD_7_0, computeType: ComputeType.MEDIUM };
+    // CodeBuild names an image by its tag or its digest, not both, so by the digest. scripts/pipeline.sh install adds Go
+    // and the AWS CLI, which the image lacks.
+    const browserEnvironment = { ...environment, buildImage: LinuxBuildImage.fromDockerRegistry(PLAYWRIGHT_IMAGE.replace(/:[^:@/]+@/, '@')) };
     const install = ['scripts/pipeline.sh install'];
 
     // What GitHub Actions hands the pipeline, and all GitHub may do in AWS: Mac apps it built, signed and notarized, which
@@ -121,9 +130,9 @@ export class PipelineStack extends Stack {
     }) : undefined;
 
     // Each step's work is scripts/pipeline.sh $STEP, so the steps are read and reviewed in one file.
-    const project = (projectId: string, artifacts?: object, environmentVariables?: Record<string, BuildEnvironmentVariable>, projectRole = role) => new PipelineProject(this, projectId, {
+    const project = (projectId: string, artifacts?: object, environmentVariables?: Record<string, BuildEnvironmentVariable>, projectRole = role, projectEnvironment = environment) => new PipelineProject(this, projectId, {
       role: projectRole,
-      environment,
+      environment: projectEnvironment,
       environmentVariables,
       timeout: Duration.hours(2),
       logging: { cloudWatch: { logGroup } },
@@ -139,8 +148,9 @@ export class PipelineStack extends Stack {
     // mac/ holds each environment's main process, to check a Mac app GitHub Actions built against.
     const builder = project('Build', { files: ['infrastructure/cdk.out/**/*', 'web/**/*', 'mac/**/*'] });
     // The releases switch the iPhone feed to a build with new native code once the TestFlight review's record in the
-    // inbox says testers can install an iPhone app with it (scripts/pipeline.sh, publish).
-    const releaser = project('Release', undefined, inbox && { MAC_INBOX_BUCKET: { value: inbox.bucketName } });
+    // inbox says testers can install an iPhone app with it (scripts/pipeline.sh, publish). They run the suites, browsers
+    // and all, so in Playwright's image.
+    const releaser = project('Release', undefined, inbox && { MAC_INBOX_BUCKET: { value: inbox.bucketName } }, role, browserEnvironment);
     // Staging's deploy and prod's assets. With no output, it may only read the pipeline's artifacts.
     const deployer = project('Deploy', undefined, undefined, deployerRole);
 
@@ -383,11 +393,11 @@ export class PipelineStack extends Stack {
     // test, and an hour later the retention suite in a build of its own. Retention alone takes about 50 minutes, and
     // while the control account allows a build only 45, run after the rest in one build it was cut off every night and
     // took the rest's result with it. Each is skipped when main hasn't moved since it last passed.
-    const nightlyBuild = (id: string, step: string, hour: string, description: string) => {
+    const nightlyBuild = (id: string, step: string, hour: string, description: string, image = environment) => {
       const project = new Project(this, id, {
         role,
         // Half the price of a release's builds: nothing waits on it.
-        environment: { ...environment, computeType: ComputeType.SMALL },
+        environment: { ...image, computeType: ComputeType.SMALL },
         timeout: Duration.hours(3),
         logging: { cloudWatch: { logGroup } },
         environmentVariables: { STEP: { value: step }, REPOSITORY: { value: repository }, BRANCH: { value: branch } },
@@ -409,9 +419,13 @@ export class PipelineStack extends Stack {
       });
       return project;
     };
-    const nightly = nightlyBuild('Nightly', 'nightly', '10', "Staging's slow suites");
-    // An hour later, once the suites above are done with staging's test user.
+    const nightly = nightlyBuild('Nightly', 'nightly', '10', "Staging's slow suites", browserEnvironment);
+    // An hour later, once the suites above are done with staging's test user. It drives no browser.
     const retention = nightlyBuild('NightlyRetention', 'nightly-retention', '11', "Staging's retention suite");
+
+    // Each automatic retry of an outside call logs a line starting "Retrying:" (scripts/retry.sh), counted here, so a
+    // call that keeps needing them shows and gets fixed rather than hidden.
+    logGroup.addMetricFilter('Retries', { filterPattern: FilterPattern.literal('"Retrying:"'), metricNamespace: 'Multiscale/Pipeline', metricName: 'Retries', metricValue: '1' });
 
     new Rule(this, 'PipelineFailed', {
       eventPattern: { source: ['aws.codepipeline'], detailType: ['CodePipeline Pipeline Execution State Change'], detail: { pipeline: [PIPELINE_NAME], state: ['FAILED'] } },

@@ -15,7 +15,8 @@ cd "$root/frontend"
 # file, so the key itself is never printed.
 notarize="$(node scripts/mac-signing.ts env "$config_dir")"
 [ -n "$notarize" ] || echo "Not notarizing the Mac app: $config_dir has no App Store Connect key. See docs/setup.md, step 15."
-(eval "$notarize" && ENV="$env_name" npm run electron:build)
+# Notarizing and stapling reach Apple, so a passing error there tries the build again; a rejection fails it at once.
+(eval "$notarize" && ENV="$env_name" "$root/scripts/retry.sh" --apple "the Mac app's build, signing and notarizing" npm run electron:build)
 dmg="$(ls -t "release/$env_name"/*.dmg | head -n 1)"
 zip="$(ls -t "release/$env_name"/*.zip | head -n 1)"
 built="$(ls -td "release/$env_name"/mac*/*.app | head -n 1)"
@@ -27,11 +28,13 @@ ditto -x -k "$zip" "$unzipped"
 app="$unzipped/$(basename "$built")"
 codesign --verify --deep --strict "$app"
 if [ -n "$notarize" ]; then
-  # The build fails if notarizing does. This checks that macOS will open both without asking, offline too.
-  spctl -a -vv -t exec "$app"
-  spctl -a -vv -t open --context context:primary-signature "$dmg"
-  xcrun stapler validate "$app"
-  xcrun stapler validate "$dmg"
+  # The build fails if notarizing does. This checks that macOS will open both without asking, offline too. Gatekeeper
+  # may ask Apple, so these try again on a passing error too.
+  apple=("$root/scripts/retry.sh" --apple)
+  "${apple[@]}" "Gatekeeper's check of the app" spctl -a -vv -t exec "$app"
+  "${apple[@]}" "Gatekeeper's check of the disk image" spctl -a -vv -t open --context context:primary-signature "$dmg"
+  "${apple[@]}" "stapler's check of the app" xcrun stapler validate "$app"
+  "${apple[@]}" "stapler's check of the disk image" xcrun stapler validate "$dmg"
 fi
 # The app starts as signed, under the hardened runtime: its page sets up the database through the main process and the
 # one native library the app ships. In a data folder of its own, marked as past the first run so it adds no login item.

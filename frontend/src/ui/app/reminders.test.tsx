@@ -299,6 +299,8 @@ describe('reminders', () => {
 
   it("Do next block instead trades this block's work with the next block's, and each keeps its time", async () => {
     const t = await open();
+    // Alone that day, nothing would take the trade, so it isn't offered.
+    expect(t.shown.block_start!.actions.map((x) => x.id)).not.toContain(REMINDER_ACTION.nextBlock);
     await act(() =>
       t.write(async (w) => {
         await w.create('task', { kind: 'one_off', title: 'Paint the fence' }, 't2');
@@ -306,7 +308,9 @@ describe('reminders', () => {
       }),
     );
     await waitFor(async () => expect(await t.scheduled()).toHaveLength(6));
-    await respond(t, REMINDER_ACTION.nextBlock, 'start');
+    const start = (await t.scheduled()).find((r) => r.kind === 'block_start' && r.block_id === 'b1')!;
+    expect(start.actions.map((x) => x.id)).toContain(REMINDER_ACTION.nextBlock);
+    await act(() => t.platform.notifications.respond({ reminder_id: start.id, block_id: 'b1', action_id: REMINDER_ACTION.nextBlock }));
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.task_id).toBe('t2'));
     expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ start: at(15), end: at(16) });
     expect(await getRecord(t.db, 'time_block', 'b2')).toMatchObject({ task_id: 't1', start: at(17), end: at(18) });
@@ -410,6 +414,22 @@ describe('reminders', () => {
       act(() => t.platform.notifications.respond({ reminder_id: 'reminder:b1:start', block_id: 'b1', action_id: REMINDER_ACTION.start }));
       expect(await today()).toBeVisible();
       expect((await getRecord(t.db, 'time_block', 'b1'))?.started_at).toBeFalsy();
+    });
+
+    it('the next block taken off on another device: Do next block instead trades with nothing', async () => {
+      const t = await changedElsewhere((w) => removeBlock(w, 'b2'));
+      await act(() =>
+        t.write(async (w) => {
+          await w.create('task', { kind: 'one_off', title: 'Paint the fence' }, 't2');
+          await w.create('time_block', { task_id: 't2', start: at(17), end: at(18), tz: ZONE }, 'b2');
+        }),
+      );
+      await waitFor(async () => expect(await t.scheduled()).toHaveLength(6));
+      const start = (await t.scheduled()).find((r) => r.kind === 'block_start' && r.block_id === 'b1')!;
+      t.clock.set(at(15, 1));
+      act(() => t.platform.notifications.respond({ reminder_id: start.id, block_id: 'b1', action_id: REMINDER_ACTION.nextBlock }));
+      expect(await today()).toBeVisible();
+      expect((await getRecord(t.db, 'time_block', 'b1'))?.task_id).toBe('t1');
     });
 
     it("a practice's All, answered for a block that holds a task, finishes nothing", async () => {

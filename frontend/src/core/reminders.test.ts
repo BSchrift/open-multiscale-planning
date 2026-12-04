@@ -56,7 +56,8 @@ describe('which reminders a block gets', () => {
   });
 
   it('asks the right questions', () => {
-    const [start, check, end] = remindersToSchedule([a], settings, [], clock);
+    const later = block('b', day('13:00'), day('14:00'));
+    const [start, check, end] = remindersToSchedule([a, later], settings, [], clock);
     expect(start).toMatchObject({ title: 'Paint the fence' });
     expect(titles(start)).toEqual(['Start', 'Do next block instead']);
     expect(check).toMatchObject({ title: 'Have you started?', body: 'Paint the fence' });
@@ -117,6 +118,46 @@ describe('which reminders a block gets', () => {
   });
 });
 
+// The answer trades with the first block still to start that day (ui/app/reminders.ts), so a notification offers
+// Do next block instead only when there will be one as it shows.
+describe('Do next block instead', () => {
+  const offers = (r: Reminder | undefined) => titles(r).includes('Do next block instead');
+  const forA = (others: BlockRow[]) => remindersToSchedule([a, ...others], settings, [], clock).filter((r) => r.block_id === 'a');
+
+  it("isn't offered by a block with nothing after it", () => {
+    const [start, check] = forA([]);
+    expect(titles(start)).toEqual(['Start']);
+    expect(titles(check)).toEqual(['Yes, started', 'Ask again in 10 minutes', 'Skip, choose a new time later']);
+  });
+
+  it('is offered by the start and the check-in while a later block that day is still to answer', () => {
+    const [start, check, end] = forA([block('b', day('11:00'), day('12:00'))]);
+    expect([start, check].every(offers)).toBe(true);
+    expect(offers(end)).toBe(false);
+  });
+
+  it("doesn't count a block on the next day, one already answered, or one that started before the question", () => {
+    const tomorrow = block('t', '2026-11-03T08:00:00Z', '2026-11-03T09:00:00Z');
+    const answered = block('d', day('12:00'), day('13:00'), { result: 'done' });
+    const ended = block('e', day('12:00'), day('13:00'), { ended_at: day('09:00') });
+    expect(forA([tomorrow, answered, ended]).some(offers)).toBe(false);
+    // Overlapping a, it starts after a's start but before its check-in: only the start offers to trade with it.
+    const [start, check] = forA([block('o', day('10:02'), day('10:30'))]);
+    expect(offers(start)).toBe(true);
+    expect(offers(check)).toBe(false);
+  });
+
+  it("counts the block's own day in its time zone", () => {
+    // 10pm in New York on Nov 1 is 3am UTC on Nov 2, and the block after it that night is still Nov 1 there.
+    const zone = fixedClock('2026-11-02T02:00:00Z', 'America/New_York');
+    const late = block('l', '2026-11-02T03:00:00Z', '2026-11-02T03:30:00Z');
+    const after = block('m', '2026-11-02T03:45:00Z', '2026-11-02T04:15:00Z');
+    const nextMorning = block('n', '2026-11-02T13:00:00Z', '2026-11-02T14:00:00Z');
+    expect(offers(remindersToSchedule([late, after], settings, [], zone)[0])).toBe(true);
+    expect(offers(remindersToSchedule([late, nextMorning], settings, [], zone)[0])).toBe(false);
+  });
+});
+
 describe('a planning block', () => {
   const plan = block('p', day('10:00'), day('10:30'), { task_id: 'planning:week:2026-11-09', task_kind: 'planning', title: 'Plan the week of Nov 9' });
 
@@ -124,6 +165,11 @@ describe('a planning block', () => {
     const rs = remindersToSchedule([plan], settings, [], clock, {}, 8);
     expect(kindsAt(rs)).toEqual([['block_start', day('10:00')]]);
     expect(rs[0]).toMatchObject({ title: 'Plan the week of Nov 9', body: '10am to 10:30am. 8 in your Inbox.' });
+    expect(rs[0]!.actions).toEqual([{ id: REMINDER_ACTION.startPlanning, title: 'Start', opens_app: true }]);
+  });
+
+  it('offers Do next block instead only with a block after it that day', () => {
+    const rs = remindersToSchedule([plan, block('b', day('13:00'), day('14:00'))], settings, [], clock);
     expect(rs[0]!.actions).toEqual([
       { id: REMINDER_ACTION.startPlanning, title: 'Start', opens_app: true },
       { id: REMINDER_ACTION.nextBlock, title: 'Do next block instead' },

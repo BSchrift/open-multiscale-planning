@@ -25,6 +25,11 @@ const git = (command: string, fallback: string) => {
 // step builds a commit again, in another clone and later, to compare byte for byte with GitHub Actions' build of it.
 const version = `${(JSON.parse(readFileSync(join(import.meta.dirname, 'package.json'), 'utf8')) as { version: string }).version}-${git('rev-parse HEAD', 'dev').slice(0, 7)}`;
 const build = Number(git('log -1 --format=%ct', '0'));
+// Every commit the build's commit has behind it, not only first parents: main takes fast-forward pushes and local merges,
+// so a first parent needn't be main's previous tip, and that count could drop. With force-push off, this one only grows
+// as main moves on. The same in any full clone of the commit, as the MacApp step's rebuild needs. A shallow clone would
+// count only what it holds, so it counts nothing, and the server's update gate reads 0 as the oldest build.
+const release = git('rev-parse --is-shallow-repository', 'true') === 'false' ? Number(git('rev-list --count HEAD', '0')) : 0;
 const appConfig = loadAppConfig(process.env.ENV, readConfigFile, configDir, process.env.LOCAL_API_URL);
 // The Mac app built for this environment and backend, as electron-compile.mjs builds it. Its name and scheme don't
 // depend on the bundle id, which only the Mac build reads.
@@ -33,7 +38,7 @@ const shell = shellHashes(import.meta.dirname, macBuild(appConfig, appIdentity(a
 // takes another environment's block for a build that talks to this one's backend, so CI can run the suites staging
 // runs with staging's minutes rather than local's years.
 const retention: Retention = loadRetention(process.env.RETENTION || appConfig.env, { read: (path) => readFileSync(path, 'utf8'), parse });
-const config = { ...appConfig, version, build, shell, settings: forEnv(appConfig.env), retention };
+const config = { ...appConfig, version, build, release, shell, settings: forEnv(appConfig.env), retention };
 // The public half of the key releases are signed with, made by scripts/release.sh. Without it the apps take no updates.
 const releaseKey = releaseKeyIn(configDir, config.env);
 

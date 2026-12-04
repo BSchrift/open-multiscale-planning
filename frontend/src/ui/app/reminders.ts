@@ -5,7 +5,7 @@
 // block is still the one the notification was about.
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { answerBlock, extendBlock, nextBlock, resumeBlock, startBlock, swapBlocks, unscheduleBlock, workMinutes } from '../../core/blocks';
+import { answerBlock, extendBlock, resumeBlock, startBlock, swapBlocks, unscheduleBlock, workMinutes } from '../../core/blocks';
 import type { Clock } from '../../core/clock';
 import { addWeeks, dayRange, instantMs, localDate, thisWeek, today, weekStart } from '../../core/dates';
 import { perf } from '../../core/perf';
@@ -13,7 +13,7 @@ import { loadWeekPlanning, planningReminder, planningWeekOf } from '../../core/p
 import { blocksInRange, inboxCount } from '../../core/queries';
 import type { BlockRow } from '../../core/queries';
 import { CALENDAR_ID, getRecord, getSettings, listRecords, outcomeId } from '../../core/records';
-import { REMINDER_ACTION, REMINDER_LIMIT, reminderRange, remindersToSchedule, snoozeUntil } from '../../core/reminders';
+import { blockToTrade, REMINDER_ACTION, REMINDER_LIMIT, reminderRange, remindersToSchedule, snoozeUntil } from '../../core/reminders';
 import type { Instant, Reminder, TimeBlock } from '../../core/types';
 import type { ReminderResponse } from '../../platform/types';
 import { requestPlanningTimes } from '../components/planning/usePlanning';
@@ -196,9 +196,9 @@ export function useReminders(): void {
         // Shown before a pause that ran to the end, it resumes, keeping the time left, as the end question does now.
         return block.paused_at ? resumeBlock(w, id, tap) : extendBlock(w, id, STILL_GOING_MIN);
       case A.nextBlock: {
-        const blocks = await blocksInRange(w.sql, dayRange(today(tap), tap.zone()));
-        const next = nextBlock(blocks.filter((b) => b.id !== id), tap);
-        return next ? swapBlocks(w, id, next.id) : undefined;
+        // The block it offered to trade with can have gone since: the day as it is shows instead.
+        const next = blockToTrade(await blocksInRange(w.sql, dayRange(today(tap), tap.zone())), id, tap);
+        return next ? swapBlocks(w, id, next.id) : STALE;
       }
     }
     return undefined;

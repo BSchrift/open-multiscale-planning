@@ -9,13 +9,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { localToInstant } from '../../../core/dates';
 import { CALENDAR_ID, getRecord, listRecords, outcomeId, setWeekPick, updateSettings, weekPickId, weekPlanId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { holdDown, holdTimers, pass, renderScreen } from '../../app/testing';
+import { holdDown, holdTimers, pass, renderScreen, watchView } from '../../app/testing';
 import type { HarnessOptions } from '../../app/testing';
 import { placePlanningParams } from '../../components/planning/usePlanning';
 import type { PlanningPlace } from '../../components/planning/usePlanning';
 
 afterEach(cleanup);
 afterEach(() => localStorage.clear());
+afterEach(() => vi.unstubAllGlobals());
 
 // Whether planning's estimate has been read, which a test can hold back.
 const estimate = vi.hoisted(() => ({ read: true }));
@@ -708,6 +709,49 @@ describe("editing this week's plan on Today's day", () => {
     // Monday morning has passed, so its block is drawn but doesn't move.
     expect(screen.queryByRole('slider', { name: /^Paint the fence\. Hold, then drag/ })).toBeVisible();
     expect(screen.getAllByText('Paint the fence').length).toBeGreaterThan(1);
+  });
+
+  it('each block from now on shows its grip and its bottom handle, with no words to read, and the first lifts once in view', async () => {
+    const view = watchView();
+    await open({ seed: fenceAt5 });
+    await edit();
+    expect(screen.queryByText(/^Hold anything/)).toBeNull();
+    expect(screen.queryByText(/save as you go/i)).toBeNull();
+    // Its name still says how it moves and changes length, and that Enter opens what else it can do.
+    const fence = await waitFor(handle);
+    expect(fence).toHaveAccessibleName('Paint the fence. Hold, then drag, or use the up and down arrow keys. Shift and arrows change its length. Enter opens its options.');
+    expect(fence.querySelector('[data-icon="drag"]')).not.toBeNull();
+    expect(fence.querySelector('.rz')).not.toBeNull();
+    // Monday morning's block has passed: drawn, with no grip and no handle.
+    const past = screen.getAllByText('Paint the fence').map((el) => el.closest('.cev')).find((el) => el && el !== fence)!;
+    expect(past.querySelector('[data-icon="drag"], .rz')).toBeNull();
+
+    // The first block that can change lifts once and settles, but only once it's in full view: on a phone it's often
+    // further down the day than the screen shows as editing starts.
+    expect(fence).not.toHaveClass('nudge');
+    view.show();
+    expect(fence).toHaveClass('nudge');
+    fireEvent.animationEnd(fence);
+    expect(fence).not.toHaveClass('nudge');
+  });
+
+  it('a block held lets go of its nudge at once, and editing has no nudge after that', async () => {
+    holdTimers();
+    await open({ seed: fenceAt5 });
+    await edit();
+    drawnDay();
+    const fence = await waitFor(handle);
+    expect(fence).toHaveClass('nudge');
+    holdDown(fence, { clientY: 300, pointerId: 1 });
+    await pass(400);
+    expect(fence).toHaveClass('lifted');
+    expect(fence).not.toHaveClass('nudge');
+    fireEvent.pointerUp(window, { clientY: 300, pointerId: 1 });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Done editing' }));
+    await edit();
+    expect(await waitFor(handle)).not.toHaveClass('nudge');
+    vi.useRealTimers();
   });
 
   it('a block dragged, or made shorter, goes back where it was when its save fails, and nothing asks about the rest', async () => {

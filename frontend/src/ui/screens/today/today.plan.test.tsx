@@ -55,6 +55,66 @@ describe('a conflict with the calendar', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Shift rest of today' }));
     expect(screen.getByRole('region', { name: 'Shift rest of today' })).toBeVisible();
   });
+
+  describe.each(['desktop', 'phone'] as const)('dismissed on %s', (layout) => {
+    it('goes, changing nothing in the plan, with focus on Undo, which shows it again', async () => {
+      const t = await open(day, { layout });
+      await userEvent.click(await screen.findByRole('button', { name: 'Shift rest of today' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Dismiss: Scheduling conflict' }));
+      expect(await screen.findByText('Dismissed the conflict with Quiz night.')).toBeVisible();
+      expect(screen.queryByText('Scheduling conflict')).toBeNull();
+      expect(screen.queryByRole('region', { name: 'Shift rest of today' })).toBeNull();
+      // The button has gone with its row, so focus goes to Undo rather than the page.
+      expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus();
+      expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ start: at('16:00'), end: at('17:00') });
+      expect(await getRecord(t.db, 'time_block', 'b2')).toMatchObject({ start: at('17:00'), end: at('17:30') });
+      await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      expect(await screen.findByText('Write the report conflicts with Quiz night.')).toBeVisible();
+      // Its preview was closed with it, and stays closed. Undo goes with its toast, so focus goes back to Dismiss.
+      expect(screen.queryByRole('region', { name: 'Shift rest of today' })).toBeNull();
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Dismiss: Scheduling conflict' })).toHaveFocus());
+    });
+
+    it('leaves a later conflict showing, whose preview keeps the dismissed one where it is', async () => {
+      const t = await open(
+        async (w) => {
+          await day(w);
+          await w.set('calendar', CALENDAR_ID, {
+            events: [
+              { id: 'e1', calendar: 'g1', title: 'Quiz night', start: at('16:00'), end: at('16:30') },
+              { id: 'e2', calendar: 'g1', title: 'Dinner', start: at('17:00'), end: at('17:15') },
+            ],
+          });
+        },
+        { layout },
+      );
+      await userEvent.click(await screen.findByRole('button', { name: 'Dismiss: Scheduling conflict' }));
+      expect(await screen.findByText('Paint the fence conflicts with Dinner.')).toBeVisible();
+      await userEvent.click(screen.getByRole('button', { name: 'Shift rest of today' }));
+      const rows = within(screen.getByRole('region', { name: 'Shift rest of today' })).getAllByRole('listitem');
+      expect(rows.map((r) => r.textContent)).toEqual(['Paint the fence5pm to 5:30pm now 5:15pm to 5:45pm']);
+      // Both dismissed, neither shows; Undo brings back only the last.
+      await userEvent.click(screen.getByRole('button', { name: 'Dismiss: Scheduling conflict' }));
+      expect(await screen.findByText('Dismissed the conflict with Dinner.')).toBeVisible();
+      expect(screen.queryByText('Scheduling conflict')).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      expect(await screen.findByText('Paint the fence conflicts with Dinner.')).toBeVisible();
+      expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ start: at('16:00'), end: at('17:00') });
+    });
+
+    it('stays dismissed on this device when Today opens again, until the conflict changes', async () => {
+      await open(day, { layout });
+      await userEvent.click(await screen.findByRole('button', { name: 'Dismiss: Scheduling conflict' }));
+      expect(await screen.findByText('Dismissed the conflict with Quiz night.')).toBeVisible();
+      cleanup();
+      const t = await open(day, { layout });
+      expect((await screen.findAllByText('Write the report'))[0]).toBeVisible();
+      expect(screen.queryByText('Scheduling conflict')).toBeNull();
+      // Quiz night moved is a new conflict, so it shows.
+      await t.write((w) => w.set('calendar', CALENDAR_ID, { events: [{ id: 'e1', calendar: 'g1', title: 'Quiz night', start: at('16:15'), end: at('16:45') }] }));
+      expect(await screen.findByText('Write the report conflicts with Quiz night.')).toBeVisible();
+    });
+  });
 });
 
 describe('Needs a new time', () => {

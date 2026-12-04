@@ -176,12 +176,15 @@ export function watchView(): { show(): void } {
 }
 
 /** Renders one area on its own, with the same data, toast and navigation context it has in the app. */
-export function renderScreen(
+export async function renderScreen(
   area: AreaId,
   options: HarnessOptions & { params?: RouteParams; presentation?: Presentation; close?(): void } = {},
 ): Promise<Harness> {
   const layout = options.layout ?? 'desktop';
   const { Screen } = AREAS[area];
+  // Its code loaded first, as the screens loaded ahead are: otherwise the first test in a file, or the one picked out by
+  // name, waits on that load longer than a find waits.
+  await Screen.preload?.();
   return renderInApp(
     <Screen params={options.params ?? {}} layout={layout} presentation={options.presentation ?? 'page'} close={options.close ?? (() => undefined)} />,
     options,

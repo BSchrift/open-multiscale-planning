@@ -71,7 +71,7 @@ jobs:
         with:
           node-version: 25
       # From the lockfile, running no package's install script. Not cached: nothing another workflow wrote goes in.
-      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: ../scripts/retry.sh "the frontend's packages" npm ci --ignore-scripts --no-audit --no-fund
         working-directory: frontend
 
       # The key id, issuer id and role ARN may be secrets or variables. As secrets they stay out of this public log.
@@ -114,7 +114,7 @@ jobs:
           security create-keychain -p "$password" "$KEYCHAIN"
           security set-keychain-settings -lut 21600 "$KEYCHAIN"
           security unlock-keychain -p "$password" "$KEYCHAIN"
-          curl -fsSL -o "$RUNNER_TEMP/developer-id-ca.cer" https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer
+          scripts/retry.sh "Apple's Developer ID CA" curl -fsSL -o "$RUNNER_TEMP/developer-id-ca.cer" https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer
           echo "f16cd3c54c7f83cea4bf1a3e6a0819c8aaa8e4a1528fd144715f350643d2df3a  $RUNNER_TEMP/developer-id-ca.cer" | shasum -a 256 -c --quiet
           security import "$RUNNER_TEMP/developer-id-ca.cer" -k "$KEYCHAIN"
           (umask 077 && printf '%s' "$MAC_CERT_P12" | base64 --decode >"$RUNNER_TEMP/developer-id.p12")
@@ -144,7 +144,7 @@ jobs:
           for env_name in staging prod; do
             since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
             ENV="$env_name" MULTISCALE_CONFIG_DIR="$CONFIG" scripts/mac-app.sh
-            xcrun notarytool history --key "$CONFIG/AuthKey_$ASC_KEY_ID.p8" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" --output-format json >"$RUNNER_TEMP/history-$env_name.json"
+            scripts/retry.sh --apple "notarytool's history" xcrun notarytool history --key "$CONFIG/AuthKey_$ASC_KEY_ID.p8" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" --output-format json >"$RUNNER_TEMP/history-$env_name.json"
             (cd frontend && node scripts/mac-inbox.ts manifest "$env_name" "$COMMIT" "$since" "$RUNNER_TEMP/history-$env_name.json" "$RUNNER_TEMP/inbox/$env_name")
           done
 

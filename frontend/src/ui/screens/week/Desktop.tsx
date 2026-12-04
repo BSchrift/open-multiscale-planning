@@ -433,7 +433,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
                 )}
                 {isThis && (
                   <p className="small quiet">
-                    {editing ? 'Hold work, then drag it onto a day to place it, or a block back here to take it off the calendar.' : 'Hold work, then drag it onto a day to place it, or click it for suggested times.'}
+                    Drag to schedule
                   </p>
                 )}
               </section>

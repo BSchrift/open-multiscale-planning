@@ -549,6 +549,15 @@ describe("placing the week's practices", () => {
     expect(await sessions(t.db, 'pr')).toEqual([[at('17:00'), at('17:30')]]);
   });
 
+  it('places nothing on a day away', async () => {
+    const t = await setup(async (w) => {
+      await alone()(w);
+      await w.create('away_period', { start: '2026-11-04', end: '2026-11-04' });
+    });
+    await t.run((w) => placeWeekPractices(w, WEEK, t.clock));
+    expect(await sessions(t.db)).toEqual([['2026-11-03T07:00:00Z', '2026-11-03T08:00:00Z']]);
+  });
+
   it('a practice skipped this week gives up its sessions still to come, and included again it waits to be placed', async () => {
     const t = await setup(sketch());
     await t.run((w) => placeWeekPractices(w, WEEK, t.clock));

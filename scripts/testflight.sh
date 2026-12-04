@@ -26,7 +26,7 @@ fi
 build="$(git -C "$root" log -1 --format=%ct)"
 
 cd "$root/frontend"
-[ -d node_modules ] || npm ci
+[ -d node_modules ] || "$root/scripts/retry.sh" "the frontend's packages" npm ci
 # The key's path and ids. Nothing here prints the key, and -quiet keeps xcodebuild from echoing its arguments.
 eval "$(node scripts/testflight.ts key "$config_dir")"
 auth=(-allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
@@ -64,8 +64,9 @@ cat >"$out/export.plist" <<EOF
 </dict>
 </plist>
 EOF
-xcodebuild -quiet -exportArchive -archivePath "$out/Multiscale.xcarchive" -exportOptionsPlist "$out/export.plist" \
-  -exportPath "$out/export" "${auth[@]}"
+# The upload reaches App Store Connect, so a passing error there tries it again; a rejection fails it at once.
+"$root/scripts/retry.sh" --apple "the TestFlight $destination" xcodebuild -quiet -exportArchive -archivePath "$out/Multiscale.xcarchive" \
+  -exportOptionsPlist "$out/export.plist" -exportPath "$out/export" "${auth[@]}"
 
 if [ "$destination" = export ]; then
   echo "Exported build $build for App Store Connect, not uploaded: $out/export"

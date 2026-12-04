@@ -248,7 +248,7 @@ describe("Today on phone, with the week's strip over the day", () => {
     expect(within(sections[2]!).getByRole('button', { name: /^Pay the bill/ })).toBeVisible();
     expect(within(sections[3]!).getByRole('button', { name: /^Call the bank/ })).toBeVisible();
     // Only the day shown's cards drag onto it; the other days' say what a tap does.
-    expect(within(sections[1]!).getByText('Hold a card, then drag it onto the day, or tap it for suggested times.')).toBeVisible();
+    expect(within(sections[1]!).getByText('Drag to schedule')).toBeVisible();
     expect(within(sections[2]!).getByText('Tap a card for suggested times.')).toBeVisible();
     expect(within(sections[3]!).getByText('Tap a card for suggested times.')).toBeVisible();
   });

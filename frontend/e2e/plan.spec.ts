@@ -239,8 +239,8 @@ test('Goals asks for some when there are none, and the Inbox lists a big one who
   await expect(cards).toBeVisible();
   // Behind Process the flow is inert, so a screen reader stays on the cards.
   await expect(page.locator('.planflow')).toHaveAttribute('inert', '');
-  if (phone) await cards.getByRole('button', { name: 'Add to a project or One offs' }).click();
-  await page.getByRole('combobox', { name: 'Add to a project or One offs' }).fill('One offs');
+  if (phone) await cards.getByRole('button', { name: 'Where it goes', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Where it goes' }).fill('One offs');
   await page.keyboard.press('Enter');
   await cards.getByRole('button', { name: 'Add to One offs', exact: true }).click();
   await expect(page.locator('.toast')).toContainText(/Added Inbox item \d+ to One offs\./);

@@ -9,6 +9,7 @@ import {
   applyShift,
   blockConflicts,
   busyEvents,
+  conflictKey,
   deleteWork,
   isAway,
   keepWork,
@@ -418,6 +419,42 @@ describe('Shift rest of today', () => {
 
     await transact(db, clock, (w) => applyPlanChange(w, undo));
     expect(await getRecord(db, 'time_block', 'b')).toMatchObject({ start: day('11:00'), end: day('11:30') });
+  });
+
+  it("names a conflict by its blocks, event and times, so a dismissed one comes back once any of them change", () => {
+    const key = (blocks: BlockRow[], events: CalendarEvent[], now = '09:00') => conflictKey(shiftRestOfToday(blocks, events, availability, at(now))!.conflict);
+    const a = block('a', day('10:00'), day('11:00'));
+    const call = event('call', '10:00', '10:30');
+    const same = key([a, block('b', day('15:00'), day('16:00'))], [call, event('later', '18:00', '19:00')]);
+    expect(key([a], [call])).toBe(same);
+    expect(key([a], [call], '09:30')).toBe(same);
+    expect(key([a], [event('call', '10:00', '10:45')])).not.toBe(same);
+    expect(key([a], [event('other', '10:00', '10:30')])).not.toBe(same);
+    expect(key([block('a', day('10:15'), day('11:00'))], [call])).not.toBe(same);
+    expect(key([block('c', day('10:00'), day('11:00'))], [call])).not.toBe(same);
+
+    const running = block('a', day('10:00'), day('11:09'), { started_at: day('10:00') });
+    const overrun = key([running, block('b', day('11:00'), day('11:30'))], [], '10:30');
+    expect(key([{ ...running, end: day('11:20') }, block('b', day('11:00'), day('11:30'))], [], '10:30')).not.toBe(overrun);
+  });
+
+  it('passes over a dismissed conflict to the next, moving only from there, so the dismissed one keeps its time', () => {
+    const blocks = [block('a', day('10:00'), day('11:00')), block('b', day('15:00'), day('16:00')), block('c', day('16:00'), day('16:30'))];
+    const events = [event('call', '10:00', '10:30'), event('dentist', '15:30', '16:00')];
+    const first = shiftRestOfToday(blocks, events, availability, at('09:00'))!;
+    expect(first.conflict).toMatchObject({ block: { id: 'a' }, event: { id: 'call' } });
+
+    const next = shiftRestOfToday(blocks, events, availability, at('09:00'), [conflictKey(first.conflict)])!;
+    expect(next.conflict).toMatchObject({ block: { id: 'b' }, event: { id: 'dentist' } });
+    expect(shifted(next)).toEqual([
+      ['b', day('16:00'), day('17:00')],
+      ['c', day('17:00'), day('17:30')],
+    ]);
+    // What to keep when this one is dismissed too: dismissals still ahead, and not those of conflicts that have gone.
+    expect(next.dismissed).toEqual([conflictKey(first.conflict)]);
+    expect(shiftRestOfToday(blocks, events, availability, at('09:00'), ['gone'])!.dismissed).toEqual([]);
+
+    expect(shiftRestOfToday(blocks, events, availability, at('09:00'), [conflictKey(first.conflict), conflictKey(next.conflict)])).toBeNull();
   });
 });
 

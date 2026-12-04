@@ -23,7 +23,7 @@ export const DRAG_PX = 6;
  */
 export const heldPointers = new Set<number>();
 /** Near the top or bottom of the screen, where the strip and tab bar sit, a dragged card scrolls the page. */
-const EDGE_PX = 120;
+export const EDGE_PX = 120;
 const SCROLL_PX = 12;
 
 /** What scrolls under an element: its nearest scrolling ancestor, else the page. */
@@ -141,8 +141,11 @@ export function holdToDrag(
   const pressed = performance.now();
   let lifted = false;
   let dragged = false;
+  // Marked while pressed, so it shows the press as it's held, until it lifts or the press ends sooner.
+  target.toggleAttribute('data-pressing', true);
   const lift = () => {
     clearTimeout(timer);
+    target.removeAttribute('data-pressing');
     lifted = true;
     heldPointers.add(event.pointerId);
     if (touch) void on.haptic?.();
@@ -192,6 +195,7 @@ export function holdToDrag(
   };
   const end = () => {
     clearTimeout(timer);
+    target.removeAttribute('data-pressing');
     heldPointers.delete(event.pointerId);
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', up);

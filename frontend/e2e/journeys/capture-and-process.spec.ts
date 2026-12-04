@@ -1,7 +1,7 @@
 import { skipPlanningOnToday } from '../seed';
 import { expect, test } from '../platform';
 import type { Page } from '@playwright/test';
-import { addMilestones, addProject, chicago, firstRun, jumpTo, openProject, pane, processTo, start, tab, TZ } from './journey';
+import { addDetail, addMilestones, addProject, chicago, deleteFromProcess, firstRun, fromPlaceList, jumpTo, openProject, pane, processTo, start, tab, TZ } from './journey';
 
 // Capture from anywhere, sort the Inbox to a project with a date, a dated one off, an undated one off, a practice made
 // from its card and the bin, then live with the One offs page across days: ticking, Today's one offs, Finished tasks
@@ -45,7 +45,7 @@ test('capture, process each item to its place, then one offs across the week', a
 
   // Dated on the card before it moves, then to the project, its date going with it, under its next milestone.
   await expect(card.getByRole('heading', { name: 'Buy a proofing basket' })).toBeVisible();
-  await card.getByRole('button', { name: 'Add date' }).click();
+  await addDetail(page, 'Date');
   await card.getByLabel('Date', { exact: true }).fill('2026-11-13');
   await card.getByRole('button', { name: 'Set date' }).click();
   await expect(card.getByRole('button', { name: 'Change date, Nov 13' })).toBeVisible();
@@ -54,25 +54,29 @@ test('capture, process each item to its place, then one offs across the week', a
 
   // To One offs, dated Friday.
   await expect(card.getByRole('heading', { name: 'Return the library books' })).toBeVisible();
-  await card.getByRole('button', { name: 'Add date' }).click();
+  await addDetail(page, 'Date');
   await card.getByLabel('Date', { exact: true }).fill('2026-11-06');
   await card.getByRole('button', { name: 'Set date' }).click();
   await expect(card.getByRole('button', { name: 'Change date, Nov 6' })).toBeVisible();
   await processTo(page, phone, 'One offs');
   await expect(page.locator('.toast')).toContainText('Added Return the library books to One offs, for Nov 6.');
 
-  // To One offs with no date: on desktop, Enter from Time adds it where Add to shows, the place last used.
+  // To One offs with no date. A first run carries nothing: on desktop, Enter on the card opens the list on the place last
+  // used, for Enter to choose it and Enter to add it.
   await expect(card.getByRole('heading', { name: 'Pay the water bill' })).toBeVisible();
   if (phone) await processTo(page, phone, 'One offs');
   else {
-    await card.getByRole('slider', { name: 'Time' }).focus();
+    await card.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('option', { name: /^One offs.*same as last/ })).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('Enter');
     await page.keyboard.press('Enter');
   }
   await expect(page.locator('.toast')).toContainText('Added Pay the water bill to One offs.');
 
   // A practice of its own, made from its card: the item becomes it, and leaves the Inbox.
   await expect(card.getByRole('heading', { name: 'Stretch every morning' })).toBeVisible();
-  await card.getByRole('button', { name: 'New practice from this item' }).click();
+  await fromPlaceList(page, phone, 'New practice');
   const practice = phone ? page.getByRole('dialog', { name: 'New practice' }) : card.getByRole('form', { name: 'New practice' });
   await expect(practice.getByRole('textbox', { name: 'Name' })).toHaveValue('Stretch every morning');
   await practice.getByRole('button', { name: 'Change time' }).click();
@@ -82,7 +86,9 @@ test('capture, process each item to its place, then one offs across the week', a
 
   // And the bin, after asking.
   await expect(card.getByRole('heading', { name: 'An old idea to let go' })).toBeVisible();
-  await card.getByRole('button', { name: 'Delete', exact: true }).click();
+  // From More on phone; on desktop by Option D, since the Mac app draws More as macOS's own menu, out of the page's reach.
+  if (phone) await deleteFromProcess(page);
+  else await page.keyboard.press('Alt+KeyD');
   await card.getByRole('button', { name: 'Yes, delete' }).click();
   // Process closes itself, and a check over the Inbox says it's clear.
   await expect(card).toHaveCount(0);

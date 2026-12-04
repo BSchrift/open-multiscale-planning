@@ -233,7 +233,7 @@
   content: none;
 }
 
-/* Time, Links and photos and the milestone list hang over the card's edge rather than being cut off by it. */
+/* Links and photos and the milestone list hang over the card's edge rather than being cut off by it. */
 [data-layout='desktop'] .pxcard:has(.qpop) {
   overflow: visible;
 }
@@ -301,13 +301,9 @@
   min-width: var(--tap);
 }
 
-/* Time's and Links and photos' Close, at the popover's foot. */
-[data-layout] .pxpopend {
-  justify-content: flex-end;
-}
-
-[data-layout='desktop'] .pxfacts .qpop .estslider {
-  width: 100%;
+/* Time's slider keeps its own height in the card's column. */
+[data-layout='desktop'] .pxitem > .estslider {
+  flex: none;
 }
 
 /* Phone: the place line keeps two lines' height whether or not there's anything to say, the milestone and Change (a

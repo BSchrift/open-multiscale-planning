@@ -45,13 +45,9 @@ const title = () => screen.getByRole('heading', { level: 1 });
 const card = () => screen.getByRole('dialog', { name: 'Process Inbox' });
 const btn = (name: string | RegExp) => within(card()).getByRole('button', { name });
 const task = (db: Parameters<typeof getRecord>[0], id: string) => getRecord(db, 'task', id);
-/** Sets Time from its chip's popover, then closes it, with focus back where it was. */
+/** Sets Time with its slider on the card. */
 const slide = async (minutes: number) => {
-  const was = document.activeElement as HTMLElement | null;
-  await userEvent.click(within(card()).getByRole('button', { name: /^Time, / }));
-  fireEvent.change(screen.getByRole('slider', { name: 'Time' }), { target: { value: String(EST_STEPS.indexOf(minutes)) } });
-  await userEvent.click(within(screen.getByRole('dialog', { name: 'Time' })).getByRole('button', { name: 'Close' }));
-  was?.focus();
+  fireEvent.change(within(card()).getByRole('slider', { name: 'Time' }), { target: { value: String(EST_STEPS.indexOf(minutes)) } });
 };
 /** Opens one of Add details' choices: the app's Menu on desktop, a sheet on phone. */
 const addDetail = async (name: 'Date' | 'Description' | 'Link' | 'Photo') => {
@@ -830,7 +826,7 @@ describe('Process on desktop', () => {
     await screen.findByRole('heading', { name: 'Call the bank' });
     await addTo('One offs');
     await screen.findByRole('heading', { name: 'Fix the gate' });
-    fireEvent.keyDown(btn(/^Time, /), { key: 'z', metaKey: true });
+    fireEvent.keyDown(within(card()).getByRole('slider', { name: 'Time' }), { key: 'z', metaKey: true });
     await screen.findByRole('heading', { name: 'Call the bank' });
     await addTo('One offs');
     await screen.findByRole('heading', { name: 'Fix the gate' });
@@ -1572,24 +1568,19 @@ describe('Editing the item on the card', () => {
     expect((await task(t.db, 'i1'))?.estimate_min).toBe(90);
   });
 
-  it('opens Time from its chip in a popover, saves as it moves, and the chip says the time it holds, ahead of Add details', async () => {
+  it("shows Time's slider on a fresh card under the title, with no tap, and saves as it moves", async () => {
     const t = await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
-    const chips = () => Array.from(card().querySelectorAll<HTMLElement>('.pxfacts > .pxchip')).map((b) => b.textContent);
-    expect(chips()).toEqual(['Add details', 'Time']);
-    expect(btn('Time, no estimate').querySelector('svg[data-icon="clock"]')).not.toBeNull();
-    await userEvent.click(btn('Time, no estimate'));
-    const pop = within(card()).getByRole('dialog', { name: 'Time' });
-    fireEvent.change(within(pop).getByRole('slider', { name: 'Time' }), { target: { value: String(EST_STEPS.indexOf(90)) } });
+    const time = within(card()).getByRole('slider', { name: 'Time' });
+    expect(card().querySelector('.pxhead')!.compareDocumentPosition(time) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // No Time chip beside it saying the same thing.
+    expect(within(card()).queryByRole('button', { name: /^Time/ })).toBeNull();
+    expect(Array.from(card().querySelectorAll<HTMLElement>('.pxfacts > .pxchip')).map((b) => b.textContent)).toEqual(['Add details']);
+    fireEvent.change(time, { target: { value: String(EST_STEPS.indexOf(90)) } });
     await waitFor(async () => expect((await task(t.db, 'i1'))?.estimate_min).toBe(90));
-    await userEvent.keyboard('{Escape}');
-    expect(within(card()).queryByRole('dialog', { name: 'Time' })).toBeNull();
-    expect(btn('Time, 1 hour 30 minutes')).toHaveFocus();
-    expect(chips()).toEqual(['1h 30m', 'Add details']);
-    // A set item shows its date, time and links first, then Add details.
     await userEvent.click(btn('Skip'));
     await screen.findByRole('heading', { name: 'Fix the gate' });
-    expect(chips()).toEqual(['2h', 'Add details']);
+    expect(within(card()).getByRole('slider', { name: 'Time' })).toHaveValue(String(EST_STEPS.indexOf(120)));
   });
 
   it('cuts a long description at two lines with Show all, and a pencil named for it opens its editor', async () => {
@@ -1630,7 +1621,7 @@ describe('Editing the item on the card', () => {
     await screen.findByRole('heading', { name: 'Fix the gate' });
     await waitFor(async () => expect((await task(t.db, 'i1'))?.estimate_min).toBe(90));
     expect((await task(t.db, 'i2'))?.estimate_min).toBe(120);
-    expect(btn('Time, 2 hours')).toHaveTextContent('2h');
+    expect(within(card()).getByRole('slider', { name: 'Time' })).toHaveValue(String(EST_STEPS.indexOf(120)));
 
     // The first Undo steps back to it, and the second puts it back as it arrived.
     await userEvent.click(btn('Undo and go back'));
@@ -1712,8 +1703,7 @@ describe('Editing the item on the card', () => {
     const t = await open({ close });
     await screen.findByRole('heading', { name: 'Call the bank' });
     await userEvent.type(picker(), 'One offs{Enter}');
-    // Time's slider, in its popover, takes Enter to add the item.
-    await userEvent.click(btn('Time, no estimate'));
+    // Time's slider takes Enter to add the item.
     fireEvent.change(screen.getByRole('slider', { name: 'Time' }), { target: { value: String(EST_STEPS.indexOf(90)) } });
     await userEvent.click(screen.getByRole('slider', { name: 'Time' }));
     await userEvent.keyboard('{Enter}');
@@ -1764,7 +1754,7 @@ describe('Editing the item on the card', () => {
     expect((await task(t.db, 'i1'))?.kind).toBe('inbox');
   });
 
-  it('keeps focus in order: the title, Add details and Time, the place, the week, the filled button, Skip, Mark done, More', async () => {
+  it('keeps focus in order: the title, Time, Add details, the place, the week, the filled button, Skip, Mark done, More', async () => {
     await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
     const stops = Array.from(card().querySelectorAll<HTMLElement>('button, input, textarea, select'))
@@ -1772,8 +1762,8 @@ describe('Editing the item on the card', () => {
       .map((e) => (e.tagName === 'INPUT' && (e as HTMLInputElement).type === 'range' ? 'Time' : (e.getAttribute('aria-label') ?? e.textContent)));
     expect(stops.slice(stops.indexOf('Call the bank'))).toEqual([
       'Call the bank',
+      'Time',
       'Add details',
-      'Time, no estimate',
       'Where it goes',
       'Add to this week',
       'Choose where it goes',
@@ -1786,7 +1776,7 @@ describe('Editing the item on the card', () => {
   it('on phone: the title edits with Save and Cancel under it, and Add details opens a sheet of plain buttons', async () => {
     const t = await open({ layout: 'phone' });
     await screen.findByRole('heading', { name: 'Call the bank' });
-    expect(within(card().querySelector<HTMLElement>('.pxfacts')!).getAllByRole('button').map((b) => b.textContent)).toEqual(['Add details', 'Time']);
+    expect(within(card().querySelector<HTMLElement>('.pxfacts')!).getAllByRole('button').map((b) => b.textContent)).toEqual(['Add details']);
     await userEvent.click(btn('Add details'));
     const sheet = screen.getByRole('dialog', { name: 'Add details' });
     expect(within(sheet).getAllByRole('button').map((b) => b.textContent)).toEqual(['Date', 'Description', 'Link', 'Cancel']);
@@ -2194,8 +2184,8 @@ describe('Process on phone', () => {
       'Exit',
       'title',
       'Call the bank',
+      'Time',
       'Add details',
-      'Time, no estimate',
       'Where it goes',
       'Add to this week',
       'Choose where it goes',

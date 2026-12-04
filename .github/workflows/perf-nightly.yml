@@ -55,11 +55,19 @@ jobs:
           - { platform: mac, scenario: empty, samples: "100", launches: "10" }
           - { platform: mac, scenario: five-year, samples: "100", launches: "10" }
     runs-on: ubuntu-latest
+    # The browser's rows in Playwright's image, which holds Chromium and its system libraries
+    # (scripts/playwright-image.sh), with the runner's shared memory, not Docker's 64 MB, which slowed Chromium. The Mac
+    # app's drive Electron, which brings its own Chromium, on the runner: an empty image runs a row there.
+    container:
+      image: ${{ matrix.platform != 'mac' && 'mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f' || '' }}
+      options: --ipc=host
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # The checkout belongs to the runner's user, not the container's root, so git would refuse to read it.
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: actions/setup-node@v4
         with:
           node-version: 25
@@ -68,16 +76,7 @@ jobs:
       - run: npm ci --ignore-scripts
         working-directory: frontend
       - id: versions
-        run: |
-          echo "playwright=$(node -p "require('playwright-core/package.json').version")" >>"$GITHUB_OUTPUT"
-          echo "electron=$(node -p "require('electron/package.json').version")" >>"$GITHUB_OUTPUT"
-          . /etc/os-release && echo "os=$ID-$VERSION_ID" >>"$GITHUB_OUTPUT"
-        working-directory: frontend
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ steps.versions.outputs.os }}-${{ steps.versions.outputs.playwright }}-chromium
-      - run: npx playwright install --with-deps chromium
+        run: echo "electron=$(node -p "require('electron/package.json').version")" >>"$GITHUB_OUTPUT"
         working-directory: frontend
       - if: matrix.platform == 'mac'
         uses: actions/cache@v4
@@ -126,8 +125,9 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --ignore-scripts
         working-directory: frontend
-      - run: npx playwright install --with-deps chromium
-        working-directory: frontend
+      # Docker and Go run the local stack and Toxiproxy here on the runner, so only the browsers run in Playwright's
+      # image, sharing the runner's network (scripts/playwright-image.sh serve).
+      - run: scripts/playwright-image.sh serve >>"$GITHUB_ENV"
       - name: Time sync on a good, a slow 3G and a flaky network
         run: scripts/test-perf.sh
         env:

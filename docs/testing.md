@@ -104,3 +104,32 @@ Each feature area has its own page, so changes to different areas don't touch th
 ## Where each suite runs in CI, and what it costs
 
 Everything in the local layer runs on every PR and every push to main, one job per part of `scripts/e2e.sh`. The iPhone's signed-in tests against staging run every night at 06:41 UTC, and by hand with `gh workflow run ios-staging.yml`, on one macos-15 runner: about 30 minutes a night, two builds of about 5 to 7 minutes each, as in CI's ios, and four tests that each sign in and wait up to 3 minutes for the test user's first sync. That's about 15 hours of macOS a month, which costs nothing while the repository is public; on a private one GitHub bills a macOS minute as ten. The Mac app's journeys run inside e2e-electron: that job went from about 2 min 10 s to about 3 min 25 s on Linux (Playwright's own time from 1.3 to 2.3 min, for 23 tests instead of 13). It still ends long before e2e-browser (about 9 to 13 min) and ios (about 40 min), so it adds no time to a PR's checks. If e2e-browser grows past ios, split it by project (desktop and phone) into two jobs rather than moving tests off PRs.
+
+## Playwright's image
+
+CI's browser tests run in Playwright's own image, `mcr.microsoft.com/playwright`, at the version of `@playwright/test`
+the frontend installs, pinned by digest. It holds the browsers and every system library they need, so no run installs
+them from Ubuntu's package mirrors, which stalled and failed runs when a mirror was slow or out of reach.
+`scripts/playwright-image.sh` names the image, and everything else uses that one:
+
+- e2e-browser, and the browser rows of the performance workflows, run whole in the image as a job container, with the
+  runner's shared memory (`--ipc=host`) rather than Docker's 64 MB. e2e-browser's is privileged too: without it, its
+  WebKit tests took about half as long again as on the runner (Dec 2, 2026), and with it the same time.
+- e2e-stack, e2e-compat, e2e-staging-retention and the nightly sync timing run the local stack with Docker and Go on the
+  runner, so only their browsers run in the image: `scripts/playwright-image.sh serve` starts them as a Playwright
+  server on the runner's network, and `PW_TEST_CONNECT_WS_ENDPOINT` points the tests at it.
+- The Mac app's rows run on the runner, since Electron brings its own Chromium.
+- `scripts/reference-shots.sh` redraws the reference screenshots in it, as e2e-browser compares them.
+
+**When `@playwright/test` changes**, in the same PR:
+
+1. Update it in `frontend` as usual, so `package-lock.json` installs the new version.
+2. Run `scripts/playwright-image.sh bump`. It looks up the digest of the image tagged `v<version>-noble` and writes
+   the new image everywhere the repo names one, then prints it.
+3. Commit what it changed.
+
+CI's frontend job runs `scripts/playwright-image.sh check`, which fails when the image's version isn't the one the
+lockfile installs, or when any file names a Playwright image other than the one in the script. A browser job run in an
+image of another version would fail anyway, since the browsers it looks for wouldn't be there.
+
+Locally, `npx playwright install chromium webkit` still installs the browsers on your own machine, as the README says.

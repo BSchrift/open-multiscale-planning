@@ -1355,6 +1355,45 @@ func TestTheFollowUpRunAsksForNoOther(t *testing.T) {
 	}
 }
 
+// A run that couldn't reach Google counts as a failed run only when its follow-up a minute later couldn't either. Counted
+// at once, one passing 5xx or dropped connection among a deployment's few runs rolled releases back. Any other failure
+// still counts at once, as a broken release's first would.
+func TestOnlyAFollowUpThatCannotReachGoogleEitherCountsAsAFailedRun(t *testing.T) {
+	for name, c := range map[string]struct {
+		trigger     string
+		fail        func(http.ResponseWriter)
+		failures    float64
+		unreachable any
+	}{
+		"Google answers 503":                      {"schedule", unavailable, 0, float64(1)},
+		"the connection drops":                    {"stream", dropped, 0, float64(1)},
+		"the follow-up, and Google answers 503":   {TriggerRetry, unavailable, 1, nil},
+		"the follow-up, and the connection drops": {TriggerRetry, dropped, 1, nil},
+		"Google answers 400":                      {"schedule", badRequest, 1, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			w.connect(testSub)
+			w.g.Retry = func(context.Context, string, time.Duration) error { return nil }
+			w.failCalendarAPI(-1, c.fail)
+			if err := w.g.Run(context.Background(), testSub, c.trigger, "r"); err != nil {
+				t.Fatal(err)
+			}
+			line := w.runLines()[0]
+			if line["outcome"] != "failed" || line["error_type"] != ErrorFailed || line["CalendarRunFailures"] != c.failures || line["CalendarUnreachable"] != c.unreachable {
+				t.Fatalf("%+v", line)
+			}
+			if rec := w.calendarRecord(testSub); rec["last_error"].V != ErrorFailed {
+				t.Fatalf("%+v", rec)
+			}
+		})
+	}
+}
+
+func badRequest(rw http.ResponseWriter) {
+	http.Error(rw, "Bad Request", http.StatusBadRequest)
+}
+
 // With nothing to ask, as in the Lambda, the run waits and runs again itself.
 func TestWithNothingToAskTheRunWaitsAndRunsAgainItself(t *testing.T) {
 	t.Run("and the follow-up catches up", func(t *testing.T) {

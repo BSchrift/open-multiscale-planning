@@ -250,12 +250,7 @@ jobs:
           path: ~/.cache/electron
           key: electron-${{ runner.os }}-${{ steps.electron-version.outputs.version }}
       - name: Download Electron
-        run: |
-          for attempt in 1 2 3; do
-            node node_modules/electron/install.js && exit 0
-            sleep $((attempt * 20))
-          done
-          exit 1
+        run: ../scripts/retry.sh "the Electron download" node node_modules/electron/install.js
         working-directory: frontend
       - if: steps.electron.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
@@ -335,12 +330,7 @@ jobs:
             frontend/ios/DerivedData/SourcePackages
           key: spm-${{ runner.os }}-${{ hashFiles('frontend/ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
       - name: Resolve Swift packages
-        run: |
-          for attempt in 1 2 3; do
-            xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App -derivedDataPath ios/DerivedData && exit 0
-            sleep $((attempt * 20))
-          done
-          exit 1
+        run: ../scripts/retry.sh "the Swift packages" xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App -derivedDataPath ios/DerivedData
         working-directory: frontend
       - if: steps.spm.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4

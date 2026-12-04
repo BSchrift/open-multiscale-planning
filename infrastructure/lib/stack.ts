@@ -629,7 +629,8 @@ export class MultiscaleStack extends Stack {
       // back a broken worker. Beyond that, at least three that are also at least 2% of them all: one person's lasting
       // failure, a run every 30 minutes, never gets there, and the rate is under the smallest canary share, so a new
       // version failing every run of its 10% still fires it however many people there are. A person's removed token,
-      // quota, unticked permission or organisation's policy isn't a failure at all (internal/gcal).
+      // quota, unticked permission or organisation's policy isn't a failure at all (internal/gcal). A run that couldn't
+      // reach Google counts only when its follow-up a minute later can't either; the first counts CalendarUnreachable.
       anyFailure('CalendarFailures', 'A calendar worker run failed while runs were few, or at least 3 and 2% of them did, in 5 minutes', new MathExpression({
         label: 'Failed runs over the floor and rate',
         expression: 'IF((runs < 10 AND FILL(failures, 0) >= 1) OR (FILL(failures, 0) >= 3 AND 100 * FILL(failures, 0) / runs >= 2), 1, 0)',
@@ -810,7 +811,7 @@ export class MultiscaleStack extends Stack {
           new GraphWidget({
             title: 'Worker health',
             width,
-            left: [custom('CalendarRunFailures'), custom('CalendarEventsChanged'), custom('CalendarEventsChanged', 'SampleCount'), custom('CalendarRevoked'), custom('CalendarRateLimited')],
+            left: [custom('CalendarRunFailures'), custom('CalendarUnreachable'), custom('CalendarEventsChanged'), custom('CalendarEventsChanged', 'SampleCount'), custom('CalendarRevoked'), custom('CalendarRateLimited')],
             right: [calendarFunction.metricDuration({ period: fiveMinutes }), calendarQueue.metricApproximateAgeOfOldestMessage({ period: fiveMinutes })],
           }),
           new GraphWidget({ title: 'Largest user (GB of the 10 GB cap)', width, left: [largestUser] }),
@@ -1120,10 +1121,11 @@ export class MultiscaleStack extends Stack {
       retentionFunction.addEnvironment('FILES_BUCKET', filesBucket.bucketName);
       // The presigned PUTs are signed with the API's own role, so it may put objects, and only under u/.
       apiFunction.addToRolePolicy(new PolicyStatement({ actions: ['s3:PutObject'], resources: [filesBucket.arnForObjects('u/*')] }));
-      // Only the key it signs with, beside the Google secrets: not one being rotated in or out.
+      // Only the configured keys, beside the Google secrets. Every one, not only signWith: the role is shared by every
+      // version, so when signWith moves, the version still taking traffic through the canary, or a rollback, reads the old.
       apiFunction.addToRolePolicy(new PolicyStatement({
         actions: ['ssm:GetParameter'],
-        resources: [this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: signingKey.slice(1) })],
+        resources: Object.keys(files.keys).map((name) => this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: `${ssmPrefix}/files/${name}`.slice(1) })),
       }));
       // A file goes when its record does.
       retentionFunction.addToRolePolicy(new PolicyStatement({ actions: ['s3:DeleteObject'], resources: [filesBucket.arnForObjects('u/*')] }));

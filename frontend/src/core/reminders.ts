@@ -1,7 +1,7 @@
 // Which notifications to schedule. The platform fires them; a sync or opening the app replaces the whole list, so
 // answering on another device clears the prompt here at this device's next sync.
 
-import { isPaused, pauseWords, spentLine, timeLeftMs, workMinutes } from './blocks';
+import { isPaused, nextBlock, pauseWords, spentLine, timeLeftMs, workMinutes } from './blocks';
 import { formatMinutes, formatTime, instantMs, localDate, toInstant } from './dates';
 import type { UtcRange } from './dates';
 import type { Clock } from './clock';
@@ -64,6 +64,16 @@ const PLANNING_ACTIONS: ReminderAction[] = [
 ];
 const isPlanning = (b: BlockRow) => b.task_kind === 'planning';
 
+/** The block Do next block instead trades with, as of `clock`: the first still to start later that day. */
+export function blockToTrade(blocks: readonly BlockRow[], blockId: string, clock: Clock): BlockRow | undefined {
+  const date = localDate(clock.now(), clock.zone());
+  return nextBlock(blocks.filter((b) => b.id !== blockId && localDate(b.start, clock.zone()) === date), clock);
+}
+
+/** Whether there's a block to trade with when a notification shows at `at`, so it offers the trade only then. */
+type CanTrade = (at: Instant) => boolean;
+const offering = (actions: ReminderAction[], trade: boolean) => (trade ? actions : actions.filter((x) => x.id !== A.nextBlock));
+
 const startId = (blockId: string) => `reminder:${blockId}:start`;
 const checkInId = (blockId: string) => `reminder:${blockId}:check_in`;
 const endId = (blockId: string) => `reminder:${blockId}:end`;
@@ -108,24 +118,34 @@ export function checkInDue(
   );
 }
 
-function remindersFor(block: BlockRow, settings: ReminderSettings, snoozedTo: Instant | undefined, zone: string, inbox: number): Reminder[] {
+function remindersFor(
+  block: BlockRow,
+  settings: ReminderSettings,
+  snoozedTo: Instant | undefined,
+  zone: string,
+  inbox: number,
+  canTrade: CanTrade,
+): Reminder[] {
   const name = block.title ?? 'Time block';
   const end = instantMs(block.end);
   const out: Reminder[] = [];
   if (isPlanning(block)) {
     if (block.started_at || !settings.block_start) return [];
     const body = `${formatTime(block.start, zone)} to ${formatTime(end, zone)}.${inbox ? ` ${inbox} in your Inbox.` : ''}`;
-    return [{ id: startId(block.id), kind: 'block_start', block_id: block.id, at: block.start, title: name, body, actions: PLANNING_ACTIONS }];
+    const actions = offering(PLANNING_ACTIONS, canTrade(block.start));
+    return [{ id: startId(block.id), kind: 'block_start', block_id: block.id, at: block.start, title: name, body, actions }];
   }
 
   if (!block.started_at) {
     if (settings.block_start) {
-      out.push({ id: startId(block.id), kind: 'block_start', block_id: block.id, at: block.start, title: name, actions: START_ACTIONS });
+      const actions = offering(START_ACTIONS, canTrade(block.start));
+      out.push({ id: startId(block.id), kind: 'block_start', block_id: block.id, at: block.start, title: name, actions });
     }
     if (settings.check_in) {
       const at = checkInAt(block, settings, snoozedTo);
       if (instantMs(at) < end) {
-        out.push({ id: checkInId(block.id), kind: 'check_in', block_id: block.id, at, title: 'Have you started?', body: name, actions: CHECK_IN_ACTIONS });
+        const actions = offering(CHECK_IN_ACTIONS, canTrade(at));
+        out.push({ id: checkInId(block.id), kind: 'check_in', block_id: block.id, at, title: 'Have you started?', body: name, actions });
       }
     }
   }
@@ -174,7 +194,8 @@ function remindersFor(block: BlockRow, settings: ReminderSettings, snoozedTo: In
  * The full list for Notifications.replaceAll: soonest first and at most REMINDER_LIMIT. A block that's answered or
  * ended gets nothing, and a started one only its end, so a reschedule always agrees with cancelling straight away.
  * snoozed maps a block id to when "Ask again" should ask. Keep it on this device, and drop it when you like: at
- * worst one snoozed question isn't asked again. inbox is the Inbox count a planning block's start mentions.
+ * worst one snoozed question isn't asked again. inbox is the Inbox count a planning block's start mentions. A start or
+ * check-in offers Do next block instead only when, as it shows, a block in `blocks` is still to start later that day.
  */
 export function remindersToSchedule(
   blocks: readonly BlockRow[],
@@ -186,9 +207,10 @@ export function remindersToSchedule(
 ): Reminder[] {
   const now = clock.now();
   const zone = clock.zone();
+  const canTrade = (b: BlockRow) => (at: Instant) => !!blockToTrade(blocks, b.id, { now: () => instantMs(at), zone: () => zone });
   return blocks
     .filter((b) => !b.result && !b.ended_at && !isAway(localDate(b.start, zone), away))
-    .flatMap((b) => remindersFor(b, settings, snoozed[b.id], zone, inbox))
+    .flatMap((b) => remindersFor(b, settings, snoozed[b.id], zone, inbox, canTrade(b)))
     .filter((r) => instantMs(r.at) > now)
     .sort((a, b) => instantMs(a.at) - instantMs(b.at))
     .slice(0, REMINDER_LIMIT);

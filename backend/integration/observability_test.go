@@ -254,11 +254,15 @@ func TestLogsNeverCarryValuesTitlesOrTokens(t *testing.T) {
 				t.Errorf("worker failure: %s", line)
 			}
 			checkMetrics(t, entry, "CalendarRunFailures")
+			// Google's one 503 is left to the follow-up a minute later, so it isn't yet a failed run.
+			if entry["CalendarRunFailures"] == float64(0) && entry["CalendarUnreachable"] == float64(1) {
+				seen["worker failure left to its follow-up"]++
+			}
 		case entry["route"] == "GET /calendar/callback" && entry["status"] == float64(400):
 			seen["callback refused"]++
 		}
 	}
-	for _, want := range []string{"sync ok", "sync rejected", "worker ok", "worker held back by quota", "worker failed", "callback refused"} {
+	for _, want := range []string{"sync ok", "sync rejected", "worker ok", "worker held back by quota", "worker failed", "worker failure left to its follow-up", "callback refused"} {
 		if seen[want] == 0 {
 			t.Errorf("no %s line among %d captured bytes", want, len(captured))
 		}

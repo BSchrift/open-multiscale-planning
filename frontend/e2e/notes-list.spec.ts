@@ -41,8 +41,10 @@ test('an Inbox item saved as a note is found by search, opened, deleted, restore
   await nav(page).getByRole('button', { name: phone ? 'Inbox, 2 to sort' : 'Inbox' }).click();
   await page.locator(".pane[aria-label='Inbox']:visible").getByRole('button', { name: 'Process 2 items' }).click();
 
-  // Beside Goal backlog, or in its place with no goals, one tap.
-  const save = card(page).getByRole('button', { name: /Save as note$/ });
+  // At the foot of the place list, under the field on desktop and in its sheet on phone.
+  if (phone) await card(page).getByRole('button', { name: /^Where it goes/ }).click();
+  else await page.getByRole('combobox', { name: 'Where it goes' }).click();
+  const save = page.getByRole('option', { name: /^Save as a note…/ });
   if (phone) await expectTapTarget(save);
   await page.screenshot({ path: info.outputPath('process.png'), fullPage: true, animations: 'disabled' });
   await save.click();
@@ -101,7 +103,9 @@ test("a note attached to a project shows on its goal's card and its page, and on
   ]);
   await nav(page).getByRole('button', { name: phone ? 'Inbox, 1 to sort' : 'Inbox' }).click();
   await page.locator(".pane[aria-label='Inbox']:visible").getByRole('button', { name: 'Process 1 item' }).click();
-  await card(page).getByRole('button', { name: /Save as note$/ }).click();
+  if (phone) await card(page).getByRole('button', { name: /^Where it goes/ }).click();
+  else await page.getByRole('combobox', { name: 'Where it goes' }).click();
+  await page.getByRole('option', { name: /^Save as a note…/ }).click();
   await page.getByRole('combobox', { name: 'Attach note to' }).fill('kitchen');
   await page.keyboard.press('Enter');
   await expect(page.locator('.toast')).toContainText('Saved Tiles: 10x10 white, matt as a note on Kitchen redo.');

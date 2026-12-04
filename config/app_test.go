@@ -104,6 +104,16 @@ func TestPerformanceDashboardOnlyOnStaging(t *testing.T) {
 	}
 }
 
+func TestOnlyProdsUserImpactingAlarmsPage(t *testing.T) {
+	// The rest email, as they always have. Staging's would only reach the pager's silent test route.
+	want := map[string][]string{"local": {}, "staging": {}, "prod": {"Api5xxRate", "ApiLatency", "LambdaErrors", "CanaryFailures"}}
+	for name, alarms := range want {
+		if env, _ := ForEnv(name); !slices.Equal(env.Paging.Alarms, alarms) {
+			t.Errorf("%s: paging.alarms %q", name, env.Paging.Alarms)
+		}
+	}
+}
+
 func TestCalendarPushIsOffInProdUntilTheOwnerTurnsItOn(t *testing.T) {
 	for name, want := range map[string]string{"local": "on", "staging": "on", "prod": "off"} {
 		if env, _ := ForEnv(name); env.Calendar.Push != want {
@@ -219,6 +229,16 @@ func TestListsAreNeverEmpty(t *testing.T) {
 	}
 	if got := positive(reflect.ValueOf(lists{[]string{"text/csv", ""}}), ""); !slices.Equal(got, []string{"types[1] must be set"}) {
 		t.Errorf("an empty entry: %q", got)
+	}
+	// Unless it says empty is a choice, as paging.alarms does where nothing pages. Its entries still need values.
+	type optional struct {
+		Alarms []string `yaml:"alarms" empty:"allowed"`
+	}
+	if got := positive(reflect.ValueOf(optional{[]string{}}), ""); len(got) != 0 {
+		t.Errorf("an empty list that may be: %q", got)
+	}
+	if got := positive(reflect.ValueOf(optional{[]string{""}}), "paging."); !slices.Equal(got, []string{"paging.alarms[0] must be set"}) {
+		t.Errorf("an empty entry in a list that may be empty: %q", got)
 	}
 }
 

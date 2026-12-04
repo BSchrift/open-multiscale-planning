@@ -832,6 +832,21 @@ describe('createHttpSend', () => {
     expect(init.signal).toBeInstanceOf(AbortSignal);
   });
 
+  // The server reads them to refuse a build too old for the account, and to tell devices apart.
+  it('names this build and this device on every request, the retry after a refresh too', async () => {
+    const a = auth();
+    a.accessToken.mockImplementation(async (options) => (options?.refresh ? 'token-2' : 'token-1'));
+    const fetchFn = vi.fn(async (_url: string, init: RequestInit) =>
+      (init.headers as Record<string, string>).authorization === 'Bearer token-2' ? json(200, body) : json(401, {}),
+    );
+    const headers = async () => ({ 'x-multiscale-build': '512', 'x-multiscale-device': 'device-1' });
+    await createHttpSend({ apiUrl: 'https://api.example.test', auth: a, fetch: fetchFn, headers })({ cursor: 0, changes: [] });
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+    for (const [, init] of fetchFn.mock.calls) {
+      expect(init.headers).toMatchObject({ 'x-multiscale-build': '512', 'x-multiscale-device': 'device-1', 'content-type': 'application/json' });
+    }
+  });
+
   it('on a 401 refreshes once and retries', async () => {
     const a = auth();
     a.accessToken.mockImplementation(async (options) => (options?.refresh ? 'token-2' : 'token-1'));
@@ -904,6 +919,13 @@ describe('createHttpSend', () => {
     // A conflict keeps the outbox for the next sync to resend.
     await expect(respond(json(409, { error: 'conflict' }))).rejects.toMatchObject({ code: 'error' });
     await expect(respond(new Response('<html>', { status: 503 }))).rejects.toMatchObject({ code: 'error' });
+  });
+
+  // Older apps map it to the generic error, keep their data and stop syncing, which is what the server means by it.
+  it('reports a build the server finds too old for the account as update_required', async () => {
+    const respond = (response: Response) =>
+      createHttpSend({ apiUrl: 'https://api.example.test', auth: auth(), fetch: async () => response })({ cursor: 0, changes: [] });
+    await expect(respond(json(426, { error: 'app_update_required' }))).rejects.toMatchObject({ code: 'update_required' });
   });
 
   it('reports a record refused as too long as too_large, which runSync holds while the rest syncs', async () => {

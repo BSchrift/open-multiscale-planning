@@ -39,7 +39,7 @@ const ToastContext = createContext<ToastApi | null>(null);
  * press begun before, such as the drag whose drop showed a toast, nor one from Enter or Space, which comes with no press:
  * keys never put a toast away. Returns what stops it.
  */
-function onTaps(tap: (target: Element) => void): () => void {
+export function onTaps(tap: (target: Element) => void): () => void {
   let pressed = false;
   const down = () => void (pressed = true);
   const click = (event: MouseEvent) => {

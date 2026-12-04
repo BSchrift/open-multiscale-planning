@@ -89,6 +89,13 @@ A version is what its `version.json` names: the package version and the commit, 
 copies its page to `web/` with `no-cache`, `version.json` last, so the next page load gets it. Switching a feed copies
 its `release.json`, and each device takes it at its next check.
 
+**The release number.** Each build also carries its commit's place on main, counted as every commit behind it, not
+only first parents, which local merges and fast-forward pushes can make drop (`release` in the app's config), and every
+request to the API names it in `x-multiscale-build`, with the device's id in `x-multiscale-device`. It says which code a build holds: a build of an older commit, as `make promote` with an older
+`COMMIT` makes, numbers lower than later ones, and so does a new commit made on top of an older one, which its commit's
+time would count as newer. Build releases from a full clone: a shallow clone can't count, so its build is numbered 0,
+the oldest.
+
 **The Mac app's record.** Where the pipeline checks Mac apps, every manifest names the Mac app that runs its build, as
 `app`: the app's version, `0.1.<build>`, so it only goes up; its build and native code; its folder on the downloads
 host, `mac/<app version>/`; and the zip there, with its SHA-512 and size. The MacApp step writes the record, from the

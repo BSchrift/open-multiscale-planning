@@ -298,6 +298,9 @@ describe('Settings', () => {
       ['too_large', 'Partly synced', /too long to sync/],
       ['error', 'Not synced', /try again/i],
       ['sign_in_failed', 'Signed out', /didn't finish/],
+      ['update_required', 'Not synced', /^Update Multiscale to sync\.$/],
+      // A code from a newer build, as after a switch back to an older one, reads as any other failure.
+      ['a_code_from_a_newer_build', 'Not synced', /try again/i],
     ])('explains %s calmly, keeping the last sync time', async (code, pill, line) => {
       const t = await renderScreen('settings', { sync: fakeSync() });
       await syncState(t, '2026-11-02T19:30:00Z', code);

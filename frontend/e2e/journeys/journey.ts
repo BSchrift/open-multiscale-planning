@@ -187,11 +187,8 @@ export async function addDetail(page: Page, name: 'Date' | 'Description' | 'Link
   await page.getByRole('menuitem', { name }).or(page.getByRole('dialog', { name: 'Add details' }).getByRole('button', { name })).click();
 }
 
-/** Sets Process's Time from its chip, in a popover on desktop and a sheet on phone, then closes it. */
+/** Sets Process's Time with its slider on the card. */
 export async function processTime(page: Page, steps: number) {
-  await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: /^Time, / }).click();
-  const pop = page.getByRole('dialog', { name: 'Time' });
-  await pop.getByRole('slider', { name: 'Time' }).focus();
+  await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('slider', { name: 'Time' }).focus();
   for (let i = 0; i < steps; i++) await page.keyboard.press('ArrowRight');
-  await pop.getByRole('button', { name: 'Close' }).click();
 }

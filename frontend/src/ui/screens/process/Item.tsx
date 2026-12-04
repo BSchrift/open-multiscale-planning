@@ -1,19 +1,18 @@
 // The item on Process's card, and everything the task popup can change about it, changed where it shows: the title in
-// place behind its pencil, then a row of detail chips, one look whether empty or set. A set date, Time and links and
-// photos each show as a chip that opens its editor; Add details offers the rest (the app's Menu on desktop, a sheet of
-// plain buttons on phone); Time stays out while it's empty, so estimates still get set. The description shows as its
-// own text, links working, cut at two lines with Show all, and a pencil opens its editor. Each saves when it's
-// finished, through the card, which keeps the reverse so one Undo puts the item back as it arrived.
+// place behind its pencil, Time's slider under it, always in view so estimates get set, then a row of detail chips, one
+// look whether empty or set. A set date and links and photos each show as a chip that opens its editor; Add details
+// offers the rest (the app's Menu on desktop, a sheet of plain buttons on phone). The description shows as its own
+// text, links working, cut at two lines with Show all, and a pencil opens its editor. Each saves when it's finished,
+// through the card, which keeps the reverse so one Undo puts the item back as it arrived.
 
-import { Fragment, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode, RefObject } from 'react';
 import { MAX_TITLE } from '../../../core/captureTitle';
-import { formatMinutes } from '../../../core/dates';
 import { MAX_NOTES } from '../../../core/notes';
 import { onceWhen, setOnceDates } from '../../../core/schedule';
 import type { RecordWrite } from '../../../core/plan';
 import { taskAttachments } from '../../../core/queries';
-import type { Fields, Minutes, Task } from '../../../core/types';
+import type { Fields, Task } from '../../../core/types';
 import { useApp, useQuery } from '../../app/store';
 import { Attachments, usePhotos } from '../../components/attachments/Attachments';
 import { Menu, nativeMenu } from '../../components/Menu';
@@ -32,14 +31,6 @@ export type Editing = 'title' | 'date' | 'notes' | null;
 const number = new Intl.NumberFormat('en-US');
 /** The key that saves a description, as its field takes it. */
 const saveNotesKey = () => (/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘↩' : 'Ctrl ↩');
-
-/** A time as it's read out: "2 hours", "1 hour 30 minutes", "45 minutes". */
-function spoken(minutes: Minutes): string {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  const part = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
-  return [h ? part(h, 'hour') : '', m ? part(m, 'minute') : ''].filter(Boolean).join(' ');
-}
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -66,9 +57,8 @@ export function Item(props: {
   onAttachment(reverse: RecordWrite): void;
   /** A key as aria-keyshortcuts names it, for the control it works. */
   shortcut(key: string): string;
-  /** Time's slider, which its chip opens, and the estimate it holds. */
+  /** Time's slider, shown under the title. */
   slider: ReactNode;
-  est: Minutes;
   /** When its block is on the calendar, as hold to create leaves one, and that filing keeps it. */
   when?: string | null;
 }) {
@@ -77,12 +67,12 @@ export function Item(props: {
   const rows = useQuery((sql) => taskAttachments(sql, task.id), [task.id]).data ?? [];
   const photos = usePhotos();
   const [notes, setNotes] = useState('');
-  // A popover or sheet open from a chip: Add details, Time, or Links and photos, opened to add a link or a photo. Kept
+  // A popover or sheet open from a chip: Add details, or Links and photos, opened to add a link or a photo. Kept
   // by item, so the next card opens with none, while focus on the card stays where it was.
-  const [pop, setPop] = useState<{ id: string; which: 'details' | 'time' | 'links'; adding?: 'link' | 'photo' | undefined } | null>(null);
+  const [pop, setPop] = useState<{ id: string; which: 'details' | 'links'; adding?: 'link' | 'photo' | undefined } | null>(null);
   const open = pop?.id === task.id ? pop.which : null;
   const adding = pop?.id === task.id ? pop.adding : undefined;
-  const setOpen = (which: 'details' | 'time' | 'links' | null, add?: 'link' | 'photo') => setPop(which ? { id: task.id, which, adding: add } : null);
+  const setOpen = (which: 'details' | 'links' | null, add?: 'link' | 'photo') => setPop(which ? { id: task.id, which, adding: add } : null);
   const detailsAt = useRef({ x: 0, y: 0 });
   const { detailsRef } = props;
   const ids = { hint: useId(), came: useId(), desc: useId(), links: useId() };
@@ -161,11 +151,6 @@ export function Item(props: {
       {when}
     </Button>
   );
-  const timeChip = (
-    <Button {...chip} icon="clock" aria-label={`Time, ${props.est ? spoken(props.est) : 'no estimate'}`} aria-haspopup="dialog" aria-expanded={open === 'time'} onClick={() => setOpen(open === 'time' ? null : 'time')}>
-      {props.est ? formatMinutes(props.est) : 'Time'}
-    </Button>
-  );
   const linksChip = rows.length > 0 && (
     <Button
       {...chip}
@@ -197,12 +182,6 @@ export function Item(props: {
   );
   const popovers = (
     <>
-      {open === 'time' && (
-        <Popover label="Time" onClose={() => setOpen(null)}>
-          {props.slider}
-          <div className="row pxpopend">{close}</div>
-        </Popover>
-      )}
       {open === 'links' && (
         <Popover label="Links and photos" onClose={() => setOpen(null)}>
           <div className="between">
@@ -232,20 +211,12 @@ export function Item(props: {
         ))}
     </>
   );
-  // Set details first, then Add details, then Time while it's empty. Keyed, so Time keeps its button, and its focus, as
-  // setting it moves it ahead.
-  const order: [string, ReactNode][] = [
-    ['date', dateChip],
-    ...(props.est > 0 ? [['time', timeChip] as [string, ReactNode]] : []),
-    ['links', linksChip],
-    ['details', detailsChip],
-    ...(props.est > 0 ? [] : [['time', timeChip] as [string, ReactNode]]),
-  ];
+  // Set details first, then Add details.
   const chips = (
     <div className="pxfacts editrow">
-      {order.map(([k, chip]) => (
-        <Fragment key={k}>{chip}</Fragment>
-      ))}
+      {dateChip}
+      {linksChip}
+      {detailsChip}
       {popovers}
     </div>
   );
@@ -314,6 +285,7 @@ export function Item(props: {
   return (
     <div className={phone ? 'card stack pxitem' : 'pxitem'}>
       {title}
+      {props.slider}
       {onCalendar}
       {chips}
       {dateForm}

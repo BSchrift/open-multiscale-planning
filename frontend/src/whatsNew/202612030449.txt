@@ -1,0 +1,1 @@
+Process shows an item's date, time and links in one row, and its milestone on one line.

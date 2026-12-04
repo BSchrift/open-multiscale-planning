@@ -197,7 +197,7 @@ test('an Inbox item opens in its popup to be renamed and described, and still go
   if (phone) await expectTapTarget(process);
   await process.click();
   await expect(page.getByText('Fix the side gate', { exact: true }).last()).toBeVisible();
-  await expect(page.getByRole('button', { name: 'One offs' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Choose where it goes' })).toBeVisible();
 });
 
 test("the Now card, or on phone a selected block's Details, a To schedule card and a block on Today open the popup", async ({ page }, info) => {

@@ -262,6 +262,18 @@ export function startAppSync(
       leaving === undefined ? request(...args) : Promise.reject(new SyncError('offline'));
   // Wrapped because the browser's fetch fails when called as a method of another object.
   const fetchFn: FetchFn = whileHere(options.fetch ?? ((url, init) => fetch(url, init)));
+  // Every request to the API names this build and this device, so the server can refuse a build too old for what the
+  // account holds, and tell devices apart. The API allows both headers (infrastructure/lib/stack.ts); sign-in's host
+  // doesn't, so auth's own requests go without. Older apps send neither, which the server reads as build 0.
+  // A failed read isn't kept: the next request reads again, rather than every request failing until the app restarts.
+  let deviceId: Promise<string | null> | undefined;
+  const named = async (): Promise<Record<string, string>> => {
+    const device = await (deviceId ??= getMeta(platform.db, META.deviceId).catch((error: unknown) => {
+      deviceId = undefined;
+      throw error;
+    }));
+    return { 'x-multiscale-build': String(config.release ?? 0), ...(device ? { 'x-multiscale-device': device } : {}) };
+  };
   const auth = createAuth({
     authUrl: config.authUrl,
     clientId: config.authClientId,
@@ -273,13 +285,13 @@ export function startAppSync(
     accountGone: async (token) => {
       const res = await fetchFn(`${config.apiUrl}/account/status`, {
         method: 'POST',
-        headers: { authorization: `Bearer ${token}` },
+        headers: { ...(await named()), authorization: `Bearer ${token}` },
         signal: AbortSignal.timeout(30_000),
       });
       return res.ok && ((await res.json().catch(() => null)) as { deleted?: unknown } | null)?.deleted === true;
     },
   });
-  const api = { apiUrl: config.apiUrl, auth, fetch: fetchFn };
+  const api = { apiUrl: config.apiUrl, auth, fetch: fetchFn, headers: named };
   // What telemetry's app.sync.count takes each minute.
   let synced = { count: 0, bytes: 0 };
   const httpSend = createHttpSend(api, (bytes) => {
@@ -416,7 +428,7 @@ export function startAppSync(
         if (stopped) return;
         const started = await startTelemetry({
           url: `${config.apiUrl}/v1/logs`,
-          headers: async () => ({ authorization: `Bearer ${await auth.accessToken()}` }),
+          headers: async () => ({ ...(await named()), authorization: `Bearer ${await auth.accessToken()}` }),
           now: () => clock.now(),
           resource: {
             'service.name': 'multiscale-app',

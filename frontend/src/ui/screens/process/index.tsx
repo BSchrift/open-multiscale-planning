@@ -5,7 +5,8 @@
 //
 // A goal's backlog takes an item too: B, or A goal's backlog in the list, swaps the picker for the goals on desktop, and
 // opens a sheet of them on phone. K, or Save as a note, asks where the note lives, Attach note to, in one search over
-// goals, projects and practices with On its own first: in place of the picker on desktop, in a sheet on phone.
+// goals, projects and practices with On its own first: in place of the picker on desktop, in a sheet on phone. The home
+// picked there only chooses where the item goes, shown in the place field; the filled button, or Enter, saves the note.
 //
 // The place last added to carries to the next card, said and with Same as last to clear it, but never into a run's first
 // card, and not at all in a person's first three runs: there the list opens on it instead, and says what each home is.
@@ -184,8 +185,10 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // Choosing a goal's backlog: the goals in place of the picker on desktop, a sheet on phone.
   const [choosing, setChoosing] = useState(false);
   const [lastBacklog, setLastBacklog] = useState('');
-  // Attach note to, Save as note's second step.
+  // Attach note to, Save as note's second step. The home picked there is where the item goes, as a picked place is,
+  // shown in the place field and saved by the filled button; until then the item stays as it is, and can still change.
   const [noting, setNoting] = useState(false);
+  const [noteTo, setNoteTo] = useState<{ itemId: string; option: HomeOption } | null>(null);
   const homes = useHomes();
   // Where focus goes once the next render has drawn it: the picker, the filled button, the title, the date (else Add
   // details, once the date's chip has gone), the card, More, the delete question's Cancel, back to where it was, or a
@@ -210,6 +213,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   }, []);
 
   const item = queue[s.idx];
+  const note = noteTo && noteTo.itemId === item?.id ? noteTo.option : null;
   // The item as it is now, with any changes made on the card.
   const task = useQuery((sql) => (item ? getRecord(sql, 'task', item.id) : Promise.resolve(undefined)), [item?.id]).data;
   // shortcut: until its record loads, a moment after it shows, the card draws the item from its Inbox row, with no
@@ -248,8 +252,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // The place last added to in this run, past a person's first runs, unless cleared on this card.
   const [cleared, setCleared] = useState<string | null>(null);
   const carriedPlace = !firstRun && s.last !== null && cleared !== item?.id ? placeOf(s.last) : undefined;
-  const shown = picked !== undefined ? picked : s.made ? placeOf(s.made.id) : carriedPlace;
-  const carried = picked === undefined && !s.made && carriedPlace !== undefined;
+  const shown = note ? undefined : picked !== undefined ? picked : s.made ? placeOf(s.made.id) : carriedPlace;
+  const carried = !note && picked === undefined && !s.made && carriedPlace !== undefined;
   // What's typed in the place field, which a new practice or goal from P or G is named by.
   const typedRef = useRef('');
   // The milestone picked in the project the picker holds, for this item, else the one suggested.
@@ -610,6 +614,10 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     setNoting(false);
     refocus.current = 'pick';
   };
+  const chooseNote = (option: HomeOption) => {
+    if (item) setNoteTo({ itemId: item.id, option });
+    closeNoting();
+  };
   const togglePlan = () => setS({ ...s, planOn: !s.planOn });
 
   // More, from its button: macOS's own menu in the Mac app, else the app's Menu below it on desktop, a sheet on phone.
@@ -701,7 +709,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     const field = target.tagName === 'INPUT' && !!target.closest('.pxtitleform, .pxdateform');
     const plain = target === ref.current || (target as HTMLInputElement).type === 'range';
     const takes = target.tagName === 'TEXTAREA' ? command && !!target.closest('.pxnotes') : !command && (field || plain);
-    if (!takes || (shown === undefined && !plain)) return;
+    if (!takes || (shown === undefined && !note && !plain)) return;
     event.preventDefault();
     event.stopPropagation();
     addRef.current?.click();
@@ -738,7 +746,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const dateOff = once ? onceWhen(once) : null;
   const ownRow: HomeOption = { key: 'own', label: 'On its own', type: 'In Notes, no home', home: null };
   const attachList = item && homes && (
-    <HomeList key={item.id} label="Attach note to" homes={homes} first={[ownRow]} onChoose={saveNote} onCancel={closeNoting} />
+    <HomeList key={item.id} label="Attach note to" homes={homes} first={[ownRow]} value={note?.key} onChoose={chooseNote} onCancel={closeNoting} />
   );
   const noter = !phone && noting && attachList && (
     <div className="pxnoting stack8" role="group" aria-label="Attach note to">
@@ -793,6 +801,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       phone={phone}
       groups={data.groups}
       value={shown}
+      note={note ? (note.home ? `Note on ${note.label}` : 'Note, on its own') : undefined}
       carried={carried}
       onClear={() => setCleared(item.id)}
       first={firstRun ? { last: placeOf(lastKey) } : null}
@@ -803,8 +812,11 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       typedRef={typedRef}
       keys={phone ? undefined : { shortcut: (k) => keyshortcuts(k, keysOn), cap }}
       late={lateFor}
-      onAdd={(place) => void send(place)}
-      onPick={(place) => setPick({ itemId: item.id, key: placeKey(place) })}
+      onAdd={() => (note ? saveNote(note) : shown !== undefined && void send(shown))}
+      onPick={(place) => {
+        setNoteTo(null);
+        setPick({ itemId: item.id, key: placeKey(place) });
+      }}
       onBacklog={() => setChoosing(true)}
       onNote={() => setNoting(true)}
       onNew={openForm}
@@ -826,14 +838,17 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     </div>
   );
   // The one filled button, always in the same slot: it names the next step, and once there's a place, where Add goes.
-  const goLabel =
-    shown === undefined ? 'Choose where it goes' : `Add to ${placeName(shown)}${carried ? ' again' : ''}${s.planOn ? (planning ? ' and the plan' : ' and this week') : ''}`;
+  const goLabel = note
+    ? `Save as a note${note.home ? ` on ${note.label}` : ''}`
+    : shown === undefined
+      ? 'Choose where it goes'
+      : `Add to ${placeName(shown)}${carried ? ' again' : ''}${s.planOn ? (planning ? ' and the plan' : ' and this week') : ''}`;
   const openPicker = () => {
     pickRef.current?.focus();
     pickRef.current?.click();
   };
   const goButton = item && (
-    <Button ref={addRef} variant="primary" className="pxgo" type="button" {...(phone ? {} : { 'aria-keyshortcuts': 'Enter' })} onClick={() => (shown === undefined ? openPicker() : void send(shown))}>
+    <Button ref={addRef} variant="primary" className="pxgo" type="button" {...(phone ? {} : { 'aria-keyshortcuts': 'Enter' })} onClick={() => (note ? saveNote(note) : shown === undefined ? openPicker() : void send(shown))}>
       {/* Drawn again when the label changes, which fades it in place. */}
       <span key={goLabel} className="pxgolabel">
         {goLabel}
@@ -998,7 +1013,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         ['esc', 'Cancel'],
       ]
     : [
-        ['↩', shown === undefined ? 'Choose' : 'Add'],
+        ['↩', note ? 'Save' : shown === undefined ? 'Choose' : 'Add'],
         [cap('S'), 'Skip'],
         [cap('F'), 'Mark done'],
         [cap('Z'), 'Undo'],

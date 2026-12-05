@@ -935,6 +935,7 @@ describe('Process on desktop', () => {
       // A note on its own: the note icon and "In Notes".
       altKey('KeyK', picker());
       await userEvent.click(within(card()).getByRole('option', { name: 'On its own, In Notes, no home' }));
+      await userEvent.click(btn('Save as a note'));
       await screen.findByRole('heading', { name: 'Read the article' });
       expect(m.mark()).toHaveTextContent('In Notes');
       expect(m.mark()!.querySelector('svg[data-icon="note"]')).not.toBeNull();

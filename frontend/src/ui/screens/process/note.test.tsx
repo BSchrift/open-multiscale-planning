@@ -45,6 +45,8 @@ describe('Save as note in Process', () => {
     expect(options.map((o) => o.getAttribute('aria-label'))).toEqual(['On its own, In Notes, no home', 'Home, Goal', 'Kitchen redo, Project · Home', 'Morning run, Practice']);
     expect(options[0]).toHaveAttribute('aria-selected', 'true');
     await userEvent.click(options[0]!);
+    // Picking only chooses where it goes; the filled button saves.
+    await userEvent.click(within(card()).getByRole('button', { name: 'Save as a note' }));
     expect(await screen.findByRole('heading', { name: 'Book the boiler service', level: 1 })).toBeInTheDocument();
     expect(await screen.findByText('Saved Paint for the hall: Pale Oat in Notes.')).toBeInTheDocument();
     expect(await getRecord(t.db, 'memo', noteId('i1'))).toMatchObject({ title: 'Paint for the hall: Pale Oat', body: 'From the tin in the garage.', home: null, deleted_at: null });
@@ -58,6 +60,37 @@ describe('Save as note in Process', () => {
     expect((await getRecord(t.db, 'memo', noteId('i1')))?.deleted_at).toBeTruthy();
     expect((await getRecord(t.db, 'attachment', 'a1'))?.task_id).toBe('i1');
     expect(within(card()).getByRole('button', { name: /^Undo/ })).toBeDisabled();
+  });
+
+  it.each(['desktop', 'phone'] as const)('on %s picking On its own saves nothing, and the note stays editable until Save as a note', async (layout) => {
+    const t = await open(layout);
+    await screen.findByRole('heading', { name: 'Paint for the hall: Pale Oat', level: 1 }, { timeout: 5000 });
+    await fromList(layout);
+    await userEvent.click(within(attach(layout)).getByRole('option', { name: 'On its own, In Notes, no home' }));
+    // Back on the card, the same item, with nothing saved.
+    expect(screen.queryByRole('group', { name: 'Attach note to' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Attach note to' })).toBeNull();
+    expect(title()).toHaveTextContent('Paint for the hall: Pale Oat');
+    expect(await getRecord(t.db, 'memo', noteId('i1'))).toBeUndefined();
+    expect((await getRecord(t.db, 'task', 'i1'))?.deleted_at ?? null).toBeNull();
+    expect(within(card()).getByRole('button', { name: 'Save as a note' })).toBeInTheDocument();
+
+    // Its title and description can still be changed.
+    await userEvent.click(within(title()).getByRole('button'));
+    const field = within(card()).getByRole('textbox', { name: 'Title' });
+    await userEvent.clear(field);
+    await userEvent.type(field, 'Hall paint: Pale Oat');
+    await userEvent.click(within(card()).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(title()).toHaveTextContent('Hall paint: Pale Oat'));
+    await userEvent.click(within(card()).getByRole('button', { name: 'Edit description' }));
+    await userEvent.type(within(card()).getByRole('textbox', { name: 'Description' }), ' Eggshell.');
+    await userEvent.click(within(card()).getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 'i1'))?.notes).toBe('From the tin in the garage. Eggshell.'));
+    expect(await getRecord(t.db, 'memo', noteId('i1'))).toBeUndefined();
+
+    await userEvent.click(within(card()).getByRole('button', { name: 'Save as a note' }));
+    expect(await screen.findByText('Saved Hall paint: Pale Oat in Notes.')).toBeInTheDocument();
+    expect(await getRecord(t.db, 'memo', noteId('i1'))).toMatchObject({ title: 'Hall paint: Pale Oat', body: 'From the tin in the garage. Eggshell.', home: null });
   });
 
   it('finds a home by name or by type, and Enter saves the note there', async () => {
@@ -74,6 +107,13 @@ describe('Save as note in Process', () => {
     // The goal, and the project under it, each saying which it is.
     expect(within(attach('desktop')).getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual(['On its own, In Notes, no home', 'Home, Goal', 'Kitchen redo, Project · Home']);
     await userEvent.keyboard('{ArrowDown}{Enter}');
+    // Back on the card, with the place field showing the note's home: Enter there saves it, as it adds a task.
+    const field = screen.getByRole('combobox', { name: 'Where it goes' });
+    await waitFor(() => expect(field).toHaveFocus());
+    expect(field).toHaveValue('Note on Kitchen redo');
+    expect(within(card()).getByRole('button', { name: 'Save as a note on Kitchen redo' })).toBeInTheDocument();
+    expect(await getRecord(t.db, 'memo', noteId('i1'))).toBeUndefined();
+    await userEvent.keyboard('{Enter}');
     expect(await screen.findByText('Saved Paint for the hall: Pale Oat as a note on Kitchen redo.')).toBeInTheDocument();
     expect((await getRecord(t.db, 'memo', noteId('i1')))?.home).toEqual({ type: 'project', id: 'p1' });
   });
@@ -87,6 +127,7 @@ describe('Save as note in Process', () => {
     expect(screen.getByRole('dialog', { name: 'Process Inbox' })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Where it goes' })).toHaveFocus());
     await fromList();
+    await userEvent.keyboard('{Enter}');
     await userEvent.keyboard('{Enter}');
     expect(await screen.findByText("Saved Paint for the hall: Pale Oat in Notes. Notes aren't added to the week.")).toBeInTheDocument();
     expect(await getRecord(t.db, 'week_pick', 'pick:2026-11-02:i1')).toBeUndefined();

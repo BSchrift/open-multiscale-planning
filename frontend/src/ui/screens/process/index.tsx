@@ -698,18 +698,15 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     if (fn) run(fn);
   };
 
-  // Enter adds the item, as the filled button does, from wherever focus is on the desktop card: Time, the card itself, or
-  // the title or date field, what's typed there saved first; in the description, where Enter makes a new line, Cmd or
-  // Ctrl Enter. Caught on its way down, before the field's own Enter. A button keeps Enter, as do the place field and any
-  // other field. With no place shown to add to, a field keeps its own Enter, and Time or the card opens the place list.
+  // Enter adds the item, as the filled button does, from Time or the card itself, or opens the place list while no place
+  // is shown. Caught on its way down, before Time's own Enter. A field keeps its Enter: in the title, date or
+  // description, Enter or Cmd Enter saves only that field, since someone editing a name means to keep it, not file the
+  // item. A button keeps Enter too, as does the place field, whose own Enter adds.
   const onEnter = (event: ReactKeyboardEvent) => {
-    if (event.key !== 'Enter' || event.altKey || event.shiftKey || form || phone || delAsk || choosing || allKeys || !item) return;
+    if (event.key !== 'Enter' || event.altKey || event.shiftKey || event.metaKey || event.ctrlKey) return;
+    if (form || phone || delAsk || choosing || allKeys || !item) return;
     const target = event.target as HTMLElement;
-    const command = event.metaKey || event.ctrlKey;
-    const field = target.tagName === 'INPUT' && !!target.closest('.pxtitleform, .pxdateform');
-    const plain = target === ref.current || (target as HTMLInputElement).type === 'range';
-    const takes = target.tagName === 'TEXTAREA' ? command && !!target.closest('.pxnotes') : !command && (field || plain);
-    if (!takes || (shown === undefined && !note && !plain)) return;
+    if (target !== ref.current && (target as HTMLInputElement).type !== 'range') return;
     event.preventDefault();
     event.stopPropagation();
     addRef.current?.click();

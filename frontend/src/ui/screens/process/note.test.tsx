@@ -75,13 +75,15 @@ describe('Save as note in Process', () => {
     expect((await getRecord(t.db, 'task', 'i1'))?.deleted_at ?? null).toBeNull();
     expect(within(card()).getByRole('button', { name: 'Save as a note' })).toBeInTheDocument();
 
-    // Its title and description can still be changed.
+    // Its title and description can still be changed. Enter in the title keeps the name and saves no note.
     await userEvent.click(within(title()).getByRole('button'));
     const field = within(card()).getByRole('textbox', { name: 'Title' });
     await userEvent.clear(field);
-    await userEvent.type(field, 'Hall paint: Pale Oat');
-    await userEvent.click(within(card()).getByRole('button', { name: 'Save' }));
+    await userEvent.type(field, 'Hall paint: Pale Oat{Enter}');
     await waitFor(() => expect(title()).toHaveTextContent('Hall paint: Pale Oat'));
+    expect(within(title()).getByRole('button')).toHaveFocus();
+    expect(await getRecord(t.db, 'task', 'i1')).toMatchObject({ title: 'Hall paint: Pale Oat', kind: 'inbox' });
+    expect(await getRecord(t.db, 'memo', noteId('i1'))).toBeUndefined();
     await userEvent.click(within(card()).getByRole('button', { name: 'Edit description' }));
     await userEvent.type(within(card()).getByRole('textbox', { name: 'Description' }), ' Eggshell.');
     await userEvent.click(within(card()).getByRole('button', { name: 'Save' }));

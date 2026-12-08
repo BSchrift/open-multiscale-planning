@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { addDetail, deleteFromProcess, fromPlaceList, openProject } from './journeys/journey';
-import { expectTapTarget, openSeeded } from './seed';
+import { expectTapTarget, openSeeded, settled } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -728,4 +728,70 @@ test('phone: the Capture sheet drags down from its top to close as a tap outside
   await expect(nav(page).getByRole('button', { name: 'Inbox, 3 to sort' })).toBeVisible();
   await page.getByRole('button', { name: 'Capture a task' }).click();
   await expect(field).toHaveValue('');
+});
+
+// A real finger, which only Chromium's CDP can move: Playwright's WebKit can't, and the iPhone Simulator test drags the
+// app itself. On an iPhone a drag that paints the page again on each move falls well behind the finger, so the sheet
+// must move, and the page behind fade, without painting anything.
+test.describe('at phone size, with a real finger', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("the Capture sheet follows a finger on its top in each move's frame, painting nothing, and a quick short flick closes it", async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', "Only Chromium's CDP moves a real finger");
+    // Over the Inbox, where nothing redraws on a timer as Today's hours do.
+    await openSeeded(page, records);
+    await nav(page).getByRole('button', { name: 'Inbox, 3 to sort' }).click();
+    await page.getByRole('button', { name: 'Capture a task' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Capture' });
+    const field = sheet.getByRole('combobox', { name: 'Capture to Inbox' });
+    await field.fill('Return the books');
+    // A browser can't open a keyboard in a test, so this sets what app/keyboard.ts would, as an iPhone 13's.
+    await page.evaluate(() => document.documentElement.style.setProperty('--keyboard', '336px'));
+    await expect.poll(async () => Math.round((await sheet.boundingBox())!.y + (await sheet.boundingBox())!.height)).toBe(844 - 336);
+    // Every screen's code and stylesheet loaded, so none restyles the page mid-drag.
+    await settled(page);
+    // How far down the sheet is drawn in this frame: Chromium hands a page a frame's touch moves before its animation
+    // frame callbacks.
+    const drawnAt = () =>
+      sheet.evaluate((el) => new Promise<number>((done) => requestAnimationFrame(() => done(Math.round(new DOMMatrixReadOnly(getComputedStyle(el).transform).m42)))));
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+
+    // A slow drag from the heading: from the first move, in each move's frame, the sheet is as far down as the finger.
+    // The drag's first frame puts the sheet and the scrim on layers of their own, and from then on nothing is painted.
+    const heading = (await sheet.locator('.capgrab label').boundingBox())!;
+    const [x, y] = [heading.x + heading.width / 2, heading.y + heading.height / 2];
+    const browser = page.context().browser()!;
+    await browser.startTracing(page, { categories: ['devtools.timeline'] });
+    await touch('touchStart', x, y);
+    const moves = [1, 2, 4, 8, 16, 32, 64, 96, 128, 160, 120, 60, 10];
+    const drawn: number[] = [];
+    for (const dy of moves) {
+      await touch('touchMove', x, y + dy);
+      drawn.push(await drawnAt());
+    }
+    type Event = { name: string; ts: number; args?: { data?: { type?: string; nodeName?: string } } };
+    const { traceEvents } = JSON.parse((await browser.stopTracing()).toString()) as { traceEvents: Event[] };
+    const secondMove = traceEvents
+      .filter((e) => e.name === 'EventDispatch' && e.args?.data?.type === 'pointermove')
+      .map((e) => e.ts)
+      .sort((a, b) => a - b)[1]!;
+    expect(drawn).toEqual(moves);
+    expect(traceEvents.filter((e) => e.name === 'Paint' && e.ts > secondMove).map((e) => e.args?.data?.nodeName)).toEqual([]);
+    // Let go near the top while pushing it back up, it springs back, keeping what was typed.
+    await touch('touchEnd');
+    await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    expect(await drawnAt()).toBe(0);
+    await expect(field).toHaveValue('Return the books');
+
+    // A quick flick of 24px from the grabber closes it, as a tap outside does.
+    const grabber = (await sheet.locator('.capgrabber').boundingBox())!;
+    const [gx, gy] = [grabber.x + grabber.width / 2, grabber.y + grabber.height / 2];
+    await touch('touchStart', gx, gy);
+    // Sent at once, as fast as a finger flicks.
+    await Promise.all([...[8, 16, 24].map((dy) => touch('touchMove', gx, gy + dy)), touch('touchEnd')]);
+    await expect(sheet).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Capture a task' })).toBeFocused();
+  });
 });

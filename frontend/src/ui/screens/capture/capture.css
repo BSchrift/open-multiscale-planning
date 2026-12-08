@@ -58,7 +58,7 @@
   z-index: var(--z-raised);
   /* Down into the gap under it as well, so the strip is a tap target tall, without moving the field. */
   margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) calc(-1 * var(--space-2));
-  padding: 5px var(--space-4) var(--space-2);
+  padding: var(--space-1) var(--space-4) var(--space-2);
   background: var(--card);
   touch-action: none;
   -webkit-user-select: none;
@@ -70,11 +70,11 @@
   display: block;
 }
 
-/* As an iPhone's own sheets draw it, 5pt from the top; with the 6px under it, the heading is at the sheet's padding. */
+/* As an iPhone's own sheets draw it, near the top: 4px above it and 7px under it put the heading at the sheet's padding. */
 [data-layout='phone'] .capgrabber {
   width: 36px;
   height: 5px;
-  margin: 0 auto 6px;
+  margin: 0 auto calc(var(--space-2) - 1px);
   border-radius: var(--radius-block);
   background: var(--line);
 }

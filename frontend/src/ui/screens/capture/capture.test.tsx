@@ -250,20 +250,21 @@ describe('Capture on phone', () => {
       finger('pointermove', window, 120, 1110);
       finger('pointerup', window, 120, 1115);
       expect(t.close).not.toHaveBeenCalled();
+      // A quick 24px flick down.
       finger('pointerdown', top(), 100, 2000);
-      finger('pointermove', window, 115, 2010);
-      finger('pointermove', window, 130, 2020);
-      finger('pointerup', window, 140, 2025);
+      finger('pointermove', window, 108, 2010);
+      finger('pointermove', window, 116, 2020);
+      finger('pointerup', window, 124, 2025);
       expect(t.close).toHaveBeenCalledTimes(1);
     });
 
     it('never closes on a twitch, or let go while pushing it back up, so what was typed is kept', async () => {
       const t = await open('phone');
       await userEvent.type(field(), 'Call the bank');
-      // A sharp 20px twitch on the heading.
+      // A sharp 12px twitch on the heading.
       finger('pointerdown', top(), 100, 1000);
-      finger('pointermove', window, 110, 1005);
-      finger('pointerup', window, 120, 1010);
+      finger('pointermove', window, 106, 1005);
+      finger('pointerup', window, 112, 1010);
       // Down 300px, then pushed quickly back to 120px, and let go on the way up.
       finger('pointerdown', top(), 100, 2000);
       finger('pointermove', window, 400, 2300);

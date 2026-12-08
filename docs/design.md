@@ -106,9 +106,10 @@ controls' names says its words in full.
   sheets), on one curve, `--ease`. With `prefers-reduced-motion`, fades only. The exceptions follow a finger:
   swiping from day to day settles by a spring from the finger's speed, with the values in `swipePhysics.ts`, and with
   `prefers-reduced-motion` the day changes as the finger lifts. A phone sheet dragged down by its grabber follows the
-  finger too, and the scrim lightens as it goes. Let go past 80px, or flicked down from 32px, it slides out on
-  `--dur-medium` and closes; let go short of that, or while pushing it back up, it springs back on `--dur-slow`. With
-  `prefers-reduced-motion` it closes or settles as the finger lifts (`dragToClose.ts`).
+  finger too, and the scrim lightens as it goes, each on a layer of its own so a move paints nothing. Let go past 80px,
+  or flicked down from 16px, it carries on out of sight and closes; let go short of that, or while pushing it back up,
+  it springs back. Both go on the day swipe's spring from the finger's speed. With `prefers-reduced-motion` it closes or
+  settles as the finger lifts (`dragToClose.ts`).
 
 ## Focus
 

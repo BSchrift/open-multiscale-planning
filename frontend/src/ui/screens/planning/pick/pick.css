@@ -233,6 +233,5 @@
 /* A long name, or a pasted link with nowhere to break, wraps inside its column, and the circle and the time stay beside its first line. Each column centres what it holds in the row's first 44px, so a one-line row looks as it always has. */
 :where([data-layout]) .planning .tk .tt{overflow-wrap:anywhere}
 :where([data-layout]) .planning .tk.editrow{align-items:start}
-:where([data-layout]) .planning .tk.editrow .tkw{min-height:44px;justify-content:center}
-:where([data-layout]) .planning .tk.editrow>.tq{display:flex;align-items:center;min-height:44px}
-:where([data-layout]) .planning .tk.editrow>.tp{margin-top:calc((44px - 32px) / 2)}
+:where([data-layout]) .planning .tk.editrow .tkw{min-height:var(--tap);justify-content:center}
+:where([data-layout]) .planning .tk.editrow>:is(.tq,.tpw){display:flex;align-items:center;min-height:var(--tap)}

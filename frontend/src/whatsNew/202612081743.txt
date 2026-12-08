@@ -1,1 +1,1 @@
-A task's links show near the top of its popup and on the Now card. Long task names wrap neatly.
+A task's links now show near the top of its popup, and long task names wrap in their own column.

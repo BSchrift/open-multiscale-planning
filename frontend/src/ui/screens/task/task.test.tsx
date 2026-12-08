@@ -388,7 +388,8 @@ describe("the popup's links", () => {
     await userEvent.type(within(popup).getByRole('textbox', { name: 'Address' }), 'https://docs.example.com/q3{Enter}');
     expect(await within(popup).findByRole('link', { name: 'docs.example.com' })).toBeVisible();
     expect(sections(popup)).toEqual(['Actions', ...FIELDS]);
-    expect(within(popup).getByRole('button', { name: 'Add link' })).toHaveFocus();
+    // Focus goes back to Add link once its fields close, which can follow the link's row.
+    await waitFor(() => expect(within(popup).getByRole('button', { name: 'Add link' })).toHaveFocus());
   });
 });
 

@@ -10,6 +10,7 @@ import { PaneShown } from '../app/nav';
 import { AppProvider } from '../app/store';
 import type { Layout } from '../app/registry';
 import { EST_STEPS, estIndex, EstimateSlider } from './EstimateSlider';
+import { Menu, nativeMenu } from './Menu';
 import { MilestoneDiamond } from './MilestoneDiamond';
 import { Pill } from './Pill';
 import { Popover } from './Popover';
@@ -384,6 +385,26 @@ describe('Popover', () => {
       'phone',
     );
     expect(screen.getByRole('dialog', { name: 'Edit milestone' })).toHaveClass('sheet');
+  });
+});
+
+describe('Menu', () => {
+  const entries = [{ id: 'delete', label: 'Delete…', icon: 'bin' as const, tone: 'danger' as const, shortcut: 'Alt+D' }, 'separator' as const, { id: 'keys', label: 'All keys', shortcut: 'H' }];
+
+  it("shows each choice's key in a column of keycaps, hidden from screen readers, and names it on the item", async () => {
+    await inApp(<Menu label="More" entries={entries} at={{ x: 0, y: 0 }} onChoose={() => undefined} onClose={() => undefined} />);
+    const del = screen.getByRole('menuitem', { name: 'Delete…' });
+    expect(del).toHaveAttribute('aria-keyshortcuts', 'Alt+D');
+    const cap = del.querySelector('kbd.keycap')!;
+    expect(cap).toHaveAttribute('aria-hidden', 'true');
+    // Alt away from a Mac, as the test browser is.
+    expect(cap).toHaveTextContent('Alt+D');
+    expect(screen.getByRole('menuitem', { name: 'All keys' }).querySelector('kbd.keycap')).toHaveTextContent(/^H$/);
+  });
+
+  it("passes each key to the Mac app's own menu", () => {
+    expect(nativeMenu(entries)).toEqual([{ id: 'delete', label: 'Delete…', shortcut: 'Alt+D' }, { type: 'separator' }, { id: 'keys', label: 'All keys', shortcut: 'H' }]);
+    expect(nativeMenu([{ id: 'done', label: 'Done' }])).toEqual([{ id: 'done', label: 'Done' }]);
   });
 });
 

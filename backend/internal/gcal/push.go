@@ -55,6 +55,12 @@ type channel struct {
 	// queued a run. Only the webhook sets them.
 	LastMessage int64
 	QueuedAt    time.Time
+	// Refused marks no channel but Google's refusal to watch Calendar, until Expires, when the worker asks again. The
+	// calendar is read in each full pass meanwhile.
+	Refused bool
+	// Zone is the calendar's time zone when it was watched, which its all-day events fall in, so a notification's run
+	// reads it without asking Google for its list of calendars.
+	Zone string
 }
 
 // Channels keeps every person's channels. DynamoChannels is the deployed one.
@@ -63,6 +69,10 @@ type Channels interface {
 	Put(ctx context.Context, ch channel) error
 	// Find returns the channel with this id, or ErrNoChannel.
 	Find(ctx context.Context, id string) (channel, error)
+	// Of returns every channel and refusal of this person's.
+	Of(ctx context.Context, sub string) ([]channel, error)
+	// Delete removes a channel or refusal. It succeeds when there's nothing to remove.
+	Delete(ctx context.Context, ch channel) error
 	// Claim records at as when a run was last queued for ch, and reports true, unless one was queued less than
 	// notifyDelay before at: one conditional write, so of notifications at once only one claims.
 	Claim(ctx context.Context, ch channel, at time.Time) (bool, error)

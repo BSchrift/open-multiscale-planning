@@ -1,5 +1,5 @@
 # One entry point per job.
-.PHONY: test test-unit test-frontend test-backend test-infra test-integration test-e2e test-compat test-ios test-widgets test-history test-perf test-deployed test-retention smoke deploy files-key storage-quota release testflight tester review-user promote release-surface release-tag pipeline-config pipeline-pause pipeline-resume pipeline-stop scan update-skills dev up down
+.PHONY: test test-unit test-frontend test-backend test-infra test-integration test-e2e test-compat test-ios test-widgets test-history test-perf test-deployed test-retention smoke deploy files-key storage-quota calendar-resync release testflight tester review-user promote release-surface release-tag pipeline-config pipeline-pause pipeline-resume pipeline-stop scan update-skills dev up down
 
 test: test-unit test-integration
 
@@ -79,6 +79,11 @@ files-key:
 # GB=5 raises their quota to 5 GiB, GB=default removes the raise, and without GB it prints their usage and quota.
 storage-quota:
 	@scripts/storage-quota.sh
+
+# Reads Google calendars again and makes their push channels anew, for an incident in which notifications were lost:
+# EMAIL=<their sign-in email> for one person, or ALL=yes for everyone. ENV=staging (default) or prod. docs/releasing.md.
+calendar-resync:
+	@scripts/calendar-resync.sh
 
 # Builds the Mac app and the web bundle on this Mac, signs the bundle and uploads both: ENV=staging (default) or prod.
 # A prod release then uploads the iPhone app to TestFlight: make testflight.

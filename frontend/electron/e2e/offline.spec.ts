@@ -361,7 +361,7 @@ test('a push or a pull whose answer the network loses is finished by the next sy
   const lost = tapA.hold();
   await startSync(a.page);
   await lost.answered;
-  await expect(account(a.page).getByRole('button', { name: 'Sync now', disabled: true })).toBeVisible();
+  await expect(account(a.page).getByRole('button', { name: 'Syncing…', disabled: true })).toBeVisible();
   const lostPush = tapA.log.at(-1)!.sent;
   const [fenceId, hingesId] = [await idOf(a, fence), await idOf(a, hinges)];
   expect(ids(lostPush.changes)).toEqual(expect.arrayContaining([fenceId, hingesId].sort()));

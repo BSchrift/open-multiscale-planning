@@ -362,26 +362,29 @@ func (g *Google) Disconnect(ctx context.Context, sub string) error {
 // It succeeds when they have none, so it can run again. A consent finishing at the same moment is ended too, by going
 // round again. Disconnect calls it; deleting an account calls Forget.
 func (g *Google) DeleteConnection(ctx context.Context, sub string) error {
-	return g.endConnection(ctx, sub, "calendar_disconnect", "user", obs.HashSub(sub))
+	return g.endConnection(ctx, sub, false, "calendar_disconnect", "user", obs.HashSub(sub))
 }
 
 // Forget is what deleting an account does with Google (account.Google): DeleteConnection, called before the records go,
 // since it reads Time blocks' id from the calendar record; with the records already gone, it still revokes and deletes.
-// It writes no record, and its log line counts without saying who, since the account is going.
+// It writes no record, and its log line counts without saying who, since the account is going. A delete of Time blocks
+// that fails for a passing reason fails it with the connection kept, so the deletion's next run removes Time blocks.
 func (g *Google) Forget(ctx context.Context, sub string) error {
-	return g.endConnection(ctx, sub, "calendar_forget")
+	return g.endConnection(ctx, sub, true, "calendar_forget")
 }
 
-func (g *Google) endConnection(ctx context.Context, sub, msg string, attrs ...any) error {
+// With untilRemoved, a delete of Time blocks that Google didn't answer, or asked to slow down for, fails the call before
+// the revoke loses the way back to it.
+func (g *Google) endConnection(ctx context.Context, sub string, untilRemoved bool, msg string, attrs ...any) error {
 	for attempt := 0; ; attempt++ {
-		err := g.deleteConnection(ctx, sub, msg, attrs)
+		err := g.deleteConnection(ctx, sub, untilRemoved, msg, attrs)
 		if !errors.Is(err, errConnectionChanged) || attempt == 2 {
 			return err
 		}
 	}
 }
 
-func (g *Google) deleteConnection(ctx context.Context, sub, msg string, attrs []any) error {
+func (g *Google) deleteConnection(ctx context.Context, sub string, untilRemoved bool, msg string, attrs []any) error {
 	// Read as stored, then opened: one that won't open is still deleted, without the revoke it can't make.
 	own, err := g.Connections.Peek(ctx, sub)
 	if err != nil && !errors.Is(err, ErrNotConnected) {
@@ -408,7 +411,8 @@ func (g *Google) deleteConnection(ctx context.Context, sub, msg string, attrs []
 		tokens = append(tokens, legacy.RefreshToken)
 	}
 	if len(tokens) == 0 && own.Sub == "" {
-		return nil
+		// Channels an earlier end couldn't forget, with no access left to stop them.
+		return g.stopChannels(ctx, sub, "")
 	}
 	stored, err := g.calendarRecord(ctx, sub)
 	if err != nil {
@@ -420,9 +424,21 @@ func (g *Google) deleteConnection(ctx context.Context, sub, msg string, attrs []
 		if err == nil {
 			err = svc.Calendars.Delete(id).Context(ctx).Do()
 		}
+		if untilRemoved && err != nil && (unreachable(err) || errorCode(err) == ErrorRateLimited && !refusedForGood(err)) {
+			return err
+		}
 		if err != nil && !hasStatus(err, http.StatusNotFound, http.StatusGone) && errorCode(err) != ErrorRevoked {
 			failed = append(failed, "delete_calendar")
 		}
+	}
+	// Before the revoke: Google takes a stop only from the access that made the channel, so after it they'd deliver
+	// until they expired.
+	token := ""
+	if len(tokens) > 0 {
+		token = tokens[0]
+	}
+	if err := g.stopChannels(ctx, sub, token); err != nil {
+		failed = append(failed, "stop_channels")
 	}
 	for _, token := range tokens {
 		if err := g.revoke(ctx, token); err != nil {

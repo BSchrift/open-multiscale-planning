@@ -142,6 +142,14 @@ export interface ShiftPlan {
   moves: ShiftMove[];
   /** When the result runs into closed hours, the time they begin: "That runs past 10pm." */
   runs_past: TimeOfDay | null;
+  /** The dismissed conflicts still there, by conflictKey: what to keep when this one is dismissed too. */
+  dismissed: string[];
+}
+
+/** Names a conflict by its block, what that runs into, and their times, so the same conflict has the same key. */
+export function conflictKey(conflict: BlockConflict | BlockOverrun): string {
+  const other = 'event' in conflict ? conflict.event : conflict.running;
+  return [conflict.block.id, conflict.block.start, conflict.block.end, other.id, other.start, other.end].join(' ');
 }
 
 /** Whether these hours are closed today to a block's kind of work. Practices count as projects, as placing them does. */
@@ -154,13 +162,14 @@ function closedToday(a: AvailabilityBlock, date: LocalDate, block: BlockRow): bo
 /**
  * A repair to preview when work ahead conflicts with an event, or the block under way runs into it: later blocks keep
  * their order and length, each starting once the last one and any event are clear. Pass today's blocks and busyEvents.
- * Null when nothing conflicts.
+ * Conflicts dismissed, by conflictKey, are passed over to the next. Null when nothing else conflicts.
  */
 export function shiftRestOfToday(
   blocks: readonly BlockRow[],
   events: readonly CalendarEvent[],
   availability: readonly AvailabilityBlock[],
   clock: Clock,
+  dismissed: readonly string[] = [],
 ): ShiftPlan | null {
   const now = clock.now();
   const open = blocks.filter((b) => !b.result && !b.ended_at);
@@ -169,11 +178,16 @@ export function shiftRestOfToday(
 
   let after = Math.max(now, ...open.filter(running).map((b) => instantMs(b.end)));
   const over = open.find((b) => running(b) && instantMs(b.end) === after);
-  const conflict = over && rest[0] && instantMs(rest[0].start) < after ? { block: rest[0], running: over } : blockConflicts(rest, events)[0];
+  const overrun = over && rest[0] && instantMs(rest[0].start) < after ? [{ block: rest[0], running: over }] : [];
+  const conflicts = [...overrun, ...blockConflicts(rest, events)];
+  const keys = conflicts.map(conflictKey);
+  const shown = keys.findIndex((k) => !dismissed.includes(k));
+  const conflict = conflicts[shown];
   if (!conflict) return null;
 
   const moves: ShiftMove[] = [];
-  for (const block of rest) {
+  // Past a dismissed conflict, only what follows moves: dismissing one changes nothing, even when the next is shifted.
+  for (const block of rest.slice(shown ? rest.indexOf(conflict.block) : 0)) {
     const length = instantMs(block.end) - instantMs(block.start);
     let start = Math.max(instantMs(block.start), after);
     for (let hit = hitOf(start, start + length, events); hit; hit = hitOf(start, start + length, events)) start = instantMs(hit.end);
@@ -190,7 +204,7 @@ export function shiftRestOfToday(
       return moves.some((m) => closedToday(a, date, m.block) && instantMs(m.end) > from && instantMs(m.start) < to);
     })
     .map((a) => a.from);
-  return { conflict, moves, runs_past: closed.length ? Math.min(...closed) : null };
+  return { conflict, moves, runs_past: closed.length ? Math.min(...closed) : null, dismissed: keys.filter((k) => dismissed.includes(k)) };
 }
 
 /** Moves the blocks, and returns the exact reverse, for Undo. */

@@ -25,15 +25,19 @@ async function seed(w: Writer) {
 const open = (layout: 'desktop' | 'phone' = 'desktop') => renderScreen('process', { layout, seed, presentation: 'overlay' });
 const card = () => screen.getByRole('dialog', { name: 'Process Inbox' });
 const title = () => screen.getByRole('heading', { level: 1 });
+/** Save as a note, from the foot of the place list: under the field on desktop, in its sheet on phone. */
+const fromList = async (layout: 'desktop' | 'phone' = 'desktop') => {
+  if (layout === 'phone') await userEvent.click(within(card()).getByRole('button', { name: 'Where it goes' }));
+  else await userEvent.click(screen.getByRole('combobox', { name: 'Where it goes' }));
+  await userEvent.click(screen.getByRole('option', { name: 'Save as a note…' }));
+};
 const attach = (layout: 'desktop' | 'phone') => (layout === 'phone' ? screen.getByRole('dialog', { name: 'Attach note to' }) : within(card()).getByRole('group', { name: 'Attach note to' }));
 
 describe('Save as note in Process', () => {
   it.each(['desktop', 'phone'] as const)('on %s asks where the note lives, On its own first, and saves it with its description and link, with Undo', async (layout) => {
     const t = await open(layout);
     await screen.findByRole('heading', { name: 'Paint for the hall: Pale Oat', level: 1 }, { timeout: 5000 });
-    const button = within(card()).getByRole('button', { name: /Save as note$/ });
-    if (layout === 'phone') expect(button).toHaveAttribute('aria-haspopup', 'dialog');
-    await userEvent.click(button);
+    await fromList(layout);
     const panel = attach(layout);
     const search = within(panel).getByRole('combobox', { name: 'Attach note to' });
     await waitFor(() => expect(search).toHaveFocus());
@@ -74,15 +78,15 @@ describe('Save as note in Process', () => {
     expect((await getRecord(t.db, 'memo', noteId('i1')))?.home).toEqual({ type: 'project', id: 'p1' });
   });
 
-  it('Esc goes back to the card with focus on Save as note, and the week toggle is left out and says so', async () => {
+  it('Esc goes back to the card with focus in the place field, and the week toggle is left out and says so', async () => {
     const t = await open();
     await screen.findByRole('heading', { name: 'Paint for the hall: Pale Oat', level: 1 }, { timeout: 5000 });
     await userEvent.click(within(card()).getByRole('switch', { name: 'Add to this week' }));
-    await userEvent.click(within(card()).getByRole('button', { name: /Save as note$/ }));
+    await fromList();
     await userEvent.keyboard('{Escape}');
     expect(screen.getByRole('dialog', { name: 'Process Inbox' })).toBeInTheDocument();
-    await waitFor(() => expect(within(card()).getByRole('button', { name: /Save as note$/ })).toHaveFocus());
-    await userEvent.click(within(card()).getByRole('button', { name: /Save as note$/ }));
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Where it goes' })).toHaveFocus());
+    await fromList();
     await userEvent.keyboard('{Enter}');
     expect(await screen.findByText("Saved Paint for the hall: Pale Oat in Notes. Notes aren't added to the week.")).toBeInTheDocument();
     expect(await getRecord(t.db, 'week_pick', 'pick:2026-11-02:i1')).toBeUndefined();

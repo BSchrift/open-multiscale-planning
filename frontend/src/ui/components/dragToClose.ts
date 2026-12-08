@@ -64,17 +64,28 @@ export function dragToClose(event: ReactPointerEvent<HTMLElement>, onClose: () =
   const { pointerId } = event;
   const from = event.clientY - down;
   const samples: Sample[] = [{ t: event.timeStamp, x: down }];
+  let moved = false;
   const move = (e: PointerEvent) => {
     if (e.pointerId !== pointerId) return;
     down = Math.max(0, e.clientY - from);
+    moved ||= down > 0;
     samples.push({ t: e.timeStamp, x: e.clientY - from });
     place(down);
+  };
+  // A drag short enough for the phone to take for a tap still ends in that tap's click, where the finger went down,
+  // which the sheet has since moved off: on the page behind, it closed the sheet, and on anything else it took focus
+  // from the field, so the keyboard went down. Cancelling the touch's end cancels the tap. iOS sends that click on its
+  // own later, past where the click after a drag can be swallowed, but the touch's end comes with the release.
+  const noTap = (e: TouchEvent) => {
+    if (moved && e.cancelable) e.preventDefault();
   };
   const end = (e: PointerEvent) => {
     if (e.pointerId !== pointerId) return;
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', end);
     window.removeEventListener('pointercancel', end);
+    // The touch's end comes in the same turn as the release.
+    setTimeout(() => window.removeEventListener('touchend', noTap, true));
     if (e.type === 'pointerup') move(e);
     const v = velocity(samples, e.timeStamp);
     // Never while pushing it back up: that's someone changing their mind.
@@ -102,4 +113,5 @@ export function dragToClose(event: ReactPointerEvent<HTMLElement>, onClose: () =
   window.addEventListener('pointermove', move);
   window.addEventListener('pointerup', end);
   window.addEventListener('pointercancel', end);
+  window.addEventListener('touchend', noTap, { capture: true, passive: false });
 }

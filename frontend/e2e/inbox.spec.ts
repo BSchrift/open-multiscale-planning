@@ -785,6 +785,17 @@ test.describe('at phone size, with a real finger', () => {
     expect(await drawnAt()).toBe(0);
     await expect(field).toHaveValue('Return the books');
 
+    // A drag too short for the phone to count it as anything but a tap, from the sheet's top edge: the tap that follows
+    // lands where the finger went down, which the sheet has moved off, so it must reach neither the page behind, closing
+    // the sheet, nor anything that takes focus from the field.
+    const top = (await sheet.boundingBox())!;
+    await touch('touchStart', x, top.y + 3);
+    await touch('touchMove', x, top.y + 9);
+    await touch('touchEnd');
+    await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue('Return the books');
+
     // A quick flick of 24px from the grabber closes it, as a tap outside does.
     const grabber = (await sheet.locator('.capgrabber').boundingBox())!;
     const [gx, gy] = [grabber.x + grabber.width / 2, grabber.y + grabber.height / 2];

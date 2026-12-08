@@ -120,7 +120,9 @@ final class CaptureUITests: ShellTestCase {
         app.tapWeb(startingWith: "Inbox")
         app.tapWeb("Process 1 item")
         exists(app.webButton("Fix the gate"))
-        app.tapWeb(anyStartingWith: "New practice from this item")
+        // A row at the foot of Where it goes, whose sheet of places opens from the card.
+        app.tapWeb(anyStartingWith: "Where it goes")
+        app.tapWeb(anyStartingWith: "New practice")
         let name = app.page.textFields["Name"]
         exists(name)
         if !app.keyboards.element.waitForExistence(timeout: 5) { name.tap() }

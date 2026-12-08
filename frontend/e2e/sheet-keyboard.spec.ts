@@ -110,20 +110,15 @@ test("Process's forms for a new practice, goal and project keep their buttons ab
   await nav(page).getByRole('button', { name: 'Inbox, 3 to sort' }).click();
   await page.getByRole('button', { name: 'Process 3 items' }).click();
   const card = page.getByRole('dialog', { name: 'Process Inbox' });
+  // Each is a row at the foot of Where it goes, whose sheet of places opens from the card.
   const forms = [
-    { open: () => card.getByRole('button', { name: 'New practice from this item' }).click(), name: 'New practice', save: 'Make it a practice' },
-    { open: () => card.getByRole('button', { name: 'New goal from this item' }).click(), name: 'New goal', save: 'Make it a goal' },
-    {
-      open: async () => {
-        await card.getByRole('button', { name: /^Add to a project or One offs/ }).click();
-        await page.getByRole('option', { name: '+ New project' }).click();
-      },
-      name: 'New project',
-      save: 'Add project',
-    },
+    { name: 'New practice', save: 'Make it a practice' },
+    { name: 'New goal', save: 'Make it a goal' },
+    { name: 'New project', save: 'Add project' },
   ];
   for (const form of forms) {
-    await form.open();
+    await card.getByRole('button', { name: /^Where it goes/ }).click();
+    await page.getByRole('dialog', { name: 'Where it goes' }).getByRole('option', { name: form.name, exact: true }).click();
     const sheet = page.getByRole('dialog', { name: form.name });
     const top = await keyboardUp(page);
     await page.screenshot({ path: info.outputPath(`${form.name.toLowerCase().replace(' ', '-')}.png`) });

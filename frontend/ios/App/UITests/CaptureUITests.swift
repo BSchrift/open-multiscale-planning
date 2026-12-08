@@ -70,8 +70,10 @@ final class CaptureUITests: ShellTestCase {
         XCTAssertTrue(shown, "Save as a note… at \(note.frame) is not whole in the place list at \(places.frame)")
         // A row of the list, which WebKit doesn't call a button.
         app.tapWeb(anyStartingWith: "Save as a note", until: app.webElement(startingWith: "On its own"))
-        // Then where it lives, in a sheet: On its own comes first.
-        app.tapWeb(anyStartingWith: "On its own")
+        // Then where it lives, in a sheet: On its own comes first. Picking it only chooses where the note goes, and the
+        // filled button saves it.
+        app.tapWeb(anyStartingWith: "On its own", until: app.webButton("Save as a note"))
+        app.tapWeb("Save as a note")
         exists(app.webText("Saved Gate code at the allotment in Notes."))
 
         // Notes is a row under More, and the note opens in its popup.

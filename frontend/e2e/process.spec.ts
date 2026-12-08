@@ -199,16 +199,15 @@ test('Add to this week is off again on each new card, and the item it adds waits
   expect(errors).toEqual([]);
 });
 
-test('Time opens from its chip, saves the estimate as it moves, even for an item skipped, and each card starts from its own', async ({ page }, info) => {
+test('Time shows on the card with no tap, saves the estimate as it moves, even for an item skipped, and each card starts from its own', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, phone);
   await pane(page, 'Inbox').getByRole('button', { name: 'Process 3 items' }).click();
-  // In a popover on desktop, a sheet on phone; the chip says what it holds.
-  const chip = card(page).getByRole('button', { name: /^Time, / });
-  const slider = page.getByRole('dialog', { name: 'Time' }).getByRole('slider', { name: 'Time' });
-  await expect(chip).toHaveAccessibleName('Time, no estimate');
-  if (phone) await expectTapTarget(chip);
-  await chip.click();
+  // On the card under the title, with no Time chip beside it.
+  const slider = card(page).getByRole('slider', { name: 'Time' });
+  await expect(slider).toBeVisible();
+  await expect(card(page).getByRole('button', { name: /^Time/ })).toHaveCount(0);
+  if (phone) await expectTapTarget(slider);
   await expect(slider).toHaveAttribute('aria-valuetext', 'No estimate');
   await slider.focus();
   // Five minutes a step, each checked before the next, as each one saves.
@@ -216,24 +215,18 @@ test('Time opens from its chip, saves the estimate as it moves, even for an item
     await page.keyboard.press('ArrowRight');
     await expect(slider).toHaveAttribute('aria-valuetext', text);
   }
-  await page.keyboard.press('Escape');
-  await expect(slider).toHaveCount(0);
-  await expect(chip).toHaveAccessibleName('Time, 30 minutes');
-  await expect(chip).toHaveText('30m');
   await processTo(page, phone, 'One offs');
   await expect(toast(page)).toContainText('Added Call the bank to One offs.');
 
   // Not the 30m just set: Fix the gate came with 2h.
   await expect(title(page, 'Fix the gate')).toBeVisible();
-  await expect(chip).toHaveAccessibleName('Time, 2 hours');
-  await chip.click();
+  await expect(slider).toHaveAttribute('aria-valuetext', '2h');
   await slider.focus();
   await page.keyboard.press('ArrowRight');
   await expect(slider).toHaveAttribute('aria-valuetext', '2h 30m');
-  await page.getByRole('dialog', { name: 'Time' }).getByRole('button', { name: 'Close' }).click();
   await card(page).getByRole('button', { name: 'Skip' }).click();
   await expect(title(page, 'Buy stamps')).toBeVisible();
-  await expect(chip).toHaveAccessibleName('Time, no estimate');
+  await expect(slider).toHaveAttribute('aria-valuetext', 'No estimate');
   await exit(page, phone);
 
   await expect(rows(page).filter({ hasText: 'Fix the gate' })).toContainText('2h 30m estimate');
@@ -384,8 +377,7 @@ test('desktop: Enter adds the item from Time and from the title field, with the 
   // On Time, Enter adds the item to the place Add to shows. A first run carries nothing, so it's chosen first.
   await expect(title(page, 'Fix the gate')).toBeVisible();
   await fromPlaceList(page, false, 'One offs');
-  await card(page).getByRole('button', { name: 'Time, 2 hours' }).click();
-  const slider = card(page).getByRole('dialog', { name: 'Time' }).getByRole('slider', { name: 'Time' });
+  const slider = card(page).getByRole('slider', { name: 'Time' });
   await slider.focus();
   await page.keyboard.press('ArrowRight');
   await expect(slider).toHaveAttribute('aria-valuetext', '2h 30m');
@@ -500,13 +492,11 @@ test('desktop: a click outside the card closes Process, as Exit does, and what w
   test.skip(info.project.name === 'phone', 'On phone Process fills the screen, so there is no outside to click.');
   const errors = await open(page, false);
   await pane(page, 'Inbox').getByRole('button', { name: 'Process 3 items' }).click();
-  await card(page).getByRole('button', { name: 'Time, no estimate' }).click();
-  const slider = card(page).getByRole('dialog', { name: 'Time' }).getByRole('slider', { name: 'Time' });
+  const slider = card(page).getByRole('slider', { name: 'Time' });
   await slider.focus();
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await expect(slider).toHaveAttribute('aria-valuetext', '10m');
-  await page.keyboard.press('Escape');
   // A click on the card itself leaves it open.
   await card(page).getByText('1 of 3').click();
   await expect(card(page)).toBeVisible();

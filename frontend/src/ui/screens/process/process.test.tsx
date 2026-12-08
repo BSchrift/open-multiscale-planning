@@ -308,6 +308,30 @@ describe('Process on desktop', () => {
     expect(within(list()).getByRole('option', { name: 'One offs' })).not.toHaveAttribute('aria-describedby');
   });
 
+  it('fits the open list in the window: below the field, or above it when there is more room there, scrolling as one when it still does not fit', async () => {
+    // A list 500px tall, under a field 40px tall, in a window 768px tall.
+    let field = { top: 100, bottom: 140 };
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(500);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return (this.classList.contains('pkwrap') ? { ...field, left: 0, right: 600, width: 600, height: 40 } : { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 }) as DOMRect;
+    });
+    const box = () => list().closest<HTMLElement>('.pklist')!;
+    await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.click(picker());
+    // Room below: 768 - 140, less the list's 6px gap and 16px from the window's edge.
+    expect(box().style.getPropertyValue('--room')).toBe('606px');
+    expect(box()).not.toHaveAttribute('data-up');
+    expect(box()).not.toHaveAttribute('data-short');
+    await userEvent.keyboard('{Escape}');
+    // Low in the window, more room above: it opens there, and with too little room even there it scrolls as one.
+    field = { top: 420, bottom: 460 };
+    await userEvent.click(picker());
+    expect(box().style.getPropertyValue('--room')).toBe('398px');
+    expect(box()).toHaveAttribute('data-up');
+    expect(box()).toHaveAttribute('data-short');
+  });
+
   it('picks a place from the list without adding the item, and Add to or Enter adds it there', async () => {
     const t = await open();
     await screen.findByRole('heading', { name: 'Call the bank' });

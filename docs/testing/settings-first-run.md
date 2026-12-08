@@ -9,7 +9,7 @@ change as the tests: a new feature gets a row, and a test that covers a cell get
 | First run's Calendar step | missing (needs a sign-in) | missing | missing | missing |
 | The sections, in order; Source code link | covered (settings-sections: "the browser's Settings has each section in order…") | covered (same) | missing | missing |
 | Account | partly (signed out, in settings: "edits settings in place"; signed in is "Sign-in and sync" below) | partly (same) | covered (sync: sign-in and restart) | covered (testSignInFromSettingsThenWorkMadeHereReachesTheServer) |
-| Available hours and the weekly one offs aim | covered (settings: "edits settings in place"; settings-sections: "the weekly one offs aim moves up from No aim…") | covered (same) | missing | missing |
+| Available hours and the weekly one offs aim | covered (settings: "edits settings in place"; settings-sections: "the weekly one offs aim moves up from No aim…", by arrow keys; slider unit: "counts every arrow key while earlier saves read back between them", for the aim and the estimate) | covered (same) | missing | missing |
 | Planning cadence | covered (settings: "edits settings in place"; plan; stretch) | covered (same) | missing | missing |
 | Google Calendar | see "Google Calendar" below | | | |
 | Away dates: add, remove with Undo, a bad range refused | covered (settings: "edits settings in place"; settings-sections: "Away dates: an end before the start is refused…") | covered (same) | missing | missing |

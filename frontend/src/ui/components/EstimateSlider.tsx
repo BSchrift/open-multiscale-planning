@@ -38,33 +38,46 @@ export function EstimateSlider(props: {
 }) {
   const id = useId();
   const value = props.value ?? 0;
-  // The step under the thumb while it moves. It holds until the value it was dragged from changes, so the thumb stays
-  // where it was let go while a save reads back, and a value from elsewhere, such as a sync, still shows at once.
+  // Each value passed on whose save hasn't read back yet, oldest first. Saves read back in turn, so until the last one
+  // does, the thumb rests where it was let go: back on an earlier value, the next arrow key would step on from there and
+  // a step would be lost. A value that isn't one of them, such as a sync or an Undo, shows at once.
+  const [sent, setSent] = useState<{ value: Minutes; ahead: readonly Minutes[] }>({ value, ahead: [] });
+  let { ahead } = sent;
+  if (sent.value !== value) {
+    const at = ahead.indexOf(value);
+    ahead = at < 0 ? [] : ahead.slice(at + 1);
+    setSent({ value, ahead });
+  }
+  const rest = ahead.at(-1) ?? value;
+  // The step under the thumb while it moves. It holds until where the thumb rests changes, as it does once the step is
+  // passed on, or when a value from elsewhere comes.
   const [moving, setMoving] = useState<{ step: number; from: Minutes } | null>(null);
   // Once the value moves on, the drag is over, so a later return to the old value, as an Undo does, shows that value.
-  if (moving && moving.from !== value) setMoving(null);
-  const held = moving && moving.from === value ? moving.step : null;
-  const step = held ?? estIndex(value);
+  if (moving && moving.from !== rest) setMoving(null);
+  const held = moving && moving.from === rest ? moving.step : null;
+  const step = held ?? estIndex(rest);
   // A value between steps, such as a block's length, reads as it is until the thumb moves.
-  const shown = held === null ? value : (EST_STEPS[held] ?? 0);
+  const shown = held === null ? rest : (EST_STEPS[held] ?? 0);
   const text = shown ? formatMinutes(shown) : (props.noneLabel ?? 'No estimate');
   const input = useRef<HTMLInputElement>(null);
   const onChange = useRef(props.onChange);
   onChange.current = props.onChange;
-  // The step last passed on, or the value's own, so letting go and then losing focus passes it on once.
-  const passed = useRef({ value, step: estIndex(value) });
-  if (passed.current.value !== value) passed.current = { value, step: estIndex(value) };
+  // The step last passed on, or the resting value's own, so letting go and then losing focus passes it on once.
+  const passed = useRef({ value: rest, step: estIndex(rest) });
+  if (passed.current.value !== rest) passed.current = { value: rest, step: estIndex(rest) };
   // React's onChange comes at every step, as the input event does. The native change event comes when a drag is let
   // go and on each key; losing focus covers a drag whose change event never came.
   useEffect(() => {
     const el = input.current!;
     const pass = () => {
       const at = Number(el.value);
-      // Back on the value's own step, it reads as the value again.
+      // Back on the resting value's own step, it reads as that value again.
       if (at === estIndex(passed.current.value)) setMoving(null);
       if (at === passed.current.step) return;
       passed.current = { ...passed.current, step: at };
-      onChange.current(EST_STEPS[at] ?? 0);
+      const minutes = EST_STEPS[at] ?? 0;
+      setSent((s) => ({ ...s, ahead: [...s.ahead, minutes] }));
+      onChange.current(minutes);
     };
     el.addEventListener('change', pass);
     el.addEventListener('blur', pass);
@@ -88,7 +101,7 @@ export function EstimateSlider(props: {
         value={step}
         aria-valuetext={text}
         onChange={(event) => {
-          setMoving({ step: Number(event.target.value), from: value });
+          setMoving({ step: Number(event.target.value), from: rest });
           props.onMove?.(EST_STEPS[Number(event.target.value)] ?? 0);
         }}
       />

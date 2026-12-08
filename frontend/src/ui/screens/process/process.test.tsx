@@ -1568,6 +1568,42 @@ describe('Editing the item on the card', () => {
     expect((await task(t.db, 'i1'))?.estimate_min).toBe(90);
   });
 
+  it('counts every arrow key on Time while saves read back between them, and Undo puts the item back as it arrived', async () => {
+    const t = await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    const time = within(card()).getByRole('slider', { name: 'Time' });
+    // Each save waits until it's let go, in turn, as on a slow device.
+    const transaction = t.db.transaction.bind(t.db);
+    const held: (() => void)[] = [];
+    const saving = vi.spyOn(t.db, 'transaction').mockImplementation(async (fn) => {
+      await new Promise<void>((resolve) => held.push(resolve));
+      return transaction(fn);
+    });
+    const release = async (minutes: number) => {
+      held.shift()!();
+      await waitFor(async () => expect((await task(t.db, 'i1'))?.estimate_min).toBe(minutes));
+    };
+    // One arrow key, as a browser sends it: a step on from where the thumb is.
+    const press = () => {
+      fireEvent.input(time, { target: { value: String(Number((time as HTMLInputElement).value) + 1) } });
+      fireEvent.change(time);
+    };
+    press();
+    press();
+    await release(5);
+    press();
+    await release(10);
+    press();
+    await release(15);
+    await release(20);
+    saving.mockRestore();
+    expect(time).toHaveAttribute('aria-valuetext', '20m');
+    await userEvent.click(btn('Undo and go back'));
+    expect(await screen.findByText('Call the bank is back as it arrived.')).toBeVisible();
+    expect((await task(t.db, 'i1'))?.estimate_min).toBeNull();
+    expect(time).toHaveAttribute('aria-valuetext', 'No estimate');
+  });
+
   it("shows Time's slider on a fresh card under the title, with no tap, and saves as it moves", async () => {
     const t = await open();
     await screen.findByRole('heading', { name: 'Call the bank' });

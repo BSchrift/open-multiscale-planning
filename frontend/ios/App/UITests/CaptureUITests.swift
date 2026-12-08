@@ -93,16 +93,18 @@ final class CaptureUITests: ShellTestCase {
         let field = app.captureField
         app.tapWeb("Capture a task", until: field)
         app.type("Buy rye flour", into: field)
-        // Its top, the grabber and the heading, ends just above the field.
-        let top = { field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: -30)) }
+        // Its top, the grabber and the heading, ends just above the field. The point is fixed to the screen, as a finger
+        // is: one on the field moves down with the sheet, so a drag to it chases the sheet and goes on past where it ends.
+        let field0 = field.frame
+        let top = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: field0.midX, dy: field0.minY - 30))
         // Held still before letting go, a short drag springs back, keeping what was typed and the keyboard up: the sheet
         // sits on the keyboard, so had the drag taken focus from the field, the sheet would drop under the finger.
-        top().press(forDuration: 0.05, thenDragTo: top().withOffset(CGVector(dx: 0, dy: 40)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        top.press(forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 40)), withVelocity: .slow, thenHoldForDuration: 0.3)
         exists(field)
         XCTAssertEqual(field.value as? String, "Buy rye flour")
         XCTAssertTrue(app.keyboards.element.exists, "the keyboard went down after a short drag on Capture's top")
         // Dragged well down, it slides out and closes, as a tap outside it does.
-        top().press(forDuration: 0.05, thenDragTo: top().withOffset(CGVector(dx: 0, dy: 300)), withVelocity: .fast, thenHoldForDuration: 0)
+        top.press(forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 300)), withVelocity: .fast, thenHoldForDuration: 0)
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open after a drag down by its top")
     }
 

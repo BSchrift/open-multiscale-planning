@@ -431,15 +431,7 @@ test('a new capture shortcut from Settings replaces the old one, shows in the tr
 
 test('closing the window keeps the edits not yet saved in an open task, for when it comes back', async () => {
   const { app: running, page } = await launch();
-  await pastSetup(page);
-  const nav = page.getByRole('navigation', { name: 'Main' });
-  await nav.getByRole('button', { name: /Capture/ }).click();
-  await page.getByRole('dialog', { name: 'Capture' }).getByRole('combobox', { name: 'Capture to Inbox' }).fill('Return the books');
-  await page.keyboard.press('Enter');
-  await nav.getByRole('button', { name: /^Inbox/ }).click();
-  await page.locator('.pane:visible .inboxrow').getByRole('button', { name: 'Return the books', exact: true }).click();
-  const popup = page.getByRole('dialog', { name: 'Return the books' });
-  await popup.getByLabel('Description').fill('Two are overdue');
+  const popup = await unsavedEdit(page);
 
   // Close hides the window, as its red button does; the page and its popup stay as they were.
   await running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.close());
@@ -517,7 +509,7 @@ async function unsavedEdit(page: Page) {
   await pastSetup(page);
   const nav = page.getByRole('navigation', { name: 'Main' });
   await nav.getByRole('button', { name: /Capture/ }).click();
-  await page.getByRole('dialog', { name: 'Capture' }).getByRole('textbox', { name: 'Capture to Inbox' }).fill('Return the books');
+  await page.getByRole('dialog', { name: 'Capture' }).getByRole('combobox', { name: 'Capture to Inbox' }).fill('Return the books');
   await page.keyboard.press('Enter');
   await nav.getByRole('button', { name: /^Inbox/ }).click();
   await page.locator('.pane:visible .inboxrow').getByRole('button', { name: 'Return the books', exact: true }).click();

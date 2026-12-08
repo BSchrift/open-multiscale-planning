@@ -87,18 +87,34 @@ final class CaptureUITests: ShellTestCase {
     }
 
     /// Capture's own day and time at the largest text size, where the browser's stand-in for the phone can't show the
-    /// sheet's foot over the home indicator: Add a day and time opens Day and Starts at with the line saying when, Save
-    /// stays whole on screen at the sheet's foot, and Save places the task, its toast saying when, with Undo. The screen is
-    /// kept with the result, to look for words scrolled under Save.
+    /// sheet's foot over the home indicator or the keyboard: with the keyboard up, Save sits whole above it at the sheet's
+    /// foot; Add a day and time opens Day and Starts at with the line saying when, Save stays whole on screen at the
+    /// sheet's foot, and Save places the task, its toast saying when, with Undo. The screen is kept with the result, to
+    /// look for words scrolled under Save.
     func testCaptureWithADayAndTimeAtTheLargestTextKeepsSaveAtTheFoot() {
         let app = launchApp(seed: "Seed plan", arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         let field = app.captureField
         app.tapWeb("Capture a task", until: field)
         app.type("Call the bank", into: field)
-        // The tap takes focus from the name, so the keyboard goes, and the row opens on the line saying when.
+        // At this size WebKit pans the page a shorter way up to the name than the keyboard's height, which once left the
+        // sheet that much too low, Save under the keyboard (app/keyboard.ts). The keyboard's bar of Previous, Next and
+        // Done sits on top of it, outside the keyboard's own frame, so Save is measured against the higher of the two.
+        let keyboard = app.keyboards.element
+        let bar = app.toolbars.firstMatch
+        let save = app.webButton("Save")
+        let clear = NSPredicate { _, _ in
+            let top = [keyboard, bar].filter(\.exists).map(\.frame.minY).min() ?? app.frame.maxY
+            return save.isHittable && save.frame.maxY <= top
+        }
+        let above = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: clear, object: nil)], timeout: patience) == .completed
+        XCTAssertTrue(above, "Save at \(save.frame) is not clear above the keyboard at \(keyboard.frame) and its bar at \(bar.frame)")
+        // The sheet above the keyboard is short at this size, with Add a day and time under Save until it's scrolled to,
+        // so the keyboard goes by its bar's Done first, as TaskPopupUITests does before Save. Then the row opens on the
+        // line saying when.
+        bar.buttons["Done"].tap()
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: patience), "the keyboard is still up. On screen:\n\(app.debugDescription)")
         app.tapWeb("Add a day and time", until: app.webButton("Remove the day and time"))
         exists(app.webElement(startingWith: "Today, "))
-        let save = app.webButton("Save")
         exists(save)
         XCTAssertTrue(save.isHittable, "Save is out of reach at \(save.frame)")
         XCTAssertLessThanOrEqual(save.frame.maxY, app.frame.maxY, "Save at \(save.frame) runs off the screen at \(app.frame)")

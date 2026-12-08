@@ -1,0 +1,1 @@
+At larger text sizes, a sheet now sits above the keyboard, with Save in reach.

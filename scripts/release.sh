@@ -38,7 +38,7 @@ if [ "$env_name" = prod ] && [ "${SKIP_TESTFLIGHT:-}" != 1 ]; then
 fi
 
 cd "$root/infrastructure"
-[ -d node_modules ] || npm ci
+[ -d node_modules ] || "$root/scripts/retry.sh" "the frontend's packages" npm ci
 target="$(node bin/target.ts "$env_name")"
 read -r account region profile <<<"$target"
 export AWS_PROFILE="$profile" AWS_REGION="$region"

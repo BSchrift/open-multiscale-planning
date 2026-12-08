@@ -14,7 +14,7 @@ import type { BlockRow, QueueRow } from '../../../core/queries';
 import { queueItems } from '../../../core/queue';
 import { CALENDAR_ID, getRecord, getSettings, listRecords, weekPlanId } from '../../../core/records';
 import { practicesLeft, slotContext } from '../../../core/slots';
-import type { CalendarSource, CalendarState, LocalDate, Minutes, Practice, Settings, TimeBlock, WeekPick, WeekPlan } from '../../../core/types';
+import type { AwayPeriod, CalendarSource, CalendarState, LocalDate, Minutes, Practice, Settings, TimeBlock, WeekPick, WeekPlan } from '../../../core/types';
 
 export interface PlanningData {
   week: LocalDate;
@@ -61,12 +61,14 @@ export interface FitData {
   calendar: CalendarState | null;
   sources: CalendarSource[];
   placed: Minutes;
+  /** Away dates, where a practice's set days need nothing. */
+  away: AwayPeriod[];
 }
 
 /** Only what the fit needs, so Does it fit can show on every step without reading the whole history again. */
 export async function loadFit(sql: Sql, clock: Clock, week: LocalDate): Promise<FitData> {
   const range = weekRange(week, clock.zone());
-  const [settings, picks, weekPlan, practices, blocks, calendar, sources, placed] = await Promise.all([
+  const [settings, picks, weekPlan, practices, blocks, calendar, sources, placed, away] = await Promise.all([
     getSettings(sql),
     listRecords(sql, 'week_pick'),
     getRecord(sql, 'week_plan', weekPlanId(week)),
@@ -75,6 +77,7 @@ export async function loadFit(sql: Sql, clock: Clock, week: LocalDate): Promise<
     getRecord(sql, 'calendar', CALENDAR_ID),
     listRecords(sql, 'calendar_source'),
     placedMinutes(sql, { ...range, week_start: week, now: nowInstant(clock) }),
+    listRecords(sql, 'away_period'),
   ]);
   return {
     week,
@@ -86,6 +89,7 @@ export async function loadFit(sql: Sql, clock: Clock, week: LocalDate): Promise<
     calendar: calendar ?? null,
     sources,
     placed,
+    away,
   };
 }
 
@@ -99,6 +103,7 @@ export function weekFit(d: FitData, clock: Clock) {
     calendar: d.calendar,
     blocks: d.blocks,
     clock,
+    away: d.away,
   });
   const open = openTime(slot);
   // A pick counts its share, or its task's time placed this week when that's more, as the aim meters count it:
@@ -124,7 +129,7 @@ export function weekModel(d: PlanningData, clock: Clock) {
   const queue = queueItems(d.queue, d.weekPlans, d.picks, clock);
   const picks = d.picks.filter((p) => p.week_start === week);
   const blocks: TimeBlock[] = d.blocks.map((b) => ({ ...b, tz: b.tz ?? clock.zone() }));
-  const { slot, open, repeating, use } = weekFit({ ...d, picks, weekPlan, practices: records.practices }, clock);
+  const { slot, open, repeating, use } = weekFit({ ...d, picks, weekPlan, practices: records.practices, away: records.away }, clock);
   const input: WeekInput = {
     weekStart: week,
     picks,

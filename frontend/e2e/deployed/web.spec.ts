@@ -52,9 +52,13 @@ async function signInAs(p: Page, user: { username: string; password: string }) {
     // stylesheets and a script from the sign-in service's asset host before the form, so one that never answers leaves
     // no form at all. On 24 November prod's phone run waited the whole test for a form that never showed, and logged only
     // the app's page: so the wait is NETWORK's, and a failure logs the sign-in page and what it still waits on.
-    await popup.locator('input[name=username]:visible').fill(user.username, NETWORK);
-    await popup.locator('input[name=password]:visible').fill(user.password);
-    await popup.locator('input[name=signInSubmitButton]:visible').click();
+    // A stylesheet that fails instead leaves both forms showing, one above the other, and either signs in, as a person
+    // would find. On 5 December staging's phone run found both, and its fill stopped at two matches. So it fills in the
+    // first form showing, all of it in that one form.
+    const form = popup.locator('form').filter({ has: popup.locator('input[name=username]:visible') }).first();
+    await form.locator('input[name=username]').fill(user.username, NETWORK);
+    await form.locator('input[name=password]').fill(user.password);
+    await form.locator('input[name=signInSubmitButton]').click();
     await expect.poll(() => popup.isClosed(), NETWORK).toBe(true);
   } catch (e) {
     console.log(`The hosted sign-in page didn't finish. ${await stateOf(popup)}`);
@@ -64,15 +68,19 @@ async function signInAs(p: Page, user: { username: string; password: string }) {
 
 // Each request the context has sent that hasn't been answered, and when it went.
 const unanswered = new Map<Request, number>();
+// Each request that failed or was answered with an error, and how: 5 December's log couldn't say which stylesheet failed.
+const failed = new Map<Request, string>();
 
-/** Where a page is, the requests it still waits on, and what it shows: CodeBuild keeps no trace. */
+/** Where a page is, the requests it still waits on and those that failed, and what it shows: CodeBuild keeps no trace. */
 async function stateOf(p: Page): Promise<string> {
   if (p.isClosed()) return 'It had closed.';
+  const where = (r: Request) => `${new URL(r.url()).host}${new URL(r.url()).pathname}`;
   const waiting = [...unanswered]
     .filter(([r]) => !r.serviceWorker() && r.frame().page() === p && !r.redirectedTo())
-    .map(([r, at]) => `${new URL(r.url()).host}${new URL(r.url()).pathname} for ${Math.round((Date.now() - at) / 1000)} s`);
+    .map(([r, at]) => `${where(r)} for ${Math.round((Date.now() - at) / 1000)} s`);
+  const lost = [...failed].filter(([r]) => !r.serviceWorker() && r.frame().page() === p).map(([r, how]) => `${where(r)} (${how})`);
   const shown = await p.locator('body').ariaSnapshot({ timeout: 5000 }).catch(() => '(no body yet)');
-  return `It was at ${p.url().split('?')[0]}, still waiting on ${waiting.join(', ') || 'no request'}, and showed:\n${shown}`;
+  return `It was at ${p.url().split('?')[0]}, still waiting on ${waiting.join(', ') || 'no request'}, with ${lost.join(', ') || 'no request'} failed, and showed:\n${shown}`;
 }
 
 /** Counts the pages of records a page's syncs pull, and the records on them, as they arrive. */
@@ -102,8 +110,15 @@ test.beforeAll(async ({ browser }, info) => {
     document.addEventListener('securitypolicyviolation', (e) => console.error(`CSP blocked ${e.violatedDirective} ${e.blockedURI}`)),
   );
   context.on('request', (r) => unanswered.set(r, Date.now()));
-  context.on('requestfinished', (r) => unanswered.delete(r));
-  context.on('requestfailed', (r) => unanswered.delete(r));
+  context.on('requestfinished', async (r) => {
+    unanswered.delete(r);
+    const status = (await r.response().catch(() => null))?.status() ?? 0;
+    if (status >= 400) failed.set(r, `HTTP ${status}`);
+  });
+  context.on('requestfailed', (r) => {
+    unanswered.delete(r);
+    failed.set(r, r.failure()?.errorText ?? 'failed');
+  });
   context.on('page', (p) => {
     p.on('console', (m) => {
       // A second tab is refused on purpose, below. The SQLite pool also logs each try that finds another page's file
@@ -178,7 +193,7 @@ test('signs in through the hosted page as the test user, and stays signed in aft
   await page.waitForTimeout(1000);
   await page.reload();
   await expect(nav).toBeVisible(NETWORK);
-  // Sync now joins the sync the reload started, so the tests that press it wait for that one here, where it starts.
+  // Sync now waits for the sync the reload started, so the tests that press it wait for that one here, where it starts.
   // Only desktop's tests press it.
   if (info.project.name === 'desktop') {
     const started = Date.now();

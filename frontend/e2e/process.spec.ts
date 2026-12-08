@@ -405,7 +405,7 @@ test('Mark done is plain with a tick, Delete waits in More, red with a bin, and 
   expect(errors).toEqual([]);
 });
 
-test('desktop: Enter adds the item from Time and from the title field, with the title as typed, as Add to does', async ({ page }, info) => {
+test('desktop: Enter adds the item from Time and the place field, and in the title field only keeps the new name', async ({ page }, info) => {
   test.skip(info.project.name === 'phone', 'Keys are for the desktop card.');
   const errors = await open(page, false);
   await pane(page, 'Inbox').getByRole('button', { name: 'Process 3 items' }).click();
@@ -422,10 +422,15 @@ test('desktop: Enter adds the item from Time and from the title field, with the 
   await page.keyboard.press('Enter');
   await expect(toast(page)).toContainText('Added Fix the gate to One offs.');
 
-  // In the title field, Enter saves what's typed, then adds the item.
+  // In the title field, Enter only keeps the new name, with focus back on the title; Enter in the place field adds it.
   await fromPlaceList(page, false, 'One offs');
   await title(page, 'Buy stamps').getByRole('button').click();
-  await card(page).getByRole('textbox', { name: 'Title' }).fill('Buy stamps for the cards');
+  const field = card(page).getByRole('textbox', { name: 'Title' });
+  await field.fill('Buy stamps for the cards');
+  await page.keyboard.press('Enter');
+  await expect(field).toHaveCount(0);
+  await expect(title(page, 'Buy stamps for the cards').getByRole('button')).toBeFocused();
+  await card(page).getByRole('combobox', { name: 'Where it goes' }).focus();
   await page.keyboard.press('Enter');
   await expect(card(page)).toHaveCount(0);
   await expect(page.locator('.clearveil')).toHaveCount(0, { timeout: 4000 });

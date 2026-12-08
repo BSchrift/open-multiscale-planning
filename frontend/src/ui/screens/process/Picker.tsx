@@ -53,6 +53,8 @@ export function Picker(props: {
   groups: readonly PickGroup[];
   /** Shown while nothing is typed: the place picked, a project just made, or the one carried from the item before. */
   value: Place | undefined;
+  /** Shown in place of a place: where the item goes as a note, picked in Attach note to. Enter saves it there. */
+  note?: string | undefined;
   /** Whether the place shown was carried from the item before: said, and cleared by its tag or Esc. */
   carried: boolean;
   onClear(): void;
@@ -71,8 +73,8 @@ export function Picker(props: {
   typedRef: MutableRefObject<string>;
   /** On desktop, a key as aria-keyshortcuts names it and as its cap shows it. */
   keys?: { shortcut(k: string): string; cap(k: string): string } | undefined;
-  /** Enter in the field, closed with a place shown, adds the item there. */
-  onAdd(place: Place): void;
+  /** Enter in the field, closed with a place or a note shown, adds the item there. */
+  onAdd(): void;
   /** A place picked from the list, which only chooses where the item goes. */
   onPick(place: Place): void;
   /** A foot row: a goal's backlog, a note, or a new home, named by the rule above. */
@@ -106,7 +108,7 @@ export function Picker(props: {
   // Typed, the best match, else New project named for it. Not typed, nothing, but for the place last used in a first run.
   const start = lq ? (found.length ? index.get(found[0]!.plan.project.id)! : oneShown ? 0 : index.get('foot:project')!) : lastKey !== null ? (index.get(lastKey) ?? -1) : -1;
   const lit = at ?? start;
-  const name = value === undefined ? '' : placeName(value);
+  const name = props.note ?? (value === undefined ? '' : placeName(value));
 
   const openList = () => {
     setAt(null);
@@ -146,7 +148,7 @@ export function Picker(props: {
     return () => field.removeEventListener('keydown', onKey);
   }, [open, q, phone, props.carried]);
   // The place shown is selected whenever it shows in a focused field, so typing replaces it.
-  const shownKey = value === undefined ? '' : placeKey(value);
+  const shownKey = props.note ?? (value === undefined ? '' : placeKey(value));
   useEffect(() => {
     const field = inputRef.current;
     if (q === null && field && document.activeElement === field) field.select();
@@ -165,7 +167,7 @@ export function Picker(props: {
     } else if (event.key === 'Enter') {
       event.preventDefault();
       if (open) choose(rows[lit]);
-      else if (q === null && value !== undefined) props.onAdd(value);
+      else if (q === null && name) props.onAdd();
       else openList();
     }
   };
@@ -362,13 +364,13 @@ export function Picker(props: {
             className="pkfield"
             type="button"
             aria-haspopup="dialog"
-            aria-label={value === undefined ? LABEL : `${LABEL}: ${name}`}
+            aria-label={!name ? LABEL : `${LABEL}: ${name}`}
             aria-describedby={carriedSaid ? `${listId}-same` : undefined}
             onClick={openList}
           >
             <Icon name="search" />
             <span className="pkval">
-              {value === undefined ? (
+              {!name ? (
                 <span className="quiet">{PLACEHOLDER}</span>
               ) : (
                 <>

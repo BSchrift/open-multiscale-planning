@@ -76,7 +76,7 @@ function useTask(block: BlockRow) {
   return useQuery((sql) => (block.task_id ? getRecord(sql, 'task', block.task_id) : Promise.resolve(undefined)), [block.task_id]).data;
 }
 
-function Heading(props: { over: string; title: ReactNode }) {
+function Heading(props: { over: ReactNode; title: ReactNode }) {
   const { layout } = useApp();
   return (
     <div>
@@ -101,7 +101,7 @@ function PartlyStep(props: { block: BlockRow; onClose(): void; stop?: boolean })
   const answer = (said: BlockAnswer) => void (stop ? actions.stopForNow(block, said) : actions.answer(block, said)).then(props.onClose);
   return (
     <PromptFrame label="How much is left?" onClose={props.onClose}>
-      <Heading over={block.title ?? ''} title="How much is left?" />
+      <Heading over={<BlockName block={block} className="rowname" />} title="How much is left?" />
       <EstimateSlider label="Time left" value={value} noneLabel="Choose a time" onChange={setLeft} />
       <div className="row">
         <Button variant="primary" type="button" disabled={!value || actions.pending} onClick={() => answer({ result: 'partly', remaining_min: value })}>

@@ -234,6 +234,7 @@ p {
   top: auto;
   bottom: calc(var(--dock) + var(--space-2));
   /* At the largest text sizes it scrolls rather than run off the top of the screen. */
+  max-height: calc(100vh - var(--dock) - var(--space-4) - env(safe-area-inset-top));
   max-height: calc(100dvh - var(--dock) - var(--space-4) - env(safe-area-inset-top));
   overflow-y: auto;
   align-items: safe center;

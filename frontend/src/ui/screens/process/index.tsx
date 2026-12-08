@@ -868,7 +868,6 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         onAttachment={(reverse) => keepReverse(current.id, reverse)}
         shortcut={(k) => keyshortcuts(k, keysOn)}
         slider={slider}
-        est={est}
         when={onCalendar}
       />
     );

@@ -261,7 +261,8 @@ test('edits the item on the card: its title, a description and a link, and Undo 
   await expect(title).toBeVisible();
   if (phone) {
     await expectTapTarget(card(page).locator('.pxedit .pen'));
-    for (const name of ['Add details', 'Time, no estimate']) await expectTapTarget(card(page).getByRole('button', { name, exact: true }));
+    await expectTapTarget(card(page).getByRole('button', { name: 'Add details', exact: true }));
+    await expectTapTarget(card(page).getByRole('slider', { name: 'Time' }));
   }
   await title.click();
   const field = card(page).getByRole('textbox', { name: 'Title' });

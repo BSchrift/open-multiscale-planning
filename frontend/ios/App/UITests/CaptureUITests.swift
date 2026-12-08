@@ -108,6 +108,10 @@ final class CaptureUITests: ShellTestCase {
         }
         let above = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: clear, object: nil)], timeout: patience) == .completed
         XCTAssertTrue(above, "Save at \(save.frame) is not clear above the keyboard at \(keyboard.frame) and its bar at \(bar.frame)")
+        let typing = XCTAttachment(screenshot: app.screenshot())
+        typing.name = "Capture with the keyboard up, largest text"
+        typing.lifetime = .keepAlways
+        add(typing)
         // The sheet above the keyboard is short at this size, with Add a day and time under Save until it's scrolled to,
         // so the keyboard goes by its bar's Done first, as TaskPopupUITests does before Save. Then the row opens on the
         // line saying when.

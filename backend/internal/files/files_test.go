@@ -277,6 +277,9 @@ func TestUploadRefusals(t *testing.T) {
 	e.attach("abc", "large", bytes.Repeat([]byte("x"), 1001))
 	e.attach("abc", "html", []byte("<script>"), "type", "text/html")
 	e.attach("abc", "svg", []byte("<svg>"), "type", "image/svg+xml")
+	// Sync takes any JSON in a field, and two objects can't be compared, so a task or note that isn't an id is refused.
+	e.attach("abc", "object-task", []byte("x"), "task_id", map[string]any{"x": json.Number("1")})
+	e.attach("abc", "list-note", []byte("x"), "task_id", nil, "memo_id", []any{"m1"})
 	e.attach("other", "theirs", []byte("x"))
 
 	for _, c := range []struct {
@@ -287,7 +290,7 @@ func TestUploadRefusals(t *testing.T) {
 		{"theirs", "not_found", 404},
 		{"no-size", "invalid_attachment", 400}, {"text-size", "invalid_attachment", 400}, {"fraction", "invalid_attachment", 400},
 		{"zero", "invalid_attachment", 400}, {"no-type", "invalid_attachment", 400}, {"short-hash", "invalid_attachment", 400},
-		{"hex-hash", "invalid_attachment", 400},
+		{"hex-hash", "invalid_attachment", 400}, {"object-task", "invalid_attachment", 400}, {"list-note", "invalid_attachment", 400},
 		{"large", "file_too_large", 413}, {"html", "type_not_allowed", 415}, {"svg", "type_not_allowed", 415},
 		{"has space", "invalid_request", 400}, {"", "invalid_request", 400},
 	} {

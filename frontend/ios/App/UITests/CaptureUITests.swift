@@ -17,8 +17,8 @@ final class CaptureUITests: ShellTestCase {
         app.tapWeb("Process 2 items")
         // The card's title is a button, which edits it.
         exists(app.webButton("Buy a proofing basket"))
-        // Add to opens a sheet of places, ready to search; a tap on one picks it, and Add to adds the item there.
-        app.tapWeb(anyStartingWith: "Add to a project or One offs")
+        // Where it goes opens a sheet of places, ready to search; a tap on one picks it, and the filled button adds the item there.
+        app.tapWeb(anyStartingWith: "Where it goes")
         app.tapWeb(anyStartingWith: "Bake a sourdough loaf")
         // Its next milestone is chosen; No milestone puts it under the project's Done, which the end of this test opens.
         app.tapWeb(anyStartingWith: "No milestone")
@@ -26,22 +26,21 @@ final class CaptureUITests: ShellTestCase {
         exists(app.webText("Added Buy a proofing basket to Bake a sourdough loaf."))
 
         exists(app.webButton("Return the library books"))
-        app.tapWeb(anyStartingWith: "Add to a project or One offs")
+        app.tapWeb(anyStartingWith: "Where it goes")
         app.tapWeb(anyStartingWith: "One offs")
         app.tapWeb("Add to One offs")
         // Process closes itself on the last item; its check fades, then the last item's toast shows.
         exists(app.webText("Added Return the library books to One offs."))
 
-        // Each landed where it was sent: the project's task under its Done, which opens folded behind its milestone.
+        // Each landed where it was sent: the project's task under its Done, which opens folded behind its milestone. Each
+        // tap waits for what it brings and is made again if it brought nothing, as OfflineUITests' landed() explains.
         app.show(tab: "Goals")
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
-        app.tapWeb(startingWith: "Learn to bake bread")
-        app.tapWeb(startingWith: "Bake a sourdough loaf")
-        app.tapWeb(anyStartingWith: "Done tasks")
-        exists(app.webButton(startingWith: "Edit task Buy a proofing basket"))
-        app.tapWeb("More")
-        app.tapWeb(startingWith: "One offs")
-        exists(app.webElement("Return the library books done"))
+        app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton(startingWith: "Bake a sourdough loaf"))
+        app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webElement(startingWith: "Done tasks"))
+        app.tapWeb(anyStartingWith: "Done tasks", until: app.webButton(startingWith: "Edit task Buy a proofing basket"))
+        app.tapWeb("More", until: app.webButton(startingWith: "One offs"))
+        app.tapWeb(startingWith: "One offs", until: app.webElement("Return the library books done"))
     }
 
     func testSaveAsNoteFromProcessThenFindItInNotesUnderMore() {
@@ -51,12 +50,13 @@ final class CaptureUITests: ShellTestCase {
         app.type("Gate code at the allotment\n", into: field)
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
 
-        // Beside Goal backlog; Process closes itself on the last item, and its toast shows.
+        // At the foot of the place list, in its sheet; Process closes itself on the last item, and its toast shows.
         app.tapWeb(startingWith: "Inbox")
         app.tapWeb("Process 1 item")
         exists(app.webButton("Gate code at the allotment"))
-        // It opens a dialog now, Attach note to, so WebKit doesn't call it a button.
-        app.tapWeb(anyStartingWith: "Save as note")
+        app.tapWeb(anyStartingWith: "Where it goes")
+        // A row of the list, which WebKit doesn't call a button.
+        app.tapWeb(anyStartingWith: "Save as a note")
         // Then where it lives, in a sheet: On its own comes first.
         app.tapWeb(anyStartingWith: "On its own")
         exists(app.webText("Saved Gate code at the allotment in Notes."))

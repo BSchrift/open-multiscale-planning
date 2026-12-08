@@ -28,7 +28,9 @@ export function HomeForm(props: {
   item: string;
   kind: HomeKind;
   /** The name to start with, if not the item's title: what was typed, with the caret after it. */
-  name?: string;
+  name?: string | undefined;
+  /** Whether a practice or goal starts kept on the card, as one named for what was typed rather than the item is. */
+  keep?: boolean;
   goals: readonly Objective[];
   /** The goal a project or practice starts under, or '' for none. */
   goal: string;
@@ -56,7 +58,7 @@ export function HomeForm(props: {
   const [per, setPer] = useState<Practice['per']>('day');
   const [timing, setTiming] = useState(false);
   const [firstTask, setFirstTask] = useState(true);
-  const [onCard, setOnCard] = useState(false);
+  const [onCard, setOnCard] = useState(props.keep ?? false);
   const [error, setError] = useState('');
   const nameRef = useRef<HTMLInputElement>(null);
   const goalRef = useRef<HTMLInputElement>(null);

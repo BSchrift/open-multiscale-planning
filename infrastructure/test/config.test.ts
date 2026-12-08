@@ -112,6 +112,16 @@ describe('loadConfig', () => {
     });
   }
 
+  // A rule forwards an alarm to another account's bus, and that bus's policy takes it, only within one Region.
+  it("reads the optional paging bus, another account's event bus in this Region", () => {
+    const busArn = 'arn:aws:events:us-west-2:444444444444:event-bus/paging';
+    assert.equal(loadConfig('staging', withStaging({ ...good, paging: { busArn } }), true).config.paging?.busArn, busArn);
+    assert.equal(loadConfig('staging', withStaging(good), true).config.paging, undefined);
+    for (const bad of [undefined, '', 'paging', busArn.replace('us-west-2', 'us-east-1'), 'arn:aws:sns:us-west-2:444444444444:paging', busArn.replace('444444444444', '4444')]) {
+      assert.throws(() => loadConfig('staging', withStaging({ ...good, paging: { busArn: bad } }), false), /paging\.busArn/, String(bad));
+    }
+  });
+
   it('lists what is missing instead of crashing on a missing section or an empty file', () => {
     assert.throws(() => loadConfig('staging', withStaging({ ...good, auth: undefined }), false), /auth\.cognitoDomainPrefix/);
     assert.throws(() => loadConfig('staging', withStaging(''), false), /aws\.account/);

@@ -22,6 +22,7 @@ import { CfnDeploymentGroup, LambdaApplication, LambdaDeploymentConfig, LambdaDe
 import { CfnUserPoolClient, FeaturePlan, OAuthScope, UserPool, UserPoolClientIdentityProvider } from 'aws-cdk-lib/aws-cognito';
 import { AttributeType, BillingMode, ContributorInsightsMode, ProjectionType, StreamViewType, Table } from 'aws-cdk-lib/aws-dynamodb';
 import { AccountPrincipal, AccountRootPrincipal, PolicyDocument, PolicyStatement, Role } from 'aws-cdk-lib/aws-iam';
+import type { Rule } from 'aws-cdk-lib/aws-events';
 import { Key } from 'aws-cdk-lib/aws-kms';
 import { Alias, Architecture, CfnEventSourceMapping, Code, EventSourceMapping, FilterCriteria, FilterRule, Function as LambdaFunction, Runtime, StartingPosition } from 'aws-cdk-lib/aws-lambda';
 import type { EventSourceMappingOptions } from 'aws-cdk-lib/aws-lambda';
@@ -39,6 +40,7 @@ import { loadRetention } from '../../config/retention.ts';
 import { secondUser } from './config.ts';
 import type { Config, ControlConfig, EnvName } from './config.ts';
 import { DELEGATION_ROLE_NAME } from './control-stack.ts';
+import { PagingLink } from './paging-link.ts';
 import { PERF_NAMESPACE, perfDashboard, serverWidgets } from './perf-dashboard.ts';
 import { PIPELINE_ROLE_NAME, RELEASE_ROLE_NAME } from './pipeline-stack.ts';
 
@@ -629,7 +631,8 @@ export class MultiscaleStack extends Stack {
       // back a broken worker. Beyond that, at least three that are also at least 2% of them all: one person's lasting
       // failure, a run every 30 minutes, never gets there, and the rate is under the smallest canary share, so a new
       // version failing every run of its 10% still fires it however many people there are. A person's removed token,
-      // quota, unticked permission or organisation's policy isn't a failure at all (internal/gcal).
+      // quota, unticked permission or organisation's policy isn't a failure at all (internal/gcal). A run that couldn't
+      // reach Google counts only when its follow-up a minute later can't either; the first counts CalendarUnreachable.
       anyFailure('CalendarFailures', 'A calendar worker run failed while runs were few, or at least 3 and 2% of them did, in 5 minutes', new MathExpression({
         label: 'Failed runs over the floor and rate',
         expression: 'IF((runs < 10 AND FILL(failures, 0) >= 1) OR (FILL(failures, 0) >= 3 AND 100 * FILL(failures, 0) / runs >= 2), 1, 0)',
@@ -810,7 +813,7 @@ export class MultiscaleStack extends Stack {
           new GraphWidget({
             title: 'Worker health',
             width,
-            left: [custom('CalendarRunFailures'), custom('CalendarEventsChanged'), custom('CalendarEventsChanged', 'SampleCount'), custom('CalendarRevoked'), custom('CalendarRateLimited')],
+            left: [custom('CalendarRunFailures'), custom('CalendarUnreachable'), custom('CalendarEventsChanged'), custom('CalendarEventsChanged', 'SampleCount'), custom('CalendarRevoked'), custom('CalendarRateLimited')],
             right: [calendarFunction.metricDuration({ period: fiveMinutes }), calendarQueue.metricApproximateAgeOfOldestMessage({ period: fiveMinutes })],
           }),
           new GraphWidget({ title: 'Largest user (GB of the 10 GB cap)', width, left: [largestUser] }),
@@ -1120,10 +1123,11 @@ export class MultiscaleStack extends Stack {
       retentionFunction.addEnvironment('FILES_BUCKET', filesBucket.bucketName);
       // The presigned PUTs are signed with the API's own role, so it may put objects, and only under u/.
       apiFunction.addToRolePolicy(new PolicyStatement({ actions: ['s3:PutObject'], resources: [filesBucket.arnForObjects('u/*')] }));
-      // Only the key it signs with, beside the Google secrets: not one being rotated in or out.
+      // Only the configured keys, beside the Google secrets. Every one, not only signWith: the role is shared by every
+      // version, so when signWith moves, the version still taking traffic through the canary, or a rollback, reads the old.
       apiFunction.addToRolePolicy(new PolicyStatement({
         actions: ['ssm:GetParameter'],
-        resources: [this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: signingKey.slice(1) })],
+        resources: Object.keys(files.keys).map((name) => this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: `${ssmPrefix}/files/${name}`.slice(1) })),
       }));
       // A file goes when its record does.
       retentionFunction.addToRolePolicy(new PolicyStatement({ actions: ['s3:DeleteObject'], resources: [filesBucket.arnForObjects('u/*')] }));
@@ -1147,6 +1151,20 @@ export class MultiscaleStack extends Stack {
         resources: [filesBucket.arnForObjects('u/*'), filesBucket.arnForObjects('exports/*')],
       }));
     }
+
+    // Paging: the alarms config/env lists go to the central paging bus, in another account, whose pager pages someone
+    // for a prod account. Only where the private config names that bus and config/env lists alarms: prod's, so staging
+    // sends nothing. The rest of the alarms only email.
+    const pagingIds: readonly string[] = forEnv(envName).paging.alarms;
+    const paging = config.paging && pagingIds.length > 0 ? new PagingLink(this, 'PagingLink', {
+      busArn: config.paging.busArn,
+      alarms: pagingIds.map((id) => {
+        const alarm = this.node.tryFindChild(id);
+        if (!(alarm instanceof Alarm)) throw new Error(`config/env/${envName}.yaml's paging.alarms names ${id}, which is no alarm in the stack`);
+        return alarm;
+      }),
+      alarmAction,
+    }) : undefined;
 
     // What the release pipeline (lib/pipeline-stack.ts) signs in as to test this environment and publish to it: the
     // deployed suites' reads, and the release bucket. It deploys through CDK's bootstrap roles instead.
@@ -1172,6 +1190,9 @@ export class MultiscaleStack extends Stack {
       if (settings.performanceDashboard) {
         release.addToPolicy(new PolicyStatement({ actions: ['cloudwatch:PutMetricData'], resources: ['*'], conditions: { StringEquals: { 'cloudwatch:namespace': PERF_NAMESPACE } } }));
       }
+      // Smoke: PagingSmoke to ALARM and back, a test page down the paging path. No other alarm: set to OK, one could
+      // hide an incident, and set to ALARM it would page and roll a canary back.
+      if (paging) release.addToPolicy(new PolicyStatement({ actions: ['cloudwatch:SetAlarmState'], resources: [paging.smoke.alarmArn] }));
       // The outputs the app builds and suites read.
       release.addToPolicy(new PolicyStatement({ actions: ['cloudformation:DescribeStacks'], resources: [this.stackId] }));
       releaseBucket.grantReadWrite(release);
@@ -1200,6 +1221,8 @@ export class MultiscaleStack extends Stack {
       ...(releaseBucket ? { ReleaseBucket: releaseBucket.bucketName, ReleaseUrl: `https://${releaseHost}`, DownloadsUrl: `https://${downloadsHost}`, WebUrl: webUrl! } : {}),
       // Where the app fetches and uploads files, which its content policy names.
       ...(filesUrl ? { FilesUrl: filesUrl, FilesUploadUrl: filesUploadUrl! } : {}),
+      // For the smoke check's test page, which it watches the link's rule deliver.
+      ...(paging ? { PagingSmokeAlarm: paging.smoke.alarmName, PagingRule: (paging.node.findChild('Rule') as Rule).ruleName } : {}),
     };
     for (const [name, value] of Object.entries(outputs)) new CfnOutput(this, name, { value });
   }

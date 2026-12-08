@@ -32,7 +32,9 @@ test("files Inbox items to a goal's backlog in two keys or two taps, with Undo",
   const phone = info.project.name === 'phone';
   await openProcess(page, phone);
   if (phone) {
-    const opener = card(page).getByRole('button', { name: 'Goal backlog' });
+    // At the foot of the place list, in its sheet.
+    await card(page).getByRole('button', { name: /^Where it goes/ }).click();
+    const opener = page.getByRole('option', { name: /^A goal's backlog…/ });
     await expectTapTarget(opener);
     await opener.click();
     const sheet = page.getByRole('dialog', { name: "Which goal's backlog?" });
@@ -42,7 +44,8 @@ test("files Inbox items to a goal's backlog in two keys or two taps, with Undo",
     await sheet.getByRole('button', { name: 'Add to the backlog for Learn to bake bread' }).click();
     await expect(card(page).getByRole('heading', { name: 'Order rye flour', level: 1 })).toBeVisible();
     // The same goal again: two taps.
-    await card(page).getByRole('button', { name: 'Goal backlog' }).click();
+    await card(page).getByRole('button', { name: /^Where it goes/ }).click();
+    await page.getByRole('option', { name: /^A goal's backlog…/ }).click();
     await page.getByRole('dialog', { name: "Which goal's backlog?" }).getByRole('button', { name: 'Add to the backlog for Learn to bake bread' }).click();
   } else {
     // Keys work with Option or Alt until Settings makes them work alone.

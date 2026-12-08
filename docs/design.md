@@ -46,7 +46,7 @@ never by how it looks, and never add a colour for one screen.
 | `--placing` | `#c2410c` | `#f5944d` | The block being placed, whatever its kind. |
 | `--danger` | `#b3261e` | `#f08a80` | Overdue, Past end date, Delete. |
 | `--warn` | `#8a5300` | `#e0a040` | Behind, No tasks. Never Not done. |
-| `--ok` | `#1e6b3e` | `#6fcf97` | On track. Also the Done action, as Process's Done button, beside a destructive Delete. |
+| `--ok` | `#1e6b3e` | `#6fcf97` | On track. |
 | `--ink-action` | `#bfe0f5` | `#1f5f8b` | Undo, and the focus ring, on the toast. |
 
 **Derived colours** are made from the roles and never chosen on their own; `tokens.test.ts` checks each against its
@@ -130,6 +130,7 @@ word. Answer badges are round, in ink rather than the kind's colour: 16px on Tod
 | Not done | The card with a hairline, a cross-in-a-ring badge and the words Not done. Never struck, never amber. |
 | Gone by, no answer yet | A dashed outline and a dashed-ring badge. |
 | Being placed | The placing tint with a 2px placing frame, lifted with `--shadow-2`. |
+| Can change, while editing Week | Its state's look, with the `drag` grip before its title and a bar in its bottom right corner, in the block's ink, shown rather than explained. On phone the bar is the 44pt handle in that corner. On desktop × sits in the top corner and takes a press 24px across; with a pointer that hovers, × and the bar show while it's on the block, and the grip always. Under two lines tall, or too narrow for the grip and a word of its title, it drops the grip, and on desktop the bar. A press darkens it with `--pressed` over the 400ms hold, then it lifts. Once the first of them is in full view as editing starts, it lifts and settles once: the first three times on a device, and never after a block has been held. With reduced motion nothing moves and "Hold and drag" is said instead. A block gone by shows none of this. |
 | Drop target | A 2px dashed accent outline over a faint accent wash. |
 | Suggested | No fill, a dashed outline in the kind's colour. |
 | Planning | A wash with an ink-3 edge. |
@@ -181,6 +182,12 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   line up from row to row.
 - **`Pill`**, **`Sheet`** (a dialog on desktop, a bottom sheet on phone) and **`useToast`** were built before the folder
   and are exported from it.
+- **`Menu`** (`components/Menu.tsx`), also built before the folder: what can be done to one thing, as a right-click
+  opens. On desktop it hangs at a point in the popover look; the Mac app draws the same items as macOS's own menu
+  (`nativeMenu`). A choice's `shortcut`, such as `"Alt+D"`, shows as a keycap at the item's end and in macOS's menu,
+  where it's shown but never registered: the screen handles the key itself. It has no type-to-select and shows labels
+  only, so a list to search or one with a second line per row is a `SearchList` in a `Popover` instead. It's drawn at
+  a point over the page, so the reference page doesn't hold it; its component test does.
 
 Everything is imported from `components/ds`. **The reference page** draws every component and every block state:
 `npm run dev`, then `/reference.html?theme=dark&layout=phone` (or `light`, `desktop`). It's never shipped; the build's

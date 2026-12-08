@@ -28,6 +28,8 @@ export function sandboxRepo(script: string, files = configFiles()) {
   const root = mkdtempSync(join(tmpdir(), 'repo-'));
   mkdirSync(join(root, 'scripts'));
   cpSync(join(repo, 'scripts', script), join(root, 'scripts', script));
+  // What the scripts try outside calls again with.
+  cpSync(join(repo, 'scripts/retry.sh'), join(root, 'scripts/retry.sh'));
   for (const dir of ['infrastructure/bin', 'infrastructure/lib', 'config', 'backend', 'frontend']) mkdirSync(join(root, dir), { recursive: true });
   cpSync(join(repo, 'infrastructure/bin'), join(root, 'infrastructure/bin'), { recursive: true });
   cpSync(join(repo, 'infrastructure/lib/config.ts'), join(root, 'infrastructure/lib/config.ts'));

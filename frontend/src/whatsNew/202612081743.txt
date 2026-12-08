@@ -1,0 +1,1 @@
+A task's links show near the top of its popup and on the Now card. Long task names wrap neatly.

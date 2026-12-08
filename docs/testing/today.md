@@ -6,6 +6,7 @@ change as the tests: a new feature gets a row, and a test that covers a cell get
 | Feature | Web desktop | Web phone | Mac app | iPhone |
 | --- | --- | --- | --- | --- |
 | Now card: Start, the countdown, Mark done now, Undo | covered (today: "the Now card: Start counts down, Mark done now frees the time…") | covered (same) | partly (journeys/first-week: the day's blocks, no Start) | missing |
+| Now card: the task's links, each opening outside the app, and how many photos it has | covered (unit attachments.test.tsx: "lists the block's task's links, each opening outside the app…") | covered (same) | missing | missing |
 | Mark done now with nothing after; Start early in the freed time | covered (today-prompts: "Mark done now with nothing after says the time spent…", "free time before the next block offers Start early…") | covered (same) | missing | missing |
 | Stop for now: how much is left, then the block ends; Undo | covered (today-prompts: "Stop for now asks how much is left, ends the block with that…") | covered (same) | missing | missing |
 | Start now while another block counts: that one stops and asks how it went; Undo | covered (today-prompts: "Start now on another block stops the one counting…") | covered (same) | missing | missing |

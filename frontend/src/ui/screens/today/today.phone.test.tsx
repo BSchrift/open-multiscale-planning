@@ -38,6 +38,35 @@ describe('Today on phone', () => {
     expect(screen.getByRole('slider', { name: /^Write the report, 9am to 10am/ })).toHaveAccessibleName(/Selected\.$/);
   });
 
+  it("the next block Today selects keeps to its own lane beside another calendar's event, or another block", async () => {
+    await open(
+      async (w) => {
+        await day(w);
+        await w.create('calendar', { connected: true, events: [{ id: 'e1', calendar: 'g1', title: 'Team sync', start: at('09:00'), end: at('10:00') }] }, 'calendar');
+      },
+      { layout: 'phone', now: at('08:20') },
+    );
+    const lane = await screen.findByRole('slider', { name: /^Write the report, 9am to 10am/ });
+    let card = await raisedCard();
+    expect(card).toHaveClass('inlane');
+    expect([card.style.left, card.style.right]).toEqual([lane.style.left, lane.style.right]);
+    expect(lane.style.right).toBe('40%');
+    cleanup();
+
+    await open(
+      async (w) => {
+        await day(w);
+        await task(w, 't3', 'Rake the leaves');
+        await block(w, 'b3', 't3', '09:00', '10:00');
+      },
+      { layout: 'phone', now: at('08:20') },
+    );
+    card = await raisedCard();
+    const own = document.querySelector<HTMLElement>(`[data-block="${card.dataset.raised}"]`)!;
+    expect(own.style.width).not.toBe('');
+    expect([card.style.left, card.style.width, card.style.right]).toEqual([own.style.left, own.style.width, 'auto']);
+  });
+
   it('two hours before the next block, nothing is selected, and the next block says Next on itself', async () => {
     await open(day, { layout: 'phone', now: at('07:00') });
     const next = await screen.findByRole('slider', { name: /^Write the report, 9am to 10am/ });

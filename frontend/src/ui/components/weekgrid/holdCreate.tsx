@@ -239,6 +239,11 @@ export function useHoldToCreate(opts: {
         }
         // Letting go isn't a click on whatever is under the finger.
         swallowClick(el);
+        // Focus left elsewhere, as WebKit leaves it where it was on a tap, such as on today in the phone's strip, goes:
+        // Capture would give it back there as it closes, scrolling the page away from the day held on. Focus on the
+        // day itself, as a press there gives it in Chromium, stays.
+        const stale = document.activeElement;
+        if (stale instanceof HTMLElement && !stale.contains(el)) stale.blur();
         setDraft((d) => d && { ...d, open: true });
       },
       pointercancel: (ev) => {

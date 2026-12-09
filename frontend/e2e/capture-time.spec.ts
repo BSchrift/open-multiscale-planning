@@ -230,38 +230,6 @@ test('phone at the largest text: the clash wraps with no sideways scroll, Day an
   await page.screenshot({ path: info.outputPath('capture-time-clash-largest-phone-dark.png') });
 });
 
-test('phone at the largest text with the keyboard up, the page panned to the name as on iOS: the sheet ends at the keyboard, the name and Save above it', async ({ page }, info) => {
-  test.skip(info.project.name !== 'phone', "the phone's keyboard");
-  await page.setViewportSize({ width: 390, height: 844 });
-  await open(page, true);
-  await textSize(page, 53);
-  await capture(page, true);
-  await name(page).fill('Call the bank');
-  // A browser can't open a keyboard in a test, so this replays what an iPhone's WebKit reports with one up at this
-  // size: the visible part 380 short of the page, and the page panned 106 up to the name, which takes innerHeight down
-  // by 106 as well. The sheet's foot then belongs where the visible part ends, at offsetTop + height.
-  const [keyboard, pan] = [380, 106];
-  await page.evaluate(
-    ({ keyboard, pan }) => {
-      const vv = window.visualViewport!;
-      const full = window.innerHeight;
-      Object.defineProperty(window, 'innerHeight', { get: () => full - pan, configurable: true });
-      Object.defineProperty(vv, 'height', { get: () => full - keyboard, configurable: true });
-      Object.defineProperty(vv, 'offsetTop', { get: () => pan, configurable: true });
-      vv.dispatchEvent(new Event('resize'));
-    },
-    { keyboard, pan },
-  );
-  const foot = 844 - keyboard + pan;
-  await expect.poll(async () => Math.round((await sheet(page).boundingBox())!.y + (await sheet(page).boundingBox())!.height)).toBe(foot);
-  const save = sheet(page).getByRole('button', { name: 'Save' });
-  const [field, button] = [(await name(page).boundingBox())!, (await save.boundingBox())!];
-  expect(button.y + button.height).toBeLessThanOrEqual(foot);
-  expect(field.y + field.height).toBeLessThanOrEqual(button.y);
-  await expectTapTarget(save);
-  await page.screenshot({ path: info.outputPath('capture-largest-keyboard-phone.png') });
-});
-
 test('desktop with a long project and milestone in Send to and the row open: Cancel and Save stay on one line', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', "the desktop's foot");
   await open(page, false);

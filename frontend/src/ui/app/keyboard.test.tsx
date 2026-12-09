@@ -27,8 +27,10 @@ describe('the keyboard inset', () => {
     vi.unstubAllGlobals();
     Reflect.deleteProperty(window, 'visualViewport');
     document.documentElement.style.removeProperty('--keyboard');
+    document.documentElement.style.removeProperty('--viewport');
   });
   const inset = () => document.documentElement.style.getPropertyValue('--keyboard');
+  const room = () => document.documentElement.style.getPropertyValue('--viewport');
   /** What the page below the visible part's foot comes to, as CSS works it out from the page's full height. */
   const below = (foot: number) => `max(0px, calc(100dvh - ${foot}px))`;
 
@@ -45,6 +47,16 @@ describe('the keyboard inset', () => {
     expect(inset()).toBe(below(window.innerHeight));
     hook.unmount();
     expect(inset()).toBe('');
+  });
+
+  it('says how tall the page is above the keyboard, which sheets size themselves by', () => {
+    const vv = fakeViewport(window.innerHeight);
+    const hook = renderHook(() => useKeyboardInset());
+    expect(room()).toBe(`${window.innerHeight}px`);
+    act(() => vv.change({ height: window.innerHeight - 336, offsetTop: 100 }));
+    expect(room()).toBe(`${window.innerHeight - 336}px`);
+    hook.unmount();
+    expect(room()).toBe('');
   });
 
   it('counts the page panned up under the keyboard once, though iOS shrinks innerHeight by that pan too', () => {

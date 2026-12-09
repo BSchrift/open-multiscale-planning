@@ -232,21 +232,87 @@ test('a held block dragged sideways moves, and a hold on empty time drafts there
   await expect(heading(page)).toHaveText('Today');
 });
 
-test("swiped past Sunday, the day carries on into next week's Monday, as the week arrows do", async ({ page }) => {
+test('a task captured from a hold on another day leaves that day showing, saved or cancelled', async ({ page }) => {
+  await strip(page).getByRole('button', { name: /^Thu Nov 5/ }).tap();
+  await expect(heading(page)).toHaveText('Thursday');
+  // A point on Thursday's drawn day at a time, found as drops find it, brought to the middle of the screen.
+  const timeOnDay = (minute: number) =>
+    page.locator('.tdpager .dppane:not(.dpside) .day').evaluate((day: HTMLElement, minute) => {
+      const [from, to] = [Number(day.dataset.dropFrom), Number(day.dataset.dropTo)];
+      const point = () => {
+        const box = day.getBoundingClientRect();
+        return { x: box.x + box.width * 0.7, y: box.y + ((minute - from) / (to - from)) * box.height };
+      };
+      document.querySelector('.pane')!.scrollBy(0, point().y - innerHeight / 2);
+      return point();
+    }, minute);
+  // Real time here, so the app's hold runs as it would.
+  const send = finger(page);
+  await send('down', await timeOnDay(19 * 60 + 5));
+  await expect(page.locator('.holddraft')).toBeVisible();
+  await send('up', null);
+  const capture = page.getByRole('dialog', { name: 'Capture' });
+  await expect(capture.getByText('Thu Nov 5, 7pm to 8pm')).toBeVisible();
+  await capture.getByRole('combobox', { name: 'Capture to Inbox' }).fill('Book dentist');
+  await capture.getByRole('combobox', { name: 'Capture to Inbox' }).press('Enter');
+  await expect(page.getByText('Saved to Inbox, Thu Nov 5, 7pm to 8pm')).toBeVisible();
+  await expect(capture).toHaveCount(0);
+  await expect(page.getByRole('slider', { name: /^Book dentist, 7pm to 8pm/ })).toBeVisible();
+  await expect(heading(page)).toHaveText('Thursday');
+  await expect(marked(page)).toHaveAttribute('aria-label', /^Thu Nov 5/);
+
+  await send('down', await timeOnDay(21 * 60 + 5));
+  await expect(page.locator('.holddraft')).toBeVisible();
+  await send('up', null);
+  await capture.getByRole('button', { name: 'Cancel' }).tap();
+  await expect(page.locator('.holddraft')).toHaveCount(0);
+  await expect(heading(page)).toHaveText('Thursday');
+  await expect(marked(page)).toHaveAttribute('aria-label', /^Thu Nov 5/);
+});
+
+test("swiped past Sunday, the day carries on into next week's Monday, the strip sliding along with it", async ({ page }) => {
   await strip(page).getByRole('button', { name: /^Sun Nov 8/ }).tap();
   await expect(heading(page)).toHaveText('Sunday');
-  await swipe(page, path(await onDay(page), 4, -15, 0, 8), 34);
+  // The strip's days, which slide in from the side the day comes from.
+  const days = page.locator('.sfslide');
+  const sliding = () => days.evaluate((el) => (el.dataset.from ? getComputedStyle(el.querySelector('.wstrip')!).animationName : 'none'));
+
+  // Past halfway with the finger still down, the strip is already sliding next week in, Monday marked.
+  const points = path(await onDay(page), 14, -25, 0, 16);
+  const send = finger(page);
+  for (const [i, p] of points.entries()) await send(i ? 'move' : 'down', p, p.t);
+  await expect(marked(page)).toHaveAttribute('aria-label', /^Mon Nov 9/);
+  expect(await sliding()).toBe('sf-slide-next');
+  await expect(heading(page)).toHaveText('Sunday');
+  await send('up', null, points.at(-1)!.t + 2);
   // The strip's week, which names itself for screen readers.
-  await expect(page.getByRole('region', { name: /^Next week, / })).toBeVisible();
+  await expect(page.getByRole('region', { name: /^Next week, Nov 9 to Nov 15/ })).toBeVisible();
   await expect(heading(page)).toHaveText('Monday');
   await expect(marked(page)).toHaveAttribute('aria-label', /^Mon Nov 9/);
   await expect(page.getByRole('slider', { name: /^Sand the deck, 10am to 11am/ })).toBeVisible();
+  // Next week drawn for itself once there, the strip stays where it slid to.
+  expect(await sliding()).toBe('none');
 
-  // And back into this week's Sunday.
+  // And back into this week's Sunday, the strip sliding back.
   await still(page);
   await swipe(page, path(await onDay(page), 4, 15, 0, 8), 34);
   await expect(page.getByRole('region', { name: /^This week, / })).toBeVisible();
   await expect(heading(page)).toHaveText('Sunday');
+  await expect(marked(page)).toHaveAttribute('aria-label', /^Sun Nov 8/);
+});
+
+test("with reduced motion, the strip switches to next week as the day does, with no slide", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await strip(page).getByRole('button', { name: /^Sun Nov 8/ }).tap();
+  await expect(heading(page)).toHaveText('Sunday');
+  const points = path(await onDay(page), 14, -25, 0, 16);
+  const send = finger(page);
+  for (const [i, p] of points.entries()) await send(i ? 'move' : 'down', p, p.t);
+  await expect(marked(page)).toHaveAttribute('aria-label', /^Mon Nov 9/);
+  await expect(page.locator('.sfslide[data-from]')).toHaveCount(0);
+  await send('up', null, points.at(-1)!.t + 2);
+  await expect(heading(page)).toHaveText('Monday');
+  await expect(page.getByRole('region', { name: /^Next week, / })).toBeVisible();
 });
 
 test('the time of day at the top of the day stays put from day to day', async ({ page }) => {

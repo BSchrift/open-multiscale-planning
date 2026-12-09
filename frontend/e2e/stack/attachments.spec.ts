@@ -128,12 +128,11 @@ test('a link and a photo added on one device reach another, which opens the phot
 test('a link offer dismissed on one device is never offered on another', async ({ browser }) => {
   test.setTimeout(180_000);
   const run = randomUUID().slice(0, 8);
-  const title = `Read https://www.sleepfoundation.org/sleep-hygiene ${run}`;
+  const title = `Read https://www.sleepfoundation.org/sleep-hygiene and https://www.cdc.gov/sleep ${run}`;
   const id = `e2e-${run}-offer`;
   const a = await device(browser, `e2e-${run}`);
   const b = await device(browser, `e2e-${run}`);
-  const task = oneOff(id, title);
-  await seed(a.page, [{ ...task, fields: { ...task.fields, notes: 'Also https://www.cdc.gov/sleep' } }]);
+  await seed(a.page, [oneOff(id, title)]);
   await signIn(a.page);
   await signIn(b.page);
 

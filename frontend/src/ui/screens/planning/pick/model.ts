@@ -367,7 +367,7 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock) {
         const ms = p.status.late!;
         return { key: `q:${ms.id}`, title: ms.title, where: p.plan.project.title, why: `overdue since ${formatDate(effectiveDue(p.plan, ms, ctx))}`, project: p.plan.project.id };
       }),
-      ...pastEnd.map(({ plan }) => ({ key: `q:${plan.project.id}`, title: plan.project.title, where: 'Past its end date', why: `ended ${formatDate(plan.project.end)}`, project: plan.project.id })),
+      ...pastEnd.map(({ plan }) => ({ key: `q:${plan.project.id}`, title: plan.project.title, where: 'Project past its end date', why: `ended ${formatDate(plan.project.end)}`, project: plan.project.id })),
     ],
     newTime: allRows.filter(({ row }) => row.c.carried && !row.c.picked).map((x) => item(x, x.row.reason ? x.row.reason.charAt(0).toLowerCase() + x.row.reason.slice(1) : 'needs a new time')),
     due: allRows

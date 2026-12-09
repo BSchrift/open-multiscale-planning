@@ -284,6 +284,14 @@ describe('Pick: what this stretch means', () => {
     expect(none).toMatchObject({ n: 0, line: 'Everything due or overdue is in the week, and nothing is waiting for an answer.', next: 'Continue to scheduling' });
   });
 
+  it('a project past its end date is a question that names it as a project', async () => {
+    const v = await viewOf(async (w) => {
+      await sample(w);
+      await w.create('project', { title: 'Replace the bed', state: 'active', start: '2026-08-01', end: '2026-11-06' }, 'bed');
+    });
+    expect(v.needYou.questions.find((q) => q.title === 'Replace the bed')).toMatchObject({ where: 'Project past its end date', why: 'ended Nov 6' });
+  });
+
   it('counts planned milestones with no tasks yet, as stretch planning does', async () => {
     const v = await viewOf(async (w) => {
       await sample(w);

@@ -109,9 +109,16 @@ describe('Pick tasks: one list', () => {
     expect(within(cardOf('One offs')).getByRole('button', { name: 'Add 1h to this week: Fix the gate' })).toBeInTheDocument();
   });
 
-  it('a project past its end asks to finish, change the end date or drop it', async () => {
+  it('a project past its end is marked as a project, and asks to finish it, change the end date or drop it', async () => {
     const t = await openPlanning({ step: 1, seed: seedPastEnd });
     expect(await screen.findByText('Finishing cancels the 3h left.')).toBeInTheDocument();
+    // The project's mark and colour, as on every project heading in the list, and buttons that name it.
+    const heading = screen.getByRole('heading', { name: 'Sort the photos' });
+    expect(heading.querySelector('.projmark')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByRole('heading', { name: /^Write the report/ }).querySelector('.projmark')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Finish project' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Drop project' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Finish' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Change end date' }));
     await userEvent.click(screen.getByRole('button', { name: '2 weeks' }));
     await userEvent.click(screen.getByRole('button', { name: 'Change end date to Nov 16' }));
@@ -119,9 +126,9 @@ describe('Pick tasks: one list', () => {
     cleanup();
 
     const u = await openPlanning({ step: 1, seed: seedPastEnd });
-    expect(await screen.findByRole('button', { name: 'Finish' })).toHaveClass('danger');
-    expect(screen.getByRole('button', { name: 'Drop' })).toHaveClass('danger');
-    await userEvent.click(screen.getByRole('button', { name: 'Finish' }));
+    expect(await screen.findByRole('button', { name: 'Finish project' })).toHaveClass('danger');
+    expect(screen.getByRole('button', { name: 'Drop project' })).toHaveClass('danger');
+    await userEvent.click(screen.getByRole('button', { name: 'Finish project' }));
     expect(screen.getByRole('button', { name: 'Yes, finish' })).toHaveClass('danger');
     await userEvent.click(screen.getByRole('button', { name: 'Yes, finish' }));
     await waitFor(async () => expect((await getRecord(u.db, 'project', 'photos'))?.state).toBe('finished'));
@@ -185,20 +192,20 @@ describe('Pick tasks: overdue where it is', () => {
     const report = await screen.findByRole('region', { name: 'Write the report' });
     const ask = within(report).getByRole('group', { name: 'Milestone: Gather notes, overdue since Oct 18' });
     expect(ask).toHaveTextContent('Gather notes, overdue since Oct 180 of 1 task done, 2h left.');
-    for (const name of ['Already done: Gather notes', 'Keep Gather notes in the plan', 'Drop Gather notes']) expect(within(ask).getByRole('button', { name })).toBeInTheDocument();
+    for (const name of ['Already done: Gather notes', 'Update date: Gather notes', 'Drop Gather notes']) expect(within(ask).getByRole('button', { name })).toBeInTheDocument();
     expect(ask.nextElementSibling).toContainElement(rowOf('Collect the sources'));
   });
 
-  it('Keep in plan moves the date, with a separate tick to add its open tasks, as one change with Undo', async () => {
+  it('Update date opens the date editor: a new date keeps it in the plan, with a separate tick to add its open tasks, as one change with Undo', async () => {
     const t = await openPlanning({ step: 1, seed: seedWeek });
-    await userEvent.click(await screen.findByRole('button', { name: 'Keep Gather notes in the plan' }));
-    const form = screen.getByRole('form', { name: 'Keep Gather notes in the plan' });
-    // Any date will do; it starts at the end of the week.
-    expect(within(form).getByLabelText('New due date for Gather notes')).toHaveValue('2026-11-08');
+    await userEvent.click(await screen.findByRole('button', { name: 'Update date: Gather notes' }));
+    // The same date editor as a milestone's date in stretch planning; it starts at the end of the week.
+    const form = screen.getByRole('form', { name: 'Date for Gather notes' });
+    expect(within(form).getByLabelText('Date for Gather notes')).toHaveValue('2026-11-08');
     const tick = within(form).getByRole('checkbox', { name: 'Add its open task, Collect the sources (2h), to this week' });
     expect(tick).toBeChecked();
-    expect(within(screen.getByRole('region', { name: 'Does it fit?' })).getByText('+2h on Save')).toBeInTheDocument();
-    await userEvent.click(within(form).getByRole('button', { name: 'Save' }));
+    expect(within(screen.getByRole('region', { name: 'Does it fit?' })).getByText('+2h on Set date')).toBeInTheDocument();
+    await userEvent.click(within(form).getByRole('button', { name: 'Set date' }));
     expect(await screen.findByText('Kept Gather notes, due Nov 8. Added 2h.')).toBeInTheDocument();
     expect((await getRecord(t.db, 'milestone', 'm1'))?.due).toBe('2026-11-08');
     expect(await minutesOf(t, 't1')).toBe(120);
@@ -206,25 +213,30 @@ describe('Pick tasks: overdue where it is', () => {
     await waitFor(async () => expect((await getRecord(t.db, 'milestone', 'm1'))?.due).toBe('2026-10-18'));
     expect(await minutesOf(t, 't1')).toBeNull();
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Keep Gather notes in the plan' }));
-    const again = screen.getByRole('form', { name: 'Keep Gather notes in the plan' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Update date: Gather notes' }));
+    const again = screen.getByRole('form', { name: 'Date for Gather notes' });
     await userEvent.click(within(again).getByRole('checkbox', { name: /^Add its open task/ }));
-    fireEvent.change(within(again).getByLabelText('New due date for Gather notes'), { target: { value: '2026-11-20' } });
-    await userEvent.click(within(again).getByRole('button', { name: 'Save' }));
+    // A day already gone isn't a new date.
+    fireEvent.change(within(again).getByLabelText('Date for Gather notes'), { target: { value: '2026-10-30' } });
+    await userEvent.click(within(again).getByRole('button', { name: 'Set date' }));
+    expect(within(again).getByRole('alert')).toHaveTextContent('Pick today or a later date.');
+    fireEvent.change(within(again).getByLabelText('Date for Gather notes'), { target: { value: '2026-11-20' } });
+    await userEvent.click(within(again).getByRole('button', { name: 'Set date' }));
     expect(await screen.findByText('Kept Gather notes, due Nov 20.')).toBeInTheDocument();
     expect(await minutesOf(t, 't1')).toBeNull();
 
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Keep Gather notes in the plan' }));
-    await userEvent.click(within(screen.getByRole('form', { name: 'Keep Gather notes in the plan' })).getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('form', { name: 'Keep Gather notes in the plan' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Keep Gather notes in the plan' })).toHaveFocus();
+    await userEvent.click(await screen.findByRole('button', { name: 'Update date: Gather notes' }));
+    await userEvent.click(within(screen.getByRole('form', { name: 'Date for Gather notes' })).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('form', { name: 'Date for Gather notes' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Update date: Gather notes' })).toHaveFocus();
 
     // Esc is Cancel too, and gives focus back the same way.
-    await userEvent.click(screen.getByRole('button', { name: 'Keep Gather notes in the plan' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Update date: Gather notes' }));
     await userEvent.keyboard('{Escape}');
-    expect(screen.queryByRole('form', { name: 'Keep Gather notes in the plan' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Keep Gather notes in the plan' })).toHaveFocus();
+    expect(screen.queryByRole('form', { name: 'Date for Gather notes' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Update date: Gather notes' })).toHaveFocus();
+    expect(screen.queryByRole('button', { name: /Keep Gather notes in the plan/ })).toBeNull();
   });
 
   it('Already done ticks the milestone and its tasks, and Drop drops it, each with Undo', async () => {
@@ -248,8 +260,8 @@ describe('Pick tasks: overdue where it is', () => {
     await openPlanning({ step: 1, seed: seedWeek });
     await userEvent.click(await screen.findByRole('button', { name: 'Add 2h to this week: Collect the sources' }));
     expect(await screen.findByText('Its task is in this week. Still due Oct 18.')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Move date: Gather notes' }));
-    const form = screen.getByRole('form', { name: 'Keep Gather notes in the plan' });
+    await userEvent.click(screen.getByRole('button', { name: 'Update date: Gather notes' }));
+    const form = screen.getByRole('form', { name: 'Date for Gather notes' });
     expect(within(form).queryByRole('checkbox')).toBeNull();
   });
 
@@ -447,20 +459,22 @@ describe('Pick tasks on phone', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus());
   });
 
-  it('asks about overdue work on one line, where Answer opens the three choices in place, then the form', async () => {
+  it('asks about overdue work on one line, where Answer opens the three choices in place, and Update date its date editor in a sheet', async () => {
     await openPlanning({ step: 1, layout: 'phone', seed: seedWeek });
     const ask = await screen.findByRole('group', { name: 'Milestone: Gather notes, overdue since Oct 18' });
     expect(cardOf('Write the report')).toContainElement(ask);
     expect(within(ask).getByRole('heading')).toHaveTextContent(/^Gather notes, overdue$/);
     const answer = within(ask).getByRole('button', { name: 'Answer: Gather notes, overdue since Oct 18' });
     expect(answer).toHaveAttribute('aria-expanded', 'false');
-    expect(within(ask).queryByRole('button', { name: 'Keep Gather notes in the plan' })).toBeNull();
+    expect(within(ask).queryByRole('button', { name: 'Update date: Gather notes' })).toBeNull();
     await userEvent.click(answer);
     expect(answer).toHaveAttribute('aria-expanded', 'true');
     const names = within(ask).getAllByRole('button').map((b) => b.getAttribute('aria-label'));
-    expect(names).toEqual(['Answer: Gather notes, overdue since Oct 18', 'Already done: Gather notes', 'Keep Gather notes in the plan', 'Drop Gather notes']);
-    await userEvent.click(within(ask).getByRole('button', { name: 'Keep Gather notes in the plan' }));
-    expect(within(ask).getByRole('form', { name: 'Keep Gather notes in the plan' })).toBeInTheDocument();
+    expect(names).toEqual(['Answer: Gather notes, overdue since Oct 18', 'Already done: Gather notes', 'Update date: Gather notes', 'Drop Gather notes']);
+    await userEvent.click(within(ask).getByRole('button', { name: 'Update date: Gather notes' }));
+    const sheet = screen.getByRole('dialog', { name: 'Date for Gather notes' });
+    expect(within(sheet).getByRole('form', { name: 'Date for Gather notes' })).toBeInTheDocument();
+    expect(within(sheet).getByRole('checkbox', { name: /^Add its open task/ })).toBeChecked();
   });
 
   it('Add suggested previews them in a sheet, and Add puts focus on the Undo that reverses it', async () => {
@@ -923,6 +937,23 @@ async function seedStretch(w: Writer) {
 describe('Pick tasks: this stretch first', () => {
   const toggles = () => screen.getAllByRole('button', { name: /tasks outside this stretch$/ });
   const outsideSaid = () => document.querySelector('.planning .sr[data-outside]')?.textContent ?? '';
+
+  it("Update date on an overdue milestone outside this stretch says when a new date brings its project in", async () => {
+    await openPlanning({
+      step: 1,
+      seed: async (w) => {
+        await seedStretch(w);
+        await w.create('project', { title: 'Sort the photos', state: 'active', start: '2026-07-01', end: '2027-03-31' }, 'photos');
+        await w.create('milestone', { project_id: 'photos', title: 'Scan the albums', due: '2026-09-20' }, 'scan');
+        await w.create('task', { kind: 'project', project_id: 'photos', milestone_id: 'scan', title: 'Scan the last box', estimate_min: 90 }, 'p1');
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Update date: Scan the albums' }));
+    const form = screen.getByRole('form', { name: 'Date for Scan the albums' });
+    expect(within(form).getByText('Nov 8 is inside this stretch, so the project joins it and its tag goes.')).toBeInTheDocument();
+    fireEvent.change(within(form).getByLabelText('Date for Scan the albums'), { target: { value: '2027-01-20' } });
+    expect(within(form).queryByText(/inside this stretch/)).toBeNull();
+  });
 
   it('folds a milestone outside this stretch in place, counted, and focus follows what it reveals', async () => {
     await openPlanning({ step: 1, seed: seedStretch });

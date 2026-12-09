@@ -631,13 +631,11 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
               onOpen={(x) => openItem(items.find((o) => o.id === x.id)!)}
             />
           );
-          const style = {
-            top: y(top),
-            height,
-            ...(lane && shape
+          const side =
+            lane && shape
               ? columnStyle(lane.col, shape.shown, '4px', hiding ? `(${shape.right} + ${MORE_INSET})` : shape.right)
-              : { left: apart && !i.block ? '62%' : '4px', right: apart && i.block ? '40%' : '4px' }),
-          };
+              : { left: apart && !i.block ? '62%' : '4px', right: apart && i.block ? '40%' : '4px' };
+          const style = { top: y(top), height, ...side };
           const time = (pd ? height >= SECOND_LINE[layout] : !phone && height >= 24) && <span className="time">{i.time}</span>;
           if (!i.block) {
             return (
@@ -723,7 +721,8 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
               look={look}
               state={state}
               cls={blockClass(look, state)}
-              style={lanes ? { top: y(top), height } : { top: y(top) - RAISE_PX, minHeight: height + 2 * RAISE_PX }}
+              // Beside another block or an event, it keeps to its lane side to side too, clear of what's beside it.
+              style={lanes ? { top: y(top), height, ...(shape || apart ? side : {}) } : { top: y(top) - RAISE_PX, minHeight: height + 2 * RAISE_PX }}
               actions={actions}
               next={nextUp}
               onMove={move && actions.moveChoices(b, ctx).length > 0 ? (from) => setMoveMenu({ id: i.id, at: below(from), from }) : undefined}

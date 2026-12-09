@@ -38,8 +38,11 @@ export function StripFold(props: {
   week: ReactNode;
   days: ReactNode;
   foot: ReactNode;
-  /** The slim bar: the day shown, its date, what it says to a screen reader, and a dot for each day of the week. */
-  slim: { name: string; date: string; label: string; dots: readonly Dot[] };
+  /**
+   * The slim bar: the day shown, its date, what it says to a screen reader, and a dot for each day of the week, which
+   * slide in from the side given as the week changes.
+   */
+  slim: { name: string; date: string; label: string; dots: readonly Dot[]; slide?: { week: string; from: 'next' | 'previous' | null } };
 }) {
   const wk = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLElement>(null);
@@ -229,7 +232,7 @@ export function StripFold(props: {
           <span>
             <span className="strong">{slim.name}</span> <span className="quiet">{slim.date}</span>
           </span>
-          <span className="sfdots" aria-hidden="true">
+          <span key={slim.slide?.week} className="sfdots" data-from={slim.slide?.from ?? undefined} aria-hidden="true">
             {slim.dots.map((d, i) => (
               <i key={i} className={`sfdot${d ? ` ${d}` : ''}`} />
             ))}

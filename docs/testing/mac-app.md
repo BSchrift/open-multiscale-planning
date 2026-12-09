@@ -13,7 +13,7 @@ change as the tests: a new feature gets a row, and a test that covers a cell get
 | The menu bar: the app menu, Edit with its roles for fields, View's zoom and full screen, and Window; no reload or developer tools | covered (desktop: "the menu bar is the app menu, Edit, View and Window, with no reload or developer tools") |
 | Window state (size and position kept) | n/a: not kept, every launch opens at 1360 by 900 |
 | Closing the window with unsaved edits in a task | covered (desktop: "closing the window keeps the edits not yet saved…") |
-| Quitting with unsaved edits in a task | missing: they're dropped without asking (reported) |
+| Quitting with unsaved edits in a task: asks first, and Cancel keeps them | covered (desktop: "quitting with edits not yet saved in an open task asks first…", "quitting with edits not yet saved, Quit anyway quits"); unit task: "with changes, quitting the app or closing the tab asks first…" |
 | Deep links, sign-in return through the system browser | covered (desktop: "a sign-in return reaches the page, a foreign link does not…"; sync: sign-in) |
 | Appearance sets the native theme | covered (desktop: "Appearance in Settings sets the native theme…") |
 | A page reload mid-transaction | covered (desktop: "a page reloading mid-transaction leaves no open transaction behind") |

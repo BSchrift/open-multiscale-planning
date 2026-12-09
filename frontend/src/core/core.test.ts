@@ -345,6 +345,28 @@ describe('db', () => {
     expect(await getMeta(db, META.schemaVersion)).toBe('99');
   });
 
+  it('keeps tags in the data through a rollback to the bundle before them, which makes the views without them', async () => {
+    const driver = nodeSqliteDriver();
+    const db = await openDb(driver);
+    await transact(db, clock, async (w) => {
+      await w.create('task', { kind: 'inbox', title: 'Buy a bike lock', tags: ['errands'] }, 't1');
+      await w.create('memo', { title: 'Gift ideas', tags: ['gifts'] }, 'n1');
+    });
+    const views = await db.all<{ name: string; sql: string }>("SELECT name, sql FROM sqlite_master WHERE type = 'view' AND name IN ('task', 'memo')");
+    const column = ", CASE WHEN json_type(data, '$.tags') = 'array' THEN json_extract(data, '$.tags') END AS tags";
+    expect(views.map((v) => v.sql.includes(column))).toEqual([true, true]);
+
+    // The bundle before makes each view from its own fields, without the column, and reads the records as it did.
+    for (const v of views) await driver.exec(`DROP VIEW ${v.name}; ${v.sql.replace(column, '')}`);
+    expect((await db.all<{ name: string }>('PRAGMA table_info(task)')).map((c) => c.name)).not.toContain('tags');
+    expect(await db.get(`SELECT ${RELEASED.views.task.join(', ')} FROM task`)).toMatchObject({ id: 't1', title: 'Buy a bike lock' });
+    expect(await getRecord(db, 'task', 't1')).toMatchObject({ tags: ['errands'] });
+
+    // Updated again, the views read them once more.
+    const again = await openDb(driver);
+    expect(await again.all('SELECT tags FROM task UNION ALL SELECT tags FROM memo')).toEqual([{ tags: '["errands"]' }, { tags: '["gifts"]' }]);
+  });
+
   it('rolls a transaction back on error and keeps working', async () => {
     const db = await openTestDb();
     await expect(

@@ -1,0 +1,242 @@
+{
+ "kind": "ios",
+ "commit": "e1bb23481630dc1358baaf86c7966e6c53f70da1",
+ "runner": "macos-15",
+ "at": "2026-12-09T20:43:19.467Z",
+ "rows": [
+  {
+   "kpi": "capture.open",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 30,
+   "p50": 137,
+   "p95": 272,
+   "p99": 279
+  },
+  {
+   "kpi": "capture.open",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 30,
+   "p50": 132,
+   "p95": 189,
+   "p99": 223
+  },
+  {
+   "kpi": "capture.key",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 90,
+   "p50": 171,
+   "p95": 394,
+   "p99": 484
+  },
+  {
+   "kpi": "capture.key",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 90,
+   "p50": 175,
+   "p95": 286,
+   "p99": 600
+  },
+  {
+   "kpi": "capture.save",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 30,
+   "p50": 295,
+   "p95": 715,
+   "p99": 1110
+  },
+  {
+   "kpi": "capture.save",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 30,
+   "p50": 289,
+   "p95": 568,
+   "p99": 617
+  },
+  {
+   "kpi": "start.cold",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 1,
+   "p50": 164650.8,
+   "p95": 164650.8,
+   "p99": 164650.8
+  },
+  {
+   "kpi": "start.cold",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 1,
+   "p50": 82804.1,
+   "p95": 82804.1,
+   "p99": 82804.1
+  },
+  {
+   "kpi": "start.warm",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 5,
+   "p50": 52994.7,
+   "p95": 67682.6,
+   "p99": 67682.6
+  },
+  {
+   "kpi": "start.warm",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 5,
+   "p50": 19135.8,
+   "p95": 40093.8,
+   "p99": 40093.8
+  },
+  {
+   "kpi": "start.resume",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 5,
+   "p50": 62,
+   "p95": 631,
+   "p99": 631
+  },
+  {
+   "kpi": "start.resume",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 5,
+   "p50": 45,
+   "p95": 137,
+   "p99": 137
+  },
+  {
+   "kpi": "nav.today",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 60,
+   "p50": 166,
+   "p95": 222,
+   "p99": 286
+  },
+  {
+   "kpi": "nav.today",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 60,
+   "p50": 162,
+   "p95": 267,
+   "p99": 351
+  },
+  {
+   "kpi": "nav.done",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 30,
+   "p50": 180,
+   "p95": 243,
+   "p99": 538
+  },
+  {
+   "kpi": "nav.done",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 30,
+   "p50": 174,
+   "p95": 272,
+   "p99": 530
+  },
+  {
+   "kpi": "nav.analytics",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 30,
+   "p50": 340,
+   "p95": 439,
+   "p99": 586
+  },
+  {
+   "kpi": "nav.analytics",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 30,
+   "p50": 304,
+   "p95": 576,
+   "p99": 641
+  },
+  {
+   "kpi": "sync.pull",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 2,
+   "p50": 37,
+   "p95": 281,
+   "p99": 281
+  },
+  {
+   "kpi": "sync.pull",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 3,
+   "p50": 146,
+   "p95": 341,
+   "p99": 341
+  },
+  {
+   "kpi": "mem.app",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 1,
+   "p50": 63,
+   "p95": 63,
+   "p99": 63
+  },
+  {
+   "kpi": "mem.app",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 1,
+   "p50": 63,
+   "p95": 63,
+   "p99": 63
+  },
+  {
+   "kpi": "mem.webview",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 1,
+   "p50": 345,
+   "p95": 345,
+   "p99": 345
+  },
+  {
+   "kpi": "mem.webview",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 1,
+   "p50": 344,
+   "p95": 344,
+   "p99": 344
+  },
+  {
+   "kpi": "mem.events",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 1,
+   "p50": 0,
+   "p95": 0,
+   "p99": 0
+  },
+  {
+   "kpi": "mem.events",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 1,
+   "p50": 0,
+   "p95": 0,
+   "p99": 0
+  }
+ ]
+}

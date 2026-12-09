@@ -132,6 +132,18 @@ describe('expiryFor', () => {
     expect(expiry('settings', { tag_colours: { errands: 'red' } })).toBeNull();
   });
 
+  // The answered link offers are a field of their task, so they go with it, and never change when it goes.
+  it('gives a task with answered link offers the expiry it has without them', () => {
+    const answered = { link_offers_answered: ['3f9a0c1d22be'] };
+    for (const data of [
+      { kind: 'one_off', title: 'x', done_at: '2026-11-02T15:00:00Z' },
+      { kind: 'inbox', title: 'x' },
+      { kind: 'project', title: 'x', deleted_at: '2026-11-02T15:00:00Z' },
+    ]) {
+      expect(expiry('task', { ...data, ...answered })).toBe(expiry('task', data));
+    }
+  });
+
   it('keeps practices, settings and the calendar records', () => {
     for (const type of ['practice', 'settings', 'calendar', 'calendar_source']) expect(expiry(type, { state: 'ended', end: '2026-11-02T15:00:00Z' })).toBeNull();
   });

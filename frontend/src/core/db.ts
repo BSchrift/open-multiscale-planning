@@ -175,6 +175,7 @@ export const RECORD_FIELDS = {
     'plans',
     'became',
     'kept_at',
+    'link_offers_answered',
     'deleted_at',
   ],
   task_completion: ['task_id', 'done_at', 'previous_next', 'undo', 'deleted_at'],

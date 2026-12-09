@@ -143,3 +143,66 @@
   margin: 0 auto;
   object-fit: contain;
 }
+
+/* The offer of an address in the task's name or description as a link: Capture's line for a day and time, with a
+   dismiss button at its end, offerx, which any offer's line can take. On phone each button keeps a full tap target,
+   reaching past the line rather than making it taller, so its words sit level with the icon. */
+[data-layout] .linkoffer {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+}
+
+[data-layout] .linkoffer > .ico {
+  flex: none;
+  margin-top: calc((1lh - var(--icon-sm)) / 2);
+}
+
+[data-layout] .linkoffertext {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+[data-layout] .linkoffer .link {
+  min-height: 0;
+  padding: 0;
+  font-size: inherit;
+}
+
+[data-layout='phone'] .linkoffer .link {
+  min-height: var(--tap);
+  margin-block: calc((1lh - var(--tap)) / 2);
+}
+
+[data-layout] .offerx {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap-compact);
+  height: var(--tap-compact);
+  margin-block: calc((1lh - var(--tap-compact)) / 2);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink-3);
+}
+
+[data-layout='phone'] .offerx {
+  width: var(--tap);
+  height: var(--tap);
+  margin-block: calc((1lh - var(--tap)) / 2);
+}
+
+@media (hover: hover) {
+  [data-layout] .offerx:hover {
+    background: var(--wash);
+    color: var(--ink-2);
+  }
+}

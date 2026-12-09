@@ -757,7 +757,19 @@ test.describe('one device', () => {
     { type: 'task', id: 'to1', fields: { kind: 'one_off', title: 'Renew the passport', estimate_min: 30, schedule: { type: 'once' }, tags: ['errands', 'admin'] } },
     { type: 'task', id: 'tp1', fields: { kind: 'project', project_id: 'p1', milestone_id: 'm1', title: 'Outline chapter six', estimate_min: 60, tags: ['writing'] } },
     { type: 'memo', id: 'tm1', fields: { title: 'Gift ideas', body: 'A scarf', saved_on: '2026-11-03', tags: ['gifts', 'café'] } },
+    // What the update reads as no tags and never writes over: an encrypted space's ciphertext, as an app from before
+    // spaces pulls it. And what it keeps as stored though it wouldn't write it: a later app's wider format, past 10 tags.
+    { type: 'task', id: 'ts1', fields: { kind: 'inbox', title: 'Call about the sealed box', tags: 'e1.ZXJyYW5kcw' } },
+    { type: 'memo', id: 'ts2', fields: { title: 'Sealed note', saved_on: '2026-11-02', tags: 'e1.Z2lmdHM' } },
+    { type: 'task', id: 'tw1', fields: { kind: 'inbox', title: 'Set up two-step sign-in', tags: ['2fa', ...Array.from({ length: 11 }, (_, i) => `step${i}`)] } },
   ];
+  /** The update lists the items whose tags it can't read or wouldn't write, so no view or row it reads fails on them. */
+  async function listsTagged(page: Page) {
+    await go(page, 'Inbox');
+    for (const title of ['Call about the sealed box', 'Set up two-step sign-in']) await expect(pane(page, 'Inbox').getByText(title)).toBeVisible();
+    await go(page, 'Notes');
+    for (const title of ['Gift ideas', 'Sealed note']) await expect(pane(page, 'Notes').getByRole('button', { name: new RegExp(`^${title}`) })).toBeVisible();
+  }
   const tagColours = { errands: 'red', writing: 'teal' };
   const tagsOf = async (page: Page) => Object.fromEntries(await Promise.all(tagged.map(async (r) => [r.id, (await readRecord(page, r.type, r.id!))?.tags])));
   const tagsSeeded = Object.fromEntries(tagged.map((r) => [r.id, r.fields.tags]));
@@ -768,6 +780,7 @@ test.describe('one device', () => {
     let page = await launch(context, 'new', errors);
     await openSeeded(page, [...week, ...tagged, { type: 'settings', id: 'settings', fields: { tag_colours: tagColours } }]);
     await everyScreen(page);
+    await listsTagged(page);
 
     page = await relaunch(page, 'old', errors);
     await everyScreen(page);
@@ -793,9 +806,10 @@ test.describe('one device', () => {
     expect(await tagsOf(page)).toEqual(tagsSeeded);
     expect((await readRecord(page, 'settings', 'settings'))?.tag_colours).toEqual(tagColours);
 
-    // Updated again, the update finds them as it left them.
+    // Updated again, the update finds them as it left them, with its views made again to read them.
     page = await relaunch(page, 'new', errors);
     await everyScreen(page);
+    await listsTagged(page);
     expect(await tagsOf(page)).toEqual(tagsSeeded);
     expect((await readRecord(page, 'settings', 'settings'))?.tag_colours).toEqual(tagColours);
     expect(errors).toEqual([]);

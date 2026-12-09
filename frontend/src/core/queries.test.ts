@@ -10,6 +10,7 @@ import {
   blockRow,
   blocksInRange,
   completionsSince,
+  deletedNotes,
   doneCompletions,
   doneTasks,
   finishedCount,
@@ -19,12 +20,15 @@ import {
   inboxTasks,
   metMilestones,
   needsNewTime,
+  notesForDay,
+  notesList,
   oneOffTasks,
   placedMinutes,
   projectTasks,
+  tagList,
   tasksOfProject,
 } from './queries';
-import { addRecord, planProblems, seedLarge } from './queries-testing';
+import { addRecord, planProblems, queryFailures, seedLarge } from './queries-testing';
 import { outcomeId } from './records';
 
 const add = addRecord;
@@ -227,6 +231,80 @@ describe('query answers on sql.js', () => {
 
 describe('query answers on SQLite Wasm', () => {
   answers(async () => openDb(sqliteWasmDriver(new (await sqlite3InitModule()).oo1.DB(':memory:'))));
+});
+
+// Tags are a list, but a record can hold a value that isn't one: an encrypted space's ciphertext, as an app from before
+// spaces pulls it. json_each on a string fails the whole query with malformed JSON, so no query may meet one.
+function tagged(open: () => Promise<Db>) {
+  let db: Db;
+  const sealed = 'e1.ZXJyYW5kcw';
+  beforeAll(async () => {
+    db = await open();
+    await db.transaction(async (tx) => {
+      await add(tx, 'i1', 'task', { kind: 'inbox', title: 'Buy a bike lock', order: 1, tags: ['errands', 'bikes'] });
+      await add(tx, 'i2', 'task', { kind: 'inbox', title: 'Sealed', order: 2, tags: sealed });
+      await add(tx, 'i3', 'task', { kind: 'inbox', title: 'Untagged', order: 3 });
+      await add(tx, 'o1', 'task', { kind: 'one_off', title: 'Sealed and done', done_at: '2026-11-03T10:00:00Z', tags: sealed });
+      await add(tx, 'c1', 'task_completion', { task_id: 'o1', done_at: '2026-11-03T10:00:00Z' });
+      await add(tx, 'n1', 'memo', { title: 'Gift ideas', saved_on: '2026-11-03', show_on: '2026-11-04', tags: ['gifts', 'café'] });
+      await add(tx, 'n2', 'memo', { title: 'Sealed note', saved_on: '2026-11-02', show_on: '2026-11-04', tags: sealed });
+      await add(tx, 'n3', 'memo', { title: 'Deleted note', saved_on: '2026-11-01', deleted_at: '2026-11-03T10:00:00Z', tags: ['errands'] });
+    });
+  });
+
+  it('reads tags in the task and memo views only as a list, and NULL for anything else', async () => {
+    expect(await db.all('SELECT id, tags FROM task ORDER BY id')).toEqual([
+      { id: 'i1', tags: '["errands","bikes"]' },
+      { id: 'i2', tags: null },
+      { id: 'i3', tags: null },
+      { id: 'o1', tags: null },
+    ]);
+    expect(await db.all('SELECT id, tags FROM memo ORDER BY id')).toEqual([
+      { id: 'n1', tags: '["gifts","café"]' },
+      { id: 'n2', tags: null },
+      { id: 'n3', tags: '["errands"]' },
+    ]);
+  });
+
+  it('gives Inbox rows and note rows their tags, and none for a value that is not a list', async () => {
+    expect((await inboxTasks(db)).map((r) => [r.id, r.tags])).toEqual([
+      ['i1', ['errands', 'bikes']],
+      ['i2', []],
+      ['i3', []],
+    ]);
+    expect((await notesList(db)).map((n) => [n.id, n.tags])).toEqual([
+      ['n1', ['gifts', 'café']],
+      ['n2', []],
+    ]);
+    expect((await notesForDay(db, '2026-11-04')).map((n) => n.tags)).toEqual([['gifts', 'café'], []]);
+    expect((await deletedNotes(db)).map((n) => n.tags)).toEqual([['errands']]);
+  });
+
+  it('lists the tags on live records, past a value that is not a list', async () => {
+    expect(await tagList(db)).toEqual([
+      { tag: 'bikes', n: 1 },
+      { tag: 'café', n: 1 },
+      { tag: 'errands', n: 1 },
+      { tag: 'gifts', n: 1 },
+    ]);
+  });
+
+  it('runs every query without failing on a record whose tags are ciphertext', async () => {
+    expect(await queryFailures(db)).toEqual([]);
+    expect((await finishedTasks(db)).map((r) => r.task_id)).toEqual(['o1']);
+  });
+}
+
+describe('tags on node:sqlite', () => {
+  tagged(() => openDb(nodeSqliteDriver()));
+});
+
+describe('tags on sql.js', () => {
+  tagged(async () => openDb(sqlJsDriver(new (await initSqlJs()).Database())));
+});
+
+describe('tags on SQLite Wasm', () => {
+  tagged(async () => openDb(sqliteWasmDriver(new (await sqlite3InitModule()).oo1.DB(':memory:'))));
 });
 
 function plans(open: () => Promise<Db>) {

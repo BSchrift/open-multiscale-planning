@@ -172,6 +172,8 @@
   min-height: 0;
   padding: 0;
   font-size: inherit;
+  /* Wrapped at the largest text, its words keep to the line's start. */
+  text-align: start;
 }
 
 [data-layout='phone'] .linkoffer .link {

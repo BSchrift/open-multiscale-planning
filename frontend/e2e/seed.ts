@@ -4,6 +4,7 @@
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { formatDate } from '../src/core/dates';
+import { HOLD_MS } from '../src/ui/components/weekgrid/holdMs';
 import type { RecordChange } from '../src/core/types';
 import { FILE, STORE } from '../src/platform/web-file';
 
@@ -253,23 +254,30 @@ export async function holdMouse(page: Page, at: { x: number; y: number }): Promi
 }
 
 /**
- * A click whose mouse shifts by each of `wobble` before it's let go, as a hand's does. The press, each move and the
- * release are steps of their own, which a busy machine can space past the app's hold to drag, so the page's installed
- * clock stands still from before the press to the release: to the page, the press is as short as the click it is.
+ * Runs steps with the page's installed clock standing still, so they take no time on the page however far apart a busy
+ * machine spaces them: a click or a swipe that has to beat the app's hold to drag still does.
  */
-export async function wobblyClick(page: Page, at: { x: number; y: number }, wobble: readonly { x: number; y: number }[]): Promise<void> {
-  await page.mouse.move(at.x, at.y);
+async function withClockStill(page: Page, steps: () => Promise<void>): Promise<void> {
   // A pause can't go back in time, and the page's clock runs on while this is asked, so it stops a little ahead.
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 5_000);
-  await page.mouse.down();
-  for (const by of wobble) await page.mouse.move(at.x + by.x, at.y + by.y);
-  await page.mouse.up();
+  await steps();
   await page.clock.resume();
+}
+
+/** A click whose mouse shifts by each of `wobble` before it's let go, as a hand's does. */
+export async function wobblyClick(page: Page, at: { x: number; y: number }, wobble: readonly { x: number; y: number }[]): Promise<void> {
+  await page.mouse.move(at.x, at.y);
+  await withClockStill(page, async () => {
+    await page.mouse.down();
+    for (const by of wobble) await page.mouse.move(at.x + by.x, at.y + by.y);
+    await page.mouse.up();
+  });
 }
 
 /**
  * A finger held on an element, then dragged to a point and let go, as touch pointer events: Playwright's touchscreen
- * only taps. The hold is real time, so the app's hold-to-drag timer runs as it would.
+ * only taps. A hold is real time, so the app's hold-to-drag timer runs as it would. A swipe, a hold shorter than the
+ * app's, moves with the page's clock standing still, so it reads as a swipe however slowly its steps arrive.
  */
 export async function touchDrag(page: Page, target: Locator, to: { x: number; y: number }, holdMs = 500, dwellMs = 0, letGo: { x: number; y: number } | Locator | (() => Promise<{ x: number; y: number }>) = to): Promise<void> {
   const box = (await target.boundingBox())!;
@@ -282,9 +290,12 @@ export async function touchDrag(page: Page, target: Locator, to: { x: number; y:
       },
       { type, x: at.x, y: at.y, onTarget },
     );
-  await fire('pointerdown', from, true);
-  await page.waitForTimeout(holdMs);
-  for (let i = 1; i <= 4; i++) await fire('pointermove', { x: from.x + ((to.x - from.x) * i) / 4, y: from.y + ((to.y - from.y) * i) / 4 });
+  const press = async () => {
+    await fire('pointerdown', from, true);
+    await page.waitForTimeout(holdMs);
+    for (let i = 1; i <= 4; i++) await fire('pointermove', { x: from.x + ((to.x - from.x) * i) / 4, y: from.y + ((to.y - from.y) * i) / 4 });
+  };
+  await (holdMs < HOLD_MS ? withClockStill(page, press) : press());
   // Held still there, as a finger waits at the edge for the page to scroll.
   if (dwellMs) await page.waitForTimeout(dwellMs);
   // Let go over an element: the middle of the part of it on screen, once the page has stopped scrolling.

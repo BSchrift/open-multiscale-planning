@@ -1,5 +1,13 @@
 /* Notes: the search that leads the page, then rows marked by a folded page in ink. Notes add no colour. */
 
+/* Desktop: the tag filter's slot after the title, on its line. */
+[data-layout='desktop'] .notestitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
 [data-layout] .notesearchwrap {
   display: flex;
   flex-direction: column;
@@ -32,8 +40,13 @@
   color: var(--ink-3);
 }
 
-[data-layout] .notesearch input {
+/* The field and, under it, the layer that draws typed tags' fills (TagFills) share one box and one type. */
+[data-layout] .notesearch > .tagfills {
   flex: 1 1 auto;
+  min-width: 0;
+}
+
+[data-layout] .notesearch .notesearchfield {
   min-width: 0;
   padding: 0;
   border: 0;
@@ -44,8 +57,10 @@
   outline: none;
 }
 
+/* The placeholder isn't drawn in the layer, so it keeps the type's own word spacing. */
 [data-layout] .notesearch input::placeholder {
   color: var(--ink-3);
+  word-spacing: normal;
 }
 
 [data-layout] .nlist {

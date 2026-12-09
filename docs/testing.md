@@ -80,6 +80,7 @@ Each feature area has its own page, so changes to different areas don't touch th
 - [The Mac app's own](testing/mac-app.md)
 - [Undo everywhere](testing/undo.md)
 - [Data and the shell](testing/data-shell.md)
+- [Tags](testing/tags.md)
 
 ## Not covered yet, and why
 

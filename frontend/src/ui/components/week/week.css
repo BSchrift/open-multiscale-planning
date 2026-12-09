@@ -140,6 +140,34 @@
   margin: 0;
 }
 
+/* A swipe past the week's end slides the next week's days in from the side the day comes from, clipped to the row, with
+   room left for the end days' focus rings. */
+[data-layout='phone'] .sfslide {
+  overflow-x: clip;
+  margin-inline: calc(-1 * var(--space-1));
+  padding-inline: var(--space-1);
+}
+
+[data-layout='phone'] .sfslide[data-from='next'] .wstrip {
+  animation: sf-slide-next var(--dur-slow) var(--ease);
+}
+
+[data-layout='phone'] .sfslide[data-from='previous'] .wstrip {
+  animation: sf-slide-previous var(--dur-slow) var(--ease);
+}
+
+@keyframes sf-slide-next {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes sf-slide-previous {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
 /* Shorter than Week's days, so the day row fits its 100pt: each day's shape takes what's left of its button. */
 [data-layout='phone'] .sfdays .wday {
   height: 96px;
@@ -190,6 +218,28 @@
   display: flex;
   gap: var(--space-2);
   margin-left: auto;
+}
+
+[data-layout='phone'] .sfdots[data-from='next'] {
+  animation: sf-dots-next var(--dur-slow) var(--ease);
+}
+
+[data-layout='phone'] .sfdots[data-from='previous'] {
+  animation: sf-dots-previous var(--dur-slow) var(--ease);
+}
+
+@keyframes sf-dots-next {
+  from {
+    transform: translateX(50%);
+    opacity: 0;
+  }
+}
+
+@keyframes sf-dots-previous {
+  from {
+    transform: translateX(-50%);
+    opacity: 0;
+  }
 }
 
 [data-layout='phone'] .sfdot {

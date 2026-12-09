@@ -203,6 +203,18 @@ describe('the task popup', () => {
     });
   }
 
+  it('with changes, quitting the app or closing the tab asks first, as Esc does', async () => {
+    // What the browser, or the Mac app (electron/main.ts), sends before the page goes: cancelled means ask.
+    const leaving = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    await open('t1');
+    const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
+    expect(leaving()).toBe(false);
+    await userEvent.type(within(popup).getByLabelText('Description'), ' Then the charts.');
+    expect(leaving()).toBe(true);
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(leaving()).toBe(false));
+  });
+
   it('wants a name', async () => {
     const { t, close } = await open('t1');
     const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });

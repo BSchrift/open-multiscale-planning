@@ -166,6 +166,43 @@ test('in the morning the next block is selected when it starts within the hour, 
   await expect(card(page).getByRole('button', { name: 'Mark done now' })).toBeVisible();
 });
 
+test("a next block beside another calendar's event keeps to its own lane, drawn once, with Start early clear of the event", async ({ page }, info) => {
+  await open(page, '13:40', [
+    settings,
+    planned,
+    task('t4', 'Call the bank', { kind: 'inbox', project_id: null, estimate_min: 30 }),
+    block('b4', 't4', '14:00', '14:30'),
+    { type: 'calendar', id: 'calendar', fields: { connected: true, events: [{ id: 'e1', calendar: 'work', title: 'Team sync', start: at('14:00'), end: at('15:00') }] } },
+  ]);
+  const lane = page.getByRole('slider', { name: /^Call the bank, 2pm to 2:30pm/ });
+  const early = card(page).getByRole('button', { name: 'Start early' });
+  // Scrolled to 2pm: the conflict's banner above the day holds it below the tab bar as Today opens.
+  await lane.scrollIntoViewIfNeeded();
+  await expect(early).toBeVisible();
+  await page.screenshot({ path: info.outputPath('beside-event.png') });
+  await expectWithinTimes(page, lane, early);
+  // Exactly over its block, side to side too, and opaque, though an Inbox item's fill is a wash, so the block's own name
+  // doesn't show through: the name is drawn once.
+  const box = (await lane.boundingBox())!;
+  const raised = (await card(page).boundingBox())!;
+  expect(Math.abs(raised.x - box.x)).toBeLessThan(1);
+  expect(Math.abs(raised.x + raised.width - (box.x + box.width))).toBeLessThan(1);
+  expect(await card(page).evaluate((el) => {
+    const paint = document.createElement('canvas').getContext('2d')!;
+    paint.fillStyle = getComputedStyle(el).backgroundColor;
+    paint.fillRect(0, 0, 1, 1);
+    return paint.getImageData(0, 0, 1, 1).data[3];
+  })).toBe(255);
+  // The event keeps its lane: nothing is drawn over it, and Start early ends before it starts.
+  const event = page.locator('.cev').filter({ hasText: 'Team sync' });
+  const sync = (await event.boundingBox())!;
+  expect((await early.boundingBox())!.x + (await early.boundingBox())!.width).toBeLessThanOrEqual(sync.x);
+  expect(await event.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + 8));
+  })).toBe(true);
+});
+
 test('a next block too short for the button keeps to its times with a chip, and the chip still starts it', async ({ page }) => {
   await open(page, '15:10', [settings, planned, task('t2', 'Renew passport', { kind: 'one_off', project_id: null, estimate_min: 15 }), block('b2', 't2', '15:30', '15:45')]);
   const chip = card(page).getByRole('button', { name: 'Start early' });

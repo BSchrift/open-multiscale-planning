@@ -37,6 +37,8 @@ var (
 	maxRecordBytes = appconfig.Protocol.Sync.MaxRecordBytes
 	maxNotesChars  = appconfig.Protocol.Records.MaxNotesChars
 	maxTitleChars  = appconfig.Protocol.Records.MaxTitleChars
+	maxTags        = appconfig.Protocol.Records.MaxTags
+	maxTagChars    = appconfig.Protocol.Records.MaxTagChars
 	maxClockAhead  = time.Duration(appconfig.Protocol.Sync.MaxClockAheadHours) * time.Hour
 )
 

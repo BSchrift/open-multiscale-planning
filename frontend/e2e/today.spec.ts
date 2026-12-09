@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { formatClock } from '../src/core/clock';
-import { expectTapTarget, holdMouse, openSeeded, overNowLine, saved, settled, skipPlanningOnToday, touchDrag } from './seed';
+import { expectTapTarget, holdMouse, openSeeded, overNowLine, saved, settled, skipPlanningOnToday, touchDrag, wobblyClick } from './seed';
 import type { Seed } from './seed';
 import { askOnBlock, nowCard, openBlock, phoneView, showNow, todayRead, waitingSheet } from './today';
 
@@ -440,13 +440,8 @@ test("a click on a block opens its task, on phone a tap selects it and a second 
   const box = (await b.boundingBox())!;
   const mid = { x: box.x + box.width / 3, y: box.y + box.height / 2 };
   if (phone) await openBlock(page, b, true);
-  else {
-    // 3px is six minutes at this zoom, under the few pixels a drag needs.
-    await page.mouse.move(mid.x, mid.y);
-    await page.mouse.down();
-    await page.mouse.move(mid.x + 2, mid.y + 3, { steps: 2 });
-    await page.mouse.up();
-  }
+  // 3px is six minutes at this zoom, under the few pixels a drag needs.
+  else await wobblyClick(page, mid, [{ x: 1, y: 1.5 }, { x: 2, y: 3 }]);
   const popup = page.getByRole('dialog', { name: 'Write the report' });
   await expect(popup.getByRole('button', { name: 'Delete task' })).toBeVisible();
   await expect(popup.getByRole('heading', { name: 'Write the report' })).toBeFocused();

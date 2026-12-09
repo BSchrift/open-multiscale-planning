@@ -41,3 +41,22 @@ it("numbers the build by its commit's place on main, or 0 in a clone too shallow
   const release = git('rev-parse', '--is-shallow-repository') === 'true' ? 0 : Number(git('rev-list', '--count', 'HEAD'));
   expect(JSON.parse(viteConfig.define!.__APP_CONFIG__ as string)).toMatchObject({ release });
 });
+
+// An edit saved while the browser tests run would otherwise reach the pages of the tests in flight as a hot update,
+// leaving a page on two copies of a module, as when two at the start of a full run failed with "useNav needs a NavProvider".
+it("starts the browser tests' dev server without watching the files, and only theirs", async () => {
+  vi.resetModules();
+  vi.stubEnv('ENV', '');
+  vi.stubEnv('LOCAL_API_URL', '');
+  vi.stubEnv('E2E_DEV_SERVER', '1');
+  const { default: forTests } = await import('../vite.config');
+  expect(forTests.server?.watch).toBeNull();
+  vi.resetModules();
+  vi.stubEnv('E2E_DEV_SERVER', '');
+  const { default: forDev } = await import('../vite.config');
+  expect(forDev.server?.watch).toBeUndefined();
+  for (const path of ['../playwright.config', '../e2e/stack/playwright.config']) {
+    const { default: tests } = (await import(path)) as { default: { webServer: { env?: Record<string, string> } } };
+    expect(tests.webServer.env).toMatchObject({ E2E_DEV_SERVER: '1' });
+  }
+});

@@ -253,6 +253,21 @@ export async function holdMouse(page: Page, at: { x: number; y: number }): Promi
 }
 
 /**
+ * A click whose mouse shifts by each of `wobble` before it's let go, as a hand's does. The press, each move and the
+ * release are steps of their own, which a busy machine can space past the app's hold to drag, so the page's installed
+ * clock stands still from before the press to the release: to the page, the press is as short as the click it is.
+ */
+export async function wobblyClick(page: Page, at: { x: number; y: number }, wobble: readonly { x: number; y: number }[]): Promise<void> {
+  await page.mouse.move(at.x, at.y);
+  // A pause can't go back in time, and the page's clock runs on while this is asked, so it stops a little ahead.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 5_000);
+  await page.mouse.down();
+  for (const by of wobble) await page.mouse.move(at.x + by.x, at.y + by.y);
+  await page.mouse.up();
+  await page.clock.resume();
+}
+
+/**
  * A finger held on an element, then dragged to a point and let go, as touch pointer events: Playwright's touchscreen
  * only taps. The hold is real time, so the app's hold-to-drag timer runs as it would.
  */

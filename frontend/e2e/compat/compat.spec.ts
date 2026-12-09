@@ -421,12 +421,16 @@ test.describe('one device', () => {
     await page.getByRole('combobox', { name: 'Where it goes' }).click();
     await card.getByRole('option', { name: /^Save as a note…/ }).click();
     await card.getByRole('combobox', { name: 'Attach note to' }).fill('first draft');
+    // Enter picks the home, and Enter again, in the place field, saves the note there.
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('combobox', { name: 'Where it goes' })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.locator('.toast')).toContainText('Saved Look up a bike repair shop as a note on Finish the first draft.');
     await expect(card.getByRole('heading', { level: 1, name: 'Order more coffee beans' })).toBeVisible();
     await page.getByRole('combobox', { name: 'Where it goes' }).click();
     await card.getByRole('option', { name: /^Save as a note…/ }).click();
     await card.getByRole('option', { name: 'On its own, In Notes, no home' }).click();
+    await card.getByRole('button', { name: 'Save as a note' }).click();
     await expect(page.locator('.toast')).toContainText('Saved Order more coffee beans in Notes.');
     // A one off finished now, so the bundle before has a finished task to list beside the notes' items. The week's
     // ladder, finished the day before, won't do: built for staging, both bundles keep a closed task 35 minutes

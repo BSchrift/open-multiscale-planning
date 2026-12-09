@@ -92,6 +92,8 @@ final class OfflineUITests: XCTestCase {
         app.tapWeb(anyStartingWith: "Where it goes", until: app.webElement("Places"))
         app.tapWeb(anyStartingWith: "One offs", until: app.webButton("Add to One offs"))
         app.tapWeb("Add to One offs")
+        // Process ends on the Inbox clear card, its message there for VoiceOver, over the page's own "Inbox clear".
+        exists(app.webText("2 items processed"))
         exists(app.webText("Added \(toOneOffs) to One offs."))
         landed(toProject, toOneOffs, in: app)
 
@@ -100,7 +102,7 @@ final class OfflineUITests: XCTestCase {
         app.launchLoaded()
         landed(toProject, toOneOffs, in: app)
         app.tapWeb("Inbox")
-        exists(app.webText("Inbox is empty. Anything you capture lands here."))
+        exists(app.webText("Inbox clear"))
     }
 
     /// Each where Process sent it: the project's task under its Done, which opens folded, and the one off on its screen.
@@ -141,7 +143,7 @@ final class OfflineUITests: XCTestCase {
         // The week's strip is Today's, over its day, and the week's jobs are Plan's.
         exists(app.webButton("Previous week"))
         app.tapWeb("Plan", until: app.webButton("See this week's analytics"))
-        app.tapWeb("Inbox", until: app.webText("Inbox is empty. Anything you capture lands here."))
+        app.tapWeb("Inbox", until: app.webText("Inbox clear"))
         app.tapWeb("Goals", until: app.webButton(startingWith: "Learn to bake bread"))
         app.tapWeb("More", until: app.webText("More"))
         // More's rows, each with something only it shows, and the way back.

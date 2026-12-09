@@ -6,6 +6,7 @@ import { inboxTasks } from '../../../core/queries';
 import { useNav } from '../../app/nav';
 import type { ScreenProps } from '../../app/registry';
 import { useQuery } from '../../app/store';
+import { InboxClear } from '../../components/inbox/InboxClear';
 import { InboxList } from '../../components/inbox/InboxList';
 import { useHeadingAfterProcess } from '../../components/inbox/useHeadingAfterProcess';
 import './inbox.css';
@@ -15,7 +16,8 @@ export default function Screen(props: ScreenProps) {
   const nav = useNav();
   const rows = useQuery((sql) => inboxTasks(sql), []).data;
   const heading = useRef<HTMLHeadingElement>(null);
-  useHeadingAfterProcess(heading, rows?.length === 0);
+  const start = useRef<HTMLButtonElement>(null);
+  useHeadingAfterProcess(heading, rows?.length === 0, start);
   if (!rows) return null;
   const phone = props.layout === 'phone';
   const process = (item?: string) => nav.openOverlay('process', item ? { item } : {});
@@ -23,14 +25,14 @@ export default function Screen(props: ScreenProps) {
 
   if (phone) {
     return (
-      <div className="stack inboxdocked">
+      <div className={rows.length ? 'stack inboxdocked' : 'stack inboxempty'}>
         <h1 ref={heading} tabIndex={-1}>
           Inbox
         </h1>
-        {rows.length === 0 && <p className="quiet">Inbox is empty. Anything you capture lands here.</p>}
+        {rows.length === 0 && <InboxClear />}
         <InboxList rows={rows} phone onOpen={process} />
         {rows.length > 0 && (
-          <button className="tray go" type="button" onClick={() => process()}>
+          <button ref={start} className="tray go" type="button" onClick={() => process()}>
             {startLabel}
           </button>
         )}
@@ -39,15 +41,15 @@ export default function Screen(props: ScreenProps) {
   }
 
   return (
-    <div className="wrap stack8">
+    <div className={rows.length ? 'wrap stack8' : 'wrap stack8 inboxempty'}>
       <h1 ref={heading} tabIndex={-1}>
         Inbox
       </h1>
       <p className="quiet inboxintro">Things you've captured. Give each one a home, now or when you plan.</p>
       {rows.length === 0 ? (
-        <p className="quiet">Inbox is empty.</p>
+        <InboxClear />
       ) : (
-        <Button variant="primary" className="pxstart" type="button" onClick={() => process()}>
+        <Button ref={start} variant="primary" className="pxstart" type="button" onClick={() => process()}>
           {startLabel}
         </Button>
       )}

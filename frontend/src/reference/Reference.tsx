@@ -4,9 +4,10 @@
 
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { AnswerBadge, blockClass, BlockMarks, Button, Card, Chip, Icon, ICON_NAMES, ListRow, Pill, Segmented, Switch, TextField } from '../ui/components/ds';
+import { AnswerBadge, blockClass, BlockMarks, Button, Card, Chip, DoneCheck, Icon, ICON_NAMES, ListRow, Pill, Segmented, Switch, TextField } from '../ui/components/ds';
 import type { BlockLook, BlockState } from '../ui/components/ds';
 import { OutcomeTag } from '../ui/components/blocks/Outcome';
+import { InboxClear } from '../ui/components/inbox/InboxClear';
 
 const ROLES = ['ground', 'card', 'raised', 'ink', 'ink-2', 'ink-3', 'line', 'accent', 'on-accent', 'accent-text', 'accent-tint', 'focus',
   'project', 'project-tint', 'project-ink', 'practice', 'practice-tint', 'practice-ink', 'oneoff', 'oneoff-tint', 'oneoff-ink', 'on-kind', 'placing',
@@ -108,6 +109,15 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
             <AnswerBadge key={`s${a}`} answer={a} small />
           ))}
         </div>
+      </Part>
+
+      <Part title="Clear check">
+        <div className="refgrid">
+          <DoneCheck />
+          <DoneCheck quiet />
+        </div>
+        <InboxClear />
+        <InboxClear inline />
       </Part>
 
       <Part title="Controls">

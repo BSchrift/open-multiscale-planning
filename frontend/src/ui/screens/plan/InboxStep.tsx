@@ -3,6 +3,7 @@
 
 import type { Ref } from 'react';
 import type { InboxRow } from '../../../core/queries';
+import { InboxClear } from '../../components/inbox/InboxClear';
 import { InboxList } from '../../components/inbox/InboxList';
 import { StepHead } from './StepHead';
 import type { Head } from './StepHead';
@@ -29,9 +30,7 @@ export function InboxStep(props: {
     <div className={phone ? 'stack' : 'wrap stack'}>
       <div className="stack8">
         <StepHead head={props.head}>Give each item a home</StepHead>
-        <p className={phone ? 'small quiet' : 'quiet'}>
-          {n ? `${itemCount(n)}. If one needs a new project, practice or goal, make it from its card.` : 'Your Inbox is empty. Anything you capture lands here.'}
-        </p>
+        {n ? <p className={phone ? 'small quiet' : 'quiet'}>{itemCount(n)}. If one needs a new project, practice or goal, make it from its card.</p> : <InboxClear inline />}
         {summary && (
           <p ref={props.summaryRef} className={phone ? 'small' : undefined} tabIndex={-1}>
             {summary}

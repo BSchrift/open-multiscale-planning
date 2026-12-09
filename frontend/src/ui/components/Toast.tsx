@@ -3,10 +3,11 @@
 //
 //   const toast = useToast();
 //   toast.show('Task moved', { undo: () => restore() });
-//   toast.check('Inbox clear', '12 items processed', true);
+//   toast.check('Inbox clear', '12 items processed', true, INBOX_CHECK);
 
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { DoneCheck } from './ds/DoneCheck';
 
 const PLAIN_MS = 3500;
 const WITH_UNDO_MS = 5000;
@@ -28,8 +29,11 @@ interface ToastOptions {
 
 interface ToastApi {
   show(message: string, options?: ToastOptions): void;
-  /** The green check, with what it says: a title, and under it a count, green when all is done, or a quieter line. */
-  check(title: string, detail: string, done: boolean): void;
+  /**
+   * The green check, with what it says: a title, and under it a count, green when all is done, or a quieter line. With
+   * an anchor, a selector for the page's own check, it's placed so its check lands on that one, when the page has it.
+   */
+  check(title: string, detail: string, done: boolean, anchor?: string): void;
 }
 
 const ToastContext = createContext<ToastApi | null>(null);
@@ -78,6 +82,7 @@ interface Check {
   title: string;
   detail: string;
   done: boolean;
+  anchor?: string;
   /** Fading out, by itself or put away sooner. */
   leaving: boolean;
 }
@@ -91,11 +96,12 @@ export function ToastProvider(props: { children: ReactNode }) {
   const cameFrom = useRef<HTMLElement | null>(null);
   const toastEl = useRef<HTMLDivElement>(null);
   const undoEl = useRef<HTMLButtonElement>(null);
+  const cardEl = useRef<HTMLDivElement>(null);
 
   const api = useMemo<ToastApi>(
     () => ({
       show: (message, options = {}) => setCurrent({ ...options, message, key: ++counter.current }),
-      check: (title, detail, done) => setCheck({ title, detail, done, leaving: false }),
+      check: (title, detail, done, anchor) => setCheck({ title, detail, done, anchor, leaving: false }),
     }),
     [],
   );
@@ -119,6 +125,40 @@ export function ToastProvider(props: { children: ReactNode }) {
       clearTimeout(timer);
       stopTaps();
       document.removeEventListener('keydown', onKey, true);
+    };
+  }, [check]);
+
+  // Over the page's own check, when it has one in view, so the card's lands on it and fades onto it; else centred. The
+  // page may draw it a moment after Process has closed, as its list catches up, and settle a frame after that, as with
+  // less motion every change is a transition of a hundredth of a millisecond, so it's looked for as the page changes.
+  useLayoutEffect(() => {
+    const card = cardEl.current;
+    const anchor = check?.anchor;
+    if (!card || !anchor) return;
+    const place = () => {
+      const target = [...document.querySelectorAll(anchor)].find((el) => el.getClientRects().length);
+      const veil = card.offsetParent;
+      if (!target || !veil) return card.style.removeProperty('--land');
+      // From where the card is laid out in the veil, untouched by its pop-in's scale or by being moved already, and its
+      // check's offset from its centre, unscaled, so a second look puts it in the same place.
+      const c = card.getBoundingClientRect();
+      const m = card.querySelector('.doneck')!.getBoundingClientRect();
+      const t = target.getBoundingClientRect();
+      const v = veil.getBoundingClientRect();
+      const scale = card.offsetWidth ? c.width / card.offsetWidth : 1;
+      const x = v.left + card.offsetLeft + card.offsetWidth / 2 + (m.left + m.width / 2 - (c.left + c.width / 2)) / scale;
+      const y = v.top + card.offsetTop + card.offsetHeight / 2 + (m.top + m.height / 2 - (c.top + c.height / 2)) / scale;
+      card.style.setProperty('--land', `${t.left + t.width / 2 - x}px ${t.top + t.height / 2 - y}px`);
+    };
+    place();
+    const watch = new MutationObserver(place);
+    watch.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener('resize', place);
+    document.addEventListener('transitionend', place, true);
+    return () => {
+      watch.disconnect();
+      window.removeEventListener('resize', place);
+      document.removeEventListener('transitionend', place, true);
     };
   }, [check]);
 
@@ -179,11 +219,8 @@ export function ToastProvider(props: { children: ReactNode }) {
       <div role="status" aria-live="polite">
         {check && (
           <div className={`clearveil${check.leaving ? ' leaving' : ''}`}>
-            <div className="clearcard">
-              <svg className="doneck" width="64" height="64" viewBox="0 0 56 56" aria-hidden="true">
-                <circle cx="28" cy="28" r="24" />
-                <path d="M17 29l7.5 7.5L39 21" />
-              </svg>
+            <div ref={cardEl} className="clearcard">
+              <DoneCheck />
               <p className="cleartitle">{check.title}</p>
               <p className={check.done ? 'clearcount' : 'clearmore'}>{check.detail}</p>
             </div>

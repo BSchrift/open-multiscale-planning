@@ -294,3 +294,58 @@
   flex-direction: column;
   align-items: stretch;
 }
+
+/* An empty Inbox (InboxClear.tsx): the quiet clear check and "Inbox clear" in the Heading style. */
+.inboxclear {
+  display: flex;
+  color: var(--ink);
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+  font-weight: var(--fw-strong);
+}
+
+.inboxclear p {
+  margin: 0;
+}
+
+/* Centred in the room the page gives it, its words wrapping at large text. */
+.inboxclear.centred {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  text-align: center;
+  transition: opacity var(--dur-medium) ease-out;
+}
+
+/* While the Inbox clear card is over it, the check and words wait hidden under the card's, and show as it fades. */
+:root:has(.clearveil:not(.leaving)) .inboxclear.centred {
+  opacity: 0;
+  transition: none;
+}
+
+/* Inline: the check at 24pt, growing with its words, its strokes thicker to match at that size. */
+.inboxclear.inline {
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.inboxclear.inline .doneck {
+  width: max(var(--icon-lg), 1em);
+  height: max(var(--icon-lg), 1em);
+}
+
+.inboxclear.inline .doneck circle {
+  stroke-width: 4.5;
+}
+
+.inboxclear.inline .doneck path {
+  stroke-width: 5;
+}
+
+/* With less motion, the page's check shows at once as the card goes. */
+@media (prefers-reduced-motion: reduce) {
+  .inboxclear.centred {
+    transition: none;
+  }
+}

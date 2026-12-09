@@ -7,6 +7,7 @@ import type { LocalDate } from '../../../../core/types';
 import { useNav } from '../../../app/nav';
 import type { Layout } from '../../../app/registry';
 import { useQuery } from '../../../app/store';
+import { InboxClear } from '../../../components/inbox/InboxClear';
 import { InboxList } from '../../../components/inbox/InboxList';
 import { useHeadingAfterProcess } from '../../../components/inbox/useHeadingAfterProcess';
 import { Button } from '../../../components/ds/Button';
@@ -27,7 +28,7 @@ export function InboxStep(props: { week: LocalDate; layout: Layout; onNext(): vo
           Inbox
         </h2>
         {rows.length === 0 ? (
-          <p className="quiet">Inbox is empty.</p>
+          <InboxClear inline />
         ) : (
           <div>
             <Button variant="primary" className="pxstart" type="button" onClick={() => process()}>

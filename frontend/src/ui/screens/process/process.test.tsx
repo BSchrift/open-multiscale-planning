@@ -308,6 +308,30 @@ describe('Process on desktop', () => {
     expect(within(list()).getByRole('option', { name: 'One offs' })).not.toHaveAttribute('aria-describedby');
   });
 
+  it('fits the open list in the window: below the field, or above it when there is more room there, scrolling as one when it still does not fit', async () => {
+    // A list 500px tall, under a field 40px tall, in a window 768px tall.
+    let field = { top: 100, bottom: 140 };
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(500);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return (this.classList.contains('pkwrap') ? { ...field, left: 0, right: 600, width: 600, height: 40 } : { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 }) as DOMRect;
+    });
+    const box = () => list().closest<HTMLElement>('.pklist')!;
+    await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.click(picker());
+    // Room below: 768 - 140, less the list's 6px gap and 16px from the window's edge.
+    expect(box().style.getPropertyValue('--room')).toBe('606px');
+    expect(box()).not.toHaveAttribute('data-up');
+    expect(box()).not.toHaveAttribute('data-short');
+    await userEvent.keyboard('{Escape}');
+    // Low in the window, more room above: it opens there, and with too little room even there it scrolls as one.
+    field = { top: 420, bottom: 460 };
+    await userEvent.click(picker());
+    expect(box().style.getPropertyValue('--room')).toBe('398px');
+    expect(box()).toHaveAttribute('data-up');
+    expect(box()).toHaveAttribute('data-short');
+  });
+
   it('picks a place from the list without adding the item, and Add to or Enter adds it there', async () => {
     const t = await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
@@ -1567,6 +1591,42 @@ describe('Editing the item on the card', () => {
     await userEvent.click(btn('Skip'));
     await screen.findByRole('heading', { name: 'Fix the gate' });
     expect((await task(t.db, 'i1'))?.estimate_min).toBe(90);
+  });
+
+  it('counts every arrow key on Time while saves read back between them, and Undo puts the item back as it arrived', async () => {
+    const t = await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    const time = within(card()).getByRole('slider', { name: 'Time' });
+    // Each save waits until it's let go, in turn, as on a slow device.
+    const transaction = t.db.transaction.bind(t.db);
+    const held: (() => void)[] = [];
+    const saving = vi.spyOn(t.db, 'transaction').mockImplementation(async (fn) => {
+      await new Promise<void>((resolve) => held.push(resolve));
+      return transaction(fn);
+    });
+    const release = async (minutes: number) => {
+      held.shift()!();
+      await waitFor(async () => expect((await task(t.db, 'i1'))?.estimate_min).toBe(minutes));
+    };
+    // One arrow key, as a browser sends it: a step on from where the thumb is.
+    const press = () => {
+      fireEvent.input(time, { target: { value: String(Number((time as HTMLInputElement).value) + 1) } });
+      fireEvent.change(time);
+    };
+    press();
+    press();
+    await release(5);
+    press();
+    await release(10);
+    press();
+    await release(15);
+    await release(20);
+    saving.mockRestore();
+    expect(time).toHaveAttribute('aria-valuetext', '20m');
+    await userEvent.click(btn('Undo and go back'));
+    expect(await screen.findByText('Call the bank is back as it arrived.')).toBeVisible();
+    expect((await task(t.db, 'i1'))?.estimate_min).toBeNull();
+    expect(time).toHaveAttribute('aria-valuetext', 'No estimate');
   });
 
   it("shows Time's slider on a fresh card under the title, with no tap, and saves as it moves", async () => {

@@ -416,7 +416,8 @@ export function WeekGrid(props: WeekGridProps) {
                   const look = blockClass(LOOK[b.kind], state, { short });
                   const cls = b.draft ? `ev evdrag evdraft${beside ? ' beside' : ''} ${look}` : `ev ${look}${b.clash ? ' clash' : ''}`;
                   if (movable(b)) {
-                    const help = b.draft
+                    // One drawn as placing that opens a popup is a placed block chosen to change, as the Schedule step does.
+                    const help = b.draft && !b.popup
                       ? ' Being placed. Arrow keys move it, Shift and arrows change its length, Enter places it.'
                       : ` Arrow keys move it, Shift and arrows change its length${b.popup ? ', Enter opens it' : ''}.`;
                     // What it can do is drawn on it rather than said beside the grid: a grip to move it, its bottom edge

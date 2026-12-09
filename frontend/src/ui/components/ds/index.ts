@@ -10,7 +10,7 @@ export { Chip, Segmented, Switch, TextField } from './Controls';
 export { Icon, ICON_NAMES } from './Icon';
 export type { IconName } from './Icon';
 export { Pill } from '../Pill';
-export { TagField } from './TagField';
+export { TagField, useTagList } from './TagField';
 export { TagFills } from './TagFills';
 export { nothingTagged, TagFilter, useTagFilter } from './TagFilter';
 export { TagPill, TagPills } from './TagPill';

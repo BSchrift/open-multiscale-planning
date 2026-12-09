@@ -51,13 +51,13 @@ test('lists, ticks until the day changes, and shows what was finished', async ({
     }
   }
 
-  // Done today, it waits behind Show completed, focus moving to the next one.
+  // Done today, it waits behind Show done, focus moving to the next one.
   const drill = pane(page, 'One offs').getByRole('checkbox', { name: 'Return the drill done' });
   await drill.click();
-  await expect(page.getByText('Completed Return the drill.')).toBeVisible();
+  await expect(page.getByText('Marked Return the drill done.')).toBeVisible();
   await expect(drill).toHaveCount(0);
   await expect(pane(page, 'One offs').getByRole('checkbox', { name: 'Tidy the shed done' })).toBeFocused();
-  const show = pane(page, 'One offs').getByRole('button', { name: 'Show 1 completed in One offs' });
+  const show = pane(page, 'One offs').getByRole('button', { name: 'Show 1 done in One offs' });
   if (phone) await expectTapTarget(show);
   await show.click();
   await expect(drill).toBeChecked();
@@ -68,14 +68,14 @@ test('lists, ticks until the day changes, and shows what was finished', async ({
   await plants.click();
   await expect(pane(page, 'One offs').getByText('Weekly, next Mon Nov 9')).toBeVisible();
 
-  await pane(page, 'One offs').getByRole('button', { name: 'Finished tasks' }).click();
-  const finished = pane(page, 'One offs').getByRole('region', { name: 'Finished tasks' });
-  await expect(finished.getByText('1 finished')).toBeVisible();
+  await pane(page, 'One offs').getByRole('button', { name: 'Done tasks' }).click();
+  const finished = pane(page, 'One offs').getByRole('region', { name: 'Done tasks' });
+  await expect(finished.getByText('1 done')).toBeVisible();
   await expect(finished.getByRole('heading', { name: 'November' })).toBeVisible();
   await expect(finished.getByText('Done Nov 2')).toBeVisible();
 
   await page.clock.fastForward('24:00:00');
-  // Only its entry under Finished tasks is left.
+  // Only its entry under Done tasks is left.
   await expect(pane(page, 'One offs').getByRole('checkbox', { name: 'Return the drill done' })).toHaveCount(1);
   await expect(finished.getByRole('checkbox', { name: 'Return the drill done' })).toBeChecked();
   await expect(boxes(page)).toHaveCount(4);

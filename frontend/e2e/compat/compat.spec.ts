@@ -77,20 +77,23 @@ function consoleErrors(page: Page, errors: string[], name: Bundle) {
   });
 }
 
-/** Ticks a one off, which then waits behind Show completed. A failed save shows in the errors. */
+// Either bundle's words, where the glossary renamed one: the old bundle's until a release brings the new.
+const either = (old: string, now: string) => new RegExp(`^(?:${[old, now].map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`);
+
+/** Ticks a one off, which then waits behind Show done. A failed save shows in the errors. */
 async function tick(page: Page, title: string, errors: string[]) {
   await go(page, 'One offs');
   await pane(page, 'One offs').getByRole('checkbox', { name: `${title} done` }).click();
-  await expect(page.getByText(`Completed ${title}.`), errors.join('\n')).toBeVisible();
+  await expect(page.getByText(either(`Completed ${title}.`, `Marked ${title} done.`)), errors.join('\n')).toBeVisible();
 }
 
 async function expectTicked(page: Page, title: string) {
   await go(page, 'One offs');
   const box = pane(page, 'One offs').getByRole('checkbox', { name: `${title} done` });
   await expect(box).toHaveCount(0);
-  await pane(page, 'One offs').getByRole('button', { name: /^Show \d+ completed in One offs$/ }).click();
+  await pane(page, 'One offs').getByRole('button', { name: /^Show \d+ (completed|done) in One offs$/ }).click();
   await expect(box).toBeChecked();
-  await pane(page, 'One offs').getByRole('button', { name: 'Hide completed in One offs' }).click();
+  await pane(page, 'One offs').getByRole('button', { name: /^Hide (completed|done) in One offs$/ }).click();
 }
 
 const dated = (page: Page, title: string, date: string) => oneOffRow(page, title).getByText(new RegExp(`^${formatDate(date)}(,|$)`));
@@ -111,14 +114,14 @@ function house(run: string, dates: { start: string; end: string; due: string }) 
 
 type House = ReturnType<typeof house>['titles'];
 
-/** Finishes the fence from its settings, which cancels its open task. */
+/** Marks the fence done from its settings, which cancels its open task. */
 async function finishFence(page: Page, h: House) {
   const project = await openProject(page, false, h.goal, h.fence);
   await project.getByRole('button', { name: 'Project settings' }).click();
   const dialog = page.getByRole('dialog', { name: 'Project settings' });
-  await dialog.getByRole('button', { name: 'Finish', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Yes, finish' }).click();
-  await expect(page.getByText('Finished. Open tasks cancelled.')).toBeVisible();
+  await dialog.getByRole('button', { name: /^(Finish|Mark done)$/ }).click();
+  await dialog.getByRole('button', { name: /^Yes, (finish|mark done)$/ }).click();
+  await expect(page.getByText(either('Finished. Open tasks cancelled.', `Marked ${h.fence} done. Open tasks cancelled.`))).toBeVisible();
 }
 
 /** Restores the fence from Archived, and finds the task finishing it cancelled open again. */
@@ -340,10 +343,10 @@ test.describe('one device', () => {
     await context.addCookies([bundle('new')]);
     let page = await launch(context, 'new', errors);
     await openSeeded(page, week);
-    const finished = () => pane(page, 'One offs').getByRole('region', { name: 'Finished tasks' });
+    const finished = () => pane(page, 'One offs').getByRole('region', { name: /^(Finished|Done) tasks$/ });
     const openFinished = async () => {
       await go(page, 'One offs');
-      await pane(page, 'One offs').getByRole('button', { name: 'Finished tasks' }).click();
+      await pane(page, 'One offs').getByRole('button', { name: /^(Finished|Done) tasks$/ }).click();
     };
 
     // The update makes the item a practice from its card: it closes, with a link to the practice.
@@ -405,8 +408,8 @@ test.describe('one device', () => {
     page = await relaunch(page, 'old', errors);
     await everyScreen(page);
     await go(page, 'One offs');
-    await pane(page, 'One offs').getByRole('button', { name: 'Finished tasks' }).click();
-    const finished = pane(page, 'One offs').getByRole('region', { name: 'Finished tasks' });
+    await pane(page, 'One offs').getByRole('button', { name: /^(Finished|Done) tasks$/ }).click();
+    const finished = pane(page, 'One offs').getByRole('region', { name: /^(Finished|Done) tasks$/ });
     await expect(finished.getByRole('checkbox', { name: 'Fixed the garden gate done' })).toBeChecked();
     await go(page, 'Week');
     await expect(pane(page, 'Week').getByRole('button', { name: /^Fixed the garden gate, Wed Nov 4, 9:50am to 10:20am/ })).toBeVisible();
@@ -468,8 +471,8 @@ test.describe('one device', () => {
     await go(page, 'Inbox');
     for (const title of ['Look up a bike repair shop', 'Order more coffee beans']) await expect(pane(page, 'Inbox').getByText(title)).toHaveCount(0);
     await go(page, 'One offs');
-    await pane(page, 'One offs').getByRole('button', { name: 'Finished tasks' }).click();
-    const finished = pane(page, 'One offs').getByRole('region', { name: 'Finished tasks' });
+    await pane(page, 'One offs').getByRole('button', { name: /^(Finished|Done) tasks$/ }).click();
+    const finished = pane(page, 'One offs').getByRole('region', { name: /^(Finished|Done) tasks$/ });
     await expect(finished.getByText('Renew the library card')).toBeVisible();
     for (const title of ['Look up a bike repair shop', 'Order more coffee beans']) await expect(finished.getByText(title)).toHaveCount(0);
     expect(await Promise.all(ids.map(([type, id]) => readRecord(page, type, id)))).toEqual(before);

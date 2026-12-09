@@ -209,9 +209,9 @@ test('what one device enters reaches the other, offline edits converge, and a re
   await setDate(a.page, hinges, soon);
   await setDate(b.page, fence, later);
   await go(b.page, 'One offs');
-  // Done today, it waits behind Show completed.
+  // Done today, it waits behind Show done.
   await oneOffRow(b.page, hinges).getByRole('checkbox', { name: `${hinges} done` }).click();
-  await expect(pane(b.page, 'One offs').getByRole('button', { name: 'Show 1 completed in One offs' })).toBeVisible();
+  await expect(pane(b.page, 'One offs').getByRole('button', { name: 'Show 1 done in One offs' })).toBeVisible();
   await syncNow(a.page);
   await expect(account(a.page).getByText('Offline', { exact: true })).toBeVisible();
 
@@ -222,7 +222,7 @@ test('what one device enters reaches the other, offline edits converge, and a re
   for (const d of [a, b]) {
     await go(d.page, 'One offs');
     await expect(oneOffRow(d.page, fence)).toContainText(`${formatDate(later)}, `);
-    await pane(d.page, 'One offs').getByRole('button', { name: 'Show 1 completed in One offs' }).click();
+    await pane(d.page, 'One offs').getByRole('button', { name: 'Show 1 done in One offs' }).click();
     await expect(oneOffRow(d.page, hinges).getByRole('checkbox', { name: `${hinges} done` })).toBeChecked();
     expect((await record(d, fenceId))!.schedule).toMatchObject({ type: 'once', from: later });
     expect((await record(d, hingesId))!.schedule).toMatchObject({ type: 'once', from: soon });
@@ -348,7 +348,7 @@ test("a reminder for a block near now is scheduled, and its Not done writes what
   await expect.poll(async () => (await scheduled()).map((r) => `${r.block_id} ${r.kind} ${r.at}`)).toContain(`${ending.block} block_end ${endsAt}`);
 
   await go(a.page, 'Today', /./);
-  const prompt = a.page.getByRole('dialog', { name: 'Block finished' });
+  const prompt = a.page.getByRole('dialog', { name: 'Block ended' });
   await expect(prompt.getByText(`Sweep the porch ${run}`)).toBeVisible();
   await prompt.getByRole('button', { name: 'Not done', exact: true }).click();
   await expect.poll(() => record(a, outcomeId(ended.block))).toMatchObject({ result: 'not' });
@@ -356,7 +356,7 @@ test("a reminder for a block near now is scheduled, and its Not done writes what
   // The notification offers no Done, since a task finishes only in the app. Not done is its third button.
   await expect
     .poll(() => a.app.evaluate(() => globalThis.shownReminders.map((n) => `${n.title}: ${n.body}`)), { timeout: 90_000 })
-    .toContain(`Block ended: Did you finish Water the plants ${run}?`);
+    .toContain(`Block ended: Is Water the plants ${run} done?`);
   expect(await a.app.evaluate(() => globalThis.shownReminders.at(-1)!.actions.map((action) => action.text))).toEqual(['Still going', 'Partly', 'Not done']);
   await a.app.evaluate(() => void globalThis.shownReminders.at(-1)!.emit('action', {}, 2));
   await expect.poll(() => record(a, outcomeId(ending.block))).toMatchObject({ result: 'not' });

@@ -61,9 +61,9 @@ test('plans the next stretch from what the last one held', async ({ page }, info
     : expect(page.getByRole('region', { name: 'Current block' }).getByRole('heading', { name: 'Mix the starter' })).toBeVisible());
   await jumpTo(page, chicago('2026-12-07', '10:31'));
   // It asks how it went: in its prompt, and on phone on the block itself.
-  const asked = phone ? await askOnBlock(page, /^Mix the starter, /) : page.getByRole('dialog', { name: 'Block finished' });
+  const asked = phone ? await askOnBlock(page, /^Mix the starter, /) : page.getByRole('dialog', { name: 'Block ended' });
   await asked.getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Block finished' })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Block ended' })).toHaveCount(0);
 
   // The Saturday after Christmas: the stretch ends Dec 31, so it's time to plan Jan 1 to Mar 31.
   await jumpTo(page, chicago('2026-12-26', '10:00'));
@@ -74,7 +74,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
 
   // Goals: how the stretch went, and each goal on a card with what it got. A new goal is one change, with Undo.
   await expect(page.getByRole('heading', { name: 'Step 1 of 5, Goals. Are these still your goals?' })).toBeFocused();
-  await expect(page.getByText('1 of 1 milestones due in this time were met.')).toBeVisible();
+  await expect(page.getByText('1 of 1 milestones due in this time were done.')).toBeVisible();
   const bread = page.getByRole('region', { name: goal });
   await expect(bread).toContainText('30m this stretch');
   await expect(bread.getByRole('button', { name: 'Open project Bake a sourdough loaf' })).toBeVisible();

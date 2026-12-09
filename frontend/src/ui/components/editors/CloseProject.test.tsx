@@ -23,10 +23,10 @@ const settings = async (seed: (w: Writer) => Promise<void> = rye) => {
   return { t, dialog: screen.getByRole('dialog', { name: 'Project settings' }) };
 };
 
-describe('Finish or Drop with open tasks', () => {
+describe('Mark done or Drop with open tasks', () => {
   for (const [button, yes, done] of [
-    ['Finish', 'Yes, finish', 'Finished'],
-    ['Drop', 'Yes, drop', 'Dropped'],
+    ['Mark done', 'Yes, mark done', 'Marked Rye bread done.'],
+    ['Drop', 'Yes, drop', 'Dropped Rye bread.'],
   ] as const) {
     it(`${button}: one unticked box moves the open tasks to the goal's backlog instead, with Undo`, async () => {
       const { t, dialog } = await settings();
@@ -36,11 +36,11 @@ describe('Finish or Drop with open tasks', () => {
       const box = within(ask).getByRole('checkbox', { name: 'Move them to the backlog for Learn to bake bread' });
       // Nothing moves unless you say so.
       expect(box).not.toBeChecked();
-      expect(within(ask).getByRole('button', { name: /^Cancel/ })).toHaveFocus();
+      expect(within(ask).getByRole('button', { name: 'Cancel' })).toHaveFocus();
       await userEvent.click(box);
       await userEvent.click(within(ask).getByRole('button', { name: yes }));
-      expect(await screen.findByText(`${done}. 2 open tasks moved to the backlog for Learn to bake bread.`)).toBeVisible();
-      expect((await getRecord(t.db, 'project', 'p1'))?.state).toBe(button === 'Finish' ? 'finished' : 'dropped');
+      expect(await screen.findByText(`${done} 2 open tasks moved to the backlog for Learn to bake bread.`)).toBeVisible();
+      expect((await getRecord(t.db, 'project', 'p1'))?.state).toBe(button === 'Mark done' ? 'finished' : 'dropped');
       expect(await getRecord(t.db, 'task', 't1')).toMatchObject({ project_id: 'backlog:g1', milestone_id: null, moved_from: 'm1' });
       expect((await getRecord(t.db, 'task', 't2'))?.cancelled_at).toBeUndefined();
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -51,16 +51,26 @@ describe('Finish or Drop with open tasks', () => {
 
   it('left unticked, cancels the open tasks as before', async () => {
     const { t, dialog } = await settings();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Finish' }));
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, finish' }));
-    expect(await screen.findByText('Finished. Open tasks cancelled.')).toBeVisible();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Mark done' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, mark done' }));
+    expect(await screen.findByText('Marked Rye bread done. Open tasks cancelled.')).toBeVisible();
     expect(await getRecord(t.db, 'task', 't1')).toMatchObject({ project_id: 'p1', cancelled_by: 'p1' });
   });
 
-  it('has no box for a project with no goal', async () => {
+  it('with no goal, has no box, and each question says the time it drops', async () => {
     const { dialog } = await settings((w) => rye(w, null));
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Finish' }));
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('Finish this project?');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Mark done' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Mark Rye bread done and drop its 1h 30m left?');
     expect(within(dialog).queryByRole('checkbox')).toBeNull();
+    await userEvent.click(within(within(dialog).getByRole('alert')).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Drop' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Drop Rye bread and its 1h 30m left?');
+  });
+
+  it('draws Mark done as a plain button and only Drop as destructive, with no line under them', async () => {
+    const { dialog } = await settings();
+    expect(within(dialog).getByRole('button', { name: 'Mark done' })).not.toHaveClass('danger');
+    expect(within(dialog).getByRole('button', { name: 'Drop' })).toHaveClass('danger');
+    expect(dialog).not.toHaveTextContent(/cancels the .* left/);
   });
 });

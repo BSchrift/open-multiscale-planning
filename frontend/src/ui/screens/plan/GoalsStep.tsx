@@ -42,11 +42,11 @@ const kept = (objectives: readonly Objective[]) =>
 export const shownGoals = (objectives: readonly Objective[], on: string) => kept(objectives).filter((g) => !resting(g, on));
 const live = (plan: ProjectPlan) => plan.project.state === 'active' || plan.project.state === 'paused';
 
-/** Milestones due so far and how many were met, plus any met before their date came. */
+/** Milestones due so far and how many were done, plus any done before their date came. */
 export function metLine({ met, total, early }: LookBack['met']): string {
   const was = early === 1 ? 'was' : 'were';
-  if (!total) return early ? `No milestones were due in this time, but ${early} ${was} met early.` : 'No milestones were due in this time.';
-  return `${met} of ${total} milestones due in this time were met${early ? `, and ${early} more ${was} met early` : ''}.`;
+  if (!total) return early ? `No milestones were due in this time, but ${early} ${was} done early.` : 'No milestones were due in this time.';
+  return `${met} of ${total} milestones due in this time were done${early ? `, and ${early} more ${was} done early` : ''}.`;
 }
 
 function Rename(props: { goal: Objective; phone: boolean; onSave(title: string): Promise<boolean>; onDone(): void }) {

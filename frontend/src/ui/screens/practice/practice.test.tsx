@@ -204,7 +204,7 @@ describe("a practice's popup", () => {
     // Selected as Today opens, within its own times until a tap grows it with its three answers; a second tap on it
     // opens its popup.
     const ended = await screen.findByRole('button', { name: /^Piano practice, 1pm to 1:30pm, Practice\./ });
-    expect(screen.queryByRole('dialog', { name: 'Block finished' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Block ended' })).toBeNull();
     await userEvent.click(ended);
     await waitFor(() => expect(ended).toHaveAccessibleName(/ Selected\.$/));
     await userEvent.click(ended);

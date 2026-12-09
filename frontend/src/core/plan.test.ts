@@ -271,10 +271,10 @@ describe('milestones in a plan', () => {
     expect(msInPlan(reportPlan({ state: 'paused' }), p.milestones[1]!, NEXT)).toBe(false);
   });
 
-  it('has an implicit Done at the end, in the plan only while inside the stretch', () => {
+  it('has an implicit Project end at the end, in the plan only while inside the stretch', () => {
     const p = reportPlan();
     p.tasks.push(task('loose', null, 3));
-    expect(doneOf(p)).toMatchObject({ id: 'done:report', title: 'Done', due: '2026-12-15', met: false });
+    expect(doneOf(p)).toMatchObject({ id: 'done:report', title: 'Project end', due: '2026-12-15', met: false });
     expect(doneOf(p).tasks.map((t) => t.id)).toEqual(['loose']);
     expect(doneOf(reportPlan({ state: 'finished' })).met).toBe(true);
     expect(doneInPlan(p, NEXT)).toBe(true);
@@ -841,12 +841,12 @@ describe('replanning a project', () => {
       expect(tk(back, 't2')).toMatchObject({ milestone_id: 'm1', moved_from: null });
     });
 
-    it('with no later milestone, moves open tasks to Done', () => {
+    it('with no later milestone, moves open tasks to Project end', () => {
       const p = reportPlan();
       p.milestones = [ms(p, 'm1')];
       const after = withChange(p, dropMilestone(p, 'm1', { cancelOpen: false }, ctx));
       expect(tk(after, 't2').milestone_id).toBeNull();
-      expect(log(after)[0]?.text).toBe('Oct 30: Dropped Gather notes. Moved 1 task to Done.');
+      expect(log(after)[0]?.text).toBe('Oct 30: Dropped Gather notes. Moved 1 task to Project end.');
     });
 
     it('can cancel open tasks, along with what is scheduled and picked for them', () => {
@@ -937,7 +937,7 @@ describe('replanning a project', () => {
       p.milestones[2] = { ...ms(p, 'm3'), met_at: '2026-10-20T12:00:00Z' };
       const after = withChange(p, markMilestoneNotMet(p, 'm3', ctx));
       expect(ms(after, 'm3').met_at).toBeNull();
-      expect(log(after)[0]?.text).toBe('Oct 30: Marked Send for review not met.');
+      expect(log(after)[0]?.text).toBe('Oct 30: Marked Send for review not done.');
       expect(ms(undone(after), 'm3').met_at).toBe('2026-10-20T12:00:00Z');
     });
   });
@@ -949,7 +949,7 @@ describe('replanning a project', () => {
       expect(later.project.end).toBe('2027-02-10');
       expect(replannedBadge(later)).toBe('Replanned: 57 days later');
       expect(log(later)[0]).toMatchObject({ kind: 'end', from: '2026-12-15', to: '2027-02-10' });
-      expect(log(later)[0]?.text).toBe('Oct 30: Done moved to Feb 10.');
+      expect(log(later)[0]?.text).toBe('Oct 30: Ends Feb 10.');
       expect(doneInPlan(later, NEXT)).toBe(false);
       expect(undone(later).project.end).toBe('2026-12-15');
       expect(replannedBadge(withChange(p, moveDone(p, '2026-12-05', ctx)))).toBeNull();
@@ -957,12 +957,12 @@ describe('replanning a project', () => {
 
     it('stays last, and undated milestones follow it', () => {
       const p = reportPlan();
-      expect(doneDateError(p, '2026-11-20')).toBe('Done stays last. Pick Dec 1 or later.');
+      expect(doneDateError(p, '2026-11-20')).toBe('Project end stays last. Pick Dec 1 or later.');
       expect(doneDateError(p, '2026-12-01')).toBeNull();
-      expect(() => moveDone(p, '2026-11-20', ctx)).toThrow('Done stays last');
+      expect(() => moveDone(p, '2026-11-20', ctx)).toThrow('Project end stays last');
       const q = reportPlan({ end: '2027-01-15' });
       q.milestones = [milestone('u', 'Undated', null, { stretch: NEXT.start })];
-      expect(doneDateError(q, '2026-09-01')).toBe('Done stays last. Pick Oct 1 or later.');
+      expect(doneDateError(q, '2026-09-01')).toBe('Project end stays last. Pick Oct 1 or later.');
       const pulled = withChange(q, moveDone(q, '2026-12-20', ctx));
       expect(effectiveDue(pulled, ms(pulled, 'u'), ctx)).toBe('2026-12-20');
     });

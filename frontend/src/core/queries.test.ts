@@ -131,7 +131,7 @@ function answers(open: () => Promise<Db>) {
     expect(await completionsSince(db, { since: '2026-10-21T00:00:00Z' })).toEqual([]);
   });
 
-  it('finishes, completions and milestones met in a range, a deleted task’s finish too, and one project’s tasks', async () => {
+  it('finishes, completions and milestones done in a range, a deleted task’s finish too, and one project’s tasks', async () => {
     const october = { from_utc: '2026-10-01T05:00:00Z', to_utc: '2026-10-21T05:00:00Z' };
     expect((await doneTasks(db, october)).map((t) => t.id).sort()).toEqual(['t6', 't8', 't9']);
     expect((await doneTasks(db, october)).find((t) => t.id === 't9')).toMatchObject({ title: 'Deleted since', deleted_at: '2026-10-03T10:00:00Z' });

@@ -177,7 +177,7 @@ test('Start now on another block stops the one counting, Undo puts both back, an
   await popup.getByRole('button', { name: 'Cancel' }).click();
   // Once the popup closes, the stopped block asks how it went, as the end of a block does: in its prompt on desktop,
   // and on phone on the block itself.
-  const prompt = phone ? await askOnBlock(page, /^Write the report, 1:38pm/) : page.getByRole('dialog', { name: 'Block finished' });
+  const prompt = phone ? await askOnBlock(page, /^Write the report, 1:38pm/) : page.getByRole('dialog', { name: 'Block ended' });
   await expect(prompt.getByText('Write the report')).toBeVisible();
   if (!phone) await expect(prompt.getByText('22m spent.')).toBeVisible();
   await prompt.getByRole('button', { name: 'Partly' }).click();
@@ -260,7 +260,7 @@ test('a finished block put off with Answer later waits under Review, and Not don
     expect(errors).toEqual([]);
     return;
   }
-  const prompt = page.getByRole('dialog', { name: 'Block finished' });
+  const prompt = page.getByRole('dialog', { name: 'Block ended' });
   await expect(prompt.getByText('Write the report')).toBeVisible();
   await prompt.getByRole('button', { name: 'Answer later' }).click();
   await expect(prompt).toHaveCount(0);
@@ -284,7 +284,7 @@ test('Still going adds half an hour to a block just ended, which carries on in t
   const phone = info.project.name === 'phone';
   const errors = await open(page, [planned, report, block('b1', 't1', '13:00', '13:58', { started_at: at('13:00') })]);
   // On phone the block asks on itself, raised on the day, with Still going under its answers.
-  const prompt = phone ? await askOnBlock(page, /^Write the report, 1pm to 1:58pm/) : page.getByRole('dialog', { name: 'Block finished' });
+  const prompt = phone ? await askOnBlock(page, /^Write the report, 1pm to 1:58pm/) : page.getByRole('dialog', { name: 'Block ended' });
   await expect(prompt.getByText('Write the report')).toBeVisible();
   const going = prompt.getByRole('button', { name: 'Still going, add 30m' });
   if (phone) await expectTapTarget(going);
@@ -295,7 +295,7 @@ test('Still going adds half an hour to a block just ended, which carries on in t
   const now = await showNow(page, phone);
   await expect(times(now, phone, '1pm to 2:28pm')).toBeVisible();
   await (phone ? expect(now.getByText('28 min left')).toBeVisible() : expect(now.getByRole('timer')).toHaveText('28:00'));
-  await expect(page.getByRole('dialog', { name: 'Block finished' })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Block ended' })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -310,7 +310,7 @@ test('a practice session that ended offers All, Partly or Skipped, logs less whe
     for (const name of ['Did it', 'Some', 'Skipped']) await expectTapTarget(card.getByRole('button', { name, exact: true }));
     await card.getByRole('button', { name: 'Some' }).click();
   }
-  const prompt = page.getByRole('dialog', { name: 'Block finished' });
+  const prompt = page.getByRole('dialog', { name: 'Block ended' });
   await expect(prompt.getByText('Piano practice')).toBeVisible();
   // All, Partly or Skipped first; Partly asks how much, from half the session.
   await expect(prompt.getByRole('button', { name: 'All 30m' })).toBeVisible();

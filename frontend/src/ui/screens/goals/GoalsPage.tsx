@@ -1,6 +1,6 @@
 // Goals as a quiet hierarchy: each goal opens to its practices and projects, with a pen in its title to rename or
 // delete it. A closed goal shows its worst project when one needs you, and asks "Still a goal?" when nothing is
-// active and nothing under it has changed for a cadence. Finished and dropped projects and archived goals wait under Archived, each with Restore.
+// active and nothing under it has changed for a cadence. Done and dropped projects and archived goals wait under Archived, each with Restore.
 // A practice's row opens the practice's popup, the one its sessions open everywhere, with no block.
 
 import { useEffect, useId, useRef, useState } from 'react';
@@ -594,7 +594,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
                 <div key={plan.project.id} className="between archrow">
                   <span className="row">
                     <span>{plan.project.title}</span>
-                    <Pill tone="grey">{plan.project.state === 'finished' ? 'Finished' : 'Dropped'}</Pill>
+                    <Pill tone="grey">{plan.project.state === 'finished' ? 'Done' : 'Dropped'}</Pill>
                   </span>
                   <Button
                     size="compact"

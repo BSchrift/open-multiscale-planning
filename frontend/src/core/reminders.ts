@@ -175,7 +175,7 @@ function remindersFor(
       block_id: block.id,
       at: block.end,
       title: 'Block ended',
-      body: practice ? name : [spent, `Did you finish ${name}?`].filter(Boolean).join(' '),
+      body: practice ? name : [spent, `Is ${name} done?`].filter(Boolean).join(' '),
       // Practice time is logged rather than judged. Tapping the notification opens the prompt, whose Partly logs a part.
       actions: practice
         ? [

@@ -238,7 +238,7 @@ describe('Pick: what this stretch means', () => {
     });
     const garden = project(v, 'Plan the garden');
     expect(garden).toMatchObject({ shown: true, whole: true, reason: { long: 'New since you planned this stretch', short: 'New', tone: 'new' } });
-    expect(garden.groups.map((g) => [g.head, g.folded])).toEqual([['Done, by Feb 28', false]]);
+    expect(garden.groups.map((g) => [g.head, g.folded])).toEqual([['Project end, Feb 28', false]]);
     // Older projects have no added_on, which never counts as new.
     expect(project(v, 'Plan a party')).toMatchObject({ shown: false, whole: false });
     // One with a milestone tagged to a stretch has joined planning, so it isn't new.

@@ -70,7 +70,7 @@ describe('the task popup', () => {
     await open('t1');
     const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
     await userEvent.click(within(popup).getByLabelText('Belongs to'));
-    expect(within(popup).getAllByRole('option').map((o) => o.textContent)).toEqual(['Inbox', 'One offs', 'Report, Drafts', 'Report, Final', 'Report, Done']);
+    expect(within(popup).getAllByRole('option').map((o) => o.textContent)).toEqual(['Inbox', 'One offs', 'Report, Drafts', 'Report, Final', 'Report, Project end']);
   });
 
   it('on desktop, Belongs to is a search: typing narrows the places to those with the letters, and Enter takes the lit one', async () => {
@@ -266,9 +266,9 @@ describe('the task popup', () => {
 
     const repeating = await open('o2');
     popup = await screen.findByRole('dialog', { name: 'Water the plants' });
-    await pickFrom(within(popup).getByLabelText('Belongs to'), 'Report, Done');
+    await pickFrom(within(popup).getByLabelText('Belongs to'), 'Report, Project end');
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText("Moved Water the plants to Report, Done. Repeats stay with One offs, so it won't repeat.")).toBeVisible();
+    expect(await screen.findByText("Moved Water the plants to Report, Project end. Repeats stay with One offs, so it won't repeat.")).toBeVisible();
     expect(await record(repeating.t, 'o2')).toMatchObject({ kind: 'project', schedule: null, next_due: null });
   });
 
@@ -562,12 +562,12 @@ describe('the task popup after a failed save', () => {
   it('stays open as it was when Save fails', async () => {
     const { t, close } = await open('t1');
     const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
-    await pickFrom(within(popup).getByLabelText('Belongs to'), 'Report, Done');
+    await pickFrom(within(popup).getByLabelText('Belongs to'), 'Report, Project end');
     failNextSave(t);
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText("Couldn't save that. Try again.")).toBeVisible();
     expect(close).not.toHaveBeenCalled();
-    expect(within(popup).getByLabelText('Belongs to')).toHaveDisplayValue('Report, Done');
+    expect(within(popup).getByLabelText('Belongs to')).toHaveDisplayValue('Report, Project end');
     expect((await record(t, 't1'))?.milestone_id).toBe('m1');
   });
 

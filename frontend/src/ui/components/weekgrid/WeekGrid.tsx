@@ -23,6 +23,7 @@ import { OutcomeTag } from '../blocks/Outcome';
 import { blockClass, BlockMarks, blockState, LOOK } from '../ds/Block';
 import { columnStyle, laneRows, overlapGroups, overlapNote } from './columns';
 import { clearLane, holdToDrag, overLane } from './drop';
+import { useNudge } from './nudge';
 import type { useHoldToCreate } from './holdCreate';
 import './weekgrid.css';
 import { Icon } from '../ds/Icon';
@@ -125,8 +126,10 @@ export interface WeekGridProps {
   /** Suggested times for the selected block, which are also where a drag snaps. */
   ghosts?: readonly GridGhost[];
   lane?: readonly GridLaneItem[];
-  /** Taller hours, with drag, resize and × to remove. */
+  /** Taller hours, with drag, resize and × to remove. Each block that can change shows its grip, its bottom edge and ×. */
   editing?: boolean;
+  /** Week's edit mode: as it starts, the first block that can change lifts once and settles, showing that blocks move now. */
+  nudge?: boolean;
   /** How far its hours are zoomed in, as Week's Zoom in and Zoom out step them: a multiple of the usual hour. */
   zoom?: number;
   /** Time before ctx.earliest is greyed, its blocks stay put, and nothing moves into it. */
@@ -213,6 +216,10 @@ export function WeekGrid(props: WeekGridProps) {
     lockPast && (date < ctx.earliest.date || (date === ctx.earliest.date && minute < ctx.earliest.minutes));
   const movable = (b: GridBlock) => editing && !b.fixed && !isPast(b.date, b.start) && !!props.onChange;
   const targets = ghosts.map((g) => ({ date: g.date, start: g.start }));
+  const nudge = useNudge(
+    props.nudge,
+    blocks.filter((b) => movable(b) && !b.draft).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start)[0]?.id,
+  );
 
   const startDrag = (event: ReactPointerEvent, b: GridBlock, mode: 'move' | 'resize') => {
     if (event.button !== 0) return;
@@ -224,7 +231,10 @@ export function WeekGrid(props: WeekGridProps) {
     let last: Slot = b;
     const leaving = (e: PointerEvent) => mode === 'move' && !!live.current.onUnschedule && overLane(e.clientX, e.clientY);
     holdToDrag(event, {
-      lift: () => setDrag({ id: b.id, slot: b, held: true }),
+      lift: () => {
+        nudge.held();
+        setDrag({ id: b.id, slot: b, held: true });
+      },
       drag: (dx, dy, e) => {
         if (leaving(e)) return;
         const next = dragResult(b, mode, Math.round(dx / wide), (dy * 60) / hr, mode === 'move' ? targets : []);
@@ -402,17 +412,23 @@ export function WeekGrid(props: WeekGridProps) {
                   // Under two lines tall, the title stays on one line rather than being cut through.
                   // Being placed, or where a card would land (a draft that can't move); otherwise its answer and time.
                   const state = b.draft ? (b.fixed ? 'drop' : 'placing') : blockState({ result: b.result, ended: !!b.ended, now: b.now });
-                  const look = blockClass(LOOK[b.kind], state, { short: h < 30 });
+                  const short = h < 30;
+                  const look = blockClass(LOOK[b.kind], state, { short });
                   const cls = b.draft ? `ev evdrag evdraft${beside ? ' beside' : ''} ${look}` : `ev ${look}${b.clash ? ' clash' : ''}`;
                   if (movable(b)) {
-                    const help = b.draft
+                    // One drawn as placing that opens a popup is a placed block chosen to change, as the Schedule step does.
+                    const help = b.draft && !b.popup
                       ? ' Being placed. Arrow keys move it, Shift and arrows change its length, Enter places it.'
                       : ` Arrow keys move it, Shift and arrows change its length${b.popup ? ', Enter opens it' : ''}.`;
+                    // What it can do is drawn on it rather than said beside the grid: a grip to move it, its bottom edge
+                    // to change its length, and × to take it off. They're for a pointer, so a screen reader passes over
+                    // the grip and the edge: its keys are in its name, and × is the one control inside. Under two lines
+                    // tall, there's no room for the grip or the bar beside the title; its grab cursor still shows it moves.
                     return (
                       <div
                         key={b.id}
                         data-id={b.id}
-                        className={`${cls}${b.draft ? '' : ' evdrag'}${drag?.id === b.id && drag.held ? ' lifted' : ''}`}
+                        className={`${cls}${b.draft ? '' : ' evdrag'}${drag?.id === b.id && drag.held ? ' lifted' : ''}${nudge.cls(b.id)}`}
                         tabIndex={0}
                         role="group"
                         aria-label={said + help}
@@ -420,10 +436,14 @@ export function WeekGrid(props: WeekGridProps) {
                         style={style}
                         onPointerDown={(e) => startDrag(e, at, 'move')}
                         onKeyDown={(e) => onKey(e, b)}
+                        {...nudge.bind(b.id)}
                       >
-                        <BlockMarks state={state} short={h < 30} look={LOOK[b.kind]} />
-                        <span className="blktitle">{b.draft ? `${b.title}, ${formatTimeOfDay(at.start)}` : b.title}</span>
-                        {h >= EDGE_MIN && <span className="evh" onPointerDown={(e) => startDrag(e, at, 'resize')} />}
+                        {/* Before the title, so the title wraps around them. */}
+                        {!short && (
+                          <span className="evgrip" aria-hidden="true">
+                            <Icon name="drag" size={16} />
+                          </span>
+                        )}
                         {!b.draft && props.onRemove && (
                           <button
                             type="button"
@@ -432,9 +452,14 @@ export function WeekGrid(props: WeekGridProps) {
                             onPointerDown={(e) => e.stopPropagation()}
                             onClick={() => props.onRemove?.(b.id)}
                           >
-                            <Icon name="close" />
+                            <Icon name="close" size={16} />
                           </button>
                         )}
+                        <BlockMarks state={state} short={short} look={LOOK[b.kind]} />
+                        <span className="blktitle">{b.draft ? `${b.title}, ${formatTimeOfDay(at.start)}` : b.title}</span>
+                        {h >= EDGE_MIN && <span className="evh" aria-hidden="true" onPointerDown={(e) => startDrag(e, at, 'resize')} />}
+                        {/* Drawn over the edge, at full strength where the edge's hover is faint; presses pass through. */}
+                        {!short && <i className="evbar" />}
                       </div>
                     );
                   }
@@ -451,7 +476,7 @@ export function WeekGrid(props: WeekGridProps) {
                         title={b.note}
                         onClick={() => props.onOpen?.(b.id)}
                       >
-                        <BlockMarks state={state} short={h < 30} look={LOOK[b.kind]} />
+                        <BlockMarks state={state} short={short} look={LOOK[b.kind]} />
                         <OutcomeTag result={b.result} />
                         <span className="blktitle">{b.title}</span>
                       </button>
@@ -459,7 +484,7 @@ export function WeekGrid(props: WeekGridProps) {
                   }
                   return (
                     <div key={b.id} className={cls} style={style} title={said}>
-                      <BlockMarks state={state} short={h < 30} look={LOOK[b.kind]} />
+                      <BlockMarks state={state} short={short} look={LOOK[b.kind]} />
                       <OutcomeTag result={b.result} />
                       <span className="blktitle">{b.title}</span>
                     </div>

@@ -104,8 +104,9 @@ test('the weekly one offs aim moves up from No aim and is kept, and on phone the
   const aim = section(page, 'Unavailable hours').getByRole('slider', { name: 'Weekly one offs aim' });
   await expect(aim).toHaveAttribute('aria-valuetext', 'No aim');
   if (phone) await expectTapTarget(aim);
-  // In one move: arrow keys pressed faster than each save reads back can lose a step.
-  await aim.fill('12');
+  // Arrow keys pressed faster than each save reads back, each one counted.
+  await aim.focus();
+  for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowRight');
   await expect(aim).toHaveAttribute('aria-valuetext', '1h');
   await expect.poll(async () => (await readRecord(page, 'settings', 'settings'))?.one_offs_weekly_aim).toBe(60);
 

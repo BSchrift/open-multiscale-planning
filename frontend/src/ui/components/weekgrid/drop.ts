@@ -7,12 +7,9 @@ import type { PointerEvent as ReactPointerEvent } from 'react';
 import { formatTimeOfDay } from '../../../core/dates';
 import { dropSlot, DRAWN_DAY } from '../../../core/slots';
 import type { Slot, SlotContext } from '../../../core/slots';
+import { HOLD_MS } from './holdMs';
 
-/**
- * A block or card lifts to drag once held this long, by mouse or finger, so a click or tap opens it and a swipe still
- * scrolls. Every hold to drag uses it.
- */
-export const HOLD_MS = 400;
+export { HOLD_MS };
 /** How far a finger can drift during a hold before it counts as a swipe instead. */
 export const SLOP_PX = 8;
 /** How far a mouse moves from its press before what it lifted follows, so a hand that shifts during a slow click still clicks. */
@@ -23,7 +20,7 @@ export const DRAG_PX = 6;
  */
 export const heldPointers = new Set<number>();
 /** Near the top or bottom of the screen, where the strip and tab bar sit, a dragged card scrolls the page. */
-const EDGE_PX = 120;
+export const EDGE_PX = 120;
 const SCROLL_PX = 12;
 
 /** What scrolls under an element: its nearest scrolling ancestor, else the page. */
@@ -141,8 +138,11 @@ export function holdToDrag(
   const pressed = performance.now();
   let lifted = false;
   let dragged = false;
+  // Marked while pressed, so it shows the press as it's held, until it lifts or the press ends sooner.
+  target.toggleAttribute('data-pressing', true);
   const lift = () => {
     clearTimeout(timer);
+    target.removeAttribute('data-pressing');
     lifted = true;
     heldPointers.add(event.pointerId);
     if (touch) void on.haptic?.();
@@ -192,6 +192,7 @@ export function holdToDrag(
   };
   const end = () => {
     clearTimeout(timer);
+    target.removeAttribute('data-pressing');
     heldPointers.delete(event.pointerId);
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', up);

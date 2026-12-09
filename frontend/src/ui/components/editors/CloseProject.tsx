@@ -118,9 +118,11 @@ export function CloseQuestion(props: {
 /**
  * Finish, Change end date and Drop. onClosed runs once the project is finished or dropped, to leave its page. extra
  * sits beside the three buttons. changeEnd={false} leaves out Change end date where an Ends field already does it.
+ * named says Finish project and Drop project, for planning, where the row sits among tasks and milestones.
  */
-export function CloseProject(props: { plan: ProjectPlan; ctx: PlanContext; onClosed?(): void; extra?: ReactNode; changeEnd?: boolean }) {
+export function CloseProject(props: { plan: ProjectPlan; ctx: PlanContext; onClosed?(): void; extra?: ReactNode; changeEnd?: boolean; named?: boolean }) {
   const { plan, ctx, changeEnd = true } = props;
+  const noun = props.named ? ' project' : '';
   const { clock } = useApp();
   const toast = useToast();
   const apply = usePlanChange();
@@ -172,7 +174,7 @@ export function CloseProject(props: { plan: ProjectPlan; ctx: PlanContext; onClo
     <div className="stack8">
       <div className="row pastacts">
         <Button ref={finishRef} variant="destructive" size="compact" type="button" onClick={() => setAsking('finished')}>
-          Finish
+          Finish{noun}
         </Button>
         {changeEnd && (
           <Button size="compact" type="button" aria-expanded={changing} onClick={() => setChanging(!changing)}>
@@ -180,7 +182,7 @@ export function CloseProject(props: { plan: ProjectPlan; ctx: PlanContext; onClo
           </Button>
         )}
         <Button ref={dropRef} variant="destructive" size="compact" type="button" onClick={() => setAsking('dropped')}>
-          Drop
+          Drop{noun}
         </Button>
         {props.extra}
       </div>

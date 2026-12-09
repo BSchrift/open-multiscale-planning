@@ -315,6 +315,8 @@ export const META = {
   signingIn: 'signing_in',
   /** Set during a first sync: the server's counter when it began, so records deleted by then are left out. */
   snapshot: 'snapshot',
+  /** Set once expiries are filled in, until a sync has sent them and they've been worked out again (expiry.ts). */
+  expiryRecheck: 'expiry_recheck',
 } as const;
 
 export async function getMeta(sql: Sql, key: string): Promise<string | null> {

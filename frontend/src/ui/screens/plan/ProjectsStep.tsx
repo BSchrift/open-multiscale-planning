@@ -35,7 +35,7 @@ import { status, withStatusLine } from '../../../core/status';
 import { closeProject, scheduledWork } from '../../../core/tasks';
 import type { Fields, LocalDate, Milestone, Objective, Task } from '../../../core/types';
 import { useApp } from '../../app/store';
-import { CloseQuestion, DATE_UNSET, ProjectAdd, useLeave } from '../../components/editors';
+import { CloseQuestion, DateForm, ProjectAdd, useLeave } from '../../components/editors';
 import { OneOffDateForm } from '../../components/oneoff';
 import { Pill } from '../../components/Pill';
 import { Popover } from '../../components/Popover';
@@ -181,78 +181,6 @@ function AxisHead(props: { axis: Axis; st: Stretch }) {
         {formatDate(st.start)} to {formatDate(st.end)}
       </span>
     </div>
-  );
-}
-
-/** The non-drag path for every diamond: in place on desktop, a sheet on phone. Returns an error to show, or null. */
-function DateForm(props: {
-  label: string;
-  initial: LocalDate;
-  min: LocalDate;
-  phone: boolean;
-  clear?: { label: string; run(): void } | null;
-  hint?: string | null;
-  onSet(date: string): string | null;
-  onClose(): void;
-}) {
-  const [date, setDate] = useState(props.initial);
-  const [error, setError] = useState('');
-  const { saveRef, leave } = useLeave(date !== props.initial, props.onClose, setError, DATE_UNSET);
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    setError(props.onSet(date) ?? '');
-  };
-  const form = (
-    <form
-      className={props.phone ? 'stack8' : 'stack8 planform'}
-      aria-label={props.label}
-      noValidate
-      onSubmit={submit}
-      onKeyDown={(event) => event.key === 'Escape' && leave()}
-    >
-      <div className={props.phone ? 'stack8' : 'row small'}>
-        <label className={props.phone ? 'popfield' : 'row datelabel'}>
-          {props.label}
-          <input
-            className="field datefield"
-            type="date"
-            autoFocus
-            min={props.min}
-            value={date}
-            onChange={(event) => {
-              setDate(event.target.value);
-              setError('');
-            }}
-          />
-        </label>
-        <div className="row">
-          <Button ref={saveRef} variant="primary" size="compact" type="submit">
-            Set date
-          </Button>
-          {props.clear && (
-            <Button size="compact" type="button" onClick={props.clear.run}>
-              {props.clear.label}
-            </Button>
-          )}
-          <Button size="compact" type="button" onClick={props.onClose}>
-            Cancel
-          </Button>
-        </div>
-      </div>
-      {props.hint && <div className="small quiet">{props.hint}</div>}
-      {error && (
-        <div className="fielderr" role="alert">
-          {error}
-        </div>
-      )}
-    </form>
-  );
-  return props.phone ? (
-    <Sheet label={props.label} onClose={leave}>
-      {form}
-    </Sheet>
-  ) : (
-    form
   );
 }
 
@@ -765,11 +693,13 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
     <div className={phone ? 'plcall' : 'plancall'} data-call={call.key}>
       <div>
         <div>
-          {m && (
+          {m ? (
             <>
               <Diamond cls="late" phone={phone} />
               Milestone:{' '}
             </>
+          ) : (
+            <span className="projmark" aria-hidden="true" />
           )}
           <span className="strong">{call.title}</span>
         </div>
@@ -783,8 +713,8 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
           <Button {...btn} type="button" aria-label={`Already done: ${call.title}`} onClick={() => markDone(m)}>
             Already done
           </Button>
-          <Button ref={keepRef} {...btn} type="button" aria-label={`Keep in plan: ${call.title}`} onClick={() => setKeeping(true)}>
-            Keep in plan
+          <Button ref={keepRef} {...btn} type="button" aria-label={`Update date: ${call.title}`} onClick={() => setKeeping(true)}>
+            Update date
           </Button>
           <Button ref={dropRef} {...btn} type="button" aria-label={`Drop ${call.title}`} onClick={drop}>
             Drop
@@ -792,15 +722,15 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
         </div>
       ) : (
         <div className="row">
-          {/* On phone it has a row to itself, so Drop and Finish share the next rather than Finish taking one alone. */}
+          {/* On phone it has a row to itself, so Drop project and Finish project share the next rather than Finish project taking one alone. */}
           <Button {...btn} className={phone ? 'grow plextend' : undefined} type="button" aria-label={`Extend to ${by}: ${call.title}`} onClick={extend}>
             Extend to {by}
           </Button>
-          <Button ref={dropRef} {...btn} variant="destructive" type="button" aria-label={`Drop ${call.title}`} onClick={drop}>
-            Drop
+          <Button ref={dropRef} {...btn} variant="destructive" type="button" aria-label={`Drop project: ${call.title}`} onClick={drop}>
+            Drop project
           </Button>
-          <Button ref={finishRef} {...btn} variant="destructive" type="button" aria-label={`Finish ${call.title}`} onClick={() => setAsking('finished')}>
-            Finish
+          <Button ref={finishRef} {...btn} variant="destructive" type="button" aria-label={`Finish project: ${call.title}`} onClick={() => setAsking('finished')}>
+            Finish project
           </Button>
         </div>
       )}

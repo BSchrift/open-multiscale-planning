@@ -13,7 +13,11 @@ export const protocol = {
   "records": {
     "idPattern": "^[\\x21-\\x7e]{1,200}$",
     "maxNotesChars": 20000,
-    "maxTitleChars": 2000
+    "maxTitleChars": 2000,
+    "maxTags": 20,
+    "maxTagChars": 64,
+    "maxTagColours": 200,
+    "maxTagColourChars": 16
   },
   "clock": {
     "pattern": "^(\\d{13})-(\\d{6})-([\\x21-\\x7e]+)$",
@@ -69,6 +73,9 @@ export const envs = {
     },
     "calendar": {
       "push": "on"
+    },
+    "paging": {
+      "alarms": []
     }
   },
   "staging": {
@@ -86,6 +93,9 @@ export const envs = {
     },
     "calendar": {
       "push": "on"
+    },
+    "paging": {
+      "alarms": []
     }
   },
   "prod": {
@@ -103,6 +113,14 @@ export const envs = {
     },
     "calendar": {
       "push": "off"
+    },
+    "paging": {
+      "alarms": [
+        "Api5xxRate",
+        "ApiLatency",
+        "LambdaErrors",
+        "CanaryFailures"
+      ]
     }
   },
 } as const;

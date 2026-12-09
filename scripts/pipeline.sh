@@ -35,7 +35,7 @@ sign_in() {
   config_dir="${MULTISCALE_CONFIG_DIR:-$root/config}"
   case "$config_dir" in /*) ;; *) config_dir="$PWD/$config_dir" ;; esac
   export MULTISCALE_CONFIG_DIR="$config_dir"
-  [ -d "$root/infrastructure/node_modules" ] || (cd "$root/infrastructure" && npm ci)
+  [ -d "$root/infrastructure/node_modules" ] || (cd "$root/infrastructure" && retry "the infrastructure's packages" npm ci)
   local target
   target="$(cd "$root/infrastructure" && node bin/target.ts "$1")"
   read -r account region profile <<<"$target"
@@ -80,7 +80,14 @@ outputs() {
 # The Build step's output beside the checkout: the stacks' assemblies, and web/<env>, each environment's web build.
 built() { echo "${CODEBUILD_SRC_DIR_Built:?the Built artifact is missing}"; }
 
-frontend_deps() { (cd "$root/frontend" && npm ci --ignore-scripts --no-audit --no-fund); }
+# Downloads, tried again when they fail (scripts/retry.sh). go_deps fetches the Go modules before a build or a suite
+# would, so a registry's hiccup can't fail one.
+retry() { "$root/scripts/retry.sh" "$@"; }
+frontend_deps() { (cd "$root/frontend" && retry "the frontend's packages" npm ci --ignore-scripts --no-audit --no-fund); }
+go_deps() {
+  local dir
+  for dir in config backend; do (cd "$root/$dir" && retry "the Go modules in $dir" go mod download); done
+}
 
 # A checkout's build of an environment's web app, into <out>/web/<env>, carrying its key's public half, and of its Mac
 # app's main process, into <out>/mac/<env>/dist-electron, which a Mac app GitHub Actions built must hold exactly.
@@ -98,7 +105,8 @@ build_at() {
   local commit="$1" dir="$2" env_name="$3" stamp="${4:-}"
   if [ ! -e "$dir/checkout" ]; then
     { mkdir -p "$dir" && git -C "$root" worktree add --quiet --detach "$dir/checkout" "$commit" &&
-      (cd "$dir/checkout/frontend" && npm ci --ignore-scripts --no-audit --no-fund) && touch "$dir/installed"; } || return 1
+      (cd "$dir/checkout/frontend" && retry "the frontend's packages at $commit" npm ci --ignore-scripts --no-audit --no-fund) &&
+      touch "$dir/installed"; } || return 1
   fi
   [ -f "$dir/installed" ] || return 1
   [ -f "$dir/web/$env_name/version.json" ] || (
@@ -107,13 +115,41 @@ build_at() {
   )
 }
 # --with-deps runs apt-get update, which fails while any of the image's package mirrors is mid-sync, so it tries again.
+# Playwright's image, which the steps that drive browsers run in (pipeline-stack.ts), holds them and their libraries.
 browsers() {
   local try
+  [ "${PLAYWRIGHT_BROWSERS_PATH:-}" != /ms-playwright ] || return 0
   for try in 1 2 3; do
     (cd "$root/frontend" && npx playwright install --with-deps chromium webkit) && return 0
     [ "$try" = 3 ] || { echo "The browser install failed (try $try of 3). Trying again in a minute." >&2; sleep 60; }
   done
   return 1
+}
+
+# Go and the AWS CLI where the image lacks them, as Playwright's does (pipeline-stack.ts): Go at the version go.mod
+# names, which GOTOOLCHAIN=auto would otherwise fetch, and the AWS CLI's latest version 2. Neither from apt.
+tools() {
+  local arch dir version
+  case "$(uname -m)" in x86_64) arch=amd64 ;; aarch64 | arm64) arch=arm64 ;; *) echo "No Go for $(uname -m)" >&2; return 1 ;; esac
+  dir="$(mktemp -d)"
+  if ! command -v go >/dev/null; then
+    version="$(sed -n 's/^go //p' "$root/backend/go.mod")"
+    retry "Go $version" curl -fsSL -o "$dir/go.tar.gz" "https://go.dev/dl/go$version.linux-$arch.tar.gz"
+    tar -xzf "$dir/go.tar.gz" -C /usr/local
+    ln -sf /usr/local/go/bin/go /usr/local/go/bin/gofmt /usr/local/bin/
+  fi
+  if ! command -v aws >/dev/null; then
+    retry "the AWS CLI" curl -fsSL -o "$dir/aws.zip" "https://awscli.amazonaws.com/awscli-exe-linux-$(uname -m).zip"
+    # The image has no unzip, so Python's zipfile, keeping each file's mode, which the installer's files need.
+    python3 -c 'import os, sys, zipfile
+z = zipfile.ZipFile(sys.argv[1])
+for info in z.infolist():
+    path = z.extract(info, sys.argv[2])
+    if info.external_attr >> 16:
+        os.chmod(path, info.external_attr >> 16 & 0o777)' "$dir/aws.zip" "$dir"
+    "$dir/aws/install" >/dev/null
+  fi
+  rm -rf "$dir"
 }
 
 # The shell (native code) a build or a feed's manifest needs, from stdin.
@@ -169,7 +205,7 @@ seven_zip() {
   if [ -n "${SEVENZIP:-}" ]; then echo "$SEVENZIP"; return; fi
   local dir=/tmp/7zip
   mkdir -p "$dir"
-  curl -fsSL --retry 3 -o "$dir/7z.tar.xz" https://github.com/ip7z/7zip/releases/download/26.04/7z2604-linux-x64.tar.xz
+  retry "the 7-Zip download" curl -fsSL -o "$dir/7z.tar.xz" https://github.com/ip7z/7zip/releases/download/26.04/7z2604-linux-x64.tar.xz
   echo "fc0327ba27e89bd086cf426dff17d77de582953cdbbc10a6576540a06853ffcd  $dir/7z.tar.xz" | sha256sum -c --quiet >&2
   tar -xJf "$dir/7z.tar.xz" -C "$dir"
   echo "$dir/7zz"
@@ -205,15 +241,34 @@ app_of() {
   return 0
 }
 
+# Each surface's versions in the order it got them, for going back one: state/history.json, or {} before the first
+# switch. Any other failed read fails, since a switch would write the history back without the versions before, and a
+# switch back would find none. Signed in: AWS_PROFILE.
+history_of() {
+  local err history
+  err="$(mktemp)"
+  if history="$(aws s3 cp "s3://$1/state/history.json" - 2>"$err")"; then
+    echo "$history"
+  elif grep -q '(404)\|NoSuchKey' "$err"; then
+    echo '{}'
+  else
+    echo "Couldn't read state/history.json from $1, so nothing switches: $(cat "$err")" >&2
+    rm -f "$err"
+    return 1
+  fi
+  rm -f "$err"
+}
+
 # Points one surface at a version already uploaded: web, or the desktop or iphone feed. A few small copies inside
 # the bucket, which keep the headers the upload set. Web's version.json goes last, so it names the version web serves
 # only once the page is there. A desktop version that names a Mac app first points the disk image for first installs at
-# that app, and the live app's record, mac/manifest.json, at its record. Each switch adds a line to state/history.json.
-# Signed in to the environment: AWS_PROFILE.
+# that app, and the live app's record, mac/manifest.json, at its record. Each switch adds a line to state/history.json,
+# read first, so a history it can't read stops it before it switches anything. Signed in to the environment: AWS_PROFILE.
 switch() {
   local env_name="$1" surface="$2" version="$3" bucket info history app
   bucket="$(release_bucket "$env_name")"
   info="$(aws s3 cp "s3://$bucket/versions/$version/web/version.json" - 2>/dev/null)" || { echo "$env_name has no version $version uploaded." >&2; return 1; }
+  history="$(history_of "$bucket")" || return 1
   case "$surface" in
     web)
       aws s3 cp "s3://$bucket/versions/$version/web/" "s3://$bucket/web/" --recursive --exclude version.json >&2
@@ -231,11 +286,10 @@ switch() {
       ;;
     *) echo "There's no surface $surface: web, desktop or iphone." >&2; return 1 ;;
   esac
-  # Each surface's versions in the order it got them, for going back one.
-  history="$(aws s3 cp "s3://$bucket/state/history.json" - 2>/dev/null || echo '{}')"
-  node -e 'const [history, surface, info, at] = process.argv.slice(1); const h = JSON.parse(history); const { version, build } = JSON.parse(info); (h[surface] ??= []).push({ version, build, at }); console.log(JSON.stringify(h, null, 1));' \
-    "$history" "$surface" "$info" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" |
-    aws s3 cp - "s3://$bucket/state/history.json" --content-type application/json >&2
+  # Built before the upload, which would otherwise send an empty history if node failed.
+  history="$(node -e 'const [history, surface, info, at] = process.argv.slice(1); const h = JSON.parse(history); const { version, build } = JSON.parse(info); (h[surface] ??= []).push({ version, build, at }); console.log(JSON.stringify(h, null, 1));' \
+    "$history" "$surface" "$info" "$(date -u +%Y-%m-%dT%H:%M:%SZ)")" || return 1
+  aws s3 cp - "s3://$bucket/state/history.json" --content-type application/json <<<"$history" >&2
 }
 
 # A field of a page's version.json or a feed's manifest, from stdin, or nothing.
@@ -250,8 +304,9 @@ serves() {
   aws s3 cp "s3://$1/$key" - 2>/dev/null | field_of version || true
 }
 served_before() {
-  aws s3 cp "s3://$1/state/history.json" - 2>/dev/null |
-    node -e 'let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => { const [surface, now] = process.argv.slice(1); let h = {}; try { h = JSON.parse(s); } catch {} const lines = (h[surface] ?? []).map((l) => l.version); while (lines.length > 0 && lines.at(-1) === now) lines.pop(); console.log(lines.at(-1) ?? ""); });' "$2" "$3" || true
+  local history
+  history="$(history_of "$1")" || return 1
+  node -e 'let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => { const [surface, now] = process.argv.slice(1); let h = {}; try { h = JSON.parse(s); } catch {} const lines = (h[surface] ?? []).map((l) => l.version); while (lines.length > 0 && lines.at(-1) === now) lines.pop(); console.log(lines.at(-1) ?? ""); });' "$2" "$3" <<<"$history"
 }
 
 # Switches each surface named back to the version it served before a run's version: a release that failed after it
@@ -592,11 +647,13 @@ case "$command" in
     ;;
 
   install)
+    # The browser steps' image has no Go or AWS CLI (pipeline-stack.ts).
+    tools
     # Node and Go as CI has them. Go fetches go.mod's toolchain itself.
-    command -v n >/dev/null || npm install --global --silent n@10.2.0
-    n 25 >/dev/null
+    command -v n >/dev/null || retry "n, the Node version manager" npm install --global --silent n@10.2.0
+    retry "Node 25" n 25 >/dev/null
     # No install scripts, as the frontend's: none of these packages needs one, and the deploy steps run this too.
-    (cd "$root/infrastructure" && npm ci --ignore-scripts --no-audit --no-fund)
+    (cd "$root/infrastructure" && retry "the infrastructure's packages" npm ci --ignore-scripts --no-audit --no-fund)
     ;;
   build)
     # The pause switch holds back runs that main commits start, never one started by hand.
@@ -607,6 +664,7 @@ case "$command" in
       exit 1
     fi
     fetch_config
+    go_deps
     for env_name in "${environments[@]}"; do (cd "$root/config" && go run ./cmd/check "$env_name"); done
     # Built once: both environments deploy these binaries, from these assemblies.
     for name in api calendar retention canary account; do
@@ -729,6 +787,7 @@ case "$command" in
     # The cross-version suite tests against the bundle prod serves.
     outputs prod
     frontend_deps
+    go_deps
     browsers
     # First this commit's web app suite against the web app staging still serves, the release before, as prod's Test step
     # runs it before each release publishes there. So a step only this commit's suite takes, such as clearing the checks
@@ -754,6 +813,7 @@ case "$command" in
     profiles
     outputs prod
     frontend_deps
+    go_deps
     browsers
     # The released apps against the promoted backend, before anything new is signed or published. The web app is still
     # the release before this one, so checks of this release's own screens wait for release-prod.
@@ -764,6 +824,7 @@ case "$command" in
     profiles
     outputs prod
     frontend_deps
+    go_deps
     browsers
     publish prod "${CODEBUILD_SRC_DIR_SignedProd:?}"
     # Prod's Test step runs these suites against prod before each release publishes. A release left live after failing
@@ -823,6 +884,7 @@ case "$command" in
       AWS_PROFILE="$profile" "$root/scripts/perf-publish.sh"
     ) || echo "Publishing the performance results failed, above. The suites go on." >&2
     frontend_deps
+    go_deps
     browsers
     # The per-route latency targets' fixed request mix, and sync timed between two browsers against staging, published
     # to its performance dashboard (docs/performance.md). Neither stops the suites.
@@ -842,7 +904,8 @@ case "$command" in
       export AWS_PROFILE="$profile"
       round_trip
     )
-    apt-get update -qq && apt-get install -y -qq xvfb >/dev/null
+    # Playwright's image has the virtual display already.
+    command -v xvfb-run >/dev/null || { apt-get update -qq && apt-get install -y -qq xvfb >/dev/null; }
     # Every suite but the iPhone's, which needs a Mac, and retention's, which nightly-retention runs in a build of its own.
     # The history-scale test only reports its numbers.
     xvfb-run -a env ENV=staging SKIP_IOS=1 SKIP_RETENTION=1 "$root/scripts/test-deployed.sh"

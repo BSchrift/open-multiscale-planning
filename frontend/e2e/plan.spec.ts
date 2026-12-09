@@ -239,8 +239,8 @@ test('Goals asks for some when there are none, and the Inbox lists a big one who
   await expect(cards).toBeVisible();
   // Behind Process the flow is inert, so a screen reader stays on the cards.
   await expect(page.locator('.planflow')).toHaveAttribute('inert', '');
-  if (phone) await cards.getByRole('button', { name: 'Add to a project or One offs' }).click();
-  await page.getByRole('combobox', { name: 'Add to a project or One offs' }).fill('One offs');
+  if (phone) await cards.getByRole('button', { name: 'Where it goes', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Where it goes' }).fill('One offs');
   await page.keyboard.press('Enter');
   await cards.getByRole('button', { name: 'Add to One offs', exact: true }).click();
   await expect(page.locator('.toast')).toContainText(/Added Inbox item \d+ to One offs\./);
@@ -322,7 +322,7 @@ test("phone: a one off's date and name in Projects are whole tap targets, and th
   await expect(page.getByRole('dialog', { name: 'Renew the library card' }).getByRole('button', { name: 'Delete task' })).toBeVisible();
 });
 
-test('a project past its end has Extend, Drop and Finish inside its card, and a milestone going out of the plan keeps its place and focus', async ({ page }, info) => {
+test('a project past its end has Extend, Drop project and Finish project inside its card, and a milestone going out of the plan keeps its place and focus', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const ended: Seed[] = [
     { type: 'project', id: 'p2', fields: { objective_id: 'g1', title: 'Train for the race', state: 'active', start: '2026-09-01', end: '2026-10-20' } },
@@ -333,16 +333,16 @@ test('a project past its end has Extend, Drop and Finish inside its card, and a 
   await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: /Projects/ }).click();
   const overdue = page.getByRole('region', { name: 'Overdue (1)' });
   const card = (await overdue.locator('.card').boundingBox())!;
-  for (const name of ['Extend to Mar 31: Train for the race', 'Drop Train for the race', 'Finish Train for the race']) {
+  for (const name of ['Extend to Mar 31: Train for the race', 'Drop project: Train for the race', 'Finish project: Train for the race']) {
     const button = overdue.getByRole('button', { name });
     if (phone) await expectTapTarget(button);
     const box = (await button.boundingBox())!;
     expect(box.x >= card.x && box.x + box.width <= card.x + card.width, `${name} sits inside its card`).toBe(true);
   }
   if (phone) {
-    // Extend has a row to itself and Drop and Finish share the next, so the red Finish never has a row alone.
+    // Extend has a row to itself and Drop project and Finish project share the next, so the red Finish project never has a row alone.
     const [extend, drop, end] = await Promise.all(
-      ['Extend to Mar 31: Train for the race', 'Drop Train for the race', 'Finish Train for the race'].map(async (name) => (await overdue.getByRole('button', { name }).boundingBox())!),
+      ['Extend to Mar 31: Train for the race', 'Drop project: Train for the race', 'Finish project: Train for the race'].map(async (name) => (await overdue.getByRole('button', { name }).boundingBox())!),
     );
     expect(drop!.y).toBe(end!.y);
     expect(drop!.y).toBeGreaterThanOrEqual(extend!.y + extend!.height);

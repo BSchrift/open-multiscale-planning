@@ -104,6 +104,16 @@ func TestPerformanceDashboardOnlyOnStaging(t *testing.T) {
 	}
 }
 
+func TestOnlyProdsUserImpactingAlarmsPage(t *testing.T) {
+	// The rest email, as they always have. Staging's would only reach the pager's silent test route.
+	want := map[string][]string{"local": {}, "staging": {}, "prod": {"Api5xxRate", "ApiLatency", "LambdaErrors", "CanaryFailures"}}
+	for name, alarms := range want {
+		if env, _ := ForEnv(name); !slices.Equal(env.Paging.Alarms, alarms) {
+			t.Errorf("%s: paging.alarms %q", name, env.Paging.Alarms)
+		}
+	}
+}
+
 func TestCalendarPushIsOffInProdUntilTheOwnerTurnsItOn(t *testing.T) {
 	for name, want := range map[string]string{"local": "on", "staging": "on", "prod": "off"} {
 		if env, _ := ForEnv(name); env.Calendar.Push != want {
@@ -187,6 +197,10 @@ func TestRules(t *testing.T) {
 		{"a clock without its parts", []string{`pattern: '^(\d{13})-(\d{6})-([\x21-\x7e]+)$'`, `pattern: '^\d{13}-\d{6}-[\x21-\x7e]+$'`}, []string{"clock.pattern has 0 groups"}},
 		{"no telemetry", []string{"maxBatchEvents: 200", "maxBatchEvents: 0"}, []string{"telemetry.maxBatchEvents must be positive"}},
 		{"notes past a record", []string{"maxNotesChars: 20000", "maxNotesChars: 25600"}, []string{"records.maxNotesChars is 25600"}},
+		{"no tags", []string{"maxTags: 20", "maxTags: 0"}, []string{"records.maxTags must be positive"}},
+		{"a note's tags past a record", []string{"maxTags: 20", "maxTags: 40"}, []string{"a task or a note at records.maxTitleChars, maxNotesChars and maxTags of maxTagChars takes 98360 bytes"}},
+		{"picked colours past a record", []string{"maxTagColours: 200", "maxTagColours: 300"}, []string{"records.maxTagColours is 300"}},
+		{"no colour names", []string{"maxTagColourChars: 16", "maxTagColourChars: 0"}, []string{"records.maxTagColourChars must be positive"}},
 		{"an empty content type", []string{"    - text/csv\n", "    - ''\n"}, []string{"attachments.contentTypes[", "must be set"}},
 		{"a content type with parameters", []string{"    - text/csv\n", "    - text/csv; charset=utf-8\n"}, []string{`attachments.contentTypes has "text/csv; charset=utf-8"`}},
 		{"a content type twice", []string{"    - text/csv\n", "    - text/plain\n"}, []string{`attachments.contentTypes has "text/plain" twice`}},
@@ -209,6 +223,15 @@ func TestRules(t *testing.T) {
 	}
 }
 
+// The server takes more tags, longer names and more picked colours than the apps write, so a later app can allow more
+// without a server release.
+func TestTagLimits(t *testing.T) {
+	r := Protocol.Records
+	if r.MaxTags != 20 || r.MaxTagChars != 64 || r.MaxTagColours != 200 || r.MaxTagColourChars != 16 {
+		t.Errorf("protocol: %+v", r)
+	}
+}
+
 // A list, like attachments.contentTypes, needs at least one entry, and each entry a value.
 func TestListsAreNeverEmpty(t *testing.T) {
 	type lists struct {
@@ -219,6 +242,16 @@ func TestListsAreNeverEmpty(t *testing.T) {
 	}
 	if got := positive(reflect.ValueOf(lists{[]string{"text/csv", ""}}), ""); !slices.Equal(got, []string{"types[1] must be set"}) {
 		t.Errorf("an empty entry: %q", got)
+	}
+	// Unless it says empty is a choice, as paging.alarms does where nothing pages. Its entries still need values.
+	type optional struct {
+		Alarms []string `yaml:"alarms" empty:"allowed"`
+	}
+	if got := positive(reflect.ValueOf(optional{[]string{}}), ""); len(got) != 0 {
+		t.Errorf("an empty list that may be: %q", got)
+	}
+	if got := positive(reflect.ValueOf(optional{[]string{""}}), "paging."); !slices.Equal(got, []string{"paging.alarms[0] must be set"}) {
+		t.Errorf("an empty entry in a list that may be empty: %q", got)
 	}
 }
 

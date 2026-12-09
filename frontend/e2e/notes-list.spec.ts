@@ -41,8 +41,10 @@ test('an Inbox item saved as a note is found by search, opened, deleted, restore
   await nav(page).getByRole('button', { name: phone ? 'Inbox, 2 to sort' : 'Inbox' }).click();
   await page.locator(".pane[aria-label='Inbox']:visible").getByRole('button', { name: 'Process 2 items' }).click();
 
-  // Beside Goal backlog, or in its place with no goals, one tap.
-  const save = card(page).getByRole('button', { name: /Save as note$/ });
+  // At the foot of the place list, under the field on desktop and in its sheet on phone.
+  if (phone) await card(page).getByRole('button', { name: /^Where it goes/ }).click();
+  else await page.getByRole('combobox', { name: 'Where it goes' }).click();
+  const save = page.getByRole('option', { name: /^Save as a note…/ });
   if (phone) await expectTapTarget(save);
   await page.screenshot({ path: info.outputPath('process.png'), fullPage: true, animations: 'disabled' });
   await save.click();
@@ -50,7 +52,14 @@ test('an Inbox item saved as a note is found by search, opened, deleted, restore
   const attach = phone ? page.getByRole('dialog', { name: 'Attach note to' }) : card(page).getByRole('group', { name: 'Attach note to' });
   await expect(attach.getByRole('combobox', { name: 'Attach note to' })).toBeFocused();
   await page.screenshot({ path: info.outputPath('attach.png'), fullPage: true, animations: 'disabled' });
+  // Picking only chooses where it goes: back on the card, the item is unsaved until the filled button.
   await attach.getByRole('option', { name: 'On its own, In Notes, no home' }).click();
+  await expect(card(page).getByRole('heading', { level: 1, name: 'Émile’s gate code' })).toBeVisible();
+  const saveNote = card(page).getByRole('button', { name: 'Save as a note' });
+  await expect(saveNote).toBeVisible();
+  expect((await readRecord(page, 'task', 'i1'))?.deleted_at ?? null).toBeNull();
+  await page.screenshot({ path: info.outputPath('picked.png'), fullPage: true, animations: 'disabled' });
+  await saveNote.click();
   await expect(page.locator('.toast')).toContainText('Saved Émile’s gate code in Notes. Its block at 4pm came off the calendar.');
   await expect(card(page).getByRole('heading', { level: 1, name: 'Book the boiler service' })).toBeVisible();
   expect((await readRecord(page, 'time_block', 'b1'))?.cancelled).toBe(true);
@@ -101,9 +110,12 @@ test("a note attached to a project shows on its goal's card and its page, and on
   ]);
   await nav(page).getByRole('button', { name: phone ? 'Inbox, 1 to sort' : 'Inbox' }).click();
   await page.locator(".pane[aria-label='Inbox']:visible").getByRole('button', { name: 'Process 1 item' }).click();
-  await card(page).getByRole('button', { name: /Save as note$/ }).click();
+  if (phone) await card(page).getByRole('button', { name: /^Where it goes/ }).click();
+  else await page.getByRole('combobox', { name: 'Where it goes' }).click();
+  await page.getByRole('option', { name: /^Save as a note…/ }).click();
   await page.getByRole('combobox', { name: 'Attach note to' }).fill('kitchen');
   await page.keyboard.press('Enter');
+  await card(page).getByRole('button', { name: 'Save as a note on Kitchen redo' }).click();
   await expect(page.locator('.toast')).toContainText('Saved Tiles: 10x10 white, matt as a note on Kitchen redo.');
 
   // Shown on Today on a day chosen in its popup.

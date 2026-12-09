@@ -80,15 +80,17 @@ final class OfflineUITests: XCTestCase {
         app.tapWeb(startingWith: "Inbox")
         app.tapWeb("Process 2 items")
         exists(app.webButton(toProject))
-        app.tapWeb(anyStartingWith: "Add to a project or One offs")
-        app.tapWeb(anyStartingWith: "Bake a sourdough loaf")
-        // Its next milestone is chosen; No milestone puts it under the project's Done, which landed() opens.
-        app.tapWeb(anyStartingWith: "No milestone")
+        app.tapWeb(anyStartingWith: "Where it goes", until: app.webElement("Places"))
+        app.tapWeb(anyStartingWith: "Bake a sourdough loaf", until: app.webElement(startingWith: "Change milestone"))
+        // Its next milestone is chosen; No milestone, from Change's list, puts it under the project's Done, which landed()
+        // opens.
+        app.tapWeb(anyStartingWith: "Change milestone", until: app.webElement(startingWith: "No milestone"))
+        app.tapWeb(anyStartingWith: "No milestone", until: app.webElement("Change milestone, no milestone"))
         app.tapWeb("Add to Bake a sourdough loaf")
         exists(app.webText("Added \(toProject) to Bake a sourdough loaf."))
         exists(app.webButton(toOneOffs))
-        app.tapWeb(anyStartingWith: "Add to a project or One offs")
-        app.tapWeb(anyStartingWith: "One offs")
+        app.tapWeb(anyStartingWith: "Where it goes", until: app.webElement("Places"))
+        app.tapWeb(anyStartingWith: "One offs", until: app.webButton("Add to One offs"))
         app.tapWeb("Add to One offs")
         exists(app.webText("Added \(toOneOffs) to One offs."))
         landed(toProject, toOneOffs, in: app)
@@ -102,15 +104,15 @@ final class OfflineUITests: XCTestCase {
     }
 
     /// Each where Process sent it: the project's task under its Done, which opens folded, and the one off on its screen.
+    /// Each tap waits for what it brings and is made again if it brought nothing: on CI the tap on Done's fold once
+    /// reached the button, which took its hover, and the group never opened, its chevron still shut a minute on.
     private func landed(_ toProject: String, _ toOneOffs: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         app.tapWeb("Goals", until: app.webButton(startingWith: "Learn to bake bread"), file: file, line: line)
-        app.tapWeb(startingWith: "Learn to bake bread", file: file, line: line)
-        app.tapWeb(startingWith: "Bake a sourdough loaf", file: file, line: line)
-        app.tapWeb(anyStartingWith: "Done tasks", file: file, line: line)
-        exists(app.webButton(startingWith: "Edit task \(toProject)"), file: file, line: line)
-        app.tapWeb("More", file: file, line: line)
-        app.tapWeb(startingWith: "One offs", file: file, line: line)
-        exists(app.webElement("\(toOneOffs) done"), file: file, line: line)
+        app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton(startingWith: "Bake a sourdough loaf"), file: file, line: line)
+        app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webElement(startingWith: "Done tasks"), file: file, line: line)
+        app.tapWeb(anyStartingWith: "Done tasks", until: app.webButton(startingWith: "Edit task \(toProject)"), file: file, line: line)
+        app.tapWeb("More", until: app.webButton(startingWith: "One offs"), file: file, line: line)
+        app.tapWeb(startingWith: "One offs", until: app.webElement("\(toOneOffs) done"), file: file, line: line)
     }
 
     func testOfflineTodayAsksAboutItsBlocksAndTheAnswersOutliveARestart() {
@@ -173,7 +175,7 @@ extension SignedInUITests {
         for title in [kept, oneOff] { app.capture(title) }
         app.tapWeb(startingWith: "Inbox")
         app.tapWeb("Process \(oneOff)")
-        app.tapWeb(anyStartingWith: "Add to a project or One offs")
+        app.tapWeb(anyStartingWith: "Where it goes")
         app.tapWeb(anyStartingWith: "One offs")
         app.tapWeb("Add to One offs")
         exists(app.webText("Added \(oneOff) to One offs."))

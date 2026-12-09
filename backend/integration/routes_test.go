@@ -128,6 +128,10 @@ func TestSyncRefusesBadRequests(t *testing.T) {
 		{"notes not text", changeBody("task", fresh("r"), fmt.Sprintf(`{"notes":{"v":1,"c":%q}}`, nowClock())), 400, "invalid_value"},
 		{"memo title too long", changeBody("memo", fresh("r"), fmt.Sprintf(`{"title":{"v":%q,"c":%q}}`, strings.Repeat("x", maxTitleChars+1), nowClock())), 400, "memo_too_long"},
 		{"memo body too long", changeBody("memo", fresh("r"), fmt.Sprintf(`{"body":{"v":%q,"c":%q}}`, strings.Repeat("x", maxNotesChars+1), nowClock())), 400, "memo_too_long"},
+		{"tags not a list", changeBody("task", fresh("r"), fmt.Sprintf(`{"tags":{"v":"errands","c":%q}}`, nowClock())), 400, "invalid_tags"},
+		{"too many tags", changeBody("task", fresh("r"), fmt.Sprintf(`{"tags":{"v":[%s],"c":%q}}`, strings.TrimSuffix(strings.Repeat(`"x",`, maxTags+1), ","), nowClock())), 400, "invalid_tags"},
+		{"tag too long", changeBody("memo", fresh("r"), fmt.Sprintf(`{"tags":{"v":[%q],"c":%q}}`, strings.Repeat("x", maxTagChars+1), nowClock())), 400, "invalid_tags"},
+		{"tag colours not a map", changeBody("settings", fresh("r"), fmt.Sprintf(`{"tag_colours":{"v":["red"],"c":%q}}`, nowClock())), 400, "invalid_tag_colours"},
 	}
 	before := a.startCursor()
 	for _, c := range cases {

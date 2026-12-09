@@ -229,7 +229,7 @@ func (s *Service) Resume(ctx context.Context) error {
 			ExpressionAttributeValues: map[string]types.AttributeValue{":pending": str(pendingPK)},
 		})
 		if err != nil {
-			return fmt.Errorf("account: resume: %w", err)
+			return s.deleteFailed("read", err)
 		}
 		for _, item := range out.Items {
 			if err := s.Continue(ctx, stringAttr(item["sk"])); err != nil {
@@ -252,7 +252,7 @@ func (s *Service) Continue(ctx context.Context, sub string) error {
 		TableName: aws.String(s.Table), Key: key(pendingPK, sub), ConsistentRead: aws.Bool(true),
 	})
 	if err != nil {
-		return fmt.Errorf("account: read: %w", err)
+		return s.deleteFailed("read", err)
 	}
 	// Finished already, or never asked for: nothing of anyone is touched without the entry the caller's request wrote.
 	if out.Item == nil {
@@ -260,18 +260,24 @@ func (s *Service) Continue(ctx context.Context, sub string) error {
 	}
 	started, err := time.Parse(time.RFC3339, stringAttr(out.Item["started_at"]))
 	if err != nil {
-		return errors.New("account: entry has no start")
+		return s.deleteFailed("read", errors.New("entry has no start"))
 	}
 	// Zero until a run has found the sign-in gone.
 	gone, _ := time.Parse(time.RFC3339, stringAttr(out.Item["signin_deleted_at"]))
 	step, err := s.deleteAll(ctx, sub, started, gone)
 	if err != nil {
-		// Counted, never who.
-		attrs := append([]any{"outcome", "failed", "step", step}, sync.ErrorAttrs(err)...)
-		s.Log.Info("account_delete", append(attrs, obs.Metrics(s.Env, s.Now(), map[string]int{"AccountDeletionFailures": 1})...)...)
-		return fmt.Errorf("account: delete: %s: %w", step, err)
+		return s.deleteFailed(step, err)
 	}
 	return nil
+}
+
+// deleteFailed logs and counts a deletion's failure at step, and returns it. The function's run still succeeds, so this
+// count, and the alarm on it, is all that says a deletion has stalled.
+func (s *Service) deleteFailed(step string, err error) error {
+	// Counted, never who.
+	attrs := append([]any{"outcome", "failed", "step", step}, sync.ErrorAttrs(err)...)
+	s.Log.Info("account_delete", append(attrs, obs.Metrics(s.Env, s.Now(), map[string]int{"AccountDeletionFailures": 1})...)...)
+	return fmt.Errorf("account: delete: %s: %w", step, err)
 }
 
 // deleteAll is the deletion's steps in order, and the step that failed. Google goes first, while the calendar record

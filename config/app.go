@@ -39,6 +39,14 @@ type EnvConfig struct {
 	Stack       Stack            `yaml:"stack" json:"stack"`
 	Attachments AttachmentQuotas `yaml:"attachments" json:"attachments"`
 	Calendar    CalendarSettings `yaml:"calendar" json:"calendar"`
+	Paging      Paging           `yaml:"paging" json:"paging"`
+}
+
+// Paging is which of the stack's alarms page someone, through the central pager whose bus the private config names.
+// The rest only email.
+type Paging struct {
+	// Alarms are the alarms that page, by their ids in the stack. Empty where none do.
+	Alarms []string `yaml:"alarms" json:"alarms" empty:"allowed"`
 }
 
 // CalendarSettings is how the calendar worker learns that a Google calendar changed.
@@ -138,9 +146,13 @@ type Sync struct {
 }
 
 type Records struct {
-	IDPattern     string `yaml:"idPattern" json:"idPattern"`
-	MaxNotesChars int    `yaml:"maxNotesChars" json:"maxNotesChars"`
-	MaxTitleChars int    `yaml:"maxTitleChars" json:"maxTitleChars"`
+	IDPattern         string `yaml:"idPattern" json:"idPattern"`
+	MaxNotesChars     int    `yaml:"maxNotesChars" json:"maxNotesChars"`
+	MaxTitleChars     int    `yaml:"maxTitleChars" json:"maxTitleChars"`
+	MaxTags           int    `yaml:"maxTags" json:"maxTags"`
+	MaxTagChars       int    `yaml:"maxTagChars" json:"maxTagChars"`
+	MaxTagColours     int    `yaml:"maxTagColours" json:"maxTagColours"`
+	MaxTagColourChars int    `yaml:"maxTagColourChars" json:"maxTagColourChars"`
 }
 
 // Clock is the format of a field's clock.
@@ -172,6 +184,11 @@ const (
 	// 2026-11-09. The check before traffic and the last shift need some of those 2 hours too.
 	maxCanaryPercent = 99
 	maxCanaryMinutes = 100
+	// What a record's other fields and every field's clock take beside its longest values: several times a note's.
+	recordRoomBytes = 4 << 10
+	// A tag's quotes and comma in a list, and a picked colour's quotes, colon and comma in a map.
+	tagJSONBytes    = len(`"",`)
+	colourJSONBytes = len(`"":"",`)
 	// The most one S3 PUT takes, and the most keys one DynamoDB batch read takes.
 	maxPutBytes   = 5 << 30
 	batchReadKeys = 100
@@ -195,6 +212,16 @@ func (p ProtocolConfig) check() []string {
 	// A character takes up to 4 bytes in UTF-8, and the record's other fields need room beside a full description.
 	if notes := p.Records.MaxNotesChars * utf8.UTFMax; notes > s.MaxRecordBytes*4/5 {
 		problems = append(problems, fmt.Sprintf("records.maxNotesChars is %d, but at 4 bytes a character that leaves a record under a fifth of sync.maxRecordBytes, %d, for its other fields", p.Records.MaxNotesChars, s.MaxRecordBytes))
+	}
+	// A task or a note at every limit still fits a record, its other fields beside it. A title is cut at maxTitleChars,
+	// by the server for a note and by the apps for a task.
+	r := p.Records
+	if note := (r.MaxTitleChars+r.MaxNotesChars+r.MaxTags*r.MaxTagChars)*utf8.UTFMax + r.MaxTags*tagJSONBytes; note > s.MaxRecordBytes-recordRoomBytes {
+		problems = append(problems, fmt.Sprintf("a task or a note at records.maxTitleChars, maxNotesChars and maxTags of maxTagChars takes %d bytes, leaving under %d of sync.maxRecordBytes, %d, for its other fields", note, recordRoomBytes, s.MaxRecordBytes))
+	}
+	// Every colour picked leaves a third of the settings record for its availability, reminders and plans.
+	if colours := r.MaxTagColours * ((r.MaxTagChars+r.MaxTagColourChars)*utf8.UTFMax + colourJSONBytes); colours > s.MaxRecordBytes*2/3 {
+		problems = append(problems, fmt.Sprintf("records.maxTagColours is %d, but that many picked colours take %d bytes, leaving under a third of sync.maxRecordBytes, %d, for the settings record's other fields", r.MaxTagColours, colours, s.MaxRecordBytes))
 	}
 	if _, err := regexp.Compile(p.Records.IDPattern); err != nil {
 		problems = append(problems, fmt.Sprintf("records.idPattern doesn't compile: %v", err))
@@ -336,8 +363,8 @@ func fields(t reflect.Type, prefix string) []string {
 	return out
 }
 
-// positive names every number that isn't above zero, every empty string and every empty list. Every limit and count
-// here needs a value.
+// positive names every number that isn't above zero, every empty string and every empty list, but a list tagged
+// empty:"allowed", where none is a choice. Every limit and count here needs a value.
 func positive(v reflect.Value, prefix string) []string {
 	var problems []string
 	for i := range v.NumField() {
@@ -354,7 +381,7 @@ func positive(v reflect.Value, prefix string) []string {
 				problems = append(problems, name+" must be set")
 			}
 		case reflect.Slice:
-			if field.Len() == 0 {
+			if field.Len() == 0 && v.Type().Field(i).Tag.Get("empty") != "allowed" {
 				problems = append(problems, name+" must list at least one")
 			}
 			for j := range field.Len() {

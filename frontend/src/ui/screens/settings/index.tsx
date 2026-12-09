@@ -58,27 +58,27 @@ const SYNC_STATE: Record<SyncErrorCode, { pill: string; tone: PillTone; line: st
   other_account: { pill: 'Not synced', tone: 'red', line: 'This device has data from another account. Erase it to sign in, or sign out to keep it.' },
   too_large: { pill: 'Partly synced', tone: 'amber', line: 'One item is too long to sync. Everything else syncs, and it will too once shortened.' },
   account_deleted: { pill: 'Account deleted', tone: 'grey', line: 'Your account and its data were deleted, and erased from this device.' },
+  update_required: { pill: 'Not synced', tone: 'red', line: 'Update Multiscale to sync.' },
   error: { pill: 'Not synced', tone: 'red', line: "Sync didn't work. It will try again." },
 };
+
+const noSyncs = () => () => {};
 
 function Account(props: { layout: Layout }) {
   const { sync, clock } = useApp();
   const nav = useNav();
   const { data: status } = useQuery((sql) => syncStatus(sql), []);
-  const [busy, setBusy] = useState(false);
+  // Any sync, the button's or one the app started, so pressing it then never asks for a second.
+  const syncing = useSyncExternalStore(sync?.onSyncing ?? noSyncs, () => sync?.syncing() ?? false);
   if (!status) return null;
+  // A code this build doesn't know, written by a newer one before a switch back to this, reads as any other failure.
   const state = status.lastError
-    ? SYNC_STATE[status.lastError]
+    ? (SYNC_STATE[status.lastError] ?? SYNC_STATE.error)
     : status.lastSyncAt
       ? { pill: 'Synced', tone: 'green' as const, line: null }
       : { pill: 'Not synced yet', tone: 'grey' as const, line: null };
   const signedOut = isSignedOut(status);
   const btn = { size: 'compact' as const };
-  const syncNow = async () => {
-    setBusy(true);
-    await sync?.syncNow();
-    setBusy(false);
-  };
   return (
     <Section title="Account">
       <div className={props.layout === 'phone' ? 'stack8' : 'setrow'}>
@@ -97,8 +97,8 @@ function Account(props: { layout: Layout }) {
               </Button>
             ) : (
               <>
-                <Button {...btn} type="button" disabled={busy} onClick={() => void syncNow()}>
-                  Sync now
+                <Button {...btn} type="button" disabled={syncing} onClick={() => void sync.syncNow()}>
+                  {syncing ? 'Syncing…' : 'Sync now'}
                 </Button>
                 <Button {...btn} type="button" onClick={() => void sync.signOut()}>
                   Sign out

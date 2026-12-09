@@ -6,6 +6,7 @@
 // app can widen the limits or the format without a server release. This app writes fewer and narrower ones, and keeps
 // whatever a later app stored that it wouldn't write.
 
+import { folded } from './memos';
 import type { PlanChange } from './plan';
 import { getRecord } from './records';
 import type { Writer } from './records';
@@ -88,4 +89,61 @@ export function tagColour(name: string): TagColour {
 export function colourOf(name: string, settings: Pick<Settings, 'tag_colours'>): TagColour {
   const picked = settings.tag_colours && typeof settings.tag_colours === 'object' ? (settings.tag_colours as Record<string, unknown>)[name] : null;
   return TAG_COLOURS.find((colour) => colour === picked) ?? tagColour(name);
+}
+
+/** What the tag filter shows: the items with any of its tags, or with every one. */
+export interface TagFilter {
+  tags: string[];
+  match: 'any' | 'all';
+}
+
+/** Whether an item with these tags shows under the filter. With no tag chosen, every item does. */
+export function matchesFilter(itemTags: readonly string[], filter: TagFilter | null): boolean {
+  if (!filter?.tags.length) return true;
+  const has = (tag: string) => itemTags.includes(tag);
+  return filter.match === 'all' ? filter.tags.every(has) : filter.tags.some(has);
+}
+
+/**
+ * The tags a row shows under the filter. The chosen ones are left out when every row shown has them, with one tag or
+ * under All, since they're why the row is there; under Any they stay, so you can see which one matched.
+ */
+export function tagsShown(itemTags: readonly string[], filter: TagFilter | null): readonly string[] {
+  if (!filter?.tags.length || (filter.match === 'any' && filter.tags.length > 1)) return itemTags;
+  return itemTags.filter((tag) => !filter.tags.includes(tag));
+}
+
+/** How many of a screen's items have each tag: the filter's picker says "3 here". */
+export function hereCounts(items: Iterable<readonly string[]>): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const tags of items) for (const tag of new Set(tags)) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+  return counts;
+}
+
+/**
+ * The tags that have what's typed, ignoring case, accents and a leading #, so cafe offers café: those starting with it
+ * first, then by how many items have them. Nothing typed offers every tag, by how many items have it.
+ */
+export function suggestTags<T extends { tag: string; n: number }>(typed: string, list: readonly T[]): T[] {
+  const q = folded(typed.trim().replace(/^[#＃]/, ''));
+  const starts = (t: T) => (folded(t.tag).startsWith(q) ? 0 : 1);
+  return list
+    .filter((t) => folded(t.tag).includes(q))
+    .sort((a, b) => starts(a) - starts(b) || b.n - a.n || (a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0));
+}
+
+// A # (or a full-width ＃, as Japanese and Chinese keyboards type it) at the start of a word, then a letter.
+const TAG_WORD = /(^|\s)([#＃]\p{L}[\p{L}\p{N}\p{M}_-]*)/gu;
+
+/**
+ * Where each tag word is in a line of text, as [start, end) with its tag: a # at the start of the line or after a space,
+ * a letter, then letters, digits, marks, - and _, ending at a space or other punctuation. So C#, issue#3 and a link's
+ * #top aren't tag words, nor #42, nor a word too long to be a tag. Whether a word becomes a tag is the caller's.
+ */
+export function tagWords(text: string): { start: number; end: number; tag: string }[] {
+  return [...text.matchAll(TAG_WORD)].flatMap((m) => {
+    const tag = normalTag(m[2]!.slice(1));
+    const start = m.index + m[1]!.length;
+    return tag ? [{ start, end: start + m[2]!.length, tag }] : [];
+  });
 }

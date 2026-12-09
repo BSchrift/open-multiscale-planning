@@ -5,8 +5,8 @@ import { applyPlanChange } from './plan';
 import { tagList } from './queries';
 import { applyRemote, getRecord, transact } from './records';
 import { makeHome } from './tasks';
-import { colourOf, MAX_TAG_CHARS, MAX_TAGS, normalTag, setTags, TAG_COLOURS, tagColour, tagsOf } from './tags';
-import type { TagChange } from './tags';
+import { colourOf, hereCounts, matchesFilter, MAX_TAG_CHARS, MAX_TAGS, normalTag, setTags, suggestTags, TAG_COLOURS, tagColour, tagsOf, tagsShown, tagWords } from './tags';
+import type { TagChange, TagFilter } from './tags';
 import type { Settings } from './types';
 import { openTestDb } from '../platform/node-sqlite';
 
@@ -234,5 +234,87 @@ describe('tags in sync', () => {
     // An edit made later on the phone wins in turn.
     await applyRemote(db, [{ type: 'task', id: 't', fields: { tags: { v: ['errands', 'calls'], c: other('2026-12-08T10:20:00Z') } } }]);
     expect((await getRecord(db, 'task', 't'))?.tags).toEqual(['errands', 'calls']);
+  });
+});
+
+describe('the tag filter', () => {
+  const items = [['errands'], ['errands', 'work'], ['work'], ['home'], []];
+  const shown = (filter: TagFilter | null) => items.filter((tags) => matchesFilter(tags, filter));
+
+  it('shows the items with its tag, or every item with none chosen', () => {
+    expect(shown({ tags: ['errands'], match: 'any' })).toEqual([['errands'], ['errands', 'work']]);
+    expect(shown(null)).toEqual(items);
+    expect(shown({ tags: [], match: 'any' })).toEqual(items);
+  });
+
+  it('shows the items with any of two tags, or with both', () => {
+    expect(shown({ tags: ['errands', 'work'], match: 'any' })).toEqual([['errands'], ['errands', 'work'], ['work']]);
+    expect(shown({ tags: ['errands', 'work'], match: 'all' })).toEqual([['errands', 'work']]);
+  });
+
+  it('shows nothing for a tag no item has', () => {
+    expect(shown({ tags: ['cabin'], match: 'any' })).toEqual([]);
+    expect(shown({ tags: ['cabin', 'errands'], match: 'all' })).toEqual([]);
+  });
+
+  it("leaves the chosen tags out of a row when every row has them, and keeps them under Any so the match shows", () => {
+    expect(tagsShown(['errands', 'calls'], { tags: ['errands'], match: 'any' })).toEqual(['calls']);
+    expect(tagsShown(['errands', 'work', 'calls'], { tags: ['errands', 'work'], match: 'all' })).toEqual(['calls']);
+    expect(tagsShown(['errands', 'calls'], { tags: ['errands', 'work'], match: 'any' })).toEqual(['errands', 'calls']);
+    expect(tagsShown(['errands'], null)).toEqual(['errands']);
+  });
+
+  it("counts how many of a screen's items have each tag, for the picker's here", () => {
+    expect(hereCounts(items)).toEqual(new Map([['errands', 2], ['work', 2], ['home', 1]]));
+  });
+});
+
+describe('suggesting tags', () => {
+  const list = [
+    { tag: 'hobbies', n: 2 },
+    { tag: 'home', n: 9 },
+    { tag: 'chores', n: 12 },
+    { tag: 'café', n: 1 },
+    { tag: 'cafe', n: 3 },
+    { tag: 'émile', n: 1 },
+  ];
+  const names = (typed: string) => suggestTags(typed, list).map((t) => t.tag);
+
+  it('puts the tags starting with what is typed first, then by how many items have them', () => {
+    expect(names('ho')).toEqual(['home', 'hobbies', 'chores']);
+    expect(names('#Ho')).toEqual(['home', 'hobbies', 'chores']);
+  });
+
+  it('ignores accents while matching, so cafe offers both and emile offers émile', () => {
+    expect(names('cafe')).toEqual(['cafe', 'café']);
+    expect(names('emile')).toEqual(['émile']);
+  });
+
+  it('offers every tag by how many items have it when nothing is typed', () => {
+    expect(names('')).toEqual(['chores', 'home', 'cafe', 'hobbies', 'café', 'émile']);
+  });
+});
+
+describe('the tag words in a line of text', () => {
+  const words = (text: string) => tagWords(text).map(({ start, end, tag }) => [text.slice(start, end), tag]);
+
+  it('finds each # at the start of a word with a letter after it, running over letters, digits, marks, - and _', () => {
+    expect(words('Return the books #errands #town')).toEqual([['#errands', 'errands'], ['#town', 'town']]);
+    expect(words('#q3_review and #client-a')).toEqual([['#q3_review', 'q3_review'], ['#client-a', 'client-a']]);
+    expect(words('Call #Errands')).toEqual([['#Errands', 'errands']]);
+  });
+
+  it('ends a word at punctuation, so the full stop after one is left out', () => {
+    expect(words('Call Sam #calls. Then #home,')).toEqual([['#calls', 'calls'], ['#home', 'home']]);
+  });
+
+  it('counts a full-width ＃ as #', () => {
+    expect(words('買い物 ＃errands')).toEqual([['＃errands', 'errands']]);
+  });
+
+  it('leaves alone a # with no letter after it, inside a word, in a link, or past 32 characters', () => {
+    expect(words('Fix issue #42, #1 priority, ## and #2fa')).toEqual([]);
+    expect(words('C# course, issue#3, https://x.com/#top')).toEqual([]);
+    expect(words(`#${'a'.repeat(33)}`)).toEqual([]);
   });
 });

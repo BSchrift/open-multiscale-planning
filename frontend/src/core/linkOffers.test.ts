@@ -84,6 +84,10 @@ describe('nextOffer', () => {
     expect(await nextOffer(title, null, [], answered)).toBeNull();
   });
 
+  it('offers nothing when what was answered can’t be read, so it’s never written over', async () => {
+    expect(await nextOffer(title, null, [], 'e1.abc' as unknown as string[])).toBeNull();
+  });
+
   it('offers nothing with no address', async () => {
     expect(await nextOffer('Call the bank', 'Ask about the **rates**.', [], null)).toBeNull();
   });

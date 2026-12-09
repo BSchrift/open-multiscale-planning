@@ -47,6 +47,11 @@ async function unplanned(w: Writer) {
 }
 
 const record = <T extends 'task' | 'milestone' | 'project' | 'practice'>(t: Harness, type: T, id: string) => getRecord(t.db, type, id);
+/** One arrow key on a slider, as a browser sends it: an input and a change event, a step on from where the thumb is. */
+const press = (slider: HTMLElement) => {
+  fireEvent.input(slider, { target: { value: String(Number((slider as HTMLInputElement).value) + 1) } });
+  fireEvent.change(slider);
+};
 
 const page = (layout: 'desktop' | 'phone', options: Parameters<typeof renderScreen>[1] = {}) =>
   renderScreen('plan', { layout, seed, ...options });
@@ -1027,6 +1032,37 @@ describe('Planning ahead', () => {
       await waitFor(async () => expect((await record(t, 'project', 'p1'))?.weekly_aim ?? null).toBeNull());
       await userEvent.click(screen.getByRole('button', { name: 'Back to Projects' }));
       expect(await screen.findByRole('heading', { name: 'Step 3 of 5, Projects. What will you reach by Mar 31?' })).toBeVisible();
+    });
+
+    it('counts every arrow key on a weekly aim while saves read back between them, and one Undo takes them all back', async () => {
+      const { t } = await flow(layout, 'finish', { seed: async (w) => (await seed(w), w.set('task', 't2', { estimate_min: 600 })) });
+      await userEvent.click(await screen.findByRole('button', { name: 'Set weekly aims' }));
+      const aim = screen.getByRole('slider', { name: 'Weekly aim for Bake a sourdough loaf' });
+      // Each save waits until it's let go, in turn, as on a slow device.
+      const transaction = t.db.transaction.bind(t.db);
+      const open: (() => void)[] = [];
+      const held = vi.spyOn(t.db, 'transaction').mockImplementation(async (fn) => {
+        await new Promise<void>((resolve) => open.push(resolve));
+        return transaction(fn);
+      });
+      const release = async (minutes: number) => {
+        open.shift()!();
+        await waitFor(async () => expect((await record(t, 'project', 'p1'))?.weekly_aim).toBe(minutes));
+      };
+      press(aim);
+      press(aim);
+      await release(5);
+      press(aim);
+      await release(10);
+      press(aim);
+      await release(15);
+      await release(20);
+      held.mockRestore();
+      expect(aim).toHaveAttribute('aria-valuetext', '20m');
+      const changed = screen.getByRole('region', { name: 'What changed' });
+      await userEvent.click(within(changed).getByRole('button', { name: 'Undo: Weekly aim changed: Bake a sourdough loaf' }));
+      await waitFor(async () => expect((await record(t, 'project', 'p1'))?.weekly_aim ?? null).toBeNull());
+      await waitFor(() => expect(aim).toHaveAttribute('aria-valuetext', 'None'));
     });
 
     it('keeps each change’s Undo on What changed after Save and exit, and welcomes you back where you were', async () => {

@@ -17,5 +17,6 @@ Every change can be undone, usually from the toast that reports it. Where each a
 | Notes | notes-list: Delete note's Undo takes focus; unit tests: Save as note's Undo (process/note.test.tsx), Save and Belongs to: Inbox (notes/notes.test.tsx) | missing | missing |
 | Done and Analytics | done: marked finished; analytics: a pattern; analytics-estimates: Raise estimates | missing | missing |
 | Settings | settings-sections: away dates removed | missing | missing |
+| The undo history, for Cmd+Z after the toast | partly (no screen records into it yet, and the keys come later): undoHistory unit: "undoes the newest change first…", "keeps the last 50 changes", "merges quick changes from one control…", "refuses a step changed since…", "refuses a step that would put a block back into time that has gone by", "syncs before checking a step older than its toast…", "puts a redo through the same checks"; core undo unit: "refuses when a sync has brought a write to the same field since…", "refuses when the record has been deleted since…", "refuses when retention has removed the record since", "refuses to undo making a record that has gained a child since…", "leaves out blocks that have started or passed since…" | missing | missing |
 
 Not every change has one yet: Start early and Still going on the Now card change a block's times with no Undo.

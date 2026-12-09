@@ -241,8 +241,8 @@ async function readFinish(w: Writer, completionId: string) {
   return { completion, task, all };
 }
 
-/** What a finish freed that is still worth giving back: blocks yet to start, and picks from this week on. */
-async function stillAhead(w: Writer, undo: readonly RecordWrite[], clock: Clock): Promise<RecordWrite[]> {
+/** What a reverse still gives back, as an untick or a later undo: blocks yet to start, and picks from this week on. */
+export async function stillAhead(w: Writer, undo: readonly RecordWrite[], clock: Clock): Promise<RecordWrite[]> {
   const kept: RecordWrite[] = [];
   for (const write of undo) {
     if (write.type === 'time_block') {

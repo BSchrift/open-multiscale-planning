@@ -3,21 +3,28 @@
 //
 //   const toast = useToast();
 //   toast.show('Task moved', { undo: () => restore() });
+//   toast.show('Moved Renew passport to Wed 10am.', { step: { name: 'Move', subject: { type: 'task', id }, ...recorded } });
 //   toast.check('Inbox clear', '12 items processed', true);
 
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { TOAST_UNDO_MS, undoMessage, useUndoHistory } from '../app/undoHistory';
+import type { UndoStep } from '../app/undoHistory';
 
 const PLAIN_MS = 3500;
-export const WITH_UNDO_MS = 5000;
 /** The check draws in 0.7s, holds about 1.5s, then fades over 0.4s, or 0.15s with less motion. */
 const CHECK_MS = 2200;
 const FADE_MS = 400;
 const FADE_LESS_MS = 150;
 
+/** A change for the undo history. Its words are the toast's message unless given. */
+export type ToastStep = Omit<UndoStep, 'words'> & { words?: string };
+
 interface ToastOptions {
-  /** Shows an Undo button that runs this and dismisses the toast. */
+  /** Shows an Undo button that runs this and dismisses the toast. Only for an undo that changes the screen alone. */
   undo?: () => void | Promise<unknown>;
+  /** Records the change in the undo history, and shows an Undo button that undoes it from there. */
+  step?: ToastStep;
   /** Moves focus to Undo, for when the control that made the change has gone. */
   focusUndo?: boolean;
   /** Said after the message but not shown, such as what the change leaves free. */
@@ -91,14 +98,22 @@ export function ToastProvider(props: { children: ReactNode }) {
   const cameFrom = useRef<HTMLElement | null>(null);
   const toastEl = useRef<HTMLDivElement>(null);
   const undoEl = useRef<HTMLButtonElement>(null);
+  const history = useUndoHistory();
 
-  const api = useMemo<ToastApi>(
-    () => ({
-      show: (message, options = {}) => setCurrent({ ...options, message, key: ++counter.current }),
-      check: (title, detail, done) => setCheck({ title, detail, done, leaving: false }),
-    }),
-    [],
-  );
+  const api = useMemo<ToastApi>(() => {
+    const show: ToastApi['show'] = (message, { step, ...options } = {}) => {
+      if (step && history) {
+        history.push({ ...step, words: step.words ?? message });
+        // Its change is the newest step, so this is the same as Cmd+Z while it shows.
+        options.undo = async () => {
+          const outcome = await history.undo();
+          if (outcome.kind !== 'done') show(undoMessage(outcome));
+        };
+      }
+      setCurrent({ ...options, message, key: ++counter.current });
+    };
+    return { show, check: (title, detail, done) => setCheck({ title, detail, done, leaving: false }) };
+  }, [history]);
 
   // The check holds, then fades. A tap or Esc puts it away sooner; it never takes focus. A tap counts once it finishes,
   // its click: put away as the finger went down, the toast waiting behind the check came in and moved the page, so the
@@ -168,7 +183,7 @@ export function ToastProvider(props: { children: ReactNode }) {
   const paused = held.focus || held.hover;
   useEffect(() => {
     if (!current || paused || check || current.stay) return;
-    const timer = setTimeout(() => setCurrent(null), current.undo ? WITH_UNDO_MS : PLAIN_MS);
+    const timer = setTimeout(() => setCurrent(null), current.undo ? TOAST_UNDO_MS : PLAIN_MS);
     return () => clearTimeout(timer);
   }, [current, paused, !!check]);
 

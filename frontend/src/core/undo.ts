@@ -2,10 +2,7 @@
 // change already returns its exact reverse (applyPlanChange); this decides whether that reverse may still be applied.
 // A change keeps what it wrote, read in its own transaction:
 //
-//   const { reverse, wrote } = await transact(db, clock, async (w) => {
-//     const reverse = await applyPlanChange(w, change);
-//     return { reverse, wrote: await readWrote(w.sql, reverse) };
-//   });
+//   const { reverse, wrote } = await transact(db, clock, async (w) => recorded(w.sql, await applyPlanChange(w, change)));
 //
 // and an undo checks it in the undo's transaction, applying what comes back unless it's a refusal.
 
@@ -46,6 +43,17 @@ export async function readWrote(sql: Sql, reverse: PlanChange): Promise<RecordWr
     const data = stored.get(id) ?? {};
     return { type, id, fields: Object.fromEntries([...Object.keys(fields), 'deleted_at'].map((f) => [f, data[f] ?? null])) };
   });
+}
+
+/** A change's reverse and what it wrote, as the undo history keeps them. */
+export interface Recorded {
+  reverse: PlanChange;
+  wrote: RecordWrite[];
+}
+
+/** The reverse a change returned, with what it wrote. Call it in the change's own transaction. */
+export async function recorded(sql: Sql, reverse: PlanChange): Promise<Recorded> {
+  return { reverse, wrote: await readWrote(sql, reverse) };
 }
 
 /** The records that point at a record of each type, by the field that holds its id. */

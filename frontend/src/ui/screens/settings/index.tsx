@@ -65,7 +65,7 @@ const SYNC_STATE: Record<SyncErrorCode, { pill: string; tone: PillTone; line: st
 const noSyncs = () => () => {};
 
 function Account(props: { layout: Layout }) {
-  const { sync, clock } = useApp();
+  const { sync, clock, history } = useApp();
   const nav = useNav();
   const { data: status } = useQuery((sql) => syncStatus(sql), []);
   // Any sync, the button's or one the app started, so pressing it then never asks for a second.
@@ -100,7 +100,14 @@ function Account(props: { layout: Layout }) {
                 <Button {...btn} type="button" disabled={syncing} onClick={() => void sync.syncNow()}>
                   {syncing ? 'Syncing…' : 'Sync now'}
                 </Button>
-                <Button {...btn} type="button" onClick={() => void sync.signOut()}>
+                <Button
+                  {...btn}
+                  type="button"
+                  onClick={() => {
+                    history.clear();
+                    void sync.signOut();
+                  }}
+                >
                   Sign out
                 </Button>
               </>

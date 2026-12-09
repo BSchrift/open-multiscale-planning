@@ -7,6 +7,7 @@
 //   history.push({ name: 'Mark done', words: 'Marked Renew passport done.', subject: { type: 'task', id }, reverse, wrote });
 //   toast.show(undoMessage(await history.undo()));
 
+import { createContext, useContext } from 'react';
 import type { Clock } from '../../core/clock';
 import type { Db } from '../../core/db';
 import { applyPlanChange } from '../../core/plan';
@@ -16,8 +17,9 @@ import type { Writer } from '../../core/records';
 import type { RecordType } from '../../core/types';
 import { checkUndo, mergeWrites, readWrote } from '../../core/undo';
 import type { Refusal } from '../../core/undo';
-import { WITH_UNDO_MS } from '../components/Toast';
 
+/** How long a toast offers Undo. A step older than that syncs before its check. */
+export const TOAST_UNDO_MS = 5000;
 /** How many changes back it goes. */
 export const UNDO_STEPS = 50;
 /** Changes from one control closer together than this, such as arrow presses on a slider, are one step. */
@@ -28,7 +30,7 @@ export interface UndoStep {
   name: string;
   /** The first sentence of the change's toast: 'Marked Renew passport done.' */
   words: string;
-  /** What it was done to. A refusal names its title as it is then. */
+  /** What it was done to. A refusal names its title as it is then, or a block's task's or practice's. */
   subject: { type: RecordType; id: string };
   /** What the change returned from applyPlanChange. */
   reverse: PlanChange;
@@ -60,9 +62,13 @@ export function undoMessage(outcome: UndoOutcome): string {
   return outcome.reason === 'past' ? `Can't ${verb}: that time has gone by.` : `Can't ${verb}: ${outcome.title ?? 'it'} changed since.`;
 }
 
+/** The subject's title as it is now. A block has none, so it's its task's or practice's. */
 async function titleOf(w: Writer, { type, id }: UndoStep['subject']): Promise<string | null> {
-  const record = (await getRecord(w.sql, type, id)) as { title?: unknown } | undefined;
-  return typeof record?.title === 'string' ? record.title : null;
+  const record = (await getRecord(w.sql, type, id)) as { title?: unknown; task_id?: string | null; practice_id?: string | null } | undefined;
+  if (typeof record?.title === 'string') return record.title;
+  if (record?.task_id) return titleOf(w, { type: 'task', id: record.task_id });
+  if (record?.practice_id) return titleOf(w, { type: 'practice', id: record.practice_id });
+  return null;
 }
 
 export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Promise<unknown> }) {
@@ -79,7 +85,7 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
     const step = (redo ? redos : undos).pop();
     if (!step) return { kind: 'empty', redo };
     // So a change another device has already sent is checked against. Offline, the check goes ahead without it.
-    if (clock.now() - step.at > WITH_UNDO_MS) await deps.sync().catch(() => undefined);
+    if (clock.now() - step.at > TOAST_UNDO_MS) await deps.sync().catch(() => undefined);
     const result = await transact(db, clock, async (w) => {
       const checked = await checkUndo(w, step.reverse, step.wrote, clock);
       if (typeof checked === 'string') return { refused: checked, title: await titleOf(w, step.subject) };
@@ -146,3 +152,10 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
 }
 
 export type UndoHistory = ReturnType<typeof createUndoHistory>;
+
+/** The window's history, from AppProvider. */
+export const UndoHistoryContext = createContext<UndoHistory | null>(null);
+
+export function useUndoHistory(): UndoHistory | null {
+  return useContext(UndoHistoryContext);
+}

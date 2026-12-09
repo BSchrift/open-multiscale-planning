@@ -126,6 +126,13 @@ describe('the undo history', () => {
     expect(undoMessage(await history.undo())).toBe("Can't undo: it changed since.");
   });
 
+  it('names a block by its task when refusing a step done to the block', async () => {
+    const { history, change, db, clock } = await setup();
+    await change([{ type: 'time_block', id: 'b', fields: { start: '2026-11-06T09:00:00Z', end: '2026-11-06T10:00:00Z' } }], { name: 'Move', subject: { type: 'time_block', id: 'b' } });
+    await transact(db, clock, (w) => w.set('time_block', 'b', { start: '2026-11-07T09:00:00Z', end: '2026-11-07T10:00:00Z' }));
+    expect(undoMessage(await history.undo())).toBe("Can't undo: Paint the fence changed since.");
+  });
+
   it('refuses a step that would put a block back into time that has gone by', async () => {
     const { history, change, clock } = await setup();
     await change([{ type: 'time_block', id: 'b', fields: { start: '2026-11-06T09:00:00Z', end: '2026-11-06T10:00:00Z' } }], { name: 'Move', words: 'Moved Paint the fence to Friday.' });

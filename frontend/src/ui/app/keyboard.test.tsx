@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useKeyboardInset } from './keyboard';
 
 /** Stands in for window.visualViewport, which shrinks when the keyboard opens. */
@@ -21,46 +21,32 @@ function fakeViewport(height: number) {
 }
 
 describe('the keyboard inset', () => {
-  const innerHeight = Object.getOwnPropertyDescriptor(window, 'innerHeight')!;
+  // A browser that knows 100dvh, as every one the app runs in now does.
+  beforeEach(() => vi.stubGlobal('CSS', { supports: (_: string, value: string) => value === '100dvh' }));
   afterEach(() => {
+    vi.unstubAllGlobals();
     Reflect.deleteProperty(window, 'visualViewport');
-    Object.defineProperty(window, 'innerHeight', innerHeight);
-    Reflect.deleteProperty(document.documentElement, 'clientHeight');
     document.documentElement.style.removeProperty('--keyboard');
     document.documentElement.style.removeProperty('--viewport');
   });
   const inset = () => document.documentElement.style.getPropertyValue('--keyboard');
   const room = () => document.documentElement.style.getPropertyValue('--viewport');
+  /** What the page below the visible part's foot comes to, as CSS works it out from the page's full height. */
+  const below = (foot: number) => `max(0px, calc(100dvh - ${foot}px))`;
 
   it('says how much of the page the keyboard covers, and nothing once it closes', () => {
     const vv = fakeViewport(window.innerHeight);
     const hook = renderHook(() => useKeyboardInset());
-    expect(inset()).toBe('0px');
+    expect(inset()).toBe(below(window.innerHeight));
     act(() => vv.change({ height: window.innerHeight - 336 }));
-    expect(inset()).toBe('336px');
+    expect(inset()).toBe(below(window.innerHeight - 336));
     // The page scrolled up under the keyboard, so less of the bottom is covered.
     act(() => vv.change({ height: window.innerHeight - 336, offsetTop: 100 }));
-    expect(inset()).toBe('236px');
+    expect(inset()).toBe(below(window.innerHeight - 236));
     act(() => vv.change({ height: window.innerHeight }));
-    expect(inset()).toBe('0px');
+    expect(inset()).toBe(below(window.innerHeight));
     hook.unmount();
     expect(inset()).toBe('');
-  });
-
-  it("in the iPhone app, where the window's height shrinks by what the page scrolled, measures from the page's", () => {
-    // As an iPhone 16's web view reads with the keyboard and its bar up, 380pt in all, and the page scrolled 175pt to
-    // the focused field: the window's height says 677, though fixed elements still sit in the page's 852.
-    Object.defineProperty(document.documentElement, 'clientHeight', { value: 852, configurable: true });
-    Object.defineProperty(window, 'innerHeight', { value: 852, configurable: true });
-    const vv = fakeViewport(852);
-    renderHook(() => useKeyboardInset());
-    Object.defineProperty(window, 'innerHeight', { value: 677, configurable: true });
-    act(() => vv.change({ height: 472, offsetTop: 175 }));
-    expect(inset()).toBe('205px');
-    // Scrolled all the way, the window says 472 and the sheet needs no lift.
-    Object.defineProperty(window, 'innerHeight', { value: 472, configurable: true });
-    act(() => vv.change({ height: 472, offsetTop: 380 }));
-    expect(inset()).toBe('0px');
   });
 
   it('says how tall the page is above the keyboard, which sheets size themselves by', () => {
@@ -71,6 +57,29 @@ describe('the keyboard inset', () => {
     expect(room()).toBe(`${window.innerHeight - 336}px`);
     hook.unmount();
     expect(room()).toBe('');
+  });
+
+  it('counts the page panned up under the keyboard once, though iOS shrinks innerHeight by that pan too', () => {
+    // As an iPhone 16 at the largest text reported it: the 380pt keyboard up, the page panned 106pt to the field.
+    const vv = fakeViewport(852);
+    const innerHeight = Object.getOwnPropertyDescriptor(window, 'innerHeight')!;
+    Object.defineProperty(window, 'innerHeight', { value: 852 - 106, configurable: true });
+    try {
+      renderHook(() => useKeyboardInset());
+      act(() => vv.change({ height: 852 - 380, offsetTop: 106 }));
+      // The page's full height less where the visible part ends: 852 - (472 + 106) = 274pt.
+      expect(inset()).toBe(below(578));
+    } finally {
+      Object.defineProperty(window, 'innerHeight', innerHeight);
+    }
+  });
+
+  it('measures from 100vh where 100dvh is unknown, as on iOS before 15.4', () => {
+    vi.stubGlobal('CSS', { supports: () => false });
+    const vv = fakeViewport(852);
+    renderHook(() => useKeyboardInset());
+    act(() => vv.change({ height: 852 - 380, offsetTop: 106 }));
+    expect(inset()).toBe('max(0px, calc(100vh - 578px))');
   });
 
   it('does nothing where there is no visual viewport', () => {

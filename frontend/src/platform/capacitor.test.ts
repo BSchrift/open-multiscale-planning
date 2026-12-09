@@ -290,6 +290,15 @@ describe('notifications', () => {
     expect(types).toContain(old);
   });
 
+  it('moves a pending reminder whose buttons changed, as an update that adds one does, to the new buttons in place', async () => {
+    const { notifications } = await createCapacitorPlatform();
+    await notifications.replaceAll([reminder()]);
+    const [id] = pendingIds();
+    await notifications.replaceAll([reminder({ actions: [...reminder().actions, { id: 'task_finished', title: 'Task finished' }] })]);
+    const added = vi.mocked(LocalNotifications.registerActionTypes).mock.calls[1]![0].types.find((t) => t.actions?.some((a) => a.id === 'task_finished'))!;
+    expect(native.pending).toEqual([expect.objectContaining({ id, actionTypeId: added.id })]);
+  });
+
   it('skips a reminder already due, because iOS rejects the whole batch for one past date', async () => {
     const { notifications } = await createCapacitorPlatform();
     await notifications.replaceAll([reminder({ at: '2001-01-01T00:00:00Z' }), reminder({ id: 'b1:start' })]);

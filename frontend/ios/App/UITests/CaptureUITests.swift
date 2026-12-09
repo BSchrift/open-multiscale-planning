@@ -151,4 +151,37 @@ final class CaptureUITests: ShellTestCase {
         save.tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open", file: file, line: line)
     }
+
+    /// With the keyboard up, Process's form for a new practice keeps Make it a practice clear above the keyboard and its
+    /// bar, which once covered the middle of it, and a tap on it with the keyboard still up makes the practice.
+    func testProcessNewPracticeFormKeepsItsButtonInReachAboveTheKeyboard() {
+        let app = launchApp(seed: "Seed plan")
+        let field = app.captureField
+        app.tapWeb("Capture a task", until: field)
+        app.type("Fix the gate\n", into: field)
+        XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
+        app.tapWeb(startingWith: "Inbox")
+        app.tapWeb("Process 1 item")
+        exists(app.webButton("Fix the gate"))
+        // A row at the foot of Where it goes, whose sheet of places opens from the card. The keyboard, up for the search,
+        // leaves the list room for only its first rows, so it goes away with its Done first, as in
+        // testSaveAsNoteFromProcessThenFindItInNotesUnderMore, and the form's Name brings it back.
+        app.tapWeb(anyStartingWith: "Where it goes", until: app.webElement("Places"))
+        let done = app.toolbars.buttons["Done"]
+        exists(done)
+        done.tap()
+        let places = app.webElement("Places")
+        let practice = app.webElement(startingWith: "New practice")
+        let whole = NSPredicate { _, _ in practice.exists && places.frame.contains(practice.frame) }
+        let shown = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: whole, object: nil)], timeout: patience) == .completed
+        XCTAssertTrue(shown, "New practice at \(practice.frame) is not whole in the place list at \(places.frame)")
+        app.tapWeb(anyStartingWith: "New practice", until: app.page.textFields["Name"])
+        let name = app.page.textFields["Name"]
+        exists(name)
+        if !app.keyboards.element.waitForExistence(timeout: 5) { name.tap() }
+        let make = app.webButton("Make it a practice")
+        app.clearOfTheKeyboard([name, make])
+        make.tap()
+        exists(app.webText("Fix the gate is now a practice."))
+    }
 }

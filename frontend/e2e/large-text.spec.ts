@@ -1,6 +1,7 @@
 // The phone's chrome at the accessibility text sizes, 28pt body text and the largest, 53pt: the days of Today's week
 // strip and the tab bar's buttons keep their words inside themselves, rather than over each other, and keep their targets.
-// Capture's list of the tasks you have shows a whole row, between the name and Save.
+// Capture's list of the tasks you have shows a whole row, between the name and Save; its Time row fits the sheet at every
+// text size; and with the keyboard up at the largest, its sheet ends where the keyboard begins.
 
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
@@ -122,4 +123,60 @@ for (const width of [390, 375]) {
       await expect(sheet).toHaveCount(0);
     }
   });
+
+  test(`at ${width}pt wide, Capture's Time, its slider and what it reads fit the sheet at every text size, with no sideways scroll`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 844 });
+    await open(page);
+    await page.getByRole('button', { name: 'Capture a task' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Capture' });
+    const slider = sheet.getByRole('slider', { name: 'Time' });
+    const parts = [sheet.getByText('Time', { exact: true }), slider, sheet.getByText('No estimate', { exact: true })];
+    // The iPhone's text sizes as body text, from the smallest to the largest accessibility size.
+    for (const body of [14, 15, 16, 17, 19, 21, 23, 28, 33, 40, 47, 53]) {
+      await textSize(page, body);
+      const sideways = await sheet.evaluate((el) => [el.scrollWidth - el.clientWidth, document.documentElement.scrollWidth - window.innerWidth]);
+      expect(sideways, `the sheet's and the page's sideways scroll at ${body}pt`).toEqual([0, 0]);
+      const box = (await sheet.boundingBox())!;
+      for (const part of parts) {
+        const at = (await part.boundingBox())!;
+        expect(at.x, `at ${body}pt`).toBeGreaterThanOrEqual(box.x);
+        expect(at.x + at.width, `at ${body}pt`).toBeLessThanOrEqual(box.x + box.width);
+      }
+      await expectTapTarget(slider);
+    }
+    await page.screenshot({ path: info.outputPath(`capture-time-${width}-53.png`) });
+  });
 }
+
+test("at the largest text with the keyboard up, the page panned to the name as on iOS: Capture's sheet ends at the keyboard, the name and Save above it", async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await textSize(page, 53);
+  await page.getByRole('button', { name: 'Capture a task' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Capture' });
+  const name = sheet.getByRole('combobox', { name: 'Capture to Inbox' });
+  await name.fill('Call the bank');
+  // A browser can't open a keyboard in a test, so this replays what an iPhone's WebKit reports with one up at this
+  // size: the visible part 380 short of the page, and the page panned 106 up to the name, which takes innerHeight down
+  // by 106 as well. The sheet's foot then belongs where the visible part ends, at offsetTop + height.
+  const [keyboard, pan] = [380, 106];
+  await page.evaluate(
+    ({ keyboard, pan }) => {
+      const vv = window.visualViewport!;
+      const full = window.innerHeight;
+      Object.defineProperty(window, 'innerHeight', { get: () => full - pan, configurable: true });
+      Object.defineProperty(vv, 'height', { get: () => full - keyboard, configurable: true });
+      Object.defineProperty(vv, 'offsetTop', { get: () => pan, configurable: true });
+      vv.dispatchEvent(new Event('resize'));
+    },
+    { keyboard, pan },
+  );
+  const foot = 844 - keyboard + pan;
+  await expect.poll(async () => Math.round(((box) => box.y + box.height)((await sheet.boundingBox())!))).toBe(foot);
+  const save = sheet.getByRole('button', { name: 'Save' });
+  const [field, button] = [(await name.boundingBox())!, (await save.boundingBox())!];
+  expect(button.y + button.height).toBeLessThanOrEqual(foot);
+  expect(field.y + field.height).toBeLessThanOrEqual(button.y);
+  await expectTapTarget(save);
+  await page.screenshot({ path: info.outputPath('capture-largest-keyboard.png') });
+});

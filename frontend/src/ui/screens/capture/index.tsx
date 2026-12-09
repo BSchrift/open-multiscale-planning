@@ -637,13 +637,22 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     const now = tidyTitle(text, link);
     const input = nameRef.current;
     input?.focus();
-    if (now !== text && input) {
-      const at = text.indexOf(link.inTitle!);
-      input.setSelectionRange(at, at + link.inTitle!.length);
-      if (!document.execCommand?.('insertText', false, link.site)) type(now);
-    }
     setLinks((all) => [...all, { found: link, taken: { was: text, now } }]);
-    setNotice(now !== text ? `Link added. Name: ${now}.` : 'Link added.');
+    const said = now !== text ? `Link added. Name: ${now}.` : 'Link added.';
+    if (now === text || !input) return setNotice(said);
+    const at = text.indexOf(link.inTitle!);
+    const end = at + link.inTitle!.length;
+    // The caret goes back where it was, as typing left it, moved with the text after the address.
+    const caret = input.selectionEnd ?? text.length;
+    const back = caret >= end ? caret - end + at + link.site.length : Math.min(caret, at);
+    // After this click's updates, so React takes the field's new value as it takes typing, rather than putting the old
+    // one back for a moment, which leaves the browser's undo unable to step back to the address.
+    queueMicrotask(() => {
+      input.setSelectionRange(at, end);
+      if (!document.execCommand?.('insertText', false, link.site)) type(now);
+      input.setSelectionRange(back, back);
+      setNotice(said);
+    });
   };
   // Remove brings the offer back, and the address too if the name is as the site's name left it.
   const removeLink = (entry: (typeof links)[number]) => {

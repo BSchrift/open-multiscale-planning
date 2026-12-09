@@ -37,6 +37,8 @@ describe.each(['desktop', 'phone'] as const)('Capture offers a web address as a 
     await userEvent.click(offer('sleepfoundation.org')!);
     expect(field()).toHaveValue('Read sleepfoundation.org before bed');
     expect(field()).toHaveFocus();
+    // The caret is where typing left it, at the end.
+    expect((field() as HTMLInputElement).selectionStart).toBe('Read sleepfoundation.org before bed'.length);
     expect(screen.getByRole('button', { name: 'Remove link: sleepfoundation.org' }).closest('p')).toHaveTextContent('Link · sleepfoundation.org Remove');
     expect(offer('sleepfoundation.org')).toBeNull();
     await waitFor(() => expect(heard()).toHaveTextContent('Link added. Name: Read sleepfoundation.org before bed.'));

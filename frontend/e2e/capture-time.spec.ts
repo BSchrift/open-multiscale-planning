@@ -5,7 +5,7 @@
 
 import { expect, test } from '@playwright/test';
 import type { Locator, Page, TestInfo } from '@playwright/test';
-import { expectTapTarget, openSeeded, textSize } from './seed';
+import { expectTapTarget, openSeeded, pane, textSize } from './seed';
 import type { Seed } from './seed';
 import { todayRead } from './today';
 
@@ -143,6 +143,33 @@ test('a day and time typed in the name is offered, and taking it opens the row o
   await expect(page.locator('.toast')).toContainText('Saved to Inbox, Thu Dec 3, 3pm to 3:30pm');
 });
 
+test('sent to One offs with a day and time, the one off takes the day as its date and the start as its time of day, and its block is placed', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await open(page, phone);
+  await capture(page, phone);
+  await name(page).fill('Renew the car tax');
+  await sheet(page).getByRole('button', { name: 'Add details' }).click();
+  await sheet(page).getByRole('combobox', { name: 'Send to' }).selectOption({ label: 'One offs' });
+  await sheet(page).getByRole('button', { name: 'Hide details' }).click();
+  await sheet(page).getByRole('button', { name: 'Add a day and time' }).click();
+  await set(day(page), '2026-12-02');
+  await set(starts(page), '10:00');
+  await expect(sheet(page).getByText('Tomorrow, 10am to 10:30am', { exact: true })).toBeVisible();
+  await shoot(page, info, 'oneoff');
+  await sheet(page).getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('.toast')).toContainText('Saved to One offs, Tomorrow, 10am to 10:30am');
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  if (phone) {
+    await nav.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('button', { name: /^One offs/ }).click();
+  } else await nav.getByRole('button', { name: 'One offs' }).click();
+  const oneOffs = pane(page, 'One offs');
+  await expect(oneOffs.getByRole('heading', { name: 'One offs', level: 1 })).toBeVisible();
+  await expect(oneOffs.getByText('Renew the car tax')).toBeVisible();
+  await expect(oneOffs.getByText('Dec 2, 10am, 30m', { exact: true })).toBeVisible();
+  await shoot(page, info, 'oneoff-saved');
+});
+
 test('phone at 390×844: in the clash, with the keyboard up, Save stays in reach at the foot of the sheet', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'The keyboard is a phone matter');
   await page.setViewportSize({ width: 390, height: 844 });
@@ -220,6 +247,13 @@ test('phone at the largest text: the clash wraps with no sideways scroll, Day an
   }
   const save = sheet(page).getByRole('button', { name: 'Save' });
   await expect(save).toBeInViewport();
+  // Scrolled partway, what runs under Save doesn't show in the sheet's foot below it: Save's shadow, in the sheet's
+  // colour, reaches the sheet's bottom edge.
+  const uncovered = await save.evaluate((el) => {
+    const [, y, , spread] = getComputedStyle(el).boxShadow.match(/-?[\d.]+px/g)!.map(parseFloat);
+    return el.closest('.sheet')!.getBoundingClientRect().bottom - (el.getBoundingClientRect().bottom + y! + spread!);
+  });
+  expect(uncovered).toBeLessThanOrEqual(0.5);
   await page.screenshot({ path: info.outputPath('capture-time-clash-largest-phone-light.png') });
   // Scrolled to its end, the last action ends above Save rather than under it.
   await s.evaluate((el) => (el.scrollTop = el.scrollHeight));

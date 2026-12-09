@@ -78,14 +78,14 @@
 :where([data-layout]) .planning .msl .gh{padding-top:var(--space-2)}
 :where([data-layout]) .planning .msl .msub{padding-left:calc(var(--space-8) + var(--space-1));color:var(--ink-2)}
 :where([data-layout]) .planning .ovacts{flex:none;gap:var(--space-2)}
+:where([data-layout]) .planning .msl > .planform{flex:1 1 100%}
 :where([data-layout]) .planning .tk .tm.late{color:var(--danger)}
 :where([data-layout]) .planning .tk.ask{grid-template-columns:44px minmax(0,1fr) auto}
 :where([data-layout]) .planning .link.answer{min-width:var(--tap);min-height:var(--tap);padding:0 var(--space-2);font-size:var(--fs-body)}
-:where([data-layout]) .planning .keepnote{flex:1 1 100%;margin:0;color:var(--ink-2)}
-:where([data-layout]) .planning .keepform{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);padding:var(--space-3) var(--space-3);border-radius:var(--radius-control);background:var(--card)}
-:where([data-layout]) .planning .keepform .keepdate{flex:1 1 100%}
-:where([data-layout]) .planning .keepform .keeptick{flex:1 1 100%;display:flex;align-items:center;gap:var(--space-2);min-height:44px;font-size:var(--fs-label)}
-:where([data-layout]) .planning .keepform .keeptick input,:where([data-layout]) .planning .sugrow input,:where([data-layout]) .planning .selbox{flex:none;width:20px;height:20px;margin:0;accent-color:var(--accent)}
+/* Update date's tick and note, in its date editor: under the milestone's line on desktop, in a sheet on phone. */
+:where([data-layout]) .keepnote{margin:0;color:var(--ink-2)}
+:where([data-layout]) .keeptick{display:flex;align-items:center;gap:var(--space-2);min-height:44px;font-size:var(--fs-label)}
+:where([data-layout]) .keeptick input,:where([data-layout]) .planning .sugrow input,:where([data-layout]) .planning .selbox{flex:none;width:20px;height:20px;margin:0;accent-color:var(--accent)}
 /* The week's shape. */
 :where([data-layout]) .planning .wkshape{display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-4)}
 :where([data-layout]) .planning .ct{margin:0;font-size:var(--fs-body);font-weight:var(--fw-strong);color:var(--ink)}
@@ -148,7 +148,6 @@
 :where([data-layout='phone']) .planning :is(.msl,.tk) .acts{grid-column:1/-1;display:flex;gap:var(--space-2);width:100%;padding:var(--space-1) 0 var(--space-2)}
 :where([data-layout='phone']) .planning :is(.msl,.tk) .acts .btn{flex:1 1 0;padding-inline:var(--space-2);font-size:var(--fs-meta)}
 :where([data-layout='phone']) .planning .msl .msub{flex:1 1 100%;padding-left:calc(var(--space-8) + var(--space-1))}
-:where([data-layout='phone']) .planning .keepform .btn{flex:1 1 0}
 :where([data-layout='phone']) .planning .wkshape{padding:var(--space-4)}
 :where([data-layout='phone']) .planning .wsr{grid-template-columns:minmax(0,1fr) 64px auto;font-size:var(--fs-meta)}
 :where([data-layout='phone']) .planning .wsr .mmeter{width:64px;height:6px}

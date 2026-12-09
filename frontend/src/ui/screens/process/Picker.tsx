@@ -4,10 +4,11 @@
 // letters, each goal moving beside its project, lights the best match for Enter, and names each new home for what it will
 // be. Picking a project or One offs, by Enter or a tap, only chooses where the item goes: closed, the field shows that
 // place and the card's filled button adds the item there. A foot row opens its own chooser or form. The list never opens
-// by itself. On desktop it opens under the field, its foot in view while the projects scroll; on phone the field is a
-// button that opens it in a sheet, ready to search, where the foot follows the projects.
+// by itself. On desktop it opens under the field, or above it where there's more room, its foot in view while the
+// projects scroll; with too little room for that, the whole list scrolls as one. On phone the field is a button that opens
+// it in a sheet, ready to search, where the foot follows the projects.
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, MutableRefObject, ReactNode, RefObject } from 'react';
 import type { HomeKind } from '../../components/editors';
 import { LateWarning, lateSaid } from '../../components/LateWarning';
@@ -55,6 +56,8 @@ export function Picker(props: {
   groups: readonly PickGroup[];
   /** Shown while nothing is typed: the place picked, a project just made, or the one carried from the item before. */
   value: Place | undefined;
+  /** Shown in place of a place: where the item goes as a note, picked in Attach note to. Enter saves it there. */
+  note?: string | undefined;
   /** Whether the place shown was carried from the item before: said, and cleared by its tag or Esc. */
   carried: boolean;
   onClear(): void;
@@ -73,8 +76,8 @@ export function Picker(props: {
   typedRef: MutableRefObject<string>;
   /** On desktop, a key as aria-keyshortcuts names it and as its cap shows it. */
   keys?: { shortcut(k: string): string; cap(k: string): string } | undefined;
-  /** Enter in the field, closed with a place shown, adds the item there. */
-  onAdd(place: Place): void;
+  /** Enter in the field, closed with a place or a note shown, adds the item there. */
+  onAdd(): void;
   /** A place picked from the list, which only chooses where the item goes. */
   onPick(place: Place): void;
   /** A foot row: a goal's backlog, a note, or a new home, named by the rule above. */
@@ -88,6 +91,7 @@ export function Picker(props: {
   // The lit row, or null for the one the list starts on.
   const [at, setAt] = useState<number | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
   const listId = useId();
 
   const typed = (q ?? '').trim();
@@ -111,7 +115,7 @@ export function Picker(props: {
   // Typed, the best match, else New project named for it. Not typed, nothing, but for the place last used in a first run.
   const start = lq ? (found.length ? index.get(found[0]!.plan.project.id)! : oneShown ? 0 : index.get('foot:project')!) : lastKey !== null ? (index.get(lastKey) ?? -1) : -1;
   const lit = at ?? start;
-  const name = value === undefined ? '' : placeName(value);
+  const name = props.note ?? (value === undefined ? '' : placeName(value));
 
   const openList = () => {
     setAt(null);
@@ -151,11 +155,30 @@ export function Picker(props: {
     return () => field.removeEventListener('keydown', onKey);
   }, [open, q, phone, props.carried]);
   // The place shown is selected whenever it shows in a focused field, so typing replaces it.
-  const shownKey = value === undefined ? '' : placeKey(value);
+  const shownKey = props.note ?? (value === undefined ? '' : placeKey(value));
   useEffect(() => {
     const field = inputRef.current;
     if (q === null && field && document.activeElement === field) field.select();
   }, [q, shownKey]);
+  // On desktop the open list fits in the window, as Popover's does: below the field, or above it if there's more room
+  // there and not enough below. When the foot and the projects' least height still don't fit, the projects stop
+  // scrolling on their own and the whole list scrolls, so every row can be reached.
+  // shortcut: measured once, as it opens, so typing or resizing while it's open keeps that room; measure again if
+  // someone hits that.
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!open || phone || !list) return;
+    const at = list.parentElement!.getBoundingClientRect();
+    // The list's 6px gap from the field, and 16px from the window's edge.
+    const below = window.innerHeight - at.bottom - 22;
+    const above = at.top - 22;
+    const tall = list.offsetHeight;
+    const up = tall > below && above > below;
+    const room = Math.max(0, up ? above : below);
+    list.toggleAttribute('data-up', up);
+    list.toggleAttribute('data-short', tall > room);
+    list.style.setProperty('--room', `${room}px`);
+  }, [open, phone]);
   // The lit row stays in view as the arrows move it.
   useEffect(() => {
     if (open && lit >= 0) document.getElementById(`${listId}-${lit}`)?.scrollIntoView?.({ block: 'nearest' });
@@ -170,7 +193,7 @@ export function Picker(props: {
     } else if (event.key === 'Enter') {
       event.preventDefault();
       if (open) choose(rows[lit]);
-      else if (q === null && value !== undefined) props.onAdd(value);
+      else if (q === null && name) props.onAdd();
       else openList();
     }
   };
@@ -366,13 +389,13 @@ export function Picker(props: {
             className="pkfield"
             type="button"
             aria-haspopup="dialog"
-            aria-label={value === undefined ? LABEL : `${LABEL}: ${name}`}
+            aria-label={!name ? LABEL : `${LABEL}: ${name}`}
             aria-describedby={carriedSaid ? `${listId}-same` : undefined}
             onClick={openList}
           >
             <Icon name="search" />
             <span className="pkval">
-              {value === undefined ? (
+              {!name ? (
                 <span className="quiet">{PLACEHOLDER}</span>
               ) : (
                 <>
@@ -429,7 +452,11 @@ export function Picker(props: {
           {q === null && sameTag}
           {sameSaid}
         </div>
-        {open && <div className="pklist">{listbox}</div>}
+        {open && (
+          <div ref={listRef} className="pklist">
+            {listbox}
+          </div>
+        )}
       </div>
     </div>
   );

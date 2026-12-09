@@ -1,17 +1,18 @@
-// Overdue work, asked about where it is, as the stretch flow's Overdue rows ask: Already done, Keep in plan, or Drop.
-// An overdue milestone asks on its own line, and a task that needs a new time on its own row; on phone each is one line
-// with Answer, which opens the three in place. Keep in plan on a milestone moves its date, to any day, and adding its
-// open tasks to this week is a separate tick, on to start with, since choosing the week's work is this step's job. On
-// a task that needs a new time, Keep in plan adds it to this week at its estimate. Each answer is one change with a
-// toast and Undo.
+// Overdue work, asked about where it is, as the stretch flow's Overdue rows ask: Already done, Update date, or Drop on
+// an overdue milestone, and Already done, Keep in plan, or Drop on a task that needs a new time. Each asks on its own
+// line; on phone each is one line with Answer, which opens the three in place. Update date opens the milestone's date
+// editor, the one stretch planning uses, for any day from today; a new date keeps it in the plan, and adding its open
+// tasks to this week is a separate tick, on to start with, since choosing the week's work is this step's job. On a task
+// that needs a new time, Keep in plan adds it to this week at its estimate. Each answer is one change with a toast and
+// Undo.
 
 import { useId, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
-import { addDays, formatDate, formatMinutes, isDay } from '../../../../core/dates';
+import { addDays, formatDate, formatMinutes, isDay, today } from '../../../../core/dates';
 import { effectiveDue } from '../../../../core/plan';
 import type { ProjectPlan } from '../../../../core/plan';
 import { fixSummary } from '../../../../core/status';
 import type { Milestone } from '../../../../core/types';
+import { DateForm } from '../../../components/editors';
 import { MilestoneDiamond } from '../../../components/MilestoneDiamond';
 import { useOpenTask } from '../../../components/task/TaskName';
 import { useFit } from '../WeekFit';
@@ -25,62 +26,42 @@ const listed = (rows: readonly PickTask[]) => {
   return items.length < 2 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 };
 
-function KeepForm(props: ListProps & { plan: ProjectPlan; milestone: Milestone; adding: PickTask[]; outside: boolean; onClose(): void }) {
+/** Update date: the milestone's date editor, as in stretch planning, with a tick to add its open tasks to this week. */
+function UpdateDate(props: ListProps & { plan: ProjectPlan; milestone: Milestone; adding: PickTask[]; outside: boolean; onClose(): void }) {
   const { milestone: m, adding: add } = props;
-  const id = useId();
-  // The end of the week being planned; any day will do.
-  const [date, setDate] = useState(addDays(props.week, 6));
+  const on = today(props.model.ctx.clock);
+  // The end of the week being planned, or today for a week already gone; any later day will do.
+  const end = addDays(props.week, 6);
   const [tick, setTick] = useState(add.length > 0);
-  const [error, setError] = useState('');
   const adds = tick ? add.reduce((sum, r) => sum + r.c.left, 0) : 0;
-  useFit(adds ? { minutes: adds, text: `+${formatMinutes(adds)} on Save` } : null);
+  useFit(adds ? { minutes: adds, text: `+${formatMinutes(adds)} on Set date` } : null);
   // A project outside this stretch joins it once its milestone is dated inside, and its reason goes.
-  const joins = props.outside && isDay(date) && props.view.stretches.some((s) => date >= s.start && date <= s.end);
-  const save = (event: FormEvent) => {
-    event.preventDefault();
-    if (!isDay(date)) return setError('Pick a date.');
-    props.keepMilestone(props.plan, m, date, tick ? add : []);
-    props.onClose();
-  };
-  const btn = { size: 'compact' as const, className: props.phone ? 'grow' : undefined };
+  const joins = (date: string) => props.outside && isDay(date) && props.view.stretches.some((s) => date >= s.start && date <= s.end);
   return (
-    <form className="keepform" aria-label={`Keep ${m.title} in the plan`} noValidate onSubmit={save} onKeyDown={(event) => event.key === 'Escape' && props.onClose()}>
-      <label className="small strong keepdate" htmlFor={id}>
-        New due date for {m.title}
-      </label>
-      <input
-        id={id}
-        className="field datefield"
-        type="date"
-        autoFocus
-        value={date}
-        onChange={(event) => {
-          setDate(event.target.value);
-          setError('');
-        }}
-      />
-      <span className="small quiet">Any date.</span>
-      {add.length > 0 && (
-        <label className="keeptick">
-          <input type="checkbox" checked={tick} onChange={(event) => setTick(event.target.checked)} />
-          Add its open {add.length === 1 ? 'task' : 'tasks'}, {listed(add)}, to this week
-        </label>
+    <DateForm
+      label={`Date for ${m.title}`}
+      initial={end < on ? on : end}
+      min={on}
+      phone={props.phone}
+      extra={(date) => (
+        <>
+          {add.length > 0 && (
+            <label className="keeptick">
+              <input type="checkbox" checked={tick} onChange={(event) => setTick(event.target.checked)} />
+              Add its open {add.length === 1 ? 'task' : 'tasks'}, {listed(add)}, to this week
+            </label>
+          )}
+          {joins(date) && <p className="small keepnote">{formatDate(date)} is inside this stretch, so the project joins it and its tag goes.</p>}
+        </>
       )}
-      {joins && <p className="small keepnote">{formatDate(date)} is inside this stretch, so on Save the project joins it and its tag goes.</p>}
-      {error && (
-        <div className="fielderr" role="alert">
-          {error}
-        </div>
-      )}
-      <div className="row keepacts">
-        <Button {...btn} variant="primary" type="submit">
-          Save
-        </Button>
-        <Button {...btn} type="button" onClick={props.onClose}>
-          Cancel
-        </Button>
-      </div>
-    </form>
+      onSet={(date) => {
+        if (!isDay(date) || date < on) return 'Pick today or a later date.';
+        props.keepMilestone(props.plan, m, date, tick ? add : []);
+        props.onClose();
+        return null;
+      }}
+      onClose={props.onClose}
+    />
   );
 }
 
@@ -108,15 +89,14 @@ export function MilestoneLine(props: ListProps & { plan: ProjectPlan; milestone:
   const n = rows.length;
   const due = formatDate(effectiveDue(plan, m, model.ctx));
   const btn = { size: 'compact' as const, className: phone ? 'grow' : undefined };
-  const keepName = allIn ? `Move date: ${m.title}` : `Keep ${m.title} in the plan`;
   const sub = allIn ? `${n === 1 ? 'Its task is' : n === 2 ? 'Both tasks are' : `All ${n} tasks are`} in this week. Still due ${due}.` : f.sub;
   const choices = (
     <span className={phone ? 'acts' : 'row ovacts'}>
       <Button {...btn} type="button" aria-label={`Already done: ${m.title}`} onClick={() => props.milestoneDone(plan, m)}>
         Already done
       </Button>
-      <Button ref={keepRef} {...btn} type="button" aria-label={keepName} aria-expanded={keeping} onClick={() => setKeeping(!keeping)}>
-        {allIn ? 'Move date' : 'Keep in plan'}
+      <Button ref={keepRef} {...btn} type="button" aria-label={`Update date: ${m.title}`} aria-expanded={keeping} onClick={() => setKeeping(!keeping)}>
+        Update date
       </Button>
       <Button {...btn} type="button" aria-label={`Drop ${m.title}`} onClick={() => props.dropMilestone(plan, m)}>
         Drop
@@ -140,12 +120,13 @@ export function MilestoneLine(props: ListProps & { plan: ProjectPlan; milestone:
         </>
       )}
       {keeping && (!phone || open) && (
-        <KeepForm
+        <UpdateDate
           {...props}
           adding={allIn ? [] : add}
           onClose={() => {
             setKeeping(false);
-            keepRef.current?.focus();
+            // The sheet gives focus back itself on phone.
+            if (!phone) keepRef.current?.focus();
           }}
         />
       )}

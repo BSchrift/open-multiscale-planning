@@ -465,6 +465,13 @@ describe('TagFilter', () => {
     expect(screen.getByRole('dialog', { name: 'Show only a tag' })).toBeTruthy();
   });
 
+  it('takes no Alt+T while it draws nothing, so the picker isn’t open once a first tag arrives', () => {
+    const { rerender } = render(<Slot known={[]} />);
+    fireEvent.keyDown(document.body, { key: '†', code: 'KeyT', altKey: true });
+    rerender(<Slot />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('says what an empty result is, naming the tags as the button does', () => {
     expect(nothingTagged('the Inbox', { tags: ['errands'], match: 'any' })).toBe('Nothing in the Inbox is tagged #errands.');
     expect(nothingTagged('the Inbox', { tags: ['errands', 'cabin'], match: 'all' })).toBe('Nothing in the Inbox is tagged #errands and #cabin.');

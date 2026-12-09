@@ -70,11 +70,11 @@ export function TagFilter(props: {
   }, [open]);
 
   // Alt+T opens it, matched on the key, since on a Mac ⌥T types †. Never while typing or in a dialog, Process included,
-  // where Alt+T adds tags, nor from a screen hidden behind another.
+  // where Alt+T adds tags, nor from a screen hidden behind another, nor while the slot draws nothing.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.code !== 'KeyT' || !event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
-      if (event.repeat || event.defaultPrevented || busy() || wrap.current?.closest('[aria-hidden="true"]')) return;
+      if (event.repeat || event.defaultPrevented || busy() || !wrap.current || wrap.current.closest('[aria-hidden="true"]')) return;
       event.preventDefault();
       setOpen(true);
     };

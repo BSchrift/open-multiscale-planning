@@ -78,6 +78,9 @@ export async function nextOffer(
   links: readonly { url?: string | null }[],
   answered: readonly string[] | null | undefined,
 ): Promise<FoundLink | null> {
+  // One this app can't read, as another device's encrypted copy might be, means nothing is offered, so nothing is
+  // written over it.
+  if (answered != null && !Array.isArray(answered)) return null;
   const linked = new Set(links.map((l) => addressKey(l.url ?? '')));
   const done = new Set(answered ?? []);
   for (const found of findLinks(title, notes)) {

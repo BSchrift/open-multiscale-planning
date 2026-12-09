@@ -1,11 +1,13 @@
 // The phone's chrome at the accessibility text sizes, 28pt body text and the largest, 53pt: the days of Today's week
 // strip and the tab bar's buttons keep their words inside themselves, rather than over each other, and keep their targets.
 // Capture's list of the tasks you have shows a whole row, between the name and Save; its Time row fits the sheet at every
-// text size; and with the keyboard up at the largest, its sheet ends where the keyboard begins.
+// text size; and with the keyboard up at the largest, its sheet ends where the keyboard begins. At the largest, weekly and
+// stretch planning scroll whole, bars and all, so each step keeps most of the screen, and the task popup's bottom bar
+// wraps rather than overlap.
 
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, textSize } from './seed';
+import { expectTapTarget, openSeeded, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
 import { openStrip, todayRead } from './today';
 
@@ -147,6 +149,120 @@ for (const width of [390, 375]) {
     await page.screenshot({ path: info.outputPath(`capture-time-${width}-53.png`) });
   });
 }
+
+/**
+ * The share of the screen's height that shows what scrolls, sampled down its middle. The rest is pinned: a bar outside
+ * what scrolls, or one stuck inside it.
+ */
+const scrollingShare = (page: Page) =>
+  page.evaluate(() => {
+    let rows = 0;
+    for (let y = 0.5; y < innerHeight; y++) {
+      for (let el = document.elementFromPoint(innerWidth / 2, y); el; el = el.parentElement) {
+        const css = getComputedStyle(el);
+        if (/auto|scroll/.test(css.overflowY) && el.scrollHeight > el.clientHeight + 1) {
+          rows++;
+          break;
+        }
+        if (/sticky|fixed/.test(css.position)) break;
+      }
+    }
+    return rows / innerHeight;
+  });
+
+/** A control can be scrolled to, whole, and is big enough to tap. */
+async function inReach(control: Locator) {
+  await control.scrollIntoViewIfNeeded();
+  await expect(control).toBeInViewport({ ratio: 1 });
+  await expectTapTarget(control);
+}
+
+// A week with something on each step: an Inbox item, a project's tasks and a one off to pick, and time to schedule.
+const toPlan: Seed[] = [
+  { type: 'project', id: 'p', fields: { title: 'The book', state: 'active', start: '2026-10-01', end: '2026-12-31', weekly_aim: 240 } },
+  { type: 'task', id: 't1', fields: { kind: 'project', project_id: 'p', title: 'Write chapter two', estimate_min: 240 } },
+  { type: 'task', id: 't2', fields: { kind: 'project', project_id: 'p', title: 'Edit chapter one', estimate_min: 120 } },
+  { type: 'task', id: 'o1', fields: { kind: 'one_off', title: 'Paint the fence', estimate_min: 90, schedule: { type: 'once', from: '2026-11-04' } } },
+  { type: 'task', id: 'i1', fields: { kind: 'inbox', title: 'Rake the leaves' } },
+];
+
+test('at the largest text, each step of weekly planning keeps at least half the screen for the step, and Continue in reach', async ({ page }, info) => {
+  await page.clock.install({ time: new Date(at(2, '14:10')) });
+  await openSeeded(page, toPlan);
+  await startPlanningOnToday(page);
+  const steps = page.getByRole('navigation', { name: 'Planning steps' });
+  await expect(steps).toBeVisible();
+  await textSize(page, 53);
+  for (const step of ['Inbox', 'Pick', 'Schedule', 'Review']) {
+    const tab = steps.getByRole('button', { name: step, exact: true });
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-current', 'step');
+    expect(await scrollingShare(page), `${step}'s share of the screen that scrolls`).toBeGreaterThanOrEqual(0.5);
+    await page.screenshot({ path: info.outputPath(`planning-${step}-53.png`) });
+    await inReach(page.locator('[data-continue]'));
+  }
+});
+
+test('at the largest text, each step of stretch planning keeps at least half the screen for the step, and the bottom bar in reach', async ({ page }, info) => {
+  await page.clock.install({ time: new Date(at(2, '14:10')) });
+  await openSeeded(page, [
+    ...toPlan,
+    { type: 'objective', id: 'g', fields: { title: 'Write a book', state: 'active' } },
+    { type: 'practice', id: 'pr', fields: { title: 'Stretch', target_min: 15, per: 'day', state: 'active', preferred_times: [420] } },
+    // This stretch has been planned, so planning is for the next one.
+    { type: 'settings', id: 'settings', fields: { plan_stretch: { last_planned: '2026-10-01' } } },
+  ]);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
+  await page.getByRole('button', { name: 'Plan now' }).click();
+  const steps = page.getByRole('navigation', { name: 'Planning steps' });
+  await expect(steps).toBeVisible();
+  await textSize(page, 53);
+  for (const step of ['Goals', 'Practices', 'Projects', 'Inbox', 'Finish']) {
+    const tab = steps.getByRole('button', { name: new RegExp(`^${step}`) });
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-current', 'step');
+    expect(await scrollingShare(page), `${step}'s share of the screen that scrolls`).toBeGreaterThanOrEqual(0.5);
+    await page.screenshot({ path: info.outputPath(`stretch-${step}-53.png`) });
+    for (const button of await page.locator('.flowbot').getByRole('button').all()) await inReach(button);
+  }
+});
+
+/** The popup's bottom bar, the task popup's and the note popup's: each button whole, over none of the others. */
+async function expectBarApart(popup: Locator, what: string) {
+  const buttons = popup.locator('.taskpopbar').getByRole('button');
+  await expect(buttons).toHaveCount(3);
+  // Read in one go, so a sheet still sliding up moves them all alike.
+  const boxes = await buttons.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
+  for (const [i, a] of boxes.entries()) {
+    for (const b of boxes.slice(i + 1)) {
+      const apart = a.x + a.width <= b.x + 0.5 || b.x + b.width <= a.x + 0.5 || a.y + a.height <= b.y + 0.5 || b.y + b.height <= a.y + 0.5;
+      expect(apart, `${what}: two of its buttons overlap, ${JSON.stringify([a, b])}`).toBe(true);
+    }
+  }
+  expect(await spills(buttons), what).toEqual([]);
+  for (const button of await buttons.all()) await inReach(button);
+}
+
+test("at the largest text, the task popup's and the note popup's Delete, Cancel and Save keep apart, each whole", async ({ page }, info) => {
+  await page.clock.install({ time: new Date(at(2, '14:10')) });
+  await openSeeded(page, [...toPlan, { type: 'memo', id: 'n1', fields: { title: 'Gift ideas for Mum', saved_on: '2026-10-28' } }]);
+  await startPlanningOnToday(page);
+  await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: 'Pick', exact: true }).click();
+  await textSize(page, 53);
+  await page.getByRole('button', { name: /^Edit task Write chapter two/ }).click();
+  const task = page.getByRole('dialog', { name: 'Write chapter two' });
+  await expectBarApart(task, 'the task popup');
+  await page.screenshot({ path: info.outputPath('task-popup-bar-53.png') });
+  await task.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Save and exit' }).click();
+
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'More' }).click();
+  await page.getByRole('button', { name: /^Notes/ }).click();
+  await page.getByRole('button', { name: /^Gift ideas for Mum/ }).click();
+  const note = page.getByRole('dialog', { name: /^Note: / });
+  await expectBarApart(note, 'the note popup');
+  await page.screenshot({ path: info.outputPath('note-popup-bar-53.png') });
+});
 
 test("at the largest text with the keyboard up, the page panned to the name as on iOS: Capture's sheet ends at the keyboard, the name and Save above it", async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });

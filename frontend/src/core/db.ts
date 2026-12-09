@@ -176,6 +176,7 @@ export const RECORD_FIELDS = {
     'became',
     'kept_at',
     'link_offers_answered',
+    'tags',
     'deleted_at',
   ],
   task_completion: ['task_id', 'done_at', 'previous_next', 'undo', 'deleted_at'],
@@ -194,13 +195,14 @@ export const RECORD_FIELDS = {
     'avoided_slots',
     'setup_done_at',
     'stretch_planning',
+    'tag_colours',
     'deleted_at',
   ],
   calendar: ['connected', 'calendar_id', 'events', 'synced_at', 'last_error', 'deleted_at'],
   calendar_source: ['google_id', 'name', 'mode', 'deleted_at'],
   practice: ['objective_id', 'title', 'target_min', 'per', 'days', 'preferred_times', 'sessions', 'day_times', 'state', 'deleted_at'],
   attachment: ['task_id', 'memo_id', 'kind', 'name', 'url', 'size', 'type', 'sha256', 'uploaded_at', 'deleted_at'],
-  memo: ['title', 'body', 'saved_on', 'home', 'show_on', 'deleted_at'],
+  memo: ['title', 'body', 'saved_on', 'home', 'show_on', 'tags', 'deleted_at'],
 } as const satisfies { [K in RecordType]: readonly Exclude<keyof RecordMap[K], 'id'>[] };
 
 // Fails to compile if a record type gains a field that is missing from its view.
@@ -227,8 +229,11 @@ function viewSql(type: RecordType): string {
   const columns = ['id'];
   if (type === 'block_outcome') columns.push("substr(id, 9) AS block_id");
   for (const field of [...RECORD_FIELDS[type], ...(RETIRED_COLUMNS[type] ?? [])]) {
+    // Tags are read only as a list: any other value, such as an encrypted space's ciphertext, reads as NULL, so json_each
+    // in a query, and the screens, never meet a string (tags.ts).
+    if (field === 'tags') columns.push("CASE WHEN json_type(data, '$.tags') = 'array' THEN json_extract(data, '$.tags') END AS tags");
     // ORDER is a keyword, so that field is exposed as sort_order.
-    columns.push(`json_extract(data, '$.${field}') AS ${field === 'order' ? 'sort_order' : field}`);
+    else columns.push(`json_extract(data, '$.${field}') AS ${field === 'order' ? 'sort_order' : field}`);
   }
   return `CREATE VIEW ${type} AS SELECT ${columns.join(', ')} FROM records WHERE type = '${type}'`;
 }

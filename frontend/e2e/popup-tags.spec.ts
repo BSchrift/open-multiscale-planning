@@ -3,8 +3,9 @@
 
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, go, openSeeded, pane, readRecord } from './seed';
+import { expectOnTop, expectTapTarget, go, openSeeded, pane, readRecord } from './seed';
 import type { Seed } from './seed';
+import { openBlock } from './today';
 
 test.use({ timezoneId: 'America/Chicago' });
 
@@ -89,4 +90,31 @@ test("the task popup's tags: one added from the list or the Tags sheet, one remo
   popup = await openPopup(page, phone);
   await expect(pills(popup)).toHaveText(['#errands', '#calls']);
   expect(errors).toEqual([]);
+});
+
+// A calendar draws a block's popup in its page, where the Tags sheet is drawn at the layout's root rather than inside it.
+test("on phone the Tags sheet sits above the popup a Today block opened, so a row at the sheet's foot takes the tap", async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', "the phone's sheet");
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, [
+    ...records,
+    { type: 'week_plan', id: 'week:2026-11-02', fields: { week_start: '2026-11-02', finished_at: '2026-11-02T14:00:00Z' } },
+    // Later today, 4pm to 5pm in Chicago.
+    { type: 'time_block', id: 'b1', fields: { task_id: 'i1', start: '2026-11-02T22:00:00Z', end: '2026-11-02T23:00:00Z', tz: 'America/Chicago' } },
+  ]);
+  await openBlock(page, page.getByRole('slider', { name: new RegExp(`^${TITLE}, 4pm to 5pm`) }), true);
+  const popup = popupOf(page);
+  await expect(popup).toBeVisible();
+  await popup.getByRole('button', { name: 'Add tag' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Tags' });
+  // Filtered to a row or two, the sheet is short, and its rows sit where the popup's Cancel and Save are.
+  await sheet.getByRole('combobox', { name: 'Search tags' }).fill('hom');
+  const home = sheet.getByRole('option', { name: '#home, 2 items' });
+  await expectOnTop(home);
+  await expectOnTop(sheet.getByRole('button', { name: 'Done' }));
+  await home.click();
+  await expect(home).toHaveAttribute('aria-selected', 'true');
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(pills(popup)).toHaveText(['#errands', '#calls', '#home']);
 });

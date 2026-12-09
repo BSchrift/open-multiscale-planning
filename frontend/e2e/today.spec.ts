@@ -214,7 +214,18 @@ test('a finished block asks how it went; Partly sets the time left and it waits 
   await page.screenshot({ path: info.outputPath('today-prompt.png') });
   await prompt.getByRole('button', { name: 'Partly' }).click();
 
-  const left = page.getByRole('dialog', { name: 'How much is left?' }).getByRole('slider', { name: 'Time left' });
+  const question = page.getByRole('dialog', { name: 'How much is left?' });
+  const left = question.getByRole('slider', { name: 'Time left' });
+  await expect(left).toHaveAttribute('aria-valuetext', '2h');
+  // The block's name opens its task's popup, as in the other steps. Closed, the question is still there, unanswered.
+  const named = question.getByRole('button', { name: 'Write the report', exact: true });
+  if (phone) await expectTapTarget(named);
+  await page.screenshot({ path: info.outputPath(`partly-name-${info.project.name}.png`) });
+  await named.click();
+  const popup = page.getByRole('dialog', { name: 'Write the report' });
+  await expect(popup.getByRole('button', { name: 'Delete task' })).toBeVisible();
+  await popup.getByRole('button', { name: 'Cancel' }).click();
+  await expect(popup).toBeHidden();
   await expect(left).toHaveAttribute('aria-valuetext', '2h');
   await left.focus();
   // Five minutes a step, each checked before the next.

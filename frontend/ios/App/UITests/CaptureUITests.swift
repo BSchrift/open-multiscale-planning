@@ -84,6 +84,34 @@ final class CaptureUITests: ShellTestCase {
         app.tapWeb("Cancel")
     }
 
+    /// At the largest text size WebKit pans the page a shorter way up to the focused name than the keyboard's height,
+    /// which once left the sheet that much too low, Save under the keyboard (app/keyboard.ts): Save sits clear above the
+    /// keyboard and its bar while the name is typed, and a tap on it saves. The screen is kept, to look at the sheet's foot.
+    func testCaptureAtTheLargestTextKeepsSaveAboveTheKeyboard() {
+        let app = launchApp(seed: "Seed plan", arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        let field = app.captureField
+        app.tapWeb("Capture a task", until: field)
+        app.type("Call the bank", into: field)
+        let keyboard = app.keyboards.element
+        XCTAssertTrue(keyboard.waitForExistence(timeout: patience), "no software keyboard came up, as when the Mac's keyboard is connected. On screen:\n\(app.debugDescription)")
+        // The keyboard's bar of Previous, Next and Done sits on top of it, outside the keyboard's own frame, so Save is
+        // measured against the higher of the two.
+        let bar = app.toolbars.firstMatch
+        let save = app.webButton("Save")
+        let clear = NSPredicate { _, _ in
+            let top = [keyboard, bar].filter(\.exists).map(\.frame.minY).min() ?? app.frame.maxY
+            return save.isHittable && save.frame.maxY <= top
+        }
+        let above = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: clear, object: nil)], timeout: patience) == .completed
+        XCTAssertTrue(above, "Save at \(save.frame) is not clear above the keyboard at \(keyboard.frame) and its bar at \(bar.frame)")
+        let typing = XCTAttachment(screenshot: app.screenshot())
+        typing.name = "Capture with the keyboard up, largest text"
+        typing.lifetime = .keepAlways
+        add(typing)
+        save.tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
+    }
+
     func testCaptureSitsAboveTheKeyboardOpenedByItsLinkWithTheAppClosedAndFromThePlusButton() {
         // On the real clock, since the link launches the app with none of the test's settings, its clock included.
         let app = launchApp(seed: "Seed plan", realClock: true)

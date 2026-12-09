@@ -6,7 +6,7 @@ change as the tests: a new feature gets a row, and a test that covers a cell get
 | Feature | Mac app |
 | --- | --- |
 | Launch, first-run setup, the page kept from Node | covered (desktop: "launches to first-run setup with the page isolated from Node") |
-| Data survives a restart | covered (desktop: "data survives a restart") |
+| Data survives a restart, and a quit while the page is partway through a save waits for it (rolled back after 5 seconds if it never finishes) | covered (desktop: "data survives a restart"; quitAfterSave unit: "holds a quit while the page is partway through a save…", "rolls back a save the page doesn't finish…") |
 | Global capture shortcut and its window | covered (desktop: "the shortcut opens a one-field window that saves to the Inbox…", "a save that fails keeps the text and says so") |
 | Changing the capture shortcut in Settings | covered (desktop: "a new capture shortcut from Settings replaces the old one…") |
 | Tray: closing keeps the app running; its menu's Open, Capture and Quit | covered (desktop: "closing the window keeps the app running in the tray…", "a new capture shortcut from Settings…") |

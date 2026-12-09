@@ -35,6 +35,15 @@ records:
   # The longest a note's title may be, in characters, as the server counts them for a memo record. The apps cut every
   # title at the same number of UTF-16 units (MAX_TITLE in frontend/src/core/captureTitle.ts), which is never fewer.
   maxTitleChars: 2000
+  # A task's or a note's tags, as the server counts them: a list of up to maxTags names of up to maxTagChars characters
+  # each. The apps write fewer and shorter ones (MAX_TAGS and MAX_TAG_CHARS in frontend/src/core/tags.ts), so a later
+  # app can allow more without a server release. The server checks no characters for the same reason.
+  maxTags: 20
+  maxTagChars: 64
+  # The colours people picked for tags, on the settings record: up to maxTagColours tag names, each to a colour's name of
+  # up to maxTagColourChars characters. The apps keep fewer.
+  maxTagColours: 200
+  maxTagColourChars: 16
 
 clock:
   # A field's clock: its wall time in milliseconds, in 13 digits, a counter in 6, then the device's id. Clocks compare

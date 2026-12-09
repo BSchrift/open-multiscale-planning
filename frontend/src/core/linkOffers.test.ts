@@ -55,6 +55,24 @@ describe('findLinks', () => {
   });
 });
 
+describe('findLinks while a field is being typed in', () => {
+  it('waits for an address at the end of the text to be ended: by a space or other character, a paste or leaving the field', () => {
+    const typing = { title: true, notes: true };
+    expect(findLinks('Read https://www.sleepfo', null, typing)).toEqual([]);
+    expect(findLinks('Read https://example.com/a.', null, typing)).toEqual([]);
+    expect(findLinks('Read https://example.com/a ', null, typing).map((f) => f.url)).toEqual(['https://example.com/a']);
+    expect(findLinks('Read https://example.com/a tonight', null, typing).map((f) => f.url)).toEqual(['https://example.com/a']);
+    // Only the field being typed in waits, and only its last address.
+    expect(findLinks('https://a.example/x and https://b.example/y', 'See https://c.example', { title: true }).map((f) => f.url)).toEqual([
+      'https://a.example/x',
+      'https://c.example',
+    ]);
+    expect(findLinks('Read', 'See https://c.example', { notes: true })).toEqual([]);
+    // A Markdown link is ended by its bracket.
+    expect(findLinks('Read', 'See [rates](https://bank.example)', { notes: true }).map((f) => f.url)).toEqual(['https://bank.example']);
+  });
+});
+
 describe('addressKey', () => {
   it('lowercases the site, keeps the path, and leaves off a trailing slash', () => {
     expect(addressKey('HTTPS://WWW.Example.COM/')).toBe('https://www.example.com');

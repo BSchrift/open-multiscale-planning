@@ -3,8 +3,8 @@ import type { Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane, readRecord, textSize } from './seed';
 import type { Seed } from './seed';
 
-// A web address in a task's name or description, offered as one of its links, one at a time: on Process's card under
-// the title, and first in the popup's Attachments. The two-device half, a dismissal that holds after sync, is in
+// A web address in a task's name or description, offered as one of its links, one at a time: in Capture and on
+// Process's card under the name, and first in the popup's Attachments. The two-device half, a dismissal that holds after sync, is in
 // stack/attachments.spec.ts.
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -113,4 +113,43 @@ test('at 28pt text on phone, the line wraps under its icon, and both its buttons
   expect(addBox!.x + addBox!.width <= xBox!.x || addBox!.y + addBox!.height <= xBox!.y).toBe(true);
   // The words wrap under the site rather than past the card.
   expect(addBox!.x).toBeGreaterThanOrEqual(icon!.x);
+});
+
+test('Capture takes an address, saves the link and the site’s name, and its field’s undo puts the address back', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, []);
+  await (phone ? page.getByRole('button', { name: 'Capture a task' }) : nav(page).getByRole('button', { name: /Capture/ })).click();
+  const name = page.getByRole('combobox', { name: /^Capture to/ });
+  await expect(name).toBeFocused();
+  await name.pressSequentially(`Read ${SLEEP}`);
+  const add = page.getByRole('button', { name: 'Add this link: sleepfoundation.org' });
+  const dismiss = page.getByRole('button', { name: "Don't offer sleepfoundation.org again" });
+  // Nothing while the address is still being typed; a space ends it.
+  await expect(add).toHaveCount(0);
+  await name.press(' ');
+  await expect(add).toBeVisible();
+  if (phone) {
+    await expectTapTarget(add);
+    await expectTapTarget(dismiss);
+  }
+  await add.click();
+  await expect(name).toHaveValue('Read sleepfoundation.org ');
+  await expect(name).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Remove link: sleepfoundation.org' })).toBeVisible();
+  // The field's own undo puts the address back; the link stays until Remove.
+  await name.press('ControlOrMeta+z');
+  await expect(name).toHaveValue(`Read ${SLEEP} `);
+  await name.press('ControlOrMeta+Shift+z');
+  await expect(name).toHaveValue('Read sleepfoundation.org ');
+  await name.pressSequentially('before bed');
+  await name.press('Enter');
+  await expect(page.getByRole('dialog', { name: 'Capture' })).toHaveCount(0);
+
+  // Saved with the link, and the address answered, so the popup offers nothing.
+  await nav(page).getByRole('button', { name: phone ? 'Inbox, 1 to sort' : 'Inbox' }).click();
+  await pane(page, 'Inbox').getByRole('button', { name: /^Read sleepfoundation\.org before bed/ }).first().click();
+  const section = page.locator('.sheet.taskpop').getByRole('region', { name: 'Attachments' });
+  await expect(section.getByRole('link', { name: 'sleepfoundation.org' })).toHaveAttribute('href', SLEEP);
+  await expect(section.getByRole('button', { name: /^Add this link/ })).toHaveCount(0);
 });

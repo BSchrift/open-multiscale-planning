@@ -34,8 +34,18 @@ export function addressKey(url: string): string {
   return href.replace(/\/$/, '');
 }
 
-/** The web addresses in a task's name, then its description, each once, in reading order. */
-export function findLinks(title: string, notes: string | null | undefined): FoundLink[] {
+/**
+ * Whether a bare address may still be being typed: nothing after it in its text but the punctuation that could end a
+ * sentence or carry on the address.
+ */
+const unended = (text: string, words: string) => /^[.,;:!?'")]*$/.test(text.slice(text.lastIndexOf(words) + words.length));
+
+/**
+ * The web addresses in a task's name, then its description, each once, in reading order. typing names the fields being
+ * typed in, as in Capture, where an address is found once it's ended: by a space or other character after it, by a
+ * paste, or by leaving the field.
+ */
+export function findLinks(title: string, notes: string | null | undefined, typing: { title?: boolean; notes?: boolean } = {}): FoundLink[] {
   const found: FoundLink[] = [];
   const seen = new Set<string>();
   const add = (url: string, words: string | null, inTitle: string | null) => {
@@ -47,8 +57,11 @@ export function findLinks(title: string, notes: string | null | undefined): Foun
     found.push({ url, name: words ?? site, site, inTitle, key });
   };
   // A name is plain text, so only a bare address in it counts.
-  for (const link of notesLinks(title)) if (link.bare) add(link.href, null, link.words);
-  for (const link of notesLinks(notes ?? '')) add(link.href, link.bare ? null : link.words, null);
+  for (const link of notesLinks(title)) if (link.bare && !(typing.title && unended(title, link.words))) add(link.href, null, link.words);
+  for (const link of notesLinks(notes ?? '')) {
+    if (link.bare && typing.notes && unended(notes ?? '', link.words)) continue;
+    add(link.href, link.bare ? null : link.words, null);
+  }
   return found;
 }
 

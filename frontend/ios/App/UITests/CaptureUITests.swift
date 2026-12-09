@@ -217,4 +217,26 @@ final class CaptureUITests: ShellTestCase {
         make.tap()
         exists(app.webText("Fix the gate is now a practice."))
     }
+
+    /// A web address typed into Capture's name is offered as a link once a space ends it. Taking it keeps the name in
+    /// focus and the keyboard up, with the site's name in place of the address, and Return still saves.
+    func testCaptureTakesALinkWithTheKeyboardUp() {
+        let app = launchApp(seed: "Seed plan")
+        let field = app.captureField
+        app.tapWeb("Capture a task", until: field)
+        app.type("Read https://www.sleepfoundation.org/sleep-hygiene before bed", into: field)
+        let keyboard = app.keyboards.element
+        let take = app.webButton("Add this link: sleepfoundation.org")
+        app.clearOfTheKeyboard([take])
+        take.tap()
+        exists(app.webButton("Remove link: sleepfoundation.org"))
+        XCTAssertTrue(keyboard.exists, "the keyboard went down as the link was taken")
+        XCTAssertEqual(field.value as? String, "Read sleepfoundation.org before bed")
+        let taken = XCTAttachment(screenshot: app.screenshot())
+        taken.name = "Capture with a link taken, the keyboard up"
+        taken.lifetime = .keepAlways
+        add(taken)
+        app.type("\n", into: field)
+        XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
+    }
 }

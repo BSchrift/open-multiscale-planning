@@ -3,7 +3,7 @@
 // answered, the next shows. Process's card shows it under the title, and the popup first in its Attachments.
 
 import { Fragment, useEffect, useState } from 'react';
-import type { Ref } from 'react';
+import type { MouseEvent, Ref } from 'react';
 import { protocol } from '@multiscale/config';
 import { nextOffer } from '../../../core/linkOffers';
 import type { FoundLink } from '../../../core/linkOffers';
@@ -50,18 +50,22 @@ const breakable = (site: string) =>
     </Fragment>
   ));
 
-export function LinkOffer(props: { found: FoundLink; onTake(): void; onDismiss(): void; takeRef?: Ref<HTMLButtonElement> }) {
+/** Keeps focus, and the phone's keyboard, in the field being typed in as a button is pressed, as in Capture. */
+export const keepFocus = { onMouseDown: (event: MouseEvent) => event.preventDefault() };
+
+export function LinkOffer(props: { found: FoundLink; onTake(): void; onDismiss(): void; takeRef?: Ref<HTMLButtonElement>; keepFocus?: boolean }) {
   const { site } = props.found;
+  const hold = props.keepFocus ? keepFocus : {};
   return (
     <p className="linkoffer">
       <Icon name="link" size={16} />
       <span className="linkoffertext">
         <span>{breakable(site)}?</span>{' '}
-        <button ref={props.takeRef} className="link" type="button" aria-label={`Add this link: ${site}`} onClick={props.onTake}>
+        <button ref={props.takeRef} className="link" type="button" aria-label={`Add this link: ${site}`} onClick={props.onTake} {...hold}>
           Add this link
         </button>
       </span>
-      <button className="offerx" type="button" aria-label={`Don't offer ${site} again`} onClick={props.onDismiss}>
+      <button className="offerx" type="button" aria-label={`Don't offer ${site} again`} onClick={props.onDismiss} {...hold}>
         <Icon name="close" size={16} />
       </button>
     </p>

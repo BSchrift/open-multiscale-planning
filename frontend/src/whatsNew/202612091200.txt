@@ -1,0 +1,1 @@
+Capture offers a web address in the name as a link, and its offers have a dismiss button.

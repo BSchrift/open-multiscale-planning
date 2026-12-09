@@ -20,11 +20,14 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, FocusEvent, FormEvent, KeyboardEvent, ReactNode, RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { protocol } from '@multiscale/config';
 import { addToBacklog, backlogTitle, isBacklog } from '../../../core/backlog';
 import { placeBlock } from '../../../core/blocks';
 import { captureWhen, findWhen, firstOverlap, nextFreeStart, openingDay, openingStart, timeField } from '../../../core/captureSlot';
 import type { FoundWhen, WhenFields } from '../../../core/captureSlot';
 import { captureTitle, MAX_TITLE } from '../../../core/captureTitle';
+import { addressKey, findLinks, fingerprint, MAX_ANSWERED, tidyTitle } from '../../../core/linkOffers';
+import type { FoundLink } from '../../../core/linkOffers';
 import { formatTimeOfDay, isDay, localMinutes, nowInstant, weekStart } from '../../../core/dates';
 import { perf } from '../../../core/perf';
 import { applyPlanChange, NO_ESTIMATE_MIN } from '../../../core/plan';
@@ -41,6 +44,7 @@ import type { BlockKind } from '../../components/blocks/describe';
 import { DraftAttachments, recordOf } from '../../components/attachments/Attachments';
 import { dayWord } from '../../components/blocks/describe';
 import type { NewAttachment } from '../../components/attachments/Attachments';
+import { keepFocus, LinkOffer } from '../../components/attachments/LinkOffer';
 import { EstimateSlider } from '../../components/EstimateSlider';
 import { NotesField } from '../../components/notes/NotesField';
 import { count, mark, optionId, SearchList, step } from '../../components/SearchList';
@@ -237,6 +241,28 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   };
   const [notes, setNotes] = useState('');
   const [drafts, setDrafts] = useState<NewAttachment[]>([]);
+  // Web addresses in the name or description, offered as links one at a time, each taken or dismissed here: one taken
+  // has the name as it was and as the site's name left it. Saved with the task, the links taken and every one answered.
+  const [links, setLinks] = useState<{ found: FoundLink; taken?: { was: string; now: string } }[]>([]);
+  // The field typed in last, while it has focus, where an address at the end may still be being typed. A paste ends it.
+  const [typing, setTyping] = useState<'title' | 'notes' | null>(null);
+  const pasted = useRef(false);
+  const typedIn = (field: 'title' | 'notes') => {
+    setTyping(pasted.current ? null : field);
+    pasted.current = false;
+  };
+  const nameRef = useRef<HTMLInputElement>(null);
+  const linkRef = useRef<HTMLButtonElement>(null);
+  // Set by Remove, for the offer back in its place to take focus once drawn.
+  const toOffer = useRef(false);
+  useLayoutEffect(() => {
+    if (toOffer.current && linkRef.current) {
+      toOffer.current = false;
+      linkRef.current.focus();
+    }
+  });
+  // A day and time in the name dismissed, by its words, while the name holds them.
+  const [timeDismissed, setTimeDismissed] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [fade, setFade] = useState(false);
@@ -301,7 +327,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     return () => clearTimeout(timer);
   }, [text]);
   const found = !slot && !sched && !saved ? findWhen(rested, earliest) : null;
-  const offered = found && offerWords(found, today);
+  const offered = found && found.words !== timeDismissed && offerWords(found, today);
 
   // What a screen reader hears of the row, through one status line: after a change to it has settled, or rested a moment
   // with no input, never on opening it, where focus reads the line.
@@ -412,7 +438,10 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     // The row's time as the clock now has it, so a start the clock has passed while Capture was open moves on.
     const own = sched ? captureWhen(sched, est, earliestNow()).slot : null;
     const at = slot?.slot ?? own ?? undefined;
-    const done = await save.run(fieldsFor(title, where, milestone, est, notes, today, at), drafts, at);
+    const taken = links.flatMap((l): NewAttachment[] => (l.taken ? [{ kind: 'link', name: l.found.name, url: l.found.url }] : []));
+    const answered = await Promise.all(links.map((l) => fingerprint(l.found.key)));
+    const fields = fieldsFor(title, where, milestone, est, notes, today, at);
+    const done = await save.run(answered.length ? { ...fields, link_offers_answered: answered.slice(-MAX_ANSWERED) } : fields, [...drafts, ...taken], at);
     if (done === undefined) return perf.cancel('capture.save');
     const { waiting, kept, undo } = done;
     for (const [id, file] of kept) await platform.files.put(id, file);
@@ -437,6 +466,8 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       setText('');
       setNotes('');
       setDrafts([]);
+      setLinks([]);
+      setTimeDismissed(null);
       setSched(null);
       setSaved(message);
     }
@@ -578,21 +609,98 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       <Icon name="calendar" size={16} />
       <span>
         <span>{`${offered}?`}</span>{' '}
-        <button className="link" type="button" aria-label={`Add this day and time: ${offered}`} onClick={takeOffer}>
+        <button className="link" type="button" aria-label={`Add this day and time: ${offered}`} onClick={takeOffer} {...keepFocus}>
           Add this day and time
         </button>
       </span>
+      <button
+        className="offerx"
+        type="button"
+        aria-label={`Don't offer ${offered} again`}
+        onClick={() => {
+          setTimeDismissed(found!.words);
+          nameRef.current?.focus();
+        }}
+        {...keepFocus}
+      >
+        <Icon name="close" size={16} />
+      </button>
     </p>
   );
+  // The next address not yet answered here, once it's ended, while the task has room for another attachment.
+  const answeredKeys = new Set([...links.map((l) => l.found.key), ...drafts.flatMap((d) => (d.kind === 'link' ? [addressKey(d.url)] : []))]);
+  const roomForLink = drafts.length + links.filter((l) => l.taken).length < protocol.attachments.maxPerTask;
+  const linkOffer = (!saved && roomForLink && findLinks(text, notes, { title: typing === 'title', notes: typing === 'notes' }).find((f) => !answeredKeys.has(f.key))) || null;
+  // Taken, the site's name goes in place of the address as an edit of the field, so the field's own undo puts it back, and
+  // focus and the caret stay in the name, keeping the phone's keyboard up.
+  const takeLink = (link: FoundLink) => {
+    const now = tidyTitle(text, link);
+    const input = nameRef.current;
+    input?.focus();
+    if (now !== text && input) {
+      const at = text.indexOf(link.inTitle!);
+      input.setSelectionRange(at, at + link.inTitle!.length);
+      if (!document.execCommand?.('insertText', false, link.site)) type(now);
+    }
+    setLinks((all) => [...all, { found: link, taken: { was: text, now } }]);
+    setNotice(now !== text ? `Link added. Name: ${now}.` : 'Link added.');
+  };
+  // Remove brings the offer back, and the address too if the name is as the site's name left it.
+  const removeLink = (entry: (typeof links)[number]) => {
+    const back = entry.taken && text === entry.taken.now && entry.taken.was !== text ? entry.taken.was : null;
+    if (back !== null) type(back);
+    setLinks((all) => all.filter((l) => l !== entry));
+    setNotice(back !== null ? `Link removed. Name: ${back}.` : 'Link removed.');
+    toOffer.current = true;
+  };
+  const linkLines = (
+    <>
+      {links.flatMap((l) =>
+        l.taken
+          ? [
+              <p key={l.found.key} className="linkoffer">
+                <Icon name="link" size={16} />
+                <span className="linkoffertext">
+                  <span>
+                    Link <span aria-hidden="true">·</span> {l.found.site}
+                  </span>{' '}
+                  <button className="link" type="button" aria-label={`Remove link: ${l.found.site}`} onClick={() => removeLink(l)}>
+                    Remove
+                  </button>
+                </span>
+              </p>,
+            ]
+          : [],
+      )}
+      {linkOffer && (
+        <LinkOffer
+          found={linkOffer}
+          takeRef={linkRef}
+          keepFocus
+          onTake={() => takeLink(linkOffer)}
+          onDismiss={() => {
+            setLinks((all) => [...all, { found: linkOffer }]);
+            nameRef.current?.focus();
+          }}
+        />
+      )}
+    </>
+  );
   const description = (
-    <NotesField
-      value={notes}
-      onChange={setNotes}
-      onSubmit={() => {
-        perf.start('capture.save');
-        form.current?.requestSubmit();
-      }}
-    />
+    // Where an address typed at the end of the description waits until it's ended, pasted or left.
+    <div className="capnotes" onPaste={() => (pasted.current = true)} onBlur={() => setTyping(null)}>
+      <NotesField
+        value={notes}
+        onChange={(value) => {
+          setNotes(value);
+          typedIn('notes');
+        }}
+        onSubmit={() => {
+          perf.start('capture.save');
+          form.current?.requestSubmit();
+        }}
+      />
+    </div>
   );
   const attachments = <DraftAttachments drafts={drafts} onChange={setDrafts} />;
   let room = MAX_SHOWN;
@@ -650,7 +758,9 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   // What a screen reader hears of the list, once typing pauses: how many match, and how many of them are drawn; then a
   // day and time found in the name, as the line under it offers it.
   const matched = listShown && typed ? (total > MAX_SHOWN ? `${count(total)}, first ${MAX_SHOWN} shown` : count(total)) : '';
-  const said = [notice, [matched, offered && `${offered}? Add this day and time.`].filter(Boolean).join('. ')].filter(Boolean).join(' ');
+  const said = [notice, [matched, offered && `${offered}? Add this day and time.`, linkOffer && `${linkOffer.site}? Add this link.`].filter(Boolean).join('. ')]
+    .filter(Boolean)
+    .join(' ');
   const [heard, setHeard] = useState('');
   useEffect(() => {
     if (!said) {
@@ -709,11 +819,18 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
             value={text}
             placeholder="What's on your mind?"
             {...combo}
+            ref={nameRef}
             onFocus={opened}
             onKeyDown={onKeys}
-            onChange={(e) => type(e.target.value)}
+            onPaste={() => (pasted.current = true)}
+            onBlur={() => setTyping(null)}
+            onChange={(e) => {
+              type(e.target.value);
+              typedIn('title');
+            }}
           />
           {offer}
+          {linkLines}
           {list}
           {time}
           {row}
@@ -776,12 +893,19 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
             value={text}
             placeholder="Type a thought"
             {...combo}
+            ref={nameRef}
             onFocus={opened}
             onKeyDown={onKeys}
-            onChange={(e) => type(e.target.value)}
+            onPaste={() => (pasted.current = true)}
+            onBlur={() => setTyping(null)}
+            onChange={(e) => {
+              type(e.target.value);
+              typedIn('title');
+            }}
           />
           {held}
           {offer}
+          {linkLines}
           {list}
           {time && <div className="captime">{time}</div>}
           {row}

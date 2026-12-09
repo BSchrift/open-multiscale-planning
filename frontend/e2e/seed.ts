@@ -4,7 +4,7 @@
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { formatDate } from '../src/core/dates';
-import { HOLD_MS } from '../src/ui/components/weekgrid/holdMs';
+import { GRAB_PX, HOLD_MS } from '../src/ui/components/weekgrid/holdMs';
 import type { RecordChange } from '../src/core/types';
 import { FILE, STORE } from '../src/platform/web-file';
 
@@ -243,12 +243,15 @@ export async function overNowLine(line: Locator, x: number): Promise<{ at: strin
 }
 
 /**
- * The mouse pressed at a point and held until what's under it lifts to drag, as a person holds before dragging. The
- * caller then moves the mouse and lets go. A press let go before the lift is a click.
+ * The mouse pressed at a point and moved sideways just past a click's wobble, so what's under it lifts to drag straight
+ * away, as a person grabs a block. The caller then moves the mouse on and lets go. A press let go before moving that far
+ * is a click.
  */
-export async function holdMouse(page: Page, at: { x: number; y: number }): Promise<void> {
+export async function grabMouse(page: Page, at: { x: number; y: number }): Promise<void> {
   await page.mouse.move(at.x, at.y);
   await page.mouse.down();
+  // Sideways, which changes no time: a day's column is far wider than this.
+  await page.mouse.move(at.x + GRAB_PX + 1, at.y);
   // What's under the mouse, since a block dropped a moment ago stays lifted until its new time is saved.
   await expect.poll(() => page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('.lifted'), at)).toBe(true);
 }
@@ -257,7 +260,7 @@ export async function holdMouse(page: Page, at: { x: number; y: number }): Promi
  * Runs steps with the page's installed clock standing still, so they take no time on the page however far apart a busy
  * machine spaces them: a click or a swipe that has to beat the app's hold to drag still does.
  */
-async function withClockStill(page: Page, steps: () => Promise<void>): Promise<void> {
+export async function withClockStill(page: Page, steps: () => Promise<void>): Promise<void> {
   // A pause can't go back in time, and the page's clock runs on while this is asked, so it stops a little ahead.
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 5_000);
   await steps();

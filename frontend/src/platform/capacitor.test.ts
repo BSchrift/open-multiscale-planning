@@ -294,7 +294,7 @@ describe('notifications', () => {
     const { notifications } = await createCapacitorPlatform();
     await notifications.replaceAll([reminder()]);
     const [id] = pendingIds();
-    await notifications.replaceAll([reminder({ actions: [...reminder().actions, { id: 'task_finished', title: 'Task finished' }] })]);
+    await notifications.replaceAll([reminder({ actions: [...reminder().actions, { id: 'task_finished', title: 'Mark done' }] })]);
     const added = vi.mocked(LocalNotifications.registerActionTypes).mock.calls[1]![0].types.find((t) => t.actions?.some((a) => a.id === 'task_finished'))!;
     expect(native.pending).toEqual([expect.objectContaining({ id, actionTypeId: added.id })]);
   });

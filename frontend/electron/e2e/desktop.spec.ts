@@ -245,7 +245,7 @@ test('a reminder fires from the main process, and its action reaches the page', 
     .toEqual([{ reminder_id: 'r1', block_id: 'b1', action_id: 'start' }]);
 });
 
-test("a block's end reminder keeps Task finished off the button beside Close, and answering it leaves the window shut", async () => {
+test("a block's end reminder keeps Mark done off the button beside Close, and answering it leaves the window shut", async () => {
   const { app: running, page } = await launch();
   await running.evaluate(({ Notification }) => {
     globalThis.firedNotifications = [];
@@ -275,7 +275,7 @@ test("a block's end reminder keeps Task finished off the button beside Close, an
           body: '1h spent. Did you finish Paint the fence?',
           actions: [
             { id: 'still_going', title: 'Still going' },
-            { id: 'task_finished', title: 'Task finished' },
+            { id: 'task_finished', title: 'Mark done' },
             { id: 'partly', title: 'Partly', opens_app: true },
             { id: 'not_done', title: 'Not done' },
           ],
@@ -287,7 +287,7 @@ test("a block's end reminder keeps Task finished off the button beside Close, an
   await expect.poll(() => running.evaluate(() => globalThis.firedNotifications.length)).toBe(1);
 
   // macOS shows the first action as the button beside Close, and the rest in its menu.
-  expect(await running.evaluate(() => globalThis.firedNotifications[0]!.actions.map((a) => a.text))).toEqual(['Still going', 'Task finished', 'Partly', 'Not done']);
+  expect(await running.evaluate(() => globalThis.firedNotifications[0]!.actions.map((a) => a.text))).toEqual(['Still going', 'Mark done', 'Partly', 'Not done']);
   await running.evaluate(() => void globalThis.firedNotifications[0]!.emit('action', {}, 1));
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { responses: unknown[] }).responses))

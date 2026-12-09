@@ -92,7 +92,7 @@ function changedSince(reminderId: string, block: TimeBlock): boolean {
 }
 
 const STALE = 'stale';
-/** Task finished from a notification: what the toast says, and what its Undo puts back. */
+/** Mark done from a notification: what the toast says, and what its Undo puts back. */
 type Finished = { finished: string; reverse: PlanChange };
 /** How long an answer waits for a sync, which a weak network can stretch past the time iOS gives a background action. */
 const SYNC_WAIT_MS = 2000;
@@ -194,10 +194,9 @@ export function useReminders(): void {
         if (!block.task_id) return STALE;
         const title = (await blockRow(w.sql, id))?.title ?? 'Time block';
         const answered = await answerBlocks(w, [{ blockId: id, answer: { result: 'done' } }], tap);
-        // Worded as the sheet's toast (MissedSheet's saidOf). Importing that would load the whole sheet with the first page.
         const later = answered.freed.length;
         const finished: Finished = {
-          finished: `${title}: finished${later ? `, and ${later} later ${later === 1 ? 'block' : 'blocks'}` : ''}.`,
+          finished: `Marked ${title} done.${later ? ` ${later} later ${later === 1 ? 'block' : 'blocks'} came off the calendar.` : ''}`,
           reverse: answered,
         };
         return finished;

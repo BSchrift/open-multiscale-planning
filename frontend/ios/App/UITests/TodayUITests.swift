@@ -356,8 +356,8 @@ final class TodayUITests: ShellTestCase {
         // The block in progress, on the day within its own times.
         onToday(app.startedNow("Proof the loaf"), in: app)
 
-        // The block's end notification, brought forward. Task finished says what it does where Done read as dismissing it.
-        answerNotification(with: "Not done", alsoOffering: ["Still going", "Task finished", "Partly"], notOffering: ["Done"])
+        // The block's end notification, brought forward. Mark done says what it does where a bare Done read as dismissing it.
+        answerNotification(with: "Not done", alsoOffering: ["Still going", "Mark done", "Partly"], notOffering: ["Done"])
 
         app.activate()
         // A task's block opens its popup, so iOS gives it the pop-up button type rather than button: match by label alone.
@@ -365,17 +365,17 @@ final class TodayUITests: ShellTestCase {
         onToday(answered, in: app)
     }
 
-    /// Task finished on the end notification finishes the task without bringing the app forward, and the app says so, with
+    /// Mark done on the end notification marks the task done without bringing the app forward, and the app says so, with
     /// an Undo, when it's next open.
-    func testABlocksNotificationTaskFinishedFinishesItWithAnUndoToast() {
+    func testABlocksNotificationMarkDoneMarksItDoneWithAnUndoToast() {
         let app = launchApp(seed: "Seed soon", remindingOnLeave: true)
         allowNotificationsIfAsked()
         onToday(app.startedNow("Proof the loaf"), in: app)
 
-        answerNotification(with: "Task finished", alsoOffering: ["Still going", "Partly", "Not done"])
+        answerNotification(with: "Mark done", alsoOffering: ["Still going", "Partly", "Not done"])
 
         app.activate()
-        let toast = app.webText("Proof the loaf: finished.")
+        let toast = app.webText("Marked Proof the loaf done.")
         exists(toast)
         exists(app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Proof the loaf, ' AND label ENDSWITH '. Done.'")).firstMatch)
         app.tapWeb("Undo")

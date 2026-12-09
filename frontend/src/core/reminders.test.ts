@@ -65,7 +65,7 @@ describe('which reminders a block gets', () => {
     expect(end).toMatchObject({ title: 'Block ended', body: 'Did you finish Paint the fence?' });
     // Never first: on the Mac the first action is the button beside Close, where a finishing answer read as dismissing
     // the notification. The rest sit in its menu.
-    expect(titles(end)).toEqual(['Still going', 'Task finished', 'Partly', 'Not done']);
+    expect(titles(end)).toEqual(['Still going', 'Mark done', 'Partly', 'Not done']);
     expect(end!.actions[0]!.id).toBe(REMINDER_ACTION.stillGoing);
   });
 
@@ -89,10 +89,10 @@ describe('which reminders a block gets', () => {
     expect(end(started).body).toBe('1h spent. Did you finish Paint the fence?');
     const resumed = end({ ...started, end: day('11:09'), paused_min: 9 });
     expect(resumed).toMatchObject({ at: day('11:09'), body: '1h spent, 9 min paused. Did you finish Paint the fence?' });
-    expect(titles(resumed)).toEqual(['Still going', 'Task finished', 'Partly', 'Not done']);
+    expect(titles(resumed)).toEqual(['Still going', 'Mark done', 'Partly', 'Not done']);
     const paused = end({ ...started, paused_at: day('10:22') });
     expect(paused).toMatchObject({ at: day('11:00'), body: '22m spent. Paused at 10:22am. Did you finish Paint the fence?' });
-    expect(titles(paused)).toEqual(['Resume, 38m left', 'Task finished', 'Partly', 'Not done']);
+    expect(titles(paused)).toEqual(['Resume, 38m left', 'Mark done', 'Partly', 'Not done']);
     expect(paused.actions[0]!.id).toBe(REMINDER_ACTION.resume);
   });
 

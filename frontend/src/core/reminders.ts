@@ -51,12 +51,12 @@ const CHECK_IN_ACTIONS: ReminderAction[] = [
   { id: A.nextBlock, title: 'Do next block instead' },
   { id: A.skip, title: 'Skip, choose a new time later' },
 ];
-// Task finished is never first. On the Mac the first action shows as a button beside Close, where a Done there read as
+// Mark done is never first. On the Mac the first action shows as a button beside Close, where a bare Done there read as
 // dismissing the notification and finished tasks unasked; the rest sit in that button's menu. A paused block's Resume
 // takes Still going's place, first.
 const END_ACTIONS: ReminderAction[] = [
   { id: A.stillGoing, title: 'Still going' },
-  { id: A.taskFinished, title: 'Task finished' },
+  { id: A.taskFinished, title: 'Mark done' },
   { id: A.partly, title: 'Partly', opens_app: true },
   { id: A.notDone, title: 'Not done' },
 ];

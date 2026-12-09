@@ -117,42 +117,83 @@ export function nextFreeStart(slot: Slot, kind: WorkKind, ctx: SlotContext): Tim
   return firstFit(slot.date, slot.start + GRID, slot.end - slot.start, kind, ctx);
 }
 
-/** A day and time found in a name, and the name without those words. */
+/** A day and time found in a name, the name without those words, and the words, which Remove puts back. */
 export interface FoundWhen {
   date: LocalDate;
   /** Null when only a day was found: the row then opens on that day's first free time. */
   start: TimeOfDay | null;
   name: string;
+  words: string;
 }
 
 const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
-const DAY_WORDS = /\b(?:on\s+)?(today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i;
-// 3pm, 3 pm, 3:30pm, 12am; or 15:00 and 9:30 on the 24-hour clock.
-const TIME_WORDS = /\b(?:at\s+)?(?:(\d{1,2})(?::([0-5]\d))?\s*([ap]m)|([01]?\d|2[0-3]):([0-5]\d))\b/i;
+const DAY_WORDS = /\b(?:(?:on|this)\s+)?(today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/gi;
+// 3pm, 3 pm, 3:30pm, 12am; 15:00 or 06:30 on the 24-hour clock; 6:30, read as a working day's hours.
+const TIME_WORDS = /\b(?:at\s+)?(?:(\d{1,2})(?::([0-5]\d))?\s*([ap]m)|(\d{1,2}):([0-5]\d))\b/gi;
+// At 2, read as a working day's hours.
+const AT_HOUR = /\bat\s+(\d{1,2})\b/gi;
+/**
+ * Words before a day or a time that make it something other than when to do the task: a deadline (by Friday), a
+ * repeat (every Monday), another event (the 3pm meeting), a day's name (Black Friday), or next Thursday, which people
+ * say of either week. With one of them, nothing is offered.
+ */
+const NOT_A_START = new Set(
+  ['by', 'before', 'until', 'till', 'after', 'since', 'from', 'for', 'due', 'the', 'every', 'each', 'last', 'next'].concat(
+    ['black', 'cyber', 'good', 'super', 'giving', 'ash', 'easter', 'palm', 'holy', 'shrove', 'maundy'],
+  ),
+);
+
+/** An hour with no am or pm, as a working day has it: 7 to 11 in the morning, 12 to 6 after noon. */
+const workingHour = (hour: number) => (hour >= 7 && hour <= 12 ? hour : hour + 12);
 
 function timeOf(m: RegExpExecArray): TimeOfDay | null {
-  if (m[4] !== undefined) return Number(m[4]) * 60 + Number(m[5]);
-  const hour = Number(m[1]);
-  if (hour < 1 || hour > 12) return null;
-  return ((hour % 12) + (m[3]!.toLowerCase() === 'pm' ? 12 : 0)) * 60 + Number(m[2] ?? 0);
+  const minutes = Number(m[2] ?? m[5] ?? 0);
+  if (m[3] !== undefined) {
+    const hour = Number(m[1]);
+    if (hour < 1 || hour > 12) return null;
+    return ((hour % 12) + (m[3].toLowerCase() === 'pm' ? 12 : 0)) * 60 + minutes;
+  }
+  const hour = Number(m[4] ?? m[1]);
+  // 06:30 and 15:00 are the 24-hour clock's; 6:30 and at 2 a working day's.
+  if (m[4] !== undefined && (m[4].startsWith('0') || hour >= 13)) return hour <= 23 ? hour * 60 + minutes : null;
+  return hour >= 1 && hour <= 12 ? workingHour(hour) * 60 + minutes : null;
+}
+
+/** The word before a match, lowercased, without its punctuation. */
+const wordBefore = (text: string, m: RegExpExecArray) => (/([\p{L}']+)[^\p{L}']*$/u.exec(text.slice(0, m.index))?.[1] ?? '').toLowerCase();
+
+/** The first match that's a word of its own: not part of a possessive, a name like Monday.com, or a range like 3-4pm. */
+function firstWord(re: RegExp, text: string, valid: (m: RegExpExecArray) => boolean = () => true): RegExpExecArray | null {
+  for (const m of text.matchAll(re)) {
+    const before = text[m.index - 1] ?? '';
+    const after = text.slice(m.index + m[0].length, m.index + m[0].length + 2);
+    if (/[-–/:.]/.test(before) || /^(?:['’.\-–/:]\w|[-–/:%])/.test(after)) continue;
+    if (valid(m)) return m;
+  }
+  return null;
 }
 
 /**
- * Today, tomorrow or a weekday, and a time such as 3pm, 3:30pm or 15:00, in the name, for Capture to offer, never to
- * place by itself. A weekday is the next one, today's included unless its time has gone by; a time alone is today's, or
- * tomorrow's once it has gone by. Null when the name has neither, or nothing of it would be left without them.
+ * Today, tomorrow or a weekday, and a time such as 3pm, 3:30pm, 15:00 or at 2, in the name, for Capture to offer, never
+ * to place by itself. A weekday is the next one, today's included unless its time has gone by; a time alone is today's,
+ * or tomorrow's once it has gone by. Null when the name has neither, when a word before either says it isn't when to do
+ * the task, for today alone, which Add a day and time already opens on, when the time wouldn't place as found (gone by
+ * today, outside the calendar's hours, off the quarter hour), or when nothing of the name would be left.
  */
 export function findWhen(text: string, earliest: SlotContext['earliest']): FoundWhen | null {
-  const day = DAY_WORDS.exec(text);
-  const time = TIME_WORDS.exec(text);
-  const start = time ? timeOf(time) : null;
-  if (!day && start === null) return null;
-  const cut = [day, start !== null ? time : null].filter((m): m is RegExpExecArray => !!m).sort((a, b) => b.index - a.index);
+  const day = firstWord(DAY_WORDS, text);
+  const time = firstWord(TIME_WORDS, text, (m) => timeOf(m) !== null) ?? firstWord(AT_HOUR, text, (m) => timeOf(m) !== null);
+  if (!day && !time) return null;
+  const found = [day, time].filter((m): m is RegExpExecArray => !!m).sort((a, b) => a.index - b.index);
+  if (found.some((m) => NOT_A_START.has(wordBefore(text, m)))) return null;
   let name = text;
-  for (const m of cut) name = name.slice(0, m.index) + ' ' + name.slice(m.index + m[0].length);
-  name = name.replace(/\s+/g, ' ').trim();
+  for (const m of [...found].reverse()) name = name.slice(0, m.index) + ' ' + name.slice(m.index + m[0].length);
+  name = name
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s,;:–-]+|[\s,;:–-]+$/g, '');
   if (!name) return null;
-  const gone = start !== null && start < earliest.minutes;
+  const start = time && timeOf(time);
+  const gone = start != null && start < earliest.minutes;
   const word = day?.[1]!.toLowerCase();
   let date = earliest.date;
   if (word === 'tomorrow' || (!word && gone)) date = addDays(date, 1);
@@ -160,5 +201,8 @@ export function findWhen(text: string, earliest: SlotContext['earliest']): Found
     const ahead = (WEEKDAYS.indexOf(word) - weekday(date) + 7) % 7;
     date = addDays(date, ahead === 0 && gone ? 7 : ahead);
   }
-  return { date, start, name };
+  if (start == null) return date === earliest.date ? null : { date, start: null, name, words: day![0] };
+  const placed = captureWhen({ date, at: timeField(start) }, GRID, earliest).slot;
+  if (placed?.date !== date || placed.start !== start) return null;
+  return { date, start, name, words: found.map((m) => m[0]).join(' ') };
 }

@@ -1,7 +1,7 @@
 // Capture's own day and time, at the sizes the proposal's mocks are drawn at: Add a day and time opens Day and Starts at
-// on the next free time, a clash warns and offers Next free time, Save places the block beside what it overlaps with
-// Undo, and a day and time typed in the name is offered. Then the phone with its keyboard up and at the largest text,
-// and the desktop foot with a long Send to.
+// on the next free time, a clash warns and offers Next free time, Save places the block with Undo, and a day and time
+// typed in the name is offered. Then the phone with its keyboard up, with the list of tasks you have, and at the largest
+// text; the desktop foot with a long Send to; and a date and time typed part by part, as Chromium sends each part.
 
 import { expect, test } from '@playwright/test';
 import type { Locator, Page, TestInfo } from '@playwright/test';
@@ -35,9 +35,9 @@ const records: Seed[] = [
   { type: 'calendar', id: 'calendar', fields: { connected: true, events: [{ id: 'e1', calendar: 'primary', title: 'Team sync', start: at('14:00'), end: at('15:00') }] } },
 ];
 
-async function open(page: Page, phone: boolean) {
+async function open(page: Page, phone: boolean, seeds = records) {
   await page.clock.install({ time: NOW });
-  await openSeeded(page, records);
+  await openSeeded(page, seeds);
   await todayRead(page, phone);
 }
 
@@ -51,10 +51,10 @@ async function capture(page: Page, phone: boolean) {
   await expect(name(page)).toBeFocused();
 }
 
-/** A field set as a person sets it: the value, then the change the browser sends once the edit is done. */
+/** A field set as a person sets it: the value, then leaving it, which writes back what gets placed. */
 async function set(field: Locator, value: string) {
   await field.fill(value);
-  await field.dispatchEvent('change');
+  await field.blur();
 }
 
 /** The screen in light and dark, once nothing is moving, named as the proposal's mocks are. */
@@ -67,7 +67,7 @@ async function shoot(page: Page, info: TestInfo, state: string) {
   await page.emulateMedia({ colorScheme: 'light' });
 }
 
-test('Add a day and time opens on the next free time, warns of a clash with Next free time, and Save places the block beside it with Undo', async ({ page }, info) => {
+test('Add a day and time opens on the next free time, warns of a clash with Next free time, and Save places the block with Undo', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await open(page, phone);
   await capture(page, phone);
@@ -101,14 +101,24 @@ test('Add a day and time opens on the next free time, warns of a clash with Next
   await expect(sheet(page).getByRole('button', { name: 'Save' })).toHaveAccessibleDescription('Today, 2pm to 2:30pm Overlaps Team sync by 30m.');
   await shoot(page, info, 'clash');
 
+  // Next free time moves Starts at there, and focus to Starts at, or on phone to the line.
+  await nextFree.click();
+  await expect(starts(page)).toHaveValue('15:00');
+  if (phone) await expect(sheet(page).locator('p.capwhen[tabindex]')).toBeFocused();
+  else await expect(starts(page)).toBeFocused();
+
+  // Saved over the clash, it's kept beside Team sync, as a hold keeps an overlap, and drawn on Today.
+  await set(starts(page), '14:00');
+  await expect(sheet(page).getByText('Overlaps Team sync by 30m.', { exact: true })).toBeVisible();
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await expect(sheet(page)).toHaveCount(0);
   const toast = page.locator('.toast');
   await expect(toast).toContainText('Saved to Inbox, 2pm to 2:30pm');
   await expect(toast.getByRole('button', { name: 'Undo' })).toBeFocused();
-  // Kept beside Team sync, as a hold keeps an overlap, and drawn on Today.
+  await expect(toast.getByRole('button', { name: 'Undo' })).toHaveAccessibleDescription(/^Saved to Inbox, 2pm to 2:30pm ?\. Call the bank, beside Team sync\.$/);
   const placed = page.getByRole('region', { name: "Today's timeline" }).getByText('Call the bank').first();
   await expect(placed).toBeVisible();
+  await placed.scrollIntoViewIfNeeded();
   await shoot(page, info, 'saved');
   await toast.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByRole('region', { name: "Today's timeline" }).getByText('Call the bank')).toHaveCount(0);
@@ -119,6 +129,7 @@ test('a day and time typed in the name is offered, and taking it opens the row o
   await open(page, phone);
   await capture(page, phone);
   await name(page).fill('Dentist Thursday 3pm');
+  // Offered once typing pauses.
   const offer = sheet(page).getByRole('button', { name: 'Add this day and time: Thu Dec 3, 3pm' });
   await expect(offer).toBeVisible();
   await expect(sheet(page).getByText('Thu Dec 3, 3pm?', { exact: true })).toBeVisible();
@@ -152,6 +163,36 @@ test('phone at 390×844: in the clash, with the keyboard up, Save stays in reach
   expect(box.y + box.height).toBeLessThanOrEqual(844 - keyboard);
   await expectTapTarget(save);
   await page.screenshot({ path: info.outputPath('capture-time-clash-keyboard-phone.png') });
+  // Scrolled to its end, Next free time comes out from under Save.
+  await sheet(page).evaluate((el) => (el.scrollTop = el.scrollHeight));
+  const nextFree = sheet(page).getByRole('button', { name: 'Next free time, 3pm' });
+  await expect(nextFree).toBeInViewport();
+  expect((await nextFree.boundingBox())!.y + (await nextFree.boundingBox())!.height).toBeLessThanOrEqual((await save.boundingBox())!.y + 0.5);
+});
+
+test('phone at 375×667 with a task you have matching the name: the row closes the list, and Time, the row and Save sit above the keyboard', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'The keyboard is a phone matter');
+  await page.setViewportSize({ width: 375, height: 667 });
+  await open(page, true, [...records, { type: 'task', id: 'i3', fields: { kind: 'inbox', title: 'Call the plumber' } }]);
+  await capture(page, true);
+  await name(page).fill('Call the');
+  await expect(sheet(page).getByRole('listbox')).toBeVisible();
+  await sheet(page).getByRole('button', { name: 'Add a day and time' }).click();
+  await expect(starts(page)).toHaveValue('15:00');
+  await expect(sheet(page).getByRole('listbox')).toHaveCount(0);
+  const keyboard = 291;
+  await page.evaluate((px) => document.documentElement.style.setProperty('--keyboard', `${px}px`), keyboard);
+  await name(page).focus();
+  await expect.poll(async () => Math.round((await sheet(page).boundingBox())!.y + (await sheet(page).boundingBox())!.height)).toBe(667 - keyboard);
+  // Time is back under the name, where the list had put it in Add details, and the line beside it agrees.
+  const slider = sheet(page).getByRole('slider', { name: 'Time' });
+  await expect(slider).toHaveAttribute('aria-valuetext', '30m');
+  expect((await slider.boundingBox())!.y).toBeLessThan((await starts(page).boundingBox())!.y);
+  await expect(sheet(page).getByText('Today, 3pm to 3:30pm', { exact: true })).toBeAttached();
+  const save = sheet(page).getByRole('button', { name: 'Save' });
+  await expect(save).toBeInViewport();
+  expect((await save.boundingBox())!.y + (await save.boundingBox())!.height).toBeLessThanOrEqual(667 - keyboard);
+  await page.screenshot({ path: info.outputPath('capture-time-match-keyboard-phone.png') });
 });
 
 test('phone at the largest text: the clash wraps with no sideways scroll, Day and Starts at stack, and Save stays at the foot', async ({ page }, info) => {
@@ -238,4 +279,27 @@ test('desktop with a long project and milestone in Send to and the row open: Can
   expect(Math.abs(cancel.y - save.y)).toBeLessThanOrEqual(1);
   expect(save.x).toBeGreaterThan(cancel.x);
   await shoot(page, info, 'project');
+});
+
+test('desktop: Day and Starts at take a date and time typed part by part, as Chromium sends a change for each part', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', "Chromium's date and time fields");
+  await open(page, false);
+  await capture(page, false);
+  await name(page).fill('Call the bank');
+  await sheet(page).getByRole('button', { name: 'Add a day and time' }).click();
+  await expect(starts(page)).toBeFocused();
+  // The hour, the minutes and PM, each a key at a time: nothing half typed is written over.
+  for (const key of ['2', '4', '5', 'P']) await page.keyboard.press(key);
+  await expect(starts(page)).toHaveValue('14:45');
+  await day(page).focus();
+  // January, which on its own would be a day gone by, then the 5th and 2027.
+  for (const key of '01052027') await page.keyboard.press(key);
+  await expect(day(page)).toHaveValue('2027-01-05');
+  await expect(sheet(page).getByText(/^Tue Jan 5.*, 2:45pm to 3:15pm$/)).toBeVisible();
+  // Leaving Day writes back what gets placed, which is what was typed.
+  await starts(page).focus();
+  await expect(day(page)).toHaveValue('2027-01-05');
+  await expect(starts(page)).toHaveValue('14:45');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.toast')).toContainText(/^Saved to Inbox, Tue Jan 5.*, 2:45pm to 3:15pm/);
 });

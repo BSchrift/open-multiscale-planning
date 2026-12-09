@@ -5,7 +5,7 @@
 //   toast.show('Task moved', { undo: () => restore() });
 //   toast.check('Inbox clear', '12 items processed', true);
 
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 const PLAIN_MS = 3500;
@@ -14,6 +14,8 @@ const WITH_UNDO_MS = 5000;
 const CHECK_MS = 2200;
 const FADE_MS = 400;
 const FADE_LESS_MS = 150;
+/** How long Undo, given focus by the change it undoes, ignores keys: a second press of the key that saved, from habit. */
+const KEY_GUARD_MS = 500;
 
 interface ToastOptions {
   /** Shows an Undo button that runs this and dismisses the toast. */
@@ -91,6 +93,8 @@ export function ToastProvider(props: { children: ReactNode }) {
   const cameFrom = useRef<HTMLElement | null>(null);
   const toastEl = useRef<HTMLDivElement>(null);
   const undoEl = useRef<HTMLButtonElement>(null);
+  const focusedAt = useRef(0);
+  const messageId = useId();
 
   const api = useMemo<ToastApi>(
     () => ({
@@ -142,7 +146,10 @@ export function ToastProvider(props: { children: ReactNode }) {
       setHeld((h) => (h.focus || h.hover ? { focus: false, hover: false } : h));
       return;
     }
-    if (current.focusUndo) undoEl.current?.focus();
+    if (current.focusUndo) {
+      undoEl.current?.focus();
+      focusedAt.current = Date.now();
+    }
     const focus = !!toastEl.current?.contains(document.activeElement);
     setHeld((h) => (h.focus === focus ? h : { ...h, focus }));
   }, [current, showing]);
@@ -199,15 +206,17 @@ export function ToastProvider(props: { children: ReactNode }) {
             }}
           >
             {/* A new element for each message, so screen readers announce it even when it repeats the last. */}
-            <span key={current.key}>
+            <span key={current.key} id={messageId}>
               {current.message}
-              {current.spoken && <span className="sr"> {current.spoken}</span>}
+              {current.spoken && <span className="sr">{`${/[.!?]$/.test(current.message) ? '' : '.'} ${current.spoken}`}</span>}
             </span>
             {current.undo && (
               <button
                 className="toastact"
                 type="button"
                 ref={undoEl}
+                // Given focus by the change, it reads what it undoes, as the polite message can go unheard under focus.
+                {...(current.focusUndo ? { 'aria-describedby': messageId } : {})}
                 // Reached by Tab from a dialog's last control, Tab goes back there, either way.
                 onFocus={(e) => void (cameFrom.current = e.relatedTarget as HTMLElement | null)}
                 onKeyDown={(e) => {
@@ -217,7 +226,10 @@ export function ToastProvider(props: { children: ReactNode }) {
                   e.preventDefault();
                   cameFrom.current.focus();
                 }}
-                onClick={() => {
+                onClick={(e) => {
+                  // A click from a key, Enter or Space, just after focus was moved here, is the key that saved pressed
+                  // again; a pointer's click always counts.
+                  if (current.focusUndo && e.detail === 0 && Date.now() - focusedAt.current < KEY_GUARD_MS) return;
                   void current.undo?.();
                   setCurrent(null);
                 }}

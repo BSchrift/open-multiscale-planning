@@ -144,31 +144,85 @@ describe('a clash', () => {
 });
 
 describe('findWhen, a day and time in the name', () => {
-  it('finds a weekday and a time, and the name without them', () => {
-    expect(findWhen('Dentist Thursday 3pm', NOW)).toEqual({ date: '2026-12-03', start: 15 * 60, name: 'Dentist' });
-    expect(findWhen('Dentist THURSDAY 3PM', NOW)).toEqual({ date: '2026-12-03', start: 15 * 60, name: 'Dentist' });
-    expect(findWhen('Pick up the bike tomorrow 9am', NOW)).toEqual({ date: WED, start: 9 * 60, name: 'Pick up the bike' });
-    expect(findWhen('Call the bank today at 3:30pm', NOW)).toEqual({ date: TUE, start: 15 * 60 + 30, name: 'Call the bank' });
-    expect(findWhen('Standup 15:00', NOW)).toEqual({ date: TUE, start: 15 * 60, name: 'Standup' });
-    expect(findWhen('Lunch with Sam 12pm tomorrow', NOW)).toEqual({ date: WED, start: 12 * 60, name: 'Lunch with Sam' });
+  it('finds a weekday and a time, the name without them, and the words taken', () => {
+    expect(findWhen('Dentist Thursday 3pm', NOW)).toEqual({ date: '2026-12-03', start: 15 * 60, name: 'Dentist', words: 'Thursday 3pm' });
+    expect(findWhen('Dentist THURSDAY 3PM', NOW)).toMatchObject({ date: '2026-12-03', start: 15 * 60, name: 'Dentist' });
+    expect(findWhen('Pick up the bike tomorrow 9am', NOW)).toMatchObject({ date: WED, start: 9 * 60, name: 'Pick up the bike' });
+    expect(findWhen('Call the bank today at 3:30pm', NOW)).toEqual({ date: TUE, start: 15 * 60 + 30, name: 'Call the bank', words: 'today at 3:30pm' });
+    expect(findWhen('Standup 15:00', NOW)).toMatchObject({ date: TUE, start: 15 * 60, name: 'Standup' });
+    expect(findWhen('Lunch with Sam 12pm tomorrow', NOW)).toEqual({ date: WED, start: 12 * 60, name: 'Lunch with Sam', words: '12pm tomorrow' });
+    expect(findWhen('Dentist, Thursday 3pm', NOW)).toMatchObject({ name: 'Dentist' });
   });
 
-  it('takes a day alone, leaving the time to be found, and on with it', () => {
-    expect(findWhen('Call mum on Friday', NOW)).toEqual({ date: '2026-12-04', start: null, name: 'Call mum' });
+  it('takes a day alone, leaving the time to be found, and on or this with it', () => {
+    expect(findWhen('Call mum on Friday', NOW)).toEqual({ date: '2026-12-04', start: null, name: 'Call mum', words: 'on Friday' });
+    expect(findWhen('Dentist this Thursday 3pm', NOW)).toEqual({ date: '2026-12-03', start: 15 * 60, name: 'Dentist', words: 'this Thursday 3pm' });
+  });
+
+  it('offers nothing for today alone, which Add a day and time already opens on', () => {
+    expect(findWhen('Call mum today', NOW)).toBeNull();
+    expect(findWhen('Gym Tuesday', NOW)).toBeNull();
   });
 
   it('puts a time alone on today, or tomorrow once it has gone by', () => {
-    expect(findWhen('Call the bank 4pm', NOW)).toEqual({ date: TUE, start: 16 * 60, name: 'Call the bank' });
-    expect(findWhen('Call the bank 9am', NOW)).toEqual({ date: WED, start: 9 * 60, name: 'Call the bank' });
+    expect(findWhen('Call the bank 4pm', NOW)).toMatchObject({ date: TUE, start: 16 * 60, name: 'Call the bank' });
+    expect(findWhen('Call the bank 9am', NOW)).toMatchObject({ date: WED, start: 9 * 60, name: 'Call the bank' });
   });
 
   it('takes today’s weekday with a time gone by as next week’s', () => {
-    expect(findWhen('Gym Tuesday 7am', NOW)).toEqual({ date: '2026-12-08', start: 7 * 60, name: 'Gym' });
-    expect(findWhen('Gym Tuesday 6pm', NOW)).toEqual({ date: TUE, start: 18 * 60, name: 'Gym' });
+    expect(findWhen('Gym Tuesday 7am', NOW)).toMatchObject({ date: '2026-12-08', start: 7 * 60, name: 'Gym' });
+    expect(findWhen('Gym Tuesday 6pm', NOW)).toMatchObject({ date: TUE, start: 18 * 60, name: 'Gym' });
+  });
+
+  it('reads a time with no am or pm as a working day’s, 7 to 11 in the morning and 12 to 6 after noon; 13:00 and 06:30 as the 24-hour clock', () => {
+    expect(findWhen('Call the bank at 2', NOW)).toEqual({ date: TUE, start: 14 * 60, name: 'Call the bank', words: 'at 2' });
+    expect(findWhen('Gym 6:30', NOW)).toMatchObject({ date: TUE, start: 18 * 60 + 30, name: 'Gym' });
+    expect(findWhen('call the bank at 2:30', NOW)).toMatchObject({ date: TUE, start: 14 * 60 + 30, name: 'call the bank' });
+    expect(findWhen('Standup at 9 tomorrow', NOW)).toMatchObject({ date: WED, start: 9 * 60, name: 'Standup' });
+    // Gone by today, so tomorrow's, as for any time alone.
+    expect(findWhen('Lunch 12:30', NOW)).toMatchObject({ date: WED, start: 12 * 60 + 30, name: 'Lunch' });
+    expect(findWhen('Run 06:30 tomorrow', NOW)).toMatchObject({ date: WED, start: 6 * 60 + 30, name: 'Run' });
+  });
+
+  it('offers only a day and time that place as found: never one moved out of the time gone by, past the calendar’s hours, or rounded', () => {
+    for (const name of ['Standup today 9am', 'Call the bank today at 1pm', 'Meet 11:30pm', 'Meet tomorrow 5am', 'Coffee tomorrow 3:10pm']) {
+      expect(findWhen(name, NOW), name).toBeNull();
+    }
+  });
+
+  it('skips a day word inside another word, as a possessive or a name', () => {
+    expect(findWhen("Plan today's agenda", NOW)).toBeNull();
+    expect(findWhen('Prep for tomorrow’s review', NOW)).toBeNull();
+    expect(findWhen('Monday.com invoice', NOW)).toBeNull();
+    expect(findWhen('Black Friday-sale prep', NOW)).toBeNull();
+    expect(findWhen('Black Friday sale', NOW)).toBeNull();
+    expect(findWhen('Cyber Monday deals', NOW)).toBeNull();
+    expect(findWhen("Plan today's agenda 3pm", NOW)).toEqual({ date: TUE, start: 15 * 60, name: "Plan today's agenda", words: '3pm' });
+  });
+
+  it('offers nothing for a deadline, a repeat or another event’s time, nor after next, which could be either week', () => {
+    for (const name of [
+      'Pay rent by Friday',
+      'Prep for tomorrow',
+      'Report due Friday',
+      'Finish before 5pm',
+      'Quiet until 3pm',
+      'Book a table for 7pm',
+      'Call Sam about the 3pm meeting',
+      'Prep the Friday review',
+      'Gym every Monday 7am',
+      'Notes from last Friday',
+      'Dentist next Thursday 3pm',
+      'Pay rent Friday by 5pm',
+      'Meeting 3-4pm',
+      'Meeting 3pm-4pm',
+    ]) {
+      expect(findWhen(name, NOW), name).toBeNull();
+    }
   });
 
   it('finds nothing in words it doesn’t know, or when nothing of the name would be left', () => {
-    for (const name of ['Call the bank at 2', 'Room 101', 'Meet at 25:00', 'Dinner 13pm', 'Thursdays club', 'tomorrow 9am', 'Tuesday', 'Call Sam']) {
+    for (const name of ['Room 101', 'Meet at 25:00', 'Dinner 13pm', 'Thursdays club', 'tomorrow 9am', 'Tuesday', 'Call Sam', 'Buy 2 apples', 'Up 10% at 3pm-ish']) {
       expect(findWhen(name, NOW), name).toBeNull();
     }
   });

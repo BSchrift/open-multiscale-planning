@@ -22,7 +22,22 @@ const at = (date: string, minutes: number) => localToInstant(date, minutes, ZONE
 const running = { state: 'active' as const, start: '2026-10-01', end: '2027-01-31' };
 async function seed(w: Writer) {
   await w.create('project', { title: 'Paint the fence', ...running }, 'p1');
-  await w.create('calendar', { connected: true, events: [{ id: 'e1', calendar: 'primary', title: 'Team sync', start: '2026-12-01T20:00:00Z', end: '2026-12-01T21:00:00Z' }] }, 'calendar');
+  await w.create(
+    'calendar',
+    {
+      connected: true,
+      events: [
+        { id: 'e1', calendar: 'primary', title: 'Team sync', start: '2026-12-01T20:00:00Z', end: '2026-12-01T21:00:00Z' },
+        { id: 'e2', calendar: 'primary', title: 'Planning review', start: '2026-12-08T20:00:00Z', end: '2026-12-08T21:00:00Z' },
+      ],
+    },
+    'calendar',
+  );
+}
+/** With a task you have, Call the plumber, which Capture's search lists as Call is typed. */
+async function seedMatch(w: Writer) {
+  await seed(w);
+  await w.create('task', { kind: 'inbox', title: 'Call the plumber' }, 'i1');
 }
 
 const tasks = (db: Parameters<typeof listRecords>[0]) => listRecords(db, 'task');
@@ -36,13 +51,28 @@ const removeRow = () => screen.getByRole('button', { name: 'Remove the day and t
 const save = () => screen.getByRole('button', { name: 'Save' });
 /** The hidden line a screen reader hears the row through, beside desktop's visible "Saved". */
 const said = () => within(screen.getByRole('dialog', { name: 'Capture' })).getAllByRole('status').find((s) => s.classList.contains('sr'))!;
-/** A change to a field as the browser sends it once settled: React hears the input, and the row its change. */
-const set = (input: HTMLInputElement, value: string) => fireEvent.change(input, { target: { value } });
+/** A field typed in or turned, then left: React hears the value, and the row settles it as focus leaves. */
+const set = (input: HTMLInputElement, value: string) => {
+  fireEvent.change(input, { target: { value } });
+  fireEvent.focusOut(input);
+};
+/** What a screen reader hears of the list and the name, beside the row's own status line. */
+const heard = () => screen.getByRole('dialog', { name: 'Capture' }).querySelector<HTMLElement>('.sr[aria-live="polite"]')!;
+/** The description each control had at the moment it took focus, as a screen reader reads it then. */
+function descriptionsOnFocus() {
+  const seen: string[] = [];
+  const onFocus = (e: FocusEvent) => {
+    const ids = (e.target as HTMLElement).getAttribute('aria-describedby')?.split(' ') ?? [];
+    seen.push(ids.map((id) => document.getElementById(id)?.textContent ?? '').join(' '));
+  };
+  document.addEventListener('focusin', onFocus);
+  return seen;
+}
 
 describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s', (layout) => {
-  const open = async () => {
+  const open = async (withSeed = seed) => {
     const close = vi.fn();
-    const t = await renderScreen('capture', { layout, seed, presentation: 'overlay', close, now: NOW, zone: ZONE });
+    const t = await renderScreen('capture', { layout, seed: withSeed, presentation: 'overlay', close, now: NOW, zone: ZONE });
     await screen.findByRole('combobox', { name: 'Capture to Inbox' });
     return { ...t, close };
   };
@@ -85,7 +115,7 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
     expect(screen.getByText('Tomorrow, 9am to 10am')).toBeVisible();
   });
 
-  it('warns of a clash and offers Next free time, which moves Starts at there and puts focus on it', async () => {
+  it('warns of a clash and offers Next free time, which moves Starts at there and puts focus on it, or on phone on the line', async () => {
     await opened();
     set(starts(), '14:00');
     expect(screen.getByText('Today, 2pm to 2:30pm')).toBeVisible();
@@ -94,8 +124,46 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
     expect(starts()).toHaveAccessibleDescription('Today, 2pm to 2:30pm Overlaps Team sync by 30m.');
     await userEvent.click(screen.getByRole('button', { name: 'Next free time, 3pm' }));
     expect(starts().value).toBe('15:00');
-    expect(starts()).toHaveFocus();
+    // On phone, focus on the time field from a tap could open its wheel over the sheet, so it goes to the line.
+    if (layout === 'desktop') expect(starts()).toHaveFocus();
+    else expect(screen.getByText('Today, 3pm to 3:30pm').closest('p')).toHaveFocus();
     expect(screen.queryByText(/Overlaps/)).toBeNull();
+  });
+
+  it('a clash already there as the row opens is in what focus reads, on the phone’s line as on Starts at', async () => {
+    await open();
+    const seen = descriptionsOnFocus();
+    await userEvent.type(field(), 'Call the bank at 2');
+    await userEvent.click(await screen.findByRole('button', { name: 'Add this day and time: Today, 2pm' }));
+    const focused = layout === 'desktop' ? starts : () => screen.getByText('Today, 2pm to 2:30pm').closest('p')!;
+    await waitFor(() => expect(focused()).toHaveFocus());
+    expect(seen.at(-1)).toContain('Overlaps Team sync by 30m.');
+    expect(focused()).toHaveAccessibleDescription(layout === 'desktop' ? 'Today, 2pm to 2:30pm Overlaps Team sync by 30m.' : 'Overlaps Team sync by 30m.');
+  });
+
+  it('says a clash on a day in another week once that week is read', async () => {
+    await opened();
+    set(starts(), '14:00');
+    await waitFor(() => expect(said()).toHaveTextContent('Overlaps Team sync by 30m.'));
+    set(day(), '2026-12-08');
+    await waitFor(() => expect(said()).toHaveTextContent('Tue Dec 8, 2pm to 2:30pm. Overlaps Planning review by 30m.'));
+  });
+
+  it('while a field is typed in, keeps what is typed and the line follows; leaving it writes back what gets placed', async () => {
+    await opened();
+    // As Chromium sends each part of a date or time typed: nothing written back until the field is left.
+    fireEvent.change(day(), { target: { value: '2026-12-02' } });
+    fireEvent.change(starts(), { target: { value: '09:07' } });
+    expect(starts().value).toBe('09:07');
+    expect(screen.getByText('Tomorrow, 9am to 9:30am')).toBeVisible();
+    fireEvent.change(day(), { target: { value: '2026-01-02' } });
+    expect(day().value).toBe('2026-01-02');
+    fireEvent.change(day(), { target: { value: '2027-01-05' } });
+    fireEvent.focusOut(day());
+    expect(day().value).toBe('2027-01-05');
+    fireEvent.focusOut(starts());
+    expect(starts().value).toBe('09:00');
+    expect(screen.getByText(/^Tue Jan 5.*, 9am to 9:30am$/)).toBeVisible();
   });
 
   it('a screen reader hears the line through one status line, empty on opening and filled after a change', async () => {
@@ -131,7 +199,8 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
     await userEvent.type(field(), 'Pick up the bike');
     await userEvent.click(save());
     expect(await screen.findByText('Saved to Inbox, Tomorrow, 9am to 9:30am')).toBeVisible();
-    expect(screen.getByText('Pick up the bike.')).toHaveClass('sr');
+    // Focus on Undo reads what was placed, and the task's name, which the toast doesn't show.
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAccessibleDescription('Saved to Inbox, Tomorrow, 9am to 9:30am. Pick up the bike.');
     expect(t.close).toHaveBeenCalled();
     const [task] = await tasks(t.db);
     expect(task).toMatchObject({ kind: 'inbox', title: 'Pick up the bike', estimate_min: 30 });
@@ -148,7 +217,7 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
     set(starts(), '14:00');
     await userEvent.type(field(), 'Call the bank{Enter}');
     expect(await screen.findByText('Saved to Inbox, 2pm to 2:30pm')).toBeVisible();
-    expect(screen.getByText('Call the bank, beside Team sync.')).toHaveClass('sr');
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAccessibleDescription('Saved to Inbox, 2pm to 2:30pm. Call the bank, beside Team sync.');
     expect(await blocks(t.db)).toMatchObject([{ start: at('2026-12-01', 840), end: at('2026-12-01', 870) }]);
     expect(screen.queryByText(/Schedule both/)).toBeNull();
   });
@@ -200,7 +269,7 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
     expect(screen.getByText('Today, 3pm to 3:15pm')).toBeVisible();
   });
 
-  it('keeps the toast until the next tap when the block’s day isn’t on the screen behind, and lets it go for today', async () => {
+  it('keeps the toast while Undo has the focus Save gave it, so a block placed out of sight isn’t missed', async () => {
     holdTimers();
     const t = await opened();
     set(day(), '2026-12-02');
@@ -208,46 +277,87 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
     await screen.findByText(/^Saved to Inbox, Tomorrow/);
     await pass(6000);
     expect(screen.getByText(/^Saved to Inbox, Tomorrow/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus();
     expect(t.close).toHaveBeenCalled();
   });
 
+  it('closes the list of tasks you have as the row opens, so the row and Time sit under the name, and opens it again on Remove', async () => {
+    await open(seedMatch);
+    await userEvent.type(field(), 'Call the');
+    await screen.findByRole('listbox');
+    await userEvent.click(addRow());
+    await waitFor(() => expect(starts().value).toBe('15:00'));
+    expect(screen.queryByRole('listbox')).toBeNull();
+    // Time is back under the name on phone too, where the list had put it in Add details.
+    expect(slider()).toBeVisible();
+    expect(screen.getByText('Today, 3pm to 3:30pm')).toBeVisible();
+    await userEvent.click(removeRow());
+    await screen.findByRole('listbox');
+  });
+
   describe('a day and time found in the name', () => {
-    it('is offered under the name, and Save without taking it saves the words with no block', async () => {
+    it('is offered under the name once typing pauses, and Save without taking it saves the words with no block', async () => {
       const t = await open();
       await userEvent.type(field(), 'Dentist Thursday 3pm');
-      expect(screen.getByText('Thu Dec 3, 3pm?')).toBeVisible();
+      expect(screen.queryByText('Thu Dec 3, 3pm?')).toBeNull();
+      expect(await screen.findByText('Thu Dec 3, 3pm?')).toBeVisible();
       expect(screen.getByRole('button', { name: 'Add this day and time: Thu Dec 3, 3pm' })).toBeVisible();
       await userEvent.click(save());
       await waitFor(async () => expect(await tasks(t.db)).toMatchObject([{ title: 'Dentist Thursday 3pm' }]));
       expect(await blocks(t.db)).toEqual([]);
     });
 
-    it('taken, opens the row on it and takes those words out of the name; Remove puts them back', async () => {
+    it('doesn’t come and go with each key: the line changes once typing pauses', async () => {
+      await open();
+      await userEvent.type(field(), 'Meet 9:30');
+      await screen.findByText('Tomorrow, 9:30am?');
+      await userEvent.type(field(), 'p');
+      expect(screen.getByText('Tomorrow, 9:30am?')).toBeVisible();
+      await userEvent.type(field(), 'm');
+      expect(await screen.findByText('Today, 9:30pm?')).toBeVisible();
+    });
+
+    it('taken, opens the row on it and takes those words out of the name, saying so; Remove puts them back', async () => {
       await open();
       await userEvent.type(field(), 'Dentist Thursday 3pm');
-      await userEvent.click(screen.getByRole('button', { name: /^Add this day and time/ }));
+      await userEvent.click(await screen.findByRole('button', { name: /^Add this day and time/ }));
       await waitFor(() => expect(day().value).toBe('2026-12-03'));
       expect(starts().value).toBe('15:00');
       expect(field()).toHaveValue('Dentist');
       expect(screen.getByText('Thu Dec 3, 3pm to 3:30pm')).toBeVisible();
       expect(screen.queryByRole('button', { name: /^Add this day and time/ })).toBeNull();
+      await waitFor(() => expect(heard()).toHaveTextContent('Name changed to Dentist.'));
       await userEvent.click(removeRow());
       expect(field()).toHaveValue('Dentist Thursday 3pm');
+      await waitFor(() => expect(heard()).toHaveTextContent('Day and time removed. Name changed to Dentist Thursday 3pm.'));
+    });
+
+    it('Remove puts the words back after the name has been added to', async () => {
+      await open();
+      await userEvent.type(field(), 'Dentist Thursday 3pm');
+      await userEvent.click(await screen.findByRole('button', { name: /^Add this day and time/ }));
+      await waitFor(() => expect(field()).toHaveValue('Dentist'));
+      await userEvent.type(field(), ' Dr Lee');
+      await userEvent.click(removeRow());
+      expect(field()).toHaveValue('Dentist Dr Lee Thursday 3pm');
     });
 
     it('a day alone opens on that day’s first free time', async () => {
       await open();
       await userEvent.type(field(), 'Call mum on Friday');
-      expect(screen.getByText('Fri Dec 4?')).toBeVisible();
+      expect(await screen.findByText('Fri Dec 4?')).toBeVisible();
       await userEvent.click(screen.getByRole('button', { name: 'Add this day and time: Fri Dec 4' }));
       await waitFor(() => expect(day().value).toBe('2026-12-04'));
       expect(starts().value).toBe('07:00');
       expect(field()).toHaveValue('Call mum');
     });
 
-    it('offers nothing for words it doesn’t know', async () => {
+    it('offers nothing for words it doesn’t know, nor for a deadline', async () => {
+      holdTimers();
       await open();
-      await userEvent.type(field(), 'Call the bank at 2');
+      await userEvent.type(field(), 'Pay rent by Friday');
+      // Past the pause after which an offer would show.
+      await pass(1000);
       expect(screen.queryByRole('button', { name: /^Add this day and time/ })).toBeNull();
     });
   });

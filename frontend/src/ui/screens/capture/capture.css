@@ -87,8 +87,8 @@
 }
 
 /* On phone, focus goes to the day and time's line as the row opens, so VoiceOver reads it: no ring, as a pane focused
-   from code. */
-.capwhen[tabindex]:focus {
+   from code, but one for a hardware keyboard, which shows where focus is. */
+.capwhen[tabindex]:focus:not(:focus-visible) {
   outline: none;
 }
 
@@ -125,10 +125,7 @@
   gap: var(--space-3);
 }
 
-[data-layout='phone'] .capsched label {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+[data-layout='phone'] .capsched > .stack8 {
   min-width: 0;
 }
 

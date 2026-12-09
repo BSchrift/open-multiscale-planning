@@ -14,10 +14,11 @@
 // duplicate.
 // On its own, Add a day and time opens Day and Starts at under Time, set to the next free time, with a line saying when
 // the block will be and what it overlaps, and Save places it as a hold's does, with Undo. It's closed each time Capture
-// opens, so a quick capture never places a block, and a day and time found in the name is only ever offered.
+// opens, so a quick capture never places a block, and a day and time found in the name is only ever offered. While it's
+// open the list of tasks you have is closed: the row is for the new task, and picking another would drop its time.
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { ChangeEvent, FormEvent, KeyboardEvent, ReactNode, RefObject } from 'react';
+import type { ChangeEvent, FocusEvent, FormEvent, KeyboardEvent, ReactNode, RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { addToBacklog, backlogTitle, isBacklog } from '../../../core/backlog';
 import { placeBlock } from '../../../core/blocks';
@@ -183,7 +184,6 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const today = useToday();
   const toast = useToast();
   const { platform, clock, db } = useApp();
-  const nav = useNav();
   const projects = useQuery((sql) => listRecords(sql, 'project'), []).data?.filter((p) => p.state === 'active' && !isBacklog(p)) ?? [];
   const goals = useQuery((sql) => listRecords(sql, 'objective'), []).data?.filter((g) => g.state !== 'archived') ?? [];
   const [text, setText] = useState('');
@@ -195,6 +195,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const listId = useId();
   const type = (value: string) => {
     setText(value);
+    setNotice('');
     setLit(0);
     slot?.onName?.(value);
     perf.stopAfterPaint('capture.key');
@@ -220,8 +221,11 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   // Opening the row turned No estimate into the length a task with none is given, which closing it gives back, unless
   // Time has moved since.
   const [rowSetTime, setRowSetTime] = useState(false);
-  // A day and time taken from the name: the name as typed, and without those words, which closing the row puts back.
-  const [taken, setTaken] = useState<{ was: string; now: string } | null>(null);
+  // A day and time taken from the name: the name as typed, the name without those words, and the words, which closing
+  // the row puts back.
+  const [taken, setTaken] = useState<{ was: string; now: string; words: string } | null>(null);
+  // What a screen reader hears of a change to the name it didn't type: a day and time taken out, or put back.
+  const [notice, setNotice] = useState('');
   // With a time, Time is the block's length, which the calendar keeps, never under a quarter hour; so it is with the
   // row open, so the line and the slider never disagree.
   const est = slot ? slot.slot.end - slot.slot.start : estimate;
@@ -275,7 +279,11 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const earliest = earliestNow();
   const kind: WorkKind = where === ONE_OFFS ? 'one_off' : 'project';
   const schedWeek = sched && isDay(sched.date) ? weekStart(sched.date) : null;
-  const weekCtx = useQuery((sql, c) => (schedWeek ? weekContext(sql, schedWeek, c).then((r) => r.ctx) : Promise.resolve(null)), [schedWeek]).data ?? null;
+  // Tagged with its week, as the query keeps the last week's rows while the next one's are read: until they're in, no
+  // clash is known, so neither focus nor the status line goes ahead without one.
+  const weekRead = useQuery((sql, c) => (schedWeek ? weekContext(sql, schedWeek, c).then((r) => ({ week: schedWeek, ctx: r.ctx })) : Promise.resolve(null)), [schedWeek]);
+  const weekCtx = weekRead.data?.week === schedWeek ? weekRead.data.ctx : null;
+  const weekKnown = !schedWeek || !!weekCtx || !!weekRead.error;
   const when = sched ? captureWhen(sched, est, earliest) : null;
   const rowSlot = when?.slot ?? null;
   const clash = rowSlot && weekCtx ? firstOverlap(rowSlot, weekCtx) : undefined;
@@ -283,9 +291,17 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const rowNote = when?.note ?? sched?.note;
   const whenText = rowSlot && `${dayWord(rowSlot.date, today)}, ${slotRange(rowSlot)}`;
   const described = sched ? [rowSlot && ids.when, clash && ids.overlap, rowNote && ids.note].filter(Boolean).join(' ') : '';
-  // A day and time in the name, offered while the row is closed, and only placed once taken.
-  const found = !slot && !sched && !saved ? findWhen(text, earliest) : null;
-  const offered = found && offerWords(found, est, earliest, today);
+  // The phone's line, which takes focus, reads itself and then what it overlaps or why it moved.
+  const lineDescribed = [clash && ids.overlap, rowNote && ids.note].filter(Boolean).join(' ');
+  // A day and time in the name, offered while the row is closed, and only placed once taken. Read once typing pauses, so
+  // the line changes once rather than coming and going with each key; taking it reads the name as it is then.
+  const [rested, setRested] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setRested(text), SAY_MS);
+    return () => clearTimeout(timer);
+  }, [text]);
+  const found = !slot && !sched && !saved ? findWhen(rested, earliest) : null;
+  const offered = found && offerWords(found, today);
 
   // What a screen reader hears of the row, through one status line: after a change to it has settled, or rested a moment
   // with no input, never on opening it, where focus reads the line.
@@ -299,24 +315,25 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   };
   useEffect(() => {
     const ms = sayIn.current;
-    if (ms === null) return;
+    if (ms === null || !weekKnown) return;
     const timer = setTimeout(() => {
       sayIn.current = null;
       setWhenStatus(heardWhen);
     }, ms);
     return () => clearTimeout(timer);
-  }, [heardWhen, sayTick]);
+  }, [heardWhen, sayTick, weekKnown]);
 
-  // Where focus goes once the row has drawn: on opening, Starts at on desktop, ready for typing, and on phone the line,
-  // so VoiceOver reads it and no picker covers the sheet; after Next free time, Starts at.
+  // Where focus goes once the row has drawn and its week is read, so what focus reads includes any clash: on opening and
+  // after Next free time, Starts at on desktop, ready for typing, and on phone the line, so VoiceOver reads it and no
+  // picker covers the sheet.
   const startsRef = useRef<HTMLInputElement>(null);
   const whenRef = useRef<HTMLParagraphElement>(null);
-  const [focusTo, setFocusTo] = useState<'opened' | 'starts' | null>(null);
+  const [focusRow, setFocusRow] = useState(false);
   useEffect(() => {
-    if (!focusTo) return;
-    (focusTo === 'opened' && phone ? whenRef.current : startsRef.current)?.focus();
-    setFocusTo(null);
-  }, [focusTo, phone]);
+    if (!focusRow || !weekKnown) return;
+    (phone ? whenRef.current : startsRef.current)?.focus();
+    setFocusRow(false);
+  }, [focusRow, phone, weekKnown]);
 
   const opening = useRef(0);
   /** Opens the row on today at the first free time, or on what was found in the name, which comes out of it. */
@@ -345,10 +362,11 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     sayIn.current = null;
     setWhenStatus('');
     if (from) {
-      setTaken({ was: text, now: from.name });
+      setTaken({ was: text, now: from.name, words: from.words });
       type(from.name);
+      setNotice(`Name changed to ${from.name}.`);
     }
-    setFocusTo('opened');
+    setFocusRow(true);
   };
   const closeRow = () => {
     opening.current++;
@@ -356,7 +374,10 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     setSched(null);
     if (rowSetTime) setEstimate(0);
     setRowSetTime(false);
-    if (taken && text === taken.now) type(taken.was);
+    // The words taken go back: in their place if the name is as it was left, or after it once it's been added to.
+    const back = taken && (text === taken.now ? taken.was : `${text.trimEnd()} ${taken.words}`);
+    if (back) type(back);
+    setNotice(back ? `Day and time removed. Name changed to ${back}.` : 'Day and time removed.');
     setTaken(null);
   };
   /** As the fields are typed in or turned, the line follows; once a change settles, the fields show what gets placed. */
@@ -372,10 +393,10 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const toNextFree = () => {
     if (next === null || !sched) return;
     setSched({ date: sched.date, at: timeField(next) });
-    // Starts at, taking focus, reads its new line, so the status line lets go of the clash rather than say it twice.
+    // Focus reads the new line, so the status line lets go of the clash rather than say it twice.
     sayIn.current = null;
     setWhenStatus('');
-    setFocusTo('starts');
+    setFocusRow(true);
   };
 
   useEffect(() => {
@@ -399,11 +420,10 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       const message = `Saved to ${place}, ${at.date === today ? '' : `${dayWord(at.date, today)}, `}${slotRange(at)}`;
       if (slot) toast.show(message, { undo: () => revert.run(undo) });
       else {
-        // The control that saved goes with Capture, so focus moves to Undo, and a screen reader hears what was placed,
-        // and beside what. A day not drawn behind Capture keeps the toast until the next tap.
+        // The control that saved goes with Capture, so focus moves to Undo, which holds the toast until the next tap,
+        // and a screen reader hears what was placed, and beside what.
         const beside = weekCtx && firstOverlap(at, weekCtx)?.title;
-        const inSight = !nav.flow && nav.route.area === 'today' && at.date === today;
-        toast.show(message, { undo: () => revert.run(undo), focusUndo: true, spoken: beside ? `${title}, beside ${beside}.` : `${title}.`, stay: !inSight });
+        toast.show(message, { undo: () => revert.run(undo), focusUndo: true, spoken: beside ? `${title}, beside ${beside}.` : `${title}.` });
       }
       perf.stopAfterPaint('capture.save');
       close();
@@ -465,10 +485,10 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   // new task. From a calendar it's there from the start; on its own, from when what's typed first matches until the
   // field is cleared. Matches are only found while the list can show.
   const typed = text.trim();
-  const matches = finder && !details && !saved ? finder.find(typed) : [];
+  const matches = finder && !details && !saved && !sched ? finder.find(typed) : [];
   const total = matches.reduce((n, g) => n + g.tasks.length, 0);
   const [listed, setListed] = useState(false);
-  const listing = !!finder && (!!slot || (!!typed && (listed || total > 0)));
+  const listing = !!finder && (!!slot || (!sched && !!typed && (listed || total > 0)));
   if (!slot && listing !== listed) setListed(listing);
   const listShown = listing && !details && !saved;
   // With a time to follow, the line or the draft takes each step as the thumb moves.
@@ -507,7 +527,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const rowLines = sched && (
     <>
       {whenText && (
-        <p className="capwhen" ref={whenRef} {...(phone ? { tabIndex: -1 } : {})}>
+        <p className="capwhen" ref={whenRef} {...(phone ? { tabIndex: -1, ...(lineDescribed ? { 'aria-describedby': lineDescribed } : {}) } : {})}>
           <Icon name="calendar" size={16} />
           <span id={ids.when}>{whenText}</span>
         </p>
@@ -548,12 +568,17 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
         {sched ? 'Remove the day and time' : 'Add a day and time'}
       </button>
     );
+  // Typed on since the line was read, the name may no longer hold it: then the line is left to change.
+  const takeOffer = () => {
+    const now = findWhen(text, earliestNow());
+    if (now) void openRow(now);
+  };
   const offer = offered && (
     <p className="capwhen capoffer">
       <Icon name="calendar" size={16} />
       <span>
         <span>{`${offered}?`}</span>{' '}
-        <button className="link" type="button" aria-label={`Add this day and time: ${offered}`} onClick={() => void openRow(found!)}>
+        <button className="link" type="button" aria-label={`Add this day and time: ${offered}`} onClick={takeOffer}>
           Add this day and time
         </button>
       </span>
@@ -625,7 +650,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   // What a screen reader hears of the list, once typing pauses: how many match, and how many of them are drawn; then a
   // day and time found in the name, as the line under it offers it.
   const matched = listShown && typed ? (total > MAX_SHOWN ? `${count(total)}, first ${MAX_SHOWN} shown` : count(total)) : '';
-  const said = [matched, offered && `${offered}? Add this day and time.`].filter(Boolean).join('. ');
+  const said = [notice, [matched, offered && `${offered}? Add this day and time.`].filter(Boolean).join('. ')].filter(Boolean).join(' ');
   const [heard, setHeard] = useState('');
   useEffect(() => {
     if (!said) {
@@ -823,16 +848,16 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   return root ? createPortal(desktop, root) : desktop;
 }
 
-/** "Thu Dec 3, 3pm": what a day and time found in the name would place, said as the row's line says it, or the day alone. */
-function offerWords(found: FoundWhen, est: Minutes, earliest: SlotContext['earliest'], today: LocalDate): string {
-  const placed = found.start === null ? null : captureWhen({ date: found.date, at: timeField(found.start) }, est || NO_ESTIMATE_MIN, earliest).slot;
-  return placed ? `${dayWord(placed.date, today)}, ${formatTimeOfDay(placed.start)}` : dayWord(found.date, today);
+/** "Thu Dec 3, 3pm": a day and time found in the name, which places as found, said as the row's line says it, or the day alone. */
+function offerWords(found: FoundWhen, today: LocalDate): string {
+  return found.start === null ? dayWord(found.date, today) : `${dayWord(found.date, today)}, ${formatTimeOfDay(found.start)}`;
 }
 
 /**
  * Day and Starts at, each with its label: on phone above it, side by side until the text is too large for both; on
- * desktop beside it, in one line under Time. As they're typed in or turned, the line follows (onInput); once a change
- * settles, on the browser's change rather than each input, onSettle writes back what gets placed.
+ * desktop beside it, in one line under Time. As they're typed in or turned, the line follows (onInput); once a field is
+ * left, onSettle writes back what gets placed. Not on the browser's change: Chromium sends one for each part of a date
+ * or time as it's typed, and writing back then would undo the part half typed.
  */
 function ScheduleRow(props: {
   layout: Layout;
@@ -844,40 +869,38 @@ function ScheduleRow(props: {
   onSettle(fields: WhenFields): void;
 }) {
   const { fields, layout } = props;
-  const rowRef = useRef<HTMLDivElement>(null);
-  const live = useRef(props);
-  live.current = props;
-  // React's onChange is the browser's input, so the change that ends an edit is heard here, as it bubbles.
-  useEffect(() => {
-    const el = rowRef.current;
-    if (!el) return;
-    const settle = (e: Event) => {
-      const input = e.target as HTMLInputElement;
-      live.current.onSettle({ ...live.current.fields, [input.name]: input.value });
-    };
-    el.addEventListener('change', settle);
-    return () => el.removeEventListener('change', settle);
-  }, []);
+  const ids = { date: useId(), at: useId() };
   const field = (name: keyof WhenFields) => ({
+    id: ids[name],
     name,
     className: 'field',
     value: fields[name],
     ...(props.describedBy ? { 'aria-describedby': props.describedBy } : {}),
-    onChange: (e: ChangeEvent<HTMLInputElement>) => {
-      if (e.nativeEvent.type === 'input') props.onInput({ ...fields, [name]: e.target.value });
-    },
+    onChange: (e: ChangeEvent<HTMLInputElement>) => props.onInput({ ...fields, [name]: e.target.value }),
+    onBlur: (e: FocusEvent<HTMLInputElement>) => props.onSettle({ ...fields, [name]: e.target.value }),
   });
-  const phone = layout === 'phone';
-  return (
-    <div className="capsched" ref={rowRef}>
-      <label className={phone ? 'small quiet' : undefined}>
-        {phone ? 'Day' : 'Day '}
-        <input type="date" min={props.today} {...field('date')} />
-      </label>
-      <label className={phone ? 'small quiet' : undefined}>
-        {phone ? 'Starts at' : 'Starts at '}
-        <input type="time" step={GRID * 60} ref={props.startsRef} {...field('at')} />
-      </label>
+  const date = <input type="date" min={props.today} {...field('date')} />;
+  const at = <input type="time" step={GRID * 60} ref={props.startsRef} {...field('at')} />;
+  // On phone each label sits above its field, as Send to's does, so the field keeps its own type and ink.
+  return layout === 'phone' ? (
+    <div className="capsched">
+      <div className="stack8">
+        <label className="small quiet" htmlFor={ids.date}>
+          Day
+        </label>
+        {date}
+      </div>
+      <div className="stack8">
+        <label className="small quiet" htmlFor={ids.at}>
+          Starts at
+        </label>
+        {at}
+      </div>
+    </div>
+  ) : (
+    <div className="capsched">
+      <label>Day {date}</label>
+      <label>Starts at {at}</label>
     </div>
   );
 }

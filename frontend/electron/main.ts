@@ -14,6 +14,7 @@ import { afterMove, appUpdates, MOVED_FILE, readOnlyPlace, setsLoginItem } from 
 import type { Updater } from './appUpdates';
 import { processEnergy } from './energy';
 import { captureHotkey } from './hotkey';
+import { quitAfterSave } from './quitAfterSave';
 import { createReminderTimers } from './reminder-timers';
 import { appFilePath, cleanCapture, contentSecurityPolicy, isDeepLink, isExternalUrl, isOwnDbSql, isSqlValues, isWebUrl, menuItems } from './security';
 import { betterSqliteDriver } from './sqlite-driver';
@@ -386,9 +387,10 @@ function start() {
   const main = () => mainWindow;
   const capture = () => captureWindow;
 
+  const saved = quitAfterSave(app, sqlite);
   handleFrom(main, 'db:exec', (sql: unknown) => {
     checkedSql(sql);
-    return driver.exec(sql);
+    return driver.exec(sql).finally(saved);
   });
   handleFrom(main, 'db:all', (sql: unknown, values: unknown) => {
     checkedSql(sql, values);
@@ -556,6 +558,7 @@ function start() {
   createMainWindow(() => {
     // A page that died mid-transaction must not leave it open for the next one.
     if (sqlite.inTransaction) sqlite.exec('ROLLBACK');
+    saved();
   }, wasOpenedAtLogin);
   (app as NodeJS.EventEmitter).on(CAPTURE_EVENT, openCapture);
   hotkey = captureHotkey(join(app.getPath('userData'), 'capture-shortcut.json'), globalShortcut, () => app.emit(CAPTURE_EVENT));

@@ -308,6 +308,30 @@ describe('Process on desktop', () => {
     expect(within(list()).getByRole('option', { name: 'One offs' })).not.toHaveAttribute('aria-describedby');
   });
 
+  it('fits the open list in the window: below the field, or above it when there is more room there, scrolling as one when it still does not fit', async () => {
+    // A list 500px tall, under a field 40px tall, in a window 768px tall.
+    let field = { top: 100, bottom: 140 };
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(500);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return (this.classList.contains('pkwrap') ? { ...field, left: 0, right: 600, width: 600, height: 40 } : { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 }) as DOMRect;
+    });
+    const box = () => list().closest<HTMLElement>('.pklist')!;
+    await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.click(picker());
+    // Room below: 768 - 140, less the list's 6px gap and 16px from the window's edge.
+    expect(box().style.getPropertyValue('--room')).toBe('606px');
+    expect(box()).not.toHaveAttribute('data-up');
+    expect(box()).not.toHaveAttribute('data-short');
+    await userEvent.keyboard('{Escape}');
+    // Low in the window, more room above: it opens there, and with too little room even there it scrolls as one.
+    field = { top: 420, bottom: 460 };
+    await userEvent.click(picker());
+    expect(box().style.getPropertyValue('--room')).toBe('398px');
+    expect(box()).toHaveAttribute('data-up');
+    expect(box()).toHaveAttribute('data-short');
+  });
+
   it('picks a place from the list without adding the item, and Add to or Enter adds it there', async () => {
     const t = await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
@@ -935,6 +959,7 @@ describe('Process on desktop', () => {
       // A note on its own: the note icon and "In Notes".
       altKey('KeyK', picker());
       await userEvent.click(within(card()).getByRole('option', { name: 'On its own, In Notes, no home' }));
+      await userEvent.click(btn('Save as a note'));
       await screen.findByRole('heading', { name: 'Read the article' });
       expect(m.mark()).toHaveTextContent('In Notes');
       expect(m.mark()!.querySelector('svg[data-icon="note"]')).not.toBeNull();
@@ -1568,6 +1593,42 @@ describe('Editing the item on the card', () => {
     expect((await task(t.db, 'i1'))?.estimate_min).toBe(90);
   });
 
+  it('counts every arrow key on Time while saves read back between them, and Undo puts the item back as it arrived', async () => {
+    const t = await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    const time = within(card()).getByRole('slider', { name: 'Time' });
+    // Each save waits until it's let go, in turn, as on a slow device.
+    const transaction = t.db.transaction.bind(t.db);
+    const held: (() => void)[] = [];
+    const saving = vi.spyOn(t.db, 'transaction').mockImplementation(async (fn) => {
+      await new Promise<void>((resolve) => held.push(resolve));
+      return transaction(fn);
+    });
+    const release = async (minutes: number) => {
+      held.shift()!();
+      await waitFor(async () => expect((await task(t.db, 'i1'))?.estimate_min).toBe(minutes));
+    };
+    // One arrow key, as a browser sends it: a step on from where the thumb is.
+    const press = () => {
+      fireEvent.input(time, { target: { value: String(Number((time as HTMLInputElement).value) + 1) } });
+      fireEvent.change(time);
+    };
+    press();
+    press();
+    await release(5);
+    press();
+    await release(10);
+    press();
+    await release(15);
+    await release(20);
+    saving.mockRestore();
+    expect(time).toHaveAttribute('aria-valuetext', '20m');
+    await userEvent.click(btn('Undo and go back'));
+    expect(await screen.findByText('Call the bank is back as it arrived.')).toBeVisible();
+    expect((await task(t.db, 'i1'))?.estimate_min).toBeNull();
+    expect(time).toHaveAttribute('aria-valuetext', 'No estimate');
+  });
+
   it("shows Time's slider on a fresh card under the title, with no tap, and saves as it moves", async () => {
     const t = await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
@@ -1698,7 +1759,7 @@ describe('Editing the item on the card', () => {
     await screen.findByRole('heading', { name: 'Call the bank' });
   });
 
-  it('adds the item with Enter from Time, the card, and the title or date field with what was typed, and with Cmd or Ctrl Enter from the description', async () => {
+  it('adds the item with Enter from Time and the card, and a button keeps its own Enter', async () => {
     const close = vi.fn();
     const t = await open({ close });
     await screen.findByRole('heading', { name: 'Call the bank' });
@@ -1711,32 +1772,52 @@ describe('Editing the item on the card', () => {
     expect(await task(t.db, 'i1')).toMatchObject({ kind: 'one_off', estimate_min: 90 });
     expect(toast()).toHaveTextContent('Added Call the bank to One offs.');
 
-    // The title as typed is saved, then the item added.
-    await userEvent.click(pen());
-    await userEvent.type(within(card()).getByRole('textbox', { name: 'Title' }), ' latch{Enter}');
+    card().focus();
+    await userEvent.keyboard('{Enter}');
     await screen.findByRole('heading', { name: 'Read the article' });
-    expect(await task(t.db, 'i2')).toMatchObject({ kind: 'one_off', title: 'Fix the gate latch' });
+    expect((await task(t.db, 'i2'))?.kind).toBe('one_off');
+
+    // A button keeps Enter for itself: on Skip, Enter skips the item.
+    btn('Skip').focus();
+    await userEvent.keyboard('{Enter}');
+    await screen.findByRole('heading', { name: 'Buy stamps' });
+    expect((await task(t.db, 'i3'))?.kind).toBe('inbox');
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it('saves only the field with Enter in the title or date and Cmd or Ctrl Enter in the description, with a place shown, on the same item', async () => {
+    const t = await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.type(picker(), 'One offs{Enter}');
+
+    // The new name is kept and focus goes back to the title; nothing is added.
+    await userEvent.click(pen());
+    await userEvent.type(within(card()).getByRole('textbox', { name: 'Title' }), ' now{Enter}');
+    await waitFor(() => expect(title()).toHaveTextContent(/^Call the bank now$/));
+    await waitFor(() => expect(pen()).toHaveFocus());
+    expect(await task(t.db, 'i1')).toMatchObject({ kind: 'inbox', title: 'Call the bank now' });
+    expect(within(card()).queryByRole('textbox', { name: 'Title' })).toBeNull();
 
     await addDetail('Date');
     fireEvent.change(within(card()).getByLabelText('Date'), { target: { value: '2026-11-13' } });
     await userEvent.type(within(card()).getByLabelText('Date'), '{Enter}');
-    await screen.findByRole('heading', { name: 'Buy stamps' });
-    expect(await task(t.db, 'i3')).toMatchObject({ kind: 'one_off', schedule: { type: 'once', from: '2026-11-13', to: null } });
+    await waitFor(async () => expect(await task(t.db, 'i1')).toMatchObject({ kind: 'inbox', schedule: { type: 'once', from: '2026-11-13', to: null } }));
+    expect(within(card()).queryByLabelText('Date')).toBeNull();
 
-    // In the description Enter makes a new line, and Cmd or Ctrl Enter adds.
+    // In the description Enter makes a new line, and Cmd or Ctrl Enter keeps it.
     await addDetail('Description');
     const box = within(card()).getByRole('textbox', { name: 'Description' });
     await userEvent.type(box, 'Second class{Enter}A book of ten');
-    expect(title()).toHaveTextContent('Buy stamps');
     fireEvent.keyDown(box, { key: 'Enter', ctrlKey: true });
-    await screen.findByRole('heading', { name: 'Return the books' });
-    expect(await task(t.db, 'i4')).toMatchObject({ kind: 'one_off', notes: 'Second class\nA book of ten' });
+    await waitFor(async () => expect(await task(t.db, 'i1')).toMatchObject({ kind: 'inbox', notes: 'Second class\nA book of ten' }));
+    expect(within(card()).queryByRole('textbox', { name: 'Description' })).toBeNull();
+    expect(title()).toHaveTextContent(/^Call the bank now$/);
 
-    // A button keeps Enter for itself: on Skip, Enter skips the last item, and Process closes.
-    btn('Skip').focus();
+    // Then Enter on the card adds it, as it was edited.
+    card().focus();
     await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(close).toHaveBeenCalled());
-    expect((await task(t.db, 'i5'))?.kind).toBe('inbox');
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    expect(await task(t.db, 'i1')).toMatchObject({ kind: 'one_off', title: 'Call the bank now', notes: 'Second class\nA book of ten' });
   });
 
   it('takes Enter on the card itself to the place list while no place is shown, and leaves a field its own Enter', async () => {

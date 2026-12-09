@@ -148,6 +148,9 @@ One SVG set on a 24px grid, stroked in `currentColor` at `--icon-stroke` with ro
 tab, the live dot, the Done badge. No text glyph is ever an icon: not ›, ‹, ▾, ▸, ✓, × or ✕. An icon-only button is
 named in full for screen readers.
 
+A project's mark is the filled `--project` dot Process picks a project by: `<span className="projmark" aria-hidden="true" />`
+inline before the name, wherever a project's own row sits among tasks and milestones, as in planning.
+
 ## Components
 
 The shared components live in `frontend/src/ui/components/ds`. Use them rather than building the same thing again.

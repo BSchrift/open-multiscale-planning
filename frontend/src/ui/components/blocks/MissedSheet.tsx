@@ -354,7 +354,9 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
           <>
             {stepRows.map((b) => (
               <div key={`step:${b.id}`} className="missstep" role="group" aria-label={nameOf(b)}>
-                <div className="missname">{nameOf(b)}</div>
+                <div className="missname">
+                  <BlockName block={{ ...b, title: nameOf(b) }} className="rowname" />
+                </div>
                 <Stepper block={b} value={valueOf(b)} onChange={(m) => setMinutes((all) => ({ ...all, [b.id]: m }))} />
               </div>
             ))}

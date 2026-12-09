@@ -86,6 +86,8 @@ h3{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(--ink-3)}
 .pillbtn:hover .p-r{background:var(--danger-tint)}
 .gdia{position:absolute;top:4px;z-index:var(--z-raised);width:10px;height:10px;margin-left:calc(-1 * var(--space-1));transform:rotate(45deg);border:2px solid var(--accent);background:var(--card)}
 .msdia{display:inline-block;width:10px;height:10px;margin:0 var(--space-2) 0 var(--space-1);transform:rotate(45deg);border:2px solid var(--accent);background:var(--card)}
+/* A project's mark, the filled square Process picks a project by: inline before its name wherever a project's own row could be read as a task or milestone. */
+.projmark{display:inline-block;flex:none;width:10px;height:10px;margin-right:var(--space-2);border-radius:var(--radius-block);background:var(--project)}
 /* A milestone's diamond, in each of its states: on a timeline track, inline in a list, and on the desktop plan's timeline. */
 .gdia.on,.msdia.on,:where([data-layout='desktop']) .pdot.on{background:var(--project)}
 .gdia.met,.msdia.met,:where([data-layout='desktop']) .pdot.met{border-color:var(--line);background:var(--line)}

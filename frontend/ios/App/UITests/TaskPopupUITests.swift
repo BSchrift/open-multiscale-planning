@@ -101,4 +101,33 @@ final class TaskPopupUITests: ShellTestCase {
         XCTAssertGreaterThanOrEqual(start.frame.minX, screen.minX, "Start now is cut off on the left")
         app.tapWeb("Cancel")
     }
+
+    /// With the keyboard up, the task popup's Save and Add task's Add stay clear above the keyboard and its bar, and a
+    /// tap on each, with the keyboard still up, does what it says. Both once sat under the keyboard or its bar.
+    func testWithTheKeyboardUpTheTaskPopupsSaveAndAddTasksAddAreInReach() {
+        let app = launchApp(seed: "Seed to schedule")
+        app.show(tab: "Goals")
+        onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
+        app.tapWeb(startingWith: "Learn to bake bread")
+        app.tapWeb(startingWith: "Bake a sourdough loaf")
+
+        app.tapWeb(startingWith: "Edit task Mix the dough")
+        let description = app.page.textViews["Description"]
+        exists(description)
+        description.tap()
+        XCTAssertTrue(app.keyboards.element.waitForExistence(timeout: patience), "no software keyboard came up. On screen:\n\(app.debugDescription)")
+        app.typeText("Use rye")
+        let save = app.webButton("Save")
+        app.clearOfTheKeyboard([app.webButton("Rename Mix the dough"), save])
+        save.tap()
+        XCTAssertTrue(description.waitForNonExistence(timeout: patience), "the popup is still open")
+
+        let title = app.page.textFields["Title"]
+        app.tapWeb("Add task to A starter that rises", until: title)
+        app.type("Proof the dough", into: title)
+        let add = app.webButton("Add")
+        app.clearOfTheKeyboard([title, add])
+        add.tap()
+        exists(app.webText("Added Proof the dough."))
+    }
 }

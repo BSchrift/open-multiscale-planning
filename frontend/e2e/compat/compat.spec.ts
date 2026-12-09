@@ -440,7 +440,7 @@ test.describe('one device', () => {
     await card.getByRole('button', { name: 'Save as a note' }).click();
     await expect(page.locator('.toast')).toContainText('Saved Order more coffee beans in Notes.');
     // A one off finished now, so the bundle before has a finished task to list beside the notes' items. The week's
-    // ladder, finished the day before, won't do: built for staging, both bundles keep a closed task 35 minutes
+    // ladder, finished the day before, won't do: built for staging, both bundles keep a closed task 23 minutes
     // (config/retention.yaml), so the relaunch's expiry pass removes it, and One offs then hides Finished tasks.
     await tick(page, 'Renew the library card', errors);
     await go(page, 'Notes');

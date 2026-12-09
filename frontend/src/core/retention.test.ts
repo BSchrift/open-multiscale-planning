@@ -22,8 +22,9 @@ describe('the committed policy', () => {
     const prod = loadRetention('prod', io);
     expect([prod.scheduling.iso, prod.closed.iso, prod.deleted.iso, prod.cleanup]).toEqual(['P2Y', 'P5Y', 'P30D', undefined]);
     const staging = loadRetention('staging', io);
-    // Each period ends more than two cleanup runs after the one before, so the deployed suite sees every stage apart.
-    expect([staging.deleted.minutes, staging.scheduling.minutes, staging.closed.minutes, staging.cleanup?.minutes]).toEqual([5, 20, 35, 5]);
+    // Short enough that the deployed suite fits a 45-minute build. Scheduling and closed, which only the apps read, are
+    // shortened a release before the cleanup, the server's half (config/retention.yaml).
+    expect([staging.deleted.minutes, staging.scheduling.minutes, staging.closed.minutes, staging.cleanup?.minutes]).toEqual([5, 14, 23, 5]);
     expect(staging.cleanupReadUnitsPerSecond).toBe(500);
     expect(loadRetention('local', io)).toEqual(prod);
     expect(() => loadRetention('test', io)).toThrow(/prod, staging and local/);

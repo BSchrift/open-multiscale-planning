@@ -94,19 +94,21 @@ async function wouldOrphan(sql: Sql, writes: readonly RecordWrite[]): Promise<bo
  * Whether a change's reverse may be applied now, all or nothing, and the writes to apply if so. Refused when any field
  * the change wrote, or its record's deleted_at, no longer holds what the change left, as after an edit here or a sync,
  * or the record is gone; when it would delete a record something else now points at, as a project the phone has added
- * a task to; or when it would put a block's start before now. Writes to blocks that have started or passed, and to past
- * weeks' picks, are left out, as an untick leaves them; a reverse with nothing else left is refused as gone by.
+ * a task to; or when it would put a block's start into time that has gone by since the change, at since. Writes to
+ * blocks that have started or passed since, and to picks of weeks that have ended since, are left out, as an untick
+ * leaves them; a reverse with nothing else left is refused as gone by.
  */
-export async function checkUndo(w: Writer, reverse: PlanChange, wrote: readonly RecordWrite[], clock: Clock): Promise<PlanChange | Refusal> {
+export async function checkUndo(w: Writer, reverse: PlanChange, wrote: readonly RecordWrite[], clock: Clock, since: number): Promise<PlanChange | Refusal> {
   const stored = await readData(w.sql, wrote.map((r) => r.id));
   const changed = wrote.some(({ id, fields }) => {
     const data = stored.get(id);
     return !data || Object.entries(fields).some(([field, value]) => !same(data[field], value));
   });
   if (changed) return 'changed';
-  const writes = await stillAhead(w, reverse.writes, clock);
+  const writes = await stillAhead(w, reverse.writes, clock, since);
   if (writes.length === 0 && reverse.writes.length > 0) return 'past';
-  const intoPast = writes.some((r) => r.type === 'time_block' && typeof r.fields.start === 'string' && instantMs(r.fields.start) < clock.now());
+  const goneBy = (start: unknown) => typeof start === 'string' && instantMs(start) < clock.now() && instantMs(start) > since;
+  const intoPast = writes.some((r) => r.type === 'time_block' && goneBy(r.fields.start));
   if (intoPast) return 'past';
   if (await wouldOrphan(w.sql, writes)) return 'changed';
   return { writes };

@@ -87,7 +87,7 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
     // So a change another device has already sent is checked against. Offline, the check goes ahead without it.
     if (clock.now() - step.at > TOAST_UNDO_MS) await deps.sync().catch(() => undefined);
     const result = await transact(db, clock, async (w) => {
-      const checked = await checkUndo(w, step.reverse, step.wrote, clock);
+      const checked = await checkUndo(w, step.reverse, step.wrote, clock, step.at);
       if (typeof checked === 'string') return { refused: checked, title: await titleOf(w, step.subject) };
       const reverse = step.apply ? await step.apply(w) : await applyPlanChange(w, checked);
       return { refused: null, reverse, wrote: reverse ? await readWrote(w.sql, reverse) : [] };

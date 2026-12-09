@@ -687,6 +687,7 @@ describe('Process on desktop', () => {
     expect(within(sheet).getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['The item', 'Where it goes', 'Finishing it', 'Around the card']);
     expect([...sheet.querySelectorAll('.pxkeys > div')].map((r) => r.textContent)).toEqual([
       '⌥EEdit the title',
+      '⌥TAdd tags',
       // ↩ and esc are said by name.
       '↩ReturnChoose a place, then add it',
       '⌥WAdd to this week',
@@ -1522,7 +1523,7 @@ describe('Editing the item on the card', () => {
     expect(btn('Edit description')).toHaveAttribute('aria-describedby', text.id);
     expect(text).toHaveTextContent('Ask about rates');
     await userEvent.click(btn('Add details'));
-    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Date', 'Link']);
+    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Date', 'Tags', 'Link']);
     await userEvent.keyboard('{Escape}');
     await userEvent.click(btn('Edit description'));
     await userEvent.type(box(), ' today');
@@ -1557,7 +1558,7 @@ describe('Editing the item on the card', () => {
     await screen.findByRole('heading', { name: 'Call the bank' });
     // Not signed in here, so there's nowhere to keep a photo, and Add details doesn't offer one.
     await userEvent.click(btn('Add details'));
-    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Date', 'Description', 'Link']);
+    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Date', 'Description', 'Tags', 'Link']);
     await userEvent.keyboard('{Escape}');
     expect(btn('Add details')).toHaveFocus();
     await addDetail('Link');
@@ -1824,7 +1825,7 @@ describe('Editing the item on the card', () => {
     expect(within(card().querySelector<HTMLElement>('.pxfacts')!).getAllByRole('button').map((b) => b.textContent)).toEqual(['Add details']);
     await userEvent.click(btn('Add details'));
     const sheet = screen.getByRole('dialog', { name: 'Add details' });
-    expect(within(sheet).getAllByRole('button').map((b) => b.textContent)).toEqual(['Date', 'Description', 'Link', 'Cancel']);
+    expect(within(sheet).getAllByRole('button').map((b) => b.textContent)).toEqual(['Date', 'Description', 'Tags', 'Link', 'Cancel']);
     await userEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog', { name: 'Add details' })).toBeNull();
     await userEvent.click(pen());
@@ -1853,7 +1854,7 @@ describe('Dates on the card', () => {
     expect(btn('Change date, Nov 13')).toHaveTextContent(/^Nov 13$/);
     expect(btn('Change date, Nov 13').querySelector('svg[data-icon="calendar"]')).not.toBeNull();
     await userEvent.click(btn('Add details'));
-    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Description', 'Link']);
+    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Description', 'Tags', 'Link']);
     await userEvent.keyboard('{Escape}');
     // Set here, it isn't one the item came with.
     expect(within(card()).queryByText('It came with this date.')).toBeNull();

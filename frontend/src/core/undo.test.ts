@@ -19,6 +19,10 @@ async function setup() {
     const block = (start: string, end: string) => ({ task_id: 't', start, end, tz: 'UTC' });
     await w.create('time_block', block('2026-11-05T09:00:00Z', '2026-11-05T10:00:00Z'), 'soon');
     await w.create('time_block', block('2026-11-06T09:00:00Z', '2026-11-06T10:00:00Z'), 'later');
+    await w.create('time_block', block('2026-11-03T09:00:00Z', '2026-11-03T10:00:00Z'), 'missed');
+    await w.create('time_block', { ...block('2026-11-04T11:30:00Z', '2026-11-04T12:30:00Z'), started_at: '2026-11-04T11:30:00Z' }, 'running');
+    await w.create('week_pick', { week_start: '2026-10-26', task_id: 't', minutes: 60 }, 'last-week');
+    await w.create('week_pick', { week_start: '2026-11-02', task_id: 't', minutes: 60 }, 'this-week');
   });
   /** A change made as a screen makes one: its reverse, and what it wrote, read in its own transaction. */
   const change = (writes: RecordWrite[] | ((w: Writer) => Promise<PlanChange>)) =>
@@ -26,7 +30,8 @@ async function setup() {
       const reverse = typeof writes === 'function' ? await writes(w) : await applyPlanChange(w, { writes });
       return { reverse, wrote: await readWrote(w.sql, reverse) };
     });
-  const check = (step: { reverse: PlanChange; wrote: RecordWrite[] }) => transact(db, clock, (w) => checkUndo(w, step.reverse, step.wrote, clock));
+  /** The checks for a change made at NOW. */
+  const check = (step: { reverse: PlanChange; wrote: RecordWrite[] }) => transact(db, clock, (w) => checkUndo(w, step.reverse, step.wrote, clock, Date.parse(NOW)));
   /** A write from another device, with a clock after every one here. */
   const remote = (type: string, id: string, fields: Record<string, unknown>) =>
     applyRemote(db, [{ type, id, fields: Object.fromEntries(Object.entries(fields).map(([f, v]) => [f, { v, c: formatClock({ wall: Date.parse(NOW) + 60_000, counter: 0, device: 'phone' }) }])) }]);
@@ -140,6 +145,47 @@ describe('the checks before an undo', () => {
     ]);
     clock.set('2026-11-05T09:30:00Z');
     expect(await check(step)).toEqual({ writes: step.reverse.writes.filter((r) => r.id !== 'soon') });
+  });
+
+  it('leaves out a block that has started since', async () => {
+    const { change, check, db, clock } = await setup();
+    const step = await change([
+      { type: 'task', id: 't', fields: { done_at: NOW } },
+      { type: 'time_block', id: 'later', fields: { cancelled: true } },
+    ]);
+    clock.set('2026-11-04T12:00:05Z');
+    await transact(db, clock, (w) => w.set('time_block', 'later', { started_at: '2026-11-04T12:00:04Z' }));
+    expect(await check(step)).toEqual({ writes: step.reverse.writes.filter((r) => r.id !== 'later') });
+  });
+
+  it('puts back blocks that had already passed or started when the change was made, as answering a missed block or a pause', async () => {
+    const { change, check, clock } = await setup();
+    const answered = await change([
+      { type: 'task', id: 't', fields: { done_at: NOW } },
+      { type: 'time_block', id: 'missed', fields: { cancelled: true } },
+      { type: 'time_block', id: 'running', fields: { paused_at: NOW } },
+    ]);
+    clock.set('2026-11-04T12:00:05Z');
+    expect(await check(answered)).toEqual(answered.reverse);
+  });
+
+  it('puts a block back at a time that had already gone by when it was moved', async () => {
+    const { change, check, clock } = await setup();
+    const step = await change([{ type: 'time_block', id: 'missed', fields: { start: '2026-11-06T09:00:00Z', end: '2026-11-06T10:00:00Z' } }]);
+    clock.set('2026-11-04T12:00:05Z');
+    expect(await check(step)).toEqual(step.reverse);
+  });
+
+  it('leaves out a pick of a week that has ended since, and puts back one of a week already over', async () => {
+    const { change, check, clock } = await setup();
+    const step = await change([
+      { type: 'week_pick', id: 'last-week', fields: { deleted_at: NOW } },
+      { type: 'week_pick', id: 'this-week', fields: { deleted_at: NOW } },
+    ]);
+    clock.set('2026-11-04T12:00:05Z');
+    expect(await check(step)).toEqual(step.reverse);
+    clock.set('2026-11-10T12:00:00Z');
+    expect(await check(step)).toEqual({ writes: step.reverse.writes.filter((r) => r.id !== 'this-week') });
   });
 
   it('refuses as gone by when every write it would undo is to time that has gone by', async () => {

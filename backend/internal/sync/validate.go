@@ -34,6 +34,13 @@ var (
 	MaxNotesChars = config.Protocol.Records.MaxNotesChars
 	// MaxTitleChars is the longest a note's title may be, in code points.
 	MaxTitleChars = config.Protocol.Records.MaxTitleChars
+	// MaxTags is the most tags a task or a note may have, and MaxTagChars the longest a tag may be, in code points.
+	MaxTags     = config.Protocol.Records.MaxTags
+	MaxTagChars = config.Protocol.Records.MaxTagChars
+	// MaxTagColours is the most picked tag colours the settings record may hold, and MaxTagColourChars the longest a
+	// colour's name may be, in code points.
+	MaxTagColours     = config.Protocol.Records.MaxTagColours
+	MaxTagColourChars = config.Protocol.Records.MaxTagColourChars
 )
 
 const (
@@ -147,6 +154,12 @@ func validateChange(change Change, latestClock int64) error {
 	if err := validateMemo(change); err != nil {
 		return err
 	}
+	if err := validateTags(change); err != nil {
+		return err
+	}
+	if err := validateTagColours(change); err != nil {
+		return err
+	}
 	if recordBytes(change.Fields) > MaxRecordBytes {
 		return tooLarge("record_too_large")
 	}
@@ -193,6 +206,53 @@ func validateMemo(change Change) error {
 		}
 	}
 	return nil
+}
+
+// validateTags checks a task's or a note's tags: none, or a list of at most MaxTags names of 1 to MaxTagChars code
+// points. The apps write fewer, shorter and well-formed names, so a list past this came from a client that was changed.
+// No character is checked, so a later app can widen what a tag may be without a server release. The code never carries
+// the names, which are the person's words.
+func validateTags(change Change) error {
+	field, ok := change.Fields["tags"]
+	if (change.Type != "task" && change.Type != "memo") || !ok || field.V == nil {
+		return nil
+	}
+	tags, isList := field.V.([]any)
+	if !isList || len(tags) > MaxTags {
+		return rejected("invalid_tags")
+	}
+	for _, tag := range tags {
+		if !validText(tag, MaxTagChars) {
+			return rejected("invalid_tags")
+		}
+	}
+	return nil
+}
+
+// validateTagColours checks the colours picked for tags, on the settings record: none, or a map of at most
+// MaxTagColours tag names, each to a colour's name of 1 to MaxTagColourChars code points. Like validateTags, its code
+// never carries a name.
+func validateTagColours(change Change) error {
+	field, ok := change.Fields["tag_colours"]
+	if change.Type != "settings" || !ok || field.V == nil {
+		return nil
+	}
+	colours, isMap := field.V.(map[string]any)
+	if !isMap || len(colours) > MaxTagColours {
+		return rejected("invalid_tag_colours")
+	}
+	for name, colour := range colours {
+		if !validText(name, MaxTagChars) || !validText(colour, MaxTagColourChars) {
+			return rejected("invalid_tag_colours")
+		}
+	}
+	return nil
+}
+
+// validText is whether value is text of 1 to limit code points.
+func validText(value any, limit int) bool {
+	text, isText := value.(string)
+	return isText && text != "" && utf8.RuneCountInString(text) <= limit
 }
 
 func validValue(value any, depth int) bool {

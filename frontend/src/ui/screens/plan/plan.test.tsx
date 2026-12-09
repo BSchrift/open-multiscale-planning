@@ -810,7 +810,7 @@ describe('Planning ahead', () => {
       await waitFor(async () => expect((await record(t, 'milestone', rows[0]!.id))?.deleted_at).toBeTruthy());
     });
 
-    it('answers an overdue milestone: Already done, Keep in plan with a date in this stretch, or Drop, each with Undo', async () => {
+    it('answers an overdue milestone: Already done, Update date with a date in this stretch, or Drop, each with Undo', async () => {
       const { t } = await flow(layout, 'projects');
       const overdue = await screen.findByRole('region', { name: 'Overdue (2)' });
       expect(within(overdue).queryByRole('button', { name: /^Bring in Make a starter/ })).toBeNull();
@@ -823,7 +823,7 @@ describe('Planning ahead', () => {
       await waitFor(async () => expect((await record(t, 'milestone', 'm1'))?.met_at).toBeNull());
       expect((await record(t, 'task', 't1'))?.done_at).toBeNull();
 
-      await userEvent.click(await screen.findByRole('button', { name: 'Keep in plan: Make a starter' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Update date: Make a starter' }));
       const form = screen.getByRole('form', { name: 'Date for Make a starter' });
       const field = within(form).getByLabelText('Date for Make a starter');
       expect(field).toHaveValue('2027-03-31');
@@ -844,13 +844,16 @@ describe('Planning ahead', () => {
       await waitFor(async () => expect((await record(t, 'task', 't1'))?.milestone_id).toBe('m1'));
     });
 
-    it('answers a project past its end as before: Bring in, Drop, and Finish after asking', async () => {
+    it('answers a project past its end, marked as a project: Bring in, Drop project, and Finish project after asking', async () => {
       const { t } = await flow(layout, 'projects');
       const overdue = await screen.findByRole('region', { name: 'Overdue (2)' });
       // Finishing or dropping a project is red; dropping a milestone isn't.
-      const finish = within(overdue).getByRole('button', { name: 'Finish Train for the race' });
+      const finish = within(overdue).getByRole('button', { name: 'Finish project: Train for the race' });
+      expect(finish).toHaveTextContent(/^Finish project$/);
       expect(finish).toHaveClass('danger');
-      expect(within(overdue).getByRole('button', { name: 'Drop Train for the race' })).toHaveClass('danger');
+      expect(within(overdue).getByRole('button', { name: 'Drop project: Train for the race' })).toHaveClass('danger');
+      expect(within(overdue).getByText('Train for the race').parentElement!.querySelector('.projmark')).toHaveAttribute('aria-hidden', 'true');
+      expect(within(overdue).getByText('Make a starter').parentElement!.querySelector('.projmark')).toBeNull();
       expect(within(overdue).getByRole('button', { name: 'Drop Make a starter' })).not.toHaveClass('danger');
       expect(within(overdue).getByRole('button', { name: 'Bring in Train for the race' })).toBeVisible();
       await userEvent.click(finish);
@@ -883,10 +886,10 @@ describe('Planning ahead', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
 
       const overdue = screen.getByRole('region', { name: 'Overdue (2)' });
-      await userEvent.click(within(overdue).getByRole('button', { name: 'Finish Train for the race' }));
+      await userEvent.click(within(overdue).getByRole('button', { name: 'Finish project: Train for the race' }));
       expect(within(overdue).getByRole('button', { name: 'Cancel finishing' })).toHaveFocus();
       await userEvent.click(within(overdue).getByRole('button', { name: 'Cancel finishing' }));
-      expect(within(overdue).getByRole('button', { name: 'Finish Train for the race' })).toHaveFocus();
+      expect(within(overdue).getByRole('button', { name: 'Finish project: Train for the race' })).toHaveFocus();
     });
 
     it('a project’s start date waits for Save, with Undo; with a change, Esc keeps it open and Cancel drops it', async () => {

@@ -18,16 +18,18 @@ final class CaptureUITests: ShellTestCase {
         // The card's title is a button, which edits it.
         exists(app.webButton("Buy a proofing basket"))
         // Where it goes opens a sheet of places, ready to search; a tap on one picks it, and the filled button adds the item there.
-        app.tapWeb(anyStartingWith: "Where it goes")
-        app.tapWeb(anyStartingWith: "Bake a sourdough loaf")
-        // Its next milestone is chosen; No milestone puts it under the project's Done, which the end of this test opens.
-        app.tapWeb(anyStartingWith: "No milestone")
+        app.tapWeb(anyStartingWith: "Where it goes", until: app.webElement("Places"))
+        app.tapWeb(anyStartingWith: "Bake a sourdough loaf", until: app.webElement(startingWith: "Change milestone"))
+        // Its next milestone is chosen, on one line with Change, which opens the milestone list in a sheet; No milestone
+        // there puts it under the project's Done, which the end of this test opens.
+        app.tapWeb(anyStartingWith: "Change milestone", until: app.webElement(startingWith: "No milestone"))
+        app.tapWeb(anyStartingWith: "No milestone", until: app.webElement("Change milestone, no milestone"))
         app.tapWeb("Add to Bake a sourdough loaf")
         exists(app.webText("Added Buy a proofing basket to Bake a sourdough loaf."))
 
         exists(app.webButton("Return the library books"))
-        app.tapWeb(anyStartingWith: "Where it goes")
-        app.tapWeb(anyStartingWith: "One offs")
+        app.tapWeb(anyStartingWith: "Where it goes", until: app.webElement("Places"))
+        app.tapWeb(anyStartingWith: "One offs", until: app.webButton("Add to One offs"))
         app.tapWeb("Add to One offs")
         // Process closes itself on the last item; its check fades, then the last item's toast shows.
         exists(app.webText("Added Return the library books to One offs."))
@@ -54,11 +56,24 @@ final class CaptureUITests: ShellTestCase {
         app.tapWeb(startingWith: "Inbox")
         app.tapWeb("Process 1 item")
         exists(app.webButton("Gate code at the allotment"))
-        app.tapWeb(anyStartingWith: "Where it goes")
+        app.tapWeb(anyStartingWith: "Where it goes", until: app.webElement("Places"))
+        // The keyboard, up for the search, leaves the list room for its first few rows; put away with its Done, as a person
+        // would, it lets the sheet grow to show the rest. A tap on a row cut off at the list's foot lands on the
+        // keyboard's toolbar.
+        let done = app.toolbars.buttons["Done"]
+        exists(done)
+        done.tap()
+        let places = app.webElement("Places")
+        let note = app.webElement(startingWith: "Save as a note")
+        let whole = NSPredicate { _, _ in note.exists && places.frame.contains(note.frame) }
+        let shown = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: whole, object: nil)], timeout: patience) == .completed
+        XCTAssertTrue(shown, "Save as a note… at \(note.frame) is not whole in the place list at \(places.frame)")
         // A row of the list, which WebKit doesn't call a button.
-        app.tapWeb(anyStartingWith: "Save as a note")
-        // Then where it lives, in a sheet: On its own comes first.
-        app.tapWeb(anyStartingWith: "On its own")
+        app.tapWeb(anyStartingWith: "Save as a note", until: app.webElement(startingWith: "On its own"))
+        // Then where it lives, in a sheet: On its own comes first. Picking it only chooses where the note goes, and the
+        // filled button saves it.
+        app.tapWeb(anyStartingWith: "On its own", until: app.webButton("Save as a note"))
+        app.tapWeb("Save as a note")
         exists(app.webText("Saved Gate code at the allotment in Notes."))
 
         // Notes is a row under More, and the note opens in its popup.

@@ -106,6 +106,19 @@ extension XCUIApplication {
         typeText(text)
     }
 
+    /// Waits until each element is on the screen and hittable, clear above the software keyboard and the bar of arrows
+    /// and Done over it, where a tap reaches it rather than the bar or a key.
+    func clearOfTheKeyboard(_ elements: [XCUIElement], file: StaticString = #filePath, line: UInt = #line) {
+        let keyboard = keyboards.element
+        XCTAssertTrue(keyboard.waitForExistence(timeout: patience), "no software keyboard came up. On screen:\n\(debugDescription)", file: file, line: line)
+        let bar = toolbars["Toolbar"]
+        let top = { bar.exists ? min(bar.frame.minY, keyboard.frame.minY) : keyboard.frame.minY }
+        let clear = NSPredicate { _, _ in elements.allSatisfy { $0.exists && $0.isHittable && $0.frame.minY >= 0 && $0.frame.maxY <= top() } }
+        let reached = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: clear, object: nil)], timeout: patience) == .completed
+        let at = elements.map { "\($0.label) at \($0.frame)" }.joined(separator: ", ")
+        XCTAssertTrue(reached, "\(at): not all clear above the keyboard and its bar, from \(top()). On screen:\n\(debugDescription)", file: file, line: line)
+    }
+
     /// Launches, then waits for the web view to load its page before anything reads the page. Reading a web view whose
     /// WebKit processes the Simulator is still holding fails the test at once ("Timed out while evaluating UI query"),
     /// however long the wait around it allows, so the wait is for the app's own word instead.

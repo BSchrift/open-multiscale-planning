@@ -2,7 +2,8 @@
 // popup everywhere. A sheet on phone and a centred dialog on desktop. Top to bottom: its name, with what Process made of
 // a finished Inbox item; then what can be done to it, which is that block's own section when a calendar opens it from a
 // block, and Start now, Mark done and Schedule… anywhere else; then Time estimate, where it belongs, its dates,
-// Description, Attachments, then Save, Cancel and Delete task. Where it opens from changes only which actions apply.
+// Description, Attachments, then Save, Cancel and Delete task. A web address in its name or description is offered first
+// in Attachments, to add as a link. Where it opens from changes only which actions apply.
 // Focus starts on the name, read as the heading, so the phone's keyboard stays down until a field is tapped. Save and
 // Delete each offer Undo. The actions and attachments save as they go, each with its own Undo, rather than on Save. A
 // goal's backlog is a place too: a task moved there loses its milestone and any date, and a repeating one off can't go.
@@ -15,6 +16,7 @@ import { formatDate, formatWeekday, localDate } from '../../../core/dates';
 import type { Sql } from '../../../core/db';
 import { applyPlanChange } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
+import { tidyTitle } from '../../../core/linkOffers';
 import { getRecord, listRecords } from '../../../core/records';
 import { isRepeating, onceWhen } from '../../../core/schedule';
 import { closeTask } from '../../../core/tasks';
@@ -291,7 +293,11 @@ function TaskPopup(props: { task: Task; places: readonly Place[]; lastDone: Loca
         }}
       />
       <NotesField value={notes} onChange={setNotes} />
-      <Attachments taskId={task.id} />
+      <Attachments
+        taskId={task.id}
+        // The link saves at once; the site's name in place of the address waits for Save, like any change to the name.
+        offer={{ title: task.title, notes: task.notes, answered: task.link_offers_answered, onTaken: (found) => setTitle((was) => tidyTitle(was, found)) }}
+      />
     </PopupShell>
   );
 }

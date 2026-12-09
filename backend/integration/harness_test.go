@@ -39,6 +39,7 @@ var (
 	maxTitleChars  = appconfig.Protocol.Records.MaxTitleChars
 	maxTags        = appconfig.Protocol.Records.MaxTags
 	maxTagChars    = appconfig.Protocol.Records.MaxTagChars
+	maxLinkOffers  = appconfig.Protocol.Records.MaxLinkOffers
 	maxClockAhead  = time.Duration(appconfig.Protocol.Sync.MaxClockAheadHours) * time.Hour
 )
 

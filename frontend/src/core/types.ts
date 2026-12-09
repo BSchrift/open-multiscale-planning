@@ -149,6 +149,11 @@ export interface Task extends BaseRecord {
   became?: { type: 'project' | 'practice' | 'objective'; id: string } | null;
   /** When Keep was pressed on a goal backlog's untouched task, so it reads as touched again. */
   kept_at?: Instant | null;
+  /**
+   * The web addresses in its name or description whose offer to become a link was taken or dismissed, each as a
+   * fingerprint (linkOffers.ts), so no device offers them again. Apps from before it keep it and show no offers.
+   */
+  link_offers_answered?: string[] | null;
 }
 
 /** One per finish of a one off. */

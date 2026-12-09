@@ -122,3 +122,34 @@ test('a link and a photo added on one device reach another, which opens the phot
   expect(a.errors).toEqual([]);
   expect(b.errors).toEqual([]);
 });
+
+// A web address offered as a link and dismissed on one device is never offered on another once it syncs: the task keeps
+// the address's fingerprint, and the next address is the one offered there.
+test('a link offer dismissed on one device is never offered on another', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const run = randomUUID().slice(0, 8);
+  const title = `Read https://www.sleepfoundation.org/sleep-hygiene ${run}`;
+  const id = `e2e-${run}-offer`;
+  const a = await device(browser, `e2e-${run}`);
+  const b = await device(browser, `e2e-${run}`);
+  const task = oneOff(id, title);
+  await seed(a.page, [{ ...task, fields: { ...task.fields, notes: 'Also https://www.cdc.gov/sleep' } }]);
+  await signIn(a.page);
+  await signIn(b.page);
+
+  let popup = await openTask(a.page, title);
+  await popup.getByRole('button', { name: "Don't offer sleepfoundation.org again" }).click();
+  await expect(popup.getByRole('button', { name: 'Add this link: cdc.gov' })).toBeVisible();
+  await a.page.keyboard.press('Escape');
+  await syncNow(a.page);
+
+  await syncNow(b.page);
+  popup = await openTask(b.page, title);
+  await expect(popup.getByRole('button', { name: 'Add this link: cdc.gov' })).toBeVisible();
+  await expect(popup.getByRole('button', { name: /^Add this link/ })).toHaveCount(1);
+  await b.page.keyboard.press('Escape');
+
+  // A deployment's test user keeps nothing live.
+  await seed(a.page, [{ type: 'task', id, fields: { deleted_at: new Date().toISOString() } }]);
+  await syncNow(a.page);
+});

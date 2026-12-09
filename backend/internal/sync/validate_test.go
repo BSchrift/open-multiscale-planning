@@ -371,3 +371,55 @@ func TestTagColoursLimits(t *testing.T) {
 		t.Errorf("tag_colours on a task: %v", err)
 	}
 }
+
+// The addresses a task's link offers were answered for: none, or a list of at most MaxLinkOffers fingerprints of 1 to
+// MaxLinkOfferChars printable ASCII characters. The apps keep 50 of 12, so a later app can keep more or longer ones
+// without a server release. Released apps never send them.
+func TestLinkOffersLimits(t *testing.T) {
+	offers := func(recordType, value string) error {
+		_, err := ParseRequest([]byte(change(recordType, "a", field("link_offers_answered", value, goodClock))), testNow)
+		return err
+	}
+	list := func(fps ...string) string {
+		raw, _ := json.Marshal(fps)
+		return string(raw)
+	}
+	full := make([]string, MaxLinkOffers)
+	for i := range full {
+		full[i] = fmt.Sprintf("%03d%s", i, strings.Repeat("f", MaxLinkOfferChars-3))
+	}
+	for name, value := range map[string]string{
+		"none":                        `null`,
+		"an empty list":               `[]`,
+		"one as the apps write it":    list("3f9a0c1d22be"),
+		"every one at the limit":      list(full...),
+		"printable ASCII of any kind": list("A-z_~!{}"),
+	} {
+		if err := offers("task", value); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	for name, value := range map[string]string{
+		"text, as an encrypted space's": `"e1.abc"`,
+		"a number":                      `1`,
+		"a map":                         `{"3f9a0c1d22be":true}`,
+		"one too many":                  list(append(full, "x")...),
+		"one a character over":          list(strings.Repeat("f", MaxLinkOfferChars+1)),
+		"an empty one":                  list("3f9a0c1d22be", ""),
+		"one with a space":              list("3f9a 0c1d22be"),
+		"one past ASCII":                list("café"),
+		"one that isn't text":           `["3f9a0c1d22be",1]`,
+		"a null one":                    `["3f9a0c1d22be",null]`,
+	} {
+		var rejection *Rejection
+		if err := offers("task", value); !errors.As(err, &rejection) || rejection.Code != "invalid_link_offers" || rejection.Status != 400 {
+			t.Errorf("%s: got %v, want invalid_link_offers", name, err)
+		}
+	}
+	// Only tasks have link offers, so the name means nothing on other types yet.
+	for _, recordType := range []string{"memo", "settings", "a_type_no_app_has_yet"} {
+		if err := offers(recordType, `1`); err != nil {
+			t.Errorf("link_offers_answered on a %s: %v", recordType, err)
+		}
+	}
+}

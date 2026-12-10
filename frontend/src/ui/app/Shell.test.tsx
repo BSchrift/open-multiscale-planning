@@ -39,7 +39,9 @@ describe('shell on desktop', () => {
     await renderApp();
     await showsPane('Today');
     const labels = within(main()).getAllByRole('button').map((b) => b.textContent);
-    expect(labels.slice(2)).toEqual(['Today', 'Inbox', 'Week', 'Plan', 'Goals', 'One offs', 'Notes', 'Analytics', 'Done', 'Settings']);
+    // The brand, Capture and Search come first.
+    expect(labels[2]).toMatch(/^Search/);
+    expect(labels.slice(3)).toEqual(['Today', 'Inbox', 'Week', 'Plan', 'Goals', 'One offs', 'Notes', 'Analytics', 'Done', 'Settings']);
     expect(tab('Today')).toHaveAttribute('aria-current', 'page');
   });
 

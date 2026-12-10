@@ -45,7 +45,8 @@ export const MorePage = lazyScreen<object>(() => import('./MorePage').then((m) =
 /** What's new shows in the iPhone app only, for now. */
 const showsWhatsNew = (platform: Platform) => platform.kind === 'ios' || (import.meta.env.DEV && window.multiscaleWhatsNew === true);
 
-function AreaScreen(props: { area: AreaId; params: RouteParams; presentation: Presentation; close(): void }) {
+/** An area's screen, loaded when first drawn. Search draws a task's popup over itself with it. */
+export function AreaScreen(props: { area: AreaId; params: RouteParams; presentation: Presentation; close(): void }) {
   const { layout } = useApp();
   const { Screen } = AREAS[props.area];
   return (
@@ -172,6 +173,14 @@ function openCapture(nav: ReturnType<typeof useNav>, event: Input) {
   nav.openOverlay('capture');
 }
 
+/** ⌘ on a Mac, iPhone or iPad, Ctrl elsewhere. */
+const onMac = () => /Mac|iPhone|iPad/.test(navigator.platform);
+export const SEARCH_KEY = () => (onMac() ? '⌘K' : 'Ctrl+K');
+
+/** Whether keys go to a field someone is typing in, where ⌘K makes a link. */
+const typing = (target: EventTarget | null) =>
+  target instanceof HTMLElement && (target.isContentEditable || target.tagName === 'TEXTAREA' || (target.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'range'].includes((target as HTMLInputElement).type)));
+
 const NEW_APP_TITLE = 'Install the new Mac app';
 const NEW_APP_LINE = 'One last install by hand. After this, Multiscale updates itself.';
 const READY_TITLE = 'Update ready';
@@ -285,10 +294,14 @@ function DesktopNav() {
       <button className="brand" type="button" onClick={() => nav.selectTab('today')}>
         Multiscale
       </button>
-      <div>
+      <div className="stack8">
         <Button className="capture" icon="plus" type="button" aria-keyshortcuts="Shift+Meta+Space" onClick={(e) => openCapture(nav, e)}>
           <span>Capture</span>
           <span className="key">{shortcutLabel(shortcut?.accelerator ?? DEFAULT_SHORTCUT)}</span>
+        </Button>
+        <Button className="capture" icon="search" type="button" aria-keyshortcuts={onMac() ? 'Meta+K' : 'Control+K'} onClick={() => nav.openOverlay('search')}>
+          <span>Search</span>
+          <span className="key">{SEARCH_KEY()}</span>
         </Button>
       </div>
       <div className="nav">
@@ -370,10 +383,24 @@ function Frame() {
         perf.start('capture.open', event.timeStamp);
         nav.openOverlay('capture');
       }
+      // ⌘K, or Ctrl+K off the Mac, before the browser takes it; in a field it stays the field's, as making a link. ⌘F
+      // goes to the screen's own search field where it has one, as Notes and Done tasks do, and opens Search elsewhere.
+      const command = onMac() ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+      if (!command || event.altKey || event.shiftKey || layout !== 'desktop') return;
+      const key = event.key.toLowerCase();
+      if (key === 'k' && !typing(event.target)) {
+        event.preventDefault();
+        nav.openOverlay('search');
+      } else if (key === 'f') {
+        event.preventDefault();
+        const own = document.querySelector<HTMLInputElement>('.pane[aria-hidden="false"] input[type="search"]');
+        if (own) own.focus();
+        else nav.openOverlay('search');
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [nav.openOverlay]);
+  }, [nav.openOverlay, layout]);
 
   return (
     <>

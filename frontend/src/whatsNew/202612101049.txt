@@ -1,0 +1,1 @@
+Search finds any task, note or done task by a word in it: ⌘K, or Search in the sidebar.

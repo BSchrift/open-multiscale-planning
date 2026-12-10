@@ -183,6 +183,14 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   line up from row to row.
 - **`Pill`**, **`Sheet`** (a dialog on desktop, a bottom sheet on phone) and **`useToast`** were built before the folder
   and are exported from it.
+- **`EstimateSlider`** (`components/EstimateSlider.tsx`), also built before the folder: every time estimate and aim,
+  in 5-minute steps to 2h and coarser to 16h, all the way left for none. The value after it is a button named for the
+  value and the slider, "5h, edit time estimate", in one column of fixed width: on desktop it looks like text, with a
+  wash and a text cursor on hover; on phone it sits in a quiet capsule. It opens a field in its place, the same size,
+  that takes "5h 20m", "5:20", "320m" or "1.5h"; a number on its own is hours up to 9 and minutes from 10, or always
+  hours with `kind="aim"`. Enter, Tab or a click away sets it, rounded to 5 minutes and up to 99h 55m (`max`), with the
+  thumb at the end past 16h; Esc puts the old value back. Esc and Enter stop at the field, and focus goes back to the
+  slider. Text that isn't a time gets a red edge and "Not a time" laid over the space below, so nothing moves.
 - **`Menu`** (`components/Menu.tsx`), also built before the folder: what can be done to one thing, as a right-click
   opens. On desktop it hangs at a point in the popover look; the Mac app draws the same items as macOS's own menu
   (`nativeMenu`). A choice's `shortcut`, such as `"Alt+D"`, shows as a keycap at the item's end and in macOS's menu,

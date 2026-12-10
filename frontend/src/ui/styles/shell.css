@@ -494,13 +494,26 @@ p {
   accent-color: var(--accent);
 }
 
+/* The label takes the room its words need first, as it would at its natural size, but counts only its longest word
+   when the line is laid out, so only at the larger text sizes, when even that, the slider and the value don't fit, does
+   the value wrap under the slider's end rather than run off the sheet's edge. */
 [data-layout='phone'] .estslider {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
 }
 
-[data-layout='phone'] .estslider input {
+[data-layout='phone'] .estslider > label {
+  flex: 100 1 0;
+  max-width: max-content;
+}
+
+[data-layout='phone'] .estslider > .estval {
+  margin-left: auto;
+}
+
+[data-layout='phone'] .estslider > input {
   flex: 1 1 auto;
   min-width: 120px;
   min-height: var(--tap);
@@ -516,6 +529,86 @@ p {
   min-width: 76px;
   font-weight: var(--fw-strong);
   text-align: right;
+}
+
+/* The slider's value is a button that opens a field for an exact time. The field lies over the button, which keeps its
+   place, so the column keeps its width and opening it moves nothing. */
+.estval {
+  position: relative;
+  display: inline-flex;
+  justify-content: flex-end;
+}
+
+.estbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--tap-compact);
+  margin: 0;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink);
+  font-weight: var(--fw-strong);
+  white-space: nowrap;
+  cursor: text;
+}
+
+.estbtn:hover {
+  background: var(--wash);
+}
+
+.estbtn.under {
+  visibility: hidden;
+}
+
+.estfield {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 0 var(--space-2);
+  border: var(--border-hairline) solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--ink);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: var(--fw-regular);
+  text-align: right;
+}
+
+.estfield.bad {
+  border-color: var(--danger);
+}
+
+/* Laid over the space below, so nothing moves. */
+.esterr {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  z-index: var(--z-raised);
+  white-space: nowrap;
+}
+
+/* On phone, a quiet capsule, as the system draws a value that opens a picker; the whole row height is the target. */
+[data-layout='phone'] .estbtn {
+  min-height: var(--tap);
+  padding: 0;
+}
+
+[data-layout='phone'] .estbtn:hover {
+  background: transparent;
+}
+
+[data-layout='phone'] .estbtn > span {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--wash);
 }
 
 [data-layout='phone'] .maintrow {

@@ -314,6 +314,7 @@ function Aims(props: { fit: Fit; st: Stretch; phone: boolean; act: Act }) {
               <div className="aimfield">
                 <span className="small quiet">Weekly aim</span>
                 <EstimateSlider
+                  kind="aim"
                   label={`Weekly aim for ${project.title}`}
                   hideLabel
                   noneLabel="None"

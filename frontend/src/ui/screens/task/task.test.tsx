@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getRecord, listRecords } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import type { Layout } from '../../app/registry';
-import { pickFrom, renderScreen } from '../../app/testing';
+import { pickFrom, renderScreen, typeTime } from '../../app/testing';
 import type { Harness } from '../../app/testing';
 import { EST_STEPS } from '../../components/EstimateSlider';
 
@@ -168,6 +168,28 @@ describe('the task popup', () => {
     await waitFor(async () =>
       expect(await record(t, 't1')).toMatchObject({ title: 'Draft the summary', estimate_min: 120, notes: 'Use the **Q3 numbers** first.' }),
     );
+  });
+
+  it('takes a typed estimate, where Esc and Enter stop at the field, and saves it with Save', async () => {
+    const { t, close } = await open('t1');
+    const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
+    await typeTime(popup, 'Time estimate', '5h 20m', () => {
+      expect(screen.getByRole('dialog', { name: 'Draft the summary' })).toBeInTheDocument();
+      expect(close).not.toHaveBeenCalled();
+    });
+    expect(within(popup).getByRole('slider', { name: 'Time estimate' })).toHaveAttribute('aria-valuetext', '5h 20m');
+    expect(await record(t, 't1')).toMatchObject({ estimate_min: 120 });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect(await record(t, 't1')).toMatchObject({ estimate_min: 320 }));
+  });
+
+  it('saves a time still being typed when Save is clicked, as leaving the field sets it', async () => {
+    const { t } = await open('t1');
+    const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
+    await userEvent.click(within(popup).getByRole('button', { name: '2h, edit time estimate' }));
+    await userEvent.keyboard('3h 10m');
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect(await record(t, 't1')).toMatchObject({ estimate_min: 190 }));
   });
 
   it('closes without writing when nothing changed, and on Cancel or Esc', async () => {

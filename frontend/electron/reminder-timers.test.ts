@@ -62,6 +62,32 @@ describe('reminder timers', () => {
     expect(shown).toEqual(['a', 'c']);
   });
 
+  it('closes one still showing a day after its time, which a reloaded page no longer knows to close', () => {
+    const timers = setup();
+    timers.replaceAll([reminder('a', MINUTE)]);
+    vi.advanceTimersByTime(DAY);
+    timers.replaceAll([]);
+    expect(closed).toEqual([]);
+    vi.advanceTimersByTime(MINUTE);
+    timers.replaceAll([]);
+    expect(closed).toEqual(['a']);
+    // And forgets it, so it's closed once.
+    timers.cancel(['a']);
+    expect(closed).toEqual(['a']);
+  });
+
+  it('a reminder shown again closes its earlier notification, which nothing could close after', () => {
+    const timers = setup();
+    timers.replaceAll([reminder('a', MINUTE)]);
+    vi.advanceTimersByTime(MINUTE);
+    timers.replaceAll([reminder('a', 10 * MINUTE)]);
+    vi.advanceTimersByTime(10 * MINUTE);
+    expect(shown).toEqual(['a', 'a']);
+    expect(closed).toEqual(['a']);
+    timers.cancel(['a']);
+    expect(closed).toEqual(['a', 'a']);
+  });
+
   it('a delay beyond what setTimeout can hold waits instead of firing at once', () => {
     const timers = setup();
     timers.replaceAll([reminder('far', 28 * DAY)]);

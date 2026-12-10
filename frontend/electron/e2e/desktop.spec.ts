@@ -270,6 +270,23 @@ test('the page syncs when the computer wakes from sleep or its screen unlocks', 
   }
 });
 
+test('Edit › Find… opens Search, showing ⌘K, which the page takes and a text field keeps for a link', async () => {
+  const { app: running, page } = await launch();
+  await pastSetup(page);
+  const find = await running.evaluate(({ Menu }) => {
+    const item = Menu.getApplicationMenu()?.getMenuItemById('find');
+    return item && { label: item.label, accelerator: item.accelerator, registered: item.registerAccelerator, menu: item.menu?.items.some((i) => i.role === 'copy') };
+  });
+  expect(find).toEqual({ label: 'Find…', accelerator: 'CmdOrCtrl+K', registered: false, menu: true });
+  await running.evaluate(({ Menu }) => Menu.getApplicationMenu()?.getMenuItemById('find')?.click());
+  const search = page.getByRole('dialog', { name: 'Search' });
+  await expect(search).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(search).toHaveCount(0);
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+k' : 'Control+k');
+  await expect(search).toBeVisible();
+});
+
 test('a sign-in return reaches the page, a foreign link does not, and links open only in the browser', async () => {
   const { app: running, page } = await launch();
   const scheme = (await page.evaluate(() => (window.multiscaleElectron as ElectronBridge).signInRedirectUri)).split('://')[0];

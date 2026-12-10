@@ -240,6 +240,14 @@ export class SearchList {
     this.entries = entries;
   }
 
+  /** The text the list holds, in megabytes as JavaScript keeps it, two bytes a character: WebKit tells a page no heap size. */
+  heldMb(): number {
+    let chars = 0;
+    for (const e of this.entries?.values() ?? []) chars += e.t.length + e.b.length + e.g.length;
+    for (const h of this.homes.values()) chars += h.length;
+    return Math.round((chars * 2) / 104857.6) / 10;
+  }
+
   private homeWords(id: string | null): string {
     if (!id) return '';
     return this.homes.get(isBacklog({ id }) ? backlogGoal({ id }) : id) ?? '';

@@ -106,6 +106,22 @@ final class ShellUITests: ShellTestCase {
         }
     }
 
+    /// Search from the circle at the end of the tab bar, at the largest text: its page with every chip there, a note found
+    /// by a word of its body, and the keyboard's Search key opening it in its popup (the full-text search spec).
+    func testSearchFromTheTabBarCircleFindsANoteByItsBodyAtTheLargestText() {
+        let app = launchApp(seed: "Seed search", arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        let circle = app.webButton("Search")
+        exists(circle, timeout: launchPatience)
+        circle.tap()
+        for chip in ["Tasks", "Notes", "Done"] { exists(app.webButton(chip)) }
+        let types = [XCUIElement.ElementType.textField, .comboBox, .searchField].map(\.rawValue)
+        let field = app.page.descendants(matching: .any).matching(NSPredicate(format: "label == 'Search' AND elementType IN %@", types)).firstMatch
+        app.type("allotment", into: field)
+        exists(app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Gate code, note'")).firstMatch)
+        app.typeText("\n")
+        exists(app.page.otherElements.matching(NSPredicate(format: "label BEGINSWITH 'Note: Gate code'")).firstMatch)
+    }
+
     /// A select opens as a menu of the app's own options, whatever element type this iOS gives its items.
     private func choose(_ option: String, in label: String, app: XCUIApplication) {
         let select = app.webElement(label)

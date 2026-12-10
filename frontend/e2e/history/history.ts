@@ -217,6 +217,7 @@ export interface HistoryTimes {
   search_ready_ms: number;
   search_key_ms: number;
   search_hits: number;
+  search_text_mb: number;
   /** Null where that SQLite has no FTS5. */
   fts_ready_ms: number | null;
   fts_key_ms: number | null;

@@ -112,6 +112,8 @@ export interface Platform {
   onAppLink?(listener: (link: AppLink) => void): () => void;
   /** Only on desktop: the computer woke from sleep or its screen unlocked. Returns an unsubscribe function. */
   onWake?(listener: () => void): () => void;
+  /** Only in the Mac app: Edit › Find… was chosen. Returns an unsubscribe function. */
+  onFind?(listener: () => void): () => void;
   /** Only where a global shortcut exists. */
   readonly hotkey?: {
     /** Calls listener on the global capture shortcut. Returns an unsubscribe function. */

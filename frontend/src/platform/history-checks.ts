@@ -105,13 +105,14 @@ export async function timeSearch(db: Db, now: () => number = () => performance.n
   let search_key_ms = 0;
   for (const key of KEYS) search_key_ms = Math.max(search_key_ms, await time(() => list.find(key)));
   const search_hits = list.find('emile').reduce((n, g) => n + g.hits.length, 0);
+  const search_text_mb = list.heldMb();
   list.drop();
 
   const fts = { fts_ready_ms: null as number | null, fts_key_ms: null as number | null, fts_hits: null as number | null };
   try {
     await db.run("CREATE VIRTUAL TABLE temp.search_fts USING fts5(rid UNINDEXED, title, body, tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3')");
   } catch {
-    return { search_ready_ms, search_key_ms, search_hits, ...fts };
+    return { search_ready_ms, search_key_ms, search_hits, search_text_mb, ...fts };
   }
   try {
     const started = now();
@@ -127,5 +128,5 @@ export async function timeSearch(db: Db, now: () => number = () => performance.n
   } finally {
     await db.run('DROP TABLE temp.search_fts');
   }
-  return { search_ready_ms, search_key_ms, search_hits, ...fts };
+  return { search_ready_ms, search_key_ms, search_hits, search_text_mb, ...fts };
 }

@@ -315,9 +315,9 @@ function trayMenu(hotkey: string) {
 }
 
 /**
- * The menu bar: the app's menu, Edit, whose roles give text fields undo, cut, copy and paste, View, with zoom for larger
- * text and full screen, and Window. Not Electron's default, whose View menu also reloads the page and opens developer
- * tools: only a build against the dev server keeps those.
+ * The menu bar: the app's menu, Edit, whose roles give text fields undo, cut, copy and paste, and Find…, which opens
+ * Search, View, with zoom for larger text and full screen, and Window. Not Electron's default, whose View menu also
+ * reloads the page and opens developer tools: only a build against the dev server keeps those.
  */
 function setAppMenu() {
   const develop: MenuItemConstructorOptions[] = __BUILD__.devUrl
@@ -338,7 +338,33 @@ function setAppMenu() {
         { role: 'quit' },
       ],
     },
-    { role: 'editMenu' },
+    {
+      label: 'Edit',
+      submenu: [
+        { role: 'undo' },
+        { role: 'redo' },
+        { type: 'separator' },
+        { role: 'cut' },
+        { role: 'copy' },
+        { role: 'paste' },
+        { role: 'pasteAndMatchStyle' },
+        { role: 'delete' },
+        { role: 'selectAll' },
+        { type: 'separator' },
+        // ⌘K shown but left to the page, which opens Search, so ⌘K in a text field still makes a link.
+        {
+          id: 'find',
+          label: 'Find…',
+          accelerator: 'CmdOrCtrl+K',
+          registerAccelerator: false,
+          click: () => {
+            if (pageReady) mainWindow.webContents.send('search:open');
+          },
+        },
+        { type: 'separator' },
+        { label: 'Speech', submenu: [{ role: 'startSpeaking' }, { role: 'stopSpeaking' }] },
+      ],
+    },
     {
       label: 'View',
       submenu: [...develop, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }],

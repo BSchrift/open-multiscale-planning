@@ -69,6 +69,14 @@ const oldSavesNotes = () => {
   return readdirSync(assets).some((f) => f.endsWith('.js') && readFileSync(join(assets, f), 'utf8').includes('Save as a note'));
 };
 const noOlderThanNotes = 'The bundle before saves no notes, so it has no Save as note to drop tags.';
+// Whether the bundle before already keeps tags, as every bundle since tags core does: on CI, origin/main once that's
+// merged, whose Save as note carries the tags over. Its settings column tag_colours is the sign; bundles before it name
+// only the server's invalid_tag_colours.
+const oldKeepsTags = () => {
+  const assets = join(process.env.COMPAT_OLD ?? '', 'assets');
+  return readdirSync(assets).some((f) => f.endsWith('.js') && /[`'"]tag_colours[`'"]/.test(readFileSync(join(assets, f), 'utf8')));
+};
+const noOlderThanTags = 'The bundle before already keeps tags, so there is no older one to drop them.';
 
 /** Notes what the page logs as an error, such as a query the database refused. */
 function consoleErrors(page: Page, errors: string[], name: Bundle) {
@@ -822,6 +830,7 @@ test.describe('one device', () => {
   // the bundle before knows. The item it deletes keeps them, and they go with it.
   test("the bundle before's Save as note makes a note without the item's tags, which go with the deleted item", async ({ context }) => {
     test.skip(!oldSavesNotes(), noOlderThanNotes);
+    test.skip(oldKeepsTags(), noOlderThanTags);
     const errors: string[] = [];
     await context.addCookies([bundle('new')]);
     let page = await launch(context, 'new', errors);

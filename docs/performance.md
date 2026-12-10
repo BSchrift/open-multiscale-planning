@@ -18,6 +18,8 @@ reports, as `make test-deployed` does on staging.
 | Done query (report only) | Web, Mac, iPhone Simulator | 100 ms |
 | Notes list (report only) | Web, Mac, iPhone Simulator | 100 ms |
 | Notes search (report only) | Web, Mac, iPhone Simulator | 100 ms |
+| Search ready, and with FTS5 (report only) | Web, Mac, iPhone Simulator | 100 ms |
+| Search keystroke, slowest, and with FTS5 (report only) | Web, Mac, iPhone Simulator | 16 ms |
 
 `frontend/scripts/history-report.ts` holds the same budgets and checks every run against them. A report-only budget is
 shown in the report but never fails a run, missed or not measured, until it has a baseline of its own.
@@ -307,6 +309,15 @@ are, the median of five runs: the list is what the Notes screen loads, every liv
 search is a keystroke's work, the JavaScript filter over that list, ignoring case and accents. Both are report only until
 they have a baseline. Where sql.js runs, every edit rewrites the whole database to IndexedDB, and notes, never purged
 and some 20,000 characters long, make that file larger for every edit.
+
+**Search ready and Search keystroke** are the full-text search spec's: Search's list (`frontend/src/core/search.ts`)
+made from the whole database, which happens the first time Search or a search field is used after the app opens, and a
+keystroke's work on it, the slowest of one letter ("e"), a word ("emile") and a word nothing has ("xq"), the median of
+five runs each. Beside them, the same searches on an FTS5 index of titles, descriptions and bodies, made in the temp
+schema and dropped after, where that SQLite has FTS5: the spec adds FTS5 where the list misses a budget. The five-year
+history gives a third of its tasks a description for these, which raised `HISTORY.version` to 3. On iPhone they're also
+timed on every CI run, by `NativeUITests.testSearchTimingsOnTheFiveYearHistory`, on the history landed in a database of
+its own, its numbers on one line starting `SEARCH iphone`.
 
 **Today and Week** are `loadToday` and `loadWeek`, everything each screen reads, again on every change. **Done** is
 `loadDoneDay` for the account's last day, which reads only that day's records, through indexes. Each is the median

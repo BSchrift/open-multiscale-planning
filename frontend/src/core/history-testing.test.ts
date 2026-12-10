@@ -44,13 +44,13 @@ describe('the history', () => {
     expect(JSON.stringify(historyChanges())).toBe(JSON.stringify(changes));
   });
 
-  it('is about 41,700 records of about 420 bytes each, a fifth of them deleted', () => {
+  it('is about 41,700 records of about 445 bytes each, a fifth of them deleted', () => {
     const facts = historyFacts(changes);
     expect(facts.records).toBe(changes.length);
     expect(changes.length).toBeGreaterThan(40_500);
     expect(changes.length).toBeLessThan(43_000);
-    expect(facts.meanBytes).toBeGreaterThan(400);
-    expect(facts.meanBytes).toBeLessThan(440);
+    expect(facts.meanBytes).toBeGreaterThan(425);
+    expect(facts.meanBytes).toBeLessThan(465);
     expect(facts.deleted / facts.records).toBeGreaterThan(0.19);
     expect(facts.deleted / facts.records).toBeLessThan(0.21);
     expect(new Set(changes.map((c) => c.id)).size).toBe(changes.length);
@@ -72,6 +72,15 @@ describe('the history', () => {
     // Inbox captures among the tasks, some still waiting to be sorted.
     expect(changes.filter((c) => c.type === 'task' && value(c, 'kind') === 'inbox').length).toBeGreaterThan(HISTORY.weeks * 2);
     expect(historyFacts(changes).openInbox).toBeGreaterThan(5);
+  });
+
+  it('gives a third of its tasks a description of 50 to 300 characters, for search to read', () => {
+    const tasks = ofType('task');
+    const described = tasks.map((c) => value(c, 'notes') as string | undefined).filter((n) => n !== undefined);
+    expect(described.length / tasks.length).toBeGreaterThan(0.3);
+    expect(described.length / tasks.length).toBeLessThan(0.37);
+    expect(described.filter((n) => n.length < 50 || n.length > 300)).toEqual([]);
+    expect(described.filter((n) => n.includes('Émile')).length).toBeGreaterThan(100);
   });
 
   it('has about ten notes a week, one in fifty at full length and a tenth with a link, deleted with their links', () => {

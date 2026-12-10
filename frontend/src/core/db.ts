@@ -39,6 +39,10 @@ export interface Sql {
 export interface DbChange {
   /** Local edits start a sync soon after; remote ones came from a sync. */
   source: 'local' | 'remote';
+  /** The records that changed, when known. Empty when only the meta table did. */
+  ids?: readonly string[];
+  /** A page of a pull of everything, such as a first sync, with more pages to come. */
+  landing?: boolean;
 }
 
 export interface Db extends Sql {

@@ -147,7 +147,8 @@ export interface Writer {
 class TxWriter implements Writer {
   private lastClock: string | null | undefined;
   private device: string | null = null;
-  wrote = false;
+  /** The records this transaction wrote, which its change names. */
+  readonly ids = new Set<string>();
 
   constructor(
     readonly sql: Sql,
@@ -242,7 +243,7 @@ class TxWriter implements Writer {
       );
     }
     await writeRow(this.sql, id, type, data, clocks);
-    this.wrote = true;
+    this.ids.add(id);
     // A milestone goes with its project, an attachment with its task, and an answer is counted from its block's end.
     if ('expires_at' in follows && type === 'task') {
       const attachments = await this.sql.all<{ id: string }>(
@@ -311,15 +312,15 @@ class TxWriter implements Writer {
 
 /** Runs fn in one transaction and announces the change once it has committed. */
 export async function transact<R>(db: Db, clock: Clock, fn: (w: Writer) => Promise<R>): Promise<R> {
-  let wrote = false;
+  let ids: string[] = [];
   const result = await db.transaction(async (tx) => {
     const writer = new TxWriter(tx, clock);
     const value = await fn(writer);
     await writer.finish();
-    wrote = writer.wrote;
+    ids = [...writer.ids];
     return value;
   });
-  if (wrote) db.notifyChanged({ source: 'local' });
+  if (ids.length) db.notifyChanged({ source: 'local', ids });
   return result;
 }
 
@@ -336,9 +337,10 @@ const isWellFormed = (change: RecordChange) =>
  * a first sync brings down tens of thousands of records. Lists go in as one JSON parameter, read with json_extract,
  * which every platform's SQLite has.
  */
-export async function applyRemote(db: Db, changes: readonly RecordChange[]): Promise<number> {
+export async function applyRemote(db: Db, changes: readonly RecordChange[], options: { landing?: boolean } = {}): Promise<number> {
   let applied = 0;
   const wellFormed = changes.filter(isWellFormed);
+  const changed = new Set<string>();
   await db.transaction(async (tx) => {
     let highest = await getMeta(tx, META.clock);
     const start = highest;
@@ -351,7 +353,6 @@ export async function applyRemote(db: Db, changes: readonly RecordChange[]): Pro
       );
       for (const row of rows) held.set(row.id, { type: row.type, data: parse(row.data), clocks: parse(row.clocks) });
     }
-    const changed = new Set<string>();
     const lost: [string, string][] = [];
     for (const change of wellFormed) {
       const record = held.get(change.id) ?? { type: change.type, data: {}, clocks: {} };
@@ -393,7 +394,7 @@ export async function applyRemote(db: Db, changes: readonly RecordChange[]): Pro
     }
     if (highest && highest !== start) await setMeta(tx, META.clock, highest);
   });
-  if (applied > 0) db.notifyChanged({ source: 'remote' });
+  if (applied > 0) db.notifyChanged({ source: 'remote', ids: [...changed], ...(options.landing ? { landing: true } : {}) });
   return applied;
 }
 

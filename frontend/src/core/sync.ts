@@ -279,7 +279,8 @@ export async function runSync(db: Db, send: SyncSend): Promise<number> {
       // Awaited on the next turn. If applying this page fails first, its failure has nowhere to go.
       ahead.catch(() => undefined);
     }
-    await applyRemote(db, res.changes);
+    // A pull of everything says which of its pages has more to come, so the search list waits for its end.
+    await applyRemote(db, res.changes, { landing: !!(received || pulled || snapshot) && res.more });
     applied += res.changes.length;
     for (const change of res.changes) {
       received?.add(change.id);

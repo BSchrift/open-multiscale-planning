@@ -48,6 +48,18 @@ describe('history-report', () => {
       'notes_search_ms web 100 report-only',
       'notes_search_ms mac 100 report-only',
       'notes_search_ms iphone 100 report-only',
+      'search_ready_ms web 100 report-only',
+      'search_ready_ms mac 100 report-only',
+      'search_ready_ms iphone 100 report-only',
+      'fts_ready_ms web 100 report-only',
+      'fts_ready_ms mac 100 report-only',
+      'fts_ready_ms iphone 100 report-only',
+      'search_key_ms web 16 report-only',
+      'search_key_ms mac 16 report-only',
+      'search_key_ms iphone 16 report-only',
+      'fts_key_ms web 16 report-only',
+      'fts_key_ms mac 16 report-only',
+      'fts_key_ms iphone 16 report-only',
     ]);
   });
 

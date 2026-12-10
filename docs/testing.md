@@ -81,6 +81,7 @@ Each feature area has its own page, so changes to different areas don't touch th
 - [Undo everywhere](testing/undo.md)
 - [Data and the shell](testing/data-shell.md)
 - [Tags](testing/tags.md)
+- [Search](testing/search.md)
 
 ## Not covered yet, and why
 

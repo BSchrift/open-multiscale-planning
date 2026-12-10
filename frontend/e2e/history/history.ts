@@ -85,10 +85,10 @@ export async function historySend(t: HistoryTarget) {
 const RESULTS = process.env.HISTORY_RESULTS || join(import.meta.dirname, '../../test-results/history');
 
 /** Adds a surface's numbers to its file, which scripts/history-report.ts reads, or the seeded history's facts. */
-export function record(surface: 'web' | 'mac' | 'facts', numbers: Record<string, number>) {
+export function record(surface: 'web' | 'mac' | 'facts', numbers: Record<string, number | null>) {
   mkdirSync(RESULTS, { recursive: true });
   const file = join(RESULTS, `${surface}.json`);
-  let kept: Record<string, number> = {};
+  let kept: Record<string, number | null> = {};
   try {
     kept = JSON.parse(readFileSync(file, 'utf8'));
   } catch {
@@ -211,6 +211,13 @@ export interface HistoryTimes {
   done_query_ms: number;
   notes_list_ms: number;
   notes_search_ms: number;
+  search_ready_ms: number;
+  search_key_ms: number;
+  search_hits: number;
+  /** Null where that SQLite has no FTS5. */
+  fts_ready_ms: number | null;
+  fts_key_ms: number | null;
+  fts_hits: number | null;
   records: number;
   deleted_records: number;
 }

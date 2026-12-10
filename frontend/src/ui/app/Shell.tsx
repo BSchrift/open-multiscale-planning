@@ -348,9 +348,15 @@ function PhoneNav() {
           );
         })}
       </nav>
-      <button className="fab" type="button" aria-label="Capture a task" onClick={(e) => openCapture(nav, e)}>
-        <Icon name="plus" />
+      {/* Search, at the end of the tab bar as iOS puts it, opens a page of its own, where + has no place. */}
+      <button className="tabsearch" type="button" aria-label="Search" aria-current={nav.tab === 'search' ? 'page' : undefined} onClick={() => nav.selectTab('search')}>
+        <Icon name="search" />
       </button>
+      {nav.tab !== 'search' && (
+        <button className="fab" type="button" aria-label="Capture a task" onClick={(e) => openCapture(nav, e)}>
+          <Icon name="plus" />
+        </button>
+      )}
     </>
   );
 }

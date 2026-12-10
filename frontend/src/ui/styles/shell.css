@@ -218,6 +218,42 @@ p {
   z-index: calc(var(--z-raised) + 3);
 }
 
+/* Search's circle at the tab bar's end, as iOS puts a search tab, as tall as the bar, which leaves it room. */
+[data-layout='phone'] .tabs {
+  right: calc(60px + var(--space-2));
+}
+
+[data-layout='phone'] .tabsearch {
+  position: absolute;
+  right: var(--space-4);
+  bottom: max(var(--space-2), env(safe-area-inset-bottom));
+  z-index: calc(var(--z-raised) + 3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-circle);
+  background: var(--card);
+  color: var(--ink-2);
+  box-shadow: var(--shadow-1);
+}
+
+[data-layout='phone'] .tabsearch[aria-current='page'] {
+  background: var(--accent-tint);
+  color: var(--project-ink);
+}
+
+[data-layout='phone'] .tabsearch svg {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+}
+
+[data-layout='phone'] .tabsearch:focus-visible {
+  outline-offset: -2px;
+}
+
 [data-layout='phone'] .toast {
   bottom: calc(60px + max(8px, env(safe-area-inset-bottom)) + 84px);
 }

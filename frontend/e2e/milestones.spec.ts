@@ -149,13 +149,13 @@ test('Drop milestone keeps done tasks, moves open ones to the next milestone or 
   // Cancelling instead leaves them under the dropped milestone, cancelled.
   await milestone(page, 'First loaf').click();
   await editor.getByRole('button', { name: 'Drop milestone' }).click();
-  await editor.getByRole('radio', { name: 'Cancel them, 5h off the project' }).check();
+  await editor.getByRole('radio', { name: 'Drop them, 5h off the project' }).check();
   await editor.getByRole('button', { name: 'Drop milestone' }).click();
   await expect(editor).toHaveCount(0);
   const dropped = group(page, 'First loaf');
   await page.getByRole('button', { name: 'First loaf tasks' }).click();
   await expect(dropped.getByRole('checkbox', { name: 'Shape the dough done' })).toBeDisabled();
-  await expect(dropped).toContainText('Cancelled');
+  await expect(dropped).toContainText('Dropped');
   await changeLine(page).getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByRole('button', { name: 'Edit task Shape the dough, 4h' })).toBeVisible();
   expect(errors).toEqual([]);
@@ -179,7 +179,7 @@ test("the overdue question's Drop milestone and Mark done each answer it with Un
   await expect(fix).toContainText('Its 1 done task stays on record.');
   const choice = fix.getByRole('group', { name: 'Feed the starter (2h):' });
   await expect(choice.getByRole('radio', { name: 'Move to First loaf, due Nov 20' })).toBeChecked();
-  await expect(choice.getByRole('radio', { name: 'Cancel it, 2h off the project' })).not.toBeChecked();
+  await expect(choice.getByRole('radio', { name: 'Drop it, 2h off the project' })).not.toBeChecked();
   if (phone) await expectTapTarget(fix.getByRole('button', { name: 'Drop milestone' }));
   await fix.getByRole('button', { name: 'Drop milestone' }).click();
   await expect(fix).toHaveCount(0);

@@ -13,7 +13,7 @@ import { addDays, addWeeks, localToInstant } from './dates';
 import { gatherPlans, msReached, toggleInPlan, withChange } from './plan';
 import type { ProjectPlan } from './plan';
 import { needsNewTime } from './queries';
-import { deleteWork, queueItems } from './queue';
+import { dropWork, queueItems } from './queue';
 import { outcomeId, transact } from './records';
 import { closeProject } from './tasks';
 import type { BlockResult, Milestone, Task, TimeBlock } from './types';
@@ -677,7 +677,7 @@ describe('loadAnalyticsData', () => {
     expect(before.reliability.one_offs).toMatchObject({ not: 1, total: 1 });
 
     const [item] = queueItems(await needsNewTime(db), [], [], clock);
-    await transact(db, clock, (w) => deleteWork(w, item!, clock));
+    await transact(db, clock, (w) => dropWork(w, item!, clock));
     expect(await needsNewTime(db)).toEqual([]);
     expect(weekAnalytics(await loadAnalyticsData(db), clock, WEEK)).toEqual(before);
   });

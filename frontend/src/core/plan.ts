@@ -934,7 +934,7 @@ export function dropMilestone(plan: ProjectPlan, id: string, options: { cancelOp
   const what = !open.length
     ? ''
     : options.cancelOpen
-      ? ` Cancelled ${plural(open.length)}.`
+      ? ` Dropped ${plural(open.length)}.`
       : ` Moved ${plural(open.length)} to ${target?.title ?? 'Project end'}.`;
   return logged(plan, ctx, edits, { kind: 'drop', milestone_id: id, text: `Dropped ${m.title}.${what}` });
 }

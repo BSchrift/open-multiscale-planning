@@ -91,7 +91,7 @@ describe('Goals', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
       await waitFor(async () => expect((await record(t, 'objective', 'g2'))?.state).toBe('active'));
 
-      await userEvent.click(await screen.findByRole('button', { name: 'No, archive it' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'No, drop it' }));
       await userEvent.click(await screen.findByRole('button', { name: 'Archived (1)' }));
       expect(screen.queryByRole('button', { name: /^Run a 10k/ })).toBeNull();
       await userEvent.click(screen.getByRole('button', { name: 'Restore Run a 10k' }));
@@ -113,7 +113,7 @@ describe('Goals', () => {
       expect(await screen.findByText('Not now. Asking again Jan 1.')).toBeVisible();
       await waitFor(() => expect(run).toHaveFocus());
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-      (await screen.findByRole('button', { name: 'No, archive it' })).focus();
+      (await screen.findByRole('button', { name: 'No, drop it' })).focus();
       await userEvent.keyboard('{Enter}');
       await waitFor(() => expect(screen.getByRole('button', { name: 'Archived (1)' })).toHaveFocus());
     });
@@ -405,7 +405,7 @@ describe('Goals', () => {
       expect(ask).toHaveTextContent('Mark Bake a sourdough loaf done?');
       expect(within(ask).getByRole('button', { name: 'Yes, mark done' })).toHaveClass('pri');
       await userEvent.click(within(ask).getByRole('button', { name: 'Yes, mark done' }));
-      expect(await screen.findByText('Marked Bake a sourdough loaf done. Open tasks cancelled.')).toBeVisible();
+      expect(await screen.findByText('Marked Bake a sourdough loaf done. Open tasks dropped.')).toBeVisible();
       expect((await record(t, 'project', 'p1'))?.state).toBe('finished');
     });
 
@@ -515,9 +515,9 @@ describe('Goals', () => {
     });
     const fix = await screen.findByRole('group', { name: 'Make a starter was due Oct 25' });
     await userEvent.click(within(fix).getByRole('button', { name: 'Drop milestone' }));
-    await userEvent.click(within(fix).getByRole('radio', { name: 'Cancel it, 2h off the project' }));
+    await userEvent.click(within(fix).getByRole('radio', { name: 'Drop it, 2h off the project' }));
     await userEvent.click(within(fix).getByRole('button', { name: 'Drop milestone' }));
-    expect(await screen.findByText(/Cancelled 1 task/)).toBeVisible();
+    expect(await screen.findByText(/Dropped 1 task/)).toBeVisible();
     expect((await record(t, 'task', 't2'))?.cancelled_at).toBeTruthy();
     expect((await getRecord(t.db, 'time_block', 'b1'))?.cancelled).toBe(true);
   });
@@ -1050,7 +1050,7 @@ describe('Goals', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Mark done' }));
     await userEvent.click(screen.getByRole('button', { name: 'Yes, mark done' }));
 
-    expect(await screen.findByText('Marked Bake a sourdough loaf done. Open tasks cancelled.')).toBeVisible();
+    expect(await screen.findByText('Marked Bake a sourdough loaf done. Open tasks dropped.')).toBeVisible();
     await waitFor(() => expect(screen.queryByRole('button', { name: /^Bake a sourdough loaf/ })).toBeNull());
     expect((await record(t, 'task', 't2'))?.cancelled_at).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Archived (1)' }));
@@ -1105,9 +1105,9 @@ describe('Goals', () => {
       expect(row).toHaveAttribute('aria-haspopup', 'dialog');
       await userEvent.click(row);
       const popup = await screen.findByRole('dialog', { name: 'Stretch' });
-      // As from To schedule: no block, so its actions are the practice's own, then its fields and Discontinue practice.
+      // As from To schedule: no block, so its actions are the practice's own, then its fields and Drop practice.
       expect(within(within(popup).getByRole('region', { name: 'Actions' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Pause practice']);
-      expect(within(popup.querySelector<HTMLElement>('.taskpopbar')!).getAllByRole('button').map((b) => b.textContent)).toEqual(['Discontinue practice', 'Cancel', 'Save']);
+      expect(within(popup.querySelector<HTMLElement>('.taskpopbar')!).getAllByRole('button').map((b) => b.textContent)).toEqual(['Drop practice', 'Cancel', 'Save']);
       fireEvent.change(within(popup).getByRole('slider', { name: 'Each session' }), { target: { value: '30' } });
       await userEvent.click(within(popup).getByRole('button', { name: 'Pause practice' }));
       await waitFor(async () => expect((await record(t, 'practice', 'pr1'))?.state).toBe('paused'));
@@ -1119,7 +1119,7 @@ describe('Goals', () => {
       expect(within(screen.getByRole('button', { name: /^Run a 10k/ })).queryByText(/Still a goal/)).toBeNull();
     });
 
-    it('on phone: tapping opens its popup; add one with no goal; Discontinue practice takes its sessions ahead off, with Undo', async () => {
+    it('on phone: tapping opens its popup; add one with no goal; Drop practice takes its sessions ahead off, with Undo', async () => {
       const seed = async (w: Writer) => {
         await bread(w);
         await w.create('time_block', { practice_id: 'pr1', start: '2026-11-04T13:00:00Z', end: '2026-11-04T13:15:00Z', tz: 'America/Chicago' }, 'later');
@@ -1137,8 +1137,8 @@ describe('Goals', () => {
       await waitFor(async () => expect(await record(t, 'practice', 'pr1')).toMatchObject({ title: 'Stretch daily', preferred_times: [1110] }));
       await userEvent.click(screen.getByRole('button', { name: /^Stretch daily/ }));
       const reopened = await screen.findByRole('dialog', { name: 'Stretch daily' });
-      await userEvent.click(within(reopened).getByRole('button', { name: 'Discontinue practice' }));
-      expect(await screen.findByText('Discontinued Stretch daily. Its history stays.')).toBeVisible();
+      await userEvent.click(within(reopened).getByRole('button', { name: 'Drop practice' }));
+      expect(await screen.findByText('Dropped Stretch daily.')).toBeVisible();
       expect((await record(t, 'practice', 'pr1'))?.state).toBe('ended');
       expect((await getRecord(t.db, 'time_block', 'later'))?.cancelled).toBe(true);
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));

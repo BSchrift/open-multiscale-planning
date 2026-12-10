@@ -121,7 +121,7 @@ async function finishFence(page: Page, h: House) {
   const dialog = page.getByRole('dialog', { name: 'Project settings' });
   await dialog.getByRole('button', { name: /^(Finish|Mark done)$/ }).click();
   await dialog.getByRole('button', { name: /^Yes, (finish|mark done)$/ }).click();
-  await expect(page.getByText(either('Finished. Open tasks cancelled.', `Marked ${h.fence} done. Open tasks cancelled.`))).toBeVisible();
+  await expect(page.getByText(either('Finished. Open tasks cancelled.', `Marked ${h.fence} done. Open tasks dropped.`))).toBeVisible();
 }
 
 /** Restores the fence from Archived, and finds the task finishing it cancelled open again. */

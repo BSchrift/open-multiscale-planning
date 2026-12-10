@@ -863,7 +863,7 @@ describe('replanning a project', () => {
       const change = dropMilestone(p, 'm1', { cancelOpen: true, blocks, picks }, ctx);
       const after = withChange(p, change);
       expect(tk(after, 't2').cancelled_at).toBe(NOW);
-      expect(log(after)[0]?.text).toBe('Oct 30: Dropped Gather notes. Cancelled 1 task.');
+      expect(log(after)[0]?.text).toBe('Oct 30: Dropped Gather notes. Dropped 1 task.');
       expect(change.writes).toContainEqual({ type: 'time_block', id: 'ahead', fields: { cancelled: true } });
       expect(change.writes).toContainEqual({ type: 'week_pick', id: 'pick1', fields: { deleted_at: NOW } });
       expect(change.writes.filter((w) => ['past', 'other', 'pick2'].includes(w.id))).toEqual([]);

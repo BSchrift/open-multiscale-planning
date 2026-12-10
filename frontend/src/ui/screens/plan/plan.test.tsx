@@ -430,8 +430,8 @@ describe('Planning ahead', () => {
       expect(await screen.findByRole('region', { name: 'Learn to bake bread' })).toBeVisible();
 
       // Only a goal with nothing active under it can wait or go, as on the Goals page.
-      expect(screen.queryByRole('button', { name: 'More for Learn to bake bread: Not now, Archive' })).toBeNull();
-      await userEvent.click(screen.getByRole('button', { name: 'More for Paint the house: Not now, Archive' }));
+      expect(screen.queryByRole('button', { name: 'More for Learn to bake bread: Not now, Drop' })).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: 'More for Paint the house: Not now, Drop' }));
       await userEvent.click(within(screen.getByRole('dialog', { name: 'Paint the house' })).getByRole('button', { name: 'Not now, ask again Apr 1' }));
       await waitFor(async () => expect(await getRecord(t.db, 'objective', 'g3')).toMatchObject({ state: 'not_now', not_now_until: '2027-04-01' }));
       expect(screen.queryByRole('region', { name: 'Paint the house' })).toBeNull();
@@ -440,10 +440,10 @@ describe('Planning ahead', () => {
       expect(await screen.findByRole('region', { name: 'Paint the house' })).toBeVisible();
       expect((await getRecord(t.db, 'objective', 'g3'))?.state).toBe('active');
 
-      await userEvent.click(screen.getByRole('button', { name: 'More for Paint the house: Not now, Archive' }));
-      await userEvent.click(within(screen.getByRole('dialog', { name: 'Paint the house' })).getByRole('button', { name: 'Archive' }));
+      await userEvent.click(screen.getByRole('button', { name: 'More for Paint the house: Not now, Drop' }));
+      await userEvent.click(within(screen.getByRole('dialog', { name: 'Paint the house' })).getByRole('button', { name: 'Drop' }));
       await waitFor(async () => expect((await getRecord(t.db, 'objective', 'g3'))?.state).toBe('archived'));
-      await userEvent.click(undoButton('Archived Paint the house.'));
+      await userEvent.click(undoButton('Dropped Paint the house.'));
       await waitFor(async () => expect((await getRecord(t.db, 'objective', 'g3'))?.state).toBe('active'));
     });
 
@@ -600,10 +600,10 @@ describe('Planning ahead', () => {
       expect((await record(t, 'practice', 'pr1'))?.days).toEqual([0, 1, 2, 3, 4]);
     });
 
-    it('discontinuing a practice in its editor takes it off the list, with focus on Add practice', async () => {
+    it('dropping a practice in its editor takes it off the list, with focus on Add practice', async () => {
       const { t } = await flow(layout, 'practices');
       await userEvent.click(await screen.findByRole('button', { name: 'Edit Stretch' }));
-      await userEvent.click(screen.getByRole('button', { name: 'Discontinue practice' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Drop practice' }));
       await waitFor(async () => expect((await record(t, 'practice', 'pr1'))?.state).toBe('ended'));
       expect(await screen.findByText('No practices yet.')).toBeVisible();
       expect(screen.getByRole('button', { name: 'Add practice' })).toHaveFocus();

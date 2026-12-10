@@ -122,7 +122,7 @@ final class TaskPopupUITests: ShellTestCase {
         save.tap()
         XCTAssertTrue(description.waitForNonExistence(timeout: patience), "the popup is still open")
 
-        let title = app.page.textFields["Title"]
+        let title = app.searchField("Title")
         app.tapWeb("Add task to A starter that rises", until: title)
         app.type("Proof the dough", into: title)
         let add = app.webButton("Add")

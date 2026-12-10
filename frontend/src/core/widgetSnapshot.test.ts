@@ -169,6 +169,8 @@ describe('the week in the widget snapshot', () => {
     });
     expect(week.plannedMinutes).toEqual([255, 105, 180, 60, 60, 120, 60]);
     expect(week.aims.find((a) => a.name === 'Multiscale')!.plannedMinutes).toBe(450 - 60 + 180);
+    // Planning has no project, but it isn't a one off either.
+    expect(week.aims.find((a) => a.name === 'One offs')!.plannedMinutes).toBe(60);
   });
 
   it('counts a practice’s sessions answered Done or Partly, not those not done or still to answer', async () => {

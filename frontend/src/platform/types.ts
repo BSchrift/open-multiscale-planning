@@ -27,7 +27,7 @@ export interface ReminderResponse {
 export interface Notifications {
   /** Asks the OS for permission if needed, and returns whether notifications can show. */
   requestPermission(): Promise<boolean>;
-  /** Replaces everything scheduled with this list. */
+  /** Replaces everything scheduled with this list, which comes soonest first. */
   replaceAll(reminders: readonly Reminder[]): Promise<void>;
   /** Removes these reminders, including any already showing. */
   cancel(ids: readonly string[]): Promise<void>;

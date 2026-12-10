@@ -3,7 +3,7 @@
 // it (frontend/ios/App/MultiscaleWidgets). Built here by a pure function from the same queries Today uses, beside the
 // reminders. The shape is a contract with the Swift side: widgetFixtures.test.ts writes the JSON both sides test against.
 
-import { plannedByKind, weeklyAims } from './capacity';
+import { aimBucket, plannedByKind, weeklyAims } from './capacity';
 import type { Clock } from './clock';
 import { addDays, dayRange, instantMs, toInstant, today, weekDates, weekRange, weekStart } from './dates';
 import { getMeta, META } from './db';
@@ -18,7 +18,6 @@ import { isLive, slotContext, weeklySessions } from './slots';
 import { status } from './status';
 import type { StatusTone } from './status';
 import { isSignedOut, syncStatus } from './sync';
-import { ONE_OFFS_BUCKET } from './types';
 import type { BlockResult, CalendarEvent, Instant, LocalDate, Minutes, WeekPlan } from './types';
 
 /** Bumped only for a change an older widget would misread. A widget that finds a newer one says "Open Multiscale". */
@@ -179,9 +178,10 @@ async function loadWeek(sql: Sql, clock: Clock, plans: readonly WeekPlan[]): Pro
   const { placed } = slotContext({ week, availability: [], avoided: [], sources: [], calendar: null, blocks, clock });
   const weekPlan = plans.find((p) => p.week_start === week) ?? null;
 
-  // Planned time by aim, as planning's aim meter counts it: each block's minutes go to its task's project, else One offs.
+  // Planned time by aim, as planning's aim meter counts it: each block's minutes go to its task's project, else One offs
+  // for a one off.
   const taskOf = new Map(blocks.map((b) => [b.id, b.task_id]));
-  const bucketOf = new Map(tasks.map((t) => [t.id, t.project_id ?? ONE_OFFS_BUCKET]));
+  const bucketOf = new Map(tasks.map((t) => [t.id, aimBucket(t)]));
   const got: Record<string, Minutes> = {};
   for (const s of placed) {
     const bucket = bucketOf.get(taskOf.get(s.id!) ?? '');

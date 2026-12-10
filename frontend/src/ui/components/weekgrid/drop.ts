@@ -7,12 +7,9 @@ import type { PointerEvent as ReactPointerEvent } from 'react';
 import { formatTimeOfDay } from '../../../core/dates';
 import { dropSlot, DRAWN_DAY } from '../../../core/slots';
 import type { Slot, SlotContext } from '../../../core/slots';
+import { HOLD_MS } from './holdMs';
 
-/**
- * A block or card lifts to drag once held this long, by mouse or finger, so a click or tap opens it and a swipe still
- * scrolls. Every hold to drag uses it.
- */
-export const HOLD_MS = 400;
+export { HOLD_MS };
 /** How far a finger can drift during a hold before it counts as a swipe instead. */
 export const SLOP_PX = 8;
 /** How far a mouse moves from its press before what it lifted follows, so a hand that shifts during a slow click still clicks. */

@@ -2,14 +2,15 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadAnalyticsData } from '../core/analytics';
 import { fixedClock } from '../core/clock';
 import { addDays, addWeeks, localDate, thisWeek, weekStart } from '../core/dates';
-import { refreshStatistics } from '../core/db';
+import { META, refreshStatistics } from '../core/db';
 import type { Db, Sql } from '../core/db';
 import { historyChanges, historyFacts, HISTORY, keptHistory } from '../core/history-testing';
 import { parsePeriod } from '../../../config/retention';
 import { gatherPlans, oneOffCandidates, plannable, projectCandidates, taskDue } from '../core/plan';
-import { needsNewTime, SQL } from '../core/queries';
+import { needsNewTime, SQL, tagList } from '../core/queries';
 import { queueItems, welcomeOptions } from '../core/queue';
 import { applyRemote, listRecords } from '../core/records';
+import { tagsOf } from '../core/tags';
 import { oneOffRows } from '../core/schedule';
 import type { Task } from '../core/types';
 import { findable } from '../ui/screens/capture/existing';
@@ -177,14 +178,31 @@ describe('the history on a device', () => {
     }
   }, 60_000);
 
-  it("times Today, Week, Week's figures, Done and Notes as of the history end, the median of five runs each, and counts the live and deleted records that arrived", async () => {
-    const { today_query_ms, week_query_ms, week_figures_ms, done_query_ms, notes_list_ms, notes_search_ms, records, deleted_records } = await timeHistoryQueries(db);
+  it('lists each tag on the live tasks and notes with how many have it', async () => {
+    const counts = new Map<string, number>();
+    for (const c of historyChanges()) {
+      if ((c.type !== 'task' && c.type !== 'memo') || c.fields.deleted_at?.v) continue;
+      for (const tag of tagsOf(c.fields.tags?.v)) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    }
+    expect(counts.size).toBe(40);
+    expect(await tagList(db)).toEqual([...counts].map(([tag, n]) => ({ tag, n })).sort((a, b) => (a.tag < b.tag ? -1 : 1)));
+  }, 60_000);
+
+  it("times Today, Week, Week's figures, Done, Notes, the tag list and a tag's rename as of the history end, the median of five runs each, and counts the live and deleted records that arrived", async () => {
+    const before = await db.get('SELECT COUNT(*) AS records, (SELECT COUNT(*) FROM outbox) AS outbox, (SELECT value FROM meta WHERE key = :clock) AS clock FROM records', { clock: META.clock });
+    const { today_query_ms, week_query_ms, week_figures_ms, done_query_ms, notes_list_ms, notes_search_ms, tag_list_ms, rename_tag_ms, rename_tag_write_ms, records, deleted_records } = await timeHistoryQueries(db);
+    // The rename is rolled back, so the device keeps nothing of it and sends nothing.
+    expect(await db.get('SELECT COUNT(*) AS records, (SELECT COUNT(*) FROM outbox) AS outbox, (SELECT value FROM meta WHERE key = :clock) AS clock FROM records', { clock: META.clock })).toEqual(before);
+    expect((await tagList(db)).find((t) => t.tag === 'renamed')).toBeUndefined();
+    expect(rename_tag_ms).toBeGreaterThan(0);
+    expect(rename_tag_write_ms).toBeGreaterThan(0);
     expect(today_query_ms).toBeGreaterThan(0);
     expect(week_query_ms).toBeGreaterThan(0);
     expect(week_figures_ms).toBeGreaterThan(0);
     expect(done_query_ms).toBeGreaterThan(0);
     expect(notes_list_ms).toBeGreaterThan(0);
     expect(notes_search_ms).toBeGreaterThan(0);
+    expect(tag_list_ms).toBeGreaterThan(0);
     expect(records).toBe(historyFacts().live);
     expect(deleted_records).toBe(historyFacts().deleted);
   }, 60_000);

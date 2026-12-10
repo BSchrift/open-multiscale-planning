@@ -1,5 +1,5 @@
 // A made-up five-year account for the history-scale test (make test-history), and the code that seeds it through the
-// sync API. The same records on every run: about 41,700 in a heavy user's weekly mix, about 445 bytes each as sent, a
+// sync API. The same records on every run: about 41,700 in a heavy user's weekly mix, about 450 bytes each as sent, a
 // fifth of them deleted, notes among them. The app never imports this file.
 
 import { protocol } from '@multiscale/config';
@@ -69,6 +69,13 @@ const GOALS = ['Run a half marathon', 'Ship the side project', 'Learn Spanish', 
 const PRACTICES = ['Guitar practice', 'Morning run', 'Spanish lessons', 'Strength training', 'Writing hour', 'Meditation'];
 const REPEATS = ['Water the plants', 'Take out the recycling', 'Weekly review', 'Pay the bills', 'Call Mum', 'Back up the laptop', 'Clean the bathroom'];
 const FACTS = ['Paint for the hall', 'Bike tyres', 'Gate code at the allotment', "Sam's kid", 'Boiler serviced', 'Dishwasher warranty', 'Wifi at the cabin', 'Recipe from Priya', 'Long run'];
+/** Forty tags as the app writes them (normalTag), commonest first, a few with accents. */
+const TAGS = [
+  'errands', 'work', 'home', 'calls', 'email', 'reading', 'health', 'money', 'garden', 'family',
+  'car', 'admin', 'writing', 'travel', 'music', 'shopping', 'school', 'fitness', 'cooking', 'house',
+  'bills', 'ideas', 'research', 'meetings', 'follow-up', 'waiting', 'someday', 'quick', 'deep-work', 'kids',
+  'friends', 'learning', 'spanish', 'side_project', 'taxes', 'café', 'résumé', 'año', 'photos', 'bike',
+];
 const WORDS = ['pale', 'oat', 'eggshell', 'two', 'coats', 'from', 'the', 'garage', 'shelf', 'ask', 'about', 'next', 'time', 'felt', 'easy', 'renews', 'in', 'march', 'vegetarian', 'room'];
 /** A description's words, a few with accents, as search finds them. */
 const DESCRIBED = [...WORDS, 'Émile', 'cedar', 'posts', 'receipt', 'warranty', 'passport', 'café', 'quote', 'Friday', 'Sam'];
@@ -323,6 +330,16 @@ function build(weeks: number, nowMs: number): Draft[] {
     },
     false,
   );
+
+  // Tags on three in ten tasks and notes, one to three each, from their own randomness so the records above stay as
+  // they were. The first few are on most tagged items, as anyone's commonest tags are.
+  const g = random(20261208);
+  for (const d of out) {
+    if ((d.type !== 'task' && d.type !== 'memo') || !g.chance(0.3)) continue;
+    const tags = new Set<string>();
+    for (const k = g.int(1, 3); tags.size < k; ) tags.add(TAGS[Math.floor(TAGS.length * g.next() ** 1.75)]!);
+    d.fields.tags = [...tags];
+  }
 
   // A description on a third of the tasks, 50 to 300 characters, from their own randomness so the records above stay as
   // they were: what search reads beside titles.

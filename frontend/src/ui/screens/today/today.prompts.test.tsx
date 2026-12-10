@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { getRecord, listRecords, outcomeId, weekPickId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { requestPrompt } from '../../app/reminders';
-import { ZONE, DAY, at, NOW, task, block, open, dialog, slideTo, raisedCard } from './today-testing';
+import { typeTime } from '../../app/testing';
+import { ZONE, DAY, at, NOW, task, block, open, dialog, slideTo, raisedCard, taskPopup } from './today-testing';
 
 afterEach(cleanup);
 
@@ -68,6 +69,32 @@ describe('the end-of-block prompt', () => {
     expect(await screen.findByText('Added to Needs a new time. No need to decide now.')).toBeVisible();
     expect(await getRecord(t.db, 'block_outcome', outcomeId('b1'))).toMatchObject({ result: 'partly', remaining_min: 90 });
     expect((await getRecord(t.db, 'task', 't1'))?.remaining_min).toBe(90);
+  });
+
+  it('Partly takes a typed time left, where Esc and Enter stop at the field rather than closing or saving', async () => {
+    const t = await open(ended);
+    await userEvent.click(within(await dialog('Block finished')).getByRole('button', { name: 'Partly' }));
+    const question = await dialog('How much is left?');
+    await typeTime(question, 'Time left', '1h 10m', async () => {
+      expect(screen.getByRole('dialog', { name: 'How much is left?' })).toBeInTheDocument();
+      expect(await getRecord(t.db, 'block_outcome', outcomeId('b1'))).toBeUndefined();
+    });
+    await userEvent.click(within(question).getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.remaining_min).toBe(70));
+  });
+
+  it("Partly's question names the block, whose name opens the task's popup; closed, the question is still there with nothing answered", async () => {
+    const t = await open(ended);
+    await userEvent.click(within(await dialog('Block finished')).getByRole('button', { name: 'Partly' }));
+    const question = await dialog('How much is left?');
+    slideTo(within(question).getByRole('slider', { name: 'Time left' }), 90);
+    const name = within(question).getByRole('button', { name: 'Write the report' });
+    expect(name).toHaveClass('taskname');
+    await userEvent.click(name);
+    await userEvent.click(within(await taskPopup('Write the report')).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Write the report' })).toBeNull());
+    expect(within(await dialog('How much is left?')).getByRole('slider', { name: 'Time left' })).toHaveAttribute('aria-valuetext', '1h 30m');
+    expect(await getRecord(t.db, 'block_outcome', outcomeId('b1'))).toBeUndefined();
   });
 
   it('Not done sends it to Needs a new time, and Still going adds 30 minutes', async () => {

@@ -571,141 +571,144 @@ export function ScheduleStep(props: ScheduleStepProps) {
     if (cur && draftSlot) gridBlocks.push({ ...draftSlot, id: 'draft', title: cur.title, kind: curKind, draft: true });
     const ghosts: GridGhost[] = others.map((o) => ({ ...o, label: `${dayName(o.date)}, ${formatTimeOfDay(o.start)}`, onAccept: () => moveTo(o) }));
     return (
-      <div className="planlay">
-        <div className="planleft stack">
-          {slot}
-          {keepAsk}
-          {both.asking}
-          {split && <SplitAsk ask={split} onDone={() => setSplit(null)} />}
-          {none && (
-            <div className="stack8">
-              <h2 ref={noneRef} tabIndex={-1}>
-                {noneTitle}
-              </h2>
-              {noneText && <p className="small quiet">{noneText}</p>}
-              <div>
-                <Button variant="primary" type="button" onClick={props.onContinue}>
-                  Continue to review
-                </Button>
-              </div>
-            </div>
-          )}
-          <div className="stack8">
-            <div className="small quiet">{progress}</div>
-            {/* A copy of the current row, pinned at the top so its controls are in reach however long the list. The list
-                below never reorders, so nothing moves under the pointer and a row clicked keeps focus. */}
-            {cur && (
-              <section key={cur.id} ref={nowBox} className={`schednow card${kindCls(cur)}`} aria-labelledby={`${groupId}now`}>
-                <h3 id={`${groupId}now`} className="schedgh">
-                  Now
-                </h3>
-                <div className="scheddetail stack8">
-                  <h4 ref={nowRef} className="schedtitle" tabIndex={-1}>
-                    {name}
-                  </h4>
-                  <div className="small quiet">{context}</div>
-                  {b && <div className="strong">{when}</div>}
-                  {said}
-                  {buttons('sm')}
-                  <p className="small quiet">Hold the block, then drag it anywhere, or click a suggested time. Hold its bottom edge and drag to change the time.</p>
+      <>
+        {/* The slot takes the step's width, above the list and the week, so its pills have room. */}
+        {slot}
+        <div className="planlay">
+          <div className="planleft stack">
+            {keepAsk}
+            {both.asking}
+            {split && <SplitAsk ask={split} onDone={() => setSplit(null)} />}
+            {none && (
+              <div className="stack8">
+                <h2 ref={noneRef} tabIndex={-1}>
+                  {noneTitle}
+                </h2>
+                {noneText && <p className="small quiet">{noneText}</p>}
+                <div>
+                  <Button variant="primary" type="button" onClick={props.onContinue}>
+                    Continue to review
+                  </Button>
                 </div>
-              </section>
-            )}
-            {(groups.length > 0 || setGroup) && (
-              <div ref={listBox} className="schedcard card">
-                {groups.map((g) => {
-                  const List = g.key === 'tasks' ? 'ol' : 'ul';
-                  return (
-                    <div key={g.key}>
-                      <h3 id={`${groupId}${g.key}`} className="schedgh">
-                        {g.name}
-                      </h3>
-                      <List className="schedlist" aria-labelledby={`${groupId}${g.key}`}>
-                        {g.rows.map((r, i) => {
-                          const { on, sub, mark } = rowParts(r, i);
-                          return (
-                            <li key={r.id} className={`schedrow editrow${on ? ' cur' : ''}${kindCls(r)}`}>
-                              <button className="schedbtn" type="button" aria-current={on ? 'step' : undefined} onClick={() => pick(r)}>
-                                <span className="schedmark" aria-hidden="true">
-                                  {mark}
-                                </span>
-                                <span>
-                                  <span className={`subline${on ? ' strong' : ''}`}>{r.title}</span>
-                                  {sub && <span className="subline small">{sub}</span>}
-                                </span>
-                              </button>
-                              {r.task && removeAction(r)}
-                              {removing === r.id && confirm}
-                            </li>
-                          );
-                        })}
-                      </List>
-                    </div>
-                  );
-                })}
-                {setGroup}
               </div>
             )}
-            {rest.length > 0 && (
-              <div>
-                <Button size="compact" type="button" onClick={() => void placeTheRest()}>
-                  Place the rest at suggested times
-                </Button>
-              </div>
-            )}
-          </div>
-          {s.practices.length > 0 && (
             <div className="stack8">
-              <button className="link small schlinkbtn" type="button" aria-expanded={practicesOpen} onClick={() => setPracticesOpen(!practicesOpen)}>
-                Skip a practice this week
-              </button>
-              {practicesOpen && (
-                <div className="card stack8">
-                  {s.practices.map((p) => (
-                    <div key={p.id} className="small">
-                      <div className="between">
-                        <span>{p.title}</span>
-                        <span className="quiet">{p.meta}</span>
+              <div className="small quiet">{progress}</div>
+              {/* A copy of the current row, pinned at the top so its controls are in reach however long the list. The list
+                  below never reorders, so nothing moves under the pointer and a row clicked keeps focus. */}
+              {cur && (
+                <section key={cur.id} ref={nowBox} className={`schednow card${kindCls(cur)}`} aria-labelledby={`${groupId}now`}>
+                  <h3 id={`${groupId}now`} className="schedgh">
+                    Now
+                  </h3>
+                  <div className="scheddetail stack8">
+                    <h4 ref={nowRef} className="schedtitle" tabIndex={-1}>
+                      {name}
+                    </h4>
+                    <div className="small quiet">{context}</div>
+                    {b && <div className="strong">{when}</div>}
+                    {said}
+                    {buttons('sm')}
+                    <p className="small quiet">Hold the block, then drag it anywhere, or click a suggested time. Hold its bottom edge and drag to change the time.</p>
+                  </div>
+                </section>
+              )}
+              {(groups.length > 0 || setGroup) && (
+                <div ref={listBox} className="schedcard card">
+                  {groups.map((g) => {
+                    const List = g.key === 'tasks' ? 'ol' : 'ul';
+                    return (
+                      <div key={g.key}>
+                        <h3 id={`${groupId}${g.key}`} className="schedgh">
+                          {g.name}
+                        </h3>
+                        <List className="schedlist" aria-labelledby={`${groupId}${g.key}`}>
+                          {g.rows.map((r, i) => {
+                            const { on, sub, mark } = rowParts(r, i);
+                            return (
+                              <li key={r.id} className={`schedrow editrow${on ? ' cur' : ''}${kindCls(r)}`}>
+                                <button className="schedbtn" type="button" aria-current={on ? 'step' : undefined} onClick={() => pick(r)}>
+                                  <span className="schedmark" aria-hidden="true">
+                                    {mark}
+                                  </span>
+                                  <span>
+                                    <span className={`subline${on ? ' strong' : ''}`}>{r.title}</span>
+                                    {sub && <span className="subline small">{sub}</span>}
+                                  </span>
+                                </button>
+                                {r.task && removeAction(r)}
+                                {removing === r.id && confirm}
+                              </li>
+                            );
+                          })}
+                        </List>
                       </div>
-                      <button className="link small" type="button" aria-label={`${p.skipped ? 'Include this week' : 'Skip this week'}, ${p.title}`} onClick={() => togglePractice(p.id, !p.skipped)}>
-                        {p.skipped ? 'Include this week' : 'Skip this week'}
-                      </button>
-                    </div>
-                  ))}
+                    );
+                  })}
+                  {setGroup}
+                </div>
+              )}
+              {rest.length > 0 && (
+                <div>
+                  <Button size="compact" type="button" onClick={() => void placeTheRest()}>
+                    Place the rest at suggested times
+                  </Button>
                 </div>
               )}
             </div>
-          )}
+            {s.practices.length > 0 && (
+              <div className="stack8">
+                <button className="link small schlinkbtn" type="button" aria-expanded={practicesOpen} onClick={() => setPracticesOpen(!practicesOpen)}>
+                  Skip a practice this week
+                </button>
+                {practicesOpen && (
+                  <div className="card stack8">
+                    {s.practices.map((p) => (
+                      <div key={p.id} className="small">
+                        <div className="between">
+                          <span>{p.title}</span>
+                          <span className="quiet">{p.meta}</span>
+                        </div>
+                        <button className="link small" type="button" aria-label={`${p.skipped ? 'Include this week' : 'Skip this week'}, ${p.title}`} onClick={() => togglePractice(p.id, !p.skipped)}>
+                          {p.skipped ? 'Include this week' : 'Skip this week'}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+          <div className="planright card">
+            <HoldWeekGrid
+              ctx={ctx}
+              blocks={gridBlocks}
+              // The context's earliest time is now, read on each of the screen's ticks.
+              now={ctx.earliest}
+              ghosts={ghosts}
+              editing
+              lockPast
+              // Hold to create: never while the step's task is being placed or a placed block is chosen. New task here, always.
+              holdOff={!!b}
+              newTaskMenu
+              onChange={(id, slot) => {
+                const x = blockOf(id);
+                if (id === 'draft') setDraft({ key: draftKey, slot });
+                else if (x) return changeBlock(x, slot);
+              }}
+              onRemove={(id) => {
+                const x = blockOf(id);
+                if (x) void remove(x);
+              }}
+              onOpen={(id) => {
+                const x = blockOf(id);
+                if (id === 'draft') void place();
+                else if (x) selectBlock(x);
+              }}
+            />
+          </div>
         </div>
-        <div className="planright card">
-          <HoldWeekGrid
-            ctx={ctx}
-            blocks={gridBlocks}
-            // The context's earliest time is now, read on each of the screen's ticks.
-            now={ctx.earliest}
-            ghosts={ghosts}
-            editing
-            lockPast
-            // Hold to create: never while the step's task is being placed or a placed block is chosen. New task here, always.
-            holdOff={!!b}
-            newTaskMenu
-            onChange={(id, slot) => {
-              const x = blockOf(id);
-              if (id === 'draft') setDraft({ key: draftKey, slot });
-              else if (x) return changeBlock(x, slot);
-            }}
-            onRemove={(id) => {
-              const x = blockOf(id);
-              if (x) void remove(x);
-            }}
-            onOpen={(id) => {
-              const x = blockOf(id);
-              if (id === 'draft') void place();
-              else if (x) selectBlock(x);
-            }}
-          />
-        </div>
-      </div>
+      </>
     );
   }
 

@@ -1,11 +1,12 @@
 // The phone's chrome at the accessibility text sizes, 28pt body text and the largest, 53pt: the days of Today's week
 // strip and the tab bar's buttons keep their words inside themselves, rather than over each other, and keep their targets.
 // Capture's list of the tasks you have shows a whole row, between the name and Save; its Time row fits the sheet at every
-// text size; and with the keyboard up at the largest, its sheet ends where the keyboard begins.
+// text size; and with the keyboard up at the largest, its sheet ends where the keyboard begins. A block's menu at 200%
+// text fits the screen, each item's words inside it.
 
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, textSize } from './seed';
+import { expectTapTarget, openSeeded, settled, textSize, touchDrag } from './seed';
 import type { Seed } from './seed';
 import { openStrip, todayRead } from './today';
 
@@ -179,4 +180,25 @@ test("at the largest text with the keyboard up, the page panned to the name as o
   expect(field.y + field.height).toBeLessThanOrEqual(button.y);
   await expectTapTarget(save);
   await page.screenshot({ path: info.outputPath('capture-largest-keyboard.png') });
+});
+
+test("at 200% text, a block's menu fits a 390pt screen with each item's words inside it", async ({ page }, info) => {
+  await page.clock.install({ time: new Date(at(2, '14:10')) });
+  await openSeeded(page, [...week, { type: 'task', id: 't9', fields: { kind: 'project', project_id: 'p', title: 'Call the bank', estimate_min: 60 } }, block('b9', 2, '17:00', '18:00', { task_id: 't9' })]);
+  await todayRead(page, true);
+  await settled(page);
+  const held = page.getByRole('region', { name: "Today's timeline" }).getByRole('slider', { name: /^Call the bank, 5pm to 6pm/ });
+  await held.scrollIntoViewIfNeeded();
+  const box = (await held.boundingBox())!;
+  await touchDrag(page, held, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+  const menu = page.getByRole('menu', { name: 'Call the bank' });
+  const items = menu.getByRole('menuitem');
+  await expect(items.filter({ hasText: 'Remove from calendar' })).toBeVisible();
+  // The phone's text made twice its usual size, with the menu open.
+  await textSize(page, 34);
+  const panel = (await menu.boundingBox())!;
+  expect(panel.x).toBeGreaterThanOrEqual(0);
+  expect(panel.x + panel.width).toBeLessThanOrEqual(390);
+  expect(await spills(items)).toEqual([]);
+  await page.screenshot({ path: info.outputPath('menu-200.png') });
 });

@@ -48,6 +48,24 @@ async function holdInPlace(page: Page, block: Locator) {
   await touchDrag(page, block, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
 }
 
+/** The contrast of a focused item's ring against its menu, by WCAG's formula; 0 with no ring at least 2px wide. */
+async function ringContrast(item: Locator): Promise<number> {
+  const [ring, width, behind] = await item.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return [style.outlineColor, style.outlineStyle === 'none' ? 0 : parseFloat(style.outlineWidth), getComputedStyle(el.closest('[role="menu"]')!).backgroundColor] as const;
+  });
+  if (width < 2) return 0;
+  const lum = (c: string) => {
+    const [r, g, b] = c.match(/[\d.]+/g)!.slice(0, 3).map((v) => {
+      const x = Number(v) / 255;
+      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  const [hi, lo] = [lum(ring), lum(behind)].sort((x, y) => y - x);
+  return (hi! + 0.05) / (lo! + 0.05);
+}
+
 /** A click whose mouse shifts 5px, then 8px, before it's let go, as a hand does pressing a trackpad. */
 async function wobblyClick(page: Page, target: Locator) {
   await target.scrollIntoViewIfNeeded();
@@ -198,6 +216,11 @@ test("Today: a block's quick menu opens on a right-click or Shift-F10 on desktop
     // From the keys: the menu opens on the focused block, and Enter chooses Done, the first item.
     await page.keyboard.press('Shift+F10');
     await expect(menu('Write the report').getByRole('menuitem', { name: 'Done' })).toBeFocused();
+    // The item the keys are on is ringed at 3:1 against the menu, in both themes, not shown by a tint alone.
+    expect(await ringContrast(menu('Write the report').getByRole('menuitem', { name: 'Done' }))).toBeGreaterThanOrEqual(3);
+    await page.emulateMedia({ colorScheme: 'dark' });
+    expect(await ringContrast(menu('Write the report').getByRole('menuitem', { name: 'Done' }))).toBeGreaterThanOrEqual(3);
+    await page.emulateMedia({ colorScheme: 'light' });
     await page.keyboard.press('Enter');
   }
   await expect(page.getByText('Marked Write the report done. Its 4pm block came off the calendar, so that time is free.')).toBeVisible();

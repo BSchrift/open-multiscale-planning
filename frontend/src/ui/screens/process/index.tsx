@@ -651,21 +651,6 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // On phone the decision is pinned in a thumb bar under the card: whole when it fits, else only the filled button and
   // the bottom row, with the place, its line and the week flowing after the card.
   const full = useFullBar(phone, ref);
-  const thumbRef = useRef<HTMLDivElement | null>(null);
-  // The toast sits just above that bar, clear of what's pinned there.
-  useLayoutEffect(() => {
-    const bar = thumbRef.current;
-    const root = bar?.closest<HTMLElement>('[data-layout]');
-    if (!bar || !root || typeof ResizeObserver === 'undefined') return;
-    const set = () => root.style.setProperty('--pxthumb', `${bar.offsetHeight}px`);
-    set();
-    const watch = new ResizeObserver(set);
-    watch.observe(bar);
-    return () => {
-      watch.disconnect();
-      root.style.removeProperty('--pxthumb');
-    };
-  }, [phone, !item]);
 
   // Single keys need the device setting, since speech input can type them; with Option or Alt they always work, in Add
   // to as well, where letters only search. Never while a form or the delete question is open, and never on a phone.
@@ -966,7 +951,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
               {itemCard()}
               {!full && decision}
             </div>
-            <div ref={thumbRef} className="pxthumb">
+            <div className="pxthumb" data-dock>
               {full && decision}
               {goButton}
               {delAsk ? (

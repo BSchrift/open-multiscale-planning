@@ -61,7 +61,7 @@ export function SelectBar(props: PickProps & { rows: readonly PickTask[]; sel: R
   };
   const btn = { size: 'compact' as const };
   return (
-    <section className={`selbar${props.phone ? ' ph' : ''}`} aria-label="Selected tasks">
+    <section className={`selbar${props.phone ? ' ph' : ''}`} data-dock={props.phone || undefined} aria-label="Selected tasks">
       <div className="selhead">
         <span className="selc">{count}</span>
         <span className="sr" aria-live="polite">

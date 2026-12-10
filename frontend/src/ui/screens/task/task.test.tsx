@@ -368,6 +368,43 @@ describe('the same popup wherever a task opens', () => {
   });
 });
 
+describe("the popup's links", () => {
+  // The owner's report: a link added while planning was nowhere to be seen, below the fold under the description.
+  for (const layout of ['desktop', 'phone'] as const) {
+    it(`a task with a link opens with it under the actions, opening outside the app (${layout})`, async () => {
+      await renderScreen('task', {
+        layout,
+        presentation: 'overlay',
+        params: { task: 't1' },
+        close: vi.fn(),
+        seed: async (w) => {
+          await report(w);
+          await w.create('attachment', { task_id: 't1', kind: 'link', name: 'Q3 numbers', url: 'https://docs.example.com/q3' });
+        },
+      });
+      const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
+      const link = await within(popup).findByRole('link', { name: 'Q3 numbers' });
+      expect(sections(popup)).toEqual(['Actions', 'Attachments', 'Time estimate', 'Belongs to', 'Dates', 'Description']);
+      expect(link).toHaveAttribute('href', 'https://docs.example.com/q3');
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(within(popup).getByRole('button', { name: 'Remove Q3 numbers' })).toBeVisible();
+      expect(within(popup).getByRole('button', { name: 'Add link' })).toBeVisible();
+    });
+  }
+
+  it('a task with none keeps Add link last, and a link added there stays there while the popup is open', async () => {
+    await open('t1');
+    const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
+    expect(sections(popup)).toEqual(['Actions', ...FIELDS]);
+    await userEvent.click(within(popup).getByRole('button', { name: 'Add link' }));
+    await userEvent.type(within(popup).getByRole('textbox', { name: 'Address' }), 'https://docs.example.com/q3{Enter}');
+    expect(await within(popup).findByRole('link', { name: 'docs.example.com' })).toBeVisible();
+    expect(sections(popup)).toEqual(['Actions', ...FIELDS]);
+    // Focus goes back to Add link once its fields close, which can follow the link's row.
+    await waitFor(() => expect(within(popup).getByRole('button', { name: 'Add link' })).toHaveFocus());
+  });
+});
+
 describe("the popup's actions", () => {
   const actions = async (title: string) => within(await screen.findByRole('dialog', { name: title })).getByRole('region', { name: 'Actions' });
 

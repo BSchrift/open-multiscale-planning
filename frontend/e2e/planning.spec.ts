@@ -317,11 +317,11 @@ test('marking tasks done in Pick moves no row, until Pick is entered again', asy
   expect(await order()).toEqual(['t1', 't2', 'b1', 'o1']);
   await page.screenshot({ path: info.outputPath(`pick-before-done-${info.project.name}.png`) });
 
-  await page.getByRole('checkbox', { name: 'Already done: Collect the sources' }).click();
+  await page.getByRole('checkbox', { name: 'Mark done: Collect the sources' }).click();
   await expect(page.getByText('Collect the sources done.')).toBeVisible();
-  await page.getByRole('checkbox', { name: 'Already done: Write chapter one' }).click();
+  await page.getByRole('checkbox', { name: 'Mark done: Write chapter one' }).click();
   await expect(page.getByText('Write chapter one done.')).toBeVisible();
-  await expect(page.getByRole('checkbox', { name: 'Already done: Write chapter one' })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Mark done: Write chapter one' })).toBeChecked();
   expect(await order()).toEqual(['t1', 't2', 'b1', 'o1']);
   // Off the circle, so its name doesn't cover the row in the screenshot.
   await page.mouse.move(0, 0);

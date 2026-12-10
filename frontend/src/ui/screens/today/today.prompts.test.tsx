@@ -73,7 +73,7 @@ describe('the end-of-block prompt', () => {
 
   it('Partly takes a typed time left, where Esc and Enter stop at the field rather than closing or saving', async () => {
     const t = await open(ended);
-    await userEvent.click(within(await dialog('Block finished')).getByRole('button', { name: 'Partly' }));
+    await userEvent.click(within(await dialog('Block ended')).getByRole('button', { name: 'Partly' }));
     const question = await dialog('How much is left?');
     await typeTime(question, 'Time left', '1h 10m', async () => {
       expect(screen.getByRole('dialog', { name: 'How much is left?' })).toBeInTheDocument();

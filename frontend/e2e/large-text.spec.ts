@@ -3,7 +3,8 @@
 // Capture's list of the tasks you have shows a whole row, between the name and Save; its Time row fits the sheet at every
 // text size; and with the keyboard up at the largest, its sheet ends where the keyboard begins. At the largest, weekly and
 // stretch planning scroll whole, bars and all, so each step keeps most of the screen, and the task popup's bottom bar
-// wraps rather than overlap.
+// wraps rather than overlap. A size changed with Today open, as from Control Center, applies at once, so the day row
+// grows with its words.
 
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
@@ -75,6 +76,24 @@ for (const width of [390, 375]) {
       await expect(days.first()).toHaveAccessibleName(/3h 15m planned/);
       expect(await spills(days), `at ${body}pt`).toEqual([]);
       for (const day of await days.all()) await expectTapTarget(day);
+    }
+  });
+
+  test(`at ${width}pt wide, a text size changed with Today open, as from Control Center, keeps the day row's words inside it and nothing wider than the screen`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 844 });
+    await open(page);
+    const slim = page.locator('.sfslim');
+    for (const body of [23, 53]) {
+      // Control Center changes the size with the app in front, so the page is never hidden and shown again.
+      await page.addStyleTag({ content: `[data-layout='phone'] { --pt: calc(${body}px / 17) !important; }` });
+      // Into the day, the strip folds into its day row.
+      await page.evaluate(() => document.querySelector('.pane:not([hidden])')!.scrollBy(0, 600));
+      await expect(slim).toHaveCSS('opacity', '1');
+      // The layout answers the new size a frame or two later, once the app has seen it.
+      await expect.poll(() => spills(slim), { message: `at ${body}pt` }).toEqual([]);
+      const sideways = await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, ...[...document.querySelectorAll('.pane')].map((p) => p.scrollWidth - p.clientWidth)]);
+      expect(sideways.every((d) => d <= 0), `sideways scroll at ${body}pt: ${sideways}`).toBe(true);
+      await page.screenshot({ path: info.outputPath(`day-row-${width}-${body}.png`) });
     }
   });
 

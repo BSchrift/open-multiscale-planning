@@ -91,6 +91,23 @@ describe('Toast', () => {
     }
   });
 
+  it("stays until a tap in the iPhone tests that ask, as the debug build's XCUITest can take longer to reach Undo", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    window.multiscaleToastsStay = true;
+    try {
+      await inApp(<Host undo={vi.fn()} />);
+      fireEvent.click(screen.getByText('go'));
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(screen.getByText('Moved')).toBeInTheDocument();
+      fireEvent.pointerDown(document.body);
+      fireEvent.click(document.body, { detail: 1 });
+      expect(screen.queryByText('Moved')).toBeNull();
+    } finally {
+      delete window.multiscaleToastsStay;
+      vi.useRealTimers();
+    }
+  });
+
   it('waits while Undo has focus or the mouse is on it, but not for a finger', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {

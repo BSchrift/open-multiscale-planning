@@ -73,8 +73,8 @@
 :where([data-layout='desktop']) .hbar.mnt .fill{background:var(--oneoff)}
 :where([data-layout='desktop']) .between.mnt{margin-top:var(--space-1);padding-top:var(--space-2);border-top:1px solid var(--hairline)}
 :where([data-layout='desktop']) .estslider{display:flex;align-items:center;gap:var(--space-3);flex:1 1 260px;max-width:440px}
-:where([data-layout='desktop']) .estslider input{flex:1 1 auto;min-width:120px;min-height:36px}
-:where([data-layout='desktop']) .estval{flex:none;min-width:76px;font-weight:var(--fw-strong)}
+:where([data-layout='desktop']) .estslider>input{flex:1 1 auto;min-width:120px;min-height:36px}
+:where([data-layout='desktop']) .estval{flex:none;min-width:calc(var(--space-16) + var(--space-8));font-weight:var(--fw-strong)}
 :where([data-layout='desktop']) .stack8>.estslider,:where([data-layout='desktop']) .stack>.estslider{flex:none}
 :where([data-layout='desktop']) .editrow{position:relative}
 :where([data-layout='desktop']) .rowbtn{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-2);width:100%;min-height:32px;padding:var(--space-1) var(--space-2);border:0;border-radius:var(--radius-block);background:transparent;color:inherit;text-align:left;font-size:var(--fs-label)}

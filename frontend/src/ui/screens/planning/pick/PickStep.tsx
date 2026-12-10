@@ -2,7 +2,7 @@
 // say what to offer. Does it fit, above every step, shows what each change does to the week. A card per project, with
 // its overdue question inside it, and the week's shape beside them on desktop and as a tab on phone.
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { Clock } from '../../../../core/clock';
 import { formatDate, formatMinutes, nowInstant, today } from '../../../../core/dates';
 import { applyPlanChange, dropMilestone, markMilestoneDone, minutesLeft, moveMilestone } from '../../../../core/plan';
@@ -19,7 +19,7 @@ import { useApp, useMutation, useQuery } from '../../../app/store';
 import { useToast } from '../../../components/Toast';
 import { loadPlanning, weekModel } from '../model';
 import type { WeekModel } from '../model';
-import { aimWords, pickModel } from './model';
+import { aimWords, holdOrder, pickModel } from './model';
 import type { PickTask, PickView } from './model';
 import { PickDesktop } from './PickDesktop';
 import { PickPhone } from './PickPhone';
@@ -107,12 +107,17 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
   // What each Mark done here wrote, so Undo puts back the picks and blocks it freed, and a repeating one off's date.
   const [doneHere, setDoneHere] = useState<Record<string, PlanChange>>({});
 
+  // Pick as the step was entered: its rows keep that order, and the groups they were in, until it's entered again.
+  const entered = useRef<PickView | null>(null);
+
   // Both read the whole history, so they're worked out only when the data changes, not on every render: a live region
   // line, a card opening or a save's pending state. On a five-year account each took about 200 ms.
   const models = useMemo(() => {
     if (!data) return null;
     const model = weekModel(data, clock);
-    return { model, view: pickModel(data, model, clock) };
+    const view = pickModel(data, model, clock);
+    entered.current ??= view;
+    return { model, view: holdOrder(view, entered.current) };
   }, [data, clock]);
   if (!data || !models) return null;
   const { model, view } = models;

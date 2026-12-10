@@ -1,0 +1,1 @@
+On the widgets, a practice's sessions now say Did it, Some and Skipped, as they do in the app.

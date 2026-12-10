@@ -5,7 +5,7 @@ import { formatClock } from '../../../core/clock';
 import { doneOn, loadDone } from '../../../core/done';
 import { applyRemote, getRecord, listRecords, weekPickId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { renderScreen } from '../../app/testing';
+import { renderScreen, typeTime } from '../../app/testing';
 import type { HarnessOptions } from '../../app/testing';
 import { EST_STEPS } from '../../components/EstimateSlider';
 
@@ -1629,6 +1629,17 @@ describe('Editing the item on the card', () => {
     expect(time).toHaveAttribute('aria-valuetext', 'No estimate');
   });
 
+  it('takes a typed time and saves it at once, where Esc and Enter stop at the field rather than leaving or adding', async () => {
+    const t = await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await typeTime(card(), 'Time', '5h 20m', () => {
+      expect(screen.getByRole('heading', { name: 'Call the bank' })).toBeInTheDocument();
+      expect(screen.queryByRole('listbox')).toBeNull();
+    });
+    await waitFor(async () => expect((await task(t.db, 'i1'))?.estimate_min).toBe(320));
+    expect(within(card()).getByRole('slider', { name: 'Time' })).toHaveAttribute('aria-valuetext', '5h 20m');
+  });
+
   it("shows Time's slider on a fresh card under the title, with no tap, and saves as it moves", async () => {
     const t = await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
@@ -1835,7 +1846,7 @@ describe('Editing the item on the card', () => {
     expect((await task(t.db, 'i1'))?.kind).toBe('inbox');
   });
 
-  it('keeps focus in order: the title, Time, Add details, the place, the week, the filled button, Skip, Mark done, More', async () => {
+  it('keeps focus in order: the title, Time and its value, Add details, the place, the week, the filled button, Skip, Mark done, More', async () => {
     await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
     const stops = Array.from(card().querySelectorAll<HTMLElement>('button, input, textarea, select'))
@@ -1844,6 +1855,7 @@ describe('Editing the item on the card', () => {
     expect(stops.slice(stops.indexOf('Call the bank'))).toEqual([
       'Call the bank',
       'Time',
+      'No estimate, edit time',
       'Add details',
       'Where it goes',
       'Add to this week',
@@ -2266,6 +2278,7 @@ describe('Process on phone', () => {
       'title',
       'Call the bank',
       'Time',
+      'No estimate, edit time',
       'Add details',
       'Where it goes',
       'Add to this week',

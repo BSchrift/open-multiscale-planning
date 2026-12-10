@@ -171,6 +171,15 @@ describe('this week before it is planned, on Today', () => {
     expect(await screen.findByText('Planning until 2:30pm.')).toBeVisible();
   });
 
+  it("Start planning, on the Plan tab's Next week, plans next week, leaving this week's plan part-way as it was", async () => {
+    localStorage.setItem('multiscale.planning.step.2026-11-02', '1');
+    const t = await renderScreen('plan', { zone: ZONE, layout: 'phone', seed: async (w) => { await week(w); await w.create('week_plan', { week_start: MON, aims: { p: 60 } }, weekPlanId(MON)); } });
+    await userEvent.click(within(await screen.findByRole('region', { name: 'Next week' }, FIRST)).getByRole('button', { name: 'Start planning' }));
+    await waitFor(() => expect(t.nav().flow).toEqual({ area: 'planning', params: { week: '2026-11-09' } }));
+    expect((await getRecord(t.db, 'week_plan', weekPlanId(MON)))?.finished_at).toBeFalsy();
+    expect(localStorage.getItem('multiscale.planning.step.2026-11-02')).toBe('1');
+  });
+
   it("once planned, the menu offers Edit this week's plan and the footer no prompt", async () => {
     await open({ seed: planned });
     expect(await menuItems()).toContain("Edit this week's plan");

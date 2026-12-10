@@ -5,10 +5,11 @@ import { describe, expect, it } from 'vitest';
 import { fixedClock } from '../../../../core/clock';
 import { openDb } from '../../../../core/db';
 import { outcomeId, transact, updateSettings, weekPickId } from '../../../../core/records';
+import { closeTask, tickOneOff } from '../../../../core/tasks';
 import type { Writer } from '../../../../core/records';
 import { nodeSqliteDriver } from '../../../../platform/node-sqlite';
 import { loadFit, loadPlanning, weekFit, weekModel } from '../model';
-import { needWords, pickModel } from './model';
+import { holdOrder, needWords, pickModel } from './model';
 import type { PickView } from './model';
 
 // Monday Nov 16, 2pm in Chicago. This stretch is Oct 1 to Dec 31, planned.
@@ -360,5 +361,93 @@ describe("Pick: Does it fit and the week's shape", () => {
     });
     expect(weekFit(await loadFit(db, clock, WEEK), clock).repeating).toBe(30);
     expect(weekModel(await loadPlanning(db, clock, WEEK), clock).repeating).toBe(30);
+  });
+});
+
+describe('Pick: rows hold still while you stay on the step', () => {
+  // Paint the hall ranks first by its milestone on Nov 20. Tape the edges wasn't done in its block last week, so it
+  // needs a new time. Fix the bike's milestone is Dec 1. Water the plants repeats, due this week; Stay fit's backlog
+  // has one task.
+  async function moving(w: Writer) {
+    await w.create('project', { title: 'Paint the hall', state: 'active', start: '2026-10-01', end: '2027-01-31' }, 'hall');
+    await w.create('milestone', { project_id: 'hall', title: 'Buy the paint', due: '2026-11-20' }, 'paint');
+    await w.create('milestone', { project_id: 'hall', title: 'Paint the walls', due: '2026-12-20' }, 'walls');
+    await task(w, 'h1', 'hall', 'paint', 'Choose a colour', 30);
+    await task(w, 'h2', 'hall', 'walls', 'Sand the walls', 120);
+    await task(w, 'h3', 'hall', 'walls', 'Tape the edges', 60);
+    await w.create('time_block', { task_id: 'h3', start: '2026-11-12T23:00:00Z', end: '2026-11-13T00:00:00Z', tz: 'America/Chicago' }, 'tbh3');
+    await w.create('block_outcome', { result: 'not', answered_at: '2026-11-13T00:05:00Z' }, outcomeId('tbh3'));
+    await w.create('project', { title: 'Fix the bike', state: 'active', start: '2026-10-01', end: '2027-01-31' }, 'bike');
+    await w.create('milestone', { project_id: 'bike', title: 'Ride again', due: '2026-12-01' }, 'ride');
+    await task(w, 'k1', 'bike', 'ride', 'Patch the tyre', 30);
+    await w.create('task', { kind: 'one_off', title: 'Water the plants', estimate_min: 15, schedule: { type: 'recurring', every: 1, unit: 'week', anchor: '2026-11-17' }, next_due: '2026-11-17' }, 'o1');
+    await w.create('task', { kind: 'one_off', title: 'Paint the fence', estimate_min: 90, schedule: { type: 'once' } }, 'o2');
+    await w.create('objective', { title: 'Stay fit', state: 'active', order: 1 }, 'fit');
+    await w.create('project', { objective_id: 'fit', title: 'Stay fit, Backlog', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'backlog:fit');
+    await task(w, 'f1', 'backlog:fit', null, 'Get a bike fit', 60);
+  }
+
+  /** Pick as the step was entered, and again after a change, from one database. */
+  async function enterThen(change: (w: Writer, clock: ReturnType<typeof fixedClock>) => Promise<unknown>) {
+    const clock = fixedClock(NOW, 'America/Chicago');
+    const db = await openDb(nodeSqliteDriver());
+    await transact(db, clock, moving);
+    const view = async () => {
+      const data = await loadPlanning(db, clock, WEEK);
+      return pickModel(data, weekModel(data, clock), clock);
+    };
+    const was = await view();
+    await transact(db, clock, (w) => change(w, clock));
+    return { was, now: await view() };
+  }
+
+  /** Every list's order: each project's groups and their rows, One offs' parts, and each backlog's rows. */
+  const order = (v: PickView) => [
+    ...v.projects.map((p) => `${p.plan.project.id}: ${p.groups.map((g) => `${g.key} ${g.rows.map((r) => r.c.task.id).join(' ')}`).join(', ')}`),
+    `one offs: ${v.oneOffs.groups.map((g) => `${g.key} ${g.rows.map((r) => r.c.task.id).join(' ')}`).join(', ')}`,
+    ...v.backlogs.map((b) => `${b.goalId}: ${b.rows.map((r) => r.c.task.id).join(' ')}`),
+  ];
+  const entered = [
+    'hall: carried h3, paint h1, walls h2',
+    'bike: ride k1',
+    'one offs: week o1, later o2',
+    'fit: f1',
+  ];
+
+  it('keeps a project where it was when its first milestone is reached', async () => {
+    const { was, now } = await enterThen((w, clock) => closeTask(w, 'h1', 'done', clock));
+    expect(order(was)).toEqual(entered);
+    // Live, the hall now ranks by Dec 20, after the bike.
+    expect(now.projects.map((p) => p.plan.project.id)).toEqual(['bike', 'hall']);
+    expect(order(holdOrder(now, was))).toEqual(entered);
+    expect(holdOrder(now, was).projects[0]!.groups[1]!.rows[0]).toMatchObject({ title: 'Choose a colour', done: true });
+  });
+
+  it('keeps a task that needed a new time in its place, under its own heading, once done', async () => {
+    const { was, now } = await enterThen((w, clock) => closeTask(w, 'h3', 'done', clock));
+    expect(order(now)[0]).toBe('hall: paint h1, walls h2 h3');
+    const held = holdOrder(now, was);
+    expect(order(held)).toEqual(entered);
+    expect(held.projects[0]!.groups[0]).toMatchObject({ key: 'carried', head: 'Needs a new time' });
+  });
+
+  it("keeps a repeating one off in this week's part once ticked, though its next date is next week", async () => {
+    const { was, now } = await enterThen((w, clock) => tickOneOff(w, 'o1', clock));
+    expect(order(now)[2]).toBe('one offs: later o1 o2');
+    expect(order(holdOrder(now, was))).toEqual(entered);
+  });
+
+  it("keeps a backlog listed once its last open task is done, the task struck through in it", async () => {
+    const { was, now } = await enterThen((w, clock) => closeTask(w, 'f1', 'done', clock));
+    expect(order(holdOrder(now, was))).toEqual(entered);
+    expect(now.backlogs[0]!.rows[0]).toMatchObject({ title: 'Get a bike fit', done: true });
+  });
+
+  it('puts a task added since where it goes, after what comes before it', async () => {
+    const { was, now } = await enterThen(async (w, clock) => {
+      await closeTask(w, 'h1', 'done', clock);
+      await task(w, 'h4', 'hall', 'paint', 'Buy brushes', 15);
+    });
+    expect(order(holdOrder(now, was))).toEqual(['hall: carried h3, paint h1 h4, walls h2', 'bike: ride k1', 'one offs: week o1, later o2', 'fit: f1']);
   });
 });

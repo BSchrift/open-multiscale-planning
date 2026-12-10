@@ -22,6 +22,7 @@ import type { PlanChange, PlanContext, ProjectPlan } from '../../../core/plan';
 import { onceWhen } from '../../../core/schedule';
 import { status } from '../../../core/status';
 import { closeTask, undoProjectChange } from '../../../core/tasks';
+import { recorded } from '../../../core/undo';
 import type { Milestone, Objective, Task } from '../../../core/types';
 import { useShowCompleted } from '../../app/showCompleted';
 import { useApp, useMutation } from '../../app/store';
@@ -122,7 +123,7 @@ export function ProjectBody(props: { plan: ProjectPlan; ctx: PlanContext; goals:
     const to = key === LOOSE ? null : key;
     if ((t.milestone_id ?? null) === to) return;
     const name = to ? plan.milestones.find((m) => m.id === to)?.title : 'Done';
-    void apply(() => ({ writes: [{ type: 'task', id: t.id, fields: { milestone_id: to, moved_from: null } }] }), { message: `Moved ${t.title} to ${name}.` });
+    void apply(() => ({ writes: [{ type: 'task', id: t.id, fields: { milestone_id: to, moved_from: null } }] }), { message: `Moved ${t.title} to ${name}.`, name: 'Move', subject: { type: 'task', id: t.id } });
   });
   // A new task can land in a folded group, Done included, so that group opens to show it.
   const onAdded = (_id: string, milestoneId: string | null) => setFold((f) => ({ ...f, [milestoneId ?? LOOSE]: true }));
@@ -147,8 +148,9 @@ export function ProjectBody(props: { plan: ProjectPlan; ctx: PlanContext; goals:
   const undo = useMutation((w, p: ProjectPlan) => undoProjectChange(w, p, clock));
   const tick = useMutation(async (w, task: Task, done: boolean) => {
     if (done) {
-      ticked.current.set(task.id, await closeTask(w, task.id, 'done', clock));
-      return true;
+      const reverse = await closeTask(w, task.id, 'done', clock);
+      ticked.current.set(task.id, reverse);
+      return { subject: { type: 'task' as const, id: task.id }, ...(await recorded(w.sql, reverse)) };
     }
     // Unticking reverses the tick, giving back the time it freed, while that's still known.
     const reverse = ticked.current.get(task.id);
@@ -176,7 +178,7 @@ export function ProjectBody(props: { plan: ProjectPlan; ctx: PlanContext; goals:
             disabled={locked || !!t.cancelled_at}
             onChange={(event) => {
               if (!event.target.checked || showCompleted) return void tick.run(t, event.target.checked);
-              void tickAway(event.target, t.title, () => tick.run(t, true), () => tick.run(t, false));
+              void tickAway(event.target, t.title, () => tick.run(t, true));
             }}
           />
         </label>
@@ -435,7 +437,7 @@ function ProjectSettings(props: {
     if (!moved && !Object.keys(fields).length) return props.onClose();
     if ('objective_id' in fields) props.onMoved?.(form.objective_id);
     const writes = [{ type: 'project' as const, id: project.id, fields }, ...(moved ? moveDone(plan, end, ctx, 'start' in fields ? start : undefined).writes : [])];
-    if (await apply(() => ({ writes }), { message: `Saved ${title}.` })) props.onClose();
+    if (await apply(() => ({ writes }), { message: `Saved ${title}.`, name: 'Save', subject: { type: 'project', id: project.id } })) props.onClose();
   };
 
   return (

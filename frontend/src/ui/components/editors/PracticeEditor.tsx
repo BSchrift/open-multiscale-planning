@@ -15,6 +15,7 @@ import { newId, sessionDay } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { atSetTime, followMessage, followSetTimes, pausedMessage, pausePractice, placeSetTimes, resumedMessage, resumePractice } from '../../../core/setTimes';
 import { endPractice } from '../../../core/tasks';
+import { recorded } from '../../../core/undo';
 import type { Fields, LocalDate, Objective, Practice } from '../../../core/types';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { useToast } from '../Toast';
@@ -32,6 +33,8 @@ export const targetMax = (per: Practice['per']) => (per === 'day' ? 240 : 1200);
 /** A change written in its transaction, with what its toast says, which can depend on what it did. */
 export interface SaidChange extends PlanChange {
   said: string;
+  /** The toast's first sentence, when it says more. */
+  words?: string;
 }
 
 /**
@@ -41,20 +44,30 @@ export interface SaidChange extends PlanChange {
 export async function addPractice(w: Writer, fields: Fields<'practice'>, id: string, clock: Clock): Promise<{ added: PlanChange; said: string }> {
   await w.create('practice', fields, id);
   const placed = await placeSetTimes(w, clock, { ...fields, id } as Practice);
+  // Its sessions are deleted with it, so the undo history finds nothing left pointing at it.
+  const gone = { deleted_at: nowInstant(clock) };
   return {
-    added: { writes: [...placed.writes, { type: 'practice', id, fields: { deleted_at: nowInstant(clock) } }] },
+    added: { writes: [...placed.writes.map((x) => ({ ...x, fields: { ...x.fields, ...gone } })), { type: 'practice', id, fields: gone }] },
     said: followMessage({ moved: 0, to: [], waiting: 0, dropped: 0, placed: placed.placed }),
   };
 }
 
-/** Writes a change built in its transaction, and says what it did, with Undo. Resolves to whether it saved. */
-function useSaidChange() {
+/**
+ * Writes a change to a practice built in its transaction, and says what it did, with Undo, under name in the undo
+ * history. Resolves to whether it saved.
+ */
+function useSaidChange(p: Practice) {
   const toast = useToast();
-  const saving = useMutation((w, build: (w: Writer) => Promise<SaidChange>) => build(w));
-  const undo = useMutation((w, reverse: PlanChange) => applyPlanChange(w, reverse));
-  return async (build: (w: Writer) => Promise<SaidChange>) => {
+  const saving = useMutation(async (w, build: (w: Writer) => Promise<SaidChange>) => {
+    const { said, words, writes } = await build(w);
+    return { said, words, ...(await recorded(w.sql, { writes })) };
+  });
+  return async (name: string, build: (w: Writer) => Promise<SaidChange>) => {
     const done = await saving.run(build);
-    if (done) toast.show(done.said, { undo: () => undo.run({ writes: done.writes }) });
+    if (done) {
+      const { said, words, ...rec } = done;
+      toast.show(said, { step: { name, ...(words ? { words } : {}), subject: { type: 'practice', id: p.id }, ...rec } });
+    }
     return !!done;
   };
 }
@@ -186,7 +199,7 @@ export function usePracticeDraft(
   },
 ) {
   const { clock } = useApp();
-  const said = useSaidChange();
+  const said = useSaidChange(p);
   const live: Draft = { title: p.title, objective_id: p.objective_id ?? null, schedule: scheduleOf(p) };
   // Only the fields edited here are kept, so the rest show the practice as it is now, after a sync or Pause.
   const [edits, setEdits] = useState<Partial<Draft>>({});
@@ -222,7 +235,7 @@ export function usePracticeDraft(
       [p.id, p],
     ).data ?? [];
 
-  const write = options.write ?? said;
+  const write = options.write ?? ((build: (w: Writer) => Promise<SaidChange>) => said('Save', build));
   const save = async () => {
     if (!next.title) return setError('Give it a name.');
     if (!next.schedule.days.length) {
@@ -237,14 +250,15 @@ export function usePracticeDraft(
     };
     if (!Object.keys(fields).length) return options.onClose();
     const scheduled = SCHEDULE_KEYS.some((k) => k in fields);
-    const text = scheduled ? `Saved ${next.title}: ${practiceRule({ ...p, ...fields })}.${staysLine(ahead, next.schedule)}` : `Saved ${next.title}.`;
+    const first = scheduled ? `Saved ${next.title}: ${practiceRule({ ...p, ...fields })}.` : `Saved ${next.title}.`;
+    const text = scheduled ? `${first}${staysLine(ahead, next.schedule)}` : first;
     // Its sessions follow a new schedule in the same write, and the same toast says what they did.
     const build = async (w: Writer): Promise<SaidChange> => {
       const back = await applyPlanChange(w, { writes: [{ type: 'practice', id: p.id, fields }] });
       if (!scheduled) return { ...back, said: text };
       const follow = await followSetTimes(w, p, { ...p, ...fields }, clock);
       const more = followMessage(follow);
-      return { writes: [...follow.writes, ...back.writes], said: more ? `${text} ${more}` : text };
+      return { writes: [...follow.writes, ...back.writes], said: more ? `${text} ${more}` : text, words: first };
     };
     // A failed save keeps the fields as they were, and has said so.
     if (await write(build)) options.onClose(fields);
@@ -259,22 +273,19 @@ export function usePracticeDraft(
 export function usePracticeActions(p: Practice, onEnded?: () => void) {
   const { clock } = useApp();
   const toast = useToast();
-  const said = useSaidChange();
-  const ending = useMutation((w) => endPractice(w, p.id, clock));
-  const undo = useMutation((w, reverse: PlanChange) => applyPlanChange(w, reverse));
+  const said = useSaidChange(p);
+  const ending = useMutation(async (w) => recorded(w.sql, await endPractice(w, p.id, clock)));
   const paused = p.state === 'paused';
   return {
     paused,
     pause: () =>
-      said((w) =>
-        paused
-          ? resumePractice(w, p.id, clock).then((r) => ({ writes: r.writes, said: resumedMessage(p.title, r.back) }))
-          : pausePractice(w, p.id, clock).then((r) => ({ writes: r.writes, said: pausedMessage(p.title, r.off) })),
-      ),
+      paused
+        ? said('Resume', (w) => resumePractice(w, p.id, clock).then((r) => ({ writes: r.writes, said: resumedMessage(p.title, r.back), words: `Resumed ${p.title}.` })))
+        : said('Pause', (w) => pausePractice(w, p.id, clock).then((r) => ({ writes: r.writes, said: pausedMessage(p.title, r.off), words: `Paused ${p.title}.` }))),
     end: async () => {
-      const reverse = await ending.run();
+      const done = await ending.run();
       onEnded?.();
-      if (reverse) toast.show(`Discontinued ${p.title}. Its history stays.`, { undo: () => undo.run(reverse) });
+      if (done) toast.show(`Discontinued ${p.title}. Its history stays.`, { step: { name: 'Discontinue practice', words: `Discontinued ${p.title}.`, subject: { type: 'practice', id: p.id }, ...done } });
     },
   };
 }
@@ -384,9 +395,9 @@ export function PracticeAdd(props: {
   const monday = useRef<HTMLInputElement>(null);
   const add = useMutation(async (w, fields: Fields<'practice'>) => {
     const id = newId(clock);
-    return { id, ...(await addPractice(w, fields, id, clock)) };
+    const { added, said } = await addPractice(w, fields, id, clock);
+    return { id, said, added: await recorded(w.sql, added) };
   });
-  const undo = useMutation((w, reverse: PlanChange) => applyPlanChange(w, reverse));
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
@@ -407,7 +418,7 @@ export function PracticeAdd(props: {
       // On phone, To schedule is Today's: the strip's count opens it. Desktop's is on Week.
       const waits = `Practice added. It waits in ${layout === 'phone' ? 'To schedule' : 'To schedule on Week'} until you give it a time.`;
       toast.show(made.said ? `Practice added. ${made.said}` : waits, {
-        undo: () => undo.run(made.added),
+        step: { name: 'Add', words: 'Practice added.', subject: { type: 'practice', id: made.id }, ...made.added },
       });
     }
     props.onClose();

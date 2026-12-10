@@ -9,6 +9,7 @@ import { formatDate, formatMinutes, today } from '../../../core/dates';
 import { applyPlanChange, minutesLeft } from '../../../core/plan';
 import type { PlanChange, ProjectPlan } from '../../../core/plan';
 import { closeTask } from '../../../core/tasks';
+import { recorded } from '../../../core/undo';
 import type { Objective, Task } from '../../../core/types';
 import { useShowCompleted } from '../../app/showCompleted';
 import { useApp, useMutation } from '../../app/store';
@@ -58,8 +59,9 @@ export function BacklogBody(props: { goal: Objective; plan: ProjectPlan | undefi
 
   const tick = useMutation(async (w, task: Task, finished: boolean) => {
     if (finished) {
-      ticked.current.set(task.id, await closeTask(w, task.id, 'done', clock));
-      return true;
+      const reverse = await closeTask(w, task.id, 'done', clock);
+      ticked.current.set(task.id, reverse);
+      return { subject: { type: 'task' as const, id: task.id }, ...(await recorded(w.sql, reverse)) };
     }
     // Unticking reverses the tick, giving back the time it freed, while that's still known.
     const reverse = ticked.current.get(task.id);
@@ -76,6 +78,8 @@ export function BacklogBody(props: { goal: Objective; plan: ProjectPlan | undefi
     land(() => handleOf(task.id));
     void apply(() => ({ writes: [{ type: 'task', id: task.id, fields: { order: orderBetween(open, task.id, index) } }] }), {
       message: `Moved ${task.title} to ${index + 1} of ${open.length}.`,
+      name: 'Move',
+      subject: { type: 'task', id: task.id },
     });
   };
   const dropOn = (taskId: string, key: string) => {
@@ -108,7 +112,7 @@ export function BacklogBody(props: { goal: Objective; plan: ProjectPlan | undefi
             checked={!!t.done_at}
             onChange={(event) => {
               if (!event.target.checked || showCompleted) return void tick.run(t, event.target.checked);
-              void tickAway(event.target, t.title, () => tick.run(t, true), () => tick.run(t, false));
+              void tickAway(event.target, t.title, () => tick.run(t, true));
             }}
           />
         </label>

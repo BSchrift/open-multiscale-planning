@@ -11,6 +11,7 @@ import type { PlanContext, ProjectPlan } from '../../../core/plan';
 import { status } from '../../../core/status';
 import { getRecord } from '../../../core/records';
 import { closeProject } from '../../../core/tasks';
+import { recorded } from '../../../core/undo';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { useToast } from '../Toast';
 import { usePlanChange } from './usePlanChange';
@@ -125,13 +126,14 @@ export function CloseProject(props: { plan: ProjectPlan; ctx: PlanContext; onClo
   const noun = props.named ? ' project' : '';
   const { clock } = useApp();
   const toast = useToast();
-  const apply = usePlanChange();
   const finishRef = useRef<HTMLButtonElement>(null);
   const dropRef = useRef<HTMLButtonElement>(null);
   const [asking, setAsking] = useState<'finished' | 'dropped' | null>(null);
   const [changing, setChanging] = useState(false);
   const [moving, setMoving] = useState(false);
-  const close = useMutation((w, state: 'finished' | 'dropped', moveToBacklog: boolean) => closeProject(w, plan.project.id, state, clock, { moveToBacklog }));
+  const close = useMutation(async (w, state: 'finished' | 'dropped', moveToBacklog: boolean) =>
+    recorded(w.sql, await closeProject(w, plan.project.id, state, clock, { moveToBacklog })),
+  );
   const left = status(plan, ctx).leftMin;
   const goalId = plan.project.objective_id ?? '';
   const goal = useQuery((sql) => (goalId ? getRecord(sql, 'objective', goalId) : Promise.resolve(undefined)), [goalId]).data;
@@ -146,13 +148,13 @@ export function CloseProject(props: { plan: ProjectPlan; ctx: PlanContext; onClo
   const confirm = async () => {
     if (!asking) return;
     const moved = !!move && moving;
-    const reverse = await close.run(asking, moved);
+    const done = await close.run(asking, moved);
     setAsking(null);
     setMoving(false);
-    if (!reverse) return;
+    if (!done) return;
     const word = asking === 'finished' ? 'Finished' : 'Dropped';
     const said = moved ? `${word}. ${open.length} open ${open.length === 1 ? 'task' : 'tasks'} moved to the backlog for ${goal!.title}.` : asking === 'finished' ? 'Finished. Open tasks cancelled.' : 'Dropped.';
-    toast.show(said, { undo: () => apply(() => reverse) });
+    toast.show(said, { step: { name: asking === 'finished' ? 'Finish' : 'Drop', words: `${word}.`, subject: { type: 'project', id: plan.project.id }, ...done } });
     props.onClosed?.();
   };
 

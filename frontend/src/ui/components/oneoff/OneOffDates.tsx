@@ -5,9 +5,9 @@
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { applyPlanChange } from '../../../core/plan';
-import type { PlanChange } from '../../../core/plan';
 import { isRepeating, onceWhen, setOnceDates, validateSchedule } from '../../../core/schedule';
 import type { Fields, LocalDate, Task } from '../../../core/types';
+import { recorded } from '../../../core/undo';
 import { useApp, useMutation } from '../../app/store';
 import { DATE_UNSET, useLeave } from '../editors/useLeave';
 import { useToast } from '../Toast';
@@ -40,12 +40,14 @@ export function OneOffDateForm(props: {
     const back = await applyPlanChange(w, { writes: [{ type: 'task', id: task.id, fields }] });
     const { followOneOff } = await import('../../../core/setTimes');
     const follow = await followOneOff(w, task, { ...task, ...fields }, clock);
-    return { writes: [...follow.writes, ...back.writes], said: follow.said };
+    return { said: follow.said, ...(await recorded(w.sql, { writes: [...follow.writes, ...back.writes] })) };
   });
-  const undo = useMutation((w, reverse: PlanChange) => applyPlanChange(w, reverse));
   const save = async (from: LocalDate | null, to: LocalDate | null) => {
     const done = await write.run(setOnceDates(from, to));
-    if (done) toast.show([`${task.title}, ${onceWhen({ type: 'once', from, to }) || 'no date'}.`, done.said].filter(Boolean).join(' '), { undo: () => undo.run(done) });
+    if (!done) return done;
+    const { said, ...rec } = done;
+    const first = `${task.title}, ${onceWhen({ type: 'once', from, to }) || 'no date'}.`;
+    toast.show([first, said].filter(Boolean).join(' '), { step: { name: task.schedule?.type === 'once' && task.schedule.from ? 'Change date' : 'Add date', words: first, subject: { type: 'task', id: task.id }, ...rec } });
     return done;
   };
   const commit = props.commit ?? save;

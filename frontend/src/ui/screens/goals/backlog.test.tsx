@@ -116,6 +116,36 @@ describe('A goal backlog on Goals, desktop', () => {
     await waitFor(async () => expect((await backlogTasks(t)).find((x) => x.title.startsWith('Ask Sam'))?.done_at).toBeNull());
   });
 
+  it('undoes a task added, ticked or moved from the history, after their toasts have gone, focus landing back on the tick', async () => {
+    const t = await open();
+    await userEvent.click(screen.getByRole('button', { name: 'Backlog, 2 tasks, 1h 20m' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add task to the backlog for Learn to bake bread' }));
+    const editor = await screen.findByRole('dialog', { name: 'Add task to the backlog for Learn to bake bread' });
+    await userEvent.type(within(editor).getByRole('textbox', { name: 'Title' }), 'Order rye flour{Enter}');
+    expect(await screen.findByText('Added Order rye flour to the backlog for Learn to bake bread.')).toBeVisible();
+    const added = (await backlogTasks(t)).find((x) => x.title === 'Order rye flour');
+    expect(t.history.next().undo).toBe('Add');
+    expect((await t.history.undo()).kind).toBe('done');
+    expect((await getRecord(t.db, 'task', added!.id))?.deleted_at).toBeTruthy();
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Ask Sam for his focaccia recipe done' }));
+    expect(await screen.findByText('Completed Ask Sam for his focaccia recipe.')).toBeVisible();
+    expect(t.history.next().undo).toBe('Mark done');
+    // As when the toast's Undo goes with it: focus has fallen to the page.
+    (document.activeElement as HTMLElement).blur();
+    expect((await t.history.undo()).kind).toBe('done');
+    expect((await backlogTasks(t)).find((x) => x.title.startsWith('Ask Sam'))?.done_at).toBeNull();
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Ask Sam for his focaccia recipe done' })).toHaveFocus());
+
+    const handle = screen.getByRole('button', { name: 'Reorder Watch a shaping video, 2 of 2' });
+    handle.focus();
+    fireEvent.keyDown(handle, { key: 'ArrowUp' });
+    expect(await screen.findByText('Moved Watch a shaping video to 1 of 2.')).toBeVisible();
+    expect(t.history.next().undo).toBe('Move');
+    expect((await t.history.undo()).kind).toBe('done');
+    await waitFor(() => expect(screen.getAllByRole('checkbox')[0]).toHaveAccessibleName('Ask Sam for his focaccia recipe done'));
+  });
+
   it('moves a task with the arrow keys on its handle, saying where it went, with Undo and focus kept', async () => {
     const t = await open();
     await userEvent.click(screen.getByRole('button', { name: 'Backlog, 2 tasks, 1h 20m' }));

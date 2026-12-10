@@ -1,4 +1,4 @@
-// Times what Today, Week, Done and Notes read on a device's own database, and Week's figures from it, after the history-scale test's first sync. The iPhone
+// Times what Today, Week, Done, Notes and the tag list read on a device's own database, and Week's figures from it, after the history-scale test's first sync. The iPhone
 // check page and the browser and Mac specs (frontend/e2e/history) run it in the app's page, so it goes through the same
 // driver the app does. Never shipped in the app.
 
@@ -7,7 +7,7 @@ import { localDate, weekStart } from '../core/dates';
 import type { Sql } from '../core/db';
 import { HISTORY } from '../core/history-testing';
 import { searchNotes } from '../core/memos';
-import { notesList } from '../core/queries';
+import { notesList, tagList } from '../core/queries';
 import { loadDoneDay } from '../ui/screens/done/data';
 import { loadToday } from '../ui/screens/today/data';
 import { loadWeek, weekModel } from '../ui/screens/week/data';
@@ -51,6 +51,8 @@ export async function timeHistoryQueries(sql: Sql, now: () => number = () => per
       const notes = await notesList(sql);
       return time(async () => searchNotes(notes, 'émile'));
     })(),
+    // Read when something lists tags, such as the filter's picker, never as a screen changes.
+    tag_list_ms: await time(() => tagList(sql)),
     records: (await sql.get<{ n: number }>("SELECT COUNT(*) AS n FROM records WHERE json_type(data, '$.deleted_at') IS NOT 'text'"))!.n,
     // Which a first sync needn't bring, so the report shows them beside what came down.
     deleted_records: (await sql.get<{ n: number }>("SELECT COUNT(*) AS n FROM records WHERE json_type(data, '$.deleted_at') = 'text'"))!.n,

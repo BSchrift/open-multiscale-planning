@@ -351,7 +351,8 @@ function Frame() {
   useUpdatedToast();
   useSetTimes();
 
-  useEffect(() => platform.hotkey?.onCapture(() => nav.openOverlay('capture')), [platform, nav.openOverlay]);
+  // From outside the app, as the Capture control opens it, so it never takes the tag filter's tags.
+  useEffect(() => platform.hotkey?.onCapture(() => nav.openOverlay('capture', { from: 'outside' })), [platform, nav.openOverlay]);
 
   // Back to the app while it's still running: the first frame after, once whatever the return set off has run.
   useEffect(

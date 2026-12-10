@@ -33,6 +33,10 @@ const busy = () =>
   !!document.querySelector('[aria-modal="true"]') ||
   !!document.activeElement?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="dialog"]');
 
+let slots = 0;
+/** Whether a screen shows the filter's slot now, so Capture opened over it starts with the tags it shows. */
+export const filterShown = () => slots > 0;
+
 export function TagFilter(props: {
   filter: Filter | null;
   onChange(filter: Filter | null): void;
@@ -62,6 +66,11 @@ export function TagFilter(props: {
   const wrap = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
+
+  useEffect(() => {
+    slots++;
+    return () => void slots--;
+  }, []);
 
   // Closing the picker returns focus to the button, whatever opened it.
   useEffect(() => {

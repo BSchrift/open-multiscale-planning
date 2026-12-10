@@ -9,7 +9,7 @@
 // since VoiceOver reads the # aloud.
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import type { KeyboardEvent } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { tagList } from '../../../core/queries';
 import { MAX_TAGS, normalTag, suggestTags } from '../../../core/tags';
 import type { TagColour } from '../../../core/tags';
@@ -113,37 +113,11 @@ export function TagField(props: {
   };
 
   const typed = q.trim();
-  const fresh = normalTag(typed);
-  const found = typed ? suggestTags(typed, known).filter((t) => !tags.includes(t.tag)) : [];
-  const choices: Choice[] = found.map((t) => ({
-    key: t.tag,
-    said: `#${t.tag}, ${items(t.n)}`,
-    className: 'tagopt',
-    body: (
-      <>
-        <TagPill tag={t.tag} colour={props.colourOf(t.tag)} />
-        <span className="tagcount">{items(t.n)}</span>
-      </>
-    ),
-  }));
-  if (fresh && !tags.includes(fresh) && !known.some((t) => t.tag === fresh)) {
-    choices.push({
-      key: NEW,
-      said: `New tag #${fresh}`,
-      className: 'tagopt',
-      body: (
-        <>
-          <Icon name="plus" size={16} />
-          <span>New tag</span>
-          <TagPill tag={fresh} colour={props.colourOf(fresh)} />
-        </>
-      ),
-    });
-  }
+  const choices = tagChoices(typed, known, tags, props.colourOf);
   const open = choices.length > 0;
   const lit = Math.min(at, choices.length - 1);
   const take = (c: Choice | undefined) => {
-    if (c && put(c.key === NEW ? typed : c.key)) {
+    if (c && put(c.key === NEW_TAG ? typed : c.key)) {
       setQ('');
       setAt(0);
     }
@@ -201,12 +175,6 @@ export function TagField(props: {
   const note = full && <span className="fieldhelp">{TOO_MANY}</span>;
 
   if (phone) {
-    const rows: TagRow[] = tagRows(known, tags, q).map((t) => ({ tag: t.tag, said: `#${t.tag}, ${items(t.n)}`, count: items(t.n), checked: t.checked }));
-    if (fresh && !rows.some((r) => r.tag === fresh)) rows.push({ tag: fresh, said: `New tag #${fresh}`, count: '', checked: false, fresh: true });
-    const close = () => {
-      setSheet(false);
-      setQ('');
-    };
     return (
       <div className="tagfieldsec">
         <span>Tags</span>
@@ -223,29 +191,20 @@ export function TagField(props: {
         {note}
         {live}
         {sheet && (
-          <Sheet label="Tags" tall className="tagsheet" onClose={close}>
-            <div className="tagsheethead">
-              <h2>Tags</h2>
-              <Button variant="quiet" type="button" onClick={close}>
-                Done
-              </Button>
-            </div>
-            <TagChooser
-              groups={[{ key: 'all', rows }]}
-              q={q}
-              onSearch={setQ}
-              colourOf={props.colourOf}
-              phone
-              whole
-              onToggle={(tag) => {
-                const i = tags.indexOf(tag);
-                if (i >= 0) remove(i, 'stay');
-                else if (put(tag)) setQ('');
-              }}
-            >
-              {note}
-            </TagChooser>
-          </Sheet>
+          <TagSheet
+            tags={tags}
+            known={known}
+            colourOf={props.colourOf}
+            onClose={() => setSheet(false)}
+            onToggle={(tag) => {
+              const i = tags.indexOf(tag);
+              if (i < 0) return put(tag);
+              remove(i, 'stay');
+              return false;
+            }}
+          >
+            {note}
+          </TagSheet>
         )}
       </div>
     );
@@ -313,5 +272,77 @@ export function TagField(props: {
       {note}
       {live}
     </div>
+  );
+}
+
+/** The key of the list's New tag row, which adds the word as typed. */
+export const NEW_TAG = NEW;
+
+/**
+ * The rows under a field where a tag is typed: the tags that have the letters, by how many items have them, each with its
+ * count, then New tag with the pill it will get when no item has the word as a tag. Tags in `have` are left out.
+ */
+export function tagChoices(typed: string, known: readonly { tag: string; n: number }[], have: readonly string[], colourOf: (tag: string) => TagColour): Choice[] {
+  const fresh = normalTag(typed);
+  const found = typed ? suggestTags(typed, known).filter((t) => !have.includes(t.tag)) : [];
+  const choices: Choice[] = found.map((t) => ({
+    key: t.tag,
+    said: `#${t.tag}, ${items(t.n)}`,
+    className: 'tagopt',
+    body: (
+      <>
+        <TagPill tag={t.tag} colour={colourOf(t.tag)} />
+        <span className="tagcount">{items(t.n)}</span>
+      </>
+    ),
+  }));
+  if (fresh && !have.includes(fresh) && !known.some((t) => t.tag === fresh)) {
+    choices.push({
+      key: NEW,
+      said: `New tag #${fresh}`,
+      className: 'tagopt',
+      body: (
+        <>
+          <Icon name="plus" size={16} />
+          <span>New tag</span>
+          <TagPill tag={fresh} colour={colourOf(fresh)} />
+        </>
+      ),
+    });
+  }
+  return choices;
+}
+
+/**
+ * The Tags sheet on phone: a search over every tag, each a row with a checkmark where the item has it, a tap toggling it,
+ * and New tag for a name no item has. Done, a swipe down or a tap outside closes it. onToggle says whether it added the
+ * tag, which clears the search.
+ */
+export function TagSheet(props: {
+  tags: readonly string[];
+  known: readonly { tag: string; n: number }[];
+  colourOf(tag: string): TagColour;
+  onToggle(tag: string): boolean;
+  onClose(): void;
+  /** Between the search and the list, such as why a tag wasn't added. */
+  children?: ReactNode;
+}) {
+  const { tags, onClose } = props;
+  const [q, setQ] = useState('');
+  const fresh = normalTag(q.trim());
+  const rows: TagRow[] = tagRows(props.known, tags, q).map((t) => ({ tag: t.tag, said: `#${t.tag}, ${items(t.n)}`, count: items(t.n), checked: t.checked }));
+  if (fresh && !rows.some((r) => r.tag === fresh)) rows.push({ tag: fresh, said: `New tag #${fresh}`, count: '', checked: false, fresh: true });
+  return (
+    <Sheet label="Tags" tall className="tagsheet" onClose={onClose}>
+      <div className="tagsheethead">
+        <h2>Tags</h2>
+        <Button variant="quiet" type="button" onClick={onClose}>
+          Done
+        </Button>
+      </div>
+      <TagChooser groups={[{ key: 'all', rows }]} q={q} onSearch={setQ} colourOf={props.colourOf} phone whole onToggle={(tag) => props.onToggle(tag) && setQ('')}>
+        {props.children}
+      </TagChooser>
+    </Sheet>
   );
 }

@@ -32,6 +32,14 @@
   border-top: 0;
 }
 
+/* On phone the list of tags, which has a few rows, is as tall as they are, up to the height the tasks' list keeps; above
+   the keyboard it gives way as that list does. */
+[data-layout='phone'] .capform > .pkopts:has(> .tagopt) {
+  height: auto;
+  max-height: min(30vh, 232px);
+  max-height: min(30dvh, 232px);
+}
+
 /* On phone, + Tag beside Add details. */
 .caplinkrow {
   display: inline-flex;

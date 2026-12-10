@@ -108,6 +108,21 @@ describe('Capture with tags, on desktop', () => {
     expect(await saved(t.db)).toEqual([{ title: 'Call mum', tags: ['family'] }]);
   });
 
+  it("names the new task in the search's list as Enter saves it, without the tags at the end", async () => {
+    const close = vi.fn();
+    await renderScreen('capture', {
+      presentation: 'overlay',
+      close,
+      seed: async (w) => {
+        await seed(w);
+        await w.create('task', { kind: 'inbox', title: 'Call the bank' });
+      },
+    });
+    await userEvent.type(await screen.findByRole('combobox', { name: /Capture to/ }), 'Call the plumber #home ');
+    const list = screen.getByRole('listbox', { name: 'A new task or one you have' });
+    expect(within(list).getAllByRole('option')[0]).toHaveAccessibleName('New Inbox task: Call the plumber');
+  });
+
   it('keeps the words of a tag before other words, and tags the task', async () => {
     const t = await open();
     await userEvent.type(field(), 'Ask #sam about the deck{Enter}');

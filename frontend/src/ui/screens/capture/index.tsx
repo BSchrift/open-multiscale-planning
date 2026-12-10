@@ -375,6 +375,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     return tasks.length ? [{ ...g, tasks }] : [];
   });
   const newWords = where ? `New task in ${place}` : 'New Inbox task';
+  const named = tagged.title;
   const taskChoice = (t: FoundTask): Choice => ({
     key: t.key,
     said: [t.title, t.where, t.meta, t.hint].filter(Boolean).join(', '),
@@ -394,7 +395,8 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     ? [
         {
           key: NEW,
-          choices: [{ key: NEW, said: typed ? `${newWords}: ${typed}` : newWords, className: 'pknew', body: <span>{typed ? `${newWords}: ${typed}` : newWords}</span> }],
+          // What Enter saves: the name, without the tags at its end.
+          choices: [{ key: NEW, said: named ? `${newWords}: ${named}` : newWords, className: 'pknew', body: <span>{named ? `${newWords}: ${named}` : newWords}</span> }],
         },
         ...shown.map((g) => ({ key: g.label, label: g.label, choices: g.tasks.map(taskChoice) })),
       ]

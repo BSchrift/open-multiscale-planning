@@ -77,14 +77,18 @@ const CHILDREN: Partial<Record<RecordWrite['type'], readonly (readonly [RecordTy
   memo: [['attachment', 'memo_id']],
 };
 
-/** Whether applying these writes would delete a record that a live record it doesn't delete too now points at. */
+/**
+ * Whether applying these writes would delete a record that a live record now points at, one they neither delete too
+ * nor move elsewhere.
+ */
 async function wouldOrphan(sql: Sql, writes: readonly RecordWrite[]): Promise<boolean> {
   const deleting = writes.filter((w) => w.fields.deleted_at != null);
   const gone = new Set(deleting.map((w) => w.id));
   for (const { type, id } of deleting) {
     for (const [child, field] of CHILDREN[type] ?? []) {
+      const moved = new Set(writes.filter((w) => field in w.fields && w.fields[field] !== id).map((w) => w.id));
       const rows = await sql.all<{ id: string }>(`SELECT id FROM ${child} WHERE ${field} = :id AND deleted_at IS NULL`, { id });
-      if (rows.some((row) => !gone.has(row.id))) return true;
+      if (rows.some((row) => !gone.has(row.id) && !moved.has(row.id))) return true;
     }
   }
   return false;

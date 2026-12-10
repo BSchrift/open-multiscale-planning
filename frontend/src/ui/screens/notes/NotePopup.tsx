@@ -10,8 +10,6 @@ import { MAX_TITLE } from '../../../core/captureTitle';
 import { formatDate } from '../../../core/dates';
 import { deleteNote, editNote, toTask } from '../../../core/memos';
 import type { NoteEdit } from '../../../core/memos';
-import { applyPlanChange } from '../../../core/plan';
-import type { PlanChange } from '../../../core/plan';
 import { getRecord } from '../../../core/records';
 import type { Memo } from '../../../core/types';
 import { recorded } from '../../../core/undo';
@@ -64,9 +62,8 @@ function Popup(props: { memo: Memo; close(refocus?: boolean): void }) {
   const ids = { belongs: useId(), value: useId() };
   // Each comes back with what it wrote, for the undo history.
   const save = useMutation(async (w, fields: NoteEdit) => recorded(w.sql, await editNote(w, memo.id, fields)));
-  const makeTask = useMutation((w, fields: { title: string; body: string | null }) => toTask(w, memo.id, fields, clock));
+  const makeTask = useMutation(async (w, fields: { title: string; body: string | null }) => recorded(w.sql, (await toTask(w, memo.id, fields, clock)).reverse));
   const remove = useMutation(async (w) => recorded(w.sql, await deleteNote(w, memo.id, clock)));
-  const undo = useMutation((w, reverse: PlanChange) => applyPlanChange(w, reverse));
   const subject = { type: 'memo' as const, id: memo.id };
 
   // After the dialog takes focus, which its own effect does first.
@@ -103,9 +100,7 @@ function Popup(props: { memo: Memo; close(refocus?: boolean): void }) {
       if (!made) return;
       close(false);
       // The note leaves the list it was in, so focus moves to Undo rather than the page.
-      // shortcut: its own Undo rather than the undo history's, whose check reads the attachments going back to the note as
-      // left on the task it deletes; move it to a step once core/undo.ts leaves out records its reverse moves away.
-      toast.show(`Moved ${name} to your Inbox.`, { undo: () => undo.run(made.reverse), focusUndo: true });
+      toast.show(`Moved ${name} to your Inbox.`, { step: { name: 'Save', subject, ...made }, focusUndo: true });
       return;
     }
     if (!changed) return close();

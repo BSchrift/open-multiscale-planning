@@ -7,7 +7,7 @@ import { getRecord, listRecords, outcomeId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import type { BlockResult } from '../../../core/types';
 import type { Layout } from '../../app/registry';
-import { renderScreen } from '../../app/testing';
+import { renderScreen, typeTime } from '../../app/testing';
 import { EST_STEPS } from '../../components/EstimateSlider';
 
 afterEach(cleanup);
@@ -195,6 +195,20 @@ describe('Done', () => {
       await waitFor(() => expect(rows('Done')).not.toContain('5:40pmCalled the plumberOne off'));
       expect(section('Totals')).toHaveTextContent('4 done · 4h 30m worked');
       expect((await getRecord(t.db, 'task', task.id))?.deleted_at).toBeTruthy();
+    });
+
+    it('takes a typed time it took, where Esc and Enter stop at the field rather than closing or adding', async () => {
+      await open('desktop', { day: WED });
+      await userEvent.click(await screen.findByRole('button', { name: 'Add something you did' }));
+      await userEvent.type(field(), 'Fixed the gate');
+      const form = field().closest<HTMLElement>('form') ?? document.body;
+      await typeTime(form, 'Time it took', '1:15', () => {
+        expect(field()).toHaveValue('Fixed the gate');
+        expect(screen.queryByText(/Added Fixed the gate/)).toBeNull();
+      });
+      await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+      expect(await screen.findByText('Added Fixed the gate to Done on Wednesday, Nov 11.')).toBeVisible();
+      await waitFor(() => expect(rows('Finished')).toContain('11:59pmFixed the gateOne off10:44pm to 11:59pm · 1h 15m'));
     });
 
     it('on a day gone by, with the time it took: finished at the end of that day, after a block that long answered Done', async () => {

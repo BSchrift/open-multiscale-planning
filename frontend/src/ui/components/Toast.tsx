@@ -14,6 +14,16 @@ const WITH_UNDO_MS = 5000;
 const CHECK_MS = 1200;
 const FADE_MS = 200;
 
+declare global {
+  interface Window {
+    /**
+     * Set by the iPhone app's debug build for an XCUITest that taps a toast's Undo (BridgeViewController.swift): on CI's
+     * Simulator, finding and tapping it has taken longer than a toast stays. Every toast then stays until a tap.
+     */
+    multiscaleToastsStay?: boolean;
+  }
+}
+
 interface ToastOptions {
   /** Shows an Undo button that runs this and dismisses the toast. */
   undo?: () => void | Promise<unknown>;
@@ -191,7 +201,7 @@ export function ToastProvider(props: { children: ReactNode }) {
 
   const paused = held.focus || held.hover;
   useEffect(() => {
-    if (!current || paused || check || current.stay) return;
+    if (!current || paused || check || current.stay || window.multiscaleToastsStay) return;
     const timer = setTimeout(() => setCurrent(null), current.undo ? WITH_UNDO_MS : PLAIN_MS);
     return () => clearTimeout(timer);
   }, [current, paused, !!check]);

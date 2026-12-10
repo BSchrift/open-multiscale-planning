@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getRecord, getSettings, outcomeId, transact, updateSettings } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { renderApp, renderScreen } from '../../app/testing';
+import { renderApp, renderScreen, typeTime } from '../../app/testing';
 import type { Harness } from '../../app/testing';
 import { EST_STEPS } from '../../components/EstimateSlider';
 import { goToStep, readFlow, writeFlow } from './flowState';
@@ -1032,6 +1032,15 @@ describe('Planning ahead', () => {
       await waitFor(async () => expect((await record(t, 'project', 'p1'))?.weekly_aim ?? null).toBeNull());
       await userEvent.click(screen.getByRole('button', { name: 'Back to Projects' }));
       expect(await screen.findByRole('heading', { name: 'Step 3 of 5, Projects. What will you reach by Mar 31?' })).toBeVisible();
+    });
+
+    it('takes a typed weekly aim, a number on its own being hours, and saves it at once', async () => {
+      const { t } = await flow(layout, 'finish', { seed: async (w) => (await seed(w), w.set('task', 't2', { estimate_min: 600 })) });
+      await userEvent.click(await screen.findByRole('button', { name: 'Set weekly aims' }));
+      await typeTime(document.body, 'Weekly aim for Bake a sourdough loaf', '12', () => {
+        expect(screen.getByRole('button', { name: 'Hide weekly aims' })).toBeInTheDocument();
+      });
+      await waitFor(async () => expect((await record(t, 'project', 'p1'))?.weekly_aim).toBe(720));
     });
 
     it('counts every arrow key on a weekly aim while saves read back between them, and one Undo takes them all back', async () => {

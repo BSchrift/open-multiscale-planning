@@ -412,7 +412,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
       pd.choose(b.id);
     } else nav.go('week', { edit: 'this' });
   };
-  // What can be done to a block where it is in its day: the popup's own actions, with "Did it" and "Take off calendar"
+  // What can be done to a block where it is in its day: the popup's own actions, with "Did it" and "Remove from calendar"
   // for a practice. None for a planning block, which has its own flow, nor for another calendar's event.
   const menuOf = (i: Item): MenuEntry[] | null => {
     const b = i.block;

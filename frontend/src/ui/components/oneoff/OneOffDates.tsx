@@ -1,4 +1,4 @@
-// Add date or Change date on a one off that doesn't repeat, edited in place under its title. Anywhere a one off
+// Add date or Update date on a one off that doesn't repeat, edited in place under its title. Anywhere a one off
 // shows as a row (One offs, Today, Process) uses OneOffDates. The plan opens OneOffDateForm from its own date
 // controls, with commit putting the change on its Undo line.
 

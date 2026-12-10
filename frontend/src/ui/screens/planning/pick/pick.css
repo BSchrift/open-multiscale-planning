@@ -205,9 +205,9 @@
 :where([data-layout='phone']) .planning .tp{min-width:64px;padding:0 var(--space-3)}
 :where([data-layout='phone']) .planning .tk .tip{display:none}
 
-/* Toasts never cover a row. On phone the toast takes a strip of its own above the bottom bar, and the list above shrinks
-   while it shows. On desktop it sits at the foot of the column the change was made in, and a focused row scrolls clear. */
-[data-layout='phone']:has(.planning.pflow):not(:has(.sheet)) .toast{bottom:calc(61px + max(20px,env(safe-area-inset-bottom)))}
+/* Toasts never cover a row. On phone the toast takes a strip of its own above the bottom bar (data-dock), and the list
+   above shrinks while it shows. On desktop it sits at the foot of the column the change was made in, and a focused row
+   scrolls clear. */
 [data-layout='phone']:has(.toast):not(:has(.sheet)) .planning.pflow .flowbot{margin-top:calc(var(--space-16) + var(--space-2))}
 [data-layout='desktop'] .flowpane:has(.planning){scroll-padding-bottom:72px}
 @supports (anchor-name:--pickcol){

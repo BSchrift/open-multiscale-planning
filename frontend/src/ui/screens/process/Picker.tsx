@@ -46,6 +46,8 @@ export function homeName(kind: HomeKind, typed: string, item: string): { name?: 
 type Foot = 'backlog' | 'note' | HomeKind;
 type Row = { key: string; kind: 'one' } | { key: string; kind: 'project'; dest: Destination } | { key: string; kind: 'foot'; foot: Foot };
 
+/** What the foot rows that aren't a new home say. */
+const SOMEWHERE = { backlog: "A goal's backlog…", note: 'Save as a note…' } as const;
 /** The keys that open a foot row from anywhere on the card. A new project has none: the list is its way in. */
 const FOOT_KEYS: Partial<Record<Foot, string>> = { backlog: 'B', note: 'K', practice: 'P', goal: 'G' };
 
@@ -98,8 +100,11 @@ export function Picker(props: {
   const all = groups.flatMap((g) => g.dests);
   const found = lq ? all.filter((d) => `${d.title} ${d.goal ?? ''}`.toLowerCase().includes(lq)) : all;
   const oneShown = !lq || 'one offs'.includes(lq);
-  // On phone, typing leaves only what can be named for it: the projects that match and the new homes.
-  const foot: Foot[] = [...(lq && phone ? [] : [...(props.backlogs ? (['backlog'] as const) : []), 'note' as const]), 'project', 'practice', 'goal'];
+  // On phone, typing leaves only what can be named for it, the projects that match and the new homes, and the other
+  // ways to save whose words it matches, "note" or "notes" Save as a note.
+  const finds = (words: string) => [lq, lq.replace(/s$/, '')].some((w) => w && words.toLowerCase().includes(w));
+  const somewhere = [...(props.backlogs ? (['backlog'] as const) : []), 'note' as const].filter((f) => !(lq && phone) || finds(SOMEWHERE[f]));
+  const foot: Foot[] = [...somewhere, 'project', 'practice', 'goal'];
   const rows: Row[] = [
     ...(oneShown ? [{ key: ONE_OFFS, kind: 'one' as const }] : []),
     ...found.map((dest): Row => ({ key: dest.plan.project.id, kind: 'project', dest })),
@@ -194,8 +199,7 @@ export function Picker(props: {
   };
 
   const footWords = (f: Foot) => {
-    if (f === 'backlog') return "A goal's backlog…";
-    if (f === 'note') return 'Save as a note…';
+    if (f === 'backlog' || f === 'note') return SOMEWHERE[f];
     const made = homeName(f, typed, props.item);
     return typed ? `New ${f} “${made.name}”` : `New ${f}`;
   };

@@ -11,6 +11,8 @@
 // - Domain modules in core take plain record arrays and a Clock as arguments and return values, so they stay
 //   pure. Read with listRecords or queries.ts, and write only through records.ts.
 
+import type { TagColour } from './tags';
+
 export type Instant = string;
 export type LocalDate = string;
 export type Minutes = number;
@@ -149,6 +151,13 @@ export interface Task extends BaseRecord {
   became?: { type: 'project' | 'practice' | 'objective'; id: string } | null;
   /** When Keep was pressed on a goal backlog's untouched task, so it reads as touched again. */
   kept_at?: Instant | null;
+  /**
+   * Its tags, in the order they were added: each in normalTag's form, at most MAX_TAGS of them (tags.ts). Absent or null
+   * means none, never an empty list. Apps from before tags keep it unread. A value that isn't a list, such as an
+   * encrypted space's ciphertext read by an app from before spaces, can't be read: not shown, not counted, never written
+   * over. Read it only through tagsOf, or the task and memo views' tags column, which reads NULL for anything but a list.
+   */
+  tags?: string[] | null;
 }
 
 /** One per finish of a one off. */
@@ -303,6 +312,11 @@ export interface Settings extends BaseRecord {
    * plan_stretch.
    */
   stretch_planning?: { start: LocalDate; started_at?: Instant | null; min?: Minutes | null; history?: Minutes[] } | null;
+  /**
+   * The colours picked for tags, by tag in its one form; a tag with none has the colour its name gives it (tags.colourOf).
+   * An entry goes with its tag. Apps from before tags keep it unread.
+   */
+  tag_colours?: Record<string, TagColour> | null;
 }
 
 export interface CalendarEvent {
@@ -378,6 +392,8 @@ export interface Memo extends BaseRecord {
   home?: MemoHome | null;
   /** A day the person chose to see it on Today, read only. Never set or changed by the app. */
   show_on?: LocalDate | null;
+  /** Its tags, as a task's are. */
+  tags?: string[] | null;
 }
 
 export interface MemoHome {

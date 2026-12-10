@@ -2,6 +2,9 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fixedClock } from '../../core/clock';
+import { createTestPlatform } from '../../platform/testing';
+import { AppProvider } from '../app/store';
 import { EST_STEPS, EstimateSlider, estIndex } from './EstimateSlider';
 
 afterEach(cleanup);
@@ -323,5 +326,48 @@ describe('typing an exact time', () => {
     up.slider.focus();
     await up.user.keyboard('{ArrowRight}');
     expect(up.onChange.mock.calls).toEqual([[360]]);
+  });
+});
+
+describe('in the iPhone app, with its wheel', () => {
+  /** The slider in an app whose platform has the wheel: `turn` stands in for its stops, `close` for a tap outside. */
+  async function withWheel(props: Partial<Parameters<typeof EstimateSlider>[0]> = {}) {
+    const onChange = vi.fn();
+    const calls: { minutes: number; max: number; anchor: { x: number; y: number; width: number; height: number } }[] = [];
+    let turn = (_: number) => undefined as void;
+    let close = () => undefined as void;
+    const platform = Object.assign(await createTestPlatform(), {
+      pickDuration: (options: (typeof calls)[number], onStop: (minutes: number) => void) =>
+        new Promise<void>((resolve) => {
+          calls.push(options);
+          turn = (m) => act(() => onStop(m));
+          close = () => resolve();
+        }),
+    });
+    render(
+      <AppProvider platform={platform} clock={fixedClock('2026-11-02T15:00:00Z')} layout="phone">
+        <div data-layout="phone">
+          <EstimateSlider label="Time estimate" value={300} onChange={onChange} {...props} />
+        </div>
+      </AppProvider>,
+    );
+    return { onChange, calls, turn: (m: number) => turn(m), close: () => act(async () => close()) };
+  }
+
+  it('opens the wheel at the value rather than the field, sets the time at each stop, and puts focus on the value after', async () => {
+    const wheel = await withWheel({ max: 600 });
+    const value = screen.getByRole('button', { name: '5h, edit time estimate' });
+    await userEvent.click(value);
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(wheel.calls).toEqual([{ minutes: 300, max: 600, anchor: expect.objectContaining({ width: expect.any(Number) }) }]);
+    wheel.turn(305);
+    wheel.turn(320);
+    expect(wheel.onChange.mock.calls).toEqual([[305], [320]]);
+    expect(screen.getByRole('slider', { name: 'Time estimate' })).toHaveAttribute('aria-valuetext', '5h 20m');
+    // 0 hours 0 min is none.
+    wheel.turn(0);
+    expect(wheel.onChange.mock.calls.at(-1)).toEqual([0]);
+    await wheel.close();
+    expect(screen.getByRole('button', { name: 'No estimate, edit time estimate' })).toHaveFocus();
   });
 });

@@ -756,6 +756,30 @@ describe('Pick tasks: quick fixes', () => {
   });
 });
 
+// The owner's report, Dec 5: marking a task done sometimes rearranged the list. Write the report ranks first by its
+// earliest milestone; once both its milestones' tasks are done, its own order puts it after Learn to bake bread.
+describe('Pick tasks: rows hold still while you stay on the step', () => {
+  const rows = () => [...document.querySelectorAll('.plist li[data-task]')].map((li) => li.getAttribute('data-task'));
+  for (const layout of ['desktop', 'phone'] as const) {
+    it(`${layout}: marking tasks done moves no row, and entering Pick again puts them in their own order`, async () => {
+      await openPlanning({ step: 1, layout, seed: seedWeek });
+      await openCard('Write the report');
+      const before = rows();
+      expect(before).toEqual(['t1', 't2', 'b1', 'o1', 'o2']);
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Already done: Collect the sources' }));
+      expect(await screen.findByText('Collect the sources done.')).toBeVisible();
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Already done: Write chapter one' }));
+      expect(await screen.findByText('Write chapter one done.')).toBeVisible();
+      expect(screen.getByRole('checkbox', { name: 'Already done: Write chapter one' })).toBeChecked();
+      expect(rows()).toEqual(before);
+      const steps = screen.getByRole('navigation', { name: 'Planning steps' });
+      await userEvent.click(within(steps).getByRole('button', { name: /Schedule$/ }));
+      await userEvent.click(within(steps).getByRole('button', { name: /^(2\. )?Pick/ }));
+      await waitFor(() => expect(rows()).toEqual(['b1', 't1', 't2', 'o1', 'o2']));
+    });
+  }
+});
+
 describe('Pick tasks: the row', () => {
   const openReport = () => openCard('Write the report');
   const timeOf = (title: string) => screen.getByRole('button', { name: new RegExp(`(^Add .*to this week|this week): ${title}$`) });

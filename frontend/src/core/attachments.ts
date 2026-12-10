@@ -4,6 +4,7 @@
 import type { Clock } from './clock';
 import { nowInstant } from './dates';
 import type { Db } from './db';
+import { linkHref } from './notes';
 import { transact } from './records';
 
 const KB = 1024;
@@ -34,6 +35,9 @@ export function linkName(url: string): string {
     return url;
   }
 }
+
+/** A link's address when it opens in the browser: a web address. A link from another app that goes anywhere else shows as text. */
+export const webAddress = (url: string | null | undefined): string | null => (url && /^https?:\/\//i.test(url) && linkHref(url) ? url : null);
 
 /** How long a note's own record may trail an attachment put on it, as when one device's push is split across requests. */
 const NOTE_ARRIVES_MS = 86_400_000;

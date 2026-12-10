@@ -824,7 +824,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
             )}
           </div>
         )}
-        <div className="flowdock stack8">
+        <div className="flowdock stack8" data-dock={phone || undefined}>
           <button className="flowsum" type="button" aria-label={`All picked tasks, ${progress}`} onClick={() => setListOpen(true)}>
             <span className="small quiet">{progress}</span>
             <span className="small strong schlink">All tasks <Icon name="chevron-right" size={16} /></span>

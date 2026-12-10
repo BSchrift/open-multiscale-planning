@@ -208,6 +208,109 @@ describe('Toast', () => {
     fireEvent.click(document.body);
     expect(screen.getByText('Moved')).toBeInTheDocument();
   });
+
+  it('sits above a bar docked at the foot by its height, but not a bar something else covers', async () => {
+    await inApp(
+      <>
+        <Host />
+        <div data-dock>Continue</div>
+      </>,
+    );
+    const bar = screen.getByText('Continue');
+    vi.spyOn(bar, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ x: 0, y: window.innerHeight - 90, width: 390, height: 90 }));
+    let atPoint: Element = bar;
+    const point = vi.fn(() => atPoint);
+    Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: point });
+    try {
+      fireEvent.click(screen.getByText('go'));
+      expect(point).toHaveBeenCalledWith(195, window.innerHeight - 45);
+      expect(toastOf(screen.getByText('Moved'))).toHaveAttribute('data-docked');
+      expect(toastOf(screen.getByText('Moved')).style.getPropertyValue('--dock')).toBe('90px');
+      // Another flow opened over it.
+      atPoint = document.body;
+      fireEvent.click(screen.getByText('go'));
+      expect(toastOf(screen.getByText('Moved'))).not.toHaveAttribute('data-docked');
+    } finally {
+      Reflect.deleteProperty(document, 'elementFromPoint');
+    }
+  });
+});
+
+describe('The green check', () => {
+  const check = () => document.querySelector<HTMLElement>('.clearveil');
+  function Host() {
+    const toast = useToast();
+    return (
+      <>
+        <button onClick={() => toast.check('Inbox clear', '7 items processed', true)}>done</button>
+        <button onClick={() => toast.show('Added Fix the gate to One offs.')}>add</button>
+      </>
+    );
+  }
+  const less = () => vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)', addEventListener() {}, removeEventListener() {} }));
+
+  it('holds 1.2 seconds, then fades in 200ms by itself, and the toast waiting behind it shows', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await inApp(<Host />);
+      fireEvent.click(screen.getByText('done'));
+      fireEvent.click(screen.getByText('add'));
+      expect(check()).toHaveTextContent('Inbox clear7 items processed');
+      await act(() => vi.advanceTimersByTimeAsync(1150));
+      expect(check()).not.toHaveClass('leaving');
+      await act(() => vi.advanceTimersByTimeAsync(50));
+      expect(check()).toHaveClass('leaving');
+      expect(document.querySelector('.toast')).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(200));
+      expect(check()).toBeNull();
+      expect(document.querySelector('.toast')).toHaveTextContent('Added Fix the gate to One offs.');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // That the tap lands on nothing under it is the browser's to show: toast-bars.spec.ts.
+  it('goes at once on a tap or click anywhere on it, with the same fade, and focus stays where it was', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await inApp(<Host />);
+      const done = screen.getByText('done');
+      act(() => done.focus());
+      fireEvent.click(done);
+      await userEvent.click(check()!.querySelector('.cleartitle')!);
+      expect(check()).toHaveClass('leaving');
+      expect(done).toHaveFocus();
+      await act(() => vi.advanceTimersByTimeAsync(200));
+      expect(check()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('goes at once on Esc, which goes no further', async () => {
+    await inApp(<Host />);
+    fireEvent.click(screen.getByText('done'));
+    const under = vi.fn();
+    document.body.addEventListener('keydown', under);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    document.body.removeEventListener('keydown', under);
+    expect(check()).toHaveClass('leaving');
+    expect(under).not.toHaveBeenCalled();
+    await waitFor(() => expect(check()).toBeNull());
+  });
+
+  it('with less motion, simply goes, with no fade', async () => {
+    less();
+    try {
+      await inApp(<Host />);
+      fireEvent.click(screen.getByText('done'));
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+      expect(check()).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 describe('Sheet', () => {

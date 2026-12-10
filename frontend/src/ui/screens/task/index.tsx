@@ -2,7 +2,9 @@
 // popup everywhere. A sheet on phone and a centred dialog on desktop. Top to bottom: its name, with what Process made of
 // a finished Inbox item; then what can be done to it, which is that block's own section when a calendar opens it from a
 // block, and Start now, Mark done and Schedule… anywhere else; then Time estimate, where it belongs, its dates,
-// Tags, Description, Attachments, then Save, Cancel and Delete task. Where it opens from changes only which actions apply.
+// Tags, Description, Attachments, then Save, Cancel and Delete task. A task that opens with links or photos has its
+// Attachments under the actions instead, in view as it opens, and they stay there while it's open. Where it opens from
+// changes only which actions apply.
 // Focus starts on the name, read as the heading, so the phone's keyboard stays down until a field is tapped. Save and
 // Delete each offer Undo. The actions and attachments save as they go, each with its own Undo, rather than on Save. A
 // goal's backlog is a place too: a task moved there loses its milestone and any date, and a repeating one off can't go.
@@ -15,6 +17,7 @@ import { formatDate, formatWeekday, localDate } from '../../../core/dates';
 import type { Sql } from '../../../core/db';
 import { applyPlanChange } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
+import { taskAttachments } from '../../../core/queries';
 import { getRecord, getSettings, listRecords } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { isRepeating, onceWhen } from '../../../core/schedule';
@@ -68,12 +71,12 @@ function dateOf(task: Task): string {
 }
 
 /**
- * The task, the projects and open milestones it could move to, with wherever it is now, its latest finish, and the
- * settings, for its tags' colours.
+ * The task, the projects and open milestones it could move to, with wherever it is now, its latest finish, whether it
+ * has attachments, and the settings, for its tags' colours.
  */
 async function loadTask(sql: Sql, id: string, zone: string) {
   const task = await getRecord(sql, 'task', id);
-  if (!task) return { task, places: [], lastDone: null, settings: null };
+  if (!task) return { task, places: [], lastDone: null, attached: false, settings: null };
   const projects = (await listRecords(sql, 'project')).filter((p) => !isBacklog(p) && (p.state === 'active' || p.state === 'paused' || p.id === task.project_id));
   const goals = (await listRecords(sql, 'objective')).filter((g) => g.state !== 'archived' || placeOf(task) === `b:${g.id}`);
   goals.sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || (a.id < b.id ? -1 : 1));
@@ -93,7 +96,8 @@ async function loadTask(sql: Sql, id: string, zone: string) {
   // A new repeat counts from the latest finish, as One offs counts it.
   const finishes = await sql.all<TaskCompletion>('SELECT * FROM task_completion WHERE task_id = :task', { task: id });
   const lastDone = finishes.filter((c) => !c.deleted_at).map((c) => localDate(c.done_at, zone)).sort().pop() ?? null;
-  return { task, places, lastDone, settings: await getSettings(sql) };
+  const attached = (await taskAttachments(sql, id)).length > 0;
+  return { task, places, lastDone, attached, settings: await getSettings(sql) };
 }
 
 /**
@@ -127,7 +131,17 @@ export function TaskPopupFor(props: { id: string; note?: string | undefined; clo
   }, [gone, close]);
   if (!data?.task || gone) return null;
   return (
-    <TaskPopup key={id} task={data.task} places={data.places} lastDone={data.lastDone} settings={data.settings} note={props.note} close={close} block={props.block} />
+    <TaskPopup
+      key={id}
+      task={data.task}
+      places={data.places}
+      lastDone={data.lastDone}
+      attached={data.attached}
+      settings={data.settings}
+      note={props.note}
+      close={close}
+      block={props.block}
+    />
   );
 }
 
@@ -180,6 +194,8 @@ function TaskPopup(props: {
   task: Task;
   places: readonly Place[];
   lastDone: LocalDate | null;
+  /** Whether it has links or photos as it opens. */
+  attached: boolean;
   settings: Settings | null;
   note?: string | undefined;
   close(): void;
@@ -224,6 +240,8 @@ function TaskPopup(props: {
   const tagsReadable = task.tags == null || Array.isArray(task.tags);
   const known = useTagList();
   const [error, setError] = useState('');
+  // Where the attachments go is settled as it opens, so adding the first or removing the last never moves them.
+  const [attachedFirst] = useState(props.attached);
   const phone = layout === 'phone';
 
   const name = title.trim();
@@ -295,6 +313,7 @@ function TaskPopup(props: {
       save={{ ref: saveRef, submit: save }}
     >
       {props.block || <TaskActions task={task} />}
+      {attachedFirst && <Attachments taskId={task.id} />}
       <EstimateSlider label="Time estimate" value={estimate} onChange={setEstimate} />
       <SearchSelect
         className="popfield"
@@ -326,7 +345,7 @@ function TaskPopup(props: {
         </div>
       )}
       <NotesField value={notes} onChange={setNotes} />
-      <Attachments taskId={task.id} />
+      {!attachedFirst && <Attachments taskId={task.id} />}
     </PopupShell>
   );
 }

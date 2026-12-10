@@ -122,7 +122,8 @@ controls' names says its words in full.
 - **Motion:** `--dur-fast` (120ms: hover and press), `--dur-medium` (200ms: things that appear), `--dur-slow` (250ms:
   sheets), on one curve, `--ease`. With `prefers-reduced-motion`, fades only. The one exception follows a finger:
   swiping from day to day settles by a spring from the finger's speed, with the values in `swipePhysics.ts`, and with
-  `prefers-reduced-motion` the day changes as the finger lifts.
+  `prefers-reduced-motion` the day changes as the finger lifts. A swipe that carries the day into the week beside slides
+  the phone's week strip there in `--dur-slow` as the day passes halfway; with `prefers-reduced-motion` it switches.
 
 ## Focus
 
@@ -164,6 +165,9 @@ One SVG set on a 24px grid, stroked in `currentColor` at `--icon-stroke` with ro
 24px in a fixed slot so icons line up with each other and with text. Filled only where a state needs it: the selected
 tab, the live dot, the Done badge. No text glyph is ever an icon: not ›, ‹, ▾, ▸, ✓, × or ✕. An icon-only button is
 named in full for screen readers.
+
+A project's mark is the filled `--project` dot Process picks a project by: `<span className="projmark" aria-hidden="true" />`
+inline before the name, wherever a project's own row sits among tasks and milestones, as in planning.
 
 ## Components
 

@@ -174,6 +174,14 @@ test('on phone, a sheet from the bottom: tap a row, Partly for a selection, and 
   await expect(four.getByRole('status')).toHaveText('2 selected');
   await four.getByRole('button', { name: 'Partly', exact: true }).click();
   await expectTapTarget(four.getByRole('button', { name: /^More time left: Book the dentist/ }));
+  // Each row's name opens its task's popup, and closed, the sheet is still asking, with nothing answered.
+  const name = four.getByRole('button', { name: 'Book the dentist', exact: true });
+  await expectTapTarget(name);
+  await name.click();
+  const popup = page.getByRole('dialog', { name: 'Book the dentist' });
+  await popup.getByRole('button', { name: 'Cancel' }).click();
+  await expect(popup).toBeHidden();
+  await expect(four.getByRole('heading', { name: 'How much is left?' })).toBeVisible();
   await four.getByRole('button', { name: 'Save 2 answers' }).click();
   await expect(page.getByText('Answered 2 blocks.')).toBeVisible();
   await expect(sheet(page, 2)).toBeVisible();

@@ -49,6 +49,15 @@ describe('Capture with tags, on desktop', () => {
     expect(await saved(t.db)).toEqual([{ title: 'Book the car service', tags: ['errands'] }]);
   });
 
+  it("says in Capture's live text, once typing pauses, how many tags match and that a word will be a tag", async () => {
+    await open();
+    const live = document.querySelector('[aria-live="polite"]') as HTMLElement;
+    await userEvent.type(field(), 'Buy milk #ho');
+    await waitFor(() => expect(live).toHaveTextContent(/^2 matches$/));
+    await userEvent.type(field(), 'me');
+    await waitFor(() => expect(live).toHaveTextContent(/^1 match\. home will be a tag$/));
+  });
+
   it('leaves a #word for no tag as text, with no fill, offering New tag unlit', async () => {
     const t = await open();
     await userEvent.type(field(), 'Post update in #standup');

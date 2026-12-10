@@ -456,7 +456,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       {/* Mounted empty from the start, as a live region that arrives already filled can go unread. */}
       {finder && (
         <span className="sr" aria-live="polite">
-          {tagged.open ? tagged.heard : heard}
+          {tagged.heard ?? heard}
         </span>
       )}
       {tagged.saves}

@@ -141,23 +141,24 @@ export function useCaptureTags(o: { text: string; type(text: string): void; phon
     setShut(key);
   };
 
-  // What a screen reader hears of the list once typing pauses, in Capture's live text: how many tags match.
-  const said = open ? count(choices.length) : '';
+  // What a screen reader hears in Capture's live text once typing pauses: how many tags match while the list is open,
+  // and, once, each word as it becomes a tag, until the next key.
+  const told = useRef(new Set<string>());
+  const [willBe, setWillBe] = useState('');
+  const tagsKey = typed.tags.join(' ');
+  useEffect(() => {
+    const tag = typed.tags.find((t) => !told.current.has(t));
+    if (tag) told.current.add(tag);
+    setWillBe(tag ? `${tag} will be a tag` : '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tagsKey, text]);
+  const said = [open ? count(choices.length) : '', willBe].filter(Boolean).join('. ');
   const [heard, setHeard] = useState('');
   useEffect(() => {
     if (!said) return setHeard('');
     const timer = setTimeout(() => setHeard(said), SAY_MS);
     return () => clearTimeout(timer);
   }, [said]);
-  // And once, politely, each word as it becomes a tag.
-  const told = useRef(new Set<string>());
-  const [willBe, setWillBe] = useState('');
-  const fresh = typed.tags.find((tag) => !told.current.has(tag));
-  useEffect(() => {
-    if (!fresh) return;
-    told.current.add(fresh);
-    setWillBe(`${fresh} will be a tag`);
-  }, [fresh]);
 
   const kept = extra.filter((tag) => !typed.tags.includes(tag));
   const remove = (tag: string) => {
@@ -183,26 +184,18 @@ export function useCaptureTags(o: { text: string; type(text: string): void; phon
   const says = [nameless ? words : title ? `Saves as ${title}` : '', tagsSaid, typed.over || full ? TOO_MANY : ''].filter(Boolean).join(', ');
   // What Enter saves, once the line has a #word or there's a tag besides. The field is described by a hidden copy, so the
   // remove buttons are never read as part of it.
-  const saves: ReactNode = (
-    <>
-      {shown && (
-        <div className="capsaves">
-          {words && <span>{words}</span>}
-          <TagPills tags={typed.tags} colourOf={colour} size="meta" />
-          {kept.map((tag) => (
-            <TagPill key={tag} tag={tag} colour={colour(tag)} onRemove={() => remove(tag)} whole />
-          ))}
-          {(typed.over || full) && <span className="capsavesnote">{TOO_MANY}</span>}
-          <span id={ids.saves} hidden>
-            {says}
-          </span>
-        </div>
-      )}
-      {/* Mounted empty from the start, as a live region that arrives already filled can go unread. */}
-      <span className="sr" aria-live="polite">
-        {willBe}
+  const saves: ReactNode = shown && (
+    <div className="capsaves">
+      {words && <span>{words}</span>}
+      <TagPills tags={typed.tags} colourOf={colour} size="meta" />
+      {kept.map((tag) => (
+        <TagPill key={tag} tag={tag} colour={colour(tag)} onRemove={() => remove(tag)} whole />
+      ))}
+      {(typed.over || full) && <span className="capsavesnote">{TOO_MANY}</span>}
+      <span id={ids.saves} hidden>
+        {says}
       </span>
-    </>
+    </div>
   );
 
   return {
@@ -216,7 +209,8 @@ export function useCaptureTags(o: { text: string; type(text: string): void; phon
     combo: { 'aria-controls': ids.list, ...(at >= 0 ? { 'aria-activedescendant': optionId(ids.list, at) } : {}) },
     onKeys,
     list: open && <SearchList id={ids.list} label="Tags" groups={[{ key: 'tags', choices }]} lit={at} onChoose={complete} />,
-    heard,
+    /** What Capture's live text says instead of its own, while there's something to say about tags. */
+    heard: said ? heard : null,
     saves,
     /** On phone, beside Add details once someone has a tag: + Tag, which opens the Tags sheet. */
     plusTag: phone && names.length > 0 && (

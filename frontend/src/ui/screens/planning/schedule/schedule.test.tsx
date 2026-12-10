@@ -248,7 +248,7 @@ describe('Schedule on desktop', () => {
     expect(screen.queryByRole('button', { name: 'Remove Morning stretch from this week' })).toBeNull();
   });
 
-  it('ticks the sessions at their set times as a group, counts them, and Show lists each with Take off', async () => {
+  it('ticks the sessions at their set times as a group, counts them, and Show lists each with Remove from calendar', async () => {
     const t = await open({ seed: atSetTimes });
     expect(await screen.findByText('3 to place · 2 at their set times')).toBeInTheDocument();
     // Nothing of the practice is left to place, so it isn't under Practices.

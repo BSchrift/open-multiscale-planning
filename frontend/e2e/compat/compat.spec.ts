@@ -130,7 +130,7 @@ async function restoreFence(page: Page, h: House) {
   const archived = page.getByRole('button', { name: /^Archived \(\d+\)$/ });
   if ((await archived.getAttribute('aria-expanded')) !== 'true') await archived.click();
   await page.getByRole('button', { name: `Restore ${h.fence}` }).click();
-  await expect(page.getByText(`${h.fence} restored.`)).toBeVisible();
+  await expect(page.getByText(either(`${h.fence} restored.`, `Restored ${h.fence}.`))).toBeVisible();
   const project = await openProject(page, false, h.goal, h.fence);
   await expect(project.getByRole('button', { name: `Edit task ${h.task}, 1h` })).toBeVisible();
 }
@@ -588,7 +588,7 @@ test.describe('one device', () => {
     await go(page, 'Today');
     const today = pane(page, 'Today');
     await today.getByRole('button', { name: /^Evening run, 6pm to 6:30pm/ }).click({ button: 'right' });
-    await page.getByRole('menuitem', { name: /^(Skip this session|Take off calendar)$/ }).click();
+    await page.getByRole('menuitem', { name: /^(Skip this session|Take off calendar|Remove from calendar)$/ }).click();
     await expect.poll(async () => (await session('2026-11-04'))?.cancelled).toBe(true);
     // And moves Thursday's to Friday, keeping the day it's for in its id, as its Week does.
     await seed(page, [{ type: 'time_block', id: 'session:run:2026-11-05', fields: { start: at(6, '07:00'), end: at(6, '07:30') } }]);
@@ -618,7 +618,7 @@ test.describe('one device', () => {
     // The bundle before moves it to Friday with its own date control, which writes only the dates.
     page = await relaunch(page, 'old', errors);
     await go(page, 'One offs');
-    await pane(page, 'One offs').getByRole('button', { name: 'Change date for Renew passport' }).click();
+    await pane(page, 'One offs').getByRole('button', { name: /^(Change|Update) date for Renew passport$/ }).click();
     await pane(page, 'One offs').getByLabel('Date', { exact: true }).fill('2026-11-06');
     await pane(page, 'One offs').getByRole('button', { name: 'Set date' }).click();
     await expect.poll(async () => ((await readRecord(page, 'task', 'pass'))?.schedule as { from?: string })?.from).toBe('2026-11-06');

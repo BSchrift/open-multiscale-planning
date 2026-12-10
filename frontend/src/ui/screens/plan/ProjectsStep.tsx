@@ -78,7 +78,7 @@ function toggleMs(plan: ProjectPlan, m: Milestone, st: Stretch, ctx: PlanContext
   const change = toggleInPlan(plan, m.id, st, ctx);
   const after = withChange(plan, change);
   const text = was
-    ? `Took ${m.title} out of this plan${m.due && inBand(m.due, st) ? ' and cleared its date' : ''}.`
+    ? `Removed ${m.title} from this plan${m.due && inBand(m.due, st) ? ' and cleared its date' : ''}.`
     : `Added ${m.title} to this plan, ${msWhen(after, msOf(after, m.id), ctx)}.${resumed(plan)}`;
   return { key: `ms-${m.id}`, text, change };
 }
@@ -96,7 +96,7 @@ function dateMs(plan: ProjectPlan, m: Milestone, day: LocalDate, st: Stretch, ct
   const after = withChange(plan, change);
   const was = msInPlan(plan, m, st);
   const is = msInPlan(after, msOf(after, m.id), st);
-  const lead = was && !is ? `Took ${m.title} out of this plan, now ` : !was && is ? `Added ${m.title} to this plan, ` : `${m.title}, `;
+  const lead = was && !is ? `Removed ${m.title} from this plan, now ` : !was && is ? `Added ${m.title} to this plan, ` : `${m.title}, `;
   const pushed = after.project.end !== plan.project.end ? ` ${plan.project.title} ends ${formatDate(after.project.end)}.` : '';
   return { key: `ms-${m.id}`, text: `${lead}${formatDate(day)}.${pushed}`, change };
 }
@@ -311,8 +311,8 @@ function ProjectRow(props: RowProps) {
         cls: dotCls(m),
         late: late(m),
         when,
-        nameLabel: inPlan ? `Take milestone ${m.title} out of this plan` : `Add milestone ${m.title} to this plan`,
-        dateLabel: `Change the date of ${m.title}, ${when}`,
+        nameLabel: inPlan ? `Remove milestone ${m.title} from this plan` : `Add milestone ${m.title} to this plan`,
+        dateLabel: `Update date: ${m.title}, ${when}`,
         toggle: () => run(toggleMs(plan, m, st, ctx)),
         openDate: edit(m.id),
       };
@@ -324,8 +324,8 @@ function ProjectRow(props: RowProps) {
       cls: `done${doneOn ? ' on' : ''}`,
       late: project.end < on,
       when: formatDate(project.end),
-      nameLabel: project.state === 'paused' ? `Resume ${project.title}` : `Project end, ${doneOn ? 'in' : 'not in'} this plan. Change the end date`,
-      dateLabel: `Change the end date of ${project.title}, ${formatDate(project.end)}`,
+      nameLabel: project.state === 'paused' ? `Resume ${project.title}` : `Project end, ${doneOn ? 'in' : 'not in'} this plan. Update end date`,
+      dateLabel: `Update end date: ${project.title}, ${formatDate(project.end)}`,
       toggle: project.state === 'paused' ? pause : edit('done'),
       openDate: edit('done'),
     },
@@ -365,7 +365,7 @@ function ProjectRow(props: RowProps) {
             type="button"
             className={phone ? 'pldot' : `cttip${drag?.id === d.key ? ' drag' : ''}`}
             style={style}
-            aria-label={`${d.tip}. Change its date`}
+            aria-label={`${d.tip}. Update date`}
             data-tip={d.tip}
             onPointerDown={d.grab}
             onClick={d.edit}
@@ -504,7 +504,7 @@ function ProjectRow(props: RowProps) {
     <Button
       size="compact"
       type="button"
-      aria-label={`Add a milestone to ${project.title}`}
+      aria-label={`Add milestone to ${project.title}`}
       onClick={() => {
         setAdding('');
         setEditing(null);
@@ -735,7 +735,7 @@ function OneOffDateEditor(props: { task: Task; phone: boolean; act: Act; opener:
     />
   );
   return phone ? (
-    <Sheet label={`${onceOf(task).from ? 'Change date' : 'Add date'} for ${task.title}`} onClose={props.onClose}>
+    <Sheet label={`${onceOf(task).from ? 'Update date' : 'Add date'} for ${task.title}`} onClose={props.onClose}>
       {form}
     </Sheet>
   ) : (
@@ -760,7 +760,7 @@ function OneOffRow(props: { task: Task; axis: Axis; st: Stretch; on: LocalDate; 
   };
   const half = Math.floor(length / 2);
   const dateButton = (
-    <button ref={dateRef} className={phone ? 'link small' : 'plandate'} type="button" aria-label={`Change date for ${task.title}, ${when}`} onClick={() => setEditing(true)}>
+    <button ref={dateRef} className={phone ? 'link small' : 'plandate'} type="button" aria-label={`Update date for ${task.title}, ${when}`} onClick={() => setEditing(true)}>
       {when}
     </button>
   );
@@ -770,7 +770,7 @@ function OneOffRow(props: { task: Task; axis: Axis; st: Stretch; on: LocalDate; 
         className={`oomark${drag ? ' drag' : ''}`}
         type="button"
         style={{ left: pct(pos(axis, from)), width: pct(Math.max(0, pos(axis, to ?? from) - pos(axis, from))) }}
-        aria-label={`${tip}. Change its date`}
+        aria-label={`${tip}. Update date`}
         data-tip={tip}
         onPointerDown={grab('date', (d) => [addDays(d, -half), on].sort().pop()!, commit)}
         onClick={() => !dragged.current && setEditing(true)}

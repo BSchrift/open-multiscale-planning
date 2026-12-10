@@ -112,7 +112,7 @@ export function fixSummary(plan: ProjectPlan, id: string, ctx: PlanContext) {
 export function previewMove(plan: ProjectPlan, id: string, date: string, ctx: PlanContext) {
   const on = today(ctx.clock);
   if (!isDay(date) || date <= on) {
-    return { valid: false, moveLabel: 'Move date', preview: `Pick a date after ${formatDate(on)}.`, warnings: [] as string[] };
+    return { valid: false, moveLabel: 'Update date', preview: `Pick a date after ${formatDate(on)}.`, warnings: [] as string[] };
   }
   const before = status(plan, ctx).pill;
   const after = status(withChange(plan, moveMilestone(plan, id, date, ctx)), ctx).pill;

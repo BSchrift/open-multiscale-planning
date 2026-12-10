@@ -89,7 +89,7 @@ test('from Today’s line to Done, where a block not marked yet is marked finish
   await expect(group(page, 'Done').getByRole('listitem')).toHaveText([/^10:30amDraft the summary/, /^10:30amDraft chapters/, /^1:30pmPay the water bill/, /^4:52pmWater the plants/]);
   await expect(group(page, 'Time worked').getByRole('listitem')).toHaveText([/^8:30amPiano practice/, /^11amOutline chapter 3.*1h 30m1h left$/, /^2pmPlan next week/]);
 
-  const mark = done(page).getByRole('button', { name: 'Mark how Fix the login redirect went' });
+  const mark = done(page).getByRole('button', { name: 'Mark how it went: Fix the login redirect' });
   if (phone) {
     await expectTapTarget(mark);
     await expectTapTarget(done(page).getByRole('button', { name: 'Previous day' }));

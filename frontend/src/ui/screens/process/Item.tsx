@@ -143,7 +143,7 @@ export function Item(props: {
       ref={props.dateRef}
       {...chip}
       icon="calendar"
-      aria-label={`Change date, ${when}`}
+      aria-label={`Update date, ${when}`}
       aria-describedby={props.dated ? ids.came : undefined}
       aria-expanded={editing === 'date'}
       onClick={() => setEditing(editing === 'date' ? null : 'date')}

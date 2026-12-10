@@ -84,7 +84,7 @@ export function SelectBar(props: PickProps & { rows: readonly PickTask[]; sel: R
           Mark done
         </Button>
         <Button {...btn} type="button" aria-disabled={!toDrop.length} onClick={act(toDrop, props.dropMany)}>
-          Remove from week
+          Remove from this week
         </Button>
         {!props.phone && (
           <Button {...btn} type="button" onClick={props.onCancel}>

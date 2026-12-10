@@ -65,7 +65,7 @@ export function retired(file: string, text: string): boolean {
 type Node = { type: string; start: number; end: number; [key: string]: unknown };
 const isNode = (x: unknown): x is Node => typeof x === 'object' && x !== null && typeof (x as Node).type === 'string';
 const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
-// Words only, for comparing a name with what its control shows: a + before them reads as Add.
+// Words only, for comparing a name with what its control shows.
 const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\d]+/gu, ' ').trim();
 
 function calleeName(node: Node): string {
@@ -143,10 +143,13 @@ export function sourceOffences(file: string, source: string): Offence[] {
         if (ownText) check(text, node.start);
         const opening = node.openingElement as Node;
         const attr = (n: string) => (opening.attributes as Node[]).find((a) => a.type === 'JSXAttribute' && (a.name as Node).name === n);
-        const control = CONTROLS.test(String((opening.name as Node).name ?? '')) || CONTROL_ROLES.test(words(attr('role')?.value as Node) ?? '');
+        // A row drawn as one control, its parts each in their own element, is named for what it holds, not a label.
+        const parts = (node.children as Node[]).filter((c) => c.type === 'JSXElement' && shown(c).trim()).length;
+        const control = parts < 2 && (CONTROLS.test(String((opening.name as Node).name ?? '')) || CONTROL_ROLES.test(words(attr('role')?.value as Node) ?? ''));
         const name = control ? words(attr('aria-label')?.value as Node) : null;
-        const lead = plain(text.split('…')[0]!.replace(/^\+ /, 'Add '));
-        if (name != null && lead && !plain(name).startsWith(lead)) {
+        // A + before the words reads as Add: "+ Task" can be named "Add task to …".
+        const lead = plain(text.split('…')[0]!);
+        if (name != null && lead && !plain(name).startsWith(lead) && !(text.startsWith('+') && plain(name).startsWith(`add ${lead}`))) {
           found.push({ file, line: at(node.start), rule: 'name', text: `${squash(name)} (shows ${text})`, start: node.start });
         }
         break;

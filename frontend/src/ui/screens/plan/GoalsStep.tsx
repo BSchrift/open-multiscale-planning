@@ -456,7 +456,7 @@ export function GoalsStep(props: {
               <span>
                 {x.title} <span className="small quiet">{x.kind}</span>
               </span>
-              <Button {...btn} type="button" data-give={x.id} aria-label={`Give ${x.title} a goal`} onClick={() => setPicking({ item: x, at })}>
+              <Button {...btn} type="button" data-give={x.id} aria-label={`Give it a goal: ${x.title}`} onClick={() => setPicking({ item: x, at })}>
                 Give it a goal
               </Button>
             </div>

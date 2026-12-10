@@ -421,7 +421,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
     const words = WORDS[practice ? 'practice' : 'task'];
     const done: MenuChoice = { id: 'done', label: words.done, icon: 'done', tone: 'ok' };
     const open: MenuChoice = { id: 'open', label: 'Open', icon: 'notes' };
-    const remove: MenuChoice[] = !removable(b) ? [] : [practice ? { id: 'remove', label: 'Take off calendar', icon: 'close' } : { id: 'remove', label: 'Remove from calendar', icon: 'close' }];
+    const remove: MenuChoice[] = !removable(b) ? [] : [{ id: 'remove', label: 'Remove from calendar', icon: 'close' }];
     const del: MenuChoice[] = practice ? [] : [{ id: 'delete', label: 'Delete task…', icon: 'bin', tone: 'danger' }];
     const after = (rest: MenuChoice[]): MenuEntry[] => (rest.length ? ['separator', ...rest] : []);
     switch (stageOf(b, clock.now())) {

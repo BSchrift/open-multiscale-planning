@@ -245,14 +245,14 @@ test("what's waiting for a time is one row and one sheet; a card held there lift
   await expect(sheet).toHaveCount(0);
 });
 
-test("what's due is a chip above the day, opening its tick, Find a time and Change date", async ({ page }) => {
+test("what's due is a chip above the day, opening its tick, Find a time and Update date", async ({ page }) => {
   await open(page, '14:10', [...day, { type: 'task', id: 'o1', fields: { kind: 'one_off', title: 'Pay electricity bill', estimate_min: 15, schedule: { type: 'once', from: '2026-11-02' } } }]);
   const chip = page.getByRole('group', { name: 'Due today' }).getByRole('button', { name: 'Pay electricity bill, one off due today' });
   await expectTapTarget(chip);
   await chip.click();
   const sheet = page.getByRole('dialog', { name: 'Pay electricity bill' });
   await expect(sheet.getByRole('button', { name: 'Find a time for Pay electricity bill' })).toBeVisible();
-  await expect(sheet.getByRole('button', { name: /^Change date/ })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: /^Update date/ })).toBeVisible();
 });
 
 test("an unplanned week's prompt is the strip's footer over today's calendar; its sheet's Skip is the saved skip", async ({ page }) => {

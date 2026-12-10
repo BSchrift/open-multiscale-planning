@@ -826,7 +826,7 @@ export function unplanMilestone(plan: ProjectPlan, id: string, st: Stretch, ctx:
     from,
     to: outside ? m.due : null,
     days: 0,
-    text: `Took ${m.title} out of this plan${m.due && !outside ? ' and cleared its date' : ''}.`,
+    text: `Removed ${m.title} from this plan${m.due && !outside ? ' and cleared its date' : ''}.`,
   });
 }
 

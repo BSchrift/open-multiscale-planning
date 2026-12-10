@@ -448,7 +448,7 @@ export function WeekGrid(props: WeekGridProps) {
                           <button
                             type="button"
                             className="evx"
-                            aria-label={`Remove ${b.title}`}
+                            aria-label={`Remove ${b.title} from the calendar`}
                             onPointerDown={(e) => e.stopPropagation()}
                             onClick={() => props.onRemove?.(b.id)}
                           >
@@ -509,7 +509,7 @@ export function WeekGrid(props: WeekGridProps) {
                       type="button"
                       className={`ev ev-ghost ${blockClass('project', 'suggested')}`}
                       style={{ top: y(g.start), height: y(g.end) - y(g.start) }}
-                      aria-label={`Use suggested time, ${g.label}`}
+                      aria-label={`Suggested ${g.label}: use this time`}
                       onClick={g.onAccept}
                     >
                       Suggested {formatTimeOfDay(g.start)}

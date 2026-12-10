@@ -846,7 +846,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   const welcomeLine = welcome && (
     <div className="planundo welcome">
       <span className="grow">{welcome}</span>
-      <Button variant={phone ? 'secondary' : 'link'} className={phone ? undefined : 'small'} type="button" aria-label="Dismiss: Welcome back" onClick={() => setWelcome(null)}>
+      <Button variant={phone ? 'secondary' : 'link'} className={phone ? undefined : 'small'} type="button" aria-label="OK, dismiss Welcome back" onClick={() => setWelcome(null)}>
         OK
       </Button>
     </div>

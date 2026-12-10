@@ -259,12 +259,12 @@ describe('OneOffDates', () => {
   it('changes or clears a date, and Escape closes it', async () => {
     const t = task({ type: 'once', from: '2026-11-03', to: '2026-11-06' });
     const { db } = await inApp(<OneOffDates task={t} />, 'desktop', saved(t));
-    await userEvent.click(screen.getByRole('button', { name: 'Change date for Tidy the shed' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Update date for Tidy the shed' }));
     expect(screen.getByLabelText('Date')).toHaveValue('2026-11-03');
     expect(screen.getByLabelText('End date')).toHaveValue('2026-11-06');
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByLabelText('Date')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Change date for Tidy the shed' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Update date for Tidy the shed' }));
     await userEvent.click(screen.getByRole('button', { name: 'Clear date' }));
     await waitFor(async () => expect((await getRecord(db, 'task', 't'))?.schedule).toEqual({ type: 'once', from: null, to: null }));
     expect(screen.getByText('Tidy the shed, no date.')).toBeVisible();

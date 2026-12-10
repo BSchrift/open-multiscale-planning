@@ -81,7 +81,7 @@ describe('Done', () => {
       '2pmPlan next weekPlanning, 2pm to 2:30pm30m',
     ]);
     expect(rows('Not marked yet')).toEqual(['3:30pmFix the login redirectWebsite refresh, 3:30pm to 4:30pmMark how it went']);
-    expect(screen.getByRole('button', { name: 'Mark how Fix the login redirect went' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Mark how it went: Fix the login redirect' })).toBeVisible();
     // Today is as far as it goes.
     expect(screen.getByRole('button', { name: 'Next day' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Today' })).toBeNull();
@@ -132,7 +132,7 @@ describe('Done', () => {
 
   it('Mark how it went asks the end-of-block question, and Done moves the block into the list, with Undo', async () => {
     const t = await open();
-    await userEvent.click(await screen.findByRole('button', { name: 'Mark how Fix the login redirect went' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Mark how it went: Fix the login redirect' }));
     const dialog = await screen.findByRole('dialog', { name: '1 missed block' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Done: Fix the login redirect' }));
     expect(await screen.findByText('Fix the login redirect: done.')).toBeVisible();
@@ -145,19 +145,19 @@ describe('Done', () => {
     expect((await getRecord(t.db, 'task', 'login'))?.done_at).toBe(at('16:30'));
 
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(await screen.findByRole('button', { name: 'Mark how Fix the login redirect went' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Mark how it went: Fix the login redirect' })).toBeVisible();
     expect(screen.getByRole('region', { name: 'Totals' })).toHaveTextContent('4 done · 4h 30m worked');
     expect((await getRecord(t.db, 'task', 'login'))?.done_at).toBeFalsy();
   });
 
   it('Not done takes the block off the list, and Later leaves it waiting', async () => {
     await open('phone');
-    await userEvent.click(await screen.findByRole('button', { name: 'Mark how Fix the login redirect went' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Mark how it went: Fix the login redirect' }));
     await userEvent.click(within(await screen.findByRole('dialog', { name: '1 missed block' })).getByRole('button', { name: 'Later' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(screen.getByRole('button', { name: 'Mark how Fix the login redirect went' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Mark how it went: Fix the login redirect' })).toBeVisible();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Mark how Fix the login redirect went' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mark how it went: Fix the login redirect' }));
     await userEvent.click(within(await screen.findByRole('dialog', { name: '1 missed block' })).getByRole('button', { name: 'Not done: Fix the login redirect' }));
     expect(await screen.findByText("Fix the login redirect: not done. It's in Needs a new time.")).toBeVisible();
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Not marked yet' })).toBeNull());

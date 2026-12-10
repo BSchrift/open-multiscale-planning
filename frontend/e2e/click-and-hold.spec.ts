@@ -191,7 +191,7 @@ test("Today: a block's quick menu opens on a right-click or Shift-F10 on desktop
     for (const item of await menu('Write the report').getByRole('menuitem').all()) await expectTapTarget(item);
     await shot('today-menu');
     await menu('Write the report').getByRole('menuitem', { name: 'Move to' }).tap();
-    await expect(menu('Move to').getByRole('menuitem')).toHaveText(['Back', 'Next free time, 5pm', 'Tomorrow, 4pm', 'Back to To schedule', 'Choose a time…']);
+    await expect(menu('Move to').getByRole('menuitem')).toHaveText(['Back', 'Next free time, 5pm', 'Tomorrow, 4pm', 'Choose a time…']);
     await shot('today-menu-move');
     await menu('Move to').getByRole('menuitem', { name: 'Back', exact: true }).tap();
     await menu('Write the report').getByRole('menuitem', { name: 'Done' }).tap();
@@ -202,7 +202,7 @@ test("Today: a block's quick menu opens on a right-click or Shift-F10 on desktop
     await expect(menu('Write the report').getByRole('menuitem', { name: 'Done' })).toBeFocused();
     await shot('today-menu');
     await menu('Write the report').getByRole('menuitem', { name: 'Move to' }).hover();
-    await expect(menu('Move to').getByRole('menuitem')).toHaveText(['Next free time, 5pm', 'Tomorrow, 4pm', 'Back to To schedule', 'Choose a time…']);
+    await expect(menu('Move to').getByRole('menuitem')).toHaveText(['Next free time, 5pm', 'Tomorrow, 4pm', 'Choose a time…']);
     await shot('today-menu-move');
     await page.emulateMedia({ colorScheme: 'dark' });
     await shot('today-menu-move-dark');
@@ -268,7 +268,7 @@ test("Today: Move… in a block's popup offers its quick menu's new times, and t
   const move = section.getByRole('button', { name: 'Move…' });
   await (phone ? move.tap() : move.click());
   const menu = page.getByRole('menu', { name: 'Move to' });
-  await expect(menu.getByRole('menuitem')).toHaveText(['Next free time, 5pm', 'Tomorrow, 4pm', 'Back to To schedule', 'Choose a time…']);
+  await expect(menu.getByRole('menuitem')).toHaveText(['Next free time, 5pm', 'Tomorrow, 4pm', 'Choose a time…']);
   await expect(menu.getByRole('menuitem', { name: 'Next free time, 5pm' })).toBeFocused();
   if (phone) for (const item of await menu.getByRole('menuitem').all()) await expectTapTarget(item);
   await shot('popup-move-menu');
@@ -302,7 +302,7 @@ test("Today: Move to, Tomorrow asks first when tomorrow has a block at that time
   await expect(page.getByText(/^Moved /)).toHaveCount(0);
   await page.screenshot({ path: info.outputPath(`today-tomorrow-ask-${info.project.name}.png`) });
   await press(ask.getByRole('button', { name: 'Replace' }));
-  await expect(page.getByText('Moved Write the report to tomorrow, 4pm. Took Paint the fence off the calendar.')).toBeVisible();
+  await expect(page.getByText('Moved Write the report to tomorrow, 4pm. Removed Paint the fence from the calendar.')).toBeVisible();
   await expect(report).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(report).toBeVisible();
@@ -325,7 +325,7 @@ test("Today: Move… in a block's popup, Tomorrow asks first when tomorrow has a
   await expect(page.getByText(/^Moved /)).toHaveCount(0);
   await page.screenshot({ path: info.outputPath(`popup-tomorrow-ask-${info.project.name}.png`) });
   await press(ask.getByRole('button', { name: 'Replace' }));
-  await expect(page.getByText('Moved Write the report to tomorrow, 4pm. Took Paint the fence off the calendar.')).toBeVisible();
+  await expect(page.getByText('Moved Write the report to tomorrow, 4pm. Removed Paint the fence from the calendar.')).toBeVisible();
   await expect(report).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(report).toBeVisible();

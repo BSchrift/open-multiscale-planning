@@ -48,7 +48,7 @@ test('capture, process each item to its place, then one offs across the week', a
   await addDetail(page, 'Date');
   await card.getByLabel('Date', { exact: true }).fill('2026-11-13');
   await card.getByRole('button', { name: 'Set date' }).click();
-  await expect(card.getByRole('button', { name: 'Change date, Nov 13' })).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Update date, Nov 13' })).toBeVisible();
   await processTo(page, phone, 'Bake a sourdough loaf');
   await expect(page.locator('.toast')).toContainText('Added Buy a proofing basket to Bake a sourdough loaf, under A starter that rises, for Nov 13.');
 
@@ -57,7 +57,7 @@ test('capture, process each item to its place, then one offs across the week', a
   await addDetail(page, 'Date');
   await card.getByLabel('Date', { exact: true }).fill('2026-11-06');
   await card.getByRole('button', { name: 'Set date' }).click();
-  await expect(card.getByRole('button', { name: 'Change date, Nov 6' })).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Update date, Nov 6' })).toBeVisible();
   await processTo(page, phone, 'One offs');
   await expect(page.locator('.toast')).toContainText('Added Return the library books to One offs, for Nov 6.');
 

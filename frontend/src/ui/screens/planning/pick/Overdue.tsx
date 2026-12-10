@@ -1,10 +1,9 @@
 // Overdue work, asked about where it is, as the stretch flow's Overdue rows ask: Mark done, Update date, or Drop on
-// an overdue milestone, and Mark done, Keep in plan, or Drop on a task that needs a new time. Each asks on its own
+// an overdue milestone, and Mark done, Add to this week, or Drop on a task that needs a new time. Each asks on its own
 // line; on phone each is one line with Answer, which opens the three in place. Update date opens the milestone's date
 // editor, the one stretch planning uses, for any day from today; a new date keeps it in the plan, and adding its open
 // tasks to this week is a separate tick, on to start with, since choosing the week's work is this step's job. On a task
-// that needs a new time, Keep in plan adds it to this week at its estimate. Each answer is one change with a toast and
-// Undo.
+// that needs a new time, Add to this week adds it at its estimate. Each answer is one change with a toast and Undo.
 
 import { useId, useRef, useState } from 'react';
 import { addDays, formatDate, formatMinutes, isDay, today } from '../../../../core/dates';
@@ -145,8 +144,8 @@ export function AskRow(props: ListProps & { row: PickTask }) {
       <Button {...btn} type="button" aria-label={`Mark done: ${r.title}`} onClick={() => props.markDone(r, true)}>
         Mark done
       </Button>
-      <Button {...btn} type="button" aria-label={`Keep ${r.title} in the plan`} onClick={() => props.keepCarried(r)}>
-        Keep in plan
+      <Button {...btn} type="button" aria-label={`Add to this week: ${r.title}`} onClick={() => props.keepCarried(r)}>
+        Add to this week
       </Button>
       <Button {...btn} type="button" aria-label={`Drop ${r.title}`} onClick={() => props.dropTask(r)}>
         Drop

@@ -151,7 +151,7 @@ describe('an overdue milestone asks one question', () => {
     for (const date of ['', '2026-10-30', 'soon']) {
       expect(previewMove(reportPlan(), 'm1', date, ctx)).toEqual({
         valid: false,
-        moveLabel: 'Move date',
+        moveLabel: 'Update date',
         preview: 'Pick a date after Oct 30.',
         warnings: [],
       });

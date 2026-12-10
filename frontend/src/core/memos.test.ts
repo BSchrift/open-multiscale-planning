@@ -167,6 +167,27 @@ describe('a note', () => {
     expect((await getRecord(db, 'memo', id))!).toMatchObject({ title: 'Paint for the hall: Pale Oat, eggshell', deleted_at: null });
   });
 
+  it("carries an item's tags to the note it's saved as, and a note's to the item it becomes", async () => {
+    await transact(db, clock, (w) => w.set('task', 'paint', { tags: ['home', 'diy'] }));
+    await transact(db, clock, (w) => saveAsNote(w, 'paint', clock));
+    expect((await getRecord(db, 'memo', noteId('paint')))?.tags).toEqual(['home', 'diy']);
+    expect((await notesList(db)).map((n) => n.tags)).toEqual([['home', 'diy']]);
+    const { taskId } = await transact(db, clock, (w) => toTask(w, noteId('paint'), { title: 'Buy Pale Oat paint', body: null }, clock));
+    expect((await getRecord(db, 'task', taskId))?.tags).toEqual(['home', 'diy']);
+  });
+
+  // The note's id is fixed by the item, and a save writes into a note already there, so leaving tags out would bring
+  // back an earlier save's.
+  it('has no tags when an untagged item is saved over an earlier note that had some', async () => {
+    await transact(db, clock, (w) => w.set('task', 'paint', { tags: ['home'] }));
+    const first = await transact(db, clock, (w) => saveAsNote(w, 'paint', clock));
+    await transact(db, clock, (w) => applyPlanChange(w, first));
+    await transact(db, clock, (w) => w.set('task', 'paint', { tags: null }));
+    await transact(db, clock, (w) => saveAsNote(w, 'paint', clock));
+    expect((await getRecord(db, 'memo', noteId('paint')))?.tags).toBeNull();
+    expect((await notesList(db)).map((n) => n.tags)).toEqual([[]]);
+  });
+
   it('keeps an edit that landed on it after another device made it a task, for Recently deleted to bring back', async () => {
     await transact(db, clock, (w) => saveAsNote(w, 'paint', clock));
     const id = noteId('paint');

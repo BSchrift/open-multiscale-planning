@@ -802,11 +802,11 @@ describe('Pick tasks: rows hold still while you stay on the step', () => {
       await openCard('Write the report');
       const before = rows();
       expect(before).toEqual(['t1', 't2', 'b1', 'o1', 'o2']);
-      await userEvent.click(screen.getByRole('checkbox', { name: 'Already done: Collect the sources' }));
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Mark done: Collect the sources' }));
       expect(await screen.findByText('Collect the sources done.')).toBeVisible();
-      await userEvent.click(screen.getByRole('checkbox', { name: 'Already done: Write chapter one' }));
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Mark done: Write chapter one' }));
       expect(await screen.findByText('Write chapter one done.')).toBeVisible();
-      expect(screen.getByRole('checkbox', { name: 'Already done: Write chapter one' })).toBeChecked();
+      expect(screen.getByRole('checkbox', { name: 'Mark done: Write chapter one' })).toBeChecked();
       expect(rows()).toEqual(before);
       const steps = screen.getByRole('navigation', { name: 'Planning steps' });
       await userEvent.click(within(steps).getByRole('button', { name: /Schedule$/ }));

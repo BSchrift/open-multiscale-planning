@@ -208,7 +208,7 @@ describe('Done', () => {
       });
       await userEvent.click(screen.getByRole('button', { name: 'Add' }));
       expect(await screen.findByText('Added Fixed the gate to Done on Wednesday, Nov 11.')).toBeVisible();
-      await waitFor(() => expect(rows('Finished')).toContain('11:59pmFixed the gateOne off10:44pm to 11:59pm · 1h 15m'));
+      await waitFor(() => expect(rows('Done')).toContain('11:59pmFixed the gateOne off10:44pm to 11:59pm · 1h 15m'));
     });
 
     it('on a day gone by, with the time it took: finished at the end of that day, after a block that long answered Done', async () => {

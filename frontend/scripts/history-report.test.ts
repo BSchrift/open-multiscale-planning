@@ -48,6 +48,9 @@ describe('history-report', () => {
       'notes_search_ms web 100 report-only',
       'notes_search_ms mac 100 report-only',
       'notes_search_ms iphone 100 report-only',
+      'tag_list_ms web 100 report-only',
+      'tag_list_ms mac 100 report-only',
+      'tag_list_ms iphone 100 report-only',
     ]);
   });
 
@@ -76,6 +79,15 @@ describe('history-report', () => {
     expect(result.stdout).toMatch(/Notes list\s+web\s+40 ms\s+100 ms\s+ok/);
     expect(result.stdout).toMatch(/Notes search\s+web\s+130 ms\s+100 ms\s+over, report only/);
     expect(result.stdout).toMatch(/Notes search\s+mac\s+not measured\s+100 ms\s+report only/);
+  });
+
+  it('reports the tag list against its report-only budget, without failing on it', () => {
+    const result = run({ ...within, web: { ...within.web, tag_list_ms: 34 }, mac: { ...within.mac, tag_list_ms: 140 } });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toMatch(/Tag list\s+web\s+34 ms\s+100 ms\s+ok/);
+    expect(result.stdout).toMatch(/Tag list\s+mac\s+140 ms\s+100 ms\s+over, report only/);
+    expect(result.stdout).toMatch(/Tag list\s+iphone\s+not measured\s+100 ms\s+report only/);
+    expect(result.stdout).toContain('Every budget met.');
   });
 
   it('reports each number against its budget and passes when all are within', () => {

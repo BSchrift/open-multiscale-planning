@@ -211,6 +211,7 @@ export interface HistoryTimes {
   done_query_ms: number;
   notes_list_ms: number;
   notes_search_ms: number;
+  tag_list_ms: number;
   records: number;
   deleted_records: number;
 }

@@ -458,7 +458,7 @@ function ProjectSettings(props: {
           </label>
         </div>
         {project.state === 'active' && (
-          <EstimateSlider label="Weekly aim" noneLabel="None" value={form.weekly_aim} onChange={(aim) => edit({ weekly_aim: aim || null })} />
+          <EstimateSlider kind="aim" label="Weekly aim" noneLabel="None" value={form.weekly_aim} onChange={(aim) => edit({ weekly_aim: aim || null })} />
         )}
         {error && (
           <div className="fielderr" role="alert">

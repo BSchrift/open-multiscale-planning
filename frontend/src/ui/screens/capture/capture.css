@@ -46,16 +46,6 @@
   font-size: var(--fs-body);
 }
 
-/* On phone, at the larger text sizes, Time, its slider and what it reads don't fit one line, so what it reads wraps under
-   the slider's end rather than running off the sheet's edge, which slid the sheet sideways. */
-[data-layout='phone'] .capform > .estslider {
-  flex-wrap: wrap;
-}
-
-[data-layout='phone'] .capform > .estslider > .estval {
-  margin-left: auto;
-}
-
 /* On phone Save stays at the foot of the sheet, in reach with the details open, with Cancel beside it when a draft
    block is waiting on the calendar. */
 [data-layout='phone'] .capform > .btn.pri,

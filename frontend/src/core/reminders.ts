@@ -9,15 +9,12 @@ import type { BlockRow } from './queries';
 import { isAway } from './queue';
 import type { AwayPeriod, Instant, Reminder, ReminderAction, ReminderSettings } from './types';
 
-/** iOS keeps only the soonest 64 pending notifications per app. */
-export const REMINDER_LIMIT = 64;
-
 const SNOOZE_MIN = 10;
 /** How long a pause runs before one reminder that the block is still paused. */
 export const PAUSE_REMINDER_MIN = 30;
 const MINUTE_MS = 60_000;
 const DAY_MS = 1440 * MINUTE_MS;
-/** Comfortably more than 64 reminders' worth of a normal plan, and the list is rebuilt at every open and sync. */
+/** Comfortably more than the iPhone's 64 reminders' worth, and the list is rebuilt at every open and sync. */
 const HORIZON_DAYS = 28;
 
 export const REMINDER_ACTION = {
@@ -191,9 +188,9 @@ function remindersFor(
 }
 
 /**
- * The full list for Notifications.replaceAll: soonest first and at most REMINDER_LIMIT. A block that's answered or
- * ended gets nothing, and a started one only its end, so a reschedule always agrees with cancelling straight away.
- * snoozed maps a block id to when "Ask again" should ask. Keep it on this device, and drop it when you like: at
+ * The full list for Notifications.replaceAll, soonest first, which the iPhone cuts to the 64 it keeps. A block that's
+ * answered or ended gets nothing, and a started one only its end, so a reschedule always agrees with cancelling straight
+ * away. snoozed maps a block id to when "Ask again" should ask. Keep it on this device, and drop it when you like: at
  * worst one snoozed question isn't asked again. inbox is the Inbox count a planning block's start mentions. A start or
  * check-in offers Do next block instead only when, as it shows, a block in `blocks` is still to start later that day.
  */
@@ -212,8 +209,7 @@ export function remindersToSchedule(
     .filter((b) => !b.result && !b.ended_at && !isAway(localDate(b.start, zone), away))
     .flatMap((b) => remindersFor(b, settings, snoozed[b.id], zone, inbox, canTrade(b)))
     .filter((r) => instantMs(r.at) > now)
-    .sort((a, b) => instantMs(a.at) - instantMs(b.at))
-    .slice(0, REMINDER_LIMIT);
+    .sort((a, b) => instantMs(a.at) - instantMs(b.at));
 }
 
 /**

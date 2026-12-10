@@ -444,12 +444,25 @@ describe('Week on desktop', () => {
     expect(await screen.findByRole('heading', { name: 'Next week' })).toBeVisible();
     expect(screen.getByText('Nov 9 to Nov 15')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Start planning' }));
-    // Planning chooses the week itself: this one until it's planned, then the next.
-    expect(t.nav().flow).toMatchObject({ area: 'planning' });
+    await waitFor(() => expect(t.nav().flow).toEqual({ area: 'planning', params: { week: '2026-11-09' } }));
     await userEvent.click(screen.getByRole('button', { name: 'Next week' }));
     expect(await screen.findByRole('heading', { name: 'Future week' })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'This week' }));
     expect(await screen.findByRole('heading', { name: 'This week' })).toBeVisible();
+  });
+
+  // The owner's report, Dec 5: from next week, Start planning opened this week's plan where it was left.
+  it("Start planning on next week plans next week, leaving this week's plan part-way as it was", async () => {
+    localStorage.setItem('multiscale.planning.step.2026-11-02', '1');
+    const t = await open({ seed: (w) => w.create('week_plan', { week_start: MON, aims: { p: 60 } }, weekPlanId(MON)) });
+    await screen.findByRole('heading', { name: 'This week' });
+    await userEvent.click(screen.getByRole('button', { name: 'Next week' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Start planning' }));
+    await waitFor(() => expect(t.nav().flow).toEqual({ area: 'planning', params: { week: '2026-11-09' } }));
+    const kept = await getRecord(t.db, 'week_plan', weekPlanId(MON));
+    expect(kept).toMatchObject({ aims: { p: 60 } });
+    expect(kept?.finished_at).toBeFalsy();
+    expect(localStorage.getItem('multiscale.planning.step.2026-11-02')).toBe('1');
   });
 
   it("a task's block opens the task's popup, with the block's time, what it belongs to and its actions above the task's fields", async () => {

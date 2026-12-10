@@ -296,6 +296,14 @@ describe('notifications', () => {
     expect(vi.mocked(LocalNotifications.schedule).mock.calls[0]![0].notifications).toHaveLength(1);
   });
 
+  it('schedules only the soonest 64 coming reminders, since iOS keeps no more', async () => {
+    const { notifications } = await createCapacitorPlatform();
+    const list = Array.from({ length: 70 }, (_, i) => reminder({ id: `b${i}:end`, block_id: `b${i}`, at: new Date(Date.parse('2030-01-01T10:00:00Z') + i * 60_000).toISOString() }));
+    await notifications.replaceAll([reminder({ id: 'past:end', at: '2001-01-01T00:00:00Z' }), ...list]);
+    const scheduled = vi.mocked(LocalNotifications.schedule).mock.calls[0]![0].notifications;
+    expect(scheduled.map((n) => (n.extra as { reminder: Reminder }).reminder.id)).toEqual(list.slice(0, 64).map((r) => r.id));
+  });
+
   it('does not call schedule with an empty list', async () => {
     const { notifications } = await createCapacitorPlatform();
     await notifications.replaceAll([]);

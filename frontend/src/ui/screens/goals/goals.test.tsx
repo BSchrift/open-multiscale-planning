@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getRecord, updateSettings } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { holdTimers, pass, pickFrom, renderScreen } from '../../app/testing';
+import { holdTimers, pass, pickFrom, renderScreen, typeTime } from '../../app/testing';
 import type { Harness } from '../../app/testing';
 import { EST_STEPS } from '../../components/EstimateSlider';
 
@@ -239,6 +239,18 @@ describe('Goals', () => {
       await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Goal' }), 'No goal');
       await userEvent.click(screen.getByRole('button', { name: 'Save' }));
       await waitFor(async () => expect((await record(t, 'project', 'p1'))?.objective_id).toBeNull());
+    });
+
+    it('takes a typed weekly aim in Project settings, where Esc and Enter stop at the field', async () => {
+      const t = await project(layout);
+      await userEvent.click(await screen.findByRole('button', { name: 'Project settings' }));
+      const dialog = screen.getByRole('dialog', { name: 'Project settings' });
+      await typeTime(dialog, 'Weekly aim', '12', async () => {
+        expect(screen.getByRole('dialog', { name: 'Project settings' })).toBeInTheDocument();
+        expect((await record(t, 'project', 'p1'))?.weekly_aim ?? null).not.toBe(720);
+      });
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+      await waitFor(async () => expect((await record(t, 'project', 'p1'))?.weekly_aim).toBe(720));
     });
 
     it('opens Project settings as a dialog: Save applies with Undo, Cancel discards, Esc keeps changes, and focus comes back', async () => {
@@ -612,6 +624,20 @@ describe('Goals', () => {
   });
 
   describe.each(['desktop', 'phone'] as const)('tasks on %s', (layout) => {
+    it('takes a typed estimate in Add task, where Enter sets the time rather than adding', async () => {
+      const t = await project(layout);
+      await userEvent.click(await screen.findByRole('button', { name: 'Add task to Make a starter' }));
+      const editor = screen.getByRole('dialog', { name: 'Add task' });
+      await userEvent.type(within(editor).getByLabelText('Title'), 'Proof the dough');
+      await typeTime(editor, 'Time estimate', '1h 30m', async () => {
+        expect(screen.getByRole('dialog', { name: 'Add task' })).toBeInTheDocument();
+        expect(within(editor).getByLabelText('Title')).toHaveValue('Proof the dough');
+      });
+      await userEvent.click(within(editor).getByRole('button', { name: 'Add' }));
+      expect(await within(editor).findByText('Added Proof the dough.')).toBeVisible();
+      expect(await t.db.all("SELECT estimate_min FROM task WHERE title = 'Proof the dough'")).toEqual([{ estimate_min: 90 }]);
+    });
+
     it('adds tasks with the estimate slider, staying open; edits move them; delete has Undo', async () => {
       const t = await project(layout);
       await userEvent.click(await screen.findByRole('button', { name: 'Add task to Make a starter' }));

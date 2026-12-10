@@ -2,11 +2,12 @@
 // theme, as the URL chooses. Never shipped: the build's only page is index.html. e2e/reference.spec.ts screenshots it
 // at both sizes in both themes, so any change to how a component looks shows up in review.
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { AnswerBadge, blockClass, BlockMarks, Button, Card, Chip, Icon, ICON_NAMES, ListRow, Pill, Segmented, Switch, TextField } from '../ui/components/ds';
 import type { BlockLook, BlockState } from '../ui/components/ds';
 import { OutcomeTag } from '../ui/components/blocks/Outcome';
+import { EstimateSlider } from '../ui/components/EstimateSlider';
 
 const ROLES = ['ground', 'card', 'raised', 'ink', 'ink-2', 'ink-3', 'line', 'accent', 'on-accent', 'accent-text', 'accent-tint', 'focus',
   'project', 'project-tint', 'project-ink', 'practice', 'practice-tint', 'practice-ink', 'oneoff', 'oneoff-tint', 'oneoff-ink', 'on-kind', 'placing',
@@ -22,6 +23,17 @@ function Part(props: { title: string; children: ReactNode }) {
       <h2>{props.title}</h2>
       <div className="stack8">{props.children}</div>
     </section>
+  );
+}
+
+/** The time slider with its field open, as a click on its value opens it, so the page draws the field. */
+function Editing() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => ref.current?.querySelector<HTMLButtonElement>('.estbtn')?.click(), []);
+  return (
+    <div ref={ref}>
+      <EstimateSlider label="Weekly aim" kind="aim" value={1200} onChange={() => {}} />
+    </div>
   );
 }
 
@@ -120,6 +132,8 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
         </div>
         <TextField label="Title" value="Call the bank" onChange={() => {}} help="Short and specific" />
         <TextField label="Estimate" value="" onChange={() => {}} error="Give it an estimate" />
+        <EstimateSlider label="Time estimate" value={320} onChange={() => {}} />
+        <Editing />
         <div className="refgrid">
           <Pill tone="red">Overdue</Pill>
           <Pill tone="amber">Behind</Pill>

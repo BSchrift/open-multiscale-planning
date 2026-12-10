@@ -6,7 +6,7 @@ import { CALENDAR_ID, getSettings, listRecords, updateSettings } from '../../../
 import type { Writer } from '../../../core/records';
 import type { AppSync } from '../../../core/syncRunner';
 import { configureRetention } from '../../../core/retention';
-import { fakeUpdater, renderApp, renderScreen } from '../../app/testing';
+import { fakeUpdater, renderApp, renderScreen, typeTime } from '../../app/testing';
 import type { UpdateStatus } from '../../../core/updates';
 import type { Harness } from '../../app/testing';
 import { moreLine } from './moreLine';
@@ -435,6 +435,15 @@ describe('Settings', () => {
       fireEvent.change(aim, { target: { value: String(EST_STEPS.indexOf(300)) } });
       await waitFor(async () => expect((await stored(t)).one_offs_weekly_aim).toBe(300));
       expect(aim).toHaveAttribute('aria-valuetext', '5h');
+    });
+
+    it('takes a typed one offs aim, a number on its own being hours, and saves it at once', async () => {
+      const t = await renderScreen('settings');
+      await screen.findByRole('slider', { name: 'Weekly one offs aim' });
+      await typeTime(document.body, 'Weekly one offs aim', '3', () => {
+        expect(screen.getByRole('slider', { name: 'Weekly one offs aim' })).toBeInTheDocument();
+      });
+      await waitFor(async () => expect((await stored(t)).one_offs_weekly_aim).toBe(180));
     });
   });
 

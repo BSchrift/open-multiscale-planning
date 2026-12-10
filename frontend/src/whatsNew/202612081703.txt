@@ -1,0 +1,1 @@
+Marking a task done while you pick tasks keeps every other task where it was.

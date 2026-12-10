@@ -325,3 +325,11 @@
   padding: 0;
   list-style: none;
 }
+
+/* A backlog task's meta line in its preview: when it was last touched, then its tags, which wrap under it. */
+[data-layout] .bltags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}

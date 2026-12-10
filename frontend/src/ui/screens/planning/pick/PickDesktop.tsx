@@ -57,7 +57,7 @@ export function PickDesktop(props: PickProps) {
   const out = useOutside(view, props.week);
   const descId = useId();
   // + Add's task and milestone go to the first project that shows.
-  usePickAddMenu(props, adder, view.projects.find((s) => out.visible(s))?.plan.project.id, sel.exit);
+  usePickAddMenu(props, adder, view.projects.find((s) => s.listed && out.visible(s))?.plan.project.id, sel.exit);
   const root = useRef<HTMLDivElement>(null);
   const selectRef = useRef<HTMLButtonElement>(null);
   const empty = view.projects.length === 0 && view.pastEnd.length === 0;
@@ -75,13 +75,17 @@ export function PickDesktop(props: PickProps) {
     <div ref={root} className="colC">
       <div className="cleft">
         <div className="between pickhead">
-          <h2>Pick tasks for the week</h2>
+          <div className="tagtitle">
+            <h2 aria-describedby={props.tags.statusId}>Pick tasks for the week</h2>
+            {props.tags.slot}
+          </div>
           {!empty && (
             <Button ref={selectRef} size="compact" className="selbtn" type="button" aria-pressed={sel.on} onClick={() => (sel.on ? sel.exit() : sel.start())}>
               Select
             </Button>
           )}
         </div>
+        {props.tags.nothing && <p className="quiet">{props.tags.nothing}</p>}
         <Lede view={view} out={out} phone={false} descId={descId} />
         <StretchLine view={view} />
         {sel.on && (

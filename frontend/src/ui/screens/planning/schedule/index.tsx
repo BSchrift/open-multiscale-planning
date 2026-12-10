@@ -7,7 +7,9 @@
 // in a strip over one day, with the current task in a dock. A task can be taken out of this week from the list, and a
 // placed task's block can finish the task, as Done does in Today's block popup. A new task can be made while one waits:
 // on desktop from a right-click on empty time, on phone from + in the step's bar; a hold on empty time makes one once
-// none waits.
+// none waits. The tag filter's slot at the top keeps to the list only the picked tasks with the chosen tags.
+//
+// shortcut: blocks outside the tag filter aren't veiled on the week yet; they will be once Today and Week veil theirs.
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -15,11 +17,12 @@ import { moveBlock, nextBlock, placeBlock, placeSession, placeWeekPractices, rem
 import { addDays, formatMinutes, formatTimeOfDay, formatWeekday, localDate, weekday, weekRange } from '../../../../core/dates';
 import { applyPlanChange } from '../../../../core/plan';
 import type { PlanChange, RecordWrite } from '../../../../core/plan';
-import { weekPractices } from '../../../../core/queries';
+import { tagList, weekPractices } from '../../../../core/queries';
 import { followMessage, keepSetTime, setTime, whySaid } from '../../../../core/setTimes';
 import type { FollowChange } from '../../../../core/setTimes';
 import { sessionDay } from '../../../../core/records';
 import type { Writer } from '../../../../core/records';
+import { colourOf } from '../../../../core/tags';
 import { closestFit, defaultSlot, DRAFT_MIN, DRAWN_DAY, GRID, offers, otherOffers, placeRest, practiceSlots, slotInstants, slotNotes } from '../../../../core/slots';
 import { SLIDER_STEP } from '../../../components/EstimateSlider';
 import type { Slot, SlotContext, Work } from '../../../../core/slots';
@@ -52,7 +55,7 @@ import { pickChange } from '../pick/PickStep';
 import { scheduleModel } from './model';
 import type { SchedRow } from './model';
 import './schedule.css';
-import { Button } from '../../../components/ds/Button';
+import { Button, nothingTagged, TagFilter, useTagFilter } from '../../../components/ds';
 import { Icon } from '../../../components/ds/Icon';
 
 interface ScheduleStepProps {
@@ -74,7 +77,13 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const { clock } = useApp();
   const toast = useToast();
   const zone = clock.zone();
-  const data = useQuery((sql) => loadPlanning(sql, clock, week), [week]).data;
+  const read = useQuery(async (sql) => {
+    const [data, tags] = await Promise.all([loadPlanning(sql, clock, week), tagList(sql)]);
+    return { data, known: tags.map((t) => t.tag) };
+  }, [week]).data;
+  const data = read?.data;
+  const { filter, setFilter, notice } = useTagFilter(read?.known);
+  const statusId = useId();
   const sessions = useQuery((sql) => weekPractices(sql, weekRange(week, zone)), [week]).data;
   const { run } = useMutation((w, fn: (w: Writer) => Promise<PlanChange>) => fn(w));
 
@@ -126,9 +135,9 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const newTaskRef = useRef<() => void>(() => {});
   useNewTask(phone ? () => newTaskRef.current() : undefined);
 
-  if (!data || !sessions) return null;
+  if (!read || !data || !sessions) return null;
   const model = weekModel(data, clock);
-  const s = scheduleModel(data, model, sessions, clock);
+  const s = scheduleModel(data, model, sessions, clock, filter);
   const ctx = model.slot;
   const blockOf = (id: string | null) => (id ? s.blocks.find((b) => b.id === id) : undefined);
   /** The row a block belongs to: its task's or its practice's. */
@@ -374,8 +383,24 @@ export function ScheduleStep(props: ScheduleStepProps) {
   if (bumped.length) notes.push(`Overlaps ${listed(bumped.map((x) => `${x.title}, ${formatTimeOfDay(x.start)} to ${formatTimeOfDay(x.end)}`))}.`);
   const skipLabel = cur?.blocks.length ? 'Leave the rest for later' : 'Skip for now';
   const none = !b && !(cur && !draftSlot);
-  const noneTitle = s.rows.length ? 'All tasks are placed' : 'Nothing is picked yet';
-  const noneText = s.rows.length ? `${phone ? 'Tap' : 'Click'} any task or block to change it.` : "Go back to Pick to add tasks, or carry on with what's placed.";
+  // Show all is in the slot, right above, so nothing else is said.
+  const untagged = !!filter && !s.rows.length && s.tagged.total > 0;
+  const noneTitle = untagged ? nothingTagged("this week's picks", filter) : s.rows.length ? 'All tasks are placed' : 'Nothing is picked yet';
+  const noneText = untagged ? '' : s.rows.length ? `${phone ? 'Tap' : 'Click'} any task or block to change it.` : "Go back to Pick to add tasks, or carry on with what's placed.";
+  const slot = (
+    <TagFilter
+      filter={filter}
+      onChange={setFilter}
+      known={read.known}
+      here={s.tagged.here}
+      shown={s.rows.length}
+      total={s.tagged.total}
+      colourOf={(tag) => colourOf(tag, data.settings)}
+      phone={phone}
+      statusId={statusId}
+      notice={notice}
+    />
+  );
   const askBlock = blockOf(ask?.blockId ?? null);
   const askPractice = askBlock && data.records.practices.find((p) => p.id === askBlock.practice_id);
   const keepAsk = askBlock && askPractice && ask && (
@@ -548,6 +573,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
     return (
       <div className="planlay">
         <div className="planleft stack">
+          {slot}
           {keepAsk}
           {both.asking}
           {split && <SplitAsk ask={split} onDone={() => setSplit(null)} />}
@@ -556,7 +582,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
               <h2 ref={noneRef} tabIndex={-1}>
                 {noneTitle}
               </h2>
-              <p className="small quiet">{noneText}</p>
+              {noneText && <p className="small quiet">{noneText}</p>}
               <div>
                 <Button variant="primary" type="button" onClick={props.onContinue}>
                   Continue to review
@@ -720,6 +746,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
     <>
       <div className="scroll">
         <div className="stack8">
+          {slot}
           <div className="weektop">
             <div className="card stack8">
               <div className="small">
@@ -814,7 +841,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
           {none ? (
             <div>
               <div className="strong">{noneTitle}</div>
-              <p className="small quiet">{noneText}</p>
+              {noneText && <p className="small quiet">{noneText}</p>}
             </div>
           ) : (
             <>

@@ -11,7 +11,7 @@
 // The place last added to carries to the next card, said and with Same as last to clear it, but never into a run's first
 // card, and not at all in a person's first three runs: there the list opens on it instead, and says what each home is.
 //
-// Opened from the Inbox, it follows the tag filter: it walks only the items with the chosen tags, its slot in the top bar
+// Opened from the Inbox or a planning step's Inbox, it follows the tag filter: it walks only the items with the chosen tags, its slot in the top bar
 // saying where it is, and after the last says what else waits, with Show all and keep going. Show all carries on through
 // the whole Inbox from the item on the card, and other tags start the walk over the items that have them. The card's
 // Tags change as they go, inside its Undo.
@@ -169,12 +169,9 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const [runs, setRuns] = useStickyState(RUNS_KEY, lastKey ? FIRST_RUNS : 0);
   const [firstRun] = useState(() => runs < FIRST_RUNS);
   const counted = useRef(false);
-  // shortcut: planning's Inbox steps have no tag filter yet, so Process opened from them walks the whole Inbox; follow
-  // the filter there too once they show its slot.
-  const filtering = !planning && !stretch;
   const known = useMemo(() => data.tags.map((t) => t.tag), [data.tags]);
-  const tagged = useTagFilter(filtering ? known : undefined);
-  const filter = filtering ? tagged.filter : null;
+  const tagged = useTagFilter(known);
+  const { filter } = tagged;
   const statusId = useId();
   const [queue, setQueue] = useState<InboxRow[]>(() => {
     const first = data.inbox.find((i) => i.id === props.params.item);
@@ -1000,7 +997,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   );
   // The tag filter's slot, as on the Inbox, its count where the card is in the walk.
   const tagColour = (tag: string) => colourOf(tag, data.settings);
-  const slotted = filtering && (known.length > 0 || !!filter);
+  const slotted = known.length > 0 || !!filter;
   const slot = slotted && (
     <TagFilter
       filter={filter}

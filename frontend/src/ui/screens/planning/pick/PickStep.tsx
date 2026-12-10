@@ -1,15 +1,20 @@
 // Pick tasks: add the week's work from projects and One offs. Nothing is picked until added, and suggestions only
 // say what to offer. Does it fit, above every step, shows what each change does to the week. A card per project, with
-// its overdue question inside it, and the week's shape beside them on desktop and as a tab on phone.
+// its overdue question inside it, and the week's shape beside them on desktop and as a tab on phone. The tag filter's
+// slot after the title shows only the tasks with the chosen tags; the week's shape still counts every one.
 
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { Clock } from '../../../../core/clock';
 import { formatDate, formatMinutes, nowInstant, today } from '../../../../core/dates';
 import { applyPlanChange, dropMilestone, markMilestoneDone, minutesLeft, moveMilestone } from '../../../../core/plan';
 import type { PlanChange, ProjectPlan, RecordWrite } from '../../../../core/plan';
+import { tagList } from '../../../../core/queries';
 import { getRecord, newId, setWeekPick, weekPickId, weekPlanId } from '../../../../core/records';
 import type { Writer } from '../../../../core/records';
 import { withStatusLine } from '../../../../core/status';
+import { colourOf } from '../../../../core/tags';
+import type { TagColour, TagFilter as Filter } from '../../../../core/tags';
 import { closeTask, scheduledWork, tickOneOff } from '../../../../core/tasks';
 import { ONE_OFFS_BUCKET } from '../../../../core/types';
 import type { Fields, LocalDate, Milestone, Minutes, Objective, Task } from '../../../../core/types';
@@ -17,6 +22,7 @@ import { placedMessage, placeSetTimes } from '../../../../core/setTimes';
 import type { Layout } from '../../../app/registry';
 import { useApp, useMutation, useQuery } from '../../../app/store';
 import { useToast } from '../../../components/Toast';
+import { nothingTagged, TagFilter, useTagFilter } from '../../../components/ds';
 import { loadPlanning, weekModel } from '../model';
 import type { WeekModel } from '../model';
 import { aimWords, pickModel } from './model';
@@ -92,12 +98,23 @@ export interface PickProps {
   onNext(): void;
   /** Back to step 1, where what's still in the Inbox is sorted. */
   onInbox(): void;
+  /**
+   * The tag filter: its slot, which goes after the title; the id of its status, which the title points at with
+   * aria-describedby while the slot shows; what an empty result says; and the colours rows draw their tags in.
+   */
+  tags: { filter: Filter | null; slot: ReactNode; statusId: string | undefined; nothing: string | null; colourOf(tag: string): TagColour };
 }
 
 export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): void; onInbox(): void }) {
   const { week } = props;
   const { clock } = useApp();
-  const data = useQuery((sql) => loadPlanning(sql, clock, week), [week]).data;
+  const read = useQuery(async (sql) => {
+    const [data, tags] = await Promise.all([loadPlanning(sql, clock, week), tagList(sql)]);
+    return { data, known: tags.map((t) => t.tag) };
+  }, [week]).data;
+  const data = read?.data;
+  const { filter, setFilter, notice } = useTagFilter(read?.known);
+  const statusId = useId();
   const toast = useToast();
   const [said, setSaid] = useState('');
 
@@ -107,15 +124,12 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
   // What each Mark done here wrote, so Undo puts back the picks and blocks it freed, and a repeating one off's date.
   const [doneHere, setDoneHere] = useState<Record<string, PlanChange>>({});
 
-  // Both read the whole history, so they're worked out only when the data changes, not on every render: a live region
-  // line, a card opening or a save's pending state. On a five-year account each took about 200 ms.
-  const models = useMemo(() => {
-    if (!data) return null;
-    const model = weekModel(data, clock);
-    return { model, view: pickModel(data, model, clock) };
-  }, [data, clock]);
-  if (!data || !models) return null;
-  const { model, view } = models;
+  // Both read the whole history, so they're worked out only when the data changes, and the lists when the tag filter
+  // does, not on every render: a live region line, a card opening or a save's pending state. On a five-year account each
+  // took about 200 ms.
+  const model = useMemo(() => data && weekModel(data, clock), [data, clock]);
+  const view = useMemo(() => data && model && pickModel(data, model, clock, filter), [data, model, clock, filter]);
+  if (!read || !data || !model || !view) return null;
   const { open, use, weekPlan } = model;
 
   // The week's time once a change is made, ending with how far over it goes: '7h 5m of 30h', '25h 20m of 24h, 1h 20m over'.
@@ -135,6 +149,7 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
     return { bucket, name, value: aimsNow[bucket] ?? usual ?? 0, usual: usual ?? 0, canSkip: !!row && aimWords(row).canSkip, skipped: skipped.includes(bucket) };
   };
   const tasks = (n: number) => `${n} ${n === 1 ? 'task' : 'tasks'}`;
+  const tagColour = (tag: string) => colourOf(tag, data.settings);
   const many = async (rows: readonly PickTask[], fn: (w: Writer, row: PickTask) => Promise<PlanChange>) =>
     taskWrite.run(async (w) => {
       const writes = [];
@@ -296,6 +311,26 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
     },
     onNext: props.onNext,
     onInbox: props.onInbox,
+    tags: {
+      filter,
+      slot: (
+        <TagFilter
+          filter={filter}
+          onChange={setFilter}
+          known={read.known}
+          here={view.tagged.here}
+          shown={view.tagged.shown}
+          total={view.tagged.total}
+          colourOf={tagColour}
+          phone={props.layout === 'phone'}
+          statusId={statusId}
+          notice={notice}
+        />
+      ),
+      statusId: read.known.length > 0 || filter ? statusId : undefined,
+      nothing: filter && view.tagged.total > 0 && !view.tagged.shown ? nothingTagged('your projects or One offs', filter) : null,
+      colourOf: tagColour,
+    },
   };
   return props.layout === 'phone' ? <PickPhone {...pickProps} /> : <PickDesktop {...pickProps} />;
 }

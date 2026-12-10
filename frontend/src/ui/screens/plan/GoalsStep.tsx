@@ -12,6 +12,8 @@ import { backlogId, untouchedSince } from '../../../core/backlog';
 import { applyPlanChange, cadenceBefore, lateMilestone, minutesLeft } from '../../../core/plan';
 import type { PlanContext, ProjectPlan, Stretch } from '../../../core/plan';
 import { shortWord, status } from '../../../core/status';
+import { colourOf, tagsOf } from '../../../core/tags';
+import type { TagColour } from '../../../core/tags';
 import { closeTask } from '../../../core/tasks';
 import type { Fields, Objective, Task } from '../../../core/types';
 import { PracticeAdd, ProjectAdd } from '../../components/editors';
@@ -30,6 +32,7 @@ import { StepHead } from './StepHead';
 import type { Head } from './StepHead';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { TagPills } from '../../components/ds/TagPill';
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const resting = (g: Objective, on: string) => g.state === 'not_now' && !!g.not_now_until && g.not_now_until > on;
@@ -113,9 +116,10 @@ function ProjectPreview(props: { plan: ProjectPlan; goal: string; ctx: PlanConte
   );
 }
 
-/** A goal's backlog over the step: untouched tasks first, each with Keep and Delete, then the rest. */
+/** A goal's backlog over the step: untouched tasks first, each with Keep and Delete, then the rest, each with its tags. */
 function BacklogPreview(props: {
   goal: Objective;
+  colourOf(tag: string): TagColour;
   plan: ProjectPlan;
   touches: Record<string, number>;
   on: string;
@@ -135,6 +139,7 @@ function BacklogPreview(props: {
   const untouched = open.filter(since);
   const rest = open.filter((t) => !since(t));
   const oldest = untouched.map((t) => since(t)!).sort()[0];
+  const pills = (t: Task) => <TagPills tags={tagsOf(t.tags)} colourOf={props.colourOf} size="meta" />;
   // Each Keep or Delete takes its row away, so focus moves to the next untouched row's Keep, else to Open backlog.
   const answer = (t: Task, keep: boolean) => {
     const at = untouched.indexOf(t);
@@ -159,7 +164,10 @@ function BacklogPreview(props: {
               <div key={t.id} className="between strow">
                 <span className="grow">
                   {t.title}
-                  <span className="small quiet lineblock">Untouched since {formatDate(since(t)!)}</span>
+                  <span className="small quiet lineblock bltags">
+                    <span>Untouched since {formatDate(since(t)!)}</span>
+                    {pills(t)}
+                  </span>
                 </span>
                 <span className="row">
                   <Button {...btn} type="button" data-keep={t.id} aria-label={`Keep ${t.title}`} onClick={() => answer(t, true)}>
@@ -177,7 +185,10 @@ function BacklogPreview(props: {
           <ul className="stack8 bltasks" aria-label={untouched.length ? 'The rest' : 'Tasks'}>
             {rest.map((t) => (
               <li key={t.id} className="between">
-                <span>{t.title}</span>
+                <span>
+                  {t.title}
+                  {tagsOf(t.tags).length > 0 && <span className="lineblock bltags">{pills(t)}</span>}
+                </span>
                 <span className="small quiet">{t.estimate_min ? formatMinutes(t.estimate_min) : 'No estimate'}</span>
               </li>
             ))}
@@ -489,6 +500,7 @@ export function GoalsStep(props: {
       {backlogGoal && backlogPlan && (
         <BacklogPreview
           goal={backlogGoal}
+          colourOf={(tag) => colourOf(tag, data.settings)}
           plan={backlogPlan}
           touches={data.touches}
           on={on}

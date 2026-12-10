@@ -38,7 +38,7 @@ export function PickPhone(props: PickProps) {
     const section = [...(root.current?.querySelectorAll<HTMLElement>('.pproj[data-project]') ?? [])].find((c) => c.getBoundingClientRect().bottom > top + 48);
     setInView(section?.dataset.project);
   };
-  usePickAddMenu(props, adder, inView ?? view.projects.find((s) => out.visible(s))?.plan.project.id, () => {
+  usePickAddMenu(props, adder, inView ?? view.projects.find((s) => s.listed && out.visible(s))?.plan.project.id, () => {
     sel.exit();
     setTab('projects');
   });
@@ -64,7 +64,7 @@ export function PickPhone(props: PickProps) {
         <div className="pkhead">
           <div className="pkt">
             <span className="small strong">{formatWeekRange(props.week)}</span>
-            <h2>Pick tasks</h2>
+            <h2 aria-describedby={props.tags.statusId}>Pick tasks</h2>
           </div>
           {view.hintMin > 0 && (
             <Button type="button" aria-haspopup="dialog" onClick={() => setSheet('suggest')}>
@@ -75,6 +75,7 @@ export function PickPhone(props: PickProps) {
             ⋯
           </button>
         </div>
+        {props.tags.slot}
         <div className="seg" role="group" aria-label="Show">
           <button type="button" aria-pressed={tab === 'projects'} onClick={() => setTab('projects')}>
             Tasks
@@ -90,6 +91,7 @@ export function PickPhone(props: PickProps) {
           </>
         ) : (
           <>
+            {props.tags.nothing && <p className="small quiet">{props.tags.nothing}</p>}
             <Lede view={view} out={out} phone descId={descId} />
             <StretchLine view={view} />
             {empty && <EmptyCard>{projectAdder}</EmptyCard>}

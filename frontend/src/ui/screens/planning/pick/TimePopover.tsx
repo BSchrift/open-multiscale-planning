@@ -14,7 +14,17 @@ import { stopIndex, weekStops } from './model';
 import type { PickTask } from './model';
 import { Button } from '../../../components/ds/Button';
 
-export function TimePopover(props: { row: PickTask; phone: boolean; onSave(week: Minutes, estimate: Minutes): void; onDone(): void; onRemove(): void; onClose(): void }) {
+export function TimePopover(props: {
+  row: PickTask;
+  phone: boolean;
+  /** The week after the one planned, by its dates, which Move to names. */
+  after: string;
+  onSave(week: Minutes, estimate: Minutes): void;
+  onDone(): void;
+  onRemove(): void;
+  onMove(): void;
+  onClose(): void;
+}) {
   const { row } = props;
   const now = minutesLeft(row.c.task);
   const [estimate, setEstimate] = useState(now);
@@ -88,6 +98,11 @@ export function TimePopover(props: { row: PickTask; phone: boolean; onSave(week:
         {row.c.picked && (
           <button className="link small" type="button" onClick={props.onRemove}>
             Remove from this week
+          </button>
+        )}
+        {row.c.picked && (
+          <button className="link small" type="button" onClick={props.onMove}>
+            Move to {props.after}
           </button>
         )}
       </div>

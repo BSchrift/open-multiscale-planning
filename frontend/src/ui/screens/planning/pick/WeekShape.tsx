@@ -174,6 +174,11 @@ export function WeekList(props: PickProps) {
             setTimeFor(null);
             props.dropFromWeek(timeFor, true);
           }}
+          after={props.weekNames[1]}
+          onMove={() => {
+            setTimeFor(null);
+            props.toNextWeek([timeFor]);
+          }}
           onClose={() => setTimeFor(null)}
         />
       )}

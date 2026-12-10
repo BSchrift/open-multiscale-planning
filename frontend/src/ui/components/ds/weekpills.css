@@ -21,6 +21,20 @@
   line-height: var(--lh-label);
 }
 
+/* In a form whose labels sit above their fields, "Add to" sits above the pills in the same label style. */
+.weekpills.stacked {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+
+.weekpills.stacked > .weeklbl {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+}
+
 .weekpillrow {
   display: inline-flex;
   flex-wrap: wrap;

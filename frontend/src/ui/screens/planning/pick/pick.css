@@ -221,8 +221,6 @@
 :where([data-layout]) .planning .pkadd .addlink.oo{color:var(--oneoff)}
 :where([data-layout]) .planning .pkadd .dot{color:var(--ink-3)}
 :where([data-layout]) .planning .pproj>.inlineform,:where([data-layout]) .planning .pproj>.addform{margin:var(--space-1) 0;padding:var(--space-3) var(--space-3);border-radius:var(--radius-control);background:var(--accent-tint);box-shadow:inset 0 0 0 1px var(--hairline)}
-:where([data-layout]) .planning .weektick{gap:var(--space-2);min-height:var(--tap)}
-:where([data-layout]) .planning .weektick input{width:20px;height:20px;margin:0;accent-color:var(--accent)}
 :where([data-layout='phone']) .planning .pkadd{min-height:var(--tap)}
 :where([data-layout='phone']) .planning .pkadd .addlink{min-height:var(--tap)}
 /* A goal's backlog group: a disclosure, closed at first, with a hollow ring's blue edge rather than a project's stripe. */

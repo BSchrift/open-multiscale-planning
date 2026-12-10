@@ -10,6 +10,8 @@ export function WeekPills(props: {
   onChange(next: WeekChoice): void;
   /** The words before the pills, shown but not read, since each pill is named in full. */
   label?: string;
+  /** Each week's name, This week and Next week unless given, as inside planning, where the weeks go by their dates. */
+  names?: readonly [string, string];
   /** The key that toggles each, as aria-keyshortcuts names it. */
   keys?: { this: string; next: string } | undefined;
   className?: string;
@@ -19,7 +21,7 @@ export function WeekPills(props: {
       type="button"
       className="weekpill"
       // iPhone's VoiceOver doesn't read a group's name while swiping, so each pill says what it adds to.
-      aria-label={`Add to ${text.toLowerCase()}`}
+      aria-label={`Add to ${props.names ? text : text.toLowerCase()}`}
       aria-pressed={props.value === week}
       {...(props.keys ? { 'aria-keyshortcuts': props.keys[week] } : {})}
       onClick={() => props.onChange(props.value === week ? null : week)}
@@ -36,8 +38,8 @@ export function WeekPills(props: {
         {props.label ?? 'Add to'}
       </span>
       <span className="weekpillrow">
-        {pill('this', 'This week')}
-        {pill('next', 'Next week')}
+        {pill('this', props.names?.[0] ?? 'This week')}
+        {pill('next', props.names?.[1] ?? 'Next week')}
       </span>
     </div>
   );

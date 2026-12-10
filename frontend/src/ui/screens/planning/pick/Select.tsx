@@ -80,6 +80,9 @@ export function SelectBar(props: PickProps & { rows: readonly PickTask[]; sel: R
         <Button {...btn} variant="primary" type="button" aria-disabled={!toAdd.length} onClick={act(toAdd, props.pickMany)}>
           Add to this week
         </Button>
+        <Button {...btn} type="button" aria-disabled={!chosen.length} onClick={act(chosen, (rows) => props.toNextWeek(rows))}>
+          Add to {props.weekNames[1]}
+        </Button>
         <Button {...btn} type="button" aria-disabled={!chosen.length} onClick={act(chosen, props.doneMany)}>
           Already done
         </Button>

@@ -1,13 +1,19 @@
 import { protocol } from '@multiscale/config';
 import { describe, expect, it } from 'vitest';
 import { fixedClock, formatClock } from './clock';
+import { META, setMeta } from './db';
+import type { Db } from './db';
 import { applyPlanChange } from './plan';
 import { tagList } from './queries';
-import { applyRemote, getRecord, transact } from './records';
+import { applyRemote, getRecord, SETTINGS_ID, transact, updateSettings } from './records';
+import { configureRetention } from './retention';
+import { runSync } from './sync';
+import { fakeSyncServer } from './sync-testing';
 import { makeHome } from './tasks';
-import { colourOf, MAX_TAG_CHARS, MAX_TAGS, normalTag, setTags, TAG_COLOURS, tagColour, tagsOf } from './tags';
-import type { TagChange } from './tags';
+import { changeTagColours, colourOf, MAX_TAG_CHARS, MAX_TAG_COLOURS, MAX_TAGS, normalTag, pruneTagColours, retag, setTags, TAG_COLOURS, tagColour, tagsOf, undoRetag } from './tags';
+import type { Retagged, TagChange } from './tags';
 import type { Settings } from './types';
+import { parsePeriod } from '../../../config/retention';
 import { openTestDb } from '../platform/node-sqlite';
 
 const NOW = '2026-12-08T10:00:00Z';
@@ -181,6 +187,8 @@ describe('the limits', () => {
     expect([MAX_TAGS, MAX_TAG_CHARS]).toEqual([10, 32]);
     expect(MAX_TAGS).toBeLessThanOrEqual(protocol.records.maxTags);
     expect(MAX_TAG_CHARS).toBeLessThanOrEqual(protocol.records.maxTagChars);
+    expect(MAX_TAG_COLOURS).toBe(100);
+    expect(MAX_TAG_COLOURS).toBeLessThanOrEqual(protocol.records.maxTagColours);
     for (const colour of TAG_COLOURS) expect([...colour].length).toBeLessThanOrEqual(protocol.records.maxTagColourChars);
   });
 });
@@ -234,5 +242,204 @@ describe('tags in sync', () => {
     // An edit made later on the phone wins in turn.
     await applyRemote(db, [{ type: 'task', id: 't', fields: { tags: { v: ['errands', 'calls'], c: other('2026-12-08T10:20:00Z') } } }]);
     expect((await getRecord(db, 'task', 't'))?.tags).toEqual(['errands', 'calls']);
+  });
+});
+
+describe('retag: rename, merge and delete', () => {
+  const tagsOn = async (db: Db, id: string) => (JSON.parse((await db.get<{ data: string }>('SELECT data FROM records WHERE id = :id', { id }))!.data) as { tags?: unknown }).tags;
+  const clocksOf = async (db: Db, id: string) => JSON.parse((await db.get<{ clocks: string }>('SELECT clocks FROM records WHERE id = :id', { id }))!.clocks) as Record<string, string>;
+  // Tasks and notes with #town, live, done and deleted, beside one whose tags are sealed and one in a later app's wider format.
+  async function tagged(colours?: Record<string, unknown> | string) {
+    const db = await openTestDb();
+    await transact(db, clock, async (w) => {
+      await w.create('task', { kind: 'inbox', title: 'Post office', tags: ['town', 'errands'] }, 'a');
+      await w.create('task', { kind: 'one_off', title: 'Bank', done_at: NOW, tags: ['errands', 'town'] }, 'b');
+      await w.create('memo', { title: 'Market days', tags: ['town'] }, 'n');
+      await w.create('memo', { title: 'Old bus times', deleted_at: NOW, tags: ['town', '2fa'] }, 'gone');
+      await w.create('task', { kind: 'inbox', title: 'Home only', tags: ['home'] }, 'h');
+      await w.create('task', { kind: 'inbox', title: 'Untagged' }, 'u');
+      if (colours !== undefined) await updateSettings(w, { tag_colours: colours as Settings['tag_colours'] });
+    });
+    await applyRemote(db, [{ type: 'task', id: 'sealed', fields: { title: { v: 'Sealed', c: other(NOW) }, tags: { v: SEALED, c: other(NOW) } } }]);
+    return {
+      db,
+      retag: (from: string, to: string | null) => transact(db, clock, (w) => retag(w, from, to)),
+      undo: (done: Retagged) => transact(db, clock, (w) => undoRetag(w, done)),
+      tags: (id: string) => tagsOn(db, id),
+      colours: async () => (await getRecord(db, 'settings', SETTINGS_ID))?.tag_colours,
+    };
+  }
+
+  it('renames a tag on every task and note that has it, deleted ones included, in its place, and counts the live ones', async () => {
+    const t = await tagged();
+    const done = await t.retag('town', '#City');
+    expect(await t.tags('a')).toEqual(['city', 'errands']);
+    expect(await t.tags('b')).toEqual(['errands', 'city']);
+    expect(await t.tags('n')).toEqual(['city']);
+    // A deleted note comes back from Deleted notes with the new name.
+    expect(await t.tags('gone')).toEqual(['city', '2fa']);
+    expect(await t.tags('h')).toEqual(['home']);
+    expect(await t.tags('u')).toBeUndefined();
+    expect({ tasks: done.tasks, notes: done.notes }).toEqual({ tasks: 2, notes: 1 });
+    expect(await tagList(t.db)).toEqual([{ tag: 'city', n: 3 }, { tag: 'errands', n: 2 }, { tag: 'home', n: 1 }]);
+  });
+
+  it('merges into a tag an item already has, once, where it first was', async () => {
+    const t = await tagged();
+    await t.retag('town', 'errands');
+    expect(await t.tags('a')).toEqual(['errands']);
+    expect(await t.tags('b')).toEqual(['errands']);
+    expect(await t.tags('n')).toEqual(['errands']);
+    expect(await t.tags('gone')).toEqual(['errands', '2fa']);
+  });
+
+  it('deletes a tag, leaving null where none is left', async () => {
+    const t = await tagged();
+    const done = await t.retag('town', null);
+    expect(await t.tags('a')).toEqual(['errands']);
+    expect(await t.tags('n')).toBeNull();
+    expect(await t.tags('gone')).toEqual(['2fa']);
+    expect({ tasks: done.tasks, notes: done.notes }).toEqual({ tasks: 2, notes: 1 });
+  });
+
+  it("writes one clock to every record it changes, leaves their expiry as it was, and skips tags it can't read", async () => {
+    configureRetention({ scheduling: parsePeriod('P2Y'), closed: parsePeriod('P5Y'), deleted: parsePeriod('P30D') });
+    try {
+      const t = await tagged();
+      const expiry = async (id: string) => (JSON.parse((await t.db.get<{ data: string }>('SELECT data FROM records WHERE id = :id', { id }))!.data) as { expires_at?: unknown }).expires_at;
+      const expiries = [await expiry('b'), await expiry('gone')];
+      expect(expiries.every((e) => typeof e === 'string')).toBe(true);
+      await t.retag('town', 'city');
+      const clocks = await Promise.all(['a', 'b', 'n', 'gone'].map(async (id) => (await clocksOf(t.db, id)).tags));
+      expect(new Set(clocks).size).toBe(1);
+      expect([await expiry('b'), await expiry('gone')]).toEqual(expiries);
+      expect(await t.tags('sealed')).toBe(SEALED);
+      expect((await clocksOf(t.db, 'h')).tags).not.toBe(clocks[0]);
+    } finally {
+      configureRetention(null);
+    }
+  });
+
+  it('refuses a new name that is not a tag, writing nothing', async () => {
+    const t = await tagged();
+    await expect(t.retag('town', 'two words')).rejects.toThrow('Not a tag');
+    expect(await t.tags('a')).toEqual(['town', 'errands']);
+  });
+
+  it('changes nothing for a rename to the same name, or a tag nothing has', async () => {
+    const t = await tagged();
+    for (const [from, to] of [['town', 'Town'], ['nowhere', 'somewhere']] as const) {
+      const done = await t.retag(from, to);
+      expect(done.records).toEqual([]);
+    }
+    expect(await t.tags('a')).toEqual(['town', 'errands']);
+    expect(await t.db.all('SELECT 1 FROM outbox WHERE field = :f', { f: 'tag_colours' })).toEqual([]);
+  });
+
+  it('Undo puts back every record still as the retag left it, in one clock, and leaves one changed since', async () => {
+    const t = await tagged();
+    const done = await t.retag('town', 'city');
+    // Since then, a tag added here and a change pulled from another device.
+    await transact(t.db, clock, (w) => setTags(w, 'task', 'a', { add: ['urgent'] }));
+    await applyRemote(t.db, [{ type: 'memo', id: 'n', fields: { tags: { v: ['city', 'market'], c: other('2026-12-08T11:00:00Z') } } }]);
+    await t.undo(done);
+    expect(await t.tags('a')).toEqual(['city', 'errands', 'urgent']);
+    expect(await t.tags('n')).toEqual(['city', 'market']);
+    expect(await t.tags('b')).toEqual(['errands', 'town']);
+    expect(await t.tags('gone')).toEqual(['town', '2fa']);
+    expect((await clocksOf(t.db, 'b')).tags).toBe((await clocksOf(t.db, 'gone')).tags);
+  });
+
+  it('moves a picked colour to the new name, and keeps the colour of a tag with none picked', async () => {
+    const t = await tagged({ town: 'teal' });
+    await t.retag('town', 'city');
+    expect(await t.colours()).toEqual({ city: 'teal' });
+    // Without a pick, the colour the old name gave it stays, written under the new name where that gives another.
+    expect(tagColour('errands')).not.toBe(tagColour('chores'));
+    await t.retag('errands', 'chores');
+    expect(await t.colours()).toEqual({ city: 'teal', chores: tagColour('errands') });
+  });
+
+  it("keeps the remaining tag's colour in a merge, drops the other's, and drops a deleted tag's", async () => {
+    const t = await tagged({ town: 'teal', errands: 'pink' });
+    await t.retag('town', 'errands');
+    expect(await t.colours()).toEqual({ errands: 'pink' });
+    await t.retag('errands', null);
+    expect(await t.colours()).toBeNull();
+  });
+
+  it("drops the colour of any tag no task or note has, deleted ones counting, and Undo puts the colours back", async () => {
+    const t = await tagged({ town: 'teal', '2fa': 'blue', left: 'red' });
+    const done = await t.retag('town', 'city');
+    expect(await t.colours()).toEqual({ city: 'teal', '2fa': 'blue' });
+    await t.undo(done);
+    expect(await t.colours()).toEqual({ town: 'teal', '2fa': 'blue', left: 'red' });
+  });
+
+  it("leaves colours it can't read alone", async () => {
+    const t = await tagged(SEALED);
+    await t.retag('town', null);
+    expect(await t.colours()).toBe(SEALED);
+  });
+
+  it('never takes the picked colours past 100', async () => {
+    const db = await openTestDb();
+    const named = Array.from({ length: MAX_TAG_COLOURS }, (_, i) => `tag${i}`);
+    await transact(db, clock, async (w) => {
+      for (const tag of [...named, 'errands']) await w.create('task', { kind: 'inbox', title: tag, tags: [tag] });
+      await updateSettings(w, { tag_colours: Object.fromEntries(named.map((tag) => [tag, 'red'])) });
+    });
+    await transact(db, clock, (w) => retag(w, 'errands', 'chores'));
+    const colours = (await getRecord(db, 'settings', SETTINGS_ID))?.tag_colours ?? {};
+    expect(Object.keys(colours)).toHaveLength(MAX_TAG_COLOURS);
+    expect(colours).not.toHaveProperty('chores');
+    await expect(transact(db, clock, (w) => changeTagColours(w, (map) => void (map.chores = 'blue')))).rejects.toThrow('100 tag colours is the most');
+  });
+
+  it('two devices renaming one tag at once end with the later name on every record, whichever syncs first', async () => {
+    for (const first of ['earlier', 'later'] as const) {
+      const server = fakeSyncServer({ now: () => clock.now() });
+      const send = (req: Parameters<typeof server.send>[0]) => server.send(req);
+      const a = await openTestDb();
+      const b = await openTestDb();
+      await transact(a, clock, async (w) => {
+        for (let i = 0; i < 5; i++) await w.create(i % 2 ? 'memo' : 'task', { ...(i % 2 ? {} : { kind: 'inbox' }), title: `Item ${i}`, tags: ['town', 'errands'] } as never, `item-${i}`);
+      });
+      await runSync(a, send);
+      await runSync(b, send);
+      // Offline, a renames #town to #city at 10:05, and b to #village at 10:06.
+      await transact(a, fixedClock('2026-12-08T10:05:00Z'), (w) => retag(w, 'town', 'city'));
+      await transact(b, fixedClock('2026-12-08T10:06:00Z'), (w) => retag(w, 'town', 'village'));
+      const order = first === 'earlier' ? [a, b, a] : [b, a, b];
+      for (const db of order) await runSync(db, send);
+      for (const db of [a, b]) {
+        for (let i = 0; i < 5; i++) expect(await tagsOn(db, `item-${i}`), `${first} first`).toEqual(['village', 'errands']);
+      }
+    }
+  });
+});
+
+describe('picked colours after expiry', () => {
+  it('drop the colour of a tag no task or note has any more, deleted ones counting, and write nothing otherwise', async () => {
+    const db = await openTestDb();
+    await transact(db, clock, async (w) => {
+      await w.create('task', { kind: 'inbox', title: 'Post office', tags: ['town'] });
+      await w.create('memo', { title: 'Old bus times', deleted_at: NOW, tags: ['bus'] });
+      await updateSettings(w, { tag_colours: { town: 'teal', bus: 'blue', left: 'red' } });
+    });
+    await db.run('DELETE FROM outbox');
+    await pruneTagColours(db, clock);
+    expect((await getRecord(db, 'settings', SETTINGS_ID))?.tag_colours).toEqual({ town: 'teal', bus: 'blue' });
+    await db.run('DELETE FROM outbox');
+    await pruneTagColours(db, clock);
+    expect(await db.all('SELECT 1 FROM outbox')).toEqual([]);
+  });
+
+  it('wait while a first sync is under way, since the items with those tags can still be on their way', async () => {
+    const db = await openTestDb();
+    await transact(db, clock, (w) => updateSettings(w, { tag_colours: { town: 'teal' } }));
+    await setMeta(db, META.snapshot, '42');
+    await pruneTagColours(db, clock);
+    expect((await getRecord(db, 'settings', SETTINGS_ID))?.tag_colours).toEqual({ town: 'teal' });
   });
 });

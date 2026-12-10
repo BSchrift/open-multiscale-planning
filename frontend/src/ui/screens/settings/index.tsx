@@ -5,12 +5,12 @@ import type { Clock } from '../../../core/clock';
 import { addWeeks, formatDate, formatMinutes, formatTime, localDate, nowInstant, thisWeek, today } from '../../../core/dates';
 import type { Sql } from '../../../core/db';
 import { applyPlanChange, cadenceLabel } from '../../../core/plan';
-import type { PlanChange } from '../../../core/plan';
 import { addAwayDates, awayMessage } from '../../../core/setTimes';
 import { CALENDAR_ID, getRecord, getSettings, listRecords, updateSettings } from '../../../core/records';
 import { PAUSE_REMINDER_MIN } from '../../../core/reminders';
 import { slotContext } from '../../../core/slots';
 import { isSignedOut, syncStatus } from '../../../core/sync';
+import { recorded } from '../../../core/undo';
 import type { SyncErrorCode } from '../../../core/sync';
 import type { AppPlace, UpdateStatus, Updater } from '../../../core/updates';
 import type { CalendarMode, Fields, Instant, ReminderSettings } from '../../../core/types';
@@ -310,13 +310,16 @@ function Away(props: { layout: Layout }) {
     [day],
   );
   // Practice sessions on the new dates come off, as nothing is placed or asks on a day away.
-  const add = useMutation((w, start: string, end: string) => addAwayDates(w, start, end, clock));
-  const undo = useMutation((w, reverse: PlanChange) => applyPlanChange(w, reverse));
-  const setAway = useMutation((w, id: string, fields: Fields<'away_period'>) => w.set('away_period', id, fields));
+  // Each comes back with what it wrote, for the undo history.
+  const add = useMutation(async (w, start: string, end: string) => {
+    const added = await addAwayDates(w, start, end, clock);
+    return { off: added.off, ...(await recorded(w.sql, { writes: added.writes })) };
+  });
+  const setAway = useMutation(async (w, id: string, fields: Fields<'away_period'>) => recorded(w.sql, await applyPlanChange(w, { writes: [{ type: 'away_period', id, fields }] })));
   const phone = props.layout === 'phone';
   const remove = async (id: string, text: string) => {
-    const previous = await setAway.run(id, { deleted_at: nowInstant(clock) });
-    if (previous) toast.show(`Removed away dates ${text}.`, { undo: () => setAway.run(id, previous), focusUndo: true });
+    const done = await setAway.run(id, { deleted_at: nowInstant(clock) });
+    if (done) toast.show(`Removed away dates ${text}.`, { step: { name: 'Remove', subject: { type: 'away_period', id }, ...done }, focusUndo: true });
   };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -328,7 +331,10 @@ function Away(props: { layout: Layout }) {
     if (added) {
       setFrom('');
       setTo('');
-      toast.show(awayMessage(from, to, added.off), { undo: () => undo.run(added) });
+      const { off, ...done } = added;
+      // The away period it made, which its reverse deletes.
+      const subject = { type: 'away_period' as const, id: done.reverse.writes.find((r) => r.type === 'away_period')!.id };
+      toast.show(awayMessage(from, to, off), { step: { name: 'Add', subject, ...(off ? { words: awayMessage(from, to, 0) } : {}), ...done } });
     }
   };
   return (

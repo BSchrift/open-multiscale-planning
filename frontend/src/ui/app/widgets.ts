@@ -7,10 +7,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppLink } from '../../core/appLinks';
 import { addDays, dayRange, instantMs, today } from '../../core/dates';
-import { applyPlanChange } from '../../core/plan';
-import type { PlanChange } from '../../core/plan';
+import { recorded } from '../../core/undo';
 import { applyWidgetAction, parseWidgetAction, recentStarts, recordOutcome } from '../../core/widgetActions';
-import type { AppliedWidgetAction, WidgetAction, WidgetActionOutcome } from '../../core/widgetActions';
+import type { AppliedWidgetAction, WidgetAction, WidgetActionKind, WidgetActionOutcome } from '../../core/widgetActions';
 import { buildWidgetSnapshot, loadWidgetData } from '../../core/widgetSnapshot';
 import type { WidgetData } from '../../core/widgetSnapshot';
 import { useToast } from '../components/Toast';
@@ -51,6 +50,9 @@ function writeWidgetHistory(history: AppliedWidgetAction[]): void {
     historyUnsaved = true;
   }
 }
+
+/** What the undo history calls a batch, by its first action applied. */
+const STEP_NAME: Record<WidgetActionKind, string> = { start: 'Start', startEarly: 'Start', pause: 'Pause', resume: 'Resume', undo: 'Take back start' };
 
 /** What the toast says about one batch: what applied, then what didn't and why. */
 function batchMessage(outcomes: readonly WidgetActionOutcome[]): string {
@@ -131,10 +133,9 @@ export default function WidgetSync(): null {
       history = recordOutcome(history, outcome, clock.now());
       outcomes.push(outcome);
     }
-    return { outcomes, history };
-  });
-  const undo = useMutation(async (w, reverses: readonly PlanChange[]) => {
-    for (const reverse of [...reverses].reverse()) await applyPlanChange(w, reverse);
+    // The batch is one step in the undo history: each applied action's reverse, the last first.
+    const reverses = outcomes.flatMap((o) => (o.kind === 'applied' ? [o.applied.reverse] : [])).reverse();
+    return { outcomes, history, done: await recorded(w.sql, { writes: reverses.flatMap((r) => r.writes) }) };
   });
 
   const applying = useRef<Promise<void>>(Promise.resolve());
@@ -146,27 +147,37 @@ export default function WidgetSync(): null {
       // What other devices changed, if it comes quickly, so each action is checked against it.
       await Promise.race([sync?.syncNow(), new Promise((resolve) => setTimeout(resolve, SYNC_WAIT_MS))]);
       const actions = items.flatMap(({ id, text }) => parseWidgetAction(id, text) ?? []).sort((a, b) => a.id.localeCompare(b.id));
-      const result = actions.length ? await apply.run(actions) : { outcomes: [], history: readWidgetHistory() };
+      const result = actions.length ? await apply.run(actions) : { outcomes: [], history: readWidgetHistory(), done: null };
       // A failed save keeps the files, to try again at the next open. One unreadable is dropped, as nothing could read it.
       if (!result) return;
       writeWidgetHistory(result.history);
       await widgets.remove(items.map((i) => i.id));
-      const reverses = result.outcomes.flatMap((o) => (o.kind === 'applied' ? [o.applied.reverse] : []));
+      const applied = result.outcomes.flatMap((o) => (o.kind === 'applied' ? [o] : []));
       const message = batchMessage(result.outcomes);
       if (message) {
+        // Once undone, by the toast or the undo history, its actions are marked undone, so the widget stops offering an
+        // Undo that would be dropped, and the widget is written at once, before the app may leave the screen.
+        const after = () => {
+          const ids = new Set(applied.map((o) => o.action.id));
+          writeWidgetHistory(readWidgetHistory().map((h) => (ids.has(h.id) ? { ...h, undone: true as const } : h)));
+          clearTimeout(timer.current);
+          timer.current = undefined;
+          void write();
+        };
+        const first = applied[0];
+        const done = result.done;
         // Made out of sight, from the widget, so it stays until the next tap rather than going while unread.
         toast.show(message, {
           stay: true,
-          ...(reverses.length
+          ...(first && done
             ? {
-                undo: async () => {
-                  const ids = new Set(result.outcomes.flatMap((o) => (o.kind === 'applied' ? [o.action.id] : [])));
-                  writeWidgetHistory(readWidgetHistory().map((h) => (ids.has(h.id) ? { ...h, undone: true as const } : h)));
-                  await undo.run(reverses);
-                  // As after applying: the widget shows the plan as it now is, before the app may leave the screen.
-                  clearTimeout(timer.current);
-                  timer.current = undefined;
-                  await write();
+                step: {
+                  name: STEP_NAME[first.action.kind],
+                  // What applied, without what didn't.
+                  words: applied.map((o) => o.message).join(' '),
+                  subject: { type: 'time_block', id: first.applied.blockId },
+                  ...done,
+                  after,
                 },
               }
             : {}),
@@ -177,7 +188,7 @@ export default function WidgetSync(): null {
       timer.current = undefined;
       await write();
     });
-  }, [widgets, sync, apply, undo, toast, write]);
+  }, [widgets, sync, apply, toast, write]);
   const latestApply = useRef(applyQueue);
   latestApply.current = applyQueue;
   useEffect(() => {

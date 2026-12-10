@@ -1,7 +1,8 @@
 // Process: one Inbox item at a time, added to a project or One offs from one searchable field, whose list also holds a
 // goal's backlog, a note and the new homes: a project, practice or goal. Every choice commits at once and keeps its exact reverse, so Undo can step back as
-// far as you like, and a toast says what each did, with Undo. The desktop card and the phone card differ: on phone the
-// field sits low, in thumb reach, and its list opens in a sheet, as does the form for a new home.
+// far as you like, and a toast says what each did, with Undo. Once Process closes, each change it made and didn't undo
+// joins the window's undo history, in order. The desktop card and the phone card differ: on phone the field sits low,
+// in thumb reach, and its list opens in a sheet, as does the form for a new home.
 //
 // A goal's backlog takes an item too: B, or A goal's backlog in the list, swaps the picker for the goals on desktop, and
 // opens a sheet of them on phone. K, or Save as a note, asks where the note lives, Attach note to, in one search over
@@ -30,10 +31,13 @@ import type { MemoHome } from '../../../core/types';
 import { closeTask, makeHome, undoHome } from '../../../core/tasks';
 import type { Home, Made } from '../../../core/tasks';
 import type { Fields, LocalDate, Minutes, Task } from '../../../core/types';
+import { recorded } from '../../../core/undo';
 import { useProcessKeys } from '../../app/processKeys';
 import type { ScreenProps } from '../../app/registry';
 import { useCutShares } from '../../app/shareImport';
 import { useApp, useMutation, useQuery, useStickyState, useToday } from '../../app/store';
+import { undoMessage } from '../../app/undoHistory';
+import type { UndoStep } from '../../app/undoHistory';
 import { HomeForm } from '../../components/editors';
 import type { HomeKind } from '../../components/editors';
 import { EstimateSlider } from '../../components/EstimateSlider';
@@ -109,6 +113,15 @@ interface Entry {
   home?: HomeUndo;
   /** The item's title then, for the toast once it's back. */
   title: string;
+  /** Each change it saved, as the undo history takes them once Process closes. */
+  changes: UndoStep[];
+}
+
+/** What the undo history calls a change made from the card. Its words and subject come once it's saved. */
+interface Change {
+  name: string;
+  words?: () => string;
+  subject?: () => UndoStep['subject'];
 }
 
 /** Where Process remembers the place last added to, on this device. */
@@ -147,7 +160,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const { data, layout, close, stretch } = props;
   const planning: LocalDate | undefined = props.params.planning;
   const phone = layout === 'phone';
-  const { clock, platform } = useApp();
+  const { clock, platform, history: shared } = useApp();
   const today = useToday();
   const toast = useToast();
   const [keysOn] = useProcessKeys();
@@ -176,7 +189,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const [allKeys, setAllKeys] = useState(false);
   // Whether focus is in a field on the card, where a key needs Option or Alt held whatever the setting.
   const [inField, setInField] = useState(false);
-  const write = useMutation((w, fn: (w: Writer) => Promise<PlanChange>) => fn(w));
+  // Each change comes back with what it wrote, for the undo history.
+  const write = useMutation(async (w, fn: (w: Writer) => Promise<PlanChange>) => recorded(w.sql, await fn(w)));
   const busy = useRef(false);
   // The form for a new home, and what opened it, by its key, which gets focus back when it closes.
   const [form, setForm] = useState<{ kind: HomeKind; name?: string; keep: boolean; opener: string } | null>(null);
@@ -209,11 +223,21 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const live = useRef(true);
   const historyRef = useRef(history);
   historyRef.current = history;
+  // Every change saved and not undone here, oldest first, each with the item it changed on the card, if it did. Once
+  // Process closes they join the undo history as steps of their own, which don't open it again, and pushed is what went.
+  const log = useRef<{ change: UndoStep; item?: string }[]>([]);
+  const pushed = useRef<UndoStep[]>([]);
   // Set on mount as well as cleared on unmount, since StrictMode mounts twice.
   useEffect(() => {
     live.current = true;
-    return () => void (live.current = false);
-  }, []);
+    const changes = log;
+    return () => {
+      live.current = false;
+      pushed.current = changes.current.map((l) => l.change);
+      changes.current = [];
+      for (const change of pushed.current) shared.push(change);
+    };
+  }, [shared]);
 
   const item = queue[s.idx];
   const note = noteTo && noteTo.itemId === item?.id ? noteTo.option : null;
@@ -314,7 +338,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     if (scroll) scroll.scrollTop = 0;
   }, [item?.id]);
 
-  /** Puts back what an entry saved, whether or not Process is still open. True when a project made stays. */
+  /** Puts back what an entry saved, while Process is open. True when a project made stays. */
   const revert = useMutation(async (w, entry: Entry) => {
     if (!entry.reverse) return false;
     if (entry.home) return undoHome(w, entry.home.itemId, entry.home.made, entry.reverse);
@@ -326,7 +350,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
    * Changes to the item on the card, each saved as it's made. Its reverse joins the item's, for one Undo. Both go to the
    * item the change was made on, by its id: the card may have moved on by the time the change saves.
    */
-  const edit = useMutation((w, id: string, fields: Fields<'task'>) => w.set('task', id, fields));
+  const edit = useMutation(async (w, id: string, fields: Fields<'task'>) => recorded(w.sql, await applyPlanChange(w, { writes: [{ type: 'task', id, fields }] })));
   const keepReverse = (itemId: string, reverse: RecordWrite) =>
     setEdits((all) => {
       const now = all[itemId] ?? [];
@@ -335,12 +359,15 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       const fields = Object.fromEntries(Object.entries(reverse.fields).filter(([f]) => !known.has(f)));
       return Object.keys(fields).length ? { ...all, [itemId]: [{ ...reverse, fields }, ...now] } : all;
     });
-  const save = async (fields: Fields<'task'>) => {
+  /** control names the slider, whose quick changes the undo history takes as one. */
+  const save = async (fields: Fields<'task'>, control?: string) => {
     if (!item) return false;
     const { id } = item;
-    const previous = await edit.run(id, fields);
-    if (!previous) return false;
-    keepReverse(id, { type: 'task', id, fields: previous });
+    const done = await edit.run(id, fields);
+    if (!done) return false;
+    for (const reverse of done.reverse.writes) keepReverse(id, reverse);
+    const words = `Saved ${fields.title ?? name}.`;
+    log.current.push({ item: id, change: { name: 'Save', words, subject: { type: 'task', id }, ...done, ...(control ? { control } : {}) } });
     return true;
   };
   const revertEdits = useMutation((w, writes: RecordWrite[]) => applyPlanChange(w, { writes }));
@@ -356,6 +383,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       if (!done) return;
       setS({ ...s, est: null });
       setEdits((all) => ({ ...all, [item.id]: [] }));
+      log.current = log.current.filter((l) => l.item !== item.id);
       setEditing(null);
       refocus.current = 'pick';
       return toast.show(`${item?.title} is back as it arrived.`);
@@ -365,6 +393,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     const kept = await revert.run(back);
     busy.current = false;
     if (kept === undefined) return;
+    log.current = log.current.filter((l) => !back.changes.includes(l.change));
     setHistory((h) => h.slice(0, -1));
     setS(back.step);
     setDelAsk(false);
@@ -377,31 +406,44 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   };
   const undoRef = useRef(undo);
   undoRef.current = undo;
-  /** The toast's Undo: the step back while it's still the last step, or once Process has closed, its reverse alone. */
-  const undoFromToast = (entry: Entry) => {
+  /**
+   * The toast's Undo: the step back while it's still the last step, or once Process has closed, its changes from the undo
+   * history while they're its newest steps.
+   */
+  const undoFromToast = async (entry: Entry) => {
     if (live.current) return historyRef.current.at(-1) === entry ? undoRef.current() : undefined;
-    return revert.run(entry);
+    if (!entry.changes.length || pushed.current.at(-1) !== entry.changes.at(-1)) return;
+    for (let i = 0; i < entry.changes.length; i++) {
+      const outcome = await shared.undo();
+      if (outcome.kind !== 'done') return toast.show(undoMessage(outcome));
+    }
   };
 
   /**
    * Runs one choice as one transaction, then shows the next card, unless next() keeps this one, and says what happened
    * in a toast whose Undo steps back over it. merge folds it into the step before, as an item added to the project just
-   * made from it is one step with making it. True once done.
+   * made from it is one step with making it, though each stays a change of its own for the undo history, named by change
+   * and said by the toast, or by words, its first sentence, when the toast says more. True once done.
    */
   const commit = async (
     run: ((w: Writer) => Promise<PlanChange>) | null,
     next: () => Partial<Step>,
     says: () => string,
-    options: { home?: () => HomeUndo; merge?: boolean; look?: () => { look: Look; text?: string; kind?: Leaving['kind'] } } = {},
+    options: { change?: Change; home?: () => HomeUndo; merge?: boolean; look?: () => { look: Look; text?: string; kind?: Leaving['kind'] } } = {},
   ) => {
     if (busy.current) return false;
     busy.current = true;
     const from = document.activeElement;
     // Anything typed on the card and not yet saved is saved to this item first.
     const kept = !pending.current || (await pending.current());
-    const reverse = !kept ? undefined : run ? await write.run(run) : null;
+    const done = !kept ? undefined : run ? await write.run(run) : null;
     busy.current = false;
-    if (reverse === undefined) return false;
+    if (done === undefined) return false;
+    const reverse = done?.reverse ?? null;
+    const { change } = options;
+    const changes: UndoStep[] =
+      done && change && item ? [{ name: change.name, words: change.words?.() ?? says(), subject: change.subject?.() ?? { type: 'task', id: item.id }, ...done }] : [];
+    log.current.push(...changes.map((c) => ({ change: c })));
     // Focus moved on the card while it saved, as by Esc, stays where it was put.
     const moved = document.activeElement !== from && !!ref.current?.contains(document.activeElement);
     const step: Step = { ...s, idx: s.idx + 1, est: null, planOn: false, made: null, ...next() };
@@ -420,8 +462,14 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     const prev = history[history.length - 1];
     const merged = options.merge && prev?.home;
     const entry: Entry = merged
-      ? { step: prev.step, reverse: { writes: [...(reverse?.writes ?? []), ...(prev.reverse?.writes ?? [])] }, home: { ...merged, left: true }, title: prev.title }
-      : { step: s, reverse, title: name, ...(options.home ? { home: options.home() } : {}) };
+      ? {
+          step: prev.step,
+          reverse: { writes: [...(reverse?.writes ?? []), ...(prev.reverse?.writes ?? [])] },
+          home: { ...merged, left: true },
+          title: prev.title,
+          changes: [...prev.changes, ...changes],
+        }
+      : { step: s, reverse, title: name, changes, ...(options.home ? { home: options.home() } : {}) };
     setHistory((h) => [...(merged ? h.slice(0, -1) : h), entry]);
     setS(step);
     setDelAsk(false);
@@ -509,13 +557,17 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       return s.planOn ? addToWeek(w, minutes, reverse) : reverse;
     };
     const under = !dest || !ms ? '' : 'name' in ms ? `, under the new milestone ${ms.name}` : `, under ${dest.plan.milestones.find((m) => m.id === ms.id)?.title}`;
-    const says = () => {
+    const added = () => {
       const once = onceOf(latest);
       const where = `${placeName(dest)}${under}${once ? `, for ${onceWhen(once)}` : ''}`;
-      const repeatGoes = dest && latest && isRepeating(latest) ? " Repeats stay with One offs, so it won't repeat." : '';
-      return `Added ${latest?.title ?? name} to ${where}${s.planOn ? ` ${weekWords}` : ''}.${repeatGoes}${stays}`;
+      return `Added ${latest?.title ?? name} to ${where}${s.planOn ? ` ${weekWords}` : ''}.`;
     };
-    return commit(run, () => ({ sorted: s.sorted + 1, last: placeKey(dest) }), says, { merge: !!made, look: () => ({ look: dest ? 'project' : 'one_off', text: placeName(dest) }) }).then((done) => {
+    const says = () => {
+      const repeatGoes = dest && latest && isRepeating(latest) ? " Repeats stay with One offs, so it won't repeat." : '';
+      return `${added()}${repeatGoes}${stays}`;
+    };
+    const change = { name: 'Add', words: added };
+    return commit(run, () => ({ sorted: s.sorted + 1, last: placeKey(dest) }), says, { change, merge: !!made, look: () => ({ look: dest ? 'project' : 'one_off', text: placeName(dest) }) }).then((done) => {
       if (!done) return done;
       setLastKey(placeKey(dest));
       if (dest) setLastMs((all) => ({ ...all, [dest.plan.project.id]: madeMs ?? (ms && 'id' in ms ? ms.id : null) }));
@@ -550,6 +602,12 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
           : { sorted: s.sorted + 1 },
       () => `${homeLine(home, name, goal)}${cameOff()}`,
       {
+        // Named as HomeForm's button is, and done to what it made.
+        change: {
+          name: home.kind === 'project' || home.keep ? `Add ${home.kind}` : `Make it a ${home.kind}`,
+          words: () => homeLine(home, name, goal),
+          subject: () => ({ type: made!.type, id: made!.id }),
+        },
         home: () => ({ made: made!, itemId: item.id, item: name, title: home.title, goal: made!.goal ? goal : null, left: !home.keep }),
         look: () => ({ look: home.keep ? 'kept' : 'home', text: home.title, kind: home.kind }),
       },
@@ -572,9 +630,11 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       const filed = await fileToBacklog(w, goalId, [item.id], clock, { estimate_min: est || null });
       return s.planOn ? addToWeek(w, minutes, filed) : filed;
     };
-    const says = () => `Added ${name} to the backlog for ${goal.title}${s.planOn ? ` ${weekWords}` : ''}.${once ? ' Backlog tasks have no date, so its date was cleared.' : ''}${stays}`;
+    const added = () => `Added ${name} to the backlog for ${goal.title}${s.planOn ? ` ${weekWords}` : ''}.`;
+    const says = () => `${added()}${once ? ' Backlog tasks have no date, so its date was cleared.' : ''}${stays}`;
     setChoosing(false);
-    return commit(run, () => ({ sorted: s.sorted + 1 }), says, { look: () => ({ look: 'backlog', text: `Backlog for ${goal.title}` }) }).then((done) => {
+    const change = { name: 'Add', words: added };
+    return commit(run, () => ({ sorted: s.sorted + 1 }), says, { change, look: () => ({ look: 'backlog', text: `Backlog for ${goal.title}` }) }).then((done) => {
       if (done) setLastBacklog(goalId);
       return done;
     });
@@ -597,25 +657,29 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // done and says so; give Done a repeat's own finish if that ever turns up.
   const markDone = () =>
     item &&
-    void commit(closing((w) => closeTask(w, item.id, 'done', clock)), () => ({ closed: s.closed + 1 }), () => `Marked ${name} done.${cameOff()}`, { look: () => ({ look: 'done' }) });
+    void commit(closing((w) => closeTask(w, item.id, 'done', clock)), () => ({ closed: s.closed + 1 }), () => `Marked ${name} done.${cameOff()}`, {
+      change: { name: 'Mark done', words: () => `Marked ${name} done.` },
+      look: () => ({ look: 'done' }),
+    });
   const remove = () =>
     item &&
     void commit(
       closing((w) => closeTask(w, item.id, 'deleted', clock)),
       () => ({ closed: s.closed + 1 }),
       () => (freed ? `Deleted ${name} and its block${blockAt}.` : `Deleted ${name}.`),
-      { look: () => ({ look: 'delete' }) },
+      { change: { name: 'Delete' }, look: () => ({ look: 'delete' }) },
     );
   // The item becomes a note, with what was written and attached, on the home chosen or on its own. Never on the week.
   const saveNote = (option: HomeOption) => {
     if (!item) return;
     const home: MemoHome | null = option.home;
     setNoting(false);
+    const saved = () => `Saved ${name} ${home ? `as a note on ${option.label}` : 'in Notes'}.`;
     void commit(
       closing((w) => saveAsNote(w, item.id, clock, home)),
       () => ({ sorted: s.sorted + 1 }),
-      () => `Saved ${name} ${home ? `as a note on ${option.label}` : 'in Notes'}.${s.planOn ? " Notes aren't added to the week." : ''}${cameOff()}`,
-      { look: () => ({ look: 'note', text: home ? option.label : 'In Notes' }) },
+      () => `${saved()}${s.planOn ? " Notes aren't added to the week." : ''}${cameOff()}`,
+      { change: { name: 'Save as a note', words: saved }, look: () => ({ look: 'note', text: home ? option.label : 'In Notes' }) },
     );
   };
   const closeNoting = () => {
@@ -867,7 +931,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       value={est}
       onChange={(m) => {
         setS({ ...s, est: m });
-        void save({ estimate_min: m || null });
+        if (item) void save({ estimate_min: m || null }, `estimate:${item.id}`);
       }}
     />
   );
@@ -885,7 +949,13 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         cut={cutShares.includes(current.id)}
         save={save}
         pending={pending}
-        onAttachment={(reverse) => keepReverse(current.id, reverse)}
+        onAttachment={(reverse) => {
+          keepReverse(current.id, reverse);
+          // One added is a change for the undo history too, which has only to find it still there. One removed has its own
+          // toast's Undo.
+          const change = { name: 'Save', words: `Saved ${name}.`, subject: { type: 'task' as const, id: current.id }, reverse: { writes: [reverse] } };
+          if (reverse.fields.deleted_at) log.current.push({ item: current.id, change: { ...change, wrote: [{ ...reverse, fields: { deleted_at: null } }] } });
+        }}
         shortcut={(k) => keyshortcuts(k, keysOn)}
         slider={slider}
         when={onCalendar}

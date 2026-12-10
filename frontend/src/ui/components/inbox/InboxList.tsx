@@ -7,8 +7,10 @@ import { useRef, useState } from 'react';
 import type { FormEvent, MouseEvent } from 'react';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { formatMinutes, localDate } from '../../../core/dates';
+import { applyPlanChange } from '../../../core/plan';
 import type { InboxRow } from '../../../core/queries';
 import type { Fields } from '../../../core/types';
+import { recorded } from '../../../core/undo';
 import { useApp, useMutation, useToday } from '../../app/store';
 import { dayWord, formatRange } from '../blocks/describe';
 import { TaskName, useOpenTask } from '../task/TaskName';
@@ -29,7 +31,8 @@ export function InboxList(props: { rows: readonly InboxRow[]; phone: boolean; on
   const list = useRef<HTMLDivElement>(null);
   const openTask = useOpenTask();
   const toast = useToast();
-  const rename = useMutation((w, id: string, fields: Fields<'task'>) => w.set('task', id, fields));
+  // With what it wrote, for the undo history.
+  const rename = useMutation(async (w, id: string, fields: Fields<'task'>) => recorded(w.sql, await applyPlanChange(w, { writes: [{ type: 'task', id, fields }] })));
   const zone = useApp().clock.zone();
   const today = useToday();
   if (rows.length === 0) return null;
@@ -45,10 +48,10 @@ export function InboxList(props: { rows: readonly InboxRow[]; phone: boolean; on
     setRenaming(null);
   };
   const saveName = async (i: InboxRow, title: string) => {
-    const previous = await rename.run(i.id, { title });
-    if (!previous) return;
+    const done = await rename.run(i.id, { title });
+    if (!done) return;
     stopRenaming(i.id);
-    toast.show(`Renamed to ${title}.`, { undo: () => rename.run(i.id, previous) });
+    toast.show(`Renamed to ${title}.`, { step: { name: 'Rename', subject: { type: 'task', id: i.id }, ...done } });
   };
 
   // Only items still in the Inbox count, so one given a home elsewhere meanwhile drops out.

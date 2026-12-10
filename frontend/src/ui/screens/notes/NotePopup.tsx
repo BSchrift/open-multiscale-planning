@@ -14,6 +14,7 @@ import { applyPlanChange } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
 import { getRecord } from '../../../core/records';
 import type { Memo } from '../../../core/types';
+import { recorded } from '../../../core/undo';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import { Attachments } from '../../components/attachments/Attachments';
 import { useLeave } from '../../components/editors/useLeave';
@@ -61,10 +62,12 @@ function Popup(props: { memo: Memo; close(refocus?: boolean): void }) {
   const head = useRef<HTMLHeadingElement>(null);
   const belongsRef = useRef<HTMLButtonElement>(null);
   const ids = { belongs: useId(), value: useId() };
-  const save = useMutation((w, fields: NoteEdit) => editNote(w, memo.id, fields));
+  // Each comes back with what it wrote, for the undo history.
+  const save = useMutation(async (w, fields: NoteEdit) => recorded(w.sql, await editNote(w, memo.id, fields)));
   const makeTask = useMutation((w, fields: { title: string; body: string | null }) => toTask(w, memo.id, fields, clock));
-  const remove = useMutation((w) => deleteNote(w, memo.id, clock));
+  const remove = useMutation(async (w) => recorded(w.sql, await deleteNote(w, memo.id, clock)));
   const undo = useMutation((w, reverse: PlanChange) => applyPlanChange(w, reverse));
+  const subject = { type: 'memo' as const, id: memo.id };
 
   // After the dialog takes focus, which its own effect does first.
   useEffect(() => head.current?.focus(), []);
@@ -100,21 +103,23 @@ function Popup(props: { memo: Memo; close(refocus?: boolean): void }) {
       if (!made) return;
       close(false);
       // The note leaves the list it was in, so focus moves to Undo rather than the page.
+      // shortcut: its own Undo rather than the undo history's, whose check reads the attachments going back to the note as
+      // left on the task it deletes; move it to a step once core/undo.ts leaves out records its reverse moves away.
       toast.show(`Moved ${name} to your Inbox.`, { undo: () => undo.run(made.reverse), focusUndo: true });
       return;
     }
     if (!changed) return close();
-    const reverse = await save.run(edits);
-    if (!reverse) return;
+    const saved = await save.run(edits);
+    if (!saved) return;
     close();
-    toast.show(`Saved ${name}.`, { undo: () => undo.run(reverse) });
+    toast.show(`Saved ${name}.`, { step: { name: 'Save', subject, ...saved } });
   };
 
   const deleteIt = async () => {
-    const reverse = await remove.run();
-    if (!reverse) return;
+    const removed = await remove.run();
+    if (!removed) return;
     close(false);
-    toast.show(`Deleted ${memo.title}.`, { undo: () => undo.run(reverse), focusUndo: true });
+    toast.show(`Deleted ${memo.title}.`, { step: { name: 'Delete', subject, ...removed }, focusUndo: true });
   };
 
   const share = typeof navigator.share === 'function' && (

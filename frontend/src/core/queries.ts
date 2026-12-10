@@ -7,6 +7,7 @@
 import { parseClock } from './clock';
 import type { Sql } from './db';
 import { tagsOf } from './tags';
+import type { TagFilter } from './tags';
 import type { Attachment, BlockOutcome, BlockResult, Instant, LocalDate, Memo, MemoHome, Milestone, Minutes, Task, TaskCompletion, TaskKind, TimeBlock, WeekPick, WeekPlan } from './types';
 import type { UtcRange } from './dates';
 
@@ -30,6 +31,15 @@ const PUSHBACK_FROM = `date(COALESCE(
   (SELECT week_start ${PUSHBACK_PLANS} ORDER BY week_start DESC LIMIT 1 OFFSET 3),
   (SELECT MIN(week_start) ${PUSHBACK_PLANS})), '-1 day')`;
 const PUSHBACK_TO = `date((SELECT MAX(week_start) ${PUSHBACK_PLANS}), '+8 days')`;
+
+/**
+ * Finished's tag filter: with :tags a JSON list of names, a task with any of them, or every one when :match is 'all'.
+ * It reads the task view's tags column, which is NULL for anything but a list, since json_each on an encrypted space's
+ * ciphertext would fail the whole page.
+ */
+const FINISHED_TAGS = `(:tags IS NULL OR (
+        SELECT COUNT(DISTINCT j.value) FROM json_each(t.tags) j WHERE j.value IN (SELECT value FROM json_each(:tags))
+      ) >= CASE :match WHEN 'all' THEN json_array_length(:tags) ELSE 1 END)`;
 
 export const SQL = {
   inbox: `
@@ -91,12 +101,13 @@ export const SQL = {
           AND julianday(c.done_at) >= julianday(b.start))`,
 
   finished: `
-    SELECT c.id, c.task_id, t.title, c.done_at,
+    SELECT c.id, c.task_id, t.title, c.done_at, t.tags,
            json_extract(t.became, '$.type') AS became_type, json_extract(t.became, '$.id') AS became_id
     FROM task_completion c
     JOIN task t ON t.id = c.task_id
     WHERE c.deleted_at IS NULL
       AND t.title LIKE '%' || :search || '%'
+      AND ${FINISHED_TAGS}
     ORDER BY c.done_at DESC
     LIMIT 10 OFFSET :offset`,
 
@@ -105,7 +116,8 @@ export const SQL = {
     FROM task_completion c
     JOIN task t ON t.id = c.task_id
     WHERE c.deleted_at IS NULL
-      AND t.title LIKE '%' || :search || '%'`,
+      AND t.title LIKE '%' || :search || '%'
+      AND ${FINISHED_TAGS}`,
 
   taskAttachments: `
     SELECT id, task_id, kind, name, url, size, type, sha256, uploaded_at, deleted_at
@@ -523,15 +535,22 @@ export interface FinishedRow {
   /** What an Inbox item became, as Task.became has it. */
   became_type: 'project' | 'practice' | 'objective' | null;
   became_id: string | null;
+  /** Its task's tags. */
+  tags: string[];
 }
 
-/** Completions newest first, ten at a time. */
-export function finishedTasks(sql: Sql, params: { search?: string; offset?: number } = {}): Promise<FinishedRow[]> {
-  return sql.all<FinishedRow>(SQL.finished, { search: params.search ?? '', offset: params.offset ?? 0 });
+/** The tag filter as Finished's predicate takes it: the tags as one JSON list, or null for every task, and Any or All. */
+const tagParams = (filter: TagFilter | null | undefined) =>
+  filter?.tags.length ? { tags: JSON.stringify(filter.tags), match: filter.match } : { tags: null, match: 'any' };
+
+/** Completions newest first, ten at a time; with tags chosen, those whose task has them. */
+export async function finishedTasks(sql: Sql, params: { search?: string; offset?: number; tags?: TagFilter | null } = {}): Promise<FinishedRow[]> {
+  const rows = await sql.all<FinishedRow>(SQL.finished, { search: params.search ?? '', offset: params.offset ?? 0, ...tagParams(params.tags) });
+  return rows.map((row) => ({ ...row, tags: readTags(row.tags) }));
 }
 
-export async function finishedCount(sql: Sql, params: { search?: string } = {}): Promise<number> {
-  return (await sql.get<{ n: number }>(SQL.finishedCount, { search: params.search ?? '' }))?.n ?? 0;
+export async function finishedCount(sql: Sql, params: { search?: string; tags?: TagFilter | null } = {}): Promise<number> {
+  return (await sql.get<{ n: number }>(SQL.finishedCount, { search: params.search ?? '', ...tagParams(params.tags) }))?.n ?? 0;
 }
 
 /** One offs still open, or finished since the start of today, as whole records for schedule.oneOffRows. */

@@ -143,6 +143,14 @@
   vertical-align: middle;
 }
 
+/* A row's meta line ending with its tags (TaskRow's, Done's): its words, then the pills, which wrap under them. */
+[data-layout] .rowmeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
 /* Fills can vanish with forced colours or Increase Contrast, so every pill gets a hairline in its text colour. */
 @media (forced-colors: active), (prefers-contrast: more) {
   .tagpill {

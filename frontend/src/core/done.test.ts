@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { answerBlocks } from './blocks';
 import { fixedClock } from './clock';
 import { toInstant } from './dates';
-import { doneOn, loadDone } from './done';
+import { doneOn, doneShown, loadDone } from './done';
 import type { DoneDay, DoneRecords } from './done';
 import { openDb } from './db';
 import type { BlockRow } from './queries';
@@ -315,5 +315,45 @@ describe('loading what a day’s list reads', () => {
     await transact(db, clock, (w) => tickOneOff(w, 'plants', clock, at(12, '17:00')));
     expect(doneOn('2026-11-12', await loadDone(db, clock, '2026-11-12'), clock).finished.map((f) => [f.title, f.zone])).toEqual([['Water the plants', ZONE]]);
     expect(await db.get('SELECT result FROM block_outcome WHERE id = :id', { id: outcomeId('b') })).toEqual({ result: 'done' });
+  });
+});
+
+describe('a day’s done list with the tag filter', () => {
+  const tagged = (): DoneRecords => {
+    const records = sample();
+    const tags: Record<string, unknown> = { summary: ['writing'], outline: ['writing', 'deep'], plants: ['home'], water: 'e1.c2VhbGVk' };
+    return { ...records, tasks: records.tasks.map((t) => (t.id in tags ? { ...t, tags: tags[t.id] as string[] } : t)) };
+  };
+
+  it("gives each finish and each block its task's tags, a completion its task's, and none for tags it can't read", () => {
+    const day = doneOn('2026-11-12', tagged(), clock);
+    expect(day.finished.map((f) => [f.title, f.tags])).toEqual([
+      ['Draft the summary', ['writing']],
+      ['Draft chapters', []],
+      ['Pay the water bill', []],
+      ['Water the plants', ['home']],
+    ]);
+    expect(day.worked.map((w) => [w.block.title, w.tags])).toEqual([
+      ['Piano practice', []],
+      ['Outline chapter 3', ['writing', 'deep']],
+      ['Plan next week', []],
+    ]);
+  });
+
+  it('keeps only what has the chosen tags, its time under it, and totals add up what shows', () => {
+    const day = doneShown(doneOn('2026-11-12', tagged(), clock), { tags: ['writing'], match: 'any' });
+    expect(finished(day)).toEqual(['Draft the summary']);
+    expect(day.finished[0]!.work.map((w) => w.block.id)).toEqual(['b-summary']);
+    expect(worked(day)).toEqual(['Outline chapter 3']);
+    expect(day.total).toEqual({ finished: 1, worked_min: 180, by_kind: { project: 180, practice: 0, one_off: 0, planning: 0 } });
+    // Blocks waiting for an answer aren't in the filter's lists.
+    expect(day.unmarked.map((u) => u.block.title)).toEqual(['Fix the login redirect']);
+    expect(finished(doneShown(doneOn('2026-11-12', tagged(), clock), { tags: ['writing', 'home'], match: 'any' }))).toEqual(['Draft the summary', 'Water the plants']);
+    expect(worked(doneShown(doneOn('2026-11-12', tagged(), clock), { tags: ['writing', 'deep'], match: 'all' }))).toEqual(['Outline chapter 3']);
+  });
+
+  it('leaves the day as it is with no tag chosen', () => {
+    const day = doneOn('2026-11-12', tagged(), clock);
+    expect(doneShown(day, null)).toBe(day);
   });
 });

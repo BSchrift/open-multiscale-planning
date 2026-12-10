@@ -8,7 +8,9 @@ import { formatDate } from '../../../core/dates';
 import { foldMatches } from '../../../core/memos';
 import { notesForDay, notesList } from '../../../core/queries';
 import type { NoteRow } from '../../../core/queries';
-import type { TagColour } from '../../../core/tags';
+import { getSettings } from '../../../core/records';
+import { colourOf, matchesFilter, tagsShown } from '../../../core/tags';
+import type { TagColour, TagFilter } from '../../../core/tags';
 import type { LocalDate, MemoHome, Objective } from '../../../core/types';
 import { useApp, useQuery, useToday } from '../../app/store';
 import { Icon } from '../../components/ds/Icon';
@@ -102,9 +104,16 @@ export function NoteRowButton(props: {
 
 /**
  * Notes as rows in a card, each opening its popup, which returns focus to the row. homes names each row's home; the
- * places a home shows its notes leave it out, as every row there has that home.
+ * places a home shows its notes leave it out, as every row there has that home. Given colourOf, each row shows its
+ * tags, less those the tag filter chose.
  */
-export function NoteList(props: { notes: readonly NoteRow[]; label?: string; homes?: ReadonlyMap<string, string> | undefined }) {
+export function NoteList(props: {
+  notes: readonly NoteRow[];
+  label?: string;
+  homes?: ReadonlyMap<string, string> | undefined;
+  colourOf?(tag: string): TagColour;
+  filter?: TagFilter | null;
+}) {
   const day = useToday();
   const [open, setOpen] = useState<{ id: string; opener: HTMLElement } | null>(null);
   return (
@@ -112,7 +121,14 @@ export function NoteList(props: { notes: readonly NoteRow[]; label?: string; hom
       <ul className="card nlist" aria-label={props.label}>
         {props.notes.map((note) => (
           <li key={note.id}>
-            <NoteRowButton note={note} homes={props.homes} today={day} onOpen={(el) => setOpen({ id: note.id, opener: el })} />
+            <NoteRowButton
+              note={note}
+              homes={props.homes}
+              today={day}
+              tags={tagsShown(note.tags, props.filter ?? null)}
+              {...(props.colourOf ? { colourOf: props.colourOf } : {})}
+              onOpen={(el) => setOpen({ id: note.id, opener: el })}
+            />
           </li>
         ))}
       </ul>
@@ -130,21 +146,30 @@ export function NoteList(props: { notes: readonly NoteRow[]; label?: string; hom
   );
 }
 
-/** Every live note, for the places a home shows its notes. */
-function useNotes(): NoteRow[] {
-  return useQuery((sql) => notesList(sql), []).data ?? [];
+/** Every live note, for the places a home shows its notes, and the colours their tags are drawn in. */
+function useNotes(): { notes: NoteRow[]; colourOf(tag: string): TagColour } {
+  const data = useQuery(async (sql) => {
+    const [notes, settings] = await Promise.all([notesList(sql), getSettings(sql)]);
+    return { notes, settings };
+  }, []).data;
+  return { notes: data?.notes ?? [], colourOf: (tag) => colourOf(tag, data?.settings ?? {}) };
 }
 
-/** The notes that live on one goal, project or practice, as a Notes section: nothing at all when there are none. */
-export function HomeNotes(props: { home: MemoHome }) {
+/**
+ * The notes that live on one goal, project or practice, as a Notes section: nothing at all when there are none. With
+ * the tag filter given, as a project's page gives it, only the notes with the chosen tags.
+ */
+export function HomeNotes(props: { home: MemoHome; filter?: TagFilter | null }) {
   const key = homeKey(props.home);
-  const notes = useNotes().filter((n) => homeKey(n.home) === key);
+  const filter = props.filter ?? null;
+  const all = useNotes();
+  const notes = all.notes.filter((n) => homeKey(n.home) === key && matchesFilter(n.tags, filter));
   const id = useId();
   if (!notes.length) return null;
   return (
     <section className="stack8 homenotes" aria-labelledby={id}>
       <h3 id={id}>Notes</h3>
-      <NoteList notes={notes} />
+      <NoteList notes={notes} colourOf={all.colourOf} filter={filter} />
     </section>
   );
 }
@@ -154,7 +179,7 @@ export function HomeNotes(props: { home: MemoHome }) {
  * by home, opening in place. Nothing when there are none.
  */
 export function GoalNotes(props: { goal: Objective; homes: readonly { home: MemoHome; title: string }[] }) {
-  const all = useNotes();
+  const { notes: all, colourOf: tagColour } = useNotes();
   const [open, setOpen] = useState(false);
   const listId = useId();
   const groups = [{ home: { type: 'objective', id: props.goal.id } as MemoHome, title: props.goal.title }, ...props.homes]
@@ -183,7 +208,7 @@ export function GoalNotes(props: { goal: Objective; homes: readonly { home: Memo
           {groups.map((g) => (
             <div key={homeKey(g.home)} className="stack8">
               <h4 className="small quiet">{g.title}</h4>
-              <NoteList notes={g.notes} />
+              <NoteList notes={g.notes} colourOf={tagColour} />
             </div>
           ))}
         </div>

@@ -293,7 +293,50 @@ function tagged(open: () => Promise<Db>) {
     expect(await queryFailures(db)).toEqual([]);
     expect((await finishedTasks(db)).map((r) => r.task_id)).toEqual(['o1']);
   });
+
+  it('finds no finished task by a tag in ciphertext, and fails on none, with one tag or any or all of two', async () => {
+    for (const filter of [{ tags: ['errands'], match: 'any' }, { tags: ['errands', 'bikes'], match: 'any' }, { tags: ['errands', 'bikes'], match: 'all' }] as const) {
+      const tags = { tags: [...filter.tags], match: filter.match };
+      expect(await finishedTasks(db, { tags })).toEqual([]);
+      expect(await finishedCount(db, { tags })).toBe(0);
+    }
+  });
 }
+
+describe('finished tasks by tag', () => {
+  let db: Db;
+  beforeAll(async () => {
+    db = await openDb(nodeSqliteDriver());
+    await db.transaction(async (tx) => {
+      const done = (id: string, title: string, at: string, tags?: unknown) => add(tx, id, 'task', { kind: 'one_off', title, done_at: at, ...(tags === undefined ? {} : { tags }) });
+      await done('o1', 'Return the library books', '2026-11-03T10:00:00Z', ['errands', 'town']);
+      await done('o2', 'Pick up the dry cleaning', '2026-11-04T10:00:00Z', ['errands']);
+      await done('o3', 'Call the plumber', '2026-11-05T10:00:00Z', ['calls', 'town']);
+      await done('o4', 'Read the article', '2026-11-06T10:00:00Z');
+      for (const [c, task, at] of [['c1', 'o1', '2026-11-03'], ['c2', 'o2', '2026-11-04'], ['c3', 'o3', '2026-11-05'], ['c4', 'o4', '2026-11-06'], ['c5', 'o1', '2026-11-07']]) {
+        await add(tx, c!, 'task_completion', { task_id: task, done_at: `${at}T10:00:00Z` });
+      }
+    });
+  });
+  const ids = async (tags: string[], match: 'any' | 'all', search = '') => (await finishedTasks(db, { search, tags: { tags, match } })).map((r) => r.id);
+
+  it('keeps those whose task has the tag, newest first, and counts them', async () => {
+    expect(await ids(['errands'], 'any')).toEqual(['c5', 'c2', 'c1']);
+    expect(await finishedCount(db, { tags: { tags: ['errands'], match: 'any' } })).toBe(3);
+  });
+
+  it('keeps those with any of two tags, or with both under All', async () => {
+    expect(await ids(['errands', 'calls'], 'any')).toEqual(['c5', 'c3', 'c2', 'c1']);
+    expect(await ids(['errands', 'town'], 'all')).toEqual(['c5', 'c1']);
+    expect(await finishedCount(db, { tags: { tags: ['errands', 'town'], match: 'all' } })).toBe(2);
+  });
+
+  it('takes the search with the tags, and no tags as every one', async () => {
+    expect(await ids(['town'], 'any', 'plumber')).toEqual(['c3']);
+    expect((await finishedTasks(db, { tags: null })).map((r) => r.id)).toEqual(['c5', 'c4', 'c3', 'c2', 'c1']);
+    expect(await finishedCount(db, { tags: { tags: [], match: 'any' } })).toBe(5);
+  });
+});
 
 describe('tags on node:sqlite', () => {
   tagged(() => openDb(nodeSqliteDriver()));

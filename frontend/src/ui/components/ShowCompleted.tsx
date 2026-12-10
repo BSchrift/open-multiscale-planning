@@ -31,12 +31,8 @@ export function ShowCompleted(props: { count: number; list: string }) {
 /** A tick's change for the undo history. */
 export type TickStep = Omit<ToastStep, 'name' | 'after'>;
 
-interface TickAway {
-  /** `tick` resolves to its change for the undo history once saved. */
-  (box: HTMLInputElement, title: string, tick: () => Promise<TickStep | undefined>): Promise<void>;
-  /** For a caller whose tick isn't in the undo history yet: `untick` takes it back. */
-  (box: HTMLInputElement, title: string, tick: () => Promise<unknown>, untick: () => Promise<unknown>): Promise<void>;
-}
+/** `tick` resolves to its change for the undo history once saved. */
+type TickAway = (box: HTMLInputElement, title: string, tick: () => Promise<TickStep | undefined>) => Promise<void>;
 
 /**
  * A tick that takes its row out of view: focus moves on to the next row's tick, else to the list's Show completed,
@@ -46,7 +42,7 @@ interface TickAway {
 export function useTickAway(): TickAway {
   const toast = useToast();
   const land = useFocusLanding();
-  return async (box: HTMLInputElement, title: string, tick: () => Promise<unknown>, untick?: () => Promise<unknown>) => {
+  return async (box, title, tick) => {
     const list = box.closest('.taskline, .maintrow')?.parentElement;
     const boxes = () => [...(list?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]') ?? [])];
     const all = boxes();
@@ -57,12 +53,6 @@ export function useTickAway(): TickAway {
     if (!done) return;
     const back = () => land(() => boxes().find((c) => c.getAttribute('aria-label') === `${title} done`));
     const message = `Completed ${title}.`;
-    if (!untick) return toast.show(message, { step: { ...(done as TickStep), name: 'Mark done', after: back } });
-    toast.show(message, {
-      undo: () => {
-        back();
-        return untick();
-      },
-    });
+    toast.show(message, { step: { ...done, name: 'Mark done', after: back } });
   };
 }

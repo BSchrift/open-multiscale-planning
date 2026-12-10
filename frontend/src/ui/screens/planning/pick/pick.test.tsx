@@ -366,6 +366,21 @@ describe('Pick tasks: the week beside', () => {
     await userEvent.click(within(pop).getByRole('button', { name: 'Cancel' }));
     expect((await plan())?.aims).toEqual({});
   });
+
+  it('Change aims undoes from the undo history after its toast has gone', async () => {
+    const t = await openPlanning({ step: 1, seed: seedWeek });
+    await screen.findByRole('region', { name: 'This week' });
+    const plan = async () => getRecord(t.db, 'week_plan', weekPlanId(WEEK));
+    await userEvent.click(await within(week()).findByRole('button', { name: 'Change aims for this week' }));
+    const pop = screen.getByRole('dialog', { name: 'Aims for this week' });
+    fireEvent.change(within(pop).getByLabelText('Aim for Write the report this week'), { target: { value: String(EST_STEPS.indexOf(60)) } });
+    await userEvent.click(within(pop).getByRole('button', { name: 'Save' }));
+    await screen.findByText('Changed the aims for this week.');
+    expect(t.history.next().undo).toBe('Save');
+    expect((await t.history.undo()).kind).toBe('done');
+    expect((await plan())?.aims).toEqual({});
+    expect((await plan())?.skipped_aims).toEqual([]);
+  });
 });
 
 describe('Pick tasks: select mode', () => {
@@ -859,6 +874,30 @@ describe('Pick tasks: the row', () => {
     await userEvent.click(ticked);
     await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBeFalsy());
     expect(await minutesOf(t, 't1')).toBe(120);
+  });
+
+  it('Already done, on one row or several, undoes from the undo history after its toast has gone, and the rows unstrike', async () => {
+    const t = await openPlanning({ step: 1, seed: seedWeek });
+    await openReport();
+    await userEvent.click(timeOf('Collect the sources'));
+    await waitFor(async () => expect(await minutesOf(t, 't1')).toBe(120));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Already done: Collect the sources' }));
+    await screen.findByText('Collect the sources done. 2h freed.');
+    expect(t.history.next().undo).toBe('Already done');
+    expect((await t.history.undo()).kind).toBe('done');
+    expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBeFalsy();
+    expect(await minutesOf(t, 't1')).toBe(120);
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Already done: Collect the sources' })).not.toBeChecked());
+
+    await userEvent.click(screen.getByRole('button', { name: 'Select' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select Write chapter one' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /^Select Collect the sources/ }));
+    await userEvent.click(within(screen.getByRole('region', { name: 'Selected tasks' })).getByRole('button', { name: 'Already done' }));
+    await screen.findByText(/^2 tasks done\./);
+    expect((await t.history.undo()).kind).toBe('done');
+    expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBeFalsy();
+    expect((await getRecord(t.db, 'task', 't2'))?.done_at).toBeFalsy();
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Already done: Write chapter one' })).not.toBeChecked());
   });
 
   it('a task with no estimate offers + Add, which opens the popover to set its time and adds it', async () => {

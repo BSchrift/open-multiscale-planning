@@ -3,7 +3,8 @@ import XCTest
 /// A practice's popup and a task's popup.
 final class TaskPopupUITests: ShellTestCase {
     func testAPracticeOnMondayTuesdayAndFridaySavesWithUndo() {
-        let app = launchApp(seed: "Seed plan")
+        // Its toast stays for Undo, which on CI's Simulator has taken longer to reach than a toast stays by itself.
+        let app = launchApp(seed: "Seed plan", toastsStay: true)
         app.show(tab: "Goals")
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread")
@@ -122,6 +123,12 @@ final class TaskPopupUITests: ShellTestCase {
         save.tap()
         XCTAssertTrue(description.waitForNonExistence(timeout: patience), "the popup is still open")
 
+        // Save's toast sits over Add task for the five seconds it stays, and a tap meanwhile lands on the toast, so the
+        // tap waits for Add task to be in reach.
+        let addTask = app.webButton("Add task to A starter that rises")
+        let inReach = NSPredicate { _, _ in addTask.exists && addTask.isHittable }
+        let reached = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: inReach, object: nil)], timeout: patience) == .completed
+        XCTAssertTrue(reached, "Add task is out of reach. On screen:\n\(app.debugDescription)")
         let title = app.page.textFields["Title"]
         app.tapWeb("Add task to A starter that rises", until: title)
         app.type("Proof the dough", into: title)

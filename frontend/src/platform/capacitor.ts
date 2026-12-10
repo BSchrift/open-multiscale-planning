@@ -113,6 +113,9 @@ function nativeId(reminderId: string): number {
 
 const actionTypeId = (actions: readonly ReminderAction[]) => `reminder-${nativeId(JSON.stringify(actions))}`;
 
+/** iOS keeps only the soonest 64 pending notifications per app. */
+const PENDING_LIMIT = 64;
+
 function capacitorNotifications(): Notifications {
   const responses = channel<ReminderResponse>();
   void LocalNotifications.addListener('localNotificationActionPerformed', ({ actionId, notification }: ActionPerformed) => {
@@ -127,7 +130,7 @@ function capacitorNotifications(): Notifications {
       // Scheduling asks for permission by itself when undecided, and the first run decides when that happens.
       if ((await LocalNotifications.checkPermissions()).display !== 'granted') return;
       // One past date makes iOS reject the whole batch, and time passes between planning and getting here.
-      const due = reminders.filter((r) => Date.parse(r.at) > Date.now());
+      const due = reminders.filter((r) => Date.parse(r.at) > Date.now()).slice(0, PENDING_LIMIT);
       const wanted = new Set(due.map((r) => nativeId(r.id)));
       // Only what the new list drops is cancelled. The rest stay pending until scheduling the same id replaces them in
       // place, so a reminder still wanted is never missing, even if the app is suspended or a call fails part way.

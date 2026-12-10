@@ -13,7 +13,7 @@ import { loadWeekPlanning, planningReminder, planningWeekOf } from '../../core/p
 import { blocksInRange, inboxCount } from '../../core/queries';
 import type { BlockRow } from '../../core/queries';
 import { CALENDAR_ID, getRecord, getSettings, listRecords, outcomeId } from '../../core/records';
-import { blockToTrade, REMINDER_ACTION, REMINDER_LIMIT, reminderRange, remindersToSchedule, snoozeUntil } from '../../core/reminders';
+import { blockToTrade, REMINDER_ACTION, reminderRange, remindersToSchedule, snoozeUntil } from '../../core/reminders';
 import type { Instant, Reminder, TimeBlock } from '../../core/types';
 import type { ReminderResponse } from '../../platform/types';
 import { requestPlanningTimes } from '../components/planning/usePlanning';
@@ -161,9 +161,7 @@ export function useReminders(): void {
     const list = [
       ...remindersToSchedule(asking, data.settings.reminders, data.away, clock, snoozed, data.inbox).map((r) => withBlock(r, blocks.get(r.block_id)!)),
       ...(weekly && instantMs(weekly.at) > clock.now() ? [{ ...weekly, id: `${weekly.id} ${weekly.kind}` }] : []),
-    ]
-      .sort((a, b) => instantMs(a.at) - instantMs(b.at))
-      .slice(0, REMINDER_LIMIT);
+    ].sort((a, b) => instantMs(a.at) - instantMs(b.at));
     chain.current = chain.current
       .then(async () => {
         // Asked once there's something to remind about, rather than at first launch with an empty plan.

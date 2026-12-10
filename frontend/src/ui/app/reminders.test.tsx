@@ -88,6 +88,23 @@ describe('reminders', () => {
     expect(permission).toHaveBeenCalledTimes(1);
   });
 
+  it('hands the platform every coming reminder, more than the iPhone’s 64, so the Mac app gets them all', async () => {
+    const t = await renderApp({
+      now: NOW,
+      zone: ZONE,
+      seed: async (w) => {
+        await seed(w);
+        for (let d = 3; d <= 27; d++) {
+          const date = `2026-11-${String(d).padStart(2, '0')}`;
+          await w.create('time_block', { task_id: 't1', start: localToInstant(date, 9 * 60, ZONE), end: localToInstant(date, 10 * 60, ZONE), tz: ZONE }, `d${d}`);
+        }
+      },
+    });
+    await waitFor(async () => expect(await t.platform.notifications.scheduled()).toHaveLength(78));
+    const times = (await t.platform.notifications.scheduled()).map((r) => r.at);
+    expect(times).toEqual(times.toSorted());
+  });
+
   it('follows the records: an answer from anywhere clears that block', async () => {
     const t = await open();
     await act(() => t.write((w) => w.create('block_outcome', { result: 'done', answered_at: NOW }, outcomeId('b1'))));

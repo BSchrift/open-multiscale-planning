@@ -43,8 +43,16 @@ Keeping both changes would take a record per tag, which would outlive the items 
 ([retention.md](retention.md)). The tags spec chose the later change instead, and `src/core/tags.test.ts` pins it
 ("keeps the list written later when two devices change one item's tags…").
 
+A rename, merge or delete of a tag (`retag` in `src/core/tags.ts`) rewrites `tags` on every task and note that has it,
+deleted ones included, with one clock for all of them, through `setMany`, which writes them in a few statements rather
+than three each. With a clock per record, two devices renaming one tag at once would split it for good, each record
+going its own way; with one clock, the later rename wins on every record. A device that edited one of those items'
+tags offline meets the rule above on that item. `src/core/tags.test.ts` and `src/core/sync.stack.test.ts` pin both.
+Its Undo puts back only the records still as the rename left them.
+
 The colours picked for tags, `tag_colours` on the settings record, are one field too: two devices picking colours
-before either syncs end with the map written later. Picks are rare.
+before either syncs end with the map written later. Picks are rare. A rename moves its tag's colour in the same
+transaction, and a merge or delete drops the colour that goes.
 
 ## The 10 GB cap per user
 

@@ -262,7 +262,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
   const locked = gone || late;
   /**
    * Moves a placed block, from Move here or a hold on the day. Resolves to whether it moved, or was already there, so
-   * false when the save failed. `undone` runs as its Undo is pressed.
+   * false when the save failed. `undone` runs once its Undo has saved.
    */
   const moveTo = async (b: PlacedBlock, slot: Slot, undone?: () => void) => {
     // A session moved to another day is for this week only, so nothing asks about future weeks.

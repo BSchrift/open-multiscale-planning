@@ -42,6 +42,8 @@ export interface UndoStep {
   after?: () => void;
   /** The control that made it, such as an estimate slider, so quick changes from it are one step. */
   control?: string;
+  /** Goes on from the newest step by the same control, however long since, as arrow steps in a row on the timeline do. */
+  continues?: boolean;
 }
 
 interface Held extends UndoStep {
@@ -118,7 +120,8 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
       if (!step.apply && step.reverse.writes.length === 0) return;
       const now = clock.now();
       const last = undos.at(-1);
-      if (last && step.control && last.control === step.control && !last.apply && !step.apply && now - last.at < QUICK_MS) {
+      const goesOn = step.continues || now - (last?.at ?? 0) < QUICK_MS;
+      if (last && step.control && last.control === step.control && !last.apply && !step.apply && goesOn) {
         // Newest first, so the reverse ends on the values from before the first.
         undos[undos.length - 1] = {
           ...step,

@@ -106,6 +106,15 @@ describe('the undo history', () => {
     expect((await task())?.estimate_min).toBe(45);
   });
 
+  it('merges a change that continues the last from the same control, however long since', async () => {
+    const { history, estimate, task, clock } = await setup();
+    await estimate(45, { control: 'estimate:t' });
+    clock.set(clock.now() + 60_000);
+    await estimate(30, { control: 'estimate:t', continues: true });
+    await history.undo();
+    expect((await task())?.estimate_min).toBe(60);
+  });
+
   it('refuses a step changed since, with the subject’s name now, drops it, and goes on to the one before', async () => {
     const { history, estimate, rename, task, remote } = await setup();
     await estimate(30);

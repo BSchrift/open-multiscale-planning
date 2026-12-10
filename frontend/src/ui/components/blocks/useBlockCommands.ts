@@ -6,8 +6,9 @@
 import { moveBlock, unscheduleBlock } from '../../../core/blocks';
 import type { BlockAnswer } from '../../../core/blocks';
 import { addDays, dayRange, formatTimeOfDay, instantMs, localDate, localMinutes, weekStart } from '../../../core/dates';
-import { applyPlanChange } from '../../../core/plan';
-import type { PlanChange, RecordWrite } from '../../../core/plan';
+import type { RecordWrite } from '../../../core/plan';
+import { recorded } from '../../../core/undo';
+import type { Recorded } from '../../../core/undo';
 import { blocksInRange } from '../../../core/queries';
 import type { BlockRow } from '../../../core/queries';
 import { DRAWN_DAY, fits, GRID, slotInstants } from '../../../core/slots';
@@ -38,14 +39,13 @@ export function useBlockCommands(say?: Say) {
   const { clock, db } = useApp();
   const toast = useToastOr(say);
   const actions = useBlockActions(say);
-  const undo = useMutation((w, reverse: PlanChange) => applyPlanChange(w, reverse));
   const both = useBothAsk();
   /** Moves a block and takes off those it replaces, as one change, so one Undo puts them all back. */
-  const moveOver = useMutation(async (w, id: string, to: Slot, off: readonly { id: string }[]): Promise<PlanChange> => {
+  const moveOver = useMutation(async (w, id: string, to: Slot, off: readonly { id: string }[]): Promise<Recorded> => {
     const moved = await moveBlock(w, id, slotInstants(to, clock.zone()));
     const back: RecordWrite[] = [];
     for (const x of off) back.unshift(...(await unscheduleBlock(w, x.id, weekStart(to.date), clock)).writes);
-    return { writes: [...back, ...moved.writes] };
+    return recorded(w.sql, { writes: [...back, ...moved.writes] });
   });
   const zone = clock.zone();
   const tomorrow = addDays(localDate(clock.now(), zone), 1);
@@ -143,10 +143,11 @@ export function useBlockCommands(say?: Say) {
           return null;
         });
         const off = there && (await landing({ id: block.id, title: block.title ?? 'Time block' }, there, slotOf(block), to));
-        const reverse = off && (await moveOver.run(block.id, to, off));
-        if (!off || !reverse) return;
+        const done = off && (await moveOver.run(block.id, to, off));
+        if (!off || !done) return;
         const when = to.date === localDate(clock.now(), zone) ? '' : `${to.date === tomorrow ? 'tomorrow' : dayName(to.date)}, `;
-        return toast.show([`Moved ${block.title ?? 'the block'} to ${when}${formatTimeOfDay(to.start)}.`, ...tookOff(off)].join(' '), { undo: () => undo.run(reverse) });
+        const moved = `Moved ${block.title ?? 'the block'} to ${when}${formatTimeOfDay(to.start)}.`;
+        return toast.show([moved, ...tookOff(off)].join(' '), { step: { name: 'Move', words: moved, subject: { type: 'time_block', id: block.id }, ...done } });
       }
       if (id === 'move:back') return actions.skip(block);
       if (id === 'move:choose') choose();

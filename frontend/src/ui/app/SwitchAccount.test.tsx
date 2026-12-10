@@ -47,6 +47,10 @@ async function signedInAsAnother(t: Harness, unsynced: number) {
   });
 }
 
+/** A change in the undo history, which signing out or switching accounts empties. */
+const remember = (t: Harness) =>
+  t.history.push({ name: 'Rename', words: 'Renamed it.', subject: { type: 'task', id: 'x' }, reverse: { writes: [{ type: 'task', id: 'x', fields: { title: 'Old' } }] }, wrote: [] });
+
 // No planning cadence, so Today saves no planning task among the changes these tests count.
 const seed = (w: Writer) => updateSettings(w, { plan_cadence: null });
 
@@ -85,10 +89,12 @@ describe('switching accounts', () => {
       const sync = fakeSync();
       const t = await renderApp({ layout, sync, seed });
       await signedInAsAnother(t, 1);
+      remember(t);
       await userEvent.click(within(await ask()).getByRole('button', { name: 'Cancel' }));
       expect(sync.signOut).toHaveBeenCalledOnce();
       expect(sync.eraseAndSignIn).not.toHaveBeenCalled();
       expect(await listRecords(t.db, 'task')).toHaveLength(1);
+      expect(t.history.next().undo).toBeNull();
     });
 
     it('Escape is Cancel', async () => {
@@ -106,8 +112,10 @@ describe('switching accounts', () => {
       const t = await renderApp({ layout, sync, seed });
       localStorage.setItem('multiscale.plan.flow', JSON.stringify({ begun: true, note: 'Bake on Sundays' }));
       await signedInAsAnother(t, 1);
+      remember(t);
       await userEvent.click(within(await ask()).getByRole('button', { name: 'Erase and sign in' }));
       expect(sync.eraseAndSignIn).toHaveBeenCalledOnce();
+      await waitFor(() => expect(t.history.next().undo).toBeNull());
       expect(sync.signOut).not.toHaveBeenCalled();
       expect(localStorage.getItem('multiscale.plan.flow')).toBeNull();
     });

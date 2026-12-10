@@ -3,11 +3,12 @@
 
 import { placeBlock } from '../../../core/blocks';
 import { addWeeks, formatDate, formatTimeOfDay, formatWeekday, thisWeek, weekRange } from '../../../core/dates';
-import { applyPlanChange, gatherPlans, taskDue, taskWork } from '../../../core/plan';
+import { gatherPlans, taskDue, taskWork } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
 import { blocksInRange } from '../../../core/queries';
 import { deleteWork, keepWork } from '../../../core/queue';
 import type { QueueItem } from '../../../core/queue';
+import { recorded } from '../../../core/undo';
 import { CALENDAR_ID, getRecord, getSettings, listRecords } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { offers, slotContext, slotInstants } from '../../../core/slots';
@@ -38,23 +39,24 @@ function QueueRow(props: { item: QueueItem; offer: Offer | undefined }) {
   const { clock, layout } = useApp();
   const nav = useNav();
   const toast = useToast();
-  const write = useMutation((w, fn: (w: Writer) => Promise<PlanChange>) => fn(w));
+  const write = useMutation(async (w, fn: (w: Writer) => Promise<PlanChange>) => recorded(w.sql, await fn(w)));
   const phone = layout === 'phone';
+  const subject = { type: 'task' as const, id: item.id };
   const label = offer && `${formatWeekday(offer.date)} ${formatDate(offer.date)}, ${formatTimeOfDay(offer.start)}`;
 
   // As placing on Week: an estimate the time no longer fits goes up, and Undo takes both back.
   const place = async () => {
     if (!offer) return;
-    const reverse = await write.run((w) => placeBlock(w, item.id, slotInstants(offer, clock.zone()), clock));
-    if (reverse) toast.show(`Placed ${item.title}, ${label}`, { undo: () => write.run((w) => applyPlanChange(w, reverse)), focusUndo: true });
+    const done = await write.run((w) => placeBlock(w, item.id, slotInstants(offer, clock.zone()), clock));
+    if (done) toast.show(`Placed ${item.title}, ${label}`, { step: { name: 'Place', subject, ...done }, focusUndo: true });
   };
   const remove = async () => {
-    const reverse = await write.run((w) => deleteWork(w, item, clock));
-    if (reverse) toast.show('Deleted', { undo: () => write.run((w) => applyPlanChange(w, reverse)), focusUndo: true });
+    const done = await write.run((w) => deleteWork(w, item, clock));
+    if (done) toast.show('Deleted', { step: { name: 'Delete', subject, ...done }, focusUndo: true });
   };
   const keep = async () => {
-    const reverse = await write.run((w) => keepWork(w, item, clock));
-    if (reverse) toast.show(`Kept ${item.title}.`, { undo: () => write.run((w) => applyPlanChange(w, reverse)), focusUndo: true });
+    const done = await write.run((w) => keepWork(w, item, clock));
+    if (done) toast.show(`Kept ${item.title}.`, { step: { name: 'Keep', subject, ...done }, focusUndo: true });
   };
   const deleteButton = (
     <Button size="compact" type="button" aria-label={`Delete ${item.title}`} disabled={write.pending} onClick={() => void remove()}>

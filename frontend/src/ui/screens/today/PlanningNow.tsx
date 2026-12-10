@@ -3,7 +3,7 @@
 // for a week it planned says so, and offers Free this time in place of Start.
 
 import { removeBlock, startBlock } from '../../../core/blocks';
-import { applyPlanChange } from '../../../core/plan';
+import { recorded } from '../../../core/undo';
 import { planningWeekOf } from '../../../core/planning';
 import { inboxCount } from '../../../core/queries';
 import type { BlockRow } from '../../../core/queries';
@@ -26,15 +26,14 @@ export function usePlanningNow(block: BlockRow) {
     [week],
   ).data;
   const start = useMutation((w) => startBlock(w, block.id, clock));
-  const free = useMutation((w) => removeBlock(w, block.id));
-  const undo = useMutation((w, reverse: Awaited<ReturnType<typeof removeBlock>>) => applyPlanChange(w, reverse));
+  const free = useMutation(async (w) => recorded(w.sql, await removeBlock(w, block.id)));
   // A week's block opens weekly planning on its week; a stretch's opens planning ahead.
   const open = () => (week ? nav.openFlow('planning', { week }) : nav.openFlow('plan'));
   const started = !!block.started_at;
   const range = formatRange(block.start, block.end, clock.zone());
   const freeIt = async () => {
-    const reverse = await free.run();
-    if (reverse) toast.show(`Freed ${range}.`, { undo: () => undo.run(reverse), focusUndo: true });
+    const done = await free.run();
+    if (done) toast.show(`Freed ${range}.`, { step: { name: 'Free', subject: { type: 'time_block', id: block.id }, ...done }, focusUndo: true });
   };
   return {
     range,

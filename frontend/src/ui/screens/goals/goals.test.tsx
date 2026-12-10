@@ -1188,3 +1188,54 @@ describe('Goals', () => {
     expect(t.nav().route.params).toEqual({ project: 'p1' });
   });
 });
+
+describe("Goals' changes in the undo history", () => {
+  it('undoes a goal put off, renamed, deleted and added from the history, after their toasts have gone', async () => {
+    const t = await renderScreen('goals', { seed: quietRun });
+    await userEvent.click(await screen.findByRole('button', { name: /Run a 10k/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, not now' }));
+    await waitFor(async () => expect((await record(t, 'objective', 'g2'))?.state).toBe('not_now'));
+    expect(t.history.next().undo).toBe('Not now');
+    expect((await t.history.undo()).kind).toBe('done');
+    expect((await record(t, 'objective', 'g2'))?.state).toBe('active');
+
+    await userEvent.click(screen.getByRole('button', { name: /^Learn to bake bread/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Rename Learn to bake bread' }));
+    await userEvent.clear(screen.getByRole('textbox', { name: 'Goal name' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Goal name' }), 'Bake good bread{Enter}');
+    await waitFor(async () => expect((await record(t, 'objective', 'g1'))?.title).toBe('Bake good bread'));
+    expect(t.history.next().undo).toBe('Rename');
+    expect((await t.history.undo()).kind).toBe('done');
+    expect((await record(t, 'objective', 'g1'))?.title).toBe('Learn to bake bread');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Rename Learn to bake bread' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete goal' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Yes, delete' }));
+    expect(await screen.findByText('Deleted Learn to bake bread.')).toBeVisible();
+    expect(t.history.next().undo).toBe('Delete goal');
+    expect((await t.history.undo()).kind).toBe('done');
+    expect((await record(t, 'objective', 'g1'))?.deleted_at).toBeNull();
+    expect((await record(t, 'project', 'p1'))?.deleted_at).toBeNull();
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'New goal' }), 'Read more{Enter}');
+    expect(await screen.findByText('Added Read more.')).toBeVisible();
+    expect(t.history.next().undo).toBe('Add');
+    expect((await t.history.undo()).kind).toBe('done');
+    expect((await t.db.all('SELECT id FROM objective WHERE deleted_at IS NULL')).length).toBe(2);
+  });
+
+  it('undoes a goal restored from Archived from the history', async () => {
+    const t = await renderScreen('goals', {
+      seed: async (w) => {
+        await bread(w);
+        await w.create('objective', { title: 'Learn to knit', state: 'archived' }, 'g3');
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Archived (1)' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Restore Learn to knit' }));
+    expect(await screen.findByText('Learn to knit restored.')).toBeVisible();
+    expect(t.history.next().undo).toBe('Restore');
+    expect((await t.history.undo()).kind).toBe('done');
+    expect((await record(t, 'objective', 'g3'))?.state).toBe('archived');
+  });
+});

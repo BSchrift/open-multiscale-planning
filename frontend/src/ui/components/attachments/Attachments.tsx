@@ -14,6 +14,7 @@ import type { RecordWrite } from '../../../core/plan';
 import { memoAttachments, taskAttachments } from '../../../core/queries';
 import { isSignedIn, syncStatus } from '../../../core/sync';
 import type { Attachment } from '../../../core/types';
+import { recorded } from '../../../core/undo';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { Sheet } from '../Sheet';
 import { useToast } from '../Toast';
@@ -169,8 +170,10 @@ export function Attachments(props: {
   const create = useMutation((w, fields: Omit<Attachment, 'id' | 'task_id' | 'memo_id'>) =>
     w.create('attachment', memoId ? { memo_id: memoId, ...fields } : { task_id: taskId ?? null, ...fields }),
   );
-  const remove = useMutation(async (w, id: string) => (await w.delete('attachment', id), true));
-  const restore = useMutation((w, id: string) => w.set('attachment', id, { deleted_at: null }));
+  // Its reverse, for the undo history, is the value it replaced.
+  const remove = useMutation(async (w, id: string) =>
+    recorded(w.sql, { writes: [{ type: 'attachment', id, fields: await w.set('attachment', id, { deleted_at: nowInstant(clock) }) }] }),
+  );
 
   const add = async (a: NewAttachment) => {
     const id = await create.run(recordOf(a));
@@ -196,9 +199,12 @@ export function Attachments(props: {
               key={a.id}
               attachment={a}
               onRemove={async () => {
-                if (!(await remove.run(a.id))) return;
+                const done = await remove.run(a.id);
+                if (!done) return;
                 onWrite?.({ type: 'attachment', id: a.id, fields: { deleted_at: null } });
-                toast.show(`Removed ${a.name}.`, { undo: () => restore.run(a.id), focusUndo: true });
+                // Named by what it's on, since an attachment has no title.
+                const subject = memoId ? { type: 'memo' as const, id: memoId } : { type: 'task' as const, id: taskId ?? '' };
+                toast.show(`Removed ${a.name}.`, { step: { name: 'Remove', subject, ...done }, focusUndo: true });
               }}
             />
           ))}

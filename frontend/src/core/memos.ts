@@ -14,7 +14,7 @@ import type { PlanChange, RecordWrite } from './plan';
 import { getRecord, noteId } from './records';
 import type { Writer } from './records';
 import { closeTask } from './tasks';
-import type { Fields, Memo, MemoHome } from './types';
+import type { Fields, MemoHome } from './types';
 
 export { noteId };
 
@@ -122,48 +122,6 @@ export async function restore(w: Writer, id: string): Promise<PlanChange> {
   });
 }
 
-/**
- * Text as search compares it, with where each of its characters came from in the text as written: decomposed, marks
- * dropped and lower-cased, so "emile" finds "Émile". In JavaScript, since none of the apps' SQLite builds can do this,
- * and LIKE ignores case only from A to Z.
- */
-function fold(text: string): { folded: string; starts: number[]; ends: number[] } {
-  let folded = '';
-  const starts: number[] = [];
-  const ends: number[] = [];
-  let i = 0;
-  for (const char of text) {
-    const f = char.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-    // A mark on its own belongs to the character before it.
-    if (!f && ends.length) ends[ends.length - 1] = i + char.length;
-    for (const c of f) {
-      folded += c;
-      for (let k = 0; k < c.length; k++) {
-        starts.push(i);
-        ends.push(i + char.length);
-      }
-    }
-    i += char.length;
-  }
-  return { folded, starts, ends };
-}
-
 /** Text as search compares it, ignoring case and accents: decomposed, marks dropped and lower-cased. */
 export const folded = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-/** The notes whose title or description has the words searched for, ignoring case and accents. Nothing typed is all. */
-export function searchNotes<T extends Pick<Memo, 'title' | 'body'>>(notes: readonly T[], query: string): T[] {
-  const q = folded(query.trim());
-  if (!q) return [...notes];
-  return notes.filter((n) => folded(n.title).includes(q) || (!!n.body && folded(n.body).includes(q)));
-}
-
-/** Where a search matched in text as written, as [start, end) pairs, for the underline. */
-export function foldMatches(text: string, query: string): [number, number][] {
-  const q = folded(query.trim());
-  if (!q) return [];
-  const { folded: f, starts, ends } = fold(text);
-  const out: [number, number][] = [];
-  for (let at = f.indexOf(q); at >= 0; at = f.indexOf(q, at + q.length)) out.push([starts[at]!, ends[at + q.length - 1]!]);
-  return out;
-}

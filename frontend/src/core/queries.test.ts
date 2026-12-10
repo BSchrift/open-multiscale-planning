@@ -118,12 +118,11 @@ function answers(open: () => Promise<Db>) {
     expect(rows.map((r) => [r.title, r.result, r.remaining_min, r.block_id])).toEqual([['Outline', 'partly', 30, 'b3']]);
   });
 
-  it('finished tasks, with search', async () => {
-    expect((await finishedTasks(db)).map((r) => r.id)).toEqual(['c1']);
-    expect(await finishedTasks(db, { search: 'zzz' })).toEqual([]);
-    expect((await finishedTasks(db, { search: 'window' })).map((r) => r.id)).toEqual(['c1']);
+  it('finished tasks, ten at a time or every one, with what a search finds them by', async () => {
+    expect((await finishedTasks(db)).map((r) => [r.id, r.notes, r.tags])).toEqual([['c1', null, []]]);
+    expect((await finishedTasks(db, { limit: -1 })).map((r) => r.id)).toEqual(['c1']);
+    expect(await finishedTasks(db, { offset: 10 })).toEqual([]);
     expect(await finishedCount(db)).toBe(1);
-    expect(await finishedCount(db, { search: 'zzz' })).toBe(0);
   });
 
   it('one offs to list today, as whole records, and completions since a time', async () => {

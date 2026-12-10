@@ -152,6 +152,23 @@ test('Undo steps back over each card in turn, a skip as well as an add, until th
   expect(errors).toEqual([]);
 });
 
+test('"note" in Where it goes lights Save as a note, and Enter or a tap goes on to Attach note to', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  const errors = await open(page, phone);
+  await pane(page, 'Inbox').getByRole('button', { name: 'Process 3 items' }).click();
+  if (phone) await card(page).getByRole('button', { name: /^Where it goes/ }).click();
+  const field = page.getByRole('combobox', { name: 'Where it goes' });
+  await field.click();
+  await field.fill('note');
+  const lit = page.getByRole('option', { selected: true });
+  await expect(lit).toHaveAccessibleName('Save as a note…');
+  if (phone) await lit.click();
+  else await field.press('Enter');
+  const attach = phone ? page.getByRole('dialog', { name: 'Attach note to' }) : card(page).getByRole('group', { name: 'Attach note to' });
+  await expect(attach.getByRole('combobox', { name: 'Attach note to' })).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
 test('picking a place in Add to only chooses it: the item stays until Add to adds it there', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, phone);

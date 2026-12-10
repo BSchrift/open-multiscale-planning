@@ -96,22 +96,21 @@ export const SQL = {
         WHERE c.task_id = t.id AND c.deleted_at IS NULL
           AND julianday(c.done_at) >= julianday(b.start))`,
 
+  // A search reads them all, LIMIT -1, and matches in JavaScript (core/search.ts), as SQL can't fold accents.
   finished: `
-    SELECT c.id, c.task_id, t.title, c.done_at,
+    SELECT c.id, c.task_id, t.title, t.notes, t.tags, c.done_at,
            json_extract(t.became, '$.type') AS became_type, json_extract(t.became, '$.id') AS became_id
     FROM task_completion c
     JOIN task t ON t.id = c.task_id
     WHERE c.deleted_at IS NULL
-      AND t.title LIKE '%' || :search || '%'
     ORDER BY c.done_at DESC
-    LIMIT 10 OFFSET :offset`,
+    LIMIT :limit OFFSET :offset`,
 
   finishedCount: `
     SELECT COUNT(*) AS n
     FROM task_completion c
     JOIN task t ON t.id = c.task_id
-    WHERE c.deleted_at IS NULL
-      AND t.title LIKE '%' || :search || '%'`,
+    WHERE c.deleted_at IS NULL`,
 
   taskAttachments: `
     SELECT id, task_id, kind, name, url, size, type, sha256, uploaded_at, deleted_at
@@ -464,7 +463,7 @@ async function withAttachments(sql: Sql, memos: Promise<Memo[]>): Promise<NoteRo
   });
 }
 
-/** Every note, newest first. Search filters these in JavaScript (memos.searchNotes). */
+/** Every note, newest first. Search filters these in JavaScript (core/search.ts). */
 export function notesList(sql: Sql): Promise<NoteRow[]> {
   return withAttachments(sql, sql.all<Memo>(SQL.notes));
 }
@@ -598,19 +597,23 @@ export interface FinishedRow {
   id: string;
   task_id: string;
   title: string;
+  /** Its task's description and tags, which a search finds it by. */
+  notes: string | null;
+  tags: string[];
   done_at: Instant;
   /** What an Inbox item became, as Task.became has it. */
   became_type: 'project' | 'practice' | 'objective' | null;
   became_id: string | null;
 }
 
-/** Completions newest first, ten at a time. */
-export function finishedTasks(sql: Sql, params: { search?: string; offset?: number } = {}): Promise<FinishedRow[]> {
-  return sql.all<FinishedRow>(SQL.finished, { search: params.search ?? '', offset: params.offset ?? 0 });
+/** Completions newest first, ten at a time, or every one with limit -1. */
+export async function finishedTasks(sql: Sql, params: { offset?: number; limit?: number } = {}): Promise<FinishedRow[]> {
+  const rows = await sql.all<FinishedRow>(SQL.finished, { limit: params.limit ?? 10, offset: params.offset ?? 0 });
+  return rows.map((row) => ({ ...row, tags: readTags(row.tags) }));
 }
 
-export async function finishedCount(sql: Sql, params: { search?: string } = {}): Promise<number> {
-  return (await sql.get<{ n: number }>(SQL.finishedCount, { search: params.search ?? '' }))?.n ?? 0;
+export async function finishedCount(sql: Sql): Promise<number> {
+  return (await sql.get<{ n: number }>(SQL.finishedCount))?.n ?? 0;
 }
 
 /** One offs still open, or finished since the start of today, as whole records for schedule.oneOffRows. */

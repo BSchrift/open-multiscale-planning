@@ -66,6 +66,27 @@ describe('the matcher', () => {
     expect(marks('明日の会議資料', readQuery('会議'))).toEqual([[3, 5]]);
   });
 
+  it("finds a note's words in its title and description, as Notes searches", () => {
+    const notes = [
+      { title: 'Émile’s café', body: null },
+      { title: 'Bike tyres', body: '700x28c, 85 psi' },
+      { title: 'Gate code', body: 'Ask EMILE for the new one' },
+    ];
+    const find = (q: string) => notes.filter((n) => matcher(q).test([n.title, n.body])).map((n) => n.title);
+    expect(find('emile')).toEqual(['Émile’s café', 'Gate code']);
+    expect(find('CAFE')).toEqual(['Émile’s café']);
+    expect(find('85 PSI')).toEqual(['Bike tyres']);
+    expect(find('  ')).toEqual(['Émile’s café', 'Bike tyres', 'Gate code']);
+    expect(find('nothing')).toEqual([]);
+    expect(marks('Cafe or CAFÉ', readQuery('café'))).toEqual([
+      [0, 4],
+      [8, 12],
+    ]);
+    // Accents typed as separate marks, as NFD text has them.
+    expect(marks('E\u0301mile', readQuery('emile'))).toEqual([[0, 6]]);
+    expect(marks('Bike', readQuery(''))).toEqual([]);
+  });
+
   it('keeps a text as its folded words', () => {
     expect(words('Émile’s café, 6-ft')).toBe(' emile s cafe 6 ft');
     expect(words(null)).toBe('');

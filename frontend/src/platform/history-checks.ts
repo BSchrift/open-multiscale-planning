@@ -6,11 +6,10 @@ import { fixedClock } from '../core/clock';
 import { localDate, weekStart } from '../core/dates';
 import type { Db } from '../core/db';
 import { HISTORY } from '../core/history-testing';
-import { searchNotes } from '../core/memos';
 import { notesList, SQL, tagList } from '../core/queries';
 import { transact } from '../core/records';
 import type { Writer } from '../core/records';
-import { searchList } from '../core/search';
+import { matcher, searchList } from '../core/search';
 import { retag } from '../core/tags';
 import { loadDoneDay } from '../ui/screens/done/data';
 import { loadToday } from '../ui/screens/today/data';
@@ -69,7 +68,10 @@ export async function timeHistoryQueries(db: Db, now: () => number = () => perfo
     // A keystroke's work: the list is loaded once, and each one filters it.
     notes_search_ms: await (async () => {
       const notes = await notesList(db);
-      return time(async () => searchNotes(notes, 'émile'));
+      return time(async () => {
+        const m = matcher('émile');
+        return notes.filter((n) => m.test([n.title, n.body], n.tags));
+      });
     })(),
     // Read when something lists tags, such as the filter's picker, never as a screen changes.
     tag_list_ms: await time(() => tagList(db)),

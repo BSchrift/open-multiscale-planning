@@ -6,6 +6,7 @@
 
 import { parseClock } from './clock';
 import type { Sql } from './db';
+import { tagsOf } from './tags';
 import type { Attachment, BlockOutcome, BlockResult, Instant, LocalDate, Memo, MemoHome, Milestone, Minutes, Task, TaskCompletion, TaskKind, TimeBlock, WeekPick, WeekPlan } from './types';
 import type { UtcRange } from './dates';
 
@@ -32,7 +33,7 @@ const PUSHBACK_TO = `date((SELECT MAX(week_start) ${PUSHBACK_PLANS}), '+8 days')
 
 export const SQL = {
   inbox: `
-    SELECT id, title, estimate_min, notes IS NOT NULL AND notes != '' AS has_notes,
+    SELECT id, title, estimate_min, notes IS NOT NULL AND notes != '' AS has_notes, tags,
       (SELECT b.start FROM time_block b WHERE b.task_id = task.id AND b.cancelled IS NOT 1 AND b.deleted_at IS NULL ORDER BY b.start LIMIT 1) AS block_start,
       (SELECT b.end FROM time_block b WHERE b.task_id = task.id AND b.cancelled IS NOT 1 AND b.deleted_at IS NULL ORDER BY b.start LIMIT 1) AS block_end
     FROM task
@@ -119,13 +120,13 @@ export const SQL = {
     ORDER BY id`,
 
   notes: `
-    SELECT id, title, body, saved_on, home, show_on, deleted_at
+    SELECT id, title, body, saved_on, home, show_on, tags, deleted_at
     FROM memo
     WHERE deleted_at IS NULL
     ORDER BY saved_on DESC, id DESC`,
 
   notesForDay: `
-    SELECT id, title, body, saved_on, home, show_on, deleted_at
+    SELECT id, title, body, saved_on, home, show_on, tags, deleted_at
     FROM memo
     WHERE deleted_at IS NULL AND show_on = :day
     ORDER BY saved_on DESC, id DESC`,
@@ -133,11 +134,21 @@ export const SQL = {
   // Not a save that was undone: memos.noteId names the item it came from, after "note:", back in the Inbox or wherever
   // it went next.
   deletedNotes: `
-    SELECT id, title, body, saved_on, home, show_on, deleted_at
+    SELECT id, title, body, saved_on, home, show_on, tags, deleted_at
     FROM memo m
     WHERE deleted_at IS NOT NULL
       AND NOT EXISTS (SELECT 1 FROM task t WHERE t.id = substr(m.id, 6) AND t.deleted_at IS NULL)
     ORDER BY deleted_at DESC, id DESC`,
+
+  // Each tag on a live task or note, with how many have it. Only a list holds tags: a value that isn't one, such as an
+  // encrypted space's ciphertext, adds none, and json_each reads it from the record, where a string can't fail it.
+  tagList: `
+    SELECT j.value AS tag, COUNT(DISTINCT r.id) AS n
+    FROM records r, json_each(r.data, '$.tags') j
+    WHERE r.type IN ('task', 'memo') AND json_type(r.data, '$.tags') = 'array'
+      AND json_extract(r.data, '$.deleted_at') IS NULL AND j.type = 'text'
+    GROUP BY j.value
+    ORDER BY j.value`,
 
   noteAttachments: `
     SELECT memo_id, kind, COUNT(*) AS n
@@ -321,6 +332,7 @@ export const QUERY_INDEX = {
   notes: [],
   notesForDay: ['memo_show_on'],
   deletedNotes: [],
+  tagList: ['records_by_type'],
   noteAttachments: [],
   oneOffs: ['task_kind'],
   completionsSince: [],
@@ -349,6 +361,7 @@ export interface InboxRow {
   estimate_min: Minutes | null;
   /** 1 when it has a description. */
   has_notes: number;
+  tags: string[];
   /** Its first block still on the calendar, which hold to create gives it. */
   block_start: Instant | null;
   block_end: Instant | null;
@@ -366,6 +379,7 @@ export function memoAttachments(sql: Sql, memoId: string): Promise<Attachment[]>
 
 /** A note in a list, with what's attached to it. */
 export interface NoteRow extends Required<Pick<Memo, 'id' | 'title' | 'body' | 'saved_on' | 'home' | 'show_on' | 'deleted_at'>> {
+  tags: string[];
   photos: number;
   links: number;
   files: number;
@@ -389,6 +403,9 @@ function readHome(value: unknown): MemoHome | null {
   return HOME_TYPES.includes(type) && typeof id === 'string' ? { type: type as MemoHome['type'], id } : null;
 }
 
+/** Tags as a view holds them: a list as JSON text, or NULL for any other value (db.ts), so it never parses ciphertext. */
+const readTags = (column: unknown): string[] => (typeof column === 'string' ? tagsOf(JSON.parse(column)) : []);
+
 async function withAttachments(sql: Sql, memos: Promise<Memo[]>): Promise<NoteRow[]> {
   const counts = new Map<string, Record<string, number>>();
   for (const c of await sql.all<{ memo_id: string; kind: string; n: number }>(SQL.noteAttachments)) {
@@ -404,6 +421,7 @@ async function withAttachments(sql: Sql, memos: Promise<Memo[]>): Promise<NoteRo
       home: readHome(m.home),
       show_on: m.show_on ?? null,
       deleted_at: m.deleted_at ?? null,
+      tags: readTags(m.tags),
       photos: n.photo ?? 0,
       links: n.link ?? 0,
       files: n.file ?? 0,
@@ -426,8 +444,13 @@ export function deletedNotes(sql: Sql): Promise<NoteRow[]> {
   return withAttachments(sql, sql.all<Memo>(SQL.deletedNotes));
 }
 
-export function inboxTasks(sql: Sql): Promise<InboxRow[]> {
-  return sql.all<InboxRow>(SQL.inbox);
+export async function inboxTasks(sql: Sql): Promise<InboxRow[]> {
+  return (await sql.all<InboxRow>(SQL.inbox)).map((row) => ({ ...row, tags: readTags(row.tags) }));
+}
+
+/** Each tag on a live task or note, with how many have it, by name. Read when something lists tags, never as a screen changes. */
+export function tagList(sql: Sql): Promise<{ tag: string; n: number }[]> {
+  return sql.all(SQL.tagList);
 }
 
 export async function inboxCount(sql: Sql): Promise<number> {

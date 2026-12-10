@@ -169,6 +169,15 @@ describe('the undo history', () => {
     expect(undoMessage(await history.undo())).toBe('Undid: Set Paint the fence to 30 min.');
   });
 
+  it('undoes at once from a toast still showing, however long the mouse or focus has held it', async () => {
+    const { history, estimate, task, clock, sync } = await setup();
+    await estimate(30);
+    clock.set(clock.now() + 60_000);
+    expect((await history.undo({ showing: true })).kind).toBe('done');
+    expect(sync).not.toHaveBeenCalled();
+    expect((await task())?.estimate_min).toBe(60);
+  });
+
   it('puts a redo through the same checks', async () => {
     const { history, estimate, db, clock } = await setup();
     await estimate(30);

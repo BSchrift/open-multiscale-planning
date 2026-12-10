@@ -414,7 +414,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     if (live.current) return historyRef.current.at(-1) === entry ? undoRef.current() : undefined;
     if (!entry.changes.length || pushed.current.at(-1) !== entry.changes.at(-1)) return;
     for (let i = 0; i < entry.changes.length; i++) {
-      const outcome = await shared.undo();
+      const outcome = await shared.undo({ showing: true });
       if (outcome.kind !== 'done') return toast.show(undoMessage(outcome));
     }
   };

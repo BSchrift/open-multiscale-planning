@@ -128,7 +128,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
       if (o?.step && history) {
         history.push({ ...o.step, words: o.step.words ?? text });
         const undo = async () => {
-          const outcome = await history.undo();
+          const outcome = await history.undo({ showing: true });
           if (outcome.kind !== 'done') setFlash({ text: undoMessage(outcome) });
         };
         setFlash({ text, undo });

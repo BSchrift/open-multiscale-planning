@@ -82,12 +82,15 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
   // One undo or redo at a time, so two quick presses take two steps.
   let queue: Promise<unknown> = Promise.resolve();
 
-  /** Undoes the newest step, or redoes the newest undone. A step that fails its checks leaves the history. */
-  async function take(redo: boolean): Promise<UndoOutcome> {
+  /**
+   * Undoes the newest step, or redoes the newest undone. A step that fails its checks leaves the history. showing: from
+   * its toast, still up, so the step isn't older than its toast however long the mouse or focus has held it.
+   */
+  async function take(redo: boolean, showing = false): Promise<UndoOutcome> {
     const step = (redo ? redos : undos).pop();
     if (!step) return { kind: 'empty', redo };
     // So a change another device has already sent is checked against. Offline, the check goes ahead without it.
-    if (clock.now() - step.at > TOAST_UNDO_MS) await deps.sync().catch(() => undefined);
+    if (!showing && clock.now() - step.at > TOAST_UNDO_MS) await deps.sync().catch(() => undefined);
     const result = await transact(db, clock, async (w) => {
       const checked = await checkUndo(w, step.reverse, step.wrote, clock, step.at);
       if (typeof checked === 'string') return { refused: checked, title: await titleOf(w, step.subject) };
@@ -108,8 +111,8 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
     return { kind: 'done', redo, step };
   }
 
-  const inTurn = (redo: boolean) => {
-    const run = queue.then(() => take(redo));
+  const inTurn = (redo: boolean, showing?: boolean) => {
+    const run = queue.then(() => take(redo, showing));
     queue = run.catch(() => undefined);
     return run;
   };
@@ -136,7 +139,7 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
       redos = [];
       tell();
     },
-    undo: () => inTurn(false),
+    undo: (options: { showing?: boolean } = {}) => inTurn(false, options.showing),
     redo: () => inTurn(true),
     /** The names of the next undo and redo, for the Mac's Edit menu and the iPad's. */
     next: () => ({ undo: undos.at(-1)?.name ?? null, redo: redos.at(-1)?.name ?? null }),

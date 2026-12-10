@@ -106,7 +106,7 @@ export function ToastProvider(props: { children: ReactNode }) {
         history.push({ ...step, words: step.words ?? message });
         // Its change is the newest step, so this is the same as Cmd+Z while it shows.
         options.undo = async () => {
-          const outcome = await history.undo();
+          const outcome = await history.undo({ showing: true });
           if (outcome.kind !== 'done') show(undoMessage(outcome));
         };
       }

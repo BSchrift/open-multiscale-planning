@@ -326,11 +326,12 @@ function useFormSearch(o: { text: string; group: string; place: string; newWords
     requestAnimationFrame(() => s.rowOf(away)?.scrollIntoView?.({ block: 'nearest' }));
   }, [away, overlay]);
 
-  // Opened low on the page, as Pick's form at a card's foot often is, the list is scrolled into view whole.
+  // Opened low on the page, as Pick's form at a card's foot often is, the list is scrolled into view whole, and again as
+  // it grows: it can open on a practice alone, before the open tasks, read a frame later, arrive.
   useEffect(() => {
     const id = s.shown && ref.current?.getAttribute('aria-controls');
     if (id) document.getElementById(id)?.scrollIntoView?.({ block: 'nearest' });
-  }, [s.shown]);
+  }, [s.shown, s.total]);
 
   // Esc closes the list before the form. A listener of its own, as the form's sheet or popover catches Esc before React
   // would; with no list, Esc goes on to the form.

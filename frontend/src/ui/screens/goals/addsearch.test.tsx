@@ -3,7 +3,7 @@
 
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { addToBacklog } from '../../../core/backlog';
 import { fixedClock } from '../../../core/clock';
 import { listRecords } from '../../../core/records';
@@ -91,6 +91,25 @@ describe.each(['desktop', 'phone'] as const)("a project's Add task on %s", (layo
     expect(editor).toBeInTheDocument();
     await userEvent.keyboard('{Enter}');
     await waitFor(async () => expect((await listRecords(t.db, 'task')).filter((x) => x.title === 'dough')).toMatchObject([{ project_id: 'p1', milestone_id: 'm1' }]));
+  });
+
+  it('scrolls the list into view whole as it opens, and again as it grows, such as when open tasks arrive after a practice', async () => {
+    // jsdom draws nothing, so has no scrollIntoView of its own.
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    try {
+      const { title } = await open();
+      await userEvent.type(title, 'shape u');
+      await waitFor(() => expect(names()).toEqual(['New task: shape u', 'Shape up, Practice, 15m every day, any time']));
+      const onList = () => scrolled.mock.contexts.filter((el) => el === list()).length;
+      const once = onList();
+      expect(once).toBeGreaterThan(0);
+      await userEvent.type(title, '{Backspace}{Backspace}');
+      await waitFor(() => expect(names()).toHaveLength(6));
+      expect(onList()).toBeGreaterThan(once);
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
   });
 
   it('Esc closes the list before the form, a key opens it again, and with nothing to match there is no list', async () => {

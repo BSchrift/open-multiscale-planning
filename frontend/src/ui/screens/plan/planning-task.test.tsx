@@ -99,6 +99,23 @@ describe('the stretch flow and its planning task', () => {
     expect((await getSettings(t.db)).plan_stretch.last_planned).toBe('2026-10-01');
   });
 
+  it('Finish undoes from the undo history after its toast has gone', async () => {
+    const { t, close } = await open(async (w) => {
+      await planned(w);
+      await w.create('task', { kind: 'planning', title: 'Plan Jan 1 to Mar 31', plans: ['stretch:2027-01-01'] }, ID);
+      await w.create('time_block', { task_id: ID, start: at('2026-12-26', '09:00'), end: at('2026-12-26', '09:45'), tz: ZONE }, 'sb');
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Finish' }));
+    await waitFor(() => expect(close).toHaveBeenCalled());
+    await screen.findByText('Your plan for Jan 1 to Mar 31 is set. Sat 9am is free again.');
+    t.clock.set(at('2026-12-24', '10:01'));
+    expect(t.history.next().undo).toBe('Finish');
+    expect((await t.history.undo()).kind).toBe('done');
+    expect((await getRecord(t.db, 'time_block', 'sb'))?.cancelled).toBeFalsy();
+    expect((await getRecord(t.db, 'task', ID))?.done_at).toBeNull();
+    expect((await getSettings(t.db)).plan_stretch.last_planned).toBe('2026-10-01');
+  });
+
   it('counts the minutes spent planning, and Save and exit adds them', async () => {
     const { t } = await open(planned);
     await screen.findByRole('button', { name: 'Finish' });

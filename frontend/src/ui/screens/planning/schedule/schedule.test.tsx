@@ -760,6 +760,30 @@ describe('Schedule on phone', () => {
     expect((await getRecord(t.db, 'week_plan', `week:${WEEK}`))?.skipped_sessions).toEqual(['pr:2026-11-04']);
   });
 
+  it('records what its own toast says in the undo history: Undo there undoes it, and says so when it changed since', async () => {
+    const t = await phone({
+      seed: async (w) => {
+        await atSetTimes(w);
+        await w.delete('time_block', 'session:pr:2026-11-04');
+        await dentist(w);
+        await w.create('week_plan', { week_start: WEEK, skipped_sessions: [] }, `week:${WEEK}`);
+      },
+    });
+    const skipped = async () => (await getRecord(t.db, 'week_plan', `week:${WEEK}`))?.skipped_sessions;
+    await userEvent.click(await screen.findByRole('button', { name: 'Skip Wednesday' }));
+    await screen.findByText('Skipped Morning stretch on Wednesday this week.');
+    expect(t.history.next().undo).toBe('Skip');
+    expect((await t.history.undo()).kind).toBe('done');
+    expect(await skipped()).toEqual([]);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Skip Wednesday' }));
+    const said = await screen.findByText('Skipped Morning stretch on Wednesday this week.');
+    await t.write((w) => w.set('week_plan', `week:${WEEK}`, { skipped_sessions: ['pr:2026-11-04', 'pr:2026-11-05'] }));
+    await userEvent.click(within(said.closest('.pktoast')!).getByRole('button', { name: 'Undo' }));
+    expect(await screen.findByText("Can't undo: Morning stretch changed since.")).toBeInTheDocument();
+    expect(await skipped()).toEqual(['pr:2026-11-04', 'pr:2026-11-05']);
+  });
+
   it("the dock's task name opens the task's popup", async () => {
     await phone();
     await userEvent.click(await screen.findByRole('button', { name: 'Collect the sources' }));

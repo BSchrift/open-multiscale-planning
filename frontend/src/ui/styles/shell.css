@@ -507,8 +507,45 @@ p {
   min-height: var(--tap);
 }
 
-.estslider input[type='range'] {
-  accent-color: var(--accent);
+/* Every slider but the hour slider, which draws its own: a 6px track in --line, filled with --accent up to a handle
+   drawn like the hour slider's. The browsers' own tracks fall under 3:1, and in dark all but vanish. In WebKit and
+   Chromium the handle's border-image paints the track out to either side, 9px in from its top and bottom, and the
+   input clips it: the one way to fill up to the handle without script. */
+input[type='range']:not(.hourtrack input) {
+  overflow: hidden;
+  background: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+/* The handle's height, so the input centres it when it's taller, as a tap target. */
+input[type='range']:not(.hourtrack input)::-webkit-slider-runnable-track {
+  height: 24px;
+}
+input[type='range']:not(.hourtrack input)::-webkit-slider-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-circle);
+  background: radial-gradient(circle, var(--card) 0 9px, var(--accent) 9.5px);
+  border-image: linear-gradient(90deg, var(--accent) 50%, var(--line) 0) 0 1 / 9px 100vw / 0 100vw;
+  -webkit-appearance: none;
+  appearance: none;
+}
+input[type='range']:not(.hourtrack input)::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: var(--radius-circle);
+  background: radial-gradient(circle, var(--card) 0 9px, var(--accent) 9.5px);
+}
+input[type='range']:not(.hourtrack input)::-moz-range-progress {
+  height: 6px;
+  border-radius: var(--radius-block);
+  background: var(--accent);
+}
+input[type='range']:not(.hourtrack input)::-moz-range-track {
+  height: 6px;
+  border-radius: var(--radius-block);
+  background: var(--line);
 }
 
 [data-layout='phone'] .estslider {

@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import { AnswerBadge, blockClass, BlockMarks, Button, Card, Chip, Icon, ICON_NAMES, ListRow, Pill, Segmented, Switch, TextField } from '../ui/components/ds';
 import type { BlockLook, BlockState } from '../ui/components/ds';
 import { OutcomeTag } from '../ui/components/blocks/Outcome';
+import { EstimateSlider } from '../ui/components/EstimateSlider';
 
 const ROLES = ['ground', 'card', 'raised', 'ink', 'ink-2', 'ink-3', 'line', 'accent', 'on-accent', 'accent-text', 'accent-tint', 'focus',
   'project', 'project-tint', 'project-ink', 'practice', 'practice-tint', 'practice-ink', 'oneoff', 'oneoff-tint', 'oneoff-ink', 'on-kind', 'placing',
@@ -120,6 +121,7 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
         </div>
         <TextField label="Title" value="Call the bank" onChange={() => {}} help="Short and specific" />
         <TextField label="Estimate" value="" onChange={() => {}} error="Give it an estimate" />
+        <EstimateSlider label="Time" value={45} onChange={() => {}} />
         <div className="refgrid">
           <Pill tone="red">Overdue</Pill>
           <Pill tone="amber">Behind</Pill>

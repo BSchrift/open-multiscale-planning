@@ -219,6 +219,20 @@ describe('the colour tokens', () => {
       for (const ring of rings) expect(contrast(colour(ring), card())).toBeGreaterThanOrEqual(PART);
     });
 
+    // The browsers' own slider tracks fall under 3:1, and in dark all but vanish, so every slider draws its own.
+    it('draw every slider’s track, and its part before the handle, at 3:1 on cards and sheets', () => {
+      const sheet = readFileSync(join(import.meta.dirname, 'shell.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+      const rule = (part: string) => new RegExp(`input\\[type='range'\\][^{,]*::${part}\\s*\\{([^}]*)\\}`).exec(sheet)?.[1] ?? '';
+      const gradient = /border-image:\s*linear-gradient\(([^;]*)\)/.exec(rule('-webkit-slider-thumb'))?.[1] ?? '';
+      const parts = [...gradient.matchAll(/var\(--([\w-]+)\)/g)].map((m) => m[1]!);
+      expect(parts).toHaveLength(2);
+      // Firefox draws the same two from its own parts.
+      expect(['-moz-range-progress', '-moz-range-track'].map((part) => /background:\s*var\(--([\w-]+)\)/.exec(rule(part))?.[1])).toEqual(parts);
+      for (const bg of ['card', 'raised']) {
+        for (const part of parts) expect(contrast(over(parse(raw(part)), parse(raw(bg))), parse(raw(bg))), `${part} on ${bg}`).toBeGreaterThanOrEqual(PART);
+      }
+    });
+
     // An icon button with no fill, such as a planning row's Delete, is only its icon, so the icon is what has to show.
     it('draw every icon button at 3:1 on its card', () => {
       const ui = join(import.meta.dirname, '..');

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { formatClock } from '../src/core/clock';
-import { expectTapTarget, holdMouse, openSeeded, overNowLine, saved, settled, skipPlanningOnToday, touchDrag } from './seed';
+import { expectTapTarget, holdMouse, openSeeded, overNowLine, saved, settled, skipPlanningOnToday, touchDrag, wobblyClick } from './seed';
 import type { Seed } from './seed';
 import { askOnBlock, nowCard, openBlock, phoneView, showNow, todayRead, waitingSheet } from './today';
 
@@ -214,7 +214,18 @@ test('a finished block asks how it went; Partly sets the time left and it waits 
   await page.screenshot({ path: info.outputPath('today-prompt.png') });
   await prompt.getByRole('button', { name: 'Partly' }).click();
 
-  const left = page.getByRole('dialog', { name: 'How much is left?' }).getByRole('slider', { name: 'Time left' });
+  const question = page.getByRole('dialog', { name: 'How much is left?' });
+  const left = question.getByRole('slider', { name: 'Time left' });
+  await expect(left).toHaveAttribute('aria-valuetext', '2h');
+  // The block's name opens its task's popup, as in the other steps. Closed, the question is still there, unanswered.
+  const named = question.getByRole('button', { name: 'Write the report', exact: true });
+  if (phone) await expectTapTarget(named);
+  await page.screenshot({ path: info.outputPath(`partly-name-${info.project.name}.png`) });
+  await named.click();
+  const popup = page.getByRole('dialog', { name: 'Write the report' });
+  await expect(popup.getByRole('button', { name: 'Delete task' })).toBeVisible();
+  await popup.getByRole('button', { name: 'Cancel' }).click();
+  await expect(popup).toBeHidden();
   await expect(left).toHaveAttribute('aria-valuetext', '2h');
   await left.focus();
   // Five minutes a step, each checked before the next.
@@ -440,13 +451,8 @@ test("a click on a block opens its task, on phone a tap selects it and a second 
   const box = (await b.boundingBox())!;
   const mid = { x: box.x + box.width / 3, y: box.y + box.height / 2 };
   if (phone) await openBlock(page, b, true);
-  else {
-    // 3px is six minutes at this zoom, under the few pixels a drag needs.
-    await page.mouse.move(mid.x, mid.y);
-    await page.mouse.down();
-    await page.mouse.move(mid.x + 2, mid.y + 3, { steps: 2 });
-    await page.mouse.up();
-  }
+  // 3px is six minutes at this zoom, under the few pixels a drag needs.
+  else await wobblyClick(page, mid, [{ x: 1, y: 1.5 }, { x: 2, y: 3 }]);
   const popup = page.getByRole('dialog', { name: 'Write the report' });
   await expect(popup.getByRole('button', { name: 'Delete task' })).toBeVisible();
   await expect(popup.getByRole('heading', { name: 'Write the report' })).toBeFocused();

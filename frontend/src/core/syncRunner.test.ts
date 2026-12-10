@@ -615,7 +615,12 @@ describe('startAppSync', () => {
       await sync.signIn();
       const state = new URL(platform.opened.at(-1)!).searchParams.get('state');
       platform.openDeepLink(`${platform.signInRedirectUri}?code=c&state=${state}`);
-      await vi.waitFor(() => expect(headers).toBeDefined());
+      // Telemetry starts with the app, not with the sign-in, so wait for both: the sync that follows the sign-in asks the
+      // API only once its tokens are kept.
+      await vi.waitFor(() => {
+        expect(headers).toBeDefined();
+        expect(fetchFn).toHaveBeenCalledWith(expect.stringContaining(API), expect.anything());
+      });
       expect(await headers!()).toEqual({
         authorization: 'Bearer access-1',
         'x-multiscale-build': '512',

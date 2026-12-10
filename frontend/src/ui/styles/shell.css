@@ -228,6 +228,18 @@ p {
   bottom: auto;
 }
 
+/* Above a bar docked at the foot, such as Process's buttons or a flow's Continue, by its height as Toast.tsx measures it.
+   Over a sheet it still drops from the top. */
+[data-layout]:not(:has(.sheet)) .toast[data-docked] {
+  top: auto;
+  bottom: calc(var(--dock) + var(--space-2));
+  /* At the largest text sizes it scrolls rather than run off the top of the screen. */
+  max-height: calc(100vh - var(--dock) - var(--space-4) - env(safe-area-inset-top));
+  max-height: calc(100dvh - var(--dock) - var(--space-4) - env(safe-area-inset-top));
+  overflow-y: auto;
+  align-items: safe center;
+}
+
 /* A container or heading focused from code shows no ring; a field shows its own border instead of a ring outside it. */
 [data-layout='phone'] [tabindex='-1']:focus {
   outline: none;
@@ -247,12 +259,26 @@ p {
   box-shadow: 0 0 0 1px var(--accent);
 }
 
-/* Above the keyboard when it's open: it covers the page rather than shrinking it (app/keyboard.ts). */
+/* Above the keyboard when it's open: it covers the page rather than shrinking it (app/keyboard.ts). A sheet is never
+   taller than the page above the keyboard less the status bar, so its top stays on the screen. */
+[data-layout='phone'] {
+  --sheet-room: calc(var(--viewport, 100vh) - env(safe-area-inset-top) - var(--space-2));
+}
+
 [data-layout='phone'] .sheet {
-  max-height: calc(86vh - var(--keyboard, 0px));
-  max-height: calc(86dvh - var(--keyboard, 0px));
+  max-height: min(86vh, var(--sheet-room));
+  max-height: min(86dvh, var(--sheet-room));
   overflow-y: auto;
   padding-bottom: max(var(--space-8), env(safe-area-inset-bottom));
+}
+
+/* A form's buttons stay at the foot of its sheet, in reach while the form scrolls under them, as Capture's Save does
+   (capture.css): with the keyboard up, a sheet has room for only a few fields. */
+[data-layout='phone'] .sheet form > .row:last-child:has(> .btn.pri) {
+  position: sticky;
+  bottom: 0;
+  background: var(--card);
+  box-shadow: 0 var(--space-3) 0 var(--space-3) var(--card);
 }
 
 /* iOS draws a date field as its own control, which kept its width past the field's width: 100%, so a popup holding one
@@ -276,7 +302,7 @@ p {
   background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23777' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 14px center / 12px 8px;
 }
 
-/* Inbox clear: a green check over a light, see-through veil, which pops up, holds, then fades. */
+/* Inbox clear: a green check over a light, see-through veil, which pops up, holds, then quickly fades (Toast.tsx). */
 .clearveil {
   position: fixed;
   inset: 0;
@@ -287,13 +313,12 @@ p {
   padding: var(--space-6);
   background: color-mix(in srgb, var(--ground) 40%, transparent);
   animation: ck-veil var(--dur-medium) ease-out both;
-  /* It never stands between you and the page: a tap goes through, and puts it away. */
-  pointer-events: none;
 }
 
+/* Fading, the page under it can be pressed again. */
 .clearveil.leaving {
-  opacity: 0;
-  transition: opacity var(--dur-slow) ease-in;
+  animation: ck-out var(--dur-medium) ease-in both;
+  pointer-events: none;
 }
 
 .clearcard {
@@ -399,7 +424,13 @@ p {
   }
 }
 
-/* With less motion: no pop or draw, the check already drawn, a short fade in and out. */
+@keyframes ck-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* With less motion: no pop or draw, the check already drawn, a short fade in, and it simply goes. */
 @media (prefers-reduced-motion: reduce) {
   .doneck circle,
   .doneck path {
@@ -411,7 +442,7 @@ p {
   }
 
   .clearveil.leaving {
-    transition-duration: var(--dur-fast);
+    animation: none;
   }
 }
 

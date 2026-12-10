@@ -203,6 +203,18 @@ describe('the task popup', () => {
     });
   }
 
+  it('with changes, quitting the app or closing the tab asks first, as Esc does', async () => {
+    // What the browser, or the Mac app (electron/main.ts), sends before the page goes: cancelled means ask.
+    const leaving = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    await open('t1');
+    const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
+    expect(leaving()).toBe(false);
+    await userEvent.type(within(popup).getByLabelText('Description'), ' Then the charts.');
+    expect(leaving()).toBe(true);
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(leaving()).toBe(false));
+  });
+
   it('wants a name', async () => {
     const { t, close } = await open('t1');
     const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
@@ -353,6 +365,43 @@ describe('the same popup wherever a task opens', () => {
     // The block's own section takes the actions' place, with the block's Start now, Mark done and Move….
     expect(sections(popup)).toEqual(['Time block', ...FIELDS]);
     expect(buttonsIn(within(popup).getByRole('region', { name: 'Time block' }))).toEqual(['Start now', 'Mark done', 'Move…', 'Remove from calendar']);
+  });
+});
+
+describe("the popup's links", () => {
+  // The owner's report: a link added while planning was nowhere to be seen, below the fold under the description.
+  for (const layout of ['desktop', 'phone'] as const) {
+    it(`a task with a link opens with it under the actions, opening outside the app (${layout})`, async () => {
+      await renderScreen('task', {
+        layout,
+        presentation: 'overlay',
+        params: { task: 't1' },
+        close: vi.fn(),
+        seed: async (w) => {
+          await report(w);
+          await w.create('attachment', { task_id: 't1', kind: 'link', name: 'Q3 numbers', url: 'https://docs.example.com/q3' });
+        },
+      });
+      const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
+      const link = await within(popup).findByRole('link', { name: 'Q3 numbers' });
+      expect(sections(popup)).toEqual(['Actions', 'Attachments', 'Time estimate', 'Belongs to', 'Dates', 'Description']);
+      expect(link).toHaveAttribute('href', 'https://docs.example.com/q3');
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(within(popup).getByRole('button', { name: 'Remove Q3 numbers' })).toBeVisible();
+      expect(within(popup).getByRole('button', { name: 'Add link' })).toBeVisible();
+    });
+  }
+
+  it('a task with none keeps Add link last, and a link added there stays there while the popup is open', async () => {
+    await open('t1');
+    const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
+    expect(sections(popup)).toEqual(['Actions', ...FIELDS]);
+    await userEvent.click(within(popup).getByRole('button', { name: 'Add link' }));
+    await userEvent.type(within(popup).getByRole('textbox', { name: 'Address' }), 'https://docs.example.com/q3{Enter}');
+    expect(await within(popup).findByRole('link', { name: 'docs.example.com' })).toBeVisible();
+    expect(sections(popup)).toEqual(['Actions', ...FIELDS]);
+    // Focus goes back to Add link once its fields close, which can follow the link's row.
+    await waitFor(() => expect(within(popup).getByRole('button', { name: 'Add link' })).toHaveFocus());
   });
 });
 

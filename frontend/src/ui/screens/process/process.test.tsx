@@ -1067,7 +1067,7 @@ describe('When the last item is handled', () => {
     await waitFor(() => expect(check()).toBeNull());
   });
 
-  it('holds the check about a second and a half once drawn, then fades it by itself', async () => {
+  it('holds the check 1.2 seconds, then quickly fades it by itself', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       const close = vi.fn();
@@ -1077,11 +1077,11 @@ describe('When the last item is handled', () => {
       fireEvent.keyDown(picker(), { key: 'Enter' });
       fireEvent.keyDown(picker(), { key: 'Enter' });
       await waitFor(() => expect(check()).not.toBeNull());
-      await act(() => vi.advanceTimersByTimeAsync(2000));
+      await act(() => vi.advanceTimersByTimeAsync(1000));
       expect(check()).not.toHaveClass('leaving');
-      await act(() => vi.advanceTimersByTimeAsync(400));
+      await act(() => vi.advanceTimersByTimeAsync(200));
       expect(check()).toHaveClass('leaving');
-      await act(() => vi.advanceTimersByTimeAsync(600));
+      await act(() => vi.advanceTimersByTimeAsync(200));
       expect(check()).toBeNull();
     } finally {
       vi.useRealTimers();
@@ -1591,6 +1591,42 @@ describe('Editing the item on the card', () => {
     await userEvent.click(btn('Skip'));
     await screen.findByRole('heading', { name: 'Fix the gate' });
     expect((await task(t.db, 'i1'))?.estimate_min).toBe(90);
+  });
+
+  it('counts every arrow key on Time while saves read back between them, and Undo puts the item back as it arrived', async () => {
+    const t = await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    const time = within(card()).getByRole('slider', { name: 'Time' });
+    // Each save waits until it's let go, in turn, as on a slow device.
+    const transaction = t.db.transaction.bind(t.db);
+    const held: (() => void)[] = [];
+    const saving = vi.spyOn(t.db, 'transaction').mockImplementation(async (fn) => {
+      await new Promise<void>((resolve) => held.push(resolve));
+      return transaction(fn);
+    });
+    const release = async (minutes: number) => {
+      held.shift()!();
+      await waitFor(async () => expect((await task(t.db, 'i1'))?.estimate_min).toBe(minutes));
+    };
+    // One arrow key, as a browser sends it: a step on from where the thumb is.
+    const press = () => {
+      fireEvent.input(time, { target: { value: String(Number((time as HTMLInputElement).value) + 1) } });
+      fireEvent.change(time);
+    };
+    press();
+    press();
+    await release(5);
+    press();
+    await release(10);
+    press();
+    await release(15);
+    await release(20);
+    saving.mockRestore();
+    expect(time).toHaveAttribute('aria-valuetext', '20m');
+    await userEvent.click(btn('Undo and go back'));
+    expect(await screen.findByText('Call the bank is back as it arrived.')).toBeVisible();
+    expect((await task(t.db, 'i1'))?.estimate_min).toBeNull();
+    expect(time).toHaveAttribute('aria-valuetext', 'No estimate');
   });
 
   it("shows Time's slider on a fresh card under the title, with no tap, and saves as it moves", async () => {
@@ -2329,6 +2365,24 @@ describe('Process on phone', () => {
     await userEvent.click(btn(/^Where it goes/));
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Where it goes' })).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog', { name: 'Where it goes' })).toBeNull();
+  });
+
+  it('finds the other ways to save by their words: "note" or "notes" shows Save as a note, at the foot, and a tap opens it', async () => {
+    await open({ layout: 'phone' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Where it goes' }));
+    await userEvent.type(picker(), 'note');
+    expect(options()).toEqual(['Save as a note…', 'New project “note”', 'New practice “note”', 'New goal “note”']);
+    expect(within(screen.getByRole('group', { name: 'Somewhere else' })).getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual(['Save as a note…']);
+    await userEvent.type(picker(), 's');
+    expect(options()).toEqual(['Save as a note…', 'New project “notes”', 'New practice “notes”', 'New goal “notes”']);
+    await userEvent.clear(picker());
+    await userEvent.type(picker(), 'backlog');
+    expect(options()).toEqual(["A goal's backlog…", 'New project “backlog”', 'New practice “backlog”', 'New goal “backlog”']);
+    await userEvent.clear(picker());
+    await userEvent.type(picker(), 'note');
+    await userEvent.click(screen.getByRole('option', { name: 'Save as a note…' }));
+    expect(screen.queryByRole('dialog', { name: 'Where it goes' })).toBeNull();
+    expect(await screen.findByRole('dialog', { name: 'Attach note to' })).toBeInTheDocument();
   });
 
   it('makes a new project from the sheet in a sheet of its own, then adds the item with Add to it', async () => {

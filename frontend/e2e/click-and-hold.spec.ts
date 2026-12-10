@@ -4,7 +4,7 @@
 
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, holdMouse, openSeeded, settled, touchDrag } from './seed';
+import { expectTapTarget, holdMouse, openSeeded, settled, touchDrag, wobblyClick as wobbleAt } from './seed';
 import { openBlock, phoneView, todayRead } from './today';
 import type { Seed } from './seed';
 
@@ -52,12 +52,7 @@ async function holdInPlace(page: Page, block: Locator) {
 async function wobblyClick(page: Page, target: Locator) {
   await target.scrollIntoViewIfNeeded();
   const box = (await target.boundingBox())!;
-  const [x, y] = [box.x + box.width / 3, box.y + box.height / 2];
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  await page.mouse.move(x + 3, y + 4);
-  await page.mouse.move(x + 5, y + 6);
-  await page.mouse.up();
+  await wobbleAt(page, { x: box.x + box.width / 3, y: box.y + box.height / 2 }, [{ x: 3, y: 4 }, { x: 5, y: 6 }]);
 }
 
 /** Opens a task's block, checks its popup came up, and closes it. */

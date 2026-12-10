@@ -19,6 +19,8 @@ reports, as `make test-deployed` does on staging.
 | Notes list (report only) | Web, Mac, iPhone Simulator | 100 ms |
 | Notes search (report only) | Web, Mac, iPhone Simulator | 100 ms |
 | Tag list (report only) | Web, Mac, iPhone Simulator | 100 ms |
+| Rename a tag on 700 records (report only) | Web, Mac, iPhone Simulator | 300 ms |
+| Rename a tag, its batched write (report only) | Web, Mac, iPhone Simulator | 300 ms |
 
 `frontend/scripts/history-report.ts` holds the same budgets and checks every run against them. A report-only budget is
 shown in the report but never fails a run, missed or not measured, until it has a baseline of its own.
@@ -317,6 +319,14 @@ something lists tags, such as the tag filter's picker, and never as a screen cha
 database after its first sync, the median of five runs, and is report only. On 8 December 2026, against the local stack
 on a busy Mac, it took 11 ms on the web and 8 ms on the Mac app. A miss on the iPhone Simulator is the signal to add an
 index for tags, with the time it takes to build at open measured first.
+
+**Rename a tag** is `retag` renaming the account's commonest tag, about 665 live tasks and notes on a device, as Settings ›
+Tags will, and **its batched write** is `setMany` writing those records alone. Each run is a transaction that's then
+rolled back, so the device keeps nothing and sends nothing, which matters on staging's history user. Both are report
+only, with 300 ms each. On 8 December 2026, against the local stack on a busy Mac, the rename took 46 ms on the Mac app,
+22 ms of it the write, and 437 ms on the web, 358 ms of it the write. On Node's SQLite in memory it takes about 30 ms,
+and in SQLite Wasm in memory about 100 ms, so most of the web's time is the browser's private file system taking about
+700 rows' pages. The iPhone Simulator's number is still to come.
 
 **Today and Week** are `loadToday` and `loadWeek`, everything each screen reads, again on every change. **Done** is
 `loadDoneDay` for the account's last day, which reads only that day's records, through indexes. Each is the median

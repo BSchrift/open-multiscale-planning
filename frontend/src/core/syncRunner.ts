@@ -31,6 +31,7 @@ import { CALENDAR_ID, getRecord, listRecords, rebaseClocks } from './records';
 import type { Diagnostics, Energy } from './telemetry';
 import { apiPost, apiRequest, createHttpSend, runSync, SyncError } from './sync';
 import type { FetchFn, SyncErrorCode, SyncSend } from './sync';
+import { pruneTagColours } from './tags';
 import type { Reminder } from './types';
 import type { Updater } from './updates';
 
@@ -136,6 +137,8 @@ export function createSyncRunner(deps: {
       if (await getMeta(db, META.expiryRecheck)) await backfillExpiry(db, clock, true);
     });
     await expire(() => expireLocal(db, clock));
+    // After that pass, and only after a pull that reached the end, which could have brought an item with the tag.
+    await expire(() => pruneTagColours(db, clock));
     await deps.afterSync?.().catch((err: unknown) => console.error('After sync failed', err));
   }
 

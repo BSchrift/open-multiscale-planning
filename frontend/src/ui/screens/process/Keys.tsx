@@ -30,7 +30,7 @@ export function Legend(props: { keys: readonly (readonly [cap: string, label: st
 const SAID: Record<string, string> = { '↩': 'Return', esc: 'Escape' };
 
 /** Every key, in four groups: the item, where it goes, finishing it, and around the card. */
-export function AllKeys(props: { cap(k: string): string; week: string | null; onClose(): void }) {
+export function AllKeys(props: { cap(k: string): string; week: readonly [key: string, label: string][]; onClose(): void }) {
   const { cap } = props;
   const undo = /Mac/.test(navigator.userAgent) ? '⌘Z' : 'Ctrl+Z';
   const groups: [string, [string, string][]][] = [
@@ -39,7 +39,7 @@ export function AllKeys(props: { cap(k: string): string; week: string | null; on
       'Where it goes',
       [
         ['↩', 'Choose a place, then add it'],
-        ...(props.week ? [[cap('W'), props.week] as [string, string]] : []),
+        ...props.week.map(([k, label]): [string, string] => [cap(k), label]),
         [cap('U'), 'Change the milestone'],
         [cap('M'), 'New milestone'],
         [cap('B'), "A goal's backlog"],

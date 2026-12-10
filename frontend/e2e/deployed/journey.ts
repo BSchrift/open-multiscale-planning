@@ -79,8 +79,9 @@ export async function workJourney(page: Page, title: string): Promise<void> {
   await page.getByRole('button', { name: 'Undo and go back' }).click();
   await expect(page.getByText(`Undone: ${title} removed. ${title} is back.`)).toBeVisible();
 
-  // Add to this week picks it for the week, and puts nothing on the calendar.
-  await page.getByRole('switch', { name: 'Add to this week' }).click();
+  // Add to this week picks it for the week, and puts nothing on the calendar. A pill since the release that added Next
+  // week; the switch on the release before, which the prod Test step meets.
+  await page.getByRole('button', { name: 'Add to this week' }).or(page.getByRole('switch', { name: 'Add to this week' })).click();
   await page.getByRole('combobox', { name: /^(Where it goes|Add to a project or One offs)$/ }).fill('One offs');
   await page.keyboard.press('Enter');
   // Enter picks One offs, and Add to adds the item there; with the week on, the button says so ("Add to One offs and this

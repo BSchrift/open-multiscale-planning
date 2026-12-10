@@ -13,3 +13,5 @@ export { Pill } from '../Pill';
 export type { PillTone } from '../Pill';
 export { Sheet } from '../Sheet';
 export { ToastProvider, useToast } from '../Toast';
+export { WeekPills } from './WeekPills';
+export type { WeekChoice } from './WeekPills';

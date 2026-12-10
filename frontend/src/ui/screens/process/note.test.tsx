@@ -123,7 +123,7 @@ describe('Save as note in Process', () => {
   it('Esc goes back to the card with focus in the place field, and the week toggle is left out and says so', async () => {
     const t = await open();
     await screen.findByRole('heading', { name: 'Paint for the hall: Pale Oat', level: 1 }, { timeout: 5000 });
-    await userEvent.click(within(card()).getByRole('switch', { name: 'Add to this week' }));
+    await userEvent.click(within(card()).getByRole('button', { name: 'Add to this week' }));
     await fromList();
     await userEvent.keyboard('{Escape}');
     expect(screen.getByRole('dialog', { name: 'Process Inbox' })).toBeInTheDocument();

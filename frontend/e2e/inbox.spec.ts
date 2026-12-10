@@ -154,7 +154,7 @@ test('processes the Inbox one card at a time: one picker for where it goes, and 
     for (const name of ['Where it goes', 'Choose where it goes', 'Undo and go back', 'Skip', 'Mark done', 'More for Call the bank']) {
       await expectTapTarget(card(page).getByRole('button', { name, exact: true }));
     }
-    await expectTapTarget(card(page).getByRole('switch', { name: 'Add to this week' }));
+    for (const name of ['Add to this week', 'Add to next week']) await expectTapTarget(card(page).getByRole('button', { name }));
   }
 
   /** Picks a place, typed and Enter on desktop or a tap in the sheet on phone, then adds the item there. */
@@ -192,7 +192,7 @@ test('processes the Inbox one card at a time: one picker for where it goes, and 
   }
   await page.screenshot({ path: info.outputPath('process-toast.png') });
 
-  await card(page).getByRole('switch', { name: 'Add to this week' }).click();
+  await card(page).getByRole('button', { name: 'Add to this week' }).click();
   await addTo('one', 'One offs, and to this week');
   await expect(card(page).getByRole('heading', { name: 'Buy stamps' })).toBeVisible();
   await expect(toast).toContainText('Added Fix the gate to One offs and to this week.');
@@ -200,8 +200,8 @@ test('processes the Inbox one card at a time: one picker for where it goes, and 
   await toast.getByRole('button', { name: 'Undo' }).click();
   await expect(card(page).getByRole('heading', { name: 'Fix the gate' })).toBeVisible();
   // Undo returns the card as it was when the choice was made, toggle included.
-  await expect(card(page).getByRole('switch', { name: 'Add to this week' })).toBeChecked();
-  await card(page).getByRole('switch', { name: 'Add to this week' }).click();
+  await expect(card(page).getByRole('button', { name: 'Add to this week' })).toHaveAttribute('aria-pressed', 'true');
+  await card(page).getByRole('button', { name: 'Add to this week' }).click();
   await addTo('report', 'Write the report');
   await expect(toast).toContainText('Added Fix the gate to Write the report.');
 

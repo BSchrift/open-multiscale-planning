@@ -92,7 +92,7 @@ test('Option+N chooses Next week from the place field, types nothing there, and 
   expect(errors).toEqual([]);
 });
 
-test("in Pick, a task's time popover moves it to the week after, and Select adds tasks to it, each with Undo", async ({ page }, info) => {
+test("in Pick, a task's time popover moves it to the week after, and Select adds tasks to it, on the same pill line", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -105,7 +105,11 @@ test("in Pick, a task's time popover moves it to the week after, and Select adds
 
   await page.getByRole('button', { name: /^(?!Add).* this week: Collect the sources$/ }).click();
   const pop = page.getByRole('dialog', { name: 'Collect the sources' });
-  await pop.getByRole('button', { name: 'Move to Nov 23 to 29' }).click();
+  const weeks = pop.getByRole('group', { name: 'Add to a week' });
+  await expect(weeks.getByRole('button', { name: 'Add to Nov 16 to 22' })).toHaveAttribute('aria-pressed', 'true');
+  const next = weeks.getByRole('button', { name: 'Add to Nov 23 to 29' });
+  if (phone) await expectTapTarget(next);
+  await next.click();
   await expect(pop).toHaveCount(0);
   await expect(toast).toContainText('Moved Collect the sources to Nov 23 to 29.');
   await expect(page.getByRole('button', { name: /^Add .*to this week: Collect the sources$/ })).toBeVisible();
@@ -121,6 +125,7 @@ test("in Pick, a task's time popover moves it to the week after, and Select adds
   const after = bar.getByRole('button', { name: 'Add to Nov 23 to 29' });
   if (phone) await expectTapTarget(after);
   await after.click();
+  await bar.getByRole('button', { name: 'Add 1 task to Nov 23 to 29' }).click();
   await expect(toast).toContainText('Added Interview the finance team to Nov 23 to 29, 1h.');
   // Still not in the week planned.
   await expect(page.getByRole('button', { name: /^Add .*to this week: Interview the finance team/ })).toBeVisible();

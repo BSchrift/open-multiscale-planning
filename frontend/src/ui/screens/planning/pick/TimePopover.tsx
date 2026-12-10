@@ -1,6 +1,6 @@
 // A task's time, from its row's time button: how much of it is in this week, and its estimate, or its time left when
 // it has some recorded. Both wait for Save, which writes them as one change with Undo; Cancel drops them, and Esc or a
-// click outside does when nothing has changed. Already done and Remove from this week act at once. Once all of it is on
+// click outside does when nothing has changed. Already done, Remove from this week and the week pills act at once. Once all of it is on
 // this week's calendar, that's said in place of the This week slider, until a bigger estimate leaves some to add.
 
 import { useId, useState } from 'react';
@@ -13,12 +13,13 @@ import { Popover } from '../../../components/Popover';
 import { stopIndex, weekStops } from './model';
 import type { PickTask } from './model';
 import { Button } from '../../../components/ds/Button';
+import { WeekPills } from '../../../components/ds/WeekPills';
 
 export function TimePopover(props: {
   row: PickTask;
   phone: boolean;
-  /** The week after the one planned, by its dates, which Move to names. */
-  after: string;
+  /** The week planned and the week after, by their dates, for the pills that move the task between them. */
+  names: readonly [string, string];
   onSave(week: Minutes, estimate: Minutes): void;
   onDone(): void;
   onRemove(): void;
@@ -100,12 +101,10 @@ export function TimePopover(props: {
             Remove from this week
           </button>
         )}
-        {row.c.picked && (
-          <button className="link small" type="button" onClick={props.onMove}>
-            Move to {props.after}
-          </button>
-        )}
       </div>
+      {/* Where the task is, on the pill line every week choice uses: the week after moves it there at once, and the week
+          planned turned off takes it out, as Remove does, each with Undo. */}
+      {row.c.picked && <WeekPills className="stacked" names={props.names} value="this" letterKeys onChange={(week) => (week === 'next' ? props.onMove() : props.onRemove())} />}
       {said && (
         <div className="fielderr" role="alert">
           {said}

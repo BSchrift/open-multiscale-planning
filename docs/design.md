@@ -185,6 +185,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   area reaches past its edge, 36px tall on desktop and 44pt on phone, and the pills wrap under the words at large text.
   Inside planning the weeks go by their dates, `names={['Nov 16 to 22', 'Nov 23 to 29']}`, named "Add to Nov 23 to 29";
   in a form whose labels sit above their fields, `className="stacked"` puts "Add to" above the pills in the label style.
+  It's the one way to choose a week: where nothing around it handles keys, as in planning, `letterKeys` lets W and N
+  toggle the pills while one has focus.
 - **`Segmented`**: two or three views of one thing, such as Calendar and List.
 - **`TextField`**: a field with its label above, and help and error text tied to it.
 - **`Card`**: a section card named by its heading, with the section's actions beside it.

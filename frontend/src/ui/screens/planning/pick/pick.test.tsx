@@ -408,7 +408,9 @@ describe('Pick tasks: select mode', () => {
     expect(within(bar()).getByRole('button', { name: 'Remove from week' })).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(within(bar()).getByRole('button', { name: 'Remove from week' }));
     expect(await minutesOf(t, 'o1')).toBe(90);
-    await userEvent.click(within(bar()).getByRole('button', { name: 'Add to this week' }));
+    // The week planned is chosen to start, as in the add forms; Add adds to it.
+    expect(within(bar()).getByRole('button', { name: 'Add to Nov 2 to 8' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Add 2 tasks to Nov 2 to 8' }));
     expect(await screen.findByText('Added 2 tasks, 4h.')).toBeInTheDocument();
     expect(await minutesOf(t, 't1')).toBe(120);
     expect(await minutesOf(t, 'b1')).toBe(120);
@@ -424,11 +426,18 @@ describe('Pick tasks: select mode', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Select' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select Collect the sources' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select Paint the fence, in this week' }));
-    const after = within(bar()).getByRole('button', { name: 'Add to Nov 9 to 15' });
-    // Outlined, after Add to this week.
-    expect(after).not.toHaveClass('pri');
-    expect(within(bar()).getAllByRole('button').map((b) => b.textContent).slice(1)).toEqual(['Add to this week', 'Add to Nov 9 to 15', 'Already done', 'Remove from week', 'Cancel']);
-    await userEvent.click(after);
+    // The week is chosen on the same pill line as everywhere else, named by its dates, then Add adds there.
+    const weeks = within(bar()).getByRole('group', { name: 'Add to a week' });
+    expect(within(weeks).getAllByRole('button').map((b) => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([
+      ['Nov 2 to 8', 'true'],
+      ['Nov 9 to 15', 'false'],
+    ]);
+    expect(within(bar()).queryByRole('button', { name: /^Add to this week$/ })).toBeNull();
+    await userEvent.click(within(weeks).getByRole('button', { name: 'Add to Nov 9 to 15' }));
+    const add = within(bar()).getByRole('button', { name: 'Add 2 tasks to Nov 9 to 15' });
+    expect(add).toHaveClass('pri');
+    expect(add).toHaveTextContent(/^Add$/);
+    await userEvent.click(add);
     expect(await screen.findByText('Added 2 tasks to Nov 9 to 15, 3h 30m.')).toBeInTheDocument();
     expect(await nextMinutesOf(t, 't1')).toBe(120);
     expect(await nextMinutesOf(t, 'o1')).toBe(90);
@@ -438,6 +447,22 @@ describe('Pick tasks: select mode', () => {
     await waitFor(async () => expect(await nextMinutesOf(t, 't1')).toBeNull());
     expect(await nextMinutesOf(t, 'o1')).toBeNull();
     expect(await minutesOf(t, 'o1')).toBe(90);
+  });
+
+  it('takes W and N on its pill line, and adds nothing with neither week on', async () => {
+    await openPlanning({ step: 1, seed: seedWeek });
+    await userEvent.click(await screen.findByRole('button', { name: 'Select' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select Collect the sources' }));
+    const pill = within(bar()).getByRole('button', { name: 'Add to Nov 2 to 8' });
+    expect(pill).toHaveAttribute('aria-keyshortcuts', 'W');
+    pill.focus();
+    await userEvent.keyboard('n');
+    expect(within(bar()).getByRole('button', { name: 'Add to Nov 9 to 15' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.keyboard('n');
+    expect(within(bar()).getByRole('button', { name: 'Add to Nov 9 to 15' })).toHaveAttribute('aria-pressed', 'false');
+    expect(within(bar()).getByRole('button', { name: 'Add 1 task' })).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.keyboard('w');
+    expect(within(bar()).getByRole('button', { name: 'Add to Nov 2 to 8' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('removes from the week and finishes together, and Cancel puts focus back on Select', async () => {
@@ -541,7 +566,7 @@ describe('Pick tasks on phone', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select Collect the sources' }));
     const bar = screen.getByRole('region', { name: 'Selected tasks' });
     expect(bar).toHaveTextContent('1 selected · 2h');
-    await userEvent.click(within(bar).getByRole('button', { name: 'Add to this week' }));
+    await userEvent.click(within(bar).getByRole('button', { name: 'Add 1 task to Nov 2 to 8' }));
     await waitFor(async () => expect(await minutesOf(t, 't1')).toBe(120));
   });
 
@@ -647,7 +672,11 @@ describe('Pick tasks: estimates and Mark done', () => {
     await openReport();
     await userEvent.click(await screen.findByRole('button', { name: /^(?!Add).* this week: Collect the sources$/ }));
     const pop = screen.getByRole('dialog', { name: 'Collect the sources' });
-    await userEvent.click(within(pop).getByRole('button', { name: 'Move to Nov 9 to 15' }));
+    // Where the task is, on the same pill line as everywhere else: in the week planned.
+    const weeks = within(pop).getByRole('group', { name: 'Add to a week' });
+    expect(within(weeks).getByRole('button', { name: 'Add to Nov 2 to 8' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(pop).queryByRole('button', { name: /^Move to/ })).toBeNull();
+    await userEvent.click(within(weeks).getByRole('button', { name: 'Add to Nov 9 to 15' }));
     expect(screen.queryByRole('dialog', { name: 'Collect the sources' })).toBeNull();
     expect(await screen.findByText('Moved Collect the sources to Nov 9 to 15.')).toBeInTheDocument();
     expect(await minutesOf(t, 't1')).toBeNull();
@@ -657,11 +686,39 @@ describe('Pick tasks: estimates and Mark done', () => {
     expect(await nextMinutesOf(t, 't1')).toBeNull();
   });
 
-  it('offers no Move to in the time popover of a task not yet in the week', async () => {
+  it('offers no week pills in the time popover of a task not yet in the week, whose Save adds it', async () => {
     await openPlanning({ step: 1, seed: seedUnestimated });
     await userEvent.click(await screen.findByRole('button', { name: 'Add to this week: Outline chapter two' }));
     const pop = screen.getByRole('dialog', { name: 'Outline chapter two' });
-    expect(within(pop).queryByRole('button', { name: /^Move to/ })).toBeNull();
+    expect(within(pop).queryByRole('group', { name: 'Add to a week' })).toBeNull();
+  });
+
+  it("moves a task with N on the popover's pill line, and takes it out of the week by turning its week off", async () => {
+    const t = await openPlanning({
+      step: 1,
+      seed: async (w) => {
+        await seedWeek(w);
+        await setWeekPick(w, WEEK, 't1', 60);
+      },
+    });
+    await openReport();
+    const time = () => screen.findByRole('button', { name: /^(?!Add).* this week: Collect the sources$/ });
+    await userEvent.click(await time());
+    let pill = within(screen.getByRole('dialog', { name: 'Collect the sources' })).getByRole('button', { name: 'Add to Nov 9 to 15' });
+    expect(pill).toHaveAttribute('aria-keyshortcuts', 'N');
+    pill.focus();
+    await userEvent.keyboard('n');
+    expect(await screen.findByText('Moved Collect the sources to Nov 9 to 15.')).toBeInTheDocument();
+    expect(await nextMinutesOf(t, 't1')).toBe(60);
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect(await minutesOf(t, 't1')).toBe(60));
+
+    await userEvent.click(await time());
+    pill = within(screen.getByRole('dialog', { name: 'Collect the sources' })).getByRole('button', { name: 'Add to Nov 2 to 8' });
+    await userEvent.click(pill);
+    expect(await screen.findByText('Removed Collect the sources from this week.')).toBeInTheDocument();
+    expect(await minutesOf(t, 't1')).toBeNull();
+    expect(await nextMinutesOf(t, 't1')).toBeNull();
   });
 
   it('a task partly on the calendar says how much is, under its This week slider', async () => {

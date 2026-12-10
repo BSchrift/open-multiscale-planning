@@ -229,3 +229,8 @@
 :where([data-layout]) .planning .blfold{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:var(--tap);padding:var(--space-2) var(--space-4);border:0;border-left:2px solid var(--hairline);background:transparent;color:var(--ink);text-align:left;font:inherit}
 :where([data-layout]) .planning .blfold:hover{background:var(--wash)}
 :where([data-layout]) .planning .blfold .caret{width:14px;color:var(--ink-3)}
+/* A long name, or a pasted link with nowhere to break, wraps inside its column, and the circle and the time stay beside its first line. Each column centres what it holds in the row's first 44px, so a one-line row looks as it always has. */
+:where([data-layout]) .planning .tk .tt{overflow-wrap:anywhere}
+:where([data-layout]) .planning .tk.editrow{align-items:start}
+:where([data-layout]) .planning .tk.editrow .tkw{min-height:var(--tap);justify-content:center}
+:where([data-layout]) .planning .tk.editrow>:is(.tq,.tpw){display:flex;align-items:center;min-height:var(--tap)}

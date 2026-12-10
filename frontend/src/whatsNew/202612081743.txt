@@ -1,0 +1,1 @@
+A task's links now show near the top of its popup, and long task names wrap in their own column.

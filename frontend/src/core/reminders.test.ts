@@ -7,7 +7,6 @@ import {
   missedBlocks,
   practicesToLog,
   REMINDER_ACTION,
-  REMINDER_LIMIT,
   reminderRange,
   remindersToSchedule,
   snoozeUntil,
@@ -268,30 +267,28 @@ describe('Ask again in 10 minutes', () => {
   });
 });
 
-describe('the soonest 64', () => {
+describe('the list to schedule', () => {
   const many = Array.from({ length: 40 }, (_, i) => {
     const start = Date.parse(day('10:00')) + i * 3_600_000;
     return block(`b${String(i).padStart(2, '0')}`, new Date(start).toISOString().replace('.000Z', 'Z'), new Date(start + 1_800_000).toISOString().replace('.000Z', 'Z'));
   });
 
-  it('keeps only the soonest, in time order', () => {
+  it('has every coming reminder, in time order: only the iPhone keeps just the soonest 64', () => {
     const rs = remindersToSchedule(many.toReversed(), settings, [], clock);
-    expect(rs).toHaveLength(REMINDER_LIMIT);
-    expect(REMINDER_LIMIT).toBe(64);
+    expect(rs).toHaveLength(120);
     const times = rs.map((r) => r.at);
     expect(times).toEqual(times.toSorted());
     expect(rs[0]!.block_id).toBe('b00');
-    // 21 whole blocks at three each, then the first of the 22nd.
-    expect(rs[63]).toMatchObject({ block_id: 'b21', kind: 'block_start' });
+    expect(rs.at(-1)).toMatchObject({ block_id: 'b39', kind: 'block_end' });
   });
 
-  it('muted and answered blocks use up none of the 64', () => {
+  it('has nothing for muted and answered blocks', () => {
     const rs = remindersToSchedule([{ ...many[0]!, result: 'done' }, ...many.slice(1)], settings, [], clock);
     expect(rs[0]!.block_id).toBe('b01');
-    expect(rs).toHaveLength(REMINDER_LIMIT);
+    expect(rs).toHaveLength(117);
   });
 
-  it('reads enough of the calendar to fill them, and includes a block already running', () => {
+  it('reads four weeks of the calendar, and includes a block already running', () => {
     expect(reminderRange(clock)).toEqual({ from_utc: '2026-11-01T09:00:00Z', to_utc: '2026-11-30T09:00:00Z' });
   });
 });

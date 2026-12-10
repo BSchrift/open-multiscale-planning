@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { localToInstant } from '../../../../core/dates';
 import { getRecord, listRecords, outcomeId, setWeekPick, updateSettings, weekPickId, weekPlanId } from '../../../../core/records';
 import type { Writer } from '../../../../core/records';
+import { typeTime } from '../../../app/testing';
 import { EST_STEPS } from '../../../components/EstimateSlider';
 import { openPlanning, seedWeek } from '../testing';
 
@@ -366,6 +367,19 @@ describe('Pick tasks: the week beside', () => {
     await userEvent.click(within(pop).getByRole('button', { name: 'Cancel' }));
     expect((await plan())?.aims).toEqual({});
   });
+
+  it('takes a typed aim, where a number on its own is hours, and Esc and Enter stop at the field', async () => {
+    const t = await openPlanning({ step: 1, seed: seedWeek });
+    await screen.findByRole('region', { name: 'This week' });
+    await userEvent.click(await within(week()).findByRole('button', { name: 'Change aims for this week' }));
+    const pop = screen.getByRole('dialog', { name: 'Aims for this week' });
+    await typeTime(pop, 'Aim for Write the report this week', '20', () => {
+      expect(screen.getByRole('dialog', { name: 'Aims for this week' })).toBeInTheDocument();
+    });
+    expect((await getRecord(t.db, 'week_plan', weekPlanId(WEEK)))?.aims).toBeUndefined();
+    await userEvent.click(within(pop).getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect((await getRecord(t.db, 'week_plan', weekPlanId(WEEK)))?.aims).toEqual({ report: 1200 }));
+  });
 });
 
 describe('Pick tasks: select mode', () => {
@@ -529,6 +543,26 @@ describe('Pick tasks: estimates and Mark done', () => {
   };
   const openReport = () => openCard('Write the report');
 
+  it('takes a typed estimate in the time popover, where Esc and Enter stop at the field', async () => {
+    const t = await openPlanning({
+      step: 1,
+      seed: async (w) => {
+        await seedWeek(w);
+        await setWeekPick(w, WEEK, 't1', 60);
+      },
+    });
+    await openReport();
+    await userEvent.click(await screen.findByRole('button', { name: /^(?!Add).* this week: Collect the sources$/ }));
+    const pop = screen.getByRole('dialog', { name: 'Collect the sources' });
+    const before = (await getRecord(t.db, 'task', 't1'))?.estimate_min;
+    await typeTime(pop, 'Estimate', '5h 20m', async () => {
+      expect(screen.getByRole('dialog', { name: 'Collect the sources' })).toBeInTheDocument();
+      expect((await getRecord(t.db, 'task', 't1'))?.estimate_min).toBe(before);
+    });
+    await userEvent.click(within(pop).getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.estimate_min).toBe(320));
+  });
+
   it('a task stays listed when its new estimate is all on the calendar, saying so', async () => {
     const t = await openPlanning({ step: 1, seed: placed });
     await openReport();
@@ -586,7 +620,7 @@ describe('Pick tasks: estimates and Mark done', () => {
       },
     });
     await openReport();
-    await userEvent.click(await screen.findByRole('button', { name: '1h this week: Collect the sources' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^(?!Add).* this week: Collect the sources$/ }));
     const slider = within(screen.getByRole('dialog', { name: 'Collect the sources' })).getByRole('slider', { name: 'This week' });
     expect(slider).toHaveAttribute('aria-valuetext', '1h of 1h');
     expect(slider).toHaveAccessibleDescription('1h already on your calendar');

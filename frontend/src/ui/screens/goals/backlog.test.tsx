@@ -80,7 +80,7 @@ describe('A goal backlog on Goals, desktop', () => {
     const editor = await screen.findByRole('dialog', { name: 'Add task to the backlog for Learn to bake bread' });
     expect(within(editor).queryByRole('combobox', { name: 'Milestone' })).toBeNull();
     expect(within(editor).getByText('Goes in the backlog for Learn to bake bread.')).toBeVisible();
-    await userEvent.type(within(editor).getByRole('textbox', { name: 'Title' }), 'Order rye flour{Enter}');
+    await userEvent.type(within(editor).getByRole('combobox', { name: 'Title' }), 'Order rye flour{Enter}');
     expect(await screen.findByText('Added Order rye flour to the backlog for Learn to bake bread.')).toBeVisible();
     await waitFor(() => expect(screen.queryByRole('dialog', { name: /Add task/ })).toBeNull());
     await waitFor(() => expect(add).toHaveFocus());
@@ -97,7 +97,7 @@ describe('A goal backlog on Goals, desktop', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Backlog, 2 tasks, 1h 20m' }));
     await userEvent.click(screen.getByRole('button', { name: 'Add task to the backlog for Learn to bake bread' }));
     const editor = await screen.findByRole('dialog', { name: 'Add task to the backlog for Learn to bake bread' });
-    await userEvent.type(within(editor).getByRole('textbox', { name: 'Title' }), 'Order rye flour');
+    await userEvent.type(within(editor).getByRole('combobox', { name: 'Title' }), 'Order rye flour');
     await userEvent.keyboard('{Escape}');
     expect(await within(editor).findByText("This task isn't added yet. Add it, or Cancel to drop it.")).toBeVisible();
     expect(within(editor).getByRole('button', { name: 'Add' })).toHaveFocus();
@@ -163,7 +163,7 @@ describe('A goal backlog on Goals, phone', () => {
     await userEvent.click(await screen.findByRole('button', { name: /^Learn to bake bread/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Add task to the backlog for Learn to bake bread' }));
     const sheet = await screen.findByRole('dialog', { name: 'Add task to the backlog for Learn to bake bread' });
-    await userEvent.type(within(sheet).getByRole('textbox', { name: 'Title' }), 'Order rye flour');
+    await userEvent.type(within(sheet).getByRole('combobox', { name: 'Title' }), 'Order rye flour');
     await userEvent.click(within(sheet).getByRole('button', { name: 'Add' }));
     expect(await screen.findByText('Added Order rye flour to the backlog for Learn to bake bread.')).toBeVisible();
     expect((await backlogTasks(t)).map((x) => x.title)).toContain('Order rye flour');

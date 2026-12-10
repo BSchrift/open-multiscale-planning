@@ -2,7 +2,9 @@
 // foot of One offs, and "+ Add project" after the list, as the stretch flow adds while it plans. The task form is
 // TaskEditor, with a This week tick that starts on and its milestone on the last one used; + Milestone takes a name
 // and an optional date, then opens the task form under it; + Add project is ProjectAdd with its goal. Each add saves at
-// once with a toast whose Undo deletes it, so the forms close with Close, not Cancel.
+// once with a toast whose Undo deletes it, so the forms close with Close, not Cancel. In the task and one off forms,
+// Title finds the tasks you have, and one that can go in the week has its row's time button beside it as a chip, since
+// its popup has no week control.
 
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -15,7 +17,25 @@ import { useNav } from '../../../app/nav';
 import type { AddItem } from '../../../components/AddMenu';
 import { useAddItems } from '../WeekFit';
 import type { PickProps } from './PickStep';
+import { timeWords } from './PickRow';
+import type { FoundChip } from '../../capture/TaskSearch';
 import { Button } from '../../../components/ds/Button';
+
+/**
+ * Beside a task found in an add form's search, its row's time button as a chip, when one tap adds it to the week, or
+ * saying so, without a press, once it's in. A task with nothing to add in one tap, or done here, has none.
+ */
+function weekChip(props: PickProps) {
+  const { view } = props;
+  const rows = new Map([...view.projects.flatMap((p) => p.groups), ...view.backlogs, view.oneOffs].flatMap((g) => g.rows).map((r) => [r.c.task.id, r]));
+  return (key: string): FoundChip | undefined => {
+    const r = rows.get(key);
+    if (!r || props.isDone(r)) return undefined;
+    const time = timeWords(r);
+    if (r.c.picked) return { text: time.text, said: time.name, on: true, oneOff: r.oneOff };
+    return time.opens || time.full ? undefined : { text: time.text, said: time.name, oneOff: r.oneOff, run: () => props.add(r) };
+  };
+}
 
 /** What's being added, and where. */
 export type Adding = { kind: 'task'; project: string; milestone?: string | null } | { kind: 'milestone'; project: string } | { kind: 'project' } | { kind: 'oneoff' } | null;
@@ -89,6 +109,7 @@ export function CardAdder(
           props.toFold?.(milestone);
         }}
         onClose={back(taskId)}
+        chip={weekChip(props)}
       />
     );
   }
@@ -188,6 +209,7 @@ export function OneOffAdder(props: PickProps & { phone: boolean; adder: AddingSt
         <OneOffForm
           onSave={(fields) => props.addOneOff(fields, inWeek)}
           onCancel={close}
+          chip={weekChip(props)}
           extra={
             <label className="row small weektick">
               <input type="checkbox" checked={inWeek} onChange={(event) => setInWeek(event.target.checked)} />

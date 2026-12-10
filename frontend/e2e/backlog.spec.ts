@@ -49,7 +49,7 @@ test('a goal backlog on Goals: add a task, tick one done and drag one to a new p
   const editor = page.getByRole('dialog', { name: 'Add task to the backlog for Learn to bake bread' });
   await expect(editor.getByRole('combobox', { name: 'Milestone' })).toHaveCount(0);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/goals-backlog-add-${info.project.name}.png` });
-  await editor.getByRole('textbox', { name: 'Title' }).fill('Order rye flour');
+  await editor.getByRole('combobox', { name: 'Title' }).fill('Order rye flour');
   await editor.getByRole('button', { name: 'Add' }).click();
   await expect(page.getByText('Added Order rye flour to the backlog for Learn to bake bread.')).toBeVisible();
   await expect(editor).toHaveCount(0);

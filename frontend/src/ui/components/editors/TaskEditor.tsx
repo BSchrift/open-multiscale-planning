@@ -1,13 +1,14 @@
 // Adds project tasks: a popover on desktop, a sheet on phone, or in place on desktop for a form at the foot of a list.
 // It stays open with the last one named, so a few can go in together, each with its estimate, milestone and
 // description. A task once added is changed in its popup. The goal backlog version has no milestone, and Add saves
-// and closes, reported in a toast with Undo; leaving with a title typed keeps it open and says so.
+// and closes, reported in a toast with Undo; leaving with a title typed keeps it open and says so. Title is a search of
+// the tasks you have, as Capture's field is, so one you already have opens in its popup rather than being added again.
 
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { sortedMilestones } from '../../../core/plan';
 import type { PlanContext, ProjectPlan } from '../../../core/plan';
-import { addToBacklog } from '../../../core/backlog';
+import { addToBacklog, backlogTitle } from '../../../core/backlog';
 import type { Fields } from '../../../core/types';
 import { useApp, useMutation } from '../../app/store';
 import { EstimateSlider } from '../EstimateSlider';
@@ -17,6 +18,8 @@ import { useToast } from '../Toast';
 import { SheetOnPhone } from './SheetOnPhone';
 import { Button } from '../ds/Button';
 import { useLeave } from './useLeave';
+import { FindTitle } from '../../screens/capture/TaskSearch';
+import type { FoundChip } from '../../screens/capture/TaskSearch';
 
 /** A goal's backlog to add to, in place of a project. */
 export interface BacklogOf {
@@ -41,6 +44,8 @@ export function TaskEditor(props: {
   week?: boolean;
   /** Saves the task instead of the form, with what goes with it, resolving to its id. The caller then reports it. */
   write?(fields: Fields<'task'>, inWeek: boolean): Promise<string | undefined>;
+  /** Beside a task found in Title's search, such as Pick's week chip. */
+  chip?(key: string): FoundChip | undefined;
 }) {
   const { plan, ctx, backlog, onClose } = props;
   const { clock } = useApp();
@@ -54,7 +59,7 @@ export function TaskEditor(props: {
   const [added, setAdded] = useState(0);
   const [error, setError] = useState('');
   const [last, setLast] = useState('');
-  const titleRef = useRef<HTMLInputElement>(null);
+  const titleRef = useRef<HTMLInputElement | null>(null);
   const options = plan && ctx ? sortedMilestones(plan, ctx).filter((m) => !m.dropped_at) : [];
 
   const fieldsOf = (name: string): Fields<'task'> => ({
@@ -101,19 +106,20 @@ export function TaskEditor(props: {
         <h2>Add task</h2>
         {backlog && <div className="small quiet">Goes in the backlog for {backlog.goalTitle}.</div>}
       </div>
-      <label className="popfield">
-        Title
-        <input
-          ref={titleRef}
-          className="field"
-          autoFocus
-          value={title}
-          onChange={(event) => {
-            setTitle(event.target.value);
-            setError('');
-          }}
-        />
-      </label>
+      <FindTitle
+        className="popfield"
+        inputRef={titleRef}
+        autoFocus
+        value={title}
+        onChange={(value) => {
+          setTitle(value);
+          setError('');
+        }}
+        group={plan ? plan.project.title : backlog ? backlogTitle(backlog.goalTitle) : ''}
+        place={plan ? (milestone ? `m:${milestone}` : `p:${plan.project.id}`) : backlog ? `b:${backlog.goalId}` : ''}
+        newWords="New task"
+        chip={props.chip}
+      />
       <EstimateSlider label="Time estimate" value={estimate} onChange={setEstimate} />
       {plan && (
       <label className="popfield">

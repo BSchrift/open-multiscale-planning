@@ -14,6 +14,8 @@ import { Menu, nativeMenu } from './Menu';
 import { MilestoneDiamond } from './MilestoneDiamond';
 import { Pill } from './Pill';
 import { Popover } from './Popover';
+import { cellId, optionId, SearchList } from './SearchList';
+import type { ChoiceGroup } from './SearchList';
 import { Sheet } from './Sheet';
 import { axisMonths, axisPercent, TimelineAxisHead, TimelineBar } from './TimelineBar';
 import { CheckCircle, TaskRow } from './TaskRow';
@@ -464,6 +466,40 @@ describe('Popover', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it('stays open for a press in a popup it opened above it, or on a toast', async () => {
+    const onClose = vi.fn();
+    await inApp(
+      <>
+        <Popover label="Add task" onClose={onClose}>
+          <button>inside</button>
+        </Popover>
+        <div role="dialog" aria-modal="true" aria-label="Revise chapter three">
+          <button>in the popup</button>
+        </div>
+        <div className="toast">
+          <button className="toastact">Undo</button>
+        </div>
+      </>,
+    );
+    await userEvent.click(screen.getByText('in the popup'));
+    await userEvent.click(screen.getByText('Undo'));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('closes on a press elsewhere in the dialog it is in', async () => {
+    const onClose = vi.fn();
+    await inApp(
+      <div role="dialog" aria-modal="true" aria-label="Process Inbox">
+        <button>on the card</button>
+        <Popover label="Links and photos" onClose={onClose}>
+          <button>inside</button>
+        </Popover>
+      </div>,
+    );
+    await userEvent.click(screen.getByText('on the card'));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it('becomes a sheet on phone', async () => {
     await inApp(
       <Popover label="Edit milestone" onClose={() => undefined}>
@@ -472,6 +508,46 @@ describe('Popover', () => {
       'phone',
     );
     expect(screen.getByRole('dialog', { name: 'Edit milestone' })).toHaveClass('sheet');
+  });
+});
+
+describe('SearchList', () => {
+  const rows = (run: () => void): ChoiceGroup[] => [
+    { key: 'new', choices: [{ key: 'new', said: 'New task: chapter', body: 'New task: chapter' }] },
+    {
+      key: 'p',
+      label: 'Finish the first draft',
+      choices: [
+        { key: 't1', said: 'Draft chapter five, 3h', body: 'Draft chapter five', cell: { said: '3h this week: Draft chapter five', body: '3h' } },
+        { key: 't2', said: 'Revise chapter three, 1h 30m', body: 'Revise chapter three', cell: { said: 'Add 1h 30m to this week: Revise chapter three', body: '+ 1h 30m', run } },
+      ],
+    },
+  ];
+
+  it('is a listbox of options, or with a second cell on some rows, such as a week chip, a grid of rows', async () => {
+    const chose = vi.fn();
+    const run = vi.fn();
+    await inApp(<SearchList id="l" label="A new task or one you have" groups={rows(run).map((g) => ({ ...g, choices: g.choices.map(({ cell: _, ...c }) => c) }))} lit={0} onChoose={chose} />);
+    expect(screen.getByRole('listbox', { name: 'A new task or one you have' })).toBeInTheDocument();
+    expect(screen.getAllByRole('option')).toHaveLength(3);
+    cleanup();
+
+    await inApp(<SearchList id="l" label="A new task or one you have" groups={rows(run)} lit={2} cell onChoose={chose} />);
+    const grid = screen.getByRole('grid', { name: 'A new task or one you have' });
+    expect(screen.getByRole('rowgroup', { name: 'Finish the first draft' })).toBeInTheDocument();
+    const [, , revise] = screen.getAllByRole('row');
+    expect(revise).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getAllByRole('gridcell').map((c) => c.id)).toEqual([optionId('l', 0), optionId('l', 1), cellId('l', 1), optionId('l', 2), cellId('l', 2)]);
+    expect(screen.getByRole('gridcell', { name: 'Add 1h 30m to this week: Revise chapter three' })).toHaveClass('lit');
+    // The chip runs its own action; the rest of the row chooses it. A chip that's on only says so.
+    await userEvent.click(screen.getByText('+ 1h 30m'));
+    expect(run).toHaveBeenCalledOnce();
+    expect(chose).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByText('3h'));
+    expect(chose).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByText('Revise chapter three'));
+    expect(chose).toHaveBeenCalledWith(expect.objectContaining({ key: 't2' }));
+    expect(grid).toBeInTheDocument();
   });
 });
 

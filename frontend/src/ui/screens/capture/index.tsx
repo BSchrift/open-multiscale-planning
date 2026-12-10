@@ -13,7 +13,7 @@
 // the sheet fits above the keyboard. Picking one opens it in its popup, in Capture's place, rather than making a
 // duplicate.
 
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { addToBacklog, backlogTitle, isBacklog } from '../../../core/backlog';
@@ -23,13 +23,12 @@ import { formatTimeOfDay, nowInstant } from '../../../core/dates';
 import { perf } from '../../../core/perf';
 import { applyPlanChange } from '../../../core/plan';
 import type { PlanChange, RecordWrite } from '../../../core/plan';
-import { inboxCount, openTasks } from '../../../core/queries';
+import { inboxCount } from '../../../core/queries';
 import { listRecords } from '../../../core/records';
 import { GRID, slotInstants } from '../../../core/slots';
 import type { Slot } from '../../../core/slots';
 import type { Fields, LocalDate, Minutes } from '../../../core/types';
 import type { Layout, ScreenProps } from '../../app/registry';
-import { useNav } from '../../app/nav';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import type { BlockKind } from '../../components/blocks/describe';
 import { DraftAttachments, recordOf } from '../../components/attachments/Attachments';
@@ -37,9 +36,6 @@ import { dayWord } from '../../components/blocks/describe';
 import type { NewAttachment } from '../../components/attachments/Attachments';
 import { EstimateSlider } from '../../components/EstimateSlider';
 import { NotesField } from '../../components/notes/NotesField';
-import { count, mark, optionId, SearchList, step } from '../../components/SearchList';
-import type { Choice, ChoiceGroup } from '../../components/SearchList';
-import { LOOK } from '../../components/ds/Block';
 // From draft rather than the folder's index, so the app's first chunk doesn't carry the one off form and row.
 import { emptyDraft, oneOffFields } from '../../components/oneoff/draft';
 import { Sheet } from '../../components/Sheet';
@@ -48,7 +44,7 @@ import { useDialogFocus } from '../../components/useDialogFocus';
 import './capture.css';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
-import { openFindable, search } from './existing';
+import { useOwnFinder, useTaskSearch } from './TaskSearch';
 
 const ONE_OFFS = 'oneoffs';
 /** A goal's backlog in the Send to choice: `b:<goal id>`. */
@@ -56,13 +52,6 @@ const BACKLOG = 'b:';
 /** How long desktop shows what it saved before it fades and closes. */
 const SAVED_MS = 700;
 const FADE_MS = 120;
-/**
- * The most tasks the search draws, after the new task: enough to find one by a few letters, while a letter or two on
- * years of tasks, which can match hundreds, draws no more, so typing stays quick. Typing on narrows it.
- */
-const MAX_SHOWN = 20;
-/** How long typing pauses before a screen reader hears the count, so it isn't talked over by each key's. */
-const SAY_MS = 500;
 
 // The capture KPIs (docs/performance.md), each from its key's own timestamp: Enter to saved, and a key to its character
 // drawn. Open ends when the field takes focus; Shell starts it.
@@ -126,8 +115,6 @@ export interface TaskFinder {
   pick(key: string): Promise<boolean>;
 }
 
-const NEW = 'new';
-
 function fieldsFor(title: string, where: string, milestone: string, est: Minutes, notes: string, today: LocalDate): Fields<'task'> {
   const described = notes.trim() ? { notes } : {};
   if (where === ONE_OFFS) return { ...oneOffFields({ ...emptyDraft(today), title, estimate: est }, today), ...described };
@@ -135,39 +122,9 @@ function fieldsFor(title: string, where: string, milestone: string, est: Minutes
   return { kind: 'inbox', title, estimate_min: est || null, ...described };
 }
 
+/** Capture on its own: picking a task you have opens it in Capture's place. */
 export default function Screen(props: ScreenProps) {
   return <Capture layout={props.layout} close={props.close} finder={useOwnFinder()} />;
-}
-
-/** Capture on its own: the open tasks and active practices you have, and picking one opens it in Capture's place. */
-function useOwnFinder(): TaskFinder {
-  const { openOverlay } = useNav();
-  // Read once Capture has drawn, a frame after it opens, so years of open tasks never hold up its opening.
-  const [drawn, setDrawn] = useState(false);
-  useEffect(() => {
-    let timer = 0;
-    const frame = requestAnimationFrame(() => (timer = window.setTimeout(() => setDrawn(true))));
-    return () => {
-      cancelAnimationFrame(frame);
-      clearTimeout(timer);
-    };
-  }, []);
-  const tasks = useQuery((sql) => (drawn ? openTasks(sql) : Promise.resolve([])), [drawn]).data;
-  const projects = useQuery((sql) => listRecords(sql, 'project'), []).data;
-  const goals = useQuery((sql) => listRecords(sql, 'objective'), []).data;
-  const practices = useQuery((sql) => listRecords(sql, 'practice'), []).data;
-  const found = useMemo(
-    () => openFindable(tasks ?? [], projects ?? [], goals?.filter((g) => g.state !== 'archived') ?? [], practices ?? []),
-    [tasks, projects, goals, practices],
-  );
-  return {
-    find: (typed) => search(found, typed),
-    pick: async (key) => {
-      const x = found.other.find((f) => f.key === key);
-      if (x) openOverlay(x.kind === 'practice' ? 'practice' : 'task', x.kind === 'practice' ? { practice: key } : { task: key });
-      return !!x;
-    },
-  };
 }
 
 export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSlot | undefined; finder?: TaskFinder | undefined }) {
@@ -179,14 +136,11 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const goals = useQuery((sql) => listRecords(sql, 'objective'), []).data?.filter((g) => g.state !== 'archived') ?? [];
   const [text, setText] = useState('');
   const finder = slot ? slot.finder : props.finder;
-  // The search's lit row, by its place in the list: the new task's, at the top, until the arrows move it.
-  const [lit, setLit] = useState(0);
   // While the finder places a task, which may first ask about a block it lands on, Capture stands aside.
   const [picking, setPicking] = useState(false);
-  const listId = useId();
   const type = (value: string) => {
     setText(value);
-    setLit(0);
+    search.light(0);
     slot?.onName?.(value);
     perf.stopAfterPaint('capture.key');
   };
@@ -321,12 +275,25 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   // new task. From a calendar it's there from the start; on its own, from when what's typed first matches until the
   // field is cleared. Matches are only found while the list can show.
   const typed = text.trim();
-  const matches = finder && !details && !saved ? finder.find(typed) : [];
-  const total = matches.reduce((n, g) => n + g.tasks.length, 0);
   const [listed, setListed] = useState(false);
-  const listing = !!finder && (!!slot || (!!typed && (listed || total > 0)));
+  const newWords = where ? `New task in ${place}` : 'New Inbox task';
+  const pick = async (key: string) => {
+    if (!finder || picking) return;
+    setPicking(true);
+    if (!(await finder.pick(key))) setPicking(false);
+  };
+  const search = useTaskSearch({
+    finder,
+    typed,
+    active: !details && !saved,
+    show: (total) => !!slot || (!!typed && (listed || total > 0)),
+    newWords,
+    onNew: () => form.current?.requestSubmit(),
+    onPick: (key) => void pick(key),
+  });
+  const listing = !!finder && (!!slot || (!!typed && (listed || search.total > 0)));
   if (!slot && listing !== listed) setListed(listing);
-  const listShown = listing && !details && !saved;
+  const listShown = search.shown;
   const slider = <EstimateSlider label="Time" value={est} onChange={setTime} {...(slot ? { onMove: setTime } : {})} />;
   // Under the name from the start, but in Add details on a draft, whose time already gives the length, and on phone
   // while the list is open, which needs the room above the keyboard.
@@ -363,94 +330,11 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     />
   );
   const attachments = <DraftAttachments drafts={drafts} onChange={setDrafts} />;
-  let room = MAX_SHOWN;
-  const shown = matches.flatMap((g) => {
-    const tasks = g.tasks.slice(0, room);
-    room -= tasks.length;
-    return tasks.length ? [{ ...g, tasks }] : [];
-  });
-  const newWords = where ? `New task in ${place}` : 'New Inbox task';
-  const taskChoice = (t: FoundTask): Choice => ({
-    key: t.key,
-    said: [t.title, t.where, t.meta, t.tag].filter(Boolean).join(', '),
-    off: t.off,
-    body: (
-      <>
-        <span className={`pkkind k-${LOOK[t.kind]}`} aria-hidden="true" />
-        <span className="pkmain">
-          <span className="pktitle">{mark(t.title, typed)}</span>
-          <span className="pkmeta">{t.meta}</span>
-        </span>
-        {t.tag && !t.off && <span className={`pktag${t.quiet ? ' mute' : ''}`}>{t.tag}</span>}
-      </>
-    ),
-  });
-  const groups: ChoiceGroup[] = listShown
-    ? [
-        {
-          key: NEW,
-          choices: [{ key: NEW, said: typed ? `${newWords}: ${typed}` : newWords, className: 'pknew', body: <span>{typed ? `${newWords}: ${typed}` : newWords}</span> }],
-        },
-        ...shown.map((g) => ({ key: g.label, label: g.label, choices: g.tasks.map(taskChoice) })),
-      ]
-    : [];
-  const choices = groups.flatMap((g) => g.choices);
-  const at = Math.max(0, Math.min(lit, choices.length - 1));
-  const pick = async (key: string) => {
-    if (key === NEW) return form.current?.requestSubmit();
-    if (!finder || picking) return;
-    setPicking(true);
-    if (!(await finder.pick(key))) setPicking(false);
-  };
   const onKeys = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (listShown && !event.altKey && !event.metaKey && !event.ctrlKey && !event.nativeEvent.isComposing) {
-      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        event.preventDefault();
-        return setLit(step(choices, at, event.key === 'ArrowDown' ? 1 : -1));
-      }
-      if (event.key === 'Enter' && at > 0) {
-        event.preventDefault();
-        return void pick(choices[at]!.key);
-      }
-    }
-    startKey(event);
+    if (!search.onKeys(event)) startKey(event);
   };
-  // What a screen reader hears of the list, once typing pauses: how many match, and how many of them are drawn.
-  const said = listShown && typed ? (total > MAX_SHOWN ? `${count(total)}, first ${MAX_SHOWN} shown` : count(total)) : '';
-  const [heard, setHeard] = useState('');
-  useEffect(() => {
-    if (!said) {
-      setHeard('');
-      return;
-    }
-    const timer = setTimeout(() => setHeard(said), SAY_MS);
-    return () => clearTimeout(timer);
-  }, [said]);
-  const combo = finder && {
-    role: 'combobox',
-    autoComplete: 'off',
-    'aria-expanded': listShown,
-    'aria-autocomplete': 'list' as const,
-    ...(listShown ? { 'aria-controls': listId, 'aria-activedescendant': optionId(listId, at) } : {}),
-  };
-  const list = finder && (
-    <>
-      {listShown && (
-        <SearchList id={listId} label="A new task or one you have" groups={groups} lit={at} onChoose={(c) => void pick(c.key)}>
-          {/* The count is the live region's to say, so this isn't a row a screen reader steps onto. */}
-          {total > MAX_SHOWN && (
-            <div className="pkempty" aria-hidden="true">
-              {`${total - MAX_SHOWN} more`}
-            </div>
-          )}
-        </SearchList>
-      )}
-      {/* Mounted empty from the start, as a live region that arrives already filled can go unread. */}
-      <span className="sr" aria-live="polite">
-        {heard}
-      </span>
-    </>
-  );
+  const combo = search.combo;
+  const list = search.list;
   const detailsToggle = (className: string) => (
     <button className={className} type="button" aria-expanded={details} onClick={() => setDetails(!details)}>
       {details ? 'Hide details' : 'Add details'}

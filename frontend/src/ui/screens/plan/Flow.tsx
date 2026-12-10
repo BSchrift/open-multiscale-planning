@@ -914,7 +914,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
           {body}
         </div>
         {showPinned && (
-          <div className="flowdock plundo">
+          <div className="flowdock plundo" data-dock>
             <span className="small grow">{pinned.text}</span>
             <Button type="button" aria-label={`Undo: ${pinned.text}`} onClick={() => void undo(pinned.key)}>
               Undo
@@ -922,13 +922,13 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
           </div>
         )}
         {step === 'finish' && (
-          <div className="flowdock">
+          <div className="flowdock" data-dock>
             <Button className="wide100" type="button" onClick={() => finish(false)}>
               Finish
             </Button>
           </div>
         )}
-        <div className="flowbot">
+        <div className="flowbot" data-dock>
           <button className="icbtn" type="button" aria-label="Previous step" disabled={at === 0} onClick={() => go(steps[at - 1]!)}>
             <Icon name="chevron-left" />
           </button>

@@ -5,11 +5,10 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { protocol } from '@multiscale/config';
-import { formatBytes, linkName, MAX_LINK, storageFull, tooLarge, usageLine } from '../../../core/attachments';
+import { formatBytes, linkName, MAX_LINK, storageFull, tooLarge, usageLine, webAddress } from '../../../core/attachments';
 import { formatTime, nowInstant } from '../../../core/dates';
 import { OpenError } from '../../../core/files';
 import type { UploadState, Usage } from '../../../core/files';
-import { linkHref } from '../../../core/notes';
 import type { RecordWrite } from '../../../core/plan';
 import { memoAttachments, taskAttachments } from '../../../core/queries';
 import { isSignedIn, syncStatus } from '../../../core/sync';
@@ -266,7 +265,7 @@ function LinkForm(props: { onAdd(link: NewAttachment): unknown; onCancel(): void
     event.preventDefault();
     event.stopPropagation();
     const address = url.trim();
-    if (!linkHref(address) || address.startsWith('mailto:')) return setError('Enter a web address, starting https:// or http://.');
+    if (!webAddress(address)) return setError('Enter a web address, starting https:// or http://.');
     props.onAdd({ kind: 'link', url: address, name: name.trim() || linkName(address) });
   };
   return (
@@ -370,6 +369,7 @@ function AttachmentRow(props: { attachment: Attachment; onRemove(): void }) {
   };
 
   const line = a.kind === 'link' ? { text: `Link · ${linkName(a.url ?? '')}` } : photoLine(a, state, local, clock.zone());
+  const href = webAddress(a.url);
   const uploading = state?.kind === 'uploading' && a.size ? Math.min(1, state.sent / a.size) : null;
   return (
     <li className="attachrow">
@@ -379,8 +379,8 @@ function AttachmentRow(props: { attachment: Attachment; onRemove(): void }) {
       <span className="attachwhat">
         {a.kind === 'link' ? (
           // Only to the web: a link from another app that goes anywhere else shows as text.
-          a.url && linkHref(a.url) && !a.url.startsWith('mailto:') ? (
-            <a className="attachtitle" href={a.url} target="_blank" rel="noreferrer">
+          href ? (
+            <a className="attachtitle" href={href} target="_blank" rel="noreferrer">
               {a.name}
             </a>
           ) : (

@@ -3,7 +3,8 @@ import XCTest
 /// A practice's popup and a task's popup.
 final class TaskPopupUITests: ShellTestCase {
     func testAPracticeOnMondayTuesdayAndFridaySavesWithUndo() {
-        let app = launchApp(seed: "Seed plan")
+        // Its toast stays for Undo, which on CI's Simulator has taken longer to reach than a toast stays by itself.
+        let app = launchApp(seed: "Seed plan", toastsStay: true)
         app.show(tab: "Goals")
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread")
@@ -100,5 +101,40 @@ final class TaskPopupUITests: ShellTestCase {
         XCTAssertEqual(start.frame.minX, before, accuracy: 1, "the popup slid sideways")
         XCTAssertGreaterThanOrEqual(start.frame.minX, screen.minX, "Start now is cut off on the left")
         app.tapWeb("Cancel")
+    }
+
+    /// With the keyboard up, the task popup's Save and Add task's Add stay clear above the keyboard and its bar, and a
+    /// tap on each, with the keyboard still up, does what it says. Both once sat under the keyboard or its bar.
+    func testWithTheKeyboardUpTheTaskPopupsSaveAndAddTasksAddAreInReach() {
+        let app = launchApp(seed: "Seed to schedule")
+        app.show(tab: "Goals")
+        onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
+        app.tapWeb(startingWith: "Learn to bake bread")
+        app.tapWeb(startingWith: "Bake a sourdough loaf")
+
+        app.tapWeb(startingWith: "Edit task Mix the dough")
+        let description = app.page.textViews["Description"]
+        exists(description)
+        description.tap()
+        XCTAssertTrue(app.keyboards.element.waitForExistence(timeout: patience), "no software keyboard came up. On screen:\n\(app.debugDescription)")
+        app.typeText("Use rye")
+        let save = app.webButton("Save")
+        app.clearOfTheKeyboard([app.webButton("Rename Mix the dough"), save])
+        save.tap()
+        XCTAssertTrue(description.waitForNonExistence(timeout: patience), "the popup is still open")
+
+        // Save's toast sits over Add task for the five seconds it stays, and a tap meanwhile lands on the toast, so the
+        // tap waits for Add task to be in reach.
+        let addTask = app.webButton("Add task to A starter that rises")
+        let inReach = NSPredicate { _, _ in addTask.exists && addTask.isHittable }
+        let reached = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: inReach, object: nil)], timeout: patience) == .completed
+        XCTAssertTrue(reached, "Add task is out of reach. On screen:\n\(app.debugDescription)")
+        let title = app.page.textFields["Title"]
+        app.tapWeb("Add task to A starter that rises", until: title)
+        app.type("Proof the dough", into: title)
+        let add = app.webButton("Add")
+        app.clearOfTheKeyboard([title, add])
+        add.tap()
+        exists(app.webText("Added Proof the dough."))
     }
 }

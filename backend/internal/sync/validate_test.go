@@ -261,3 +261,113 @@ func TestValidID(t *testing.T) {
 		}
 	}
 }
+
+// A task's or a note's tags: none, or a list of at most MaxTags names of 1 to MaxTagChars code points. The apps write
+// fewer and shorter names, so a later app can allow more without a server release. No character class is checked, for
+// the same reason. Released apps never send tags.
+func TestTagsLimits(t *testing.T) {
+	tags := func(recordType, value string) error {
+		_, err := ParseRequest([]byte(change(recordType, "a", field("tags", value, goodClock))), testNow)
+		return err
+	}
+	list := func(names ...string) string {
+		raw, _ := json.Marshal(names)
+		return string(raw)
+	}
+	full := make([]string, MaxTags)
+	for i := range full {
+		full[i] = fmt.Sprintf("%02d%s", i, strings.Repeat("🌲", MaxTagChars-2))
+	}
+	for name, value := range map[string]string{
+		"none":                    `null`,
+		"an empty list":           `[]`,
+		"one":                     list("errands"),
+		"accents and marks":       list("café", "año", "émile"),
+		"what the apps refuse":    list("2fa", "Errands", "#home", "with space"),
+		"every one at the limit":  list(full...),
+		"a tag at the limit":      list(strings.Repeat("x", MaxTagChars)),
+		"emoji at the limit":      list(strings.Repeat("🌲", MaxTagChars)),
+		"the same name twice too": list("errands", "errands"),
+	} {
+		for _, recordType := range []string{"task", "memo"} {
+			if err := tags(recordType, value); err != nil {
+				t.Errorf("%s on a %s: %v", name, recordType, err)
+			}
+		}
+	}
+	for name, value := range map[string]string{
+		"text, as an encrypted space's": `"e1.abc"`,
+		"a number":                      `1`,
+		"a map":                         `{"errands":true}`,
+		"one too many":                  list(append(full, "x")...),
+		"a tag one over":                list(strings.Repeat("x", MaxTagChars+1)),
+		"a tag one emoji over":          list(strings.Repeat("🌲", MaxTagChars+1)),
+		"an empty tag":                  list("errands", ""),
+		"a tag that isn't text":         `["errands",1]`,
+		"a null tag":                    `["errands",null]`,
+		"a list in the list":            `[["errands"]]`,
+	} {
+		for _, recordType := range []string{"task", "memo"} {
+			var rejection *Rejection
+			if err := tags(recordType, value); !errors.As(err, &rejection) || rejection.Code != "invalid_tags" || rejection.Status != 400 {
+				t.Errorf("%s on a %s: got %v, want invalid_tags", name, recordType, err)
+			}
+		}
+	}
+	// Only tasks and notes have tags, so the name means nothing on other types yet.
+	for _, recordType := range []string{"project", "settings", "a_type_no_app_has_yet"} {
+		if err := tags(recordType, `1`); err != nil {
+			t.Errorf("tags on a %s: %v", recordType, err)
+		}
+	}
+}
+
+// The colours people picked for tags, on the settings record: none, or at most MaxTagColours tag names of 1 to
+// MaxTagChars code points, each to a colour's name of 1 to MaxTagColourChars. Released apps never send them.
+func TestTagColoursLimits(t *testing.T) {
+	colours := func(recordType, value string) error {
+		_, err := ParseRequest([]byte(change(recordType, "settings", field("tag_colours", value, goodClock))), testNow)
+		return err
+	}
+	picks := func(n int, name func(int) string, colour string) string {
+		m := make(map[string]string, n)
+		for i := range n {
+			m[name(i)] = colour
+		}
+		raw, _ := json.Marshal(m)
+		return string(raw)
+	}
+	long := func(i int) string { return fmt.Sprintf("%03d%s", i, strings.Repeat("🌲", MaxTagChars-3)) }
+	for name, value := range map[string]string{
+		"none":                   `null`,
+		"none picked":            `{}`,
+		"one":                    `{"urgent":"red"}`,
+		"a colour no app knows":  `{"urgent":"vermilion"}`,
+		"every one at the limit": picks(MaxTagColours, long, strings.Repeat("x", MaxTagColourChars)),
+	} {
+		if err := colours("settings", value); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	for name, c := range map[string]struct{ value, code string }{
+		"a list":            {`["red"]`, "invalid_tag_colours"},
+		"text":              {`"red"`, "invalid_tag_colours"},
+		"one too many":      {picks(MaxTagColours+1, long, "red"), "invalid_tag_colours"},
+		"a name one over":   {fmt.Sprintf(`{%q:"red"}`, strings.Repeat("🌲", MaxTagChars+1)), "invalid_tag_colours"},
+		"a colour one over": {fmt.Sprintf(`{"urgent":%q}`, strings.Repeat("x", MaxTagColourChars+1)), "invalid_tag_colours"},
+		"an empty colour":   {`{"urgent":""}`, "invalid_tag_colours"},
+		"a colour number":   {`{"urgent":1}`, "invalid_tag_colours"},
+		"no colour":         {`{"urgent":null}`, "invalid_tag_colours"},
+		// Every value's map keys are checked before this, so an empty name is refused as any empty key is.
+		"an empty name": {`{"":"red"}`, "invalid_value"},
+	} {
+		var rejection *Rejection
+		if err := colours("settings", c.value); !errors.As(err, &rejection) || rejection.Code != c.code || rejection.Status != 400 {
+			t.Errorf("%s: got %v, want %s", name, err, c.code)
+		}
+	}
+	// Only the settings record holds picked colours.
+	if err := colours("task", `1`); err != nil {
+		t.Errorf("tag_colours on a task: %v", err)
+	}
+}

@@ -197,6 +197,10 @@ func TestRules(t *testing.T) {
 		{"a clock without its parts", []string{`pattern: '^(\d{13})-(\d{6})-([\x21-\x7e]+)$'`, `pattern: '^\d{13}-\d{6}-[\x21-\x7e]+$'`}, []string{"clock.pattern has 0 groups"}},
 		{"no telemetry", []string{"maxBatchEvents: 200", "maxBatchEvents: 0"}, []string{"telemetry.maxBatchEvents must be positive"}},
 		{"notes past a record", []string{"maxNotesChars: 20000", "maxNotesChars: 25600"}, []string{"records.maxNotesChars is 25600"}},
+		{"no tags", []string{"maxTags: 20", "maxTags: 0"}, []string{"records.maxTags must be positive"}},
+		{"a note's tags past a record", []string{"maxTags: 20", "maxTags: 40"}, []string{"a task or a note at records.maxTitleChars, maxNotesChars and maxTags of maxTagChars takes 98360 bytes"}},
+		{"picked colours past a record", []string{"maxTagColours: 200", "maxTagColours: 300"}, []string{"records.maxTagColours is 300"}},
+		{"no colour names", []string{"maxTagColourChars: 16", "maxTagColourChars: 0"}, []string{"records.maxTagColourChars must be positive"}},
 		{"an empty content type", []string{"    - text/csv\n", "    - ''\n"}, []string{"attachments.contentTypes[", "must be set"}},
 		{"a content type with parameters", []string{"    - text/csv\n", "    - text/csv; charset=utf-8\n"}, []string{`attachments.contentTypes has "text/csv; charset=utf-8"`}},
 		{"a content type twice", []string{"    - text/csv\n", "    - text/plain\n"}, []string{`attachments.contentTypes has "text/plain" twice`}},
@@ -216,6 +220,15 @@ func TestRules(t *testing.T) {
 				t.Errorf("%s: %q doesn't say %q", c.name, problems, want)
 			}
 		}
+	}
+}
+
+// The server takes more tags, longer names and more picked colours than the apps write, so a later app can allow more
+// without a server release.
+func TestTagLimits(t *testing.T) {
+	r := Protocol.Records
+	if r.MaxTags != 20 || r.MaxTagChars != 64 || r.MaxTagColours != 200 || r.MaxTagColourChars != 16 {
+		t.Errorf("protocol: %+v", r)
 	}
 }
 

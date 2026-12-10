@@ -165,8 +165,8 @@
 /* On phone, above the keyboard and above any sheet it opened from, such as a block's. */
 [data-layout='phone'] .sheet.taskpop {
   z-index: calc(var(--z-sticky) + 2);
-  max-height: calc(70vh - var(--keyboard, 0px));
-  max-height: calc(70dvh - var(--keyboard, 0px));
+  max-height: min(70vh, var(--sheet-room));
+  max-height: min(70dvh, var(--sheet-room));
   padding-bottom: 0;
   animation: taskpop-up var(--dur-slow) ease-out;
 }

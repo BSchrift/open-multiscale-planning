@@ -60,6 +60,16 @@ task deleted since, shown as "deleted", 30 days after the delete, with its block
 Done, has no record of its own: it writes a finished one off and its finish, and with the time it took, a block answered
 Done, and they go as those do.
 
+Tags on a task or a note are a field of that record: they're kept while it is, go when it goes, and never change when
+that is. The list of tags, with their counts, stores nothing: it's read from the records, so a tag drops out of it when
+the last record with it goes. The one stored addition is a colour someone picks for a tag, in `settings.tag_colours`,
+which goes with its tag: when the tag is deleted or merged into another, and once no record has the tag, at the next
+write to the map or the first expiry pass after the last record with it goes, whichever is first. That pass is the one after a sync that pulled to the end
+(`pruneTagColours` in `src/core/tags.ts`, run by `src/core/syncRunner.ts`), never the one at launch, which can run part way
+through a pull that's still bringing an item with the tag. A deleted item counts until it expires, since it can come back
+with its tags. `src/core/syncRunner.test.ts` ("picked tag colours…") checks that no colour outlives every item with its
+tag.
+
 ## The configuration
 
 [config/retention.yaml](../config/retention.yaml) holds a block per environment: `prod`, `staging` and `local`, each

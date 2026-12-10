@@ -106,6 +106,19 @@ extension XCUIApplication {
         typeText(text)
     }
 
+    /// Waits until each element is on the screen and hittable, clear above the software keyboard and the bar of arrows
+    /// and Done over it, where a tap reaches it rather than the bar or a key.
+    func clearOfTheKeyboard(_ elements: [XCUIElement], file: StaticString = #filePath, line: UInt = #line) {
+        let keyboard = keyboards.element
+        XCTAssertTrue(keyboard.waitForExistence(timeout: patience), "no software keyboard came up. On screen:\n\(debugDescription)", file: file, line: line)
+        let bar = toolbars["Toolbar"]
+        let top = { bar.exists ? min(bar.frame.minY, keyboard.frame.minY) : keyboard.frame.minY }
+        let clear = NSPredicate { _, _ in elements.allSatisfy { $0.exists && $0.isHittable && $0.frame.minY >= 0 && $0.frame.maxY <= top() } }
+        let reached = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: clear, object: nil)], timeout: patience) == .completed
+        let at = elements.map { "\($0.label) at \($0.frame)" }.joined(separator: ", ")
+        XCTAssertTrue(reached, "\(at): not all clear above the keyboard and its bar, from \(top()). On screen:\n\(debugDescription)", file: file, line: line)
+    }
+
     /// Launches, then waits for the web view to load its page before anything reads the page. Reading a web view whose
     /// WebKit processes the Simulator is still holding fails the test at once ("Timed out while evaluating UI query"),
     /// however long the wait around it allows, so the wait is for the app's own word instead.
@@ -132,9 +145,11 @@ func exists(_ element: XCUIElement, timeout: TimeInterval = patience, in owner: 
  * clock can't be set, and Today shows and says "today" only for blocks that start today, so a seeded app's web view
  * runs its clock from the next 10am (BridgeViewController.swift), where the seed's blocks and the test fit in the day
  * at any hour, or from the next `clockAt`, for a test of another time of day. A test that needs the `realClock` has it,
- * and waits out the last minutes of a day instead. An `offline` app starts with no network (`offlineFlag`).
+ * and waits out the last minutes of a day instead. An `offline` app starts with no network (`offlineFlag`). A test
+ * that taps a toast's Undo has `toastsStay`, so each toast stays until a tap: on CI's Simulator, finding and tapping
+ * Undo has taken longer than the five seconds a toast stays by itself.
  */
-func launchApp(seed: String? = nil, realClock: Bool = false, clockAt: (hour: Int, minute: Int) = (10, 0), remindingOnLeave: Bool = false, offline: Bool = false, arguments: [String] = []) -> XCUIApplication {
+func launchApp(seed: String? = nil, realClock: Bool = false, clockAt: (hour: Int, minute: Int) = (10, 0), remindingOnLeave: Bool = false, offline: Bool = false, toastsStay: Bool = false, arguments: [String] = []) -> XCUIApplication {
     let checks = XCUIApplication()
     let app = XCUIApplication()
     app.launchArguments = arguments
@@ -144,6 +159,7 @@ func launchApp(seed: String? = nil, realClock: Bool = false, clockAt: (hour: Int
     }
     if remindingOnLeave { app.launchEnvironment[remindersOnLeave] = "YES" }
     if offline { app.launchEnvironment[offlineFlag] = "YES" }
+    if toastsStay { app.launchEnvironment["MULTISCALE_TOASTS_STAY"] = "YES" }
     checks.launchEnvironment["MULTISCALE_START_PAGE"] = "native-checks/index.html"
     checks.launchLoaded()
     exists(checks.webText("ready"), timeout: launchPatience)

@@ -103,6 +103,7 @@ export function useCaptureTags(o: { text: string; type(text: string): void; phon
     const end = word.start + put.length + (spaced ? 1 : 0);
     const field = input.current;
     queueMicrotask(() => {
+      field?.focus();
       field?.setSelectionRange(word.start, word.end);
       if (!field || !document.execCommand?.('insertText', false, put)) o.type(`${text.slice(0, word.start)}${put}${text.slice(word.end)}`);
       field?.setSelectionRange(end, end);

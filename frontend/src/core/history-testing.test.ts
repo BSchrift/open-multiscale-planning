@@ -5,6 +5,7 @@ import { emptyAccount, historyBatches, historyChanges, historyFacts, HISTORY, ke
 import { parsePeriod } from '../../../config/retention';
 import { ID_PATTERN, outcomeId } from './records';
 import { fakeSyncServer } from './sync-testing';
+import { normalTag } from './tags';
 import type { RecordChange, RecordType } from './types';
 
 const changes = historyChanges();
@@ -86,6 +87,39 @@ describe('the history', () => {
     expect(links.length / notes.length).toBeLessThan(0.12);
     const byId = new Map(notes.map((c) => [c.id, c]));
     expect(links.filter((l) => value(l, 'deleted_at') !== value(byId.get(value(l, 'memo_id') as string)!, 'deleted_at'))).toEqual([]);
+  });
+
+  it('tags three in ten tasks and notes with one to three of forty tags, a few common and a few accented, as the app writes them', () => {
+    const items = changes.filter((c) => c.type === 'task' || c.type === 'memo');
+    const tagged = items.filter((c) => value(c, 'tags') !== undefined);
+    expect(tagged.length / items.length).toBeGreaterThan(0.28);
+    expect(tagged.length / items.length).toBeLessThan(0.32);
+    expect(ofType('memo').filter((c) => value(c, 'tags') !== undefined).length / ofType('memo').length).toBeGreaterThan(0.25);
+    // Only tasks and notes, and only lists: no ciphertext, which the server refuses until the spaces build.
+    expect(changes.filter((c) => c.type !== 'task' && c.type !== 'memo' && c.fields.tags)).toEqual([]);
+    const problems: string[] = [];
+    const uses = new Map<string, number>();
+    const live = new Map<string, number>();
+    for (const c of tagged) {
+      const tags = value(c, 'tags');
+      if (!Array.isArray(tags) || tags.length < 1 || tags.length > 3 || new Set(tags).size !== tags.length) problems.push(`${c.id}: ${JSON.stringify(tags)}`);
+      for (const tag of Array.isArray(tags) ? tags : []) {
+        if (normalTag(tag) !== tag) problems.push(`${c.id}: ${tag}`);
+        uses.set(tag, (uses.get(tag) ?? 0) + 1);
+        if (!value(c, 'deleted_at')) live.set(tag, (live.get(tag) ?? 0) + 1);
+      }
+    }
+    expect(problems).toEqual([]);
+    expect(uses.size).toBe(40);
+    const counts = [...uses.values()].sort((a, b) => b - a);
+    expect(counts[0]! / counts[39]!).toBeGreaterThan(5);
+    // The commonest is on about 700 items a device holds, which the rename budget is for.
+    const commonest = Math.max(...live.values());
+    expect(commonest).toBeGreaterThan(600);
+    expect(commonest).toBeLessThan(800);
+    const accented = [...uses.keys()].filter((tag) => /[^\p{ASCII}]/u.test(tag));
+    expect(accented.length).toBeGreaterThan(1);
+    expect(accented.length).toBeLessThan(6);
   });
 
   // Each check collects what breaks it rather than asserting per record, which would take tens of seconds.

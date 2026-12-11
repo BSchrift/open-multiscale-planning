@@ -106,7 +106,7 @@ test('adds one offs of each kind, and dates one in place', async ({ page }, info
   await form.getByLabel('Title').fill('Test the doorbell');
   await form.getByLabel('Repeats').selectOption('rule');
   await form.getByLabel('Which').selectOption('Last');
-  await form.getByLabel('Day').selectOption('Weekday');
+  await form.getByLabel('Day', { exact: true }).selectOption('Weekday');
   await form.getByLabel('Of each').selectOption('Quarter');
   if (phone) await expectTapTarget(form.getByLabel('Of each'));
   await form.getByRole('button', { name: 'Add one off' }).click();

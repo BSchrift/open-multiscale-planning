@@ -820,7 +820,7 @@ describe('Planning ahead', () => {
       await userEvent.click(undoButton('Added Share a loaf to this plan, by Mar 31.'));
       await waitFor(async () => expect((await record(t, 'milestone', 'm3'))?.due).toBe('2027-05-01'));
       expect(planLine()).toEqual(order);
-      await userEvent.click(undoButton('Took First loaf out of this plan and cleared its date.'));
+      await userEvent.click(undoButton('Removed First loaf from this plan and cleared its date.'));
       await waitFor(async () => expect((await record(t, 'milestone', 'm2'))?.due).toBe('2027-01-20'));
       expect(planLine()).toEqual(order);
 
@@ -1047,10 +1047,10 @@ describe('Planning ahead', () => {
       await userEvent.click(await screen.findByRole('button', { name: 'Add milestone Share a loaf to this plan' }));
       await waitFor(() => expect(said()).toHaveTextContent(/^Added Share a loaf to this plan.* Over by about 26h\.$/));
       await userEvent.click(screen.getByRole('button', { name: 'Remove milestone Share a loaf from this plan' }));
-      await waitFor(() => expect(said()).toHaveTextContent(/^Took Share a loaf out of this plan.* Fits, with about 24h to spare\.$/));
+      await waitFor(() => expect(said()).toHaveTextContent(/^Removed Share a loaf from this plan.* Fits, with about 24h to spare\.$/));
       // Still fitting, it says only what changed.
       await userEvent.click(screen.getByRole('button', { name: 'Remove milestone First loaf from this plan' }));
-      await waitFor(() => expect(said()).toHaveTextContent(/^Took First loaf out of this plan/));
+      await waitFor(() => expect(said()).toHaveTextContent(/^Removed First loaf from this plan/));
       expect(said()).not.toHaveTextContent(/Fits|Over/);
     });
 

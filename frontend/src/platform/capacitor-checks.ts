@@ -362,6 +362,15 @@ button('Seed under way then later', () =>
 );
 // A block half an hour out, still to come with free time after it, for Week's day to move.
 button('Seed later', () => seed(platform.db, [{ title: 'Shape the loaf', from: 30, to: 90 }]));
+// Four one offs for today with no time, and a block later, for Today's list of them pinned under the day row.
+button('Seed day list', () =>
+  seed(
+    platform.db,
+    [{ title: 'Shape the loaf', from: 30, to: 90 }],
+    [],
+    ['Buy flour', 'Clean the proofing basket', 'Order a baking stone', 'Sharpen the lame'].map((title) => ({ title, inDays: 0 })),
+  ),
+);
 // A one off dated two weeks out, so its popup has a date field with a date in it, which iOS draws its own way.
 button('Seed dated one off', () => seed(platform.db, [], [], [{ title: 'Return the drill', inDays: 14 }]));
 // The performance runner's data and numbers (PerfUITests, scripts/test-perf-ios.sh): a year of history ending now, as a

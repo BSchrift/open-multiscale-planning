@@ -204,6 +204,11 @@ export function formatWeekday(date: LocalDate): string {
   return WEEKDAYS[weekday(date)]!;
 }
 
+/** 'Monday' */
+export function formatWeekdayLong(date: LocalDate): string {
+  return WEEKDAYS_LONG[weekday(date)]!;
+}
+
 /** 'Monday, Nov 2' */
 export function formatDayLong(date: LocalDate): string {
   return `${WEEKDAYS_LONG[weekday(date)]}, ${formatDate(date)}`;

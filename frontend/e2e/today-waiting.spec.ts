@@ -35,8 +35,9 @@ async function open(page: Page, records: Seed[]) {
 
 const tab = (page: Page, name: string) => page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true }).click();
 
-test('a one off dated today offers Update date, which takes it off Today with Undo, and Find a time, which places it from Week, or on phone from Today', async ({ page }, info) => {
-  const phone = info.project.name === 'phone';
+test('a one off dated today offers Update date, which takes it off Today with Undo, and Find a time, which places it from Week', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', "The phone's day list is day-list.spec.ts's");
+  const phone = false;
   const fence: Seed = { type: 'task', id: 't2', fields: { kind: 'one_off', title: 'Paint the fence', estimate_min: 60, schedule: { type: 'once', from: '2026-11-02' } } };
   const errors = await open(page, [planned, fence]);
   // On phone it's a chip above the day, which opens its row in a sheet.

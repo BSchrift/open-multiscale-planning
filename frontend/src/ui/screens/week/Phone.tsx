@@ -90,7 +90,9 @@ export interface WeekHost {
   head(w: HostWeek): ReactNode;
   /** Above the strip, on this week: the evening's Done line. */
   above: ReactNode;
-  /** Below the strip, on today only: a conflict, planning rows and what's due. */
+  /** Under the strip's day row, for the day shown: its list of what has no time (DayListBand). */
+  band(date: LocalDate): ReactNode;
+  /** Below the strip, on today only: a conflict, planning rows and today's notes. */
   rows: ReactNode;
   /** The strip footer's action for the day shown: planning this week or next, and what's waiting for a time. */
   foot(w: HostWeek): ReactNode;
@@ -648,6 +650,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
             slide: slid,
           }}
         />
+        {!showDrag && host.band(selDay)}
         {offset < 0 && <p className="small quiet">Past weeks can be viewed but not changed.</p>}
         <PackedDay date={selDay} ctx={ctx} />
         {ask && <PracticeAsk ask={ask} model={model} onDone={() => setAsk(null)} />}

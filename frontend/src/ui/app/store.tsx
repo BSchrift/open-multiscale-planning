@@ -109,6 +109,7 @@ function queryStore<T>(run: () => Promise<T>, db: Db, seed: T | undefined) {
   let stale = true;
   let reading = false;
   let again = false;
+  let mixed = false;
   // Set by a sync's changes until a read shows them, which ends sync.pull (core/syncRunner.ts) if one is timing.
   let remote = false;
   const notifiers = new Set<() => void>();
@@ -123,18 +124,20 @@ function queryStore<T>(run: () => Promise<T>, db: Db, seed: T | undefined) {
   // One read at a time, and changes made while it runs share the next one. A read is many statements, which on the web
   // app's database, in a worker (platform/web.ts), each wait their turn, so a read for every change in a burst would
   // queue behind the others and leave the screen seconds behind. A read a change landed in may mix before and after,
-  // so only the next one is shown.
+  // so only the next one is shown. A sync's status changes no record, so the read it lands in is still shown.
   const refresh = (change?: DbChange) => {
     if (change?.source === 'remote') remote = true;
     stale = false;
     if (reading) {
       again = true;
+      if (change?.source !== 'status') mixed = true;
       return;
     }
     reading = true;
     again = false;
+    mixed = false;
     const mine = generation;
-    const current = () => mine === generation && !again;
+    const current = () => mine === generation && !mixed;
     // A query that throws before its first await still ends its read, as a rejection.
     new Promise<T>((resolve) => resolve(run()))
       .then(

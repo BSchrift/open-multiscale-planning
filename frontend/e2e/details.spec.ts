@@ -250,7 +250,7 @@ test("Capture shows Time under the name, and Add details opens under it with Sen
   // A new title, matching no task, so no list opens, which on phone would take Time into Add details.
   await field.fill('Draft the appendix');
   // Time is there before Add details, under the name and above the toggle.
-  const time = capture.getByRole('slider', { name: 'Time' });
+  const time = capture.getByRole('slider', { name: 'Estimate' });
   await expect(time).toBeVisible();
   expect((await field.boundingBox())!.y).toBeLessThan((await time.boundingBox())!.y);
   if (phone) expect((await time.boundingBox())!.y).toBeLessThan((await capture.getByRole('button', { name: 'Add details' }).boundingBox())!.y);
@@ -262,14 +262,14 @@ test("Capture shows Time under the name, and Add details opens under it with Sen
     await expect(time).toBeFocused();
   }
   await capture.getByRole('button', { name: 'Add details' }).click();
-  await expect(capture.getByRole('slider', { name: 'Time' })).toHaveCount(1);
+  await expect(capture.getByRole('slider', { name: 'Estimate' })).toHaveCount(1);
   if (!phone) {
     await field.focus();
     await page.keyboard.press('Tab');
     await expect(time).toBeFocused();
   }
   const top = async (l: Locator) => (await l.boundingBox())!.y;
-  const order = [capture.getByRole('slider', { name: 'Time' }), capture.getByLabel('Send to')];
+  const order = [capture.getByRole('slider', { name: 'Estimate' }), capture.getByLabel('Send to')];
   await capture.getByLabel('Send to').selectOption({ label: 'Report' });
   order.push(capture.getByRole('combobox', { name: 'Milestone' }), capture.getByRole('textbox', { name: 'Description' }));
   await capture.getByRole('combobox', { name: 'Milestone' }).selectOption({ label: 'Drafts' });

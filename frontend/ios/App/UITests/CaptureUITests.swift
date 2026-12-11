@@ -162,6 +162,32 @@ final class CaptureUITests: ShellTestCase {
         exists(app.webButton("Undo"))
     }
 
+    /// Capture's Time, chosen in the select iOS opens as a menu: No set time takes Starts at away, the line says the day
+    /// with no set time, and Save saves the task with that day and no block, its toast saying the day, with Undo.
+    func testCaptureWithNoSetTimeSavesTheDayWithNoBlock() {
+        let app = launchApp(seed: "Seed plan")
+        let field = app.captureField
+        app.tapWeb("Capture a task", until: field)
+        app.type("Buy a birthday card", into: field)
+        // The keyboard goes by its bar's Done, so the row and its menu aren't under it.
+        let keyboard = app.keyboards.element
+        XCTAssertTrue(keyboard.waitForExistence(timeout: patience), "no software keyboard came up, as when the Mac's keyboard is connected. On screen:\n\(app.debugDescription)")
+        app.toolbars.firstMatch.buttons["Done"].tap()
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: patience), "the keyboard is still up. On screen:\n\(app.debugDescription)")
+        app.tapWeb("Add a day and time", until: app.webButton("Remove the day and time"))
+        app.choose("No set time", in: "Time")
+        exists(app.page.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH %@", ", no set time")).firstMatch)
+        XCTAssertFalse(app.webElement("Starts at").exists, "Starts at is still there with No set time")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Capture with No set time"
+        shot.lifetime = .keepAlways
+        add(shot)
+        app.webButton("Save").tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
+        exists(app.webElement(startingWith: "Saved to Inbox, "))
+        exists(app.webButton("Undo"))
+    }
+
     /// Capture's field and Save stay on screen above the software keyboard, which covers the page rather than shrinking
     /// it, and Save then saves.
     private func captureAboveTheKeyboard(_ app: XCUIApplication, saving title: String, file: StaticString = #filePath, line: UInt = #line) {

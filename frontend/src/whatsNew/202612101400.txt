@@ -1,0 +1,1 @@
+Capture's day and time can have no set time, or be between two times.

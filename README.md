@@ -61,7 +61,7 @@ Against a deployment, the same suites sign in as a dedicated test user, use uniq
 make test-deployed                                  # every suite below, plus the deployed web app, against staging
 make test-deployed ENV=prod CONFIRM_PROD=yes
 make test-integration ENV=staging
-make test-retention                                 # staging only: records expire and leave every device, about 25 minutes
+make test-retention                                 # staging only: records expire and leave every device, about 35 minutes
 make smoke                                          # fast wiring check, plus CloudWatch logs and metrics, and prod's paging link
 make test-e2e ENV=staging
 make test-compat ENV=staging

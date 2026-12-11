@@ -952,6 +952,9 @@ describe('createHttpSend', () => {
     // every sync failed.
     await expect(respond(json(400, { error: 'invalid_tags' }))).rejects.toMatchObject({ code: 'too_large' });
     await expect(respond(json(400, { error: 'invalid_tag_colours' }))).rejects.toMatchObject({ code: 'too_large' });
+    // The same for a deadline or a time range it can't take.
+    await expect(respond(json(400, { error: 'invalid_deadline' }))).rejects.toMatchObject({ code: 'too_large' });
+    await expect(respond(json(400, { error: 'invalid_between' }))).rejects.toMatchObject({ code: 'too_large' });
   });
 
   // No app fills a request past what the server reads, but one the server finds too large as a whole has a record in it

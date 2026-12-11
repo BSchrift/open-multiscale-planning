@@ -82,6 +82,7 @@ Each feature area has its own page, so changes to different areas don't touch th
 - [Data and the shell](testing/data-shell.md)
 - [Tags](testing/tags.md)
 - [Search](testing/search.md)
+- [Day tasks](testing/day-tasks.md)
 
 ## Not covered yet, and why
 

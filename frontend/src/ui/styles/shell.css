@@ -203,6 +203,14 @@ p {
   background: var(--ground);
 }
 
+/* At the accessibility text sizes the top and bottom bars would leave the step too little room, so the whole flow
+   scrolls, bars and all, as on desktop. It starts below the status bar, as a page does. Each flow lets its frame grow. */
+[data-layout='phone'] .flowpane.big {
+  top: env(safe-area-inset-top);
+  padding-top: 0;
+  overflow-y: auto;
+}
+
 [data-layout='phone'] .fab {
   bottom: calc(60px + max(8px, env(safe-area-inset-bottom)) + 12px);
 }

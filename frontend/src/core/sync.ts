@@ -384,10 +384,20 @@ export async function apiRequest(deps: ApiDeps, method: 'GET' | 'POST', path: st
 /**
  * The server's codes for one record it refuses, so the request goes again one record at a time and that record is held:
  * one too long, by its text or as a whole once merged with what other devices sent, which this one may not have pulled
- * yet; and one whose tags or picked tag colours it can't take, which only a changed client sends. And for a request too
- * large as a whole, which no app fills, but whose records each fit alone, so it goes again one at a time like the rest.
+ * yet; and one whose tags, picked tag colours, deadline or time range it can't take, which only a changed client sends.
+ * And for a request too large as a whole, which no app fills, but whose records each fit alone, so it goes again one at
+ * a time like the rest.
  */
-const TOO_LONG: unknown[] = ['notes_too_long', 'memo_too_long', 'record_too_large', 'request_too_large', 'invalid_tags', 'invalid_tag_colours'];
+const TOO_LONG: unknown[] = [
+  'notes_too_long',
+  'memo_too_long',
+  'record_too_large',
+  'request_too_large',
+  'invalid_tags',
+  'invalid_tag_colours',
+  'invalid_deadline',
+  'invalid_between',
+];
 
 /**
  * The real network behind runSync. A record refused as too long is reported as too_large, which runSync holds. A build

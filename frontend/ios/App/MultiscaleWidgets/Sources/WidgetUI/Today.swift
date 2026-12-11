@@ -360,8 +360,7 @@ struct DayRowView: View {
 
     private var trail: String? {
         switch row.status {
-        case .partly: "Partly"
-        case .notDone: "Not done"
+        case .partly, .notDone: row.answer
         case .toAnswer: "To answer"
         case .notStarted: "Not started"
         default: nil

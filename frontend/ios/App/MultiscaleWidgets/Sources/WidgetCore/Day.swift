@@ -21,6 +21,21 @@ public struct DayRow: Equatable, Sendable, Identifiable {
 
     /// Today at this block, brought into view; an event's row opens Today itself.
     public var link: URL { blockId.map(WidgetLink.today(block:)) ?? WidgetLink.today }
+
+    /// The block's answer as the app's own answers say it: Done, Partly and Not done for work, and Did it, Some and
+    /// Skipped for a practice. Nil until it's answered.
+    public var answer: String? { status.answer(practice: kind == .practice) }
+}
+
+extension DayRow.Status {
+    func answer(practice: Bool) -> String? {
+        switch self {
+        case .done: practice ? "Did it" : "Done"
+        case .partly: practice ? "Some" : "Partly"
+        case .notDone: practice ? "Skipped" : "Not done"
+        default: nil
+        }
+    }
 }
 
 extension WidgetState.Counts {
@@ -48,10 +63,10 @@ extension WidgetState {
     private func row(_ b: Snapshot.Block) -> DayRow {
         let name = BlockName(b)
         let st = status(b)
-        let word: [DayRow.Status: String] = [.now: ", now", .paused: ", paused", .notStarted: ", not started", .done: ", done",
-                                             .partly: ", partly", .notDone: ", not done", .toAnswer: ", to answer"]
+        let word: [DayRow.Status: String] = [.now: ", now", .paused: ", paused", .notStarted: ", not started", .toAnswer: ", to answer"]
+        let said = st.answer(practice: b.kind == .practice).map { ", \($0.lowercased())" } ?? word[st] ?? ""
         return DayRow(id: b.id, blockId: b.id, start: b.start, time: time(b.start), kind: b.kind, shown: name.shown, status: st,
-                      said: "\(time(b.start)), \(name.said)\(word[st] ?? "")")
+                      said: "\(time(b.start)), \(name.said)\(said)")
     }
 
     private func row(_ e: Snapshot.Event) -> DayRow {

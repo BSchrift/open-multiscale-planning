@@ -1,7 +1,8 @@
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { extendBlock, markDoneNow, moveBlock, removeBlock, swapBlocks } from '../../core/blocks';
+import { extendBlock, markDoneNow, moveBlock, removeBlock, startBlock, swapBlocks } from '../../core/blocks';
 import { fixedClock } from '../../core/clock';
+import type { Clock } from '../../core/clock';
 import { localToInstant } from '../../core/dates';
 import { perf } from '../../core/perf';
 import { getRecord, outcomeId } from '../../core/records';
@@ -110,6 +111,35 @@ describe('reminders', () => {
     await waitFor(async () => expect(await t.scheduled()).toEqual([]));
   });
 
+  describe('a notification already showing', () => {
+    // 3:02pm: the start notification is showing, and nothing scheduled after it takes it down. The check-in is to come.
+    const showing = async () => {
+      const t = await open();
+      const cancel = vi.spyOn(t.platform.notifications, 'cancel');
+      t.clock.set(at(15, 2));
+      return { ...t, cancel };
+    };
+
+    it.each<[string, (w: Writer, clock: Clock) => Promise<unknown>]>([
+      ['started', (w, clock) => startBlock(w, 'b1', clock)],
+      ['answered', (w) => w.create('block_outcome', { result: 'not', answered_at: NOW }, outcomeId('b1'))],
+      ['moved', (w) => moveBlock(w, 'b1', { start: at(17), end: at(18) })],
+      ['taken off the calendar', (w) => removeBlock(w, 'b1')],
+      ['deleted', (w) => w.delete('time_block', 'b1')],
+    ])('closes once its block is %s', async (_, change) => {
+      const t = await showing();
+      await act(() => t.write((w) => change(w, t.clock)));
+      await waitFor(() => expect(t.cancel).toHaveBeenCalledWith([t.shown.block_start!.id]));
+    });
+
+    it('stays while its block still asks, whatever else changes', async () => {
+      const t = await showing();
+      await act(() => t.write((w) => w.create('time_block', { task_id: 't1', start: at(17), end: at(18), tz: ZONE }, 'b2')));
+      await waitFor(async () => expect((await t.scheduled()).some((r) => r.block_id === 'b2')).toBe(true));
+      expect(t.cancel).not.toHaveBeenCalled();
+    });
+  });
+
   it('records Start and Still going from the notification', async () => {
     const t = await open();
     await respond(t, REMINDER_ACTION.start, 'start');
@@ -172,6 +202,22 @@ describe('reminders', () => {
       const r = (await weekly(t))!;
       await act(() => t.platform.notifications.respond({ reminder_id: r.id, block_id: r.block_id, action_id: REMINDER_ACTION.choosePlanningTime }));
       expect(await screen.findByRole('dialog', { name: 'When will you plan next week?' })).toBeVisible();
+    });
+
+    it('once showing, stays until next week’s planning has a time, then closes', async () => {
+      const t = await renderApp({ now: FRIDAY, zone: ZONE, seed });
+      await waitFor(async () => expect(await weekly(t)).toBeDefined());
+      const r = (await weekly(t))!;
+      const cancel = vi.spyOn(t.platform.notifications, 'cancel');
+      t.clock.set(localToInstant('2026-11-06', 14 * 60 + 5, ZONE));
+      await act(() => t.write((w) => w.create('time_block', { task_id: 't1', start: localToInstant('2026-11-06', 18 * 60, ZONE), end: localToInstant('2026-11-06', 19 * 60, ZONE), tz: ZONE }, 'b2')));
+      await waitFor(async () => expect((await t.platform.notifications.scheduled()).some((s) => s.block_id === 'b2')).toBe(true));
+      expect(cancel).not.toHaveBeenCalled();
+      await act(async () => {
+        await t.write((w) => w.create('task', { kind: 'planning', title: 'Plan the week of Nov 9', plans: ['week:2026-11-09'] }, 'planning:week:2026-11-09'));
+        await t.write((w) => w.create('time_block', { task_id: 'planning:week:2026-11-09', start: localToInstant('2026-11-06', 17 * 60, ZONE), end: localToInstant('2026-11-06', 17 * 60 + 30, ZONE), tz: ZONE }, 'p1'));
+      });
+      await waitFor(() => expect(cancel).toHaveBeenCalledWith([r.id]));
     });
 
     it('is not sent with its switch off', async () => {

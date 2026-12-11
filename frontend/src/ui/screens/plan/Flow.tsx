@@ -25,7 +25,7 @@ import { AddMenu } from '../../components/AddMenu';
 import { Pill } from '../../components/Pill';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
-import { useLargeText } from '../today/list';
+import { useLargeText } from '../../app/largeText';
 import { CadenceFields, draftOf } from './Cadence';
 import type { CadenceDraft } from './Cadence';
 import { loadLookBack } from './data';

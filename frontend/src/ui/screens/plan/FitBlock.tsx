@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 import type { Pace } from '../../../core/analytics';
 import { formatMinutes } from '../../../core/dates';
 import { Icon } from '../../components/ds/Icon';
-import { useLargeText } from '../today/list';
+import { useLargeText } from '../../app/largeText';
 import { total } from './model';
 import type { Fit } from './model';
 

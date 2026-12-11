@@ -376,7 +376,7 @@ export function WeekGrid(props: WeekGridProps) {
                 {full.has(date) && props.onMore && (
                   <button
                     type="button"
-                    className="dlmore"
+                    className="dlbandmore"
                     style={{ top: (LANE_MAX - 1) * LANE_ROW + 2 }}
                     aria-label={`${lane.filter((a, i) => hidden.has(i) && covers(a, date)).length} more on ${formatWeekdayLong(date)}`}
                     aria-haspopup="dialog"

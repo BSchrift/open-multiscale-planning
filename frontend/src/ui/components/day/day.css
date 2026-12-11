@@ -215,7 +215,7 @@
 }
 
 /* "3 more", where a day's band has more than its three rows. */
-.dlmore {
+.dlbandmore {
   position: absolute;
   left: 0;
   height: var(--icon-lg);

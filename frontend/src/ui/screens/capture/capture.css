@@ -47,12 +47,14 @@
 }
 
 /* On phone Save stays at the foot of the sheet, in reach with the details open, with Cancel beside it when a draft
-   block is waiting on the calendar. */
+   block is waiting on the calendar. Its shadow, in the sheet's colour, fills the sheet's padding under it (shell.css),
+   so what scrolls under Save doesn't show below it. */
 [data-layout='phone'] .capform > .btn.pri,
 [data-layout='phone'] .capform > .capbtns {
+  --foot: calc(max(var(--space-8), env(safe-area-inset-bottom)) / 2);
   position: sticky;
   bottom: 0;
-  box-shadow: 0 var(--space-3) 0 var(--space-3) var(--card);
+  box-shadow: 0 var(--foot) 0 var(--foot) var(--card);
 }
 
 [data-layout='phone'] .capbtns {
@@ -65,10 +67,11 @@
   flex: 1 1 0;
 }
 
-/* From a hold on a calendar: the day and time, then what it overlaps or why it moved. */
+/* From a hold on a calendar, or Capture's own day and time: the day and time, then what it overlaps or why it moved. A
+   line that wraps, at larger text or with a long title, keeps its icon on the first line. */
 .capwhen {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-2);
   margin: 0;
   color: var(--ink-2);
@@ -76,8 +79,108 @@
   line-height: var(--lh-meta);
 }
 
+.capwhen > .ico {
+  flex: none;
+  margin-top: calc((1lh - var(--icon-sm)) / 2);
+}
+
 [data-layout='desktop'] .capsheet .capwhen {
   padding: 0 var(--space-4) var(--space-2);
+}
+
+/* On phone, focus goes to the day and time's line as the row opens, so VoiceOver reads it: no ring, as a pane focused
+   from code, but one for a hardware keyboard, which shows where focus is. */
+.capwhen[tabindex]:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* An action in the line, as the clash offers Next free time: the line's type, and on phone a full tap target. */
+.capwhen .link {
+  min-height: 0;
+  padding: 0;
+  font-size: inherit;
+}
+
+[data-layout='phone'] .capwhen .link {
+  min-height: var(--tap);
+}
+
+/* The offer of a day and time found in the name keeps its tap target, reaching past its line rather than making the
+   line taller, so its words sit level with the icon. */
+[data-layout='phone'] .capoffer .link {
+  margin-block: calc((1lh - var(--tap)) / 2);
+}
+
+/* On phone Next free time has a row of its own, lined up with the words above it, past the icon. */
+[data-layout='phone'] .capwhen.capnext {
+  margin-top: calc(-1 * var(--space-3));
+  padding-left: var(--space-6);
+}
+
+/* Capture's own Day and Starts at. On phone, side by side, each labelled above, until the text is too large for both,
+   by their content rather than at a set size: 8em keeps them side by side up to the iPhone's xxL text, and min() stops a
+   column growing wider than the sheet at the largest sizes. */
+[data-layout='phone'] .capsched {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(8em, 100%), 1fr));
+  align-items: end;
+  gap: var(--space-3);
+}
+
+[data-layout='phone'] .capsched > .stack8 {
+  min-width: 0;
+}
+
+/* Add details and Add a day and time: two links a clear gap apart, which wrap from the left at large text. */
+[data-layout='phone'] .caplinks {
+  column-gap: var(--space-6);
+}
+
+[data-layout='phone'] .capform .link {
+  text-align: start;
+}
+
+/* On desktop, one line under Time, in the details' type, with compact fields. */
+[data-layout='desktop'] .capsched {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-4) var(--space-2);
+  font-size: var(--fs-meta);
+  color: var(--ink-3);
+}
+
+[data-layout='desktop'] .capsched label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+[data-layout='desktop'] .capsched .field {
+  width: auto;
+  min-height: var(--tap-compact);
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--fs-label);
+  color: var(--ink);
+}
+
+/* In the foot, the same gap between Add details and Add a day and time as before Add details. */
+[data-layout='desktop'] .capfoot .capact + .capsetwhen {
+  margin-left: calc(-1 * var(--space-2));
+}
+
+/* Three actions share the foot, so a long Send to ("Saves to Kitchen renovation, Order the cabinets") takes two lines:
+   Cancel and Save never wrap apart, and the place and its actions wrap instead. */
+[data-layout='desktop'] .capfoot > .row:not(.capkeys) {
+  flex: 1 1 0;
+  min-width: 0;
+  row-gap: 0;
+}
+
+[data-layout='desktop'] .capfoot > .capkeys {
+  flex: none;
+  flex-wrap: nowrap;
 }
 
 /* The search: its list sits under the name, or a draft's time, and scrolls past a handful of rows. */

@@ -586,15 +586,21 @@ describe.each(['desktop', 'phone'] as const)('Capture from a hold on a calendar,
     expect(await blocks(t.db)).toMatchObject([{ end: at(18 * 60) }]);
   });
 
-  it('files it straight away when Send to says One offs, with its block', async () => {
+  it('files it straight away when Send to says One offs, with the day as its date, the start as its time of day, and its block under their id', async () => {
     const t = await hold();
     await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'One offs');
     await userEvent.type(field(), 'Book dentist{Enter}');
     expect(await screen.findByText('Saved to One offs, 5:45pm to 6:45pm')).toBeVisible();
     const [task] = await tasks(t.db);
-    expect(task).toMatchObject({ kind: 'one_off', title: 'Book dentist' });
-    expect(await blocks(t.db)).toMatchObject([{ task_id: task!.id }]);
+    expect(task).toMatchObject({ kind: 'one_off', title: 'Book dentist', schedule: { type: 'once', from: '2026-11-02' }, time: 17 * 60 + 45 });
+    // Set times place a one off under this id, so they never place it a second time.
+    expect(await blocks(t.db)).toMatchObject([{ id: `due:${task!.id}:2026-11-02`, task_id: task!.id }]);
+  });
+
+  it('has no Add a day and time: the hold already gave the time', async () => {
+    await hold();
+    expect(screen.queryByRole('button', { name: 'Add a day and time' })).toBeNull();
   });
 
   it('closes with nothing saved on Cancel, and on Esc', async () => {

@@ -77,6 +77,57 @@ describe('Toast', () => {
     expect(screen.queryByText('Moved')).toBeNull();
   });
 
+  it('with focus moved to Undo, ignores an Enter still held from the key that saved, and takes a new press', async () => {
+    const undo = vi.fn();
+    function Saver() {
+      const toast = useToast();
+      return <button onClick={() => toast.show('Saved', { undo, focusUndo: true })}>save</button>;
+    }
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await inApp(<Saver />);
+      screen.getByText('save').focus();
+      // Held down: the first press saves, and the ones the key repeats land on Undo, which now has focus.
+      await userEvent.keyboard('{Enter>4}');
+      expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus();
+      expect(undo).not.toHaveBeenCalled();
+      await userEvent.keyboard('{/Enter}');
+      // A new press, once the moment a second press from habit would come has gone.
+      act(() => vi.advanceTimersByTime(600));
+      await userEvent.keyboard('{Enter}');
+      expect(undo).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('with focus moved to Undo, ignores a second quick press of Enter or Space, made from habit, and still takes a click', async () => {
+    const undo = vi.fn();
+    function Saver() {
+      const toast = useToast();
+      return <button onClick={() => toast.show('Saved', { undo, focusUndo: true })}>save</button>;
+    }
+    await inApp(<Saver />);
+    screen.getByText('save').focus();
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard(' ');
+    expect(undo).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(undo).toHaveBeenCalledOnce();
+  });
+
+  it('with focus moved to Undo, Undo is described by the message, so focus reads what it undoes', async () => {
+    function Saver() {
+      const toast = useToast();
+      return <button onClick={() => toast.show('Saved to Inbox, 2pm to 2:30pm', { undo: vi.fn(), focusUndo: true, spoken: 'Call the bank, beside Team sync.' })}>save</button>;
+    }
+    await inApp(<Saver />);
+    await userEvent.click(screen.getByText('save'));
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAccessibleDescription('Saved to Inbox, 2pm to 2:30pm. Call the bank, beside Team sync.');
+  });
+
   it('goes away on its own', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {

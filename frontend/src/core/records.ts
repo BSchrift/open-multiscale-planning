@@ -83,6 +83,9 @@ export function practiceSessionId(practiceId: string, date: LocalDate): string {
   return `session:${practiceId}:${date}`;
 }
 
+/** A one off's block for the day it's due, so two devices placing it make one, as a practice's session does. */
+export const dueBlockId = (taskId: string, date: LocalDate) => `due:${taskId}:${date}`;
+
 /** The day a practice session is for, from an id practiceSessionId made for it, else null. */
 export function sessionDay(id: string, practiceId: string): LocalDate | null {
   const prefix = `session:${practiceId}:`;

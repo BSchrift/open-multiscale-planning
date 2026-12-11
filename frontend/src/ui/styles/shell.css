@@ -281,16 +281,19 @@ p {
   box-shadow: 0 var(--space-3) 0 var(--space-3) var(--card);
 }
 
-/* iOS draws a date field as its own control, which kept its width past the field's width: 100%, so a popup holding one
-   grew wider than its sheet and slid sideways. Without that look it's a box like the others, the width of its row. */
-[data-layout='phone'] input[type='date'].field {
+/* iOS draws a date or time field as its own control, which kept its width past the field's width: 100%, so a popup
+   holding one grew wider than its sheet and slid sideways. Without that look it's a box like the others, the width of
+   its row. */
+[data-layout='phone'] input[type='date'].field,
+[data-layout='phone'] input[type='time'].field {
   display: block;
   -webkit-appearance: none;
   appearance: none;
   min-width: 0;
   max-width: 100%;
 }
-[data-layout='phone'] input[type='date'].field::-webkit-date-and-time-value {
+[data-layout='phone'] input[type='date'].field::-webkit-date-and-time-value,
+[data-layout='phone'] input[type='time'].field::-webkit-date-and-time-value {
   text-align: left;
 }
 

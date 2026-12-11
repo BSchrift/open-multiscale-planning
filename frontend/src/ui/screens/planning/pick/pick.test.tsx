@@ -1359,7 +1359,7 @@ describe('Pick tasks: adding while you pick', () => {
         await userEvent.click(await screen.findByRole('button', { name: 'Add a task, one off, milestone or project' }));
         await userEvent.click(within(screen.getByRole('dialog', { name: 'Add' })).getByRole('button', { name: 'One off' }));
       } else {
-        await userEvent.click(await screen.findByRole('button', { name: 'Add a one off' }));
+        await userEvent.click(await screen.findByRole('button', { name: 'Add one off' }));
       }
       const form = screen.getByRole('form', { name: 'Add a one off' });
       const title = within(form).getByRole('combobox', { name: 'Title' });

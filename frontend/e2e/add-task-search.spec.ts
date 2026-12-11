@@ -109,7 +109,7 @@ test("Pick's + One off finds One offs first, with the week chip", async ({ page 
     await page.getByRole('button', { name: 'Add a task, one off, milestone or project' }).click();
     await page.getByRole('button', { name: 'One off', exact: true }).click();
   } else {
-    await page.getByRole('button', { name: 'Add a one off' }).click();
+    await page.getByRole('button', { name: 'Add one off' }).click();
   }
   const form = page.getByRole('form', { name: 'Add a one off' });
   const title = form.getByRole('combobox', { name: 'Title' });

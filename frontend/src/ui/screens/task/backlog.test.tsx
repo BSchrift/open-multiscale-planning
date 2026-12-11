@@ -48,7 +48,7 @@ describe('Belongs to, with goal backlogs', () => {
     const p = await screen.findByRole('dialog');
     await userEvent.click(belongs(p));
     const options = within(p).getAllByRole('option');
-    expect(options.map((o) => o.textContent)).toEqual(['Rye bread, First loaf', 'Inbox', 'One offs', 'Learn to bake bread, Backlog', 'Stay fit, Backlog', 'Rye bread, Done']);
+    expect(options.map((o) => o.textContent)).toEqual(['Rye bread, First loaf', 'Inbox', 'One offs', 'Learn to bake bread, Backlog', 'Stay fit, Backlog', 'Rye bread, Project end']);
     expect(options[0]).toHaveClass('pksplit');
     expect(options[1]).toHaveAttribute('aria-selected', 'true');
     // Nothing moves until it's chosen.

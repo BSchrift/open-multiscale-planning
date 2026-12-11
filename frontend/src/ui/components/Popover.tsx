@@ -11,8 +11,12 @@ function Anchored(props: { label: string; onClose(): void; children: ReactNode }
   const ref = useDialogFocus<HTMLDivElement>(props.onClose);
   const { onClose } = props;
   useEffect(() => {
+    // A press in a popup above it, such as a task's popup an add form opened, or on a toast's Undo, isn't a press away;
+    // one in the dialog it's in, such as Process's card, is.
     const onPointerDown = (event: PointerEvent) => {
-      if (!ref.current?.contains(event.target as Node)) onClose();
+      const target = event.target as Element;
+      const above = target.closest?.('[role="dialog"][aria-modal="true"]');
+      if (!ref.current?.contains(target) && !(above && !above.contains(ref.current)) && !target.closest?.('.toast')) onClose();
     };
     document.addEventListener('pointerdown', onPointerDown);
     return () => document.removeEventListener('pointerdown', onPointerDown);

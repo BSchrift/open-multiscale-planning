@@ -43,6 +43,18 @@ describe('Belongs to, with goal backlogs', () => {
     ]);
   });
 
+  it('opened from a form that adds to one place, lists that place first, set apart, with where it is now still lit', async () => {
+    await renderScreen('task', { seed, presentation: 'overlay', params: { task: 'i1', here: 'm:m1' }, close: vi.fn() });
+    const p = await screen.findByRole('dialog');
+    await userEvent.click(belongs(p));
+    const options = within(p).getAllByRole('option');
+    expect(options.map((o) => o.textContent)).toEqual(['Rye bread, First loaf', 'Inbox', 'One offs', 'Learn to bake bread, Backlog', 'Stay fit, Backlog', 'Rye bread, Project end']);
+    expect(options[0]).toHaveClass('pksplit');
+    expect(options[1]).toHaveAttribute('aria-selected', 'true');
+    // Nothing moves until it's chosen.
+    expect(belongs(p)).toHaveDisplayValue('Inbox');
+  });
+
   it('moves an Inbox item into a backlog not made yet, last in arrival order, with Undo', async () => {
     const { t, popup: p } = await popup('i1');
     await pickFrom(belongs(p), 'Stay fit, Backlog');

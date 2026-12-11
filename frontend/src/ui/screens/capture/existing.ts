@@ -175,9 +175,9 @@ const before = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 /**
  * What matches the letters typed, in Capture's groups: To schedule by title, then the other tasks, only once something
  * is typed, by title or by a word of their project's or goal's name starting so, and last the practices from either,
- * by title. A draft's free time heads the first group.
+ * by title. A draft's free time heads the first group. A form that adds to one place lists that place's group first.
  */
-export function search<T extends Listed>(f: Findable<T>, typed: string): { label: string; tasks: T[] }[] {
+export function search<T extends Listed>(f: Findable<T>, typed: string, first?: string): { label: string; tasks: T[] }[] {
   const q = typed.trim().toLowerCase();
   const has = (text: string) => text.toLowerCase().includes(q);
   // From a word's start, so "in" doesn't find every task of "Painting the hall".
@@ -196,8 +196,10 @@ export function search<T extends Listed>(f: Findable<T>, typed: string): { label
       else groups.push({ label: x.group, tasks: [x] });
     }
   }
+  const here = groups.findIndex((g) => g.label === first);
+  if (here > 0) groups.unshift(...groups.splice(here, 1));
   if (practices.length) groups.push({ label: PRACTICES, tasks: practices });
-  const [first] = groups;
-  if (f.free && first) first.label = `${first.label} · ${formatMinutes(f.free)} free here`;
+  const [top] = groups;
+  if (f.free && top) top.label = `${top.label} · ${formatMinutes(f.free)} free here`;
   return groups;
 }

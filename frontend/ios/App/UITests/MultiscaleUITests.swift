@@ -26,12 +26,13 @@ extension XCUIApplication {
     func webText(_ text: String) -> XCUIElement { page.staticTexts[text] }
     /// Any kind of element, for controls whose type differs between iOS versions, such as a checkbox or a select.
     func webElement(_ label: String) -> XCUIElement { page.descendants(matching: .any)[label] }
-    /// Capture's field, which is also a search of your tasks: a combobox, which WebKit may give iOS as a text field, a
-    /// combo box or a search field. Never the label above it, which is static text.
-    var captureField: XCUIElement {
+    /// A field that's also a search of your tasks, as Capture's and an add form's Title are: a combobox, which WebKit may
+    /// give iOS as a text field, a combo box or a search field. Never the label above it, which is static text.
+    func searchField(_ label: String) -> XCUIElement {
         let types = [XCUIElement.ElementType.textField, .comboBox, .searchField].map(\.rawValue)
-        return page.descendants(matching: .any).matching(NSPredicate(format: "label == 'Capture to Inbox' AND elementType IN %@", types)).firstMatch
+        return page.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType IN %@", label, types)).firstMatch
     }
+    var captureField: XCUIElement { searchField("Capture to Inbox") }
     /// For labels that go on with a count or a time.
     func webButton(startingWith prefix: String) -> XCUIElement {
         page.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch

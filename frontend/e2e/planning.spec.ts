@@ -274,13 +274,13 @@ test('adds a task while picking, from the card or from Add, in this week, with U
   }
   const form = page.getByRole('form', { name: 'New task in Write the report' });
   await form.getByRole('combobox', { name: 'Milestone' }).selectOption({ label: 'Draft chapters' });
-  await form.getByRole('textbox', { name: 'Title' }).fill('Outline chapter three');
+  await form.getByRole('combobox', { name: 'Title' }).fill('Outline chapter three');
   await page.keyboard.press('Enter');
   await expect(page.getByText('Added Outline chapter three to Draft chapters, 1h in this week.')).toBeVisible();
-  await expect(form.getByRole('textbox', { name: 'Title' })).toHaveValue('');
+  await expect(form.getByRole('combobox', { name: 'Title' })).toHaveValue('');
   await page.screenshot({ path: info.outputPath(`pick-add-${info.project.name}.png`) });
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
-  await form.getByRole('textbox', { name: 'Title' }).fill('Outline chapter four');
+  await form.getByRole('combobox', { name: 'Title' }).fill('Outline chapter four');
   await page.keyboard.press('Enter');
   await expect(page.getByText('Added Outline chapter four to Draft chapters, 1h in this week.')).toBeVisible();
   await form.getByRole('button', { name: 'Close' }).click();

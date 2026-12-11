@@ -129,7 +129,7 @@ final class TaskPopupUITests: ShellTestCase {
         let inReach = NSPredicate { _, _ in addTask.exists && addTask.isHittable }
         let reached = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: inReach, object: nil)], timeout: patience) == .completed
         XCTAssertTrue(reached, "Add task is out of reach. On screen:\n\(app.debugDescription)")
-        let title = app.page.textFields["Title"]
+        let title = app.searchField("Title")
         app.tapWeb("Add task to A starter that rises", until: title)
         app.type("Proof the dough", into: title)
         let add = app.webButton("Add")

@@ -153,7 +153,7 @@ test('walk case 3: a milestone added here is tagged to this stretch, reads "by D
   await form.getByRole('textbox', { name: 'Milestone name' }).fill('Print and bind');
   await form.getByRole('button', { name: 'Add' }).click();
   const tasks = page.getByRole('form', { name: /^New task in / });
-  await tasks.getByRole('textbox', { name: 'Title' }).fill('Get a print quote');
+  await tasks.getByRole('combobox', { name: 'Title' }).fill('Get a print quote');
   await tasks.getByRole('checkbox', { name: 'This week' }).uncheck();
   await tasks.getByRole('button', { name: 'Add' }).click();
   await tasks.getByRole('button', { name: 'Close' }).click();

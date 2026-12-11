@@ -50,7 +50,7 @@ test('adds one offs over a date range, monthly, a set time after last done and w
 
   let form = await addForm(page, phone);
   await form.getByLabel('Title').fill('Paint the shed');
-  await form.getByLabel('Date (optional)').fill('2026-11-10');
+  await form.getByLabel('Day (optional)').fill('2026-11-10');
   const end = form.getByRole('button', { name: '+ End date' });
   if (phone) await expectTapTarget(end);
   await end.click();

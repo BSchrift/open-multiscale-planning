@@ -85,7 +85,7 @@ final class TaskPopupUITests: ShellTestCase {
         // The field, which holds the date, not its label, which has the same name. iOS calls both the field and Belongs
         // to's button "other" rather than a text field or a button.
         let other = XCUIElement.ElementType.other.rawValue
-        let field = NSPredicate(format: "label == 'Date (optional)' AND elementType == %d AND value != nil AND value != ''", other)
+        let field = NSPredicate(format: "label == 'Day (optional)' AND elementType == %d AND value != nil AND value != ''", other)
         let date = app.page.descendants(matching: .any).matching(field).firstMatch
         let belongs = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Belongs to: '")).firstMatch
         let start = app.webButton("Start now")

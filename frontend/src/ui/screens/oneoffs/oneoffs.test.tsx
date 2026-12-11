@@ -134,14 +134,17 @@ describe('a one off at a time of day', () => {
   it('asks for a time only with one date, and one added with a time lands then, said with Undo', async () => {
     const t = await renderScreen('oneoffs', { seed: seedList });
     const form = await screen.findByRole('form', { name: 'Add a one off' });
-    const time = () => within(form).queryByLabelText('At a time of day (optional)');
-    expect(time()).toBeNull();
+    const tod = () => within(form).queryByLabelText('Time of day');
+    const time = () => within(form).queryByLabelText('Set time');
+    expect(tod()).toBeNull();
     await userEvent.type(within(form).getByLabelText('Title'), 'Renew passport');
-    fireEvent.change(within(form).getByLabelText('Date (optional)'), { target: { value: '2026-11-04' } });
+    fireEvent.change(within(form).getByLabelText('Day (optional)'), { target: { value: '2026-11-04' } });
+    expect(tod()).toHaveValue('none');
+    await userEvent.selectOptions(tod()!, 'at');
     expect(time()).toHaveAccessibleDescription("With a time, it's placed then by itself when that time is free.");
     await userEvent.click(within(form).getByRole('button', { name: '+ End date' }));
     fireEvent.change(within(form).getByLabelText('End date'), { target: { value: '2026-11-05' } });
-    expect(time()).toBeNull();
+    expect(tod()).toBeNull();
     fireEvent.change(within(form).getByLabelText('End date'), { target: { value: '' } });
     fireEvent.change(time()!, { target: { value: '09:00' } });
     await userEvent.click(within(form).getByRole('button', { name: 'Add one off' }));
@@ -157,7 +160,7 @@ describe('a one off at a time of day', () => {
     const t = await renderScreen('oneoffs', { seed: timed });
     await userEvent.click(await screen.findByRole('button', { name: 'Renew passport' }));
     const popup = await screen.findByRole('dialog', { name: 'Renew passport' });
-    fireEvent.change(within(popup).getByLabelText('At a time of day (optional)'), { target: { value: '10:30' } });
+    fireEvent.change(within(popup).getByLabelText('Set time'), { target: { value: '10:30' } });
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Saved Renew passport. Moved Renew passport to Wed 10:30am.')).toBeVisible();
     expect((await block(t, '2026-11-04'))?.start).toBe('2026-11-04T16:30:00Z');

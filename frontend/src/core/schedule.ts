@@ -363,6 +363,22 @@ export function onceWhen(s: Extract<TaskSchedule, { type: 'once' }>): string {
   return s.to && s.to !== s.from ? `${formatDate(s.from)} to ${formatDate(s.to)}` : formatDate(s.from);
 }
 
+/**
+ * A one-time task's day as its chip says it, with what makes it a must: 'Nov 9, 3pm to 5pm', 'Nov 9, before 4pm',
+ * 'Nov 9, deadline', or onceWhen's for a plan.
+ */
+export function dayWhen(task: Pick<Task, 'deadline' | 'between_from' | 'between_to' | 'time'>, s: Extract<TaskSchedule, { type: 'once' }>): string {
+  const when = onceWhen(s);
+  const one = !!s.from && (!s.to || s.to === s.from);
+  if (!when || !one) return when;
+  const [from, to] = [task.between_from ?? null, task.between_to ?? null];
+  if (task.time == null && (from !== null || to !== null)) {
+    const hours = from !== null && to !== null ? `${formatTimeOfDay(from)} to ${formatTimeOfDay(to)}` : from !== null ? `after ${formatTimeOfDay(from)}` : `before ${formatTimeOfDay(to!)}`;
+    return `${when}, ${hours}`;
+  }
+  return task.deadline === true ? `${when}, deadline` : when;
+}
+
 function nextText(s: TaskSchedule, due: LocalDate | null | undefined): string {
   if (!due) return s.type === 'float' ? 'next after first done' : 'no more dates';
   const date = formatDate(due);

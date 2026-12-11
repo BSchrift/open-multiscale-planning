@@ -35,3 +35,14 @@
 [data-layout='desktop'] .oodatefield {
   width: auto;
 }
+
+/* A time range's start and end, side by side. */
+.oobetween {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.oobetween .field {
+  flex: 1 1 0;
+  min-width: 0;
+}

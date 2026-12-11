@@ -1,0 +1,89 @@
+/* WeekPills (docs/design.md): two toggle pills in the tag pill's geometry, rounded ends with sides at 0.9 of the text
+   size and 0.15 above and below. Controls rather than labels, so their edge is the 3:1 control line; the one on takes
+   Chip's chosen look. */
+
+.weekpills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-compact);
+}
+
+[data-layout='phone'] .weekpills {
+  min-height: var(--tap);
+}
+
+.weeklbl {
+  margin-inline-end: var(--space-1);
+  color: var(--ink);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+}
+
+.weekpillrow {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* The button is the tap area, 36px tall on desktop and 44pt on phone; the pill is drawn inside it. */
+.weekpill {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-compact);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: var(--fw-regular);
+  white-space: nowrap;
+}
+
+[data-layout='phone'] .weekpill {
+  min-height: var(--tap);
+}
+
+.weekface {
+  display: inline-grid;
+  align-items: center;
+  padding: 0.15em 0.9em;
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--line);
+}
+
+/* Each pill keeps the width of its strong text in both states, so choosing one moves nothing. */
+.weekface > span,
+.weekface::before {
+  grid-area: 1 / 1;
+  text-align: center;
+}
+
+.weekface::before {
+  content: attr(data-text);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: var(--fw-strong);
+}
+
+/* The focus ring goes round the pill rather than the taller tap area. */
+.weekpill:focus-visible {
+  outline: none;
+}
+
+.weekpill:focus-visible .weekface {
+  outline: var(--border-emphasis) solid var(--focus);
+  outline-offset: var(--border-emphasis);
+}
+
+/* In dark the tint is close to a popover's colour, so the accent edge and the strong text carry the state. */
+.weekpill[aria-pressed='true'] .weekface {
+  background: var(--accent-tint);
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--accent-text);
+  color: var(--accent-text);
+  font-weight: var(--fw-strong);
+}

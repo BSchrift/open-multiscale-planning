@@ -865,6 +865,11 @@
   width: 100%;
 }
 
+/* The week pills at the row's end, as the switch was, with "Add to" at its start. */
+[data-layout='phone'] .pxdecide .pxweek > .weeklbl {
+  flex: 1 1 auto;
+}
+
 [data-layout='phone'] .pxgo {
   min-height: 48px;
 }

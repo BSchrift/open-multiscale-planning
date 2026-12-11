@@ -89,6 +89,7 @@ const PLAN_PARAMS: Params = {
   this_week: '2026-11-02',
   week: '2026-11-02',
   tags: '["errands"]',
+  ids: '["task-3-45", "note:inbox-3"]',
 };
 
 const planParams = (sql: string): Params => Object.fromEntries(Object.entries(PLAN_PARAMS).filter(([k]) => new RegExp(`:${k}\\b`).test(sql)));

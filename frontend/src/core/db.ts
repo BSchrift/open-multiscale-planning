@@ -42,6 +42,10 @@ export interface DbChange {
    * such as when it last synced, and no record.
    */
   source: 'local' | 'remote' | 'status';
+  /** The records that changed, when known. */
+  ids?: readonly string[];
+  /** A page of a pull of everything, such as a first sync, with more pages to come. */
+  landing?: boolean;
 }
 
 export interface Db extends Sql {

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { fixedClock, formatClock } from './clock';
 import { createDb, getMeta, META, openDb, setMeta } from './db';
-import type { Db } from './db';
+import type { Db, DbChange } from './db';
 import { sweepOrphans } from './attachments';
 import { applyRemote, getRecord, transact } from './records';
 import { createHttpSend, runSync, SyncError, syncStatus } from './sync';
@@ -171,6 +171,18 @@ describe('runSync pulling', () => {
     return { s, b: await openTestDb() };
   }
   const titles = async (db: Db) => (await db.all<{ id: string }>("SELECT id FROM task ORDER BY id")).map((r) => r.id);
+
+  it("names each page's records, and says a first sync's pages are landing until its last", async () => {
+    const { s, b } = await fivePages();
+    const events: DbChange[] = [];
+    b.subscribe((e) => events.push(e));
+    await runSync(b, s.send);
+    expect(events).toEqual([
+      { source: 'remote', ids: ['t0', 't1'], landing: true },
+      { source: 'remote', ids: ['t2', 't3'], landing: true },
+      { source: 'remote', ids: ['t4'] },
+    ]);
+  });
 
   it('asks for the next page before applying this one, when it has nothing to send', async () => {
     const { s, b } = await fivePages();

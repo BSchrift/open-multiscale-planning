@@ -675,18 +675,18 @@ describe('records', () => {
     expect((await getSettings(db)).plan_stretch).toEqual({});
   });
 
-  it('announces local changes after commit, with the types touched', async () => {
+  it('announces local changes after commit, with the records written', async () => {
     const db = await openTestDb();
     const events: DbChange[] = [];
     db.subscribe(async (c) => {
       events.push(c);
     });
-    await transact(db, clock, async (w) => {
-      await w.create('task', { kind: 'inbox', title: 'x' });
-      await w.create('objective', { title: 'y', state: 'active' });
+    const ids = await transact(db, clock, async (w) => {
+      const written = [await w.create('task', { kind: 'inbox', title: 'x' }), await w.create('objective', { title: 'y', state: 'active' })];
       expect(events).toEqual([]);
+      return written;
     });
-    expect(events).toEqual([{ source: 'local' }]);
+    expect(events).toEqual([{ source: 'local', ids }]);
   });
 });
 
@@ -794,7 +794,11 @@ describe('applyRemote', () => {
     const change = { type: 'task', id: 't', fields: { title: { v: 'x', c: c(1) } } };
     await applyRemote(db, [change]);
     await applyRemote(db, [change]);
-    expect(events).toEqual([{ source: 'remote' }]);
+    await applyRemote(db, [{ ...change, fields: { title: { v: 'y', c: c(2) } } }], { landing: true });
+    expect(events).toEqual([
+      { source: 'remote', ids: ['t'] },
+      { source: 'remote', ids: ['t'], landing: true },
+    ]);
   });
 
   // A first sync applies tens of thousands of records, and on the Mac and the iPhone every statement crosses a bridge.
@@ -813,7 +817,8 @@ describe('applyRemote', () => {
     await setMeta(db, META.deviceId, 'here');
     for (const change of history.slice(0, 50)) await applyRemote(db, [change]);
     const seen = parseClock(history[49]!.fields.title?.c ?? Object.values(history[49]!.fields)[0]!.c).wall;
-    const late = history.slice(50).find((c) => c.type === 'task' && c.fields.title && parseClock(c.fields.title.c).wall > seen)!;
+    // One with no description, so the one made here stays this device's to send.
+    const late = history.slice(50).find((c) => c.type === 'task' && c.fields.title && !c.fields.notes && parseClock(c.fields.title.c).wall > seen)!;
     await transact(db, fixedClock(0), (w) => w.create('task', { kind: 'inbox', title: 'Mine', notes: 'Bring gloves' }, late.id));
     return db;
   }
@@ -940,6 +945,20 @@ describe('setMany', () => {
     await expect(transact(db, later, (w) => w.setMany([{ type: 'task', id: 't', fields: { tags: ['x'] } }, { type: 'task', id: 'missing', fields: { tags: ['x'] } }]))).rejects.toThrow('No task record missing');
     await expect(transact(db, later, (w) => w.setMany([{ type: 'memo', id: 't', fields: { tags: ['x'] } }]))).rejects.toThrow('Record t is a task, not a memo');
     expect((await getRecord(db, 'task', 't'))?.tags).toBeUndefined();
+  });
+
+  it('announces the records it wrote, so what keeps a copy of them, such as the search list, takes the change', async () => {
+    const db = await openTestDb();
+    await transact(db, later, async (w) => {
+      await w.create('task', { kind: 'inbox', title: 'Buy a bike lock', tags: ['town'] }, 'a');
+      await w.create('task', { kind: 'inbox', title: 'Post office', tags: ['town'] }, 'b');
+    });
+    const events: DbChange[] = [];
+    db.subscribe(async (c) => {
+      events.push(c);
+    });
+    await transact(db, later, (w) => w.setMany(['a', 'b'].map((id) => ({ type: 'task' as const, id, fields: { tags: ['errands'] } }))));
+    expect(events).toEqual([{ source: 'local', ids: ['a', 'b'] }]);
   });
 });
 

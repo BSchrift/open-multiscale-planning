@@ -18,7 +18,7 @@ import { applyRemote, getSettings, setWeekPick, transact, updateSettings, weekPl
 import type { Reminder } from '../core/types';
 import { writeEverySeen } from '../core/whatsNew';
 import { capacitorSqlDriver, createCapacitorPlatform } from './capacitor';
-import { timeHistoryQueries } from './history-checks';
+import { timeHistoryQueries, timeSearch } from './history-checks';
 import type { Platform } from './types';
 
 /** The debug build's hooks for this page (ChecksPlugin in BridgeViewController.swift). */
@@ -385,6 +385,20 @@ button('Measures', async () => {
 });
 // Today and Week on what the app synced, for the history-scale test (scripts/test-history.sh).
 button('History', async () => `history:${JSON.stringify(await timeHistoryQueries(platform.db))}`);
+// Search's list and an FTS5 index timed on the five-year history in a database of its own, landed in pages as a first
+// sync lands it, so CI's iPhone measures them on every run (NativeUITests), not only the history-scale test.
+button('Search', async () => {
+  const db = await openDb(await capacitorSqlDriver('search-check'));
+  try {
+    await db.run('DELETE FROM records');
+    const changes = historyChanges();
+    for (let i = 0; i < changes.length; i += 5000) await applyRemote(db, changes.slice(i, i + 5000));
+    await refreshStatistics(db);
+    return `search:${JSON.stringify(await timeSearch(db))}`;
+  } finally {
+    await db.close();
+  }
+});
 log('ready');
 // On the app's console too, where scripts/test-ios.sh waits for it as it warms up a new Simulator.
 console.info('native-checks ready');

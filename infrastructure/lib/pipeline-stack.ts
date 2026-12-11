@@ -390,8 +390,8 @@ export class PipelineStack extends Stack {
     });
 
     // Every night, staging's slow suites, which never hold up a release: the full deployed suite with the history-scale
-    // test, and an hour later the retention suite in a build of its own. Retention alone takes about 50 minutes, and
-    // while the control account allows a build only 45, run after the rest in one build it was cut off every night and
+    // test, and an hour later the retention suite in a build of its own. Retention alone takes about 35 minutes, and
+    // the control account allows a build only 45, so run after the rest in one build it was cut off every night and
     // took the rest's result with it. Each is skipped when main hasn't moved since it last passed.
     const nightlyBuild = (id: string, step: string, hour: string, description: string, image = environment) => {
       const project = new Project(this, id, {

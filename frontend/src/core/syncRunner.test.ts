@@ -393,7 +393,7 @@ describe('what Settings shows', () => {
     const seen: string[] = [];
     t.db.subscribe((change) => seen.push(change.source));
     await t.runner.syncNow();
-    expect(seen).toEqual(['remote']);
+    expect(seen).toEqual(['status']);
   });
 
   it('records an unexpected failure as a general error, and never rejects', async () => {

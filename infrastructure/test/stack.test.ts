@@ -480,9 +480,9 @@ describe('retention', () => {
     });
   });
 
-  it("runs staging's cleanup every 5 minutes, from retention.yaml, and prod has none", () => {
+  it("runs staging's cleanup every 4 minutes, from retention.yaml, and prod has none", () => {
     t.hasResourceProperties('AWS::Scheduler::Schedule', {
-      ScheduleExpression: 'rate(5 minutes)',
+      ScheduleExpression: 'rate(4 minutes)',
       Target: Match.objectLike({ Arn: { Ref: aliasOf('Retention') } }),
     });
     const prod = Template.fromStack(build('prod'));

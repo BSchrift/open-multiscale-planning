@@ -31,7 +31,7 @@ describe("the stretch's planning row on Today", () => {
     const row = await screen.findByRole('region', { name: 'Plan the next stretch' }, { timeout: 5000 });
     expect(within(row).getByText(/Jan 1 to Mar 31 · About 45m/)).toBeVisible();
     expect(screen.queryByText(/Plan the next stretch\. It starts/)).toBeNull();
-    await userEvent.click(within(row).getByRole('button', { name: /^Schedule planning for / }));
+    await userEvent.click(within(row).getByRole('button', { name: /^Schedule for .*: planning$/ }));
     expect(await screen.findByText(/^Planning scheduled for /)).toBeVisible();
     expect(await blocksOf(t)).toHaveLength(1);
     expect(await getRecord(t.db, 'task', ID)).toMatchObject({ kind: 'planning', title: 'Plan Jan 1 to Mar 31' });
@@ -61,7 +61,7 @@ describe("the stretch's planning row on Today", () => {
     const row = await screen.findByRole('region', { name: 'Plan the next stretch and next week' });
     expect(within(row).getByText(/Jan 1 to Mar 31, then the week of Dec 28 · About 1h 15m/)).toBeVisible();
     expect(screen.queryByRole('region', { name: 'Plan next week' })).toBeNull();
-    await userEvent.click(within(row).getByRole('button', { name: /^Schedule planning for / }));
+    await userEvent.click(within(row).getByRole('button', { name: /^Schedule for .*: planning$/ }));
     expect(await screen.findByText(/^Planning scheduled for /)).toBeVisible();
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Plan the next stretch and next week' })).toBeNull());
     expect(screen.queryByRole('region', { name: 'Plan next week' })).toBeNull();

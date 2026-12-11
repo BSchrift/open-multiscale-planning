@@ -10,7 +10,7 @@ import { PaneShown } from '../app/nav';
 import { AppProvider } from '../app/store';
 import type { Layout } from '../app/registry';
 import { EST_STEPS, estIndex, EstimateSlider } from './EstimateSlider';
-import { Menu, nativeMenu } from './Menu';
+import { appleTitle, Menu, nativeMenu } from './Menu';
 import { MilestoneDiamond } from './MilestoneDiamond';
 import { Pill } from './Pill';
 import { Popover } from './Popover';
@@ -87,6 +87,23 @@ describe('Toast', () => {
       vi.advanceTimersByTime(4000);
       await waitFor(() => expect(screen.queryByText('Moved')).toBeNull());
     } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stays until a tap in the iPhone tests that ask, as the debug build's XCUITest can take longer to reach Undo", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    window.multiscaleToastsStay = true;
+    try {
+      await inApp(<Host undo={vi.fn()} />);
+      fireEvent.click(screen.getByText('go'));
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(screen.getByText('Moved')).toBeInTheDocument();
+      fireEvent.pointerDown(document.body);
+      fireEvent.click(document.body, { detail: 1 });
+      expect(screen.queryByText('Moved')).toBeNull();
+    } finally {
+      delete window.multiscaleToastsStay;
       vi.useRealTimers();
     }
   });
@@ -489,9 +506,21 @@ describe('Menu', () => {
     expect(screen.getByRole('menuitem', { name: 'All keys' }).querySelector('kbd.keycap')).toHaveTextContent(/^H$/);
   });
 
-  it("passes each key to the Mac app's own menu", () => {
-    expect(nativeMenu(entries)).toEqual([{ id: 'delete', label: 'Delete…', shortcut: 'Alt+D' }, { type: 'separator' }, { id: 'keys', label: 'All keys', shortcut: 'H' }]);
-    expect(nativeMenu([{ id: 'done', label: 'Done' }])).toEqual([{ id: 'done', label: 'Done' }]);
+  it("passes each key to the Mac app's own menu, in Apple's title case", () => {
+    expect(nativeMenu(entries)).toEqual([{ id: 'delete', label: 'Delete', shortcut: 'Alt+D' }, { type: 'separator' }, { id: 'keys', label: 'All Keys', shortcut: 'H' }]);
+    expect(nativeMenu([{ id: 'move', label: 'Move to', submenu: [{ id: 'next', label: 'Next free time, 5pm' }] }])).toEqual([
+      { id: 'move', label: 'Move To', submenu: [{ id: 'next', label: 'Next Free Time, 5pm' }] },
+    ]);
+  });
+
+  it("puts a glossary verb in Apple's title case: short words lower case inside, and no ellipsis", () => {
+    expect(appleTitle('Remove from calendar')).toBe('Remove from Calendar');
+    expect(appleTitle('Undo Remove from calendar')).toBe('Undo Remove from Calendar');
+    expect(appleTitle('Restart to update')).toBe('Restart to Update');
+    expect(appleTitle('Not now')).toBe('Not Now');
+    expect(appleTitle('Delete task…')).toBe('Delete Task');
+    expect(appleTitle('Add to this week')).toBe('Add to This Week');
+    expect(appleTitle('Mark project done')).toBe('Mark Project Done');
   });
 });
 

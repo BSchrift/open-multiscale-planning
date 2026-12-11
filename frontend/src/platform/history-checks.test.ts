@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadAnalyticsData } from '../core/analytics';
 import { fixedClock } from '../core/clock';
 import { addDays, addWeeks, localDate, thisWeek, weekStart } from '../core/dates';
-import { refreshStatistics } from '../core/db';
+import { META, refreshStatistics } from '../core/db';
 import type { Db, Sql } from '../core/db';
 import { historyChanges, historyFacts, HISTORY, keptHistory } from '../core/history-testing';
 import { parsePeriod } from '../../../config/retention';
@@ -188,8 +188,14 @@ describe('the history on a device', () => {
     expect(await tagList(db)).toEqual([...counts].map(([tag, n]) => ({ tag, n })).sort((a, b) => (a.tag < b.tag ? -1 : 1)));
   }, 60_000);
 
-  it("times Today, Week, Week's figures, Done, Notes and the tag list as of the history end, the median of five runs each, and counts the live and deleted records that arrived", async () => {
-    const { today_query_ms, week_query_ms, week_figures_ms, done_query_ms, notes_list_ms, notes_search_ms, tag_list_ms, records, deleted_records } = await timeHistoryQueries(db);
+  it("times Today, Week, Week's figures, Done, Notes, the tag list and a tag's rename as of the history end, the median of five runs each, and counts the live and deleted records that arrived", async () => {
+    const before = await db.get('SELECT COUNT(*) AS records, (SELECT COUNT(*) FROM outbox) AS outbox, (SELECT value FROM meta WHERE key = :clock) AS clock FROM records', { clock: META.clock });
+    const { today_query_ms, week_query_ms, week_figures_ms, done_query_ms, notes_list_ms, notes_search_ms, tag_list_ms, rename_tag_ms, rename_tag_write_ms, records, deleted_records } = await timeHistoryQueries(db);
+    // The rename is rolled back, so the device keeps nothing of it and sends nothing.
+    expect(await db.get('SELECT COUNT(*) AS records, (SELECT COUNT(*) FROM outbox) AS outbox, (SELECT value FROM meta WHERE key = :clock) AS clock FROM records', { clock: META.clock })).toEqual(before);
+    expect((await tagList(db)).find((t) => t.tag === 'renamed')).toBeUndefined();
+    expect(rename_tag_ms).toBeGreaterThan(0);
+    expect(rename_tag_write_ms).toBeGreaterThan(0);
     expect(today_query_ms).toBeGreaterThan(0);
     expect(week_query_ms).toBeGreaterThan(0);
     expect(week_figures_ms).toBeGreaterThan(0);

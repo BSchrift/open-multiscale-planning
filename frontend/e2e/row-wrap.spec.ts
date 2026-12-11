@@ -91,11 +91,11 @@ for (const size of [0, 28]) {
     const project = await open(page, phone);
     if (size) await textSize(page, size);
 
-    // A milestone's tasks, and those under the project's Done.
+    // A milestone's tasks, and those under the project's Project end.
     const short = taskRow(project, 'Buy paint');
     await expectFirstLine(taskRow(project, LONG), short, rowParts, rowName);
     await expectFirstLine(taskRow(project, URL_NAME), short, rowParts, rowName);
-    await project.getByRole('button', { name: 'Done tasks' }).click();
+    await project.getByRole('button', { name: 'Project end tasks' }).click();
     await expectFirstLine(taskRow(project, GATE_URL), taskRow(project, 'Sand the gate'), rowParts, rowName);
     await page.screenshot({ path: info.outputPath(`milestone-${info.project.name}${size ? `-${size}pt` : ''}.png`), fullPage: true });
 

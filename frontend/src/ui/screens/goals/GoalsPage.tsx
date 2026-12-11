@@ -1,6 +1,6 @@
 // Goals as a quiet hierarchy: each goal opens to its practices and projects, with a pen in its title to rename or
 // delete it. A closed goal shows its worst project when one needs you, and asks "Still a goal?" when nothing is
-// active and nothing under it has changed for a cadence. Finished and dropped projects and archived goals wait under Archived, each with Restore.
+// active and nothing under it has changed for a cadence. Done and dropped projects and archived goals wait under Archived, each with Restore.
 // A practice's row opens the practice's popup, the one its sessions open everywhere, with no block.
 
 import { useEffect, useId, useRef, useState } from 'react';
@@ -458,8 +458,8 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
                 >
                   Yes, not now
                 </Button>
-                <Button variant={phone ? 'quiet' : 'secondary'} size="compact" type="button" onClick={change(goal, { state: 'archived' }, `Archived ${goal.title}.`, () => archivedRef.current)}>
-                  No, archive it
+                <Button variant={phone ? 'quiet' : 'secondary'} size="compact" type="button" onClick={change(goal, { state: 'archived' }, `Dropped ${goal.title}.`, () => archivedRef.current)}>
+                  No, drop it
                 </Button>
               </div>
             )}
@@ -579,7 +579,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
                       aria-label={`Restore ${g.title}`}
                       onClick={async () => {
                         const previous = await setGoal.run(g.id, { state: 'active', not_now_until: null });
-                        if (previous) toast.show(`${g.title} restored.`, { undo: () => setGoal.run(g.id, previous), focusUndo: true });
+                        if (previous) toast.show(`Restored ${g.title}.`, { undo: () => setGoal.run(g.id, previous), focusUndo: true });
                       }}
                     >
                       Restore
@@ -594,13 +594,13 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
                 <div key={plan.project.id} className="between archrow">
                   <span className="row">
                     <span>{plan.project.title}</span>
-                    <Pill tone="grey">{plan.project.state === 'finished' ? 'Finished' : 'Dropped'}</Pill>
+                    <Pill tone="grey">{plan.project.state === 'finished' ? 'Done' : 'Dropped'}</Pill>
                   </span>
                   <Button
                     size="compact"
                     type="button"
                     aria-label={`Restore ${plan.project.title}`}
-                    onClick={() => apply(() => restoreProject(plan), { message: `${plan.project.title} restored.` })}
+                    onClick={() => apply(() => restoreProject(plan), { message: `Restored ${plan.project.title}.` })}
                   >
                     Restore
                   </Button>

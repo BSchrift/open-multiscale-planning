@@ -249,6 +249,37 @@ type account struct {
 	base     int64
 	// google is the Google account this user signs in to at consent, on the local stack's stand-in: one of their own.
 	google string
+	// other, while anotherDevice is set, is another device of the same user writing before each of this one's syncs.
+	other func()
+}
+
+// anotherDevice gives each account made while it's set another device of the same user, which pushes a batch of records
+// of its own before every sync the account sends. On a deployment every suite syncs as the one test user, so another
+// suite, the nightly's request mix or its browsers can write as that user at any moment; the local stack's users are
+// each test's own, and this is how it shows a test that counts or orders records other than its own
+// (TestFeedTestsHoldWhileAnotherDeviceWrites).
+var anotherDevice bool
+
+// anotherDeviceOf pushes, at each call, a batch the size of the nightly request mix's as another device of the user
+// whose tokens login returns, with ids from no run.
+func anotherDeviceOf(t *testing.T, login func() tokens) func() {
+	token := login().access
+	var cursor int64
+	pushes := 0
+	return func() {
+		t.Helper()
+		pushes++
+		changes := make([]record, 99)
+		for i := range changes {
+			changes[i] = record{"task", fmt.Sprintf("another-device-%d-%d", pushes, i), map[string]field{
+				"title": {"Another device's task", clockAt(time.Now(), pushes, "another-device")}}}
+		}
+		res := request(t, "POST", "/sync", token, mustJSON(t, syncRequest{Cursor: cursor, Changes: changes}))
+		if res.status != 200 {
+			t.Fatalf("another device's sync: %d %s", res.status, truncated(res.body))
+		}
+		cursor = decodeSync(t, res).Cursor
+	}
 }
 
 // signIn returns the test's main user: on the local stack someone new, whose data starts empty; on a deployment the
@@ -289,6 +320,9 @@ func signInDeployed(t *testing.T, user *testUser) *account {
 func newAccount(t *testing.T, username string, login func() tokens) *account {
 	t.Helper()
 	a := &account{t: t, login: login, tokens: login(), device: fresh("device"), pushed: map[[2]string]bool{}, username: username}
+	if anotherDevice {
+		a.other = anotherDeviceOf(t, login)
+	}
 	t.Cleanup(a.cleanUp)
 	a.base = a.startCursor()
 	return a
@@ -526,6 +560,9 @@ func (a *account) sendAs(req syncRequest) response {
 
 func (a *account) sendRaw(body []byte) response {
 	a.t.Helper()
+	if a.other != nil {
+		a.other()
+	}
 	return request(a.t, "POST", "/sync", a.tokens.access, body)
 }
 
@@ -614,6 +651,35 @@ func find(records []record, recordType, id string) (record, bool) {
 		}
 	}
 	return record{}, false
+}
+
+// ours keeps the records this run wrote. On a deployment every suite syncs as the one test user, and another suite, the
+// nightly's request mix or its browsers can write as that user at any moment, so a test that counts or orders what a
+// pull brings goes by its own records. Tests in a run go one at a time, so a test's own are this run's since its start.
+func ours(records []record) []record {
+	var out []record
+	for _, r := range records {
+		if strings.HasPrefix(r.ID, runID+"-") {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// oursSince is what this run wrote after cursor, which a refused request must leave empty. The counter can't show it on
+// a deployment, where other writers move it.
+func (a *account) oursSince(cursor int64) []record {
+	a.t.Helper()
+	all, _ := a.pullAll(cursor)
+	return ours(all)
+}
+
+// isTheCounter is whether a cursor the server answered with is this user's counter: no lower than the counter before the
+// request and no higher than it is now. Locally, where each test's user is its own, those two are the same; on a
+// deployment another writer can move the counter in between.
+func (a *account) isTheCounter(cursor, before int64) bool {
+	a.t.Helper()
+	return cursor >= before && cursor <= a.startCursor()
 }
 
 // get reads one record as it stands, among what's changed since this account signed in. That leaves out earlier runs'

@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 type Surface = 'web' | 'mac' | 'iphone';
-type Measure = 'first_sync_ms' | 'edit_save_ms' | 'today_query_ms' | 'week_query_ms' | 'week_figures_ms' | 'estimate_drag_ms' | 'done_query_ms' | 'notes_list_ms' | 'notes_search_ms' | 'tag_list_ms';
+type Measure = 'first_sync_ms' | 'edit_save_ms' | 'today_query_ms' | 'week_query_ms' | 'week_figures_ms' | 'estimate_drag_ms' | 'done_query_ms' | 'notes_list_ms' | 'notes_search_ms' | 'tag_list_ms' | 'rename_tag_ms' | 'rename_tag_write_ms';
 /** What a first sync brought down, from the sync API's answers on the web and the Mac, and what each device then held. */
 type Count = 'sync_requests' | 'sync_records' | 'sync_deleted' | 'sync_bytes' | 'deleted_records';
 type Results = Partial<Record<Surface, Partial<Record<Measure | Count | 'records', number>>>>;
@@ -26,6 +26,8 @@ const LABELS: Record<Measure, string> = {
   notes_list_ms: 'Notes list',
   notes_search_ms: 'Notes search',
   tag_list_ms: 'Tag list',
+  rename_tag_ms: 'Rename a tag on 700 records',
+  rename_tag_write_ms: 'Rename a tag, its batched write',
 };
 
 const SURFACES = ['web', 'mac', 'iphone'] as const;
@@ -45,6 +47,8 @@ export const BUDGETS: { measure: Measure; surface: Surface; budget: number; repo
   // A step of a drag drawn within three frames.
   ...(['web', 'mac'] as const).map((surface) => ({ measure: 'estimate_drag_ms' as const, surface, budget: 50, reportOnly: true as const })),
   ...(['done_query_ms', 'notes_list_ms', 'notes_search_ms', 'tag_list_ms'] as const).flatMap((measure) => SURFACES.map((surface) => ({ measure, surface, budget: 100, reportOnly: true as const }))),
+  // A rename closes Settings' sheet with a toast, so it has a little longer.
+  ...(['rename_tag_ms', 'rename_tag_write_ms'] as const).flatMap((measure) => SURFACES.map((surface) => ({ measure, surface, budget: 300, reportOnly: true as const }))),
 ];
 
 /** Seconds for a first sync, milliseconds for the rest. */

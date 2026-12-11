@@ -312,10 +312,10 @@ final class TodayUITests: ShellTestCase {
         XCTAssertTrue(cue.isHittable, "the cue is out of reach")
         let morning = app.webElement(startingWith: "Water the plants, ")
         XCTAssertTrue(morning.label.contains("Ended, to answer"), "the block doesn't say it's to answer: \(morning.label)")
-        cue.tap()
         // The card's own "How did it go?" is hidden from VoiceOver, which hears it from the block's name and the answers'
-        // names, so its answers are what show it asks.
-        exists(app.webButton("Partly"))
+        // names, so its answers are what show it asks. The first tap after a launch is now and then lost on CI's
+        // Simulator, so the cue is tapped until they show.
+        app.tapWeb("Earlier: 1 to answer. Show it", until: app.webButton("Partly"))
         XCTAssertTrue(morning.isHittable, "the block the cue showed is out of reach")
         XCTAssertTrue(cue.waitForNonExistence(timeout: patience), "the cue is still there with its block in view")
 

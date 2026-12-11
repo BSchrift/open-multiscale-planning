@@ -45,7 +45,8 @@
 @container (max-width: 6em) {
   [data-layout] .cevgrip, [data-layout] .evgrip { display: none; }
 }
-/* Hold and drag, said only with reduced motion, where the first block doesn't lift by itself to show it. */
+/* Hold and drag, said only with reduced motion, where the first block doesn't lift by itself to show it, and only for a
+   finger: a mouse drags at once. */
 [data-layout] .wkhold { display: none; }
 [data-layout] .wknote { color: var(--warn); }
 [data-layout] .wklegend { margin-top: var(--space-2); }
@@ -75,12 +76,14 @@
 }
 [data-layout] .nudge { animation: wknudge calc(var(--dur-slow) * 2) var(--ease) var(--dur-slow); }
 /* Pressed, a block darkens over the hold, then lifts (drop.ts, HOLD_MS, 400ms), so a press shows that it's held before
-   it moves. With reduced motion it darkens at once. */
+   it moves; under a mouse it lifts once dragged. With reduced motion it darkens at once. */
 [data-layout] .dragblock::after, [data-layout] .evdrag::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--pressed); opacity: 0; pointer-events: none; }
 [data-layout] .dragblock[data-pressing]::after, [data-layout] .evdrag[data-pressing]::after { opacity: 1; transition: opacity calc(var(--dur-medium) * 2) linear; }
 @media (prefers-reduced-motion: reduce) {
   [data-layout] .dragblock, [data-layout] .evdrag { transition: none; }
   [data-layout] .nudge { animation: none; }
+}
+@media (prefers-reduced-motion: reduce) and (pointer: coarse) {
   [data-layout] .wkhold { display: block; }
 }
 /* To schedule: cards waiting for a time, above the week. They drag, so text never selects under the pointer. */

@@ -85,9 +85,9 @@ describe('the timeline', () => {
       // Today has read the change: the Now card is on the new block, and the stopped one's question waits for the popup.
       const now = await screen.findByRole('region', { name: 'Current block' });
       expect(await within(now).findByRole('heading', { name: 'Write the report' })).toBeVisible();
-      expect(screen.queryByRole('dialog', { name: 'Block finished' })).toBeNull();
+      expect(screen.queryByRole('dialog', { name: 'Block ended' })).toBeNull();
       await userEvent.click(within(popup).getByRole('button', { name: 'Cancel' }));
-      expect(within(await dialog('Block finished')).getByText('Paint the fence')).toBeVisible();
+      expect(within(await dialog('Block ended')).getByText('Paint the fence')).toBeVisible();
     });
 
     it('from the quick menu, then asks how the stopped one went, Partly starting from its estimate less the time spent', async () => {
@@ -95,7 +95,7 @@ describe('the timeline', () => {
       fireEvent.contextMenu(await screen.findByRole('button', { name: /^Write the report, 4pm to 5pm/ }), { clientX: 200, clientY: 300 });
       await userEvent.click(await screen.findByRole('menuitem', { name: 'Start now' }));
       expect(await screen.findByText('Started Write the report. It now runs 2pm to 3pm. Stopped Paint the fence at 2pm.')).toBeVisible();
-      const prompt = await dialog('Block finished');
+      const prompt = await dialog('Block ended');
       expect(within(prompt).getByText('Paint the fence')).toBeVisible();
       expect(within(prompt).getByText('1h spent.')).toBeVisible();
       // It was stopped, so it isn't still going.

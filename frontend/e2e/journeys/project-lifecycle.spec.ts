@@ -2,7 +2,7 @@ import { expect, test } from '../platform';
 import { skipPlanningOnToday, startPlanningOnToday } from '../seed';
 import { addMilestones, addProject, addTasks, chicago, firstRun, goals, jumpTo, openProject, start, tab, TZ } from './journey';
 
-// A milestone passes its date, the project asks what to do, the date moves with Undo; then one project is finished
+// A milestone passes its date, the project asks what to do, the date moves with Undo; then one project is marked done
 // and one dropped, each after asking, and Archived brings one back with its open work.
 
 test.use({ timezoneId: TZ, actionTimeout: 15_000 });
@@ -23,7 +23,7 @@ test('an overdue milestone, then finishing, dropping and restoring projects', as
     { title: 'Buy the paint', step: 12, estimate: '1h' },
   ]);
   await fence.getByRole('checkbox', { name: 'Choose a colour done' }).click();
-  await expect(fence.getByRole('button', { name: 'Show 1 completed' })).toBeVisible();
+  await expect(fence.getByRole('button', { name: 'Show 1 done' })).toBeVisible();
   if (phone) await page.getByRole('button', { name: 'Back to Goals' }).click();
   const shed = await addProject(page, phone, goal, 'Clear out the shed', '2027-01-29');
   await addMilestones(shed, [{ name: 'Shelves up', due: '2026-12-11' }]);
@@ -61,21 +61,21 @@ test('an overdue milestone, then finishing, dropping and restoring projects', as
   await project.getByRole('button', { name: 'Project settings' }).click();
   // The sheet draws from the layout's root, outside the project that opened it.
   const settings = page.getByRole('dialog', { name: 'Project settings' });
-  await settings.getByRole('button', { name: 'Finish', exact: true }).click();
-  await expect(settings.getByText('Finish this project?')).toBeVisible();
-  await settings.getByRole('button', { name: 'Yes, finish' }).click();
-  await expect(page.getByText('Finished. Open tasks cancelled.')).toBeVisible();
+  await settings.getByRole('button', { name: 'Mark done', exact: true }).click();
+  await expect(settings.getByText('Mark Paint the garden fence done?')).toBeVisible();
+  await settings.getByRole('button', { name: 'Yes, mark done' }).click();
+  await expect(page.getByText('Marked Paint the garden fence done. Open tasks cancelled.')).toBeVisible();
 
   // Drop asks too; Cancel keeps it.
   project = await openProject(page, phone, goal, 'Clear out the shed');
   await project.getByRole('button', { name: 'Project settings' }).click();
   await settings.getByRole('button', { name: 'Drop', exact: true }).click();
-  await expect(settings.getByText('Drop this project?')).toBeVisible();
+  await expect(settings.getByText('Drop Clear out the shed?')).toBeVisible();
   await settings.getByRole('alert').getByRole('button', { name: 'Cancel' }).click();
-  await expect(settings.getByText('Drop this project?')).toHaveCount(0);
+  await expect(settings.getByText('Drop Clear out the shed?')).toHaveCount(0);
   await settings.getByRole('button', { name: 'Drop', exact: true }).click();
   await settings.getByRole('button', { name: 'Yes, drop' }).click();
-  await expect(page.getByText('Dropped.')).toBeVisible();
+  await expect(page.getByText('Dropped Clear out the shed.')).toBeVisible();
 
   // Both wait under Archived; the goal now has nothing active, but it changed just now, so it isn't asked whether
   // it's still a goal.
@@ -87,10 +87,10 @@ test('an overdue milestone, then finishing, dropping and restoring projects', as
   await page.getByRole('button', { name: 'Restore Paint the garden fence' }).click();
   await expect(page.getByRole('button', { name: 'Archived (1)' })).toBeVisible();
 
-  // Restored with the work that finishing cancelled.
+  // Restored with the work that marking it done cancelled.
   project = await openProject(page, phone, goal, 'Paint the garden fence');
   await expect(project.getByRole('button', { name: 'Edit task Buy the paint, 1h' })).toBeVisible();
-  await project.getByRole('button', { name: 'Show 1 completed' }).click();
+  await project.getByRole('button', { name: 'Show 1 done' }).click();
   await expect(project.getByRole('checkbox', { name: 'Choose a colour done' })).toBeChecked();
 
   // Weekly planning offers the restored project, and not the dropped one.

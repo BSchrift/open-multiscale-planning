@@ -361,7 +361,7 @@ describe('stretch view', () => {
     expect(s.started_on_time).toBe(0);
   });
 
-  describe('milestones met on their original date', () => {
+  describe('milestones done on their original date', () => {
     const ms = (id: string, f: Partial<Milestone>): Milestone => ({ id, project_id: 'p1', title: id, ...f });
 
     it('uses the first moved-from date, then the due date', () => {
@@ -377,10 +377,10 @@ describe('stretch view', () => {
         ms('m3', { due: '2026-10-15', met_at: localToInstant('2026-10-15', 1400, ZONE) }), // Last minute, local time.
         ms('m4', { due: '2026-10-16', dropped_at: NOW }), // Dropped counts as not met.
         ms('m5', { due: '2026-10-17' }), // Open and past.
-        ms('m6', { due: '2026-11-30', met_at: NOW }), // Its date hasn't come: met early.
+        ms('m6', { due: '2026-11-30', met_at: NOW }), // Its date hasn't come: done early.
         ms('m7', { due: '2026-09-01', met_at: localToInstant('2026-09-01', 600, ZONE) }), // Before the stretch.
         ms('m8', { due: null }), // No date.
-        ms('m9', { due: '2027-02-01', met_at: localToInstant('2026-10-05', 600, ZONE) }), // Due after the stretch, met early in it.
+        ms('m9', { due: '2027-02-01', met_at: localToInstant('2026-10-05', 600, ZONE) }), // Due after the stretch, done early in it.
         ms('m10', { due: '2026-12-01', met_at: localToInstant('2026-09-20', 600, ZONE) }), // Met before the stretch began.
         ms('m11', { due: '2026-12-10' }), // Not due yet, open.
       ];

@@ -92,7 +92,7 @@ export async function closeProject(
   const entry: SlipEntry = {
     at: nowInstant(clock),
     kind: 'close',
-    text: `${formatDate(today(clock))}: ${state === 'finished' ? 'Finished' : 'Dropped'}.`,
+    text: `${formatDate(today(clock))}: ${state === 'finished' ? 'Done' : 'Dropped'}.`,
     undo: [
       { type: 'project', id: projectId, fields: { state: project.state } },
       ...open.map(({ id }): RecordWrite => ({ type: 'task', id, fields: { cancelled_at: null, cancelled_by: null } })),
@@ -122,7 +122,7 @@ async function closeMovingTasks(w: Writer, project: Project, state: 'finished' |
   const entry: SlipEntry = {
     at: now,
     kind: 'close',
-    text: `${formatDate(today(clock))}: ${state === 'finished' ? 'Finished' : 'Dropped'}.`,
+    text: `${formatDate(today(clock))}: ${state === 'finished' ? 'Done' : 'Dropped'}.`,
     undo: [{ type: 'project', id: project.id, fields: { state: project.state } }] satisfies RecordWrite[],
   };
   const writes: RecordWrite[] = [
@@ -299,7 +299,7 @@ export interface Made {
 
 /**
  * Makes a project, practice or goal from an Inbox item, with a new goal if asked, all in the caller's one transaction.
- * An item that becomes what was made closes as a finish with its completion, as a ticked one off does, so it lists under Finished tasks, and links to it; one kept is left as
+ * An item that becomes what was made closes as a finish with its completion, as a ticked one off does, so it lists under Done tasks, and links to it; one kept is left as
  * it is, for the caller to add. Returns what was made and the exact reverse.
  */
 export async function makeHome(w: Writer, itemId: string, home: Home, clock: Clock): Promise<{ made: Made; reverse: PlanChange }> {

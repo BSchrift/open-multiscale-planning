@@ -42,14 +42,14 @@ describe('One offs on desktop', () => {
   it('ticks a one-time one, freeing its time, out of view with Undo, focus moving to the next one', async () => {
     const t = await renderScreen('oneoffs', { seed: seedList });
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Return the drill done' }));
-    expect(await screen.findByText('Completed Return the drill.')).toBeVisible();
+    expect(await screen.findByText('Marked Return the drill done.')).toBeVisible();
     await waitFor(() => expect(screen.queryByText('Return the drill')).toBeNull());
     expect(box('Tidy the shed')).toHaveFocus();
     expect((await getRecord(t.db, 'task', 'day'))?.done_at).toBeTruthy();
     expect((await getRecord(t.db, 'time_block', 'day-block'))?.cancelled).toBe(true);
     // The toast says it, so the list's own line doesn't say it again.
     expect(screen.getAllByRole('status').some((s) => s.textContent === 'Return the drill done')).toBe(false);
-    expect(screen.getByRole('button', { name: 'Show 1 completed in One offs' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { name: 'Show 1 done in One offs' })).toHaveAttribute('aria-expanded', 'false');
 
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(box('Return the drill')).toHaveFocus());
@@ -59,12 +59,12 @@ describe('One offs on desktop', () => {
     expect((await getRecord(t.db, 'time_block', 'day-block'))?.cancelled).toBeNull();
   });
 
-  it('Show completed shows the ones ticked today, which untick and tick in place', async () => {
+  it('Show done shows the ones ticked today, which untick and tick in place', async () => {
     const t = await renderScreen('oneoffs', { seed: seedList });
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Return the drill done' }));
-    const show = await screen.findByRole('button', { name: 'Show 1 completed in One offs' });
+    const show = await screen.findByRole('button', { name: 'Show 1 done in One offs' });
     await userEvent.click(show);
-    expect(show).toHaveAccessibleName('Hide completed in One offs');
+    expect(show).toHaveAccessibleName('Hide done in One offs');
     expect(box('Return the drill')).toBeChecked();
     expect(screen.getByRole('button', { name: 'Return the drill' }).parentElement).toHaveClass('done');
     expect(lineOf('Return the drill')).toBe('Done today');
@@ -250,7 +250,7 @@ describe("changing how a one off repeats, in its popup", () => {
   });
 });
 
-describe('Finished tasks', () => {
+describe('Done tasks', () => {
   async function seedFinished(w: Writer) {
     await w.create('task', { kind: 'one_off', title: 'Feed the fish', schedule: { type: 'recurring', every: 1, unit: 'week', anchor: '2026-01-05' }, next_due: '2026-11-09' }, 'weekly');
     for (let i = 1; i <= 25; i++) {
@@ -260,14 +260,14 @@ describe('Finished tasks', () => {
     await w.create('task', { kind: 'one_off', title: 'Paint the fence', schedule: { type: 'once' }, done_at: '2026-10-28T15:00:00Z' }, 'fence');
     await w.create('task_completion', { task_id: 'fence', done_at: '2026-10-28T15:00:00Z', previous_next: null }, 'fence-done');
   }
-  const finished = () => screen.getByRole('region', { name: 'Finished tasks' });
+  const finished = () => screen.getByRole('region', { name: 'Done tasks' });
 
   it('shows the newest ten in months, more on request, and searches', async () => {
     await renderScreen('oneoffs', { seed: seedFinished });
-    const open = await screen.findByRole('button', { name: 'Finished tasks' });
+    const open = await screen.findByRole('button', { name: 'Done tasks' });
     expect(open).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(open);
-    expect(await within(finished()).findByText('26 finished')).toBeVisible();
+    expect(await within(finished()).findByText('26 done')).toBeVisible();
     await waitFor(() => expect(checkboxes(finished())).toHaveLength(10));
     expect(within(finished()).getAllByRole('heading').map((h) => h.textContent)).toEqual(['October', 'September', 'August']);
     expect(checkboxes(finished())[0]).toBe('Paint the fence done');
@@ -276,20 +276,20 @@ describe('Finished tasks', () => {
     await waitFor(() => expect(checkboxes(finished())).toHaveLength(26));
     expect(within(finished()).queryByRole('button', { name: /more/ })).toBeNull();
 
-    await userEvent.type(within(finished()).getByRole('searchbox', { name: 'Search finished tasks' }), 'fence');
+    await userEvent.type(within(finished()).getByRole('searchbox', { name: 'Search done tasks' }), 'fence');
     await waitFor(() => expect(checkboxes(finished())).toEqual(['Paint the fence done']));
     expect(within(finished()).getByText('1 matching')).toBeVisible();
     await userEvent.type(within(finished()).getByRole('searchbox'), 'zzz');
-    expect(await within(finished()).findByText('No finished tasks match.')).toBeVisible();
+    expect(await within(finished()).findByText('No done tasks match.')).toBeVisible();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Finished tasks' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Finished tasks' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Done tasks' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Done tasks' }));
     expect(within(finished()).getByRole('searchbox')).toHaveValue('');
   });
 
   it('unticking there reopens a one-time task and keeps the row to re-tick', async () => {
     const t = await renderScreen('oneoffs', { seed: seedFinished });
-    await userEvent.click(await screen.findByRole('button', { name: 'Finished tasks' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Done tasks' }));
     const fence = await within(finished()).findByRole('checkbox', { name: 'Paint the fence done' });
     expect(fence.closest('.maintrow')).toHaveTextContent('Done Oct 28');
     await userEvent.click(fence);
@@ -306,7 +306,7 @@ describe('Finished tasks', () => {
 
   it('unticking the latest finish of a repeating task gives back its date', async () => {
     const t = await renderScreen('oneoffs', { seed: seedFinished });
-    await userEvent.click(await screen.findByRole('button', { name: 'Finished tasks' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Done tasks' }));
     await waitFor(() => expect(checkboxes(finished())[1]).toBe('Feed the fish done'));
     await userEvent.click(within(finished()).getAllByRole('checkbox', { name: 'Feed the fish done' })[0]!);
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'weekly'))?.next_due).toBe('2026-10-24'));
@@ -326,7 +326,7 @@ describe('Finished tasks', () => {
         await became('i2', 'Plan the Japan trip', 'project', 'p1');
       },
     });
-    await userEvent.click(await screen.findByRole('button', { name: 'Finished tasks' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Done tasks' }));
     const link = await within(finished()).findByRole('button', { name: 'Became the practice Meditate' });
     expect(link.closest('.maintrow')).toHaveTextContent('Done Nov 1');
     await userEvent.click(link);
@@ -353,9 +353,9 @@ describe('One offs on phone', () => {
     expect(add).toHaveFocus();
 
     await userEvent.click(box('Post the letter'));
-    expect(await screen.findByText('Completed Post the letter.')).toBeVisible();
+    expect(await screen.findByText('Marked Post the letter done.')).toBeVisible();
     await waitFor(() => expect(screen.queryByText('Post the letter')).toBeNull());
-    const show = screen.getByRole('button', { name: 'Show 1 completed in One offs' });
+    const show = screen.getByRole('button', { name: 'Show 1 done in One offs' });
     expect(show).toHaveClass('link');
     expect(show).not.toHaveClass('small');
   });

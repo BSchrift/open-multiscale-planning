@@ -86,8 +86,8 @@ export function placedBlocks(placed: readonly Span[], rows: readonly BlockRow[],
   });
 }
 
-/** '4 finished' under a day's heading, which opens Done on that day. */
-export const finishedCount = (n: number) => (n ? `${n} finished` : 'Nothing finished');
+/** '4 done' under a day's heading, which opens Done on that day. */
+export const finishedCount = (n: number) => (n ? `${n} done` : 'Nothing done');
 
 /** '5pm to 6:30pm' */
 export const slotRange = (s: { start: number; end: number }) => `${formatTimeOfDay(s.start)} to ${formatTimeOfDay(s.end)}`;

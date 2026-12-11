@@ -258,7 +258,7 @@ describe('when the week is not planned', () => {
       await block(w, 'b1', 't1', '12:00', '13:00');
     });
     expect(await screen.findByRole('heading', { name: 'Plan your week' })).toBeVisible();
-    expect(await dialog('Block finished')).toBeVisible();
+    expect(await dialog('Block ended')).toBeVisible();
   });
 
   // The prompt shows on every tab, so one that comes back as planning is skipped takes the key or tap meant for another
@@ -268,14 +268,14 @@ describe('when the week is not planned', () => {
       await work(w);
       await block(w, 'b1', 't1', '12:00', '13:00');
     });
-    await userEvent.click(within(await dialog('Block finished')).getByRole('button', { name: 'Answer later' }));
+    await userEvent.click(within(await dialog('Block ended')).getByRole('button', { name: 'Answer later' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await userEvent.click(screen.getByRole('button', { name: 'Skip planning this week' }));
     expect(await screen.findByText("This week isn't planned")).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
     // Still there to answer, from the day's Review row.
     await userEvent.click(await screen.findByRole('button', { name: 'Review' }));
-    expect(await dialog('Block finished')).toBeVisible();
+    expect(await dialog('Block ended')).toBeVisible();
   });
 
   it('can be skipped, leaving a banner and what to do next, and Start puts it on the clock', async () => {
@@ -424,9 +424,9 @@ describe('one offs due today', () => {
     const fence = () => within(list).getByRole('checkbox', { name: 'Paint the fence done' });
     await userEvent.click(fence());
     await waitFor(async () => expect((await getRecord(t.db, 'task', 't2'))?.done_at).toBe(NOW));
-    expect(await screen.findByText('Completed Paint the fence.')).toBeVisible();
-    // It was the only one, so focus moves to Show completed.
-    await waitFor(() => expect(within(list).getByRole('button', { name: 'Show 1 completed in One offs today' })).toHaveFocus());
+    expect(await screen.findByText('Marked Paint the fence done.')).toBeVisible();
+    // It was the only one, so focus moves to Show done.
+    await waitFor(() => expect(within(list).getByRole('button', { name: 'Show 1 done in One offs today' })).toHaveFocus());
     expect(within(list).queryByRole('checkbox')).toBeNull();
 
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -435,7 +435,7 @@ describe('one offs due today', () => {
     expect((await getRecord(t.db, 'task', 't2'))?.done_at).toBeNull();
 
     await userEvent.click(fence());
-    await userEvent.click(await within(list).findByRole('button', { name: 'Show 1 completed in One offs today' }));
+    await userEvent.click(await within(list).findByRole('button', { name: 'Show 1 done in One offs today' }));
     expect(fence()).toBeChecked();
     await userEvent.click(fence());
     await waitFor(async () => expect((await getRecord(t.db, 'task', 't2'))?.done_at).toBeNull());

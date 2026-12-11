@@ -1,8 +1,8 @@
-// Done: one day's list of what was finished and the time worked, any day up to today, stepped a day at a time as Week
-// steps weeks. Totals first, then Finished, Time worked, and the blocks that ended with no answer, each in the order it
+// Done: one day's list of what was done and the time worked, any day up to today, stepped a day at a time as Week
+// steps weeks. Totals first, then Done, Time worked, and the blocks that ended with no answer, each in the order it
 // happened. Mark how it went asks such a block the missed blocks question, whose answer moves it into the list, with
-// Undo. Nothing here is stored: it's all read from the records (core/done.ts). Add something you did, under Finished,
-// writes a finished one off to the day shown (AddDone). Params: day, to open on that day, as Today's line and Week's day
+// Undo. Nothing here is stored: it's all read from the records (core/done.ts). Add something you did, under Done,
+// writes a done one off to the day shown (AddDone). Params: day, to open on that day, as Today's line and Week's day
 // headings do.
 
 import { useEffect, useId, useRef, useState } from 'react';
@@ -71,7 +71,7 @@ function Totals(props: { done: DoneDay }) {
   return (
     <section className="card donetot" aria-label="Totals">
       <div className="donetotline">
-        <span className="strong">{finished} finished</span>
+        <span className="strong">{finished} done</span>
         {worked_min > 0 && (
           <>
             {' · '}
@@ -199,10 +199,10 @@ export default function DoneScreen(props: ScreenProps) {
       {done.total.finished > 0 ? (
         <Totals done={done} />
       ) : (
-        <div className="card doneempty">{date === today ? 'Nothing finished yet today' : `Nothing finished on ${title.split(',')[0]}`}</div>
+        <div className="card doneempty">{date === today ? 'Nothing done yet today' : `Nothing done on ${title.split(',')[0]}`}</div>
       )}
       {/* Add something you did sits under the day's finished list, or under the line that says there's none. */}
-      <Group title="Finished" empty={!done.finished.length} foot={<AddDone key={date} day={date} />}>
+      <Group title="Done" empty={!done.finished.length} foot={<AddDone key={date} day={date} />}>
         {done.finished.map((f) => (
           <li key={f.id} className="donerow" tabIndex={-1}>
             <span className="donetime">{formatTime(f.at, f.zone)}</span>

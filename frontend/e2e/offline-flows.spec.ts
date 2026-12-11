@@ -312,7 +312,7 @@ test('answers time blocks on Today offline: how the last one went, then Start an
 
   // The block gone by asks how it went, in its prompt or on phone on the block itself: Partly, with the time left.
   const phone = await page.locator('[data-layout="phone"]').count() > 0;
-  const prompt = phone ? await askOnBlock(page, /^Write the report, 12pm to 1pm/) : page.getByRole('dialog', { name: 'Block finished' });
+  const prompt = phone ? await askOnBlock(page, /^Write the report, 12pm to 1pm/) : page.getByRole('dialog', { name: 'Block ended' });
   await expect(prompt.getByText('Write the report')).toBeVisible();
   await prompt.getByRole('button', { name: 'Partly' }).click();
   const left = page.getByRole('dialog', { name: 'How much is left?' }).getByRole('slider', { name: 'Time left' });
@@ -346,7 +346,7 @@ test('answers time blocks on Today offline: how the last one went, then Start an
 
   await reloadOnline(page, offline);
   await expect(phone ? (await showNow(page, true)).getByRole('button', { name: 'Mark done now' }) : page.getByRole('region', { name: 'Current block' }).getByText('In progress, time left')).toBeVisible();
-  await expect(page.getByRole('dialog', { name: 'Block finished' })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Block ended' })).toHaveCount(0);
   expectOffline(offline);
 });
 
@@ -414,7 +414,7 @@ test('adds, dates and ticks one offs offline', async ({ page, context }, info) =
   expect(await readRecord(page, 'task', 'undated')).toMatchObject({ schedule: { type: 'once', from: '2026-11-04' } });
 
   await p.getByRole('checkbox', { name: 'Return the drill done' }).click();
-  await expect(page.getByText('Completed Return the drill.')).toBeVisible();
+  await expect(page.getByText('Marked Return the drill done.')).toBeVisible();
   expect(await readRecord(page, 'task', 'day')).toMatchObject({ done_at: expect.any(String) });
   await expectSaved(page, 'task', 'day', { done_at: expect.any(String) });
 
@@ -458,10 +458,10 @@ test('adds a goal, a project and a task offline, and finishes a task', async ({ 
   await editor.getByLabel('Title').fill('Proof the dough');
   await editor.getByRole('button', { name: 'Add' }).click();
   await expect(editor.getByText('Added Proof the dough.')).toBeVisible();
-  await editor.getByRole('button', { name: 'Done' }).click();
+  await editor.getByRole('button', { name: 'Close' }).click();
   await expect(page.getByRole('button', { name: 'Edit task Proof the dough, 1h' })).toBeVisible();
   await page.getByRole('checkbox', { name: 'Feed the starter done' }).click();
-  await expect(page.getByText('Completed Feed the starter.')).toBeVisible();
+  await expect(page.getByText('Marked Feed the starter done.')).toBeVisible();
   expect(await readRecord(page, 'task', 't2')).toMatchObject({ done_at: expect.any(String) });
   await expectSaved(page, 'task', 't2', { done_at: expect.any(String) });
 

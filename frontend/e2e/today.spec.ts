@@ -177,7 +177,7 @@ test('a pause running to the end asks the end question, whose Resume runs into t
   const errors = await open(page, [planned, report, fence, paused, block('b2', 't2', '14:15', '14:45')]);
   await page.clock.setFixedTime(NOW);
   // On phone the block asks on itself, raised on the day.
-  const prompt = phone ? await askOnBlock(page, /^Write the report, 1pm to 1:50pm/) : page.getByRole('dialog', { name: 'Block finished' });
+  const prompt = phone ? await askOnBlock(page, /^Write the report, 1pm to 1:50pm/) : page.getByRole('dialog', { name: 'Block ended' });
   if (!phone) await expect(prompt.getByText('22m spent. Paused at 1:22pm.')).toBeVisible();
   await expect(prompt.getByRole('button', { name: /Still going/ })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath(`end-paused-${info.project.name}.png`) });
@@ -203,7 +203,7 @@ test('a finished block asks how it went; Partly sets the time left and it waits 
   const phone = info.project.name === 'phone';
   const errors = await open(page, [planned, report, block('b1', 't1', '12:00', '13:00')]);
   // On phone the block asks on itself, raised on the day.
-  const prompt = phone ? await askOnBlock(page, /^Write the report, 12pm to 1pm/) : page.getByRole('dialog', { name: 'Block finished' });
+  const prompt = phone ? await askOnBlock(page, /^Write the report, 12pm to 1pm/) : page.getByRole('dialog', { name: 'Block ended' });
   await expect(prompt.getByText('Write the report')).toBeVisible();
   // Each answer is its word after its icon, a whole tap target on phone.
   for (const name of ['Done', 'Partly', 'Not done']) {

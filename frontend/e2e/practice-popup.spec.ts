@@ -216,7 +216,7 @@ test("the prompt that logs a session, or on phone the session asking on itself, 
   if (phone) {
     await askOnBlock(page, /^Piano practice, 1pm to 1:30pm/);
     await openBlock(page, page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: /^Piano practice, 1pm to 1:30pm/ }), true);
-  } else await page.getByRole('dialog', { name: 'Block finished' }).getByRole('button', { name: 'Piano practice' }).click();
+  } else await page.getByRole('dialog', { name: 'Block ended' }).getByRole('button', { name: 'Piano practice' }).click();
   const popup = page.getByRole('dialog', { name: 'Piano practice' });
   await expectFrame(popup, 'Time block', phone);
   const asks = popup.getByRole('group', { name: 'How did it go?' });

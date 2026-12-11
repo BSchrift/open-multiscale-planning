@@ -132,7 +132,7 @@ test("Process's Mark done finishes an item, so Done lists it: a tap on phone, Op
   } else {
     await nav(page).getByRole('button', { name: 'Done' }).click();
   }
-  await expect(done.getByRole('region', { name: 'Finished' }).getByRole('listitem')).toHaveText([/^2pmCall the bank/]);
+  await expect(done.getByRole('region', { name: 'Done' }).getByRole('listitem')).toHaveText([/^2pmCall the bank/]);
   await page.screenshot({ path: info.outputPath('process-done.png') });
 });
 

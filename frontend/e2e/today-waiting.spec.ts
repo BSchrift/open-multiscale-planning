@@ -219,6 +219,6 @@ test('after a week away Today opens on Welcome back; returning the missed blocks
   await expect(next.getByRole('button', { name: /^Start / }).first()).toHaveAccessibleName('Start Paint the fence');
   // The missed block went back to its project: it isn't asked about again.
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toHaveCount(0);
-  await expect(page.getByRole('dialog', { name: /^Block finished|missed/ })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: /^Block ended|missed/ })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

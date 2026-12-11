@@ -41,7 +41,8 @@ export function timezoneWithRoom(now = new Date()): string | undefined {
  * times out (staging's compat run, 26 November).
  */
 export async function putPromptsAway(page: Page): Promise<void> {
-  await page.addLocatorHandler(page.getByRole('dialog', { name: /^(Block finished|\d+ missed blocks?|Have you started\?)$/ }), (prompt) =>
+  // Block finished is the last release's name for Block ended, which compat's old bundle still shows.
+  await page.addLocatorHandler(page.getByRole('dialog', { name: /^(Block ended|Block finished|\d+ missed blocks?|Have you started\?)$/ }), (prompt) =>
     prompt.dispatchEvent('keydown', { key: 'Escape' }),
   );
 }
@@ -202,7 +203,7 @@ export async function clearLeftChecks(page: Page): Promise<void> {
     const name = (await left.first().getAttribute('aria-label'))!;
     // Its click event, sent to the × itself: this is clean-up, not the journey under test. Checks left at the same time are
     // drawn side by side, and each one's × sits under the next block, which takes a real click (prod's Test, 20
-    // November). A key press goes wherever focus is, and a Block finished question that opens as it's sent takes it
+    // November). A key press goes wherever focus is, and a Block ended question that opens as it's sent takes it
     // (staging's compat run, 24 November), maybe answering the question. Neither can take an event sent to the ×.
     await left.first().dispatchEvent('click');
     await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);

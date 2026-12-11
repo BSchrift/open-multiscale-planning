@@ -260,7 +260,7 @@ describe('reminders', () => {
         end = (await t.scheduled()).find((r) => r.kind === 'block_end');
         expect(end?.actions.map((a) => a.title)).toEqual(['Resume, 38m left', 'Partly', 'Not done']);
       });
-      expect(end!.body).toBe('22m spent. Paused at 3:22pm. Did you finish Write the report?');
+      expect(end!.body).toBe('22m spent. Paused at 3:22pm. Is Write the report done?');
       act(() => t.clock.set(at(16, 5)));
       await act(() => t.platform.notifications.respond({ reminder_id: end!.id, block_id: 'b1', action_id: REMINDER_ACTION.resume }));
       await waitFor(async () => expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ paused_at: null, paused_min: 43, end: at(16, 43) }));
@@ -319,7 +319,7 @@ describe('reminders', () => {
     const t = await open();
     t.clock.set(at(16, 5));
     await respond(t, REMINDER_ACTION.done);
-    const prompt = await screen.findByRole('dialog', { name: 'Block finished' });
+    const prompt = await screen.findByRole('dialog', { name: 'Block ended' });
     expect(within(prompt).getByRole('button', { name: 'Done' })).toBeVisible();
     await act(() => t.write(async () => {}));
     expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBeFalsy();

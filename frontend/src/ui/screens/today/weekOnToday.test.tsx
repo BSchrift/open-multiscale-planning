@@ -496,7 +496,7 @@ describe("the week's strip and figures on Today", () => {
     expect(screen.queryByRole('button', { name: /^Done on/ })).toBeNull();
     await userEvent.click((await strip())[1]!);
     await heading('Yesterday');
-    await userEvent.click(await screen.findByRole('button', { name: 'Done on Tue Nov 3: nothing finished' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Done on Tue Nov 3: nothing done' }));
     expect(t.nav().route).toMatchObject({ area: 'done', params: { day: TUE } });
   });
 

@@ -1,5 +1,5 @@
-// Overdue work, asked about where it is, as the stretch flow's Overdue rows ask: Already done, Update date, or Drop on
-// an overdue milestone, and Already done, Keep in plan, or Drop on a task that needs a new time. Each asks on its own
+// Overdue work, asked about where it is, as the stretch flow's Overdue rows ask: Mark done, Update date, or Drop on
+// an overdue milestone, and Mark done, Keep in plan, or Drop on a task that needs a new time. Each asks on its own
 // line; on phone each is one line with Answer, which opens the three in place. Update date opens the milestone's date
 // editor, the one stretch planning uses, for any day from today; a new date keeps it in the plan, and adding its open
 // tasks to this week is a separate tick, on to start with, since choosing the week's work is this step's job. On a task
@@ -92,8 +92,8 @@ export function MilestoneLine(props: ListProps & { plan: ProjectPlan; milestone:
   const sub = allIn ? `${n === 1 ? 'Its task is' : n === 2 ? 'Both tasks are' : `All ${n} tasks are`} in this week. Still due ${due}.` : f.sub;
   const choices = (
     <span className={phone ? 'acts' : 'row ovacts'}>
-      <Button {...btn} type="button" aria-label={`Already done: ${m.title}`} onClick={() => props.milestoneDone(plan, m)}>
-        Already done
+      <Button {...btn} type="button" aria-label={`Mark done: ${m.title}`} onClick={() => props.milestoneDone(plan, m)}>
+        Mark done
       </Button>
       <Button ref={keepRef} {...btn} type="button" aria-label={`Update date: ${m.title}`} aria-expanded={keeping} onClick={() => setKeeping(!keeping)}>
         Update date
@@ -142,8 +142,8 @@ export function AskRow(props: ListProps & { row: PickTask }) {
   const btn = { size: 'compact' as const, className: phone ? 'grow' : undefined };
   const choices = (
     <span className={phone ? 'acts' : 'row ovacts'}>
-      <Button {...btn} type="button" aria-label={`Already done: ${r.title}`} onClick={() => props.markDone(r, true)}>
-        Already done
+      <Button {...btn} type="button" aria-label={`Mark done: ${r.title}`} onClick={() => props.markDone(r, true)}>
+        Mark done
       </Button>
       <Button {...btn} type="button" aria-label={`Keep ${r.title} in the plan`} onClick={() => props.keepCarried(r)}>
         Keep in plan

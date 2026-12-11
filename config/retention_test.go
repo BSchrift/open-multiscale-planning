@@ -19,8 +19,9 @@ func TestTheCommittedRetentionLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Each period ends more than two cleanup runs after the one before, so the deployed suite sees every stage apart.
-	if staging.Deleted.Clock != 5*time.Minute || staging.Scheduling.Clock != 20*time.Minute || staging.Closed.Clock != 35*time.Minute ||
+	// Short enough that the deployed suite fits a 45-minute build. Scheduling and closed, which only the apps read, are
+	// shortened a release before the cleanup, the server's half (retention.yaml).
+	if staging.Deleted.Clock != 5*time.Minute || staging.Scheduling.Clock != 14*time.Minute || staging.Closed.Clock != 23*time.Minute ||
 		staging.Cleanup == nil || staging.Cleanup.Clock != 5*time.Minute || staging.CleanupReadUnitsPerSecond != 500 {
 		t.Fatalf("%+v", staging)
 	}

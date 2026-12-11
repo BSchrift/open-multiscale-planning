@@ -8,16 +8,16 @@ retention** tells people the same in plain words, from the periods the app was b
 
 | What | Counted from | Prod | Staging |
 | --- | --- | --- | --- |
-| Time blocks (`time_block`) and their answers (`block_outcome`) | The block's end | 2 years | 20 minutes |
-| Week picks and week plans | The end of that week | 2 years | 20 minutes |
-| Finishes of repeating tasks (`task_completion`) | `done_at` | 2 years | 20 minutes |
-| Away dates | Their end | 2 years | 20 minutes |
-| Stretches pinned in `settings.plan_stretch.one_offs` | The stretch's end | 2 years | 20 minutes |
-| Entries in a project's `slip_log` | The entry's `at` | 2 years | 20 minutes |
-| Done, cancelled and dropped tasks, one offs included | `done_at` or `cancelled_at`, whichever is later | 5 years | 35 minutes |
-| Attachments (`attachment`) of done, cancelled and dropped tasks, with their files | Their task's expiry, which the task's write passes on | 5 years | 35 minutes |
-| Done and dropped projects, with their milestones | When the project's state was set | 5 years | 35 minutes |
-| Archived goals | When the goal's state was set | 5 years | 35 minutes |
+| Time blocks (`time_block`) and their answers (`block_outcome`) | The block's end | 2 years | 14 minutes |
+| Week picks and week plans | The end of that week | 2 years | 14 minutes |
+| Finishes of repeating tasks (`task_completion`) | `done_at` | 2 years | 14 minutes |
+| Away dates | Their end | 2 years | 14 minutes |
+| Stretches pinned in `settings.plan_stretch.one_offs` | The stretch's end | 2 years | 14 minutes |
+| Entries in a project's `slip_log` | The entry's `at` | 2 years | 14 minutes |
+| Done, cancelled and dropped tasks, one offs included | `done_at` or `cancelled_at`, whichever is later | 5 years | 23 minutes |
+| Attachments (`attachment`) of done, cancelled and dropped tasks, with their files | Their task's expiry, which the task's write passes on | 5 years | 23 minutes |
+| Done and dropped projects, with their milestones | When the project's state was set | 5 years | 23 minutes |
+| Archived goals | When the goal's state was set | 5 years | 23 minutes |
 | Anything deleted | `deleted_at` | 30 days | 5 minutes |
 | Everything of an account its owner deletes, in Settings | The deletion | Minutes, then 35 days in backups | The same |
 
@@ -81,12 +81,20 @@ job runs. It has two readers, which check the same rules and fail on any bad val
 - [config/retention.go](../config/retention.go), which builds the file into every Lambda with `go:embed`. Each picks
   its block by `ENV_NAME`.
 
+Of the periods, the Lambdas read only `deleted`, for what an app from before or the calendar worker deletes. The others
+reach the server as each record's `expires_at`, which the app that wrote it worked out. So of the two releases a
+shorter period takes ([config.md](config.md#keeping-released-apps-working)), `scheduling` and `closed` go in the
+apps' release, and `deleted` and `cleanup` in the server's, which comes second.
+
 `local` matches prod. Tests move a clock instead of waiting.
 
-Staging's periods are minutes so that `make test-retention` can watch every stage in one sitting, about 50 minutes.
-Deleted is 5 minutes, longer than the 5 minutes between an open app's syncs, so an open device sees a delete before it
-goes; each later period ends more than two cleanup runs after the one before, so the suite sees each stage apart. The cost is that a device closed for more than a
-few minutes across a change that then expires is reset when it next syncs, which on staging is often.
+Staging's periods are minutes so that `make test-retention` can watch every stage in one sitting, about 35 minutes,
+inside the 45 minutes the control account allows a build. Deleted is 5 minutes, longer than the 5 minutes between an
+open app's syncs, so an open device sees a delete before it goes; each later period ends more than two cleanup runs
+after the one before, so the suite sees each stage apart. Scheduling and closed went to 14 and 23 minutes, from 20 and
+35, a release before the cleanup goes to every 4 minutes; until then they end under two runs apart. The cost is that a
+device closed for more than a few minutes across a change that then expires is reset when it next syncs, which on
+staging is often.
 
 ## How it fits together
 
@@ -324,6 +332,6 @@ isn't versioned, so a deleted file is gone at once, and the user pool keeps no c
 | --- | --- |
 | Unit | `expiryFor` for every type and state, list trimming, the write path, filling in, device expiry and resets (`frontend/src/core/retention.test.ts`, `expiry.test.ts`, `sync.test.ts`); the store, TTL, the guard, drops, fills, expiries cleared by older writers and cleanup (`backend/internal/sync/expiry_test.go`); the Streams consumer (`backend/cmd/retention`); a removed attachment's file, its `file#` item and its bytes (`backend/internal/files`); the config readers |
 | Local integration | `backend/cmd/local` removes an attachment's file with its record through the cleanup; `backend/integration/retention_test.go` moves the local clock past each period, and `frontend/src/core/retention.stack.test.ts` does the same with the app's own client, in `make test-integration` |
-| Staging | `make test-retention`, also part of `make test-deployed` on staging: the same app-client suite in real time, about 50 minutes |
+| Staging | `make test-retention`, also part of `make test-deployed` on staging: the same app-client suite in real time, about 35 minutes |
 | End to end | `frontend/e2e/settings.spec.ts` opens the Data retention page at desktop and phone sizes |
 | Export and deletion | `backend/internal/account`: every record type and note in the export, one export at a time, its link once, keys outside the person's prefix refused, a failed or stalled export, names safe on any computer; a deletion's completeness, other people untouched, an interrupted deletion carried on, late writes removed, the mark kept until tokens from the sign-in's last moment lapse, a job for someone who didn't ask doing nothing, protected accounts, counts without who, and lapsed tokens' signatures. `backend/internal/api`: the sign-in age, the typed confirmation and account, the refusals of a deleted account and of anyone without a token. `backend/integration/account_test.go`, in `make test-integration`: the same through the local stack, with a second user and a second device; `frontend/src/core/account.stack.test.ts`, also there: every type in the app's `RECORD_TYPES` comes back in an export, and a deletion is found by a good token and a lapsed one. On the device: `syncRunner.test.ts` erases a deleted account's copy, and only the copy of that account, `settings.test.tsx` checks the page's safeguards, `e2e/stack/account.spec.ts` runs both flows at desktop and phone sizes with a second device, and `e2e/compat` has a released app show it's signed out |

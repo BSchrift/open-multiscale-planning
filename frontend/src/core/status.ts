@@ -104,7 +104,7 @@ export function fixSummary(plan: ProjectPlan, id: string, ctx: PlanContext) {
     target,
     markLabel: open.length ? `Mark ${taskWord(open.length)} done` : 'Mark done',
     keepLabel: `Move to ${target ? `${target.title}, ${targetDue}` : `Project end, ${formatDate(plan.project.end)}`}`,
-    cancelLabel: `Cancel ${open.length === 1 ? 'it' : 'them'}, ${formatMinutes(openMin)} off the project`,
+    cancelLabel: `Drop ${open.length === 1 ? 'it' : 'them'}, ${formatMinutes(openMin)} off the project`,
   };
 }
 

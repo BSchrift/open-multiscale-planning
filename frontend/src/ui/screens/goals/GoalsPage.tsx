@@ -458,8 +458,8 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
                 >
                   Yes, not now
                 </Button>
-                <Button variant={phone ? 'quiet' : 'secondary'} size="compact" type="button" onClick={change(goal, { state: 'archived' }, `Archived ${goal.title}.`, () => archivedRef.current)}>
-                  No, archive it
+                <Button variant={phone ? 'quiet' : 'secondary'} size="compact" type="button" onClick={change(goal, { state: 'archived' }, `Dropped ${goal.title}.`, () => archivedRef.current)}>
+                  No, drop it
                 </Button>
               </div>
             )}

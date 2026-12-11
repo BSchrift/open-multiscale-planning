@@ -123,7 +123,7 @@ describe('an overdue milestone asks one question', () => {
       doneCount: 1,
       markLabel: 'Mark 1 task done',
       keepLabel: 'Move to Draft chapters, due Nov 9',
-      cancelLabel: 'Cancel it, 2h off the project',
+      cancelLabel: 'Drop it, 2h off the project',
     });
     expect(fixSummary(reportPlan(), 'm1', ctx).target?.id).toBe('m2');
   });

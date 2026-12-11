@@ -158,7 +158,7 @@ export function CloseProject(props: { plan: ProjectPlan; ctx: PlanContext; onClo
     setMoving(false);
     if (!reverse) return;
     const word = asking === 'finished' ? `Marked ${name} done.` : `Dropped ${name}.`;
-    const said = moved ? `${word} ${open.length} open ${open.length === 1 ? 'task' : 'tasks'} moved to the backlog for ${goal!.title}.` : asking === 'finished' && open.length ? `${word} Open tasks cancelled.` : word;
+    const said = moved ? `${word} ${open.length} open ${open.length === 1 ? 'task' : 'tasks'} moved to the backlog for ${goal!.title}.` : asking === 'finished' && open.length ? `${word} Open tasks dropped.` : word;
     toast.show(said, { undo: () => apply(() => reverse) });
     props.onClosed?.();
   };

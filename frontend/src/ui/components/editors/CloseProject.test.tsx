@@ -53,7 +53,7 @@ describe('Mark done or Drop with open tasks', () => {
     const { t, dialog } = await settings();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Mark done' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, mark done' }));
-    expect(await screen.findByText('Marked Rye bread done. Open tasks cancelled.')).toBeVisible();
+    expect(await screen.findByText('Marked Rye bread done. Open tasks dropped.')).toBeVisible();
     expect(await getRecord(t.db, 'task', 't1')).toMatchObject({ project_id: 'p1', cancelled_by: 'p1' });
   });
 

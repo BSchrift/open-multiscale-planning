@@ -38,7 +38,7 @@ const kept = (objectives: readonly Objective[]) =>
     .filter((g) => g.state !== 'archived' && !g.deleted_at)
     .sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || (a.id < b.id ? -1 : 1));
 
-/** The goals the step asks about: any not archived, and not put off until later. */
+/** The goals the step asks about: any not dropped, and not put off until later. */
 export const shownGoals = (objectives: readonly Objective[], on: string) => kept(objectives).filter((g) => !resting(g, on));
 const live = (plan: ProjectPlan) => plan.project.state === 'active' || plan.project.state === 'paused';
 
@@ -113,7 +113,7 @@ function ProjectPreview(props: { plan: ProjectPlan; goal: string; ctx: PlanConte
   );
 }
 
-/** A goal's backlog over the step: untouched tasks first, each with Keep and Delete, then the rest. */
+/** A goal's backlog over the step: untouched tasks first, each with Keep and Drop, then the rest. */
 function BacklogPreview(props: {
   goal: Objective;
   plan: ProjectPlan;
@@ -135,14 +135,14 @@ function BacklogPreview(props: {
   const untouched = open.filter(since);
   const rest = open.filter((t) => !since(t));
   const oldest = untouched.map((t) => since(t)!).sort()[0];
-  // Each Keep or Delete takes its row away, so focus moves to the next untouched row's Keep, else to Open backlog.
+  // Each Keep or Drop takes its row away, so focus moves to the next untouched row's Keep, else to Open backlog.
   const answer = (t: Task, keep: boolean) => {
     const at = untouched.indexOf(t);
     land(() => root.current?.querySelectorAll<HTMLElement>('[data-keep]')[at] ?? root.current?.querySelector<HTMLElement>('[data-open]'));
     void act(
       `backlog-${t.id}`,
-      keep ? `Kept ${t.title}.` : `Deleted ${t.title}.`,
-      keep ? (w) => applyPlanChange(w, { writes: [{ type: 'task', id: t.id, fields: { kept_at: nowInstant(props.clock) } }] }) : (w) => closeTask(w, t.id, 'deleted', props.clock),
+      keep ? `Kept ${t.title}.` : `Dropped ${t.title}.`,
+      keep ? (w) => applyPlanChange(w, { writes: [{ type: 'task', id: t.id, fields: { kept_at: nowInstant(props.clock) } }] }) : (w) => closeTask(w, t.id, 'cancelled', props.clock),
     );
   };
   return (
@@ -165,8 +165,8 @@ function BacklogPreview(props: {
                   <Button {...btn} type="button" data-keep={t.id} aria-label={`Keep ${t.title}`} onClick={() => answer(t, true)}>
                     Keep
                   </Button>
-                  <Button {...btn} type="button" aria-label={`Delete ${t.title}`} onClick={() => answer(t, false)}>
-                    Delete
+                  <Button {...btn} type="button" aria-label={`Drop ${t.title}`} onClick={() => answer(t, false)}>
+                    Drop
                   </Button>
                 </span>
               </div>
@@ -351,7 +351,7 @@ export function GoalsStep(props: {
                     type="button"
                     aria-haspopup="dialog"
                     aria-expanded={menu === g.id}
-                    aria-label={`More for ${g.title}: Not now, Archive`}
+                    aria-label={`More for ${g.title}: Not now, Drop`}
                     onClick={() => setMenu(menu === g.id ? null : g.id)}
                   >
                     ⋯
@@ -363,8 +363,8 @@ export function GoalsStep(props: {
                         <Button {...btn} type="button" onClick={() => goAway(g, notNowFields, notNowText(g))}>
                           Not now, ask again {formatDate(askAgain)}
                         </Button>
-                        <Button {...btn} type="button" onClick={() => goAway(g, { state: 'archived' }, `Archived ${g.title}.`)}>
-                          Archive
+                        <Button {...btn} type="button" onClick={() => goAway(g, { state: 'archived' }, `Dropped ${g.title}.`)}>
+                          Drop
                         </Button>
                       </div>
                     </Popover>
@@ -391,8 +391,8 @@ export function GoalsStep(props: {
             <Button {...btn} type="button" onClick={() => goAway(g, notNowFields, notNowText(g))}>
               Yes, not now
             </Button>
-            <Button {...btn} type="button" onClick={() => goAway(g, { state: 'archived' }, `Archived ${g.title}.`)}>
-              No, archive it
+            <Button {...btn} type="button" onClick={() => goAway(g, { state: 'archived' }, `Dropped ${g.title}.`)}>
+              No, drop it
             </Button>
           </div>
         )}

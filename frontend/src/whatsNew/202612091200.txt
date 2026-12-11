@@ -1,1 +1,1 @@
-Capture offers a web address in the name as a link, and its offers have a dismiss button.
+With a mouse, blocks drag straight away, and a new task's block moves while you name it.

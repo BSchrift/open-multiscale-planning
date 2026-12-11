@@ -151,8 +151,8 @@ func TestSyncRefusesBadRequests(t *testing.T) {
 			t.Fatalf("%d %s", res.status, truncated(res.body))
 		}
 	})
-	if after := a.startCursor(); after != before {
-		t.Fatalf("a refused request moved the counter from %d to %d", before, after)
+	if written := a.oursSince(before); len(written) != 0 {
+		t.Fatalf("a refused request wrote: %+v", written)
 	}
 }
 

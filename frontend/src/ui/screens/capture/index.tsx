@@ -3,7 +3,8 @@
 // Inbox, then a description, in which Enter makes a new line and ⌘Enter saves, then attachments, which upload once the
 // task is saved. A goal's backlog can take it straight away too, with no milestone.
 // Opened from a hold on a calendar, it's given that time: it says the day and time, the task is saved with a block
-// there, Time is the block's length, and Save's toast has Undo. On desktop it opens beside the draft, with no scrim.
+// there, Time is the block's length, and Save's toast has Undo. On desktop it opens beside the draft, with no scrim, and
+// a press on the draft goes back to the calendar, which moves it or changes its length.
 // There the field is also a search of the tasks you have: its list starts on the new task, which Enter saves as ever,
 // then lists the tasks the calendar's finder offers, and picking one has the finder put that task in the time instead.
 // Time waits there in Add details, first: the drafted time already gives the length, and the list is under the name.
@@ -18,7 +19,7 @@
 // open the list of tasks you have is closed: the row is for the new task, and picking another would drop its time.
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { ChangeEvent, FocusEvent, FormEvent, KeyboardEvent, ReactNode, RefObject } from 'react';
+import type { ChangeEvent, FocusEvent, FormEvent, KeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode, RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { protocol } from '@multiscale/config';
 import { addToBacklog, backlogTitle, isBacklog } from '../../../core/backlog';
@@ -106,6 +107,10 @@ export interface CaptureSlot {
   onName?(name: string): void;
   /** Where the draft is on screen, so desktop opens Capture beside it. */
   anchor?(): DOMRect | undefined;
+  /** What a press at a point on the screen would do to the draft, which Capture covers on desktop: null off it. */
+  grabAt?(x: number, y: number): 'move' | 'resize' | null;
+  /** A press on the draft, passed back to the calendar, which moves it or changes its length. */
+  onGrab?(event: ReactPointerEvent<HTMLElement>): void;
   /** The tasks you have that the time could take instead of a new one. */
   finder?: TaskFinder | undefined;
 }
@@ -889,8 +894,17 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     );
   }
 
+  // The draft is drawn under the page Capture covers, so a press on it, and the cursor over it, are passed back to it.
+  const onDraft = (e: { target: EventTarget; currentTarget: EventTarget; clientX: number; clientY: number }) =>
+    e.target === e.currentTarget ? (slot?.grabAt?.(e.clientX, e.clientY) ?? null) : null;
   const desktop = (
-    <div className={`capoverlay${slot ? ' beside' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && !text.trim() && close()}>
+    <div
+      className={`capoverlay${slot ? ' beside' : ''}`}
+      onPointerDown={(e) => onDraft(e) && slot?.onGrab?.(e)}
+      onPointerMove={(e) => (e.currentTarget.style.cursor = { move: 'grab', resize: 'ns-resize', none: '' }[onDraft(e) ?? 'none'])}
+      // A press on the draft keeps Capture open, and the name field its focus.
+      onMouseDown={(e) => (onDraft(e) ? e.preventDefault() : e.target === e.currentTarget && !text.trim() && close())}
+    >
       <DesktopSheet fade={fade} onClose={close} {...(slot?.anchor ? { anchor: slot.anchor } : {})}>
         <form ref={form} onSubmit={submit}>
           <input

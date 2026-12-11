@@ -6,7 +6,7 @@ import { CALENDAR_ID, getSettings, listRecords, updateSettings } from '../../../
 import type { Writer } from '../../../core/records';
 import type { AppSync } from '../../../core/syncRunner';
 import { configureRetention } from '../../../core/retention';
-import { fakeUpdater, renderApp, renderScreen } from '../../app/testing';
+import { fakeUpdater, renderApp, renderScreen, typeTime } from '../../app/testing';
 import type { UpdateStatus } from '../../../core/updates';
 import type { Harness } from '../../app/testing';
 import { moreLine } from './moreLine';
@@ -436,6 +436,15 @@ describe('Settings', () => {
       await waitFor(async () => expect((await stored(t)).one_offs_weekly_aim).toBe(300));
       expect(aim).toHaveAttribute('aria-valuetext', '5h');
     });
+
+    it('takes a typed one offs aim, a number on its own being hours, and saves it at once', async () => {
+      const t = await renderScreen('settings');
+      await screen.findByRole('slider', { name: 'Weekly one offs aim' });
+      await typeTime(document.body, 'Weekly one offs aim', '3', () => {
+        expect(screen.getByRole('slider', { name: 'Weekly one offs aim' })).toBeInTheDocument();
+      });
+      await waitFor(async () => expect((await stored(t)).one_offs_weekly_aim).toBe(180));
+    });
   });
 
   describe('planning cadence', () => {
@@ -597,7 +606,7 @@ describe('Settings', () => {
       fireEvent.change(within(away).getByLabelText('From'), { target: { value: '2026-11-04' } });
       fireEvent.change(within(away).getByLabelText(/^to$/i), { target: { value: '2026-11-05' } });
       await userEvent.click(within(away).getByRole('button', { name: 'Add' }));
-      expect(await screen.findByText('Added away dates Nov 4 to Nov 5. Took 2 practice sessions off the calendar.')).toBeVisible();
+      expect(await screen.findByText('Added away dates Nov 4 to Nov 5. Removed 2 practice sessions from the calendar.')).toBeVisible();
       const off = async () => (await listRecords(t.db, 'time_block')).filter((b) => b.cancelled).map((b) => b.id);
       expect(await off()).toEqual(['session:run:2026-11-04', 'session:run:2026-11-05']);
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -871,7 +880,7 @@ describe('Data retention', () => {
     expect(page.getByText('5 years after they\'re closed')).toBeVisible();
     expect(page.getByText('30 days after you delete them')).toBeVisible();
     expect(page.getByRole('heading', { level: 2, name: 'Kept until you delete it' })).toBeVisible();
-    expect(page.getByText('Notes: kept until you delete them, even once what they belong to is finished or gone.')).toBeVisible();
+    expect(page.getByText('Notes: kept until you delete them, even once what they belong to is done or gone.')).toBeVisible();
     expect(page.getByText('Photos and files on notes: kept with the note, and counted in your storage while kept.')).toBeVisible();
     expect(page.queryAllByRole('button').filter((b) => !/^Back/.test(b.getAttribute('aria-label') ?? ''))).toEqual([]);
     expect(page.queryAllByRole('textbox')).toEqual([]);

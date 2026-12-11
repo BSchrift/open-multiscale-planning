@@ -19,7 +19,7 @@ const PREFIX = 'backlog:';
 export const backlogId = (goalId: string) => `${PREFIX}${goalId}`;
 export const isBacklog = (p: { id: string }) => p.id.startsWith(PREFIX);
 export const backlogGoal = (p: { id: string }) => p.id.slice(PREFIX.length);
-/** How lists and selects name it, as Belongs to names "{Project}, Done". */
+/** How lists and selects name it, as Belongs to names "{Project}, Project end". */
 export const backlogTitle = (goalTitle: string) => `${goalTitle}, Backlog`;
 
 /** A project's name as this app shows it: a backlog's from its goal's current title, so a stale stored one never shows. */

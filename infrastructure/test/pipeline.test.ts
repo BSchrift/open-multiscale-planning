@@ -291,8 +291,8 @@ describe('the release pipeline', () => {
   });
 
   // The nightly builds: the slow suites, then the retention suite in a build of its own an hour later. Retention alone
-  // takes about 50 minutes, longer than the 45 the control account allows a build while its limit is raised, and run
-  // last in one build it cut off the rest's result.
+  // takes about 35 minutes, and with the rest it passes the 45 the control account allows a build while its limit is
+  // raised: run last in one build it cut off the rest's result.
   const nightlies = () => ofType('AWS::CodeBuild::Project').filter(([, p]) => p.Properties.Source.Type === 'NO_SOURCE');
   const stepOf = ([, p]: [string, { Properties: any }]) => p.Properties.Environment.EnvironmentVariables.find((v: any) => v.Name === 'STEP').Value;
 

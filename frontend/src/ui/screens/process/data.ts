@@ -71,7 +71,9 @@ export async function loadProcess(sql: Sql, clock: Clock, stretch?: Stretch): Pr
     open: held.find((b) => b.project.id === backlogId(o.id))?.tasks.filter((t) => !t.done_at && !t.cancelled_at).length ?? 0,
   }));
   return {
-    inbox,
+    // The card reads an item's dates from its record. Left on the rows, a date set on the card would change them a moment
+    // before the record shows it, and that render would put focus where the date's chip isn't drawn yet.
+    inbox: inbox.map((i) => ({ ...i, schedule: null, deadline: null, between_from: null, between_to: null })),
     groups,
     goals: objectives,
     backlogs,

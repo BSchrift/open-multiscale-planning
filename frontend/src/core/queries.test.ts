@@ -17,6 +17,7 @@ import {
   finishedTasks,
   goalChanges,
   inboxCount,
+  datedFirst,
   inboxTasks,
   metMilestones,
   needsNewTime,
@@ -305,6 +306,26 @@ describe('tags on sql.js', () => {
 
 describe('tags on SQLite Wasm', () => {
   tagged(async () => openDb(sqliteWasmDriver(new (await sqlite3InitModule()).oo1.DB(':memory:'))));
+});
+
+describe('Inbox rows with a day', () => {
+  it('carry their day, deadline and time range, and list first, by day then start, the rest in their order', async () => {
+    const db = await openDb(nodeSqliteDriver());
+    const on = (from: string) => ({ schedule: { type: 'once', from }, next_due: from });
+    await db.transaction(async (tx) => {
+      await add(tx, 'i1', 'task', { kind: 'inbox', title: 'No day', order: 1 });
+      await add(tx, 'i2', 'task', { kind: 'inbox', title: 'Buy a birthday card', order: 2, deadline: true, ...on('2026-12-11') });
+      await add(tx, 'i3', 'task', { kind: 'inbox', title: 'Book a haircut', order: 3, ...on('2026-12-09') });
+      await add(tx, 'i4', 'task', { kind: 'inbox', title: 'Pick up the parcel', order: 4, between_from: 900, between_to: 1020, ...on('2026-12-09') });
+      await add(tx, 'i5', 'task', { kind: 'inbox', title: 'Sealed', order: 5, schedule: 'e1.ZXJyYW5kcw' });
+    });
+    expect((await inboxTasks(db)).map((r) => r.id)).toEqual(['i1', 'i2', 'i3', 'i4', 'i5']);
+    const rows = datedFirst(await inboxTasks(db));
+    expect(rows.map((r) => r.id)).toEqual(['i4', 'i3', 'i2', 'i1', 'i5']);
+    expect(rows[0]).toMatchObject({ schedule: { type: 'once', from: '2026-12-09' }, between_from: 900, between_to: 1020 });
+    expect(rows[2]).toMatchObject({ deadline: true });
+    expect(rows[4]!.schedule).toBeNull();
+  });
 });
 
 function plans(open: () => Promise<Db>) {

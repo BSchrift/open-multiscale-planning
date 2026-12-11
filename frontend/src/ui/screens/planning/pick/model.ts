@@ -24,6 +24,7 @@ import {
   weekMinutesByTask,
 } from '../../../../core/plan';
 import type { Candidate, ProjectPlan } from '../../../../core/plan';
+import type { DayListRow } from '../../../../core/dayList';
 import { status } from '../../../../core/status';
 import type { ProjectStatus } from '../../../../core/status';
 import { backlogId } from '../../../../core/backlog';
@@ -169,7 +170,9 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock) {
   const filter = stretches.length > 0;
   const from = stretches[0]?.start ?? '';
   const counts = filter ? stretches : [st];
-  const reasonOf = new Map(queue.map((q) => [q.id, q.reason]));
+  // A missed block says how it went; a task left from before the week says the day it had.
+  const leftReason = (r: DayListRow) => `${r.reason === 'overdue' ? 'Was due' : 'Was for'} ${formatWeekday(r.day)} ${formatDate(r.day)}`;
+  const reasonOf = new Map([...m.left.map((r) => [r.task.id, leftReason(r)] as const), ...queue.map((q) => [q.id, q.reason] as const)]);
 
   const task = (c: Candidate, plan: ProjectPlan | null): PickTask => {
     const hint = hints[c.task.id];

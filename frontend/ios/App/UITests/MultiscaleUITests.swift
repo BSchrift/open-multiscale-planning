@@ -62,6 +62,17 @@ extension XCUIApplication {
     func webElement(startingWith prefix: String) -> XCUIElement {
         page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
     }
+    /// Taps a control that opens a screen which isn't a tab, such as planning's flow, then waits for the app's word that
+    /// it shows it, without reading the page, as show(tab:) does; a tap lost, with the control still there, goes again.
+    func tap(_ control: XCUIElement, showing screen: String, file: StaticString = #filePath, line: UInt = #line) {
+        for _ in 0..<2 {
+            let shown = XCTDarwinNotificationExpectation(notificationName: measured + "screen." + screen)
+            MultiscaleUITests.exists(control, file: file, line: line)
+            control.tap()
+            if XCTWaiter.wait(for: [shown], timeout: patience) == .completed { return }
+        }
+        XCTFail("\(screen) never showed. On screen:\n\(debugDescription)", file: file, line: line)
+    }
     /// tapWeb(anyStartingWith:) that waits for what the tap brings, and taps again if the tap was lost, as
     /// tapWeb(_:until:) does.
     func tapWeb(anyStartingWith prefix: String, until effect: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {

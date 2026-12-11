@@ -3,7 +3,7 @@
 
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, pane } from './seed';
+import { expectTapTarget, openSeeded, pane, readRecord } from './seed';
 import { openStrip, waitingSheet } from './today';
 import type { Seed } from './seed';
 
@@ -54,7 +54,7 @@ test("a one off dated today is on the day's list, and its popup's Schedule… pl
   expect(errors).toEqual([]);
 });
 
-test('Needs a new time places a row at its best time in one tap with Undo, deletes one with Undo, and asks Still want this? first of work passed over at planning', async ({ page }, info) => {
+test('Needs a new time places a row at its best time in one tap with Undo, drops one with Undo, and asks Still want this? first of work passed over at planning', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, [
     planned,
@@ -84,7 +84,7 @@ test('Needs a new time places a row at its best time in one tap with Undo, delet
   expect(label).toMatch(/^\w{3} Nov \d+, \d+(:\d\d)?(am|pm)$/);
   if (phone) {
     await expectTapTarget(offer);
-    await expectTapTarget(queue.getByRole('button', { name: 'Delete Write the report' }));
+    await expectTapTarget(queue.getByRole('button', { name: 'Drop Write the report' }));
     await expectTapTarget(queue.getByRole('button', { name: 'Keep Read the notes' }));
   }
   await page.screenshot({ path: info.outputPath(`needs-new-time-${info.project.name}.png`) });
@@ -94,11 +94,15 @@ test('Needs a new time places a row at its best time in one tap with Undo, delet
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(queue.getByText('Not done today')).toBeVisible();
 
-  await queue.getByRole('button', { name: 'Delete Write the report' }).click();
-  await expect(page.getByText('Deleted', { exact: true })).toBeVisible();
+  // Drop keeps the task in history as dropped, as Drop in planning does, rather than deleting it.
+  await queue.getByRole('button', { name: 'Drop Write the report' }).click();
+  await expect(page.getByText('Dropped Write the report.')).toBeVisible();
   await expect(queue.getByText('Write the report')).toHaveCount(0);
+  await expect.poll(async () => (await readRecord(page, 'task', 't1'))?.cancelled_at).toBeTruthy();
+  expect((await readRecord(page, 'task', 't1'))?.deleted_at).toBeUndefined();
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(queue.getByText('Write the report')).toBeVisible();
+  await expect.poll(async () => (await readRecord(page, 'task', 't1'))?.cancelled_at ?? null).toBeNull();
 
   await queue.getByRole('button', { name: 'Keep Read the notes' }).click();
   await expect(page.getByText('Kept Read the notes.')).toBeVisible();
@@ -193,6 +197,6 @@ test('after a week away Today opens on Welcome back; returning the missed blocks
   await expect(next.getByRole('button', { name: /^Start / }).first()).toHaveAccessibleName('Start Paint the fence');
   // The missed block went back to its project: it isn't asked about again.
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toHaveCount(0);
-  await expect(page.getByRole('dialog', { name: /^Block finished|missed/ })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: /^Block ended|missed/ })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

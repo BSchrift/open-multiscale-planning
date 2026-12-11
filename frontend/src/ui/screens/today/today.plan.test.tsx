@@ -196,10 +196,13 @@ describe('Needs a new time', () => {
     expect((await getRecord(t.db, 'block_outcome', outcomeId('old')))?.answered_at).toBe(at('10:00', '2026-11-01'));
     await userEvent.click(within(panel).getByRole('button', { name: 'Keep Rake the leaves' }));
     expect(await within(panel).findByRole('button', { name: /^Place Rake the leaves/ })).toBeVisible();
-    await userEvent.click(within(panel).getByRole('button', { name: 'Delete Rake the leaves' }));
-    await waitFor(async () => expect((await getRecord(t.db, 'task', 't3'))?.deleted_at).toBe(NOW));
+    await userEvent.click(within(panel).getByRole('button', { name: 'Drop Rake the leaves' }));
+    // Dropped, not deleted: it stays in history, as Drop in planning keeps it.
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 't3'))?.cancelled_at).toBe(NOW));
+    expect((await getRecord(t.db, 'task', 't3'))?.deleted_at).toBeUndefined();
+    expect(await screen.findByText('Dropped Rake the leaves.')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(async () => expect((await getRecord(t.db, 'task', 't3'))?.deleted_at).toBeNull());
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 't3'))?.cancelled_at).toBeNull());
   });
 
   const weekly = { type: 'recurring', every: 1, unit: 'week', anchor: '2026-10-05' } as const;
@@ -210,12 +213,12 @@ describe('Needs a new time', () => {
   };
 
   for (const layout of ['desktop', 'phone'] as const) {
-    it(`on ${layout}, Delete on a repeating one off drops just this missed time, and Undo brings it back`, async () => {
+    it(`on ${layout}, Drop on a repeating one off drops just this missed time, and Undo brings it back`, async () => {
       const t = await open(repeating, { layout });
       // On phone it waits in the sheet the strip's footer opens, with what else is waiting for a time.
       await userEvent.click(await screen.findByRole('button', { name: layout === 'phone' ? /^\d+ to schedule/ : 'Review' }));
       const panel = layout === 'phone' ? within(await dialog('To schedule')).getByRole('region', { name: 'Needs a new time' }) : screen.getByRole('region', { name: 'Needs a new time' });
-      (await within(panel).findByRole('button', { name: 'Delete Water the plants' })).focus();
+      (await within(panel).findByRole('button', { name: 'Drop Water the plants' })).focus();
       await userEvent.keyboard('{Enter}');
       // On phone the section goes from the sheet once nothing in it needs a new time.
       if (layout === 'phone') await waitFor(() => expect(screen.queryByRole('region', { name: 'Needs a new time' })).toBeNull());
@@ -228,7 +231,7 @@ describe('Needs a new time', () => {
       expect(await getRecord(t.db, 'block_outcome', outcomeId('missed'))).toMatchObject({ result: 'not', answered_at: at('09:00') });
 
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-      expect(await screen.findByRole('button', { name: 'Delete Water the plants' })).toBeVisible();
+      expect(await screen.findByRole('button', { name: 'Drop Water the plants' })).toBeVisible();
     });
   }
 });
@@ -258,7 +261,7 @@ describe('when the week is not planned', () => {
       await block(w, 'b1', 't1', '12:00', '13:00');
     });
     expect(await screen.findByRole('heading', { name: 'Plan your week' })).toBeVisible();
-    expect(await dialog('Block finished')).toBeVisible();
+    expect(await dialog('Block ended')).toBeVisible();
   });
 
   // The prompt shows on every tab, so one that comes back as planning is skipped takes the key or tap meant for another
@@ -268,14 +271,14 @@ describe('when the week is not planned', () => {
       await work(w);
       await block(w, 'b1', 't1', '12:00', '13:00');
     });
-    await userEvent.click(within(await dialog('Block finished')).getByRole('button', { name: 'Answer later' }));
+    await userEvent.click(within(await dialog('Block ended')).getByRole('button', { name: 'Answer later' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await userEvent.click(screen.getByRole('button', { name: 'Skip planning this week' }));
     expect(await screen.findByText("This week isn't planned")).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
     // Still there to answer, from the day's Review row.
     await userEvent.click(await screen.findByRole('button', { name: 'Review' }));
-    expect(await dialog('Block finished')).toBeVisible();
+    expect(await dialog('Block ended')).toBeVisible();
   });
 
   it('can be skipped, leaving a banner and what to do next, and Start puts it on the clock', async () => {

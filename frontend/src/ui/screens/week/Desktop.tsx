@@ -299,7 +299,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
           <div className="planleft stack">
             {/* No sentence on how to edit: each block that can change shows it, with a grip, its bottom edge and ×, and a
                 press shows it's held before it lifts. With reduced motion the first block doesn't lift by itself, so
-                three words say it instead (week.css). */}
+                three words say it instead, for a finger: a mouse drags at once (week.css). */}
             <div className="stack8">
               <p className="small quiet wkhold">Hold and drag</p>
               <div>
@@ -594,7 +594,7 @@ function Placing(props: {
           Cancel
         </Button>
       </div>
-      <p className="small quiet">{props.hint}</p>
+      <p className="small quiet holdhint">{props.hint}</p>
     </div>
   );
 }

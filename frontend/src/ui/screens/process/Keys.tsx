@@ -34,7 +34,13 @@ export function AllKeys(props: { cap(k: string): string; week: string | null; on
   const { cap } = props;
   const undo = /Mac/.test(navigator.userAgent) ? '⌘Z' : 'Ctrl+Z';
   const groups: [string, [string, string][]][] = [
-    ['The item', [[cap('E'), 'Edit the title']]],
+    [
+      'The item',
+      [
+        [cap('E'), 'Edit the title'],
+        [cap('T'), 'Add tags'],
+      ],
+    ],
     [
       'Where it goes',
       [
@@ -50,7 +56,7 @@ export function AllKeys(props: { cap(k: string): string; week: string | null; on
       ],
     ],
     [
-      'Finishing it',
+      'Done with it',
       [
         [cap('S'), 'Skip'],
         [cap('F'), 'Mark done'],

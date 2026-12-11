@@ -5,7 +5,7 @@ import { CapacitorSQLite, SQLiteConnection } from '@capacitor-community/sqlite';
 import { App } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
 import { openInSystemBrowser } from './openDownload';
-import { registerPlugin } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { LocalNotifications } from '@capacitor/local-notifications';
@@ -17,7 +17,7 @@ import { openDb } from '../core/db';
 import type { SqlDriver } from '../core/db';
 import type { MetricReports } from '../core/metrickit';
 import type { DiagnosticsSnapshot, Power } from '../core/telemetry';
-import type { Reminder, ReminderAction } from '../core/types';
+import type { Minutes, Reminder, ReminderAction } from '../core/types';
 import { indexedDbFiles } from './attachment-files';
 import type { Appearance, Notifications, Platform, ReminderResponse, SecureTokens, Widgets } from './types';
 
@@ -60,6 +60,12 @@ const NativeUpdates = registerPlugin<{
   ready(): Promise<void>;
   rolledBack(): Promise<{ build: number | null }>;
 }>('MultiscaleUpdates');
+
+/** Implemented in the app target. The system's hours and minutes wheel in a popover, sending each stop as a change. */
+const NativeDurationPicker = registerPlugin<{
+  open(options: { minutes: Minutes; max: Minutes; anchor: { x: number; y: number; width: number; height: number } }): Promise<void>;
+  addListener(event: 'change', listener: (event: { minutes: Minutes }) => void): Promise<PluginListenerHandle>;
+}>('MultiscaleDurationPicker');
 
 /** The bridge carries JSON, so bytes cross it as base64. In slices, since one call can only take so many arguments. */
 function base64(bytes: Uint8Array): string {
@@ -257,6 +263,19 @@ export async function createCapacitorPlatform(env: AppEnv = 'prod'): Promise<Pla
     setAppearance: (appearance) => NativeAppearance.set({ appearance }),
     // iPhones ignore the browser's vibrate, so this is the only way the phone taps back.
     haptic: () => Haptics.impact({ style: ImpactStyle.Light }).catch(() => undefined),
+    // An app installed before the wheel has no plugin for it, though its page may be newer, sent over the air.
+    ...(Capacitor.isPluginAvailable('MultiscaleDurationPicker')
+      ? {
+          pickDuration: async (options: Parameters<NonNullable<Platform['pickDuration']>>[0], onChange: (minutes: Minutes) => void) => {
+            const listening = await NativeDurationPicker.addListener('change', ({ minutes }) => onChange(minutes));
+            try {
+              await NativeDurationPicker.open(options);
+            } finally {
+              await listening.remove();
+            }
+          },
+        }
+      : {}),
     diagnostics: {
       snapshot: () => NativeDiagnostics.snapshot(),
       onMemoryWarning: (listener) => {

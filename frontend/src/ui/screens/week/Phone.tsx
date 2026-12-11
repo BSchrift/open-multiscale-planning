@@ -396,7 +396,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
           it's held before it lifts. With reduced motion the first block doesn't lift by itself, so three words say it
           instead (week.css). */}
       {placing ? (
-        <p className="small quiet wkhint">Hold the block, then drag it to any time, or pick another day above. Hold its bottom edge and drag to change its length.</p>
+        <p className="small quiet wkhint holdhint">Hold the block, then drag it to any time, or pick another day above. Hold its bottom edge and drag to change its length.</p>
       ) : (
         <p className="small quiet wkhint wkhold">Hold and drag</p>
       )}
@@ -774,7 +774,7 @@ export function DragDay(props: {
   const [lifted, setLifted] = useState<string | null>(null);
   const holdNew = useHoldToCreate({
     at: (_x, py) => ({ date, minute: DAY_FROM + (py * 60) / hour }),
-    move: (s, _dx, dy) => dragResult(s, 'move', 0, (dy * 60) / hour, [], bounds),
+    move: (s, _dx, dy, _el, mode = 'move') => dragResult(s, mode, 0, (dy * 60) / hour, [], bounds),
     earliest: ctx.earliest,
     off: !props.holdToCreate || !!moving || !!lifted || !!preview || !!props.selected,
   });
@@ -975,7 +975,7 @@ export function DragDay(props: {
               key={`g${g.start}`}
               type="button"
               className={`cev ghost ${blockClass('project', 'suggested')}`}
-              aria-label={`Use suggested time, ${g.label}`}
+              aria-label={`Suggested ${g.label}: use this time`}
               style={{ top: y(g.start), height: Math.max(28, y(g.end) - y(g.start)) }}
               onClick={g.onAccept}
             >

@@ -63,7 +63,8 @@ extension XCUIApplication {
         page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
     }
     /// Picks an option of a select by its label, never the label's own text: the select opens as a menu of the app's own
-    /// options, whatever element type this iOS gives its items, and then shows the option chosen.
+    /// options, whatever element type this iOS gives its items. What the choice does is the caller's to check: on CI's
+    /// Simulator the select's value reads empty, whatever it shows.
     func choose(_ option: String, in label: String, file: StaticString = #filePath, line: UInt = #line) {
         let select = page.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND NOT (elementType IN %@)", label, [XCUIElement.ElementType.staticText.rawValue])).firstMatch
         MultiscaleUITests.exists(select, file: file, line: line)
@@ -72,8 +73,6 @@ extension XCUIApplication {
         let item = descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType IN %@", option, types)).firstMatch
         MultiscaleUITests.exists(item, file: file, line: line)
         item.tap()
-        let chosen = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", option), object: select)
-        XCTAssertEqual(XCTWaiter.wait(for: [chosen], timeout: patience), .completed, "\(label) shows \(select.value ?? "nothing"), not \(option)", file: file, line: line)
     }
     /// tapWeb(anyStartingWith:) that waits for what the tap brings, and taps again if the tap was lost, as
     /// tapWeb(_:until:) does.

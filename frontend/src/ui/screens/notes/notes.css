@@ -205,15 +205,15 @@
    no padding of its own, so the view keeps the gutter Attach note to's sheet has, and the sheet rises to the view's
    full height rather than cutting off the end of the list. */
 [data-layout='phone'] .sheet.notepop:has(.nbelongsview) {
-  max-height: calc(86vh - var(--keyboard, 0px));
-  max-height: calc(86dvh - var(--keyboard, 0px));
+  max-height: min(86vh, var(--sheet-room));
+  max-height: min(86dvh, var(--sheet-room));
 }
 
 [data-layout='phone'] .nbelongsview {
   display: flex;
   flex-direction: column;
-  height: calc(86vh - var(--keyboard, 0px));
-  height: calc(86dvh - var(--keyboard, 0px));
+  height: min(86vh, var(--sheet-room));
+  height: min(86dvh, var(--sheet-room));
   min-height: 0;
   padding: var(--space-4) var(--space-4) 0;
 }

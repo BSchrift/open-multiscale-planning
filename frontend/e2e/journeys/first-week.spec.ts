@@ -46,13 +46,16 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
   await processTo(page, phone, 'Finish the first draft');
   await expect(card).toHaveCount(0);
   await expect(page.locator('.clearveil')).toHaveText('Inbox clear1 item processed');
-  await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
-  // Where the item went is said once the check has faded, and the next tap anywhere puts it away. On phone the flow's
-  // dock moves up to make room for it, and back down as that tap lands, so a tap on Place here while it shows misses.
-  // So it's seen to come, and the first pick to put it away, before the dock is used.
+  // A tap on the check puts it away, pressing nothing under it. Where the item went is said once the check has faded,
+  // and the next tap anywhere puts it away. On phone the flow's dock moves up to make room for it, and back down as that
+  // tap lands, so a tap on Place here while it shows misses. So it's seen to come, and Continue to put it away, before
+  // the dock is used.
+  await page.locator('.clearveil').click();
   // Under the project's next milestone, which Process chooses unless another is picked.
   const added = page.getByText('Added Find a title for the novel to Finish the first draft, under Outline done.');
   await expect(added).toBeVisible();
+  await expect(steps.locator('[aria-current="step"]')).toHaveText(/Inbox/);
+  await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
 
   const picks = ['Sketch the chapter list', 'Write the opening scene', 'Draft chapter one'];
   if (phone) {
@@ -106,7 +109,7 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
   const counting = async () =>
     phone ? expect((await showNow(page, phone)).getByRole('button', { name: 'Mark done now' })).toBeVisible() : expect(now.getByText('In progress, time left')).toBeVisible();
   /** A block that ended asks how it went: in its prompt, and on phone on the block itself, once a tap selects it. */
-  const endOf = async (title: string) => (phone ? askOnBlock(page, new RegExp(`^${title}, `)) : page.getByRole('dialog', { name: 'Block finished' }));
+  const endOf = async (title: string) => (phone ? askOnBlock(page, new RegExp(`^${title}, `)) : page.getByRole('dialog', { name: 'Block ended' }));
 
   // A few minutes in, the start check-in asks; Yes starts the countdown.
   await jumpTo(page, chicago('2026-11-02', '17:06'));
@@ -122,7 +125,7 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
   let ended = await endOf('Sketch the chapter list');
   await expect(ended.getByText('Sketch the chapter list')).toBeVisible();
   await ended.getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Block finished' })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Block ended' })).toHaveCount(0);
   // The next block's check-in can wait ten minutes, and then asks again.
   await jumpTo(page, chicago('2026-11-02', '18:06'));
   await expect(check.getByText('Have you started Write the opening scene?')).toBeVisible();
@@ -177,7 +180,7 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
 
   // The answers show up elsewhere: the project's progress, and this week's analytics.
   await openProject(page, phone, 'Write a novel', 'Finish the first draft');
-  await page.getByRole('group', { name: 'Milestone: Outline done' }).getByRole('button', { name: 'Show 1 completed' }).click();
+  await page.getByRole('group', { name: 'Milestone: Outline done' }).getByRole('button', { name: 'Show 1 done' }).click();
   await expect(page.getByRole('checkbox', { name: 'Sketch the chapter list done' })).toBeChecked();
   // Three: the item processed on the first day went under it too.
   await expect(page.getByRole('group', { name: 'Milestone: Outline done' })).toContainText('1 of 3 done, due Nov 6');

@@ -1,5 +1,5 @@
 // Tags in Done: a finished row's tags at the end of its line, and the tag filter's slot after the title, which shows
-// only what has the chosen tags in Finished and Time worked, with totals adding up only that. Add something you did
+// only what has the chosen tags in Done and Time worked, with totals adding up only that. Add something you did
 // starts with the filter's tags.
 
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
@@ -67,7 +67,7 @@ describe.each(['desktop', 'phone'] as const)('tags in Done, on %s', (layout) => 
     expect(section('Totals')).toHaveTextContent('2 finished · 3h 30m worked');
   });
 
-  it('with a tag chosen shows only what has it in Finished and Time worked, and the totals add up only that', async () => {
+  it('with a tag chosen shows only what has it in Done and Time worked, and the totals add up only that', async () => {
     await open(layout);
     const heading = await screen.findByRole('heading', { name: 'Thursday, Nov 12', level: layout === 'phone' ? 2 : 1 });
     await userEvent.click(slotButton());
@@ -81,7 +81,7 @@ describe.each(['desktop', 'phone'] as const)('tags in Done, on %s', (layout) => 
     ]);
     await userEvent.click(within(picker).getByRole('option', { name: '#writing, 2 here' }));
     await userEvent.keyboard('{Escape}');
-    expect(titles('Finished')).toEqual(['Draft the summary']);
+    expect(titles('Done')).toEqual(['Draft the summary']);
     expect(titles('Time worked')).toEqual(['Outline chapter 3']);
     expect(pills(rowOf('Draft the summary'))).toEqual(['#client-a']);
     expect(section('Totals')).toHaveTextContent('1 finished · 2h 30m worked');
@@ -92,7 +92,7 @@ describe.each(['desktop', 'phone'] as const)('tags in Done, on %s', (layout) => 
     filtered({ tags: ['gifts'], match: 'any' });
     await open(layout);
     expect(await screen.findByText('Nothing in Done is tagged #gifts.')).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Finished' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Done' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Time worked' })).toBeNull();
   });
 

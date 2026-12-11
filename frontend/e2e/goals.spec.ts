@@ -44,7 +44,7 @@ test('answers the overdue question and adds and edits tasks on a project', async
 
   const fix = page.getByRole('group', { name: 'Make a starter was due Oct 25' });
   await expect(fix).toContainText('1 of 2 tasks done, 2h left.');
-  await fix.getByRole('button', { name: 'Move date' }).click();
+  await fix.getByRole('button', { name: 'Update date' }).click();
   await expect(fix).toContainText('Project goes from Overdue to Behind.');
   await fix.getByRole('button', { name: 'Move to Nov 9' }).click();
   await expect(page.getByText('Nov 2: Moved Make a starter from Oct 25 to Nov 9. Project went from Overdue to Behind.')).toBeVisible();
@@ -57,20 +57,20 @@ test('answers the overdue question and adds and edits tasks on a project', async
   await expect(page.getByRole('button', { name: 'First loaf tasks' })).toHaveAttribute('aria-expanded', 'false');
   await expect(page.getByRole('group', { name: 'Milestone: First loaf' })).toContainText('0 of 1 done, due Nov 20');
 
-  // Ticking the milestone's last open task answers the question, and the task goes behind Show completed with Undo,
+  // Ticking the milestone's last open task answers the question, and the task goes behind Show done with Undo,
   // focus landing there; shown again, unticking brings the question back.
   const check = page.getByRole('checkbox', { name: 'Feed the starter done' });
   if (phone) await expectTapTarget(page.locator('.taskcheck').first());
   await check.click();
   await expect(fix).toHaveCount(0);
-  await expect(page.getByText('Completed Feed the starter.')).toBeVisible();
+  await expect(page.getByText('Marked Feed the starter done.')).toBeVisible();
   await expect(check).toHaveCount(0);
   const starter = page.getByRole('group', { name: 'Milestone: Make a starter' });
-  const show = starter.getByRole('button', { name: 'Show 2 completed' });
+  const show = starter.getByRole('button', { name: 'Show 2 done' });
   await expect(show).toBeFocused();
   if (phone) await expectTapTarget(show);
   await show.click();
-  await expect(starter.getByRole('button', { name: 'Hide completed' })).toHaveAttribute('aria-expanded', 'true');
+  await expect(starter.getByRole('button', { name: 'Hide done' })).toHaveAttribute('aria-expanded', 'true');
   // A click, as uncheck() wants the box changed at once, and it shows what was saved, a moment later.
   await check.click();
   await expect(fix).toBeVisible();
@@ -85,8 +85,8 @@ test('answers the overdue question and adds and edits tasks on a project', async
   await editor.getByLabel('Title').fill('Proof the dough');
   await editor.getByRole('button', { name: 'Add' }).click();
   await expect(editor.getByText('Added Proof the dough.')).toBeVisible();
-  if (phone) await expectTapTarget(editor.getByRole('button', { name: 'Done' }));
-  await editor.getByRole('button', { name: 'Done' }).click();
+  if (phone) await expectTapTarget(editor.getByRole('button', { name: 'Close' }));
+  await editor.getByRole('button', { name: 'Close' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Edit task Proof the dough, 1h' })).toBeVisible();
 
@@ -122,10 +122,10 @@ test('adds a goal and a project, finishes it after asking, and restores it from 
 
   await page.getByRole('button', { name: /^Draft chapters/ }).click();
   await page.getByRole('button', { name: 'Project settings' }).click();
-  await page.getByRole('button', { name: 'Finish' }).click();
-  await expect(page.getByText('Finish this project?')).toBeVisible();
-  await page.getByRole('button', { name: 'Yes, finish' }).click();
-  await expect(page.getByText('Finished. Open tasks cancelled.')).toBeVisible();
+  await page.getByRole('button', { name: 'Mark done' }).click();
+  await expect(page.getByText('Mark Draft chapters done?')).toBeVisible();
+  await page.getByRole('button', { name: 'Yes, mark done' }).click();
+  await expect(page.getByText('Marked Draft chapters done.')).toBeVisible();
   if (phone) await expect(page.getByRole('heading', { level: 1, name: 'Goals' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Archived (1)' }).click();
@@ -134,19 +134,19 @@ test('adds a goal and a project, finishes it after asking, and restores it from 
   await page.screenshot({ path: info.outputPath('goals.png'), fullPage: true });
 });
 
-test('Project settings open in a dialog: Esc keeps changes, Cancel drops them, Save applies them, and Finish and Drop are red', async ({ page }, info) => {
+test('Project settings open in a dialog: Esc keeps changes, Cancel drops them, Save applies them, and only Drop is red', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await openGoals(page);
   await openProject(page, phone);
   const settings = page.getByRole('button', { name: 'Project settings' });
   await settings.click();
   const dialog = page.getByRole('dialog', { name: 'Project settings' });
-  await expect(dialog.getByRole('button', { name: 'Change end date' })).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Update end date' })).toHaveCount(0);
   const drop = dialog.getByRole('button', { name: 'Drop', exact: true });
   await expect(drop).toHaveCSS('color', 'rgb(179, 38, 30)');
-  await expect(dialog.getByRole('button', { name: 'Finish', exact: true })).toHaveCSS('color', 'rgb(179, 38, 30)');
+  await expect(dialog.getByRole('button', { name: 'Mark done', exact: true })).not.toHaveCSS('color', 'rgb(179, 38, 30)');
   await drop.click();
-  await expect(dialog.getByText('Drop this project?')).toBeVisible();
+  await expect(dialog.getByText('Drop Bake a sourdough loaf?')).toBeVisible();
   // Off the button, so desktop's hover colour doesn't count.
   if (!phone) await page.mouse.move(0, 0);
   await expect(dialog.getByRole('button', { name: 'Yes, drop' })).toHaveCSS('background-color', 'rgb(179, 38, 30)');
@@ -154,7 +154,7 @@ test('Project settings open in a dialog: Esc keeps changes, Cancel drops them, S
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(dialog.getByRole('button', { name: 'Yes, drop' })).toHaveCSS('background-color', 'rgb(240, 138, 128)');
   await page.emulateMedia({ colorScheme: 'light' });
-  await dialog.getByRole('alert').getByRole('button', { name: 'Cancel dropping' }).click();
+  await dialog.getByRole('alert').getByRole('button', { name: 'Cancel' }).click();
   // Back on Drop, though a tap on WebKit focuses the dialog rather than the button tapped.
   await expect(drop).toBeFocused();
 
@@ -176,7 +176,7 @@ test('Project settings open in a dialog: Esc keeps changes, Cancel drops them, S
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText('Saved Bake two loaves.')).toBeVisible();
-  await expect(page.getByText('Nov 2: Done moved to Jan 15.')).toBeVisible();
+  await expect(page.getByText('Nov 2: Ends Jan 15.')).toBeVisible();
   if (phone) await expect(page.getByRole('heading', { level: 1, name: 'Bake two loaves' })).toBeVisible();
   else await expect(page.getByRole('button', { name: /^Bake two loaves/ })).toBeVisible();
   await expect(settings).toBeFocused();

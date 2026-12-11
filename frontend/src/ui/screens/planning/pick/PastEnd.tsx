@@ -1,5 +1,6 @@
-// A project past its end date asks first: Finish, Change end date or Drop, or Skip for now. Finish and Drop ask
-// again, since they cancel the hours left, and both offer Undo.
+// A project past its end date asks first: Mark project done, Update end date or Drop project, or Skip for now. Mark
+// done and Drop ask again, since they drop the hours left, and both offer Undo. Its mark and the buttons' words say
+// it's a project, since it sits over a list of tasks and milestones.
 
 import { formatDate, formatMinutes } from '../../../../core/dates';
 import type { PlanContext, ProjectPlan } from '../../../../core/plan';
@@ -14,6 +15,7 @@ export function pastEndLine(plan: ProjectPlan, status: ProjectStatus): string {
 
 export function PastEnd(props: { plan: ProjectPlan; status: ProjectStatus; ctx: PlanContext; onSkip(): void; heading?: boolean }) {
   const { plan, status, ctx } = props;
+  const mark = <span className="projmark" aria-hidden="true" />;
   const skip = (
     <Button variant={props.heading ? 'secondary' : 'link'} size="compact" className={props.heading ? undefined : 'small'} type="button" onClick={props.onSkip}>
       Skip for now
@@ -23,13 +25,13 @@ export function PastEnd(props: { plan: ProjectPlan; status: ProjectStatus; ctx: 
     <>
       <div className="between">
         <div className="row">
-          {props.heading ? <h2>{plan.project.title}</h2> : <h3>{plan.project.title}</h3>}
+          {props.heading ? <h2>{mark}{plan.project.title}</h2> : <h3>{mark}{plan.project.title}</h3>}
           <Pill tone="red">Past end date</Pill>
         </div>
         {!props.heading && skip}
       </div>
       <div className="small latetext">{pastEndLine(plan, status)}</div>
-      <CloseProject plan={plan} ctx={ctx} {...(props.heading ? { extra: skip } : {})} />
+      <CloseProject plan={plan} ctx={ctx} named {...(props.heading ? { extra: skip } : {})} />
     </>
   );
 }

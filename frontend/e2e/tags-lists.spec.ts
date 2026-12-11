@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { openSeeded, pane, readRecord, textSize } from './seed';
 import type { Seed } from './seed';
 
-// Tags in One offs, Finished tasks, Done and Goals: pills on the rows, and the tag filter's slot, which carries from one
+// Tags in One offs, Done tasks, Done and Goals: pills on the rows, and the tag filter's slot, which carries from one
 // screen to the next, showing only what has the chosen tag; on Done the totals add up only that, and Add something you
 // did starts with the tag. On phone, a project's page has the slot; the list of goals never does.
 
@@ -66,7 +66,7 @@ async function showOnly(page: Page, phone: boolean, label: string, option: strin
   await expect(picker).toHaveCount(0);
 }
 
-test('One offs and Finished tasks show only #errands, Done adds up only it, and Add something you did starts with it', async ({ page }, info) => {
+test('One offs and Done tasks show only #errands, Done adds up only it, and Add something you did starts with it', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page);
   await go(page, phone, 'One offs');
@@ -80,8 +80,8 @@ test('One offs and Finished tasks show only #errands, Done adds up only it, and 
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText('Return the drill');
   await expect(slot(page, 'One offs').getByText('2 of 4', { exact: true })).toBeVisible();
-  await oneOffs.getByRole('button', { name: 'Finished tasks' }).click();
-  const finished = oneOffs.getByRole('region', { name: 'Finished tasks' });
+  await oneOffs.getByRole('button', { name: 'Done tasks' }).click();
+  const finished = oneOffs.getByRole('region', { name: 'Done tasks' });
   await expect(finished.getByText('2 finished')).toBeVisible();
   await expect(finished.locator('.maintrow').filter({ hasText: 'Return the library books' }).locator('.tagpill')).toHaveText(['#town']);
 
@@ -90,7 +90,7 @@ test('One offs and Finished tasks show only #errands, Done adds up only it, and 
   const done = pane(page, 'Done');
   await expect(done.getByRole('heading', { name: 'Thursday, Nov 12' })).toBeVisible();
   await expect(done.getByRole('region', { name: 'Totals' })).toHaveText('1 finished');
-  await expect(done.getByRole('region', { name: 'Finished' }).getByRole('listitem')).toHaveCount(1);
+  await expect(done.getByRole('region', { name: 'Done' }).getByRole('listitem')).toHaveCount(1);
   await showOnly(page, phone, 'Done', '#kitchen, 1 here');
   await expect(done.getByRole('region', { name: 'Totals' })).toHaveText(/^1 finished · 1h worked/);
   await done.getByRole('button', { name: 'Add something you did' }).click();
@@ -98,7 +98,7 @@ test('One offs and Finished tasks show only #errands, Done adds up only it, and 
   await expect(form.locator('.tagpill')).toHaveText(['#kitchen']);
   await form.getByRole('textbox', { name: 'What you did' }).fill('Fed the starter again');
   await form.getByRole('textbox', { name: 'What you did' }).press('Enter');
-  await expect(done.getByRole('region', { name: 'Finished' }).getByRole('listitem')).toHaveCount(2);
+  await expect(done.getByRole('region', { name: 'Done' }).getByRole('listitem')).toHaveCount(2);
   await expect(done.getByRole('region', { name: 'Totals' })).toHaveText(/^2 finished/);
   expect(errors).toEqual([]);
 });

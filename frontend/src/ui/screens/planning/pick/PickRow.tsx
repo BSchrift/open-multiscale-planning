@@ -133,16 +133,16 @@ export function PickRow(props: PickProps & { row: PickTask; phone: boolean; sele
           )}
         </span>
       ) : (
-      /* The tooltip says what the circle's name says, so Voice Control's "Click Already done" matches it. */
+      /* The tooltip says what the circle's name says, so Voice Control's "Click Mark done" matches it. */
       <span
         className={`ckt${tipOff ? ' tipoff' : ''}`}
         onKeyDown={(event: KeyboardEvent) => event.key === 'Escape' && setTipOff(true)}
         onBlur={() => setTipOff(false)}
         onPointerLeave={() => setTipOff(false)}
       >
-        <CheckCircle checked={done} label={`Already done: ${r.title}`} onChange={(on) => (on ? props.markDone(r) : props.undoDone(r))} />
+        <CheckCircle checked={done} label={`Mark done: ${r.title}`} onChange={(on) => (on ? props.markDone(r) : props.undoDone(r))} />
         <span className="tip" aria-hidden="true">
-          Already done
+          Mark done
         </span>
       </span>
       )}
@@ -157,7 +157,7 @@ export function PickRow(props: PickProps & { row: PickTask; phone: boolean; sele
         <span />
       ) : selecting ? (
         <span className="tq">{r.adds ? formatMinutes(r.adds) : time.full ? time.text : 'No estimate'}</span>
-      ) : time.full ? <span className="tq">{time.text}</span> : phone ? <span className="tpw">{pill}</span> : pill}
+      ) : time.full ? <span className="tq">{time.text}</span> : <span className="tpw">{pill}</span>}
       {open && !done && (
         <TimePopover
           row={r}

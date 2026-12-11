@@ -1,5 +1,5 @@
 // Tags in One offs: each row's tags as pills at the end of its line, the tag filter's slot after the title, which shows
-// only the one offs with the chosen tags, and Finished tasks following it.
+// only the one offs with the chosen tags, and Done tasks following it.
 
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -68,8 +68,8 @@ describe.each(['desktop', 'phone'] as const)('tags in One offs, on %s', (layout)
   it('finds only the finished tasks with the chosen tag, with their other tags on them', async () => {
     filtered({ tags: ['errands'], match: 'any' });
     await renderScreen('oneoffs', { seed, layout });
-    await userEvent.click(await screen.findByRole('button', { name: 'Finished tasks' }));
-    const finished = screen.getByRole('region', { name: 'Finished tasks' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Done tasks' }));
+    const finished = screen.getByRole('region', { name: 'Done tasks' });
     expect(await within(finished).findByText('2 finished')).toBeVisible();
     await waitFor(() => expect(titles(finished)).toEqual(['Pick up the dry cleaning', 'Return the library books']));
     expect(pills(rowOf('Return the library books'))).toEqual(['#town']);

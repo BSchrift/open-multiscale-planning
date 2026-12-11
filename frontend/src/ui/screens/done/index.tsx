@@ -1,9 +1,9 @@
-// Done: one day's list of what was finished and the time worked, any day up to today, stepped a day at a time as Week
-// steps weeks. Totals first, then Finished, Time worked, and the blocks that ended with no answer, each in the order it
+// Done: one day's list of what was done and the time worked, any day up to today, stepped a day at a time as Week
+// steps weeks. Totals first, then Done, Time worked, and the blocks that ended with no answer, each in the order it
 // happened. Mark how it went asks such a block the missed blocks question, whose answer moves it into the list, with
-// Undo. Nothing here is stored: it's all read from the records (core/done.ts). Add something you did, under Finished,
-// writes a finished one off to the day shown (AddDone). Params: day, to open on that day, as Today's line and Week's day
-// headings do. The tag filter's slot after the title shows only what has the chosen tags in Finished and Time worked,
+// Undo. Nothing here is stored: it's all read from the records (core/done.ts). Add something you did, under Done,
+// writes a done one off to the day shown (AddDone). Params: day, to open on that day, as Today's line and Week's day
+// headings do. The tag filter's slot after the title shows only what has the chosen tags in Done and Time worked,
 // the totals adding up only that, and Add something you did starts with those tags.
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -89,7 +89,7 @@ function Totals(props: { done: DoneDay }) {
   return (
     <section className="card donetot" aria-label="Totals">
       <div className="donetotline">
-        <span className="strong">{finished} finished</span>
+        <span className="strong">{finished} done</span>
         {worked_min > 0 && (
           <>
             {' · '}
@@ -254,11 +254,11 @@ export default function DoneScreen(props: ScreenProps) {
         <Totals done={done} />
       ) : (
         <div className="card doneempty">
-          {untagged ? nothingTagged('Done', filter) : date === today ? 'Nothing finished yet today' : `Nothing finished on ${title.split(',')[0]}`}
+          {untagged ? nothingTagged('Done', filter) : date === today ? 'Nothing done yet today' : `Nothing done on ${title.split(',')[0]}`}
         </div>
       )}
       {/* Add something you did sits under the day's finished list, or under the line that says there's none. */}
-      <Group title="Finished" empty={!done.finished.length} foot={<AddDone key={date} day={date} tags={filter?.tags ?? []} colourOf={tagColour} />}>
+      <Group title="Done" empty={!done.finished.length} foot={<AddDone key={date} day={date} tags={filter?.tags ?? []} colourOf={tagColour} />}>
         {done.finished.map((f) => (
           <li key={f.id} className="donerow" tabIndex={-1}>
             <span className="donetime">{formatTime(f.at, f.zone)}</span>
@@ -293,7 +293,7 @@ export default function DoneScreen(props: ScreenProps) {
                   {where(u)}, {phone ? `until ${formatTime(u.block.end, u.zone)}` : range(u)}
                 </span>
               </span>
-              <Button size="compact" type="button" aria-label={`Mark how ${u.block.title ?? 'this block'} went`} onClick={() => setMarking(u.block.id)}>
+              <Button size="compact" type="button" aria-label={`Mark how it went: ${u.block.title ?? 'this block'}`} onClick={() => setMarking(u.block.id)}>
                 Mark how it went
               </Button>
             </li>

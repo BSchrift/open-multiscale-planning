@@ -92,12 +92,18 @@ const PLAN_PARAMS: Params = {
   match: 'any',
 };
 
-/** Queries checked again with other parameters, against the same indexes: Finished with one tag, and any or all of two. */
-const PLAN_CASES: readonly { query: keyof typeof QUERY_INDEX; name: string; params: Params }[] = (['finished', 'finishedCount'] as const).flatMap((query) => [
-  { query, name: `${query}, one tag`, params: { tags: '["tag-1"]', match: 'any' } },
-  { query, name: `${query}, any of two tags`, params: { tags: '["tag-1","tag-2"]', match: 'any' } },
-  { query, name: `${query}, all of two tags`, params: { tags: '["tag-1","tag-2"]', match: 'all' } },
-]);
+/**
+ * Queries checked again with other parameters, against the same indexes: Finished with one tag, and any or all of two,
+ * and the records a rename rewrites, with a tag, since :tags is none by default.
+ */
+const PLAN_CASES: readonly { query: keyof typeof QUERY_INDEX; name: string; params: Params }[] = [
+  ...(['finished', 'finishedCount'] as const).flatMap((query) => [
+    { query, name: `${query}, one tag`, params: { tags: '["tag-1"]', match: 'any' } },
+    { query, name: `${query}, any of two tags`, params: { tags: '["tag-1","tag-2"]', match: 'any' } },
+    { query, name: `${query}, all of two tags`, params: { tags: '["tag-1","tag-2"]', match: 'all' } },
+  ]),
+  { query: 'taggedWith', name: 'taggedWith, one tag', params: { tags: '["errands"]' } },
+];
 
 const planParams = (sql: string, params: Params = {}): Params =>
   Object.fromEntries(Object.entries({ ...PLAN_PARAMS, ...params }).filter(([k]) => new RegExp(`:${k}\\b`).test(sql)));

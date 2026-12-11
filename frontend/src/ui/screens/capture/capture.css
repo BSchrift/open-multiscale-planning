@@ -84,8 +84,20 @@
   margin-top: calc((1lh - var(--icon-sm)) / 2);
 }
 
-[data-layout='desktop'] .capsheet .capwhen {
+[data-layout='desktop'] .capsheet .capwhen,
+[data-layout='desktop'] .capsheet .linkoffer {
   padding: 0 var(--space-4) var(--space-2);
+}
+
+/* The offer's words take the line, so its dismiss button sits at the end, as the link offer's does. */
+.capoffer > span {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Only there to hear the description's paste and blur. */
+.capnotes {
+  display: contents;
 }
 
 /* On phone, focus goes to the day and time's line as the row opens, so VoiceOver reads it: no ring, as a pane focused

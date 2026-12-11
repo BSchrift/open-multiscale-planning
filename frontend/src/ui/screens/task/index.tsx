@@ -3,8 +3,8 @@
 // a finished Inbox item; then what can be done to it, which is that block's own section when a calendar opens it from a
 // block, and Start now, Mark done and Schedule… anywhere else; then Time estimate, where it belongs, its dates,
 // Description, Attachments, then Save, Cancel and Delete task. A task that opens with links or photos has its Attachments
-// under the actions instead, in view as it opens, and they stay there while it's open. Where it opens from changes only
-// which actions apply.
+// under the actions instead, in view as it opens, and they stay there while it's open. A web address in its name or
+// description is offered first in Attachments, to add as a link. Where it opens from changes only which actions apply.
 // Focus starts on the name, read as the heading, so the phone's keyboard stays down until a field is tapped. Save and
 // Delete each offer Undo. The actions and attachments save as they go, each with its own Undo, rather than on Save. A
 // goal's backlog is a place too: a task moved there loses its milestone and any date, and a repeating one off can't go.
@@ -17,6 +17,7 @@ import { formatDate, formatWeekday, localDate } from '../../../core/dates';
 import type { Sql } from '../../../core/db';
 import { applyPlanChange } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
+import { tidyTitle } from '../../../core/linkOffers';
 import { taskAttachments } from '../../../core/queries';
 import { getRecord, listRecords } from '../../../core/records';
 import { isRepeating, onceWhen } from '../../../core/schedule';
@@ -263,6 +264,13 @@ function TaskPopup(props: {
   const deleteTask = () => void remove.run(task, close);
 
   const choices = places.some((p) => p.value === place) ? places : [{ value: place, label: 'Where it is now' }, ...places];
+  const attachments = (
+    <Attachments
+      taskId={task.id}
+      // The link saves at once; the site's name in place of the address waits for Save, like any change to the name.
+      offer={{ title: task.title, notes: task.notes, answered: task.link_offers_answered, onTaken: (found) => setTitle((was) => tidyTitle(was, found)) }}
+    />
+  );
   return (
     <PopupShell
       label={task.title}
@@ -284,7 +292,7 @@ function TaskPopup(props: {
       save={{ ref: saveRef, submit: save }}
     >
       {props.block || <TaskActions task={task} />}
-      {attachedFirst && <Attachments taskId={task.id} />}
+      {attachedFirst && attachments}
       <EstimateSlider label="Time estimate" value={estimate} onChange={setEstimate} />
       <SearchSelect
         className="popfield"
@@ -310,7 +318,7 @@ function TaskPopup(props: {
         }}
       />
       <NotesField value={notes} onChange={setNotes} />
-      {!attachedFirst && <Attachments taskId={task.id} />}
+      {!attachedFirst && attachments}
     </PopupShell>
   );
 }

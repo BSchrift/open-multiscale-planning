@@ -41,6 +41,10 @@ var (
 	// colour's name may be, in code points.
 	MaxTagColours     = config.Protocol.Records.MaxTagColours
 	MaxTagColourChars = config.Protocol.Records.MaxTagColourChars
+	// MaxLinkOffers is the most answered link offers a task may keep, and MaxLinkOfferChars the longest one's
+	// fingerprint may be, in printable ASCII characters.
+	MaxLinkOffers     = config.Protocol.Records.MaxLinkOffers
+	MaxLinkOfferChars = config.Protocol.Records.MaxLinkOfferChars
 )
 
 const (
@@ -160,6 +164,9 @@ func validateChange(change Change, latestClock int64) error {
 	if err := validateTagColours(change); err != nil {
 		return err
 	}
+	if err := validateLinkOffers(change); err != nil {
+		return err
+	}
 	if recordBytes(change.Fields) > MaxRecordBytes {
 		return tooLarge("record_too_large")
 	}
@@ -244,6 +251,29 @@ func validateTagColours(change Change) error {
 	for name, colour := range colours {
 		if !validText(name, MaxTagChars) || !validText(colour, MaxTagColourChars) {
 			return rejected("invalid_tag_colours")
+		}
+	}
+	return nil
+}
+
+// fingerprint is an answered link offer's fingerprint: printable ASCII, so each character is a byte.
+var fingerprint = regexp.MustCompile(`^[\x21-\x7e]+$`)
+
+// validateLinkOffers checks a task's answered link offers: none, or a list of at most MaxLinkOffers fingerprints of 1 to
+// MaxLinkOfferChars printable ASCII characters. The apps keep fewer and shorter ones, so a later app can keep more
+// without a server release.
+func validateLinkOffers(change Change) error {
+	field, ok := change.Fields["link_offers_answered"]
+	if change.Type != "task" || !ok || field.V == nil {
+		return nil
+	}
+	offers, isList := field.V.([]any)
+	if !isList || len(offers) > MaxLinkOffers {
+		return rejected("invalid_link_offers")
+	}
+	for _, offer := range offers {
+		if !validText(offer, MaxLinkOfferChars) || !fingerprint.MatchString(offer.(string)) {
+			return rejected("invalid_link_offers")
 		}
 	}
 	return nil

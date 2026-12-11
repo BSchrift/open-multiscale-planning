@@ -307,6 +307,21 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       expect(await blocks(t.db)).toEqual([]);
     });
 
+    it('has a dismiss button that hides it while the name holds those words, focus back in the name', async () => {
+      const t = await open();
+      await userEvent.type(field(), 'Dentist Thursday 3pm');
+      await userEvent.click(await screen.findByRole('button', { name: "Don't offer Thu Dec 3, 3pm again" }));
+      expect(field()).toHaveFocus();
+      expect(screen.queryByRole('button', { name: /^Add this day and time/ })).toBeNull();
+      // Another day and time in the name is offered.
+      await userEvent.clear(field());
+      await userEvent.type(field(), 'Dentist Friday 4pm');
+      expect(await screen.findByRole('button', { name: 'Add this day and time: Fri Dec 4, 4pm' })).toBeVisible();
+      await userEvent.click(save());
+      await waitFor(async () => expect(await tasks(t.db)).toMatchObject([{ title: 'Dentist Friday 4pm' }]));
+      expect(await blocks(t.db)).toEqual([]);
+    });
+
     it('doesn’t come and go with each key: the line changes once typing pauses', async () => {
       await open();
       await userEvent.type(field(), 'Meet 9:30');

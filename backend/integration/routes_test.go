@@ -132,6 +132,8 @@ func TestSyncRefusesBadRequests(t *testing.T) {
 		{"too many tags", changeBody("task", fresh("r"), fmt.Sprintf(`{"tags":{"v":[%s],"c":%q}}`, strings.TrimSuffix(strings.Repeat(`"x",`, maxTags+1), ","), nowClock())), 400, "invalid_tags"},
 		{"tag too long", changeBody("memo", fresh("r"), fmt.Sprintf(`{"tags":{"v":[%q],"c":%q}}`, strings.Repeat("x", maxTagChars+1), nowClock())), 400, "invalid_tags"},
 		{"tag colours not a map", changeBody("settings", fresh("r"), fmt.Sprintf(`{"tag_colours":{"v":["red"],"c":%q}}`, nowClock())), 400, "invalid_tag_colours"},
+		{"link offers not a list", changeBody("task", fresh("r"), fmt.Sprintf(`{"link_offers_answered":{"v":"3f9a0c1d22be","c":%q}}`, nowClock())), 400, "invalid_link_offers"},
+		{"too many link offers", changeBody("task", fresh("r"), fmt.Sprintf(`{"link_offers_answered":{"v":[%s],"c":%q}}`, strings.TrimSuffix(strings.Repeat(`"3f9a0c1d22be",`, maxLinkOffers+1), ","), nowClock())), 400, "invalid_link_offers"},
 	}
 	before := a.startCursor()
 	for _, c := range cases {

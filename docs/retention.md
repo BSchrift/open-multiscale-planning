@@ -70,6 +70,10 @@ through a pull that's still bringing an item with the tag. A deleted item counts
 with its tags. `src/core/syncRunner.test.ts` ("picked tag colours…") checks that no colour outlives every item with its
 tag.
 
+A task's answered link offers, `link_offers_answered`, are a field of the task: up to 50 short fingerprints of the
+addresses whose offer was taken or dismissed, never the addresses. They go when the task goes, and never change when that
+is.
+
 ## The configuration
 
 [config/retention.yaml](../config/retention.yaml) holds a block per environment: `prod`, `staging` and `local`, each

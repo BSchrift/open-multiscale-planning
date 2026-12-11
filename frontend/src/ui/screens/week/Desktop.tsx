@@ -277,8 +277,9 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
               Edit this week's plan
             </Button>
           )}
+          {/* On next week it plans next week, even with this week's plan left part-way, which waits as it was. */}
           {(offset === 0 || offset === 1) && !editing && !props.gated && !plan && (
-            <Button type="button" onClick={() => void planning.start(model.thisPlanned ? addWeeks(model.current, 1) : model.current)}>
+            <Button type="button" onClick={() => void planning.start(isThis && !model.thisPlanned ? model.current : addWeeks(model.current, 1))}>
               {model.thisPlanned ? 'Plan next week' : 'Start planning'}
             </Button>
           )}

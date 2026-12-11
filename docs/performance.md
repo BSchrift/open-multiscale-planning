@@ -18,6 +18,9 @@ reports, as `make test-deployed` does on staging.
 | Done query (report only) | Web, Mac, iPhone Simulator | 100 ms |
 | Notes list (report only) | Web, Mac, iPhone Simulator | 100 ms |
 | Notes search (report only) | Web, Mac, iPhone Simulator | 100 ms |
+| Tag list (report only) | Web, Mac, iPhone Simulator | 100 ms |
+| Rename a tag on 700 records (report only) | Web, Mac, iPhone Simulator | 300 ms |
+| Rename a tag, its batched write (report only) | Web, Mac, iPhone Simulator | 300 ms |
 
 `frontend/scripts/history-report.ts` holds the same budgets and checks every run against them. A report-only budget is
 shown in the report but never fails a run, missed or not measured, until it has a baseline of its own.
@@ -279,9 +282,12 @@ ending on a Wednesday noon in Chicago, 4 November 2026. Each week has about 35 t
 tasks (20 for projects, 10 one offs with now and then a repeating one, and 10 Inbox captures, sorted later or still
 waiting), 20 picks, 10 finishes of repeating tasks, and 10 of a week plan, a project, its 6 milestones and 2 goals, time
 off, practices or calendars, and 10 notes: most 50 to 300 characters, one in fifty a full 20,000, a tenth with a link.
-One settings record ends it. That's 41,685 records, 8,301 of them (20%) deleted, at 423 bytes each on average, measured
+One settings record ends it. That's 41,685 records, 8,301 of them (20%) deleted, at 430 bytes each on average, measured
 as the sync API does: a record's fields with their clocks, as JSON. The notes came on 17 November 2026, from randomness
-of their own, so the 38,836 records before them are unchanged. They're seeded in
+of their own, so the 38,836 records before them are unchanged. Tags came on 8 December 2026, also from randomness of
+their own: three in ten tasks and notes carry one to three of forty tags, a few far commoner than the rest (the
+commonest is on 865 items, 665 of them live) and three with accents. They took the mean from 423 bytes, and
+`HISTORY.version` to 2, so a reseed's clocks win. They're seeded in
 the order they were last written, oldest first and settings last, so a first sync brings them down in that order too.
 
 **Seeding** goes through the sync API as a device does, in batches of up to 99 records and 4 MB, paced on a deployment
@@ -307,6 +313,20 @@ are, the median of five runs: the list is what the Notes screen loads, every liv
 search is a keystroke's work, the JavaScript filter over that list, ignoring case and accents. Both are report only until
 they have a baseline. Where sql.js runs, every edit rewrites the whole database to IndexedDB, and notes, never purged
 and some 20,000 characters long, make that file larger for every edit.
+
+**The tag list** is `tagList`: each tag on a live task or note, with how many have it, read on the type index when
+something lists tags, such as the tag filter's picker, and never as a screen changes. It's read on each device's own
+database after its first sync, the median of five runs, and is report only. On 8 December 2026, against the local stack
+on a busy Mac, it took 11 ms on the web and 8 ms on the Mac app. A miss on the iPhone Simulator is the signal to add an
+index for tags, with the time it takes to build at open measured first.
+
+**Rename a tag** is `retag` renaming the account's commonest tag, about 665 live tasks and notes on a device, as Settings ›
+Tags will, and **its batched write** is `setMany` writing those records alone. Each run is a transaction that's then
+rolled back, so the device keeps nothing and sends nothing, which matters on staging's history user. Both are report
+only, with 300 ms each. On 8 December 2026, against the local stack on a busy Mac, the rename took 46 ms on the Mac app,
+22 ms of it the write, and 437 ms on the web, 358 ms of it the write. On Node's SQLite in memory it takes about 30 ms,
+and in SQLite Wasm in memory about 100 ms, so most of the web's time is the browser's private file system taking about
+700 rows' pages. The iPhone Simulator's number is still to come.
 
 **Today and Week** are `loadToday` and `loadWeek`, everything each screen reads, again on every change. **Done** is
 `loadDoneDay` for the account's last day, which reads only that day's records, through indexes. Each is the median

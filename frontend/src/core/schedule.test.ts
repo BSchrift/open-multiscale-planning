@@ -3,6 +3,7 @@ import { fixedClock } from './clock';
 import { occurrenceId } from './records';
 import {
   blocksToRelease,
+  dueAsOf,
   firstDue,
   isOnToday,
   isRepeating,
@@ -255,6 +256,33 @@ describe('seasonal', () => {
     expect(nextDue(season, '2026-04-01', '2026-04-20')).toBe('2026-10-01');
     expect(nextDue(season, '2026-10-30', '2026-10-30')).toBe('2027-04-01');
     expect(nextDue({ type: 'seasonal', months: [6] }, '2026-06-01', '2026-06-10')).toBe('2027-06-01');
+  });
+});
+
+// Nothing moves a missed repeat's date by itself, so a list works out the date it's on now: a calendar repeat that has
+// come round again since is on its latest date, and the next tick uses up both.
+describe('dueAsOf', () => {
+  it('keeps next_due until a calendar repeat comes round again, then takes its latest date', () => {
+    const mondays: TaskSchedule = { type: 'recurring', every: 1, unit: 'week', anchor: '2026-11-02', days: [0] };
+    expect(dueAsOf(task(mondays, '2026-12-07'), '2026-12-09')).toBe('2026-12-07');
+    expect(dueAsOf(task(mondays, '2026-11-30'), '2026-12-09')).toBe('2026-12-07');
+    expect(dueAsOf(task(mondays, '2026-11-30'), '2026-12-07')).toBe('2026-12-07');
+    expect(dueAsOf(task({ type: 'recurring', every: 1, unit: 'day', anchor: '2026-01-01' }, '2026-12-01'), '2026-12-09')).toBe('2026-12-09');
+    expect(dueAsOf(task(secondTuesday, '2026-10-13'), '2026-12-09')).toBe('2026-12-08');
+  });
+
+  it('keeps a date still to come, and the date of a repeat counted from its last finish', () => {
+    expect(dueAsOf(task(weekly, '2026-12-12'), '2026-12-09')).toBe('2026-12-12');
+    expect(dueAsOf(task({ type: 'float', every: 1, unit: 'day' }, '2026-12-01'), '2026-12-09')).toBe('2026-12-01');
+    expect(dueAsOf(task({ type: 'window', min: 1, max: 3, unit: 'day' }, '2026-12-01'), '2026-12-09')).toBe('2026-12-01');
+    expect(dueAsOf(task(weekly, null), '2026-12-09')).toBeNull();
+    expect(dueAsOf(task({ type: 'once', from: '2026-12-01' }, '2026-12-01'), '2026-12-09')).toBe('2026-12-01');
+  });
+
+  it('takes a season that has come round again from its first day', () => {
+    expect(dueAsOf(task({ type: 'seasonal', months: [10, 12] }, '2026-10-01'), '2026-12-09')).toBe('2026-12-01');
+    expect(dueAsOf(task({ type: 'seasonal', months: [10, 12] }, '2026-10-01'), '2026-11-20')).toBe('2026-10-01');
+    expect(dueAsOf(task({ type: 'seasonal', months: [12] }, '2026-12-05'), '2026-12-09')).toBe('2026-12-05');
   });
 });
 

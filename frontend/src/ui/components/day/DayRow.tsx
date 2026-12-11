@@ -2,7 +2,7 @@
 // line. No tint, since a tint is for what holds time. The phone's list and the desktop column draw it, and Week's band
 // draws it as a chip.
 
-import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
+import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import type { DayListRow } from '../../../core/dayList';
 import { rowWords } from '../../../core/dayWords';
 import type { TaskKind } from '../../../core/types';
@@ -17,7 +17,21 @@ const KIND: Partial<Record<TaskKind, { cls: string; name: string }>> = {
   inbox: { cls: 'k-inbox', name: 'Inbox' },
 };
 
-export function DayRow(props: { row: DayListRow; today: string; leaving?: boolean; onToggle(row: DayListRow, box: HTMLInputElement): void; onLeft?(): void }) {
+/** What a row does besides its tick (useRowActions): a press that drags it onto the day, and its menu on desktop. */
+export interface RowActions {
+  press?(e: ReactPointerEvent<HTMLElement>, row: DayListRow): void;
+  menu?(e: MouseEvent<HTMLElement>, row: DayListRow): void;
+  menuKey?(e: KeyboardEvent<HTMLElement>, row: DayListRow): void;
+}
+
+export function DayRow(props: {
+  row: DayListRow;
+  today: string;
+  leaving?: boolean;
+  onToggle(row: DayListRow, box: HTMLInputElement): void;
+  onLeft?(): void;
+  actions?: RowActions;
+}) {
   const { row } = props;
   const { task } = row;
   const open = useOpenTask();
@@ -27,10 +41,21 @@ export function DayRow(props: { row: DayListRow; today: string; leaving?: boolea
   const done = row.done || !!props.leaving;
   const cls = ['dlrow', kind.cls, done ? 's-done' : 's-planned', props.leaving ? 'leaving' : ''].filter(Boolean).join(' ');
   return (
-    <li className={cls} onAnimationEnd={props.leaving ? props.onLeft : undefined}>
+    <li
+      className={`${cls}${props.actions?.press ? ' dldrag' : ''}`}
+      onAnimationEnd={props.leaving ? props.onLeft : undefined}
+      onPointerDown={props.actions?.press && ((e) => props.actions!.press!(e, row))}
+      onContextMenu={props.actions?.menu && ((e) => props.actions!.menu!(e, row))}
+    >
       <CheckCircle checked={done} label={`${task.title} done`} onChange={(_, box) => props.onToggle(row, box)} />
       <span className="dlrt">
-        <button className="dlname" type="button" aria-label={[task.title, kind.name, words.said].filter(Boolean).join(', ')} onClick={() => open(task.id)}>
+        <button
+          className="dlname"
+          type="button"
+          aria-label={[task.title, kind.name, words.said].filter(Boolean).join(', ')}
+          onClick={() => open(task.id)}
+          onKeyDown={props.actions?.menuKey && ((e) => props.actions!.menuKey!(e, row))}
+        >
           {task.kind === 'inbox' && <Icon name="inbox" size={16} className="dlinbox" />}
           <span className="blktitle">{task.title}</span>
         </button>

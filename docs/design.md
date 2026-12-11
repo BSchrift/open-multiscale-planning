@@ -207,6 +207,9 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   toggle the pills while one has focus.
 - **`Segmented`**: two or three views of one thing, such as Calendar and List.
 - **`TextField`**: a field with its label above, and help and error text tied to it.
+- **Sliders**: `EstimateSlider` sets a time estimate or an aim. Every `<input type="range">` takes one look from
+  `shell.css`: a 6px `--line` track, filled with `--accent` up to a 24px handle. The browsers' own tracks fall under
+  3:1. The hour slider in Settings draws its own two handles.
 - **`Card`**: a section card named by its heading, with the section's actions beside it.
 - **`ListRow`**: a row's title and meta line, then its trailing icons in one fixed column, so a pencil and a chevron
   line up from row to row.

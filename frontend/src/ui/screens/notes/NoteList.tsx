@@ -1,5 +1,6 @@
 // A note's row, read as its title with its first line and saved line as its description, and a list of them that opens
-// each in its popup: Notes draws the rows, and the places a note's home shows it draw the list.
+// each in its popup: Notes draws the rows, and the places a note's home shows it draw the list. Given colourOf, a row's
+// tags show as pills at the end of its saved line.
 
 import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -7,9 +8,11 @@ import { formatDate } from '../../../core/dates';
 import { foldMatches } from '../../../core/memos';
 import { notesForDay, notesList } from '../../../core/queries';
 import type { NoteRow } from '../../../core/queries';
+import type { TagColour } from '../../../core/tags';
 import type { LocalDate, MemoHome, Objective } from '../../../core/types';
-import { useQuery, useToday } from '../../app/store';
+import { useApp, useQuery, useToday } from '../../app/store';
 import { Icon } from '../../components/ds/Icon';
+import { TagPills } from '../../components/ds/TagPill';
 import { homeKey, useHomeNames } from './HomePicker';
 import { NotePopup } from './NotePopup';
 import './notes.css';
@@ -53,9 +56,14 @@ export function NoteRowButton(props: {
   today?: LocalDate;
   onOpen(el: HTMLButtonElement): void;
   rowRef?: (el: HTMLButtonElement | null) => void;
+  /** The tags to show, less any the tag filter or the search chose: the note's own when not given. */
+  tags?: readonly string[];
+  colourOf?(tag: string): TagColour;
 }) {
-  const { note, term = '' } = props;
+  const { note, term = '', colourOf } = props;
+  const { layout } = useApp();
   const id = useId();
+  const tags = props.tags ?? note.tags;
   const line = firstLine(note.body);
   return (
     <button
@@ -80,6 +88,12 @@ export function NoteRowButton(props: {
         )}
         <span className="nmeta" id={`${id}m`}>
           {savedLine(note, props.homes, props.today)}
+          {colourOf && tags.length > 0 && (
+            <>
+              {' · '}
+              <TagPills tags={tags} colourOf={colourOf} size={layout === 'phone' ? 'meta' : 'caption'} />
+            </>
+          )}
         </span>
       </span>
     </button>

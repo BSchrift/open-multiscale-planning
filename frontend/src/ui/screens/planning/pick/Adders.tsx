@@ -1,6 +1,6 @@
 // Adding while you pick: one adder at the foot of each project's tasks, "+ Task · + Milestone", "+ One off" at the
 // foot of One offs, and "+ Add project" after the list, as the stretch flow adds while it plans. The task form is
-// TaskEditor, with a This week tick that starts on and its milestone on the last one used; + Milestone takes a name
+// TaskEditor, with the week pills named by their dates, the week planned on to start, and its milestone on the last one used; + Milestone takes a name
 // and an optional date, then opens the task form under it; + Add project is ProjectAdd with its goal. Each add saves at
 // once with a toast whose Undo deletes it, so the forms close with Close, not Cancel.
 
@@ -16,6 +16,8 @@ import type { AddItem } from '../../../components/AddMenu';
 import { useAddItems } from '../WeekFit';
 import type { PickProps } from './PickStep';
 import { Button } from '../../../components/ds/Button';
+import { WeekPills } from '../../../components/ds/WeekPills';
+import type { WeekChoice } from '../../../components/ds/WeekPills';
 
 /** What's being added, and where. */
 export type Adding = { kind: 'task'; project: string; milestone?: string | null } | { kind: 'milestone'; project: string } | { kind: 'project' } | { kind: 'oneoff' } | null;
@@ -77,10 +79,10 @@ export function CardAdder(
         milestoneId={start}
         inPlace
         label={`New task in ${project.title}`}
-        week
-        write={(fields, inWeek) => {
-          landed.current = !inWeek && !!props.folded?.(fields.milestone_id ?? null);
-          return props.addTask(plan, fields, inWeek, landed.current);
+        week={props.weekNames}
+        write={(fields, week) => {
+          landed.current = !week && !!props.folded?.(fields.milestone_id ?? null);
+          return props.addTask(plan, fields, week, landed.current);
         }}
         onAdded={(_, milestone) => {
           add.setLast((l) => ({ ...l, [project.id]: milestone }));
@@ -174,10 +176,10 @@ function MilestoneForm(props: PickProps & { plan: ProjectPlan; phone: boolean; o
   );
 }
 
-/** One offs' foot: + One off, or its form, with a This week tick that starts on. */
+/** One offs' foot: + One off, or its form, with the week pills, the week planned on to start. */
 export function OneOffAdder(props: PickProps & { phone: boolean; adder: AddingState }) {
   const { adder: add } = props;
-  const [inWeek, setInWeek] = useState(true);
+  const [week, setWeek] = useState<WeekChoice>('this');
   const close = () => {
     add.setAdding(null);
     setTimeout(() => document.getElementById('addoneoff')?.focus());
@@ -186,14 +188,9 @@ export function OneOffAdder(props: PickProps & { phone: boolean; adder: AddingSt
     return (
       <SheetOnPhone label="Add a one off" onClose={close}>
         <OneOffForm
-          onSave={(fields) => props.addOneOff(fields, inWeek)}
+          onSave={(fields) => props.addOneOff(fields, week)}
           onCancel={close}
-          extra={
-            <label className="row small weektick">
-              <input type="checkbox" checked={inWeek} onChange={(event) => setInWeek(event.target.checked)} />
-              This week
-            </label>
-          }
+          extra={<WeekPills className="stacked" names={props.weekNames} value={week} onChange={setWeek} />}
         />
       </SheetOnPhone>
     );

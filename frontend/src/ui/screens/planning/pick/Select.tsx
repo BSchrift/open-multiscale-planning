@@ -8,6 +8,8 @@ import { useFit } from '../WeekFit';
 import type { PickTask } from './model';
 import type { PickProps } from './PickStep';
 import { Button } from '../../../components/ds/Button';
+import { WeekPills } from '../../../components/ds/WeekPills';
+import type { WeekChoice } from '../../../components/ds/WeekPills';
 
 export interface Selection {
   on: boolean;
@@ -60,6 +62,12 @@ export function SelectBar(props: PickProps & { rows: readonly PickTask[]; sel: R
     run([...rows]);
   };
   const btn = { size: 'compact' as const };
+  // Where Add adds, on the pill line every week choice uses, the week planned to start: there it adds what isn't in
+  // the week yet; the week after takes every chosen task, moving those in the week planned.
+  const [week, setWeek] = useState<WeekChoice>('this');
+  const toWeek = week === 'next' ? chosen : week === 'this' ? toAdd : [];
+  const addTo = week ? ` to ${props.weekNames[week === 'next' ? 1 : 0]}` : '';
+  const addName = `Add ${toWeek.length || chosen.length} ${(toWeek.length || chosen.length) === 1 ? 'task' : 'tasks'}${addTo}`;
   return (
     <section className={`selbar${props.phone ? ' ph' : ''}`} data-dock={props.phone || undefined} aria-label="Selected tasks">
       <div className="selhead">
@@ -77,8 +85,9 @@ export function SelectBar(props: PickProps & { rows: readonly PickTask[]; sel: R
         )}
       </div>
       <div className="selacts">
-        <Button {...btn} variant="primary" type="button" aria-disabled={!toAdd.length} onClick={act(toAdd, props.pickMany)}>
-          Add to this week
+        <WeekPills names={props.weekNames} value={week} onChange={setWeek} letterKeys />
+        <Button {...btn} variant="primary" type="button" aria-label={addName} aria-disabled={!toWeek.length} onClick={act(toWeek, week === 'next' ? (rows) => props.toNextWeek(rows) : props.pickMany)}>
+          Add
         </Button>
         <Button {...btn} type="button" aria-disabled={!chosen.length} onClick={act(chosen, props.doneMany)}>
           Mark done

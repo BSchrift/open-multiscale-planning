@@ -52,4 +52,22 @@ describe('WeekPills', () => {
     render(<Pills />);
     for (const pill of screen.getAllByRole('button')) expect(pill.querySelector('.weekface')).toHaveAttribute('data-text', pill.textContent);
   });
+
+  it('with letterKeys, takes W and N while a pill has focus, named by aria-keyshortcuts, and keeps them from the page', async () => {
+    const onChange = vi.fn();
+    const page = vi.fn();
+    render(
+      <div onKeyDown={page}>
+        <WeekPills value={null} onChange={onChange} names={['Nov 2 to 8', 'Nov 9 to 15']} letterKeys />
+      </div>,
+    );
+    const first = screen.getByRole('button', { name: 'Add to Nov 2 to 8' });
+    expect(first).toHaveAttribute('aria-keyshortcuts', 'W');
+    expect(screen.getByRole('button', { name: 'Add to Nov 9 to 15' })).toHaveAttribute('aria-keyshortcuts', 'N');
+    first.focus();
+    await userEvent.keyboard('n');
+    await userEvent.keyboard('w');
+    expect(onChange.mock.calls).toEqual([['next'], ['this']]);
+    expect(page).not.toHaveBeenCalled();
+  });
 });

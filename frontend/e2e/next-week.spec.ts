@@ -1,10 +1,11 @@
-// Adding to next week from Process: the same week pick dated a week later, so next week's planning opens with the item
-// already picked. At desktop and phone size.
+// Adding to next week from Process, and in Pick to the week after the one planned, named by its dates: the same week
+// pick dated a week later, so that week's planning opens with the task already picked. At desktop and phone size.
 
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { processTo } from './journeys/journey';
-import { expectTapTarget, openSeeded, pane } from './seed';
+import { NOW as PICK_NOW, SAMPLE } from './pick-sample';
+import { expectTapTarget, openSeeded, pane, startPlanningOnToday } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -88,5 +89,45 @@ test('Option+N chooses Next week from the place field, types nothing there, and 
   await page.keyboard.press('Alt+KeyW');
   await expect(card(page).locator('.pxweeksaid')).toHaveText('No week');
   await expect(field).toHaveValue('');
+  expect(errors).toEqual([]);
+});
+
+test("in Pick, a task's time popover moves it to the week after, and Select adds tasks to it, on the same pill line", async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.clock.install({ time: PICK_NOW });
+  await openSeeded(page, SAMPLE);
+  await startPlanningOnToday(page);
+  await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
+  await expect(page.getByRole('heading', { name: /^Pick tasks/ })).toBeVisible();
+  const toast = page.locator('.toast');
+
+  await page.getByRole('button', { name: /^(?!Add).* this week: Collect the sources$/ }).click();
+  const pop = page.getByRole('dialog', { name: 'Collect the sources' });
+  const weeks = pop.getByRole('group', { name: 'Add to a week' });
+  await expect(weeks.getByRole('button', { name: 'Add to Nov 16 to 22' })).toHaveAttribute('aria-pressed', 'true');
+  const next = weeks.getByRole('button', { name: 'Add to Nov 23 to 29' });
+  if (phone) await expectTapTarget(next);
+  await next.click();
+  await expect(pop).toHaveCount(0);
+  await expect(toast).toContainText('Moved Collect the sources to Nov 23 to 29.');
+  await expect(page.getByRole('button', { name: /^Add .*to this week: Collect the sources$/ })).toBeVisible();
+  await toast.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByRole('button', { name: /^(?!Add).* this week: Collect the sources$/ })).toBeVisible();
+
+  if (phone) {
+    await page.getByRole('button', { name: 'More: change aims, select' }).click();
+    await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Select', exact: true }).click();
+  } else await page.getByRole('button', { name: 'Select', exact: true }).click();
+  await page.getByRole('checkbox', { name: /^Select Interview the finance team/ }).click();
+  const bar = page.getByRole('region', { name: 'Selected tasks' });
+  const after = bar.getByRole('button', { name: 'Add to Nov 23 to 29' });
+  if (phone) await expectTapTarget(after);
+  await after.click();
+  await bar.getByRole('button', { name: 'Add 1 task to Nov 23 to 29' }).click();
+  await expect(toast).toContainText('Added Interview the finance team to Nov 23 to 29, 1h.');
+  // Still not in the week planned.
+  await expect(page.getByRole('button', { name: /^Add .*to this week: Interview the finance team/ })).toBeVisible();
   expect(errors).toEqual([]);
 });

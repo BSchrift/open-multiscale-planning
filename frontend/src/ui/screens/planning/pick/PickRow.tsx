@@ -171,6 +171,11 @@ export function PickRow(props: PickProps & { row: PickTask; phone: boolean; sele
             close();
             props.dropFromWeek(r);
           }}
+          names={props.weekNames}
+          onMove={() => {
+            close();
+            props.toNextWeek([r], false);
+          }}
           onClose={close}
         />
       )}

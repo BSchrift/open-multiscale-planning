@@ -91,7 +91,7 @@ export function useBlockCommands(say?: Say) {
     const answer = on.length ? await both.ask(self.title, on) : 'keep';
     return answer === 'cancel' ? null : answer === 'replace' ? on.filter((x) => !x.fixed) : [];
   };
-  const tookOff = (off: readonly { title: string }[]) => (off.length ? [`Took ${new Intl.ListFormat('en-GB').format(off.map((x) => x.title))} off the calendar.`] : []);
+  const tookOff = (off: readonly { title: string }[]) => (off.length ? [`Removed ${new Intl.ListFormat('en-GB').format(off.map((x) => x.title))} from the calendar.`] : []);
 
   return {
     ...actions,
@@ -124,8 +124,6 @@ export function useBlockCommands(say?: Say) {
       return [
         ...(next ? [{ id: 'move:next', label: `Next free time, ${formatTimeOfDay(next.start)}`, icon: 'clock' as const }] : []),
         ...(day ? [{ id: 'move:tomorrow', label: `${dayOf(day.date)}, ${formatTimeOfDay(day.start)}`, icon: 'calendar' as const }] : []),
-        // A practice's session comes off with Take off calendar.
-        ...(block.task_id ? [{ id: 'move:back', label: 'Back to To schedule', icon: 'inbox' as const }] : []),
         ...(stage === 'later' ? (['separator', { id: 'move:choose', label: 'Choose a time…', icon: 'week' }] as const) : []),
       ];
     },
@@ -148,7 +146,6 @@ export function useBlockCommands(say?: Say) {
         const when = to.date === localDate(clock.now(), zone) ? '' : `${to.date === tomorrow ? 'tomorrow' : dayName(to.date)}, `;
         return toast.show([`Moved ${block.title ?? 'the block'} to ${when}${formatTimeOfDay(to.start)}.`, ...tookOff(off)].join(' '), { undo: () => undo.run(reverse) });
       }
-      if (id === 'move:back') return actions.skip(block);
       if (id === 'move:choose') choose();
     },
   };

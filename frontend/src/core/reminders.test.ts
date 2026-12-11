@@ -61,7 +61,7 @@ describe('which reminders a block gets', () => {
     expect(titles(start)).toEqual(['Start', 'Do next block instead']);
     expect(check).toMatchObject({ title: 'Have you started?', body: 'Paint the fence' });
     expect(titles(check)).toEqual(['Yes, started', 'Ask again in 10 minutes', 'Do next block instead', 'Skip, choose a new time later']);
-    expect(end).toMatchObject({ title: 'Block ended', body: 'Did you finish Paint the fence?' });
+    expect(end).toMatchObject({ title: 'Block ended', body: 'Is Paint the fence done?' });
     // Never Done: a task finishes only when someone says so in the app.
     expect(titles(end)).toEqual(['Still going', 'Partly', 'Not done']);
   });
@@ -83,12 +83,12 @@ describe('which reminders a block gets', () => {
   it('a started block says its time spent and pauses, and a pause running to the end offers Resume in place of Still going', () => {
     const started = { started_at: day('10:00') };
     const end = (over: Partial<BlockRow>) => remindersToSchedule([block('a', day('10:00'), day('11:00'), over)], settings, [], clock).at(-1)!;
-    expect(end(started).body).toBe('1h spent. Did you finish Paint the fence?');
+    expect(end(started).body).toBe('1h spent. Is Paint the fence done?');
     const resumed = end({ ...started, end: day('11:09'), paused_min: 9 });
-    expect(resumed).toMatchObject({ at: day('11:09'), body: '1h spent, 9 min paused. Did you finish Paint the fence?' });
+    expect(resumed).toMatchObject({ at: day('11:09'), body: '1h spent, 9 min paused. Is Paint the fence done?' });
     expect(titles(resumed)).toEqual(['Still going', 'Partly', 'Not done']);
     const paused = end({ ...started, paused_at: day('10:22') });
-    expect(paused).toMatchObject({ at: day('11:00'), body: '22m spent. Paused at 10:22am. Did you finish Paint the fence?' });
+    expect(paused).toMatchObject({ at: day('11:00'), body: '22m spent. Paused at 10:22am. Is Paint the fence done?' });
     expect(titles(paused)).toEqual(['Resume, 38m left', 'Partly', 'Not done']);
     expect(paused.actions[0]!.id).toBe(REMINDER_ACTION.resume);
   });

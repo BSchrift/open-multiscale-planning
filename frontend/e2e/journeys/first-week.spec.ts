@@ -109,7 +109,7 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
   const counting = async () =>
     phone ? expect((await showNow(page, phone)).getByRole('button', { name: 'Mark done now' })).toBeVisible() : expect(now.getByText('In progress, time left')).toBeVisible();
   /** A block that ended asks how it went: in its prompt, and on phone on the block itself, once a tap selects it. */
-  const endOf = async (title: string) => (phone ? askOnBlock(page, new RegExp(`^${title}, `)) : page.getByRole('dialog', { name: 'Block finished' }));
+  const endOf = async (title: string) => (phone ? askOnBlock(page, new RegExp(`^${title}, `)) : page.getByRole('dialog', { name: 'Block ended' }));
 
   // A few minutes in, the start check-in asks; Yes starts the countdown.
   await jumpTo(page, chicago('2026-11-02', '17:06'));
@@ -125,7 +125,7 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
   let ended = await endOf('Sketch the chapter list');
   await expect(ended.getByText('Sketch the chapter list')).toBeVisible();
   await ended.getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Block finished' })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Block ended' })).toHaveCount(0);
   // The next block's check-in can wait ten minutes, and then asks again.
   await jumpTo(page, chicago('2026-11-02', '18:06'));
   await expect(check.getByText('Have you started Write the opening scene?')).toBeVisible();
@@ -180,7 +180,7 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
 
   // The answers show up elsewhere: the project's progress, and this week's analytics.
   await openProject(page, phone, 'Write a novel', 'Finish the first draft');
-  await page.getByRole('group', { name: 'Milestone: Outline done' }).getByRole('button', { name: 'Show 1 completed' }).click();
+  await page.getByRole('group', { name: 'Milestone: Outline done' }).getByRole('button', { name: 'Show 1 done' }).click();
   await expect(page.getByRole('checkbox', { name: 'Sketch the chapter list done' })).toBeChecked();
   // Three: the item processed on the first day went under it too.
   await expect(page.getByRole('group', { name: 'Milestone: Outline done' })).toContainText('1 of 3 done, due Nov 6');

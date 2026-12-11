@@ -16,11 +16,11 @@ describe('the Done today line', () => {
       await block(w, 'b1', 't1', '13:00', '15:00');
     });
     // The first render in a run also loads the modules, so it gets longer.
-    const empty = await screen.findByRole('button', { name: 'Done: nothing finished yet today' }, { timeout: 5000 });
-    expect(empty).toHaveTextContent(/^Nothing finished yet today$/);
+    const empty = await screen.findByRole('button', { name: 'Done: nothing done yet today' }, { timeout: 5000 });
+    expect(empty).toHaveTextContent(/^Nothing done yet today$/);
     expect(screen.getByRole('heading', { name: 'Timeline' }).compareDocumentPosition(empty) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Mark done now' }));
-    const line = await screen.findByRole('button', { name: 'Done today: 1 finished, 1h worked' });
+    const line = await screen.findByRole('button', { name: 'Done today: 1 done, 1h worked' });
     expect(line).toHaveTextContent(/^Done today · 1 · 1h$/);
     await userEvent.click(line);
     expect(t.nav().route).toMatchObject({ area: 'done', params: { day: DAY } });

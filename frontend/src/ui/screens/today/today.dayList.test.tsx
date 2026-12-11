@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
-import { getRecord } from '../../../core/records';
+import { getRecord, outcomeId, setWeekPick } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { DAY, at, block, dialog, open, task } from './today-testing';
 
@@ -118,3 +118,46 @@ describe("Today's list on phone", () => {
   });
 });
 
+
+describe("Today's list on desktop", () => {
+  it('is a column of every row beside the day, with what was ticked under "N done", in place of One offs today', async () => {
+    const t = await open(day, { layout: 'desktop' });
+    const list = await band();
+    expect(names(list)).toEqual(['Pay the electricity bill done', 'Email Sam the figures done', 'Book a haircut done', 'Buy stamps done', 'Renew the passport done']);
+    expect(within(list).getByRole('heading', { name: 'For today' })).toBeVisible();
+    expect(within(list).getByText('5 · 1h 15m+')).toBeVisible();
+    expect(within(list).queryByRole('button', { name: /more$/ })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'One offs today' })).toBeNull();
+
+    await userEvent.click(within(list).getByRole('checkbox', { name: 'Buy stamps done' }));
+    expect(await screen.findByText('Marked Buy stamps done.')).toBeVisible();
+    act(() => fade(list));
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 'a4'))?.done_at).toBeTruthy());
+    expect(within(list).getByRole('checkbox', { name: 'Renew the passport done' })).toHaveFocus();
+    const done = await within(list).findByRole('button', { name: '1 done' });
+    await userEvent.click(done);
+    expect(done).toHaveAttribute('aria-expanded', 'true');
+    expect(within(list).getByRole('checkbox', { name: 'Buy stamps done' })).toBeChecked();
+  });
+
+  it("leaves a task with a day out of To schedule, and a missed block of one out of Needs a new time", async () => {
+    await open(
+      async (w) => {
+        await day(w);
+        await setWeekPick(w, DAY, 'a2', 15);
+        await task(w, 'pick', 'Read the chapter 2 notes', { estimate_min: 45 });
+        await setWeekPick(w, DAY, 'pick', 45);
+        await w.create('task', { kind: 'one_off', title: 'Call the bank', estimate_min: 15, schedule: { type: 'once', from: DAY }, next_due: DAY }, 'bank');
+        await block(w, 'bb', 'bank', '09:00', '09:15');
+        await w.create('block_outcome', { result: 'not', answered_at: at('09:20') }, outcomeId('bb'));
+      },
+      { layout: 'desktop' },
+    );
+    const lane = await screen.findByRole('region', { name: 'To schedule' });
+    await within(lane).findByText('Read the chapter 2 notes');
+    expect(within(lane).queryByText('Email Sam the figures')).toBeNull();
+    expect(within(lane).queryByText('Pay the electricity bill')).toBeNull();
+    expect(within(await band()).getByRole('checkbox', { name: 'Call the bank done' })).toBeVisible();
+    expect(screen.queryByText('Needs a new time')).toBeNull();
+  });
+});

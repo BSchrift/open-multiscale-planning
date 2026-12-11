@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fixedClock } from './clock';
-import { beforeThisWeek, betweenOf, dayFields, dayList, validateBetween } from './dayList';
+import { backOnList, beforeThisWeek, betweenOf, dayFields, dayList, onDayList, validateBetween } from './dayList';
 import type { DayBlock } from './dayList';
 import type { Task, TaskCompletion, TaskSchedule } from './types';
 
@@ -289,6 +289,34 @@ describe('dayList', () => {
     const fallBack = (utc: string) => brief([range], { day: '2026-11-01', clock: fixedClock(utc, 'America/Chicago') });
     expect(fallBack('2026-11-01T06:15:00Z')).toEqual([['r', 'range', '2026-11-01']]);
     expect(fallBack('2026-11-01T06:45:00Z')).toEqual([['r', 'overdue', '2026-11-01']]);
+  });
+});
+
+// What a day's list shows somewhere this week or later, To schedule and Needs a new time leave out.
+describe('onDayList', () => {
+  it("is an open task with a day, a run, a deadline or a range from this week on, a day before it counting as none", () => {
+    const clock = clockAt();
+    expect(onDayList(task('a', on(FRI)), clock)).toBe(true);
+    expect(onDayList(task('b', on(MON)), clock)).toBe(true);
+    expect(onDayList(task('c', on(LAST_FRI, MON)), clock)).toBe(true);
+    expect(onDayList(task('d', { ...on('2026-12-21'), deadline: true }), clock)).toBe(true);
+    expect(onDayList(task('e', { kind: 'project', ...on(WED) }), clock)).toBe(true);
+    expect(onDayList(task('f', on(LAST_FRI)), clock)).toBe(false);
+    expect(onDayList(task('g', { schedule: { type: 'once' } }), clock)).toBe(false);
+    expect(onDayList(task('h', { ...on(WED), done_at: at(WED, '09:00') }), clock)).toBe(false);
+    expect(onDayList(task('i', { kind: 'planning', ...on(WED) }), clock)).toBe(false);
+    expect(onDayList(task('j', repeat({ type: 'recurring', every: 1, unit: 'week', anchor: MON }, '2026-11-30')), clock)).toBe(true);
+  });
+});
+
+describe('backOnList', () => {
+  it("brings a missed block's task back to the list, but a repeat's only for its date now or later", () => {
+    const clock = clockAt();
+    expect(backOnList(task('a', on(MON)), at(MON, '10:00'), clock)).toBe(true);
+    expect(backOnList(task('b', on(LAST_FRI)), at(LAST_FRI, '10:00'), clock)).toBe(false);
+    const weekly = task('c', repeat({ type: 'recurring', every: 1, unit: 'week', anchor: WED }, '2026-12-16'));
+    expect(backOnList(weekly, at(TUE, '10:00'), clock)).toBe(false);
+    expect(backOnList({ ...weekly, next_due: WED }, at(WED, '10:00'), clock)).toBe(true);
   });
 });
 

@@ -179,3 +179,60 @@ test.describe('phone', () => {
     await page.screenshot({ path: shots('phone-largest-text-light') });
   });
 });
+
+test.describe('desktop', () => {
+  test.beforeEach(({}, info) => test.skip(info.project.name !== 'desktop', "the desktop's column"));
+  // The week's picks: one with a day, which the list has, and one without, which To schedule keeps.
+  const picks: Seed[] = [
+    { type: 'task', id: 't-notes', fields: { title: 'Read the chapter 2 notes', kind: 'project', project_id: 'p1', estimate_min: 45 } },
+    { type: 'week_pick', id: 'pick:2026-12-07:t-notes', fields: { week_start: '2026-12-07', task_id: 't-notes', minutes: 45 } },
+    { type: 'week_pick', id: 'pick:2026-12-07:t-email', fields: { week_start: '2026-12-07', task_id: 't-email', minutes: 15 } },
+  ];
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`For today is a column beside the Now card and the timeline, held in view as the page scrolls, ${theme}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await open(page, [...SEEDS, ...picks]);
+      const column = list(page);
+      await expect(column.getByRole('heading', { name: 'For today' })).toBeVisible();
+      await expect(circles(column)).toHaveCount(6);
+      await expect(column.getByText('6 · 1h+')).toBeVisible();
+      await expect(column.getByRole('button', { name: '1 done' })).toBeVisible();
+      await expect(page.getByRole('region', { name: 'One offs today' })).toHaveCount(0);
+      // Beside the day: right of the timeline, from about the Now card's top.
+      const [c, timeline] = [(await column.boundingBox())!, (await page.getByRole('region', { name: "Today's timeline" }).boundingBox())!];
+      expect(c.x).toBeGreaterThanOrEqual(timeline.x + timeline.width);
+      // To schedule keeps the pick with no day; the one with a day is on the list.
+      const lane = page.getByRole('region', { name: 'To schedule' });
+      await expect(lane.getByText('Read the chapter 2 notes')).toBeVisible();
+      await expect(lane.getByText('Email Sam the figures')).toHaveCount(0);
+      await page.screenshot({ path: shots(`desktop-${theme}`) });
+      if (theme === 'dark') return;
+      // Scrolled down the day, it stays in view.
+      await page.getByRole('region', { name: "Today's timeline" }).evaluate((el) => el.scrollIntoView({ block: 'end' }));
+      await expect(column).toBeInViewport({ ratio: 1 });
+    });
+  }
+
+  test("a row's name opens its task, whose Schedule… places it, taking it off the list", async ({ page }) => {
+    await open(page);
+    await list(page).getByRole('button', { name: 'Buy stamps, One off, 15 minutes' }).click();
+    await page.getByRole('dialog', { name: 'Buy stamps' }).getByRole('button', { name: 'Schedule…' }).click();
+    await page.getByRole('menu', { name: 'Schedule' }).getByRole('menuitem').first().click();
+    await expect(page.getByText(/^Placed Buy stamps, /)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(list(page).getByRole('checkbox', { name: 'Buy stamps done' })).toHaveCount(0);
+  });
+
+  test('a tick marks a row done with Undo, and focus goes on to the next circle', async ({ page }) => {
+    await open(page);
+    const column = list(page);
+    await column.getByRole('checkbox', { name: 'Email Sam the figures done' }).click();
+    await expect(page.getByText('Marked Email Sam the figures done.')).toBeVisible();
+    await expect(column.getByRole('checkbox', { name: 'Book a haircut done' })).toBeFocused();
+    await expect(column.getByRole('button', { name: '2 done' })).toBeVisible();
+    await expect.poll(async () => (await readRecord(page, 'task', 't-email'))?.done_at).toBeTruthy();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(column.getByRole('checkbox', { name: 'Email Sam the figures done' })).not.toBeChecked();
+  });
+});

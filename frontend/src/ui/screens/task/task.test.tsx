@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SQL } from '../../../core/queries';
 import { getRecord, listRecords } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import type { Layout } from '../../app/registry';
@@ -30,11 +31,11 @@ async function report(w: Writer) {
   await w.create('task', { kind: 'inbox', title: 'Renew the passport', schedule: { type: 'once', from: '2026-11-16', to: '2026-11-20' }, next_due: '2026-11-16' }, 'i2');
 }
 
-const open = (task: string, options: { layout?: Layout; note?: string } = {}) => {
+const open = (task: string, options: { layout?: Layout; note?: string; seed?: (w: Writer) => Promise<void> } = {}) => {
   const close = vi.fn();
   return renderScreen('task', {
     layout: options.layout ?? 'desktop',
-    seed: report,
+    seed: options.seed ?? report,
     presentation: 'overlay',
     params: { task, ...(options.note ? { note: options.note } : {}) },
     close,
@@ -51,10 +52,12 @@ describe('the task popup', () => {
       expect(popup).toHaveClass('taskpop');
       // Read as the heading, so the phone's keyboard stays down until a field is tapped.
       await waitFor(() => expect(within(popup).getByRole('heading', { name: 'Draft the summary' })).toHaveFocus());
-      const order = Array.from(popup.querySelectorAll('h2, input[type="range"], .ssfield, .notesname, .taskpopbar button')).map((e) =>
-        e.matches('.ssfield') ? 'Belongs to' : e.matches('input') ? 'Time estimate' : e.textContent,
+      const order = Array.from(popup.querySelectorAll('h2, input[type="range"], .ssfield, .tagfieldsec, .notesname, .taskpopbar button')).map((e) =>
+        e.matches('.ssfield') ? 'Belongs to' : e.matches('.tagfieldsec') ? 'Tags' : e.matches('input') ? 'Time estimate' : e.textContent,
       );
-      expect(order).toEqual(['Draft the summary', 'Time estimate', 'Belongs to', 'Description', 'Delete task', 'Cancel', 'Save']);
+      expect(order).toEqual(['Draft the summary', 'Time estimate', 'Belongs to', 'Tags', 'Description', 'Delete task', 'Cancel', 'Save']);
+      // With no tags, Tags is one Add tag line.
+      expect(within(popup).getByRole('button', { name: 'Add tag' })).toBeVisible();
       expect(within(popup).getByRole('slider', { name: 'Time estimate' })).toHaveAttribute('aria-valuetext', '2h');
       // A search on desktop, showing where it is; on phone a button saying so, which opens a sheet of places.
       if (layout === 'desktop') expect(within(popup).getByRole('combobox', { name: 'Belongs to' })).toHaveDisplayValue('Report, Drafts');
@@ -337,13 +340,14 @@ function sections(popup: HTMLElement): string[] {
     if (el.matches('.estslider')) return ['Time estimate'];
     if (el.querySelector('.ssfield')) return ['Belongs to'];
     if (el.matches('.taskpopdates')) return ['Dates'];
+    if (el.querySelector('.tagfieldsec')) return ['Tags'];
     if (el.matches('.notesfield')) return ['Description'];
     if (el.matches('.attachments')) return ['Attachments'];
     return [];
   });
 }
 const buttonsIn = (section: HTMLElement) => within(section).getAllByRole('button').map((b) => b.textContent);
-const FIELDS = ['Time estimate', 'Belongs to', 'Dates', 'Description', 'Attachments'];
+const FIELDS = ['Time estimate', 'Belongs to', 'Dates', 'Tags', 'Description', 'Attachments'];
 
 describe('the same popup wherever a task opens', () => {
   async function everywhere(w: Writer) {
@@ -406,7 +410,7 @@ describe("the popup's links", () => {
       });
       const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
       const link = await within(popup).findByRole('link', { name: 'Q3 numbers' });
-      expect(sections(popup)).toEqual(['Actions', 'Attachments', 'Time estimate', 'Belongs to', 'Dates', 'Description']);
+      expect(sections(popup)).toEqual(['Actions', 'Attachments', 'Time estimate', 'Belongs to', 'Dates', 'Tags', 'Description']);
       expect(link).toHaveAttribute('href', 'https://docs.example.com/q3');
       expect(link).toHaveAttribute('target', '_blank');
       expect(within(popup).getByRole('button', { name: 'Remove Q3 numbers' })).toBeVisible();
@@ -669,5 +673,123 @@ describe('the task popup after a failed save', () => {
     });
     const popup = await screen.findByRole('dialog', { name: 'Look into pottery classes' });
     expect(within(popup).queryByRole('button', { name: /^Became/ })).toBeNull();
+  });
+});
+
+describe("the popup's tags", () => {
+  /** Draft the summary has two tags, and other tasks have the ones the list offers. */
+  async function tagged(w: Writer) {
+    await report(w);
+    await w.set('task', 't1', { tags: ['errands', 'calls'] });
+    await w.set('task', 'i1', { tags: ['home'] });
+    await w.set('task', 'o1', { tags: ['home', 'hobbies'] });
+  }
+  const pills = (popup: HTMLElement) => [...popup.querySelectorAll('.tagfieldsec .tagpill')].map((p) => p.textContent);
+  const tagsOn = async (t: Harness, id: string) => (await record(t, id))?.tags ?? null;
+
+  it("on desktop, adds a tag from the list and removes one, saved with the rest under Save's one Undo", async () => {
+    const { t, close } = await open('t1', { seed: tagged });
+    const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
+    expect(pills(popup)).toEqual(['#errands', '#calls']);
+    await userEvent.click(within(popup).getByRole('combobox', { name: 'Tags' }));
+    await userEvent.keyboard('ho');
+    const list = within(popup).getByRole('listbox', { name: 'Tags' });
+    await waitFor(() => expect(within(list).getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual(['#home, 2 items', '#hobbies, 1 item', 'New tag #ho']));
+    // Enter adds the lit tag rather than saving.
+    await userEvent.keyboard('{Enter}');
+    expect(close).not.toHaveBeenCalled();
+    await userEvent.click(within(popup).getByRole('button', { name: 'Remove tag calls' }));
+    expect(pills(popup)).toEqual(['#errands', '#home']);
+    // A change to the tags is a change: Esc keeps the popup open and says so.
+    await userEvent.keyboard('{Escape}');
+    expect(within(popup).getByRole('alert')).toHaveTextContent("Your changes aren't saved. Save them, or Cancel to drop them.");
+    expect(await tagsOn(t, 't1')).toEqual(['errands', 'calls']);
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Saved Draft the summary.')).toBeVisible();
+    expect(close).toHaveBeenCalled();
+    expect(await tagsOn(t, 't1')).toEqual(['errands', 'home']);
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect(await tagsOn(t, 't1')).toEqual(['errands', 'calls']));
+  });
+
+  it('on phone, Add tag opens the Tags sheet, and what is ticked there saves with Undo', async () => {
+    const { t } = await open('i1', { layout: 'phone', seed: tagged });
+    const popup = await screen.findByRole('dialog', { name: 'Call the bank' });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Add tag' }));
+    const sheet = screen.getByRole('dialog', { name: 'Tags' });
+    const options = () => within(sheet).getAllByRole('option').map((o) => [o.getAttribute('aria-label'), o.getAttribute('aria-selected')]);
+    await waitFor(() =>
+      expect(options()).toEqual([
+        ['#home, 2 items', 'true'],
+        ['#calls, 1 item', 'false'],
+        ['#errands, 1 item', 'false'],
+        ['#hobbies, 1 item', 'false'],
+      ]),
+    );
+    await userEvent.click(within(sheet).getByRole('option', { name: '#errands, 1 item' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
+    expect(pills(popup)).toEqual(['#home', '#errands']);
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Saved Call the bank.')).toBeVisible();
+    expect(await tagsOn(t, 'i1')).toEqual(['home', 'errands']);
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect(await tagsOn(t, 'i1')).toEqual(['home']));
+  });
+
+  it('writes only the tags changed here, so one added elsewhere while it was open stays', async () => {
+    const { t } = await open('t1', { seed: tagged });
+    const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Remove tag errands' }));
+    await userEvent.type(within(popup).getByRole('combobox', { name: 'Tags' }), 'work,');
+    await t.write((w) => w.set('task', 't1', { tags: ['errands', 'calls', 'town'] }));
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    await screen.findByText('Saved Draft the summary.');
+    expect(await tagsOn(t, 't1')).toEqual(['calls', 'town', 'work']);
+  });
+
+  it('moves a task to a backlog with its tags changed, under the one Undo', async () => {
+    const { t } = await open('t1', {
+      seed: async (w) => {
+        await tagged(w);
+        await w.create('objective', { title: 'Run a marathon', state: 'active' }, 'g1');
+      },
+    });
+    const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Remove tag calls' }));
+    await pickFrom(within(popup).getByLabelText('Belongs to'), 'Run a marathon, Backlog');
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    await screen.findByText('Moved Draft the summary to the backlog for Run a marathon.');
+    expect(await tagsOn(t, 't1')).toEqual(['errands']);
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect(await tagsOn(t, 't1')).toEqual(['errands', 'calls']));
+  });
+
+  it('reads the tag list only once Tags is reached, never as the popup opens or redraws', async () => {
+    const { t } = await open('t1', { seed: tagged });
+    const all = vi.spyOn(t.db, 'all');
+    const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
+    await t.write((w) => w.set('task', 'i1', { title: 'Call the bank today' }));
+    const reads = () => all.mock.calls.filter(([query]) => query === SQL.tagList).length;
+    expect(reads()).toBe(0);
+    await userEvent.click(within(popup).getByRole('combobox', { name: 'Tags' }));
+    await userEvent.keyboard('h');
+    await userEvent.keyboard('o');
+    await waitFor(() => expect(within(popup).getAllByRole('option')).toHaveLength(3));
+    expect(reads()).toBe(1);
+  });
+
+  it("has no Tags field for tags it can't read, such as an encrypted space's, and keeps them through a save", async () => {
+    const { t } = await open('t1', {
+      seed: async (w) => {
+        await report(w);
+        await w.set('task', 't1', { tags: 'e1.c2VjcmV0' as unknown as string[] });
+      },
+    });
+    const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
+    expect(popup.querySelector('.tagfieldsec')).toBeNull();
+    fireEvent.change(within(popup).getByRole('slider', { name: 'Time estimate' }), { target: { value: String(EST_STEPS.indexOf(180)) } });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    await screen.findByText('Saved Draft the summary.');
+    expect(await tagsOn(t, 't1')).toBe('e1.c2VjcmV0');
   });
 });

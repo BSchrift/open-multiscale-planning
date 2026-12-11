@@ -196,7 +196,7 @@ jobs:
             frontend/test-results
 
   # The two suites staging runs on each release, sync and cross-version, with staging's retention rather than local's:
-  # both bundles and the stack keep a closed task 35 minutes and a deleted one 5, as there. A test that leans on an old
+  # both bundles and the stack keep a closed task 23 minutes and a deleted one 5, as there. A test that leans on an old
   # record staying, as one whose seed finished it the day before, fails here rather than on staging. The old bundle
   # takes RETENTION once its commit has it.
   e2e-staging-retention:

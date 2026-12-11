@@ -7,8 +7,10 @@
 import { parseClock } from './clock';
 import type { Sql } from './db';
 import { tagsOf } from './tags';
-import type { Attachment, BlockOutcome, BlockResult, Instant, LocalDate, Memo, MemoHome, Milestone, Minutes, Task, TaskCompletion, TaskKind, TimeBlock, WeekPick, WeekPlan } from './types';
+import type { Attachment, BlockOutcome, BlockResult, Instant, LocalDate, Memo, MemoHome, Milestone, Minutes, Task, TaskCompletion, TaskKind, TaskSchedule, TimeBlock, TimeOfDay, WeekPick, WeekPlan } from './types';
 import type { UtcRange } from './dates';
+import { isDay } from './dates';
+import { betweenOf } from './dayList';
 
 /** A block as Today and Week draw it, with its task's or practice's title and its answer. */
 const BLOCK_ROW = `
@@ -33,7 +35,7 @@ const PUSHBACK_TO = `date((SELECT MAX(week_start) ${PUSHBACK_PLANS}), '+8 days')
 
 export const SQL = {
   inbox: `
-    SELECT id, title, estimate_min, notes IS NOT NULL AND notes != '' AS has_notes, tags,
+    SELECT id, title, estimate_min, notes IS NOT NULL AND notes != '' AS has_notes, tags, schedule, deadline, between_from, between_to,
       (SELECT b.start FROM time_block b WHERE b.task_id = task.id AND b.cancelled IS NOT 1 AND b.deleted_at IS NULL ORDER BY b.start LIMIT 1) AS block_start,
       (SELECT b.end FROM time_block b WHERE b.task_id = task.id AND b.cancelled IS NOT 1 AND b.deleted_at IS NULL ORDER BY b.start LIMIT 1) AS block_end
     FROM task
@@ -380,6 +382,11 @@ export interface InboxRow {
   /** Its first block still on the calendar, which hold to create gives it. */
   block_start: Instant | null;
   block_end: Instant | null;
+  /** Its day, deadline or time range, from Capture: the row says it, and those rows come first. */
+  schedule: TaskSchedule | null;
+  deadline: true | null;
+  between_from: TimeOfDay | null;
+  between_to: TimeOfDay | null;
 }
 
 /** A task's attachments, in the order they were added. */
@@ -459,8 +466,38 @@ export function deletedNotes(sql: Sql): Promise<NoteRow[]> {
   return withAttachments(sql, sql.all<Memo>(SQL.deletedNotes));
 }
 
+/** A JSON object column, or null for anything else, such as an encrypted space's ciphertext. */
+const readObject = <T>(column: unknown): T | null => {
+  if (typeof column !== 'string') return null;
+  try {
+    const value: unknown = JSON.parse(column);
+    return value && typeof value === 'object' && !Array.isArray(value) ? (value as T) : null;
+  } catch {
+    return null;
+  }
+};
+
 export async function inboxTasks(sql: Sql): Promise<InboxRow[]> {
-  return (await sql.all<InboxRow>(SQL.inbox)).map((row) => ({ ...row, tags: readTags(row.tags) }));
+  return (await sql.all<InboxRow>(SQL.inbox)).map((row) => ({
+    ...row,
+    tags: readTags(row.tags),
+    schedule: readObject<TaskSchedule>(row.schedule),
+    deadline: row.deadline ? (true as const) : null,
+  }));
+}
+
+/**
+ * The Inbox as its list shows it: the items given a day first, by day, a time range before the day's others by its
+ * start, then the rest in their own order. Process keeps the Inbox's own order, so an item given a day there stays put.
+ */
+export function datedFirst(rows: readonly InboxRow[]): InboxRow[] {
+  const key = (r: InboxRow) => {
+    const day = r.schedule?.type === 'once' && isDay(r.schedule.from) ? r.schedule.from : null;
+    const between = betweenOf(r);
+    return day ? `${day} ${String(between ? (between.from ?? 0) : 24 * 60).padStart(4, '0')}` : '~';
+  };
+  // Array sort is stable, so each part keeps the Inbox's own order.
+  return [...rows].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
 }
 
 /** Each tag on a live task or note, with how many have it, by name. Read when something lists tags, never as a screen changes. */

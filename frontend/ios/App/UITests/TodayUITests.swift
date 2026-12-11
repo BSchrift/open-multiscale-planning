@@ -392,6 +392,21 @@ final class TodayUITests: ShellTestCase {
         XCTAssertLessThanOrEqual(heading.frame.maxX, app.frame.maxX + 0.5, "the heading runs off the screen")
     }
 
+    /// What's left from before this week is one row above Today's list, counted in its heading, 44pt tall, and it opens
+    /// this week's planning at Pick tasks, where the task waits under Needs a new time.
+    func testWhatsLeftFromLastWeekIsOneRowThatOpensPlanning() throws {
+        let app = launchApp(seed: "Seed left from last week")
+        allowNotificationsIfAsked()
+        let heading = app.webButton(startingWith: "For today, 2 tasks")
+        onToday(heading, in: app)
+        let row = app.webButton("1 needs a new time. Open Needs a new time in planning")
+        exists(row)
+        XCTAssertGreaterThanOrEqual(row.frame.height, 44, "the row is under 44pt")
+        XCTAssertFalse(app.webElement("Return the drill done").exists, "last week's task is ticked from the list")
+        row.tap()
+        exists(app.webButton(startingWith: "Show the 1 that need you"))
+    }
+
     func testABlocksNotificationActionAnswersItInToday() {
         let app = launchApp(seed: "Seed soon", remindingOnLeave: true)
         allowNotificationsIfAsked()

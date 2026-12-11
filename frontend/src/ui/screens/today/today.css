@@ -314,6 +314,31 @@
 .dlband .dldone {
   align-self: flex-start;
 }
+/* "4 need a new time": a link above the list, not a task, so no circle; its icon sits where the circles do. */
+.dlnew {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  border-bottom: var(--border-hairline) solid var(--hairline);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.dlnew .ico {
+  color: var(--ink-3);
+}
+.dlnew .ico:last-child {
+  margin-left: auto;
+}
+[data-layout='desktop'] .dlnew {
+  min-height: var(--tap-compact);
+}
 /* At the accessibility sizes the heading wraps, and "3 more" goes on a line of its own under it. */
 .dlbig .dlfold {
   flex-wrap: wrap;

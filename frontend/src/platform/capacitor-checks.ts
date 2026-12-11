@@ -371,6 +371,13 @@ button('Seed day list', () =>
     ['Buy flour', 'Clean the proofing basket', 'Order a baking stone', 'Sharpen the lame'].map((title) => ({ title, inDays: 0 })),
   ),
 );
+// A one off for today, and one dated eight days back, before this week, which waits in Today's row for a new time.
+button('Seed left from last week', () =>
+  seed(platform.db, [], [], [
+    { title: 'Buy flour', inDays: 0 },
+    { title: 'Return the drill', inDays: -8 },
+  ]),
+);
 // A one off dated two weeks out, so its popup has a date field with a date in it, which iOS draws its own way.
 button('Seed dated one off', () => seed(platform.db, [], [], [{ title: 'Return the drill', inDays: 14 }]));
 // The performance runner's data and numbers (PerfUITests, scripts/test-perf-ios.sh): a year of history ending now, as a

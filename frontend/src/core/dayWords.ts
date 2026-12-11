@@ -1,9 +1,10 @@
 // What a day's list says: its title, the short meta each row shows and the words a screen reader hears for it, and the
 // heading's count. Screens draw these; nothing here is stored.
 
+import { betweenOf } from './dayList';
 import type { DayListRow } from './dayList';
-import { addDays, formatMinutes, formatTimeOfDay, formatWeekday, formatWeekdayLong } from './dates';
-import type { LocalDate, Minutes } from './types';
+import { addDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, formatWeekdayLong, isDay } from './dates';
+import type { LocalDate, Minutes, Task } from './types';
 
 /** "For today", "For tomorrow", then "For Fri". */
 export function dayListTitle(day: LocalDate, today: LocalDate): string {
@@ -84,4 +85,36 @@ export function listCount(rows: readonly DayListRow[]): { shown: string; said: s
   const shown = total ? `${open.length} · ${formatMinutes(total)}${unknown ? '+' : ''}` : `${open.length}`;
   const said = [tasks, total ? minutesSaid(total) : '', unknown ? (unknown === open.length ? 'not estimated' : `${unknown} not estimated`) : ''].filter(Boolean).join(', ');
   return { shown, said };
+}
+
+/** A day in a row's meta: 'Today', 'Tomorrow', 'Fri' in the six days ahead, else 'Fri Dec 18'; said in full. */
+function dayWords(d: LocalDate, today: LocalDate): { shown: string; said: string } {
+  if (d === today) return { shown: 'Today', said: 'today' };
+  if (d === addDays(today, 1)) return { shown: 'Tomorrow', said: 'tomorrow' };
+  if (d > today && d < addDays(today, 7)) return { shown: formatWeekday(d), said: formatWeekdayLong(d) };
+  return { shown: `${formatWeekday(d)} ${formatDate(d)}`, said: `${formatWeekdayLong(d)} ${formatDate(d)}` };
+}
+
+/**
+ * When a task is for, as an Inbox row says it: its day or run, 'Due Fri' for a deadline, or 'Today, 3pm to 5pm' for a
+ * time range, shown with the clock. Null with no day, and for a repeat, whose dates say themselves elsewhere.
+ */
+export function whenWords(
+  task: Pick<Task, 'schedule' | 'deadline' | 'between_from' | 'between_to'>,
+  today: LocalDate,
+): { shown: string; said: string; clock: boolean } | null {
+  const s = task.schedule;
+  if (s?.type !== 'once' || !isDay(s.from)) return null;
+  const from = dayWords(s.from, today);
+  if (isDay(s.to) && s.to > s.from) {
+    const to = dayWords(s.to, today);
+    return { shown: `${from.shown} to ${to.shown}`, said: `${from.said} to ${to.said}`, clock: false };
+  }
+  const between = betweenOf(task);
+  if (between) {
+    const h = hours(between);
+    return { shown: `${from.shown}, ${h.shown}`, said: `${from.said}, ${h.said}`, clock: true };
+  }
+  if (task.deadline === true) return { shown: `Due ${from.said === 'today' || from.said === 'tomorrow' ? from.said : from.shown}`, said: `due ${from.said}`, clock: false };
+  return { ...from, clock: false };
 }

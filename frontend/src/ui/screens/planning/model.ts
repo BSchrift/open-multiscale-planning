@@ -12,6 +12,7 @@ import type { PlanContext, WeekInput } from '../../../core/plan';
 import { blocksInRange, needsNewTime, placedMinutes } from '../../../core/queries';
 import type { BlockRow, QueueRow } from '../../../core/queries';
 import { queueItems } from '../../../core/queue';
+import { beforeThisWeek } from '../../../core/dayList';
 import { CALENDAR_ID, getRecord, getSettings, listRecords, weekPlanId } from '../../../core/records';
 import { practicesLeft, slotContext } from '../../../core/slots';
 import type { AwayPeriod, CalendarSource, CalendarState, LocalDate, Minutes, Practice, Settings, TimeBlock, WeekPick, WeekPlan } from '../../../core/types';
@@ -129,12 +130,15 @@ export function weekModel(d: PlanningData, clock: Clock) {
   const queue = queueItems(d.queue, d.weekPlans, d.picks, clock);
   const picks = d.picks.filter((p) => p.week_start === week);
   const blocks: TimeBlock[] = d.blocks.map((b) => ({ ...b, tz: b.tz ?? clock.zone() }));
+  // shortcut: only this week's blocks keep a task off, so one held by an unanswered block of an earlier week shows here too; read those blocks if that confuses.
+  const left = beforeThisWeek(records.tasks, d.blocks, clock, week);
   const { slot, open, repeating, use } = weekFit({ ...d, picks, weekPlan, practices: records.practices, away: records.away }, clock);
   const input: WeekInput = {
     weekStart: week,
     picks,
     blocks,
-    carried: new Set(queue.filter((q) => !q.stale).map((q) => q.id)),
+    // Missed blocks, and tasks whose day went by before this week, wait under Needs a new time.
+    carried: new Set([...queue.filter((q) => !q.stale).map((q) => q.id), ...left.map((r) => r.task.id)]),
     stale: new Set(queue.filter((q) => q.stale).map((q) => q.id)),
     aims: weekPlan?.aims ?? {},
     oneOffAim: settings.one_offs_weekly_aim ?? null,
@@ -158,7 +162,7 @@ export function weekModel(d: PlanningData, clock: Clock) {
 
   const pushback = pushbackLately(d.weekPlans, records, clock);
 
-  return { ctx, plans, ranked, backlogs, weekPlan, queue, picks, slot, open, repeating, use, input, oneOffs, hints, pushback, planned, placedBy, aimRows };
+  return { ctx, plans, ranked, backlogs, weekPlan, queue, left, picks, slot, open, repeating, use, input, oneOffs, hints, pushback, planned, placedBy, aimRows };
 }
 
 export type WeekModel = ReturnType<typeof weekModel>;

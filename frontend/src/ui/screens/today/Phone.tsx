@@ -51,7 +51,7 @@ import { defaultSelection, openMinute, raiseOf } from './selection';
 import { ShiftPanel, useConflict } from './ShiftPanel';
 import { ToScheduleActions, useToSchedule } from './ToSchedule';
 import { useLargeText } from './list';
-import { dayList } from '../../../core/dayList';
+import { beforeThisWeek, dayList } from '../../../core/dayList';
 import { DayListBand } from './DayListBand';
 import { useLanding } from '../week/landing';
 import { useWeekActions } from '../week/useWeekActions';
@@ -103,6 +103,8 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
   const big = useLargeText();
   // Each day's list of tasks with no time, under the day row and counted in the strip.
   const listOf = (date: LocalDate) => dayList(data.tasks, [...data.recent, ...data.ahead], data.completions, date, clock);
+  // What's left from before this week, one row on Today's list.
+  const before = beforeThisWeek(data.tasks, [...data.recent, ...data.ahead], clock);
   const [usual, setUsual] = useStickyState<'calendar' | 'list'>('today.view', 'calendar');
   const [large, setLarge] = useStickyState<'calendar' | 'list'>('today.largeView', 'list');
   const [view, setView] = big ? [large, setLarge] : [usual, setUsual];
@@ -339,7 +341,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
         ),
         above: evening && <DoneLine />,
         // Today's and the days after: a day gone by has Done on it instead.
-        band: (date) => date >= data.date && <DayListBand key={date} rows={listOf(date)} day={date} today={data.date} big={big} />,
+        band: (date) => date >= data.date && <DayListBand key={date} rows={listOf(date)} {...(date === data.date ? { before } : {})} day={date} today={data.date} big={big} />,
         count: (date) => (date >= data.date ? listOf(date).filter((r) => !r.done).length : 0),
         rows: (
           <>

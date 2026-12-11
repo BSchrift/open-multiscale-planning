@@ -274,13 +274,13 @@ export function backOnList(task: Task, blockStart: Instant, clock: Clock): boole
 
 /**
  * What is left from before this week, oldest first: the plans, deadlines and ranges whose day went by in an earlier
- * week, still open and not on the calendar. Today's list leaves them out; they wait for a new time instead.
+ * week, still open and not on the calendar. Today's list leaves them out; they wait for a new time instead. Planning
+ * passes the week it plans, so planning next week also takes in what this week left.
  */
-export function beforeThisWeek(tasks: readonly Task[], blocks: readonly DayBlock[], clock: Clock): DayListRow[] {
+export function beforeThisWeek(tasks: readonly Task[], blocks: readonly DayBlock[], clock: Clock, week = weekStart(today(clock))): DayListRow[] {
   const zone = clock.zone();
   const now = clock.now();
   const todayDate = today(clock);
-  const week = weekStart(todayDate);
   const blocksOf = byTask(blocks);
   const rows: DayListRow[] = [];
   for (const task of tasks) {

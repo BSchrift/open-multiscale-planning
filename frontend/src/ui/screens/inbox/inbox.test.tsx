@@ -36,6 +36,28 @@ describe.each(['desktop', 'phone'] as const)('an Inbox item with a time block, o
   });
 });
 
+describe.each(['desktop', 'phone'] as const)('an Inbox item given a day, on %s', (layout) => {
+  it('says its day or hours in place of an estimate, and comes first, by day', async () => {
+    await renderScreen('inbox', {
+      layout,
+      seed: async (w) => {
+        await seed(w);
+        const on = (from: string) => ({ schedule: { type: 'once' as const, from }, next_due: from });
+        await w.create('task', { kind: 'inbox', title: 'Buy a birthday card', estimate_min: 15, ...on('2026-11-06') }, 'i3');
+        await w.create('task', { kind: 'inbox', title: 'Pick up the parcel', between_from: 900, between_to: 1020, ...on('2026-11-02') }, 'i4');
+        await w.create('task', { kind: 'inbox', title: 'Pay the gas bill', deadline: true, ...on('2026-11-05') }, 'i5');
+      },
+    });
+    const range = await screen.findByText('Today, 3pm to 5pm');
+    expect(range.closest('.inboxest')!.querySelector('svg[data-icon="clock"]')).not.toBeNull();
+    const fri = screen.getByText('Fri');
+    expect(fri.closest('.inboxest')!.querySelector('svg[data-icon="calendar"]')).not.toBeNull();
+    expect(screen.getByText('Due Thu')).toBeInTheDocument();
+    expect(screen.queryByText('15m estimate')).toBeNull();
+    expect([...document.querySelectorAll('.inboxrow')].map((r) => r.getAttribute('data-id'))).toEqual(['i4', 'i5', 'i3', 'i1', 'i2']);
+  });
+});
+
 describe('Inbox on desktop', () => {
   it('lists what was captured in added order, live, with Process first', async () => {
     const t = await renderScreen('inbox', { seed });

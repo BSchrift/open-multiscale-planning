@@ -52,6 +52,9 @@ import type { DayData } from './data';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { ZoomButtons } from '../../components/CalendarZoom';
+import { rangesOn } from '../../../core/dayList';
+import { RangeRail } from '../../components/day/RangeRail';
+import { useDayTick } from '../../components/day/useDayTick';
 import { hourHeight, hourLabelStep, ZOOM as LEVELS } from '../../components/zoom';
 import { Segmented } from '../../components/ds/Controls';
 import { CardBody, InLane, minutesWords, Raised, Settling } from './Raised';
@@ -107,6 +110,8 @@ const DAY_TO = 22 * 60;
 const RAISE_PX = 6;
 /** A block in its lane shorter than this has no room for a button on its line, so the button is a chip. */
 const MINI_PX = 32;
+/** A time range's row at the top of its rail: a check circle's height. */
+const RAIL_ROW_PX = 28;
 
 const same = (a: Slot, b: Slot) => a.start === b.start && a.end === b.end;
 const range = (s: Slot) => `${formatTimeOfDay(s.start)} to ${formatTimeOfDay(s.end)}`;
@@ -146,6 +151,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   const raisedId = useRef<string | null>(null);
   const pinch = useRef<{ gap: number; ph: number } | null>(null);
   const toast = useToast();
+  const ticks = useDayTick();
   // Its ask, when a drag or Move to lands a block on another: keep both, replace it, or leave it.
   const actions = useBlockCommands();
   const nav = useNav();
@@ -262,6 +268,16 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   const others = (i: Item) => laneOf.get(i.id)?.with ?? [];
   const alt = (i: Item) => `${i.title}, ${i.time}, ${KIND_WORD[i.kind!]}.${i.note ? ` ${i.note}.` : ''}${overlapNote(others(i))}`;
   const overlaps = (i: Item) => items.some((o) => o !== i && !o.block !== !i.block && o.from < i.to && i.from < o.to);
+  // The day's time ranges, as rails across their hours with a row at the top; blocks across one keep clear of its rail,
+  // and a row whose time a block shares keeps to the rail's side.
+  const rails = rangesOn(data.tasks, data.date, clock).map((r) => {
+    const start = Math.max(from, r.between.from ?? from);
+    const end = Math.min(to, r.between.to ?? to);
+    const rowEnd = Math.min(end, start + (RAIL_ROW_PX * 60) / ph);
+    const beside = items.some((o) => o.block && o.from < rowEnd && start < o.to);
+    return { range: r, start, end, beside };
+  });
+  const railed = (i: Item) => rails.some((r) => i.from < r.end && r.start < i.to);
   // Each group of blocks at the same time shares the room left of any event one of them overlaps, in as many columns
   // as stay readable there, then +N more.
   const [measure, width] = useWidth<HTMLDivElement>();
@@ -611,6 +627,18 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
             </button>
           ),
         )}
+        {rails.map((r) => (
+          <RangeRail
+            key={`range:${r.range.task.id}`}
+            range={r.range}
+            day={data.date}
+            today={today(clock)}
+            top={y(r.start)}
+            height={Math.max(RAIL_ROW_PX, y(r.end) - y(r.start))}
+            beside={r.beside}
+            onToggle={(row) => void (row.done ? ticks.untick(row) : ticks.tick(row))}
+          />
+        ))}
         {items.map((i) => {
           const top = i.from;
           const height = Math.max(13, y(i.to) - y(top) - 1);
@@ -639,7 +667,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           const time = (pd ? height >= SECOND_LINE[layout] : !phone && height >= 24) && <span className="time">{i.time}</span>;
           if (!i.block) {
             return (
-              <div key={i.id} className={`cev ${blockClass('event', 'planned', { short: !!compact })}${compact}`} title={i.time} style={style}>
+              <div key={i.id} className={`cev ${blockClass('event', 'planned', { short: !!compact })}${compact}${railed(i) ? ' railclear' : ''}`} title={i.time} style={style}>
                 <span>{i.title}</span>
                 {time}
               </div>
@@ -660,7 +688,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           const drawn = (
             <Tag
               key={i.id}
-              className={`cev ${cls}${compact}${phone ? (resize ? ' tlhold' : '') : move ? ' evdrag' : ''}${lifted ? ' lifted' : ''}`}
+              className={`cev ${cls}${compact}${phone ? (resize ? ' tlhold' : '') : move ? ' evdrag' : ''}${lifted ? ' lifted' : ''}${railed(i) ? ' railclear' : ''}`}
               {...(slider
                 ? {
                     role: 'slider',

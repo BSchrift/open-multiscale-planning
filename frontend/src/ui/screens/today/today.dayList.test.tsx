@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { getRecord, outcomeId, setWeekPick } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { DAY, at, block, dialog, open, task } from './today-testing';
+import { DAY, at, block, dayPx, dialog, open, task } from './today-testing';
 
 afterEach(cleanup);
 
@@ -176,4 +176,41 @@ describe("Today's list on desktop", () => {
     expect(within(await band()).getByRole('checkbox', { name: 'Call the bank done' })).toBeVisible();
     expect(screen.queryByText('Needs a new time')).toBeNull();
   });
+});
+
+// A time range on the day's calendar (RangeRail): a rail across its hours with its row at the top, on phone and desktop.
+describe("a time range on Today's timeline", () => {
+  const ranges = async (w: Writer) => {
+    const on = { schedule: { type: 'once' as const, from: DAY }, next_due: DAY };
+    await w.create('task', { kind: 'inbox', title: 'Pick up the parcel', ...on, between_from: 15 * 60, between_to: 17 * 60 }, 'parcel');
+    await w.create('task', { kind: 'one_off', title: 'Call the bank', ...on, between_from: 9 * 60, between_to: 11 * 60 }, 'bank');
+    await task(w, 'b', 'Outline chapter 3', on);
+    await block(w, 'b1', 'b', '16:00', '17:00');
+  };
+  const rail = (title: string) => document.querySelector<HTMLElement>(`.rngrow:has(input[aria-label="${title} done"])`)!.previousElementSibling as HTMLElement;
+
+  for (const layout of ['desktop', 'phone'] as const) {
+    it(`is a rail across its hours, its row ticks it with Undo, and a block across it keeps clear, on ${layout}`, async () => {
+      const t = await open(ranges, { layout });
+      // On the list too, as a time range is (decision 6).
+      const names = await screen.findAllByRole('button', { name: 'Pick up the parcel, Inbox, between 3pm and 5pm' });
+      expect(names.filter((b) => b.closest('.rngrow'))).toHaveLength(1);
+      expect(names.filter((b) => b.closest('.dlrow'))).toHaveLength(1);
+      const parcel = rail('Pick up the parcel');
+      expect(parcel).toHaveClass('rngrail', 'k-inbox');
+      expect(parseFloat(parcel.style.height)).toBeCloseTo(dayPx(120, layout), 0);
+      expect(parcel).not.toHaveClass('goneby');
+      // The block at 4pm is across it, so it keeps clear of the rail.
+      expect(document.querySelector('[data-block="b1"]')).toHaveClass('railclear');
+      // Gone by this morning, the bank's range is missed: its rail takes the line colour and its row says Overdue.
+      expect(rail('Call the bank')).toHaveClass('goneby');
+      expect(screen.getAllByRole('button', { name: 'Call the bank, One off, overdue, was due today between 9am and 11am' }).some((b) => b.closest('.rngrow'))).toBe(true);
+      const row = document.querySelector<HTMLElement>('.rngrow:has(input[aria-label="Pick up the parcel done"])')!;
+      await userEvent.click(within(row).getByRole('checkbox', { name: 'Pick up the parcel done' }));
+      expect(await screen.findByText('Marked Pick up the parcel done.')).toBeVisible();
+      await waitFor(async () => expect((await getRecord(t.db, 'task', 'parcel'))?.done_at).toBeTruthy());
+      // Ticked, the rail stays, done.
+      await waitFor(() => expect(document.querySelector('.rngrow:has(input[aria-label="Pick up the parcel done"])')).toHaveClass('s-done'));
+    });
+  }
 });

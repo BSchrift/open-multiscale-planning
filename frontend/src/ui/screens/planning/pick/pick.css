@@ -175,6 +175,8 @@
 :where([data-layout]) .planning .tk .tt{padding:0;border:0;background:transparent;color:inherit;font-size:var(--fs-label);line-height:1.35;text-align:left}
 :where([data-layout]) .planning .tk .tt:hover{text-decoration:underline;text-underline-offset:2px}
 :where([data-layout]) .planning .tk .tm{font-size:var(--fs-meta);line-height:1.35;color:var(--ink-3)}
+:where([data-layout]) .planning .tk .tm.tmtags{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-2)}
+:where([data-layout]) .planning .tk .tmtags>span:empty{display:none}
 :where([data-layout]) .planning .tk .tm .why{color:var(--project-ink)}
 :where([data-layout]) .planning .tk.oo .tm .why{color:var(--oneoff-ink)}
 :where([data-layout]) .planning .tk.done .tt{color:var(--ink-3);text-decoration:line-through}

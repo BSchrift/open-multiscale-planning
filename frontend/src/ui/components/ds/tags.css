@@ -271,6 +271,15 @@
   font-size: var(--fs-meta);
 }
 
+/* Desktop: a screen's title with the tag filter's slot after it, on its line. */
+[data-layout='desktop'] .tagtitle {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
 /* The tag filter's slot: the button, Show all, then the count. It takes the rest of the line it's on, such as the
    title's on desktop. The button lays out from nothing and grows to its width, so at the usual text sizes the line
    holds, its pills giving way first with an ellipsis. */

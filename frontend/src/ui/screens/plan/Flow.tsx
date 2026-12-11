@@ -12,6 +12,7 @@ import { formatTime, formatWeekday, localDate } from '../../../core/dates';
 import { addStretchMinutes, finishStretchPlanning, stopPlanning, stretchPlanningId } from '../../../core/planning';
 import { getRecord, SETTINGS_ID, updateSettings } from '../../../core/records';
 import { recorded } from '../../../core/undo';
+import { colourOf, hereCounts, matchesFilter } from '../../../core/tags';
 import { usePlanningTime } from '../planning/usePlanningTime';
 import type { Writer } from '../../../core/records';
 import type { Fields, PlanProgress, Practice } from '../../../core/types';
@@ -21,6 +22,8 @@ import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import { PracticeAdd, PracticeFields, practiceRule, ProjectAdd, useLeave } from '../../components/editors';
 import type { SaidChange } from '../../components/editors';
 import { SheetOnPhone } from '../../components/editors/SheetOnPhone';
+import { processWords } from '../../components/inbox/InboxList';
+import { TagFilter, useTagFilter } from '../../components/ds';
 import { EstimateSlider } from '../../components/EstimateSlider';
 import { AddMenu } from '../../components/AddMenu';
 import { Pill } from '../../components/Pill';
@@ -695,6 +698,12 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   };
 
   const inbox = data.inbox;
+  // The tag filter on the Inbox step: it shows only the items with the chosen tags, and Process walks only those.
+  const tagged = useTagFilter(data.known);
+  const tagStatus = useId();
+  const shownInbox = inbox.filter((i) => matchesFilter(i.tags, tagged.filter));
+  const startWords = processWords(shownInbox.length, tagged.filter);
+  const tagColour = (tag: string) => colourOf(tag, data.settings);
   const process = (item?: string) => {
     setRan((r) => r ?? inbox.map((i) => i.id));
     // In the stretch's context: its projects first, new ones ending with it, and no Add to this week.
@@ -707,7 +716,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     writeFlow({ inbox: sorted ? inbox.map((i) => i.id) : null });
     next();
   };
-  const mainProcesses = step === 'inbox' && inbox.length > 0 && !ran && !flow.done.includes('inbox');
+  const mainProcesses = step === 'inbox' && shownInbox.length > 0 && !ran && !flow.done.includes('inbox');
 
   const pick = (kind: AddKind) => {
     setMenu(false);
@@ -755,7 +764,27 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     inbox: (
       <InboxStep
         key="inbox"
-        rows={inbox}
+        rows={shownInbox}
+        total={inbox.length}
+        tags={{
+          filter: tagged.filter,
+          slot: (
+            <TagFilter
+              filter={tagged.filter}
+              onChange={tagged.setFilter}
+              known={data.known}
+              here={hereCounts(inbox.map((i) => i.tags))}
+              shown={shownInbox.length}
+              total={inbox.length}
+              colourOf={tagColour}
+              phone={phone}
+              statusId={tagStatus}
+              notice={tagged.notice}
+            />
+          ),
+          statusId: data.known.length > 0 || tagged.filter ? tagStatus : undefined,
+          colourOf: tagColour,
+        }}
         phone={phone}
         head={stepHead}
         summary={summary}
@@ -796,7 +825,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
             ? continueLabel
             : step === 'inbox'
               ? mainProcesses
-                ? `Process ${itemCount(inbox.length)}`
+                ? startWords.text
                 : 'Continue to Finish'
               : 'Continue';
   const main = step === 'finish' ? () => finish(true) : mainProcesses ? () => process() : step === 'inbox' ? () => inboxNext(true) : next;
@@ -933,7 +962,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
           <button className="icbtn" type="button" aria-label="Previous step" disabled={at === 0} onClick={() => go(steps[at - 1]!)}>
             <Icon name="chevron-left" />
           </button>
-          <Button variant="primary" className="grow" type="button" onClick={main}>
+          <Button variant="primary" className="grow" type="button" label={mainProcesses ? startWords.name : undefined} onClick={main}>
             {mainLabel}
           </Button>
           <button ref={addRef} className="flowcap" type="button" aria-haspopup="dialog" aria-label="Add a goal, practice, project or Inbox task" onClick={() => setMenu(true)}>

@@ -3,8 +3,9 @@
 // estimate. A picked row is tinted, blue, or purple for a one off. A ticked one is struck through where it is.
 
 import { useRef, useState } from 'react';
-import type { KeyboardEvent } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { formatMinutes } from '../../../../core/dates';
+import { tagsOf, tagsShown } from '../../../../core/tags';
 import { NoteMark } from '../../../components/notes/NoteMark';
 import { useOpenTask } from '../../../components/task/TaskName';
 import { CheckCircle } from '../../../components/TaskRow';
@@ -14,6 +15,7 @@ import type { PickProps } from './PickStep';
 import type { Selection } from './Select';
 import { TimePopover } from './TimePopover';
 import { Icon } from '../../../components/ds/Icon';
+import { TagPills } from '../../../components/ds/TagPill';
 
 /** What a row's time button says, and its name: '+ 1h', '2h of 4h', '15m on calendar', 'On the calendar'. */
 export function timeWords(r: PickTask) {
@@ -32,19 +34,19 @@ export function timeWords(r: PickTask) {
   return { text: `+ ${formatMinutes(r.adds)}`, name: `Add ${formatMinutes(r.adds)} to this week: ${r.title}`, opens: false };
 }
 
-/** The line under the title: why it's suggested, a date, or that it has no estimate. Picked, the tint says so. */
-function Why(props: { row: PickTask; selecting: boolean }) {
-  const { row: r } = props;
+/** The line under the title: why it's suggested, a date, or that it has no estimate, then its tags. Picked, the tint says so. */
+function Why(props: { row: PickTask; selecting: boolean; pills: ReactNode }) {
+  const { row: r, pills } = props;
   const t = r.c.task;
   if (r.done) return null;
   // Selecting, the only tint is the selection, so being in the week is said in words.
-  if (props.selecting && r.c.picked) return <span className="tm">In this week · {weekText(r.c)}</span>;
+  if (props.selecting && r.c.picked) return <Line pills={pills}>In this week · {weekText(r.c)}</Line>;
   const suggested = !r.c.picked && r.hint;
   const rest = r.note.replace(/^Suggested: [^.]*(\. )?/, '');
   const none = t.estimate_min == null && t.remaining_min == null && !r.c.picked;
-  if (!suggested && !rest && !none) return null;
+  if (!suggested && !rest && !none && !pills) return null;
   return (
-    <span className="tm">
+    <Line pills={pills}>
       {suggested && (
         <>
           <span className="why">★ Suggested</span>: {r.hint!.why.replace(/^Suggested: /, '')}
@@ -53,6 +55,17 @@ function Why(props: { row: PickTask; selecting: boolean }) {
       )}
       {rest}
       {none && !suggested && !rest && 'No estimate'}
+    </Line>
+  );
+}
+
+/** The line's words, then its tags, which wrap under them at larger sizes. */
+function Line(props: { pills: ReactNode; children: ReactNode }) {
+  if (!props.pills) return <span className="tm">{props.children}</span>;
+  return (
+    <span className="tm tmtags">
+      <span>{props.children}</span>
+      {props.pills}
     </span>
   );
 }
@@ -72,6 +85,9 @@ export function PickRow(props: PickProps & { row: PickTask; phone: boolean; sele
   const [tipOff, setTipOff] = useState(false);
   const done = props.isDone(r);
   const time = timeWords(r);
+  // Its tags, less those the filter chose.
+  const tags = tagsShown(tagsOf(r.c.task.tags), props.tags.filter);
+  const pills = tags.length > 0 && <TagPills tags={tags} colourOf={props.tags.colourOf} size="meta" />;
   const close = () => {
     setOpen(false);
     timeRef.current?.focus();
@@ -135,7 +151,7 @@ export function PickRow(props: PickProps & { row: PickTask; phone: boolean; sele
           {r.title}
           {r.c.task.notes && <NoteMark />}
         </button>
-        <Why row={r} selecting={selecting} />
+        <Why row={r} selecting={selecting} pills={pills} />
       </span>
       {done || (selecting && r.c.picked) ? (
         <span />

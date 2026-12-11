@@ -25,6 +25,12 @@ import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
 import { TagPills } from '../ds/TagPill';
 
+/** What the Process button says; with tags chosen it counts what shows, and its name says which tags, as the slot above does. */
+export function processWords(n: number, filter: TagFilter | null): { text: string; name: string | undefined } {
+  const text = filter ? `Process ${n === 1 ? 'this' : 'these'} ${n}` : `Process ${n} ${n === 1 ? 'item' : 'items'}`;
+  return { text, name: filter ? `${text}, tagged ${filter.tags.join(filter.match === 'all' ? ' and ' : ' or ')}` : undefined };
+}
+
 export function InboxList(props: {
   rows: readonly InboxRow[];
   phone: boolean;

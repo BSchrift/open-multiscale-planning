@@ -1,6 +1,6 @@
-// A note's popup, laid out as a task's: its name as a heading, then Belongs to, Show it on Today on, Description and
-// Attachments, a line on where notes are kept, and Delete note, Cancel and Save. Only Delete note acts at once, and
-// attachments, which are added and removed as they go with Undo, as on a task. Belongs to is a search over goals,
+// A note's popup, laid out as a task's: its name as a heading, then Belongs to, Show it on Today on, Tags, Description
+// and Attachments, a line on where notes are kept, and Delete note, Cancel and Save. Only Delete note acts at once, and
+// attachments, which are added and removed as they go with Undo, as on a task. Tags save with Save, under its one Undo. Belongs to is a search over goals,
 // projects and practices, with Notes on its own first and Inbox, which makes the note a task again on Save, last: under
 // the field on desktop, in a sheet on phone.
 
@@ -10,8 +10,11 @@ import { MAX_TITLE } from '../../../core/captureTitle';
 import { formatDate } from '../../../core/dates';
 import { deleteNote, editNote, toTask } from '../../../core/memos';
 import type { NoteEdit } from '../../../core/memos';
-import { getRecord } from '../../../core/records';
-import type { Memo } from '../../../core/types';
+import { getRecord, getSettings } from '../../../core/records';
+import type { Writer } from '../../../core/records';
+import { colourOf, setTags, tagsOf } from '../../../core/tags';
+import type { TagChange } from '../../../core/tags';
+import type { Memo, Settings } from '../../../core/types';
 import { recorded } from '../../../core/undo';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import { Attachments } from '../../components/attachments/Attachments';
@@ -19,8 +22,7 @@ import { useLeave } from '../../components/editors/useLeave';
 import { NotesField } from '../../components/notes/NotesField';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
-import { Button } from '../../components/ds/Button';
-import { Icon } from '../../components/ds/Icon';
+import { Button, Icon, TagField, useTagList } from '../../components/ds';
 import '../task/task.css';
 import { HomeList, homeKey, useHomes } from './HomePicker';
 import type { HomeOption } from './HomePicker';
@@ -31,18 +33,20 @@ const INBOX: HomeOption = { key: 'inbox', label: 'Inbox', type: 'Make it a task'
 /** close's refocus is false once the note has left where it was opened from, as after Delete note, for Undo to take focus. */
 export function NotePopup(props: { id: string; close(refocus?: boolean): void }) {
   const { id, close } = props;
-  const memo = useQuery((sql) => getRecord(sql, 'memo', id), [id]).data;
-  const loaded = memo !== undefined;
+  // With the settings, for its tags' colours.
+  const data = useQuery(async (sql) => ({ memo: await getRecord(sql, 'memo', id), settings: await getSettings(sql) }), [id]).data;
+  const memo = data?.memo;
+  const loaded = data !== undefined;
   // Deleted, here or on another device, it has nothing left to show.
   const gone = loaded && (!memo || !!memo.deleted_at);
   useEffect(() => {
     if (gone) close(false);
   }, [gone, close]);
   if (!memo || gone) return null;
-  return <Popup key={id} memo={memo} close={close} />;
+  return <Popup key={id} memo={memo} settings={data.settings} close={close} />;
 }
 
-function Popup(props: { memo: Memo; close(refocus?: boolean): void }) {
+function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean): void }) {
   const { memo, close } = props;
   const { layout, clock } = useApp();
   const toast = useToast();
@@ -56,13 +60,29 @@ function Popup(props: { memo: Memo; close(refocus?: boolean): void }) {
   const [picking, setPicking] = useState(false);
   const [showOn, setShowOn] = useState(memo.show_on ?? '');
   const [body, setBody] = useState(memo.body ?? '');
+  // Its tags as it opened and as they are here. Tags this app can't read, such as an encrypted space's, get no field.
+  const [openedTags] = useState(() => tagsOf(memo.tags));
+  const [tags, setTagsHere] = useState(openedTags);
+  const tagsReadable = memo.tags == null || Array.isArray(memo.tags);
+  const known = useTagList();
   const [error, setError] = useState('');
   const head = useRef<HTMLHeadingElement>(null);
   const belongsRef = useRef<HTMLButtonElement>(null);
   const ids = { belongs: useId(), value: useId() };
+  // Tags go on and off by name, so a tag changed on another device while the popup was open stays as that left it.
+  const retag = async (w: Writer, change: TagChange | null) => (change ? (await setTags(w, 'memo', memo.id, change)).writes : []);
   // Each comes back with what it wrote, for the undo history.
-  const save = useMutation(async (w, fields: NoteEdit) => recorded(w.sql, await editNote(w, memo.id, fields)));
-  const makeTask = useMutation(async (w, fields: { title: string; body: string | null }) => recorded(w.sql, (await toTask(w, memo.id, fields, clock)).reverse));
+  const save = useMutation(async (w, fields: NoteEdit, change: TagChange | null) => {
+    const tagged = await retag(w, change);
+    const edited = Object.keys(fields).length ? await editNote(w, memo.id, fields) : { writes: [] };
+    return recorded(w.sql, { writes: [...edited.writes, ...tagged] });
+  });
+  // The tags as edited go with it, since toTask carries the note's.
+  const makeTask = useMutation(async (w, fields: { title: string; body: string | null }, change: TagChange | null) => {
+    const tagged = await retag(w, change);
+    const made = await toTask(w, memo.id, fields, clock);
+    return recorded(w.sql, { writes: [...made.reverse.writes, ...tagged] });
+  });
   const remove = useMutation(async (w) => recorded(w.sql, await deleteNote(w, memo.id, clock)));
   const subject = { type: 'memo' as const, id: memo.id };
 
@@ -80,7 +100,10 @@ function Popup(props: { memo: Memo; close(refocus?: boolean): void }) {
     ...(belongs && !toInbox && belongs.key !== homeAt ? { home: belongs.home } : {}),
     ...((showOn || null) !== (memo.show_on ?? null) ? { show_on: showOn || null } : {}),
   };
-  const changed = Object.keys(edits).length > 0 || toInbox;
+  const added = tags.filter((tag) => !openedTags.includes(tag));
+  const removed = openedTags.filter((tag) => !tags.includes(tag));
+  const tagChange: TagChange | null = added.length || removed.length ? { add: added, remove: removed } : null;
+  const changed = Object.keys(edits).length > 0 || !!tagChange || toInbox;
   const { saveRef, leave } = useLeave(changed, close, setError);
   const closePicking = () => {
     setPicking(false);
@@ -96,7 +119,7 @@ function Popup(props: { memo: Memo; close(refocus?: boolean): void }) {
     event.preventDefault();
     if (!name) return setError('Give it a title.');
     if (toInbox) {
-      const made = await makeTask.run({ title: name, body: bodyValue });
+      const made = await makeTask.run({ title: name, body: bodyValue }, tagChange);
       if (!made) return;
       close(false);
       // The note leaves the list it was in, so focus moves to Undo rather than the page.
@@ -104,7 +127,7 @@ function Popup(props: { memo: Memo; close(refocus?: boolean): void }) {
       return;
     }
     if (!changed) return close();
-    const saved = await save.run(edits);
+    const saved = await save.run(edits, tagChange);
     if (!saved) return;
     close();
     toast.show(`Saved ${name}.`, { step: { name: 'Save', subject, ...saved } });
@@ -208,6 +231,12 @@ function Popup(props: { memo: Memo; close(refocus?: boolean): void }) {
               </span>
               <input className="field" type="date" min={day} value={showOn} onChange={(event) => setShowOn(event.target.value)} />
             </label>
+          )}
+          {tagsReadable && (
+            // The tag list is read on first reaching the field, by pointer or by Tab.
+            <div onFocus={known.load} onPointerDown={known.load}>
+              <TagField tags={tags} onChange={setTagsHere} known={known.known} colourOf={(tag) => colourOf(tag, props.settings)} phone={phone} />
+            </div>
           )}
           <NotesField value={body} onChange={setBody} />
           <Attachments memoId={memo.id} />

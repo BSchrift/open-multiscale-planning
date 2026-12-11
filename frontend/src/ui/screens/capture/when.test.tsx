@@ -45,7 +45,10 @@ const blocks = (db: Parameters<typeof listRecords>[0]) => listRecords(db, 'time_
 const field = () => screen.getByRole('combobox', { name: /^Capture to/ });
 const day = () => screen.getByLabelText<HTMLInputElement>('Day');
 const starts = () => screen.getByLabelText<HTMLInputElement>('Starts at');
-const slider = () => screen.getByRole('slider', { name: 'Time' });
+const timeChoice = () => screen.getByRole<HTMLSelectElement>('combobox', { name: 'Time' });
+const startTime = () => screen.getByLabelText<HTMLInputElement>('Start time');
+const endTime = () => screen.getByLabelText<HTMLInputElement>('End time');
+const slider = () => screen.getByRole('slider', { name: 'Estimate' });
 const addRow = () => screen.getByRole('button', { name: 'Add a day and time' });
 const removeRow = () => screen.getByRole('button', { name: 'Remove the day and time' });
 const save = () => screen.getByRole('button', { name: 'Save' });
@@ -173,7 +176,7 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
     await waitFor(() => expect(said()).toHaveTextContent('Today, 2pm to 2:30pm. Overlaps Team sync by 30m.'));
   });
 
-  it('writes what gets placed back into the fields, says why when more than rounding happened, and an emptied field places nothing', async () => {
+  it('writes what gets placed back into the fields, says why when more than rounding happened, and an emptied Starts at is No set time', async () => {
     const t = await opened();
     set(day(), '2026-12-02');
     set(starts(), '09:07');
@@ -183,13 +186,117 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
     expect(day().value).toBe('2026-12-01');
     expect(screen.getByText('Moved to today, the earliest day. Starts at 1:45pm, the next quarter hour.')).toBeVisible();
     expect(starts().value).toBe('13:45');
-    set(starts(), '');
-    expect(screen.getByText("No start time set, so Save won't place it.")).toBeVisible();
-    expect(screen.queryByText(/^Today,/)).toBeNull();
+    // The line says so as it's emptied, and Time once the field is left.
+    fireEvent.change(starts(), { target: { value: '' } });
+    expect(screen.getByText('Today, no set time')).toBeVisible();
+    expect(timeChoice()).toHaveValue('at');
+    fireEvent.focusOut(starts());
+    expect(timeChoice()).toHaveValue('none');
+    expect(screen.queryByLabelText('Starts at')).toBeNull();
     await userEvent.type(field(), 'Call the bank');
     await userEvent.click(save());
-    await waitFor(async () => expect(await tasks(t.db)).toMatchObject([{ kind: 'inbox', title: 'Call the bank' }]));
+    await waitFor(async () => expect(await tasks(t.db)).toMatchObject([{ kind: 'inbox', title: 'Call the bank', schedule: { type: 'once', from: '2026-12-01' } }]));
     expect(await blocks(t.db)).toEqual([]);
+  });
+
+  describe('Time', () => {
+    it('offers No set time, Starts at and Between two times, opening on Starts at, and goes back to the time it had', async () => {
+      await opened();
+      expect(timeChoice()).toHaveValue('at');
+      expect(within(timeChoice()).getAllByRole('option').map((o) => o.textContent)).toEqual(['No set time', 'Starts at', 'Between two times']);
+      await userEvent.selectOptions(timeChoice(), 'No set time');
+      await userEvent.selectOptions(timeChoice(), 'Starts at');
+      expect(starts().value).toBe('15:00');
+      expect(slider()).toHaveAttribute('aria-valuetext', '30m');
+      expect(screen.getByText('Today, 3pm to 3:30pm')).toBeVisible();
+    });
+
+    it('No set time saves the task with its day and no block, closes with Undo, and Undo leaves nothing', async () => {
+      const t = await opened();
+      set(day(), '2026-12-04');
+      await userEvent.selectOptions(timeChoice(), 'No set time');
+      expect(screen.queryByLabelText('Starts at')).toBeNull();
+      expect(screen.getByText('Fri Dec 4, no set time')).toBeVisible();
+      // The 30m was only the block's length, so No estimate comes back.
+      expect(slider()).toHaveAttribute('aria-valuetext', 'No estimate');
+      await userEvent.type(field(), 'Buy a birthday card');
+      await userEvent.click(save());
+      expect(await screen.findByText('Saved to Inbox, Fri Dec 4')).toBeVisible();
+      expect(t.close).toHaveBeenCalled();
+      const [task] = await tasks(t.db);
+      expect(task).toMatchObject({ kind: 'inbox', title: 'Buy a birthday card', schedule: { type: 'once', from: '2026-12-04', to: null }, next_due: '2026-12-04' });
+      expect([task!.estimate_min, task!.between_from, task!.between_to, task!.time].map((v) => v ?? null)).toEqual([null, null, null, null]);
+      expect(await blocks(t.db)).toEqual([]);
+      const undo = screen.getByRole('button', { name: 'Undo' });
+      expect(undo).toHaveFocus();
+      await userEvent.click(undo);
+      await waitFor(async () => expect(await tasks(t.db)).toEqual([]));
+    });
+
+    it('Between two times starts on the block’s hours and saves a time range on the day, with no block', async () => {
+      const t = await opened();
+      await userEvent.selectOptions(timeChoice(), 'Between two times');
+      expect(screen.queryByLabelText('Starts at')).toBeNull();
+      expect([startTime().value, endTime().value]).toEqual(['15:00', '15:30']);
+      expect(screen.getByText('Today, between 3pm and 3:30pm')).toBeVisible();
+      set(endTime(), '17:00');
+      expect(screen.getByText('Today, between 3pm and 5pm')).toBeVisible();
+      await userEvent.type(field(), 'Pick up the parcel');
+      await userEvent.click(save());
+      expect(await screen.findByText('Saved to Inbox, today, between 3pm and 5pm')).toBeVisible();
+      const [task] = await tasks(t.db);
+      expect(task).toMatchObject({ kind: 'inbox', schedule: { type: 'once', from: '2026-12-01' }, between_from: 900, between_to: 1020 });
+      expect(task!.time ?? null).toBeNull();
+      expect(await blocks(t.db)).toEqual([]);
+    });
+
+    it('one end alone reads as before or after, and both emptied is No set time', async () => {
+      await opened();
+      await userEvent.selectOptions(timeChoice(), 'Between two times');
+      set(startTime(), '');
+      expect(screen.getByText('Today, before 3:30pm')).toBeVisible();
+      set(startTime(), '14:00');
+      set(endTime(), '');
+      expect(screen.getByText('Today, after 2pm')).toBeVisible();
+      set(startTime(), '');
+      expect(timeChoice()).toHaveValue('none');
+      expect(screen.getByText('Today, no set time')).toBeVisible();
+    });
+
+    it('an end before the start is said under the fields, and Save waits with focus on End time', async () => {
+      const t = await opened();
+      await userEvent.selectOptions(timeChoice(), 'Between two times');
+      set(endTime(), '14:00');
+      expect(screen.getByText('The end time must be after the start time.')).toBeVisible();
+      expect(save()).toHaveAccessibleDescription('The end time must be after the start time.');
+      await userEvent.type(field(), 'Pick up the parcel');
+      await userEvent.click(save());
+      expect(endTime()).toHaveFocus();
+      expect(await tasks(t.db)).toEqual([]);
+    });
+
+    it('gives a one off its day with no time of day', async () => {
+      const t = await opened();
+      set(day(), '2026-12-02');
+      await userEvent.selectOptions(timeChoice(), 'No set time');
+      await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
+      await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'One offs');
+      await userEvent.type(field(), 'Renew passport');
+      await userEvent.click(save());
+      expect(await screen.findByText('Saved to One offs, tomorrow')).toBeVisible();
+      const [task] = await tasks(t.db);
+      expect(task).toMatchObject({ kind: 'one_off', schedule: { type: 'once', from: '2026-12-02' }, next_due: '2026-12-02' });
+      expect(task!.time ?? null).toBeNull();
+      expect(await blocks(t.db)).toEqual([]);
+    });
+
+    it('a day gone by moves to today once the field is left', async () => {
+      await opened();
+      await userEvent.selectOptions(timeChoice(), 'No set time');
+      set(day(), '2026-11-30');
+      expect(day().value).toBe('2026-12-01');
+      expect(screen.getByText('Moved to today, the earliest day.')).toBeVisible();
+    });
   });
 
   it('Save makes the task and places its block, closes, says when in a toast with Undo focused, and Undo leaves nothing', async () => {
@@ -342,14 +449,19 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       expect(field()).toHaveValue('Dentist Dr Lee Thursday 3pm');
     });
 
-    it('a day alone opens on that day’s first free time', async () => {
+    it('a day alone opens on No set time, and Starts at on that day’s first free time', async () => {
       await open();
       await userEvent.type(field(), 'Call mum on Friday');
       expect(await screen.findByText('Fri Dec 4?')).toBeVisible();
       await userEvent.click(screen.getByRole('button', { name: 'Add this day and time: Fri Dec 4' }));
       await waitFor(() => expect(day().value).toBe('2026-12-04'));
-      expect(starts().value).toBe('07:00');
+      expect(timeChoice()).toHaveValue('none');
+      expect(screen.getByText('Fri Dec 4, no set time')).toBeVisible();
       expect(field()).toHaveValue('Call mum');
+      if (layout === 'desktop') await waitFor(() => expect(timeChoice()).toHaveFocus());
+      else await waitFor(() => expect(screen.getByText('Fri Dec 4, no set time').closest('p')).toHaveFocus());
+      await userEvent.selectOptions(timeChoice(), 'Starts at');
+      expect(starts().value).toBe('07:00');
     });
 
     it('offers nothing for words it doesn’t know, nor for a deadline', async () => {

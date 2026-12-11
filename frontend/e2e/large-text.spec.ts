@@ -125,13 +125,13 @@ for (const width of [390, 375]) {
     }
   });
 
-  test(`at ${width}pt wide, Capture's Time, its slider and what it reads fit the sheet at every text size, with no sideways scroll`, async ({ page }, info) => {
+  test(`at ${width}pt wide, Capture's Estimate, its slider and what it reads fit the sheet at every text size, with no sideways scroll`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 844 });
     await open(page);
     await page.getByRole('button', { name: 'Capture a task' }).click();
     const sheet = page.getByRole('dialog', { name: 'Capture' });
-    const slider = sheet.getByRole('slider', { name: 'Time' });
-    const parts = [sheet.getByText('Time', { exact: true }), slider, sheet.getByText('No estimate', { exact: true })];
+    const slider = sheet.getByRole('slider', { name: 'Estimate' });
+    const parts = [sheet.getByText('Estimate', { exact: true }), slider, sheet.getByText('No estimate', { exact: true })];
     // The iPhone's text sizes as body text, from the smallest to the largest accessibility size.
     for (const body of [14, 15, 16, 17, 19, 21, 23, 28, 33, 40, 47, 53]) {
       await textSize(page, body);

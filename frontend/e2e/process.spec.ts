@@ -556,7 +556,7 @@ test('Time under the name and Add details send a task with its time straight to 
   const capture = await openCapture(page, phone);
   await capture.getByRole('combobox', { name: 'Capture to Inbox' }).fill('Return the books');
   // Time shows before Add details, one Tab from the name on desktop.
-  const slider = capture.getByRole('slider', { name: 'Time' });
+  const slider = capture.getByRole('slider', { name: 'Estimate' });
   await expect(slider).toHaveAttribute('aria-valuetext', 'No estimate');
   if (phone) await slider.focus();
   else await page.keyboard.press('Tab');
@@ -569,7 +569,7 @@ test('Time under the name and Add details send a task with its time straight to 
   await page.keyboard.press('ArrowRight');
   await expect(slider).toHaveAttribute('aria-valuetext', '1h');
   await capture.getByRole('button', { name: 'Add details' }).click();
-  await expect(capture.getByRole('slider', { name: 'Time' })).toHaveCount(1);
+  await expect(capture.getByRole('slider', { name: 'Estimate' })).toHaveCount(1);
   await capture.getByLabel('Send to').selectOption({ label: 'One offs' });
   const field = capture.getByRole('combobox', { name: 'Capture to One offs' });
   await expect(field).toHaveValue('Return the books');

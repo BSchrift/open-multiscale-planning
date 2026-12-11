@@ -1,6 +1,6 @@
 // Capture's own day and time, at the sizes the proposal's mocks are drawn at: Add a day and time opens Day and Starts at
-// on the next free time, a clash warns and offers Next free time, Save places the block with Undo, and a day and time
-// typed in the name is offered. Then the phone with its keyboard up, with the list of tasks you have, and at the largest
+// on the next free time, a clash warns and offers Next free time, Save places the block with Undo, Time's No set time and
+// Between two times save a day or a time range with no block, and a day and time typed in the name is offered. Then the phone with its keyboard up, with the list of tasks you have, and at the largest
 // text; the desktop foot with a long Send to; and a date and time typed part by part, as Chromium sends each part.
 
 import { expect, test } from '@playwright/test';
@@ -45,6 +45,9 @@ const sheet = (page: Page) => page.getByRole('dialog', { name: 'Capture' });
 const name = (page: Page) => sheet(page).getByRole('combobox', { name: /^Capture to/ });
 const day = (page: Page) => sheet(page).getByLabel('Day', { exact: true });
 const starts = (page: Page) => sheet(page).getByLabel('Starts at', { exact: true });
+const time = (page: Page) => sheet(page).getByRole('combobox', { name: 'Time', exact: true });
+const startTime = (page: Page) => sheet(page).getByLabel('Start time', { exact: true });
+const endTime = (page: Page) => sheet(page).getByLabel('End time', { exact: true });
 
 async function capture(page: Page, phone: boolean) {
   await (phone ? page.getByRole('button', { name: 'Capture a task' }) : page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /Capture/ })).click();
@@ -80,7 +83,7 @@ test('Add a day and time opens on the next free time, warns of a clash with Next
   await toggle.click();
   await expect(starts(page)).toHaveValue('15:00');
   await expect(day(page)).toHaveValue('2026-12-01');
-  await expect(sheet(page).getByRole('slider', { name: 'Time' })).toHaveAttribute('aria-valuetext', '30m');
+  await expect(sheet(page).getByRole('slider', { name: 'Estimate' })).toHaveAttribute('aria-valuetext', '30m');
   await expect(sheet(page).getByText('Today, 3pm to 3:30pm', { exact: true })).toBeVisible();
   if (phone) await expect(sheet(page).locator('p.capwhen[tabindex]')).toBeFocused();
   else await expect(starts(page)).toBeFocused();
@@ -122,6 +125,70 @@ test('Add a day and time opens on the next free time, warns of a clash with Next
   await shoot(page, info, 'saved');
   await toast.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByRole('region', { name: "Today's timeline" }).getByText('Call the bank')).toHaveCount(0);
+});
+
+test('Time opens on Starts at; No set time leaves the day with no block, and Between two times saves a time range on it', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await open(page, phone);
+  await capture(page, phone);
+  await name(page).fill('Pick up the parcel');
+  await sheet(page).getByRole('button', { name: 'Add a day and time' }).click();
+  await expect(time(page)).toHaveValue('at');
+  await expect(starts(page)).toHaveValue('15:00');
+  if (phone) await expectTapTarget(time(page));
+  await shoot(page, info, 'time-startsat');
+
+  await set(day(page), '2026-12-04');
+  await time(page).selectOption({ label: 'No set time' });
+  await expect(starts(page)).toHaveCount(0);
+  await expect(sheet(page).getByText('Fri Dec 4, no set time', { exact: true })).toBeVisible();
+  await shoot(page, info, 'time-noset');
+
+  // The range starts on Starts at's hours.
+  await time(page).selectOption({ label: 'Between two times' });
+  await expect(startTime(page)).toHaveValue('15:00');
+  await expect(endTime(page)).toHaveValue('15:30');
+  await set(endTime(page), '17:00');
+  await expect(sheet(page).getByText('Fri Dec 4, between 3pm and 5pm', { exact: true })).toBeVisible();
+  if (phone) for (const field of [startTime(page), endTime(page)]) await expectTapTarget(field);
+  await shoot(page, info, 'time-between');
+
+  await sheet(page).getByRole('button', { name: 'Save' }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  const toast = page.locator('.toast');
+  await expect(toast).toContainText('Saved to Inbox, Fri Dec 4, between 3pm and 5pm');
+  await expect(toast.getByRole('button', { name: 'Undo' })).toBeFocused();
+});
+
+test('phone at the largest text: Time and the range’s two ends stack in the sheet, with no sideways scroll', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', "the phone's text sizes");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, true);
+  await textSize(page, 53);
+  await capture(page, true);
+  await name(page).fill('Pick up the parcel');
+  await sheet(page).getByRole('button', { name: 'Add a day and time' }).click();
+  await time(page).selectOption({ label: 'Between two times' });
+  await set(endTime(page), '17:00');
+  const line = sheet(page).getByText('Today, between 3pm and 5pm', { exact: true });
+  await expect(line).toBeVisible();
+  const s = sheet(page);
+  expect(await s.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  const edge = (await s.boundingBox())!;
+  for (const control of [day(page), time(page), startTime(page), endTime(page), line]) {
+    await control.scrollIntoViewIfNeeded();
+    const b = (await control.boundingBox())!;
+    expect(b.x).toBeGreaterThanOrEqual(edge.x);
+    expect(b.x + b.width).toBeLessThanOrEqual(edge.x + edge.width + 0.5);
+  }
+  // Time under Day, and the end under the start.
+  const [d, t] = [(await day(page).boundingBox())!, (await time(page).boundingBox())!];
+  expect(t.y).toBeGreaterThan(d.y + d.height - 1);
+  await time(page).scrollIntoViewIfNeeded();
+  await shoot(page, info, 'time-between-largest');
+  await time(page).selectOption({ label: 'No set time' });
+  await expect(sheet(page).getByText('Today, no set time', { exact: true })).toBeVisible();
+  await shoot(page, info, 'time-noset-largest');
 });
 
 test('a day and time typed in the name is offered, and taking it opens the row on it with those words out of the name', async ({ page }, info) => {
@@ -212,7 +279,7 @@ test('phone at 375×667 with a task you have matching the name: the row closes t
   await name(page).focus();
   await expect.poll(async () => Math.round((await sheet(page).boundingBox())!.y + (await sheet(page).boundingBox())!.height)).toBe(667 - keyboard);
   // Time is back under the name, where the list had put it in Add details, and the line beside it agrees.
-  const slider = sheet(page).getByRole('slider', { name: 'Time' });
+  const slider = sheet(page).getByRole('slider', { name: 'Estimate' });
   await expect(slider).toHaveAttribute('aria-valuetext', '30m');
   expect((await slider.boundingBox())!.y).toBeLessThan((await starts(page).boundingBox())!.y);
   await expect(sheet(page).getByText('Today, 3pm to 3:30pm', { exact: true })).toBeAttached();

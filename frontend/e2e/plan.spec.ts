@@ -350,11 +350,11 @@ test('a project past its end has Extend, Drop project and Mark project done insi
 
   // Out of the plan, First loaf's date is cleared, but its row stays put, so focus stays on the toggle pressed.
   const line = page.getByRole('region', { name: 'Projects in this plan' }).locator('[aria-pressed]');
-  await expect(line).toHaveText(['First loaf', 'Share a loaf', 'Done']);
-  await page.getByRole('button', { name: 'Take milestone First loaf out of this plan' }).focus();
+  await expect(line).toHaveText(['First loaf', 'Share a loaf', 'Project end']);
+  await page.getByRole('button', { name: 'Remove milestone First loaf from this plan' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'Add milestone First loaf to this plan' })).toBeFocused();
-  await expect(line).toHaveText(['First loaf', 'Share a loaf', 'Done']);
+  await expect(line).toHaveText(['First loaf', 'Share a loaf', 'Project end']);
 });
 
 test('phone: at the accessibility text sizes, Does it fit fits across and scrolls away with the step rather than stay pinned', async ({ page }, info) => {

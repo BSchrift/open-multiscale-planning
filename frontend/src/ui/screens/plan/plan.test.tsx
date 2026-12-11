@@ -806,15 +806,15 @@ describe('Planning ahead', () => {
     it('keeps each milestone in its place as it goes in and out of the plan, and moves it only for a date you change', async () => {
       const { t } = await flow(layout, 'projects');
       await screen.findByRole('heading', { name: 'Step 3 of 5, Projects. What will you reach by Mar 31?' });
-      const order = ['Make a starter', 'First loaf', 'Share a loaf', 'Done'];
+      const order = ['Make a starter', 'First loaf', 'Share a loaf', 'Project end'];
       expect(planLine()).toEqual(order);
       // Out of the plan, First loaf's date is cleared, so by date it would sort after Share a loaf.
-      await userEvent.click(screen.getByRole('button', { name: 'Take milestone First loaf out of this plan' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Remove milestone First loaf from this plan' }));
       await screen.findByRole('button', { name: 'Add milestone First loaf to this plan' });
       expect(planLine()).toEqual(order);
       // In the plan by Mar 31, Share a loaf would sort before First loaf.
       await userEvent.click(screen.getByRole('button', { name: 'Add milestone Share a loaf to this plan' }));
-      await screen.findByRole('button', { name: 'Take milestone Share a loaf out of this plan' });
+      await screen.findByRole('button', { name: 'Remove milestone Share a loaf from this plan' });
       expect(planLine()).toEqual(order);
       // Undo puts each back as it was, in the same place.
       await userEvent.click(undoButton('Added Share a loaf to this plan, by Mar 31.'));
@@ -825,18 +825,18 @@ describe('Planning ahead', () => {
       expect(planLine()).toEqual(order);
 
       // A date you type moves it, and Undo moves it back.
-      await userEvent.click(screen.getByRole('button', { name: 'Change the date of Share a loaf, May 1' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Update date: Share a loaf, May 1' }));
       const form = screen.getByRole('form', { name: 'Date for Share a loaf' });
       fireEvent.change(within(form).getByLabelText('Date for Share a loaf'), { target: { value: '2027-01-05' } });
       await userEvent.click(within(form).getByRole('button', { name: 'Set date' }));
       expect(await screen.findByText('Added Share a loaf to this plan, Jan 5.', { selector: ':not(.sr)' })).toBeVisible();
-      expect(planLine()).toEqual(['Make a starter', 'Share a loaf', 'First loaf', 'Done']);
+      expect(planLine()).toEqual(['Make a starter', 'Share a loaf', 'First loaf', 'Project end']);
       await userEvent.click(undoButton('Added Share a loaf to this plan, Jan 5.'));
       await waitFor(() => expect(planLine()).toEqual(order));
 
       // One that arrives from another device joins at its date's place.
       await t.write((w) => w.create('milestone', { project_id: 'p1', title: 'Proof the dough', due: '2027-02-10' }, 'm5'));
-      await waitFor(() => expect(planLine()).toEqual(['Make a starter', 'First loaf', 'Proof the dough', 'Share a loaf', 'Done']));
+      await waitFor(() => expect(planLine()).toEqual(['Make a starter', 'First loaf', 'Proof the dough', 'Share a loaf', 'Project end']));
     });
 
     it('adds a milestone by name, in the plan by its end', async () => {
@@ -1046,10 +1046,10 @@ describe('Planning ahead', () => {
       const said = () => screen.getAllByRole('status').find((e) => e.classList.contains('sr'))!;
       await userEvent.click(await screen.findByRole('button', { name: 'Add milestone Share a loaf to this plan' }));
       await waitFor(() => expect(said()).toHaveTextContent(/^Added Share a loaf to this plan.* Over by about 26h\.$/));
-      await userEvent.click(screen.getByRole('button', { name: 'Take milestone Share a loaf out of this plan' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Remove milestone Share a loaf from this plan' }));
       await waitFor(() => expect(said()).toHaveTextContent(/^Took Share a loaf out of this plan.* Fits, with about 24h to spare\.$/));
       // Still fitting, it says only what changed.
-      await userEvent.click(screen.getByRole('button', { name: 'Take milestone First loaf out of this plan' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Remove milestone First loaf from this plan' }));
       await waitFor(() => expect(said()).toHaveTextContent(/^Took First loaf out of this plan/));
       expect(said()).not.toHaveTextContent(/Fits|Over/);
     });

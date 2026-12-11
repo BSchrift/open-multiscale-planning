@@ -1,0 +1,224 @@
+{
+ "kind": "ios",
+ "commit": "23d7c8aa67126152116aa810bdb6194cff9dd3a0",
+ "runner": "macos-15",
+ "at": "2026-12-11T23:05:55.174Z",
+ "rows": [
+  {
+   "kpi": "capture.open",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 30,
+   "p50": 149,
+   "p95": 287,
+   "p99": 303
+  },
+  {
+   "kpi": "capture.open",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 30,
+   "p50": 130,
+   "p95": 279,
+   "p99": 335
+  },
+  {
+   "kpi": "capture.key",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 90,
+   "p50": 213,
+   "p95": 551,
+   "p99": 614
+  },
+  {
+   "kpi": "capture.key",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 90,
+   "p50": 161,
+   "p95": 388,
+   "p99": 505
+  },
+  {
+   "kpi": "capture.save",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 30,
+   "p50": 357,
+   "p95": 658,
+   "p99": 671
+  },
+  {
+   "kpi": "capture.save",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 30,
+   "p50": 256,
+   "p95": 498,
+   "p99": 574
+  },
+  {
+   "kpi": "start.cold",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 1,
+   "p50": 61808.3,
+   "p95": 61808.3,
+   "p99": 61808.3
+  },
+  {
+   "kpi": "start.cold",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 1,
+   "p50": 129670.3,
+   "p95": 129670.3,
+   "p99": 129670.3
+  },
+  {
+   "kpi": "start.warm",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 5,
+   "p50": 15912,
+   "p95": 28206,
+   "p99": 28206
+  },
+  {
+   "kpi": "start.warm",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 5,
+   "p50": 23533.4,
+   "p95": 68567.8,
+   "p99": 68567.8
+  },
+  {
+   "kpi": "start.resume",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 4,
+   "p50": 52,
+   "p95": 103,
+   "p99": 103
+  },
+  {
+   "kpi": "start.resume",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 5,
+   "p50": 87,
+   "p95": 155,
+   "p99": 155
+  },
+  {
+   "kpi": "nav.today",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 60,
+   "p50": 191,
+   "p95": 302,
+   "p99": 567
+  },
+  {
+   "kpi": "nav.today",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 60,
+   "p50": 162,
+   "p95": 310,
+   "p99": 373
+  },
+  {
+   "kpi": "nav.done",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 30,
+   "p50": 196,
+   "p95": 527,
+   "p99": 607
+  },
+  {
+   "kpi": "nav.done",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 30,
+   "p50": 196,
+   "p95": 498,
+   "p99": 547
+  },
+  {
+   "kpi": "nav.analytics",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 30,
+   "p50": 359,
+   "p95": 508,
+   "p99": 573
+  },
+  {
+   "kpi": "nav.analytics",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 30,
+   "p50": 349,
+   "p95": 659,
+   "p99": 772
+  },
+  {
+   "kpi": "mem.app",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 1,
+   "p50": 63,
+   "p95": 63,
+   "p99": 63
+  },
+  {
+   "kpi": "mem.app",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 1,
+   "p50": 66,
+   "p95": 66,
+   "p99": 66
+  },
+  {
+   "kpi": "mem.webview",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 1,
+   "p50": 326,
+   "p95": 326,
+   "p99": 326
+  },
+  {
+   "kpi": "mem.webview",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 1,
+   "p50": 334,
+   "p95": 334,
+   "p99": 334
+  },
+  {
+   "kpi": "mem.events",
+   "platform": "iphone",
+   "scenario": "one-year",
+   "n": 1,
+   "p50": 0,
+   "p95": 0,
+   "p99": 0
+  },
+  {
+   "kpi": "mem.events",
+   "platform": "iphone",
+   "scenario": "one-year+older",
+   "n": 1,
+   "p50": 0,
+   "p95": 0,
+   "p99": 0
+  }
+ ]
+}

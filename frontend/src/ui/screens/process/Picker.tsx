@@ -368,7 +368,7 @@ export function Picker(props: {
     <button
       className="pktag pksame pkclear"
       type="button"
-      aria-label={`Clear ${name}, same as last`}
+      aria-label={`Same as last: clear ${name}`}
       onClick={(event) => {
         event.stopPropagation();
         props.onClear();

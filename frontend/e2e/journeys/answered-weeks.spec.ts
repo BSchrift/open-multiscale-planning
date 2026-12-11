@@ -41,7 +41,7 @@ async function answer(page: Page, phone: boolean, title: string, result: 'Done' 
     await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: new RegExp(`^${title}, .*${result}\\.`) })).toBeVisible();
     return;
   }
-  const prompt = page.getByRole('dialog', { name: 'Block finished' });
+  const prompt = page.getByRole('dialog', { name: 'Block ended' });
   await expect(prompt.getByText(title)).toBeVisible();
   await prompt.getByRole('button', { name: result, exact: true }).click();
   await expect(prompt).toHaveCount(0);
@@ -65,7 +65,7 @@ test('weeks of answered blocks add up in Analytics, and a pattern changes Schedu
       await expect(editor.getByRole('status')).toHaveText(`Added ${title}.`);
     }
   }
-  await editor.getByRole('button', { name: 'Done' }).click();
+  await editor.getByRole('button', { name: 'Close' }).click();
 
   for (const [i, monday] of MONDAYS.entries()) {
     const [draft, notes] = [`Draft chapter ${ORDINALS[i]}`, `Notes for chapter ${ORDINALS[i]}`];

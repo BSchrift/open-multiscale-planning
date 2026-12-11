@@ -290,3 +290,8 @@
     transition: none;
   }
 }
+
+/* DateForm's label beside its field, on desktop. */
+[data-layout='desktop'] .datelabel {
+  gap: var(--space-1);
+}

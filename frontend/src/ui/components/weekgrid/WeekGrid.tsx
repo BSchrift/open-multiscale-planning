@@ -86,8 +86,8 @@ export function placedBlocks(placed: readonly Span[], rows: readonly BlockRow[],
   });
 }
 
-/** '4 finished' under a day's heading, which opens Done on that day. */
-export const finishedCount = (n: number) => (n ? `${n} finished` : 'Nothing finished');
+/** '4 done' under a day's heading, which opens Done on that day. */
+export const finishedCount = (n: number) => (n ? `${n} done` : 'Nothing done');
 
 /** '5pm to 6:30pm' */
 export const slotRange = (s: { start: number; end: number }) => `${formatTimeOfDay(s.start)} to ${formatTimeOfDay(s.end)}`;
@@ -416,7 +416,8 @@ export function WeekGrid(props: WeekGridProps) {
                   const look = blockClass(LOOK[b.kind], state, { short });
                   const cls = b.draft ? `ev evdrag evdraft${beside ? ' beside' : ''} ${look}` : `ev ${look}${b.clash ? ' clash' : ''}`;
                   if (movable(b)) {
-                    const help = b.draft
+                    // One drawn as placing that opens a popup is a placed block chosen to change, as the Schedule step does.
+                    const help = b.draft && !b.popup
                       ? ' Being placed. Arrow keys move it, Shift and arrows change its length, Enter places it.'
                       : ` Arrow keys move it, Shift and arrows change its length${b.popup ? ', Enter opens it' : ''}.`;
                     // What it can do is drawn on it rather than said beside the grid: a grip to move it, its bottom edge
@@ -447,7 +448,7 @@ export function WeekGrid(props: WeekGridProps) {
                           <button
                             type="button"
                             className="evx"
-                            aria-label={`Remove ${b.title}`}
+                            aria-label={`Remove ${b.title} from the calendar`}
                             onPointerDown={(e) => e.stopPropagation()}
                             onClick={() => props.onRemove?.(b.id)}
                           >
@@ -508,7 +509,7 @@ export function WeekGrid(props: WeekGridProps) {
                       type="button"
                       className={`ev ev-ghost ${blockClass('project', 'suggested')}`}
                       style={{ top: y(g.start), height: y(g.end) - y(g.start) }}
-                      aria-label={`Use suggested time, ${g.label}`}
+                      aria-label={`Suggested ${g.label}: use this time`}
                       onClick={g.onAccept}
                     >
                       Suggested {formatTimeOfDay(g.start)}

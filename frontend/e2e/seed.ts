@@ -4,6 +4,7 @@
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { formatDate } from '../src/core/dates';
+import { GRAB_PX, HOLD_MS } from '../src/ui/components/weekgrid/holdMs';
 import type { RecordChange } from '../src/core/types';
 import { FILE, STORE } from '../src/platform/web-file';
 
@@ -183,9 +184,11 @@ export const SYNCING = /^(Syncing…|Sync now)$/;
 export async function startPlanningOnToday(page: Page): Promise<void> {
   // On phone, the strip footer's Plan this week, or Plan next week once that's due, opens the way to start.
   const planIt = page.getByRole('button', { name: /^Plan (this|next) week$/ });
-  await expect(planIt.or(page.getByRole('button', { name: 'Start planning' })).first()).toBeVisible();
+  // Start planning, or a planning row's Start now; the last release named that one Start planning now.
+  const start = page.getByRole('button', { name: /Start planning|^Start now: planning$/ });
+  await expect(planIt.or(start).first()).toBeVisible();
   if (await planIt.isVisible()) await planIt.click();
-  await page.getByRole('button', { name: 'Start planning' }).first().click();
+  await start.first().click();
 }
 
 /** Skip planning this week from Today: on phone, in the sheet the strip footer's Plan this week opens. */
@@ -197,7 +200,7 @@ export async function skipPlanningOnToday(page: Page): Promise<void> {
 }
 
 /** Today's prompt to plan this week: on phone, the strip footer's Plan this week. */
-export const planPrompt = (page: Page): Locator => page.getByRole('button', { name: 'Plan this week', exact: true }).or(page.getByRole('button', { name: 'Start planning' })).first();
+export const planPrompt = (page: Page): Locator => page.getByRole('button', { name: 'Plan this week', exact: true }).or(page.getByRole('button', { name: /Start planning|^Start now: planning$/ })).first();
 
 /**
  * Start planning, then its toast's Undo, which keeps this week's times free: Start puts planning on the clock from now.
@@ -242,19 +245,44 @@ export async function overNowLine(line: Locator, x: number): Promise<{ at: strin
 }
 
 /**
- * The mouse pressed at a point and held until what's under it lifts to drag, as a person holds before dragging. The
- * caller then moves the mouse and lets go. A press let go before the lift is a click.
+ * The mouse pressed at a point and moved sideways just past a click's wobble, so what's under it lifts to drag straight
+ * away, as a person grabs a block. The caller then moves the mouse on and lets go. A press let go before moving that far
+ * is a click.
  */
-export async function holdMouse(page: Page, at: { x: number; y: number }): Promise<void> {
+export async function grabMouse(page: Page, at: { x: number; y: number }): Promise<void> {
   await page.mouse.move(at.x, at.y);
   await page.mouse.down();
+  // Sideways, which changes no time: a day's column is far wider than this.
+  await page.mouse.move(at.x + GRAB_PX + 1, at.y);
   // What's under the mouse, since a block dropped a moment ago stays lifted until its new time is saved.
   await expect.poll(() => page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('.lifted'), at)).toBe(true);
 }
 
 /**
+ * Runs steps with the page's installed clock standing still, so they take no time on the page however far apart a busy
+ * machine spaces them: a click or a swipe that has to beat the app's hold to drag still does.
+ */
+export async function withClockStill(page: Page, steps: () => Promise<void>): Promise<void> {
+  // A pause can't go back in time, and the page's clock runs on while this is asked, so it stops a little ahead.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 5_000);
+  await steps();
+  await page.clock.resume();
+}
+
+/** A click whose mouse shifts by each of `wobble` before it's let go, as a hand's does. */
+export async function wobblyClick(page: Page, at: { x: number; y: number }, wobble: readonly { x: number; y: number }[]): Promise<void> {
+  await page.mouse.move(at.x, at.y);
+  await withClockStill(page, async () => {
+    await page.mouse.down();
+    for (const by of wobble) await page.mouse.move(at.x + by.x, at.y + by.y);
+    await page.mouse.up();
+  });
+}
+
+/**
  * A finger held on an element, then dragged to a point and let go, as touch pointer events: Playwright's touchscreen
- * only taps. The hold is real time, so the app's hold-to-drag timer runs as it would.
+ * only taps. A hold is real time, so the app's hold-to-drag timer runs as it would. A swipe, a hold shorter than the
+ * app's, moves with the page's clock standing still, so it reads as a swipe however slowly its steps arrive.
  */
 export async function touchDrag(page: Page, target: Locator, to: { x: number; y: number }, holdMs = 500, dwellMs = 0, letGo: { x: number; y: number } | Locator | (() => Promise<{ x: number; y: number }>) = to): Promise<void> {
   const box = (await target.boundingBox())!;
@@ -267,9 +295,12 @@ export async function touchDrag(page: Page, target: Locator, to: { x: number; y:
       },
       { type, x: at.x, y: at.y, onTarget },
     );
-  await fire('pointerdown', from, true);
-  await page.waitForTimeout(holdMs);
-  for (let i = 1; i <= 4; i++) await fire('pointermove', { x: from.x + ((to.x - from.x) * i) / 4, y: from.y + ((to.y - from.y) * i) / 4 });
+  const press = async () => {
+    await fire('pointerdown', from, true);
+    await page.waitForTimeout(holdMs);
+    for (let i = 1; i <= 4; i++) await fire('pointermove', { x: from.x + ((to.x - from.x) * i) / 4, y: from.y + ((to.y - from.y) * i) / 4 });
+  };
+  await (holdMs < HOLD_MS ? withClockStill(page, press) : press());
   // Held still there, as a finger waits at the edge for the page to scroll.
   if (dwellMs) await page.waitForTimeout(dwellMs);
   // Let go over an element: the middle of the part of it on screen, once the page has stopped scrolling.

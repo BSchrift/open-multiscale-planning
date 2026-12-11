@@ -344,6 +344,31 @@ describe("a note's leftover attachments", () => {
   });
 });
 
+describe('picked tag colours', () => {
+  afterEach(() => configureRetention(null));
+
+  // Retention: a colour goes with its tag, so none outlives every task and note with that tag.
+  it('go after the sync whose expiry pass removed the last item with their tag, and never at launch or after a sync that failed', async () => {
+    configureRetention({ scheduling: parsePeriod('P2Y'), closed: parsePeriod('P5Y'), deleted: parsePeriod('P30D') });
+    const t = await setup();
+    await transact(t.db, t.clock, async (w) => {
+      await w.create('task', { kind: 'one_off', title: 'Old errand', done_at: '2020-06-01T10:00:00Z', tags: ['town'] }, 'old');
+      await w.create('memo', { title: 'Bus times', deleted_at: '2026-10-25T10:00:00Z', tags: ['bus'] }, 'note:bus');
+      await w.create('task', { kind: 'inbox', title: 'Post office', tags: ['errands'] }, 'open');
+      await w.create('settings', { tag_colours: { town: 'teal', bus: 'blue', errands: 'pink' } }, 'settings');
+    });
+    const colours = async () => (await getRecord(t.db, 'settings', 'settings'))?.tag_colours;
+    t.send.mockRejectedValueOnce(new SyncError('offline'));
+    await t.runner.syncNow();
+    // The launch's expiry pass removed the closed task, but a pull could still bring another item with its tag.
+    expect(await getRecord(t.db, 'task', 'old')).toBeUndefined();
+    expect(await colours()).toEqual({ town: 'teal', bus: 'blue', errands: 'pink' });
+    await t.runner.syncNow();
+    // A deleted note still counts until it expires.
+    expect(await colours()).toEqual({ bus: 'blue', errands: 'pink' });
+  });
+});
+
 describe('what Settings shows', () => {
   it('records the last sync time on success and clears any old error', async () => {
     const t = await setup();
@@ -590,7 +615,12 @@ describe('startAppSync', () => {
       await sync.signIn();
       const state = new URL(platform.opened.at(-1)!).searchParams.get('state');
       platform.openDeepLink(`${platform.signInRedirectUri}?code=c&state=${state}`);
-      await vi.waitFor(() => expect(headers).toBeDefined());
+      // Telemetry starts with the app, not with the sign-in, so wait for both: the sync that follows the sign-in asks the
+      // API only once its tokens are kept.
+      await vi.waitFor(() => {
+        expect(headers).toBeDefined();
+        expect(fetchFn).toHaveBeenCalledWith(expect.stringContaining(API), expect.anything());
+      });
       expect(await headers!()).toEqual({
         authorization: 'Bearer access-1',
         'x-multiscale-build': '512',

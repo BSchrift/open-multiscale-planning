@@ -212,6 +212,9 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // details, once the date's chip has gone), the card, More, the delete question's Cancel, back to where it was, or a
   // form's opener.
   const refocus = useRef<string | null>('pick');
+  // The item whose card that focus waits for, when a step moves to another card: the effects of a render from before the
+  // step, run once its save is in, would otherwise focus the card being left, which then goes and takes focus with it.
+  const refocusFor = useRef<string | undefined>(undefined);
   const titleRef = useRef<HTMLElement | null>(null);
   const pickRef = useRef<HTMLElement | null>(null);
   const addRef = useRef<HTMLButtonElement | null>(null);
@@ -310,11 +313,12 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // Focus is passed on explicitly, once what it goes to is drawn: a key that opened a form left it on the card.
   useEffect(() => {
     const to = refocus.current;
-    if (!to || form) return;
+    if (!to || form || (refocusFor.current !== undefined && refocusFor.current !== item?.id)) return;
     const targets: Record<string, RefObject<HTMLElement | null>> = { pick: pickRef, add: addRef, date: dateRef, card: ref, more: moreRef, cancel: cancelRef, back: backRef };
     const el = !item || to === 'title' ? titleRef.current : (targets[to]?.current ?? (to === 'date' ? detailsRef.current : null));
     if (!el) return;
     refocus.current = null;
+    refocusFor.current = undefined;
     // On phone a new card opens at its top, the item first, even where the place field is below it, as at larger text:
     // focused without scrolling, a frame later, out of the tap that moved on, since a phone's browser scrolls what a tap
     // focuses into view whatever preventScroll says. Unless focus has moved on meanwhile, as to a sheet opened.
@@ -402,6 +406,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     setEditing(null);
     setNaming(false);
     refocus.current = 'pick';
+    refocusFor.current = queue[back.step.idx]?.id;
     toast.show(back.home ? undoneLine(back.home, kept) : `${back.title} is back.`);
   };
   const undoRef = useRef(undo);
@@ -459,7 +464,10 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       counted.current = true;
       setRuns(runs + 1);
     }
-    if (step.made || !moved) refocus.current = step.made ? 'add' : 'pick';
+    if (step.made || !moved) {
+      refocus.current = step.made ? 'add' : 'pick';
+      refocusFor.current = queue[step.idx]?.id;
+    }
     toast.show(says(), { undo: () => undoFromToast(entry) });
     if (!queue[step.idx]) finish(step);
     return true;
@@ -703,21 +711,6 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // On phone the decision is pinned in a thumb bar under the card: whole when it fits, else only the filled button and
   // the bottom row, with the place, its line and the week flowing after the card.
   const full = useFullBar(phone, ref);
-  const thumbRef = useRef<HTMLDivElement | null>(null);
-  // The toast sits just above that bar, clear of what's pinned there.
-  useLayoutEffect(() => {
-    const bar = thumbRef.current;
-    const root = bar?.closest<HTMLElement>('[data-layout]');
-    if (!bar || !root || typeof ResizeObserver === 'undefined') return;
-    const set = () => root.style.setProperty('--pxthumb', `${bar.offsetHeight}px`);
-    set();
-    const watch = new ResizeObserver(set);
-    watch.observe(bar);
-    return () => {
-      watch.disconnect();
-      root.style.removeProperty('--pxthumb');
-    };
-  }, [phone, !item]);
 
   // Single keys need the device setting, since speech input can type them; with Option or Alt they always work, in Add
   // to as well, where letters only search. Never while a form or the delete question is open, and never on a phone.
@@ -1052,7 +1045,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
               {itemCard()}
               {!full && decision}
             </div>
-            <div ref={thumbRef} className="pxthumb">
+            <div className="pxthumb" data-dock>
               {full && decision}
               {goButton}
               {delAsk ? (

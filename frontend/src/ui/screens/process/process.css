@@ -332,11 +332,9 @@
   box-shadow: var(--shadow-2);
 }
 
-/* Phone: Process has no tab bar, so the toast sits just above the thumb bar, in reach and clear of what's pinned there.
-   Over a sheet it still drops from the top. */
+/* Phone: Process has no tab bar, so the toast sits just above the thumb bar (data-dock), in reach and clear of what's
+   pinned there. Over a sheet it still drops from the top. */
 [data-layout='phone']:has(.pxflow):not(:has(.sheet)) .toast {
-  top: auto;
-  bottom: calc(var(--pxthumb) + var(--space-3));
   min-height: 56px;
   box-shadow: var(--shadow-2);
 }

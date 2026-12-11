@@ -34,13 +34,14 @@ final class CaptureUITests: ShellTestCase {
         // Process closes itself on the last item; its check fades, then the last item's toast shows.
         exists(app.webText("Added Return the library books to One offs."))
 
-        // Each landed where it was sent: the project's task under its Done, which opens folded behind its milestone. Each
-        // tap waits for what it brings and is made again if it brought nothing, as OfflineUITests' landed() explains.
+        // Each landed where it was sent: the project's task under its Project end, which opens folded behind its
+        // milestone. Each tap waits for what it brings and is made again if it brought nothing, as OfflineUITests'
+        // landed() explains.
         app.show(tab: "Goals")
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton(startingWith: "Bake a sourdough loaf"))
-        app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webElement(startingWith: "Done tasks"))
-        app.tapWeb(anyStartingWith: "Done tasks", until: app.webButton(startingWith: "Edit task Buy a proofing basket"))
+        app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webElement(startingWith: "Project end tasks"))
+        app.tapWeb(anyStartingWith: "Project end tasks", until: app.webButton(startingWith: "Edit task Buy a proofing basket"))
         app.tapWeb("More", until: app.webButton(startingWith: "One offs"))
         app.tapWeb(startingWith: "One offs", until: app.webElement("Return the library books done"))
     }
@@ -84,6 +85,34 @@ final class CaptureUITests: ShellTestCase {
         app.tapWeb("Cancel")
     }
 
+    /// At the largest text size WebKit pans the page a shorter way up to the focused name than the keyboard's height,
+    /// which once left the sheet that much too low, Save under the keyboard (app/keyboard.ts): Save sits clear above the
+    /// keyboard and its bar while the name is typed, and a tap on it saves. The screen is kept, to look at the sheet's foot.
+    func testCaptureAtTheLargestTextKeepsSaveAboveTheKeyboard() {
+        let app = launchApp(seed: "Seed plan", arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        let field = app.captureField
+        app.tapWeb("Capture a task", until: field)
+        app.type("Call the bank", into: field)
+        let keyboard = app.keyboards.element
+        XCTAssertTrue(keyboard.waitForExistence(timeout: patience), "no software keyboard came up, as when the Mac's keyboard is connected. On screen:\n\(app.debugDescription)")
+        // The keyboard's bar of Previous, Next and Done sits on top of it, outside the keyboard's own frame, so Save is
+        // measured against the higher of the two.
+        let bar = app.toolbars.firstMatch
+        let save = app.webButton("Save")
+        let clear = NSPredicate { _, _ in
+            let top = [keyboard, bar].filter(\.exists).map(\.frame.minY).min() ?? app.frame.maxY
+            return save.isHittable && save.frame.maxY <= top
+        }
+        let above = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: clear, object: nil)], timeout: patience) == .completed
+        XCTAssertTrue(above, "Save at \(save.frame) is not clear above the keyboard at \(keyboard.frame) and its bar at \(bar.frame)")
+        let typing = XCTAttachment(screenshot: app.screenshot())
+        typing.name = "Capture with the keyboard up, largest text"
+        typing.lifetime = .keepAlways
+        add(typing)
+        save.tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
+    }
+
     func testCaptureSitsAboveTheKeyboardOpenedByItsLinkWithTheAppClosedAndFromThePlusButton() {
         // On the real clock, since the link launches the app with none of the test's settings, its clock included.
         let app = launchApp(seed: "Seed plan", realClock: true)
@@ -122,5 +151,38 @@ final class CaptureUITests: ShellTestCase {
         app.typeText(title)
         save.tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open", file: file, line: line)
+    }
+
+    /// With the keyboard up, Process's form for a new practice keeps Make it a practice clear above the keyboard and its
+    /// bar, which once covered the middle of it, and a tap on it with the keyboard still up makes the practice.
+    func testProcessNewPracticeFormKeepsItsButtonInReachAboveTheKeyboard() {
+        let app = launchApp(seed: "Seed plan")
+        let field = app.captureField
+        app.tapWeb("Capture a task", until: field)
+        app.type("Fix the gate\n", into: field)
+        XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
+        app.tapWeb(startingWith: "Inbox")
+        app.tapWeb("Process 1 item")
+        exists(app.webButton("Fix the gate"))
+        // A row at the foot of Where it goes, whose sheet of places opens from the card. The keyboard, up for the search,
+        // leaves the list room for only its first rows, so it goes away with its Done first, as in
+        // testSaveAsNoteFromProcessThenFindItInNotesUnderMore, and the form's Name brings it back.
+        app.tapWeb(anyStartingWith: "Where it goes", until: app.webElement("Places"))
+        let done = app.toolbars.buttons["Done"]
+        exists(done)
+        done.tap()
+        let places = app.webElement("Places")
+        let practice = app.webElement(startingWith: "New practice")
+        let whole = NSPredicate { _, _ in practice.exists && places.frame.contains(practice.frame) }
+        let shown = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: whole, object: nil)], timeout: patience) == .completed
+        XCTAssertTrue(shown, "New practice at \(practice.frame) is not whole in the place list at \(places.frame)")
+        app.tapWeb(anyStartingWith: "New practice", until: app.page.textFields["Name"])
+        let name = app.page.textFields["Name"]
+        exists(name)
+        if !app.keyboards.element.waitForExistence(timeout: 5) { name.tap() }
+        let make = app.webButton("Make it a practice")
+        app.clearOfTheKeyboard([name, make])
+        make.tap()
+        exists(app.webText("Fix the gate is now a practice."))
     }
 }

@@ -248,13 +248,13 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock) {
     // Tasks already on the calendar stay listed with nothing left to add, so changing an estimate never hides one.
     for (const c of [...projectCandidates(plan, input, ctx, true), ...doneToday(plan.tasks)]) {
       const ms = taskDue(c.task, plan, input.weekStart, ctx).milestone;
-      const g = c.carried ? groupFor('carried', 'Needs a new time', { date: '' }) : ms ? msGroup(ms) : groupFor('none', `Done, by ${formatDate(project.end)}`);
+      const g = c.carried ? groupFor('carried', 'Needs a new time', { date: '' }) : ms ? msGroup(ms) : groupFor('none', `Project end, ${formatDate(project.end)}`);
       g.rows.push(task(c, plan));
       g.planned += inWeek(c);
     }
     // An overdue milestone is asked about on its own line, so it has one even with no open tasks.
     if (s.late) msGroup(s.late).must = true;
-    // Work needing a new time first, then by date, Done last.
+    // Work needing a new time first, then by date, Project end last.
     groups.sort((a, b) => {
       const key = (g: PickGroup) => `${g.date}${g.isMs ? 0 : 1}`;
       return key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0;
@@ -320,7 +320,8 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock) {
   };
 
   // Goal backlogs, after every project, in goal order. Their tasks keep arrival order, and with no dates of their own,
-  // nothing in them is suggested or due. One with nothing open isn't listed.
+  // nothing in them is suggested or due. One with nothing open isn't listed, unless a task in it was finished today,
+  // which stays struck through as a project's does.
   const goals = d.records.objectives.filter((g) => g.state !== 'archived' && !g.deleted_at);
   goals.sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || (a.id < b.id ? -1 : 1));
   const backlogs = goals.flatMap((g) => {
@@ -331,7 +332,7 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock) {
     const cands = [...projectCandidates(plan, input, ctx, true), ...doneToday(plan.tasks)].sort((a, b) => key(a) - key(b));
     const rows = cands.map((c) => task(c, null));
     const { open, counts } = counted(rows);
-    return open ? [{ goalId: g.id, goal: g.title, plan, rows, open, counts, planned: rows.reduce((sum, r) => sum + inWeek(r.c), 0) }] : [];
+    return open || rows.some((r) => r.done) ? [{ goalId: g.id, goal: g.title, plan, rows, open, counts, planned: rows.reduce((sum, r) => sum + inWeek(r.c), 0) }] : [];
   });
 
   const statuses = m.plans.map((plan) => ({ plan, status: status(plan, ctx) }));
@@ -366,7 +367,7 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock) {
         const ms = p.status.late!;
         return { key: `q:${ms.id}`, title: ms.title, where: p.plan.project.title, why: `overdue since ${formatDate(effectiveDue(p.plan, ms, ctx))}`, project: p.plan.project.id };
       }),
-      ...pastEnd.map(({ plan }) => ({ key: `q:${plan.project.id}`, title: plan.project.title, where: 'Past its end date', why: `ended ${formatDate(plan.project.end)}`, project: plan.project.id })),
+      ...pastEnd.map(({ plan }) => ({ key: `q:${plan.project.id}`, title: plan.project.title, where: 'Project past its end date', why: `ended ${formatDate(plan.project.end)}`, project: plan.project.id })),
     ],
     newTime: allRows.filter(({ row }) => row.c.carried && !row.c.picked).map((x) => item(x, x.row.reason ? x.row.reason.charAt(0).toLowerCase() + x.row.reason.slice(1) : 'needs a new time')),
     due: allRows
@@ -409,6 +410,50 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock) {
   };
 }
 
+
+/** Things in the order they had, by key, with anything new after what comes before it now. */
+function held<T>(now: readonly T[], was: readonly string[], key: (t: T) => string): T[] {
+  const at = new Map(was.map((k, i) => [k, i]));
+  const out = now.filter((t) => at.has(key(t))).sort((a, b) => at.get(key(a))! - at.get(key(b))!);
+  now.forEach((t, i) => {
+    if (!at.has(key(t))) out.splice(i ? out.indexOf(now[i - 1]!) + 1 : 0, 0, t);
+  });
+  return out;
+}
+
+const taskKey = (r: PickTask) => r.c.task.id;
+
+/**
+ * Groups and their rows as they were: each row in the group it was in, and a group that's gone since, such as Needs a
+ * new time once its last task is done, kept while a row is still in it.
+ */
+function heldGroups<G extends { key: string; rows: PickTask[] }>(now: readonly G[], was: readonly G[]): G[] {
+  const home = new Map(was.flatMap((g) => g.rows.map((r) => [taskKey(r), g.key] as const)));
+  const rows = now.flatMap((g) => g.rows.map((r) => ({ r, key: home.get(taskKey(r)) ?? g.key })));
+  const back = was.filter((g) => !now.some((x) => x.key === g.key) && rows.some((x) => x.key === g.key));
+  return held([...now, ...back], was.map((g) => g.key), (g) => g.key).map((g) => ({
+    ...g,
+    rows: held(rows.filter((x) => x.key === g.key).map((x) => x.r), was.find((x) => x.key === g.key)?.rows.map(taskKey) ?? [], taskKey),
+  }));
+}
+
+/**
+ * Pick as it is now, in the order it had when the step was entered, so marking a task done, or any other change, moves
+ * no row while you stay on the step. Entering it again puts everything in its own order.
+ */
+export function holdOrder(now: PickView, was: PickView): PickView {
+  const projectKey = (p: PickProject) => p.plan.project.id;
+  const projects = held(now.projects, was.projects.map(projectKey), projectKey).map((p) => {
+    const before = was.projects.find((x) => projectKey(x) === projectKey(p));
+    return before ? { ...p, groups: heldGroups(p.groups, before.groups) } : p;
+  });
+  const oneOffGroups = heldGroups(now.oneOffs.groups, was.oneOffs.groups);
+  const backlogs = held(now.backlogs, was.backlogs.map((b) => b.goalId), (b) => b.goalId).map((b) => ({
+    ...b,
+    rows: held(b.rows, was.backlogs.find((x) => x.goalId === b.goalId)?.rows.map(taskKey) ?? [], taskKey),
+  }));
+  return { ...now, projects, oneOffs: { ...now.oneOffs, groups: oneOffGroups, rows: oneOffGroups.flatMap((g) => g.rows) }, backlogs };
+}
 
 /**
  * The stops a week's time for a task can take: each slider step under its time, then all of it, so a 22 minute task

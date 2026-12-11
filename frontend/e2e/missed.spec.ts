@@ -103,7 +103,7 @@ test('on desktop, a small dialog in the middle, answered row by row, in Select m
   // 1 finishes the focused row; the chapter's later block goes with it, and Undo brings both back.
   await dialog.getByRole('group').first().focus();
   await page.keyboard.press('1');
-  await expect(page.getByText('Draft chapter five: finished, and 1 later block.')).toBeVisible();
+  await expect(page.getByText('Draft chapter five: done, and 1 later block.')).toBeVisible();
   await expect(sheet(page, 4)).toBeVisible();
   await expect.poll(() => focusedRow(page)).toBe('Email the editor');
   await page.getByRole('button', { name: 'Undo' }).click();
@@ -174,6 +174,14 @@ test('on phone, a sheet from the bottom: tap a row, Partly for a selection, and 
   await expect(four.getByRole('status')).toHaveText('2 selected');
   await four.getByRole('button', { name: 'Partly', exact: true }).click();
   await expectTapTarget(four.getByRole('button', { name: /^More time left: Book the dentist/ }));
+  // Each row's name opens its task's popup, and closed, the sheet is still asking, with nothing answered.
+  const name = four.getByRole('button', { name: 'Book the dentist', exact: true });
+  await expectTapTarget(name);
+  await name.click();
+  const popup = page.getByRole('dialog', { name: 'Book the dentist' });
+  await popup.getByRole('button', { name: 'Cancel' }).click();
+  await expect(popup).toBeHidden();
+  await expect(four.getByRole('heading', { name: 'How much is left?' })).toBeVisible();
   await four.getByRole('button', { name: 'Save 2 answers' }).click();
   await expect(page.getByText('Answered 2 blocks.')).toBeVisible();
   await expect(sheet(page, 2)).toBeVisible();

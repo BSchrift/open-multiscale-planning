@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { APP_VERSION, BUILD, DOWNLOADS, fakeBuild, file, link, linkedMachO, makeIdentity, OUR_FUSES, signMachO, trustOf, writeApp, writeZip, zipOf } from './fake-mac-build';
@@ -312,31 +312,27 @@ describe('verifyInbox', () => {
 // files given changed. The lockfile names the packages given, each at version 1.0.0 unless given another.
 function repoOf(commits: { at: number; files?: Record<string, string>; packages?: Record<string, string> }[]) {
   const dir = mkdtempSync(join(tmpdir(), 'mac-reuse-repo-'));
-  const run = (args: string[], at = 0) =>
-    execFileSync('git', ['-c', 'commit.gpgsign=false', '-c', 'user.name=Tester', '-c', 'user.email=tester@example.com', ...args], {
-      cwd: dir,
-      encoding: 'utf8',
-      env: { ...process.env, GIT_AUTHOR_DATE: `@${at} +0000`, GIT_COMMITTER_DATE: `@${at} +0000` },
-    }).trim();
-  run(['init', '-q', '-b', 'main']);
   const packages: Record<string, string> = { electron: '45.2.1', 'electron-updater': '6.6.2', 'better-sqlite3': '12.4.1', react: '19.2.0', esbuild: '0.27.0' };
   const first = {
     'frontend/electron/main.ts': 'one\n',
     'frontend/src/app.ts': 'one\n',
     'frontend/ios/App/App/AppDelegate.swift': 'one\n',
   };
-  const hashes: string[] = [];
-  for (const [i, { at, files, packages: changed }] of commits.entries()) {
+  // Every commit in one git fast-import rather than an add, a commit and a rev-parse apiece: on a loaded machine each git
+  // process takes long enough that a dozen of them ran a test past its timeout.
+  const data = (text: string) => `data ${Buffer.byteLength(text)}\n${text}\n`;
+  const stream = commits.map(({ at, files, packages: changed }, i) => {
     Object.assign(packages, changed);
     const lock = { packages: { '': {}, ...Object.fromEntries(Object.entries(packages).map(([name, version]) => [`node_modules/${name}`, { version }])) } };
-    for (const [path, contents] of Object.entries({ ...(i === 0 ? first : {}), ...files, 'frontend/package-lock.json': JSON.stringify(lock) })) {
-      mkdirSync(dirname(join(dir, path)), { recursive: true });
-      writeFileSync(join(dir, path), contents);
-    }
-    run(['add', '-A']);
-    run(['commit', '-q', '--allow-empty', '-m', `Commit ${i}`], at);
-    hashes.push(run(['rev-parse', 'HEAD']));
-  }
+    const written = Object.entries({ ...(i === 0 ? first : {}), ...files, 'frontend/package-lock.json': JSON.stringify(lock) });
+    const who = `Tester <tester@example.com> ${at} +0000`;
+    return `commit refs/heads/main\nmark :${i + 1}\nauthor ${who}\ncommitter ${who}\n${data(`Commit ${i}`)}${written.map(([path, contents]) => `M 100644 inline ${path}\n${data(contents)}`).join('')}`;
+  });
+  const git = (args: string[], input?: string) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', input });
+  git(['init', '-q', '-b', 'main']);
+  git(['fast-import', '--quiet', '--export-marks=.git/marks'], stream.join(''));
+  const marks = new Map(readFileSync(join(dir, '.git/marks'), 'utf8').trim().split('\n').map((line) => line.split(' ') as [string, string]));
+  const hashes = commits.map((_, i) => marks.get(`:${i + 1}`)!);
   return { dir, hashes };
 }
 // The inbox's keys once GitHub Actions has uploaded each environment's build of these commits, the manifest last.

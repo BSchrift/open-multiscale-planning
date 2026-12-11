@@ -374,8 +374,9 @@ test('phone: at the accessibility text sizes, Does it fit fits across and scroll
     await steps.getByRole('button', { name: /Projects/ }).click();
     await expect(fit).toContainText('Your pace');
     expect(await across(), `Projects at ${body}pt`).toBe(true);
-    // Pinned, it would leave the step too little room; scrolled to the step's end, it has gone up with the rest.
-    await page.locator('.scroll').evaluate((e) => e.scrollTo(0, e.scrollHeight));
+    // Pinned, it would leave the step too little room; scrolled to the step's end, it has gone up with the rest. At these
+    // sizes the whole flow scrolls, bars and all (shell.css).
+    await page.locator('.flowpane').evaluate((e) => e.scrollTo(0, e.scrollHeight));
     await expect(fit).not.toBeInViewport();
     await steps.getByRole('button', { name: /Finish/ }).click();
     await expect(fit).toContainText('a week of project time marked done');

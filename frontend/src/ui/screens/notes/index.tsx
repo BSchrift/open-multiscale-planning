@@ -1,21 +1,23 @@
-// Notes: the things saved from the Inbox to look up or remember, never to do. Led by a search over titles and
-// descriptions that ignores case and accents and underlines what matched; then every note by month, newest first, 100 at
-// a time; then Recently deleted, closed, where a deleted note waits 30 days. A note opens in its popup. Nothing here is
-// counted, badged or due, and notes arrive only through Process.
+// Notes: the things saved from the Inbox to look up or remember, never to do. Led by a search over titles, descriptions
+// and tags that ignores case and accents, reads #word as a tag and underlines what matched; then every note by month,
+// newest first, 100 at a time; then Recently deleted, closed, where a deleted note waits 30 days. The tag filter's slot
+// after the title shows only the notes with the chosen tags, and the search looks among those. A note opens in its popup.
+// Nothing here is counted, badged or due, and notes arrive only through Process.
 
 import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { addDays, formatDate, localDate, today } from '../../../core/dates';
-import { restore, searchNotes } from '../../../core/memos';
+import { readSearch, restore, searchNotes } from '../../../core/memos';
 import { applyPlanChange } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
-import { deletedNotes, notesList } from '../../../core/queries';
+import { deletedNotes, notesList, tagList } from '../../../core/queries';
 import type { NoteRow } from '../../../core/queries';
+import { getSettings } from '../../../core/records';
+import { colourOf, hereCounts, matchesFilter, tagsShown } from '../../../core/tags';
 import type { ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { useToast } from '../../components/Toast';
-import { Button } from '../../components/ds/Button';
-import { Icon } from '../../components/ds/Icon';
+import { Button, Icon, nothingTagged, TagFills, TagFilter, useTagFilter } from '../../components/ds';
 import { useHomeNames } from './HomePicker';
 import { NoteRowButton } from './NoteList';
 import { NotePopup } from './NotePopup';
@@ -37,8 +39,14 @@ export default function Screen(props: ScreenProps) {
   const phone = layout === 'phone';
   const { clock } = useApp();
   const toast = useToast();
-  const ids = { search: useId(), help: useId(), all: useId(), deleted: useId() };
-  const notes = useQuery((sql) => notesList(sql), []).data;
+  const ids = { search: useId(), help: useId(), all: useId(), deleted: useId(), status: useId() };
+  const data = useQuery(async (sql) => {
+    const [notes, tags, settings] = await Promise.all([notesList(sql), tagList(sql), getSettings(sql)]);
+    return { notes, known: tags.map((t) => t.tag), settings };
+  }, []).data;
+  const notes = data?.notes;
+  const known = data?.known ?? [];
+  const { filter, setFilter, notice } = useTagFilter(data?.known);
   const names = useHomeNames();
   const deleted = useQuery((sql) => deletedNotes(sql), []).data ?? [];
   const [query, setQuery] = useState('');
@@ -52,7 +60,10 @@ export default function Screen(props: ScreenProps) {
   const undo = useMutation((w, reverse: PlanChange) => applyPlanChange(w, reverse));
 
   const term = query.trim();
-  const hits = notes ? searchNotes(notes, term) : [];
+  // The typed tags are why a note is found, so its row leaves them out, and only the other words are underlined.
+  const typed = readSearch(term, known);
+  const tagged = notes?.filter((n) => matchesFilter(n.tags, filter)) ?? [];
+  const hits = searchNotes(tagged, term, known);
   const listed = hits.slice(0, shown);
   const more = hits.length - listed.length;
 
@@ -90,13 +101,24 @@ export default function Screen(props: ScreenProps) {
   };
 
   const thisYear = today(clock).slice(0, 4);
+  const tagColour = (tag: string) => colourOf(tag, data?.settings ?? {});
+  const shownTags = (note: NoteRow) => tagsShown(note.tags, filter).filter((tag) => !typed.tags.includes(tag));
   const opener = (note: NoteRow) => (el: HTMLButtonElement) => setOpen({ id: note.id, opener: el });
   const rowRef = (id: string) => (el: HTMLButtonElement | null) => void (el ? rows.current.set(id, el) : rows.current.delete(id));
   const list = (items: readonly NoteRow[]) => (
     <ul className="card nlist">
       {items.map((note) => (
         <li key={note.id}>
-          <NoteRowButton note={note} term={term} homes={names} today={today(clock)} onOpen={opener(note)} rowRef={rowRef(note.id)} />
+          <NoteRowButton
+            note={note}
+            term={typed.text}
+            homes={names}
+            today={today(clock)}
+            tags={shownTags(note)}
+            colourOf={tagColour}
+            onOpen={opener(note)}
+            rowRef={rowRef(note.id)}
+          />
         </li>
       ))}
     </ul>
@@ -110,27 +132,56 @@ export default function Screen(props: ScreenProps) {
     else months.push({ label, items: [note] });
   }
   const text = phone ? 'small' : undefined;
+  const slotted = known.length > 0 || !!filter;
+  const title = <h1 aria-describedby={slotted ? ids.status : undefined}>Notes</h1>;
+  const slot = (
+    <TagFilter
+      filter={filter}
+      onChange={setFilter}
+      known={known}
+      here={hereCounts((notes ?? []).map((n) => n.tags))}
+      shown={tagged.length}
+      total={notes?.length ?? 0}
+      colourOf={tagColour}
+      phone={phone}
+      statusId={ids.status}
+      notice={notice}
+    />
+  );
 
   return (
-    <div className={phone ? 'stack16 notespage' : 'wrap stack16 notespage'}>
-      <h1>Notes</h1>
+    <div className={phone ? 'stack notespage' : 'wrap stack notespage'}>
+      {phone ? (
+        <>
+          {title}
+          {slot}
+        </>
+      ) : (
+        <div className="notestitle">
+          {title}
+          {slot}
+        </div>
+      )}
       <div className="notesearchwrap" role="search">
         <div className="notesearch">
           <Icon name="search" />
-          <input
-            id={ids.search}
-            type="search"
-            aria-label="Search notes"
-            aria-describedby={ids.help}
-            placeholder="Search notes"
-            autoComplete="off"
-            value={query}
-            onChange={(event) => search(event.target.value)}
-            onKeyDown={onSearchKey}
-          />
+          <TagFills value={query} colourOf={(tag) => (known.includes(tag) ? tagColour(tag) : null)} fieldClass="notesearchfield">
+            <input
+              id={ids.search}
+              className="notesearchfield tagfillsfield"
+              type="search"
+              aria-label="Search notes"
+              aria-describedby={ids.help}
+              placeholder="Search notes"
+              autoComplete="off"
+              value={query}
+              onChange={(event) => search(event.target.value)}
+              onKeyDown={onSearchKey}
+            />
+          </TagFills>
         </div>
         <p id={ids.help} className="small quiet">
-          Finds words in titles and descriptions, ignoring case and accents.
+          Finds words and #tags in titles, descriptions and tags, ignoring case and accents.
         </p>
       </div>
       <p className={`quiet${phone ? ' small' : ''}`}>Things to look up or remember. Nothing here is due or ticked.</p>
@@ -145,6 +196,8 @@ export default function Screen(props: ScreenProps) {
           <p className={text}>{hits.length ? `${plural(hits.length, 'note')} ${hits.length === 1 ? 'matches' : 'match'} “${term}”` : `No notes match “${term}”.`}</p>
           {listed.length > 0 && list(listed)}
         </section>
+      ) : filter && notes && notes.length > 0 && tagged.length === 0 ? (
+        <p className={text}>{nothingTagged('Notes', filter)}</p>
       ) : (
         notes &&
         notes.length > 0 && (

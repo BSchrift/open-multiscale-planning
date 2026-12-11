@@ -22,8 +22,9 @@ describe('the committed policy', () => {
     const prod = loadRetention('prod', io);
     expect([prod.scheduling.iso, prod.closed.iso, prod.deleted.iso, prod.cleanup]).toEqual(['P2Y', 'P5Y', 'P30D', undefined]);
     const staging = loadRetention('staging', io);
-    // Each period ends more than two cleanup runs after the one before, so the deployed suite sees every stage apart.
-    expect([staging.deleted.minutes, staging.scheduling.minutes, staging.closed.minutes, staging.cleanup?.minutes]).toEqual([5, 20, 35, 5]);
+    // Short enough that the deployed suite fits a 45-minute build, and each period ends more than two cleanup runs after
+    // the one before, so the deployed suite sees every stage apart.
+    expect([staging.deleted.minutes, staging.scheduling.minutes, staging.closed.minutes, staging.cleanup?.minutes]).toEqual([5, 14, 23, 4]);
     expect(staging.cleanupReadUnitsPerSecond).toBe(500);
     expect(loadRetention('local', io)).toEqual(prod);
     expect(() => loadRetention('test', io)).toThrow(/prod, staging and local/);
@@ -130,6 +131,21 @@ describe('expiryFor', () => {
     expect(expiry('memo', { title: 'x', saved_on: '2020-01-01', ...tags })).toBeNull();
     expect(expiry('memo', { title: 'x', deleted_at: '2026-11-02T15:00:00Z', ...tags })).toBe('2026-12-02T15:00:00Z');
     expect(expiry('settings', { tag_colours: { errands: 'red' } })).toBeNull();
+  });
+
+  // A day, a deadline and a time range are fields of their task, and a day's list stores nothing, so an open task long
+  // past its day is kept as any open task is, and a finished one goes when it would without them.
+  it('gives a task with a day, a deadline or a time range the expiry it has without them', () => {
+    const when = { schedule: { type: 'once', from: '2020-01-06', to: null }, next_due: '2020-01-06', deadline: true, between_from: 900, between_to: 1020 };
+    for (const data of [
+      { kind: 'one_off', title: 'x' },
+      { kind: 'inbox', title: 'x' },
+      { kind: 'one_off', title: 'x', done_at: '2026-11-02T15:00:00Z' },
+      { kind: 'project', title: 'x', deleted_at: '2026-11-02T15:00:00Z' },
+    ]) {
+      expect(expiry('task', { ...data, ...when })).toBe(expiry('task', data));
+    }
+    expect(expiry('task', { kind: 'one_off', title: 'x', ...when })).toBeNull();
   });
 
   it('keeps practices, settings and the calendar records', () => {

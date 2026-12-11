@@ -371,3 +371,51 @@ func TestTagColoursLimits(t *testing.T) {
 		t.Errorf("tag_colours on a task: %v", err)
 	}
 }
+
+// A task's deadline and time range: a deadline is true, false or none, and each end of a range none or a whole number of
+// minutes after midnight, up to the day's end. The apps write a range's ends together and the start first, which a merge
+// of two devices' writes needn't keep, so their order isn't checked. Released apps never send them.
+func TestDeadlineAndTimeRangeLimits(t *testing.T) {
+	send := func(recordType, name, value string) error {
+		_, err := ParseRequest([]byte(change(recordType, "a", field(name, value, goodClock))), testNow)
+		return err
+	}
+	for name, value := range map[string]string{
+		"deadline": "true", "no deadline": "false", "none": "null",
+	} {
+		if err := send("task", "deadline", value); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	for _, end := range []string{"between_from", "between_to"} {
+		for _, value := range []string{"0", "900", "1440", "null"} {
+			if err := send("task", end, value); err != nil {
+				t.Errorf("%s %s: %v", end, value, err)
+			}
+		}
+	}
+	for name, c := range map[string]struct{ field, value, code string }{
+		"a deadline as text":    {"deadline", `"true"`, "invalid_deadline"},
+		"a deadline as 1":       {"deadline", "1", "invalid_deadline"},
+		"a deadline as a date":  {"deadline", `"2026-12-11"`, "invalid_deadline"},
+		"before midnight":       {"between_from", "-1", "invalid_between"},
+		"past the day's end":    {"between_to", "1441", "invalid_between"},
+		"part of a minute":      {"between_from", "900.5", "invalid_between"},
+		"a time as text":        {"between_to", `"15:00"`, "invalid_between"},
+		"a time as a list":      {"between_from", "[900]", "invalid_between"},
+		"a whole number as 1e3": {"between_to", "1e3", "invalid_between"},
+	} {
+		var rejection *Rejection
+		if err := send("task", c.field, c.value); !errors.As(err, &rejection) || rejection.Code != c.code || rejection.Status != 400 {
+			t.Errorf("%s: got %v, want %s", name, err, c.code)
+		}
+	}
+	// Only tasks have them, so the names mean nothing on other types yet.
+	for _, recordType := range []string{"memo", "project", "a_type_no_app_has_yet"} {
+		for _, name := range []string{"deadline", "between_from", "between_to"} {
+			if err := send(recordType, name, `"x"`); err != nil {
+				t.Errorf("%s on a %s: %v", name, recordType, err)
+			}
+		}
+	}
+}

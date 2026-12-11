@@ -467,6 +467,15 @@
   padding-inline: var(--space-4);
 }
 
+/* On phone the Tags field's sheet sits above the popup it opened from, as a note's or a task's. */
+[data-layout='phone'] .sheet.tagsheet {
+  z-index: calc(var(--z-sticky) + 4);
+}
+
+[data-layout='phone'] .scrim:has(+ .sheet.tagsheet) {
+  z-index: calc(var(--z-sticky) + 3);
+}
+
 .tagsheethead {
   display: flex;
   align-items: center;

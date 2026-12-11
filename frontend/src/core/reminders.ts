@@ -23,7 +23,9 @@ export const REMINDER_ACTION = {
   started: 'started',
   snooze: 'snooze',
   skip: 'skip',
+  /** The end notification's answer until it read as dismissing it on the Mac. One delivered then opens the app to ask. */
   done: 'done',
+  taskFinished: 'task_finished',
   partly: 'partly',
   notDone: 'not_done',
   stillGoing: 'still_going',
@@ -46,10 +48,12 @@ const CHECK_IN_ACTIONS: ReminderAction[] = [
   { id: A.nextBlock, title: 'Do next block instead' },
   { id: A.skip, title: 'Skip, choose a new time later' },
 ];
-// No Done here: a task finishes only when someone says so in the app. On the Mac the first action shows as a button
-// beside Close, where Done read as dismissing the notification and finished tasks unasked.
+// Mark done is never first. On the Mac the first action shows as a button beside Close, where a bare Done there read as
+// dismissing the notification and finished tasks unasked; the rest sit in that button's menu. A paused block's Resume
+// takes Still going's place, first.
 const END_ACTIONS: ReminderAction[] = [
   { id: A.stillGoing, title: 'Still going' },
+  { id: A.taskFinished, title: 'Mark done' },
   { id: A.partly, title: 'Partly', opens_app: true },
   { id: A.notDone, title: 'Not done' },
 ];

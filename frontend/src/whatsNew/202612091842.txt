@@ -1,0 +1,1 @@
+Finish and Mark met are now Mark done, and a project's last checkpoint is now Project end.

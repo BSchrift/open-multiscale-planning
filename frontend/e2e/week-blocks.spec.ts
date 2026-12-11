@@ -4,7 +4,7 @@
 
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, holdMouse, openSeeded, pane, pressOn, release } from './seed';
+import { expectTapTarget, grabMouse, openSeeded, pane, pressOn, release, withClockStill } from './seed';
 import type { Seed } from './seed';
 import { isPhone, openBlock, phoneView, todayRead } from './today';
 
@@ -97,7 +97,7 @@ test("desktop: while editing, a block's bottom edge snaps its length to the quar
   const hour = (await summary.boundingBox())!.height;
   const edge = (await summary.locator('.evh').boundingBox())!;
   const x = edge.x + edge.width / 2;
-  await holdMouse(page, { x, y: edge.y + edge.height / 2 });
+  await grabMouse(page, { x, y: edge.y + edge.height / 2 });
   await page.mouse.move(x, edge.y + edge.height / 2 + hour / 6, { steps: 3 });
   await page.mouse.move(x, edge.y + edge.height / 2 + (hour * 20) / 60, { steps: 3 });
   await page.mouse.up();
@@ -380,6 +380,37 @@ test('a press held on empty time on Week drafts an hour there, and Capture saves
   expect(errors).toEqual([]);
 });
 
+
+test("desktop: a new task's draft on Week moves with the mouse to another day and time while Capture is open on it, and Save puts it there", async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'On phone Capture is a sheet under the draft');
+  const errors = await openWeek(page);
+  const wednesday = page.locator('.colbody[data-drop-date="2026-11-04"]');
+  const pressed = await pressOn(wednesday, 17 * 60 + 50, false, { from: 360, to: 1380 });
+  const draft = page.locator('.holddraft');
+  await expect(draft).toHaveAttribute('title', '5:45pm to 6:45pm');
+  await release(page, pressed, false);
+  const capture = page.getByRole('dialog', { name: 'Capture' });
+  await expect(capture.getByText('Wed Nov 4, 5:45pm to 6:45pm')).toBeVisible();
+  await page.keyboard.type('Book dentist');
+
+  // A day right and an hour down, at once: the columns draw 6am to 11pm.
+  const [wed, thu] = [(await wednesday.boundingBox())!, (await page.locator('.colbody[data-drop-date="2026-11-05"]').boundingBox())!];
+  const box = (await draft.boundingBox())!;
+  const from = { x: box.x + box.width / 2, y: box.y + box.height / 3 };
+  await withClockStill(page, async () => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + thu.x - wed.x, from.y + wed.height / 17, { steps: 4 });
+    await page.mouse.up();
+  });
+  await expect(capture.getByText('Thu Nov 5, 6:45pm to 7:45pm')).toBeVisible();
+  await expect(capture.getByRole('combobox', { name: 'Capture to Inbox' })).toBeFocused();
+  await expect(page.locator('.colbody[data-drop-date="2026-11-05"] .holddraft')).toContainText('Book dentist');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.toast')).toContainText('Saved to Inbox, Thu Nov 5, 6:45pm to 7:45pm');
+  await expect(page.getByRole('button', { name: 'Book dentist, Thu Nov 5, 6:45pm to 7:45pm, Inbox.' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
 
 test('desktop: a mouse pressed on empty time on Week and dragged draws the draft at once in that day, down or up, and Capture opens on its time', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'The grid is the desktop layout');

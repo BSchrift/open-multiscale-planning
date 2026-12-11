@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getRecord, listRecords } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import type { Layout } from '../../app/registry';
-import { pickFrom, renderScreen } from '../../app/testing';
+import { pickFrom, renderScreen, typeTime } from '../../app/testing';
 import type { Harness } from '../../app/testing';
 import { EST_STEPS } from '../../components/EstimateSlider';
 
@@ -70,7 +70,7 @@ describe('the task popup', () => {
     await open('t1');
     const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
     await userEvent.click(within(popup).getByLabelText('Belongs to'));
-    expect(within(popup).getAllByRole('option').map((o) => o.textContent)).toEqual(['Inbox', 'One offs', 'Report, Drafts', 'Report, Final', 'Report, Done']);
+    expect(within(popup).getAllByRole('option').map((o) => o.textContent)).toEqual(['Inbox', 'One offs', 'Report, Drafts', 'Report, Final', 'Report, Project end']);
   });
 
   it('on desktop, Belongs to is a search: typing narrows the places to those with the letters, and Enter takes the lit one', async () => {
@@ -170,6 +170,28 @@ describe('the task popup', () => {
     );
   });
 
+  it('takes a typed estimate, where Esc and Enter stop at the field, and saves it with Save', async () => {
+    const { t, close } = await open('t1');
+    const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
+    await typeTime(popup, 'Time estimate', '5h 20m', () => {
+      expect(screen.getByRole('dialog', { name: 'Draft the summary' })).toBeInTheDocument();
+      expect(close).not.toHaveBeenCalled();
+    });
+    expect(within(popup).getByRole('slider', { name: 'Time estimate' })).toHaveAttribute('aria-valuetext', '5h 20m');
+    expect(await record(t, 't1')).toMatchObject({ estimate_min: 120 });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect(await record(t, 't1')).toMatchObject({ estimate_min: 320 }));
+  });
+
+  it('saves a time still being typed when Save is clicked, as leaving the field sets it', async () => {
+    const { t } = await open('t1');
+    const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
+    await userEvent.click(within(popup).getByRole('button', { name: '2h, edit time estimate' }));
+    await userEvent.keyboard('3h 10m');
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect(await record(t, 't1')).toMatchObject({ estimate_min: 190 }));
+  });
+
   it('closes without writing when nothing changed, and on Cancel or Esc', async () => {
     const { t, close } = await open('t1');
     const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
@@ -266,9 +288,9 @@ describe('the task popup', () => {
 
     const repeating = await open('o2');
     popup = await screen.findByRole('dialog', { name: 'Water the plants' });
-    await pickFrom(within(popup).getByLabelText('Belongs to'), 'Report, Done');
+    await pickFrom(within(popup).getByLabelText('Belongs to'), 'Report, Project end');
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText("Moved Water the plants to Report, Done. Repeats stay with One offs, so it won't repeat.")).toBeVisible();
+    expect(await screen.findByText("Moved Water the plants to Report, Project end. Repeats stay with One offs, so it won't repeat.")).toBeVisible();
     expect(await record(repeating.t, 'o2')).toMatchObject({ kind: 'project', schedule: null, next_due: null });
   });
 
@@ -599,12 +621,12 @@ describe('the task popup after a failed save', () => {
   it('stays open as it was when Save fails', async () => {
     const { t, close } = await open('t1');
     const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
-    await pickFrom(within(popup).getByLabelText('Belongs to'), 'Report, Done');
+    await pickFrom(within(popup).getByLabelText('Belongs to'), 'Report, Project end');
     failNextSave(t);
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText("Couldn't save that. Try again.")).toBeVisible();
     expect(close).not.toHaveBeenCalled();
-    expect(within(popup).getByLabelText('Belongs to')).toHaveDisplayValue('Report, Done');
+    expect(within(popup).getByLabelText('Belongs to')).toHaveDisplayValue('Report, Project end');
     expect((await record(t, 't1'))?.milestone_id).toBe('m1');
   });
 

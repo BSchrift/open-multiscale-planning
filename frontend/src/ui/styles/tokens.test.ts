@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { TAG_COLOURS } from '../../core/tags';
 
 const css = readFileSync(join(import.meta.dirname, 'tokens.css'), 'utf8');
 
@@ -40,7 +41,9 @@ const DERIVED: [string, string, number, string?][] = [
   ['placing-tint', 'placing', 0.16],
 ];
 const EFFECTS = ['shadow-1', 'shadow-2', 'shadow-3', 'scrim', 'check'];
-const colourNames = [...ROLES, ...DERIVED.map(([name]) => name), ...EFFECTS].map((name) => `--${name}`);
+// The eight tag colours, each an ink and the fill under it: 16 roles, drawn only inside a tag's pill.
+const TAGS = TAG_COLOURS.flatMap((colour) => [`tag-${colour}`, `tag-${colour}-fill`]);
+const colourNames = [...ROLES, ...TAGS, ...DERIVED.map(([name]) => name), ...EFFECTS].map((name) => `--${name}`);
 
 type Rgba = [number, number, number, number];
 function parse(colour: string): Rgba {
@@ -82,6 +85,8 @@ const deltaE = (a: Rgba, b: Rgba) => Math.hypot(...lab(a).map((v, i) => v - lab(
 
 const BODY = 4.5;
 const PART = 3;
+// A tag's name on its pill: well past the body bar, since pills are drawn as small as Caption.
+const TAG_NAME = 6.5;
 // [text or part, the surface it sits on, the least contrast it needs]. A derived colour is laid over the card.
 const PAIRS: [string, string, number][] = [
   ...['ground', 'card', 'raised', 'wash', 'pressed', 'accent-tint'].map((bg): [string, string, number] => ['ink', bg, BODY]),
@@ -120,10 +125,15 @@ const PAIRS: [string, string, number][] = [
   ['placing', 'card', PART],
   ['placing', 'accent-tint', PART],
   ...['warn', 'ok', 'danger'].map((part): [string, string, number] => [part, 'wash', PART]),
+  // A tag's name on its fill, and the focus ring of a pill's remove button, or of a pill chosen to remove, on that fill.
+  ...TAG_COLOURS.flatMap((colour): [string, string, number][] => [
+    [`tag-${colour}`, `tag-${colour}-fill`, TAG_NAME],
+    ['focus', `tag-${colour}-fill`, PART],
+  ]),
 ];
 
 describe('the colour tokens', () => {
-  it('are the 27 roles, the colours derived from them and the shadows, in dark under the same names', () => {
+  it('are the 27 roles, the 16 tag colours, the colours derived from the roles and the shadows, in dark under the same names', () => {
     const colours = [...light.keys()].filter((name) => !/^--(font|fw-|fs-|lh-|space-|radius-|border-|edge|tap|icon-|z-|dur-|ease|pt)/.test(name));
     expect(colours.sort()).toEqual([...colourNames].sort());
     expect([...themes.dark.keys()].sort()).toEqual(colours.sort());
@@ -153,7 +163,7 @@ describe('the colour tokens', () => {
     const card = () => parse(raw('card'));
     const colour = (name: string) => over(parse(raw(name)), card());
 
-    it.each(ROLES)('give the role %s one opaque colour', (role) => {
+    it.each([...ROLES, ...TAGS])('give the role %s one opaque colour', (role) => {
       expect(raw(role)).toMatch(/^#([0-9a-f]{3}|[0-9a-f]{6})$/);
     });
 

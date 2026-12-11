@@ -266,8 +266,11 @@ describe('Settings', () => {
       expect(within(account).getByText('Last synced 1:30pm')).toBeVisible();
       await userEvent.click(within(account).getByRole('button', { name: 'Sync now' }));
       expect(sync.syncNow).toHaveBeenCalledOnce();
+      // Signing out empties the undo history.
+      t.history.push({ name: 'Rename', words: 'Renamed it.', subject: { type: 'task', id: 'x' }, reverse: { writes: [{ type: 'task', id: 'x', fields: { title: 'Old' } }] }, wrote: [] });
       await userEvent.click(within(account).getByRole('button', { name: 'Sign out' }));
       expect(sync.signOut).toHaveBeenCalledOnce();
+      expect(t.history.next().undo).toBeNull();
     });
 
     it('while a sync is under way, says so in place of Sync now, so pressing it starts no second one', async () => {
@@ -425,6 +428,25 @@ describe('Settings', () => {
       await userEvent.click(undo);
       await waitFor(() => expect(rows()).toHaveLength(3));
       expect(rows()[1]).toHaveAccessibleName('Unavailable, 12pm to 1pm');
+      expect((await stored(t)).availability).toEqual(before);
+    });
+
+    it('undoes a remove from the undo history once its toast has gone', async () => {
+      const t = await renderScreen('settings', {
+        seed: (w) =>
+          updateSettings(w, {
+            availability: [
+              { days: 'all', from: 1320, to: 420, projects: true, one_offs: true },
+              { days: 'weekends', from: 720, to: 780, projects: true, one_offs: false },
+            ],
+          }),
+      });
+      await waitFor(() => expect(rows()).toHaveLength(2));
+      const before = (await stored(t)).availability;
+      await userEvent.click(within(rows()[0]!).getByRole('button', { name: 'Remove 10pm to 7am' }));
+      await waitFor(() => expect(rows()).toHaveLength(1));
+      expect(t.history.next().undo).toBe('Remove');
+      expect(await t.history.undo()).toMatchObject({ kind: 'done' });
       expect((await stored(t)).availability).toEqual(before);
     });
 
@@ -612,6 +634,30 @@ describe('Settings', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
       await waitFor(async () => expect(await off()).toEqual([]));
       expect(await listRecords(t.db, 'away_period')).toEqual([]);
+    });
+
+    it('undo from the undo history once their toast has gone, added and removed', async () => {
+      const t = await renderScreen('settings', {
+        seed: async (w) => {
+          await w.create('practice', { title: 'Morning run', target_min: 30, per: 'day', preferred_times: [7 * 60], state: 'active' }, 'run');
+          await w.create('time_block', { practice_id: 'run', start: '2026-11-04T13:00:00Z', end: '2026-11-04T13:30:00Z', tz: 'America/Chicago' }, 'session:run:2026-11-04');
+          await w.create('away_period', { start: '2026-12-20', end: '2026-12-28' }, 'xmas');
+        },
+      });
+      const away = await screen.findByRole('region', { name: 'Away dates' });
+      await userEvent.click(await within(away).findByRole('button', { name: 'Remove Dec 20 to Dec 28' }));
+      await waitFor(async () => expect(await listRecords(t.db, 'away_period')).toHaveLength(0));
+      expect(t.history.next().undo).toBe('Remove');
+      expect(await t.history.undo()).toMatchObject({ kind: 'done' });
+      expect(await listRecords(t.db, 'away_period')).toMatchObject([{ id: 'xmas' }]);
+
+      fireEvent.change(within(away).getByLabelText('From'), { target: { value: '2026-11-04' } });
+      fireEvent.change(within(away).getByLabelText(/^to$/i), { target: { value: '2026-11-05' } });
+      await userEvent.click(within(away).getByRole('button', { name: 'Add' }));
+      await screen.findByText('Added away dates Nov 4 to Nov 5. Removed 1 practice session from the calendar.');
+      expect(await t.history.undo()).toMatchObject({ kind: 'done', step: { name: 'Add', words: 'Added away dates Nov 4 to Nov 5.' } });
+      expect((await listRecords(t.db, 'time_block')).filter((b) => b.cancelled)).toEqual([]);
+      expect(await listRecords(t.db, 'away_period')).toMatchObject([{ id: 'xmas' }]);
     });
 
     it('leaves out away dates that have passed', async () => {

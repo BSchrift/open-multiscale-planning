@@ -10,7 +10,7 @@ import { useApp, useQuery } from './store';
 import { Button } from '../components/ds/Button';
 
 export function SwitchAccount() {
-  const { sync, layout } = useApp();
+  const { sync, layout, history } = useApp();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const id = useId();
@@ -35,8 +35,13 @@ export function SwitchAccount() {
     await sync.eraseAndSignIn();
     // What screens keep on this device, such as a plan in progress, was the other account's too.
     forgetScreenState();
+    history.clear();
   };
-  const cancel = () => void run(sync.signOut);
+  const cancel = () =>
+    void run(async () => {
+      history.clear();
+      await sync.signOut();
+    });
   const { email, unsynced } = data;
   const btn = { className: layout === 'phone' ? 'grow' : undefined };
   return (

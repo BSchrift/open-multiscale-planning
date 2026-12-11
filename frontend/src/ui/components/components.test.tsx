@@ -5,6 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { fixedClock } from '../../core/clock';
+import { applyPlanChange } from '../../core/plan';
+import { getRecord, transact } from '../../core/records';
+import { recorded } from '../../core/undo';
 import { createTestPlatform } from '../../platform/testing';
 import { PaneShown } from '../app/nav';
 import { AppProvider } from '../app/store';
@@ -75,6 +78,39 @@ describe('Toast', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(undo).toHaveBeenCalledOnce();
     expect(screen.queryByText('Moved')).toBeNull();
+  });
+
+  it('records a change in the undo history, undoes it from there, and says when it changed since', async () => {
+    const platform = await createTestPlatform();
+    const clock = fixedClock(0);
+    await transact(platform.db, clock, (w) => w.create('task', { kind: 'inbox', title: 'Paint the fence' }, 't'));
+    const title = async () => (await getRecord(platform.db, 'task', 't'))?.title;
+    function Renames() {
+      const toast = useToast();
+      const rename = async () => {
+        const rec = await transact(platform.db, clock, async (w) => recorded(w.sql, await applyPlanChange(w, { writes: [{ type: 'task', id: 't', fields: { title: 'Paint the gate' } }] })));
+        toast.show('Renamed to Paint the gate.', { step: { name: 'Rename', subject: { type: 'task', id: 't' }, ...rec } });
+      };
+      return <button onClick={() => void rename()}>rename</button>;
+    }
+    render(
+      <AppProvider platform={platform} clock={clock}>
+        <ToastProvider>
+          <Renames />
+        </ToastProvider>
+      </AppProvider>,
+    );
+    await userEvent.click(screen.getByText('rename'));
+    await screen.findByText('Renamed to Paint the gate.');
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect(await title()).toBe('Paint the fence'));
+
+    await userEvent.click(screen.getByText('rename'));
+    await screen.findByText('Renamed to Paint the gate.');
+    await transact(platform.db, clock, (w) => w.set('task', 't', { title: 'Paint the shed' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(await screen.findByText("Can't undo: Paint the shed changed since.")).toBeInTheDocument();
+    expect(await title()).toBe('Paint the shed');
   });
 
   it('goes away on its own', async () => {

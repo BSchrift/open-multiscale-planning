@@ -6,6 +6,7 @@ import type { PlanChange } from '../../../core/plan';
 import { isRepeating, rowLine } from '../../../core/schedule';
 import type { OneOffRow as Row } from '../../../core/schedule';
 import { tickOneOff, untickOneOff } from '../../../core/tasks';
+import { recorded } from '../../../core/undo';
 import { useShowCompleted } from '../../app/showCompleted';
 import { useApp, useMutation } from '../../app/store';
 import { useTickAway } from '../ShowCompleted';
@@ -37,12 +38,18 @@ export function useOneOffTick() {
     else await w.set('task', task.id, { done_at: null });
     return `${task.title} not done`;
   });
+  // A tick that takes its row out of view, with its change for the undo history.
+  const tickOut = useMutation(async (w, row: Row) => {
+    const reverse = await tickOneOff(w, row.task.id, clock);
+    reverses.current.set(row.task.id, reverse);
+    return { subject: { type: 'task' as const, id: row.task.id }, ...(await recorded(w.sql, reverse)) };
+  });
   return {
     said,
     toggle: async (row: Row, box: HTMLInputElement) => {
       // A repeating one stays in view on its next date.
       if (!row.checked && !showCompleted && !isRepeating(row.task)) {
-        return tickAway(box, row.task.title, () => toggle.run(row), () => toggle.run({ ...row, checked: true }));
+        return tickAway(box, row.task.title, () => tickOut.run(row));
       }
       const text = await toggle.run(row);
       if (text) setSaid(text);

@@ -106,6 +106,15 @@ describe('the undo history', () => {
     expect((await task())?.estimate_min).toBe(45);
   });
 
+  it('merges a change that continues the last from the same control, however long since', async () => {
+    const { history, estimate, task, clock } = await setup();
+    await estimate(45, { control: 'estimate:t' });
+    clock.set(clock.now() + 60_000);
+    await estimate(30, { control: 'estimate:t', continues: true });
+    await history.undo();
+    expect((await task())?.estimate_min).toBe(60);
+  });
+
   it('refuses a step changed since, with the subject’s name now, drops it, and goes on to the one before', async () => {
     const { history, estimate, rename, task, remote } = await setup();
     await estimate(30);
@@ -124,6 +133,13 @@ describe('the undo history', () => {
     await estimate(30);
     await db.run("DELETE FROM records WHERE id = 't'");
     expect(undoMessage(await history.undo())).toBe("Can't undo: it changed since.");
+  });
+
+  it('names a block by its task when refusing a step done to the block', async () => {
+    const { history, change, db, clock } = await setup();
+    await change([{ type: 'time_block', id: 'b', fields: { start: '2026-11-06T09:00:00Z', end: '2026-11-06T10:00:00Z' } }], { name: 'Move', subject: { type: 'time_block', id: 'b' } });
+    await transact(db, clock, (w) => w.set('time_block', 'b', { start: '2026-11-07T09:00:00Z', end: '2026-11-07T10:00:00Z' }));
+    expect(undoMessage(await history.undo())).toBe("Can't undo: Paint the fence changed since.");
   });
 
   it('refuses a step that would put a block back into time that has gone by', async () => {
@@ -151,6 +167,15 @@ describe('the undo history', () => {
     clock.set(clock.now() + 60_000);
     sync.mockRejectedValueOnce(new Error('offline'));
     expect(undoMessage(await history.undo())).toBe('Undid: Set Paint the fence to 30 min.');
+  });
+
+  it('undoes at once from a toast still showing, however long the mouse or focus has held it', async () => {
+    const { history, estimate, task, clock, sync } = await setup();
+    await estimate(30);
+    clock.set(clock.now() + 60_000);
+    expect((await history.undo({ showing: true })).kind).toBe('done');
+    expect(sync).not.toHaveBeenCalled();
+    expect((await task())?.estimate_min).toBe(60);
   });
 
   it('puts a redo through the same checks', async () => {

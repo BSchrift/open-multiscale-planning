@@ -8,7 +8,9 @@ import type { FormEvent } from 'react';
 import { sortedMilestones } from '../../../core/plan';
 import type { PlanContext, ProjectPlan } from '../../../core/plan';
 import { addToBacklog } from '../../../core/backlog';
+import { nowInstant } from '../../../core/dates';
 import type { Fields } from '../../../core/types';
+import { recorded } from '../../../core/undo';
 import { useApp, useMutation } from '../../app/store';
 import { EstimateSlider } from '../EstimateSlider';
 import { NotesField } from '../notes/NotesField';
@@ -65,24 +67,26 @@ export function TaskEditor(props: {
     estimate_min: estimate || null,
     ...(notes.trim() ? { notes } : {}),
   });
-  const add = useMutation((w, name: string) => {
-    if (!backlog) return w.create('task', fieldsOf(name));
+  const add = useMutation(async (w, name: string) => {
+    if (!backlog) return { id: await w.create('task', fieldsOf(name)) };
     const { title, estimate_min, notes: details } = fieldsOf(name);
-    return addToBacklog(w, backlog.goalId, { title, estimate_min, ...(details ? { notes: details } : {}) }, clock);
+    const id = await addToBacklog(w, backlog.goalId, { title, estimate_min, ...(details ? { notes: details } : {}) }, clock);
+    // Its reverse takes the new task back, for the undo history.
+    return { id, step: await recorded(w.sql, { writes: [{ type: 'task', id, fields: { deleted_at: nowInstant(clock) } }] }) };
   });
-  const unadd = useMutation((w, id: string) => w.delete('task', id));
   const { saveRef, leave } = useLeave(!!backlog && !!title.trim(), onClose, setError, "This task isn't added yet. Add it, or Cancel to drop it.");
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
     const name = title.trim();
     if (!name) return setError('Give it a title.');
-    const id = props.write ? await props.write(fieldsOf(name), inWeek) : await add.run(name);
+    const added = props.write ? { id: await props.write(fieldsOf(name), inWeek) } : await add.run(name);
+    const id = added?.id;
     if (!id) return;
     props.onAdded?.(id, milestone || null);
     if (backlog) {
       onClose();
-      toast.show(`Added ${name} to the backlog for ${backlog.goalTitle}.`, { undo: () => unadd.run(id) });
+      if ('step' in added && added.step) toast.show(`Added ${name} to the backlog for ${backlog.goalTitle}.`, { step: { name: 'Add', subject: { type: 'task', id }, ...added.step } });
       return;
     }
     setTitle('');

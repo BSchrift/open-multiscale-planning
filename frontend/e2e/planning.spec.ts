@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { EST_STEPS } from '../src/ui/components/EstimateSlider';
+import { EST_STEPS } from '../src/ui/components/estimateSteps';
 import { expectTapTarget, go, openSeeded, startPlanningOnToday } from './seed';
 import type { Seed } from './seed';
 

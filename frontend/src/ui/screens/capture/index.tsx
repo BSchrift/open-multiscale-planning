@@ -23,13 +23,13 @@ import { placeBlock } from '../../../core/blocks';
 import { captureTitle, MAX_TITLE } from '../../../core/captureTitle';
 import { formatTimeOfDay, nowInstant } from '../../../core/dates';
 import { perf } from '../../../core/perf';
-import { applyPlanChange } from '../../../core/plan';
 import type { PlanChange, RecordWrite } from '../../../core/plan';
 import { inboxCount, openTasks } from '../../../core/queries';
 import { listRecords } from '../../../core/records';
 import { GRID, slotInstants } from '../../../core/slots';
 import type { Slot } from '../../../core/slots';
 import type { Fields, LocalDate, Minutes } from '../../../core/types';
+import { recorded } from '../../../core/undo';
 import type { Layout, ScreenProps } from '../../app/registry';
 import { useNav } from '../../app/nav';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
@@ -242,9 +242,8 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
         { type: 'task', id: task, fields: gone },
       ],
     };
-    return { waiting: await inboxCount(w.sql), kept, undo };
+    return { waiting: await inboxCount(w.sql), kept, task, undo: await recorded(w.sql, undo) };
   });
-  const revert = useMutation((w, change: PlanChange) => applyPlanChange(w, change));
 
   const project = projects.find((p) => p.id === where)?.title;
   const goal = goals.find((g) => `${BACKLOG}${g.id}` === where)?.title;
@@ -264,11 +263,13 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     if (!title || saved || save.pending) return;
     const done = await save.run(fieldsFor(title, where, milestone, est, notes, today), drafts, slot?.slot);
     if (done === undefined) return perf.cancel('capture.save');
-    const { waiting, kept, undo } = done;
+    const { waiting, kept, task, undo } = done;
     for (const [id, file] of kept) await platform.files.put(id, file);
     if (slot) {
       const at = slot.slot;
-      toast.show(`Saved to ${place}, ${at.date === today ? '' : `${dayWord(at.date, today)}, `}${slotRange(at)}`, { undo: () => revert.run(undo) });
+      toast.show(`Saved to ${place}, ${at.date === today ? '' : `${dayWord(at.date, today)}, `}${slotRange(at)}`, {
+        step: { name: 'Save', subject: { type: 'task', id: task }, ...undo },
+      });
       perf.stopAfterPaint('capture.save');
       close();
       return;

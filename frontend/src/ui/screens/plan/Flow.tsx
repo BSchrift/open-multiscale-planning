@@ -9,8 +9,9 @@ import { formatDate, formatMinutes } from '../../../core/dates';
 import { applyPlanChange, doneInPlan, effectiveDue, msInPlan, msReached, pinStretch, planMinutes, planningOpens, planStretch, plannedIds, stretchError, withChange } from '../../../core/plan';
 import type { PlanChange, PlanContext, Stretch } from '../../../core/plan';
 import { formatTime, formatWeekday, localDate } from '../../../core/dates';
-import { addStretchMinutes, finishStretchPlanning, stopPlanning } from '../../../core/planning';
+import { addStretchMinutes, finishStretchPlanning, stopPlanning, stretchPlanningId } from '../../../core/planning';
 import { getRecord, SETTINGS_ID, updateSettings } from '../../../core/records';
+import { recorded } from '../../../core/undo';
 import { colourOf, hereCounts, matchesFilter } from '../../../core/tags';
 import { usePlanningTime } from '../planning/usePlanningTime';
 import type { Writer } from '../../../core/records';
@@ -554,14 +555,18 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     if (!before) await updateSettings(w, fields);
     // Finish and plan the week carries a block shared with the week on into weekly planning.
     const closed = await finishStretchPlanning(w, planning.stretch.start, clock, andWeek);
-    return { pinned, before, closed };
+    // The undo history checks and redoes writes to plan records, and settings aren't one, so unfinishing runs its own
+    // code, with no redo. The history checks the rest first.
+    const rec = await recorded(w.sql, { writes: [...closed.reverse.writes, ...pinned.writes] });
+    return { pinned, before, closed, rec };
   });
-  const unfinish = useMutation(async (w, done: NonNullable<Awaited<ReturnType<typeof save.run>>>) => {
+  const unfinish = async (w: Writer, done: NonNullable<Awaited<ReturnType<typeof save.run>>>) => {
     await applyPlanChange(w, done.closed.reverse);
     // Settings that never had a stretch reverse to null, which would hide its default of none planned yet.
     if (done.before) await w.set('settings', SETTINGS_ID, { ...done.before, ...(done.before.plan_stretch === null ? { plan_stretch: {} } : {}) });
     await applyPlanChange(w, done.pinned);
-  });
+    return null;
+  };
   const share = useMutation((w, progress: PlanProgress) => updateSettings(w, { plan_progress: progress }));
   const add = useAdd((...args) => act(...args));
   const head = useRef<HTMLHeadingElement>(null);
@@ -684,7 +689,10 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     resetFlow();
     const zone = clock.zone();
     const freed = done.closed.freed && ` ${formatWeekday(localDate(done.closed.freed, zone))} ${formatTime(done.closed.freed, zone)} is free again.`;
-    toast.show(`Your plan for ${range(st)} is set.${freed || ''}`, { undo: () => unfinish.run(done) });
+    const words = `Your plan for ${range(st)} is set.`;
+    toast.show(`${words}${freed || ''}`, {
+      step: { name: 'Finish', subject: { type: 'task', id: stretchPlanningId(planning.stretch.start) }, ...(freed ? { words } : {}), ...done.rec, apply: (w) => unfinish(w, done) },
+    });
     close();
     if (week) nav.openFlow('planning', sorted ? { step: 'pick' } : {});
   };

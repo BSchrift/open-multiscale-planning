@@ -59,6 +59,16 @@ describe('One offs on desktop', () => {
     expect((await getRecord(t.db, 'time_block', 'day-block'))?.cancelled).toBeNull();
   });
 
+  it('a tick out of view undoes from the undo history after its toast has gone', async () => {
+    const t = await renderScreen('oneoffs', { seed: seedList });
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Return the drill done' }));
+    expect(await screen.findByText('Marked Return the drill done.')).toBeVisible();
+    expect(t.history.next().undo).toBe('Mark done');
+    expect((await t.history.undo()).kind).toBe('done');
+    expect((await getRecord(t.db, 'task', 'day'))?.done_at).toBeNull();
+    expect((await getRecord(t.db, 'time_block', 'day-block'))?.cancelled).toBeNull();
+  });
+
   it('Show done shows the ones ticked today, which untick and tick in place', async () => {
     const t = await renderScreen('oneoffs', { seed: seedList });
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Return the drill done' }));

@@ -81,7 +81,7 @@ export function LaneCard(props: {
   );
 }
 
-/** An opened card: its suggested times, Choose a time, Skip a set day, Take out of this week and Mark done. */
+/** An opened card: its suggested times, Choose a time, Skip a set day, Remove from this week and Mark done. */
 export function LaneActions(props: {
   item: LaneItem;
   /** Off for weeks other than this one, which plan through Schedule. */
@@ -148,7 +148,7 @@ export function LaneActions(props: {
         )}
         {(item.practice || (item.picked && !item.dates)) && (
           <Button {...btn} type="button" onClick={props.onTakeOut}>
-            Take out of this week
+            Remove from this week
           </Button>
         )}
         {item.task && (

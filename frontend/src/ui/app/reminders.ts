@@ -84,7 +84,7 @@ const withBlock = (reminder: Reminder, block: BlockRow): Reminder => ({
  * work, for a start or check-in, started, and for a pause, resumed. One scheduled before ids carried the block can't
  * tell, so it has.
  */
-function changedSince(reminderId: string, block: TimeBlock): boolean {
+function changedSince(reminderId: string, block: Pick<TimeBlock, 'start' | 'end' | 'task_id' | 'practice_id' | 'started_at' | 'paused_at'>): boolean {
   const [, kind, start, end, work] = reminderId.split(' ');
   if (work === undefined) return true;
   const moved = start !== block.start || end !== block.end || work !== workOf(block);
@@ -145,6 +145,8 @@ export function useReminders(): void {
   // One at a time and in order, so an older list can never land after a newer one.
   const chain = useRef<Promise<unknown>>(Promise.resolve());
   const asked = useRef(false);
+  // What replaceAll was given, while it can still be showing.
+  const sent = useRef<Reminder[]>([]);
   useEffect(() => {
     if (!data) return;
     const blocks = new Map(data.blocks.map((b) => [b.id, b]));
@@ -152,6 +154,16 @@ export function useReminders(): void {
     const planned = new Set(data.plans.filter((p) => p.finished_at).map((p) => p.week_start));
     const asking = data.blocks.filter((b) => !planned.has(planningWeekOf(b.task_id) ?? ''));
     const weekly = planningReminder(data.next, { ...data, clock, on: data.settings.reminders.planning !== false });
+    // Once its time comes a notification shows until it's answered or closed, so one that answering would find stale,
+    // its block answered, moved or deleted since, is closed.
+    const weeklyId = weekly && `${weekly.id} ${weekly.kind}`;
+    const stale = (r: Reminder) => {
+      if (planningWeekOf(r.block_id)) return r.id !== weeklyId;
+      const block = blocks.get(r.block_id);
+      return !block || !!block.result || changedSince(r.id, block);
+    };
+    const due = sent.current.filter((r) => instantMs(r.at) <= clock.now());
+    const closing = due.filter(stale).map((r) => r.id);
     const list = [
       ...remindersToSchedule(asking, data.settings.reminders, data.away, clock, snoozed, data.inbox).map((r) => withBlock(r, blocks.get(r.block_id)!)),
       ...(weekly && instantMs(weekly.at) > clock.now() ? [{ ...weekly, id: `${weekly.id} ${weekly.kind}` }] : []),
@@ -164,8 +176,10 @@ export function useReminders(): void {
           await platform.notifications.requestPermission();
         }
         await platform.notifications.replaceAll(list);
+        if (closing.length > 0) await platform.notifications.cancel(closing);
       })
       .catch((error: unknown) => console.error('Scheduling reminders failed', error));
+    sent.current = [...due.filter((r) => !closing.includes(r.id)), ...list];
   }, [data, snoozed, platform, clock]);
 
   // tap is the clock as of the answer, which a sync came between.

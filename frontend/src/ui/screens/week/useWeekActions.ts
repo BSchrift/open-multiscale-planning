@@ -75,14 +75,14 @@ export function useWeekActions() {
       return reverse;
     },
     /** Off the calendar and back to schedule, still in the week. */
-    unschedule: (id: string, title: string, week: LocalDate) => withUndo((w) => unscheduleBlock(w, id, week, clock), `Took ${title} off the calendar`, true),
+    unschedule: (id: string, title: string, week: LocalDate) => withUndo((w) => unscheduleBlock(w, id, week, clock), `Removed ${title} from the calendar`, true),
     /** A pick comes out of the week; a practice is skipped this week. */
     takeOut: (item: Placeable, week: LocalDate) =>
       withUndo(async (w) => {
         if (item.practice) return skipPractice(w, week, item.practice.id, true, clock);
         const id = weekPickId(week, item.id);
         return { writes: [{ type: 'week_pick', id, fields: await w.set('week_pick', id, { deleted_at: nowInstant(clock) }) }] };
-      }, `Took ${item.title} out of this week`),
+      }, `Removed ${item.title} from this week`),
     /** Skips one set day's session this week; the practice's other days stay. */
     skipDay: (item: Placeable, week: LocalDate) =>
       withUndo((w) => skipSession(w, week, item.practice!.id, item.dates!.from, true, clock), `Skipped ${item.title} on ${DAY_NAMES[weekday(item.dates!.from)]} this week.`),

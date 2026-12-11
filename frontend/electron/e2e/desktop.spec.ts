@@ -10,6 +10,7 @@ import type { ElectronBridge } from '../bridge';
 
 declare global {
   var firedNotifications: Electron.Notification[];
+  var closedNotifications: string[];
   var browserUrls: string[];
   var trayMenu: Electron.Menu;
   var poppedMenu: unknown;
@@ -210,16 +211,22 @@ test('tokens are stored encrypted and survive a restart', async () => {
   expect(await again.page.evaluate(() => (window.multiscaleElectron as ElectronBridge).tokens.get('auth.session'))).toBe('e2e-secret-value');
 });
 
-test('a reminder fires from the main process, and its action reaches the page', async () => {
+test('a reminder fires from the main process, its action reaches the page, and the page can close it', async () => {
   const { app: running, page } = await launch();
   await running.evaluate(({ Notification }) => {
     globalThis.firedNotifications = [];
+    globalThis.closedNotifications = [];
     // Shared by every notification, so the main process's own instances are recorded too.
     const shared = (new Notification({ title: '' }) as unknown as { __proto__: Electron.Notification }).__proto__;
     const show = shared.show;
     shared.show = function (this: Electron.Notification) {
       globalThis.firedNotifications.push(this);
       show.call(this);
+    };
+    const close = shared.close;
+    shared.close = function (this: Electron.Notification) {
+      globalThis.closedNotifications.push(this.title);
+      close.call(this);
     };
   });
   const at = new Date(Date.now() + 500).toISOString();
@@ -243,6 +250,11 @@ test('a reminder fires from the main process, and its action reaches the page', 
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { responses: unknown[] }).responses))
     .toEqual([{ reminder_id: 'r1', block_id: 'b1', action_id: 'start' }]);
+
+  // As the page does once the reminder's block is answered, moved or deleted.
+  expect(await running.evaluate(() => globalThis.closedNotifications)).toEqual([]);
+  await page.evaluate(() => (window.multiscaleElectron as ElectronBridge).notifications.cancel(['r1']));
+  expect(await running.evaluate(() => globalThis.closedNotifications)).toEqual(['Paint the fence']);
 });
 
 test("a block's end reminder keeps Mark done off the button beside Close, and answering it leaves the window shut", async () => {
@@ -272,7 +284,7 @@ test("a block's end reminder keeps Mark done off the button beside Close, and an
           block_id: 'b1',
           at: reminderAt,
           title: 'Block ended',
-          body: '1h spent. Did you finish Paint the fence?',
+          body: '1h spent. Is Paint the fence done?',
           actions: [
             { id: 'still_going', title: 'Still going' },
             { id: 'task_finished', title: 'Mark done' },
@@ -601,7 +613,7 @@ test('quitting with edits not yet saved in an open task asks first, and Cancel k
   app = undefined;
 });
 
-test('quitting with edits not yet saved, Quit anyway quits', async () => {
+test('quitting with edits not yet saved, Quit Anyway quits', async () => {
   const { app: running, page } = await launch({ MULTISCALE_E2E_ANSWER: '1' });
   await unsavedEdit(page);
   const closed = running.waitForEvent('close');
@@ -614,7 +626,7 @@ test('quitting with edits not yet saved, Quit anyway quits', async () => {
 // macOS's dialogs as the test says, printing what they'd have said.
 const TRANSLOCATED = '/private/var/folders/xx/AppTranslocation/0A1B/d/Multiscale.app';
 
-test('started from a temporary copy, it offers to move to Applications, and Not now opens it where it is, with no login item', async () => {
+test('started from a temporary copy, it offers to move to Applications, and Not Now opens it where it is, with no login item', async () => {
   app = await electron.launch({
     args: [...KEYCHAIN, ROOT, `--user-data-dir=${dataDir}`, '--use-mock-keychain'],
     env: { ...process.env, ELECTRON_RUN_AS_NODE: '', MULTISCALE_E2E_APP_PATH: TRANSLOCATED, MULTISCALE_E2E_ANSWER: '1' },

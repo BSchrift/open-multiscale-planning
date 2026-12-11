@@ -78,8 +78,9 @@ final class TaskPopupUITests: ShellTestCase {
     /// body wider than the sheet, so it slid sideways and cut off its left. Every field stays inside the sheet's gutter.
     func testATaskPopupWithADateFitsThePhoneAndNeverSlidesSideways() {
         let app = launchApp(seed: "Seed dated one off")
-        // The first tap after a launch is now and then lost on CI's Simulator, so More is tapped until One offs shows.
-        app.tapWeb("More", until: app.webButton(startingWith: "One offs"))
+        // The first tap after a launch is now and then lost on CI's Simulator, which show(tab:) taps again.
+        app.show(tab: "More")
+        onTab("More", app.webButton(startingWith: "One offs"), in: app)
         app.tapWeb(startingWith: "One offs")
         app.tapWeb("Return the drill", until: app.webButton("Start now"))
         // The field, which holds the date, not its label, which has the same name. iOS calls both the field and Belongs

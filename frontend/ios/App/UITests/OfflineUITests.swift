@@ -77,7 +77,9 @@ final class OfflineUITests: XCTestCase {
         let toOneOffs = titled("Return the library books")
         for title in [toProject, toOneOffs] { app.capture(title) }
 
-        app.tapWeb(startingWith: "Inbox")
+        // The Inbox's page, read before its rows arrive, can stay empty in the tree; onTab brings it in.
+        app.show(tab: "Inbox", label: "Inbox, 2 to sort")
+        onTab("Inbox", label: "Inbox, 2 to sort", app.webButton("Process 2 items"), in: app)
         app.tapWeb("Process 2 items")
         exists(app.webButton(toProject))
         app.tapWeb(anyStartingWith: "Where it goes", until: app.webElement("Places"))
@@ -99,8 +101,8 @@ final class OfflineUITests: XCTestCase {
         app.terminate()
         app.launchLoaded()
         landed(toProject, toOneOffs, in: app)
-        app.tapWeb("Inbox")
-        exists(app.webText("Inbox is empty. Anything you capture lands here."))
+        app.show(tab: "Inbox")
+        onTab("Inbox", app.webText("Inbox is empty. Anything you capture lands here."), in: app)
     }
 
     /// Each where Process sent it: the project's task under its Project end, which opens folded, and the one off on its screen.
@@ -144,10 +146,16 @@ final class OfflineUITests: XCTestCase {
         onToday(app.webText("Today"), in: app)
         // The week's strip is Today's, over its day, and the week's jobs are Plan's.
         exists(app.webButton("Previous week"))
-        app.tapWeb("Plan", until: app.webButton("See this week's analytics"))
-        app.tapWeb("Inbox", until: app.webText("Inbox is empty. Anything you capture lands here."))
-        app.tapWeb("Goals", until: app.webButton(startingWith: "Learn to bake bread"))
-        app.tapWeb("More", until: app.webText("More"))
+        // Each tab is opened with `onTab`, as the iOS 26 tree can keep a page's region empty after its tab opens.
+        let tabs = [
+            ("Plan", app.webButton("See this week's analytics")),
+            ("Inbox", app.webText("Inbox is empty. Anything you capture lands here.")),
+            ("Goals", app.webButton(startingWith: "Learn to bake bread")), ("More", app.webText("More")),
+        ]
+        for (tab, shown) in tabs {
+            app.show(tab: tab)
+            onTab(tab, shown, in: app)
+        }
         // More's rows, each with something only it shows, and the way back.
         let rows = [
             ("One offs", app.webText("One offs")), ("Analytics", app.webText("Analytics")),
@@ -177,7 +185,7 @@ extension SignedInUITests {
         // Offline: captured, and one sent to One offs. Sync now can't reach the server, and says so.
         app.relaunch(offline: true)
         for title in [kept, oneOff] { app.capture(title) }
-        app.tapWeb(startingWith: "Inbox")
+        openInbox(app, until: app.webButton("Process \(oneOff)"))
         app.tapWeb("Process \(oneOff)")
         app.tapWeb(anyStartingWith: "Where it goes")
         app.tapWeb(anyStartingWith: "One offs")
@@ -185,7 +193,8 @@ extension SignedInUITests {
         exists(app.webText("Added \(oneOff) to One offs."))
         // Process goes on to the next item, which a deployment's Inbox may hold besides this run's.
         app.tapWeb("Exit")
-        app.tapWeb("More")
+        app.show(tab: "More")
+        onTab("More", app.webButton(startingWith: "Settings"), in: app)
         app.tapWeb(startingWith: "Settings")
         app.tapWeb("Sync now")
         exists(app.webText("Offline"))
@@ -200,10 +209,11 @@ extension SignedInUITests {
         XCTAssertEqual(records[oneOff]?["kind"] as? String, "one_off")
 
         // Deleted here, deleted there, so a deployment's test user keeps nothing live.
-        app.tapWeb("More", until: app.webButton(startingWith: "One offs"))
+        app.show(tab: "More")
+        onTab("More", app.webButton(startingWith: "One offs"), in: app)
         app.tapWeb(startingWith: "One offs")
         delete(oneOff, in: app, from: other)
-        app.tapWeb(startingWith: "Inbox")
+        openInbox(app, until: app.webButton(kept))
         delete(kept, in: app, from: other)
     }
 
@@ -218,7 +228,7 @@ extension SignedInUITests {
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: left, object: nil)], timeout: patience), .completed, "the app never left the screen")
         app.activate()
         _ = try once([title], on: other)
-        app.tapWeb(startingWith: "Inbox", until: app.webButton(title))
+        openInbox(app, until: app.webButton(title))
         delete(title, in: app, from: other)
     }
 
@@ -231,7 +241,7 @@ extension SignedInUITests {
         app.terminate()
         app.launchLoaded()
         // Still here, once, and the launch's sync sends it.
-        app.tapWeb(startingWith: "Inbox", until: app.webButton("Process \(title)"))
+        openInbox(app, until: app.webButton("Process \(title)"))
         XCTAssertEqual(app.page.buttons.matching(NSPredicate(format: "label == %@", "Process \(title)")).count, 1)
         _ = try once([title], on: other)
         delete(title, in: app, from: other)
@@ -248,7 +258,8 @@ extension SignedInUITests {
         app.tapWeb("Skip", until: app.webText("Unavailable hours"))
         app.tapWeb("Next")
         app.tapWeb("Skip")
-        app.tapWeb("More")
+        app.show(tab: "More")
+        onTab("More", app.webButton(startingWith: "Settings"), in: app)
         app.tapWeb(startingWith: "Settings")
         app.tapWeb("Sign in")
         if let user = target.test_user { signInOnHostedPage(app, user) }

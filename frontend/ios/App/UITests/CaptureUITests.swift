@@ -11,9 +11,11 @@ final class CaptureUITests: ShellTestCase {
             XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
         }
 
-        // Straight after Capture closes, as its sheet and the keyboard go, a tap on the tab can be lost, so one the Inbox
-        // didn't open for is tapped again.
-        app.tapWeb("Inbox, 2 to sort", until: app.webButton("Process 2 items"))
+        // Straight after Capture closes, as its sheet and the keyboard go, a tap on the tab can be lost, so show(tab:)
+        // taps again when the Inbox didn't open.
+        // The Inbox's page, read before its rows arrive, can stay empty in the tree; onTab brings it in.
+        app.show(tab: "Inbox", label: "Inbox, 2 to sort")
+        onTab("Inbox", label: "Inbox, 2 to sort", app.webButton("Process 2 items"), in: app)
         app.tapWeb("Process 2 items")
         // The card's title is a button, which edits it.
         exists(app.webButton("Buy a proofing basket"))
@@ -42,7 +44,8 @@ final class CaptureUITests: ShellTestCase {
         app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton(startingWith: "Bake a sourdough loaf"))
         app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webElement(startingWith: "Project end tasks"))
         app.tapWeb(anyStartingWith: "Project end tasks", until: app.webButton(startingWith: "Edit task Buy a proofing basket"))
-        app.tapWeb("More", until: app.webButton(startingWith: "One offs"))
+        app.show(tab: "More")
+        onTab("More", app.webButton(startingWith: "One offs"), in: app)
         app.tapWeb(startingWith: "One offs", until: app.webElement("Return the library books done"))
     }
 
@@ -78,7 +81,8 @@ final class CaptureUITests: ShellTestCase {
         exists(app.webText("Saved Gate code at the allotment in Notes."))
 
         // Notes is a row under More, and the note opens in its popup.
-        app.tapWeb("More")
+        app.show(tab: "More")
+        onTab("More", app.webButton(startingWith: "Notes"), in: app)
         app.tapWeb(startingWith: "Notes")
         app.tapWeb(startingWith: "Gate code at the allotment")
         exists(app.webButton("Delete note"))

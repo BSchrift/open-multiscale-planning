@@ -74,6 +74,10 @@ A task's answered link offers, `link_offers_answered`, are a field of the task: 
 addresses whose offer was taken or dismissed, never the addresses. They go when the task goes, and never change when that
 is.
 
+A task's day, deadline and time range are fields of the task, kept while it is. A day's list stores nothing: its order,
+From Mon, Overdue and what waits for a new time are read from the tasks, their blocks and their finishes, so an open task
+long past its day stays until it's done or deleted, and a done one goes with its task (`src/core/dayList.ts`).
+
 ## The configuration
 
 [config/retention.yaml](../config/retention.yaml) holds a block per environment: `prod`, `staging` and `local`, each
@@ -95,10 +99,8 @@ apps' release, and `deleted` and `cleanup` in the server's, which comes second.
 Staging's periods are minutes so that `make test-retention` can watch every stage in one sitting, about 35 minutes,
 inside the 45 minutes the control account allows a build. Deleted is 5 minutes, longer than the 5 minutes between an
 open app's syncs, so an open device sees a delete before it goes; each later period ends more than two cleanup runs
-after the one before, so the suite sees each stage apart. Scheduling and closed went to 14 and 23 minutes, from 20 and
-35, a release before the cleanup goes to every 4 minutes; until then they end under two runs apart. The cost is that a
-device closed for more than a few minutes across a change that then expires is reset when it next syncs, which on
-staging is often.
+after the one before, so the suite sees each stage apart. The cost is that a device closed for more than a few minutes
+across a change that then expires is reset when it next syncs, which on staging is often.
 
 ## How it fits together
 
@@ -156,7 +158,7 @@ staging is often.
 - **The Streams consumer keeps the expiry mark.** `cmd/retention` reads TTL's removals from the table's stream, which
   carries the old image for this, and stores the highest removed sequence number as that user's mark (`meta#expired`).
   Its event source passes only TTL's removals, `userIdentity` `Service` from `dynamodb.amazonaws.com`.
-- **Staging's cleanup** runs every 5 minutes in the same Lambda, because staging can't wait days for TTL. It reads the
+- **Staging's cleanup** runs every 4 minutes in the same Lambda, because staging can't wait days for TTL. It reads the
   whole table, so its scan goes a page at a time, paced to `cleanupReadUnitsPerSecond` in `config/retention.yaml`. A
   table staging's size is one partition, which serves 3,000 read units a second, and each user's records stay in one
   however large the table grows. An unpaced scan throttled the table and set off the release alarm that stops deploys.

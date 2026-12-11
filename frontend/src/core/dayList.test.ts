@@ -1,0 +1,352 @@
+import { describe, expect, it } from 'vitest';
+import { fixedClock } from './clock';
+import { beforeThisWeek, betweenOf, dayFields, dayList, validateBetween } from './dayList';
+import type { DayBlock } from './dayList';
+import type { Task, TaskCompletion, TaskSchedule } from './types';
+
+// A Wednesday. The week runs from Monday Dec 7.
+const MON = '2026-12-07';
+const TUE = '2026-12-08';
+const WED = '2026-12-09';
+const THU = '2026-12-10';
+const FRI = '2026-12-11';
+const SAT = '2026-12-12';
+const SUN = '2026-12-13';
+const LAST_FRI = '2026-12-04';
+
+const at = (date: string, time: string) => `${date}T${time}:00Z`;
+const clockAt = (time = '13:00', date = WED, zone = 'UTC') => fixedClock(at(date, time), zone);
+
+const task = (id: string, extra: Partial<Task> = {}): Task => ({ id, kind: 'one_off', title: id, ...extra });
+const on = (from: string, to: string | null = null): Partial<Task> => ({ schedule: { type: 'once', from, to }, next_due: from });
+const repeat = (schedule: TaskSchedule, next_due: string): Partial<Task> => ({ schedule, next_due });
+
+function rows(tasks: Task[], opts: { day?: string; clock?: ReturnType<typeof clockAt>; blocks?: DayBlock[]; completions?: TaskCompletion[] } = {}) {
+  const clock = opts.clock ?? clockAt();
+  return dayList(tasks, opts.blocks ?? [], opts.completions ?? [], opts.day ?? WED, clock);
+}
+/** Each row as [id, reason, day], with "done" added for a ticked one. */
+const brief = (...args: Parameters<typeof rows>) => rows(...args).map((r) => [r.task.id, r.reason, r.day, ...(r.done ? ['done'] : [])]);
+
+describe('dayList', () => {
+  it("lists a task given the day, and a run on each of its days, with the run's first and last day", () => {
+    const tasks = [task('card', on(WED)), task('notes', on(TUE, THU)), task('fri', on(FRI))];
+    expect(brief(tasks)).toEqual([
+      ['card', 'own', WED],
+      ['notes', 'run', THU],
+    ]);
+    expect(rows(tasks).find((r) => r.task.id === 'notes')).toMatchObject({ from: TUE, day: THU });
+    expect(brief(tasks, { day: FRI })).toEqual([['fri', 'own', FRI]]);
+    expect(brief(tasks, { day: THU })).toEqual([['notes', 'run', THU]]);
+  });
+
+  it('takes a one off, a project task and an Inbox item, and leaves out planning, deleted, cancelled and processed ones', () => {
+    const tasks = [
+      task('oneoff', on(WED)),
+      task('proj', { kind: 'project', project_id: 'p1', ...on(WED) }),
+      task('inbox', { kind: 'inbox', ...on(WED) }),
+      task('planning', { kind: 'planning', ...on(WED) }),
+      task('deleted', { ...on(WED), deleted_at: at(WED, '09:00') }),
+      task('cancelled', { kind: 'project', ...on(WED), cancelled_at: at(WED, '09:00') }),
+      task('became', { kind: 'inbox', ...on(WED), done_at: at(WED, '09:00'), became: { type: 'project', id: 'p2' } }),
+      task('nodate', { schedule: { type: 'once' } }),
+    ];
+    expect(brief(tasks).map((r) => r[0])).toEqual(['inbox', 'oneoff', 'proj']);
+  });
+
+  describe('deadlines', () => {
+    it('shows a deadline from three days before through its day', () => {
+      const tasks = [task('gas', { ...on(FRI), deadline: true }), task('sat', { ...on(SAT), deadline: true }), task('sun', { ...on(SUN), deadline: true })];
+      expect(brief(tasks)).toEqual([
+        ['gas', 'deadline', FRI],
+        ['sat', 'deadline', SAT],
+      ]);
+      expect(brief(tasks, { day: FRI })).toEqual([
+        ['gas', 'deadline', FRI],
+        ['sat', 'deadline', SAT],
+        ['sun', 'deadline', SUN],
+      ]);
+    });
+
+    it("is due today on its day, and Overdue once that day is over, on Today and on its own day's list", () => {
+      const gas = task('gas', { ...on(WED), deadline: true });
+      expect(brief([gas], { clock: clockAt('23:59') })).toEqual([['gas', 'deadline', WED]]);
+      expect(brief([gas], { day: THU, clock: clockAt('00:00', THU) })).toEqual([['gas', 'overdue', WED]]);
+      expect(brief([gas], { day: WED, clock: clockAt('00:00', THU) })).toEqual([['gas', 'overdue', WED]]);
+    });
+
+    it("shows no lead on a day already gone, and a deadline on a run is a plan like any run", () => {
+      expect(brief([task('gas', { ...on(THU), deadline: true })], { day: TUE })).toEqual([]);
+      expect(brief([task('trip', { ...on(TUE, THU), deadline: true })])).toEqual([['trip', 'run', THU]]);
+    });
+  });
+
+  describe('time ranges', () => {
+    const parcel = (extra: Partial<Task> = {}) => task('parcel', { kind: 'inbox', ...on(WED), between_from: 900, between_to: 1020, ...extra });
+
+    it('shows a time range on its day with its hours, and Overdue once its end has passed', () => {
+      expect(rows([parcel()], { clock: clockAt('16:59') })).toMatchObject([{ reason: 'range', day: WED, between: { from: 900, to: 1020 } }]);
+      expect(brief([parcel()], { clock: clockAt('17:00') })).toEqual([['parcel', 'overdue', WED]]);
+      expect(brief([parcel()], { day: THU, clock: clockAt('09:00', THU) })).toEqual([['parcel', 'overdue', WED]]);
+      expect(brief([parcel()], { day: THU, clock: clockAt('09:00') })).toEqual([]);
+    });
+
+    it('takes one end alone, as "before 4pm" or "after 2pm", which runs to the end of the day', () => {
+      expect(rows([parcel({ between_from: null, between_to: 960 })])).toMatchObject([{ reason: 'range', between: { from: null, to: 960 } }]);
+      expect(rows([parcel({ between_from: 840, between_to: null })], { clock: clockAt('23:59') })).toMatchObject([{ reason: 'range', between: { from: 840, to: null } }]);
+      expect(brief([parcel({ between_from: 840, between_to: null })], { day: THU, clock: clockAt('00:00', THU) })).toEqual([['parcel', 'overdue', WED]]);
+    });
+
+    it('lets a set time win, and reads a range on a run, a repeat or with bad hours as no range', () => {
+      expect(rows([parcel({ kind: 'one_off', time: 600 })])).toMatchObject([{ reason: 'own' }]);
+      expect(rows([parcel({ kind: 'one_off', time: 600 })])[0]).not.toHaveProperty('between');
+      expect(brief([parcel(on(TUE, THU))])).toEqual([['parcel', 'run', THU]]);
+      expect(brief([parcel({ kind: 'one_off', ...repeat({ type: 'recurring', every: 1, unit: 'day', anchor: WED }, WED) })])).toEqual([['parcel', 'own', WED]]);
+      for (const bad of [
+        { between_from: 1020, between_to: 900 },
+        { between_from: 900, between_to: 900 },
+        { between_from: -1, between_to: null },
+        { between_from: 900.5, between_to: null },
+        { between_from: null, between_to: 1441 },
+        { between_from: '9am' as unknown as number, between_to: null },
+      ]) {
+        expect(brief([parcel(bad)]), JSON.stringify(bad)).toEqual([['parcel', 'own', WED]]);
+      }
+    });
+  });
+
+  describe("day's end", () => {
+    it('carries what is left from earlier this week onto Today, From its day or a run\'s last, and only onto Today', () => {
+      const tasks = [task('stamps', on(MON)), task('books', on(MON, TUE)), task('old', on(LAST_FRI))];
+      expect(brief(tasks)).toEqual([
+        ['stamps', 'carried', MON],
+        ['books', 'carried', TUE],
+      ]);
+      expect(brief(tasks, { day: THU })).toEqual([]);
+      expect(brief(tasks, { day: MON })).toEqual([
+        ['books', 'run', TUE],
+        ['stamps', 'own', MON],
+      ]);
+    });
+
+    it('leaves what is from before this week to beforeThisWeek, oldest first, with deadlines and ranges Overdue', () => {
+      const tasks = [
+        task('old', on(LAST_FRI)),
+        task('older', on('2026-12-01', '2026-12-02')),
+        task('due', { ...on('2026-12-03'), deadline: true }),
+        task('range', { ...on('2026-12-05'), between_from: 600, between_to: 660 }),
+        task('stamps', on(MON)),
+        task('done', { ...on(LAST_FRI), done_at: at(LAST_FRI, '10:00') }),
+      ];
+      expect(beforeThisWeek(tasks, [], clockAt()).map((r) => [r.task.id, r.reason, r.day])).toEqual([
+        ['older', 'carried', '2026-12-02'],
+        ['due', 'overdue', '2026-12-03'],
+        ['old', 'carried', LAST_FRI],
+        ['range', 'overdue', '2026-12-05'],
+      ]);
+      // The new week starts on Monday, in the clock's zone.
+      expect(beforeThisWeek([task('sun', on('2026-12-06'))], [], fixedClock('2026-12-07T03:00:00Z', 'America/Chicago'))).toEqual([]);
+      expect(beforeThisWeek([task('sun', on('2026-12-06'))], [], fixedClock('2026-12-07T07:00:00Z', 'America/Chicago'))).toHaveLength(1);
+    });
+  });
+
+  it("orders Overdue, today's ranges by start, deadlines due today, leftovers oldest first, the day's own, then later deadlines", () => {
+    const tasks = [
+      task('own2', on(WED)),
+      task('later', { ...on(SAT), deadline: true }),
+      task('soon', { ...on(FRI), deadline: true }),
+      task('own1', on(TUE, THU)),
+      task('left-tue', on(TUE)),
+      task('left-mon', on(MON)),
+      task('due-today', { ...on(WED), deadline: true }),
+      task('range-late', { ...on(WED), between_from: 900, between_to: 1020 }),
+      task('range-early', { ...on(WED), between_from: null, between_to: 840 }),
+      task('overdue-range', { ...on(TUE), between_from: 600, between_to: 660 }),
+      task('overdue-deadline', { ...on(MON), deadline: true }),
+    ];
+    expect(brief(tasks, { clock: clockAt('09:00') }).map((r) => r[0])).toEqual([
+      'overdue-deadline',
+      'overdue-range',
+      'range-early',
+      'range-late',
+      'due-today',
+      'left-mon',
+      'left-tue',
+      'own1',
+      'own2',
+      'soon',
+      'later',
+    ]);
+  });
+
+  describe('blocks', () => {
+    const block = (task_id: string, date: string, result: DayBlock['result'] = null, time = '10:00'): DayBlock => ({
+      task_id,
+      start: at(date, time),
+      end: at(date, time.replace(/^(\d\d)/, (h) => String(Number(h) + 1).padStart(2, '0'))),
+      result,
+    });
+
+    it('leaves out a task with a block on any day, still to come, under way, waiting for an answer or done', () => {
+      const tasks = [task('a', on(WED)), task('b', on(WED)), task('c', on(FRI)), task('d', on(WED))];
+      const blocks = [block('a', WED, null, '15:00'), block('b', WED, null, '09:00'), block('c', THU), block('x', WED)];
+      expect(brief(tasks, { blocks }).map((r) => r[0])).toEqual(['d']);
+      expect(brief(tasks, { blocks, day: FRI })).toEqual([]);
+    });
+
+    it("brings a dated task back when its block is answered Not done or Partly, until it's given another", () => {
+      const stamps = task('stamps', on(MON));
+      expect(brief([stamps], { blocks: [block('stamps', MON, 'not')] })).toEqual([['stamps', 'carried', MON]]);
+      expect(brief([stamps], { blocks: [block('stamps', MON, 'partly')] })).toEqual([['stamps', 'carried', MON]]);
+      expect(brief([stamps], { blocks: [block('stamps', MON, 'not'), block('stamps', THU)] })).toEqual([]);
+    });
+
+    it("holds a repeat only with a block for its date or still to come, not an earlier date's", () => {
+      const daily = task('water', repeat({ type: 'recurring', every: 1, unit: 'day', anchor: MON }, WED));
+      expect(brief([daily], { blocks: [block('water', TUE, 'done')] })).toEqual([['water', 'own', WED]]);
+      expect(brief([daily], { blocks: [block('water', TUE)] })).toEqual([['water', 'own', WED]]);
+      expect(brief([daily], { blocks: [block('water', WED)] })).toEqual([]);
+      // Placed before its date, it holds while still to come or under way, and not once it has gone by unanswered.
+      const bins = task('bins', repeat({ type: 'recurring', every: 1, unit: 'week', anchor: FRI }, FRI));
+      expect(brief([bins], { day: FRI, blocks: [block('bins', WED, null, '13:30')], clock: clockAt('13:45') })).toEqual([]);
+      expect(brief([bins], { day: FRI, blocks: [block('bins', WED, null, '09:00')], clock: clockAt('13:45') })).toEqual([['bins', 'own', FRI]]);
+    });
+  });
+
+  describe('ticked rows', () => {
+    it('keeps what was ticked on the day as done, after the open rows, and drops what was done another day', () => {
+      const tasks = [
+        task('card', { ...on(WED), done_at: at(WED, '11:00') }),
+        task('proj', { kind: 'project', ...on(WED), done_at: at(WED, '10:00') }),
+        task('open', on(WED)),
+        task('yesterday', { ...on(WED), done_at: at(TUE, '10:00') }),
+        task('stamps', { ...on(MON), done_at: at(WED, '09:00') }),
+      ];
+      expect(brief(tasks)).toEqual([
+        ['open', 'own', WED],
+        ['stamps', 'carried', MON, 'done'],
+        ['proj', 'own', WED, 'done'],
+        ['card', 'own', WED, 'done'],
+      ]);
+    });
+
+    it("keeps a repeat ticked on the day as done for the date it used up, with that finish to untick", () => {
+      const weekly: TaskSchedule = { type: 'recurring', every: 1, unit: 'week', anchor: MON };
+      const finish: TaskCompletion = { id: 'c1', task_id: 'bins', done_at: at(WED, '08:00'), previous_next: MON };
+      const tasks = [task('bins', repeat(weekly, '2026-12-14'))];
+      expect(rows(tasks, { completions: [finish] })).toMatchObject([{ reason: 'carried', day: MON, done: true, completion: finish }]);
+      expect(brief(tasks, { completions: [{ ...finish, deleted_at: at(WED, '08:30') }] })).toEqual([]);
+      expect(brief(tasks, { completions: [{ ...finish, done_at: at(TUE, '08:00') }] })).toEqual([]);
+    });
+
+    it('reads a must done in time as its kind, and one done late as Overdue', () => {
+      const parcel = task('parcel', { ...on(WED), between_from: 900, between_to: 1020, done_at: at(WED, '16:00') });
+      expect(brief([parcel], { clock: clockAt('20:00') })).toEqual([['parcel', 'range', WED, 'done']]);
+      expect(brief([{ ...parcel, done_at: at(WED, '18:00') }], { clock: clockAt('20:00') })).toEqual([['parcel', 'overdue', WED, 'done']]);
+    });
+  });
+
+  describe('repeating one offs', () => {
+    it('puts a repeat on its date, a window across its days and a season through its month', () => {
+      const tasks = [
+        task('weekly', repeat({ type: 'recurring', every: 1, unit: 'week', anchor: WED }, WED)),
+        task('window', repeat({ type: 'window', min: 2, max: 4, unit: 'day' }, TUE)),
+        task('season', repeat({ type: 'seasonal', months: [12] }, '2026-12-01')),
+        task('float', repeat({ type: 'float', every: 3, unit: 'day' }, FRI)),
+      ];
+      expect(brief(tasks)).toEqual([
+        ['season', 'run', '2026-12-31'],
+        ['weekly', 'own', WED],
+        ['window', 'run', THU],
+      ]);
+    });
+
+    it('carries a missed one until it is done or its next date comes', () => {
+      const mondays = task('bins', repeat({ type: 'recurring', every: 1, unit: 'week', anchor: MON }, MON));
+      const daily = task('water', repeat({ type: 'recurring', every: 1, unit: 'day', anchor: MON }, MON));
+      const float = task('plants', repeat({ type: 'float', every: 3, unit: 'day' }, TUE));
+      expect(brief([mondays, daily, float])).toEqual([
+        ['bins', 'carried', MON],
+        ['plants', 'carried', TUE],
+        ['water', 'own', WED],
+      ]);
+      expect(brief([{ ...mondays, next_due: '2026-11-30' }])).toEqual([['bins', 'carried', MON]]);
+    });
+
+    it('takes a deadline on a repeat by its date', () => {
+      const rent = task('rent', { ...repeat({ type: 'recurring', every: 1, unit: 'month', anchor: '2026-11-11' }, FRI), deadline: true });
+      expect(brief([rent])).toEqual([['rent', 'deadline', FRI]]);
+    });
+  });
+
+  it("works in the clock's zone, through a change of the clocks", () => {
+    // Chicago is six hours behind UTC in December: 11:30pm Wednesday there is Thursday in UTC.
+    const chicago = fixedClock('2026-12-10T05:30:00Z', 'America/Chicago');
+    const tasks = [task('card', { ...on(WED), done_at: '2026-12-10T05:00:00Z' }), task('thu', on(THU))];
+    expect(brief(tasks, { clock: chicago })).toEqual([['card', 'own', WED, 'done']]);
+    // Nov 1 2026 falls back at 2am: 1:30am comes twice, and a range to 1:30 ends at the first.
+    const range = task('r', { ...on('2026-11-01'), between_from: 60, between_to: 90 });
+    const fallBack = (utc: string) => brief([range], { day: '2026-11-01', clock: fixedClock(utc, 'America/Chicago') });
+    expect(fallBack('2026-11-01T06:15:00Z')).toEqual([['r', 'range', '2026-11-01']]);
+    expect(fallBack('2026-11-01T06:45:00Z')).toEqual([['r', 'overdue', '2026-11-01']]);
+  });
+});
+
+describe('betweenOf', () => {
+  it('reads both ends, or one, as minutes after midnight, and nothing else', () => {
+    expect(betweenOf(task('a', { between_from: 900, between_to: 1020 }))).toEqual({ from: 900, to: 1020 });
+    expect(betweenOf(task('a', { between_from: 0, between_to: null }))).toEqual({ from: 0, to: null });
+    expect(betweenOf(task('a', { between_to: 1440 }))).toEqual({ from: null, to: 1440 });
+    expect(betweenOf(task('a', {}))).toBeNull();
+    expect(betweenOf(task('a', { between_from: null, between_to: null }))).toBeNull();
+    expect(betweenOf(task('a', { between_from: 1020, between_to: 900 }))).toBeNull();
+  });
+});
+
+describe('dayFields', () => {
+  it('writes one day, with a deadline when asked', () => {
+    expect(dayFields(FRI)).toEqual({ schedule: { type: 'once', from: FRI, to: null }, next_due: FRI, deadline: null, between_from: null, between_to: null });
+    expect(dayFields(FRI, null, { deadline: true })).toMatchObject({ deadline: true });
+  });
+
+  it('writes a run as a plan, with no deadline or range', () => {
+    expect(dayFields(WED, FRI, { deadline: true, between: { from: 900, to: 1020 } })).toEqual({
+      schedule: { type: 'once', from: WED, to: FRI },
+      next_due: WED,
+      deadline: null,
+      between_from: null,
+      between_to: null,
+    });
+  });
+
+  it("writes a range's two ends together, clearing a set time and the deadline it makes needless", () => {
+    expect(dayFields(WED, WED, { deadline: true, between: { from: 900, to: null } })).toEqual({
+      schedule: { type: 'once', from: WED, to: null },
+      next_due: WED,
+      deadline: null,
+      between_from: 900,
+      between_to: null,
+      time: null,
+    });
+  });
+
+  it('clears every kind of when with no day', () => {
+    expect(dayFields(null, null, { deadline: true, between: { from: 900, to: 1020 } })).toEqual({
+      schedule: { type: 'once', from: null, to: null },
+      next_due: null,
+      deadline: null,
+      between_from: null,
+      between_to: null,
+    });
+  });
+});
+
+describe('validateBetween', () => {
+  it('needs the end after the start', () => {
+    expect(validateBetween({ from: 900, to: 1020 })).toBeNull();
+    expect(validateBetween({ from: 900, to: null })).toBeNull();
+    expect(validateBetween({ from: null, to: 960 })).toBeNull();
+    expect(validateBetween({ from: 1020, to: 900 })).toBe('The end time must be after the start time.');
+    expect(validateBetween({ from: 900, to: 900 })).toBe('The end time must be after the start time.');
+  });
+});

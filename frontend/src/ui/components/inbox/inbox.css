@@ -199,7 +199,7 @@
 }
 
 /* An item already on the calendar says when, after the calendar icon. */
-[data-layout] .inboxest > .ico {
+[data-layout] .inboxmeta > span > .ico {
   margin-right: var(--space-1);
   vertical-align: -3px;
 }
@@ -293,4 +293,12 @@
 [data-layout='phone'] .inboxrename {
   flex-direction: column;
   align-items: stretch;
+}
+
+/* A row's meta line: its estimate or its time on the calendar, then its tags, which wrap under it at larger sizes. */
+[data-layout] span.inboxmeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
 }

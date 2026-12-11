@@ -332,11 +332,9 @@
   box-shadow: var(--shadow-2);
 }
 
-/* Phone: Process has no tab bar, so the toast sits just above the thumb bar, in reach and clear of what's pinned there.
-   Over a sheet it still drops from the top. */
+/* Phone: Process has no tab bar, so the toast sits just above the thumb bar (data-dock), in reach and clear of what's
+   pinned there. Over a sheet it still drops from the top. */
 [data-layout='phone']:has(.pxflow):not(:has(.sheet)) .toast {
-  top: auto;
-  bottom: calc(var(--pxthumb) + var(--space-3));
   min-height: 56px;
   box-shadow: var(--shadow-2);
 }
@@ -997,4 +995,33 @@
   [data-layout] .pxleave {
     animation-name: pxleavefade;
   }
+}
+
+/* The tag filter's slot in the top bar, where the count is: at rest only its quiet Tags button. It takes the room its
+   contents need, the bar taking the rest, so it doesn't measure itself as a container there. */
+[data-layout] .pxtop .tagslot {
+  flex: 0 1 auto;
+  container-type: normal;
+}
+
+/* Phone: with tags chosen, the slot takes its own line under Exit and the bar, its count where the card is, and wraps
+   at the large text sizes as everywhere. */
+[data-layout='phone'] .pxtop {
+  flex-wrap: wrap;
+}
+
+[data-layout='phone'] .pxtop .tagslot:has(.tagcount) {
+  order: 1;
+  flex: 1 1 100%;
+  container-type: inline-size;
+}
+
+/* After the last item with the chosen tags: what else waits, and Show all and keep going. */
+[data-layout] .pxend {
+  padding-block: var(--space-6);
+  font-size: var(--fs-heading);
+}
+
+[data-layout='desktop'] .pxend {
+  align-items: flex-start;
 }

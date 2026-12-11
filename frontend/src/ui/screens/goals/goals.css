@@ -142,6 +142,33 @@
   gap: var(--space-2);
 }
 
+/*
+ * A task's row: a long name, or a pasted link with nowhere to break, wraps inside its own column. The estimate and Edit
+ * stay on its first line, at the row's right edge, by the line's baseline at any text size; a short row stays centred in
+ * its height. A late warning still takes a line of its own. The check box sits at the top, beside the first line.
+ */
+[data-layout] .taskline .rowbtn,
+[data-layout] .taskline .rowstatic {
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: center;
+}
+
+[data-layout] .taskline .rowbtn > .grow,
+[data-layout] .taskline .rowstatic > .grow {
+  flex: 1 1 0;
+  overflow-wrap: anywhere;
+}
+
+[data-layout] .taskline {
+  align-items: flex-start;
+}
+
+/* A milestone's own row: a long name wraps beside its status and Edit, which keep their place, as on phone. */
+[data-layout='desktop'] .mshead .rowbtn {
+  flex-wrap: nowrap;
+}
+
 /* Desktop's timeline keeps each row to its name; the state is in the drawing's description. */
 [data-layout='desktop'] .glabel .gstate {
   display: none;

@@ -229,7 +229,7 @@ describe('attachments in the popup', () => {
 });
 
 describe('the Now card', () => {
-  it('says how many attachments the block’s task has', async () => {
+  it('lists the block’s task’s links, each opening outside the app, and says how many photos it has', async () => {
     const zone = 'America/Chicago';
     await renderScreen('today', {
       now: '2026-11-02T20:00:00Z',
@@ -245,7 +245,11 @@ describe('the Now card', () => {
       },
     });
     const now = await screen.findByRole('region', { name: 'Current block' });
-    expect(await within(now).findByText('2 attachments')).toBeVisible();
+    const link = await within(now).findByRole('link', { name: 'Brief' });
+    expect(link).toHaveAttribute('href', 'https://example.com/brief');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(within(now).queryByRole('link', { name: 'Old' })).toBeNull();
+    expect(within(now).getByText('1 photo')).toBeVisible();
   });
 });
 

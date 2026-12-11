@@ -198,7 +198,7 @@ export function planGroups(data: PlanData, st: Stretch, ctx: PlanContext): PlanG
           key: m.id,
           name: m.title,
           state: reached ? { met: true } : { on: true, late },
-          when: reached ? `Met${met}` : late ? lateText(m.due ?? effectiveDue(plan, m, ctx)) : msWhen(plan, m, ctx),
+          when: reached ? `Done${met}` : late ? lateText(m.due ?? effectiveDue(plan, m, ctx)) : msWhen(plan, m, ctx),
           late,
           reached,
         };
@@ -207,7 +207,7 @@ export function planGroups(data: PlanData, st: Stretch, ctx: PlanContext): PlanG
       const late = project.end < on;
       items.push({
         key: `done:${project.id}`,
-        name: 'Done',
+        name: 'Project end',
         state: { on: true, done: true, late },
         when: late ? lateText(project.end) : `due ${formatDate(project.end)}`,
         late,

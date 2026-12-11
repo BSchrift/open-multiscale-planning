@@ -1,6 +1,7 @@
 // What the Plan page and planning ahead read: projects with their milestones and tasks, one offs, practices, goals,
-// when each goal last changed, the Inbox, and the settings that hold the cadence. Looking back reads time worked, which
-// is heavier, so it loads on its own.
+// when each goal last changed, the Inbox, and the settings that hold the cadence. Planning ahead also reads the tag
+// list's names, for the tag filter on its Inbox step. Looking back reads time worked, which is heavier, so it loads on
+// its own.
 
 import { loadAnalyticsData, recentPace, stretchAnalytics } from '../../../core/analytics';
 import type { TimeRow } from '../../../core/analytics';
@@ -10,7 +11,7 @@ import type { Sql } from '../../../core/db';
 import { backlogTouches } from '../../../core/backlog';
 import { gatherBacklogs, gatherPlans } from '../../../core/plan';
 import type { ProjectPlan, Stretch } from '../../../core/plan';
-import { goalChanges, inboxTasks, oneOffTasks, projectTasks } from '../../../core/queries';
+import { goalChanges, inboxTasks, oneOffTasks, projectTasks, tagList } from '../../../core/queries';
 import type { InboxRow } from '../../../core/queries';
 import { getSettings, listRecords } from '../../../core/records';
 import type { AwayPeriod, Minutes, Objective, Practice, Settings, Task } from '../../../core/types';
@@ -31,10 +32,12 @@ export interface PlanData {
   /** When each goal or anything under it last changed, in epoch ms, by goal id. */
   changed: Record<string, number>;
   inbox: InboxRow[];
+  /** Every tag's name, read only for planning ahead: the Plan page has no tag filter. */
+  known: string[];
 }
 
-export async function loadPlan(sql: Sql, clock: Clock): Promise<PlanData> {
-  const [settings, objectives, projects, milestones, tasks, oneOffs, practices, away, changed, inbox, touches] = await Promise.all([
+export async function loadPlan(sql: Sql, clock: Clock, flow = false): Promise<PlanData> {
+  const [settings, objectives, projects, milestones, tasks, oneOffs, practices, away, changed, inbox, touches, tags] = await Promise.all([
     getSettings(sql),
     listRecords(sql, 'objective'),
     listRecords(sql, 'project'),
@@ -46,6 +49,7 @@ export async function loadPlan(sql: Sql, clock: Clock): Promise<PlanData> {
     goalChanges(sql),
     inboxTasks(sql),
     backlogTouches(sql),
+    flow ? tagList(sql) : [],
   ]);
   return {
     settings,
@@ -58,6 +62,7 @@ export async function loadPlan(sql: Sql, clock: Clock): Promise<PlanData> {
     away,
     changed,
     inbox,
+    known: tags.map((t) => t.tag),
   };
 }
 

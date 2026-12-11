@@ -10,7 +10,7 @@ import { useNav } from '../../app/nav';
 import type { ScreenProps } from '../../app/registry';
 import { useQuery } from '../../app/store';
 import { InboxClear } from '../../components/inbox/InboxClear';
-import { InboxList } from '../../components/inbox/InboxList';
+import { InboxList, processWords } from '../../components/inbox/InboxList';
 import { useHeadingAfterProcess } from '../../components/inbox/useHeadingAfterProcess';
 import { Button, nothingTagged, TagFilter, useTagFilter } from '../../components/ds';
 import './inbox.css';
@@ -32,10 +32,8 @@ export default function Screen(props: ScreenProps) {
   const phone = props.layout === 'phone';
   const process = (item?: string) => nav.openOverlay('process', item ? { item } : {});
   const tagColour = (tag: string) => colourOf(tag, settings);
-  // With a tag chosen the button counts what shows, and its name says which tags: the slot above it names them.
   const n = shown.length;
-  const startText = filter ? `Process ${n === 1 ? 'this' : 'these'} ${n}` : `Process ${n} ${n === 1 ? 'item' : 'items'}`;
-  const startName = filter ? `${startText}, tagged ${filter.tags.join(filter.match === 'all' ? ' and ' : ' or ')}` : undefined;
+  const { text: startText, name: startName } = processWords(n, filter);
   const slotted = known.length > 0 || !!filter;
   const slot = (
     <TagFilter

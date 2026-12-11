@@ -70,6 +70,10 @@ through a pull that's still bringing an item with the tag. A deleted item counts
 with its tags. `src/core/syncRunner.test.ts` ("picked tag colours…") checks that no colour outlives every item with its
 tag.
 
+A task's answered link offers, `link_offers_answered`, are a field of the task: up to 50 short fingerprints of the
+addresses whose offer was taken or dismissed, never the addresses. They go when the task goes, and never change when that
+is.
+
 A task's day, deadline and time range are fields of the task, kept while it is. A day's list stores nothing: its order,
 From Mon, Overdue and what waits for a new time are read from the tasks, their blocks and their finishes, so an open task
 long past its day stays until it's done or deleted, and a done one goes with its task (`src/core/dayList.ts`).

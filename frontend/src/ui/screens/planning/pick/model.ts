@@ -27,6 +27,8 @@ import type { Candidate, ProjectPlan } from '../../../../core/plan';
 import { status } from '../../../../core/status';
 import type { ProjectStatus } from '../../../../core/status';
 import { backlogId } from '../../../../core/backlog';
+import { hereCounts, matchesFilter, tagsOf } from '../../../../core/tags';
+import type { TagFilter } from '../../../../core/tags';
 import { ONE_OFFS_BUCKET } from '../../../../core/types';
 import type { LocalDate, Milestone, Minutes, Task } from '../../../../core/types';
 import { SLIDER_STEP } from '../../../components/EstimateSlider';
@@ -99,6 +101,8 @@ export interface PickProject {
   reason?: PickReason;
   /** Its open tasks hidden while what's outside this stretch is: those folded, or all of them when it's hidden. */
   more: number;
+  /** In the list: with a tag chosen, only a project with a task that has it is. */
+  listed: boolean;
 }
 
 /** Something that needs you before Continue: a question to answer, a task that needs a new time, or work due. */
@@ -160,8 +164,22 @@ export function needWords(need: NeedYou) {
   };
 }
 
-export function pickModel(d: PlanningData, m: WeekModel, clock: Clock) {
+/**
+ * tags: the tag filter. With tags chosen, the lists keep only the tasks that have them, and what's counted from the
+ * lists follows; the time planned for each project and for One offs still counts every task, so the week's shape holds.
+ */
+export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: TagFilter | null = null) {
   const { ctx, input, hints, queue } = m;
+  // Every task the lists could show, by its tags, for the picker's counts; and those the filter hides.
+  const everyTags: string[][] = [];
+  const hidden = new Set<string>();
+  const shows = (c: Candidate) => {
+    const own = tagsOf(c.task.tags);
+    everyTags.push(own);
+    if (matchesFilter(own, tags)) return true;
+    hidden.add(c.task.id);
+    return false;
+  };
   const on = today(clock);
   const st = planStretch(d.settings, on);
   // With no cadence there are no stretches to filter by; with one, nothing is filtered until a stretch is planned.
@@ -249,7 +267,7 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock) {
     for (const c of [...projectCandidates(plan, input, ctx, true), ...doneToday(plan.tasks)]) {
       const ms = taskDue(c.task, plan, input.weekStart, ctx).milestone;
       const g = c.carried ? groupFor('carried', 'Needs a new time', { date: '' }) : ms ? msGroup(ms) : groupFor('none', `Project end, ${formatDate(project.end)}`);
-      g.rows.push(task(c, plan));
+      if (shows(c)) g.rows.push(task(c, plan));
       g.planned += inWeek(c);
     }
     // An overdue milestone is asked about on its own line, so it has one even with no open tasks.
@@ -282,6 +300,7 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock) {
       whole,
       ...(reason ? { reason } : {}),
       more: groups.filter((g) => !shown || g.folded).reduce((n, g) => n + g.open, 0),
+      listed: !tags?.tags.length || groups.some((g) => g.rows.length > 0),
     };
   });
 
@@ -306,7 +325,8 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock) {
   // Those due this week come first, as oneOffCandidates puts them, each part in the tasks' own order.
   const dueFirst = (c: Candidate) => (taskDue(c.task, null, input.weekStart, ctx).dueDay != null ? 0 : 1);
   const oneOffCands = [...oneOffCandidates(m.oneOffs, input, ctx, true), ...doneToday(m.oneOffs)];
-  const oneOffParts = [0, 1].map((part) => inPlace(oneOffCands.filter((c) => dueFirst(c) === part).map((c) => task(c, null)), m.oneOffs));
+  const oneOffShown = oneOffCands.filter(shows);
+  const oneOffParts = [0, 1].map((part) => inPlace(oneOffShown.filter((c) => dueFirst(c) === part).map((c) => task(c, null)), m.oneOffs));
   const oneOffRows = oneOffParts.flat();
   const oneOffs = {
     rows: oneOffRows,
@@ -315,7 +335,7 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock) {
       { key: 'later', head: 'Later or no date', rows: oneOffParts[1]! },
     ].filter((g) => g.rows.length),
     aim: aimOf(ONE_OFFS_BUCKET),
-    planned: oneOffRows.reduce((sum, r) => sum + inWeek(r.c), 0),
+    planned: oneOffCands.reduce((sum, c) => sum + inWeek(c), 0),
     count: oneOffRows.filter((r) => r.c.picked).length,
   };
 
@@ -330,9 +350,9 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock) {
     const at = new Map(plan.tasks.map((t, i) => [t.id, i]));
     const key = (c: Candidate) => (c.carried ? -1 : (at.get(c.task.id) ?? 0));
     const cands = [...projectCandidates(plan, input, ctx, true), ...doneToday(plan.tasks)].sort((a, b) => key(a) - key(b));
-    const rows = cands.map((c) => task(c, null));
+    const rows = cands.filter(shows).map((c) => task(c, null));
     const { open, counts } = counted(rows);
-    return open || rows.some((r) => r.done) ? [{ goalId: g.id, goal: g.title, plan, rows, open, counts, planned: rows.reduce((sum, r) => sum + inWeek(r.c), 0) }] : [];
+    return open || rows.some((r) => r.done) ? [{ goalId: g.id, goal: g.title, plan, rows, open, counts, planned: cands.reduce((sum, c) => sum + inWeek(c), 0) }] : [];
   });
 
   const statuses = m.plans.map((plan) => ({ plan, status: status(plan, ctx) }));
@@ -363,7 +383,7 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock) {
   const dueOn = (day: number) => addDays(input.weekStart, day);
   const needYou: NeedYou = {
     questions: [
-      ...projects.filter((p) => p.status.late).map((p) => {
+      ...projects.filter((p) => p.status.late && p.listed).map((p) => {
         const ms = p.status.late!;
         return { key: `q:${ms.id}`, title: ms.title, where: p.plan.project.title, why: `overdue since ${formatDate(effectiveDue(p.plan, ms, ctx))}`, project: p.plan.project.id };
       }),
@@ -385,7 +405,7 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock) {
     : 0;
 
   const planned = [...projects.flatMap((p) => p.groups.flatMap((g) => g.rows)), ...oneOffRows].filter((r) => r.c.picked);
-  const hintMin = Object.values(hints).reduce((sum, h) => sum + h.minutes, 0);
+  const hintMin = Object.entries(hints).reduce((sum, [id, h]) => sum + (hidden.has(id) ? 0 : h.minutes), 0);
   const picked = m.picks.reduce((sum, p) => sum + p.minutes, 0);
   const cadence = !!d.settings.plan_cadence;
   return {
@@ -407,6 +427,8 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock) {
     needYou,
     noTasks,
     inbox: d.records.tasks.filter((t) => t.kind === 'inbox' && !t.done_at && !t.cancelled_at && !t.deleted_at).length,
+    /** For the tag filter's slot: every task the lists could show, those showing, and how many have each tag. */
+    tagged: { total: everyTags.length, shown: everyTags.length - hidden.size, here: hereCounts(everyTags) },
   };
 }
 

@@ -1885,6 +1885,75 @@ describe('Editing the item on the card', () => {
   });
 });
 
+describe('A web address on the card', () => {
+  const SLEEP = 'https://www.sleepfoundation.org/sleep-hygiene';
+  const withAddresses = async (w: Writer) => {
+    await seed(w);
+    await w.set('task', 'i1', { title: `Read ${SLEEP} before bed`, notes: 'Also [Sleep facts](https://cdc.example/sleep).' });
+  };
+  const offer = (site: string) => within(card()).findByRole('button', { name: `Add this link: ${site}` });
+
+  for (const layout of ['desktop', 'phone'] as const) {
+    it(`offers one address at a time under the title; taking it adds the link and the site's name, and Undo takes both back (${layout})`, async () => {
+      const t = await open({ seed: withAddresses, layout });
+      await screen.findByRole('heading', { name: `Read ${SLEEP} before bed` });
+      const add = await offer('sleepfoundation.org');
+      // Under the title, above Time, and the description's address waits its turn.
+      const line = add.closest('.linkoffer')!;
+      expect(line).toHaveTextContent('sleepfoundation.org? Add this link');
+      expect(card().querySelector('.pxhead')!.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(line.compareDocumentPosition(within(card()).getByRole('slider', { name: 'Time' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(within(card()).queryByRole('button', { name: 'Add this link: cdc.example' })).toBeNull();
+
+      await userEvent.click(add);
+      expect(await screen.findByRole('heading', { name: 'Read sleepfoundation.org before bed' })).toBeVisible();
+      expect(await screen.findByText('Link added.')).toBeVisible();
+      expect(toast()).toHaveTextContent('Name: Read sleepfoundation.org before bed.');
+      await waitFor(() => expect(btn('Links and photos, 1 link')).toHaveFocus());
+      const [link] = await listRecords(t.db, 'attachment');
+      expect(link).toMatchObject({ task_id: 'i1', kind: 'link', name: 'sleepfoundation.org', url: SLEEP });
+      expect((await task(t.db, 'i1'))?.link_offers_answered).toEqual([expect.stringMatching(/^[0-9a-f]{12}$/)]);
+      // Then the description's, named by its words once taken.
+      await offer('cdc.example');
+
+      await userEvent.click(toastUndo());
+      expect(await screen.findByRole('heading', { name: `Read ${SLEEP} before bed` })).toBeVisible();
+      await waitFor(async () => expect(await listRecords(t.db, 'attachment')).toEqual([]));
+      expect((await task(t.db, 'i1'))?.link_offers_answered ?? null).toBeNull();
+      await offer('sleepfoundation.org');
+    });
+  }
+
+  it('dismisses an address for good, focus going on to Time, and offers the next', async () => {
+    const t = await open({ seed: withAddresses });
+    await screen.findByRole('heading', { name: `Read ${SLEEP} before bed` });
+    await offer('sleepfoundation.org');
+    await userEvent.click(btn("Don't offer sleepfoundation.org again"));
+    expect(within(card()).getByRole('slider', { name: 'Time' })).toHaveFocus();
+    await waitFor(() => expect(within(card()).queryByRole('button', { name: 'Add this link: sleepfoundation.org' })).toBeNull());
+    expect((await task(t.db, 'i1'))?.link_offers_answered).toHaveLength(1);
+    // No toast and no link: the address stays in the title.
+    expect(toast()).toBeNull();
+    expect(await listRecords(t.db, 'attachment')).toEqual([]);
+    expect(title()).toHaveTextContent(`Read ${SLEEP} before bed`);
+    await userEvent.click(await offer('cdc.example'));
+    await waitFor(async () => expect((await listRecords(t.db, 'attachment'))[0]).toMatchObject({ name: 'Sleep facts', url: 'https://cdc.example/sleep' }));
+    await waitFor(async () => expect((await task(t.db, 'i1'))?.link_offers_answered).toHaveLength(2));
+    expect(within(card()).queryByRole('button', { name: /^Add this link/ })).toBeNull();
+  });
+
+  it('hides the line while the title is being edited', async () => {
+    await open({ seed: withAddresses });
+    await screen.findByRole('heading', { name: `Read ${SLEEP} before bed` });
+    await offer('sleepfoundation.org');
+    await userEvent.click(within(title()).getByRole('button'));
+    expect(within(card()).getByRole('textbox', { name: 'Title' })).toBeVisible();
+    expect(within(card()).queryByRole('button', { name: /^Add this link/ })).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await offer('sleepfoundation.org');
+  });
+});
+
 describe('Dates on the card', () => {
   const dateField = () => within(card()).getByLabelText('Date');
 

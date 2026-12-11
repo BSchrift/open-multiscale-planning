@@ -912,7 +912,7 @@ case "$command" in
     aws ssm put-parameter --name "$parameters/nightly" --type String --overwrite --value "$commit" >/dev/null
     ;;
   nightly-retention)
-    # The retention suite against staging, about 50 minutes, in a build of its own an hour after nightly's (pipeline-stack.ts).
+    # The retention suite against staging, about 35 minutes, in a build of its own an hour after nightly's (pipeline-stack.ts).
     commit="$(git -C "$root" rev-parse HEAD)"
     if [ "$(aws ssm get-parameter --name "$parameters/nightly-retention" --query Parameter.Value --output text 2>/dev/null || true)" = "$commit" ]; then
       echo "Nothing new on main since the retention suite last passed at $commit."

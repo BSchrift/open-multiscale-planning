@@ -1,0 +1,1 @@
+Capture offers a deadline or time range it finds in what you typed, like by Friday or after 2pm.

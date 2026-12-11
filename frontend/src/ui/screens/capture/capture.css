@@ -258,3 +258,9 @@
     transition: none;
   }
 }
+
+/* No set time's Deadline switch: a line of its own under Day and Time, its track beside its label. */
+[data-layout='desktop'] .capdeadline {
+  flex-basis: 100%;
+  font-size: var(--fs-label);
+}

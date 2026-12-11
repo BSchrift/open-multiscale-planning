@@ -1,7 +1,9 @@
 // Capture's own day and time, at the sizes the proposal's mocks are drawn at: Add a day and time opens Day and Starts at
 // on the next free time, a clash warns and offers Next free time, Save places the block with Undo, Time's No set time and
-// Between two times save a day or a time range with no block, and a day and time typed in the name is offered. Then the phone with its keyboard up, with the list of tasks you have, and at the largest
-// text; the desktop foot with a long Send to; and a date and time typed part by part, as Chromium sends each part.
+// Between two times save a day or a time range with no block, No set time's Deadline switch, and a day and time, a
+// deadline or a time range typed in the name is offered. Then the phone with its keyboard up, with the list of tasks you
+// have, and at the largest text; the desktop foot with a long Send to; and a date and time typed part by part, as
+// Chromium sends each part.
 
 import { expect, test } from '@playwright/test';
 import type { Locator, Page, TestInfo } from '@playwright/test';
@@ -208,6 +210,88 @@ test('a day and time typed in the name is offered, and taking it opens the row o
   await expect(name(page)).toHaveValue('Dentist');
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await expect(page.locator('.toast')).toContainText('Saved to Inbox, Thu Dec 3, 3pm to 3:30pm');
+});
+
+test('a deadline typed in the name is offered, and taken opens No set time with Deadline on and saves it', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await open(page, phone);
+  await capture(page, phone);
+  await name(page).fill('Renew the car insurance by Friday');
+  const offer = sheet(page).getByRole('button', { name: 'Add this deadline: Due Fri Dec 4' });
+  await expect(offer).toBeVisible();
+  await expect(sheet(page).getByText('Due Fri Dec 4?', { exact: true })).toBeVisible();
+  // The general link waits while the offer shows.
+  await expect(sheet(page).getByRole('button', { name: 'Add a day and time' })).toHaveCount(0);
+  if (phone) await expectTapTarget(offer);
+  await shoot(page, info, 'offer-deadline');
+  await offer.click();
+  await expect(day(page)).toHaveValue('2026-12-04');
+  await expect(time(page)).toHaveValue('none');
+  const deadline = sheet(page).getByRole('switch', { name: 'Deadline' });
+  await expect(deadline).toHaveAttribute('aria-checked', 'true');
+  await expect(sheet(page).getByText('Due Fri Dec 4', { exact: true })).toBeVisible();
+  await expect(name(page)).toHaveValue('Renew the car insurance');
+  if (phone) await expectTapTarget(deadline);
+  await shoot(page, info, 'deadline');
+  await sheet(page).getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('.toast')).toContainText('Saved to Inbox, due Fri Dec 4');
+});
+
+test('a time range typed in the name is offered with its hours, and taken opens Between two times on them', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await open(page, phone);
+  await capture(page, phone);
+  await name(page).fill('Pick up the parcel between 3 and 5');
+  const offer = sheet(page).getByRole('button', { name: 'Add this day and time: Today, 3pm to 5pm' });
+  await expect(offer).toBeVisible();
+  await expect(sheet(page).getByText('Today, 3pm to 5pm?', { exact: true })).toBeVisible();
+  await shoot(page, info, 'offer-between');
+  await offer.click();
+  await expect(time(page)).toHaveValue('between');
+  await expect(startTime(page)).toHaveValue('15:00');
+  await expect(endTime(page)).toHaveValue('17:00');
+  await expect(sheet(page).getByText('Today, between 3pm and 5pm', { exact: true })).toBeVisible();
+  await expect(name(page)).toHaveValue('Pick up the parcel');
+  await shoot(page, info, 'offer-between-taken');
+  await sheet(page).getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('.toast')).toContainText('Saved to Inbox, today, between 3pm and 5pm');
+
+  // After 2pm: a range with one end.
+  await capture(page, phone);
+  await name(page).fill('Call Sam after 2pm');
+  await sheet(page).getByRole('button', { name: 'Add this day and time: Today, after 2pm' }).click();
+  await expect(startTime(page)).toHaveValue('14:00');
+  await expect(endTime(page)).toHaveValue('');
+  await expect(sheet(page).getByText('Today, after 2pm', { exact: true })).toBeVisible();
+});
+
+test('phone at the largest text: the offers wrap, and the Deadline switch fits, with no sideways scroll', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', "the phone's text sizes");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, true);
+  await textSize(page, 53);
+  await capture(page, true);
+  const s = sheet(page);
+  const inside = async (control: Locator) => {
+    await control.scrollIntoViewIfNeeded();
+    const [b, edge] = [(await control.boundingBox())!, (await s.boundingBox())!];
+    expect(b.x).toBeGreaterThanOrEqual(edge.x);
+    expect(b.x + b.width).toBeLessThanOrEqual(edge.x + edge.width + 0.5);
+    expect(await s.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  };
+  await name(page).fill('Pick up the parcel between 3 and 5');
+  const between = s.getByRole('button', { name: 'Add this day and time: Today, 3pm to 5pm' });
+  await inside(between);
+  await shoot(page, info, 'offer-between-largest');
+  await name(page).fill('Renew the car insurance by Friday');
+  const due = s.getByRole('button', { name: 'Add this deadline: Due Fri Dec 4' });
+  await inside(due);
+  await shoot(page, info, 'offer-deadline-largest');
+  await due.click();
+  const deadline = s.getByRole('switch', { name: 'Deadline' });
+  await expect(deadline).toHaveAttribute('aria-checked', 'true');
+  await inside(deadline);
+  await shoot(page, info, 'deadline-largest');
 });
 
 test('sent to One offs with a day and time, the one off takes the day as its date and the start as its time of day, and its block is placed', async ({ page }, info) => {

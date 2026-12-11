@@ -70,7 +70,7 @@ describe.each(['desktop', 'phone'] as const)('tags in One offs, on %s', (layout)
     await renderScreen('oneoffs', { seed, layout });
     await userEvent.click(await screen.findByRole('button', { name: 'Done tasks' }));
     const finished = screen.getByRole('region', { name: 'Done tasks' });
-    expect(await within(finished).findByText('2 finished')).toBeVisible();
+    expect(await within(finished).findByText('2 done')).toBeVisible();
     await waitFor(() => expect(titles(finished)).toEqual(['Pick up the dry cleaning', 'Return the library books']));
     expect(pills(rowOf('Return the library books'))).toEqual(['#town']);
   });

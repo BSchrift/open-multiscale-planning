@@ -64,7 +64,7 @@ describe.each(['desktop', 'phone'] as const)('tags in Done, on %s', (layout) => 
     expect(pills(rowOf('Pay the water bill'))).toEqual(['#errands']);
     const slot = slotButton().closest('.tagslot')!;
     expect(layout === 'desktop' ? heading.closest('.donehead')!.contains(slot) : heading.closest('.donehead')!.nextElementSibling === slot).toBe(true);
-    expect(section('Totals')).toHaveTextContent('2 finished · 3h 30m worked');
+    expect(section('Totals')).toHaveTextContent('2 done · 3h 30m worked');
   });
 
   it('with a tag chosen shows only what has it in Done and Time worked, and the totals add up only that', async () => {
@@ -84,7 +84,7 @@ describe.each(['desktop', 'phone'] as const)('tags in Done, on %s', (layout) => 
     expect(titles('Done')).toEqual(['Draft the summary']);
     expect(titles('Time worked')).toEqual(['Outline chapter 3']);
     expect(pills(rowOf('Draft the summary'))).toEqual(['#client-a']);
-    expect(section('Totals')).toHaveTextContent('1 finished · 2h 30m worked');
+    expect(section('Totals')).toHaveTextContent('1 done · 2h 30m worked');
     expect(document.getElementById(heading.getAttribute('aria-describedby')!)).toHaveTextContent('Showing only tag writing, 2 of 4');
   });
 

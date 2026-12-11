@@ -82,24 +82,24 @@ test('One offs and Done tasks show only #errands, Done adds up only it, and Add 
   await expect(slot(page, 'One offs').getByText('2 of 4', { exact: true })).toBeVisible();
   await oneOffs.getByRole('button', { name: 'Done tasks' }).click();
   const finished = oneOffs.getByRole('region', { name: 'Done tasks' });
-  await expect(finished.getByText('2 finished')).toBeVisible();
+  await expect(finished.getByText('2 done')).toBeVisible();
   await expect(finished.locator('.maintrow').filter({ hasText: 'Return the library books' }).locator('.tagpill')).toHaveText(['#town']);
 
   // Done keeps the filter: only the one off with #errands, and its totals.
   await go(page, phone, 'Done');
   const done = pane(page, 'Done');
   await expect(done.getByRole('heading', { name: 'Thursday, Nov 12' })).toBeVisible();
-  await expect(done.getByRole('region', { name: 'Totals' })).toHaveText('1 finished');
+  await expect(done.getByRole('region', { name: 'Totals' })).toHaveText('1 done');
   await expect(done.getByRole('region', { name: 'Done' }).getByRole('listitem')).toHaveCount(1);
   await showOnly(page, phone, 'Done', '#kitchen, 1 here');
-  await expect(done.getByRole('region', { name: 'Totals' })).toHaveText(/^1 finished · 1h worked/);
+  await expect(done.getByRole('region', { name: 'Totals' })).toHaveText(/^1 done · 1h worked/);
   await done.getByRole('button', { name: 'Add something you did' }).click();
   const form = done.getByRole('form', { name: 'Add something you did' });
   await expect(form.locator('.tagpill')).toHaveText(['#kitchen']);
   await form.getByRole('textbox', { name: 'What you did' }).fill('Fed the starter again');
   await form.getByRole('textbox', { name: 'What you did' }).press('Enter');
   await expect(done.getByRole('region', { name: 'Done' }).getByRole('listitem')).toHaveCount(2);
-  await expect(done.getByRole('region', { name: 'Totals' })).toHaveText(/^2 finished/);
+  await expect(done.getByRole('region', { name: 'Totals' })).toHaveText(/^2 done/);
   expect(errors).toEqual([]);
 });
 

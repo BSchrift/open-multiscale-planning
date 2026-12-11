@@ -96,6 +96,22 @@ describe("Today's list on phone", () => {
     expect(within(await band()).getByRole('button', { name: /^For today/ })).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it("counts each day's list under its date in the week strip, from today on", async () => {
+    await open(day, { layout: 'phone' });
+    await band();
+    const strip = screen.getByRole('group', { name: 'Choose a day' });
+    const dayButton = (name: RegExp) => within(strip).getByRole('button', { name });
+    // Monday has its five; the passport's deadline is on Tuesday's list as it's due Wednesday, and on Wednesday's.
+    expect(dayButton(/^Mon/)).toHaveAccessibleName(/, 5 tasks/);
+    expect(within(dayButton(/^Mon/)).getByText('5')).toBeVisible();
+    expect(dayButton(/^Tue/)).toHaveAccessibleName(/, 1 task(,|$)/);
+    expect(dayButton(/^Wed/)).toHaveAccessibleName(/, 1 task(,|$)/);
+    expect(dayButton(/^Thu/)).not.toHaveAccessibleName(/task/);
+    // Ticked, a row leaves the count.
+    await userEvent.click(within(await band()).getByRole('checkbox', { name: 'Pay the electricity bill done' }));
+    await waitFor(() => expect(dayButton(/^Mon/)).toHaveAccessibleName(/, 4 tasks/));
+  });
+
   it("opens a row's task from its name", async () => {
     await open(day, { layout: 'phone' });
     await userEvent.click(within(await band()).getByRole('button', { name: 'Pay the electricity bill, One off, 15 minutes' }));

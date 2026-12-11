@@ -92,6 +92,8 @@ export interface WeekHost {
   above: ReactNode;
   /** Under the strip's day row, for the day shown: its list of what has no time (DayListBand). */
   band(date: LocalDate): ReactNode;
+  /** How many tasks are on a day's list with no time, under the day in the strip. */
+  count?(date: LocalDate): number;
   /** Below the strip, on today only: a conflict, planning rows and today's notes. */
   rows: ReactNode;
   /** The strip footer's action for the day shown: planning this week or next, and what's waiting for a time. */
@@ -309,7 +311,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
   const item = open?.kind === 'item' ? model.unscheduled.find((x) => x.id === open.id) : undefined;
   const [dropAt, setDropAt] = useState<{ item: LaneItem; slot: Slot } | null>(null);
   const [planningFor, setPlanningFor] = useState<string | null>(null);
-  const laneItems = model.unscheduled.filter((x) => !x.dates || (x.dates.from <= selDay && selDay <= x.dates.to));
+  const laneItems = model.cards.filter((x) => !x.dates || (x.dates.from <= selDay && selDay <= x.dates.to));
   const card = (x: LaneItem) => (
     <LaneCard
       key={x.id}
@@ -368,7 +370,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
     <section className="card stack8 tosched" aria-label="To schedule" data-unscheduled>
       <div className="small">
         <span className="strong">To schedule</span>{' '}
-        <span className="quiet">{model.unscheduled.length ? laneCount(model.unscheduled) : 'Everything this week is on the calendar.'}</span>
+        <span className="quiet">{model.cards.length ? laneCount(model.cards) : 'Everything this week is on the calendar.'}</span>
       </div>
       {laneItems.length > 0 && <div className="lanerow">{laneItems.map(card)}</div>}
       {isThis && laneItems.length > 0 && (
@@ -376,7 +378,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
           Drag to schedule
         </p>
       )}
-      {model.unscheduled.length > 0 && (
+      {model.cards.length > 0 && (
         <Button type="button" onClick={() => nav.openFlow('planning', { week: data.week, step: 'schedule' })}>
           Schedule one at a time
         </Button>
@@ -629,6 +631,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
                 draft={placing ? at : null}
                 hint={(date) => ({ noFit: noFit(date), waiting: 0 })}
                 {...(gated ? {} : { under: plannedOn })}
+                {...(host.count ? { tasks: host.count } : {})}
                 onPick={pickDay}
               />
             </div>
@@ -1045,8 +1048,8 @@ function AddDrawer(props: { model: WeekModel; onClose(): void; onPlace(row: AddR
           Close
         </Button>
       </div>
-      {model.addGroups.length === 0 && <p className="quiet">Nothing is waiting to be added.</p>}
-      {model.addGroups.map((g) => (
+      {model.addList().length === 0 && <p className="quiet">Nothing is waiting to be added.</p>}
+      {model.addList().map((g) => (
         <div key={g.name}>
           <h3 className={g.oneOffs ? 'mhead wkgroup' : 'wkgroup'}>{g.name}</h3>
           {g.rows.map((r) => {

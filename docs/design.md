@@ -233,6 +233,9 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   are: its kind's edge (solid for a project, dotted for a one off, dashed for an Inbox item), the check circle, the name,
   and a short meta line (an estimate, From Mon, Due Fri, a time range's hours by the clock, or the red Overdue pill with
   the warning icon). No tint, since a tint is for what holds time. Ticked, it keeps Done's look for a moment and fades.
+  On Week's band it's a chip (`DayChip`): one line above its day, or across a run's days, with the edge, a 24px circle
+  and the name, and Due on a deadline's day. Gone by, it takes a dashed outline as a missed block does. A band shows
+  three rows at most, the third "N more", which opens the day's whole list.
 - **`Pill`**, **`Sheet`** (a dialog on desktop, a bottom sheet on phone) and **`useToast`** were built before the folder
   and are exported from it.
 - **`EstimateSlider`** (`components/EstimateSlider.tsx`), also built before the folder: every time estimate and aim,

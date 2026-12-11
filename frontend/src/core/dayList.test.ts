@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fixedClock } from './clock';
-import { backOnList, beforeThisWeek, betweenOf, dayFields, dayList, onDayList, validateBetween } from './dayList';
+import { backOnList, bandRows, beforeThisWeek, betweenOf, dayFields, dayList, onDayList, validateBetween } from './dayList';
 import type { DayBlock } from './dayList';
 import type { Task, TaskCompletion, TaskSchedule } from './types';
 
@@ -289,6 +289,38 @@ describe('dayList', () => {
     const fallBack = (utc: string) => brief([range], { day: '2026-11-01', clock: fixedClock(utc, 'America/Chicago') });
     expect(fallBack('2026-11-01T06:15:00Z')).toEqual([['r', 'range', '2026-11-01']]);
     expect(fallBack('2026-11-01T06:45:00Z')).toEqual([['r', 'overdue', '2026-11-01']]);
+  });
+});
+
+// Week's band shows each task on its own days only, so a leftover or a deadline's lead isn't drawn twice.
+describe('bandRows', () => {
+  const band = (tasks: Task[], day: string, blocks: DayBlock[] = []) => bandRows(tasks, blocks, day, clockAt()).map((r) => [r.task.id, r.reason, r.day]);
+
+  it("keeps each task to its own days: no leftovers on Today, no deadline's lead days, no ticked rows", () => {
+    const tasks = [
+      task('stamps', on(MON)),
+      task('notes', on(TUE, THU)),
+      task('gas', { ...on(FRI), deadline: true }),
+      task('bill', { ...on(MON), deadline: true }),
+      task('card', { ...on(WED), done_at: at(WED, '09:00') }),
+      task('parcel', { kind: 'inbox', ...on(WED), between_from: 900, between_to: 1020 }),
+    ];
+    expect(band(tasks, WED)).toEqual([
+      ['parcel', 'range', WED],
+      ['notes', 'run', THU],
+    ]);
+    // A missed plan on its own day stays a plan there; a missed must is Overdue on its day.
+    expect(band(tasks, MON)).toEqual([
+      ['bill', 'overdue', MON],
+      ['stamps', 'own', MON],
+    ]);
+    expect(band(tasks, THU)).toEqual([['notes', 'run', THU]]);
+    expect(band(tasks, FRI)).toEqual([['gas', 'deadline', FRI]]);
+  });
+
+  it('leaves out a task with a block that holds it', () => {
+    const blocks: DayBlock[] = [{ task_id: 'stamps', start: at(THU, '10:00'), end: at(THU, '10:30'), result: null }];
+    expect(band([task('stamps', on(FRI))], FRI, blocks)).toEqual([]);
   });
 });
 

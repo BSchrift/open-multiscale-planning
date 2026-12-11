@@ -4,7 +4,7 @@
 // and card that moves shares.
 
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { formatTimeOfDay } from '../../../core/dates';
+import { formatTimeOfDay, formatWeekday } from '../../../core/dates';
 import { dropSlot, DRAWN_DAY } from '../../../core/slots';
 import type { Slot, SlotContext } from '../../../core/slots';
 import { GRAB_PX, HOLD_MS } from './holdMs';
@@ -91,6 +91,20 @@ export function overLane(x: number, y: number): boolean {
   for (const el of document.querySelectorAll('[data-unscheduled].drop')) if (el !== lane) el.classList.remove('drop');
   lane?.classList.add('drop');
   return !!lane;
+}
+
+/**
+ * The day whose band is under a point, where a block let go keeps that day with no time, and a card is given it. Over a
+ * chip that runs across days, it's the day whose column the point is in, not the chip's first.
+ */
+export function bandAt(x: number, y: number): string | null {
+  const over = document.elementFromPoint?.(x, y)?.closest<HTMLElement>('[data-band-date]');
+  if (!over) return null;
+  const column = [...document.querySelectorAll<HTMLElement>('[data-band-date]')].find((el) => {
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && x >= r.left && x < r.right;
+  });
+  return (column ?? over).dataset.bandDate ?? null;
 }
 
 export const clearLane = () => document.querySelectorAll('[data-unscheduled].drop').forEach((el) => el.classList.remove('drop'));
@@ -233,6 +247,8 @@ export function dragCard(
     /** As the card lifts, and as it's put down, dropped or not: a sheet it was in steps aside meanwhile. */
     lift?(): void;
     put?(): void;
+    /** Let go over a day's band, on Week: it's given that day, with no time. */
+    band?(date: string): void;
   },
 ) {
   const card = event.currentTarget;
@@ -241,6 +257,7 @@ export function dragCard(
   let ghost: HTMLElement | null = null;
   let when: HTMLElement | null = null;
   let last: Slot | null = null;
+  let band: string | null = null;
   let at = { x: x0, y: y0 };
   // Keeps scrolling while the card is held near an edge, and the time under it follows. A card in a sheet, outside what
   // scrolls, as on the phone's Today, scrolls the day it's dragged onto instead, even when the sheet scrolls its cards.
@@ -252,6 +269,15 @@ export function dragCard(
     edges.follow(y);
     ghost!.style.left = `${x - 16}px`;
     ghost!.style.top = `${y - (touch ? 48 : 12)}px`;
+    band = on.band ? bandAt(x, y) : null;
+    for (const el of document.querySelectorAll<HTMLElement>('[data-band-date].drop')) el.classList.toggle('drop', el.dataset.bandDate === band);
+    if (band) {
+      document.querySelector(`[data-band-date="${band}"]`)?.classList.add('drop');
+      if (last) on.preview(null);
+      last = null;
+      when!.textContent = `${formatWeekday(band)}, no set time`;
+      return;
+    }
     const slot = slotAt(x, y, item.length, ctx, item.offers);
     if (slot?.date !== last?.date || slot?.start !== last?.start) on.preview(slot);
     last = slot;
@@ -259,6 +285,7 @@ export function dragCard(
   };
   const put = () => {
     edges.stop();
+    if (on.band) clearLane();
     ghost?.remove();
     ghost = null;
     card.classList.remove('lifted');
@@ -281,9 +308,10 @@ export function dragCard(
     },
     drag: (_dx, _dy, e) => follow(e.clientX, e.clientY),
     drop: () => {
-      const slot = last;
+      const [slot, day] = [last, band];
       put();
-      if (slot) on.drop(slot);
+      if (day) on.band!(day);
+      else if (slot) on.drop(slot);
     },
     cancel: put,
     ...(on.haptic ? { haptic: on.haptic } : {}),

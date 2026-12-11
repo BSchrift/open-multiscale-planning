@@ -217,6 +217,14 @@ export function dayList(tasks: readonly Task[], blocks: readonly DayBlock[], com
 }
 
 /**
+ * A day's open rows as Week's band draws them: each task on its own days only, so a leftover, an earlier must Overdue on
+ * Today, or a deadline's lead days aren't drawn twice across the week. A missed plan stays on its day.
+ */
+export function bandRows(tasks: readonly Task[], blocks: readonly DayBlock[], day: LocalDate, clock: Clock): DayListRow[] {
+  return dayList(tasks, blocks, [], day, clock).filter((r) => !r.done && r.reason !== 'carried' && (r.day === day || r.reason === 'run' || r.reason === 'own'));
+}
+
+/**
  * Whether an open task is on a day's list this week or later: it has a day, a run, a deadline or a time range, the last
  * of whose days is from this week's start on. To schedule and Needs a new time leave such a task to the list. A day
  * before this week counts as none, so the task waits there for a new time.

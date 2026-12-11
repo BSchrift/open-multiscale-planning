@@ -1,0 +1,1 @@
+Week shows each day's tasks with no time above that day, to tick or drag to a time.

@@ -115,9 +115,10 @@ describe('the history on a device', () => {
       expect(data.records.blocks.length).toBeLessThan(records.blocks.length / 10);
       expect(counted.rows).toBeLessThan(6000);
 
-      const { itemFor, canChoose, ...model } = weekModel(data, clock);
-      const { itemFor: wholeItemFor, canChoose: wholeCanChoose, ...wholeModel } = weekModel(whole, clock);
+      const { itemFor, canChoose, addList, ...model } = weekModel(data, clock);
+      const { itemFor: wholeItemFor, canChoose: wholeCanChoose, addList: wholeAddList, ...wholeModel } = weekModel(whole, clock);
       expect(model).toEqual(wholeModel);
+      expect(addList()).toEqual(wholeAddList());
       const open = records.tasks.filter((t: Task) => !t.done_at && !t.cancelled_at);
       for (const t of open) {
         expect(canChoose(t.id)).toBe(wholeCanChoose(t.id));

@@ -2,8 +2,9 @@
 // place behind its pencil, Time's slider under it, always in view so estimates get set, then a row of detail chips, one
 // look whether empty or set. A set date and links and photos each show as a chip that opens its editor; Add details
 // offers the rest (the app's Menu on desktop, a sheet of plain buttons on phone). The description shows as its own
-// text, links working, cut at two lines with Show all, and a pencil opens its editor. Each saves when it's finished,
-// through the card, which keeps the reverse so one Undo puts the item back as it arrived.
+// text, links working, cut at two lines with Show all, and a pencil opens its editor. Its tags show in the Tags field,
+// which Add details offers while it has none. Each saves when it's finished, through the card, which keeps the reverse
+// so one Undo puts the item back as it arrived.
 
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode, RefObject } from 'react';
@@ -12,6 +13,8 @@ import { MAX_NOTES } from '../../../core/notes';
 import { onceWhen, setOnceDates } from '../../../core/schedule';
 import type { RecordWrite } from '../../../core/plan';
 import { taskAttachments } from '../../../core/queries';
+import { tagsOf } from '../../../core/tags';
+import type { TagColour } from '../../../core/tags';
 import type { Fields, Task } from '../../../core/types';
 import { useApp, useQuery } from '../../app/store';
 import { Attachments, usePhotos } from '../../components/attachments/Attachments';
@@ -24,9 +27,10 @@ import { Popover } from '../../components/Popover';
 import { Sheet } from '../../components/Sheet';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { TagField } from '../../components/ds/TagField';
 
-/** What on the card is open to change. */
-export type Editing = 'title' | 'date' | 'notes' | null;
+/** What on the card is open to change: the Tags field opened from Add details or its key shows until the card moves on. */
+export type Editing = 'title' | 'date' | 'notes' | 'tags' | null;
 
 const number = new Intl.NumberFormat('en-US');
 /** The key that saves a description, as its field takes it. */
@@ -34,7 +38,7 @@ const saveNotesKey = () => (/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘↩
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-type Detail = 'date' | 'notes' | 'link' | 'photo';
+type Detail = 'date' | 'notes' | 'tags' | 'link' | 'photo';
 
 export function Item(props: {
   task: Task;
@@ -61,6 +65,11 @@ export function Item(props: {
   slider: ReactNode;
   /** When its block is on the calendar, as hold to create leaves one, and that filing keeps it. */
   when?: string | null;
+  /** Every tag on this device, with how many items have it, for the Tags field. */
+  known: readonly { tag: string; n: number }[];
+  colourOf(tag: string): TagColour;
+  /** Its tags changed in the Tags field, to save at once. */
+  onTags(tags: string[]): void;
 }) {
   const { task, phone, editing, setEditing } = props;
   const { platform } = useApp();
@@ -102,6 +111,9 @@ export function Item(props: {
     if (hadDate.current && !once && lost) detailsRef.current?.focus({ preventScroll: true });
     hadDate.current = !!once;
   });
+  // Tags this app can't read, such as an encrypted space's, show nothing and are never written over.
+  const readable = task.tags == null || Array.isArray(task.tags);
+  const tags = tagsOf(task.tags);
   const links = rows.filter((a) => a.kind === 'link').length;
   const pics = rows.length - links;
   const linksSaid = [links ? plural(links, 'link') : '', pics ? plural(pics, 'photo') : ''].filter(Boolean).join(', ');
@@ -110,6 +122,7 @@ export function Item(props: {
   const details: (MenuChoice & { id: Detail })[] = [
     ...(once ? [] : [{ id: 'date' as const, label: 'Date', icon: 'calendar' as const }]),
     ...(task.notes ? [] : [{ id: 'notes' as const, label: 'Description', icon: 'notes' as const }]),
+    ...(readable && !tags.length ? [{ id: 'tags' as const, label: 'Tags', icon: 'tag' as const }] : []),
     { id: 'link', label: 'Link', icon: 'link' },
     ...(photos.offered ? [{ id: 'photo' as const, label: 'Photo', icon: 'photo' as const }] : []),
   ];
@@ -117,6 +130,11 @@ export function Item(props: {
     setOpen(null);
     if (id === 'date') setEditing('date');
     else if (id === 'notes') openNotes();
+    else if (id === 'tags') {
+      // As for a link: focus on Add details first, so the Tags sheet on phone gives it back there.
+      detailsRef.current?.focus({ preventScroll: true });
+      setEditing('tags');
+    }
     else if (id === 'link' || id === 'photo') {
       // Focus on Add details first, which the menu or sheet that's closing had, so Links and photos gives it back there.
       detailsRef.current?.focus({ preventScroll: true });
@@ -227,6 +245,10 @@ export function Item(props: {
     </div>
   );
 
+  const tagField = readable && (tags.length > 0 || editing === 'tags') && (
+    <TagField key={task.id} tags={tags} known={props.known} colourOf={props.colourOf} phone={phone} open={editing === 'tags'} onChange={props.onTags} />
+  );
+
   const heading = (
     <div className="pxhead">
       <h1 className="pxtitle" aria-live="polite">
@@ -289,6 +311,7 @@ export function Item(props: {
       {onCalendar}
       {chips}
       {dateForm}
+      {tagField}
       {description}
     </div>
   );

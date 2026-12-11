@@ -12,7 +12,7 @@ export type { IconName } from './Icon';
 export { Pill } from '../Pill';
 export { TagField } from './TagField';
 export { TagFills } from './TagFills';
-export { nothingTagged, TagFilter, useTagFilter } from './TagFilter';
+export { nothingTagged, TagFilter, tagsNamed, useTagFilter } from './TagFilter';
 export { TagPill, TagPills } from './TagPill';
 export type { TagSize } from './TagPill';
 export type { PillTone } from '../Pill';

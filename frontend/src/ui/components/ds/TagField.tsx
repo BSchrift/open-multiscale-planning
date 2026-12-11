@@ -33,24 +33,26 @@ export function TagField(props: {
   known: readonly { tag: string; n: number }[];
   colourOf(tag: string): TagColour;
   phone: boolean;
+  /** Opened from a menu, as Process's Add details: on desktop the field shows with focus in it, on phone the Tags sheet opens. */
+  open?: boolean;
 }) {
   const { tags, known, phone } = props;
   // Once shown, the field stays, so removing the last tag leaves you where you type.
-  const [shown, setShown] = useState(tags.length > 0);
+  const [shown, setShown] = useState(tags.length > 0 || !!props.open);
   const [q, setQ] = useState('');
   // The lit row, from the first; the pill chosen with Backspace; what was said last.
   const [at, setAt] = useState(0);
   const [chosen, setChosen] = useState<number | null>(null);
   const [said, setSaid] = useState('');
   const [full, setFull] = useState(false);
-  const [sheet, setSheet] = useState(false);
+  const [sheet, setSheet] = useState(phone && !!props.open);
   const inputId = useId();
   const listId = useId();
   const input = useRef<HTMLInputElement>(null);
   const add = useRef<HTMLButtonElement>(null);
   const pills = useRef<HTMLDivElement>(null);
   // Where focus goes once the change has drawn: a pill's remove button, by place, Add tag, or the field.
-  const focusNext = useRef<number | 'add' | 'input' | null>(null);
+  const focusNext = useRef<number | 'add' | 'input' | null>(props.open && !phone ? 'input' : null);
 
   useEffect(() => {
     const to = focusNext.current;

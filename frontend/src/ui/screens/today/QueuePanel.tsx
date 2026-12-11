@@ -6,7 +6,7 @@ import { addWeeks, formatDate, formatTimeOfDay, formatWeekday, thisWeek, weekRan
 import { applyPlanChange, gatherPlans, taskDue, taskWork } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
 import { blocksInRange } from '../../../core/queries';
-import { deleteWork, keepWork } from '../../../core/queue';
+import { dropWork, keepWork } from '../../../core/queue';
 import type { QueueItem } from '../../../core/queue';
 import { CALENDAR_ID, getRecord, getSettings, listRecords } from '../../../core/records';
 import type { Writer } from '../../../core/records';
@@ -48,17 +48,17 @@ function QueueRow(props: { item: QueueItem; offer: Offer | undefined }) {
     const reverse = await write.run((w) => placeBlock(w, item.id, slotInstants(offer, clock.zone()), clock));
     if (reverse) toast.show(`Placed ${item.title}, ${label}`, { undo: () => write.run((w) => applyPlanChange(w, reverse)), focusUndo: true });
   };
-  const remove = async () => {
-    const reverse = await write.run((w) => deleteWork(w, item, clock));
-    if (reverse) toast.show('Deleted', { undo: () => write.run((w) => applyPlanChange(w, reverse)), focusUndo: true });
+  const drop = async () => {
+    const reverse = await write.run((w) => dropWork(w, item, clock));
+    if (reverse) toast.show(`Dropped ${item.title}.`, { undo: () => write.run((w) => applyPlanChange(w, reverse)), focusUndo: true });
   };
   const keep = async () => {
     const reverse = await write.run((w) => keepWork(w, item, clock));
     if (reverse) toast.show(`Kept ${item.title}.`, { undo: () => write.run((w) => applyPlanChange(w, reverse)), focusUndo: true });
   };
-  const deleteButton = (
-    <Button size="compact" type="button" aria-label={`Delete ${item.title}`} disabled={write.pending} onClick={() => void remove()}>
-      Delete
+  const dropButton = (
+    <Button size="compact" type="button" aria-label={`Drop ${item.title}`} disabled={write.pending} onClick={() => void drop()}>
+      Drop
     </Button>
   );
 
@@ -76,7 +76,7 @@ function QueueRow(props: { item: QueueItem; offer: Offer | undefined }) {
           <Button variant="primary" size="compact" type="button" aria-label={`Keep ${item.title}`} disabled={write.pending} onClick={() => void keep()}>
             Keep
           </Button>
-          {deleteButton}
+          {dropButton}
         </div>
       ) : (
         <div className="row">
@@ -90,7 +90,7 @@ function QueueRow(props: { item: QueueItem; offer: Offer | undefined }) {
               Place on calendar
             </Button>
           )}
-          {deleteButton}
+          {dropButton}
         </div>
       )}
     </div>

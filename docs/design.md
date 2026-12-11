@@ -175,8 +175,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 
 - **`Icon`**: `<Icon name="chevron-right" size={16} />`, at 16, 20 (the default) or 24. The set: the answers (`done`,
   `partly`, `not-done`, `no-answer`), `chevron-left`, `chevron-right`, `chevron-down`, `chevron-up`, `pen`, `plus`,
-  `minus`, `close`, `bin`, `link`, `photo`, `calendar`, `warning`, `search`, `info`, `notes`, `zoom-in`, `zoom-out`,
-  `star`, `clock`, `undo`, `drag`, `return`, `bold`, `italic`, `list`, the tabs (`today`, `week`, `inbox`, `goals`,
+  `minus`, `close`, `bin`, `link`, `photo`, `calendar`, `warning`, `search`, `info`, `notes`, `tag`, `zoom-in`,
+  `zoom-out`, `star`, `clock`, `undo`, `drag`, `return`, `bold`, `italic`, `list`, the tabs (`today`, `week`, `inbox`, `goals`,
   `more`) and `live`.
   Hidden from screen readers; the control around it carries the name.
 - **`Button`**: `<Button variant="primary">Save</Button>`. Variants: `primary` (the one filled button in a view),
@@ -238,7 +238,11 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   that takes "5h 20m", "5:20", "320m" or "1.5h"; a number on its own is hours up to 9 and minutes from 10, or always
   hours with `kind="aim"`. Enter, Tab or a click away sets it, rounded to 5 minutes and up to 99h 55m (`max`), with the
   thumb at the end past 16h; Esc puts the old value back. Esc and Enter stop at the field, and focus goes back to the
-  slider. Text that isn't a time gets a red edge and "Not a time" laid over the space below, so nothing moves.
+  slider. Text that isn't a time gets a red edge and "Not a time" laid over the space below, so nothing moves. In the
+  iPhone app the value opens the system's hours and minutes wheel instead, in a popover at the value
+  (`DurationPickerPlugin.swift`, in the raised colour and accent): hours to 99 and minutes in fives, each stop setting
+  the time as the slider does; a tap outside, VoiceOver's escape or Esc closes it and focus comes back to the value. An
+  app installed before the wheel keeps the field.
 - **`Menu`** (`components/Menu.tsx`), also built before the folder: what can be done to one thing, as a right-click
   opens. On desktop it hangs at a point in the popover look; the Mac app draws the same items as macOS's own menu
   (`nativeMenu`). A choice's `shortcut`, such as `"Alt+D"`, shows as a keycap at the item's end and in macOS's menu,

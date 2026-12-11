@@ -25,14 +25,23 @@ export interface MenuChoice {
 }
 export type MenuEntry = MenuChoice | 'separator';
 
-/** The same items for macOS to draw: labels, ids and keys only. */
+// Short words Apple's title case keeps lower case, unless they start or end the label.
+const SHORT = new Set(['a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'from', 'in', 'into', 'nor', 'of', 'on', 'or', 'the', 'to', 'up', 'via', 'with']);
+
+/** A glossary verb as Apple's own menus and dialogs say it: "Remove from Calendar", "Not Now", with no ellipsis. */
+export function appleTitle(label: string): string {
+  const words = label.replace(/…$/, '').split(' ');
+  return words.map((w, i) => (i > 0 && i < words.length - 1 && SHORT.has(w.toLowerCase()) ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
+}
+
+/** The same items for macOS to draw, in its title case: labels, ids and keys only. */
 export function nativeMenu(entries: readonly MenuEntry[]): NativeMenuItem[] {
   return entries.map((e) =>
     e === 'separator'
       ? { type: 'separator' }
       : e.submenu
-        ? { id: e.id, label: e.label, submenu: nativeMenu(e.submenu) }
-        : { id: e.id, label: e.label, ...(e.shortcut ? { shortcut: e.shortcut } : {}) },
+        ? { id: e.id, label: appleTitle(e.label), submenu: nativeMenu(e.submenu) }
+        : { id: e.id, label: appleTitle(e.label), ...(e.shortcut ? { shortcut: e.shortcut } : {}) },
   );
 }
 

@@ -163,6 +163,11 @@ export interface Task extends BaseRecord {
   /** When Keep was pressed on a goal backlog's untouched task, so it reads as touched again. */
   kept_at?: Instant | null;
   /**
+   * The web addresses in its name or description whose offer to become a link was taken or dismissed, each as a
+   * fingerprint (linkOffers.ts), so no device offers them again. Apps from before it keep it and show no offers.
+   */
+  link_offers_answered?: string[] | null;
+  /**
    * Its tags, in the order they were added: each in normalTag's form, at most MAX_TAGS of them (tags.ts). Absent or null
    * means none, never an empty list. Apps from before tags keep it unread. A value that isn't a list, such as an
    * encrypted space's ciphertext read by an app from before spaces, can't be read: not shown, not counted, never written

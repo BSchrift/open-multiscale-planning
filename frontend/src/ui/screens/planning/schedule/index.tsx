@@ -8,7 +8,9 @@
 // placed task's block can finish the task, as Done does in Today's block popup. A task's row, block or name opens its
 // popup, and a row or block is chosen behind it; nothing moves until it's dragged or placed. A new task can be made
 // while one waits: on desktop from a right-click on empty time, on phone from + in the step's bar; a hold on empty time
-// makes one once none waits.
+// makes one once none waits. The tag filter's slot at the top keeps to the list only the picked tasks with the chosen tags.
+//
+// shortcut: blocks outside the tag filter aren't veiled on the week yet; they will be once Today and Week veil theirs.
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -17,11 +19,12 @@ import { moveBlock, nextBlock, placeBlock, placeSession, placeWeekPractices, rem
 import { addDays, formatMinutes, formatTimeOfDay, formatWeekday, localDate, weekday, weekRange } from '../../../../core/dates';
 import { applyPlanChange } from '../../../../core/plan';
 import type { PlanChange, RecordWrite } from '../../../../core/plan';
-import { weekPractices } from '../../../../core/queries';
+import { tagList, weekPractices } from '../../../../core/queries';
 import { followMessage, keepSetTime, setTime, whySaid } from '../../../../core/setTimes';
 import type { FollowChange } from '../../../../core/setTimes';
 import { sessionDay } from '../../../../core/records';
 import type { Writer } from '../../../../core/records';
+import { colourOf } from '../../../../core/tags';
 import { closestFit, defaultSlot, DRAFT_MIN, DRAWN_DAY, GRID, offers, otherOffers, placeRest, practiceSlots, slotInstants, slotNotes } from '../../../../core/slots';
 import { SLIDER_STEP } from '../../../components/EstimateSlider';
 import type { Slot, SlotContext, Work } from '../../../../core/slots';
@@ -54,7 +57,7 @@ import { pickChange } from '../pick/PickStep';
 import { scheduleModel } from './model';
 import type { SchedRow } from './model';
 import './schedule.css';
-import { Button } from '../../../components/ds/Button';
+import { Button, nothingTagged, TagFilter, useTagFilter } from '../../../components/ds';
 import { Icon } from '../../../components/ds/Icon';
 
 interface ScheduleStepProps {
@@ -76,7 +79,13 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const { clock } = useApp();
   const toast = useToast();
   const zone = clock.zone();
-  const data = useQuery((sql) => loadPlanning(sql, clock, week), [week]).data;
+  const read = useQuery(async (sql) => {
+    const [data, tags] = await Promise.all([loadPlanning(sql, clock, week), tagList(sql)]);
+    return { data, known: tags.map((t) => t.tag) };
+  }, [week]).data;
+  const data = read?.data;
+  const { filter, setFilter, notice } = useTagFilter(read?.known);
+  const statusId = useId();
   const sessions = useQuery((sql) => weekPractices(sql, weekRange(week, zone)), [week]).data;
   const { run } = useMutation((w, fn: (w: Writer) => Promise<PlanChange>) => fn(w));
 
@@ -132,9 +141,9 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const newTaskRef = useRef<() => void>(() => {});
   useNewTask(phone ? () => newTaskRef.current() : undefined);
 
-  if (!data || !sessions) return null;
+  if (!read || !data || !sessions) return null;
   const model = weekModel(data, clock);
-  const s = scheduleModel(data, model, sessions, clock);
+  const s = scheduleModel(data, model, sessions, clock, filter);
   const ctx = model.slot;
   const blockOf = (id: string | null) => (id ? s.blocks.find((b) => b.id === id) : undefined);
   /** The row a block belongs to: its task's or its practice's. */
@@ -318,7 +327,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const skipThatDay = async () => {
     if (!cur || !skipDay) return;
     landOnCurrent();
-    const reverse = await run((w) => skipSession(w, week, cur.id, skipDay, true, clock));
+    const reverse = await run((w) => skipSession(w, week, cur.id, skipDay, true));
     if (reverse) notify(`Skipped ${cur.title} on ${DAY_NAMES[weekday(skipDay)]} this week.`, () => run((w) => applyPlanChange(w, reverse)));
     reset();
   };
@@ -390,8 +399,24 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const notes = b ? slotNotes({ ...b, id: editB?.id ?? 'draft' }, work, { ...ctx, placed: ctx.placed.filter((p) => !bumped.some((x) => x.id === p.id)) }) : [];
   if (bumped.length) notes.push(`Overlaps ${listed(bumped.map((x) => `${x.title}, ${formatTimeOfDay(x.start)} to ${formatTimeOfDay(x.end)}`))}.`);
   const none = !b && !(cur && !draftSlot);
-  const noneTitle = s.rows.length ? 'All tasks are placed' : 'Nothing is picked yet';
-  const noneText = s.rows.length ? `${phone ? 'Tap' : 'Click'} any task or block to change it.` : "Go back to Pick to add tasks, or carry on with what's placed.";
+  // Show all is in the slot, right above, so nothing else is said.
+  const untagged = !!filter && !s.rows.length && s.tagged.total > 0;
+  const noneTitle = untagged ? nothingTagged("this week's picks", filter) : s.rows.length ? 'All tasks are placed' : 'Nothing is picked yet';
+  const noneText = untagged ? '' : s.rows.length ? `${phone ? 'Tap' : 'Click'} any task or block to change it.` : "Go back to Pick to add tasks, or carry on with what's placed.";
+  const slot = (
+    <TagFilter
+      filter={filter}
+      onChange={setFilter}
+      known={read.known}
+      here={s.tagged.here}
+      shown={s.rows.length}
+      total={s.tagged.total}
+      colourOf={(tag) => colourOf(tag, data.settings)}
+      phone={phone}
+      statusId={statusId}
+      notice={notice}
+    />
+  );
   const askBlock = blockOf(ask?.blockId ?? null);
   const askPractice = askBlock && data.records.practices.find((p) => p.id === askBlock.practice_id);
   const keepAsk = askBlock && askPractice && ask && (
@@ -563,140 +588,144 @@ export function ScheduleStep(props: ScheduleStepProps) {
     if (cur && draftSlot) gridBlocks.push({ ...draftSlot, id: 'draft', title: cur.title, kind: curKind, draft: true });
     const ghosts: GridGhost[] = others.map((o) => ({ ...o, label: `${dayName(o.date)}, ${formatTimeOfDay(o.start)}`, onAccept: () => moveTo(o) }));
     return (
-      <div className="planlay">
-        <div className="planleft stack">
-          {keepAsk}
-          {both.asking}
-          {split && <SplitAsk ask={split} onDone={() => setSplit(null)} />}
-          {none && (
-            <div className="stack8">
-              <h2 ref={noneRef} tabIndex={-1}>
-                {noneTitle}
-              </h2>
-              <p className="small quiet">{noneText}</p>
-              <div>
-                <Button variant="primary" type="button" onClick={props.onContinue}>
-                  Continue to review
-                </Button>
-              </div>
-            </div>
-          )}
-          <div className="stack8">
-            <div className="small quiet">{progress}</div>
-            {/* A copy of the current row, pinned at the top so its controls are in reach however long the list. The list
-                below never reorders, so nothing moves under the pointer and a row clicked keeps focus. */}
-            {cur && (
-              <section key={cur.id} ref={nowBox} className={`schednow card${kindCls(cur)}`} aria-labelledby={`${groupId}now`}>
-                <h3 id={`${groupId}now`} className="schedgh">
-                  Now
-                </h3>
-                <div className="scheddetail stack8">
-                  <h4 ref={nowRef} className="schedtitle" tabIndex={-1}>
-                    {name}
-                  </h4>
-                  <div className="small quiet">{context}</div>
-                  {b && <div className="strong">{when}</div>}
-                  {said}
-                  {buttons('sm')}
-                  <p className="small quiet holdhint">Hold the block, then drag it anywhere, or click a suggested time. Hold its bottom edge and drag to change the time.</p>
+      <>
+        {/* The slot takes the step's width, above the list and the week, so its pills have room. */}
+        {slot}
+        <div className="planlay">
+          <div className="planleft stack">
+            {keepAsk}
+            {both.asking}
+            {split && <SplitAsk ask={split} onDone={() => setSplit(null)} />}
+            {none && (
+              <div className="stack8">
+                <h2 ref={noneRef} tabIndex={-1}>
+                  {noneTitle}
+                </h2>
+                {noneText && <p className="small quiet">{noneText}</p>}
+                <div>
+                  <Button variant="primary" type="button" onClick={props.onContinue}>
+                    Continue to review
+                  </Button>
                 </div>
-              </section>
-            )}
-            {(groups.length > 0 || setGroup) && (
-              <div ref={listBox} className="schedcard card">
-                {groups.map((g) => {
-                  const List = g.key === 'tasks' ? 'ol' : 'ul';
-                  return (
-                    <div key={g.key}>
-                      <h3 id={`${groupId}${g.key}`} className="schedgh">
-                        {g.name}
-                      </h3>
-                      <List className="schedlist" aria-labelledby={`${groupId}${g.key}`}>
-                        {g.rows.map((r, i) => {
-                          const { on, sub, mark } = rowParts(r, i);
-                          return (
-                            <li key={r.id} className={`schedrow editrow${on ? ' cur' : ''}${kindCls(r)}`}>
-                              <button className="schedbtn" type="button" aria-current={on ? 'step' : undefined} aria-haspopup={r.task ? 'dialog' : undefined} onClick={() => pick(r)}>
-                                <span className="schedmark" aria-hidden="true">
-                                  {mark}
-                                </span>
-                                <span>
-                                  <span className={`subline${on ? ' strong' : ''}`}>{r.title}</span>
-                                  {sub && <span className="subline small">{sub}</span>}
-                                </span>
-                              </button>
-                              {r.task && removeAction(r)}
-                              {removing === r.id && confirm}
-                            </li>
-                          );
-                        })}
-                      </List>
-                    </div>
-                  );
-                })}
-                {setGroup}
               </div>
             )}
-            {rest.length > 0 && (
-              <div>
-                <Button size="compact" type="button" onClick={() => void placeTheRest()}>
-                  Place the rest at suggested times
-                </Button>
-              </div>
-            )}
-          </div>
-          {s.practices.length > 0 && (
             <div className="stack8">
-              <button className="link small schlinkbtn" type="button" aria-expanded={practicesOpen} onClick={() => setPracticesOpen(!practicesOpen)}>
-                Skip a practice this week
-              </button>
-              {practicesOpen && (
-                <div className="card stack8">
-                  {s.practices.map((p) => (
-                    <div key={p.id} className="small">
-                      <div className="between">
-                        <span>{p.title}</span>
-                        <span className="quiet">{p.meta}</span>
+              <div className="small quiet">{progress}</div>
+              {/* A copy of the current row, pinned at the top so its controls are in reach however long the list. The list
+                  below never reorders, so nothing moves under the pointer and a row clicked keeps focus. */}
+              {cur && (
+                <section key={cur.id} ref={nowBox} className={`schednow card${kindCls(cur)}`} aria-labelledby={`${groupId}now`}>
+                  <h3 id={`${groupId}now`} className="schedgh">
+                    Now
+                  </h3>
+                  <div className="scheddetail stack8">
+                    <h4 ref={nowRef} className="schedtitle" tabIndex={-1}>
+                      {name}
+                    </h4>
+                    <div className="small quiet">{context}</div>
+                    {b && <div className="strong">{when}</div>}
+                    {said}
+                    {buttons('sm')}
+                    <p className="small quiet holdhint">Hold the block, then drag it anywhere, or click a suggested time. Hold its bottom edge and drag to change the time.</p>
+                  </div>
+                </section>
+              )}
+              {(groups.length > 0 || setGroup) && (
+                <div ref={listBox} className="schedcard card">
+                  {groups.map((g) => {
+                    const List = g.key === 'tasks' ? 'ol' : 'ul';
+                    return (
+                      <div key={g.key}>
+                        <h3 id={`${groupId}${g.key}`} className="schedgh">
+                          {g.name}
+                        </h3>
+                        <List className="schedlist" aria-labelledby={`${groupId}${g.key}`}>
+                          {g.rows.map((r, i) => {
+                            const { on, sub, mark } = rowParts(r, i);
+                            return (
+                              <li key={r.id} className={`schedrow editrow${on ? ' cur' : ''}${kindCls(r)}`}>
+                                <button className="schedbtn" type="button" aria-current={on ? 'step' : undefined} aria-haspopup={r.task ? 'dialog' : undefined} onClick={() => pick(r)}>
+                                  <span className="schedmark" aria-hidden="true">
+                                    {mark}
+                                  </span>
+                                  <span>
+                                    <span className={`subline${on ? ' strong' : ''}`}>{r.title}</span>
+                                    {sub && <span className="subline small">{sub}</span>}
+                                  </span>
+                                </button>
+                                {r.task && removeAction(r)}
+                                {removing === r.id && confirm}
+                              </li>
+                            );
+                          })}
+                        </List>
                       </div>
-                      <button className="link small" type="button" aria-label={`${p.skipped ? 'Include this week' : 'Skip this week'}, ${p.title}`} onClick={() => togglePractice(p.id, !p.skipped)}>
-                        {p.skipped ? 'Include this week' : 'Skip this week'}
-                      </button>
-                    </div>
-                  ))}
+                    );
+                  })}
+                  {setGroup}
+                </div>
+              )}
+              {rest.length > 0 && (
+                <div>
+                  <Button size="compact" type="button" onClick={() => void placeTheRest()}>
+                    Place the rest at suggested times
+                  </Button>
                 </div>
               )}
             </div>
-          )}
+            {s.practices.length > 0 && (
+              <div className="stack8">
+                <button className="link small schlinkbtn" type="button" aria-expanded={practicesOpen} onClick={() => setPracticesOpen(!practicesOpen)}>
+                  Skip a practice this week
+                </button>
+                {practicesOpen && (
+                  <div className="card stack8">
+                    {s.practices.map((p) => (
+                      <div key={p.id} className="small">
+                        <div className="between">
+                          <span>{p.title}</span>
+                          <span className="quiet">{p.meta}</span>
+                        </div>
+                        <button className="link small" type="button" aria-label={`${p.skipped ? 'Include this week' : 'Skip this week'}, ${p.title}`} onClick={() => togglePractice(p.id, !p.skipped)}>
+                          {p.skipped ? 'Include this week' : 'Skip this week'}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+          <div className="planright card">
+            <HoldWeekGrid
+              ctx={ctx}
+              blocks={gridBlocks}
+              // The context's earliest time is now, read on each of the screen's ticks.
+              now={ctx.earliest}
+              ghosts={ghosts}
+              editing
+              lockPast
+              // Hold to create: never while the step's task is being placed or a placed block is chosen. New task here, always.
+              holdOff={!!b}
+              newTaskMenu
+              onChange={(id, slot) => {
+                const x = blockOf(id);
+                if (id === 'draft') setDraft(slot);
+                else if (x) return changeBlock(x, slot);
+              }}
+              onRemove={(id) => {
+                const x = blockOf(id);
+                if (x) void remove(x);
+              }}
+              onOpen={(id) => {
+                const x = blockOf(id);
+                if (id === 'draft') void place();
+                else if (x) selectBlock(x);
+              }}
+            />
+          </div>
         </div>
-        <div className="planright card">
-          <HoldWeekGrid
-            ctx={ctx}
-            blocks={gridBlocks}
-            // The context's earliest time is now, read on each of the screen's ticks.
-            now={ctx.earliest}
-            ghosts={ghosts}
-            editing
-            lockPast
-            // Hold to create: never while the step's task is being placed or a placed block is chosen. New task here, always.
-            holdOff={!!b}
-            newTaskMenu
-            onChange={(id, slot) => {
-              const x = blockOf(id);
-              if (id === 'draft') setDraft(slot);
-              else if (x) return changeBlock(x, slot);
-            }}
-            onRemove={(id) => {
-              const x = blockOf(id);
-              if (x) void remove(x);
-            }}
-            onOpen={(id) => {
-              const x = blockOf(id);
-              if (id === 'draft') void place();
-              else if (x) selectBlock(x);
-            }}
-          />
-        </div>
-      </div>
+      </>
     );
   }
 
@@ -737,6 +766,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
     <>
       <div className="scroll">
         <div className="stack8">
+          {slot}
           <div className="weektop">
             <div className="card stack8">
               <div className="small">
@@ -831,7 +861,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
           {none ? (
             <div>
               <div className="strong">{noneTitle}</div>
-              <p className="small quiet">{noneText}</p>
+              {noneText && <p className="small quiet">{noneText}</p>}
             </div>
           ) : (
             <>

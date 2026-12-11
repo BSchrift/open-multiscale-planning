@@ -353,12 +353,12 @@ test("a reminder for a block near now is scheduled, and its Not done writes what
   await prompt.getByRole('button', { name: 'Not done', exact: true }).click();
   await expect.poll(() => record(a, outcomeId(ended.block))).toMatchObject({ result: 'not' });
 
-  // The notification offers no Done, since a task finishes only in the app. Not done is its third button.
+  // Mark done is second, off the button beside Close. Not done is its fourth button.
   await expect
     .poll(() => a.app.evaluate(() => globalThis.shownReminders.map((n) => `${n.title}: ${n.body}`)), { timeout: 90_000 })
     .toContain(`Block ended: Is Water the plants ${run} done?`);
-  expect(await a.app.evaluate(() => globalThis.shownReminders.at(-1)!.actions.map((action) => action.text))).toEqual(['Still going', 'Partly', 'Not done']);
-  await a.app.evaluate(() => void globalThis.shownReminders.at(-1)!.emit('action', {}, 2));
+  expect(await a.app.evaluate(() => globalThis.shownReminders.at(-1)!.actions.map((action) => action.text))).toEqual(['Still going', 'Mark done', 'Partly', 'Not done']);
+  await a.app.evaluate(() => void globalThis.shownReminders.at(-1)!.emit('action', {}, 3));
   await expect.poll(() => record(a, outcomeId(ending.block))).toMatchObject({ result: 'not' });
 
   const answer = async (ids: typeof ended) => {

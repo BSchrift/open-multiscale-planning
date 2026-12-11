@@ -85,7 +85,7 @@ export function useWeekActions() {
       }, `Removed ${item.title} from this week`),
     /** Skips one set day's session this week; the practice's other days stay. */
     skipDay: (item: Placeable, week: LocalDate) =>
-      withUndo((w) => skipSession(w, week, item.practice!.id, item.dates!.from, true, clock), `Skipped ${item.title} on ${DAY_NAMES[weekday(item.dates!.from)]} this week.`),
+      withUndo((w) => skipSession(w, week, item.practice!.id, item.dates!.from, true), `Skipped ${item.title} on ${DAY_NAMES[weekday(item.dates!.from)]} this week.`),
     markDone: (task: Task) => withUndo((w) => (task.kind === 'one_off' ? tickOneOff(w, task.id, clock) : closeTask(w, task.id, 'done', clock)), `${task.title} done`),
     /**
      * Its other sessions at the old set time follow, in the same Undo. Set times load as it saves: the task popup brings

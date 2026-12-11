@@ -247,6 +247,23 @@ describe('the search list', () => {
     expect(reads()).toEqual(['searchList']);
   });
 
+  it("reads nothing for a sync's status change, which ends a first sync's landing", async () => {
+    const list = searchList(db);
+    await list.ready();
+    const reads = spyReads(db);
+    db.notifyChanged({ source: 'status' });
+    await list.ready();
+    expect(reads()).toEqual([]);
+    // A landing whose last page brought nothing new ends with the sync's status, and then everything is read once.
+    await applyRemote(db, [{ type: 'task', id: 'p1', fields: { kind: { v: 'inbox', c: other(1) }, title: { v: 'Fence wire', c: other(1) } } }], { landing: true });
+    await list.ready();
+    expect(list.find('wire')).toEqual([]);
+    db.notifyChanged({ source: 'status' });
+    await list.ready();
+    expect(ids(list.find('wire'))).toEqual([['task', ['p1']]]);
+    expect(reads()).toEqual(['searchList']);
+  });
+
   it('runs one refresh at a time', async () => {
     const list = searchList(db);
     const reads = spyReads(db);

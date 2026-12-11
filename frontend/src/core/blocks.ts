@@ -358,7 +358,13 @@ export async function dropSkippedPractices(w: Writer, week: LocalDate, clock: Cl
   return { writes: reverse };
 }
 
-/** Skips a practice this week, which takes its sessions still to come off, or includes it again with nothing placed. */
+/**
+ * Skips a practice this week, which takes its sessions still to come off, or includes it again with nothing placed.
+ * Undo of a plan this made clears the field rather than deleting the plan, as planning's setWeekPlan does: a later skip
+ * writes to the same plan, and would otherwise land on a deleted one.
+ * shortcut: a plan an older build's Undo deleted stays deleted, and a skip still writes onto it; bring it back here if
+ * that shows up.
+ */
 export async function skipPractice(w: Writer, week: LocalDate, practiceId: string, off: boolean, clock: Clock): Promise<PlanChange> {
   const id = weekPlanId(week);
   const plan = await getRecord(w.sql, 'week_plan', id);
@@ -366,14 +372,17 @@ export async function skipPractice(w: Writer, week: LocalDate, practiceId: strin
   const skipped_practices = off ? [...was.filter((p) => p !== practiceId), practiceId] : was.filter((p) => p !== practiceId);
   const reverse: RecordWrite = plan
     ? { type: 'week_plan', id, fields: await w.set('week_plan', id, { skipped_practices }) }
-    : { type: 'week_plan', id, fields: { deleted_at: nowInstant(clock) } };
+    : { type: 'week_plan', id, fields: { skipped_practices: null } };
   if (!plan) await w.create('week_plan', { week_start: week, skipped_practices }, id);
   const dropped = await dropSkippedPractices(w, week, clock);
   return { writes: [...dropped.writes, reverse] };
 }
 
-/** Skips one practice session this week, the one for date, or includes it again. Returns the reverse, for Undo. */
-export async function skipSession(w: Writer, week: LocalDate, practiceId: string, date: LocalDate, off: boolean, clock: Clock): Promise<PlanChange> {
+/**
+ * Skips one practice session this week, the one for date, or includes it again. Returns the reverse, for Undo, which
+ * clears the field of a plan this made rather than deleting the plan, as skipPractice's does.
+ */
+export async function skipSession(w: Writer, week: LocalDate, practiceId: string, date: LocalDate, off: boolean): Promise<PlanChange> {
   const id = weekPlanId(week);
   const plan = await getRecord(w.sql, 'week_plan', id);
   const key = skippedSessionKey(practiceId, date);
@@ -381,7 +390,7 @@ export async function skipSession(w: Writer, week: LocalDate, practiceId: string
   const skipped_sessions = off ? [...was, key] : was;
   if (!plan) {
     await w.create('week_plan', { week_start: week, skipped_sessions }, id);
-    return { writes: [{ type: 'week_plan', id, fields: { deleted_at: nowInstant(clock) } }] };
+    return { writes: [{ type: 'week_plan', id, fields: { skipped_sessions: null } }] };
   }
   return { writes: [{ type: 'week_plan', id, fields: await w.set('week_plan', id, { skipped_sessions }) }] };
 }

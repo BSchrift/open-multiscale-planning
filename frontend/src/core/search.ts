@@ -195,6 +195,11 @@ export class SearchList {
 
   private changed(change: DbChange): void {
     if (!this.entries && !this.refreshing) return;
+    // A sync's status changes no record, and comes as a sync ends, so whatever pages a landing brought are all in.
+    if (change.source === 'status') {
+      this.landing = false;
+      return;
+    }
     if (change.source === 'remote') this.landing = !!change.landing;
     if (change.landing || !change.ids) this.stale = true;
     else for (const id of change.ids) this.pending.add(id);

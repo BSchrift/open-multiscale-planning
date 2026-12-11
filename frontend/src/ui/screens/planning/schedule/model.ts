@@ -1,7 +1,8 @@
 // What the Schedule step shows: each practice with something to place, then every picked task in scheduling order, with
 // what's left to place, and the week's blocks. Practices come first since their days and times are set, and one whose set
 // time is taken leads them. Sessions at their set times are placed already (core/setTimes.ts), so they're a ticked group
-// of their own. The order and the rules come from core; this only joins them up.
+// of their own. The order and the rules come from core; this only joins them up. With tags chosen, the list holds only
+// the tasks that have them, so practices and the sessions at their set times leave it; the week's blocks stay.
 
 import { isBacklog } from '../../../../core/backlog';
 import type { Clock } from '../../../../core/clock';
@@ -10,6 +11,8 @@ import { FIRST_BLOCK_MIN, pickToPlace, scheduleOrder, taskDue, taskWork } from '
 import { atSetTime, setTimeFit } from '../../../../core/setTimes';
 import type { SetTimeWhy } from '../../../../core/setTimes';
 import { practicesLeft } from '../../../../core/slots';
+import { hereCounts, matchesFilter, tagsOf } from '../../../../core/tags';
+import type { TagFilter } from '../../../../core/tags';
 import type { Work } from '../../../../core/slots';
 import type { LocalDate, Minutes, Practice, Task, TimeBlock } from '../../../../core/types';
 import { practiceRule } from '../../../components/editors/PracticeSchedule';
@@ -62,8 +65,8 @@ export interface PracticeRow {
   meta: string;
 }
 
-/** sessions: the week's practice blocks from queries.weekPractices, which say which were moved by hand. */
-export function scheduleModel(d: PlanningData, m: WeekModel, sessions: readonly TimeBlock[], clock: Clock) {
+/** sessions: the week's practice blocks from queries.weekPractices, which say which were moved by hand. tags: the tag filter. */
+export function scheduleModel(d: PlanningData, m: WeekModel, sessions: readonly TimeBlock[], clock: Clock, tags: TagFilter | null = null) {
   const now = clock.now();
   const blocks = placedBlocks(m.slot.placed, d.blocks, now);
 
@@ -134,5 +137,16 @@ export function scheduleModel(d: PlanningData, m: WeekModel, sessions: readonly 
     };
   });
 
-  return { blocks, rows: [...list, ...tasks], practices, setTimes, atSetTimes: setTimes.reduce((n, g) => n + g.sessions.length, 0) };
+  const rows = [...list, ...tasks];
+  const rowTags = (r: SchedRow) => tagsOf(r.task?.tags);
+  const set = tags?.tags.length ? [] : setTimes;
+  return {
+    blocks,
+    rows: rows.filter((r) => matchesFilter(rowTags(r), tags)),
+    practices,
+    setTimes: set,
+    atSetTimes: set.reduce((n, g) => n + g.sessions.length, 0),
+    /** For the tag filter's slot: every row the list could show, and how many have each tag. */
+    tagged: { total: rows.length, here: hereCounts(rows.map(rowTags)) },
+  };
 }

@@ -5,18 +5,21 @@
 // block is still the one the notification was about.
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { answerBlock, extendBlock, resumeBlock, startBlock, swapBlocks, unscheduleBlock, workMinutes } from '../../core/blocks';
+import { answerBlock, answerBlocks, extendBlock, resumeBlock, startBlock, swapBlocks, unscheduleBlock, workMinutes } from '../../core/blocks';
 import type { Clock } from '../../core/clock';
 import { addWeeks, dayRange, instantMs, localDate, thisWeek, today, weekStart } from '../../core/dates';
 import { perf } from '../../core/perf';
+import { applyPlanChange } from '../../core/plan';
+import type { PlanChange } from '../../core/plan';
 import { loadWeekPlanning, planningReminder, planningWeekOf } from '../../core/planning';
-import { blocksInRange, inboxCount } from '../../core/queries';
+import { blockRow, blocksInRange, inboxCount } from '../../core/queries';
 import type { BlockRow } from '../../core/queries';
 import { CALENDAR_ID, getRecord, getSettings, listRecords, outcomeId } from '../../core/records';
 import { blockToTrade, REMINDER_ACTION, reminderRange, remindersToSchedule, snoozeUntil } from '../../core/reminders';
 import type { Instant, Reminder, TimeBlock } from '../../core/types';
 import type { ReminderResponse } from '../../platform/types';
 import { requestPlanningTimes } from '../components/planning/usePlanning';
+import { useToast } from '../components/Toast';
 import { useNav } from './nav';
 import { useApp, useMutation, useQuery } from './store';
 
@@ -89,6 +92,8 @@ function changedSince(reminderId: string, block: Pick<TimeBlock, 'start' | 'end'
 }
 
 const STALE = 'stale';
+/** Mark done from a notification: what the toast says, and what its Undo puts back. */
+type Finished = { finished: string; reverse: PlanChange };
 /** How long an answer waits for a sync, which a weak network can stretch past the time iOS gives a background action. */
 const SYNC_WAIT_MS = 2000;
 
@@ -117,6 +122,7 @@ export function usePromptRequest(): PromptRequest | null {
 export function useReminders(): void {
   const { platform, clock, sync } = useApp();
   const nav = useNav();
+  const toast = useToast();
   const snoozed = useSnoozes();
   const [wake, setWake] = useState(0);
   useEffect(() => platform.lifecycle.onForeground(() => setWake((n) => n + 1)), [platform]);
@@ -194,6 +200,19 @@ export function useReminders(): void {
         return { planning: planningWeekOf(block.task_id) ?? 'stretch' };
       case A.notDone:
         return answerBlock(w, id, { result: 'not' }, tap);
+      case A.taskFinished: {
+        // Only a task's notification offers it. As the missed blocks sheet's Done: the task finishes as of the block's
+        // end, and its later missed blocks go with it.
+        if (!block.task_id) return STALE;
+        const title = (await blockRow(w.sql, id))?.title ?? 'Time block';
+        const answered = await answerBlocks(w, [{ blockId: id, answer: { result: 'done' } }], tap);
+        const later = answered.freed.length;
+        const finished: Finished = {
+          finished: `Marked ${title} done.${later ? ` ${later} later ${later === 1 ? 'block' : 'blocks'} came off the calendar.` : ''}`,
+          reverse: answered,
+        };
+        return finished;
+      }
       case A.skip:
         // Before it's over, Skip takes it off the calendar into To schedule; a practice's Skip at its end logs nothing.
         if (instantMs(block.end) > tap.now()) return unscheduleBlock(w, id, weekStart(localDate(block.start, tap.zone())), tap);
@@ -215,6 +234,7 @@ export function useReminders(): void {
     }
     return undefined;
   });
+  const undo = useMutation((w, reverse: PlanChange) => applyPlanChange(w, reverse));
 
   const respond = async (response: ReminderResponse) => {
     // notify.action (docs/performance.md): from the answer reaching the app to its commit, the sync wait included.
@@ -244,6 +264,10 @@ export function useReminders(): void {
     else if (result && 'planning' in result) {
       if (result.planning === 'stretch') nav.openFlow('plan');
       else nav.openFlow('planning', { week: result.planning });
+    } else if (result && 'finished' in result) {
+      // Made out of sight, as a widget's change is, so it stays until the next tap rather than going while unread.
+      const { reverse } = result;
+      toast.show(result.finished, { stay: true, undo: () => undo.run(reverse) });
     }
   };
   const latest = useRef(respond);

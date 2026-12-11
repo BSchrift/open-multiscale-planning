@@ -1255,7 +1255,7 @@ describe("Goals' changes in the undo history", () => {
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Archived (1)' }));
     await userEvent.click(screen.getByRole('button', { name: 'Restore Learn to knit' }));
-    expect(await screen.findByText('Learn to knit restored.')).toBeVisible();
+    expect(await screen.findByText('Restored Learn to knit.')).toBeVisible();
     expect(t.history.next().undo).toBe('Restore');
     expect((await t.history.undo()).kind).toBe('done');
     expect((await record(t, 'objective', 'g3'))?.state).toBe('archived');

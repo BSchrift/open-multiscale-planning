@@ -1029,7 +1029,7 @@ describe('To schedule on Week', () => {
     expect((await block('b2')(t))?.deleted_at).toBeTruthy();
 
     // Each is a step in the undo history, newest first, as Cmd+Z will take them after their toasts have gone.
-    expect(t.history.next().undo).toBe('Take out of this week');
+    expect(t.history.next().undo).toBe('Remove from this week');
     expect((await t.history.undo()).kind).toBe('done');
     expect((await getRecord(t.db, 'week_plan', weekPlanId(MON)))?.skipped_practices ?? []).toEqual([]);
     expect((await block('b2')(t))?.deleted_at).toBeFalsy();

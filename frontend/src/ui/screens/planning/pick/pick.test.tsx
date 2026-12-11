@@ -941,23 +941,23 @@ describe('Pick tasks: the row', () => {
     await openReport();
     await userEvent.click(timeOf('Collect the sources'));
     await waitFor(async () => expect(await minutesOf(t, 't1')).toBe(120));
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Already done: Collect the sources' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Mark done: Collect the sources' }));
     await screen.findByText('Collect the sources done. 2h freed.');
-    expect(t.history.next().undo).toBe('Already done');
+    expect(t.history.next().undo).toBe('Mark done');
     expect((await t.history.undo()).kind).toBe('done');
     expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBeFalsy();
     expect(await minutesOf(t, 't1')).toBe(120);
-    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Already done: Collect the sources' })).not.toBeChecked());
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Mark done: Collect the sources' })).not.toBeChecked());
 
     await userEvent.click(screen.getByRole('button', { name: 'Select' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select Write chapter one' }));
     await userEvent.click(screen.getByRole('checkbox', { name: /^Select Collect the sources/ }));
-    await userEvent.click(within(screen.getByRole('region', { name: 'Selected tasks' })).getByRole('button', { name: 'Already done' }));
+    await userEvent.click(within(screen.getByRole('region', { name: 'Selected tasks' })).getByRole('button', { name: 'Mark done' }));
     await screen.findByText(/^2 tasks done\./);
     expect((await t.history.undo()).kind).toBe('done');
     expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBeFalsy();
     expect((await getRecord(t.db, 'task', 't2'))?.done_at).toBeFalsy();
-    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Already done: Write chapter one' })).not.toBeChecked());
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Mark done: Write chapter one' })).not.toBeChecked());
   });
 
   it('a task with no estimate offers + Add, which opens the popover to set its time and adds it', async () => {

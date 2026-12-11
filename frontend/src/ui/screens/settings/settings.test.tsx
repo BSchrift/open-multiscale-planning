@@ -654,7 +654,7 @@ describe('Settings', () => {
       fireEvent.change(within(away).getByLabelText('From'), { target: { value: '2026-11-04' } });
       fireEvent.change(within(away).getByLabelText(/^to$/i), { target: { value: '2026-11-05' } });
       await userEvent.click(within(away).getByRole('button', { name: 'Add' }));
-      await screen.findByText('Added away dates Nov 4 to Nov 5. Took 1 practice session off the calendar.');
+      await screen.findByText('Added away dates Nov 4 to Nov 5. Removed 1 practice session from the calendar.');
       expect(await t.history.undo()).toMatchObject({ kind: 'done', step: { name: 'Add', words: 'Added away dates Nov 4 to Nov 5.' } });
       expect((await listRecords(t.db, 'time_block')).filter((b) => b.cancelled)).toEqual([]);
       expect(await listRecords(t.db, 'away_period')).toMatchObject([{ id: 'xmas' }]);

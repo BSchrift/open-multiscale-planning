@@ -47,7 +47,7 @@ export function OneOffDateForm(props: {
     if (!done) return done;
     const { said, ...rec } = done;
     const first = `${task.title}, ${onceWhen({ type: 'once', from, to }) || 'no date'}.`;
-    toast.show([first, said].filter(Boolean).join(' '), { step: { name: task.schedule?.type === 'once' && task.schedule.from ? 'Change date' : 'Add date', words: first, subject: { type: 'task', id: task.id }, ...rec } });
+    toast.show([first, said].filter(Boolean).join(' '), { step: { name: task.schedule?.type === 'once' && task.schedule.from ? 'Update date' : 'Add date', words: first, subject: { type: 'task', id: task.id }, ...rec } });
     return done;
   };
   const commit = props.commit ?? save;

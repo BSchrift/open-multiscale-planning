@@ -129,7 +129,7 @@ describe('A goal backlog on Goals, desktop', () => {
     expect((await getRecord(t.db, 'task', added!.id))?.deleted_at).toBeTruthy();
 
     await userEvent.click(screen.getByRole('checkbox', { name: 'Ask Sam for his focaccia recipe done' }));
-    expect(await screen.findByText('Completed Ask Sam for his focaccia recipe.')).toBeVisible();
+    expect(await screen.findByText('Marked Ask Sam for his focaccia recipe done.')).toBeVisible();
     expect(t.history.next().undo).toBe('Mark done');
     // As when the toast's Undo goes with it: focus has fallen to the page.
     (document.activeElement as HTMLElement).blur();

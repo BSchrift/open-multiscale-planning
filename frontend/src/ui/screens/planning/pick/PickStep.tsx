@@ -210,7 +210,7 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
     dropMany: async (rows) => {
       const sum = rows.reduce((s, r) => s + r.c.week, 0);
       const done = await many(rows, (w, r) => pickChange(w, week, r.c.task.id, null, clock));
-      undoable(done, `Removed ${rows.length === 1 ? rows[0]!.title : tasks(rows.length)} from this week.`, { name: 'Remove from week', subject: ofTask(rows[0]!) }, {
+      undoable(done, `Removed ${rows.length === 1 ? rows[0]!.title : tasks(rows.length)} from this week.`, { name: 'Remove from this week', subject: ofTask(rows[0]!) }, {
         spoken: `${freeWords(use.free + sum)}.`,
         focusUndo: true,
       });
@@ -227,7 +227,7 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
         done,
         `${words}${freed ? ` ${formatMinutes(freed)} freed.` : ''}`,
         {
-          name: 'Already done',
+          name: 'Mark done',
           subject: ofTask(rows[0]!),
           ...(freed ? { words } : {}),
           after: () => setDoneHere((d) => Object.fromEntries(Object.entries(d).filter(([id]) => !ids.includes(id)))),
@@ -255,7 +255,7 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
         const work = open.length ? await scheduledWork(w.sql, open, clock) : {};
         return applyPlanChange(w, withStatusLine(plan, markMilestoneDone(plan, ms.id, work, model.ctx), model.ctx));
       });
-      undoable(done, `Marked ${ms.title} done${open.length ? `, and ticked ${tasks(open.length)}` : ''}.`, { name: 'Already done', subject: ofMilestone(ms) }, { focusUndo: true });
+      undoable(done, `Marked ${ms.title} done${open.length ? `, and ticked ${tasks(open.length)}` : ''}.`, { name: 'Mark done', subject: ofMilestone(ms) }, { focusUndo: true });
     },
     dropMilestone: async (plan, ms) => {
       const done = await taskWrite.run((w) => applyPlanChange(w, withStatusLine(plan, dropMilestone(plan, ms.id, { cancelOpen: false }, model.ctx), model.ctx)));
@@ -263,7 +263,7 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
     },
     keepCarried: async (row) => {
       const done = await taskWrite.run((w) => pickChange(w, week, row.c.task.id, row.c.left, clock));
-      undoable(done, `Added ${row.title} to this week, ${formatMinutes(row.c.left)}.`, { name: 'Keep in plan', subject: ofTask(row) }, {
+      undoable(done, `Added ${row.title} to this week, ${formatMinutes(row.c.left)}.`, { name: 'Add to this week', subject: ofTask(row) }, {
         spoken: `${fitWords(use.used + row.c.left)}.`,
         focusUndo: true,
       });
@@ -328,7 +328,7 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
       undoable(
         done,
         freed ? `${words} ${formatMinutes(freed)} freed.` : words,
-        { name: 'Already done', subject: ofTask(row), ...(freed ? { words } : {}), after: () => setDoneHere(({ [t.id]: _, ...rest }) => rest) },
+        { name: 'Mark done', subject: ofTask(row), ...(freed ? { words } : {}), after: () => setDoneHere(({ [t.id]: _, ...rest }) => rest) },
         { spoken: `${freeWords(use.free + freed)}.`, focusUndo },
       );
     },

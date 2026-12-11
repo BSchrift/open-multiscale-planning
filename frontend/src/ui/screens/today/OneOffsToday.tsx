@@ -1,4 +1,4 @@
-// One offs dated to today that aren't on the calendar yet: tick, Find a time, or Change date in place.
+// One offs dated to today that aren't on the calendar yet: tick, Find a time, or Update date in place.
 
 import { useRef } from 'react';
 import { isOnToday, oneOffRows, rowLine } from '../../../core/schedule';

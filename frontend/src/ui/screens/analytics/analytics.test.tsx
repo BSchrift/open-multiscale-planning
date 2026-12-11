@@ -105,7 +105,7 @@ describe('analytics on desktop, week view', () => {
 });
 
 describe('analytics, stretch view', () => {
-  it('reads the current stretch, with milestones met on time and estimate drift', async () => {
+  it('reads the current stretch, with milestones done on time and estimate drift', async () => {
     await open('desktop', async (w) => {
       await thisWeek(w);
       await w.create('milestone', { project_id: 'p1', title: 'Starter is alive', due: '2026-10-20', met_at: '2026-10-19T15:00:00Z' });
@@ -118,7 +118,7 @@ describe('analytics, stretch view', () => {
     expect(screen.queryByRole('button', { name: 'Previous week' })).toBeNull();
     expect(screen.getByText('Each bar is one week, on the same scale. Weeks in this plan are darker.')).toBeVisible();
     expect(screen.getByRole('img', { name: /^All time: / })).toHaveTextContent('this plan so far');
-    expect(screen.getByText('Milestones met on their original date').previousSibling).toHaveTextContent('1 of 1');
+    expect(screen.getByText('Milestones done on their original date').previousSibling).toHaveTextContent('1 of 1');
     expect(screen.getByText('Actual time compared with estimates').previousSibling).toHaveTextContent('+50%');
   });
 

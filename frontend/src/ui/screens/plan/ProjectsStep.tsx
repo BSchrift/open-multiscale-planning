@@ -78,7 +78,7 @@ function toggleMs(plan: ProjectPlan, m: Milestone, st: Stretch, ctx: PlanContext
   const change = toggleInPlan(plan, m.id, st, ctx);
   const after = withChange(plan, change);
   const text = was
-    ? `Took ${m.title} out of this plan${m.due && inBand(m.due, st) ? ' and cleared its date' : ''}.`
+    ? `Removed ${m.title} from this plan${m.due && inBand(m.due, st) ? ' and cleared its date' : ''}.`
     : `Added ${m.title} to this plan, ${msWhen(after, msOf(after, m.id), ctx)}.${resumed(plan)}`;
   return { key: `ms-${m.id}`, text, change };
 }
@@ -96,8 +96,8 @@ function dateMs(plan: ProjectPlan, m: Milestone, day: LocalDate, st: Stretch, ct
   const after = withChange(plan, change);
   const was = msInPlan(plan, m, st);
   const is = msInPlan(after, msOf(after, m.id), st);
-  const lead = was && !is ? `Took ${m.title} out of this plan, now ` : !was && is ? `Added ${m.title} to this plan, ` : `${m.title}, `;
-  const pushed = after.project.end !== plan.project.end ? ` Done moved to ${formatDate(after.project.end)}.` : '';
+  const lead = was && !is ? `Removed ${m.title} from this plan, now ` : !was && is ? `Added ${m.title} to this plan, ` : `${m.title}, `;
+  const pushed = after.project.end !== plan.project.end ? ` ${plan.project.title} ends ${formatDate(after.project.end)}.` : '';
   return { key: `ms-${m.id}`, text: `${lead}${formatDate(day)}.${pushed}`, change };
 }
 
@@ -106,7 +106,7 @@ function doneTo(plan: ProjectPlan, day: LocalDate, st: Stretch, ctx: PlanContext
   const was = doneInPlan(plan, st);
   const is = doneInPlan(withChange(plan, change), st);
   const note = was && !is ? " It's out of this plan." : !was && is ? " It's in this plan." : '';
-  return { key: `end-${plan.project.id}`, text: `Done moved to ${formatDate(day)}.${note}`, change };
+  return { key: `end-${plan.project.id}`, text: `${plan.project.title} ends ${formatDate(day)}.${note}`, change };
 }
 
 /** Past the band's end takes a milestone out; onto its edge keeps it in by the end; anywhere else dates it. */
@@ -216,7 +216,7 @@ function ProjectRow(props: RowProps) {
   const close = (state: 'finished' | 'dropped') => {
     setMenu(false);
     setAsking(null);
-    void act(`proj-${project.id}`, `${state === 'finished' ? 'Finished' : 'Dropped'} ${project.title}.`, (w) => closeProject(w, project.id, state, clock));
+    void act(`proj-${project.id}`, state === 'finished' ? `Marked ${project.title} done.` : `Dropped ${project.title}.`, (w) => closeProject(w, project.id, state, clock));
   };
   const startTo = (day: LocalDate) => {
     if (day === project.start || day >= project.end) return;
@@ -273,7 +273,7 @@ function ProjectRow(props: RowProps) {
       const inPlan = msInPlan(plan, m, st);
       const due = effectiveDue(plan, m, ctx);
       const day = dayOf(m.id, due);
-      const what = reached ? 'met' : `${late(m) ? `overdue, was due ${formatDate(due)}` : msWhen(plan, m, ctx)}${inPlan ? ', in this plan' : ', not in this plan'}`;
+      const what = reached ? 'done' : `${late(m) ? `overdue, was due ${formatDate(due)}` : msWhen(plan, m, ctx)}${inPlan ? ', in this plan' : ', not in this plan'}`;
       return {
         key: m.id,
         day,
@@ -289,7 +289,7 @@ function ProjectRow(props: RowProps) {
       day: dayOf('done', project.end),
       cls: `done${doneOn ? ' on' : ''}${project.end < on ? ' late' : ''}`,
       fixed: false,
-      tip: `Done, ${formatDate(dayOf('done', project.end))}${doneOn ? ', in this plan' : ', not in this plan'}`,
+      tip: `Project end, ${formatDate(dayOf('done', project.end))}${doneOn ? ', in this plan' : ', not in this plan'}`,
       grab: grab('done', (d) => (d < lowest ? lowest : d), (d) => d !== project.end && run(doneTo(plan, d, st, ctx))),
       edit: edit('done'),
     },
@@ -311,28 +311,28 @@ function ProjectRow(props: RowProps) {
         cls: dotCls(m),
         late: late(m),
         when,
-        nameLabel: inPlan ? `Take milestone ${m.title} out of this plan` : `Add milestone ${m.title} to this plan`,
-        dateLabel: `Change the date of ${m.title}, ${when}`,
+        nameLabel: inPlan ? `Remove milestone ${m.title} from this plan` : `Add milestone ${m.title} to this plan`,
+        dateLabel: `Update date: ${m.title}, ${when}`,
         toggle: () => run(toggleMs(plan, m, st, ctx)),
         openDate: edit(m.id),
       };
     }),
     {
       key: 'done',
-      name: 'Done',
+      name: 'Project end',
       on: doneOn,
       cls: `done${doneOn ? ' on' : ''}`,
       late: project.end < on,
       when: formatDate(project.end),
-      nameLabel: project.state === 'paused' ? `Resume ${project.title}` : `Done, ${doneOn ? 'in' : 'not in'} this plan. Change the end date`,
-      dateLabel: `Change the end date of ${project.title}, ${formatDate(project.end)}`,
+      nameLabel: project.state === 'paused' ? `Resume ${project.title}` : `Project end, ${doneOn ? 'in' : 'not in'} this plan. Update end date`,
+      dateLabel: `Update end date: ${project.title}, ${formatDate(project.end)}`,
       toggle: project.state === 'paused' ? pause : edit('done'),
       openDate: edit('done'),
     },
   ];
 
-  const inNames = [...open.filter((m) => msInPlan(plan, m, st)).map((m) => m.title), ...(doneOn ? ['Done'] : [])];
-  const outNames = [...open.filter((m) => !msInPlan(plan, m, st)).map((m) => m.title), ...(doneOn ? [] : ['Done'])];
+  const inNames = [...open.filter((m) => msInPlan(plan, m, st)).map((m) => m.title), ...(doneOn ? ['Project end'] : [])];
+  const outNames = [...open.filter((m) => !msInPlan(plan, m, st)).map((m) => m.title), ...(doneOn ? [] : ['Project end'])];
   const alt = `${project.title}, ${formatDate(project.start)} to ${formatDate(project.end)}. In this plan: ${inNames.join(', ') || 'nothing'}. Not in this plan: ${outNames.join(', ') || 'nothing'}.`;
   const start = dayOf('start', project.start);
   const end = dayOf('done', project.end);
@@ -365,7 +365,7 @@ function ProjectRow(props: RowProps) {
             type="button"
             className={phone ? 'pldot' : `cttip${drag?.id === d.key ? ' drag' : ''}`}
             style={style}
-            aria-label={`${d.tip}. Change its date`}
+            aria-label={`${d.tip}. Update date`}
             data-tip={d.tip}
             onPointerDown={d.grab}
             onClick={d.edit}
@@ -381,21 +381,20 @@ function ProjectRow(props: RowProps) {
     <Popover label={project.title} onClose={leave}>
       {phone && <h2>{project.title}</h2>}
       {asking ? (
-        <CloseQuestion state={asking} onYes={() => close(asking)} onNo={() => setAsking(null)} back={() => (asking === 'finished' ? finishRef : dropRef).current} />
+        <CloseQuestion state={asking} name={project.title} left={stat.leftMin} onYes={() => close(asking)} onNo={() => setAsking(null)} back={() => (asking === 'finished' ? finishRef : dropRef).current} />
       ) : (
         <>
           <div className={phone ? 'stack8' : 'row'}>
             <Button size="compact" type="button" onClick={pause}>
               {project.state === 'paused' ? 'Resume' : 'Pause'}
             </Button>
-            <Button ref={finishRef} variant="destructive" size="compact" type="button" onClick={() => setAsking('finished')}>
-              Finish
+            <Button ref={finishRef} size="compact" type="button" onClick={() => setAsking('finished')}>
+              Mark done
             </Button>
             <Button ref={dropRef} variant="destructive" size="compact" type="button" onClick={() => setAsking('dropped')}>
               Drop
             </Button>
           </div>
-          {stat.leftMin > 0 && <div className="small quiet">Finishing cancels the {formatMinutes(stat.leftMin)} left.</div>}
           <form className="stack8" aria-label={`Start date of ${project.title}`} onSubmit={saveStart}>
             <label className="popfield">
               Start date
@@ -432,11 +431,11 @@ function ProjectRow(props: RowProps) {
   const dateForm = editing === 'done' ? (
     <DateForm
       key="done"
-      label="Done date"
+      label="Project end"
       initial={project.end}
       min={lowest}
       phone={phone}
-      hint={doneOn ? `Done is in this plan while its date is on or before ${by}. Set a later date to take it out.` : `Done joins this plan when its date is on or before ${by}.`}
+      hint={doneOn ? `Project end is in this plan while its date is on or before ${by}. Set a later date to take it out.` : `Project end joins this plan when its date is on or before ${by}.`}
       onSet={(date) => {
         if (!isDay(date) || date < on) return 'Pick today or a later date.';
         const error = doneDateError(plan, date);
@@ -505,7 +504,7 @@ function ProjectRow(props: RowProps) {
     <Button
       size="compact"
       type="button"
-      aria-label={`Add a milestone to ${project.title}`}
+      aria-label={`Add milestone to ${project.title}`}
       onClick={() => {
         setAdding('');
         setEditing(null);
@@ -515,7 +514,7 @@ function ProjectRow(props: RowProps) {
     </Button>
   );
   const menuButton = (
-    <button className="qbtn" type="button" aria-haspopup="dialog" aria-expanded={menu} aria-label={`${project.title}: Pause, Finish, Drop`} onClick={() => {
+    <button className="qbtn" type="button" aria-haspopup="dialog" aria-expanded={menu} aria-label={`${project.title}: Pause, Mark done, Drop`} onClick={() => {
         setStartDraft(null);
         setMenuError('');
         setMenu(true);
@@ -623,7 +622,7 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
   const run = (p: Planned) => void act(p.key, p.text, (w) => applyPlanChange(w, p.change));
   const close = (state: 'finished' | 'dropped') => {
     setAsking(null);
-    void act(`proj-${plan.project.id}`, `${state === 'finished' ? 'Finished' : 'Dropped'} ${plan.project.title}.`, (w) => closeProject(w, plan.project.id, state, clock));
+    void act(`proj-${plan.project.id}`, state === 'finished' ? `Marked ${plan.project.title} done.` : `Dropped ${plan.project.title}.`, (w) => closeProject(w, plan.project.id, state, clock));
   };
   // A project past its end is brought in as it always was; an overdue milestone is kept in with a date in this stretch.
   const bringIn = () => {
@@ -665,14 +664,13 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
           <span className="strong">{call.title}</span>
         </div>
         <div className="small quiet">{call.sub}</div>
-        {!m && call.leftMin > 0 && <div className="small quiet">Finishing cancels the {formatMinutes(call.leftMin)} left.</div>}
       </div>
       {asking ? (
-        <CloseQuestion state={asking} onYes={() => close(asking)} onNo={() => setAsking(null)} back={() => (asking === 'finished' ? finishRef : dropRef).current} />
+        <CloseQuestion state={asking} name={plan.project.title} left={call.leftMin} onYes={() => close(asking)} onNo={() => setAsking(null)} back={() => (asking === 'finished' ? finishRef : dropRef).current} />
       ) : m ? (
         <div className="row">
-          <Button {...btn} type="button" aria-label={`Already done: ${call.title}`} onClick={() => markDone(m)}>
-            Already done
+          <Button {...btn} type="button" aria-label={`Mark done: ${call.title}`} onClick={() => markDone(m)}>
+            Mark done
           </Button>
           <Button ref={keepRef} {...btn} type="button" aria-label={`Update date: ${call.title}`} onClick={() => setKeeping(true)}>
             Update date
@@ -689,8 +687,8 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
           <Button ref={dropRef} {...btn} variant="destructive" type="button" aria-label={`Drop project: ${call.title}`} onClick={drop}>
             Drop project
           </Button>
-          <Button ref={finishRef} {...btn} variant="destructive" type="button" aria-label={`Finish project: ${call.title}`} onClick={() => setAsking('finished')}>
-            Finish project
+          <Button ref={finishRef} {...btn} type="button" aria-label={`Mark project done: ${call.title}`} onClick={() => setAsking('finished')}>
+            Mark project done
           </Button>
         </div>
       )}
@@ -737,7 +735,7 @@ function OneOffDateEditor(props: { task: Task; phone: boolean; act: Act; opener:
     />
   );
   return phone ? (
-    <Sheet label={`${onceOf(task).from ? 'Change date' : 'Add date'} for ${task.title}`} onClose={props.onClose}>
+    <Sheet label={`${onceOf(task).from ? 'Update date' : 'Add date'} for ${task.title}`} onClose={props.onClose}>
       {form}
     </Sheet>
   ) : (
@@ -762,7 +760,7 @@ function OneOffRow(props: { task: Task; axis: Axis; st: Stretch; on: LocalDate; 
   };
   const half = Math.floor(length / 2);
   const dateButton = (
-    <button ref={dateRef} className={phone ? 'link small' : 'plandate'} type="button" aria-label={`Change date for ${task.title}, ${when}`} onClick={() => setEditing(true)}>
+    <button ref={dateRef} className={phone ? 'link small' : 'plandate'} type="button" aria-label={`Update date for ${task.title}, ${when}`} onClick={() => setEditing(true)}>
       {when}
     </button>
   );
@@ -772,7 +770,7 @@ function OneOffRow(props: { task: Task; axis: Axis; st: Stretch; on: LocalDate; 
         className={`oomark${drag ? ' drag' : ''}`}
         type="button"
         style={{ left: pct(pos(axis, from)), width: pct(Math.max(0, pos(axis, to ?? from) - pos(axis, from))) }}
-        aria-label={`${tip}. Change its date`}
+        aria-label={`${tip}. Update date`}
         data-tip={tip}
         onPointerDown={grab('date', (d) => [addDays(d, -half), on].sort().pop()!, commit)}
         onClick={() => !dragged.current && setEditing(true)}
@@ -978,8 +976,8 @@ function Legend(props: { phone: boolean }) {
     <div className={props.phone ? 'legend plankey' : 'ctkey small quiet plankey'}>
       {key('on', 'In this plan')}
       {key('', 'Not in this plan')}
-      {key('on done', 'Done')}
-      {key('met', 'Met')}
+      {key('on done', 'Project end')}
+      {key('met', 'Done')}
       {key('late', 'Overdue')}
       <span>
         <i aria-hidden="true" />

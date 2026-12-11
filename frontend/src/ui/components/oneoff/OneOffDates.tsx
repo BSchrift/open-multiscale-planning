@@ -1,4 +1,4 @@
-// Add date or Change date on a one off that doesn't repeat, edited in place under its title. Anywhere a one off
+// Add date or Update date on a one off that doesn't repeat, edited in place under its title. Anywhere a one off
 // shows as a row (One offs, Today, Process) uses OneOffDates. The plan opens OneOffDateForm from its own date
 // controls, with commit putting the change on its Undo line.
 
@@ -124,7 +124,7 @@ export function OneOffDateForm(props: {
   );
 }
 
-/** Add date or Change date, and the dates under it when open. Closing puts focus back on it. */
+/** Add date or Update date, and the dates under it when open. Closing puts focus back on it. */
 export function OneOffDates(props: { task: Task; onSave?(): void }) {
   const { task } = props;
   const { layout } = useApp();
@@ -132,7 +132,7 @@ export function OneOffDates(props: { task: Task; onSave?(): void }) {
   const toggleRef = useRef<HTMLButtonElement>(null);
   if (isRepeating(task) || task.done_at) return null;
 
-  const label = task.schedule?.type === 'once' && task.schedule.from ? 'Change date' : 'Add date';
+  const label = task.schedule?.type === 'once' && task.schedule.from ? 'Update date' : 'Add date';
   const close = () => {
     setOpen(false);
     toggleRef.current?.focus();

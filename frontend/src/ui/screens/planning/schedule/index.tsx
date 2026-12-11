@@ -257,7 +257,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
     if (!done) return;
     // Placed, it waits nowhere: after Undo, or taken off the calendar again, it starts from its suggested time.
     setDrafts((d) => ({ ...d, [draftKey]: undefined }));
-    if (off.length) notify(`Took ${offNames} off the calendar to place again`, { name: 'Place here', subject: ofRow(cur), ...done });
+    if (off.length) notify(`Removed ${offNames} from the calendar to place again`, { name: 'Place here', subject: ofRow(cur), ...done });
     reset();
     setEditId(null);
     setSelected(cur.toPlace - len > 0 ? cur.id : null);
@@ -277,12 +277,12 @@ export function ScheduleStep(props: ScheduleStepProps) {
     reset();
   };
   /** A practice's session waits in To schedule for its day, so it says where it was. */
-  const tookOffWords = (x: PlacedBlock) => `Took ${x.title} off ${formatWeekday(x.date)} ${formatTimeOfDay(x.start)}.`;
+  const tookOffWords = (x: PlacedBlock) => `Removed ${x.title} from ${formatWeekday(x.date)} ${formatTimeOfDay(x.start)}.`;
   const tookOff = (x: PlacedBlock) => `${tookOffWords(x)} It's in To schedule.`;
   const remove = async (x: PlacedBlock) => {
     const done = await run((w) => removeBlock(w, x.id));
     if (!done) return;
-    if (x.practice_id) notify(tookOff(x), { name: 'Take off calendar', words: tookOffWords(x), subject: ofBlock(x), ...done });
+    if (x.practice_id) notify(tookOff(x), { name: 'Remove from calendar', words: tookOffWords(x), subject: ofBlock(x), ...done });
     else notify(`Removed ${x.title}`, { name: 'Remove from calendar', subject: ofBlock(x), ...done });
     setEditId(null);
     if (rowId(x)) setSelected(rowId(x));
@@ -334,7 +334,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
   /** A session at its set time, off the calendar from the group's list: it waits in To schedule. */
   const takeOff = async (x: PlacedBlock) => {
     const done = await run((w) => removeBlock(w, x.id));
-    if (done) notify(tookOff(x), { name: 'Take off', words: tookOffWords(x), subject: ofBlock(x), ...done }, true);
+    if (done) notify(tookOff(x), { name: 'Remove from calendar', words: tookOffWords(x), subject: ofBlock(x), ...done }, true);
   };
   // A set day's session, as Place the rest would put it, is for its own day, which Skip skips this week.
   const skipDay = cur?.practice && usual?.[0] && setTime(cur.practice, usual[0].date) !== null ? usual[0].date : null;
@@ -366,7 +366,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
     setListOpen(false);
     const blocks = ahead.length === 1 ? 'its block' : `its ${ahead.length} blocks`;
     // What was pressed has gone with its row, so focus goes to Undo.
-    notify(`Removed ${r.title} from this week${ahead.length ? `, and took ${blocks} off the calendar` : ''}.`, { name: 'Remove from this week', subject: ofRow(r), ...done }, true);
+    notify(`Removed ${r.title} from this week${ahead.length ? `, and removed ${blocks} from the calendar` : ''}.`, { name: 'Remove from this week', subject: ofRow(r), ...done }, true);
   };
   /** Tasks at their suggested times, then the practices around them. */
   const placeTheRest = async () => {
@@ -414,7 +414,6 @@ export function ScheduleStep(props: ScheduleStepProps) {
           : '';
   const notes = b ? slotNotes({ ...b, id: editB?.id ?? 'draft' }, work, { ...ctx, placed: ctx.placed.filter((p) => !bumped.some((x) => x.id === p.id)) }) : [];
   if (bumped.length) notes.push(`Overlaps ${listed(bumped.map((x) => `${x.title}, ${formatTimeOfDay(x.start)} to ${formatTimeOfDay(x.end)}`))}.`);
-  const skipLabel = cur?.blocks.length ? 'Leave the rest for later' : 'Skip for now';
   const none = !b && !(cur && !draftSlot);
   const noneTitle = s.rows.length ? 'All tasks are placed' : 'Nothing is picked yet';
   const noneText = s.rows.length ? `${phone ? 'Tap' : 'Click'} any task or block to change it.` : "Go back to Pick to add tasks, or carry on with what's placed.";
@@ -475,7 +474,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
     </Popover>
   );
 
-  /** The sessions at their set times: one ticked row a practice, and Show to list each session with Take off. */
+  /** The sessions at their set times: one ticked row a practice, and Show to list each session with Remove from calendar. */
   const setGroup = s.setTimes.length > 0 && (
     <div className="setgroup">
       <div className="between">
@@ -512,10 +511,10 @@ export function ScheduleStep(props: ScheduleStepProps) {
                         <button
                           className="link small"
                           type="button"
-                          aria-label={`Take off ${g.title}, ${formatWeekday(x.date)} ${formatTimeOfDay(x.start)}`}
+                          aria-label={`Remove from calendar: ${g.title}, ${formatWeekday(x.date)} ${formatTimeOfDay(x.start)}`}
                           onClick={() => void takeOff(x)}
                         >
-                          Take off
+                          Remove from calendar
                         </button>
                       )}
                     </li>
@@ -543,7 +542,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
           </Button>
         )}
         <Button className={cls} type="button" onClick={() => void remove(editB)}>
-          {editB.practice_id ? 'Take off calendar' : 'Remove from calendar'}
+          Remove from calendar
         </Button>
       </div>
     ) : (
@@ -559,7 +558,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
           </Button>
         ) : (
           <Button className={cls} type="button" onClick={skip}>
-            {skipLabel}
+            Skip for now
           </Button>
         )}
       </div>
@@ -624,7 +623,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
                   {b && <div className="strong">{when}</div>}
                   {said}
                   {buttons('sm')}
-                  <p className="small quiet">Hold the block, then drag it anywhere, or click a suggested time. Hold its bottom edge and drag to change the time.</p>
+                  <p className="small quiet holdhint">Hold the block, then drag it anywhere, or click a suggested time. Hold its bottom edge and drag to change the time.</p>
                 </div>
               </section>
             )}
@@ -804,7 +803,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
           </div>
           <PackedDay date={day} ctx={ctx} />
           <h3 className="schday">{dayName(day)}</h3>
-          <p className="small quiet">Hold the block, then drag it anywhere, or tap a suggested time. Hold its bottom edge and drag to change the time.</p>
+          <p className="small quiet holdhint">Hold the block, then drag it anywhere, or tap a suggested time. Hold its bottom edge and drag to change the time.</p>
           <BringIntoView watch={`${curKey}|${day}`}>
             <DragDay
               date={day}

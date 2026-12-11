@@ -1,4 +1,4 @@
-// Show N completed, or Hide completed, under a task list whose completed tasks wait out of view, and the tick that
+// Show N done, or Hide done, under a task list whose done tasks wait out of view, and the tick that
 // sends a task there.
 
 import { useShowCompletedState } from '../app/showCompleted';
@@ -7,12 +7,12 @@ import { useToast } from './Toast';
 import type { ToastStep } from './Toast';
 import { useFocusLanding } from './useFocusLanding';
 
-/** Nothing while the list has nothing completed. `list` names the list for screen readers, as a page can have several. */
+/** Nothing while the list has nothing done. `list` names the list for screen readers, as a page can have several. */
 export function ShowCompleted(props: { count: number; list: string }) {
   const { layout } = useApp();
   const [shown, setShown] = useShowCompletedState();
   if (!props.count) return null;
-  const text = shown ? 'Hide completed' : `Show ${props.count} completed`;
+  const text = shown ? 'Hide done' : `Show ${props.count} done`;
   return (
     <div>
       <button
@@ -35,7 +35,7 @@ export type TickStep = Omit<ToastStep, 'name' | 'after'>;
 type TickAway = (box: HTMLInputElement, title: string, tick: () => Promise<TickStep | undefined>) => Promise<void>;
 
 /**
- * A tick that takes its row out of view: focus moves on to the next row's tick, else to the list's Show completed,
+ * A tick that takes its row out of view: focus moves on to the next row's tick, else to the list's Show done,
  * and a toast offers Undo, which brings focus back to the row. Focus lands as the calling component renders, so call
  * this from one that stays while the row goes. `tick` resolves to something truthy once saved.
  */
@@ -52,7 +52,7 @@ export function useTickAway(): TickAway {
     const done = await tick();
     if (!done) return;
     const back = () => land(() => boxes().find((c) => c.getAttribute('aria-label') === `${title} done`));
-    const message = `Completed ${title}.`;
+    const message = `Marked ${title} done.`;
     toast.show(message, { step: { ...done, name: 'Mark done', after: back } });
   };
 }

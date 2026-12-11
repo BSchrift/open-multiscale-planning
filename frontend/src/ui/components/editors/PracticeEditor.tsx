@@ -1,5 +1,5 @@
 // A practice's settings, changed as a draft that Save writes in one go and Cancel drops: name, goal (or none, never a
-// project) and its schedule (PracticeSchedule). Pause and Discontinue act at once, each with Undo. A practice at set times keeps
+// project) and its schedule (PracticeSchedule). Pause and Drop act at once, each with Undo. A practice at set times keeps
 // its sessions at them (core/setTimes.ts): Save moves those at the old set time and places new days, Pause takes off
 // what's still to come and Resume puts it back, and a new one is placed as it's added, each in the same Undo. Sessions
 // moved by hand stay put. The practice's popup (screens/practice) shares the draft and the actions.
@@ -267,8 +267,8 @@ export function usePracticeDraft(
 }
 
 /**
- * Pause or Resume, and Discontinue practice, which act at once, each with Undo. Pause takes its sessions still to come off, and
- * Resume puts them back where their time is free. onEnded runs before Discontinue's toast.
+ * Pause or Resume, and Drop practice, which act at once, each with Undo. Pause takes its sessions still to come off, and
+ * Resume puts them back where their time is free. onEnded runs before Drop's toast.
  */
 export function usePracticeActions(p: Practice, onEnded?: () => void) {
   const { clock } = useApp();
@@ -285,14 +285,14 @@ export function usePracticeActions(p: Practice, onEnded?: () => void) {
     end: async () => {
       const done = await ending.run();
       onEnded?.();
-      if (done) toast.show(`Discontinued ${p.title}. Its history stays.`, { step: { name: 'Discontinue practice', words: `Discontinued ${p.title}.`, subject: { type: 'practice', id: p.id }, ...done } });
+      if (done) toast.show(`Dropped ${p.title}.`, { step: { name: 'Drop practice', subject: { type: 'practice', id: p.id }, ...done } });
     },
   };
 }
 
 /**
  * Edits a practice as a draft. Nothing is written until Save, which writes every change at once, with Undo; Cancel
- * drops them. A blank name or no days is never saved. Pause and Discontinue act at once, apart from Save and Cancel.
+ * drops them. A blank name or no days is never saved. Pause and Drop act at once, apart from Save and Cancel.
  */
 export function PracticeFields(props: {
   practice: Practice;
@@ -367,7 +367,7 @@ export function PracticeFields(props: {
           {p.state === 'paused' ? 'Resume' : 'Pause'}
         </Button>
         <Button size="compact" type="button" onClick={end}>
-          Discontinue practice
+          Drop practice
         </Button>
       </div>
       <HomeNotes home={{ type: 'practice', id: p.id }} />

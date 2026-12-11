@@ -6,7 +6,7 @@ import { addWeeks, formatDate, formatTimeOfDay, formatWeekday, thisWeek, weekRan
 import { gatherPlans, taskDue, taskWork } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
 import { blocksInRange } from '../../../core/queries';
-import { deleteWork, keepWork } from '../../../core/queue';
+import { dropWork, keepWork } from '../../../core/queue';
 import type { QueueItem } from '../../../core/queue';
 import { recorded } from '../../../core/undo';
 import { CALENDAR_ID, getRecord, getSettings, listRecords } from '../../../core/records';
@@ -50,17 +50,17 @@ function QueueRow(props: { item: QueueItem; offer: Offer | undefined }) {
     const done = await write.run((w) => placeBlock(w, item.id, slotInstants(offer, clock.zone()), clock));
     if (done) toast.show(`Placed ${item.title}, ${label}`, { step: { name: 'Place', subject, ...done }, focusUndo: true });
   };
-  const remove = async () => {
-    const done = await write.run((w) => deleteWork(w, item, clock));
-    if (done) toast.show('Deleted', { step: { name: 'Delete', subject, ...done }, focusUndo: true });
+  const drop = async () => {
+    const done = await write.run((w) => dropWork(w, item, clock));
+    if (done) toast.show(`Dropped ${item.title}.`, { step: { name: 'Drop', subject, ...done }, focusUndo: true });
   };
   const keep = async () => {
     const done = await write.run((w) => keepWork(w, item, clock));
     if (done) toast.show(`Kept ${item.title}.`, { step: { name: 'Keep', subject, ...done }, focusUndo: true });
   };
-  const deleteButton = (
-    <Button size="compact" type="button" aria-label={`Delete ${item.title}`} disabled={write.pending} onClick={() => void remove()}>
-      Delete
+  const dropButton = (
+    <Button size="compact" type="button" aria-label={`Drop ${item.title}`} disabled={write.pending} onClick={() => void drop()}>
+      Drop
     </Button>
   );
 
@@ -78,7 +78,7 @@ function QueueRow(props: { item: QueueItem; offer: Offer | undefined }) {
           <Button variant="primary" size="compact" type="button" aria-label={`Keep ${item.title}`} disabled={write.pending} onClick={() => void keep()}>
             Keep
           </Button>
-          {deleteButton}
+          {dropButton}
         </div>
       ) : (
         <div className="row">
@@ -92,7 +92,7 @@ function QueueRow(props: { item: QueueItem; offer: Offer | undefined }) {
               Place on calendar
             </Button>
           )}
-          {deleteButton}
+          {dropButton}
         </div>
       )}
     </div>

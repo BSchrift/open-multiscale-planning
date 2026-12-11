@@ -59,7 +59,7 @@ export function SelectBar(props: { selected: readonly InboxRow[]; total: number;
           Yes, delete
         </button>
         <button className={size} type="button" data-keep onClick={() => ask(false)}>
-          Keep them
+          Cancel
         </button>
       </div>
     );
@@ -85,7 +85,7 @@ export function SelectBar(props: { selected: readonly InboxRow[]; total: number;
         Make one offs
       </button>
       <button className={size} type="button" data-delete disabled={n === 0} onClick={() => ask(true)}>
-        Delete/done
+        Delete…
       </button>
     </div>
   );

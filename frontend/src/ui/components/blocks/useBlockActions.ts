@@ -187,20 +187,20 @@ export function useBlockActions(say?: Say) {
       });
     },
     /**
-     * Take off calendar, choose a new time later: off the calendar and into To schedule, still in its week. A practice's
+     * Remove from calendar, choose a new time later: off the calendar and into To schedule, still in its week. A practice's
      * session says where it was, as it waits for that day only.
      */
     skip: (block: BlockRow) =>
       withUndo(
         (w) => unscheduleBlock(w, block.id, weekStart(localDate(block.start, clock.zone())), clock),
         block.practice_id
-          ? `Took ${block.title ?? 'it'} off ${formatWeekday(localDate(block.start, clock.zone()))} ${formatTime(block.start, clock.zone())}. It's in To schedule.`
-          : `Took ${block.title ?? 'it'} off the calendar. It's in ${where}.`,
+          ? `Removed ${block.title ?? 'it'} from ${formatWeekday(localDate(block.start, clock.zone()))} ${formatTime(block.start, clock.zone())}. It's in To schedule.`
+          : `Removed ${block.title ?? 'it'} from the calendar. It's in ${where}.`,
         {
-          name: 'Take off calendar',
+          name: 'Remove from calendar',
           words: block.practice_id
-            ? `Took ${block.title ?? 'it'} off ${formatWeekday(localDate(block.start, clock.zone()))} ${formatTime(block.start, clock.zone())}.`
-            : `Took ${block.title ?? 'it'} off the calendar.`,
+            ? `Removed ${block.title ?? 'it'} from ${formatWeekday(localDate(block.start, clock.zone()))} ${formatTime(block.start, clock.zone())}.`
+            : `Removed ${block.title ?? 'it'} from the calendar.`,
         },
         block,
         true,

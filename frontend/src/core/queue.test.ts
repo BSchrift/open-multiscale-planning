@@ -10,7 +10,7 @@ import {
   blockConflicts,
   busyEvents,
   conflictKey,
-  deleteWork,
+  dropWork,
   isAway,
   keepWork,
   queueItems,
@@ -150,7 +150,7 @@ describe('Still want this?', () => {
   });
 });
 
-describe('Delete', () => {
+describe('Drop', () => {
   const clock = fixedClock('2026-11-10T12:00:00Z');
   const weekly = { type: 'recurring', every: 1, unit: 'week', anchor: '2026-10-05' } as const;
   const missed = async (w: Writer, blockId: string, start: string, end: string) => {
@@ -167,7 +167,7 @@ describe('Delete', () => {
     const before = { task: await getRecord(db, 'task', 'r'), block: await getRecord(db, 'time_block', 'b1'), outcome: await getRecord(db, 'block_outcome', outcomeId('b1')) };
     const item = queueItems(await needsNewTime(db), [], [], clock)[0]!;
 
-    const reverse = await transact(db, clock, (w) => deleteWork(w, item, clock));
+    const reverse = await transact(db, clock, (w) => dropWork(w, item, clock));
     expect(await needsNewTime(db)).toEqual([]);
     expect(await getRecord(db, 'task', 'r')).toEqual(before.task);
     expect(await getRecord(db, 'time_block', 'b1')).toEqual(before.block);
@@ -183,7 +183,7 @@ describe('Delete', () => {
       await w.create('task', { kind: 'one_off', title: 'Water the plants', schedule: weekly, next_due: '2026-11-16' }, 'r');
       await missed(w, 'b1', '2026-11-02T17:00:00Z', '2026-11-02T18:00:00Z');
     });
-    await transact(db, clock, async (w) => deleteWork(w, queueItems(await needsNewTime(w.sql), [], [], clock)[0]!, clock));
+    await transact(db, clock, async (w) => dropWork(w, queueItems(await needsNewTime(w.sql), [], [], clock)[0]!, clock));
     await transact(db, clock, (w) => missed(w, 'b2', '2026-11-09T17:00:00Z', '2026-11-09T18:00:00Z'));
     expect((await needsNewTime(db)).map((r) => r.block_id)).toEqual(['b2']);
   });
@@ -198,7 +198,7 @@ describe('Delete', () => {
     const item = queueItems(await needsNewTime(db), [], [], clock)[0]!;
     const nextWeek = async () => oneOffCandidates(await listRecords(db, 'task'), { weekStart: '2026-11-16', picks: [], blocks: [] }, { settings: DEFAULT_SETTINGS, clock });
 
-    const reverse = await transact(db, clock, (w) => deleteWork(w, item, clock));
+    const reverse = await transact(db, clock, (w) => dropWork(w, item, clock));
     expect((await nextWeek()).map((c) => c.left)).toEqual([60]);
 
     await transact(db, clock, (w) => applyPlanChange(w, reverse));
@@ -206,17 +206,19 @@ describe('Delete', () => {
     expect((await needsNewTime(db)).map((r) => r.block_id)).toEqual(['b1']);
   });
 
-  it('on one-time work deletes the task, with Undo', async () => {
+  it('on one-time work drops the task, which stays in history, with Undo', async () => {
     const db = await openTestDb();
     await transact(db, clock, async (w) => {
       await w.create('task', { kind: 'one_off', title: 'Paint the fence' }, 'r');
       await missed(w, 'b1', '2026-11-09T17:00:00Z', '2026-11-09T18:00:00Z');
     });
     const item = queueItems(await needsNewTime(db), [], [], clock)[0]!;
-    const reverse = await transact(db, clock, (w) => deleteWork(w, item, clock));
-    expect((await getRecord(db, 'task', 'r'))?.deleted_at).toBe('2026-11-10T12:00:00Z');
+    const reverse = await transact(db, clock, (w) => dropWork(w, item, clock));
+    expect(await getRecord(db, 'task', 'r')).toMatchObject({ cancelled_at: '2026-11-10T12:00:00Z' });
+    expect((await getRecord(db, 'task', 'r'))?.deleted_at).toBeUndefined();
+    expect(await needsNewTime(db)).toEqual([]);
     await transact(db, clock, (w) => applyPlanChange(w, reverse));
-    expect((await getRecord(db, 'task', 'r'))?.deleted_at).toBeNull();
+    expect((await getRecord(db, 'task', 'r'))?.cancelled_at).toBeNull();
   });
 });
 

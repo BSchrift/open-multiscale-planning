@@ -48,6 +48,11 @@ export function useApp(): App {
   return app;
 }
 
+/** The app, or null outside one, for a shared control that also draws on its own, as in its tests. */
+export function useAppIfAny(): App | null {
+  return useContext(AppContext);
+}
+
 const PHONE_QUERY = '(max-width: 640px)';
 
 /** The phone layout on iPhone, and the desktop layout in Electron however narrow the window is. */

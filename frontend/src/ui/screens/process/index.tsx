@@ -12,11 +12,16 @@
 // The place last added to carries to the next card, said and with Same as last to clear it, but never into a run's first
 // card, and not at all in a person's first three runs: there the list opens on it instead, and says what each home is.
 //
+// Opened from the Inbox, it follows the tag filter: it walks only the items with the chosen tags, its slot in the top bar
+// saying where it is, and after the last says what else waits, with Show all and keep going. Show all carries on through
+// the whole Inbox from the item on the card, and other tags start the walk over the items that have them. The card's
+// Tags change as they go, inside its Undo.
+//
 // params.planning is the week being planned, so Add to this week adds to that plan; params.item opens on one item.
 // params.stretchStart and stretchEnd are the stretch being planned: its projects come first, new projects end with it,
 // and the week isn't offered, since weekly planning follows.
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
 import { formatDate, formatTime, formatWeekRange, isDay, localDate, nowInstant, thisWeek } from '../../../core/dates';
 import { fileToBacklog } from '../../../core/backlog';
@@ -27,6 +32,8 @@ import { getRecord, setWeekPick, weekPickId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { isRepeating, onceWhen, projectDates } from '../../../core/schedule';
 import { saveAsNote } from '../../../core/memos';
+import { colourOf, hereCounts, matchesFilter, setTags, tagsOf } from '../../../core/tags';
+import type { TagChange, TagFilter as Filter } from '../../../core/tags';
 import type { MemoHome } from '../../../core/types';
 import { closeTask, makeHome, undoHome } from '../../../core/tasks';
 import type { Home, Made } from '../../../core/tasks';
@@ -63,6 +70,7 @@ import type { Place } from './Picker';
 import './process.css';
 import { Button } from '../../components/ds/Button';
 import { Switch } from '../../components/ds/Controls';
+import { nothingTagged, tagsNamed, TagFilter, useTagFilter } from '../../components/ds';
 import { Sheet } from '../../components/Sheet';
 import { HomeList, useHomes } from '../notes/HomePicker';
 import type { HomeOption } from '../notes/HomePicker';
@@ -90,9 +98,11 @@ interface Step {
   made: { id: string } | null;
   /** The place last added to in this run, by its key, which the next card carries. */
   last: string | null;
+  /** Where in the queue this walk began: changing the tag filter starts another, which the count starts over for. */
+  from: number;
 }
 
-const START: Step = { idx: 0, est: null, planOn: false, sorted: 0, closed: 0, made: null, last: null };
+const START: Step = { idx: 0, est: null, planOn: false, sorted: 0, closed: 0, made: null, last: null, from: 0 };
 
 /** A home made from the card, for its Undo and the toast that reports it. */
 interface HomeUndo {
@@ -172,9 +182,17 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const [runs, setRuns] = useStickyState(RUNS_KEY, lastKey ? FIRST_RUNS : 0);
   const [firstRun] = useState(() => runs < FIRST_RUNS);
   const counted = useRef(false);
-  const [queue] = useState<InboxRow[]>(() => {
+  // shortcut: planning's Inbox steps have no tag filter yet, so Process opened from them walks the whole Inbox; follow
+  // the filter there too once they show its slot.
+  const filtering = !planning && !stretch;
+  const known = useMemo(() => data.tags.map((t) => t.tag), [data.tags]);
+  const tagged = useTagFilter(filtering ? known : undefined);
+  const filter = filtering ? tagged.filter : null;
+  const statusId = useId();
+  const [queue, setQueue] = useState<InboxRow[]>(() => {
     const first = data.inbox.find((i) => i.id === props.params.item);
-    return first ? [first, ...data.inbox.filter((i) => i !== first)] : data.inbox;
+    const rest = data.inbox.filter((i) => i !== first && matchesFilter(i.tags, filter));
+    return first ? [first, ...rest] : rest;
   });
   const [s, setS] = useState<Step>(START);
   // The exact reverse of what's been changed on each item, latest first, which puts it back as it arrived. Kept by item,
@@ -302,7 +320,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const closeEditing = () => {
     // Unless focus has moved on from the field meanwhile, as it can while a change saves.
     const active = document.activeElement;
-    const movedOn = !!active && !!ref.current?.contains(active) && !active.closest('.pxtitleform, .pxdateform, .pxnotes');
+    const movedOn = !!active && !!ref.current?.contains(active) && !active.closest('.pxtitleform, .pxdateform, .pxnotes, .tagfieldsec');
     if (!movedOn) refocus.current = editing === 'date' ? 'date' : 'title';
     setEditing(null);
   };
@@ -371,6 +389,22 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     return true;
   };
   const revertEdits = useMutation((w, writes: RecordWrite[]) => applyPlanChange(w, { writes }));
+  // The card's Tags, saved as they change: only what was added or removed, so a change synced meanwhile stays.
+  const retag = useMutation((w, id: string, change: TagChange) => setTags(w, 'task', id, change));
+  const saveTags = async (next: string[]) => {
+    if (!item) return;
+    const { id } = item;
+    const now = tagsOf(current?.tags);
+    const reverse = await retag.run(id, { add: next.filter((t) => !now.includes(t)), remove: now.filter((t) => !next.includes(t)) });
+    if (reverse?.writes[0]) keepReverse(id, reverse.writes[0]);
+  };
+  const tagsReadable = current?.tags == null || Array.isArray(current.tags);
+  /** Alt+T, or T with single keys on: to the card's Tags field, shown first if the item has none. */
+  const addTags = () => {
+    const field = ref.current?.querySelector<HTMLInputElement>('.pxitem .tagfield input');
+    if (field) field.focus();
+    else setEditing('tags');
+  };
 
   const back = history[history.length - 1];
   const undo = async () => {
@@ -492,12 +526,38 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
    * processed: added, made into a home, done or deleted. The last item's toast waits for it, its Undo still to hand.
    */
   const finish = (step: Step) => {
+    // With tags chosen and other items waiting, it stays, saying so, with a way on through them.
+    if (waiting > 0) return;
     const done = step.sorted + step.closed;
     const left = queue.length - done;
     const items = `${done} ${done === 1 ? 'item' : 'items'} processed`;
     if (left > 0) toast.check(items, `${left} still in your Inbox`, false);
     else toast.check('Inbox clear', items, true);
     close();
+  };
+  // The Inbox's items outside this run's walks, once tags are chosen: what's left after the last with them.
+  const waiting = filter ? data.inbox.filter((i) => !queue.some((q) => q.id === i.id)).length : 0;
+  /**
+   * The tags changed in the slot. Other tags start the walk over the items that have them; Show all carries on through
+   * the whole Inbox from the item on the card. The items already passed in this run stay where they are, so Undo steps
+   * back over them as before.
+   */
+  const retarget = (next: Filter | null) => {
+    tagged.setFilter(next);
+    const passed = queue.slice(0, s.idx);
+    const fresh = data.inbox.filter((i) => !passed.some((p) => p.id === i.id));
+    const walk = next ? fresh.filter((i) => matchesFilter(i.tags, next)) : [...(item ? [item] : []), ...fresh.filter((i) => i.id !== item?.id)];
+    if (!walk.length && !next) return finish(s);
+    const stays = walk[0]?.id === item?.id;
+    if (!stays) {
+      // What's typed on the card goes with its item, as when the card moves on.
+      void pending.current?.();
+      setEditing(null);
+      setNaming(false);
+      setListing(false);
+    }
+    setQueue([...passed, ...walk]);
+    setS({ ...s, est: stays ? s.est : null, from: s.idx });
   };
   // Opened with nothing to process, as when another device has just emptied the Inbox, it closes again.
   useEffect(() => {
@@ -721,6 +781,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const onKeyDown = (event: ReactKeyboardEvent) => {
     if (form || phone || allKeys) return;
     const target = event.target as HTMLElement;
+    // The tag filter's picker keeps its own keys.
+    if (target.closest('.tagpicker')) return;
     const k = keyOf(event);
     const command = event.metaKey || event.ctrlKey;
     const inPicker = target === pickRef.current;
@@ -747,6 +809,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       p: () => openHome('practice'),
       g: () => openHome('goal'),
       k: () => setNoting(true),
+      ...(tagsReadable ? { t: addTags } : {}),
       ...(data.backlogs.length ? { b: () => setChoosing(true) } : {}),
       ...(stretch ? {} : { w: togglePlan }),
       ...(shown ? { m: () => setNaming(true), u: () => setListing(true) } : {}),
@@ -769,9 +832,10 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     addRef.current?.click();
   };
 
-  const total = queue.length;
+  // Counted from where this walk began.
+  const total = queue.length - s.from;
   // The bar and the count say the same: on the third of four it's three quarters full.
-  const at = item ? s.idx + 1 : total;
+  const at = item ? s.idx - s.from + 1 : total;
   const pos = `${at} of ${total}`;
   const pct = Math.round((at / Math.max(1, total)) * 100);
   // A switch: its name stays put, and on or off says the rest.
@@ -944,6 +1008,9 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         shortcut={(k) => keyshortcuts(k, keysOn)}
         slider={slider}
         when={onCalendar}
+        known={data.tags}
+        colourOf={tagColour}
+        onTags={(next) => void saveTags(next)}
       />
     );
   const askDelete = (from: HTMLElement | null = moreRef.current) => {
@@ -994,6 +1061,32 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       Skip
     </Button>
   );
+  // The tag filter's slot, as on the Inbox, its count where the card is in the walk.
+  const tagColour = (tag: string) => colourOf(tag, data.settings);
+  const slotted = filtering && (known.length > 0 || !!filter);
+  const slot = slotted && (
+    <TagFilter
+      filter={filter}
+      onChange={retarget}
+      known={known}
+      here={hereCounts(data.inbox.map((i) => i.tags))}
+      shown={at}
+      total={total}
+      colourOf={tagColour}
+      phone={phone}
+      statusId={statusId}
+      notice={tagged.notice}
+    />
+  );
+  const counter = !filter && <span className="small quiet">{pos}</span>;
+  // After the last item with the chosen tags: what else waits, and a way on through it.
+  const ended =
+    !item && filter ? (
+      <WalkEnd
+        text={`${total > 0 ? `That's every ${tagsNamed(filter)} item.` : nothingTagged('the Inbox', filter)}${waiting ? ` ${waiting} more ${waiting === 1 ? 'is' : 'are'} waiting in the Inbox.` : ''}`}
+        onKeepGoing={waiting ? () => retarget(null) : undefined}
+      />
+    ) : null;
   const allKeysSheet = allKeys && <AllKeys cap={cap} week={stretch ? null : planLabel} onClose={() => setAllKeys(false)} />;
   const leaveMark = leaving && <LeaveMark key={leaving.n} leaving={leaving} onDone={() => setLeaving((l) => (l?.n === leaving.n ? null : l))} />;
 
@@ -1007,10 +1100,11 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       </div>
     );
     return (
-      <div ref={ref} className="pxflow" role="dialog" aria-modal="true" aria-label="Process Inbox" tabIndex={-1} onKeyDown={onKeyDown}>
+      <div ref={ref} className="pxflow" role="dialog" aria-modal="true" aria-label="Process Inbox" aria-describedby={slotted ? statusId : undefined} tabIndex={-1} onKeyDown={onKeyDown}>
         <div className="pxtop">
           {exit}
-          <span className="small quiet">{pos}</span>
+          {slot}
+          {counter}
           <span className="pxbar" aria-hidden="true">
             <span style={{ width: `${pct}%` }} />
           </span>
@@ -1061,7 +1155,9 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
             )}
             {homeForm}
           </>
-        ) : null}
+        ) : (
+          ended
+        )}
         {leaveMark}
       </div>
     );
@@ -1088,6 +1184,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         role="dialog"
         aria-modal="true"
         aria-label="Process Inbox"
+        aria-describedby={slotted ? statusId : undefined}
         tabIndex={-1}
         onKeyDownCapture={onEnter}
         onKeyDown={onKeyDown}
@@ -1097,7 +1194,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
           <Button size="compact" type="button" label="Undo and go back" disabled={!back && !itemEdits.length} onClick={() => void undo()} icon="undo" {...keyed('Z')}>
             Undo
           </Button>
-          <span className="small quiet">{pos}</span>
+          {slot}
+          {counter}
           <span className="pxbar" aria-hidden="true">
             <span style={{ width: `${pct}%` }} />
           </span>
@@ -1128,7 +1226,9 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
               </>
             )}
           </>
-        ) : null}
+        ) : (
+          ended
+        )}
         {more && (
           <Menu
             label={`More for ${name}`}
@@ -1141,6 +1241,22 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         {allKeysSheet}
         {leaveMark}
       </div>
+    </div>
+  );
+}
+
+/** After the last item with the chosen tags: what's said, and Show all and keep going, focused, while others wait. */
+function WalkEnd(props: { text: string; onKeepGoing: (() => void) | undefined }) {
+  const go = useRef<HTMLButtonElement>(null);
+  useEffect(() => go.current?.focus(), []);
+  return (
+    <div className="pxend stack8">
+      <p role="status">{props.text}</p>
+      {props.onKeepGoing && (
+        <Button ref={go} variant="primary" type="button" onClick={props.onKeepGoing}>
+          Show all and keep going
+        </Button>
+      )}
     </div>
   );
 }

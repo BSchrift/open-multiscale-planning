@@ -122,10 +122,10 @@ export function ProjectBody(props: { plan: ProjectPlan; ctx: PlanContext; goals:
     if (!t) return;
     const to = key === LOOSE ? null : key;
     if ((t.milestone_id ?? null) === to) return;
-    const name = to ? plan.milestones.find((m) => m.id === to)?.title : 'Done';
+    const name = to ? plan.milestones.find((m) => m.id === to)?.title : 'Project end';
     void apply(() => ({ writes: [{ type: 'task', id: t.id, fields: { milestone_id: to, moved_from: null } }] }), { message: `Moved ${t.title} to ${name}.`, name: 'Move', subject: { type: 'task', id: t.id } });
   });
-  // A new task can land in a folded group, Done included, so that group opens to show it.
+  // A new task can land in a folded group, Project end included, so that group opens to show it.
   const onAdded = (_id: string, milestoneId: string | null) => setFold((f) => ({ ...f, [milestoneId ?? LOOSE]: true }));
   const st = status(plan, ctx);
   const badge = replannedBadge(plan);
@@ -161,7 +161,7 @@ export function ProjectBody(props: { plan: ProjectPlan; ctx: PlanContext; goals:
 
   const taskRow = (t: Task, locked: boolean) => {
     const from = t.moved_from ? plan.milestones.find((m) => m.id === t.moved_from)?.title : undefined;
-    const meta = t.cancelled_at ? 'Cancelled' : `${t.estimate_min ? formatMinutes(t.estimate_min) : 'No estimate'}${from ? `, from ${from}` : ''}`;
+    const meta = t.cancelled_at ? 'Dropped' : `${t.estimate_min ? formatMinutes(t.estimate_min) : 'No estimate'}${from ? `, from ${from}` : ''}`;
     // Its own date, a day or a range, beside its estimate, with a warning when it falls after its deadline.
     const when = t.schedule?.type === 'once' ? onceWhen(t.schedule) : '';
     const lateBy = when && !t.done_at && !t.cancelled_at ? dueAfter(plan, t, ctx) : null;
@@ -234,8 +234,8 @@ export function ProjectBody(props: { plan: ProjectPlan; ctx: PlanContext; goals:
 
   const milestoneMeta = (m: Milestone) => {
     if (m.dropped_at) return `Dropped ${formatDate(localDate(m.dropped_at, clock.zone()))}`;
-    if (m.met_at) return `Met ${formatDate(localDate(m.met_at, clock.zone()))}`;
-    if (msReached(plan, m)) return 'Met';
+    if (m.met_at) return `Done ${formatDate(localDate(m.met_at, clock.zone()))}`;
+    if (msReached(plan, m)) return 'Done';
     const own = plan.tasks.filter((t) => t.milestone_id === m.id && !t.cancelled_at);
     const progress = own.length ? `${own.filter((t) => t.done_at).length} of ${own.length} done, ` : '';
     const was = m.due && originalDue(plan, m, ctx) !== m.due ? `, was ${formatDate(originalDue(plan, m, ctx))}` : '';
@@ -329,19 +329,19 @@ export function ProjectBody(props: { plan: ProjectPlan; ctx: PlanContext; goals:
             </div>
           );
         })}
-        {/* The implicit Done: the project's end, always last, holding the tasks with no milestone. */}
-        <div className={`msgroup${dropOn(LOOSE)}`} role="group" aria-label={`Done, due ${formatDate(plan.project.end)}`} data-drop={LOOSE}>
+        {/* The implicit Project end: the project's end, always last, holding the tasks with no milestone. */}
+        <div className={`msgroup${dropOn(LOOSE)}`} role="group" aria-label={`Project end, due ${formatDate(plan.project.end)}`} data-drop={LOOSE}>
           <div className="mshead">
-            {foldButton(LOOSE, 'Done')}
+            {foldButton(LOOSE, 'Project end')}
             <div className="rowstatic taskstatic grow">
               <span className="grow strong small">
                 <MilestoneDiamond state={doneDiamond(plan, ctx)} />
-                Done
+                Project end
               </span>
               <span className="small quiet">due {formatDate(plan.project.end)}</span>
             </div>
           </div>
-          {isOpen(LOOSE) && <div className="mstasks">{taskRows(loose, false, 'Done')}</div>}
+          {isOpen(LOOSE) && <div className="mstasks">{taskRows(loose, false, 'Project end')}</div>}
         </div>
         {drag && (
           <div className="taskghost" style={{ top: drag.y }} aria-hidden="true">
@@ -460,7 +460,7 @@ function ProjectSettings(props: {
           </label>
         </div>
         {project.state === 'active' && (
-          <EstimateSlider label="Weekly aim" noneLabel="None" value={form.weekly_aim} onChange={(aim) => edit({ weekly_aim: aim || null })} />
+          <EstimateSlider kind="aim" label="Weekly aim" noneLabel="None" value={form.weekly_aim} onChange={(aim) => edit({ weekly_aim: aim || null })} />
         )}
         {error && (
           <div className="fielderr" role="alert">

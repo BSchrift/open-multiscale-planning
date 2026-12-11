@@ -3,7 +3,7 @@
 
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, holdMouse, openSeeded, settled as screensLoaded, touchDrag } from './seed';
+import { expectTapTarget, grabMouse, openSeeded, settled as screensLoaded, touchDrag, withClockStill } from './seed';
 import { openBlock, phoneView, showNow, todayRead } from './today';
 import type { Seed } from './seed';
 
@@ -201,7 +201,7 @@ test('a block still to come changes its length from its bottom edge, held first 
   } else {
     const edge = (await b.locator('.evh').boundingBox())!;
     const x = edge.x + edge.width / 2;
-    await holdMouse(page, { x, y: edge.y + edge.height / 2 });
+    await grabMouse(page, { x, y: edge.y + edge.height / 2 });
     await page.mouse.move(x, edge.y + edge.height / 2 + 8, { steps: 3 });
     await page.mouse.move(x, edge.y + edge.height / 2 + 15, { steps: 3 });
     await page.mouse.up();
@@ -256,7 +256,7 @@ test('the block under way keeps its start and changes only its end, from its edg
     await expect(page.getByText(/^Paint the fence is now/)).toHaveCount(0);
     const edge = (await b.locator('.evh').boundingBox())!;
     const x = edge.x + edge.width / 2;
-    await holdMouse(page, { x, y: edge.y + edge.height / 2 });
+    await grabMouse(page, { x, y: edge.y + edge.height / 2 });
     await page.mouse.move(x, edge.y + edge.height / 2 + 8, { steps: 3 });
     await page.mouse.move(x, edge.y + edge.height / 2 + 15, { steps: 3 });
     await page.mouse.up();
@@ -321,7 +321,7 @@ test('a block held on phone lifts with one light tap from the device; a mouse dr
   // Desktop's first zoom draws 30px an hour, so 15px down is half an hour later; the phone's day 72pt, so 36.
   if (phone) await touchDrag(page, b, { x: box.x + box.width / 2, y: box.y + box.height / 2 + 36 });
   else {
-    await holdMouse(page, { x: box.x + box.width / 3, y: box.y + box.height / 2 });
+    await grabMouse(page, { x: box.x + box.width / 3, y: box.y + box.height / 2 });
     await page.mouse.move(box.x + box.width / 3, box.y + box.height / 2 + 15, { steps: 4 });
     await page.mouse.up();
   }
@@ -507,6 +507,54 @@ test('a press held on empty time drafts an hour there with a ring, and Capture o
   await expect(saved).toHaveClass(/\bk-inbox\b/);
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
   await expect(saved).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('on desktop, a new task\'s draft moves with the mouse while Capture is open on it, its bottom edge changes its length, and Save puts it there', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'On phone Capture is a sheet under the draft');
+  const errors = await open(page, [planned, report, block('b1', { task_id: 't1' }, '16:00', '17:00')]);
+  await settled(page);
+  const draft = page.locator('.cev.holddraft');
+  const capture = page.getByRole('dialog', { name: 'Capture' });
+  const pressed = await pressOnDay(page, '17:50', false);
+  await expect(draft).toHaveAttribute('title', '5:45pm to 6:45pm');
+  await letGo(page, pressed, false);
+  await expect(capture.getByText('Today, 5:45pm to 6:45pm')).toBeVisible();
+  await page.keyboard.type('Book dentist');
+
+  // Pressed and dragged an hour down at once, 30px at desktop's first zoom: the draft and Capture's time follow, and
+  // Capture stays open with the name still being typed.
+  const box = (await draft.boundingBox())!;
+  const from = { x: box.x + box.width / 3, y: box.y + box.height / 2 };
+  await withClockStill(page, async () => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x, from.y + 15, { steps: 2 });
+    await page.mouse.move(from.x, from.y + 30, { steps: 2 });
+    await page.mouse.up();
+  });
+  await expect(draft).toHaveAttribute('title', '6:45pm to 7:45pm');
+  await expect(capture.getByText('Today, 6:45pm to 7:45pm')).toBeVisible();
+  await expect(capture.getByRole('combobox', { name: 'Capture to Inbox' })).toBeFocused();
+
+  // A click on it is only a click: Capture stays open on it, where it is.
+  const moved = (await draft.boundingBox())!;
+  await page.mouse.click(moved.x + moved.width / 3, moved.y + moved.height / 2);
+  await expect(capture.getByText('Today, 6:45pm to 7:45pm')).toBeVisible();
+
+  // From its bottom edge, half an hour longer.
+  const drawn = (await draft.boundingBox())!;
+  const edge = { x: drawn.x + drawn.width / 3, y: drawn.y + drawn.height - 2 };
+  await page.mouse.move(edge.x, edge.y);
+  await page.mouse.down();
+  await page.mouse.move(edge.x, edge.y + 15, { steps: 4 });
+  await page.mouse.up();
+  await expect(draft).toHaveAttribute('title', '6:45pm to 8:15pm');
+  await expect(capture.getByText('Today, 6:45pm to 8:15pm')).toBeVisible();
+
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.toast')).toContainText('Saved to Inbox, 6:45pm to 8:15pm');
+  await expect(page.getByRole('button', { name: 'Book dentist, 6:45pm to 8:15pm, Inbox.' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

@@ -14,7 +14,7 @@ export function DoneLine() {
   if (!done) return null;
   const line = todayLine(done);
   const { finished, worked_min } = done.total;
-  const label = finished ? `Done today: ${finished} finished${worked_min ? `, ${formatMinutes(worked_min)} worked` : ''}` : 'Done: nothing finished yet today';
+  const label = finished ? `Done today: ${finished} done${worked_min ? `, ${formatMinutes(worked_min)} worked` : ''}` : 'Done: nothing done yet today';
   return (
     <button className="attn doneline" type="button" aria-label={label} onClick={() => nav.go('done', { day })}>
       {line ? (
@@ -22,7 +22,7 @@ export function DoneLine() {
           <span className="strong">Done today</span> <span className="quiet">{line}</span>
         </span>
       ) : (
-        <span className="quiet">Nothing finished yet today</span>
+        <span className="quiet">Nothing done yet today</span>
       )}
       <Icon name="chevron-right" className="chev" />
     </button>

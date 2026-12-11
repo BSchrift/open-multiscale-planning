@@ -164,7 +164,7 @@ function AvailableHours(props: { layout: Layout }) {
       <UnavailableList layout={props.layout} />
       {settings && (
         <div className={`${props.layout === 'phone' ? 'rowline' : 'setrow'} mhead`}>
-          <EstimateSlider label="Weekly one offs aim" noneLabel="No aim" value={settings.one_offs_weekly_aim} onChange={(m) => void setAim.run(m)} />
+          <EstimateSlider kind="aim" label="Weekly one offs aim" noneLabel="No aim" value={settings.one_offs_weekly_aim} onChange={(m) => void setAim.run(m)} />
         </div>
       )}
     </Section>

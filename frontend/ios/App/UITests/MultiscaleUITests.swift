@@ -81,11 +81,12 @@ extension XCUIApplication {
 
     /// Taps a tab, then waits for the app's word that it shows that tab's screen (BridgeViewController.swift), without
     /// reading the page. A tap that showed nothing in the time a screen takes was lost, as the first after a launch now
-    /// and then is, so it's tapped again.
-    func show(tab: String, file: StaticString = #filePath, line: UInt = #line) {
+    /// and then is, so it's tapped again. A tab whose name goes on with a count, such as "Inbox, 1 to sort", passes it as
+    /// its label.
+    func show(tab: String, label: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
         for _ in 0..<2 {
             let shown = XCTDarwinNotificationExpectation(notificationName: measured + "screen." + tab.lowercased())
-            tapWeb(tab, file: file, line: line)
+            tapWeb(label ?? tab, file: file, line: line)
             if XCTWaiter.wait(for: [shown], timeout: patience) == .completed { return }
         }
         XCTFail("\(tab) never showed. On screen:\n\(debugDescription)", file: file, line: line)
@@ -203,10 +204,10 @@ func seedTime(now: Date, calendar: Calendar = .current) -> Date {
  * changes, so after a lost tap on Goals, a tap on Today, the screen it was still on, said nothing, and the test waited
  * out both tries.
  */
-func onTab(_ tab: String, _ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+func onTab(_ tab: String, label: String? = nil, _ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
     if element.waitForExistence(timeout: 10) { return }
     app.show(tab: tab == "Today" ? "Goals" : "Today", file: file, line: line)
-    app.show(tab: tab, file: file, line: line)
+    app.show(tab: tab, label: label, file: file, line: line)
     exists(element, file: file, line: line)
 }
 

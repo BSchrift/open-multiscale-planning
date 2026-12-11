@@ -1,10 +1,10 @@
-// A click or tap on a block opens it, and only a hold lifts it to drag, on Today and Week, with a mouse and a finger,
-// Week on phone being the week Today draws. A hand that shifts a few pixels while clicking still clicks, whether or not
-// the block can move.
+// A click or tap on a block opens it, on Today and Week, Week on phone being the week Today draws. A mouse drags it
+// straight away, once it has moved past a click's wobble, and a finger only after a hold, so a swipe still scrolls. A
+// hand that shifts a few pixels while clicking still clicks, whether or not the block can move.
 
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, holdMouse, openSeeded, settled, touchDrag, wobblyClick as wobbleAt } from './seed';
+import { expectTapTarget, grabMouse, openSeeded, settled, touchDrag, withClockStill, wobblyClick as wobbleAt } from './seed';
 import { openBlock, phoneView, todayRead } from './today';
 import type { Seed } from './seed';
 
@@ -64,7 +64,7 @@ async function opens(page: Page, title: string, press: () => Promise<void>) {
   await expect(popup).toHaveCount(0);
 }
 
-test('Today: a click that wobbles opens any block, one that moves included, and only a hold drags it', async ({ page }, info) => {
+test('Today: a click that wobbles opens any block, one that moves included; a mouse drags it at once, a finger after a hold', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page);
   await todayRead(page, phone);
@@ -84,23 +84,34 @@ test('Today: a click that wobbles opens any block, one that moves included, and 
   // None of those clicks moved anything.
   await expect(page.getByText(/ is now /)).toHaveCount(0);
 
-  // Held, then dragged half an hour: 15px at desktop's first zoom, 36pt on the phone's day.
+  // Dragged half an hour: 15px at desktop's first zoom, 36pt on the phone's day. A finger holds first; a mouse doesn't,
+  // with the page's clock standing still to show nothing waits for a hold.
   await report.scrollIntoViewIfNeeded();
   const box = (await report.boundingBox())!;
   const from = { x: box.x + box.width / 3, y: box.y + box.height / 2 };
   if (phone) await touchDrag(page, report, { x: from.x, y: from.y + 36 });
   else {
-    await holdMouse(page, from);
+    await withClockStill(page, () => grabMouse(page, from));
     await page.mouse.move(from.x, from.y + 8, { steps: 2 });
     await page.mouse.move(from.x, from.y + 15, { steps: 2 });
     await page.mouse.up();
   }
   await expect(page.getByText('Write the report is now 4:30pm to 5:30pm.')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  if (!phone) {
+    // Its bottom edge changes its length, also with no hold: 15px is half an hour longer.
+    const edge = (await day.getByRole('button', { name: /^Write the report, 4:30pm to 5:30pm/ }).locator('.evh').boundingBox())!;
+    const at = { x: edge.x + edge.width / 3, y: edge.y + edge.height / 2 };
+    await withClockStill(page, () => grabMouse(page, at));
+    await page.mouse.move(at.x, at.y + 15, { steps: 4 });
+    await page.mouse.up();
+    await expect(page.getByText(/^Write the report is now 4:30pm to 6pm\./)).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  }
   expect(errors).toEqual([]);
 });
 
-test('Week, desktop: while editing, a click that wobbles opens a block or a card, and only a hold drags them', async ({ page }, info) => {
+test('Week, desktop: while editing, a click that wobbles opens a block or a card, and a mouse drags them at once', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'The grid is the desktop layout');
   const errors = await open(page, [
     { type: 'task', id: 't4', fields: { kind: 'project', project_id: 'p', title: 'Book the printer', estimate_min: 60 } },
@@ -115,10 +126,10 @@ test('Week, desktop: while editing, a click that wobbles opens a block or a card
   await opens(page, 'Write the report', () => wobblyClick(page, report));
   await expect(page.getByRole('group', { name: /^Write the report, Mon Nov 2, 4pm to 5pm/ })).toBeVisible();
 
-  // Held, then dragged an hour down: editing draws 40px an hour.
+  // Dragged an hour down, with no hold: editing draws 40px an hour.
   const box = (await report.boundingBox())!;
   const from = { x: box.x + box.width / 3, y: box.y + box.height / 2 };
-  await holdMouse(page, from);
+  await withClockStill(page, () => grabMouse(page, from));
   await page.mouse.move(from.x, from.y + 20, { steps: 2 });
   await page.mouse.move(from.x, from.y + 40, { steps: 2 });
   await page.mouse.up();

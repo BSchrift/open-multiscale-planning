@@ -9,6 +9,7 @@
 
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
+import { GRAB_PX } from '../../src/ui/components/weekgrid/holdMs';
 
 /**
  * The time zone the page runs in: the runner's own, unless it's late on Sunday there. The journey asks for a suggested
@@ -234,11 +235,11 @@ async function dragTo(page: Page, from: Locator, grip: (box: Box) => { x: number
   const box = (await from.boundingBox())!;
   const start = { x: box.x + position.x, y: box.y + position.y };
   await page.mouse.down();
-  // Pressed and moved past a click's wobble, it lifts. This checkout's web app lifts it once the press has been held,
-  // and only then lets it follow. A release from before hold to drag, which the prod Test step can meet, has no hold:
-  // it lifts it on the move itself. Either way it's lifted before it moves on, and the drop is read from where it's let
-  // go.
-  await page.mouse.move(start.x, start.y + 10, { steps: 2 });
+  // Pressed and moved past a click's wobble, it lifts. This checkout's web app lifts it on the move itself, with no
+  // hold for a mouse. A release from before that, which the prod Test step can meet, lifts it once the press has been
+  // held, and only then lets it follow. Either way it's lifted before it moves on, and the drop is read from where it's
+  // let go. Twice the wobble, since a move of exactly that much can come out a hair short in the page's arithmetic.
+  await page.mouse.move(start.x, start.y + 2 * GRAB_PX, { steps: 2 });
   await expect(from).toContainClass('lifted');
   await to.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const end = at((await to.boundingBox())!);

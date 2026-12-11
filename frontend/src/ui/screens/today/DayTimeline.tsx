@@ -3,8 +3,8 @@
 // blocks at the same time sit side by side.
 // The phone's list (list.ts) is the day by time, with free time between as rows that add a task there and a Now row on
 // today; the selected block is its card in its row, as on the calendar, and only a tap grows it.
-// On the calendar, blocks still to start drag and resize as on Week, once held, so a click stays a click and a swipe
-// still scrolls, and the one under way changes its end. A click or tap on a block, on the calendar or the list, opens
+// On the calendar, blocks still to start drag and resize as on Week, at once with a mouse and once held with a finger,
+// so a click stays a click and a swipe still scrolls, and the one under way changes its end. A click or tap on a block, on the calendar or the list, opens
 // its popup with the block's own section at its top: its task's, or its practice's or planning's (BlockPopup). A press
 // held on empty time drafts an hour there and opens Capture on it.
 // A task's block or a practice's session also has a quick menu of what can be done to it now, the popup's own actions:
@@ -183,7 +183,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   // or just dropped. Its day and minutes come from the drawn day, which grows to fit the draft.
   const holdNew = useHoldToCreate({
     at: (_x, py) => ({ date: data.date, minute: from + (py / ph) * 60 }),
-    move: (s, _dx, dy) => dragResult(s, 'move', 0, (dy * 60) / ph, [], { from: floor, to: DRAWN_DAY.to }),
+    move: (s, _dx, dy, _el, mode = 'move') => dragResult(s, mode, 0, (dy * 60) / ph, [], { from: floor, to: DRAWN_DAY.to }),
     earliest: { date: today(clock), minutes: localMinutes(clock.now(), zone) },
     off: !!drag || !!pop,
     draws: true,
@@ -501,9 +501,9 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         end: 'Hold its handle and drag to change its length.',
       }
     : {
-        move: 'Hold it, then drag to move it, or hold its bottom edge and drag to change its length. Up and down arrow keys move it, and Shift and arrows change its length.',
-        'move-short': 'Hold it, then drag to move it. Up and down arrow keys move it, and Shift and arrows change its length.',
-        end: 'Hold its bottom edge and drag, or use Shift and the up and down arrow keys, to change its length.',
+        move: 'Drag it to move it, or drag its bottom edge to change its length. Up and down arrow keys move it, and Shift and arrows change its length.',
+        'move-short': 'Drag it to move it. Up and down arrow keys move it, and Shift and arrows change its length.',
+        end: 'Drag its bottom edge, or use Shift and the up and down arrow keys, to change its length.',
         'end-short': 'Use Shift and the up and down arrow keys to change its length.',
       };
   const helpOf = (move: boolean, resize: boolean, short: boolean) => {

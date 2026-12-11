@@ -2,9 +2,9 @@
 // popup everywhere. A sheet on phone and a centred dialog on desktop. Top to bottom: its name, with what Process made of
 // a finished Inbox item; then what can be done to it, which is that block's own section when a calendar opens it from a
 // block, and Start now, Mark done and Schedule… anywhere else; then Time estimate, where it belongs, its dates,
-// Description, Attachments, then Save, Cancel and Delete task. A task that opens with links or photos has its Attachments
-// under the actions instead, in view as it opens, and they stay there while it's open. Where it opens from changes only
-// which actions apply.
+// Tags, Description, Attachments, then Save, Cancel and Delete task. A task that opens with links or photos has its
+// Attachments under the actions instead, in view as it opens, and they stay there while it's open. Where it opens from
+// changes only which actions apply.
 // Focus starts on the name, read as the heading, so the phone's keyboard stays down until a field is tapped. Save and
 // Delete each offer Undo. The actions and attachments save as they go, each with its own Undo, rather than on Save. A
 // goal's backlog is a place too: a task moved there loses its milestone and any date, and a repeating one off can't go.
@@ -18,10 +18,13 @@ import type { Sql } from '../../../core/db';
 import { applyPlanChange } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
 import { taskAttachments } from '../../../core/queries';
-import { getRecord, listRecords } from '../../../core/records';
+import { getRecord, getSettings, listRecords } from '../../../core/records';
+import type { Writer } from '../../../core/records';
 import { isRepeating, onceWhen } from '../../../core/schedule';
+import { colourOf, setTags, tagsOf } from '../../../core/tags';
+import type { TagChange } from '../../../core/tags';
 import { closeTask } from '../../../core/tasks';
-import type { Fields, LocalDate, Task, TaskCompletion } from '../../../core/types';
+import type { Fields, LocalDate, Settings, Task, TaskCompletion } from '../../../core/types';
 import type { ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import { Attachments } from '../../components/attachments/Attachments';
@@ -39,7 +42,7 @@ import type { DatesFor } from './TaskDates';
 import { TaskActions } from './TaskActions';
 import { PopupShell } from './PopupShell';
 import './task.css';
-import { Button } from '../../components/ds/Button';
+import { Button, TagField, useTagList } from '../../components/ds';
 
 const INBOX = 'inbox';
 const ONE_OFFS = 'oneoffs';
@@ -68,12 +71,12 @@ function dateOf(task: Task): string {
 }
 
 /**
- * The task, the projects and open milestones it could move to, with wherever it is now, its latest finish, and whether
- * it has attachments.
+ * The task, the projects and open milestones it could move to, with wherever it is now, its latest finish, whether it
+ * has attachments, and the settings, for its tags' colours.
  */
 async function loadTask(sql: Sql, id: string, zone: string) {
   const task = await getRecord(sql, 'task', id);
-  if (!task) return { task, places: [], lastDone: null, attached: false };
+  if (!task) return { task, places: [], lastDone: null, attached: false, settings: null };
   const projects = (await listRecords(sql, 'project')).filter((p) => !isBacklog(p) && (p.state === 'active' || p.state === 'paused' || p.id === task.project_id));
   const goals = (await listRecords(sql, 'objective')).filter((g) => g.state !== 'archived' || placeOf(task) === `b:${g.id}`);
   goals.sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || (a.id < b.id ? -1 : 1));
@@ -94,7 +97,7 @@ async function loadTask(sql: Sql, id: string, zone: string) {
   const finishes = await sql.all<TaskCompletion>('SELECT * FROM task_completion WHERE task_id = :task', { task: id });
   const lastDone = finishes.filter((c) => !c.deleted_at).map((c) => localDate(c.done_at, zone)).sort().pop() ?? null;
   const attached = (await taskAttachments(sql, id)).length > 0;
-  return { task, places, lastDone, attached };
+  return { task, places, lastDone, attached, settings: await getSettings(sql) };
 }
 
 /**
@@ -127,7 +130,20 @@ export function TaskPopupFor(props: { id: string; note?: string | undefined; her
     if (gone) close();
   }, [gone, close]);
   if (!data?.task || gone) return null;
-  return <TaskPopup key={id} task={data.task} places={data.places} lastDone={data.lastDone} attached={data.attached} note={props.note} here={props.here} close={close} block={props.block} />;
+  return (
+    <TaskPopup
+      key={id}
+      task={data.task}
+      places={data.places}
+      lastDone={data.lastDone}
+      attached={data.attached}
+      settings={data.settings}
+      note={props.note}
+      here={props.here}
+      close={close}
+      block={props.block}
+    />
+  );
 }
 
 /**
@@ -181,6 +197,7 @@ function TaskPopup(props: {
   lastDone: LocalDate | null;
   /** Whether it has links or photos as it opens. */
   attached: boolean;
+  settings: Settings | null;
   note?: string | undefined;
   /** The place of the add form it was opened from, which Belongs to lists first. */
   here?: string | undefined;
@@ -192,19 +209,24 @@ function TaskPopup(props: {
   const today = useToday();
   const toast = useToast();
   const remove = useDeleteTask();
+  // Tags go on and off by name, so a tag changed on another device while the popup was open stays as that left it.
+  const retag = async (w: Writer, change: TagChange | null) => (change ? (await setTags(w, 'task', task.id, change)).writes : []);
   // A one off at a time of day takes its block along with a new date, time or estimate, in the same Undo.
-  const write = useMutation(async (w, fields: Fields<'task'>) => {
+  const write = useMutation(async (w, fields: Fields<'task'>, change: TagChange | null) => {
+    const tagged = await retag(w, change);
+    if (!Object.keys(fields).length) return { writes: tagged, said: '' };
     const back = await applyPlanChange(w, { writes: [{ type: 'task', id: task.id, fields }] });
     // Loaded as it saves, since the popup is part of the first load and this isn't.
     const { followOneOff } = await import('../../../core/setTimes');
     const follow = await followOneOff(w, task, { ...task, ...fields } as Task, clock);
-    return { writes: [...follow.writes, ...back.writes], said: follow.said };
+    return { writes: [...follow.writes, ...back.writes, ...tagged], said: follow.said };
   });
   // Into a backlog, made if it's new, with any other edits in the same change.
-  const file = useMutation(async (w, goalId: string, edits: Fields<'task'>) => {
+  const file = useMutation(async (w, goalId: string, edits: Fields<'task'>, change: TagChange | null) => {
+    const tagged = await retag(w, change);
     const edited = Object.keys(edits).length ? await applyPlanChange(w, { writes: [{ type: 'task', id: task.id, fields: edits }] }) : { writes: [] };
     const moved = await fileToBacklog(w, goalId, [task.id], clock);
-    return { writes: [...moved.writes, ...edited.writes] };
+    return { writes: [...moved.writes, ...edited.writes, ...tagged] };
   });
   const noteId = useId();
   const undo = useMutation((w, reverse: PlanChange) => applyPlanChange(w, reverse));
@@ -215,6 +237,11 @@ function TaskPopup(props: {
   // Its dates and repeat, as the one off form holds them; only those fields of the draft are used.
   const [opened] = useState<OneOffDraft>(() => draftOf(task, today));
   const [draft, setDraft] = useState(opened);
+  // Its tags as it opened and as they are here. Tags this app can't read, such as an encrypted space's, get no field.
+  const [openedTags] = useState(() => tagsOf(task.tags));
+  const [tags, setTagsHere] = useState(openedTags);
+  const tagsReadable = task.tags == null || Array.isArray(task.tags);
+  const known = useTagList();
   const [error, setError] = useState('');
   // Where the attachments go is settled as it opens, so adding the first or removing the last never moves them.
   const [attachedFirst] = useState(props.attached);
@@ -238,24 +265,27 @@ function TaskPopup(props: {
   // As the dates have it, so a repeat chosen here can't go to a backlog either.
   const repeats = draft.type !== 'once';
   const dated = moved?.goalId ? dateOf(task) : '';
+  const added = tags.filter((tag) => !openedTags.includes(tag));
+  const removed = openedTags.filter((tag) => !tags.includes(tag));
+  const tagChange: TagChange | null = added.length || removed.length ? { add: added, remove: removed } : null;
   const note = repeats ? 'A repeating task stays in One offs. For regular time toward a goal, add a practice.' : dated ? `Backlog tasks have no date, so ${dated} will be cleared.` : '';
-  const { saveRef, leave } = useLeave(Object.keys(fields).length > 0, close, setError);
+  const { saveRef, leave } = useLeave(Object.keys(fields).length > 0 || !!tagChange, close, setError);
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
     if (!name) return setError('Give it a title.');
     const wrong = datesError(dates, draft);
     if (wrong) return setError(wrong);
-    if (Object.keys(fields).length === 0) return close();
+    if (Object.keys(fields).length === 0 && !tagChange) return close();
     if (moved?.goalId) {
-      const reverse = await file.run(moved.goalId, edits);
+      const reverse = await file.run(moved.goalId, edits, tagChange);
       if (!reverse) return;
       close();
       toast.show(`Moved ${name} to the backlog for ${moved.goalTitle}.`, { undo: () => undo.run(reverse) });
       return;
     }
     // A failed save keeps the popup open as it was, and has said so.
-    const saved = await write.run(fields);
+    const saved = await write.run(fields, tagChange);
     if (!saved) return;
     const message = moved ? `Moved ${name} to ${moved.label}.${moved.projectId && repeats ? " Repeats stay with One offs, so it won't repeat." : ''}` : `Saved ${name}.`;
     toast.show([message, saved.said].filter(Boolean).join(' '), { undo: () => undo.run(saved) });
@@ -314,6 +344,12 @@ function TaskPopup(props: {
           setError('');
         }}
       />
+      {tagsReadable && (
+        // The tag list is read on first reaching the field, by pointer or by Tab.
+        <div onFocus={known.load} onPointerDown={known.load}>
+          <TagField tags={tags} onChange={setTagsHere} known={known.known} colourOf={(tag) => colourOf(tag, props.settings ?? {})} phone={phone} />
+        </div>
+      )}
       <NotesField value={notes} onChange={setNotes} />
       {!attachedFirst && <Attachments taskId={task.id} />}
     </PopupShell>

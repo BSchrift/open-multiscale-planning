@@ -96,6 +96,17 @@
   gap: calc(var(--space-4) + var(--space-1));
 }
 
+/* At the accessibility text sizes the flow pane scrolls the whole flow (shell.css), so the frame grows with the step. */
+[data-layout='phone'] .flowpane.big .planflow {
+  flex: none;
+  height: auto;
+}
+
+[data-layout='phone'] .flowpane.big .planflow .scroll {
+  flex: none;
+  overflow: visible;
+}
+
 [data-layout='phone'] .planflow .wide100 {
   width: 100%;
 }

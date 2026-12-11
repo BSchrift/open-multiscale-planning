@@ -496,6 +496,18 @@ describe('the candidates for a week', () => {
     expect(autoPickedOneOffs(list, '2026-11-02').map((t) => t.id)).toEqual(['in', 'spans', 'no-time']);
   });
 
+  it('starts a project task or an Inbox item given a day in the week as picked too', () => {
+    const on = (from: string) => ({ schedule: { type: 'once' as const, from, to: null } });
+    const list = [
+      task('proj', null, 1, on('2026-11-04')),
+      task('inbox', null, 1, { kind: 'inbox', project_id: null, ...on('2026-11-05') }),
+      task('proj-later', null, 1, on('2026-11-12')),
+      task('proj-undated', null, 1),
+      task('planning', null, 1, { kind: 'planning', ...on('2026-11-04') }),
+    ];
+    expect(autoPickedOneOffs(list, '2026-11-02').map((t) => t.id)).toEqual(['proj', 'inbox']);
+  });
+
   it('adds a suggestion where a milestone is overdue or due soon, in full', () => {
     const p = reportPlan();
     expect(suggestions([p], [], week({ freeMin: 6000 }), ctx)).toEqual({

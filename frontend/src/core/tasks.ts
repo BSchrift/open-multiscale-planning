@@ -4,7 +4,7 @@
 
 import { fileToBacklog } from './backlog';
 import type { Clock } from './clock';
-import { formatDate, instantMs, nowInstant, thisWeek, today } from './dates';
+import { formatDate, instantMs, localDate, nowInstant, thisWeek, today, weekStart } from './dates';
 import type { Params, Sql } from './db';
 import { applyPlanChange, undoLastChange } from './plan';
 import type { PlanChange, ProjectPlan, RecordWrite, ScheduledWork } from './plan';
@@ -241,17 +241,25 @@ async function readFinish(w: Writer, completionId: string) {
   return { completion, task, all };
 }
 
-/** What a finish freed that is still worth giving back: blocks yet to start, and picks from this week on. */
-async function stillAhead(w: Writer, undo: readonly RecordWrite[], clock: Clock): Promise<RecordWrite[]> {
+/**
+ * What a reverse still gives back, as an untick or a later undo: blocks yet to start, and picks from this week on. Given
+ * since, when the change was made, only what has started or passed since then is left out, so an undo still puts back
+ * a block that had already passed or started, as when a missed block was answered or a block under way paused.
+ */
+export async function stillAhead(w: Writer, undo: readonly RecordWrite[], clock: Clock, since = -Infinity): Promise<RecordWrite[]> {
   const kept: RecordWrite[] = [];
   for (const write of undo) {
     if (write.type === 'time_block') {
       const block = await getRecord(w.sql, 'time_block', write.id);
-      if (!block || block.started_at || instantMs(block.start) <= clock.now()) continue;
+      if (!block) continue;
+      const start = instantMs(block.start);
+      if (block.started_at && instantMs(block.started_at) > since) continue;
+      if (start <= clock.now() && start > since) continue;
     }
     if (write.type === 'week_pick') {
       const pick = await getRecord(w.sql, 'week_pick', write.id);
-      if (!pick || pick.week_start < thisWeek(clock)) continue;
+      if (!pick) continue;
+      if (pick.week_start < thisWeek(clock) && (since === -Infinity || pick.week_start >= weekStart(localDate(since, clock.zone())))) continue;
     }
     kept.push(write);
   }

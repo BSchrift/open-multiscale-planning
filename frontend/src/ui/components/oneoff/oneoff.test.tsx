@@ -47,8 +47,11 @@ describe('a draft becomes a schedule', () => {
       schedule: { type: 'once', from: null, to: null },
       next_due: null,
       estimate_min: 30,
-      // The form owns the time of day, so it writes none rather than leaving another's.
+      // The form owns the time of day, deadline and time range, so it writes none rather than leaving another's.
       time: null,
+      deadline: null,
+      between_from: null,
+      between_to: null,
     });
   });
 
@@ -103,7 +106,7 @@ describe('OneOffForm', () => {
     const onSave = vi.fn();
     await inApp(<OneOffForm onSave={onSave} />);
     await userEvent.type(field('Title'), 'Collect the parcel');
-    fireEvent.change(field('Date (optional)'), { target: { value: '2026-11-04' } });
+    fireEvent.change(field('Day (optional)'), { target: { value: '2026-11-04' } });
     await userEvent.click(screen.getByRole('button', { name: '+ End date' }));
     fireEvent.change(field('End date'), { target: { value: '2026-11-01' } });
     await userEvent.click(screen.getByRole('button', { name: 'Add one off' }));
@@ -121,8 +124,11 @@ describe('OneOffForm', () => {
       schedule: { type: 'once', from: '2026-11-04', to: '2026-11-05' },
       next_due: '2026-11-04',
       estimate_min: 45,
-      // A range has no one day for a time of day.
+      // A range has no one day for a time of day, a deadline or a time range.
       time: null,
+      deadline: null,
+      between_from: null,
+      between_to: null,
     });
     expect(field('Title')).toHaveValue('');
     expect(screen.queryByRole('alert')).toBeNull();

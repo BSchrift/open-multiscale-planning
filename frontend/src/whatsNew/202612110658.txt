@@ -1,0 +1,1 @@
+A task's day can now be a deadline, or have a time range such as 3pm to 5pm.

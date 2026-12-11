@@ -2,6 +2,7 @@
 // core/schedule.ts; this only turns the form's choices into a schedule.
 
 import { weekday } from '../../../core/dates';
+import { betweenOf, validateBetween } from '../../../core/dayList';
 import { firstDue, hasOneDate, setOnceDates, validateSchedule } from '../../../core/schedule';
 import type { Fields, LocalDate, Minutes, RepeatUnit, Task, TaskSchedule, Weekday } from '../../../core/types';
 
@@ -47,9 +48,25 @@ export interface OneOffDraft {
   estimate: Minutes;
   /** A time of day on its one date, as an <input type="time"> value, or '' for none. */
   time: string;
+  /** Its one day is a deadline, a must by its end, rather than a plan (core/dayList.ts). */
+  deadline: boolean;
+  /** Its time of day: none, a time range on its one day, or a set time, which only a one off has. */
+  tod: TimeOfDayChoice;
+  /** A time range's ends, as <input type="time"> values; either may be ''. */
+  betweenFrom: string;
+  betweenTo: string;
   /** The description, once the form has one: without it the fields leave a task's description alone. */
   notes?: string;
 }
+
+export type TimeOfDayChoice = 'none' | 'between' | 'at';
+
+const asTime = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const asMinutes = (t: string): number | null => {
+  if (!t) return null;
+  const [h, m] = t.split(':').map(Number);
+  return h! * 60 + m!;
+};
 
 export function emptyDraft(today: LocalDate): OneOffDraft {
   return {
@@ -70,6 +87,10 @@ export function emptyDraft(today: LocalDate): OneOffDraft {
     ruleOf: 'month',
     estimate: 30,
     time: '',
+    deadline: false,
+    tod: 'none',
+    betweenFrom: '',
+    betweenTo: '',
   };
 }
 
@@ -85,8 +106,15 @@ export const draftDays = (d: OneOffDraft): Weekday[] => d.days ?? [weekday(d.sta
  * saved; add those controls to the form if such schedules start coming from somewhere.
  */
 export function draftOf(task: Task, today: LocalDate): OneOffDraft {
-  const time = task.time != null ? `${String(Math.floor(task.time / 60)).padStart(2, '0')}:${String(task.time % 60).padStart(2, '0')}` : '';
-  const d: OneOffDraft = { ...emptyDraft(today), title: task.title, estimate: task.estimate_min ?? 0, time, notes: task.notes ?? '' };
+  const time = task.time != null ? asTime(task.time) : '';
+  const between = betweenOf(task);
+  const when = {
+    deadline: task.deadline === true,
+    tod: (time ? 'at' : between ? 'between' : 'none') as TimeOfDayChoice,
+    betweenFrom: between?.from != null ? asTime(between.from) : '',
+    betweenTo: between?.to != null ? asTime(between.to) : '',
+  };
+  const d: OneOffDraft = { ...emptyDraft(today), title: task.title, estimate: task.estimate_min ?? 0, time, notes: task.notes ?? '', ...when };
   const s = task.schedule ?? { type: 'once' };
   switch (s.type) {
     case 'once':
@@ -157,7 +185,32 @@ export function draftError(d: OneOffDraft): string | null {
 export function scheduleError(d: OneOffDraft): string | null {
   if (d.type === 'once' && d.ranged && d.to && !d.from) return 'Pick a date.';
   if (d.type === 'recurring' && d.unit === 'week' && d.days?.length === 0) return 'Choose at least one day.';
+  const between = whenFields(d, draftSchedule(d));
+  if (between.between_from != null && between.between_to != null) {
+    const wrong = validateBetween({ from: between.between_from, to: between.between_to });
+    if (wrong) return wrong;
+  }
   return validateSchedule(draftSchedule(d));
+}
+
+/** Whether the draft's dates are one day, with no end date, the only day a time range goes on. */
+export const oneDay = (d: OneOffDraft) => d.type === 'once' && !!d.from && !(d.ranged && d.to && d.to !== d.from);
+
+/**
+ * The fields for the draft's deadline and time of day, on the schedule it makes: a time range on one day, which clears
+ * a set time and makes a deadline needless; a set time on one date at a time; a deadline on one date. Each kind writes
+ * the others empty, since fields merge one by one, and a range's ends go together (core/dayList.ts).
+ */
+export function whenFields(d: OneOffDraft, schedule: TaskSchedule): Pick<Fields<'task'>, 'deadline' | 'between_from' | 'between_to' | 'time'> {
+  const one = hasOneDate(schedule);
+  const range = oneDay(d) && d.tod === 'between' ? { from: asMinutes(d.betweenFrom), to: asMinutes(d.betweenTo) } : null;
+  const between = range && (range.from != null || range.to != null) ? range : null;
+  return {
+    deadline: one && !between && d.deadline ? true : null,
+    between_from: between?.from ?? null,
+    between_to: between?.to ?? null,
+    time: one && !between && d.tod === 'at' ? asMinutes(d.time) : null,
+  };
 }
 
 /**
@@ -166,7 +219,6 @@ export function scheduleError(d: OneOffDraft): string | null {
  */
 export function oneOffFields(d: OneOffDraft, today: LocalDate): Fields<'task'> {
   const schedule = draftSchedule(d);
-  const [h, m] = d.time.split(':').map(Number);
   return {
     kind: 'one_off',
     project_id: null,
@@ -175,8 +227,8 @@ export function oneOffFields(d: OneOffDraft, today: LocalDate): Fields<'task'> {
     schedule,
     next_due: firstDue(schedule, today),
     estimate_min: d.estimate || null,
-    // Only on one day at a time: a range, a window or months have no one day to put it on.
-    time: d.time && hasOneDate(schedule) ? h! * 60 + m! : null,
+    // A set time only on one day at a time: a range, a window or months have no one day to put it on.
+    ...whenFields(d, schedule),
     ...(d.notes === undefined ? {} : { notes: d.notes.trim() ? d.notes : null }),
   };
 }

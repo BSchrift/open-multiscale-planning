@@ -10,7 +10,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode, RefObject } from 'react';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { MAX_NOTES } from '../../../core/notes';
-import { onceWhen, setOnceDates } from '../../../core/schedule';
+import { dayWhen, setOnceDates } from '../../../core/schedule';
 import type { RecordWrite } from '../../../core/plan';
 import { taskAttachments } from '../../../core/queries';
 import { tagsOf } from '../../../core/tags';
@@ -103,7 +103,7 @@ export function Item(props: {
   props.pending.current = editing === 'notes' && notes !== (task.notes ?? '') ? () => props.save({ notes: notes.trim() ? notes : null }) : null;
 
   const once = task.schedule?.type === 'once' && task.schedule.from ? task.schedule : null;
-  const when = once ? onceWhen(once) : '';
+  const when = once ? dayWhen(task, once) : '';
   // A date cleared takes its chip, and the focus it may have had, with it: Add details takes it instead.
   const hadDate = useRef(!!once);
   useLayoutEffect(() => {

@@ -73,7 +73,7 @@ test('from a list: Start now, Mark done and Schedule… save at once with Undo, 
 
   // A date range, with the rules One offs uses, saved with the rest of the popup and its Undo.
   await expect(popup.getByLabel('Repeats')).toHaveValue('once');
-  await popup.getByLabel('Date (optional)').fill('2026-11-04');
+  await popup.getByLabel('Day (optional)').fill('2026-11-04');
   await popup.getByRole('button', { name: '+ End date' }).click();
   await popup.getByLabel('End date').fill('2026-11-06');
   await shoot(page, popup, shot('dates'));
@@ -122,7 +122,7 @@ test('from a list: Start now, Mark done and Schedule… save at once with Undo, 
   expect(errors).toEqual([]);
 });
 
-test('from Inbox: only Mark done, and dates once Belongs to gives it a home', async ({ page }, info) => {
+test('from Inbox: only Mark done, and a day, which it keeps as Belongs to gives it a home', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page);
   // Inbox carries its count.
@@ -131,10 +131,10 @@ test('from Inbox: only Mark done, and dates once Belongs to gives it a home', as
   const popup = popupOf(page, 'Call the bank');
   const actions = popup.getByRole('region', { name: 'Actions' });
   await expect(actions.getByRole('button')).toHaveText(['Mark done']);
-  await expect(popup.getByText('Inbox items have no date. To give it one, choose One offs or a project under Belongs to.')).toBeVisible();
+  await popup.getByLabel('Day (optional)').fill('2026-11-05');
   await shoot(page, popup, (theme) => info.outputPath(`task-popup-inbox-${info.project.name}-${theme}.png`));
   await belongsTo(page, popup, 'One offs');
-  await popup.getByLabel('Date (optional)').fill('2026-11-05');
+  await expect(popup.getByLabel('Day (optional)')).toHaveValue('2026-11-05');
   await popup.getByRole('button', { name: 'Save' }).click();
   await expect(toast(page).getByText('Moved Call the bank to One offs.')).toBeVisible();
   await expect(pane(page, 'Inbox').getByRole('button', { name: 'Call the bank', exact: true })).toHaveCount(0);
@@ -154,7 +154,7 @@ test("from a block on Today: the block's section takes the actions' place, and M
   await expect(section.getByRole('button')).toHaveText(['Start now', 'Mark done', 'Move…', 'Remove from calendar']);
   await expect(popup.getByRole('region', { name: 'Actions' })).toHaveCount(0);
   // The same fields below it as from a list, a project's task with a date and no repeat.
-  await expect(popup.getByLabel('Date (optional)')).toBeVisible();
+  await expect(popup.getByLabel('Day (optional)')).toBeVisible();
   await expect(popup.getByLabel('Repeats')).toHaveCount(0);
   await shoot(page, popup, (theme) => info.outputPath(`task-popup-block-${info.project.name}-${theme}.png`));
   const done = section.getByRole('button', { name: 'Mark done' });

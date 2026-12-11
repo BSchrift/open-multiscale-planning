@@ -8,9 +8,10 @@ import { useApp, useToday } from '../../app/store';
 import { DayChips } from '../DayChips';
 import { EstimateSlider } from '../EstimateSlider';
 import { NotesField } from '../notes/NotesField';
-import { draftDays, draftError, draftSchedule, emptyDraft, oneOffFields, REPEAT_TYPES } from './draft';
+import { draftDays, draftError, draftSchedule, emptyDraft, oneDay, oneOffFields, REPEAT_TYPES } from './draft';
 import { hasOneDate } from '../../../core/schedule';
-import type { OneOffDraft, RepeatType, RuleDay, RuleOf, RulePos } from './draft';
+import type { OneOffDraft, RepeatType, RuleDay, RuleOf, RulePos, TimeOfDayChoice } from './draft';
+import { Switch } from '../ds/Controls';
 import './oneoff.css';
 import { Button } from '../ds/Button';
 
@@ -74,6 +75,12 @@ function Choice<T extends string | number>(props: { label: string; value: T; opt
   );
 }
 
+const TIMES_OF_DAY: readonly { value: TimeOfDayChoice; label: string }[] = [
+  { value: 'none', label: 'No set time' },
+  { value: 'between', label: 'Between two times' },
+  { value: 'at', label: 'At a set time' },
+];
+
 /**
  * How a one off repeats, and its date or dates when it doesn't: the add form's fields, which the task popup shows too.
  * onceOnly leaves out the repeat, for a project's task, which can have a date but never repeats.
@@ -82,7 +89,7 @@ export function RepeatFields(props: { draft: OneOffDraft; put(patch: Partial<One
   const { draft, put } = props;
   const { layout } = useApp();
   const phone = layout === 'phone';
-  const ids = { type: useId(), from: useId(), to: useId(), starts: useId(), months: useId(), time: useId() };
+  const ids = { type: useId(), from: useId(), to: useId(), starts: useId(), months: useId(), time: useId(), tod: useId(), bfrom: useId(), bto: useId() };
   const toggleMonth = (m: number) => put({ months: draft.months.includes(m) ? draft.months.filter((x) => x !== m) : [...draft.months, m] });
   return (
     <>
@@ -103,7 +110,7 @@ export function RepeatFields(props: { draft: OneOffDraft; put(patch: Partial<One
       {draft.type === 'once' && (
         <div className="stack8">
           <label className="small quiet" htmlFor={ids.from}>
-            Date (optional)
+            Day (optional)
           </label>
           <div className={phone ? 'stack8' : 'row'}>
             <input id={ids.from} className="field oodatefield" type="date" value={draft.from} onChange={(e) => put({ from: e.target.value })} />
@@ -187,16 +194,47 @@ export function RepeatFields(props: { draft: OneOffDraft; put(patch: Partial<One
         </div>
       )}
 
-      {/* A one off's time of day, only on one day at a time: a range, a window or months have no one day for it. */}
-      {!props.onceOnly && hasOneDate(draftSchedule(draft)) && (
-        <div className="oospan stack8">
-          <label className={phone ? 'stack8 small quiet' : 'popfield'}>
-            {draft.type === 'once' ? 'At a time of day (optional)' : 'Each time at (optional)'}
-            <input className="field ootime" type="time" step={900} aria-describedby={ids.time} value={draft.time} onChange={(e) => put({ time: e.target.value })} />
+      {/* A deadline and a time of day go on one day at a time: a range, a window or months have no one day for them. A
+          time range is on one date only, and a must already, so the switch goes with it; a set time is a one off's. */}
+      {hasOneDate(draftSchedule(draft)) && (draft.type !== 'once' || oneDay(draft)) && (
+        <div className="oospan stack8 oowhen">
+          {draft.tod !== 'between' && <Switch checked={draft.deadline} onChange={(deadline) => put({ deadline })} label="Deadline" />}
+          <label className="small quiet" htmlFor={ids.tod}>
+            Time of day
           </label>
-          <p id={ids.time} className="small quiet">
-            With a time, it's placed then by itself when that time is free.
-          </p>
+          <select id={ids.tod} className="field" value={draft.tod} onChange={(e) => put({ tod: e.target.value as TimeOfDayChoice })}>
+            {TIMES_OF_DAY.filter((o) => (o.value !== 'between' || oneDay(draft)) && (o.value !== 'at' || !props.onceOnly)).map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+          {draft.tod === 'at' && (
+            <>
+              <label className={phone ? 'stack8 small quiet' : 'popfield'}>
+                Set time
+                <input className="field ootime" type="time" step={900} aria-describedby={ids.time} value={draft.time} onChange={(e) => put({ time: e.target.value })} />
+              </label>
+              <p id={ids.time} className="small quiet">
+                With a time, it's placed then by itself when that time is free.
+              </p>
+            </>
+          )}
+          {draft.tod === 'between' && oneDay(draft) && (
+            <div className="oobetween">
+              <label className="sr" htmlFor={ids.bfrom}>
+                Start time
+              </label>
+              <input id={ids.bfrom} className="field ootime" type="time" step={900} value={draft.betweenFrom} onChange={(e) => put({ betweenFrom: e.target.value })} />
+              <span className="small quiet" aria-hidden="true">
+                to
+              </span>
+              <label className="sr" htmlFor={ids.bto}>
+                End time
+              </label>
+              <input id={ids.bto} className="field ootime" type="time" step={900} value={draft.betweenTo} onChange={(e) => put({ betweenTo: e.target.value })} />
+            </div>
+          )}
         </div>
       )}
     </>

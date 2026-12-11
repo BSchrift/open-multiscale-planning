@@ -9,7 +9,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef,
 import type { ReactNode } from 'react';
 
 const PLAIN_MS = 3500;
-const WITH_UNDO_MS = 5000;
+export const WITH_UNDO_MS = 5000;
 /** The check draws in half a second and starts to go 1.2s after it shows, fading over --dur-medium, or at once with less motion. */
 const CHECK_MS = 1200;
 const FADE_MS = 200;

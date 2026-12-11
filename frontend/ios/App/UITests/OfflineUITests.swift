@@ -103,14 +103,14 @@ final class OfflineUITests: XCTestCase {
         exists(app.webText("Inbox is empty. Anything you capture lands here."))
     }
 
-    /// Each where Process sent it: the project's task under its Done, which opens folded, and the one off on its screen.
-    /// Each tap waits for what it brings and is made again if it brought nothing: on CI the tap on Done's fold once
+    /// Each where Process sent it: the project's task under its Project end, which opens folded, and the one off on its screen.
+    /// Each tap waits for what it brings and is made again if it brought nothing: on CI the tap on Project end's fold once
     /// reached the button, which took its hover, and the group never opened, its chevron still shut a minute on.
     private func landed(_ toProject: String, _ toOneOffs: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         app.tapWeb("Goals", until: app.webButton(startingWith: "Learn to bake bread"), file: file, line: line)
         app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton(startingWith: "Bake a sourdough loaf"), file: file, line: line)
-        app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webElement(startingWith: "Done tasks"), file: file, line: line)
-        app.tapWeb(anyStartingWith: "Done tasks", until: app.webButton(startingWith: "Edit task \(toProject)"), file: file, line: line)
+        app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webElement(startingWith: "Project end tasks"), file: file, line: line)
+        app.tapWeb(anyStartingWith: "Project end tasks", until: app.webButton(startingWith: "Edit task \(toProject)"), file: file, line: line)
         app.tapWeb("More", until: app.webButton(startingWith: "One offs"), file: file, line: line)
         app.tapWeb(startingWith: "One offs", until: app.webElement("\(toOneOffs) done"), file: file, line: line)
     }

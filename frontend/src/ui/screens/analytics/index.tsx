@@ -420,7 +420,7 @@ function Stats(props: { layout: Layout; figures: WeekAnalytics | StretchAnalytic
   const stats: [string, string][] = [];
   if (f.started_on_time !== null) stats.push([`${f.started_on_time}%`, 'Blocks started within 10 minutes']);
   if ('milestones_met' in f && f.milestones_met.total) {
-    stats.push([`${f.milestones_met.met} of ${f.milestones_met.total}`, 'Milestones met on their original date']);
+    stats.push([`${f.milestones_met.met} of ${f.milestones_met.total}`, 'Milestones done on their original date']);
   }
   if ('estimate_drift' in f && f.estimate_drift !== null) stats.push([signed(f.estimate_drift), 'Actual time compared with estimates']);
   if (!stats.length) return null;

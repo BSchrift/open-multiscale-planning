@@ -75,7 +75,7 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
   await expect(pop).toHaveCount(0);
 
   // Its circle finishes it in place, struck through, with a toast that says what it freed, until it's unticked.
-  const done = page.getByRole('checkbox', { name: 'Already done: Write the first chapter' });
+  const done = page.getByRole('checkbox', { name: 'Mark done: Write the first chapter' });
   if (phone) await expectTapTarget(done.locator('xpath=..'));
   await done.click();
   await expect(page.getByText('Write the first chapter done. 4h freed.')).toBeVisible();
@@ -158,8 +158,8 @@ test("task rows' buttons fit their labels, with and without text spacing", async
   await expect(page.getByRole('button', { name: '15m of Write the abstract on your calendar this week' })).toHaveText(/^15m on calendar/);
   // One row added, so its time button reads "2h of …", and one finished.
   await page.getByRole('button', { name: 'Add 2h to this week: Collect the sources' }).click();
-  await page.getByRole('checkbox', { name: 'Already done: Write chapter one' }).click();
-  await expect(page.getByRole('checkbox', { name: 'Already done: Write chapter one' })).toBeChecked();
+  await page.getByRole('checkbox', { name: 'Mark done: Write chapter one' }).click();
+  await expect(page.getByRole('checkbox', { name: 'Mark done: Write chapter one' })).toBeChecked();
   const measure = () =>
     page.evaluate(() => {
       const rows = [...document.querySelectorAll('.tk')];
@@ -191,7 +191,7 @@ test("a toast covers no row and sits clear of the bottom bar and the week's shap
   const phone = info.project.name === 'phone';
   await startPlanning(page);
   await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
-  await page.getByRole('checkbox', { name: 'Already done: Collect the sources' }).click();
+  await page.getByRole('checkbox', { name: 'Mark done: Collect the sources' }).click();
   const toast = page.locator('.toast');
   await expect(toast).toContainText('Collect the sources done.');
   const box = (await toast.boundingBox())!;
@@ -227,7 +227,7 @@ test('a project past its end reads as a project, and Update date keeps an overdu
   // The same blue as the project headings below it.
   const blue = await page.getByRole('region', { name: 'Write the report' }).locator('.pph .projmark').evaluate((el) => getComputedStyle(el).backgroundColor);
   await expect(mark).toHaveCSS('background-color', blue);
-  for (const name of ['Finish project', 'Change end date', 'Drop project']) {
+  for (const name of ['Mark project done', 'Update end date', 'Drop project']) {
     const button = past.getByRole('button', { name, exact: true });
     await expect(button).toBeVisible();
     if (phone) await expectTapTarget(button);
@@ -317,11 +317,11 @@ test('marking tasks done in Pick moves no row, until Pick is entered again', asy
   expect(await order()).toEqual(['t1', 't2', 'b1', 'o1']);
   await page.screenshot({ path: info.outputPath(`pick-before-done-${info.project.name}.png`) });
 
-  await page.getByRole('checkbox', { name: 'Already done: Collect the sources' }).click();
+  await page.getByRole('checkbox', { name: 'Mark done: Collect the sources' }).click();
   await expect(page.getByText('Collect the sources done.')).toBeVisible();
-  await page.getByRole('checkbox', { name: 'Already done: Write chapter one' }).click();
+  await page.getByRole('checkbox', { name: 'Mark done: Write chapter one' }).click();
   await expect(page.getByText('Write chapter one done.')).toBeVisible();
-  await expect(page.getByRole('checkbox', { name: 'Already done: Write chapter one' })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Mark done: Write chapter one' })).toBeChecked();
   expect(await order()).toEqual(['t1', 't2', 'b1', 'o1']);
   // Off the circle, so its name doesn't cover the row in the screenshot.
   await page.mouse.move(0, 0);

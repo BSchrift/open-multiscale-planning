@@ -122,7 +122,7 @@ test("planning's Schedule step ticks the sessions at their set times, and asks f
   }
 });
 
-test('Today shows the session at its set time, and Take off calendar puts it in To schedule with its time first', async ({ page }, info) => {
+test('Today shows the session at its set time, and Remove from calendar puts it in To schedule with its time first', async ({ page }, info) => {
   // Tuesday Dec 1, 6:40am, with the week planned.
   await page.clock.install({ time: new Date('2026-12-01T12:40:00Z') });
   await openSeeded(page, [...records, { type: 'week_plan', id: 'week:2026-11-30', fields: { week_start: NEXT, finished_at: '2026-11-30T14:00:00Z' } }]);
@@ -141,8 +141,8 @@ test('Today shows the session at its set time, and Take off calendar puts it in 
   await expect(popup.getByText("Taken off, it waits in To schedule for another time today. Next Tuesday it's back at 7am.")).toBeVisible();
   await expect(popup.getByRole('button', { name: 'Change its set times' })).toBeVisible();
   await shoot(page, info, 'remove');
-  await popup.getByRole('button', { name: 'Take off calendar' }).click();
-  await expect(page.getByText("Took Morning run off Tue 7am. It's in To schedule.")).toBeVisible();
+  await popup.getByRole('button', { name: 'Remove from calendar' }).click();
+  await expect(page.getByText("Removed Morning run from Tue 7am. It's in To schedule.")).toBeVisible();
   // The popup stays, with the practice's fields; Cancel puts it away.
   await popup.getByRole('button', { name: 'Cancel' }).click();
   await expect(popup).toHaveCount(0);

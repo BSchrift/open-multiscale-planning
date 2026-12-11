@@ -606,7 +606,7 @@ describe('Settings', () => {
       fireEvent.change(within(away).getByLabelText('From'), { target: { value: '2026-11-04' } });
       fireEvent.change(within(away).getByLabelText(/^to$/i), { target: { value: '2026-11-05' } });
       await userEvent.click(within(away).getByRole('button', { name: 'Add' }));
-      expect(await screen.findByText('Added away dates Nov 4 to Nov 5. Took 2 practice sessions off the calendar.')).toBeVisible();
+      expect(await screen.findByText('Added away dates Nov 4 to Nov 5. Removed 2 practice sessions from the calendar.')).toBeVisible();
       const off = async () => (await listRecords(t.db, 'time_block')).filter((b) => b.cancelled).map((b) => b.id);
       expect(await off()).toEqual(['session:run:2026-11-04', 'session:run:2026-11-05']);
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -880,7 +880,7 @@ describe('Data retention', () => {
     expect(page.getByText('5 years after they\'re closed')).toBeVisible();
     expect(page.getByText('30 days after you delete them')).toBeVisible();
     expect(page.getByRole('heading', { level: 2, name: 'Kept until you delete it' })).toBeVisible();
-    expect(page.getByText('Notes: kept until you delete them, even once what they belong to is finished or gone.')).toBeVisible();
+    expect(page.getByText('Notes: kept until you delete them, even once what they belong to is done or gone.')).toBeVisible();
     expect(page.getByText('Photos and files on notes: kept with the note, and counted in your storage while kept.')).toBeVisible();
     expect(page.queryAllByRole('button').filter((b) => !/^Back/.test(b.getAttribute('aria-label') ?? ''))).toEqual([]);
     expect(page.queryAllByRole('textbox')).toEqual([]);

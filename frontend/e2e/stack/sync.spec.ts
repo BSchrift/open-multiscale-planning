@@ -182,7 +182,7 @@ test('two devices offline for a week, editing the same records, converge when th
     await seed(a.page, [{ type: 'task', id: ids.garage, fields: { title: `${garage} and the shed` } }]);
     await seed(b.page, [{ type: 'task', id: ids.garage, fields: { estimate_min: 90 } }]);
     await pane(a.page, 'One offs').getByRole('checkbox', { name: `${drill} done` }).click();
-    await expect(a.page.getByText(`Completed ${drill}.`)).toBeVisible();
+    await expect(a.page.getByText(`Marked ${drill} done.`)).toBeVisible();
     await seed(b.page, [{ type: 'task', id: ids.drill, fields: { deleted_at: new Date().toISOString() } }]);
     for (const [d, name] of [[a, 'a'] as const, [b, 'b'] as const]) {
       for (let i = 1; i <= 3; i++) {

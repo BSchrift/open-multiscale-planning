@@ -73,7 +73,7 @@ test("phone: a toast sits above planning's bottom bar at any text size", async (
   const bar = page.locator('.flowbot');
   for (const body of [17, 28, 53]) {
     if (body !== 17) await textSize(page, body);
-    await page.getByRole('checkbox', { name: 'Already done: Collect the sources' }).click();
+    await page.getByRole('checkbox', { name: 'Mark done: Collect the sources' }).click();
     await expect(toast(page)).toContainText('Collect the sources done.');
     await expectAbove(page, bar);
     await page.screenshot({ path: info.outputPath(`pick-toast-${body}.png`) });

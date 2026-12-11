@@ -178,6 +178,7 @@ export const RECORD_FIELDS = {
     'plans',
     'became',
     'kept_at',
+    'link_offers_answered',
     'tags',
     'deleted_at',
   ],

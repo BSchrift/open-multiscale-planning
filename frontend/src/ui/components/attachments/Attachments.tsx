@@ -1,5 +1,5 @@
 // A task's or a note's attachments in its popup: links, and photos kept in private storage. Each is a row with its state and
-// Remove, with Undo in the toast. Add link and Add photo sit under them, with the storage used under those. Photos are offered only where the server stores them and this app may reach its storage: signed in, on a
+// Remove, with Undo in the toast. A web address in the task's name or description is offered first, to add as a link. Add link and Add photo sit under them, with the storage used under those. Photos are offered only where the server stores them and this app may reach its storage: signed in, on a
 // server with attachments, and not on a Mac app from before them.
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
@@ -9,6 +9,8 @@ import { formatBytes, linkName, MAX_LINK, storageFull, tooLarge, usageLine, webA
 import { formatTime, nowInstant } from '../../../core/dates';
 import { OpenError } from '../../../core/files';
 import type { UploadState, Usage } from '../../../core/files';
+import { answerOffer } from '../../../core/linkOffers';
+import type { FoundLink } from '../../../core/linkOffers';
 import type { RecordWrite } from '../../../core/plan';
 import { memoAttachments, taskAttachments } from '../../../core/queries';
 import { isSignedIn, syncStatus } from '../../../core/sync';
@@ -17,6 +19,7 @@ import { recorded } from '../../../core/undo';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { Sheet } from '../Sheet';
 import { useToast } from '../Toast';
+import { LinkOffer, useLinkOffer } from './LinkOffer';
 import { photoName, sha256Base64, shrinkPhoto } from './photo';
 import './attachments.css';
 import { Button } from '../ds/Button';
@@ -160,8 +163,13 @@ export function Attachments(props: {
   labelledBy?: string;
   /** Opened to add one: a link's fields open at once, or Add photo takes focus. */
   start?: 'link' | 'photo';
+  /**
+   * The task's name and description as saved, whose web addresses it offers as links first, one at a time, and what it
+   * has answered. Taking one saves the link at once, and tells onTaken, for the name the popup is editing.
+   */
+  offer?: { title: string; notes: string | null | undefined; answered: readonly string[] | null | undefined; onTaken(found: FoundLink): void };
 }) {
-  const { taskId, memoId, onWrite } = props;
+  const { taskId, memoId, onWrite, offer } = props;
   const { platform, clock } = useApp();
   const toast = useToast();
   const rows = useQuery((sql) => (memoId ? memoAttachments(sql, memoId) : taskAttachments(sql, taskId ?? '')), [taskId, memoId]).data ?? [];
@@ -173,6 +181,27 @@ export function Attachments(props: {
   const remove = useMutation(async (w, id: string) =>
     recorded(w.sql, { writes: [{ type: 'attachment', id, fields: await w.set('attachment', id, { deleted_at: nowInstant(clock) }) }] }),
   );
+  const found = useLinkOffer(offer?.title ?? '', offer?.notes, rows, offer?.answered);
+  const take = useMutation(async (w, link: FoundLink, answered: string[]) => {
+    const id = await w.create('attachment', { task_id: taskId ?? null, kind: 'link', name: link.name, url: link.url });
+    await w.set('task', taskId ?? '', { link_offers_answered: answered });
+    return id;
+  });
+  const answer = useMutation((w, answered: string[]) => w.set('task', taskId ?? '', { link_offers_answered: answered }));
+  const section = useRef<HTMLElement>(null);
+  // The link just taken, whose row takes focus as it takes the offer's place.
+  const [taken, setTaken] = useState<string | null>(null);
+  const takeOffer = async (link: FoundLink) => {
+    const id = await take.run(link, await answerOffer(offer?.answered, link));
+    if (!id) return;
+    setTaken(id);
+    offer?.onTaken(link);
+  };
+  // Focus goes on to Add link, before the line goes.
+  const dismissOffer = async (link: FoundLink) => {
+    section.current?.querySelector<HTMLElement>('.attachadds button')?.focus();
+    await answer.run(await answerOffer(offer?.answered, link));
+  };
 
   const add = async (a: NewAttachment) => {
     const id = await create.run(recordOf(a));
@@ -185,18 +214,20 @@ export function Attachments(props: {
 
   if (props.inline && rows.length === 0) return <AddAttachment count={0} onAdd={add} start={props.start} />;
   return (
-    <section className="attachments stack8" aria-labelledby={props.labelledBy ?? label}>
+    <section ref={section} className="attachments stack8" aria-labelledby={props.labelledBy ?? label}>
       {!props.labelledBy && (
         <h3 id={label} className="attachname">
           Attachments
         </h3>
       )}
+      {found && <LinkOffer found={found} onTake={() => void takeOffer(found)} onDismiss={() => void dismissOffer(found)} />}
       {rows.length > 0 && (
         <ul className="attachrows">
           {rows.map((a) => (
             <AttachmentRow
               key={a.id}
               attachment={a}
+              focus={a.id === taken}
               onRemove={async () => {
                 const done = await remove.run(a.id);
                 if (!done) return;
@@ -324,7 +355,7 @@ function photoLine(a: Attachment, state: UploadState | null, local: boolean, zon
   }
 }
 
-function AttachmentRow(props: { attachment: Attachment; onRemove(): void }) {
+function AttachmentRow(props: { attachment: Attachment; onRemove(): void; focus?: boolean }) {
   const { attachment: a } = props;
   const { layout, platform, sync, clock } = useApp();
   const phone = layout === 'phone';
@@ -338,6 +369,11 @@ function AttachmentRow(props: { attachment: Attachment; onRemove(): void }) {
   const [problem, setProblem] = useState('');
   const local = !!thumb;
   const opener = useRef<HTMLButtonElement>(null);
+  const anchor = useRef<HTMLAnchorElement>(null);
+  // A link just taken from the offer takes focus as its row appears.
+  useEffect(() => {
+    if (props.focus) anchor.current?.focus();
+  }, [props.focus]);
 
   // The copy on this device, as the row's thumbnail.
   useEffect(() => {
@@ -380,7 +416,7 @@ function AttachmentRow(props: { attachment: Attachment; onRemove(): void }) {
         {a.kind === 'link' ? (
           // Only to the web: a link from another app that goes anywhere else shows as text.
           href ? (
-            <a className="attachtitle" href={href} target="_blank" rel="noreferrer">
+            <a ref={anchor} className="attachtitle" href={href} target="_blank" rel="noreferrer">
               {a.name}
             </a>
           ) : (

@@ -176,6 +176,24 @@ function plainText(line: readonly Span[]): string {
   return line.map((s) => (s.kind === 'text' ? s.text : plainText(s.children))).join('');
 }
 
+/**
+ * Each link in a description, in reading order: where it goes, its words, and whether it's a bare address, whose words
+ * are the address as written.
+ */
+export function notesLinks(text: string): { href: string; words: string; bare: boolean }[] {
+  const out: { href: string; words: string; bare: boolean }[] = [];
+  const walk = (line: readonly Span[]) => {
+    for (const span of line) {
+      if (span.kind === 'link') {
+        const words = plainText(span.children);
+        out.push({ href: span.href, words, bare: span.href === words || span.href === `https://${words}` });
+      } else if (span.kind !== 'text') walk(span.children);
+    }
+  };
+  for (const block of parseNotes(text)) for (const line of block.kind === 'paragraph' ? block.lines : block.items) walk(line);
+  return out;
+}
+
 /** The first lines of a description as plain text, without their marks, for a glance at it. */
 export function notesLines(text: string, count: number): string[] {
   const lines = parseNotes(text).flatMap((b) => (b.kind === 'paragraph' ? b.lines : b.items));

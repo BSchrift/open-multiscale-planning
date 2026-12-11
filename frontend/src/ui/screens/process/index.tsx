@@ -1005,6 +1005,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
           const change = { name: 'Save', words: `Saved ${name}.`, subject: { type: 'task' as const, id: current.id }, reverse: { writes: [reverse] } };
           if (reverse.fields.deleted_at) log.current.push({ item: current.id, change: { ...change, wrote: [{ ...reverse, fields: { deleted_at: null } }] } });
         }}
+        undo={() => void undoRef.current()}
         shortcut={(k) => keyshortcuts(k, keysOn)}
         slider={slider}
         when={onCalendar}

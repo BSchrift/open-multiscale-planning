@@ -150,6 +150,19 @@ export const SQL = {
     GROUP BY j.value
     ORDER BY j.value`,
 
+  // Every task and note, deleted ones included, whose tags hold any of :tags, a JSON list: what a rename, merge or delete
+  // of a tag rewrites. A value that isn't a list is never one of them.
+  taggedWith: `
+    SELECT DISTINCT r.id, r.type, json_extract(r.data, '$.tags') AS tags, json_extract(r.data, '$.deleted_at') IS NOT NULL AS deleted
+    FROM records r, json_each(r.data, '$.tags') j
+    WHERE r.type IN ('task', 'memo') AND json_type(r.data, '$.tags') = 'array' AND j.value IN (SELECT value FROM json_each(:tags))`,
+
+  // Each tag on any task or note, deleted ones included, since a deleted one can come back with its tags.
+  heldTags: `
+    SELECT DISTINCT j.value AS tag
+    FROM records r, json_each(r.data, '$.tags') j
+    WHERE r.type IN ('task', 'memo') AND json_type(r.data, '$.tags') = 'array' AND j.type = 'text'`,
+
   noteAttachments: `
     SELECT memo_id, kind, COUNT(*) AS n
     FROM attachment
@@ -333,6 +346,8 @@ export const QUERY_INDEX = {
   notesForDay: ['memo_show_on'],
   deletedNotes: [],
   tagList: ['records_by_type'],
+  taggedWith: ['records_by_type'],
+  heldTags: ['records_by_type'],
   noteAttachments: [],
   oneOffs: ['task_kind'],
   completionsSince: [],

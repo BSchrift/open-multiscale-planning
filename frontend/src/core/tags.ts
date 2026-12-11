@@ -6,8 +6,13 @@
 // app can widen the limits or the format without a server release. This app writes fewer and narrower ones, and keeps
 // whatever a later app stored that it wouldn't write.
 
+import type { Clock } from './clock';
+import { getMeta, META } from './db';
+import type { Db } from './db';
+import { folded } from './memos';
 import type { PlanChange } from './plan';
-import { getRecord } from './records';
+import { SQL } from './queries';
+import { getRecord, SETTINGS_ID, transact, updateSettings } from './records';
 import type { Writer } from './records';
 import type { Fields, Settings } from './types';
 
@@ -15,6 +20,8 @@ import type { Fields, Settings } from './types';
 export const MAX_TAGS = 10;
 /** The longest tag the app writes, in code points, as the server counts them. */
 export const MAX_TAG_CHARS = 32;
+/** The most picked tag colours the app keeps. */
+export const MAX_TAG_COLOURS = 100;
 
 const TAG = /^\p{L}[\p{L}\p{N}\p{M}_-]*$/u;
 
@@ -88,4 +95,175 @@ export function tagColour(name: string): TagColour {
 export function colourOf(name: string, settings: Pick<Settings, 'tag_colours'>): TagColour {
   const picked = settings.tag_colours && typeof settings.tag_colours === 'object' ? (settings.tag_colours as Record<string, unknown>)[name] : null;
   return TAG_COLOURS.find((colour) => colour === picked) ?? tagColour(name);
+}
+
+/** What retag changed, for the toast and its Undo. */
+export interface Retagged {
+  /** Each task and note it changed, deleted ones included: its tags before, and as the retag left them. */
+  records: { type: 'task' | 'memo'; id: string; before: unknown[]; after: string[] | null }[];
+  /** The picked colours before and after, when it changed them. */
+  colours: { before: Settings['tag_colours']; after: Settings['tag_colours'] } | null;
+  /** How many live tasks and notes it changed, for the toast: the deleted ones it changed too aren't counted. */
+  tasks: number;
+  notes: number;
+}
+
+/**
+ * Renames a tag on every task and note that has it, deleted ones included, since a deleted note can come back. Where an
+ * item already has the new name, the two become one, which is a merge; with to null, the tag goes, which is a delete.
+ * Only from changes: every other stored tag stays as it is, and a record whose tags aren't a list is skipped. All the
+ * records get one clock, so when two devices rename one tag at once, the later rename wins on every record, rather than
+ * each record picking its own. A picked colour moves with a rename, as does the colour the old name gave a tag with
+ * none picked; a merge keeps the remaining tag's, and a delete drops it.
+ */
+export async function retag(w: Writer, from: string, to: string | null): Promise<Retagged> {
+  const target = to === null ? null : normalTag(to);
+  if (to !== null && !target) throw new Error('Not a tag');
+  const names = new Set([from, normalTag(from) ?? from]);
+  const done: Retagged = { records: [], colours: null, tasks: 0, notes: 0 };
+  if (target !== null && names.has(target)) return done;
+  const held = new Set((await w.sql.all<{ tag: string }>(SQL.heldTags)).map((r) => r.tag));
+  const rows = await w.sql.all<{ id: string; type: 'task' | 'memo'; tags: string; deleted: number }>(SQL.taggedWith, { tags: JSON.stringify([...names]) });
+  if (rows.length === 0) return done;
+  for (const row of rows) {
+    const before = JSON.parse(row.tags) as unknown[];
+    const after: unknown[] = [];
+    for (const tag of before) {
+      const next = names.has(tag as string) ? target : tag;
+      if (next === null || (next === target && after.includes(target))) continue;
+      after.push(next);
+    }
+    done.records.push({ type: row.type, id: row.id, before, after: after.length ? (after as string[]) : null });
+    if (!row.deleted) done[row.type === 'task' ? 'tasks' : 'notes']++;
+  }
+  await w.setMany(done.records.map(({ type, id, after }) => ({ type, id, fields: { tags: after } })));
+
+  const merge = target !== null && held.has(target);
+  for (const name of names) held.delete(name);
+  if (target !== null) held.add(target);
+  done.colours = await changeTagColours(
+    w,
+    (colours) => {
+      const picked = [...names].map((name) => colours[name]).find((colour) => colour !== undefined);
+      for (const name of names) delete colours[name];
+      if (target === null || merge) return;
+      delete colours[target];
+      const colour = picked ?? (tagColour(from) !== tagColour(target) ? tagColour(from) : undefined);
+      if (colour !== undefined && Object.keys(colours).length < MAX_TAG_COLOURS) colours[target] = colour;
+    },
+    held,
+  );
+  return done;
+}
+
+/**
+ * Undoes a retag: each record whose tags are still as it left them gets back what it had, all with one clock, and the
+ * rest are left, so a change made since, here or on another device, stays. The colours come back the same way.
+ */
+export async function undoRetag(w: Writer, done: Retagged): Promise<void> {
+  const ids = JSON.stringify(done.records.map((r) => r.id));
+  const rows = await w.sql.all<{ id: string; kind: string | null; tags: string | null }>(
+    "SELECT id, json_type(data, '$.tags') AS kind, json_extract(data, '$.tags') AS tags FROM records WHERE id IN (SELECT value FROM json_each(:ids))",
+    { ids },
+  );
+  // As JSON, to compare with what the retag wrote: a list, or null for none. Anything else never matches.
+  const now = new Map(rows.map((r) => [r.id, r.kind === 'array' ? JSON.stringify(JSON.parse(r.tags!)) : r.kind === null || r.kind === 'null' ? 'null' : undefined]));
+  const back = done.records.filter((r) => now.get(r.id) === JSON.stringify(r.after));
+  await w.setMany(back.map(({ type, id, before }) => ({ type, id, fields: { tags: before } })));
+  if (!done.colours) return;
+  const stored = (await getRecord(w.sql, 'settings', SETTINGS_ID))?.tag_colours ?? null;
+  if (JSON.stringify(stored) === JSON.stringify(done.colours.after)) await updateSettings(w, { tag_colours: done.colours.before ?? null });
+}
+
+const isMap = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
+
+/**
+ * Changes the picked tag colours, and returns them before and after, or null when nothing changed. Any entry whose tag
+ * no task or note has, deleted ones included, goes too, except during a first sync, when an item with it can still be on
+ * its way. None is null. Colours stored as something other than a map, such as an encrypted space's, are left alone.
+ * Refuses to take the colours past MAX_TAG_COLOURS, but never trims what a later app stored. held is the tags items
+ * have, when the caller has just read them.
+ */
+export async function changeTagColours(w: Writer, edit: (colours: Record<string, unknown>) => void, held?: ReadonlySet<string>): Promise<Retagged['colours']> {
+  const before = (await getRecord(w.sql, 'settings', SETTINGS_ID))?.tag_colours ?? null;
+  if (before !== null && !isMap(before)) return null;
+  const colours: Record<string, unknown> = { ...before };
+  edit(colours);
+  if (Object.keys(colours).length > 0 && !(await getMeta(w.sql, META.snapshot))) {
+    const tags = held ?? new Set((await w.sql.all<{ tag: string }>(SQL.heldTags)).map((r) => r.tag));
+    for (const tag of Object.keys(colours)) if (!tags.has(tag)) delete colours[tag];
+  }
+  const count = Object.keys(colours).length;
+  if (count > MAX_TAG_COLOURS && count > Object.keys(before ?? {}).length) throw new Error(`${MAX_TAG_COLOURS} tag colours is the most`);
+  const after = count ? (colours as Settings['tag_colours']) : null;
+  if (JSON.stringify(after) === JSON.stringify(before)) return null;
+  await updateSettings(w, { tag_colours: after });
+  return { before, after };
+}
+
+/**
+ * Drops the picked colour of each tag no task or note has any more. Run after a sync that pulled to the end and the
+ * expiry pass after it, so no colour outlives every item with its tag. Not at launch, part way through a pull.
+ */
+export async function pruneTagColours(db: Db, clock: Clock): Promise<void> {
+  const colours = (await getRecord(db, 'settings', SETTINGS_ID))?.tag_colours;
+  if (!isMap(colours) || Object.keys(colours).length === 0) return;
+  await transact(db, clock, (w) => changeTagColours(w, () => undefined));
+}
+
+/** What the tag filter shows: the items with any of its tags, or with every one. */
+export interface TagFilter {
+  tags: string[];
+  match: 'any' | 'all';
+}
+
+/** Whether an item with these tags shows under the filter. With no tag chosen, every item does. */
+export function matchesFilter(itemTags: readonly string[], filter: TagFilter | null): boolean {
+  if (!filter?.tags.length) return true;
+  const has = (tag: string) => itemTags.includes(tag);
+  return filter.match === 'all' ? filter.tags.every(has) : filter.tags.some(has);
+}
+
+/**
+ * The tags a row shows under the filter. The chosen ones are left out when every row shown has them, with one tag or
+ * under All, since they're why the row is there; under Any they stay, so you can see which one matched.
+ */
+export function tagsShown(itemTags: readonly string[], filter: TagFilter | null): readonly string[] {
+  if (!filter?.tags.length || (filter.match === 'any' && filter.tags.length > 1)) return itemTags;
+  return itemTags.filter((tag) => !filter.tags.includes(tag));
+}
+
+/** How many of a screen's items have each tag: the filter's picker says "3 here". */
+export function hereCounts(items: Iterable<readonly string[]>): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const tags of items) for (const tag of new Set(tags)) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+  return counts;
+}
+
+/**
+ * The tags that have what's typed, ignoring case, accents and a leading #, so cafe offers café: those starting with it
+ * first, then by how many items have them. Nothing typed offers every tag, by how many items have it.
+ */
+export function suggestTags<T extends { tag: string; n: number }>(typed: string, list: readonly T[]): T[] {
+  const q = folded(typed.trim().replace(/^[#＃]/, ''));
+  const starts = (t: T) => (folded(t.tag).startsWith(q) ? 0 : 1);
+  return list
+    .filter((t) => folded(t.tag).includes(q))
+    .sort((a, b) => starts(a) - starts(b) || b.n - a.n || (a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0));
+}
+
+// A # (or a full-width ＃, as Japanese and Chinese keyboards type it) at the start of a word, then a letter.
+const TAG_WORD = /(^|\s)([#＃]\p{L}[\p{L}\p{N}\p{M}_-]*)/gu;
+
+/**
+ * Where each tag word is in a line of text, as [start, end) with its tag: a # at the start of the line or after a space,
+ * a letter, then letters, digits, marks, - and _, ending at a space or other punctuation. So C#, issue#3 and a link's
+ * #top aren't tag words, nor #42, nor a word too long to be a tag. Whether a word becomes a tag is the caller's.
+ */
+export function tagWords(text: string): { start: number; end: number; tag: string }[] {
+  return [...text.matchAll(TAG_WORD)].flatMap((m) => {
+    const tag = normalTag(m[2]!.slice(1));
+    const start = m.index + m[1]!.length;
+    return tag ? [{ start, end: start + m[2]!.length, tag }] : [];
+  });
 }

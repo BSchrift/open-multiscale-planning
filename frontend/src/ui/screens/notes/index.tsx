@@ -6,7 +6,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { addDays, formatDate, localDate, today } from '../../../core/dates';
-import { restore, searchNotes } from '../../../core/memos';
+import { restore } from '../../../core/memos';
+import { matcher } from '../../../core/search';
 import { applyPlanChange } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
 import { deletedNotes, notesList } from '../../../core/queries';
@@ -52,7 +53,8 @@ export default function Screen(props: ScreenProps) {
   const undo = useMutation((w, reverse: PlanChange) => applyPlanChange(w, reverse));
 
   const term = query.trim();
-  const hits = notes ? searchNotes(notes, term) : [];
+  const m = matcher(term);
+  const hits = notes ? notes.filter((n) => m.test([n.title, n.body], n.tags)) : [];
   const listed = hits.slice(0, shown);
   const more = hits.length - listed.length;
 

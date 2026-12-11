@@ -76,7 +76,7 @@ const PLAN_PARAMS: Params = {
   from_utc: '2026-11-02T05:00:00Z',
   to_utc: '2026-11-09T05:00:00Z',
   week_start: '2026-11-02',
-  search: '',
+  limit: 10,
   offset: 0,
   since: '2026-11-02T05:00:00Z',
   task_id: 'task-3-45',

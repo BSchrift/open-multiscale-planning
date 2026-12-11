@@ -431,6 +431,54 @@ describe('Process on desktop', () => {
     expect(within(card()).getByText('No matches')).toBeInTheDocument();
   });
 
+  it('matches each word from the start of a word in a name, ignoring case and accents', async () => {
+    await open({ seed: async (w) => (await seed(w), void (await w.create('project', { title: 'Café opening', objective_id: 'g1', ...running }, 'p5'))) });
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.type(picker(), 'cafe');
+    expect(lit()).toHaveAccessibleName('Café opening, Keep the house');
+    expect(lit().querySelector('b')).toHaveTextContent('Caf');
+    await userEvent.clear(picker());
+    await userEvent.type(picker(), 'fen');
+    expect(lit()).toHaveAccessibleName('Paint the fence, Keep the house');
+    // Not from the middle of a word.
+    await userEvent.clear(picker());
+    await userEvent.type(picker(), 'ence');
+    expect(lit()).toHaveAccessibleName('New project “ence”');
+    await userEvent.clear(picker());
+    await userEvent.type(picker(), 'one off');
+    expect(lit()).toHaveAccessibleName('One offs');
+  });
+
+  it('finds a kind of save by its words, first and lit only when no place matches, and Enter does what its key does', async () => {
+    await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.type(picker(), 'note');
+    expect(options()).toEqual(['Save as a note…', "A goal's backlog…", 'New project “note”', 'New practice “note”', 'New goal “note”']);
+    expect(lit()).toHaveAccessibleName('Save as a note…');
+    expect(lit().querySelector('b')).toHaveTextContent('note');
+    expect(within(list()).queryByText(/No project matches/)).toBeNull();
+    expect(within(screen.getByRole('group', { name: 'Somewhere else' })).getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual(["A goal's backlog…"]);
+    await userEvent.clear(picker());
+    await userEvent.type(picker(), 'backlog');
+    expect(lit()).toHaveAccessibleName("A goal's backlog…");
+    await userEvent.clear(picker());
+    await userEvent.type(picker(), 'notes');
+    expect(lit()).toHaveAccessibleName('Save as a note…');
+    await userEvent.keyboard('{Enter}');
+    expect(within(card()).getByRole('group', { name: 'Attach note to' })).toBeInTheDocument();
+
+    // A place called that comes first and takes the light.
+    cleanup();
+    await open({ seed: async (w) => (await seed(w), void (await w.create('project', { title: 'Notes redesign', objective_id: 'g1', ...running }, 'p5'))) });
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.type(picker(), 'note');
+    expect(options()[0]).toBe('Notes redesign, Keep the house');
+    expect(lit()).toHaveAccessibleName('Notes redesign, Keep the house');
+    expect(options()).toContain('Save as a note…');
+    await userEvent.type(picker(), 's redesign');
+    expect(lit()).toHaveAccessibleName('Notes redesign, Keep the house');
+  });
+
   it("carries the place last added to within a run, said, but never into a run's first card; its tag or Esc clears it", async () => {
     const close = vi.fn();
     const t = await open({ close });
@@ -2381,12 +2429,14 @@ describe('Process on phone', () => {
     expect(screen.queryByRole('dialog', { name: 'Where it goes' })).toBeNull();
   });
 
-  it('finds the other ways to save by their words: "note" or "notes" shows Save as a note, at the foot, and a tap opens it', async () => {
+  it('finds the other ways to save by their words: "note" or "notes" shows Save as a note, first and lit, and a tap opens it', async () => {
     await open({ layout: 'phone' });
     await userEvent.click(await screen.findByRole('button', { name: 'Where it goes' }));
     await userEvent.type(picker(), 'note');
     expect(options()).toEqual(['Save as a note…', 'New project “note”', 'New practice “note”', 'New goal “note”']);
-    expect(within(screen.getByRole('group', { name: 'Somewhere else' })).getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual(['Save as a note…']);
+    // No place is called that, so it heads the list, lit for return.
+    expect(screen.queryByRole('group', { name: 'Somewhere else' })).toBeNull();
+    expect(lit()).toHaveAccessibleName('Save as a note…');
     await userEvent.type(picker(), 's');
     expect(options()).toEqual(['Save as a note…', 'New project “notes”', 'New practice “notes”', 'New goal “notes”']);
     await userEvent.clear(picker());

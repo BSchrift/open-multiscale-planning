@@ -355,6 +355,25 @@ describe.each(['desktop', 'phone'] as const)('Capture on its own, with the tasks
     expect(await within(heard() as HTMLElement).findByText('5 matches')).toBeInTheDocument();
   });
 
+  it("finds a task by each word's start in its title, description, tags or where it lives, ignoring accents", async () => {
+    await find(async (w) => {
+      await withTasks(w);
+      await w.create('task', { kind: 'one_off', title: 'Call Émile', notes: 'About the cedar posts', tags: ['errands'] }, 'o2');
+    });
+    await userEvent.type(search(), 'cedar');
+    await waitFor(() => expect(names()).toEqual(['New Inbox task: cedar', 'Call Émile, One off']));
+    await userEvent.clear(search());
+    await userEvent.type(search(), 'emile err');
+    await waitFor(() => expect(names()).toEqual(['New Inbox task: emile err', 'Call Émile, One off']));
+    await userEvent.clear(search());
+    await userEvent.type(search(), 'fit stretch');
+    await waitFor(() => expect(names()).toEqual(['New Inbox task: fit stretch', 'Stretch every morning, Get fit, Backlog, 15m']));
+    // Not from the middle of a word: "t" opened the list, which keeps only the new task.
+    await userEvent.clear(search());
+    await userEvent.type(search(), 'tretch');
+    await waitFor(() => expect(names()).toEqual(['New Inbox task: tretch']));
+  });
+
   it('shows no list while nothing typed has matched, says nothing of it, and saves the new task as ever', async () => {
     const t = await find();
     // No letter of it, from the first on, matches a task or practice.

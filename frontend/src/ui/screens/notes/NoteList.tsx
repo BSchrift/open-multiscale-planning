@@ -4,7 +4,7 @@
 import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { formatDate } from '../../../core/dates';
-import { foldMatches } from '../../../core/memos';
+import { marks, readQuery } from '../../../core/search';
 import { notesForDay, notesList } from '../../../core/queries';
 import type { NoteRow } from '../../../core/queries';
 import type { LocalDate, MemoHome, Objective } from '../../../core/types';
@@ -34,11 +34,11 @@ function firstLine(body: string | null): string {
   return line.length > 120 ? `${line.slice(0, 119).trimEnd()}…` : line;
 }
 
-/** Text with what was searched for underlined. */
+/** Text with the words searched for underlined where they match. */
 function Marked(props: { text: string; term: string }) {
   const parts: ReactNode[] = [];
   let at = 0;
-  for (const [start, end] of foldMatches(props.text, props.term)) {
+  for (const [start, end] of marks(props.text, readQuery(props.term))) {
     parts.push(props.text.slice(at, start), <mark key={start}>{props.text.slice(start, end)}</mark>);
     at = end;
   }

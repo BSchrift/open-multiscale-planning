@@ -322,3 +322,45 @@
   position: static;
   transform: none;
 }
+
+/* Desktop: the day's list as a column beside the Now card and the timeline, from the Now card's top, held in view as the
+   page scrolls (DayListColumn.tsx). */
+[data-layout='desktop'] .wrap.today.dlgrid {
+  display: grid;
+  grid-template-columns: minmax(0, 760px) minmax(280px, 1fr);
+  column-gap: var(--space-6);
+  row-gap: var(--space-6);
+  max-width: none;
+  align-items: start;
+}
+[data-layout='desktop'] .wrap.today.dlgrid > * {
+  grid-column: 1;
+}
+[data-layout='desktop'] .wrap.today.dlgrid > .dlcol {
+  grid-column: 2;
+  grid-row: 2 / span 30;
+  position: sticky;
+  top: var(--space-6);
+}
+[data-layout='desktop'] .dlcol {
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+.dlchead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+}
+.dlchead .dlt {
+  margin: 0;
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+}
+.dlchead .dlcount {
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+}
+[data-layout='desktop'] .dlcol .dlrow {
+  min-height: var(--tap-compact);
+}

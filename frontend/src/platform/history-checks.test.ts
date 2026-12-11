@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadAnalyticsData } from '../core/analytics';
 import { fixedClock } from '../core/clock';
 import { addDays, addWeeks, localDate, thisWeek, weekStart } from '../core/dates';
+import { backOnList, dayList } from '../core/dayList';
 import { META, refreshStatistics } from '../core/db';
 import type { Db, Sql } from '../core/db';
 import { historyChanges, historyFacts, HISTORY, keptHistory } from '../core/history-testing';
@@ -73,7 +74,7 @@ describe('the history on a device', () => {
     expect(counted.rows).toBeLessThan(6000);
 
     // What Today draws from its tasks: the One offs list, Pick one thing and Next up, the timeline's blocks, the queue's
-    // rows, and the line under the prompt to plan (gateLine in Views.tsx).
+    // rows, the day's list, and the line under the prompt to plan (gateLine in Views.tsx).
     const byId = (data: TodayData) => new Map(data.tasks.map((t) => [t.id, t]));
     expect(oneOffRows(today.tasks, today.completions, clock)).toEqual(oneOffRows(all, today.completions, clock));
     expect(welcomeOptions(today.tasks, today.milestones, today.projects, clock)).toEqual(welcomeOptions(all, whole.milestones, whole.projects, clock));
@@ -91,7 +92,14 @@ describe('the history on a device', () => {
     expect(today.queue.length).toBeGreaterThan(0);
     // The weeks of plans and picks it reads are the ones the queue looks at.
     const plans = await listRecords(db, 'week_plan');
-    expect(today.queue).toEqual(queueItems(await needsNewTime(db), plans, await listRecords(db, 'week_pick'), clock));
+    // Less what a day's list shows, which comes back there rather than to Needs a new time.
+    const taskOf = byId(whole);
+    expect(today.queue).toEqual(
+      queueItems(await needsNewTime(db), plans, await listRecords(db, 'week_pick'), clock).filter((q) => !backOnList(taskOf.get(q.id)!, q.block_start, clock)),
+    );
+    // The day's list, from what Today reads, is the one every task would make.
+    const blocks = [...today.recent, ...today.ahead];
+    expect(dayList(today.tasks, blocks, today.completions, today.date, clock)).toEqual(dayList(all, blocks, today.completions, today.date, clock));
     expect(today.planned).toBe(plans.some((p) => p.week_start === thisWeek(clock) && !!p.finished_at));
   }, 60_000);
 

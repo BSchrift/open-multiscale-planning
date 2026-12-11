@@ -6,6 +6,7 @@ import { loadTaskPlanning, loadWeekPlanning, planningId, stretchPlanningDue } fr
 import type { Sql } from '../../../core/db';
 import { activeMilestones, blocksInRange, completionsSince, inboxCount, needsNewTime, shownTasks, todayPlans, weekPicks } from '../../../core/queries';
 import { busyEvents, queueItems } from '../../../core/queue';
+import { backOnList } from '../../../core/dayList';
 import { CALENDAR_ID, getRecord, getSettings, listRecords } from '../../../core/records';
 import { isSignedIn, syncStatus } from '../../../core/sync';
 import type { LocalDate } from '../../../core/types';
@@ -27,6 +28,8 @@ export async function loadToday(sql: Sql, clock: Clock) {
   const plans = await todayPlans(sql, thisWeek(clock));
   const picks = await weekPicks(sql, null);
   const [from, to] = [instantMs(day.from_utc), instantMs(day.to_utc)];
+  const tasks = await shownTasks(sql, { doneFrom: day.from_utc, blocks: day });
+  const taskOf = new Map(tasks.map((t) => [t.id, t]));
   return {
     date,
     recent,
@@ -37,7 +40,7 @@ export async function loadToday(sql: Sql, clock: Clock) {
     // Open tasks, every task of an active project, those finished today and those today's blocks name, and the active
     // projects' milestones: what Pick one thing, Next up, One offs, the timeline, the queue and the prompt to plan look
     // up, not five years of finished work.
-    tasks: await shownTasks(sql, { doneFrom: day.from_utc, blocks: day }),
+    tasks,
     projects: await listRecords(sql, 'project'),
     milestones: await activeMilestones(sql),
     objectives: await listRecords(sql, 'objective'),
@@ -51,7 +54,8 @@ export async function loadToday(sql: Sql, clock: Clock) {
     sources,
     connected: !!calendar?.connected,
     signedIn: isSignedIn(await syncStatus(sql)),
-    queue: queueItems(await needsNewTime(sql), plans, picks, clock),
+    // A missed block of a task on a day's list brings it back there, not to Needs a new time (core/dayList.ts).
+    queue: queueItems(await needsNewTime(sql), plans, picks, clock).filter((q) => !(taskOf.has(q.id) && backOnList(taskOf.get(q.id)!, q.block_start, clock))),
     inbox: await inboxCount(sql),
     // This week's planning, for the prompt to plan it, and next week's, for its row.
     planning: {

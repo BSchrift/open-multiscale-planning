@@ -217,6 +217,28 @@ export function dayList(tasks: readonly Task[], blocks: readonly DayBlock[], com
 }
 
 /**
+ * Whether an open task is on a day's list this week or later: it has a day, a run, a deadline or a time range, the last
+ * of whose days is from this week's start on. To schedule and Needs a new time leave such a task to the list. A day
+ * before this week counts as none, so the task waits there for a new time.
+ */
+export function onDayList(task: Task, clock: Clock): boolean {
+  if (!listed(task) || task.done_at) return false;
+  const todayDate = today(clock);
+  const when = whenOf(task, todayDate, clock.zone());
+  return !!when && when.to >= weekStart(todayDate);
+}
+
+/**
+ * Whether a missed block of a task brings it back to a day's list rather than to Needs a new time: the task is on a
+ * list this week or later, and for a repeat, the block was for the date it's on now or a later one, since a block of an
+ * earlier date waits in Needs a new time, where Delete drops just that missed time.
+ */
+export function backOnList(task: Task, blockStart: Instant, clock: Clock): boolean {
+  if (!onDayList(task, clock)) return false;
+  return !isRepeating(task) || localDate(blockStart, clock.zone()) >= (whenOf(task, today(clock), clock.zone())?.from ?? '');
+}
+
+/**
  * What is left from before this week, oldest first: the plans, deadlines and ranges whose day went by in an earlier
  * week, still open and not on the calendar. Today's list leaves them out; they wait for a new time instead.
  */

@@ -248,13 +248,13 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock) {
     // Tasks already on the calendar stay listed with nothing left to add, so changing an estimate never hides one.
     for (const c of [...projectCandidates(plan, input, ctx, true), ...doneToday(plan.tasks)]) {
       const ms = taskDue(c.task, plan, input.weekStart, ctx).milestone;
-      const g = c.carried ? groupFor('carried', 'Needs a new time', { date: '' }) : ms ? msGroup(ms) : groupFor('none', `Done, by ${formatDate(project.end)}`);
+      const g = c.carried ? groupFor('carried', 'Needs a new time', { date: '' }) : ms ? msGroup(ms) : groupFor('none', `Project end, ${formatDate(project.end)}`);
       g.rows.push(task(c, plan));
       g.planned += inWeek(c);
     }
     // An overdue milestone is asked about on its own line, so it has one even with no open tasks.
     if (s.late) msGroup(s.late).must = true;
-    // Work needing a new time first, then by date, Done last.
+    // Work needing a new time first, then by date, Project end last.
     groups.sort((a, b) => {
       const key = (g: PickGroup) => `${g.date}${g.isMs ? 0 : 1}`;
       return key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0;

@@ -332,7 +332,7 @@ test('desktop: W, E and G do what their buttons do, D asks and Enter or a second
   // Option H lists every key; Esc puts it away and leaves the card open.
   await page.keyboard.press('Alt+KeyH');
   const keys = page.getByRole('dialog', { name: 'All keys' });
-  await expect(keys.getByRole('region', { name: 'Finishing it' })).toContainText('Mark done');
+  await expect(keys.getByRole('region', { name: 'Done with it' })).toContainText('Mark done');
   await page.screenshot({ path: info.outputPath('process-all-keys.png') });
   await page.keyboard.press('Escape');
   await expect(keys).toHaveCount(0);

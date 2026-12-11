@@ -1,11 +1,12 @@
 // The phone's chrome at the accessibility text sizes, 28pt body text and the largest, 53pt: the days of Today's week
 // strip and the tab bar's buttons keep their words inside themselves, rather than over each other, and keep their targets.
 // Capture's list of the tasks you have shows a whole row, between the name and Save; its Time row fits the sheet at every
-// text size; and with the keyboard up at the largest, its sheet ends where the keyboard begins.
+// text size; and with the keyboard up at the largest, its sheet ends where the keyboard begins. The day's menu at 200%
+// text fits the screen, each item's words inside it.
 
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, textSize } from './seed';
+import { expectTapTarget, openSeeded, settled, textSize } from './seed';
 import type { Seed } from './seed';
 import { openStrip, todayRead } from './today';
 
@@ -179,4 +180,19 @@ test("at the largest text with the keyboard up, the page panned to the name as o
   expect(field.y + field.height).toBeLessThanOrEqual(button.y);
   await expectTapTarget(save);
   await page.screenshot({ path: info.outputPath('capture-largest-keyboard.png') });
+});
+
+test("at 200% text, the day's menu fits a 390pt screen with each item's words inside it", async ({ page }, info) => {
+  await open(page);
+  await settled(page);
+  await textSize(page, 34);
+  await page.getByRole('button', { name: 'View and week' }).click();
+  const menu = page.getByRole('menu', { name: 'View and week' });
+  const items = menu.getByRole('menuitem');
+  await expect(items.first()).toBeFocused();
+  const panel = (await menu.boundingBox())!;
+  expect(panel.x).toBeGreaterThanOrEqual(0);
+  expect(panel.x + panel.width).toBeLessThanOrEqual(390);
+  expect(await spills(items)).toEqual([]);
+  await page.screenshot({ path: info.outputPath('menu-200.png') });
 });

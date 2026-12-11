@@ -79,7 +79,7 @@ describe("a block's quick menu", () => {
     expect(await menuOf(/^Call the bank, 1:45pm to 2:30pm/)).toEqual(['Done', 'Start', 'Move to', 'Open', '-', 'Remove from calendar', 'Delete task…']);
     expect(await menuOf(/^Plan the talk, 11am to 12pm/)).toEqual(['Done', 'Partly…', 'Not done', '-', 'Open', 'Delete task…']);
     expect(await menuOf(/^Email Sam, 9am to 9:30am/)).toEqual(['Open', '-', 'Delete task…']);
-    expect(await menuOf(/^Piano practice, 6pm to 6:30pm/)).toEqual(['Did it', 'Start now', 'Move to', 'Open', '-', 'Take off calendar']);
+    expect(await menuOf(/^Piano practice, 6pm to 6:30pm/)).toEqual(['Did it', 'Start now', 'Move to', 'Open', '-', 'Remove from calendar']);
     expect(await menuOf(/^Piano practice, 12pm to 12:30pm/)).toEqual(['Did it', 'Some…', 'Skipped', '-', 'Open']);
     // Another calendar's event has no menu: the browser's own stays.
     const event = within(screen.getByRole('region', { name: "Today's timeline" })).getByText('Quiz night');
@@ -102,7 +102,7 @@ describe("a block's quick menu", () => {
     const sub = await screen.findByRole('menu', { name: 'Move to' });
     expect(move).toHaveAttribute('aria-expanded', 'true');
     // The next free time after it, tomorrow at the same time, or back to To schedule; or Week, to place it by hand.
-    expect(entries(sub)).toEqual(['Next free time, 5pm', 'Tomorrow, 4pm', 'Back to To schedule', '-', 'Choose a time…']);
+    expect(entries(sub)).toEqual(['Next free time, 5pm', 'Tomorrow, 4pm', '-', 'Choose a time…']);
     expect(within(sub).getByRole('menuitem', { name: 'Next free time, 5pm' })).toHaveFocus();
     await userEvent.keyboard('{ArrowLeft}');
     expect(screen.queryByRole('menu', { name: 'Move to' })).toBeNull();
@@ -117,15 +117,15 @@ describe("a block's quick menu", () => {
     expect(await screen.findByRole('menu', { name: 'Write the report' })).toBeVisible();
   });
 
-  it("Take off calendar puts a practice's session in To schedule, saying where it was, with Undo", async () => {
+  it("Remove from calendar puts a practice's session in To schedule, saying where it was, with Undo", async () => {
     const t = await open(async (w) => {
       await day(w);
       await w.create('practice', { title: 'Piano practice', target_min: 30, per: 'day', preferred_times: [18 * 60], state: 'active' }, 'pr');
       await w.create('time_block', { practice_id: 'pr', start: at('18:00'), end: at('18:30'), tz: ZONE }, 'session:pr:2026-11-02');
     });
     rightClick(await screen.findByRole('button', { name: /^Piano practice, 6pm to 6:30pm/ }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Take off calendar' }));
-    expect(await screen.findByText("Took Piano practice off Mon 6pm. It's in To schedule.")).toBeVisible();
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Remove from calendar' }));
+    expect(await screen.findByText("Removed Piano practice from Mon 6pm. It's in To schedule.")).toBeVisible();
     expect(await getRecord(t.db, 'time_block', 'session:pr:2026-11-02')).toMatchObject({ cancelled: true });
     // It waits in To schedule, with its set time first.
     const lane = await screen.findByRole('region', { name: 'To schedule' });
@@ -157,8 +157,8 @@ describe("a block's quick menu", () => {
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.start).toBe(at('16:00')));
 
-    await choose(['Move to', 'Back to To schedule']);
-    expect(await screen.findByText("Took Write the report off the calendar. It's in To schedule on Week.")).toBeVisible();
+    await choose(['Remove from calendar']);
+    expect(await screen.findByText("Removed Write the report from the calendar. It's in To schedule on Week.")).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.cancelled).toBeNull());
 
@@ -185,7 +185,7 @@ describe("a block's quick menu", () => {
 
     // Replace sends the fence back to To schedule, with one Undo for both.
     await userEvent.click(within(await tomorrow()).getByRole('button', { name: 'Replace' }));
-    expect(await screen.findByText('Moved Write the report to tomorrow, 4pm. Took Paint the fence off the calendar.')).toBeVisible();
+    expect(await screen.findByText('Moved Write the report to tomorrow, 4pm. Removed Paint the fence from the calendar.')).toBeVisible();
     expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ start: at('16:00', TOMORROW) });
     expect((await getRecord(t.db, 'time_block', 'b2'))?.cancelled).toBe(true);
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -229,7 +229,7 @@ describe("a block's quick menu", () => {
 
     rightClick(await report());
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Remove from calendar' }));
-    expect(await screen.findByText("Took Write the report off the calendar. It's in To schedule on Week.")).toBeVisible();
+    expect(await screen.findByText("Removed Write the report from the calendar. It's in To schedule on Week.")).toBeVisible();
   });
 
   it('Partly on a block gone by asks for the time left, as the end of a block does', async () => {
@@ -242,7 +242,7 @@ describe("a block's quick menu", () => {
     expect(await screen.findByLabelText('Time left')).toBeVisible();
   });
 
-  it('in the Mac app, macOS draws the menu, and the item chosen there acts', async () => {
+  it("in the Mac app, macOS draws the menu in its title case, and the item chosen there acts", async () => {
     const shown: unknown[] = [];
     const t = await open(day, {
       showMenu: async (items) => {
@@ -256,22 +256,21 @@ describe("a block's quick menu", () => {
     expect(shown).toEqual([
       [
         { id: 'done', label: 'Done' },
-        { id: 'start', label: 'Start now' },
+        { id: 'start', label: 'Start Now' },
         {
           id: 'move',
-          label: 'Move to',
+          label: 'Move To',
           submenu: [
-            { id: 'move:next', label: 'Next free time, 5pm' },
+            { id: 'move:next', label: 'Next Free Time, 5pm' },
             { id: 'move:tomorrow', label: 'Tomorrow, 4pm' },
-            { id: 'move:back', label: 'Back to To schedule' },
             { type: 'separator' },
-            { id: 'move:choose', label: 'Choose a time…' },
+            { id: 'move:choose', label: 'Choose a Time' },
           ],
         },
         { id: 'open', label: 'Open' },
         { type: 'separator' },
-        { id: 'remove', label: 'Remove from calendar' },
-        { id: 'delete', label: 'Delete task…' },
+        { id: 'remove', label: 'Remove from Calendar' },
+        { id: 'delete', label: 'Delete Task' },
       ],
     ]);
     await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBe(NOW));
@@ -295,7 +294,7 @@ describe("a block's quick menu", () => {
     for (const item of within(menu).getAllByRole('menuitem')) expect(item.closest('.imenu')).not.toBeNull();
     // Move to opens in its place, with a way back.
     await userEvent.click(within(menu).getByRole('menuitem', { name: 'Move to' }));
-    expect(entries(await screen.findByRole('menu', { name: 'Move to' }))).toEqual(['Back', 'Next free time, 5pm', 'Tomorrow, 4pm', 'Back to To schedule', '-', 'Choose a time…']);
+    expect(entries(await screen.findByRole('menu', { name: 'Move to' }))).toEqual(['Back', 'Next free time, 5pm', 'Tomorrow, 4pm', '-', 'Choose a time…']);
     await userEvent.click(screen.getByRole('menuitem', { name: 'Back' }));
     expect(screen.getByRole('menuitem', { name: 'Move to' })).toHaveFocus();
     await userEvent.keyboard('{Escape}');

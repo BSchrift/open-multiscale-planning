@@ -128,7 +128,7 @@ function PracticeLog(props: { block: BlockRow; onClose(): void }) {
   const answer = (logged: number) =>
     void actions.answer(block, logged ? { result: 'done', logged_min: logged } : { result: 'not', logged_min: 0 }).then(props.onClose);
   return (
-    <PromptFrame label="Block finished" onClose={props.onClose}>
+    <PromptFrame label="Block ended" onClose={props.onClose}>
       <Heading over="Block ended" title={<BlockName block={block} />} />
       {minutes !== null && (
         <div className="stack8">
@@ -195,7 +195,7 @@ export function EndPrompt(props: { block: BlockRow; onClose(): void; partly?: bo
   // Resume would stretch an earlier day's block into today, so only the day's own block offers it.
   const resumable = paused && localDate(block.start, clock.zone()) === localDate(now, clock.zone());
   return (
-    <PromptFrame label="Block finished" onClose={props.onClose}>
+    <PromptFrame label="Block ended" onClose={props.onClose}>
       <Heading over="Block ended" title={<BlockName block={block} />} />
       {spent && <div className="small">{spent}</div>}
       <div className="stack8">

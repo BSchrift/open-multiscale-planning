@@ -109,7 +109,8 @@ export function occurrenceId(taskId: string, date: LocalDate): string {
 }
 
 const parse = (json: string) => JSON.parse(json) as Record<string, unknown>;
-const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+/** Whether two field values are the same, with a missing value as null. */
+export const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 interface StoredRow {
   type: string;

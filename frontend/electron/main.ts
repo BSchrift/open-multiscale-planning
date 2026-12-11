@@ -185,7 +185,7 @@ function createMainWindow(rollbackOpenTransaction: () => void, startHidden: bool
       const options = {
         type: 'warning' as const,
         message: "Your changes aren't saved",
-        buttons: ['Cancel', 'Quit anyway'],
+        buttons: ['Cancel', 'Quit Anyway'],
         defaultId: 0,
         cancelId: 0,
       };
@@ -308,7 +308,7 @@ function trayMenu(hotkey: string) {
       { label: 'Capture', accelerator: hotkey, click: () => app.emit(CAPTURE_EVENT) },
       { type: 'separator' },
       // A ready app update, in its own group above Quit. Quit always quits: an update installs then, and doesn't reopen.
-      ...(appUpdater?.ready() ? [{ label: 'Restart to update', click: () => appUpdater?.restart() }, { type: 'separator' as const }] : []),
+      ...(appUpdater?.ready() ? [{ label: 'Restart to Update', click: () => appUpdater?.restart() }, { type: 'separator' as const }] : []),
       { label: 'Quit', role: 'quit' },
     ]),
   );
@@ -385,7 +385,7 @@ async function offerMove(): Promise<boolean> {
     type: 'question',
     message: `Move ${__BUILD__.name} to Applications?`,
     detail: `${from}, so it can't keep itself up to date or open when you log in. Moving it takes a moment, then it opens again.`,
-    buttons: ['Move to Applications', 'Not now'],
+    buttons: ['Move to Applications', 'Not Now'],
     defaultId: 0,
     cancelId: 1,
   });

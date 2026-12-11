@@ -15,7 +15,7 @@ afterEach(() => {
 async function paint(w: Writer) {
   await w.create('project', { title: 'Paint the fence', state: 'active', start: '2026-10-01', end: '2026-12-15' }, 'p1');
   await w.create('milestone', { project_id: 'p1', title: 'Buy the paint', due: '2026-11-20' }, 'm1');
-  // No tasks, so it offers Mark met.
+  // No tasks, so it offers Mark done.
   await w.create('milestone', { project_id: 'p1', title: 'Prime the wood', due: '2026-11-27' }, 'm2');
   await w.create('task', { kind: 'project', project_id: 'p1', milestone_id: 'm1', title: 'Pick a colour', estimate_min: 30 }, 't1');
 }
@@ -60,12 +60,12 @@ describe('editors after a failed save', () => {
     expect((await getRecord(t.db, 'milestone', 'm1'))?.title).toBe('Buy the paint');
   });
 
-  it('Edit milestone stays open when Mark met fails', async () => {
+  it('Edit milestone stays open when Mark done fails', async () => {
     const t = await project();
     await userEvent.click(await screen.findByRole('button', { name: /^Edit milestone Prime the wood/ }));
     const editor = screen.getByRole('dialog', { name: 'Edit milestone' });
     failNextSave(t);
-    await userEvent.click(within(editor).getByRole('button', { name: 'Mark met' }));
+    await userEvent.click(within(editor).getByRole('button', { name: 'Mark done' }));
     await failed();
     expect(screen.getByRole('dialog', { name: 'Edit milestone' })).toBe(editor);
     expect((await getRecord(t.db, 'milestone', 'm2'))?.met_at).toBeFalsy();

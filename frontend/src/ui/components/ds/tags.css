@@ -1,0 +1,503 @@
+/* Tags (docs/design.md): TagPill, the fill behind tag words in a text field, the Tags field and the tag filter. A tag's
+   colour is set here and only here, from its class, so it's only ever inside its pill. */
+
+.tag-red {
+  --pill-ink: var(--tag-red);
+  --pill-fill: var(--tag-red-fill);
+}
+
+.tag-orange {
+  --pill-ink: var(--tag-orange);
+  --pill-fill: var(--tag-orange-fill);
+}
+
+.tag-yellow {
+  --pill-ink: var(--tag-yellow);
+  --pill-fill: var(--tag-yellow-fill);
+}
+
+.tag-green {
+  --pill-ink: var(--tag-green);
+  --pill-fill: var(--tag-green-fill);
+}
+
+.tag-teal {
+  --pill-ink: var(--tag-teal);
+  --pill-fill: var(--tag-teal-fill);
+}
+
+.tag-blue {
+  --pill-ink: var(--tag-blue);
+  --pill-fill: var(--tag-blue-fill);
+}
+
+.tag-purple {
+  --pill-ink: var(--tag-purple);
+  --pill-fill: var(--tag-purple-fill);
+}
+
+.tag-pink {
+  --pill-ink: var(--tag-pink);
+  --pill-fill: var(--tag-pink-fill);
+}
+
+/* A pill: one geometry at every size, in em so it grows with the text. Sides at 0.9 of the text size, and 0.15 above
+   and below, make it about 22px tall at Meta, 20px at Caption and 24px at Label. The edge, its ink at 30%, keeps a blue
+   tag's shape on a blue project block. */
+.tagpill {
+  --pill-edge: color-mix(in srgb, var(--pill-ink) 30%, transparent);
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0.15em 0.9em;
+  border-radius: var(--radius-pill);
+  background: var(--pill-fill);
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--pill-edge);
+  color: var(--pill-ink);
+  font-weight: var(--fw-regular);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.tagpill.meta {
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+}
+
+.tagpill.caption {
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+}
+
+.tagpill.label {
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+}
+
+/* A long name is cut inside the pill, except where it's whole and wraps at large sizes: the Tags field and Settings. */
+.tagname {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tagpill.whole {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* A removable pill keeps the narrow end beside its remove button, whose icon is at the text's size. */
+.tagpill.removable {
+  gap: 0.15em;
+  padding-right: 0.2em;
+}
+
+.tagx {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: max(var(--space-6), 1.4em);
+  height: max(var(--space-6), 1.4em);
+  margin: -0.2em 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-circle);
+  background: transparent;
+  color: var(--pill-ink);
+}
+
+.tagx .ico {
+  width: 1em;
+  height: 1em;
+}
+
+[data-layout='desktop'] .tagx:hover {
+  box-shadow: inset 0 0 0 100px var(--pill-edge);
+}
+
+/* On phone the target is 44pt, reaching past the pill; rows of pills keep 24pt between them, so no two overlap. */
+[data-layout='phone'] .tagx::before {
+  content: '';
+  position: absolute;
+  inset: calc((var(--space-6) - var(--tap)) / 2);
+}
+
+/* Chosen with Backspace in the Tags field: the focus ring. */
+.tagpill.selected {
+  outline: var(--border-emphasis) solid var(--focus);
+  outline-offset: var(--border-emphasis);
+}
+
+/* A row's or a block's pills, then "+3" in the ink around them. */
+.tagpills,
+.tagpillsdrawn {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+/* Fills can vanish with forced colours or Increase Contrast, so every pill gets a hairline in its text colour. */
+@media (forced-colors: active), (prefers-contrast: more) {
+  .tagpill {
+    outline: var(--border-hairline) solid currentColor;
+  }
+
+  .tagpill.selected {
+    outline: var(--border-emphasis) solid var(--focus);
+  }
+}
+
+/* A text field that draws tag words' fills behind its own letters (TagFills): the field over a layer holding the same
+   text in the same box, its letters see-through, so the letters, the caret and the selection stay the field's. Both
+   set the same word spacing, so a space is the same width beside a tag or not, and two tags keep a gap. */
+.tagfills {
+  display: grid;
+}
+
+.tagfills > * {
+  grid-area: 1 / 1;
+  word-spacing: var(--space-1);
+}
+
+.tagfillslayer {
+  overflow: hidden;
+  color: transparent;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  pointer-events: none;
+}
+
+/* A one-line field centres its line, and scrolls it sideways, so its layer does too. */
+.tagfillslayer.line {
+  display: flex;
+  align-items: center;
+  white-space: pre;
+}
+
+.tagfillslayer.line > span {
+  flex: none;
+}
+
+.tagfills > .tagfillsfield {
+  background: transparent;
+}
+
+/* The fill reaches 2px past the letters, which can't move, and takes the pill's small step above and below. */
+.tagfill {
+  padding: 0.15em 0;
+  border-radius: var(--radius-pill);
+  background: var(--pill-fill);
+  box-shadow: -2px 0 0 var(--pill-fill), 2px 0 0 var(--pill-fill);
+}
+
+/* The Tags field: its pills, then where you type, in one box that looks like a field. */
+.tagfieldsec {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.tagfieldsec > label {
+  font-size: var(--fs-label);
+}
+
+.tagfield {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  align-self: stretch;
+  min-height: var(--tap);
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-hairline) solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  cursor: text;
+}
+
+.tagfield:focus-within {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
+}
+
+.tagfield > input {
+  flex: 1 1 var(--space-16);
+  min-width: var(--space-16);
+  min-height: var(--tap-compact);
+  padding: 0 var(--space-1);
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--fs-body);
+  outline: none;
+}
+
+.tagfieldsec > .pkopts {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  z-index: calc(var(--z-raised) + 7);
+  max-height: 280px;
+  overflow-y: auto;
+  border: var(--border-hairline) solid var(--hairline);
+  border-radius: var(--radius-control);
+  background: var(--raised);
+  box-shadow: var(--shadow-2);
+}
+
+/* On phone the pills wrap with 24pt between rows, then Add tag on its own line. */
+.tagfieldpills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-6) var(--space-2);
+  padding-block: var(--space-2);
+}
+
+.tagopt .tagcount,
+.tagrow .tagcount {
+  margin-left: auto;
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+}
+
+/* The tag filter's slot: the button, Show all, then the count. It takes the rest of the line it's on, such as the
+   title's on desktop. The button lays out from nothing and grows to its width, so at the usual text sizes the line
+   holds, its pills giving way first with an ellipsis. */
+.tagslot {
+  container-type: inline-size;
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+  font-size: var(--fs-label);
+}
+
+.tagslotwrap {
+  position: relative;
+  display: inline-flex;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: max-content;
+}
+
+.tagfilterbtn {
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
+}
+
+.tagfilterbtn.pills {
+  overflow: hidden;
+}
+
+/* The pill gives way first; "or 2 more" keeps its words, except at the accessibility sizes (below). */
+.tagfilterbtn .tagpill {
+  flex: 0 1 auto;
+}
+
+.tagfilterbtn .tagjoin {
+  flex: none;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Icons in the slot grow with its text. */
+.tagslot .btn .ico,
+.tagfieldsec > .btn .ico {
+  width: max(var(--icon-sm), 1em);
+  height: max(var(--icon-sm), 1em);
+}
+
+/* At the accessibility text sizes the button takes a line of its own, its pills still on one line, and Show all and
+   the count wrap under it. The slot measures itself in its own text's size. */
+@container (max-width: 15em) {
+  .tagslotwrap {
+    flex-basis: 100%;
+    max-width: 100%;
+  }
+
+  .tagfilterbtn .tagjoin {
+    flex: 0 1 auto;
+  }
+}
+
+.tagslot .tagcount {
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+}
+
+/* The picker: a popover under the button on desktop, the Tags sheet on phone. */
+.tagpicker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+[data-layout='desktop'] .tagpicker {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  z-index: calc(var(--z-raised) + 7);
+  width: 320px;
+  max-height: 560px;
+  padding: var(--space-3) 0;
+  overflow: hidden auto;
+  border: var(--border-hairline) solid var(--hairline);
+  border-radius: var(--radius-control);
+  background: var(--raised);
+  box-shadow: var(--shadow-2);
+}
+
+[data-layout='desktop'] .tagpicker > :not(.tagrows, .tagall, .tagpickfoot) {
+  margin-inline: var(--space-3);
+}
+
+/* Inside its margins, rather than the width of the panel past them. */
+[data-layout='desktop'] .tagpicker > .field {
+  width: auto;
+}
+
+.tagmatch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--fs-label);
+}
+
+.tagall,
+.tagrow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--tap-compact);
+  padding: var(--space-1) var(--space-4);
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--fs-label);
+  text-align: left;
+  cursor: pointer;
+}
+
+[data-layout='phone'] .tagall,
+[data-layout='phone'] .tagrow {
+  min-height: var(--tap);
+  padding-inline: 0;
+}
+
+[data-layout='desktop'] .tagall:hover,
+[data-layout='desktop'] .tagrow:hover {
+  background: var(--wash);
+}
+
+.tagall .tagcount {
+  margin-left: auto;
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+}
+
+/* The row the arrow keys lit: shown only once an arrow is pressed. */
+.tagrow.lit {
+  background: var(--accent-tint);
+  box-shadow: inset 4px 0 0 var(--accent);
+}
+
+.tagrowshead {
+  padding: var(--space-2) var(--space-4) var(--space-1);
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+  font-weight: var(--fw-strong);
+}
+
+[data-layout='phone'] .tagrowshead {
+  padding-inline: 0;
+}
+
+/* A checkbox on desktop, drawn as the app's are; a checkmark at the row's end on phone. */
+.tagbox {
+  flex: none;
+  width: max(var(--icon-md), 1em);
+  height: max(var(--icon-md), 1em);
+  border: var(--border-hairline) solid var(--line);
+  border-radius: var(--radius-block);
+  background: var(--card);
+}
+
+.tagrow[aria-selected='true'] .tagbox {
+  border-color: var(--accent);
+  background: var(--accent) var(--check) center / 100% no-repeat;
+}
+
+.tagtick {
+  flex: none;
+  width: max(var(--icon-md), 1em);
+  height: max(var(--icon-md), 1em);
+  color: var(--accent-text);
+}
+
+.tagrow[aria-selected='false'] .tagtick {
+  visibility: hidden;
+}
+
+.tagpickfoot {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: var(--space-2);
+  border-top: var(--border-hairline) solid var(--hairline);
+}
+
+[data-layout='desktop'] .tagpicker > .tagpickfoot {
+  padding-inline: var(--space-4);
+}
+
+.tagsheethead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.tagsheethead > h2 {
+  margin: 0;
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+}
+
+/* One line, a long name cut inside its pill, until the text is large for the list's width, as at the accessibility
+   sizes: then the count wraps under the name. The list measures itself in its own text's size. */
+.tagrows {
+  container-type: inline-size;
+  font-size: var(--fs-label);
+}
+
+.tagrow .tagpill {
+  flex: 0 1 auto;
+}
+
+.tagrow .tagcount,
+.tagall .tagcount {
+  flex: none;
+}
+
+@container (max-width: 18em) {
+  .tagrow {
+    flex-wrap: wrap;
+  }
+}

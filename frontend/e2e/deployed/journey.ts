@@ -9,6 +9,7 @@
 
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
+import { GRAB_PX } from '../../src/ui/components/weekgrid/holdMs';
 
 /**
  * The time zone the page runs in: the runner's own, unless it's late on Sunday there. The journey asks for a suggested
@@ -41,7 +42,8 @@ export function timezoneWithRoom(now = new Date()): string | undefined {
  * times out (staging's compat run, 26 November).
  */
 export async function putPromptsAway(page: Page): Promise<void> {
-  await page.addLocatorHandler(page.getByRole('dialog', { name: /^(Block finished|\d+ missed blocks?|Have you started\?)$/ }), (prompt) =>
+  // Block finished is the last release's name for Block ended, which compat's old bundle still shows.
+  await page.addLocatorHandler(page.getByRole('dialog', { name: /^(Block ended|Block finished|\d+ missed blocks?|Have you started\?)$/ }), (prompt) =>
     prompt.dispatchEvent('keydown', { key: 'Escape' }),
   );
 }
@@ -203,7 +205,7 @@ export async function clearLeftChecks(page: Page): Promise<void> {
     const name = (await left.first().getAttribute('aria-label'))!;
     // Its click event, sent to the × itself: this is clean-up, not the journey under test. Checks left at the same time are
     // drawn side by side, and each one's × sits under the next block, which takes a real click (prod's Test, 20
-    // November). A key press goes wherever focus is, and a Block finished question that opens as it's sent takes it
+    // November). A key press goes wherever focus is, and a Block ended question that opens as it's sent takes it
     // (staging's compat run, 24 November), maybe answering the question. Neither can take an event sent to the ×.
     await left.first().dispatchEvent('click');
     await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
@@ -234,11 +236,11 @@ async function dragTo(page: Page, from: Locator, grip: (box: Box) => { x: number
   const box = (await from.boundingBox())!;
   const start = { x: box.x + position.x, y: box.y + position.y };
   await page.mouse.down();
-  // Pressed and moved past a click's wobble, it lifts. This checkout's web app lifts it once the press has been held,
-  // and only then lets it follow. A release from before hold to drag, which the prod Test step can meet, has no hold:
-  // it lifts it on the move itself. Either way it's lifted before it moves on, and the drop is read from where it's let
-  // go.
-  await page.mouse.move(start.x, start.y + 10, { steps: 2 });
+  // Pressed and moved past a click's wobble, it lifts. This checkout's web app lifts it on the move itself, with no
+  // hold for a mouse. A release from before that, which the prod Test step can meet, lifts it once the press has been
+  // held, and only then lets it follow. Either way it's lifted before it moves on, and the drop is read from where it's
+  // let go. Twice the wobble, since a move of exactly that much can come out a hair short in the page's arithmetic.
+  await page.mouse.move(start.x, start.y + 2 * GRAB_PX, { steps: 2 });
   await expect(from).toContainClass('lifted');
   await to.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const end = at((await to.boundingBox())!);

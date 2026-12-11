@@ -79,11 +79,11 @@ export interface PickProps {
   toNextWeek(rows: PickTask[], focusUndo?: boolean): void;
   doneMany(rows: PickTask[]): void;
   dropMany(rows: PickTask[]): void;
-  /** Keep in plan on an overdue milestone: its new date, and the open tasks to add with it. */
+  /** Update date on an overdue milestone: its new date, and the open tasks to add with it. */
   keepMilestone(plan: ProjectPlan, milestone: Milestone, date: LocalDate, add: PickTask[]): void;
   milestoneDone(plan: ProjectPlan, milestone: Milestone): void;
   dropMilestone(plan: ProjectPlan, milestone: Milestone): void;
-  /** Keep in plan on a task that needs a new time: into this week at its estimate. */
+  /** Add to this week on a task that needs a new time: into this week at its estimate. */
   keepCarried(row: PickTask): void;
   /** Drop on a task that needs a new time: it's cancelled. */
   dropTask(row: PickTask): void;

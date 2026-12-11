@@ -42,6 +42,23 @@
   --warn: #8a5300;
   --ok: #1e6b3e;
   --ink-action: #bfe0f5;
+  /* Tags: eight colours, each an ink and the pill's fill under it, only ever inside a tag's pill (TagPill). */
+  --tag-red: #862726;
+  --tag-red-fill: #feddda;
+  --tag-orange: #803100;
+  --tag-orange-fill: #ffded0;
+  --tag-yellow: #614900;
+  --tag-yellow-fill: #f3e5c5;
+  --tag-green: #005d28;
+  --tag-green-fill: #d2efd7;
+  --tag-teal: #005959;
+  --tag-teal-fill: #c5f0ef;
+  --tag-blue: #004f8b;
+  --tag-blue-fill: #d4e9ff;
+  --tag-purple: #593888;
+  --tag-purple-fill: #eae1fe;
+  --tag-pink: #7e2757;
+  --tag-pink-fill: #ffdbea;
 
   /* Derived from the roles, never chosen on their own (tokens.test.ts checks each). Eight hex digits are a
      colour at a strength, so a wash or a line reads the same on any surface. */
@@ -186,6 +203,23 @@
     --warn: #e0a040;
     --ok: #6fcf97;
     --ink-action: #1f5f8b;
+    /* Tags: eight colours, each an ink and the pill's fill under it, only ever inside a tag's pill (TagPill). */
+    --tag-red: #ffc8c3;
+    --tag-red-fill: #572f2c;
+    --tag-orange: #fecab3;
+    --tag-orange-fill: #563120;
+    --tag-yellow: #efd596;
+    --tag-yellow-fill: #493a11;
+    --tag-green: #b0e8ba;
+    --tag-green-fill: #23452b;
+    --tag-teal: #91eae9;
+    --tag-teal-fill: #014545;
+    --tag-blue: #badbff;
+    --tag-blue-fill: #223e5a;
+    --tag-purple: #deceff;
+    --tag-purple-fill: #413457;
+    --tag-pink: #ffc4de;
+    --tag-pink-fill: #532e40;
 
     /* Derived from the roles, never chosen on their own (tokens.test.ts checks each). Eight hex digits are a
        colour at a strength, so a wash or a line reads the same on any surface. */
@@ -257,6 +291,23 @@
   --warn: #e0a040;
   --ok: #6fcf97;
   --ink-action: #1f5f8b;
+  /* Tags: eight colours, each an ink and the pill's fill under it, only ever inside a tag's pill (TagPill). */
+  --tag-red: #ffc8c3;
+  --tag-red-fill: #572f2c;
+  --tag-orange: #fecab3;
+  --tag-orange-fill: #563120;
+  --tag-yellow: #efd596;
+  --tag-yellow-fill: #493a11;
+  --tag-green: #b0e8ba;
+  --tag-green-fill: #23452b;
+  --tag-teal: #91eae9;
+  --tag-teal-fill: #014545;
+  --tag-blue: #badbff;
+  --tag-blue-fill: #223e5a;
+  --tag-purple: #deceff;
+  --tag-purple-fill: #413457;
+  --tag-pink: #ffc4de;
+  --tag-pink-fill: #532e40;
 
   /* Derived from the roles, never chosen on their own (tokens.test.ts checks each). Eight hex digits are a
      colour at a strength, so a wash or a line reads the same on any surface. */

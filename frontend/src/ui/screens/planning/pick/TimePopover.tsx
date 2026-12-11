@@ -1,6 +1,6 @@
 // A task's time, from its row's time button: how much of it is in this week, and its estimate, or its time left when
 // it has some recorded. Both wait for Save, which writes them as one change with Undo; Cancel drops them, and Esc or a
-// click outside does when nothing has changed. Already done, Remove from this week and the week pills act at once. Once all of it is on
+// click outside does when nothing has changed. Mark done, Remove from this week and the week pills act at once. Once all of it is on
 // this week's calendar, that's said in place of the This week slider, until a bigger estimate leaves some to add.
 
 import { useId, useState } from 'react';
@@ -94,7 +94,7 @@ export function TimePopover(props: {
       />
       <div className="row timeacts">
         <button className="link small" type="button" onClick={props.onDone}>
-          Already done
+          Mark done
         </button>
         {row.c.picked && (
           <button className="link small" type="button" onClick={props.onRemove}>

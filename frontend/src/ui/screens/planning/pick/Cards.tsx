@@ -130,7 +130,10 @@ function Group(props: ListProps & { s: PickProject; group: PickGroup; head: stri
   );
 }
 
-/** A project's name, with the reason it shows when it's outside this stretch: shown as a tag, read as part of the name. */
+/**
+ * A project's name after its mark, with the reason it shows when it's outside this stretch: shown as a tag, read as part
+ * of the name.
+ */
 export function ProjectSection(props: ListProps & { s: PickProject }) {
   const { s, phone, out } = props;
   const { project } = s.plan;
@@ -146,7 +149,10 @@ export function ProjectSection(props: ListProps & { s: PickProject }) {
   return (
     <section className="pproj" aria-label={project.title} data-project={project.id}>
       <h3 className="pph" id={head}>
-        <span className="pn">{project.title}</span>
+        <span className="pn">
+          <span className="projmark" aria-hidden="true" />
+          {project.title}
+        </span>
         {s.reason && (
           <>
             <span className={`rtag ${s.reason.tone}`.trim()} aria-hidden="true">
@@ -200,7 +206,10 @@ export function OneOffsSection(props: ListProps) {
 export function OtherLine(props: { title: string; pill: ReactNode; sum: string }) {
   return (
     <section className="pother" aria-label={props.title}>
-      <span className="pn">{props.title}</span>
+      <span className="pn">
+        <span className="projmark" aria-hidden="true" />
+        {props.title}
+      </span>
       {props.pill}
       <span className="small pmr">{props.sum}</span>
     </section>

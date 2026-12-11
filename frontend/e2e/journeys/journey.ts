@@ -119,7 +119,7 @@ export async function addMilestones(page: Page | Locator, milestones: readonly {
     await editor.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(editor.getByRole('status')).toHaveText(`Added ${m.name}.`);
   }
-  await editor.getByRole('button', { name: 'Done' }).click();
+  await editor.getByRole('button', { name: 'Close' }).click();
   await expect(editor).toHaveCount(0);
   // The next open milestone starts open, ready for its tasks.
   await expect(page.getByRole('button', { name: `${milestones[0]!.name} tasks` })).toHaveAttribute('aria-expanded', 'true');
@@ -137,7 +137,7 @@ export async function addTasks(page: Page | Locator, milestone: string, tasks: r
     await editor.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(editor.getByRole('status')).toHaveText(`Added ${t.title}.`);
   }
-  await editor.getByRole('button', { name: 'Done' }).click();
+  await editor.getByRole('button', { name: 'Close' }).click();
   await expect(editor).toHaveCount(0);
   for (const t of tasks) await expect(page.getByRole('button', { name: `Edit task ${t.title}, ${t.estimate}` })).toBeVisible();
 }

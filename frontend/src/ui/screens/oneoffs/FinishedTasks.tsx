@@ -73,16 +73,16 @@ export function FinishedTasks() {
     <div className="stack8 oofinished">
       <div>
         <button className={layout === 'phone' ? 'link' : 'link small'} type="button" aria-expanded={open} aria-controls={id} onClick={() => (open ? close() : setOpen(true))}>
-          Finished tasks
+          Done tasks
         </button>
       </div>
       {open && (
-        <section id={id} className="card stack8" aria-label="Finished tasks">
+        <section id={id} className="card stack8" aria-label="Done tasks">
           <input
             className="field"
             type="search"
-            aria-label="Search finished tasks"
-            placeholder="Search finished tasks"
+            aria-label="Search done tasks"
+            placeholder="Search done tasks"
             value={search}
             onChange={(event) => {
               setSearch(event.target.value);
@@ -90,7 +90,7 @@ export function FinishedTasks() {
             }}
           />
           <div className="small quiet" role="status">
-            {data && `${count} ${q ? 'matching' : 'finished'}`}
+            {data && `${count} ${q ? 'matching' : 'done'}`}
           </div>
           {rows.map((row) => {
             const day = localDate(row.done_at, zone);
@@ -113,7 +113,7 @@ export function FinishedTasks() {
               </div>
             );
           })}
-          {data && count === 0 && <p className="small quiet">No finished tasks match.</p>}
+          {data && count === 0 && <p className="small quiet">No done tasks match.</p>}
           {more > 0 && (
             <div>
               <Button size="compact" type="button" onClick={() => setShown(shown + MORE)}>

@@ -2,7 +2,7 @@
 
 Multiscale is opened many times a day for a two-second glance, mostly in dark mode on a desktop, and on an iPhone in
 between. This page is the design every screen draws from: the principles, the tokens in
-[`tokens.css`](../frontend/src/ui/styles/tokens.css), the calendar block's states, the icons and the shared components.
+[`tokens.css`](../frontend/src/ui/styles/tokens.css), the calendar block's states, the icons, the shared components and the words.
 Tokens and components change here first, in the same pull request as the code.
 
 ## Principles
@@ -122,7 +122,8 @@ controls' names says its words in full.
 - **Motion:** `--dur-fast` (120ms: hover and press), `--dur-medium` (200ms: things that appear), `--dur-slow` (250ms:
   sheets), on one curve, `--ease`. With `prefers-reduced-motion`, fades only. The one exception follows a finger:
   swiping from day to day settles by a spring from the finger's speed, with the values in `swipePhysics.ts`, and with
-  `prefers-reduced-motion` the day changes as the finger lifts.
+  `prefers-reduced-motion` the day changes as the finger lifts. A swipe that carries the day into the week beside slides
+  the phone's week strip there in `--dur-slow` as the day passes halfway; with `prefers-reduced-motion` it switches.
 
 ## Focus
 
@@ -164,6 +165,9 @@ One SVG set on a 24px grid, stroked in `currentColor` at `--icon-stroke` with ro
 24px in a fixed slot so icons line up with each other and with text. Filled only where a state needs it: the selected
 tab, the live dot, the Done badge. No text glyph is ever an icon: not ›, ‹, ▾, ▸, ✓, × or ✕. An icon-only button is
 named in full for screen readers.
+
+A project's mark is the filled `--project` dot Process picks a project by: `<span className="projmark" aria-hidden="true" />`
+inline before the name, wherever a project's own row sits among tasks and milestones, as in planning.
 
 ## Components
 
@@ -227,6 +231,18 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   `hereCounts`, and say an empty result with `nothingTagged("the Inbox", filter)`.
 - **`Pill`**, **`Sheet`** (a dialog on desktop, a bottom sheet on phone) and **`useToast`** were built before the folder
   and are exported from it.
+- **`EstimateSlider`** (`components/EstimateSlider.tsx`), also built before the folder: every time estimate and aim,
+  in 5-minute steps to 2h and coarser to 16h, all the way left for none. The value after it is a button named for the
+  value and the slider, "5h, edit time estimate", in one column of fixed width: on desktop it looks like text, with a
+  wash and a text cursor on hover; on phone it sits in a quiet capsule. It opens a field in its place, the same size,
+  that takes "5h 20m", "5:20", "320m" or "1.5h"; a number on its own is hours up to 9 and minutes from 10, or always
+  hours with `kind="aim"`. Enter, Tab or a click away sets it, rounded to 5 minutes and up to 99h 55m (`max`), with the
+  thumb at the end past 16h; Esc puts the old value back. Esc and Enter stop at the field, and focus goes back to the
+  slider. Text that isn't a time gets a red edge and "Not a time" laid over the space below, so nothing moves. In the
+  iPhone app the value opens the system's hours and minutes wheel instead, in a popover at the value
+  (`DurationPickerPlugin.swift`, in the raised colour and accent): hours to 99 and minutes in fives, each stop setting
+  the time as the slider does; a tap outside, VoiceOver's escape or Esc closes it and focus comes back to the value. An
+  app installed before the wheel keeps the field.
 - **`Menu`** (`components/Menu.tsx`), also built before the folder: what can be done to one thing, as a right-click
   opens. On desktop it hangs at a point in the popover look; the Mac app draws the same items as macOS's own menu
   (`nativeMenu`). A choice's `shortcut`, such as `"Alt+D"`, shows as a keycap at the item's end and in macOS's menu,
@@ -239,6 +255,49 @@ Everything is imported from `components/ds`. **The reference page** draws every 
 only page is `index.html`. `e2e/reference.spec.ts` screenshots it in both themes at both sizes and CI compares the
 screenshots, so a change to how anything looks shows in review. After a deliberate change, `scripts/reference-shots.sh`
 redraws them on Linux, as CI runs; other systems skip the comparison.
+
+## Words
+
+One verb per meaning, on every screen, platform and kind of record: on buttons, menus and swipes, and in their toasts
+and screen-reader names. A state word is what a thing is called once the verb has run, on pills, meta lines and lists.
+
+| Meaning | Verb | State word | Toast | For |
+| --- | --- | --- | --- | --- |
+| Finish it | **Mark done** | Done | Marked {name} done. | a task, Inbox item, milestone or project |
+| Reopen a milestone | **Mark not done** | | Marked {name} not done. | a milestone; a task reopens by unticking it |
+| Give up on it, keep its history | **Drop** | Dropped | Dropped {name}. | a task, milestone, project, practice or goal |
+| Set it aside until a date | **Not now** | Not now | {name}: not now. | a goal |
+| Stop for a while | **Pause**, **Resume** | Paused | Paused {name}. | a project, practice or block |
+| Bring it back | **Restore** | | Restored {name}. | a goal or project from Archived, a note from Recently deleted |
+| Take it out of your plans and history | **Delete** | Deleted | Deleted {name}. | a task, goal, note (kept 30 days in Recently deleted), Inbox item, planning task, tag or account |
+| Take it out of a place; it stays | **Remove from {place}** | | Removed {name} from {place}. | a block from the calendar, a task from this week, a milestone from this plan, a tag, an attachment, away dates |
+| Put it somewhere else | **Move to…**, **Move here** | | Moved {name} to {where}. | a block to another time, a task to another milestone |
+| Change when it's due | **Update date**, **Update end date** | | {name} due {date}. {Project} ends {date}. | a milestone, project or one off |
+| Not this time; it carries on | **Skip**, **Skip for now** | Skipped | Skipped {name} on {day}. | a day of a repeating task, a practice or aim this week, a step, a prompt |
+| Yes to Still want this? | **Keep** | | Kept {name}. | work in Needs a new time, an untouched backlog task |
+| Put it in this week | **Add to this week** | | Added {name} to this week, {time}. | a task |
+| Leave without saving | **Cancel** | | | forms and questions |
+| Leave a view | **Close** | | | popups, sheets and editors |
+| End a planning flow | **Finish** | | | the last step of planning a week or a stretch, only |
+
+- **Delete asks first; Drop doesn't.** Delete asks Delete {name}? with Yes, delete and Cancel. Drop runs at once, with
+  Undo in its toast. A project is the exception, since closing it closes its open tasks too: Mark done and Drop both
+  ask, and say the cost, as in Drop Kitchen renovation and its 2h left? with Yes, drop and Cancel.
+- **Done is the only word for finished.** Finished, Completed and Met never appear. A project's last checkpoint is
+  Project end. Done is never a button that only closes. Mark done is a plain button; only Drop and Delete are drawn as
+  destructive.
+- **No to Still want this? is Drop,** which keeps the task in history, as Drop does everywhere.
+- **A button names the kind of record only where kinds sit together,** as in planning: Mark project done, Drop
+  milestone.
+- **A toast says what happened,** with the past-tense verb first where one fits: Deleted Renew passport.
+- **A screen-reader name starts with the button's words,** then says what it acts on: Mark project done: Kitchen
+  renovation. Saying the button's words then presses it, with Voice Control too.
+- **Apple's own surfaces take Apple's title case,** with short words lower case and no ellipsis: Undo Remove from
+  Calendar, Restart to Update, Not Now. That's the Mac's menu bar, dialogs and right-click menus, the iPad's menus and
+  iOS's alerts.
+- **Drop practice is in the practice's popup,** never in a session's menu, where it could read as skipping today.
+- **A block's answers are answers, not verbs:** Done, Partly and Not done for work; Did it, Some and Skipped for a
+  practice.
 
 ## Do and don't
 
@@ -270,6 +329,11 @@ redraws them on Linux, as CI runs; other systems skip the comparison.
     token colour;
   - a looping animation, such as the spinner, which has a period rather than a duration;
   - a size between two text styles that follows the window, such as the clock's `clamp()`.
+- `styles/verbs.test.ts`: the words above. No retired verb (such as Finish outside planning, Completed, Met,
+  Cancelled, Discontinue, Archive, Take off or Move date) in any text, label, screen-reader name, title or toast in
+  the web app, the Mac app's menus or the iPhone's widgets, and every control's screen-reader name starts with the words
+  it shows. A failure names the file, the line and the words. Its known list holds what the app said when the glossary
+  was approved, and only ever shrinks.
 - `e2e/reference.spec.ts`: the reference page's screenshots, in both themes at both sizes.
 - `styles/widgetTokens.test.ts`: the iPhone widgets' copy of the roles they draw with
   (`frontend/ios/App/MultiscaleWidgets/Sources/WidgetUI/Tokens.swift`) and of the font, which a widget can't read from

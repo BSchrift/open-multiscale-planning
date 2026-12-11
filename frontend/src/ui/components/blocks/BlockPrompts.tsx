@@ -76,7 +76,7 @@ function useTask(block: BlockRow) {
   return useQuery((sql) => (block.task_id ? getRecord(sql, 'task', block.task_id) : Promise.resolve(undefined)), [block.task_id]).data;
 }
 
-function Heading(props: { over: string; title: ReactNode }) {
+function Heading(props: { over: ReactNode; title: ReactNode }) {
   const { layout } = useApp();
   return (
     <div>
@@ -101,7 +101,7 @@ function PartlyStep(props: { block: BlockRow; onClose(): void; stop?: boolean })
   const answer = (said: BlockAnswer) => void (stop ? actions.stopForNow(block, said) : actions.answer(block, said)).then(props.onClose);
   return (
     <PromptFrame label="How much is left?" onClose={props.onClose}>
-      <Heading over={block.title ?? ''} title="How much is left?" />
+      <Heading over={<BlockName block={block} className="rowname" />} title="How much is left?" />
       <EstimateSlider label="Time left" value={value} noneLabel="Choose a time" onChange={setLeft} />
       <div className="row">
         <Button variant="primary" type="button" disabled={!value || actions.pending} onClick={() => answer({ result: 'partly', remaining_min: value })}>
@@ -128,7 +128,7 @@ function PracticeLog(props: { block: BlockRow; onClose(): void }) {
   const answer = (logged: number) =>
     void actions.answer(block, logged ? { result: 'done', logged_min: logged } : { result: 'not', logged_min: 0 }).then(props.onClose);
   return (
-    <PromptFrame label="Block finished" onClose={props.onClose}>
+    <PromptFrame label="Block ended" onClose={props.onClose}>
       <Heading over="Block ended" title={<BlockName block={block} />} />
       {minutes !== null && (
         <div className="stack8">
@@ -195,7 +195,7 @@ export function EndPrompt(props: { block: BlockRow; onClose(): void; partly?: bo
   // Resume would stretch an earlier day's block into today, so only the day's own block offers it.
   const resumable = paused && localDate(block.start, clock.zone()) === localDate(now, clock.zone());
   return (
-    <PromptFrame label="Block finished" onClose={props.onClose}>
+    <PromptFrame label="Block ended" onClose={props.onClose}>
       <Heading over="Block ended" title={<BlockName block={block} />} />
       {spent && <div className="small">{spent}</div>}
       <div className="stack8">

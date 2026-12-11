@@ -1,0 +1,1 @@
+When Today asks how much is left, tap the task's name to open it.

@@ -56,7 +56,7 @@ export function AllKeys(props: { cap(k: string): string; week: string | null; on
       ],
     ],
     [
-      'Finishing it',
+      'Done with it',
       [
         [cap('S'), 'Skip'],
         [cap('F'), 'Mark done'],

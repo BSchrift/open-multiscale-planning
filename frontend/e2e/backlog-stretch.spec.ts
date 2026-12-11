@@ -47,7 +47,7 @@ test("the Goals step shows each goal's backlog as a block, whose preview offers 
   await expect(sheet.getByText('Watch a shaping video')).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/stretch-backlog-${info.project.name}.png` });
   const keep = group.getByRole('button', { name: 'Keep Ask Sam for his focaccia recipe' });
-  if (phone) for (const target of [keep, group.getByRole('button', { name: 'Delete Ask Sam for his focaccia recipe' })]) await expectTapTarget(target);
+  if (phone) for (const target of [keep, group.getByRole('button', { name: 'Drop Ask Sam for his focaccia recipe' })]) await expectTapTarget(target);
   await keep.click();
   await expect(group).toHaveCount(0);
   await expect.poll(async () => (await readRecord(page, 'task', 'k1'))?.kept_at).toBeTruthy();

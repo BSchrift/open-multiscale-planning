@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { addDetail, deleteFromProcess, fromPlaceList, openProject } from './journeys/journey';
-import { expectTapTarget, openSeeded, textSize } from './seed';
+import { expectTapTarget, openSeeded, settled, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -739,17 +739,18 @@ for (const [width, height, keyboard] of [
       expect(box.y + box.height, (await control.getAttribute('aria-label')) ?? undefined).toBeLessThanOrEqual(height - keyboard);
       expect(box.y).toBeGreaterThanOrEqual(0);
     };
-    // The name, Time under it and Save all clear the keyboard.
-    for (const control of [field, sheet.getByRole('slider', { name: 'Time' }), save]) await clear(control);
+    const cancel = sheet.getByRole('button', { name: 'Cancel' });
+    // The name, Time under it, and Cancel and Save all clear the keyboard.
+    for (const control of [field, sheet.getByRole('slider', { name: 'Time' }), cancel, save]) await clear(control);
 
     // Typing what matches opens the list, with Time waiting in Add details; the name, the first match, whole and inside
-    // the list, and Save still clear the keyboard, and the sheet doesn't scroll.
+    // the list, and Cancel and Save still clear the keyboard, and the sheet doesn't scroll.
     await field.pressSequentially('the');
     const list = sheet.getByRole('listbox', { name: 'A new task or one you have' });
     await expect(list.getByRole('option')).toHaveCount(3);
     await expect(sheet.getByRole('slider', { name: 'Time' })).toHaveCount(0);
     const match = list.getByRole('option').nth(1);
-    for (const control of [field, match, save]) await clear(control);
+    for (const control of [field, match, cancel, save]) await clear(control);
     const [row, box] = [(await match.boundingBox())!, (await list.boundingBox())!];
     expect(row.y + row.height).toBeLessThanOrEqual(box.y + box.height);
     expect(await sheet.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
@@ -763,5 +764,160 @@ for (const [width, height, keyboard] of [
     await expect(list.getByRole('option')).toHaveCount(1);
     expect((await list.boundingBox())!.height).toBe(tall);
     expect((await field.boundingBox())!.y).toBe(at);
+    // With the details open too the sheet scrolls, and its top, which drags it down to close, stays at the top in reach.
+    await sheet.getByRole('button', { name: 'Add details' }).click();
+    await sheet.evaluate((e) => e.scrollTo(0, e.scrollHeight));
+    await expect.poll(() => sheet.evaluate((e) => e.scrollTop)).toBeGreaterThan(0);
+    expect(Math.round((await sheet.locator('.capgrab').boundingBox())!.y)).toBe(Math.round((await sheet.boundingBox())!.y));
   });
 }
+
+/**
+ * A finger on the Capture sheet's grabber, as touch pointer events: put down, then moved to each of `moves` px below
+ * where it went down, then let go there if `up`. Returns how many animations the sheet then runs, read at once: its
+ * own, not the 0.01ms transitions every change gets with reduced motion.
+ */
+function fingerOnGrabber(page: Page, moves: number[], o: { down?: boolean; up?: boolean }) {
+  return page
+    .getByRole('dialog', { name: 'Capture' })
+    .locator('.capgrabber')
+    .evaluate(
+      (grabber, { moves, down, up }) => {
+        const box = grabber.getBoundingClientRect();
+        const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+        const at = (type: string, dy: number) => new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, buttons: 1, clientX: x, clientY: y + dy });
+        const w = window as Window & { fingerFrom?: number };
+        if (down) {
+          w.fingerFrom = y;
+          grabber.dispatchEvent(at('pointerdown', 0));
+        }
+        const from = w.fingerFrom! - y;
+        for (const dy of moves) window.dispatchEvent(at('pointermove', from + dy));
+        if (up) window.dispatchEvent(at('pointerup', from + moves.at(-1)!));
+        return grabber
+          .closest('[role="dialog"]')!
+          .getAnimations()
+          .filter((a) => !(a instanceof CSSTransition)).length;
+      },
+      { moves, down: !!o.down, up: !!o.up },
+    );
+}
+
+test('phone: the Capture sheet drags down from its top to close as a tap outside does, and springs back from a short drag', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'A phone sheet');
+  await open(page, true);
+  await page.getByRole('button', { name: 'Capture a task' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Capture' });
+  const field = sheet.getByRole('combobox', { name: 'Capture to Inbox' });
+  await field.fill('Return the books');
+  // The grabber and the heading are one strip across the top, a tap target tall.
+  await expectTapTarget(sheet.locator('.capgrab'));
+  // Cancel closes it too, for a screen reader or switch, which can't drag or reach the page behind.
+  await expectTapTarget(sheet.getByRole('button', { name: 'Cancel' }));
+  const rest = (await sheet.boundingBox())!.y;
+  const scrim = () => sheet.evaluate((e) => Number(getComputedStyle(e.previousElementSibling!).opacity));
+
+  // It follows the finger down, and the page behind lightens as it goes. Brought back near the top and let go, it
+  // springs back, holding what was typed, with the field still focused.
+  await fingerOnGrabber(page, [40, 120], { down: true });
+  expect(Math.round((await sheet.boundingBox())!.y - rest)).toBe(120);
+  expect(await scrim()).toBeLessThan(1);
+  expect(await fingerOnGrabber(page, [60, 5], { up: true })).toBe(1);
+  await sheet.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
+  expect(Math.round((await sheet.boundingBox())!.y)).toBe(Math.round(rest));
+  await expect(field).toHaveValue('Return the books');
+  await expect(field).toBeFocused();
+  await expect.poll(scrim).toBe(1);
+
+  // With reduced motion it's back at once.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await fingerOnGrabber(page, [40, 5], { down: true, up: true })).toBe(0);
+  expect(Math.round((await sheet.boundingBox())!.y)).toBe(Math.round(rest));
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+  // Far enough down, it slides the rest of the way out and closes as a tap outside does: nothing is saved, focus goes
+  // back to the button that opened it, and Capture opens empty again.
+  expect(await fingerOnGrabber(page, [100, 240], { down: true, up: true })).toBe(1);
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Capture a task' })).toBeFocused();
+  await expect(nav(page).getByRole('button', { name: 'Inbox, 3 to sort' })).toBeVisible();
+  await page.getByRole('button', { name: 'Capture a task' }).click();
+  await expect(field).toHaveValue('');
+});
+
+// A real finger, which only Chromium's CDP can move: Playwright's WebKit can't, and the iPhone Simulator test drags the
+// app itself. On an iPhone a drag that paints the page again on each move falls well behind the finger, so the sheet
+// must move, and the page behind fade, without painting anything.
+test.describe('at phone size, with a real finger', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("the Capture sheet follows a finger on its top in each move's frame, painting nothing, and a quick short flick closes it", async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', "Only Chromium's CDP moves a real finger");
+    // Over the Inbox, where nothing redraws on a timer as Today's hours do.
+    await openSeeded(page, records);
+    await nav(page).getByRole('button', { name: 'Inbox, 3 to sort' }).click();
+    await page.getByRole('button', { name: 'Capture a task' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Capture' });
+    const field = sheet.getByRole('combobox', { name: 'Capture to Inbox' });
+    await field.fill('Return the books');
+    // A browser can't open a keyboard in a test, so this sets what app/keyboard.ts would, as an iPhone 13's.
+    await page.evaluate(() => document.documentElement.style.setProperty('--keyboard', '336px'));
+    await expect.poll(async () => Math.round((await sheet.boundingBox())!.y + (await sheet.boundingBox())!.height)).toBe(844 - 336);
+    // Every screen's code and stylesheet loaded, so none restyles the page mid-drag.
+    await settled(page);
+    // How far down the sheet is drawn in this frame: Chromium hands a page a frame's touch moves before its animation
+    // frame callbacks.
+    const drawnAt = () =>
+      sheet.evaluate((el) => new Promise<number>((done) => requestAnimationFrame(() => done(Math.round(new DOMMatrixReadOnly(getComputedStyle(el).transform).m42)))));
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+
+    // A slow drag from the heading: from the first move, in each move's frame, the sheet is as far down as the finger.
+    // The drag's first frame puts the sheet and the scrim on layers of their own, and from then on nothing is painted.
+    const heading = (await sheet.locator('.capgrab label').boundingBox())!;
+    const [x, y] = [heading.x + heading.width / 2, heading.y + heading.height / 2];
+    const browser = page.context().browser()!;
+    await browser.startTracing(page, { categories: ['devtools.timeline'] });
+    await touch('touchStart', x, y);
+    const moves = [1, 2, 4, 8, 16, 32, 64, 96, 128, 160, 120, 60, 10];
+    const drawn: number[] = [];
+    for (const dy of moves) {
+      await touch('touchMove', x, y + dy);
+      drawn.push(await drawnAt());
+    }
+    type Event = { name: string; ts: number; args?: { data?: { type?: string; nodeName?: string } } };
+    const { traceEvents } = JSON.parse((await browser.stopTracing()).toString()) as { traceEvents: Event[] };
+    const secondMove = traceEvents
+      .filter((e) => e.name === 'EventDispatch' && e.args?.data?.type === 'pointermove')
+      .map((e) => e.ts)
+      .sort((a, b) => a - b)[1]!;
+    expect(drawn).toEqual(moves);
+    expect(traceEvents.filter((e) => e.name === 'Paint' && e.ts > secondMove).map((e) => e.args?.data?.nodeName)).toEqual([]);
+    // Let go near the top while pushing it back up, it springs back, keeping what was typed.
+    await touch('touchEnd');
+    await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    expect(await drawnAt()).toBe(0);
+    await expect(field).toHaveValue('Return the books');
+
+    // A drag too short for the phone to count it as anything but a tap, from the sheet's top edge: the tap that follows
+    // lands where the finger went down, which the sheet has moved off, so it must reach neither the page behind, closing
+    // the sheet, nor anything that takes focus from the field.
+    const top = (await sheet.boundingBox())!;
+    await touch('touchStart', x, top.y + 3);
+    await touch('touchMove', x, top.y + 9);
+    await touch('touchEnd');
+    await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue('Return the books');
+
+    // A quick flick of 24px from the grabber closes it, as a tap outside does.
+    const grabber = (await sheet.locator('.capgrabber').boundingBox())!;
+    const [gx, gy] = [grabber.x + grabber.width / 2, grabber.y + grabber.height / 2];
+    await touch('touchStart', gx, gy);
+    // Sent at once, as fast as a finger flicks.
+    await Promise.all([...[8, 16, 24].map((dy) => touch('touchMove', gx, gy + dy)), touch('touchEnd')]);
+    await expect(sheet).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Capture a task' })).toBeFocused();
+  });
+});

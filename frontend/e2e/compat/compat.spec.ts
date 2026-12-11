@@ -875,7 +875,7 @@ test.describe('one device', () => {
     page = await relaunch(page, 'old', errors);
     await everyScreen(page);
     await go(page, 'One offs');
-    await pane(page, 'One offs').getByRole('button', { name: 'Change date for Pay the gas bill' }).click();
+    await pane(page, 'One offs').getByRole('button', { name: /^(Change|Update) date for Pay the gas bill$/ }).click();
     await pane(page, 'One offs').getByLabel('Date', { exact: true }).fill('2026-11-13');
     await pane(page, 'One offs').getByRole('button', { name: 'Set date' }).click();
     await expect.poll(async () => ((await readRecord(page, 'task', 'gas'))?.schedule as { from?: string })?.from).toBe('2026-11-13');
@@ -1186,7 +1186,7 @@ test('an old device changing a task keeps the deadline and time range a new devi
 
   const later = daysAhead(10);
   await go(oldDevice.page, 'One offs');
-  await pane(oldDevice.page, 'One offs').getByRole('button', { name: `Change date for ${title}` }).click();
+  await pane(oldDevice.page, 'One offs').getByRole('button', { name: new RegExp(`^(Change|Update) date for ${title}$`) }).click();
   await pane(oldDevice.page, 'One offs').getByLabel('Date', { exact: true }).fill(later);
   await pane(oldDevice.page, 'One offs').getByRole('button', { name: 'Set date' }).click();
   await expect(dated(oldDevice.page, title, later)).toBeVisible();

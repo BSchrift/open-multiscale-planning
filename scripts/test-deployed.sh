@@ -6,7 +6,7 @@
 #   compat       on staging, prod's web bundle and this checkout's sharing a database and syncing (scripts/test-compat.sh)
 #   integration  the black-box suite against its API and sign-in
 #   smoke        that its logs and metrics arrive
-#   retention    staging only: records expire, leave every device and the server, and old copies stay out, about 50
+#   retention    staging only: records expire, leave every device and the server, and old copies stay out, about 35
 #                minutes (scripts/test-retention.sh)
 #   iPhone       the app's signed-in test on a Simulator, built for the deployment
 #   history      on staging, the history-scale test against its own user's five-year account (scripts/test-history.sh),
@@ -19,7 +19,7 @@
 #   ENV=staging (default), or ENV=prod with CONFIRM_PROD=yes. EXPECT_VERSION is the version the web app must serve, and
 #   EXPECT_FEEDS the feeds that must serve it too: desktop and iphone, as a release switched them.
 #   SKIP_IOS=1 leaves out the iPhone tests, much the slowest. SKIP_HISTORY=1 leaves out the history-scale test, the next
-#   slowest, and SKIP_RETENTION=1 the retention suite's 50 minutes: the release pipeline leaves both to its nightly builds.
+#   slowest, and SKIP_RETENTION=1 the retention suite's 35 minutes: the release pipeline leaves both to its nightly builds.
 #   SKIP_HISTORY_WEB=1 leaves out the history web app suite, about 3 to 6 minutes.
 #   The config folder is $MULTISCALE_CONFIG_DIR, else config/.
 #   DEPLOYED_BEFORE_PUBLISH=1 says the web app is still the release before this checkout's, so the web app suite skips

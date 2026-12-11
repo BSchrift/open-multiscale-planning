@@ -4,7 +4,7 @@
 //
 // Against cmd/local, from scripts/integration.sh, it moves the stack's clock and runs its cleanup. Against staging, from
 // scripts/test-retention.sh (make test-retention, and make test-deployed), it waits out staging's minutes in real time
-// while its cleanup runs, every few minutes as config/retention.yaml says: about 50 minutes. It signs in as the
+// while its cleanup runs, every few minutes as config/retention.yaml says: about 35 minutes. It signs in as the
 // deployment's test user.
 
 import { readFileSync } from 'node:fs';

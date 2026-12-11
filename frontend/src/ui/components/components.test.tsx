@@ -77,6 +77,56 @@ describe('Toast', () => {
     expect(screen.queryByText('Moved')).toBeNull();
   });
 
+  it("places the Inbox clear card so its check lands on the page's, once the page draws it; centred without one", async () => {
+    const box = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON() {} }) as DOMRect;
+    // The card centred, its check near its top; the page's check lower down and to the left.
+    const at = (el: Element) => (el.matches('.clearcard') ? box(500, 300, 300, 200) : el.matches('.clearcard .doneck') ? box(618, 328, 64, 64) : el.matches('.pagecheck') ? box(200, 500, 64, 64) : box(0, 0, 0, 0));
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return at(this);
+    });
+    const rects = vi.spyOn(Element.prototype, 'getClientRects').mockImplementation(function (this: Element) {
+      return (at(this).width ? [at(this)] : []) as unknown as DOMRectList;
+    });
+    // Laid out in the veil, which fills the window, where it's drawn.
+    const laid = (name: 'offsetLeft' | 'offsetTop' | 'offsetWidth' | 'offsetHeight', card: number) =>
+      vi.spyOn(HTMLElement.prototype, name, 'get').mockImplementation(function (this: HTMLElement) {
+        return this.matches('.clearcard') ? card : 0;
+      });
+    const offsets = [laid('offsetLeft', 500), laid('offsetTop', 300), laid('offsetWidth', 300), laid('offsetHeight', 200)];
+    const parent = vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.matches('.clearcard') ? this.parentElement : null;
+    });
+    function Check(props: { anchor?: string }) {
+      const toast = useToast();
+      return <button onClick={() => toast.check('Inbox clear', '2 items processed', true, props.anchor)}>clear {props.anchor ?? 'centred'}</button>;
+    }
+    try {
+      await inApp(
+        <>
+          <Check anchor=".pagecheck" />
+          <Check />
+        </>,
+      );
+      const card = () => document.querySelector<HTMLElement>('.clearcard')!;
+      fireEvent.click(screen.getByText('clear .pagecheck'));
+      // Process has closed, but the page hasn't drawn its check yet: centred, as it always was.
+      expect(card().style.getPropertyValue('--land')).toBe('');
+      const page = document.createElement('div');
+      page.className = 'pagecheck';
+      act(() => void document.body.append(page));
+      // Drawn, the card moves so the centres meet: 232,532 from 650,360.
+      await waitFor(() => expect(card().style.getPropertyValue('--land')).toBe('-418px 172px'));
+      fireEvent.keyDown(document, { key: 'Escape' });
+      await waitFor(() => expect(document.querySelector('.clearcard')).toBeNull());
+      // Without an anchor it stays centred, whatever the page has.
+      fireEvent.click(screen.getByText('clear centred'));
+      expect(card().style.getPropertyValue('--land')).toBe('');
+      page.remove();
+    } finally {
+      for (const spy of [rect, rects, parent, ...offsets]) spy.mockRestore();
+    }
+  });
+
   it('goes away on its own', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {

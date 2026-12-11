@@ -193,9 +193,12 @@ describe('the Inbox step', () => {
     expect(await screen.findByRole('heading', { name: 'Pick tasks for the week' })).toBeInTheDocument();
   });
 
-  it('says when the Inbox is empty', async () => {
+  it('says Inbox clear beside a small quiet check, in line with the step, when the Inbox is empty', async () => {
     await openPlanning();
-    expect(await screen.findByText('Inbox is empty.')).toBeInTheDocument();
+    const clear = (await screen.findByText('Inbox clear')).closest('.inboxclear')!;
+    expect(clear).toHaveClass('inline');
+    expect(clear.querySelector('svg.doneck.quiet')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.queryByText(/Inbox is empty/)).toBeNull();
   });
 
   it('on phone lists rows as the Inbox does, each name opening its popup and each › the cards on it', async () => {

@@ -44,6 +44,7 @@ import { useApp, useMutation, useQuery, useStickyState, useToday } from '../../a
 import { HomeForm } from '../../components/editors';
 import type { HomeKind } from '../../components/editors';
 import { EstimateSlider } from '../../components/EstimateSlider';
+import { INBOX_CHECK } from '../../components/inbox/InboxClear';
 import { LateWarning, lateText } from '../../components/LateWarning';
 import { Menu, nativeMenu } from '../../components/Menu';
 import type { MenuEntry } from '../../components/Menu';
@@ -481,7 +482,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     const left = queue.length - done;
     const items = `${done} ${done === 1 ? 'item' : 'items'} processed`;
     if (left > 0) toast.check(items, `${left} still in your Inbox`, false);
-    else toast.check('Inbox clear', items, true);
+    else toast.check('Inbox clear', items, true, INBOX_CHECK);
     close();
   };
   // The Inbox's items outside this run's walks, once tags are chosen: what's left after the last with them.

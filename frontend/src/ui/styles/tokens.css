@@ -138,13 +138,15 @@
   --border-emphasis: 2px;
   --edge: 4px;
 
-  /* Sizes: a tap target, the compact control on desktop, and the three icon sizes on one stroke. */
+  /* Sizes: a tap target, the compact control on desktop, the three icon sizes on one stroke, and the mark: the clear
+     check (DoneCheck), 64pt, growing with the text up to 96px. */
   --tap: 44px;
   --tap-compact: 36px;
   --icon-sm: 16px;
   --icon-md: 20px;
   --icon-lg: 24px;
   --icon-stroke: 1.75;
+  --mark: min(calc(64 * var(--pt)), 96px);
 
   /* Layers, lowest first. */
   --z-raised: 1;
@@ -359,6 +361,7 @@
   --lh-meta: calc(20 * var(--pt));
   --fs-caption: calc(12 * var(--pt));
   --lh-caption: calc(16 * var(--pt));
+  --mark: min(calc(64 * var(--pt)), 96px);
   --radius-card: 14px;
 }
 

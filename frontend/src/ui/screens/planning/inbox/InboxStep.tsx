@@ -10,6 +10,7 @@ import type { LocalDate } from '../../../../core/types';
 import { useNav } from '../../../app/nav';
 import type { Layout } from '../../../app/registry';
 import { useQuery } from '../../../app/store';
+import { InboxClear } from '../../../components/inbox/InboxClear';
 import { InboxList, processWords } from '../../../components/inbox/InboxList';
 import { useHeadingAfterProcess } from '../../../components/inbox/useHeadingAfterProcess';
 import { Button, nothingTagged, TagFilter, useTagFilter } from '../../../components/ds';
@@ -66,7 +67,7 @@ export function InboxStep(props: { week: LocalDate; layout: Layout; onNext(): vo
           </div>
         )}
         {rows.length === 0 ? (
-          <p className="quiet">Inbox is empty.</p>
+          <InboxClear inline />
         ) : filter && shown.length === 0 ? (
           <p className="quiet">{nothingTagged('the Inbox', filter)}</p>
         ) : (

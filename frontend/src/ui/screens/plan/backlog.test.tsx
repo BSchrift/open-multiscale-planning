@@ -61,16 +61,17 @@ describe.each(['desktop', 'phone'] as const)('The stretch Goals step with a goal
     await waitFor(() => expect(within(sheet).queryByRole('group', { name: /Untouched/ })).toBeNull());
   });
 
-  it('deletes an untouched task with Undo', { timeout: 15000 }, async () => {
+  it('drops an untouched task, which stays in history, with Undo', { timeout: 15000 }, async () => {
     const t = await goals(layout);
     const card = await screen.findByRole('region', { name: 'Learn to bake bread' }, { timeout: 5000 });
     await userEvent.click(within(card).getByRole('button', { name: 'Open the backlog for Learn to bake bread' }));
     const sheet = await screen.findByRole('dialog', { name: 'The backlog for Learn to bake bread' });
     const ask = await idOf(t, 'Ask Sam for his focaccia recipe');
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Delete Ask Sam for his focaccia recipe' }));
-    expect((await screen.findAllByText('Deleted Ask Sam for his focaccia recipe.')).length).toBeGreaterThan(0);
-    await waitFor(async () => expect((await getRecord(t.db, 'task', ask))?.deleted_at).toBeTruthy());
-    await userEvent.click(await screen.findByRole('button', { name: 'Undo: Deleted Ask Sam for his focaccia recipe.' }));
-    await waitFor(async () => expect((await getRecord(t.db, 'task', ask))?.deleted_at).toBeNull());
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Drop Ask Sam for his focaccia recipe' }));
+    expect((await screen.findAllByText('Dropped Ask Sam for his focaccia recipe.')).length).toBeGreaterThan(0);
+    await waitFor(async () => expect((await getRecord(t.db, 'task', ask))?.cancelled_at).toBeTruthy());
+    expect((await getRecord(t.db, 'task', ask))?.deleted_at).toBeUndefined();
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo: Dropped Ask Sam for his focaccia recipe.' }));
+    await waitFor(async () => expect((await getRecord(t.db, 'task', ask))?.cancelled_at).toBeNull());
   });
 });

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { EST_STEPS } from '../src/ui/components/EstimateSlider';
-import { expectTapTarget, openSeeded, startPlanningOnToday } from './seed';
+import { expectTapTarget, go, openSeeded, startPlanningOnToday } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -75,7 +75,7 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
   await expect(pop).toHaveCount(0);
 
   // Its circle finishes it in place, struck through, with a toast that says what it freed, until it's unticked.
-  const done = page.getByRole('checkbox', { name: 'Already done: Write the first chapter' });
+  const done = page.getByRole('checkbox', { name: 'Mark done: Write the first chapter' });
   if (phone) await expectTapTarget(done.locator('xpath=..'));
   await done.click();
   await expect(page.getByText('Write the first chapter done. 4h freed.')).toBeVisible();
@@ -158,8 +158,8 @@ test("task rows' buttons fit their labels, with and without text spacing", async
   await expect(page.getByRole('button', { name: '15m of Write the abstract on your calendar this week' })).toHaveText(/^15m on calendar/);
   // One row added, so its time button reads "2h of …", and one finished.
   await page.getByRole('button', { name: 'Add 2h to this week: Collect the sources' }).click();
-  await page.getByRole('checkbox', { name: 'Already done: Write chapter one' }).click();
-  await expect(page.getByRole('checkbox', { name: 'Already done: Write chapter one' })).toBeChecked();
+  await page.getByRole('checkbox', { name: 'Mark done: Write chapter one' }).click();
+  await expect(page.getByRole('checkbox', { name: 'Mark done: Write chapter one' })).toBeChecked();
   const measure = () =>
     page.evaluate(() => {
       const rows = [...document.querySelectorAll('.tk')];
@@ -191,7 +191,7 @@ test("a toast covers no row and sits clear of the bottom bar and the week's shap
   const phone = info.project.name === 'phone';
   await startPlanning(page);
   await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
-  await page.getByRole('checkbox', { name: 'Already done: Collect the sources' }).click();
+  await page.getByRole('checkbox', { name: 'Mark done: Collect the sources' }).click();
   const toast = page.locator('.toast');
   await expect(toast).toContainText('Collect the sources done.');
   const box = (await toast.boundingBox())!;
@@ -227,7 +227,7 @@ test('a project past its end reads as a project, and Update date keeps an overdu
   // The same blue as the project headings below it.
   const blue = await page.getByRole('region', { name: 'Write the report' }).locator('.pph .projmark').evaluate((el) => getComputedStyle(el).backgroundColor);
   await expect(mark).toHaveCSS('background-color', blue);
-  for (const name of ['Finish project', 'Change end date', 'Drop project']) {
+  for (const name of ['Mark project done', 'Update end date', 'Drop project']) {
     const button = past.getByRole('button', { name, exact: true });
     await expect(button).toBeVisible();
     if (phone) await expectTapTarget(button);
@@ -303,6 +303,64 @@ test('week arrows have no limit, with This week to come back, and the step is ke
   // On phone, Today's prompt is the strip footer's Plan this week, which offers it.
   if (await page.getByRole('button', { name: 'Plan this week', exact: true }).isVisible()) await page.getByRole('button', { name: 'Plan this week', exact: true }).click();
   await page.getByRole('button', { name: /Start planning|Continue planning/ }).first().click();
+  await expect(steps(page).locator('[aria-current="step"]')).toHaveText(/Pick/);
+});
+
+// The owner's report, Dec 5: marking a task done sometimes rearranged the list. Write the report ranks first by its
+// earliest milestone; once both its milestones' tasks are done, its own order puts it after Learn to bake bread.
+test('marking tasks done in Pick moves no row, until Pick is entered again', async ({ page }, info) => {
+  await startPlanning(page);
+  await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
+  const rows = page.locator('.plist li[data-task]');
+  const order = () => rows.evaluateAll((els) => els.map((el) => el.getAttribute('data-task')));
+  await expect(rows).toHaveCount(4);
+  expect(await order()).toEqual(['t1', 't2', 'b1', 'o1']);
+  await page.screenshot({ path: info.outputPath(`pick-before-done-${info.project.name}.png`) });
+
+  await page.getByRole('checkbox', { name: 'Mark done: Collect the sources' }).click();
+  await expect(page.getByText('Collect the sources done.')).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Mark done: Write chapter one' }).click();
+  await expect(page.getByText('Write chapter one done.')).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Mark done: Write chapter one' })).toBeChecked();
+  expect(await order()).toEqual(['t1', 't2', 'b1', 'o1']);
+  // Off the circle, so its name doesn't cover the row in the screenshot.
+  await page.mouse.move(0, 0);
+  await page.screenshot({ path: info.outputPath(`pick-after-done-${info.project.name}.png`) });
+
+  await steps(page).getByRole('button', { name: /Schedule$/ }).click();
+  await steps(page).getByRole('button', { name: /^(2\. )?Pick/ }).click();
+  await expect.poll(order).toEqual(['b1', 't1', 't2', 'o1']);
+});
+
+// The owner's report, Dec 5: from next week, Start planning opened this week's plan where it was left.
+test("Start planning on next week plans next week, and this week's plan waits where it was left", async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await startPlanning(page);
+  await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
+  await page.getByRole('button', { name: 'Save and exit' }).click();
+  await expect(steps(page)).toHaveCount(0);
+
+  if (phone) {
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
+    await page.getByRole('region', { name: 'Next week' }).getByRole('button', { name: 'Start planning' }).click();
+  } else {
+    await go(page, 'Week', 'This week');
+    await page.getByRole('button', { name: 'Next week' }).click();
+    await expect(page.getByRole('heading', { name: 'Next week', level: 1 })).toBeVisible();
+    await page.getByRole('button', { name: 'Start planning' }).click();
+  }
+  await expect(steps(page)).toBeVisible();
+  await expect(page.getByText('Nov 9 to 15')).toBeVisible();
+  await expect(steps(page).locator('[aria-current="step"]')).toHaveText(/Inbox/);
+  await expect(page.getByRole('heading', { name: 'Inbox' })).toBeVisible();
+  await page.screenshot({ path: info.outputPath(`next-week-plan-${info.project.name}.png`) });
+
+  await page.getByRole('button', { name: 'Save and exit' }).click();
+  await expect(steps(page)).toHaveCount(0);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Today' }).click();
+  if (phone) await page.getByRole('button', { name: 'Plan this week', exact: true }).click();
+  await page.getByRole('button', { name: 'Start planning' }).first().click();
+  await expect(page.getByText('Nov 2 to 8')).toBeVisible();
   await expect(steps(page).locator('[aria-current="step"]')).toHaveText(/Pick/);
 });
 

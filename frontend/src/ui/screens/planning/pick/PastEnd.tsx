@@ -1,6 +1,6 @@
-// A project past its end date asks first: Finish project, Change end date or Drop project, or Skip for now. Finish and
-// Drop ask again, since they cancel the hours left, and both offer Undo. Its mark and the buttons' words say it's a
-// project, since it sits over a list of tasks and milestones.
+// A project past its end date asks first: Mark project done, Update end date or Drop project, or Skip for now. Mark
+// done and Drop ask again, since they drop the hours left, and both offer Undo. Its mark and the buttons' words say
+// it's a project, since it sits over a list of tasks and milestones.
 
 import { formatDate, formatMinutes } from '../../../../core/dates';
 import type { PlanContext, ProjectPlan } from '../../../../core/plan';

@@ -108,6 +108,7 @@ async function seed(
   blocks: readonly { title: string; from: number; to: number; started?: boolean }[],
   picked: readonly string[] = [],
   dated: readonly { title: string; inDays: number }[] = [],
+  notes: readonly { title: string; body: string }[] = [],
 ): Promise<string> {
   const clock = systemClock;
   const on = today(clock);
@@ -131,6 +132,7 @@ async function seed(
       const from = addDays(on, d.inDays);
       await w.create('task', { kind: 'one_off', title: d.title, schedule: { type: 'once', from, to: null }, next_due: from });
     }
+    for (const n of notes) await w.create('memo', { title: n.title, body: n.body, saved_on: on });
     for (const b of blocks) {
       const task = await w.create('task', { kind: 'project', project_id: project, milestone_id: milestone, title: b.title, estimate_min: 120 });
       await w.create('time_block', {
@@ -364,6 +366,8 @@ button('Seed under way then later', () =>
 button('Seed later', () => seed(platform.db, [{ title: 'Shape the loaf', from: 30, to: 90 }]));
 // A one off dated two weeks out, so its popup has a date field with a date in it, which iOS draws its own way.
 button('Seed dated one off', () => seed(platform.db, [], [], [{ title: 'Return the drill', inDays: 14 }]));
+// A note whose body has a word its title hasn't, for Search to find (ShellUITests).
+button('Seed search', () => seed(platform.db, [], [], [], [{ title: 'Gate code', body: 'The allotment gate takes 4471' }]));
 // The performance runner's data and numbers (PerfUITests, scripts/test-perf-ios.sh): a year of history ending now, as a
 // sync would apply it; the app's measures kept from now on; and then what it kept, by name, with the app's peak memory
 // in the run before this page's, the session that was timed.

@@ -371,6 +371,7 @@ function Frame() {
   useSetTimes();
 
   useEffect(() => platform.hotkey?.onCapture(() => nav.openOverlay('capture')), [platform, nav.openOverlay]);
+  useEffect(() => platform.onFind?.(() => nav.openOverlay('search')), [platform, nav.openOverlay]);
 
   // Back to the app while it's still running: the first frame after, once whatever the return set off has run.
   useEffect(

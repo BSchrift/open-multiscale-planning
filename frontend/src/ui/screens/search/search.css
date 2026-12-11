@@ -65,7 +65,8 @@
   overflow: visible;
 }
 
-[data-layout] .srresults .pkopt {
+[data-layout] .srresults .pkopt,
+[data-layout] .srcard .pkopt {
   align-items: flex-start;
   flex-wrap: nowrap;
 }
@@ -77,7 +78,7 @@
   align-items: center;
   justify-content: center;
   width: var(--icon-sm);
-  height: calc(var(--lh-body) * 1);
+  height: 1lh;
   color: var(--ink-2);
 }
 
@@ -119,4 +120,72 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+/* On phone, Search is a page: the results in a card, and the field low above the tab bar, by the thumb, or above the
+   keyboard while it's up. */
+/* Room under the results for the field, which grows with the text. It fades in as it shows, as the dialog does. */
+[data-layout='phone'] .srpage {
+  padding-bottom: calc(2 * var(--lh-body) + var(--space-8));
+  animation: srin var(--dur-medium) var(--ease);
+}
+
+/* A title wraps rather than end in an ellipsis. */
+[data-layout='phone'] .srcard .pktitle {
+  white-space: normal;
+}
+
+[data-layout='phone'] .srpage .srchips {
+  overflow-x: auto;
+  padding: 0;
+  border-bottom: 0;
+  scrollbar-width: none;
+}
+
+[data-layout='phone'] .srpage .srchips > .chip {
+  flex: none;
+}
+
+[data-layout='phone'] .srcard {
+  padding: 0;
+  overflow: hidden;
+}
+
+[data-layout='phone'] .srdock {
+  position: fixed;
+  right: var(--space-4);
+  left: var(--space-4);
+  bottom: max(calc(60px + max(var(--space-2), env(safe-area-inset-bottom)) + var(--space-3)), calc(var(--keyboard, 0px) + var(--space-2)));
+  z-index: calc(var(--z-raised) + 4);
+}
+
+[data-layout='phone'] .srdock .srfield {
+  min-height: var(--tap);
+  padding-right: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--raised);
+  box-shadow: var(--shadow-2);
+}
+
+[data-layout='phone'] .srdock .srfield > svg {
+  width: 1em;
+  height: 1em;
+}
+
+[data-layout='phone'] .srdock .srinput {
+  width: 100%;
+  min-height: var(--tap);
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: var(--fs-body);
+}
+
+/* The match's line wraps, up to three lines, at the larger text sizes. */
+[data-layout='phone'] .srctx {
+  display: -webkit-box;
+  white-space: normal;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
 }

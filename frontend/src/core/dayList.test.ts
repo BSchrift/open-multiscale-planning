@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fixedClock } from './clock';
-import { backOnList, bandRows, beforeThisWeek, betweenOf, dayFields, dayList, onDayList, validateBetween } from './dayList';
+import { backOnList, bandRows, beforeThisWeek, rangesOn, betweenOf, dayFields, dayList, onDayList, validateBetween } from './dayList';
 import type { DayBlock } from './dayList';
 import type { Task, TaskCompletion, TaskSchedule } from './types';
 
@@ -321,6 +321,27 @@ describe('bandRows', () => {
   it('leaves out a task with a block that holds it', () => {
     const blocks: DayBlock[] = [{ task_id: 'stamps', start: at(THU, '10:00'), end: at(THU, '10:30'), result: null }];
     expect(band([task('stamps', on(FRI))], FRI, blocks)).toEqual([]);
+  });
+});
+
+// A time range's rail on a timeline: on its day only, whether or not a block holds it, missed once its end has gone.
+describe('rangesOn', () => {
+  const range = (id: string, from: number | null, to: number | null, extra: Partial<Task> = {}) => task(id, { kind: 'inbox', ...on(WED), between_from: from, between_to: to, ...extra });
+  const brief = (tasks: Task[], day = WED, time = '13:00') => rangesOn(tasks, day, clockAt(time)).map((r) => [r.task.id, r.between.from, r.between.to, r.missed, r.done]);
+
+  it('gives each range on its day, earliest first, a missing end running to the day\'s edge', () => {
+    const tasks = [range('parcel', 900, 1020), range('before', null, 720), range('after', 960, null), range('fri', 600, 660, on(FRI)), task('plain', on(WED))];
+    expect(brief(tasks)).toEqual([
+      ['before', null, 720, true, false],
+      ['parcel', 900, 1020, false, false],
+      ['after', 960, null, false, false],
+    ]);
+    expect(brief(tasks, FRI).map((r) => r[0])).toEqual(['fri']);
+  });
+
+  it('keeps a range a block holds, a ticked one as done, and a set time over a range none', () => {
+    const tasks = [range('done', 600, 660, { done_at: at(WED, '10:30') }), range('timed', 600, 660, { kind: 'one_off', time: 600 }), range('gone', 600, 660, { deleted_at: at(WED, '09:00') })];
+    expect(brief(tasks, WED, '18:00')).toEqual([['done', 600, 660, false, true]]);
   });
 });
 

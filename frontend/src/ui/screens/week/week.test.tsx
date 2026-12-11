@@ -900,6 +900,27 @@ describe("Week's band", () => {
     expect(screen.getByText('Inbox', { selector: '.wklegend span' })).toBeVisible();
   });
 
+  it("a time range is a rail across its hours in its day's column, with its circle and its full name on hover", async () => {
+    await open({
+      seed: async (w) => {
+        await planned(w);
+        await w.create('task', { kind: 'inbox', title: 'Pick up the parcel', schedule: { type: 'once', from: WED }, next_due: WED, between_from: 15 * 60, between_to: 17 * 60 }, 'parcel');
+      },
+    });
+    const row = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>(`[data-drop-date="${WED}"] .rngrow.narrow`);
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    const wed = row.closest<HTMLElement>('[data-drop-date]')!;
+    expect(within(row).getByRole('checkbox', { name: 'Pick up the parcel done' })).toBeVisible();
+    expect(within(row).getByRole('button', { name: 'Pick up the parcel, Inbox, between 3pm and 5pm' })).toHaveAttribute('title', 'Pick up the parcel');
+    // 26px an hour from 6am: 3pm is 234px down, two hours 52px.
+    const rail = wed.querySelector<HTMLElement>('.rngrail.k-inbox')!;
+    expect([rail.style.top, rail.style.height]).toEqual(['234px', '52px']);
+    expect(screen.getByText('Time range', { selector: '.wklegend span' })).toBeVisible();
+  });
+
   it('a circle ticks the task done where it is, with Undo', async () => {
     const t = await open({ seed: days });
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Renew the passport done' }));

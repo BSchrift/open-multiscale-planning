@@ -1,0 +1,1 @@
+A task with a time range now shows on the day's timeline as a line across those hours.

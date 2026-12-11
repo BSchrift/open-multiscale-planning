@@ -744,7 +744,7 @@ describe('replanning a project', () => {
     });
   });
 
-  describe('bringing a milestone in and out of a plan', () => {
+  describe('adding a milestone to a plan and taking it out', () => {
     it('brings an overdue one in undated, counting real slip, which clears Overdue', () => {
       const p = reportPlan();
       const after = withChange(p, parkMilestone(p, 'm1', NEXT, ctx));

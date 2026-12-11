@@ -166,13 +166,11 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1) var(--space-2);
+  gap: var(--space-1) var(--space-4);
 }
 
-[data-layout] .planflow .fitbar .mmeter {
-  flex: 0 1 140px;
-  background: var(--card);
-  box-shadow: inset 0 0 0 1px var(--hairline);
+[data-layout='phone'] .planflow .fitbar {
+  gap: var(--space-1) var(--space-2);
 }
 
 [data-layout='phone'] .planflow .flowtop .fitbar {
@@ -180,8 +178,164 @@
   flex: 1 0 100%;
 }
 
-[data-layout] .planflow .fits {
-  color: var(--ok);
+/* Does it fit: two bars on one scale, each total in a column of its own. Pinned on desktop it's one line; on phone, how
+   it stands sits beside the name, above the bars. */
+[data-layout] .planflow .fit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+[data-layout] .planflow .fithead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+}
+
+[data-layout] .planflow .fithead h3 {
+  color: var(--ink);
+}
+
+[data-layout] .planflow .fitgrid {
+  display: grid;
+  grid-template-columns: max-content minmax(80px, 1fr) max-content;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+}
+
+[data-layout='desktop'] .planflow .fitbar .fitgrid {
+  grid-template-columns: repeat(2, max-content 120px max-content);
+  column-gap: var(--space-3);
+}
+
+[data-layout='phone'] .planflow .fitbar .fitgrid {
+  flex: 1 1 100%;
+}
+
+/* At the accessibility text sizes each name has a line of its own, with its bar and total under it. */
+[data-layout='phone'] .planflow .fitgrid.big {
+  grid-template-columns: minmax(0, 1fr) max-content;
+}
+
+[data-layout='phone'] .planflow .fitgrid.big :is(dt, .sub) {
+  grid-column: 1 / -1;
+}
+
+[data-layout='phone'] .planflow .fitbar .fitstatus {
+  margin-left: auto;
+}
+
+[data-layout] .planflow .fitgrid dt,
+[data-layout] .planflow .fitgrid .val {
+  font-weight: var(--fw-strong);
+}
+
+[data-layout] .planflow .fitgrid dd {
+  margin: 0;
+}
+
+[data-layout] .planflow .fitgrid .val {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-layout] .planflow .fitgrid .sub {
+  grid-column: 2 / 4;
+  margin-bottom: var(--space-2);
+}
+
+[data-layout] .planflow .fitgrid .sub:has(+ .sub) {
+  margin-bottom: 0;
+}
+
+/* The track shows the scale both bars share. */
+[data-layout] .planflow .fitbars {
+  position: relative;
+  height: 12px;
+  border-radius: var(--radius-block);
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+
+[data-layout='phone'] .planflow .fitbars {
+  height: 14px;
+}
+
+[data-layout] .planflow .fitbars i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  min-width: 4px;
+  border-radius: var(--radius-block);
+}
+
+/* Each mark in the bars, and its swatch in the key under them. */
+[data-layout] .planflow :is(.fitbars, .fitkey) .plan {
+  background: var(--accent);
+}
+
+/* Planned past your pace is striped, so over never rests on colour alone. */
+[data-layout] .planflow :is(.fitbars, .fitkey) .overpart {
+  background: repeating-linear-gradient(45deg, var(--warn) 0 2px, var(--warn-tint) 2px 6px);
+  box-shadow: inset 0 0 0 1px var(--warn);
+}
+
+[data-layout] .planflow .fitbars .overpart {
+  border-radius: 0 var(--radius-block) var(--radius-block) 0;
+}
+
+[data-layout] .planflow :is(.fitbars, .fitkey) .pace {
+  box-shadow: inset 0 0 0 2px var(--ink-2);
+}
+
+/* Each swatch is a short bar, so the stripes read as the bar's and not as a sign. */
+[data-layout] .planflow .fitkey i {
+  width: var(--space-4);
+}
+
+/* The pace swatch is hollow on the track's own fill, as its bar is. */
+[data-layout] .planflow .fitkey .pace {
+  background: var(--card);
+}
+
+/* Each swatch stays with its label when the key wraps, centred on it at every text size. */
+[data-layout] .planflow .fitkey span {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+[data-layout] .planflow .fitstatus {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+/* Back to Projects, beside how it stands. */
+[data-layout] .planflow .fitstatus:has(> button) {
+  align-items: center;
+}
+
+[data-layout] .planflow .fitstatus > button {
+  margin-left: auto;
+}
+
+[data-layout] .planflow .fitstatus > .link {
+  font-weight: var(--fw-regular);
+}
+
+[data-layout='phone'] .planflow .plcall .plextend {
+  flex-basis: 100%;
+}
+
+[data-layout] .planflow .fitstatus.over {
+  color: var(--warn);
+  font-weight: var(--fw-strong);
 }
 
 [data-layout] .planflow .stepmark {

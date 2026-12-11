@@ -54,7 +54,7 @@ export function OverdueQuestion(props: { plan: ProjectPlan; ctx: PlanContext; mi
           <div className="small">{f.sub}</div>
           <div className="row fixacts">
             <Button variant="primary" size="compact" type="button" onClick={() => setMode('move')}>
-              Move date
+              Update date
             </Button>
             <Button size="compact" type="button" onClick={() => setMode('drop')}>
               Drop milestone

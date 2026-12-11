@@ -148,7 +148,8 @@ function fold(text: string): { folded: string; starts: number[]; ends: number[] 
   return { folded, starts, ends };
 }
 
-const folded = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+/** Text as search compares it, ignoring case and accents: decomposed, marks dropped and lower-cased. */
+export const folded = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 /** The notes whose title or description has the words searched for, ignoring case and accents. Nothing typed is all. */
 export function searchNotes<T extends Pick<Memo, 'title' | 'body'>>(notes: readonly T[], query: string): T[] {

@@ -277,8 +277,9 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
               Edit this week's plan
             </Button>
           )}
+          {/* On next week it plans next week, even with this week's plan left part-way, which waits as it was. */}
           {(offset === 0 || offset === 1) && !editing && !props.gated && !plan && (
-            <Button type="button" onClick={() => void planning.start(model.thisPlanned ? addWeeks(model.current, 1) : model.current)}>
+            <Button type="button" onClick={() => void planning.start(isThis && !model.thisPlanned ? model.current : addWeeks(model.current, 1))}>
               {model.thisPlanned ? 'Plan next week' : 'Start planning'}
             </Button>
           )}
@@ -298,7 +299,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
           <div className="planleft stack">
             {/* No sentence on how to edit: each block that can change shows it, with a grip, its bottom edge and ×, and a
                 press shows it's held before it lifts. With reduced motion the first block doesn't lift by itself, so
-                three words say it instead (week.css). */}
+                three words say it instead, for a finger: a mouse drags at once (week.css). */}
             <div className="stack8">
               <p className="small quiet wkhold">Hold and drag</p>
               <div>
@@ -593,7 +594,7 @@ function Placing(props: {
           Cancel
         </Button>
       </div>
-      <p className="small quiet">{props.hint}</p>
+      <p className="small quiet holdhint">{props.hint}</p>
     </div>
   );
 }

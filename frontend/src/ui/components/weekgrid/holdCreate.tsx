@@ -3,6 +3,8 @@
 // finger); a mouse that moves draws the draft at once instead, from the press to the pointer, on a calendar that `draws`,
 // and does nothing elsewhere. Moving after the hold moves the draft, keeping its length. Each calendar draws the draft
 // and the ring in its own geometry, and passes the draft's time to Capture, which can change its length and name it.
+// While Capture is open beside it on desktop, the draft still moves as a block does, or from its bottom edge changes
+// its length: Capture covers the page, so it passes a press on the draft back here (grab).
 //
 //   const hold = useHoldToCreate({ at, move, earliest, off: !!dragging, draws: true });
 //   <div onPointerDown={(e) => !onABlock(e) && hold.press(e)}>{hold.draft && <div ref={hold.draftRef} … />}</div>
@@ -19,7 +21,7 @@ import { useApp } from '../../app/store';
 import type { CaptureSlot } from '../../screens/capture';
 import { blockClass } from '../ds/Block';
 import { useToast } from '../Toast';
-import { DRAG_PX, edgeScroll, heldPointers, HOLD_MS, SLOP_PX, swallowClick } from './drop';
+import { DRAG_PX, edgeScroll, heldPointers, HOLD_MS, holdToDrag, SLOP_PX, swallowClick } from './drop';
 import './hold.css';
 
 /** Long enough for the ring's spread, which is twice --dur-slow. */
@@ -115,8 +117,11 @@ export function overlapWords(slot: Slot, others: readonly { title: string; start
 export function useHoldToCreate(opts: {
   /** The day and minute at a point in the pressed element, measured from its top left, or null for none. */
   at(x: number, y: number, el: HTMLElement): { date: LocalDate; minute: number } | null;
-  /** Where a draft held at `from` goes once the pointer has moved by dx and dy, as a held block would; null stays put. */
-  move(from: Slot, dx: number, dy: number, el: HTMLElement): Slot | null;
+  /**
+   * Where a draft held at `from` goes once the pointer has moved by dx and dy, as a held block would, or with `resize`
+   * where its end goes, as a block's bottom edge dragged; null stays put.
+   */
+  move(from: Slot, dx: number, dy: number, el: HTMLElement, mode?: 'move' | 'resize'): Slot | null;
   /** Now: nothing is drafted before it. */
   earliest: { date: LocalDate; minutes: TimeOfDay };
   /** Where the calendar's day ends. */
@@ -285,6 +290,30 @@ export function useHoldToCreate(opts: {
     const timer = setTimeout(lift, HOLD_MS);
   };
 
+  /** What a press at a point on the screen does to the draft: moves it, from its bottom edge changes its length, or off it, nothing. */
+  const grabAt = (x: number, y: number): 'move' | 'resize' | null => {
+    const r = draftRef.current?.getBoundingClientRect();
+    if (!r || x < r.left || x > r.right || y < r.top || y > r.bottom) return null;
+    // As tall as a block's bottom edge is drawn (.evh): a quarter of it, from 4px to 12px.
+    return y >= r.bottom - Math.min(12, Math.max(4, r.height / 4)) ? 'resize' : 'move';
+  };
+  /** A press on the draft, as Capture passes it on: the draft moves, or changes its length, as a block does. */
+  const grab = (event: ReactPointerEvent<HTMLElement>) => {
+    const mode = grabAt(event.clientX, event.clientY);
+    // Measured on its day as it was pressed, as a press on empty time measures it.
+    const day = draftRef.current?.closest<HTMLElement>('[data-drop-date]');
+    const from = draft?.slot;
+    if (!mode || !day || !from) return;
+    holdToDrag(event, {
+      lift: () => undefined,
+      drag: (dx, dy) => {
+        const next = live.current.move(from, dx, dy, day, mode);
+        if (next) setDraft((d) => d && (same(d.slot, next) ? d : { ...d, slot: next, moved: null, fresh: false }));
+      },
+      drop: () => undefined,
+    });
+  };
+
   /** What Capture is given: the draft's time, which its Time slider lengthens and its name field names. */
   const slot = (overlap?: string): CaptureSlot | undefined =>
     draft
@@ -295,6 +324,8 @@ export function useHoldToCreate(opts: {
           onLength: (minutes: Minutes) => setDraft((d) => d && { ...d, slot: { ...d.slot, end: Math.min(to(), d.slot.start + minutes) }, moved: null, fresh: false }),
           onName: (name: string) => setDraft((d) => d && { ...d, name }),
           anchor: () => draftRef.current?.getBoundingClientRect(),
+          grabAt,
+          onGrab: grab,
         }
       : undefined;
 

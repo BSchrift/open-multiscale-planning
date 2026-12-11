@@ -32,11 +32,11 @@ export function RetentionPage(props: { layout: Layout }) {
     ? [
         {
           title: `${describePeriod(policy.scheduling)} after they end`,
-          body: "Time blocks and your answers to them, each week's plan and picks, finishes of repeating tasks, away dates, pinned planning stretches, and entries in a project's history of changes.",
+          body: "Time blocks and your answers to them, each week's plan and picks, the days a repeating task was done, away dates, pinned planning stretches, and entries in a project's history of changes.",
         },
         {
           title: `${describePeriod(policy.closed)} after they're closed`,
-          body: 'Tasks done, cancelled or dropped, one offs included. Projects finished or dropped, with their milestones. Goals once archived.',
+          body: 'Tasks done or dropped, one offs included. Projects done or dropped, with their milestones. Goals once dropped.',
         },
         { title: `${describePeriod(policy.deleted)} after you delete them`, body: 'Anything you delete.' },
       ]
@@ -67,10 +67,10 @@ export function RetentionPage(props: { layout: Layout }) {
         <h2 id={`${id}always`}>Kept until you delete it</h2>
         <div className="card stack8">
           <p className={text}>
-            Open tasks and Inbox items, active and paused projects and their milestones, goals you haven't archived, practices, your settings
+            Open tasks and Inbox items, active and paused projects and their milestones, goals you haven't dropped, practices, your settings
             and your calendars.
           </p>
-          <p className={text}>Notes: kept until you delete them, even once what they belong to is finished or gone.</p>
+          <p className={text}>Notes: kept until you delete them, even once what they belong to is done or gone.</p>
           <p className={text}>Photos and files on notes: kept with the note, and counted in your storage while kept.</p>
         </div>
       </section>

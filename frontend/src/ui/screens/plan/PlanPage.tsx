@@ -63,7 +63,7 @@ function StretchPlan(props: { data: PlanData; st: Stretch; title: string; phone:
         <h2>{label}</h2>
         {items.length > 0 && (
           <p className="small quiet">
-            {met} of {items.length} planned milestones met{open ? `, ${open} still open` : ''}.
+            {met} of {items.length} planned milestones done{open ? `, ${open} still open` : ''}.
           </p>
         )}
       </div>

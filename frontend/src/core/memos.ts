@@ -63,8 +63,8 @@ async function moveAttachments(w: Writer, from: { task_id: string } | { memo_id:
 }
 
 /**
- * Saves an Inbox item as a note, in one change: a note with its title and description, its attachments moved onto the
- * note, and the item deleted as Delete does. Every block it holds that wasn't started comes off the calendar, earlier
+ * Saves an Inbox item as a note, in one change: a note with its title, description and tags, its attachments moved onto
+ * the note, and the item deleted as Delete does. Every block it holds that wasn't started comes off the calendar, earlier
  * today's too, since a note is never timed; one worked on stays as time worked. Returns the exact reverse.
  */
 export async function saveAsNote(w: Writer, taskId: string, clock: Clock, home: MemoHome | null = null): Promise<PlanChange> {
@@ -79,7 +79,9 @@ export async function saveAsNote(w: Writer, taskId: string, clock: Clock, home: 
     { id: taskId },
   );
   const freed = await applyPlanChange(w, { writes: past.map((b): RecordWrite => ({ type: 'time_block', id: b.id, fields: { cancelled: true } })) });
-  const made = await put(w, id, { ...clamped({ title: task.title, body: task.notes ?? null }), saved_on: today(clock), home, deleted_at: null }, clock);
+  // Tags as they are, null included: the note may be here from an earlier save, and put writes into it.
+  const fields = { ...clamped({ title: task.title, body: task.notes ?? null }), tags: task.tags ?? null, saved_on: today(clock), home, deleted_at: null };
+  const made = await put(w, id, fields, clock);
   return { writes: [made, ...freed.writes, ...closed.writes, ...moved.writes] };
 }
 
@@ -89,11 +91,12 @@ export async function editNote(w: Writer, id: string, fields: NoteEdit): Promise
 }
 
 /**
- * Makes a note an Inbox item again, with its title and description as edited and its attachments, in one change that
- * deletes the note. Returns the new item and the exact reverse.
+ * Makes a note an Inbox item again, with its title and description as edited, its tags and its attachments, in one
+ * change that deletes the note. Returns the new item and the exact reverse.
  */
 export async function toTask(w: Writer, id: string, fields: { title: string; body: string | null }, clock: Clock): Promise<{ taskId: string; reverse: PlanChange }> {
-  const taskId = await w.create('task', { kind: 'inbox', title: clampText(fields.title, MAX_TITLE), notes: clampBody(fields.body) });
+  const tags = (await getRecord(w.sql, 'memo', id))?.tags ?? null;
+  const taskId = await w.create('task', { kind: 'inbox', title: clampText(fields.title, MAX_TITLE), notes: clampBody(fields.body), ...(tags ? { tags } : {}) });
   const reverse = await applyPlanChange(w, {
     writes: [...(await moveAttachments(w, { memo_id: id }, { task_id: taskId, memo_id: null })), { type: 'memo', id, fields: { deleted_at: nowInstant(clock) } }],
   });
@@ -145,7 +148,8 @@ function fold(text: string): { folded: string; starts: number[]; ends: number[] 
   return { folded, starts, ends };
 }
 
-const folded = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+/** Text as search compares it, ignoring case and accents: decomposed, marks dropped and lower-cased. */
+export const folded = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 /** The notes whose title or description has the words searched for, ignoring case and accents. Nothing typed is all. */
 export function searchNotes<T extends Pick<Memo, 'title' | 'body'>>(notes: readonly T[], query: string): T[] {

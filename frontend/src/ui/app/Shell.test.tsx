@@ -45,7 +45,7 @@ describe('shell on desktop', () => {
 
   it('opens Done from the side navigation, after Analytics, on today, and Today’s line opens it too', async () => {
     await renderApp({ seed: planned });
-    await userEvent.click(await screen.findByRole('button', { name: 'Done: nothing finished yet today' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Done: nothing done yet today' }));
     // Opened on a day, it's a page above Done's own, which stays hidden.
     expect(await screen.findByRole('region', { name: 'Done' })).toBeVisible();
     expect(tab('Done')).toHaveAttribute('aria-current', 'page');
@@ -190,7 +190,7 @@ describe('block prompts', () => {
     await userEvent.click(tab('Week'));
     await showsPane('Week');
     await blockEnds(t);
-    expect(await screen.findByRole('dialog', { name: 'Block finished' })).toBeVisible();
+    expect(await screen.findByRole('dialog', { name: 'Block ended' })).toBeVisible();
   });
 
   it("on phone, a block that ends asks on itself on Today's day, with no sheet over another tab", async () => {
@@ -203,7 +203,7 @@ describe('block prompts', () => {
     await showsPane('Today');
     // Selected by Today, it keeps to its own times with How did it go?, which grows it to its answers.
     await waitFor(() => expect(document.querySelector('.cev.raised.inlane')).toHaveTextContent('How did it go?'));
-    expect(screen.queryByRole('dialog', { name: 'Block finished' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Block ended' })).toBeNull();
   });
 
   it('on desktop, waits for Capture to close rather than take its typing', async () => {
@@ -218,12 +218,12 @@ describe('block prompts', () => {
     await userEvent.keyboard(' and eggs');
     expect(field).toHaveFocus();
     expect(field).toHaveValue('Buy milk and eggs');
-    expect(screen.queryByRole('dialog', { name: 'Block finished' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Block ended' })).toBeNull();
     await userEvent.keyboard('{Enter}');
     // Desktop shows what it saved for a moment before closing.
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Capture' })).toBeNull(), { timeout: 3000 });
     expect((await listRecords(t.db, 'task')).map((r) => r.title)).toContain('Buy milk and eggs');
-    const prompt = await screen.findByRole('dialog', { name: 'Block finished' });
+    const prompt = await screen.findByRole('dialog', { name: 'Block ended' });
     await waitFor(() => expect(prompt).toHaveFocus());
   });
 
@@ -233,12 +233,12 @@ describe('block prompts', () => {
     await userEvent.click(tab('Week'));
     await showsPane('Week');
     await blockEnds(t);
-    await waitFor(async () => expect(await screen.findByRole('dialog', { name: 'Block finished' })).toHaveFocus());
+    await waitFor(async () => expect(await screen.findByRole('dialog', { name: 'Block ended' })).toHaveFocus());
     await userEvent.click(screen.getByRole('button', { name: /^Capture/ }));
     const field = await screen.findByRole('combobox', { name: /^Capture to/ });
     await userEvent.type(field, 'Buy milk');
     await act(() => t.write((w) => answerBlock(w, 'b1', { result: 'done' }, t.clock)));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Block finished' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Block ended' })).toBeNull());
     expect(field).toHaveFocus();
   });
 });
@@ -275,14 +275,14 @@ describe('shell on phone', () => {
       await w.create('block_outcome', { result: 'not', answered_at: '2026-11-02T20:00:00Z' }, outcomeId('b1'));
     };
     await renderApp({ layout: 'phone', seed: answered, now: '2026-11-03T03:00:00Z' });
-    await userEvent.click(await screen.findByRole('button', { name: 'Done: nothing finished yet today' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Done: nothing done yet today' }));
     await showsPane('Done');
     expect(tab('More')).toHaveAttribute('aria-current', 'page');
     expect(await screen.findByRole('heading', { name: 'Monday, Nov 2' })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Back to Today' }));
     await showsPane('Today');
     await userEvent.click(tab('More'));
-    expect(await screen.findByText('Nothing finished yet today', { selector: '.morerow .small' })).toBeVisible();
+    expect(await screen.findByText('Nothing done yet today', { selector: '.morerow .small' })).toBeVisible();
   });
 
   it('tapping the current tab returns to its root, and other tabs keep their page', async () => {

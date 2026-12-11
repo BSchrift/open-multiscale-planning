@@ -183,7 +183,7 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
           </div>
         )}
         {body}
-        <div className="flowbot">
+        <div className="flowbot" data-dock>
           <button className="icbtn" type="button" aria-label="Previous step" disabled={step === 0} onClick={() => go(step - 1)}>
             <Icon name="chevron-left" />
           </button>

@@ -168,6 +168,44 @@ test('picking a place in Add to only chooses it: the item stays until Add to add
   expect(errors).toEqual([]);
 });
 
+test('in a short window with many projects, the whole place list fits on screen and its last row can be reached and picked', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.clock.install({ time: NOW });
+  const many: Seed[] = Array.from({ length: 24 }, (_, i) => ({
+    type: 'project',
+    id: `m${i}`,
+    fields: { objective_id: 'g1', title: `Project ${i + 1}`, state: 'active', start: '2026-10-01', end: '2027-01-31' },
+  }));
+  await page.setViewportSize(phone ? { width: 375, height: 667 } : { width: 1360, height: 700 });
+  await openSeeded(page, [{ type: 'objective', id: 'g1', fields: { title: 'Keep the house', state: 'active' } }, ...records, ...many]);
+  await nav(page).getByRole('button', { name: phone ? 'Inbox, 3 to sort' : 'Inbox' }).click();
+  await pane(page, 'Inbox').getByRole('button', { name: 'Process 3 items' }).click();
+  if (phone) await card(page).getByRole('button', { name: /^Where it goes/ }).click();
+  const picker = page.getByRole('combobox', { name: 'Where it goes' });
+  await picker.click();
+  const list = page.getByRole('listbox', { name: 'Places' });
+  const last = list.getByRole('option', { name: 'New goal' });
+  if (!phone) {
+    // Open, every part of the list is inside the window, though not every row shows at once.
+    const box = (await list.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(700);
+  }
+  // Arrowing down to the last row brings it into view.
+  for (let i = 0; i < 40 && (await last.getAttribute('aria-selected')) !== 'true'; i++) await picker.press('ArrowDown');
+  await expect(last).toHaveAttribute('aria-selected', 'true');
+  // Nearly whole: the phone's sheet can leave a fraction of a pixel past the window's edge.
+  await expect(last).toBeInViewport({ ratio: 0.95 });
+  await page.screenshot({ path: info.outputPath('process-place-list-short-window.png') });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.screenshot({ path: info.outputPath('process-place-list-short-window-dark.png') });
+  await last.click();
+  await expect(phone ? page.getByRole('dialog', { name: 'New goal' }) : card(page).getByRole('form', { name: 'New goal' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('Add to this week is off again on each new card, and the item it adds waits in the week to be scheduled', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, phone);
@@ -294,7 +332,7 @@ test('desktop: W, E and G do what their buttons do, D asks and Enter or a second
   // Option H lists every key; Esc puts it away and leaves the card open.
   await page.keyboard.press('Alt+KeyH');
   const keys = page.getByRole('dialog', { name: 'All keys' });
-  await expect(keys.getByRole('region', { name: 'Finishing it' })).toContainText('Mark done');
+  await expect(keys.getByRole('region', { name: 'Done with it' })).toContainText('Mark done');
   await page.screenshot({ path: info.outputPath('process-all-keys.png') });
   await page.keyboard.press('Escape');
   await expect(keys).toHaveCount(0);
@@ -367,7 +405,7 @@ test('Mark done is plain with a tick, Delete waits in More, red with a bin, and 
   expect(errors).toEqual([]);
 });
 
-test('desktop: Enter adds the item from Time and from the title field, with the title as typed, as Add to does', async ({ page }, info) => {
+test('desktop: Enter adds the item from Time and the place field, and in the title field only keeps the new name', async ({ page }, info) => {
   test.skip(info.project.name === 'phone', 'Keys are for the desktop card.');
   const errors = await open(page, false);
   await pane(page, 'Inbox').getByRole('button', { name: 'Process 3 items' }).click();
@@ -384,10 +422,15 @@ test('desktop: Enter adds the item from Time and from the title field, with the 
   await page.keyboard.press('Enter');
   await expect(toast(page)).toContainText('Added Fix the gate to One offs.');
 
-  // In the title field, Enter saves what's typed, then adds the item.
+  // In the title field, Enter only keeps the new name, with focus back on the title; Enter in the place field adds it.
   await fromPlaceList(page, false, 'One offs');
   await title(page, 'Buy stamps').getByRole('button').click();
-  await card(page).getByRole('textbox', { name: 'Title' }).fill('Buy stamps for the cards');
+  const field = card(page).getByRole('textbox', { name: 'Title' });
+  await field.fill('Buy stamps for the cards');
+  await page.keyboard.press('Enter');
+  await expect(field).toHaveCount(0);
+  await expect(title(page, 'Buy stamps for the cards').getByRole('button')).toBeFocused();
+  await card(page).getByRole('combobox', { name: 'Where it goes' }).focus();
   await page.keyboard.press('Enter');
   await expect(card(page)).toHaveCount(0);
   await expect(page.locator('.clearveil')).toHaveCount(0, { timeout: 4000 });

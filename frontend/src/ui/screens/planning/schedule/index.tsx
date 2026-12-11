@@ -5,12 +5,14 @@
 // puts it on the week, taking any block it lands on off to place again, and a shorter block leaves the rest to place.
 // Desktop places on the week grid beside the list, with the current task pinned above it under Now; phone compares days
 // in a strip over one day, with the current task in a dock. A task can be taken out of this week from the list, and a
-// placed task's block can finish the task, as Done does in Today's block popup. A new task can be made while one waits:
-// on desktop from a right-click on empty time, on phone from + in the step's bar; a hold on empty time makes one once
-// none waits.
+// placed task's block can finish the task, as Done does in Today's block popup. A task's row, block or name opens its
+// popup, and a row or block is chosen behind it; nothing moves until it's dragged or placed. A new task can be made
+// while one waits: on desktop from a right-click on empty time, on phone from + in the step's bar; a hold on empty time
+// makes one once none waits.
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { moveBlock, nextBlock, placeBlock, placeSession, placeWeekPractices, removeBlock, skipPractice, skipSession, unscheduleBlock } from '../../../../core/blocks';
 import { addDays, formatMinutes, formatTimeOfDay, formatWeekday, localDate, weekday, weekRange } from '../../../../core/dates';
 import { applyPlanChange } from '../../../../core/plan';
@@ -39,7 +41,7 @@ import { Popover } from '../../../components/Popover';
 import { Sheet } from '../../../components/Sheet';
 import { useToast } from '../../../components/Toast';
 import type { Say } from '../../../components/Toast';
-import { TaskName } from '../../../components/task/TaskName';
+import { TaskName, useOpenTask } from '../../../components/task/TaskName';
 import { useFocusLanding } from '../../../components/useFocusLanding';
 import { dayName, slotRange } from '../../../components/weekgrid';
 import { HoldWeekGrid } from '../../../components/weekgrid/HoldWeekGrid';
@@ -82,7 +84,9 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const [selected, setSelected] = useState<string | null>(null);
   /** A placed block being changed. */
   const [editId, setEditId] = useState<string | null>(null);
-  const [draft, setDraft] = useState<{ key: string; slot: Slot } | null>(null);
+  // Where each task's block was moved before it's placed, by task and what's left to place, so choosing another task or
+  // block, or the same one again, never sends it back to its suggested time.
+  const [drafts, setDrafts] = useState<Readonly<Record<string, Slot | undefined>>>({});
   // Forgotten on leaving the step, so the guided list starts fresh.
   const [skipped, setSkipped] = useState<readonly string[]>([]);
   const [ask, setAsk] = useState<{ blockId: string; wasMin: Minutes } | null>(null);
@@ -105,6 +109,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const noneRef = useRef<HTMLHeadingElement>(null);
   const nowBox = useRef<HTMLElement>(null);
   const listBox = useRef<HTMLDivElement>(null);
+  const dockRef = useRef<HTMLDivElement>(null);
   // Desktop: a row focused while scrolled under the pinned Now stops clear of it, so focus is never hidden behind it.
   useLayoutEffect(() => listBox.current?.style.setProperty('--now-h', `${nowBox.current?.offsetHeight ?? 0}px`));
   // The app's toast sits under a phone flow, so phone says it above the dock, as Pick tasks does.
@@ -120,6 +125,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
   // Mark done says what it did as Today's block popup does, in the step's own toast on phone.
   const commands = useBlockCommands(phone ? say : undefined);
   const nav = useNav();
+  const openTask = useOpenTask();
   /** Phone: New task's hour, which the day shown drafts and opens Capture on. */
   const [newAt, setNewAt] = useState<{ date: LocalDate; minute: number } | null>(null);
   // The phone's + in the step's bar is New task here, read from the latest render.
@@ -145,8 +151,8 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const draftKey = cur && !editB ? `${cur.id}:${cur.toPlace}` : '';
   // A practice is suggested on its own days at its usual time, as Place the rest would put it.
   const usual = cur?.practice && !editB ? practiceSlots(cur.practice, ctx, model.weekPlan?.skipped_sessions ?? []) : null;
-  const draftSlot =
-    !cur || editB ? null : draft?.key === draftKey ? draft.slot : (usual?.[0] ?? defaultSlot(Math.min(cur.toPlace, cur.length), cur.work, ctx));
+  const draftSlot = !cur || editB ? null : (drafts[draftKey] ?? usual?.[0] ?? defaultSlot(Math.min(cur.toPlace, cur.length), cur.work, ctx));
+  const setDraft = (slot: Slot) => setDrafts((d) => ({ ...d, [draftKey]: slot }));
   const b: Slot | null = editB ?? draftSlot;
   // Placing takes what the draft overlaps off the calendar, to place again. Until then it only floats over them, and
   // what's under way or done with stays.
@@ -162,23 +168,32 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const progress = s.atSetTimes ? `${rest.length ? `${rest.length} to place` : 'Nothing left to place'} · ${s.atSetTimes} at their set times` : `${placedCount} of ${s.rows.length} placed`;
 
   const reset = () => {
-    setDraft(null);
     setAsk(null);
     setLook(null);
   };
+  /**
+   * A row chooses its task or practice, and a task's opens its popup over it too, as a task does anywhere it shows. On
+   * phone, All tasks closes first, so the popup opens from the task's name in the dock, and focus comes back there.
+   */
   const pick = (r: SchedRow) => {
-    reset();
-    setListOpen(false);
-    setSelected(r.id);
-    setEditId(r.toPlace <= 0 ? (r.blocks[r.blocks.length - 1]?.id ?? null) : null);
-    setSkipped(skipped.filter((id) => id !== r.id));
+    flushSync(() => {
+      reset();
+      setListOpen(false);
+      setSelected(r.id);
+      setEditId(r.toPlace <= 0 ? (r.blocks[r.blocks.length - 1]?.id ?? null) : null);
+      setSkipped(skipped.filter((id) => id !== r.id));
+    });
+    if (!r.task) return;
+    if (phone) dockRef.current?.querySelector<HTMLElement>('.taskname')?.focus();
+    openTask(r.id);
   };
+  /** A click, tap or Enter on a block chooses it, and a task's block opens the task's popup over it, as on Week. */
   const selectBlock = (x: PlacedBlock) => {
+    if (x.task_id && isTaskBlock(x.kind)) openTask(x.task_id);
     if (split?.blockId !== x.id) setSplit(null);
     if (!phone && !s.rows.some((r) => r.id === rowId(x))) return;
     setSelected(rowId(x));
     setEditId(x.id);
-    setDraft(null);
     setLook(null);
   };
   // Desktop: placing, skipping or finishing with a task moves Now on to the next, so focus lands on it there, at the top.
@@ -222,7 +237,9 @@ export function ScheduleStep(props: ScheduleStepProps) {
     });
     if (refused) return notify(`${cur.title} is already on ${DAY_NAMES[weekday(draftSlot.date)]}.`);
     if (!reverse) return;
-    if (off.length) notify(`Took ${offNames} off the calendar to place again`, () => run((w) => applyPlanChange(w, reverse)));
+    // Placed, it waits nowhere: after Undo, or taken off the calendar again, it starts from its suggested time.
+    setDrafts((d) => ({ ...d, [draftKey]: undefined }));
+    if (off.length) notify(`Removed ${offNames} from the calendar to place again`, () => run((w) => applyPlanChange(w, reverse)));
     reset();
     setEditId(null);
     setSelected(cur.toPlace - len > 0 ? cur.id : null);
@@ -242,7 +259,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
     reset();
   };
   /** A practice's session waits in To schedule for its day, so it says where it was. */
-  const tookOff = (x: PlacedBlock) => `Took ${x.title} off ${formatWeekday(x.date)} ${formatTimeOfDay(x.start)}. It's in To schedule.`;
+  const tookOff = (x: PlacedBlock) => `Removed ${x.title} from ${formatWeekday(x.date)} ${formatTimeOfDay(x.start)}. It's in To schedule.`;
   const remove = async (x: PlacedBlock) => {
     const reverse = await run((w) => removeBlock(w, x.id));
     if (!reverse) return;
@@ -278,7 +295,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const moveTo = (o: { date: LocalDate; start: number }) => {
     const slot = { date: o.date, start: o.start, end: o.start + len };
     if (editB) changeBlock(editB, slot);
-    else setDraft({ key: draftKey, slot });
+    else setDraft(slot);
     setLook({ key: curKey, date: o.date });
   };
   const keepPractice = async (choice: KeepChoice) => {
@@ -326,7 +343,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
     setListOpen(false);
     const blocks = ahead.length === 1 ? 'its block' : `its ${ahead.length} blocks`;
     // What was pressed has gone with its row, so focus goes to Undo.
-    notify(`Removed ${r.title} from this week${ahead.length ? `, and took ${blocks} off the calendar` : ''}.`, () => run((w) => applyPlanChange(w, reverse)), true);
+    notify(`Removed ${r.title} from this week${ahead.length ? `, and removed ${blocks} from the calendar` : ''}.`, () => run((w) => applyPlanChange(w, reverse)), true);
   };
   /** Tasks at their suggested times, then the practices around them. */
   const placeTheRest = async () => {
@@ -372,7 +389,6 @@ export function ScheduleStep(props: ScheduleStepProps) {
           : '';
   const notes = b ? slotNotes({ ...b, id: editB?.id ?? 'draft' }, work, { ...ctx, placed: ctx.placed.filter((p) => !bumped.some((x) => x.id === p.id)) }) : [];
   if (bumped.length) notes.push(`Overlaps ${listed(bumped.map((x) => `${x.title}, ${formatTimeOfDay(x.start)} to ${formatTimeOfDay(x.end)}`))}.`);
-  const skipLabel = cur?.blocks.length ? 'Leave the rest for later' : 'Skip for now';
   const none = !b && !(cur && !draftSlot);
   const noneTitle = s.rows.length ? 'All tasks are placed' : 'Nothing is picked yet';
   const noneText = s.rows.length ? `${phone ? 'Tap' : 'Click'} any task or block to change it.` : "Go back to Pick to add tasks, or carry on with what's placed.";
@@ -433,7 +449,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
     </Popover>
   );
 
-  /** The sessions at their set times: one ticked row a practice, and Show to list each session with Take off. */
+  /** The sessions at their set times: one ticked row a practice, and Show to list each session with Remove from calendar. */
   const setGroup = s.setTimes.length > 0 && (
     <div className="setgroup">
       <div className="between">
@@ -470,10 +486,10 @@ export function ScheduleStep(props: ScheduleStepProps) {
                         <button
                           className="link small"
                           type="button"
-                          aria-label={`Take off ${g.title}, ${formatWeekday(x.date)} ${formatTimeOfDay(x.start)}`}
+                          aria-label={`Remove from calendar: ${g.title}, ${formatWeekday(x.date)} ${formatTimeOfDay(x.start)}`}
                           onClick={() => void takeOff(x)}
                         >
-                          Take off
+                          Remove from calendar
                         </button>
                       )}
                     </li>
@@ -501,7 +517,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
           </Button>
         )}
         <Button className={cls} type="button" onClick={() => void remove(editB)}>
-          {editB.practice_id ? 'Take off calendar' : 'Remove from calendar'}
+          Remove from calendar
         </Button>
       </div>
     ) : (
@@ -517,7 +533,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
           </Button>
         ) : (
           <Button className={cls} type="button" onClick={skip}>
-            {skipLabel}
+            Skip for now
           </Button>
         )}
       </div>
@@ -542,7 +558,8 @@ export function ScheduleStep(props: ScheduleStepProps) {
   );
 
   if (!phone) {
-    const gridBlocks: GridBlock[] = s.blocks.map((x) => (x.id === editB?.id ? { ...x, draft: true } : { ...x, fixed: x.past }));
+    // A task's block opens its popup, which its name says Enter does.
+    const gridBlocks: GridBlock[] = s.blocks.map((x) => ({ ...x, popup: !!x.task_id && isTaskBlock(x.kind), ...(x.id === editB?.id ? { draft: true } : { fixed: x.past }) }));
     if (cur && draftSlot) gridBlocks.push({ ...draftSlot, id: 'draft', title: cur.title, kind: curKind, draft: true });
     const ghosts: GridGhost[] = others.map((o) => ({ ...o, label: `${dayName(o.date)}, ${formatTimeOfDay(o.start)}`, onAccept: () => moveTo(o) }));
     return (
@@ -581,7 +598,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
                   {b && <div className="strong">{when}</div>}
                   {said}
                   {buttons('sm')}
-                  <p className="small quiet">Hold the block, then drag it anywhere, or click a suggested time. Hold its bottom edge and drag to change the time.</p>
+                  <p className="small quiet holdhint">Hold the block, then drag it anywhere, or click a suggested time. Hold its bottom edge and drag to change the time.</p>
                 </div>
               </section>
             )}
@@ -599,7 +616,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
                           const { on, sub, mark } = rowParts(r, i);
                           return (
                             <li key={r.id} className={`schedrow editrow${on ? ' cur' : ''}${kindCls(r)}`}>
-                              <button className="schedbtn" type="button" aria-current={on ? 'step' : undefined} onClick={() => pick(r)}>
+                              <button className="schedbtn" type="button" aria-current={on ? 'step' : undefined} aria-haspopup={r.task ? 'dialog' : undefined} onClick={() => pick(r)}>
                                 <span className="schedmark" aria-hidden="true">
                                   {mark}
                                 </span>
@@ -665,7 +682,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
             newTaskMenu
             onChange={(id, slot) => {
               const x = blockOf(id);
-              if (id === 'draft') setDraft({ key: draftKey, slot });
+              if (id === 'draft') setDraft(slot);
               else if (x) return changeBlock(x, slot);
             }}
             onRemove={(id) => {
@@ -694,7 +711,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const setLength = (minutes: number) => {
     if (!b) return;
     const slot = { ...b, end: b.start + minutes };
-    if (!editB) return setDraft({ key: draftKey, slot });
+    if (!editB) return setDraft(slot);
     lenFrom.current ??= editB;
     void run((w) => moveBlock(w, editB.id, slotInstants(slot, zone)));
   };
@@ -761,7 +778,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
           </div>
           <PackedDay date={day} ctx={ctx} />
           <h3 className="schday">{dayName(day)}</h3>
-          <p className="small quiet">Hold the block, then drag it anywhere, or tap a suggested time. Hold its bottom edge and drag to change the time.</p>
+          <p className="small quiet holdhint">Hold the block, then drag it anywhere, or tap a suggested time. Hold its bottom edge and drag to change the time.</p>
           <BringIntoView watch={`${curKey}|${day}`}>
             <DragDay
               date={day}
@@ -778,7 +795,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
               // Never while the step's task is being placed or a placed block is chosen. New task, always.
               holdToCreate={!b}
               newAt={newAt}
-              onMoving={(slot) => setDraft({ key: draftKey, slot })}
+              onMoving={setDraft}
               onDone={() => void place()}
               onChange={changeBlock}
               onOpen={(id) => {
@@ -806,7 +823,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
             )}
           </div>
         )}
-        <div className="flowdock stack8">
+        <div className="flowdock stack8" data-dock={phone || undefined}>
           <button className="flowsum" type="button" aria-label={`All picked tasks, ${progress}`} onClick={() => setListOpen(true)}>
             <span className="small quiet">{progress}</span>
             <span className="small strong schlink">All tasks <Icon name="chevron-right" size={16} /></span>
@@ -818,7 +835,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
             </div>
           ) : (
             <>
-              <div className={oneOffCls}>
+              <div ref={dockRef} className={oneOffCls}>
                 <div className="strong">{name}</div>
                 <div className="small quiet">{context}</div>
                 {b && (
@@ -886,7 +903,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
                     const { on, sub, mark } = rowParts(r, i);
                     return (
                       <li key={r.id} className={r.practice ? 'is-practice' : undefined}>
-                        <button className="projbtn morerow" type="button" aria-current={on ? 'step' : undefined} onClick={() => pick(r)}>
+                        <button className="projbtn morerow" type="button" aria-current={on ? 'step' : undefined} aria-haspopup={r.task ? 'dialog' : undefined} onClick={() => pick(r)}>
                           <span className="small schmark" aria-hidden="true">
                             {mark}
                           </span>

@@ -127,6 +127,13 @@ const PATHS = {
       <path d="M15 15l4.5 4.5M8 10.5h5" />
     </>
   ),
+  // A luggage tag, its corner cut and its hole open, for a tag as a detail to add.
+  tag: (
+    <>
+      <path d="M4.5 5.5a1 1 0 0 1 1-1h5.6l8.1 8.1a1 1 0 0 1 0 1.4l-5.7 5.7a1 1 0 0 1-1.4 0l-8.1-8.1z" />
+      <circle cx="8.5" cy="8.5" r="1.4" />
+    </>
+  ),
   star: <path d="M12 4.5l2.3 4.8 5.2.7-3.8 3.6.9 5.2-4.6-2.5-4.6 2.5.9-5.2L4.5 10l5.2-.7z" />,
   clock: (
     <>

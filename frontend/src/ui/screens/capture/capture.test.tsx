@@ -6,7 +6,7 @@ import { localToInstant } from '../../../core/dates';
 import { listRecords } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import type { Slot } from '../../../core/slots';
-import { renderApp, renderInApp, renderScreen } from '../../app/testing';
+import { renderApp, renderInApp, renderScreen, typeTime } from '../../app/testing';
 import type { Layout } from '../../app/registry';
 import { EST_STEPS } from '../../components/EstimateSlider';
 import { slotRange } from '../../components/weekgrid';
@@ -91,6 +91,19 @@ describe('Capture on desktop', () => {
     await userEvent.type(field(), 'Fix the gate{Enter}');
     await screen.findByText(/Saved to Inbox/);
     expect(await tasks(t.db)).toMatchObject([{ kind: 'inbox', title: 'Fix the gate', estimate_min: 120 }]);
+  });
+
+  it('takes a typed time, where Esc and Enter stop at the field rather than closing or saving, and saves it with the task', async () => {
+    const t = await open();
+    await userEvent.type(field(), 'Fix the gate');
+    await typeTime(screen.getByRole('dialog', { name: 'Capture' }), 'Time', '1.5h', async () => {
+      expect(t.close).not.toHaveBeenCalled();
+      expect(await tasks(t.db)).toEqual([]);
+    });
+    await userEvent.click(field());
+    await userEvent.keyboard('{Enter}');
+    await screen.findByText(/Saved to Inbox/);
+    expect(await tasks(t.db)).toMatchObject([{ title: 'Fix the gate', estimate_min: 90 }]);
   });
 
   it('lists the places a task can go under Add details', async () => {

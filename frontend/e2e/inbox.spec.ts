@@ -132,7 +132,7 @@ test("Process's Mark done finishes an item, so Done lists it: a tap on phone, Op
   } else {
     await nav(page).getByRole('button', { name: 'Done' }).click();
   }
-  await expect(done.getByRole('region', { name: 'Finished' }).getByRole('listitem')).toHaveText([/^2pmCall the bank/]);
+  await expect(done.getByRole('region', { name: 'Done' }).getByRole('listitem')).toHaveText([/^2pmCall the bank/]);
   await page.screenshot({ path: info.outputPath('process-done.png') });
 });
 
@@ -311,7 +311,7 @@ test("a date set on the card goes with the item to a project, warned in the pick
   await card(page).getByLabel('Date', { exact: true }).fill('2027-02-10');
   await page.screenshot({ path: info.outputPath('process-date-form.png') });
   await card(page).getByRole('button', { name: 'Set date' }).click();
-  await expect(card(page).getByRole('button', { name: 'Change date, Feb 10' })).toBeVisible();
+  await expect(card(page).getByRole('button', { name: 'Update date, Feb 10' })).toBeVisible();
 
   if (phone) await card(page).getByRole('button', { name: 'Where it goes', exact: true }).click();
   await page.getByRole('combobox', { name: 'Where it goes' }).fill('paint');
@@ -401,7 +401,7 @@ test('select mode adds, deletes and makes one offs of many items at once', async
   if (phone) {
     // The docked Process button steps aside while selecting.
     await expect(pane.getByRole('button', { name: 'Process 3 items' })).toBeHidden();
-    for (const name of ['Select all', 'Cancel', 'Add', 'Make one offs', 'Delete/done']) await expectTapTarget(pane.getByRole('button', { name, exact: true }));
+    for (const name of ['Select all', 'Cancel', 'Add', 'Make one offs', 'Delete…']) await expectTapTarget(pane.getByRole('button', { name, exact: true }));
     await expectTapTarget(pane.getByRole('combobox', { name: 'Project to add to' }));
     // The whole row is the checkbox's label, so the row is what a finger hits.
     for (const row of await rows.all()) await expectTapTarget(row);
@@ -417,13 +417,13 @@ test('select mode adds, deletes and makes one offs of many items at once', async
   await undo.click();
   await expect(rows).toHaveCount(3);
 
-  // Select all, then Delete/done asks first, and one Undo brings every item back.
+  // Select all, then Delete… asks first, and one Undo brings every item back.
   await toggle.click();
   await pane.getByRole('button', { name: 'Select all' }).click();
   await expect(pane.getByRole('status')).toHaveText('3 selected');
-  await pane.getByRole('button', { name: 'Delete/done' }).click();
+  await pane.getByRole('button', { name: 'Delete…' }).click();
   await expect(pane.getByRole('alert')).toContainText('Delete 3 items?');
-  if (phone) for (const name of ['Yes, delete', 'Keep them']) await expectTapTarget(pane.getByRole('button', { name }));
+  if (phone) for (const name of ['Yes, delete', 'Cancel']) await expectTapTarget(pane.getByRole('alert').getByRole('button', { name }));
   await pane.getByRole('button', { name: 'Yes, delete' }).click();
   await expect(page.getByText('Deleted 3 items.')).toBeVisible();
   await expect(pane.getByText(phone ? 'Inbox is empty. Anything you capture lands here.' : 'Inbox is empty.')).toBeVisible();
@@ -590,7 +590,10 @@ test('phone: the form for a new home rises above the keyboard with its button in
   const sheet = page.getByRole('dialog', { name: 'New project' });
   const height = page.viewportSize()!.height;
   // As app/keyboard.ts sets it for a 336pt keyboard.
-  await page.evaluate(() => document.documentElement.style.setProperty('--keyboard', '336px'));
+  await page.evaluate((room) => {
+    document.documentElement.style.setProperty('--keyboard', '336px');
+    document.documentElement.style.setProperty('--viewport', `${room}px`);
+  }, height - 336);
   await expect.poll(async () => Math.round((await sheet.boundingBox())!.y + (await sheet.boundingBox())!.height)).toBe(height - 336);
   const add = sheet.getByRole('button', { name: 'Add project' });
   await expect(add).toBeInViewport();
@@ -616,7 +619,10 @@ for (const [width, height, keyboard] of [
     const field = sheet.getByRole('combobox', { name: 'Capture to Inbox' });
     const save = sheet.getByRole('button', { name: 'Save' });
     // A browser can't open a keyboard in a test, so this sets what app/keyboard.ts would.
-    await page.evaluate((px) => document.documentElement.style.setProperty('--keyboard', `${px}px`), keyboard);
+    await page.evaluate(([px, room]) => {
+      document.documentElement.style.setProperty('--keyboard', `${px}px`);
+      document.documentElement.style.setProperty('--viewport', `${room}px`);
+    }, [keyboard, height - keyboard]);
     await expect.poll(async () => Math.round((await sheet.boundingBox())!.y + (await sheet.boundingBox())!.height)).toBe(height - keyboard);
     const clear = async (control: Locator) => {
       await expect(control).toBeInViewport();

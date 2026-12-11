@@ -116,6 +116,22 @@ describe('expiryFor', () => {
     expect(expiry('attachment', { memo_id: 'note:t', kind: 'photo', deleted_at: '2026-11-02T15:00:00Z' })).toBe('2026-12-02T15:00:00Z');
   });
 
+  // Tags are a field of their task or note, so they go with it, and never change when it goes. The colours picked for
+  // tags sit on the settings record, which is kept: the apps drop a colour with its tag.
+  it('gives a tagged task or note the expiry it has without its tags, and keeps settings holding picked tag colours', () => {
+    const tags = { tags: ['errands', 'home'] };
+    for (const data of [
+      { kind: 'one_off', title: 'x', done_at: '2026-11-02T15:00:00Z' },
+      { kind: 'inbox', title: 'x' },
+      { kind: 'project', title: 'x', deleted_at: '2026-11-02T15:00:00Z' },
+    ]) {
+      expect(expiry('task', { ...data, ...tags })).toBe(expiry('task', data));
+    }
+    expect(expiry('memo', { title: 'x', saved_on: '2020-01-01', ...tags })).toBeNull();
+    expect(expiry('memo', { title: 'x', deleted_at: '2026-11-02T15:00:00Z', ...tags })).toBe('2026-12-02T15:00:00Z');
+    expect(expiry('settings', { tag_colours: { errands: 'red' } })).toBeNull();
+  });
+
   it('keeps practices, settings and the calendar records', () => {
     for (const type of ['practice', 'settings', 'calendar', 'calendar_source']) expect(expiry(type, { state: 'ended', end: '2026-11-02T15:00:00Z' })).toBeNull();
   });

@@ -54,11 +54,11 @@ export function answerFor(b: BlockRow, choice: Choice, minutes: Minutes): BlockA
   return choice === 'partly' ? { result: 'partly', remaining_min: minutes } : { result: choice };
 }
 
-/** The toast for one row: 'Draft chapter five: finished.' */
+/** The toast for one row: 'Draft chapter five: done.' */
 export function saidOf(b: BlockRow, choice: Choice, minutes: Minutes, freed: number): string {
   const name = nameOf(b);
   if (b.practice_id) return { done: `${name}: did it.`, partly: `${name}: logged ${formatMinutes(minutes)}.`, not: `${name}: skipped.` }[choice];
-  if (choice === 'done') return `${name}: finished${andLater(freed)}.`;
+  if (choice === 'done') return `${name}: done${andLater(freed)}.`;
   return choice === 'partly' ? `${name}: partly, ${formatMinutes(minutes)} left.` : `${name}: not done. It's in Needs a new time.`;
 }
 
@@ -354,7 +354,9 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
           <>
             {stepRows.map((b) => (
               <div key={`step:${b.id}`} className="missstep" role="group" aria-label={nameOf(b)}>
-                <div className="missname">{nameOf(b)}</div>
+                <div className="missname">
+                  <BlockName block={{ ...b, title: nameOf(b) }} className="rowname" />
+                </div>
                 <Stepper block={b} value={valueOf(b)} onChange={(m) => setMinutes((all) => ({ ...all, [b.id]: m }))} />
               </div>
             ))}

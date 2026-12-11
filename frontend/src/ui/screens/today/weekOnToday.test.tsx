@@ -171,6 +171,15 @@ describe('this week before it is planned, on Today', () => {
     expect(await screen.findByText('Planning until 2:30pm.')).toBeVisible();
   });
 
+  it("Start planning, on the Plan tab's Next week, plans next week, leaving this week's plan part-way as it was", async () => {
+    localStorage.setItem('multiscale.planning.step.2026-11-02', '1');
+    const t = await renderScreen('plan', { zone: ZONE, layout: 'phone', seed: async (w) => { await week(w); await w.create('week_plan', { week_start: MON, aims: { p: 60 } }, weekPlanId(MON)); } });
+    await userEvent.click(within(await screen.findByRole('region', { name: 'Next week' }, FIRST)).getByRole('button', { name: 'Start planning' }));
+    await waitFor(() => expect(t.nav().flow).toEqual({ area: 'planning', params: { week: '2026-11-09' } }));
+    expect((await getRecord(t.db, 'week_plan', weekPlanId(MON)))?.finished_at).toBeFalsy();
+    expect(localStorage.getItem('multiscale.planning.step.2026-11-02')).toBe('1');
+  });
+
   it("once planned, the menu offers Edit this week's plan and the footer no prompt", async () => {
     await open({ seed: planned });
     expect(await menuItems()).toContain("Edit this week's plan");
@@ -200,7 +209,7 @@ describe("a block landing on another while editing this week's plan on Today", (
     await userEvent.click(within(await step()).getByRole('button', { name: 'Replace' }));
     await waitFor(async () => expect((await block('b1')(t))?.start).toBe(at('18:15', TUE)));
     await waitFor(async () => expect((await block('b4')(t))?.cancelled).toBe(true));
-    expect(await screen.findByText('Took Paint the fence off the calendar')).toBeVisible();
+    expect(await screen.findByText('Removed Paint the fence from the calendar')).toBeVisible();
   });
 
   it("Replace takes nothing off when the block's own save fails", async () => {
@@ -294,6 +303,67 @@ describe("the week's strip on Today", () => {
     const previous = screen.getByRole('button', { name: 'Previous week' });
     for (let i = 0; i < 3; i++) fireEvent.click(previous);
     expect(await screen.findByText('Oct 12 to Oct 18')).toBeVisible();
+  });
+
+  describe('swiped past the end of the week', () => {
+    // jsdom has no layout: the day is given a width, so a finger moved sideways swipes it.
+    const finger = (pointerId: number) => {
+      const pager = document.querySelector<HTMLElement>('.tdpager')!;
+      Object.defineProperty(pager, 'clientWidth', { value: 300, configurable: true });
+      const at = { pointerType: 'touch', pointerId, clientY: 300 };
+      fireEvent.pointerDown(pager.querySelector('.dppane')!, { ...at, button: 0, clientX: 150 });
+      return {
+        to: (clientX: number) => fireEvent.pointerMove(window, { ...at, clientX }),
+        up: (clientX: number) => fireEvent.pointerUp(window, { ...at, clientX }),
+      };
+    };
+    const marked = async () => (await strip()).find((b) => b.getAttribute('aria-pressed') === 'true')?.getAttribute('aria-label');
+    const slide = () => document.querySelector<HTMLElement>('.sfslide');
+
+    it("goes on to next week's Monday, the strip sliding to next week as the day passes halfway", async () => {
+      await open({ seed: planned });
+      await userEvent.click((await strip())[6]!);
+      await heading('Sunday');
+      expect(slide()).not.toHaveAttribute('data-from');
+
+      // Past halfway with the finger still down: the strip has slid on to next week, Monday marked.
+      const f = finger(1);
+      for (const x of [130, 100, 40, -20]) f.to(x);
+      await waitFor(async () => expect(await marked()).toMatch(/^Mon Nov 9/));
+      expect(slide()).toHaveAttribute('data-from', 'next');
+      expect(screen.getByRole('heading', { level: 1, name: 'Sunday' })).toBeVisible();
+      f.up(-20);
+      await heading('Monday');
+      expect(await screen.findByRole('region', { name: /^Next week, Nov 9 to Nov 15/ })).toBeVisible();
+      expect(await marked()).toMatch(/^Mon Nov 9/);
+    });
+
+    it("goes back from next week's Monday to this week's Sunday, the strip sliding back", async () => {
+      await open({ seed: planned });
+      await heading('Today');
+      await userEvent.click(screen.getByRole('button', { name: 'Next week' }));
+      await heading('Monday');
+      const g = finger(1);
+      for (const x of [170, 200, 260, 340]) g.to(x);
+      await waitFor(async () => expect(await marked()).toMatch(/^Sun Nov 8/));
+      expect(slide()).toHaveAttribute('data-from', 'previous');
+      g.up(340);
+      await heading('Sunday');
+      expect(await screen.findByRole('region', { name: /^This week, / })).toBeVisible();
+    });
+
+    it('with reduced motion, the strip switches to next week without sliding', async () => {
+      vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce'), addEventListener() {}, removeEventListener() {} }));
+      await open({ seed: planned });
+      await userEvent.click((await strip())[6]!);
+      await heading('Sunday');
+      const f = finger(1);
+      for (const x of [130, 100, 40, -20]) f.to(x);
+      await waitFor(async () => expect(await marked()).toMatch(/^Mon Nov 9/));
+      expect(slide()).not.toHaveAttribute('data-from');
+      f.up(-20);
+      await heading('Monday');
+    });
   });
 });
 
@@ -426,7 +496,7 @@ describe("the week's strip and figures on Today", () => {
     expect(screen.queryByRole('button', { name: /^Done on/ })).toBeNull();
     await userEvent.click((await strip())[1]!);
     await heading('Yesterday');
-    await userEvent.click(await screen.findByRole('button', { name: 'Done on Tue Nov 3: nothing finished' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Done on Tue Nov 3: nothing done' }));
     expect(t.nav().route).toMatchObject({ area: 'done', params: { day: TUE } });
   });
 
@@ -667,7 +737,7 @@ describe("the week's blocks on Today's day", () => {
     fireEvent.change(length, { target: { value: '45' } });
     await waitFor(async () => expect((await block('b1')(t))?.end).toBe(at('18:45', '2026-11-07')));
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'Draft the summary' })).getByRole('button', { name: 'Remove from calendar' }));
-    expect(await screen.findByText("Took Draft the summary off the calendar. It's in To schedule.")).toBeVisible();
+    expect(await screen.findByText("Removed Draft the summary from the calendar. It's in To schedule.")).toBeVisible();
     await waitFor(async () => expect((await block('b1')(t))?.cancelled).toBe(true));
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await block('b1')(t))?.cancelled).toBeNull());
@@ -1097,6 +1167,42 @@ describe("hold to create on Today's day", () => {
     letGo(y(19 * 60) + 10, 220);
     await screen.findByRole('dialog', { name: 'Capture' });
     expect(screen.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+  });
+
+  it('a capture from a hold on another day stays on that day, saved or cancelled, and focus stays off the strip', async () => {
+    await open({ seed: planned });
+    await heading('Today');
+    // As on the iPhone: opened from the slim bar, the strip puts focus on today, and WebKit leaves it there when another
+    // day is tapped, as fireEvent's tap does.
+    const [monday, , , thursday] = await strip();
+    monday!.focus();
+    fireEvent.click(thursday!);
+    await heading('Thursday');
+    const day = () => document.querySelector<HTMLElement>('.day[data-drop-date="2026-11-05"]')!;
+    const y = (minutes: number) => ((minutes - Number(day().dataset.dropFrom)) * 72) / 60 + 1;
+
+    press(day(), y(19 * 60));
+    await pass(450);
+    letGo(y(19 * 60));
+    const capture = await screen.findByRole('dialog', { name: 'Capture' });
+    expect(within(capture).getByText('Thu Nov 5, 7pm to 8pm')).toBeVisible();
+    await userEvent.type(within(capture).getByRole('combobox', { name: 'Capture to Inbox' }), 'Book dentist');
+    await userEvent.keyboard('{Enter}');
+    expect(await screen.findByText(/^Saved to Inbox, /)).toBeVisible();
+    await waitFor(() => expect(draft()).toBeNull());
+    expect(await screen.findByRole('slider', { name: /^Book dentist, 7pm to 8pm/ })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1, name: 'Thursday' })).toBeVisible();
+    // Focus isn't sent back to today on the strip, which would scroll the page to it.
+    expect(document.activeElement).not.toBe(monday);
+
+    monday!.focus();
+    press(day(), y(21 * 60));
+    await pass(450);
+    letGo(y(21 * 60));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Capture' })).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(draft()).toBeNull());
+    expect(screen.getByRole('heading', { level: 1, name: 'Thursday' })).toBeVisible();
+    expect(document.activeElement).not.toBe(monday);
   });
 
   it("while editing, a hold on empty time on the drawn day drafts there; while a block is being moved, a hold drafts nothing", async () => {

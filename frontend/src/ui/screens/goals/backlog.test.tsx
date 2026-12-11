@@ -109,7 +109,7 @@ describe('A goal backlog on Goals, desktop', () => {
     const t = await open();
     await userEvent.click(screen.getByRole('button', { name: 'Backlog, 2 tasks, 1h 20m' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Ask Sam for his focaccia recipe done' }));
-    expect(await screen.findByText('Completed Ask Sam for his focaccia recipe.')).toBeVisible();
+    expect(await screen.findByText('Marked Ask Sam for his focaccia recipe done.')).toBeVisible();
     await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Watch a shaping video done' })).toHaveFocus());
     expect((await backlogTasks(t)).find((x) => x.title.startsWith('Ask Sam'))?.done_at).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));

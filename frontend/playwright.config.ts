@@ -22,6 +22,8 @@ export default defineConfig({
   use: { baseURL: `http://localhost:${port}`, trace: 'retain-on-failure' },
   webServer: {
     command: `npx vite --port ${port} --strictPort`,
+    // Not watching the files, so an edit during a run can't change the pages under a test (vite.config.ts).
+    env: { E2E_DEV_SERVER: '1' },
     url: `http://localhost:${port}`,
     reuseExistingServer: true,
   },

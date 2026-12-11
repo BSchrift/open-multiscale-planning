@@ -5,16 +5,22 @@
 //
 // A goal's backlog takes an item too: B, or A goal's backlog in the list, swaps the picker for the goals on desktop, and
 // opens a sheet of them on phone. K, or Save as a note, asks where the note lives, Attach note to, in one search over
-// goals, projects and practices with On its own first: in place of the picker on desktop, in a sheet on phone.
+// goals, projects and practices with On its own first: in place of the picker on desktop, in a sheet on phone. The home
+// picked there only chooses where the item goes, shown in the place field; the filled button, or Enter, saves the note.
 //
 // The place last added to carries to the next card, said and with Same as last to clear it, but never into a run's first
 // card, and not at all in a person's first three runs: there the list opens on it instead, and says what each home is.
+//
+// Opened from the Inbox, it follows the tag filter: it walks only the items with the chosen tags, its slot in the top bar
+// saying where it is, and after the last says what else waits, with Show all and keep going. Show all carries on through
+// the whole Inbox from the item on the card, and other tags start the walk over the items that have them. The card's
+// Tags change as they go, inside its Undo.
 //
 // params.planning is the week being planned, so Add to this week adds to that plan; params.item opens on one item.
 // params.stretchStart and stretchEnd are the stretch being planned: its projects come first, new projects end with it,
 // and the week isn't offered, since weekly planning follows.
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
 import { formatDate, formatTime, formatWeekRange, isDay, localDate, nowInstant, thisWeek } from '../../../core/dates';
 import { fileToBacklog } from '../../../core/backlog';
@@ -25,6 +31,8 @@ import { getRecord, setWeekPick, weekPickId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { isRepeating, onceWhen, projectDates } from '../../../core/schedule';
 import { saveAsNote } from '../../../core/memos';
+import { colourOf, hereCounts, matchesFilter, setTags, tagsOf } from '../../../core/tags';
+import type { TagChange, TagFilter as Filter } from '../../../core/tags';
 import type { MemoHome } from '../../../core/types';
 import { closeTask, makeHome, undoHome } from '../../../core/tasks';
 import type { Home, Made } from '../../../core/tasks';
@@ -58,6 +66,7 @@ import type { Place } from './Picker';
 import './process.css';
 import { Button } from '../../components/ds/Button';
 import { Switch } from '../../components/ds/Controls';
+import { nothingTagged, tagsNamed, TagFilter, useTagFilter } from '../../components/ds';
 import { Sheet } from '../../components/Sheet';
 import { HomeList, useHomes } from '../notes/HomePicker';
 import type { HomeOption } from '../notes/HomePicker';
@@ -85,9 +94,11 @@ interface Step {
   made: { id: string } | null;
   /** The place last added to in this run, by its key, which the next card carries. */
   last: string | null;
+  /** Where in the queue this walk began: changing the tag filter starts another, which the count starts over for. */
+  from: number;
 }
 
-const START: Step = { idx: 0, est: null, planOn: false, sorted: 0, closed: 0, made: null, last: null };
+const START: Step = { idx: 0, est: null, planOn: false, sorted: 0, closed: 0, made: null, last: null, from: 0 };
 
 /** A home made from the card, for its Undo and the toast that reports it. */
 interface HomeUndo {
@@ -158,9 +169,17 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const [runs, setRuns] = useStickyState(RUNS_KEY, lastKey ? FIRST_RUNS : 0);
   const [firstRun] = useState(() => runs < FIRST_RUNS);
   const counted = useRef(false);
-  const [queue] = useState<InboxRow[]>(() => {
+  // shortcut: planning's Inbox steps have no tag filter yet, so Process opened from them walks the whole Inbox; follow
+  // the filter there too once they show its slot.
+  const filtering = !planning && !stretch;
+  const known = useMemo(() => data.tags.map((t) => t.tag), [data.tags]);
+  const tagged = useTagFilter(filtering ? known : undefined);
+  const filter = filtering ? tagged.filter : null;
+  const statusId = useId();
+  const [queue, setQueue] = useState<InboxRow[]>(() => {
     const first = data.inbox.find((i) => i.id === props.params.item);
-    return first ? [first, ...data.inbox.filter((i) => i !== first)] : data.inbox;
+    const rest = data.inbox.filter((i) => i !== first && matchesFilter(i.tags, filter));
+    return first ? [first, ...rest] : rest;
   });
   const [s, setS] = useState<Step>(START);
   // The exact reverse of what's been changed on each item, latest first, which puts it back as it arrived. Kept by item,
@@ -184,13 +203,18 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // Choosing a goal's backlog: the goals in place of the picker on desktop, a sheet on phone.
   const [choosing, setChoosing] = useState(false);
   const [lastBacklog, setLastBacklog] = useState('');
-  // Attach note to, Save as note's second step.
+  // Attach note to, Save as note's second step. The home picked there is where the item goes, as a picked place is,
+  // shown in the place field and saved by the filled button; until then the item stays as it is, and can still change.
   const [noting, setNoting] = useState(false);
+  const [noteTo, setNoteTo] = useState<{ itemId: string; option: HomeOption } | null>(null);
   const homes = useHomes();
   // Where focus goes once the next render has drawn it: the picker, the filled button, the title, the date (else Add
   // details, once the date's chip has gone), the card, More, the delete question's Cancel, back to where it was, or a
   // form's opener.
   const refocus = useRef<string | null>('pick');
+  // The item whose card that focus waits for, when a step moves to another card: the effects of a render from before the
+  // step, run once its save is in, would otherwise focus the card being left, which then goes and takes focus with it.
+  const refocusFor = useRef<string | undefined>(undefined);
   const titleRef = useRef<HTMLElement | null>(null);
   const pickRef = useRef<HTMLElement | null>(null);
   const addRef = useRef<HTMLButtonElement | null>(null);
@@ -210,6 +234,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   }, []);
 
   const item = queue[s.idx];
+  const note = noteTo && noteTo.itemId === item?.id ? noteTo.option : null;
   // The item as it is now, with any changes made on the card.
   const task = useQuery((sql) => (item ? getRecord(sql, 'task', item.id) : Promise.resolve(undefined)), [item?.id]).data;
   // shortcut: until its record loads, a moment after it shows, the card draws the item from its Inbox row, with no
@@ -248,8 +273,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // The place last added to in this run, past a person's first runs, unless cleared on this card.
   const [cleared, setCleared] = useState<string | null>(null);
   const carriedPlace = !firstRun && s.last !== null && cleared !== item?.id ? placeOf(s.last) : undefined;
-  const shown = picked !== undefined ? picked : s.made ? placeOf(s.made.id) : carriedPlace;
-  const carried = picked === undefined && !s.made && carriedPlace !== undefined;
+  const shown = note ? undefined : picked !== undefined ? picked : s.made ? placeOf(s.made.id) : carriedPlace;
+  const carried = !note && picked === undefined && !s.made && carriedPlace !== undefined;
   // What's typed in the place field, which a new practice or goal from P or G is named by.
   const typedRef = useRef('');
   // The milestone picked in the project the picker holds, for this item, else the one suggested.
@@ -271,7 +296,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const closeEditing = () => {
     // Unless focus has moved on from the field meanwhile, as it can while a change saves.
     const active = document.activeElement;
-    const movedOn = !!active && !!ref.current?.contains(active) && !active.closest('.pxtitleform, .pxdateform, .pxnotes');
+    const movedOn = !!active && !!ref.current?.contains(active) && !active.closest('.pxtitleform, .pxdateform, .pxnotes, .tagfieldsec');
     if (!movedOn) refocus.current = editing === 'date' ? 'date' : 'title';
     setEditing(null);
   };
@@ -288,11 +313,12 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // Focus is passed on explicitly, once what it goes to is drawn: a key that opened a form left it on the card.
   useEffect(() => {
     const to = refocus.current;
-    if (!to || form) return;
+    if (!to || form || (refocusFor.current !== undefined && refocusFor.current !== item?.id)) return;
     const targets: Record<string, RefObject<HTMLElement | null>> = { pick: pickRef, add: addRef, date: dateRef, card: ref, more: moreRef, cancel: cancelRef, back: backRef };
     const el = !item || to === 'title' ? titleRef.current : (targets[to]?.current ?? (to === 'date' ? detailsRef.current : null));
     if (!el) return;
     refocus.current = null;
+    refocusFor.current = undefined;
     // On phone a new card opens at its top, the item first, even where the place field is below it, as at larger text:
     // focused without scrolling, a frame later, out of the tap that moved on, since a phone's browser scrolls what a tap
     // focuses into view whatever preventScroll says. Unless focus has moved on meanwhile, as to a sheet opened.
@@ -336,6 +362,22 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     return true;
   };
   const revertEdits = useMutation((w, writes: RecordWrite[]) => applyPlanChange(w, { writes }));
+  // The card's Tags, saved as they change: only what was added or removed, so a change synced meanwhile stays.
+  const retag = useMutation((w, id: string, change: TagChange) => setTags(w, 'task', id, change));
+  const saveTags = async (next: string[]) => {
+    if (!item) return;
+    const { id } = item;
+    const now = tagsOf(current?.tags);
+    const reverse = await retag.run(id, { add: next.filter((t) => !now.includes(t)), remove: now.filter((t) => !next.includes(t)) });
+    if (reverse?.writes[0]) keepReverse(id, reverse.writes[0]);
+  };
+  const tagsReadable = current?.tags == null || Array.isArray(current.tags);
+  /** Alt+T, or T with single keys on: to the card's Tags field, shown first if the item has none. */
+  const addTags = () => {
+    const field = ref.current?.querySelector<HTMLInputElement>('.pxitem .tagfield input');
+    if (field) field.focus();
+    else setEditing('tags');
+  };
 
   const back = history[history.length - 1];
   const undo = async () => {
@@ -364,6 +406,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     setEditing(null);
     setNaming(false);
     refocus.current = 'pick';
+    refocusFor.current = queue[back.step.idx]?.id;
     toast.show(back.home ? undoneLine(back.home, kept) : `${back.title} is back.`);
   };
   const undoRef = useRef(undo);
@@ -421,7 +464,10 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       counted.current = true;
       setRuns(runs + 1);
     }
-    if (step.made || !moved) refocus.current = step.made ? 'add' : 'pick';
+    if (step.made || !moved) {
+      refocus.current = step.made ? 'add' : 'pick';
+      refocusFor.current = queue[step.idx]?.id;
+    }
     toast.show(says(), { undo: () => undoFromToast(entry) });
     if (!queue[step.idx]) finish(step);
     return true;
@@ -432,12 +478,38 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
    * processed: added, made into a home, done or deleted. The last item's toast waits for it, its Undo still to hand.
    */
   const finish = (step: Step) => {
+    // With tags chosen and other items waiting, it stays, saying so, with a way on through them.
+    if (waiting > 0) return;
     const done = step.sorted + step.closed;
     const left = queue.length - done;
     const items = `${done} ${done === 1 ? 'item' : 'items'} processed`;
     if (left > 0) toast.check(items, `${left} still in your Inbox`, false);
     else toast.check('Inbox clear', items, true);
     close();
+  };
+  // The Inbox's items outside this run's walks, once tags are chosen: what's left after the last with them.
+  const waiting = filter ? data.inbox.filter((i) => !queue.some((q) => q.id === i.id)).length : 0;
+  /**
+   * The tags changed in the slot. Other tags start the walk over the items that have them; Show all carries on through
+   * the whole Inbox from the item on the card. The items already passed in this run stay where they are, so Undo steps
+   * back over them as before.
+   */
+  const retarget = (next: Filter | null) => {
+    tagged.setFilter(next);
+    const passed = queue.slice(0, s.idx);
+    const fresh = data.inbox.filter((i) => !passed.some((p) => p.id === i.id));
+    const walk = next ? fresh.filter((i) => matchesFilter(i.tags, next)) : [...(item ? [item] : []), ...fresh.filter((i) => i.id !== item?.id)];
+    if (!walk.length && !next) return finish(s);
+    const stays = walk[0]?.id === item?.id;
+    if (!stays) {
+      // What's typed on the card goes with its item, as when the card moves on.
+      void pending.current?.();
+      setEditing(null);
+      setNaming(false);
+      setListing(false);
+    }
+    setQueue([...passed, ...walk]);
+    setS({ ...s, est: stays ? s.est : null, from: s.idx });
   };
   // Opened with nothing to process, as when another device has just emptied the Inbox, it closes again.
   useEffect(() => {
@@ -610,6 +682,10 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     setNoting(false);
     refocus.current = 'pick';
   };
+  const chooseNote = (option: HomeOption) => {
+    if (item) setNoteTo({ itemId: item.id, option });
+    closeNoting();
+  };
   const togglePlan = () => setS({ ...s, planOn: !s.planOn });
 
   // More, from its button: macOS's own menu in the Mac app, else the app's Menu below it on desktop, a sheet on phone.
@@ -635,27 +711,14 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // On phone the decision is pinned in a thumb bar under the card: whole when it fits, else only the filled button and
   // the bottom row, with the place, its line and the week flowing after the card.
   const full = useFullBar(phone, ref);
-  const thumbRef = useRef<HTMLDivElement | null>(null);
-  // The toast sits just above that bar, clear of what's pinned there.
-  useLayoutEffect(() => {
-    const bar = thumbRef.current;
-    const root = bar?.closest<HTMLElement>('[data-layout]');
-    if (!bar || !root || typeof ResizeObserver === 'undefined') return;
-    const set = () => root.style.setProperty('--pxthumb', `${bar.offsetHeight}px`);
-    set();
-    const watch = new ResizeObserver(set);
-    watch.observe(bar);
-    return () => {
-      watch.disconnect();
-      root.style.removeProperty('--pxthumb');
-    };
-  }, [phone, !item]);
 
   // Single keys need the device setting, since speech input can type them; with Option or Alt they always work, in Add
   // to as well, where letters only search. Never while a form or the delete question is open, and never on a phone.
   const onKeyDown = (event: ReactKeyboardEvent) => {
     if (form || phone || allKeys) return;
     const target = event.target as HTMLElement;
+    // The tag filter's picker keeps its own keys.
+    if (target.closest('.tagpicker')) return;
     const k = keyOf(event);
     const command = event.metaKey || event.ctrlKey;
     const inPicker = target === pickRef.current;
@@ -682,6 +745,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       p: () => openHome('practice'),
       g: () => openHome('goal'),
       k: () => setNoting(true),
+      ...(tagsReadable ? { t: addTags } : {}),
       ...(data.backlogs.length ? { b: () => setChoosing(true) } : {}),
       ...(stretch ? {} : { w: togglePlan }),
       ...(shown ? { m: () => setNaming(true), u: () => setListing(true) } : {}),
@@ -690,26 +754,24 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     if (fn) run(fn);
   };
 
-  // Enter adds the item, as the filled button does, from wherever focus is on the desktop card: Time, the card itself, or
-  // the title or date field, what's typed there saved first; in the description, where Enter makes a new line, Cmd or
-  // Ctrl Enter. Caught on its way down, before the field's own Enter. A button keeps Enter, as do the place field and any
-  // other field. With no place shown to add to, a field keeps its own Enter, and Time or the card opens the place list.
+  // Enter adds the item, as the filled button does, from Time or the card itself, or opens the place list while no place
+  // is shown. Caught on its way down, before Time's own Enter. A field keeps its Enter: in the title, date or
+  // description, Enter or Cmd Enter saves only that field, since someone editing a name means to keep it, not file the
+  // item. A button keeps Enter too, as does the place field, whose own Enter adds.
   const onEnter = (event: ReactKeyboardEvent) => {
-    if (event.key !== 'Enter' || event.altKey || event.shiftKey || form || phone || delAsk || choosing || allKeys || !item) return;
+    if (event.key !== 'Enter' || event.altKey || event.shiftKey || event.metaKey || event.ctrlKey) return;
+    if (form || phone || delAsk || choosing || allKeys || !item) return;
     const target = event.target as HTMLElement;
-    const command = event.metaKey || event.ctrlKey;
-    const field = target.tagName === 'INPUT' && !!target.closest('.pxtitleform, .pxdateform');
-    const plain = target === ref.current || (target as HTMLInputElement).type === 'range';
-    const takes = target.tagName === 'TEXTAREA' ? command && !!target.closest('.pxnotes') : !command && (field || plain);
-    if (!takes || (shown === undefined && !plain)) return;
+    if (target !== ref.current && (target as HTMLInputElement).type !== 'range') return;
     event.preventDefault();
     event.stopPropagation();
     addRef.current?.click();
   };
 
-  const total = queue.length;
+  // Counted from where this walk began.
+  const total = queue.length - s.from;
   // The bar and the count say the same: on the third of four it's three quarters full.
-  const at = item ? s.idx + 1 : total;
+  const at = item ? s.idx - s.from + 1 : total;
   const pos = `${at} of ${total}`;
   const pct = Math.round((at / Math.max(1, total)) * 100);
   // A switch: its name stays put, and on or off says the rest.
@@ -738,7 +800,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const dateOff = once ? onceWhen(once) : null;
   const ownRow: HomeOption = { key: 'own', label: 'On its own', type: 'In Notes, no home', home: null };
   const attachList = item && homes && (
-    <HomeList key={item.id} label="Attach note to" homes={homes} first={[ownRow]} onChoose={saveNote} onCancel={closeNoting} />
+    <HomeList key={item.id} label="Attach note to" homes={homes} first={[ownRow]} value={note?.key} onChoose={chooseNote} onCancel={closeNoting} />
   );
   const noter = !phone && noting && attachList && (
     <div className="pxnoting stack8" role="group" aria-label="Attach note to">
@@ -793,6 +855,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       phone={phone}
       groups={data.groups}
       value={shown}
+      note={note ? (note.home ? `Note on ${note.label}` : 'Note, on its own') : undefined}
       carried={carried}
       onClear={() => setCleared(item.id)}
       first={firstRun ? { last: placeOf(lastKey) } : null}
@@ -803,8 +866,11 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       typedRef={typedRef}
       keys={phone ? undefined : { shortcut: (k) => keyshortcuts(k, keysOn), cap }}
       late={lateFor}
-      onAdd={(place) => void send(place)}
-      onPick={(place) => setPick({ itemId: item.id, key: placeKey(place) })}
+      onAdd={() => (note ? saveNote(note) : shown !== undefined && void send(shown))}
+      onPick={(place) => {
+        setNoteTo(null);
+        setPick({ itemId: item.id, key: placeKey(place) });
+      }}
       onBacklog={() => setChoosing(true)}
       onNote={() => setNoting(true)}
       onNew={openForm}
@@ -826,14 +892,17 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     </div>
   );
   // The one filled button, always in the same slot: it names the next step, and once there's a place, where Add goes.
-  const goLabel =
-    shown === undefined ? 'Choose where it goes' : `Add to ${placeName(shown)}${carried ? ' again' : ''}${s.planOn ? (planning ? ' and the plan' : ' and this week') : ''}`;
+  const goLabel = note
+    ? `Save as a note${note.home ? ` on ${note.label}` : ''}`
+    : shown === undefined
+      ? 'Choose where it goes'
+      : `Add to ${placeName(shown)}${carried ? ' again' : ''}${s.planOn ? (planning ? ' and the plan' : ' and this week') : ''}`;
   const openPicker = () => {
     pickRef.current?.focus();
     pickRef.current?.click();
   };
   const goButton = item && (
-    <Button ref={addRef} variant="primary" className="pxgo" type="button" {...(phone ? {} : { 'aria-keyshortcuts': 'Enter' })} onClick={() => (shown === undefined ? openPicker() : void send(shown))}>
+    <Button ref={addRef} variant="primary" className="pxgo" type="button" {...(phone ? {} : { 'aria-keyshortcuts': 'Enter' })} onClick={() => (note ? saveNote(note) : shown === undefined ? openPicker() : void send(shown))}>
       {/* Drawn again when the label changes, which fades it in place. */}
       <span key={goLabel} className="pxgolabel">
         {goLabel}
@@ -869,6 +938,9 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         shortcut={(k) => keyshortcuts(k, keysOn)}
         slider={slider}
         when={onCalendar}
+        known={data.tags}
+        colourOf={tagColour}
+        onTags={(next) => void saveTags(next)}
       />
     );
   const askDelete = (from: HTMLElement | null = moreRef.current) => {
@@ -919,6 +991,32 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       Skip
     </Button>
   );
+  // The tag filter's slot, as on the Inbox, its count where the card is in the walk.
+  const tagColour = (tag: string) => colourOf(tag, data.settings);
+  const slotted = filtering && (known.length > 0 || !!filter);
+  const slot = slotted && (
+    <TagFilter
+      filter={filter}
+      onChange={retarget}
+      known={known}
+      here={hereCounts(data.inbox.map((i) => i.tags))}
+      shown={at}
+      total={total}
+      colourOf={tagColour}
+      phone={phone}
+      statusId={statusId}
+      notice={tagged.notice}
+    />
+  );
+  const counter = !filter && <span className="small quiet">{pos}</span>;
+  // After the last item with the chosen tags: what else waits, and a way on through it.
+  const ended =
+    !item && filter ? (
+      <WalkEnd
+        text={`${total > 0 ? `That's every ${tagsNamed(filter)} item.` : nothingTagged('the Inbox', filter)}${waiting ? ` ${waiting} more ${waiting === 1 ? 'is' : 'are'} waiting in the Inbox.` : ''}`}
+        onKeepGoing={waiting ? () => retarget(null) : undefined}
+      />
+    ) : null;
   const allKeysSheet = allKeys && <AllKeys cap={cap} week={stretch ? null : planLabel} onClose={() => setAllKeys(false)} />;
   const leaveMark = leaving && <LeaveMark key={leaving.n} leaving={leaving} onDone={() => setLeaving((l) => (l?.n === leaving.n ? null : l))} />;
 
@@ -932,10 +1030,11 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       </div>
     );
     return (
-      <div ref={ref} className="pxflow" role="dialog" aria-modal="true" aria-label="Process Inbox" tabIndex={-1} onKeyDown={onKeyDown}>
+      <div ref={ref} className="pxflow" role="dialog" aria-modal="true" aria-label="Process Inbox" aria-describedby={slotted ? statusId : undefined} tabIndex={-1} onKeyDown={onKeyDown}>
         <div className="pxtop">
           {exit}
-          <span className="small quiet">{pos}</span>
+          {slot}
+          {counter}
           <span className="pxbar" aria-hidden="true">
             <span style={{ width: `${pct}%` }} />
           </span>
@@ -946,7 +1045,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
               {itemCard()}
               {!full && decision}
             </div>
-            <div ref={thumbRef} className="pxthumb">
+            <div className="pxthumb" data-dock>
               {full && decision}
               {goButton}
               {delAsk ? (
@@ -986,7 +1085,9 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
             )}
             {homeForm}
           </>
-        ) : null}
+        ) : (
+          ended
+        )}
         {leaveMark}
       </div>
     );
@@ -998,7 +1099,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         ['esc', 'Cancel'],
       ]
     : [
-        ['↩', shown === undefined ? 'Choose' : 'Add'],
+        ['↩', note ? 'Save' : shown === undefined ? 'Choose' : 'Add'],
         [cap('S'), 'Skip'],
         [cap('F'), 'Mark done'],
         [cap('Z'), 'Undo'],
@@ -1013,6 +1114,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         role="dialog"
         aria-modal="true"
         aria-label="Process Inbox"
+        aria-describedby={slotted ? statusId : undefined}
         tabIndex={-1}
         onKeyDownCapture={onEnter}
         onKeyDown={onKeyDown}
@@ -1022,7 +1124,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
           <Button size="compact" type="button" label="Undo and go back" disabled={!back && !itemEdits.length} onClick={() => void undo()} icon="undo" {...keyed('Z')}>
             Undo
           </Button>
-          <span className="small quiet">{pos}</span>
+          {slot}
+          {counter}
           <span className="pxbar" aria-hidden="true">
             <span style={{ width: `${pct}%` }} />
           </span>
@@ -1053,7 +1156,9 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
               </>
             )}
           </>
-        ) : null}
+        ) : (
+          ended
+        )}
         {more && (
           <Menu
             label={`More for ${name}`}
@@ -1066,6 +1171,22 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         {allKeysSheet}
         {leaveMark}
       </div>
+    </div>
+  );
+}
+
+/** After the last item with the chosen tags: what's said, and Show all and keep going, focused, while others wait. */
+function WalkEnd(props: { text: string; onKeepGoing: (() => void) | undefined }) {
+  const go = useRef<HTMLButtonElement>(null);
+  useEffect(() => go.current?.focus(), []);
+  return (
+    <div className="pxend stack8">
+      <p role="status">{props.text}</p>
+      {props.onKeepGoing && (
+        <Button ref={go} variant="primary" type="button" onClick={props.onKeepGoing}>
+          Show all and keep going
+        </Button>
+      )}
     </div>
   );
 }

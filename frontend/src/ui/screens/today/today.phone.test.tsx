@@ -38,6 +38,35 @@ describe('Today on phone', () => {
     expect(screen.getByRole('slider', { name: /^Write the report, 9am to 10am/ })).toHaveAccessibleName(/Selected\.$/);
   });
 
+  it("the next block Today selects keeps to its own lane beside another calendar's event, or another block", async () => {
+    await open(
+      async (w) => {
+        await day(w);
+        await w.create('calendar', { connected: true, events: [{ id: 'e1', calendar: 'g1', title: 'Team sync', start: at('09:00'), end: at('10:00') }] }, 'calendar');
+      },
+      { layout: 'phone', now: at('08:20') },
+    );
+    const lane = await screen.findByRole('slider', { name: /^Write the report, 9am to 10am/ });
+    let card = await raisedCard();
+    expect(card).toHaveClass('inlane');
+    expect([card.style.left, card.style.right]).toEqual([lane.style.left, lane.style.right]);
+    expect(lane.style.right).toBe('40%');
+    cleanup();
+
+    await open(
+      async (w) => {
+        await day(w);
+        await task(w, 't3', 'Rake the leaves');
+        await block(w, 'b3', 't3', '09:00', '10:00');
+      },
+      { layout: 'phone', now: at('08:20') },
+    );
+    card = await raisedCard();
+    const own = document.querySelector<HTMLElement>(`[data-block="${card.dataset.raised}"]`)!;
+    expect(own.style.width).not.toBe('');
+    expect([card.style.left, card.style.width, card.style.right]).toEqual([own.style.left, own.style.width, 'auto']);
+  });
+
   it('two hours before the next block, nothing is selected, and the next block says Next on itself', async () => {
     await open(day, { layout: 'phone', now: at('07:00') });
     const next = await screen.findByRole('slider', { name: /^Write the report, 9am to 10am/ });
@@ -101,7 +130,7 @@ describe('Today on phone', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it("shows what's due as chips above the day, each opening its tick, Find a time and Change date; today's notes are a chip too", async () => {
+  it("shows what's due as chips above the day, each opening its tick, Find a time and Update date; today's notes are a chip too", async () => {
     const t = await open(
       async (w) => {
         await w.create('task', { kind: 'one_off', title: 'Pay the electricity bill', estimate_min: 15, schedule: { type: 'once', from: DAY } }, 'o1');
@@ -114,7 +143,7 @@ describe('Today on phone', () => {
     await userEvent.click(within(due).getByRole('button', { name: 'Pay the electricity bill, one off due today' }));
     const sheet = await dialog('Pay the electricity bill');
     expect(within(sheet).getByRole('button', { name: 'Find a time for Pay the electricity bill' })).toBeVisible();
-    expect(within(sheet).getByRole('button', { name: /^Change date/ })).toBeVisible();
+    expect(within(sheet).getByRole('button', { name: /^Update date/ })).toBeVisible();
     await userEvent.click(within(sheet).getByRole('checkbox'));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'o1'))?.done_at).toBeTruthy());
     await userEvent.keyboard('{Escape}');

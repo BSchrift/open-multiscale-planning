@@ -94,7 +94,7 @@ Each feature area has its own page, so changes to different areas don't touch th
 - **The phone's "future weeks" question** after moving a practice session in Schedule needs a touch drag of a session.
 - **Daily and yearly one offs** aren't added by any test; they take the same form path as monthly.
 - **The planning block's Free this time**, on Today's Now card, has no test at any layer.
-- **Choosing a quick menu's Move to item** (Next free time, Tomorrow, Back to To schedule, Choose a time) is tested in
+- **Choosing a quick menu's Move to item** (Next free time, Tomorrow, Choose a time) is tested in
   `today.quickMenu.test.tsx` only. The e2e specs open the menu and list the items.
 - **Week's "Schedule both at the same time?"** has component tests (`week.test.tsx`) but no e2e drop of a block onto
   another, at either size. Today's is reached by arrow keys only.

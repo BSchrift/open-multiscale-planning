@@ -54,7 +54,7 @@ test('walks every way a task could go unseen, and the toggle shows the rest in p
     await answer.click();
     await expect(answer).toHaveAttribute('aria-expanded', 'true');
   }
-  await expect(measure.getByRole('button', { name: 'Keep Measure the walls in the plan' })).toBeVisible();
+  await expect(measure.getByRole('button', { name: 'Add to this week: Measure the walls' })).toBeVisible();
 
   // 6. A fold names its milestone, date and count; opened, it stays as Hide and focus moves to the task it showed.
   const kitchen = project(page, 'Kitchen renovation');

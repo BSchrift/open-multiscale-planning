@@ -1,6 +1,6 @@
-// Finish, Change end date and Drop for a project. Finish and Drop ask first, since they close every open task. For a
-// project with a goal and open tasks, the question has one unticked box that moves those tasks to the goal's backlog
-// instead, so nothing moves unless you say so.
+// Mark done, Update end date and Drop for a project. Mark done and Drop ask first, saying the time left, since they
+// drop every open task. For a project with a goal and open tasks, the question has one unticked box that moves those
+// tasks to the goal's backlog instead, so nothing moves unless you say so.
 
 import { useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -56,7 +56,7 @@ function ChangeEndDate(props: { plan: ProjectPlan; ctx: PlanContext; onDone?(): 
       )}
       <div>
         <Button variant="primary" size="compact" type="button" disabled={!!error} onClick={save}>
-          {isDay(date) ? `Change end date to ${formatDate(date)}` : 'Change end date'}
+          {isDay(date) ? `Update end date to ${formatDate(date)}` : 'Update end date'}
         </Button>
       </div>
     </div>
@@ -64,20 +64,26 @@ function ChangeEndDate(props: { plan: ProjectPlan; ctx: PlanContext; onDone?(): 
 }
 
 /**
- * Finish or Drop's question, in place of the button that asked it, so focus goes into it. Cancel, or Esc, backs out of
+ * Mark done or Drop's question, in place of the button that asked it, so focus goes into it. Cancel, or Esc, backs out of
  * just the question and gives focus to back(), the asking button once it's back: found directly, since a tap on
  * WebKit leaves focus on the dialog around it rather than on the page.
  */
 export function CloseQuestion(props: {
   state: 'finished' | 'dropped';
+  /** The project's name, and the minutes of work left that closing it drops. */
+  name: string;
+  left: number;
   onYes(): void;
   onNo(): void;
   back(): HTMLElement | null;
   /** The open tasks, and the goal whose backlog can take them; with none, no box. */
   move?: { line: string; goal: string; checked: boolean; onChange(checked: boolean): void };
 }) {
-  const finish = props.state === 'finished';
+  const done = props.state === 'finished';
   const { move } = props;
+  // With the box, the line above it says what's still open.
+  const cost = props.left > 0 && !move ? formatMinutes(props.left) : '';
+  const question = done ? `Mark ${props.name} done${cost ? ` and drop its ${cost} left` : ''}?` : `Drop ${props.name}${cost ? ` and its ${cost} left` : ''}?`;
   const no = () => {
     flushSync(props.onNo);
     props.back()?.focus();
@@ -93,7 +99,7 @@ export function CloseQuestion(props: {
         no();
       }}
     >
-      <div className="strong small">{finish ? 'Finish this project?' : 'Drop this project?'}</div>
+      <div className="strong small">{question}</div>
       {move && (
         <>
           <div className="small">{move.line}</div>
@@ -104,10 +110,10 @@ export function CloseQuestion(props: {
         </>
       )}
       <div className="row">
-        <Button variant="destructive" filled size="compact" className="grow" type="button" onClick={props.onYes}>
-          {finish ? 'Yes, finish' : 'Yes, drop'}
+        <Button {...(done ? { variant: 'primary' as const } : { variant: 'destructive' as const, filled: true })} size="compact" className="grow" type="button" onClick={props.onYes}>
+          {done ? 'Yes, mark done' : 'Yes, drop'}
         </Button>
-        <Button size="compact" type="button" autoFocus aria-label={finish ? 'Cancel finishing' : 'Cancel dropping'} onClick={no}>
+        <Button size="compact" type="button" autoFocus onClick={no}>
           Cancel
         </Button>
       </div>
@@ -116,13 +122,14 @@ export function CloseQuestion(props: {
 }
 
 /**
- * Finish, Change end date and Drop. onClosed runs once the project is finished or dropped, to leave its page. extra
- * sits beside the three buttons. changeEnd={false} leaves out Change end date where an Ends field already does it.
- * named says Finish project and Drop project, for planning, where the row sits among tasks and milestones.
+ * Mark done, Update end date and Drop. onClosed runs once the project is done or dropped, to leave its page. extra
+ * sits beside the three buttons. changeEnd={false} leaves out Update end date where an Ends field already does it.
+ * named says Mark project done and Drop project, for planning, where the row sits among tasks and milestones.
  */
 export function CloseProject(props: { plan: ProjectPlan; ctx: PlanContext; onClosed?(): void; extra?: ReactNode; changeEnd?: boolean; named?: boolean }) {
   const { plan, ctx, changeEnd = true } = props;
   const noun = props.named ? ' project' : '';
+  const name = plan.project.title;
   const { clock } = useApp();
   const toast = useToast();
   const apply = usePlanChange();
@@ -150,8 +157,8 @@ export function CloseProject(props: { plan: ProjectPlan; ctx: PlanContext; onClo
     setAsking(null);
     setMoving(false);
     if (!reverse) return;
-    const word = asking === 'finished' ? 'Finished' : 'Dropped';
-    const said = moved ? `${word}. ${open.length} open ${open.length === 1 ? 'task' : 'tasks'} moved to the backlog for ${goal!.title}.` : asking === 'finished' ? 'Finished. Open tasks cancelled.' : 'Dropped.';
+    const word = asking === 'finished' ? `Marked ${name} done.` : `Dropped ${name}.`;
+    const said = moved ? `${word} ${open.length} open ${open.length === 1 ? 'task' : 'tasks'} moved to the backlog for ${goal!.title}.` : asking === 'finished' && open.length ? `${word} Open tasks dropped.` : word;
     toast.show(said, { undo: () => apply(() => reverse) });
     props.onClosed?.();
   };
@@ -160,6 +167,8 @@ export function CloseProject(props: { plan: ProjectPlan; ctx: PlanContext; onClo
     return (
       <CloseQuestion
         state={asking}
+        name={name}
+        left={left}
         onYes={confirm}
         onNo={() => {
           setAsking(null);
@@ -173,12 +182,12 @@ export function CloseProject(props: { plan: ProjectPlan; ctx: PlanContext; onClo
   return (
     <div className="stack8">
       <div className="row pastacts">
-        <Button ref={finishRef} variant="destructive" size="compact" type="button" onClick={() => setAsking('finished')}>
-          Finish{noun}
+        <Button ref={finishRef} size="compact" type="button" onClick={() => setAsking('finished')}>
+          {props.named ? 'Mark project done' : 'Mark done'}
         </Button>
         {changeEnd && (
           <Button size="compact" type="button" aria-expanded={changing} onClick={() => setChanging(!changing)}>
-            Change end date
+            Update end date
           </Button>
         )}
         <Button ref={dropRef} variant="destructive" size="compact" type="button" onClick={() => setAsking('dropped')}>
@@ -186,7 +195,6 @@ export function CloseProject(props: { plan: ProjectPlan; ctx: PlanContext; onClo
         </Button>
         {props.extra}
       </div>
-      {left > 0 && <div className="small quiet">Finishing cancels the {formatMinutes(left)} left.</div>}
       {changing && <ChangeEndDate plan={plan} ctx={ctx} onDone={() => setChanging(false)} />}
     </div>
   );

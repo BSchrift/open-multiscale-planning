@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SQL } from '../../../core/queries';
 import { getRecord, listRecords } from '../../../core/records';
 import type { Writer } from '../../../core/records';
+import type { Fields } from '../../../core/types';
 import type { Layout } from '../../app/registry';
 import { pickFrom, renderScreen, typeTime } from '../../app/testing';
 import type { Harness } from '../../app/testing';
@@ -673,6 +674,83 @@ describe('the task popup after a failed save', () => {
     });
     const popup = await screen.findByRole('dialog', { name: 'Look into pottery classes' });
     expect(within(popup).queryByRole('button', { name: /^Became/ })).toBeNull();
+  });
+});
+
+describe('a web address in the task', () => {
+  const SLEEP = 'https://www.sleepfoundation.org/sleep-hygiene';
+  const openWith = (fields: Fields<'task'>, layout: Layout = 'desktop') =>
+    renderScreen('task', {
+      layout,
+      seed: async (w) => {
+        await report(w);
+        await w.set('task', 't1', fields);
+      },
+      presentation: 'overlay',
+      params: { task: 't1' },
+      close: vi.fn(),
+    });
+  const attachmentsIn = (popup: HTMLElement) => within(popup).getByRole('region', { name: 'Attachments' });
+
+  for (const layout of ['desktop', 'phone'] as const) {
+    it(`offers it first in Attachments; Add this link saves the link at once and puts the site's name in the name for Save (${layout})`, async () => {
+      const t = await openWith({ title: `Read ${SLEEP} before bed` }, layout);
+      const popup = await screen.findByRole('dialog', { name: `Read ${SLEEP} before bed` });
+      const add = await within(popup).findByRole('button', { name: 'Add this link: sleepfoundation.org' });
+      const section = attachmentsIn(popup);
+      expect(section.querySelector('.attachname + .linkoffer')).toHaveTextContent('sleepfoundation.org? Add this link');
+      expect(buttonsIn(section)).toEqual(['Add this link', '', 'Add link']);
+
+      await userEvent.click(add);
+      // The new link takes the line's place, with focus.
+      const link = await within(section).findByRole('link', { name: 'sleepfoundation.org' });
+      await waitFor(() => expect(link).toHaveFocus());
+      expect(link).toHaveAttribute('href', SLEEP);
+      expect(within(section).queryByRole('button', { name: /^Add this link/ })).toBeNull();
+      expect(within(popup).getByRole('button', { name: 'Rename Read sleepfoundation.org before bed' })).toBeVisible();
+      const [saved] = await listRecords(t.db, 'attachment');
+      expect(saved).toMatchObject({ task_id: 't1', kind: 'link', name: 'sleepfoundation.org', url: SLEEP });
+      expect((await record(t, 't1'))?.link_offers_answered).toEqual([expect.stringMatching(/^[0-9a-f]{12}$/)]);
+      // The name waits for Save, like any change to it.
+      expect((await record(t, 't1'))?.title).toBe(`Read ${SLEEP} before bed`);
+      await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+      await waitFor(async () => expect((await record(t, 't1'))?.title).toBe('Read sleepfoundation.org before bed'));
+    });
+  }
+
+  it('Cancel after taking keeps the link and the old name', async () => {
+    const t = await openWith({ title: `Read ${SLEEP} before bed` });
+    const popup = await screen.findByRole('dialog', { name: `Read ${SLEEP} before bed` });
+    await userEvent.click(await within(popup).findByRole('button', { name: 'Add this link: sleepfoundation.org' }));
+    await within(popup).findByRole('link', { name: 'sleepfoundation.org' });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Cancel' }));
+    expect((await record(t, 't1'))?.title).toBe(`Read ${SLEEP} before bed`);
+    expect(await listRecords(t.db, 'attachment')).toHaveLength(1);
+  });
+
+  it('offers one address at a time, a description’s Markdown link named by its words, and an answered one never again', async () => {
+    const notes = 'See [Sleep facts](https://cdc.example/sleep) and https://nih.example/rest too.';
+    const t = await openWith({ title: `Read ${SLEEP}`, notes });
+    let popup = await screen.findByRole('dialog', { name: `Read ${SLEEP}` });
+    await within(popup).findByRole('button', { name: 'Add this link: sleepfoundation.org' });
+    expect(within(popup).queryByRole('button', { name: 'Add this link: cdc.example' })).toBeNull();
+    await userEvent.click(within(popup).getByRole('button', { name: "Don't offer sleepfoundation.org again" }));
+    // Focus goes on to Add link, and the next address shows.
+    expect(within(popup).getByRole('button', { name: 'Add link' })).toHaveFocus();
+    await userEvent.click(await within(popup).findByRole('button', { name: 'Add this link: cdc.example' }));
+    expect(await within(attachmentsIn(popup)).findByRole('link', { name: 'Sleep facts' })).toHaveAttribute('href', 'https://cdc.example/sleep');
+    await waitFor(async () => expect((await record(t, 't1'))?.link_offers_answered).toHaveLength(2));
+    await within(popup).findByRole('button', { name: 'Add this link: nih.example' });
+    // The name is as it was: the address dismissed stays in it.
+    expect(within(popup).getByRole('button', { name: `Rename Read ${SLEEP}` })).toBeVisible();
+    const answered = (await record(t, 't1'))?.link_offers_answered;
+    cleanup();
+
+    // Opened again with what was answered, as on another device, the first offered is the one not answered yet.
+    await openWith({ title: `Read ${SLEEP}`, notes, link_offers_answered: answered ?? null });
+    popup = await screen.findByRole('dialog', { name: `Read ${SLEEP}` });
+    await within(popup).findByRole('button', { name: 'Add this link: nih.example' });
+    expect(within(popup).getAllByRole('button', { name: /^Add this link/ })).toHaveLength(1);
   });
 });
 

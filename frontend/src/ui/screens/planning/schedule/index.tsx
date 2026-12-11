@@ -318,7 +318,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const skipThatDay = async () => {
     if (!cur || !skipDay) return;
     landOnCurrent();
-    const reverse = await run((w) => skipSession(w, week, cur.id, skipDay, true, clock));
+    const reverse = await run((w) => skipSession(w, week, cur.id, skipDay, true));
     if (reverse) notify(`Skipped ${cur.title} on ${DAY_NAMES[weekday(skipDay)]} this week.`, () => run((w) => applyPlanChange(w, reverse)));
     reset();
   };

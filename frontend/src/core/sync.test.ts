@@ -936,10 +936,11 @@ describe('createHttpSend', () => {
     // Merged with what another device sent first, which this one hasn't pulled yet, a record this device sized as fitting
     // can pass the limit on the server. Refused whole, the batch would fail every sync and never pull what would show it.
     await expect(respond(json(400, { error: 'record_too_large' }))).rejects.toMatchObject({ code: 'too_large' });
-    // Tags or picked colours the server can't take, which only a changed client sends: that one record is held, not
-    // every sync failed.
+    // Tags, picked colours or answered link offers the server can't take, which only a changed client sends: that one
+    // record is held, not every sync failed.
     await expect(respond(json(400, { error: 'invalid_tags' }))).rejects.toMatchObject({ code: 'too_large' });
     await expect(respond(json(400, { error: 'invalid_tag_colours' }))).rejects.toMatchObject({ code: 'too_large' });
+    await expect(respond(json(400, { error: 'invalid_link_offers' }))).rejects.toMatchObject({ code: 'too_large' });
     // The same for a deadline or a time range it can't take.
     await expect(respond(json(400, { error: 'invalid_deadline' }))).rejects.toMatchObject({ code: 'too_large' });
     await expect(respond(json(400, { error: 'invalid_between' }))).rejects.toMatchObject({ code: 'too_large' });

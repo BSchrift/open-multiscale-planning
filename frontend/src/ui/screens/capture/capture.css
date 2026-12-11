@@ -46,9 +46,40 @@
   font-size: var(--fs-body);
 }
 
-/* On phone Save stays at the foot of the sheet, in reach with the details open, with Cancel beside it when a draft
-   block is waiting on the calendar. */
-[data-layout='phone'] .capform > .btn.pri,
+/* On phone the sheet's top, the grabber and the heading, drags it down to close it (components/dragToClose.ts): from its
+   top edge and across its width, and never scrolling the sheet instead. It stays at the top as the sheet scrolls, as it
+   does with the keyboard up and the details open, so the drag is always in reach. The grabber sits in the sheet's top
+   padding, so the heading and all under it stay where they'd be without it: on a small phone with the keyboard up, the
+   match list has no height to spare. */
+[data-layout='phone'] .capgrab {
+  position: sticky;
+  /* Up over the sheet's padding, flush with its top edge. */
+  top: calc(-1 * var(--space-4));
+  z-index: var(--z-raised);
+  /* Down into the gap under it as well, so the strip is a tap target tall, without moving the field. */
+  margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) calc(-1 * var(--space-2));
+  padding: var(--space-1) var(--space-4) var(--space-2);
+  background: var(--card);
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* A block, as the heading was on its own in the form, so its height is its line's and nothing more. */
+[data-layout='phone'] .capgrab > label {
+  display: block;
+}
+
+/* As an iPhone's own sheets draw it, near the top: 4px above it and 7px under it put the heading at the sheet's padding. */
+[data-layout='phone'] .capgrabber {
+  width: 36px;
+  height: 5px;
+  margin: 0 auto calc(var(--space-2) - 1px);
+  border-radius: var(--radius-block);
+  background: var(--line);
+}
+
+/* On phone Cancel and Save stay at the foot of the sheet, in reach with the details open. */
 [data-layout='phone'] .capform > .capbtns {
   position: sticky;
   bottom: 0;

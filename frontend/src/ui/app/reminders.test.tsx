@@ -258,7 +258,7 @@ describe('reminders', () => {
       let end: Reminder | undefined;
       await waitFor(async () => {
         end = (await t.scheduled()).find((r) => r.kind === 'block_end');
-        expect(end?.actions.map((a) => a.title)).toEqual(['Resume, 38m left', 'Partly', 'Not done']);
+        expect(end?.actions.map((a) => a.title)).toEqual(['Resume, 38m left', 'Mark done', 'Partly', 'Not done']);
       });
       expect(end!.body).toBe('22m spent. Paused at 3:22pm. Is Write the report done?');
       act(() => t.clock.set(at(16, 5)));
@@ -315,7 +315,20 @@ describe('reminders', () => {
     });
   });
 
-  it('never finishes a task from a notification: Done left on an old one opens Today to ask', async () => {
+  it("Mark done marks the task done as of the block's end without opening the app, and says so with Undo", async () => {
+    const t = await open({ initial: { area: 'week', params: {} } });
+    t.clock.set(at(16, 5));
+    await respond(t, REMINDER_ACTION.taskFinished);
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBe(at(16)));
+    expect((await getRecord(t.db, 'block_outcome', outcomeId('b1')))?.result).toBe('done');
+    const toast = (await screen.findByText('Marked Write the report done.')).closest('.toast') as HTMLElement;
+    expect(screen.queryByRole('region', { name: 'Today' })).toBeNull();
+    await act(async () => within(toast).getByRole('button', { name: 'Undo' }).click());
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBeFalsy());
+    expect((await getRecord(t.db, 'block_outcome', outcomeId('b1')))?.deleted_at).toBeTruthy();
+  });
+
+  it('Done left on an old notification opens Today to ask, rather than marking the task done', async () => {
     const t = await open();
     t.clock.set(at(16, 5));
     await respond(t, REMINDER_ACTION.done);
@@ -409,6 +422,14 @@ describe('reminders', () => {
       await respond(t, REMINDER_ACTION.skip);
       await waitFor(async () => expect(await getRecord(t.db, 'block_outcome', outcomeId('b1'))).toMatchObject({ result: 'not', logged_min: 0 }));
       expect((await getRecord(t.db, 'time_block', 'b1'))?.cancelled).toBeFalsy();
+    });
+
+    it('Mark done, which it never offers, logs nothing and opens Today', async () => {
+      const t = await open({ seed: practice, initial: { area: 'week', params: {} } });
+      t.clock.set(at(16, 1));
+      await respond(t, REMINDER_ACTION.taskFinished);
+      expect(await screen.findByRole('region', { name: 'Today' })).toBeVisible();
+      expect(await getRecord(t.db, 'block_outcome', outcomeId('b1'))).toBeUndefined();
     });
   });
 

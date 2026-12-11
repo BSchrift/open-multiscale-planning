@@ -113,7 +113,8 @@ final class ShellUITests: ShellTestCase {
         let circle = app.webButton("Search")
         exists(circle, timeout: launchPatience)
         circle.tap()
-        for chip in ["Tasks", "Notes", "Done"] { exists(app.webButton(chip)) }
+        // Each chip is a toggle button, which iOS gives as a switch.
+        for chip in ["Tasks", "Notes", "Done"] { exists(app.webElement(chip)) }
         let types = [XCUIElement.ElementType.textField, .comboBox, .searchField].map(\.rawValue)
         let field = app.page.descendants(matching: .any).matching(NSPredicate(format: "label == 'Search' AND elementType IN %@", types)).firstMatch
         app.type("allotment", into: field)

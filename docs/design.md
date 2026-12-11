@@ -2,7 +2,7 @@
 
 Multiscale is opened many times a day for a two-second glance, mostly in dark mode on a desktop, and on an iPhone in
 between. This page is the design every screen draws from: the principles, the tokens in
-[`tokens.css`](../frontend/src/ui/styles/tokens.css), the calendar block's states, the icons and the shared components.
+[`tokens.css`](../frontend/src/ui/styles/tokens.css), the calendar block's states, the icons, the shared components and the words.
 Tokens and components change here first, in the same pull request as the code.
 
 ## Principles
@@ -12,9 +12,9 @@ Tokens and components change here first, in the same pull request as the code.
 2. **One loud thing per view.** A surface has at most one filled button. Secondary actions are outlined at 3:1 so they
    still read as buttons; tertiary actions are text. Two filled buttons never compete in one card or sheet.
 3. **Colour says what kind; shape, icon and word say what state.** Hue is kept for the kind of work: blue projects,
-   teal practices, purple one offs, and orange for the block being placed. Done, Partly, Not done, gone by and in
-   progress are carried by fill, outline, strike, icon and a word, so they survive colour blindness, dark mode and
-   greyscale.
+   teal practices, purple one offs, and orange for the block being placed; and for tags, inside their pills. Done,
+   Partly, Not done, gone by and in progress are carried by fill, outline, strike, icon and a word, so they survive
+   colour blindness, dark mode and greyscale.
 4. **The same thing looks the same everywhere.** A component has one design, changed per layout only where the
    platform needs it: a bottom sheet on phone and a dialog on desktop, 44pt targets on phone, hover on desktop.
 5. **Calm by subtraction.** Few greys, few sizes, few lines. Hairlines and space separate things before boxes do, and
@@ -48,6 +48,23 @@ never by how it looks, and never add a colour for one screen.
 | `--warn` | `#8a5300` | `#e0a040` | Behind, No tasks. Never Not done. |
 | `--ok` | `#1e6b3e` | `#6fcf97` | On track; the tick of the clear check. |
 | `--ink-action` | `#bfe0f5` | `#1f5f8b` | Undo, and the focus ring, on the toast. |
+
+**Tag colours** are eight more pairs of roles, an ink and the fill under it, for TagPill and nothing else: a tag's
+colour is only ever inside its pill, so it never stands in for a kind or a state. A tag takes one from its name
+(`tagColour`), or the one picked in Settings › Tags (`colourOf`). The pill's edge is its ink at 30%, mixed in
+`tags.css`, which is the only stylesheet that reads these (`designRules.test.ts` checks). Every name passes 6.5:1 on
+its fill, and the focus ring 3:1.
+
+| Colour | `--tag-<colour>` light | `-fill` light | Dark | `-fill` dark |
+| --- | --- | --- | --- | --- |
+| Red | `#862726` | `#feddda` | `#ffc8c3` | `#572f2c` |
+| Orange | `#803100` | `#ffded0` | `#fecab3` | `#563120` |
+| Yellow | `#614900` | `#f3e5c5` | `#efd596` | `#493a11` |
+| Green | `#005d28` | `#d2efd7` | `#b0e8ba` | `#23452b` |
+| Teal | `#005959` | `#c5f0ef` | `#91eae9` | `#014545` |
+| Blue | `#004f8b` | `#d4e9ff` | `#badbff` | `#223e5a` |
+| Purple | `#593888` | `#eae1fe` | `#deceff` | `#413457` |
+| Pink | `#7e2757` | `#ffdbea` | `#ffc4de` | `#532e40` |
 
 **Derived colours** are made from the roles and never chosen on their own; `tokens.test.ts` checks each against its
 recipe. Most are a colour at a strength, written as eight hex digits, so they read the same on any surface.
@@ -159,8 +176,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 
 - **`Icon`**: `<Icon name="chevron-right" size={16} />`, at 16, 20 (the default) or 24. The set: the answers (`done`,
   `partly`, `not-done`, `no-answer`), `chevron-left`, `chevron-right`, `chevron-down`, `chevron-up`, `pen`, `plus`,
-  `minus`, `close`, `bin`, `link`, `photo`, `calendar`, `warning`, `search`, `info`, `notes`, `zoom-in`, `zoom-out`,
-  `star`, `clock`, `undo`, `drag`, `return`, `bold`, `italic`, `list`, the tabs (`today`, `week`, `inbox`, `goals`,
+  `minus`, `close`, `bin`, `link`, `photo`, `calendar`, `warning`, `search`, `info`, `notes`, `tag`, `zoom-in`,
+  `zoom-out`, `star`, `clock`, `undo`, `drag`, `return`, `bold`, `italic`, `list`, the tabs (`today`, `week`, `inbox`, `goals`,
   `more`) and `live`.
   Hidden from screen readers; the control around it carries the name.
 - **`Button`**: `<Button variant="primary">Save</Button>`. Variants: `primary` (the one filled button in a view),
@@ -168,7 +185,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   confirming choice), `icon` (only an icon, named in full by `label`) and `link` (an underlined action inside a line
   of text). `size="compact"` is 36px on desktop and changes nothing on phone, where every button is 44pt. `icon` and
   `iconEnd` put an icon before or after the label. Without a `type` it behaves as a plain `<button>`, so one in a form
-  submits it.
+  submits it. `pills` is a quiet button that holds pills, outlined at 3:1 to show they're chosen, as the tag filter's
+  is when on: the look only, so it says nothing to a screen reader.
 - **The calendar block**: `blockClass(kind, state, { short })` gives a block its look and `<BlockMarks state short look />`
   draws its answer badge, or the live dot and Now, after the inbox icon on an Inbox item's block; `blockState()` reads the state from a block's answer and time. Each
   calendar keeps its own element and geometry. Wrap the title in `.blktitle`, which is what Done strikes through.
@@ -185,8 +203,50 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **`Card`**: a section card named by its heading, with the section's actions beside it.
 - **`ListRow`**: a row's title and meta line, then its trailing icons in one fixed column, so a pencil and a chevron
   line up from row to row.
+- **`TagPill`**: a tag, its name in a pill of its colour; the one way a tag is drawn. `<TagPill tag="errands"
+  colour={colourOf(tag, settings)} size="meta" />`, at `meta` (rows, Next up, the Now card, Capture's Saves as line),
+  `caption` (calendar blocks) or `label` (the default: fields, buttons, lists, Settings). One geometry at every size,
+  in em: sides at 0.9 of the text size, 0.15 above and below, so about 22px tall at Meta, 20px at Caption and 24px at
+  Label, growing with the text. A long name is cut with an ellipsis, or with `whole` wraps inside the pill. With
+  `onRemove` it's always Label size and draws Icon close inside its end, in its ink, named "Remove tag errands": a 24px
+  target on desktop and 44pt on phone, out of the Tab order. `selected` gives it the focus ring, as the Tags field does
+  for a pill chosen with Backspace. It's not a button, and its colour comes from a class, never an inline style. With
+  forced colours or more contrast it gains a hairline in its text colour. **`TagPills`** draws a row's or a block's
+  tags: two pills, then "+3", with screen readers hearing one string, "tags: errands, calls".
+- **`TagFills`**: the fill behind tag words in a text field, such as Capture's line and the searches. The field keeps
+  its own letters, caret, selection, autocorrect and undo; a layer under it holds the same text, see-through, with each
+  tag word's fill 2px past its letters. Both set word spacing to `--space-1`. Nothing is drawn while text is being
+  composed. The caller says which words get a fill.
+- **`TagField`**: an item's tags in the popups, Process and Capture's Add details, as removable `TagPill`s at Label
+  size. With none, one Add tag line. On desktop, a combobox built like `SearchSelect`: matching tags with their counts,
+  then New tag, the first lit; Enter adds the lit one, a comma or a space adds the word as typed, never the lit one;
+  in the empty field Backspace or ← chooses the last pill and a second Backspace removes it. On phone, Add tag opens
+  the Tags sheet, where a tap toggles a tag. It refuses an 11th tag, saying "10 tags is the most", and says each change
+  politely, as "Added tag home, 3 tags".
+- **`TagFilter`**: the one slot for the tag filter, after a screen's title on desktop and on its own row under it on
+  phone. At rest a quiet Tags button, shown once there's a tag; with tags chosen the button holds their pills (two joined
+  by or or and on desktop, then "or 2 more"; on phone the first, then "or 1 more"), then × Show all and the count, "3 of
+  7" or "5 of 22 blocks". The button is one menu button, named "Tags, showing only #errands", with Alt+T. Its picker, a
+  popover on desktop and the Tags sheet on phone, lists Search tags, Match (Any or All, once two are ticked), Show all,
+  the tags here by count and then Elsewhere A to Z; a tick changes the screen at once. The count is also polite status
+  text, which the screen's title points at with `aria-describedby`. `useTagFilter(tagList)` keeps the chosen tags on
+  the device until Show all or the day changes, drops one no item has any more, and says so when none is left. Screens
+  match rows with `matchesFilter`, leave the chosen tags out of rows with `tagsShown`, count "here" with
+  `hereCounts`, and say an empty result with `nothingTagged("the Inbox", filter)`.
 - **`Pill`**, **`Sheet`** (a dialog on desktop, a bottom sheet on phone) and **`useToast`** were built before the folder
   and are exported from it.
+- **`EstimateSlider`** (`components/EstimateSlider.tsx`), also built before the folder: every time estimate and aim,
+  in 5-minute steps to 2h and coarser to 16h, all the way left for none. The value after it is a button named for the
+  value and the slider, "5h, edit time estimate", in one column of fixed width: on desktop it looks like text, with a
+  wash and a text cursor on hover; on phone it sits in a quiet capsule. It opens a field in its place, the same size,
+  that takes "5h 20m", "5:20", "320m" or "1.5h"; a number on its own is hours up to 9 and minutes from 10, or always
+  hours with `kind="aim"`. Enter, Tab or a click away sets it, rounded to 5 minutes and up to 99h 55m (`max`), with the
+  thumb at the end past 16h; Esc puts the old value back. Esc and Enter stop at the field, and focus goes back to the
+  slider. Text that isn't a time gets a red edge and "Not a time" laid over the space below, so nothing moves. In the
+  iPhone app the value opens the system's hours and minutes wheel instead, in a popover at the value
+  (`DurationPickerPlugin.swift`, in the raised colour and accent): hours to 99 and minutes in fives, each stop setting
+  the time as the slider does; a tap outside, VoiceOver's escape or Esc closes it and focus comes back to the value. An
+  app installed before the wheel keeps the field.
 - **`Menu`** (`components/Menu.tsx`), also built before the folder: what can be done to one thing, as a right-click
   opens. On desktop it hangs at a point in the popover look; the Mac app draws the same items as macOS's own menu
   (`nativeMenu`). A choice's `shortcut`, such as `"Alt+D"`, shows as a keycap at the item's end and in macOS's menu,
@@ -199,6 +259,49 @@ Everything is imported from `components/ds`. **The reference page** draws every 
 only page is `index.html`. `e2e/reference.spec.ts` screenshots it in both themes at both sizes and CI compares the
 screenshots, so a change to how anything looks shows in review. After a deliberate change, `scripts/reference-shots.sh`
 redraws them on Linux, as CI runs; other systems skip the comparison.
+
+## Words
+
+One verb per meaning, on every screen, platform and kind of record: on buttons, menus and swipes, and in their toasts
+and screen-reader names. A state word is what a thing is called once the verb has run, on pills, meta lines and lists.
+
+| Meaning | Verb | State word | Toast | For |
+| --- | --- | --- | --- | --- |
+| Finish it | **Mark done** | Done | Marked {name} done. | a task, Inbox item, milestone or project |
+| Reopen a milestone | **Mark not done** | | Marked {name} not done. | a milestone; a task reopens by unticking it |
+| Give up on it, keep its history | **Drop** | Dropped | Dropped {name}. | a task, milestone, project, practice or goal |
+| Set it aside until a date | **Not now** | Not now | {name}: not now. | a goal |
+| Stop for a while | **Pause**, **Resume** | Paused | Paused {name}. | a project, practice or block |
+| Bring it back | **Restore** | | Restored {name}. | a goal or project from Archived, a note from Recently deleted |
+| Take it out of your plans and history | **Delete** | Deleted | Deleted {name}. | a task, goal, note (kept 30 days in Recently deleted), Inbox item, planning task, tag or account |
+| Take it out of a place; it stays | **Remove from {place}** | | Removed {name} from {place}. | a block from the calendar, a task from this week, a milestone from this plan, a tag, an attachment, away dates |
+| Put it somewhere else | **Move to…**, **Move here** | | Moved {name} to {where}. | a block to another time, a task to another milestone |
+| Change when it's due | **Update date**, **Update end date** | | {name} due {date}. {Project} ends {date}. | a milestone, project or one off |
+| Not this time; it carries on | **Skip**, **Skip for now** | Skipped | Skipped {name} on {day}. | a day of a repeating task, a practice or aim this week, a step, a prompt |
+| Yes to Still want this? | **Keep** | | Kept {name}. | work in Needs a new time, an untouched backlog task |
+| Put it in this week | **Add to this week** | | Added {name} to this week, {time}. | a task |
+| Leave without saving | **Cancel** | | | forms and questions |
+| Leave a view | **Close** | | | popups, sheets and editors |
+| End a planning flow | **Finish** | | | the last step of planning a week or a stretch, only |
+
+- **Delete asks first; Drop doesn't.** Delete asks Delete {name}? with Yes, delete and Cancel. Drop runs at once, with
+  Undo in its toast. A project is the exception, since closing it closes its open tasks too: Mark done and Drop both
+  ask, and say the cost, as in Drop Kitchen renovation and its 2h left? with Yes, drop and Cancel.
+- **Done is the only word for finished.** Finished, Completed and Met never appear. A project's last checkpoint is
+  Project end. Done is never a button that only closes. Mark done is a plain button; only Drop and Delete are drawn as
+  destructive.
+- **No to Still want this? is Drop,** which keeps the task in history, as Drop does everywhere.
+- **A button names the kind of record only where kinds sit together,** as in planning: Mark project done, Drop
+  milestone.
+- **A toast says what happened,** with the past-tense verb first where one fits: Deleted Renew passport.
+- **A screen-reader name starts with the button's words,** then says what it acts on: Mark project done: Kitchen
+  renovation. Saying the button's words then presses it, with Voice Control too.
+- **Apple's own surfaces take Apple's title case,** with short words lower case and no ellipsis: Undo Remove from
+  Calendar, Restart to Update, Not Now. That's the Mac's menu bar, dialogs and right-click menus, the iPad's menus and
+  iOS's alerts.
+- **Drop practice is in the practice's popup,** never in a session's menu, where it could read as skipping today.
+- **A block's answers are answers, not verbs:** Done, Partly and Not done for work; Did it, Some and Skipped for a
+  practice.
 
 ## Do and don't
 
@@ -216,10 +319,12 @@ redraws them on Linux, as CI runs; other systems skip the comparison.
 
 `npm test` in `frontend` runs them, and CI fails a pull request that breaks one:
 
-- `styles/tokens.test.ts`: the 27 roles and their derived colours in both themes, every contrast pair, the budget
+- `styles/tokens.test.ts`: the 27 roles, the 16 tag colours and the derived colours in both themes, every contrast
+  pair (a tag's name at 6.5:1 on its fill), the budget
   (seven text styles at two weights, eight spacing steps, four radii plus the pill and circle, three shadows, six
   layers and three durations), and that nothing uses a custom property tokens.css doesn't define.
 - `styles/designRules.test.ts`: no raw colour, size, spacing, radius, shadow, layer or duration outside `tokens.css`;
+  no tag colour read outside `components/ds/tags.css`;
   no text glyph used as an icon; no button built by hand from the `btn` class outside `components/ds`. A failure names
   the file, the line and the declaration. What it allows, and why:
   - a 1px nudge in spacing, which overlaps a neighbour's border rather than spacing anything;
@@ -228,6 +333,11 @@ redraws them on Linux, as CI runs; other systems skip the comparison.
     token colour;
   - a looping animation, such as the spinner, which has a period rather than a duration;
   - a size between two text styles that follows the window, such as the clock's `clamp()`.
+- `styles/verbs.test.ts`: the words above. No retired verb (such as Finish outside planning, Completed, Met,
+  Cancelled, Discontinue, Archive, Take off or Move date) in any text, label, screen-reader name, title or toast in
+  the web app, the Mac app's menus or the iPhone's widgets, and every control's screen-reader name starts with the words
+  it shows. A failure names the file, the line and the words. Its known list holds what the app said when the glossary
+  was approved, and only ever shrinks.
 - `e2e/reference.spec.ts`: the reference page's screenshots, in both themes at both sizes.
 - `styles/widgetTokens.test.ts`: the iPhone widgets' copy of the roles they draw with
   (`frontend/ios/App/MultiscaleWidgets/Sources/WidgetUI/Tokens.swift`) and of the font, which a widget can't read from

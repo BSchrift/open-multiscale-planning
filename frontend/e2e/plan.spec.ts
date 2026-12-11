@@ -58,7 +58,7 @@ test('plans the next stretch: a milestone in by name and by dragging, then Finis
   await expect(page.getByRole('button', { name: /^Undo:/ })).toHaveCount(0);
 
   // By dragging its hollow diamond into the band.
-  const diamond = page.getByRole('button', { name: 'Milestone: Share a loaf, May 1, not in this plan. Change its date' });
+  const diamond = page.getByRole('button', { name: 'Milestone: Share a loaf, May 1, not in this plan. Update date' });
   if (phone) await expectTapTarget(diamond);
   const track = page.getByRole('group', { name: /^Bake a sourdough loaf, Oct 1 to Jun 30/ });
   const box = (await track.boundingBox())!;
@@ -72,7 +72,7 @@ test('plans the next stretch: a milestone in by name and by dragging, then Finis
   await page.mouse.move(x, from.y + from.height / 2, { steps: 8 });
   await page.mouse.up();
   await expect(page.getByRole('button', { name: /^Undo: Added Share a loaf to this plan, Feb 1\d\.$/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Take milestone Share a loaf out of this plan' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Remove milestone Share a loaf from this plan' })).toHaveAttribute('aria-pressed', 'true');
   await expect(phone ? page.locator('.flowbot').getByRole('button', { name: 'Continue with 2 milestones' }) : page.getByRole('button', { name: 'Continue with 2 milestones' })).toBeVisible();
   await page.screenshot({ path: info.outputPath('projects.png') });
 
@@ -107,7 +107,7 @@ test('never planned, plans this stretch from today, its end changed, then the ne
   const steps = page.getByRole('navigation', { name: 'Planning steps' });
   await steps.getByRole('button', { name: /Projects/ }).click();
   await expect(page.getByRole('heading', { name: /What will you reach by Jan 31\?$/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Take milestone First loaf out of this plan' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Remove milestone First loaf from this plan' })).toHaveAttribute('aria-pressed', 'true');
   await steps.getByRole('button', { name: /Finish/ }).click();
   await expect(page.getByRole('heading', { name: /Ready for Nov 2 to Jan 31$/ })).toBeVisible();
   await finish(page, phone).click();
@@ -139,7 +139,7 @@ test('types a date for a milestone, changes cadence in place, and resumes planni
   await main(page, phone, 'Goals look right').click();
   await steps.getByRole('button', { name: /Projects/ }).click();
   await expect(page.getByRole('heading', { name: /What will you reach by Feb 11\?$/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Change the date of First loaf, Jan 20' }).click();
+  await page.getByRole('button', { name: 'Update date: First loaf, Jan 20' }).click();
   const form = page.getByRole('form', { name: 'Date for First loaf' });
   await form.getByLabel('Date for First loaf').fill('2027-02-01');
   await form.getByRole('button', { name: 'Set date' }).click();
@@ -161,7 +161,7 @@ test('types a date for a milestone, changes cadence in place, and resumes planni
   await changed.getByRole('button', { name: 'Undo: First loaf, Feb 1.' }).click();
   await expect(changed).toContainText('You kept everything as it was.');
   await steps.getByRole('button', { name: /Projects/ }).click();
-  await expect(page.getByRole('button', { name: 'Change the date of First loaf, Jan 20' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Update date: First loaf, Jan 20' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -313,7 +313,7 @@ test("phone: a one off's date and name in Projects are whole tap targets, and th
   await openPlan(page, [...records, planned, card]);
   await page.getByRole('button', { name: 'Plan now' }).click();
   await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: /Projects/ }).click();
-  await expectTapTarget(page.getByRole('button', { name: 'Change date for Renew the library card, Jan 5' }));
+  await expectTapTarget(page.getByRole('button', { name: 'Update date for Renew the library card, Jan 5' }));
   const name = page.getByRole('button', { name: 'Renew the library card', exact: true });
   await expectTapTarget(name);
   await name.scrollIntoViewIfNeeded();

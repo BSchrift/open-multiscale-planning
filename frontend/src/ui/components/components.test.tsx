@@ -10,7 +10,7 @@ import { PaneShown } from '../app/nav';
 import { AppProvider } from '../app/store';
 import type { Layout } from '../app/registry';
 import { EST_STEPS, estIndex, EstimateSlider } from './EstimateSlider';
-import { Menu, nativeMenu } from './Menu';
+import { appleTitle, Menu, nativeMenu } from './Menu';
 import { MilestoneDiamond } from './MilestoneDiamond';
 import { Pill } from './Pill';
 import { Popover } from './Popover';
@@ -141,6 +141,23 @@ describe('Toast', () => {
     }
   });
 
+  it("stays until a tap in the iPhone tests that ask, as the debug build's XCUITest can take longer to reach Undo", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    window.multiscaleToastsStay = true;
+    try {
+      await inApp(<Host undo={vi.fn()} />);
+      fireEvent.click(screen.getByText('go'));
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(screen.getByText('Moved')).toBeInTheDocument();
+      fireEvent.pointerDown(document.body);
+      fireEvent.click(document.body, { detail: 1 });
+      expect(screen.queryByText('Moved')).toBeNull();
+    } finally {
+      delete window.multiscaleToastsStay;
+      vi.useRealTimers();
+    }
+  });
+
   it('waits while Undo has focus or the mouse is on it, but not for a finger', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
@@ -257,6 +274,109 @@ describe('Toast', () => {
     fireEvent.click(screen.getByText('go'));
     fireEvent.click(document.body);
     expect(screen.getByText('Moved')).toBeInTheDocument();
+  });
+
+  it('sits above a bar docked at the foot by its height, but not a bar something else covers', async () => {
+    await inApp(
+      <>
+        <Host />
+        <div data-dock>Continue</div>
+      </>,
+    );
+    const bar = screen.getByText('Continue');
+    vi.spyOn(bar, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ x: 0, y: window.innerHeight - 90, width: 390, height: 90 }));
+    let atPoint: Element = bar;
+    const point = vi.fn(() => atPoint);
+    Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: point });
+    try {
+      fireEvent.click(screen.getByText('go'));
+      expect(point).toHaveBeenCalledWith(195, window.innerHeight - 45);
+      expect(toastOf(screen.getByText('Moved'))).toHaveAttribute('data-docked');
+      expect(toastOf(screen.getByText('Moved')).style.getPropertyValue('--dock')).toBe('90px');
+      // Another flow opened over it.
+      atPoint = document.body;
+      fireEvent.click(screen.getByText('go'));
+      expect(toastOf(screen.getByText('Moved'))).not.toHaveAttribute('data-docked');
+    } finally {
+      Reflect.deleteProperty(document, 'elementFromPoint');
+    }
+  });
+});
+
+describe('The green check', () => {
+  const check = () => document.querySelector<HTMLElement>('.clearveil');
+  function Host() {
+    const toast = useToast();
+    return (
+      <>
+        <button onClick={() => toast.check('Inbox clear', '7 items processed', true)}>done</button>
+        <button onClick={() => toast.show('Added Fix the gate to One offs.')}>add</button>
+      </>
+    );
+  }
+  const less = () => vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)', addEventListener() {}, removeEventListener() {} }));
+
+  it('holds 1.2 seconds, then fades in 200ms by itself, and the toast waiting behind it shows', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await inApp(<Host />);
+      fireEvent.click(screen.getByText('done'));
+      fireEvent.click(screen.getByText('add'));
+      expect(check()).toHaveTextContent('Inbox clear7 items processed');
+      await act(() => vi.advanceTimersByTimeAsync(1150));
+      expect(check()).not.toHaveClass('leaving');
+      await act(() => vi.advanceTimersByTimeAsync(50));
+      expect(check()).toHaveClass('leaving');
+      expect(document.querySelector('.toast')).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(200));
+      expect(check()).toBeNull();
+      expect(document.querySelector('.toast')).toHaveTextContent('Added Fix the gate to One offs.');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // That the tap lands on nothing under it is the browser's to show: toast-bars.spec.ts.
+  it('goes at once on a tap or click anywhere on it, with the same fade, and focus stays where it was', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await inApp(<Host />);
+      const done = screen.getByText('done');
+      act(() => done.focus());
+      fireEvent.click(done);
+      await userEvent.click(check()!.querySelector('.cleartitle')!);
+      expect(check()).toHaveClass('leaving');
+      expect(done).toHaveFocus();
+      await act(() => vi.advanceTimersByTimeAsync(200));
+      expect(check()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('goes at once on Esc, which goes no further', async () => {
+    await inApp(<Host />);
+    fireEvent.click(screen.getByText('done'));
+    const under = vi.fn();
+    document.body.addEventListener('keydown', under);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    document.body.removeEventListener('keydown', under);
+    expect(check()).toHaveClass('leaving');
+    expect(under).not.toHaveBeenCalled();
+    await waitFor(() => expect(check()).toBeNull());
+  });
+
+  it('with less motion, simply goes, with no fade', async () => {
+    less();
+    try {
+      await inApp(<Host />);
+      fireEvent.click(screen.getByText('done'));
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+      expect(check()).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 
@@ -436,9 +556,21 @@ describe('Menu', () => {
     expect(screen.getByRole('menuitem', { name: 'All keys' }).querySelector('kbd.keycap')).toHaveTextContent(/^H$/);
   });
 
-  it("passes each key to the Mac app's own menu", () => {
-    expect(nativeMenu(entries)).toEqual([{ id: 'delete', label: 'Delete…', shortcut: 'Alt+D' }, { type: 'separator' }, { id: 'keys', label: 'All keys', shortcut: 'H' }]);
-    expect(nativeMenu([{ id: 'done', label: 'Done' }])).toEqual([{ id: 'done', label: 'Done' }]);
+  it("passes each key to the Mac app's own menu, in Apple's title case", () => {
+    expect(nativeMenu(entries)).toEqual([{ id: 'delete', label: 'Delete', shortcut: 'Alt+D' }, { type: 'separator' }, { id: 'keys', label: 'All Keys', shortcut: 'H' }]);
+    expect(nativeMenu([{ id: 'move', label: 'Move to', submenu: [{ id: 'next', label: 'Next free time, 5pm' }] }])).toEqual([
+      { id: 'move', label: 'Move To', submenu: [{ id: 'next', label: 'Next Free Time, 5pm' }] },
+    ]);
+  });
+
+  it("puts a glossary verb in Apple's title case: short words lower case inside, and no ellipsis", () => {
+    expect(appleTitle('Remove from calendar')).toBe('Remove from Calendar');
+    expect(appleTitle('Undo Remove from calendar')).toBe('Undo Remove from Calendar');
+    expect(appleTitle('Restart to update')).toBe('Restart to Update');
+    expect(appleTitle('Not now')).toBe('Not Now');
+    expect(appleTitle('Delete task…')).toBe('Delete Task');
+    expect(appleTitle('Add to this week')).toBe('Add to This Week');
+    expect(appleTitle('Mark project done')).toBe('Mark Project Done');
   });
 });
 

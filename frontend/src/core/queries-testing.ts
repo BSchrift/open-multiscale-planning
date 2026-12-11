@@ -88,6 +88,7 @@ const PLAN_PARAMS: Params = {
   done_from: '2026-11-02T05:00:00Z',
   this_week: '2026-11-02',
   week: '2026-11-02',
+  tags: '["errands"]',
 };
 
 const planParams = (sql: string): Params => Object.fromEntries(Object.entries(PLAN_PARAMS).filter(([k]) => new RegExp(`:${k}\\b`).test(sql)));
@@ -101,10 +102,17 @@ export async function planProblems(db: Db): Promise<string[]> {
     for (const index of indexes) {
       if (!details.some((d) => new RegExp(`USING (COVERING )?INDEX ${index}\\b`).test(d))) problems.push(`${name} misses ${index}: ${details.join(' | ')}`);
     }
-    for (const d of details) if (/^SCAN\b|AUTOMATIC/.test(d)) problems.push(`${name} scans: ${d}`);
+    // json_each reads one record's list, which shows as a scan of a virtual table rather than of a table.
+    for (const d of details) if (/^SCAN\b(?! \S+ VIRTUAL TABLE)|AUTOMATIC/.test(d)) problems.push(`${name} scans: ${d}`);
   }
+  return [...problems, ...(await queryFailures(db))];
+}
+
+/** Each query that fails to run on this data. */
+export async function queryFailures(db: Db): Promise<string[]> {
+  const failures: string[] = [];
   for (const [name, sql] of Object.entries(SQL)) {
-    await db.all(sql, planParams(sql)).catch((err: unknown) => problems.push(`${name} fails: ${String(err)}`));
+    await db.all(sql, planParams(sql)).catch((err: unknown) => failures.push(`${name} fails: ${String(err)}`));
   }
-  return problems;
+  return failures;
 }

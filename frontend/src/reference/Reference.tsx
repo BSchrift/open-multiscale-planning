@@ -2,11 +2,14 @@
 // theme, as the URL chooses. Never shipped: the build's only page is index.html. e2e/reference.spec.ts screenshots it
 // at both sizes in both themes, so any change to how a component looks shows up in review.
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { AnswerBadge, blockClass, BlockMarks, Button, Card, Chip, DoneCheck, Icon, ICON_NAMES, ListRow, Pill, Segmented, Switch, TextField } from '../ui/components/ds';
+import { colourOf, TAG_COLOURS } from '../core/tags';
+import type { TagColour, TagFilter as Filter } from '../core/tags';
+import { AnswerBadge, blockClass, BlockMarks, Button, Card, Chip, DoneCheck, Icon, ICON_NAMES, ListRow, Pill, Segmented, Switch, TagField, TagFills, TagFilter, TagPill, TagPills, TextField } from '../ui/components/ds';
 import type { BlockLook, BlockState } from '../ui/components/ds';
 import { OutcomeTag } from '../ui/components/blocks/Outcome';
+import { EstimateSlider } from '../ui/components/EstimateSlider';
 import { InboxClear } from '../ui/components/inbox/InboxClear';
 
 const ROLES = ['ground', 'card', 'raised', 'ink', 'ink-2', 'ink-3', 'line', 'accent', 'on-accent', 'accent-text', 'accent-tint', 'focus',
@@ -23,6 +26,98 @@ function Part(props: { title: string; children: ReactNode }) {
       <h2>{props.title}</h2>
       <div className="stack8">{props.children}</div>
     </section>
+  );
+}
+
+// The tags the draft mocks use, in their colours, as if picked in Settings › Tags.
+const PICKED: Record<string, TagColour> = { errands: 'yellow', calls: 'green', town: 'blue', hobbies: 'pink', home: 'purple', work: 'red', family: 'orange', gifts: 'teal' };
+const tagColourOf = (tag: string) => colourOf(tag, { tag_colours: PICKED });
+const KNOWN = [
+  { tag: 'errands', n: 3 },
+  { tag: 'calls', n: 1 },
+  { tag: 'home', n: 9 },
+  { tag: 'hobbies', n: 2 },
+  { tag: 'town', n: 2 },
+  { tag: 'work', n: 1 },
+  { tag: 'family', n: 4 },
+  { tag: 'gifts', n: 2 },
+  { tag: 'quarterly-planning-and-review', n: 1 },
+];
+const HERE = new Map([
+  ['errands', 3],
+  ['town', 2],
+  ['calls', 1],
+  ['hobbies', 1],
+  ['home', 1],
+  ['work', 1],
+]);
+
+function Filtered(props: { id: string; initial: Filter | null; phone: boolean }) {
+  const [filter, setFilter] = useState(props.initial);
+  return (
+    <div className="reftagslot" data-ref={props.id}>
+      <TagFilter
+        filter={filter}
+        onChange={setFilter}
+        known={KNOWN.map((t) => t.tag)}
+        here={HERE}
+        shown={filter ? 3 : 7}
+        total={7}
+        colourOf={tagColourOf}
+        phone={props.phone}
+        statusId={`refstatus-${props.id}`}
+        onManage={() => {}}
+      />
+    </div>
+  );
+}
+
+/** The time slider with its field open, as a click on its value opens it, so the page draws the field. */
+function Editing() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => ref.current?.querySelector<HTMLButtonElement>('.estbtn')?.click(), []);
+  return (
+    <div ref={ref}>
+      <EstimateSlider label="Weekly aim" kind="aim" value={1200} onChange={() => {}} />
+    </div>
+  );
+}
+
+function Tags(props: { phone: boolean }) {
+  const [tags, setTags] = useState(['errands', 'calls']);
+  const [line, setLine] = useState('Return the books #errands #town');
+  return (
+    <Part title="Tags">
+      <div className="refpills stack8">
+        {(['meta', 'caption', 'label'] as const).map((size) => (
+          <div key={size} className="refgrid">
+            {TAG_COLOURS.map((colour) => (
+              <TagPill key={colour} tag={colour} colour={colour} size={size} />
+            ))}
+          </div>
+        ))}
+        <div className="refgrid">
+          {TAG_COLOURS.map((colour) => (
+            <TagPill key={colour} tag={colour} colour={colour} onRemove={() => {}} />
+          ))}
+        </div>
+      </div>
+      <Card title="Rows">
+        <ListRow title="Book the car service" meta={<>15m estimate <TagPills tags={['errands', 'calls']} colourOf={tagColourOf} size="meta" /></>} />
+        <ListRow title="Look up a bike repair shop" meta={<TagPills tags={['home', 'hobbies', 'town', 'work']} colourOf={tagColourOf} size="meta" />} />
+      </Card>
+      <TagFills value={line} colourOf={(tag) => (KNOWN.some((t) => t.tag === tag) ? tagColourOf(tag) : null)} fieldClass="field reftagline">
+        <textarea aria-label="Capture" className="field reftagline tagfillsfield" rows={1} value={line} onChange={(e) => setLine(e.target.value)} />
+      </TagFills>
+      <div className="reftagfield">
+        <TagField tags={tags} onChange={setTags} known={KNOWN} colourOf={tagColourOf} phone={props.phone} />
+      </div>
+      <Filtered id="rest" initial={null} phone={props.phone} />
+      <Filtered id="one" initial={{ tags: ['errands'], match: 'any' }} phone={props.phone} />
+      <Filtered id="two" initial={{ tags: ['errands', 'work'], match: 'any' }} phone={props.phone} />
+      <Filtered id="three" initial={{ tags: ['errands', 'work', 'town'], match: 'all' }} phone={props.phone} />
+      <Filtered id="long" initial={{ tags: ['quarterly-planning-and-review'], match: 'any' }} phone={props.phone} />
+    </Part>
   );
 }
 
@@ -130,6 +225,8 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
         </div>
         <TextField label="Title" value="Call the bank" onChange={() => {}} help="Short and specific" />
         <TextField label="Estimate" value="" onChange={() => {}} error="Give it an estimate" />
+        <EstimateSlider label="Time estimate" value={320} onChange={() => {}} />
+        <Editing />
         <div className="refgrid">
           <Pill tone="red">Overdue</Pill>
           <Pill tone="amber">Behind</Pill>
@@ -137,6 +234,8 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
           <Pill tone="grey">Paused</Pill>
         </div>
       </Part>
+
+      <Tags phone={props.layout === 'phone'} />
 
       <Part title="Card and list rows">
         <Card title="Inbox" actions={<Button size="compact">Select</Button>}>

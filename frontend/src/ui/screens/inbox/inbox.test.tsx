@@ -224,7 +224,7 @@ describe('Inbox select mode', () => {
       // While selecting, a row ticks its box rather than opening Process or the popup.
       expect(screen.queryByRole('button', { name: /Call the bank/ })).toBeNull();
       count('0 selected');
-      for (const name of ['Add', 'Make one offs', 'Delete/done']) expect(screen.getByRole('button', { name })).toBeDisabled();
+      for (const name of ['Add', 'Make one offs', 'Delete…']) expect(screen.getByRole('button', { name })).toBeDisabled();
 
       await userEvent.click(box('Renew the passport'));
       count('1 selected');
@@ -294,14 +294,14 @@ describe('Inbox select mode', () => {
     const t = await renderScreen('inbox', { seed: many });
     await userEvent.click(await screen.findByRole('button', { name: 'Select' }));
     await userEvent.click(screen.getByRole('button', { name: 'Select all' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Delete/done' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete…' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Delete 4 items?');
-    await userEvent.click(screen.getByRole('button', { name: 'Keep them' }));
+    await userEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Delete/done' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Delete…' })).toHaveFocus();
     expect(await where(t)).toEqual(['inbox', 'inbox', 'inbox', 'inbox']);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Delete/done' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete…' }));
     await userEvent.click(screen.getByRole('button', { name: 'Yes, delete' }));
     expect(await screen.findByText('Deleted 4 items.')).toBeVisible();
     expect(await where(t)).toEqual(['deleted', 'deleted', 'deleted', 'deleted']);
@@ -321,7 +321,7 @@ describe('Inbox select mode', () => {
     count('2 selected');
     await act(() => t.write((w) => w.set('task', 'i3', { kind: 'one_off' })));
     await waitFor(() => count('1 selected'));
-    await userEvent.click(screen.getByRole('button', { name: 'Delete/done' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete…' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Delete 1 item?');
   });
 });

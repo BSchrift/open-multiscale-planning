@@ -115,7 +115,7 @@ test('desktop: the draft floats over a placed block, which stays put, and Place 
   await page.screenshot({ path: info.outputPath(`schedule-both-ask-${info.project.name}.png`) });
   await ask.getByRole('button', { name: 'Replace' }).click();
   await expect(session).toHaveCount(0);
-  await expect(page.getByText('Took Morning stretch off the calendar to place again')).toBeVisible();
+  await expect(page.getByText('Removed Morning stretch from the calendar to place again')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Morning stretch/ }).locator('.schedmark [data-icon="done"]')).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(session).toBeVisible();
@@ -150,7 +150,7 @@ test('phone: the draft floats beside a placed block, which stays put, and Place 
   await page.screenshot({ path: info.outputPath(`schedule-both-ask-${info.project.name}.png`) });
   await ask.getByRole('button', { name: 'Replace' }).click();
   await expect(session).toHaveCount(0);
-  const said = page.locator('.pktoast', { hasText: 'Took Morning stretch off the calendar to place again' });
+  const said = page.locator('.pktoast', { hasText: 'Removed Morning stretch from the calendar to place again' });
   await said.getByRole('button', { name: 'Undo' }).click();
   await page.getByRole('group', { name: 'Compare days' }).getByRole('button', { name: /^Tue Nov 3,/ }).click();
   await expect(session).toBeVisible();

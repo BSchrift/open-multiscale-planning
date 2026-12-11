@@ -89,7 +89,7 @@ test('No, drop it moves the goal to Archived, where Restore brings it back with 
   }
   await restore.click();
   const undo = page.locator('.toast').getByRole('button', { name: 'Undo' });
-  await expect(page.getByText('Learn Spanish restored.')).toBeVisible();
+  await expect(page.getByText('Restored Learn Spanish.')).toBeVisible();
   await expect(undo).toBeFocused();
   await expect(goal(page, 'Learn Spanish')).toBeVisible();
   await undo.click();

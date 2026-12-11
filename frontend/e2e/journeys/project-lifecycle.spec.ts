@@ -36,7 +36,7 @@ test('an overdue milestone, then finishing, dropping and restoring projects', as
   let project = await openProject(page, phone, goal, 'Paint the garden fence');
   const fix = project.getByRole('group', { name: 'Supplies bought was due Nov 4' });
   await expect(fix).toContainText('1 of 2 tasks done, 1h left.');
-  await fix.getByRole('button', { name: 'Move date' }).click();
+  await fix.getByRole('button', { name: 'Update date' }).click();
   await expect(fix.getByLabel('New due date')).toHaveValue('2026-11-12');
   await expect(fix).toContainText('Project goes from Overdue to');
   await fix.getByRole('button', { name: 'Move to Nov 12' }).click();
@@ -48,7 +48,7 @@ test('an overdue milestone, then finishing, dropping and restoring projects', as
   await project.getByRole('button', { name: 'Undo' }).click();
   await expect(fix).toBeVisible();
   await expect(project.getByRole('group', { name: 'Milestone: Supplies bought' })).toContainText('1 of 2 done, due Nov 4');
-  await fix.getByRole('button', { name: 'Move date' }).click();
+  await fix.getByRole('button', { name: 'Update date' }).click();
   await fix.getByRole('button', { name: 'Move to Nov 12' }).click();
   await expect(project.getByText('Replanned: 8 days later')).toBeVisible();
 

@@ -237,7 +237,7 @@ export default function DoneScreen(props: ScreenProps) {
                   {where(u)}, {phone ? `until ${formatTime(u.block.end, u.zone)}` : range(u)}
                 </span>
               </span>
-              <Button size="compact" type="button" aria-label={`Mark how ${u.block.title ?? 'this block'} went`} onClick={() => setMarking(u.block.id)}>
+              <Button size="compact" type="button" aria-label={`Mark how it went: ${u.block.title ?? 'this block'}`} onClick={() => setMarking(u.block.id)}>
                 Mark how it went
               </Button>
             </li>

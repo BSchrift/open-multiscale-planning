@@ -338,7 +338,7 @@ export function followMessage(r: Omit<FollowChange, 'writes'>): string {
   if (r.moved) said.push(`Moved ${sessions(r.moved)} to ${r.to.length === 1 ? formatTimeOfDay(r.to[0]!) : 'their new times'}.`);
   if (r.resized) said.push(`${r.resized === 1 ? 'Made 1 session' : `Made ${r.resized} sessions`} ${formatMinutes(r.length!)}.`);
   if (r.placed.length) said.push(`Placed ${sessions(r.placed.length)} at ${r.placed.length === 1 ? 'its set time' : 'their set times'}.`);
-  if (r.dropped) said.push(`Took ${sessions(r.dropped)} off the calendar.`);
+  if (r.dropped) said.push(`Removed ${sessions(r.dropped)} from the calendar.`);
   if (r.waiting) said.push(`${r.waiting} ${r.waiting === 1 ? 'waits' : 'wait'} in To schedule.`);
   return said.join(' ');
 }
@@ -373,7 +373,7 @@ export async function followOneOff(w: Writer, before: Task, after: Task, clock: 
       }
     } else {
       await set({ cancelled: true });
-      if (!now || now.date === was!.date) said.push(`Took ${after.title} off ${formatWeekday(was!.date)} ${formatTimeOfDay(was!.time)}. It's in To schedule.`);
+      if (!now || now.date === was!.date) said.push(`Removed ${after.title} from ${formatWeekday(was!.date)} ${formatTimeOfDay(was!.time)}. It's in To schedule.`);
     }
   }
   const placed = await placeSetTimes(w, clock, after);
@@ -438,8 +438,8 @@ export async function resumePractice(w: Writer, practiceId: string, clock: Clock
   return { writes: [...state.writes, ...placed.writes, ...reverse], back: reverse.length + placed.placed.length };
 }
 
-/** "Paused Morning run. Took 4 sessions off the calendar." */
-export const pausedMessage = (title: string, off: number) => `Paused ${title}.${off ? ` Took ${sessions(off)} off the calendar.` : ''}`;
+/** "Paused Morning run. Removed 4 sessions from the calendar." */
+export const pausedMessage = (title: string, off: number) => `Paused ${title}.${off ? ` Removed ${sessions(off)} from the calendar.` : ''}`;
 /** "Resumed Morning run. 3 sessions are back on the calendar." */
 export const resumedMessage = (title: string, back: number) =>
   `Resumed ${title}.${back ? ` ${sessions(back)} ${back === 1 ? 'is' : 'are'} back on the calendar.` : ''}`;
@@ -461,6 +461,6 @@ export async function addAwayDates(w: Writer, start: LocalDate, end: LocalDate, 
   return { writes: [...off.writes, { type: 'away_period', id, fields: { deleted_at: nowInstant(clock) } }], off: ahead.length };
 }
 
-/** "Added away dates Dec 1 to Dec 3. Took 3 practice sessions off the calendar." */
+/** "Added away dates Dec 1 to Dec 3. Removed 3 practice sessions from the calendar." */
 export const awayMessage = (start: LocalDate, end: LocalDate, off: number) =>
-  `Added away dates ${formatDate(start)} to ${formatDate(end)}.${off ? ` Took ${off} practice ${off === 1 ? 'session' : 'sessions'} off the calendar.` : ''}`;
+  `Added away dates ${formatDate(start)} to ${formatDate(end)}.${off ? ` Removed ${off} practice ${off === 1 ? 'session' : 'sessions'} from the calendar.` : ''}`;

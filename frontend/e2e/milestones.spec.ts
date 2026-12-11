@@ -161,15 +161,15 @@ test('Drop milestone keeps done tasks, moves open ones to the next milestone or 
   expect(errors).toEqual([]);
 });
 
-test("the overdue question's Drop milestone and Mark done each answer it with Undo, and Move date previews a typed date and refuses today", async ({ page }, info) => {
+test("the overdue question's Drop milestone and Mark done each answer it with Undo, and Update date previews a typed date and refuses today", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await openProject(page, phone, true);
   const fix = page.getByRole('group', { name: 'Make a starter was due Oct 25' });
 
-  await fix.getByRole('button', { name: 'Move date' }).click();
+  await fix.getByRole('button', { name: 'Update date' }).click();
   await fix.getByLabel('New due date').fill('2026-11-02');
   await expect(fix).toContainText('Pick a date after Nov 2.');
-  await expect(fix.getByRole('button', { name: 'Move date' })).toBeDisabled();
+  await expect(fix.getByRole('button', { name: 'Update date' })).toBeDisabled();
   await fix.getByLabel('New due date').fill('2026-11-30');
   await expect(fix).toContainText('Project goes from Overdue to');
   await expect(fix.getByRole('button', { name: 'Move to Nov 30' })).toBeEnabled();

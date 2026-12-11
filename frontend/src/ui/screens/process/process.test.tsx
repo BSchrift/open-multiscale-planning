@@ -445,7 +445,7 @@ describe('Process on desktop', () => {
     expect(field).toHaveAttribute('data-carried');
     // Said on the field that has focus, not only on its tag, so a reflex Enter is never a silent one.
     expect(field).toHaveAccessibleDescription('Same as last');
-    expect(btn('Clear Write the report, same as last')).toHaveTextContent('Same as last');
+    expect(btn('Same as last: clear Write the report')).toHaveTextContent('Same as last');
     expect(btn('Add to Write the report again')).toHaveClass('pri');
     expect(localStorage.getItem('multiscale.processLast')).toBe('"p3"');
     await slide(90);
@@ -454,7 +454,7 @@ describe('Process on desktop', () => {
     expect(await task(t.db, 'i2')).toMatchObject({ kind: 'project', project_id: 'p3', estimate_min: 90 });
 
     // The tag clears it, back to choosing, with focus in the field.
-    await userEvent.click(btn('Clear Write the report, same as last'));
+    await userEvent.click(btn('Same as last: clear Write the report'));
     expect(picker()).toHaveValue('');
     expect(picker()).toHaveFocus();
     expect(picker()).not.toHaveAttribute('aria-describedby');
@@ -1897,20 +1897,20 @@ describe('Dates on the card', () => {
     fireEvent.change(dateField(), { target: { value: '2026-11-13' } });
     await userEvent.click(btn('Set date'));
     await waitFor(async () => expect((await task(t.db, 'i1'))?.schedule).toEqual({ type: 'once', from: '2026-11-13', to: null }));
-    expect(await within(card()).findByRole('button', { name: 'Change date, Nov 13' })).toHaveFocus();
+    expect(await within(card()).findByRole('button', { name: 'Update date, Nov 13' })).toHaveFocus();
     // A chip like the others, with its calendar icon; Add details no longer offers a date.
-    expect(btn('Change date, Nov 13')).toHaveTextContent(/^Nov 13$/);
-    expect(btn('Change date, Nov 13').querySelector('svg[data-icon="calendar"]')).not.toBeNull();
+    expect(btn('Update date, Nov 13')).toHaveTextContent(/^Nov 13$/);
+    expect(btn('Update date, Nov 13').querySelector('svg[data-icon="calendar"]')).not.toBeNull();
     await userEvent.click(btn('Add details'));
     expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Description', 'Tags', 'Link']);
     await userEvent.keyboard('{Escape}');
     // Set here, it isn't one the item came with.
     expect(within(card()).queryByText('It came with this date.')).toBeNull();
 
-    await userEvent.click(btn('Change date, Nov 13'));
+    await userEvent.click(btn('Update date, Nov 13'));
     await userEvent.keyboard('{Escape}');
     expect(within(card()).queryByRole('form', { name: /^Dates for/ })).toBeNull();
-    expect(btn('Change date, Nov 13')).toHaveFocus();
+    expect(btn('Update date, Nov 13')).toHaveFocus();
   });
 
   it('puts focus on Add details when the date form closes with no date chip to go back to', async () => {
@@ -1924,15 +1924,15 @@ describe('Dates on the card', () => {
     await addDetail('Date');
     fireEvent.change(dateField(), { target: { value: '2026-11-13' } });
     await userEvent.click(btn('Set date'));
-    await userEvent.click(await within(card()).findByRole('button', { name: 'Change date, Nov 13' }));
+    await userEvent.click(await within(card()).findByRole('button', { name: 'Update date, Nov 13' }));
     await userEvent.click(btn('Clear date'));
-    await waitFor(() => expect(within(card()).queryByRole('button', { name: /^Change date/ })).toBeNull());
+    await waitFor(() => expect(within(card()).queryByRole('button', { name: /^Update date/ })).toBeNull());
     await waitFor(() => expect(btn('Add details')).toHaveFocus());
     // Nothing waits to take focus later: the next date set goes back to its own chip, as ever.
     await addDetail('Date');
     fireEvent.change(dateField(), { target: { value: '2026-11-14' } });
     await userEvent.click(btn('Set date'));
-    expect(await within(card()).findByRole('button', { name: 'Change date, Nov 14' })).toHaveFocus();
+    expect(await within(card()).findByRole('button', { name: 'Update date, Nov 14' })).toHaveFocus();
   });
 
   it('leaves focus where it was put while the date saves, as in Add to', async () => {
@@ -1950,7 +1950,7 @@ describe('Dates on the card', () => {
     await userEvent.click(btn('Set date'));
     picker().focus();
     release();
-    await within(card()).findByRole('button', { name: 'Change date, Nov 13' });
+    await within(card()).findByRole('button', { name: 'Update date, Nov 13' });
     expect(picker()).toHaveFocus();
   });
 
@@ -1960,7 +1960,7 @@ describe('Dates on the card', () => {
     await addDetail('Date');
     fireEvent.change(dateField(), { target: { value: '2026-11-13' } });
     await userEvent.click(btn('Set date'));
-    await within(card()).findByRole('button', { name: 'Change date, Nov 13' });
+    await within(card()).findByRole('button', { name: 'Update date, Nov 13' });
     await addTo('Paint the fence');
     await screen.findByRole('heading', { name: 'Fix the gate' });
     expect(await task(t.db, 'i1')).toMatchObject({ kind: 'project', project_id: 'p1', schedule: { type: 'once', from: '2026-11-13', to: null }, next_due: '2026-11-13' });
@@ -1971,7 +1971,7 @@ describe('Dates on the card', () => {
     await userEvent.click(btn('+ End date'));
     fireEvent.change(within(card()).getByLabelText('End date'), { target: { value: '2026-11-20' } });
     await userEvent.click(btn('Set date'));
-    await within(card()).findByRole('button', { name: 'Change date, Nov 16 to Nov 20' });
+    await within(card()).findByRole('button', { name: 'Update date, Nov 16 to Nov 20' });
     await addTo('One offs');
     await screen.findByRole('heading', { name: 'Read the article' });
     expect(await task(t.db, 'i2')).toMatchObject({ kind: 'one_off', schedule: { type: 'once', from: '2026-11-16', to: '2026-11-20' }, next_due: '2026-11-16' });
@@ -2003,8 +2003,8 @@ describe('Dates on the card', () => {
       },
     });
     await screen.findByRole('heading', { name: 'Call the bank' });
-    expect(btn('Change date, Nov 16 to Nov 20')).toHaveAccessibleDescription('It came with this date.');
-    await userEvent.click(btn('Change date, Nov 16 to Nov 20'));
+    expect(btn('Update date, Nov 16 to Nov 20')).toHaveAccessibleDescription('It came with this date.');
+    await userEvent.click(btn('Update date, Nov 16 to Nov 20'));
     expect(within(card().querySelector<HTMLElement>('.pxdateform')!).getByText('It came with this date.')).toBeInTheDocument();
   });
 
@@ -2014,7 +2014,7 @@ describe('Dates on the card', () => {
     await addDetail('Date');
     fireEvent.change(dateField(), { target: { value: '2027-02-10' } });
     await userEvent.click(btn('Set date'));
-    await within(card()).findByRole('button', { name: 'Change date, Feb 10' });
+    await within(card()).findByRole('button', { name: 'Update date, Feb 10' });
     await userEvent.type(picker(), 'bread');
     expect(lit()).toHaveAccessibleName('Learn to bake bread, due after the project ends (Jan 31)');
     expect(within(lit()).getByText('Due after the project ends (Jan 31)').closest('.latewarn')!.querySelector('svg')).not.toBeNull();

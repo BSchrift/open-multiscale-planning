@@ -1,4 +1,4 @@
-// Mark done, Change end date and Drop for a project. Mark done and Drop ask first, saying the time left, since they
+// Mark done, Update end date and Drop for a project. Mark done and Drop ask first, saying the time left, since they
 // drop every open task. For a project with a goal and open tasks, the question has one unticked box that moves those
 // tasks to the goal's backlog instead, so nothing moves unless you say so.
 
@@ -56,7 +56,7 @@ function ChangeEndDate(props: { plan: ProjectPlan; ctx: PlanContext; onDone?(): 
       )}
       <div>
         <Button variant="primary" size="compact" type="button" disabled={!!error} onClick={save}>
-          {isDay(date) ? `Change end date to ${formatDate(date)}` : 'Change end date'}
+          {isDay(date) ? `Update end date to ${formatDate(date)}` : 'Update end date'}
         </Button>
       </div>
     </div>
@@ -122,8 +122,8 @@ export function CloseQuestion(props: {
 }
 
 /**
- * Mark done, Change end date and Drop. onClosed runs once the project is done or dropped, to leave its page. extra
- * sits beside the three buttons. changeEnd={false} leaves out Change end date where an Ends field already does it.
+ * Mark done, Update end date and Drop. onClosed runs once the project is done or dropped, to leave its page. extra
+ * sits beside the three buttons. changeEnd={false} leaves out Update end date where an Ends field already does it.
  * named says Mark project done and Drop project, for planning, where the row sits among tasks and milestones.
  */
 export function CloseProject(props: { plan: ProjectPlan; ctx: PlanContext; onClosed?(): void; extra?: ReactNode; changeEnd?: boolean; named?: boolean }) {
@@ -187,7 +187,7 @@ export function CloseProject(props: { plan: ProjectPlan; ctx: PlanContext; onClo
         </Button>
         {changeEnd && (
           <Button size="compact" type="button" aria-expanded={changing} onClick={() => setChanging(!changing)}>
-            Change end date
+            Update end date
           </Button>
         )}
         <Button ref={dropRef} variant="destructive" size="compact" type="button" onClick={() => setAsking('dropped')}>

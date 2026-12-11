@@ -97,7 +97,7 @@ describe('Goals', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Restore Run a 10k' }));
       expect(await screen.findByRole('button', { name: /^Run a 10k/ })).toBeVisible();
       expect((await record(t, 'objective', 'g2'))?.state).toBe('active');
-      expect(screen.getByText('Run a 10k restored.')).toBeVisible();
+      expect(screen.getByText('Restored Run a 10k.')).toBeVisible();
       expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus();
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
       await waitFor(async () => expect((await record(t, 'objective', 'g2'))?.state).toBe('archived'));
@@ -258,8 +258,8 @@ describe('Goals', () => {
       const open = await screen.findByRole('button', { name: 'Project settings' });
       await userEvent.click(open);
       let dialog = screen.getByRole('dialog', { name: 'Project settings' });
-      // Its Ends field moves the end date, so there's no Change end date here.
-      expect(within(dialog).queryByRole('button', { name: 'Change end date' })).toBeNull();
+      // Its Ends field moves the end date, so there's no Update end date here.
+      expect(within(dialog).queryByRole('button', { name: 'Update end date' })).toBeNull();
       expect(within(dialog).getByRole('button', { name: 'Mark done' })).toBeVisible();
       expect(within(dialog).getByRole('button', { name: 'Drop' })).toBeVisible();
 
@@ -480,16 +480,16 @@ describe('Goals', () => {
       expect(within(screen.getByRole('form', { name: 'Add project' })).getByLabelText('Ends')).toHaveValue(end);
     });
 
-    it('asks the overdue question: Move date previews the status, logs the change with Undo and a badge', async () => {
+    it('asks the overdue question: Update date previews the status, logs the change with Undo and a badge', async () => {
       const t = await project(layout);
       const fix = await screen.findByRole('group', { name: 'Make a starter was due Oct 25' });
       expect(within(fix).getByText('1 of 2 tasks done, 2h left.')).toBeVisible();
-      await userEvent.click(within(fix).getByRole('button', { name: 'Move date' }));
+      await userEvent.click(within(fix).getByRole('button', { name: 'Update date' }));
       expect(within(fix).getByLabelText('New due date')).toHaveValue('2026-11-09');
       expect(within(fix).getByText('Project goes from Overdue to Behind.')).toBeVisible();
       fireEvent.change(within(fix).getByLabelText('New due date'), { target: { value: '' } });
       expect(within(fix).getByText('Pick a date after Nov 2.')).toBeVisible();
-      expect(within(fix).getByRole('button', { name: 'Move date' })).toBeDisabled();
+      expect(within(fix).getByRole('button', { name: 'Update date' })).toBeDisabled();
       fireEvent.change(within(fix).getByLabelText('New due date'), { target: { value: '2026-11-09' } });
       await userEvent.click(within(fix).getByRole('button', { name: 'Move to Nov 9' }));
 
@@ -1087,7 +1087,7 @@ describe('Goals', () => {
     expect((await record(t, 'task', 't2'))?.cancelled_at).toBeNull();
   });
 
-  it.each(['desktop', 'phone'] as const)('on %s, a project past its end asks up front, Drop in red, and Change end date offers shortcuts', async (layout) => {
+  it.each(['desktop', 'phone'] as const)('on %s, a project past its end asks up front, Drop in red, and Update end date offers shortcuts', async (layout) => {
     const t = await renderScreen('goals', {
       layout,
       params: { project: 'p2' },
@@ -1099,11 +1099,11 @@ describe('Goals', () => {
     expect(await screen.findByText('Past end date')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Mark done' })).not.toHaveClass('danger');
     expect(screen.getByRole('button', { name: 'Drop' })).toHaveClass('danger');
-    expect(screen.getByRole('button', { name: 'Change end date' })).not.toHaveClass('danger');
-    await userEvent.click(screen.getByRole('button', { name: 'Change end date' }));
-    expect(screen.getByRole('button', { name: 'Change end date to Dec 2' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Update end date' })).not.toHaveClass('danger');
+    await userEvent.click(screen.getByRole('button', { name: 'Update end date' }));
+    expect(screen.getByRole('button', { name: 'Update end date to Dec 2' })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: '2 weeks' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Change end date to Nov 16' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Update end date to Nov 16' }));
     expect(await screen.findByText('Nov 2: Ends Nov 16.')).toBeVisible();
     expect((await record(t, 'project', 'p2'))?.end).toBe('2026-11-16');
     expect(screen.queryByText('Past end date')).toBeNull();

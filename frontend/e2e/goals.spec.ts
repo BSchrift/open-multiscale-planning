@@ -44,7 +44,7 @@ test('answers the overdue question and adds and edits tasks on a project', async
 
   const fix = page.getByRole('group', { name: 'Make a starter was due Oct 25' });
   await expect(fix).toContainText('1 of 2 tasks done, 2h left.');
-  await fix.getByRole('button', { name: 'Move date' }).click();
+  await fix.getByRole('button', { name: 'Update date' }).click();
   await expect(fix).toContainText('Project goes from Overdue to Behind.');
   await fix.getByRole('button', { name: 'Move to Nov 9' }).click();
   await expect(page.getByText('Nov 2: Moved Make a starter from Oct 25 to Nov 9. Project went from Overdue to Behind.')).toBeVisible();
@@ -141,7 +141,7 @@ test('Project settings open in a dialog: Esc keeps changes, Cancel drops them, S
   const settings = page.getByRole('button', { name: 'Project settings' });
   await settings.click();
   const dialog = page.getByRole('dialog', { name: 'Project settings' });
-  await expect(dialog.getByRole('button', { name: 'Change end date' })).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Update end date' })).toHaveCount(0);
   const drop = dialog.getByRole('button', { name: 'Drop', exact: true });
   await expect(drop).toHaveCSS('color', 'rgb(179, 38, 30)');
   await expect(dialog.getByRole('button', { name: 'Mark done', exact: true })).not.toHaveCSS('color', 'rgb(179, 38, 30)');

@@ -606,7 +606,7 @@ describe('Settings', () => {
       fireEvent.change(within(away).getByLabelText('From'), { target: { value: '2026-11-04' } });
       fireEvent.change(within(away).getByLabelText(/^to$/i), { target: { value: '2026-11-05' } });
       await userEvent.click(within(away).getByRole('button', { name: 'Add' }));
-      expect(await screen.findByText('Added away dates Nov 4 to Nov 5. Took 2 practice sessions off the calendar.')).toBeVisible();
+      expect(await screen.findByText('Added away dates Nov 4 to Nov 5. Removed 2 practice sessions from the calendar.')).toBeVisible();
       const off = async () => (await listRecords(t.db, 'time_block')).filter((b) => b.cancelled).map((b) => b.id);
       expect(await off()).toEqual(['session:run:2026-11-04', 'session:run:2026-11-05']);
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));

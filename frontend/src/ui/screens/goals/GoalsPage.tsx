@@ -579,7 +579,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
                       aria-label={`Restore ${g.title}`}
                       onClick={async () => {
                         const previous = await setGoal.run(g.id, { state: 'active', not_now_until: null });
-                        if (previous) toast.show(`${g.title} restored.`, { undo: () => setGoal.run(g.id, previous), focusUndo: true });
+                        if (previous) toast.show(`Restored ${g.title}.`, { undo: () => setGoal.run(g.id, previous), focusUndo: true });
                       }}
                     >
                       Restore
@@ -600,7 +600,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
                     size="compact"
                     type="button"
                     aria-label={`Restore ${plan.project.title}`}
-                    onClick={() => apply(() => restoreProject(plan), { message: `${plan.project.title} restored.` })}
+                    onClick={() => apply(() => restoreProject(plan), { message: `Restored ${plan.project.title}.` })}
                   >
                     Restore
                   </Button>

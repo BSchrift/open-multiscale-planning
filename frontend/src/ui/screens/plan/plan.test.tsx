@@ -200,7 +200,7 @@ describe('A first plan', () => {
       expect(await screen.findByText('Your first stretch: Nov 2 to Dec 31')).toBeVisible();
       expect(readFlow().begunOn).toBe('2026-11-02');
       await userEvent.click(tab('Projects'));
-      expect(await screen.findByRole('button', { name: 'Take milestone Share a loaf out of this plan' })).toBeVisible();
+      expect(await screen.findByRole('button', { name: 'Remove milestone Share a loaf from this plan' })).toBeVisible();
       // Opening it writes nothing, so a device behind on sync can't undo a plan finished on another.
       expect((await getSettings(t.db)).plan_stretch).toEqual({});
       expect((await record(t, 'milestone', 'm3'))?.stretch).toBe('2026-10-01');
@@ -460,7 +460,7 @@ describe('Planning ahead', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Add goal' }));
       expect(await screen.findByRole('region', { name: 'Keep fit' })).toBeVisible();
       // Linking the loose practice is one change, with Undo.
-      await userEvent.click(screen.getByRole('button', { name: 'Give Stretch a goal' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Give it a goal: Stretch' }));
       await userEvent.click(within(screen.getByRole('dialog', { name: 'Goal for Stretch' })).getByRole('button', { name: 'Keep fit' }));
       await waitFor(async () => expect((await record(t, 'practice', 'pr1'))?.objective_id).toBeTruthy());
       expect(undoButton('Stretch now under Keep fit.')).toBeVisible();
@@ -642,14 +642,14 @@ describe('Planning ahead', () => {
       const projects = screen.getByRole('region', { name: 'Projects in this plan' });
       expect(within(projects).getByRole('button', { name: 'Bake a sourdough loaf: Pause, Mark done, Drop' })).toBeVisible();
       expect(within(projects).queryByRole('button', { name: 'Train for the race: Pause, Mark done, Drop' })).toBeNull();
-      expect(within(projects).getByRole('button', { name: 'Take milestone First loaf out of this plan' })).toHaveAttribute('aria-pressed', 'true');
+      expect(within(projects).getByRole('button', { name: 'Remove milestone First loaf from this plan' })).toHaveAttribute('aria-pressed', 'true');
       expect(within(projects).getByRole('button', { name: 'Add milestone Share a loaf to this plan' })).toHaveAttribute('aria-pressed', 'false');
-      expect(within(projects).getByRole('button', { name: 'Milestone: First loaf, Jan 20, in this plan. Change its date' })).toBeVisible();
+      expect(within(projects).getByRole('button', { name: 'Milestone: First loaf, Jan 20, in this plan. Update date' })).toBeVisible();
       expect(within(projects).getByRole('button', { name: 'Paused or starting later (1)' })).toHaveAttribute('aria-expanded', 'false');
       expect(within(projects).getByRole('button', { name: 'Goal for Bake a sourdough loaf: Learn to bake bread. Change' })).toBeVisible();
       expect(next(layout, 'Continue with 1 milestone')).toBeVisible();
       const oneOffs = screen.getByRole('region', { name: 'One offs in this plan' });
-      expect(within(oneOffs).getByRole('button', { name: 'One off: Clean the windows, Jan 10. Change its date' })).toBeVisible();
+      expect(within(oneOffs).getByRole('button', { name: 'One off: Clean the windows, Jan 10. Update date' })).toBeVisible();
       expect(within(oneOffs).getByRole('button', { name: 'No date yet (1)' })).toBeVisible();
     });
 
@@ -704,7 +704,7 @@ describe('Planning ahead', () => {
     it("changes a one off's date in place, refusing an end before its start, with Undo", async () => {
       const { t } = await flow(layout, 'projects');
       const oneOffs = await screen.findByRole('region', { name: 'One offs in this plan' });
-      const date = within(oneOffs).getByRole('button', { name: 'Change date for Clean the windows, Jan 10' });
+      const date = within(oneOffs).getByRole('button', { name: 'Update date for Clean the windows, Jan 10' });
       await userEvent.click(date);
       expect(screen.getByLabelText('Date')).toHaveValue('2027-01-10');
       await userEvent.keyboard('{Escape}');
@@ -755,11 +755,11 @@ describe('Planning ahead', () => {
       expect(await record(t, 'milestone', 'm3')).toMatchObject({ due: null, stretch: '2027-01-01' });
       expect(next(layout, 'Continue with 2 milestones')).toBeVisible();
 
-      await userEvent.click(screen.getByRole('button', { name: 'Take milestone First loaf out of this plan' }));
-      expect(await screen.findByText('Took First loaf out of this plan and cleared its date.', { selector: ':not(.sr)' })).toBeVisible();
+      await userEvent.click(screen.getByRole('button', { name: 'Remove milestone First loaf from this plan' }));
+      expect(await screen.findByText('Removed First loaf from this plan and cleared its date.', { selector: ':not(.sr)' })).toBeVisible();
       expect(await record(t, 'milestone', 'm2')).toMatchObject({ due: null, stretch: null });
 
-      await userEvent.click(undoButton('Took First loaf out of this plan and cleared its date.'));
+      await userEvent.click(undoButton('Removed First loaf from this plan and cleared its date.'));
       await waitFor(async () => expect((await record(t, 'milestone', 'm2'))?.due).toBe('2027-01-20'));
       await userEvent.click(await screen.findByRole('button', { name: 'Undo: Added Share a loaf to this plan, by Mar 31.' }));
       await waitFor(async () => expect(await record(t, 'milestone', 'm3')).toMatchObject({ due: '2027-05-01', stretch: null }));
@@ -768,7 +768,7 @@ describe('Planning ahead', () => {
 
     it('types a date, refusing a past one, and keeps Done last', async () => {
       const { t } = await flow(layout, 'projects');
-      await userEvent.click(await screen.findByRole('button', { name: 'Change the date of First loaf, Jan 20' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Update date: First loaf, Jan 20' }));
       let form = screen.getByRole('form', { name: 'Date for First loaf' });
       // A date typed but not set stays on Esc, and Cancel drops it.
       fireEvent.change(within(form).getByLabelText('Date for First loaf'), { target: { value: '2027-02-01' } });
@@ -778,7 +778,7 @@ describe('Planning ahead', () => {
       await userEvent.click(within(form).getByRole('button', { name: 'Cancel' }));
       expect(screen.queryByRole('form', { name: 'Date for First loaf' })).toBeNull();
       expect((await record(t, 'milestone', 'm2'))?.due).toBe('2027-01-20');
-      await userEvent.click(screen.getByRole('button', { name: 'Change the date of First loaf, Jan 20' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Update date: First loaf, Jan 20' }));
       form = screen.getByRole('form', { name: 'Date for First loaf' });
       fireEvent.change(within(form).getByLabelText('Date for First loaf'), { target: { value: '2026-10-01' } });
       await userEvent.click(within(form).getByRole('button', { name: 'Set date' }));
@@ -788,7 +788,7 @@ describe('Planning ahead', () => {
       expect(await screen.findByText('First loaf, Mar 10.', { selector: ':not(.sr)' })).toBeVisible();
       expect((await record(t, 'milestone', 'm2'))?.due).toBe('2027-03-10');
 
-      await userEvent.click(screen.getByRole('button', { name: 'Project end, not in this plan. Change the end date' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Project end, not in this plan. Update end date' }));
       const done = screen.getByRole('form', { name: 'Project end' });
       fireEvent.change(within(done).getByLabelText('Project end'), { target: { value: '2027-04-01' } });
       await userEvent.click(within(done).getByRole('button', { name: 'Set date' }));
@@ -801,7 +801,7 @@ describe('Planning ahead', () => {
 
     it('adds a milestone by name, in the plan by its end', async () => {
       const { t } = await flow(layout, 'projects');
-      await userEvent.click(await screen.findByRole('button', { name: 'Add a milestone to Bake a sourdough loaf' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Add milestone to Bake a sourdough loaf' }));
       await userEvent.type(screen.getByRole('textbox', { name: 'Milestone name' }), 'Bake for friends{Enter}');
       expect(await screen.findByText('Added Bake for friends to this plan, by Mar 31.', { selector: ':not(.sr)' })).toBeVisible();
       const rows = await t.db.all<{ id: string }>("SELECT id FROM milestone WHERE title = 'Bake for friends'");
@@ -833,7 +833,7 @@ describe('Planning ahead', () => {
       fireEvent.change(field, { target: { value: '2027-02-14' } });
       await userEvent.click(within(form).getByRole('button', { name: 'Set date' }));
       await waitFor(async () => expect(await record(t, 'milestone', 'm1')).toMatchObject({ due: '2027-02-14' }));
-      expect(screen.getByRole('button', { name: 'Take milestone Make a starter out of this plan' })).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByRole('button', { name: 'Remove milestone Make a starter from this plan' })).toHaveAttribute('aria-pressed', 'true');
       await userEvent.click(undoButton('Kept Make a starter in this plan, Feb 14.'));
       await waitFor(async () => expect((await record(t, 'milestone', 'm1'))?.due).toBe('2026-10-25'));
 

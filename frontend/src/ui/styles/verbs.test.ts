@@ -67,7 +67,9 @@ describe('the source check', () => {
       <Button aria-label={\`Keep \${t.title} in the plan\`}>Add to this week</Button>
       <Button aria-label={\`Mark project done: \${title}\`}>Mark project done</Button>
       <Button aria-label={\`Add task to \${goal}\`}>+ Task</Button>
+      <Button aria-label={\`New goal for \${g}\`}>+ New goal</Button>
       <section aria-label="Planning"><h2>This week</h2></section>
+      <button aria-label={\`Edit milestone \${m}\`}><span>Milestone: {m}</span><span>{meta}</span></button>
     </>`;
     expect(sourceOffences('ui/a.tsx', tsx)).toEqual([
       { file: 'ui/a.tsx', line: 2, rule: 'name', text: 'Keep … in the plan (shows Add to this week)' },
@@ -83,64 +85,6 @@ describe('the source check', () => {
   });
 });
 
-// What the app said when the glossary was approved. Each PR that applies it deletes its lines here, until none are left.
-const KNOWN = new Set([
-  'src/core/plan.ts retired: Took … out of this plan….',
-  'src/core/setTimes.ts retired: Took … off the calendar.',
-  "src/core/setTimes.ts retired: Took … off … …. It's in To schedule.",
-  'src/core/setTimes.ts retired: Took … practice … off the calendar.',
-  'src/core/status.ts retired: Move date',
-  'src/ui/components/blocks/BlockSection.tsx retired: Take off calendar',
-  "src/ui/components/blocks/useBlockActions.ts retired: Took … off … …. It's in To schedule.",
-  "src/ui/components/blocks/useBlockActions.ts retired: Took … off the calendar. It's in ….",
-  'src/ui/components/blocks/useBlockCommands.ts retired: Took … off the calendar.',
-  'src/ui/components/blocks/useBlockCommands.ts retired: Back to To schedule',
-  'src/ui/components/editors/CloseProject.tsx retired: Change end date to …',
-  'src/ui/components/editors/CloseProject.tsx retired: Change end date',
-  'src/ui/components/editors/OverdueFix.tsx retired: Move date',
-  'src/ui/components/inbox/SelectBar.tsx retired: Keep them',
-  'src/ui/components/inbox/SelectBar.tsx retired: Delete/done',
-  'src/ui/components/oneoff/OneOffDates.tsx retired: Change date',
-  'src/ui/components/planning/BothRow.tsx name: Start planning now (shows Start now)',
-  'src/ui/components/planning/BothRow.tsx name: Schedule planning for … (shows Schedule for …)',
-  'src/ui/components/planning/PlanningRow.tsx name: Schedule planning for … (shows Schedule for …)',
-  'src/ui/components/planning/PlanningTimes.tsx name: Start planning now (shows Now, until … Start)',
-  'src/ui/components/planning/StretchRow.tsx name: Start planning now (shows Start now)',
-  'src/ui/components/planning/StretchRow.tsx name: Schedule planning for … (shows Schedule for …)',
-  'src/ui/components/weekgrid/WeekGrid.tsx name: Use suggested time, … (shows Suggested …)',
-  'src/ui/screens/done/index.tsx name: Mark how … went (shows Mark how it went)',
-  'src/ui/screens/goals/GoalsPage.tsx retired: … restored.',
-  'src/ui/screens/goals/ProjectView.tsx name: Edit milestone …, … (shows Milestone: … … Edit)',
-  'src/ui/screens/plan/Flow.tsx name: Dismiss: Welcome back (shows OK)',
-  'src/ui/screens/plan/GoalPicker.tsx name: New goal for … (shows + New goal)',
-  'src/ui/screens/plan/GoalsStep.tsx name: Open the backlog for … (shows Backlog …)',
-  'src/ui/screens/plan/GoalsStep.tsx name: Give … a goal (shows Give it a goal)',
-  'src/ui/screens/plan/ProjectsStep.tsx retired: Took … out of this plan….',
-  'src/ui/screens/plan/ProjectsStep.tsx retired: Took … out of this plan, now',
-  'src/ui/screens/plan/ProjectsStep.tsx name: Add a milestone to … (shows + Milestone)',
-  'src/ui/screens/plan/ProjectsStep.tsx retired: Change date',
-  'src/ui/screens/plan/ProjectsStep.tsx retired: Change date for …, …',
-  'src/ui/screens/process/Item.tsx retired: Change date, …',
-  'src/ui/screens/process/Picker.tsx name: Clear …, same as last (shows Same as last)',
-  'src/ui/screens/today/DayTimeline.tsx retired: Take off calendar',
-  'src/ui/screens/week/Phone.tsx name: Use suggested time, … (shows Suggested …)',
-  'src/ui/screens/week/lane.tsx retired: Take out of this week',
-  'src/ui/screens/week/useWeekActions.ts retired: Took … off the calendar',
-  'src/ui/screens/week/useWeekActions.ts retired: Took … out of this week',
-  'src/ui/screens/planning/pick/Adders.tsx name: Add a one off (shows + One off)',
-  'src/ui/screens/planning/pick/Overdue.tsx retired: Keep in plan',
-  'src/ui/screens/planning/pick/Overdue.tsx name: Keep … in the plan (shows Keep in plan)',
-  'src/ui/screens/planning/pick/Overdue.tsx retired: Keep … in the plan',
-  'src/ui/screens/planning/pick/Select.tsx retired: Remove from week',
-  'src/ui/screens/planning/schedule/index.tsx retired: Took … off the calendar to place again',
-  "src/ui/screens/planning/schedule/index.tsx retired: Took … off … …. It's in To schedule.",
-  'src/ui/screens/planning/schedule/index.tsx retired: , and took … off the calendar',
-  'src/ui/screens/planning/schedule/index.tsx retired: Leave the rest for later',
-  'src/ui/screens/planning/schedule/index.tsx retired: Take off',
-  'src/ui/screens/planning/schedule/index.tsx retired: Take off …, … …',
-  'src/ui/screens/planning/schedule/index.tsx retired: Take off calendar',
-]);
-
 // Nothing the app shows or says uses a retired verb, and each control's screen-reader name starts with its words.
 describe('the app', () => {
   const frontend = join(import.meta.dirname, '../../..');
@@ -155,7 +99,6 @@ describe('the app', () => {
       ...files('electron', /\.ts$/, /\.test\.ts$|\/e2e\//).flatMap((f) => sourceOffences(f, readFileSync(join(frontend, f), 'utf8'))),
       ...files('ios/App', /\.swift$/, /Tests\/|UITests\/|CapApp-SPM/).flatMap((f) => swiftOffences(f, readFileSync(join(frontend, f), 'utf8'))),
     ];
-    const fresh = found.filter((o) => !KNOWN.has(`${o.file} ${o.rule}: ${o.text}`));
-    expect(fresh.map((o) => `${o.file}:${o.line} ${o.rule}: ${o.text}`)).toEqual([]);
+    expect(found.map((o) => `${o.file}:${o.line} ${o.rule}: ${o.text}`)).toEqual([]);
   });
 });

@@ -145,7 +145,7 @@ test('desktop: drag a block to another day and time, then remove it with Undo', 
   await page.screenshot({ path: info.outputPath('week-desktop-edit.png') });
 
   await moved.hover();
-  await page.getByRole('button', { name: 'Remove Draft the summary' }).click();
+  await page.getByRole('button', { name: 'Remove Draft the summary from the calendar' }).click();
   await expect(page.getByText('Removed Draft the summary')).toBeVisible();
   await expect(page.getByRole('group', { name: /^Draft the summary/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
@@ -191,7 +191,7 @@ test('while editing, a block from now on shows its grip and its bottom edge, and
     await expect(fence.locator('.evgrip')).toBeVisible();
     await expect(fence.getByRole('img')).toHaveCount(0);
     // × and the bar wait for the pointer, which is on the block when they're wanted; the grip shows that editing is on.
-    const remove = fence.getByRole('button', { name: 'Remove Paint the fence' });
+    const remove = fence.getByRole('button', { name: 'Remove Paint the fence from the calendar' });
     await page.mouse.move(1, 1);
     await expect(remove).toHaveCSS('opacity', '0');
     await expect(fence.locator('.evbar')).toHaveCSS('opacity', '0');
@@ -201,7 +201,7 @@ test('while editing, a block from now on shows its grip and its bottom edge, and
     // × is drawn 16px across but takes a press 24px across, the extra inside the block.
     const x = (await remove.boundingBox())!;
     const hit = await page.evaluate(([px, py]) => document.elementFromPoint(px!, py!)?.closest('button')?.getAttribute('aria-label'), [x.x - 6, x.y + x.height + 6]);
-    expect(hit).toBe('Remove Paint the fence');
+    expect(hit).toBe('Remove Paint the fence from the calendar');
     const past = page.locator('.colbody .ev[title^="Draft the summary, Mon Nov 2, 8am"]');
     await expect(past).toBeVisible();
     await expect(past.locator('[data-icon="drag"], [data-icon="close"], .evh')).toHaveCount(0);
@@ -358,7 +358,7 @@ test("a task's block opens the task's popup, with the block's own section at its
   await open();
   await section.getByRole('button', { name: 'Remove from calendar' }).click();
   // Today's popup, on phone, says where the block's task waits now.
-  await expect(page.getByText(phone ? /^Took Draft the summary off the calendar\./ : 'Removed Draft the summary')).toBeVisible();
+  await expect(page.getByText(phone ? /^Removed Draft the summary from the calendar\./ : 'Removed Draft the summary')).toBeVisible();
   // The block's section goes with it; the task stays open.
   await expect(section).toHaveCount(0);
   await expect(popup.getByRole('button', { name: 'Delete task' })).toBeVisible();
@@ -398,8 +398,8 @@ test('desktop: add a task at its suggested time', async ({ page }, info) => {
   await page.getByRole('button', { name: "Edit this week's plan" }).click();
   await page.getByRole('button', { name: /^Paint the fence/ }).click();
   await expect(page.getByRole('group', { name: /^Paint the fence, .*Enter places it\.$/ })).toBeVisible();
-  const suggestion = page.getByRole('button', { name: /^Use suggested time, / }).first();
-  const label = (await suggestion.getAttribute('aria-label'))!.replace('Use suggested time, ', '');
+  const suggestion = page.getByRole('button', { name: /^Suggested .*: use this time$/ }).first();
+  const label = (await suggestion.getAttribute('aria-label'))!.replace(/^Suggested (.*): use this time$/, '$1');
   await suggestion.click();
   await expect(page.getByText(new RegExp(`^${label.split(', ')[0]}, `))).toBeVisible();
   await page.getByRole('button', { name: 'Place here' }).click();
@@ -737,13 +737,13 @@ test("desktop: a toast that takes another's place under the resting mouse is hel
   // Another change, from the keyboard, so the mouse stays where it is: its toast takes the first one's place under it.
   await lane.getByRole('button', { name: /^Paint the fence, / }).focus();
   await page.keyboard.press('Enter');
-  await page.getByRole('group', { name: 'Paint the fence' }).getByRole('button', { name: 'Take out of this week' }).focus();
+  await page.getByRole('group', { name: 'Paint the fence' }).getByRole('button', { name: 'Remove from this week' }).focus();
   await page.keyboard.press('Enter');
-  await expect(toast).toContainText('Took Paint the fence out of this week');
+  await expect(toast).toContainText('Removed Paint the fence from this week');
   await expect.poll(() => toast.evaluate((el) => el.matches(':hover'))).toBe(true);
   // Past the 5 seconds a toast with Undo shows for.
   await page.clock.runFor(6000);
-  await expect(toast).toContainText('Took Paint the fence out of this week');
+  await expect(toast).toContainText('Removed Paint the fence from this week');
 
   await page.mouse.move(10, 10);
   await page.clock.runFor(6000);

@@ -311,7 +311,7 @@ test("a date set on the card goes with the item to a project, warned in the pick
   await card(page).getByLabel('Date', { exact: true }).fill('2027-02-10');
   await page.screenshot({ path: info.outputPath('process-date-form.png') });
   await card(page).getByRole('button', { name: 'Set date' }).click();
-  await expect(card(page).getByRole('button', { name: 'Change date, Feb 10' })).toBeVisible();
+  await expect(card(page).getByRole('button', { name: 'Update date, Feb 10' })).toBeVisible();
 
   if (phone) await card(page).getByRole('button', { name: 'Where it goes', exact: true }).click();
   await page.getByRole('combobox', { name: 'Where it goes' }).fill('paint');
@@ -401,7 +401,7 @@ test('select mode adds, deletes and makes one offs of many items at once', async
   if (phone) {
     // The docked Process button steps aside while selecting.
     await expect(pane.getByRole('button', { name: 'Process 3 items' })).toBeHidden();
-    for (const name of ['Select all', 'Cancel', 'Add', 'Make one offs', 'Delete/done']) await expectTapTarget(pane.getByRole('button', { name, exact: true }));
+    for (const name of ['Select all', 'Cancel', 'Add', 'Make one offs', 'Delete…']) await expectTapTarget(pane.getByRole('button', { name, exact: true }));
     await expectTapTarget(pane.getByRole('combobox', { name: 'Project to add to' }));
     // The whole row is the checkbox's label, so the row is what a finger hits.
     for (const row of await rows.all()) await expectTapTarget(row);
@@ -417,13 +417,13 @@ test('select mode adds, deletes and makes one offs of many items at once', async
   await undo.click();
   await expect(rows).toHaveCount(3);
 
-  // Select all, then Delete/done asks first, and one Undo brings every item back.
+  // Select all, then Delete… asks first, and one Undo brings every item back.
   await toggle.click();
   await pane.getByRole('button', { name: 'Select all' }).click();
   await expect(pane.getByRole('status')).toHaveText('3 selected');
-  await pane.getByRole('button', { name: 'Delete/done' }).click();
+  await pane.getByRole('button', { name: 'Delete…' }).click();
   await expect(pane.getByRole('alert')).toContainText('Delete 3 items?');
-  if (phone) for (const name of ['Yes, delete', 'Keep them']) await expectTapTarget(pane.getByRole('button', { name }));
+  if (phone) for (const name of ['Yes, delete', 'Cancel']) await expectTapTarget(pane.getByRole('alert').getByRole('button', { name }));
   await pane.getByRole('button', { name: 'Yes, delete' }).click();
   await expect(page.getByText('Deleted 3 items.')).toBeVisible();
   await expect(pane.getByText(phone ? 'Inbox is empty. Anything you capture lands here.' : 'Inbox is empty.')).toBeVisible();

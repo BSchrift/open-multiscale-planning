@@ -227,7 +227,7 @@ test('a project past its end reads as a project, and Update date keeps an overdu
   // The same blue as the project headings below it.
   const blue = await page.getByRole('region', { name: 'Write the report' }).locator('.pph .projmark').evaluate((el) => getComputedStyle(el).backgroundColor);
   await expect(mark).toHaveCSS('background-color', blue);
-  for (const name of ['Mark project done', 'Change end date', 'Drop project']) {
+  for (const name of ['Mark project done', 'Update end date', 'Drop project']) {
     const button = past.getByRole('button', { name, exact: true });
     await expect(button).toBeVisible();
     if (phone) await expectTapTarget(button);

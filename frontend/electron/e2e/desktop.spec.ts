@@ -563,7 +563,7 @@ test('quitting with edits not yet saved in an open task asks first, and Cancel k
   app = undefined;
 });
 
-test('quitting with edits not yet saved, Quit anyway quits', async () => {
+test('quitting with edits not yet saved, Quit Anyway quits', async () => {
   const { app: running, page } = await launch({ MULTISCALE_E2E_ANSWER: '1' });
   await unsavedEdit(page);
   const closed = running.waitForEvent('close');
@@ -576,7 +576,7 @@ test('quitting with edits not yet saved, Quit anyway quits', async () => {
 // macOS's dialogs as the test says, printing what they'd have said.
 const TRANSLOCATED = '/private/var/folders/xx/AppTranslocation/0A1B/d/Multiscale.app';
 
-test('started from a temporary copy, it offers to move to Applications, and Not now opens it where it is, with no login item', async () => {
+test('started from a temporary copy, it offers to move to Applications, and Not Now opens it where it is, with no login item', async () => {
   app = await electron.launch({
     args: [...KEYCHAIN, ROOT, `--user-data-dir=${dataDir}`, '--use-mock-keychain'],
     env: { ...process.env, ELECTRON_RUN_AS_NODE: '', MULTISCALE_E2E_APP_PATH: TRANSLOCATED, MULTISCALE_E2E_ANSWER: '1' },

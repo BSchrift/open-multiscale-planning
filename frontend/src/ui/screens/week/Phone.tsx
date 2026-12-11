@@ -972,7 +972,7 @@ export function DragDay(props: {
               key={`g${g.start}`}
               type="button"
               className={`cev ghost ${blockClass('project', 'suggested')}`}
-              aria-label={`Use suggested time, ${g.label}`}
+              aria-label={`Suggested ${g.label}: use this time`}
               style={{ top: y(g.start), height: Math.max(28, y(g.end) - y(g.start)) }}
               onClick={g.onAccept}
             >

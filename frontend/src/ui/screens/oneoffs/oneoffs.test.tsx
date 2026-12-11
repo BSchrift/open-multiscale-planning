@@ -168,7 +168,7 @@ describe('a one off at a time of day', () => {
 
   it('takes its block to a new date set in place, with Undo', async () => {
     const t = await renderScreen('oneoffs', { seed: timed });
-    await userEvent.click(await screen.findByRole('button', { name: 'Change date for Renew passport' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Update date for Renew passport' }));
     fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-11-05' } });
     await userEvent.click(screen.getByRole('button', { name: 'Set date' }));
     expect(await screen.findByText('Renew passport, Nov 5. Placed Renew passport at its set time, Thu 9am.')).toBeVisible();

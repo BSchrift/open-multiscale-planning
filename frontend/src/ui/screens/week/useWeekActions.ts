@@ -1,7 +1,8 @@
 // Every change Week makes, as one transaction each with its message and Undo. Both layouts share it.
 
 import { moveBlock, placeBlock, placeSession, removeBlock, skipPractice, skipSession, unscheduleBlock } from '../../../core/blocks';
-import { formatTimeOfDay, formatWeekday, nowInstant, weekday } from '../../../core/dates';
+import { formatTimeOfDay, formatWeekday, formatWeekdayLong, nowInstant, weekday } from '../../../core/dates';
+import { betweenOf, dayFields } from '../../../core/dayList';
 import { applyPlanChange } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
 import { sessionDay, weekPickId } from '../../../core/records';
@@ -76,6 +77,20 @@ export function useWeekActions() {
     },
     /** Off the calendar and back to schedule, still in the week. */
     unschedule: (id: string, title: string, week: LocalDate) => withUndo((w) => unscheduleBlock(w, id, week, clock), `Removed ${title} from the calendar`, true),
+    /**
+     * A task given a day with no time, dropped on that day's band: a card from To schedule, or a block, which comes off
+     * the calendar. A deadline or a time range keeps to the new day.
+     */
+    giveDay: (task: Task, date: LocalDate, blockId?: string) =>
+      withUndo(
+        async (w) => {
+          const removed = blockId ? (await removeBlock(w, blockId)).writes : [];
+          const fields = dayFields(date, null, { deadline: task.deadline === true, between: betweenOf(task) });
+          return { writes: [...removed, { type: 'task', id: task.id, fields: await w.set('task', task.id, fields) }] };
+        },
+        `Moved ${task.title} to ${formatWeekdayLong(date)}, no set time`,
+        !!blockId,
+      ),
     /** A pick comes out of the week; a practice is skipped this week. */
     takeOut: (item: Placeable, week: LocalDate) =>
       withUndo(async (w) => {

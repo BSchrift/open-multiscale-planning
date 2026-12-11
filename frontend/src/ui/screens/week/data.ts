@@ -1,7 +1,7 @@
 // Everything Week reads for one week, and the figures both layouts draw from it. The rules live in core.
 
 import { loadAnalyticsData } from '../../../core/analytics';
-import { aimBucket, openTime, plannedByKind, pushbackLately, weekAlerts, weeklyAims } from '../../../core/capacity';
+import { aimBucket, openTime, plannedByKind, pushbackLately, tickedMinutes, weekAlerts, weeklyAims } from '../../../core/capacity';
 import type { Clock } from '../../../core/clock';
 import { addDays, addWeeks, formatMinutes, formatTimeOfDay, instantMs, thisWeek, today, weekday, weekRange } from '../../../core/dates';
 import type { Sql } from '../../../core/db';
@@ -10,12 +10,13 @@ import { FIRST_BLOCK_MIN, gatherBacklogs, gatherPlans, minutesLeft, NO_ESTIMATE_
 import type { Candidate, PlanContext, ProjectPlan, WeekInput } from '../../../core/plan';
 import { loadWeekPlanning, PLANNING_LEAD_DAYS, weekEstimate, weekGate, weekRow } from '../../../core/planning';
 import type { WeekPlanning } from '../../../core/planning';
-import { activeMilestones, blocksInRange, inboxCount, needsNewTime, pushbackBlocks, pushbackOutcomes, shownTasks, weekPicks } from '../../../core/queries';
+import { activeMilestones, blocksInRange, completionsSince, doneTasks, inboxCount, needsNewTime, pushbackBlocks, pushbackOutcomes, shownTasks, weekPicks } from '../../../core/queries';
 import { blockConflicts, busyEvents, queueItems } from '../../../core/queue';
 import type { QueueItem } from '../../../core/queue';
 import { CALENDAR_ID, getRecord, getSettings, listRecords } from '../../../core/records';
 import { onceOverlaps } from '../../../core/schedule';
-import { backOnList, onDayList } from '../../../core/dayList';
+import { backOnList, bandRows, onDayList } from '../../../core/dayList';
+import type { DayListRow } from '../../../core/dayList';
 import { oneOffWhy, setTimeFit } from '../../../core/setTimes';
 import type { SetTimeWhy } from '../../../core/setTimes';
 import { closestFit, fits, infoSpans, offers, practicesLeft, practiceSlots, practiceTime, sessionOffers, skippedSessionKey, slotContext, spansAhead } from '../../../core/slots';
@@ -38,8 +39,13 @@ import type { BlockKind } from '../../components/blocks/describe';
 export async function loadWeek(sql: Sql, clock: Clock, week: LocalDate) {
   const range = weekRange(week, clock.zone());
   const current = thisWeek(clock);
-  const [blocks, settings, calendar, sources, weekPlans, picks, queue, records, planning, nextPlanning, inbox] = await Promise.all([
+  const [blocks, ahead, done, completions, settings, calendar, sources, weekPlans, picks, queue, records, planning, nextPlanning, inbox] = await Promise.all([
     blocksInRange(sql, range),
+    // Blocks after the week, which keep a task off its day's band (core/dayList.ts).
+    blocksInRange(sql, { from_utc: range.to_utc, to_utc: FAR_AHEAD }),
+    // What was ticked in the week, which counts toward aims when it had no block.
+    doneTasks(sql, range),
+    completionsSince(sql, { since: range.from_utc }),
     getSettings(sql),
     getRecord(sql, 'calendar', CALENDAR_ID),
     listRecords(sql, 'calendar_source'),
@@ -56,10 +62,13 @@ export async function loadWeek(sql: Sql, clock: Clock, week: LocalDate) {
     loadWeekPlanning(sql, addWeeks(week, 1)),
     inboxCount(sql),
   ]);
-  return { week, blocks, settings, calendar: calendar ?? null, sources, weekPlans, picks, queue, records, planning, nextPlanning, inbox };
+  return { week, range, blocks, ahead, done, completions, settings, calendar: calendar ?? null, sources, weekPlans, picks, queue, records, planning, nextPlanning, inbox };
 }
 
 export type WeekData = Awaited<ReturnType<typeof loadWeek>>;
+
+/** Past any block's start. */
+const FAR_AHEAD = '9999-12-31T00:00:00Z';
 
 /** A task that can be added to the week, with what slots.ts needs to suggest times for it. */
 export interface AddRow {
@@ -194,6 +203,9 @@ export function weekModel(d: WeekData, clock: Clock) {
     { name: 'Needs a new time', oneOffs: false, rows: fresh },
     ...groups.map((g) => ({ ...g, rows: g.rows.filter((r) => !carried.has(r.task.id)) })),
   ].filter((g) => g.rows.length > 0);
+  // A task with a day is on that day's band, so the list to add from leaves it out, unless Choose a time chose it.
+  const addList = (keep?: string | null) =>
+    addGroups.map((g) => ({ ...g, rows: g.rows.filter((r) => r.task.id === keep || !listed(r.task)) })).filter((g) => g.rows.length > 0);
 
   // To schedule: picks less what's placed, one offs dated in the week with nothing placed, and practices short of
   // their target. Dated ones wait above their days, the rest above the whole week.
@@ -286,7 +298,18 @@ export function weekModel(d: WeekData, clock: Clock) {
     const bucket = b.task_id ? bucketOf.get(b.task_id) : undefined;
     if (bucket) got[bucket] = (got[bucket] ?? 0) + b.end - b.start;
   }
+  // A task ticked from a day's list with no block counts its time too.
+  const ticked = tickedMinutes({ tasks: d.done, completions: d.completions, blocks: d.blocks, from: d.range.from_utc, to: d.range.to_utc });
+  for (const [bucket, minutes] of Object.entries(ticked)) got[bucket] = (got[bucket] ?? 0) + minutes;
   const aims = weeklyAims({ projects: ranked.map((p) => p.project), oneOffsAim: settings.one_offs_weekly_aim, weekPlan, got });
+  // Each day's band: the tasks given that day with no time, drawn on their own days only.
+  const held = [...d.blocks, ...d.ahead];
+  const days: Record<LocalDate, DayListRow[]> = Object.fromEntries(
+    [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(week, i)).map((date) => [date, bandRows(records.tasks, held, date, clock)]),
+  );
+  // What To schedule shows: the work with no day. A task with a day, or a one off dated in the week, is on its day's band.
+  const undated = unscheduled.filter((x) => !x.dates || !x.task);
+  const cards = undated.filter((x) => !listed(x.task));
   const pushback = pushbackLately(d.weekPlans, records, clock);
 
   return {
@@ -298,13 +321,17 @@ export function weekModel(d: WeekData, clock: Clock) {
     free,
     alerts: week >= current ? weekAlerts(ctx, aims, pushback) : [],
     addGroups,
+    /** The list to add from while editing: addGroups but the tasks with a day, other than the one being placed. */
+    addList,
+    /** Everything waiting for a time this week, a task with a day too, for Choose a time to find. */
     unscheduled: [...planning, ...unscheduled],
-    /** To schedule's cards on Today: the week's cards but planning's and what's on a day's list. */
-    waiting: unscheduled.filter((x) => !listed(x.task)),
-    toSchedule: toSchedule(
-      unscheduled.filter((x) => !listed(x.task)),
-      queue,
-    ),
+    /** To schedule's cards: planning's, then the week's work with no day. */
+    cards: [...planning, ...cards],
+    /** To schedule's cards on Today: the week's cards but planning's. */
+    waiting: cards,
+    toSchedule: toSchedule(cards, queue),
+    /** Each day's band of tasks given that day with no time. */
+    days,
     /** A task as To schedule shows it, with its suggested times: its own card there, or one for all its time left. */
     itemFor: (t: Task): LaneItem => unscheduled.find((x) => x.id === t.id) ?? taskItem(t, minutesLeft(t) || NO_ESTIMATE_MIN, null),
     /** Whether Week's Choose a time can place it: it's a task to add, or waiting in To schedule. */

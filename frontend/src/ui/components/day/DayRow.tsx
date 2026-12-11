@@ -1,6 +1,8 @@
 // A row of a day's list, plain as To schedule's cards are: the kind's edge, the check circle, the name and a short meta
-// line. No tint, since a tint is for what holds time. The phone's list, the desktop column and Week's chips draw it.
+// line. No tint, since a tint is for what holds time. The phone's list and the desktop column draw it, and Week's band
+// draws it as a chip.
 
+import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import type { DayListRow } from '../../../core/dayList';
 import { rowWords } from '../../../core/dayWords';
 import type { TaskKind } from '../../../core/types';
@@ -49,5 +51,40 @@ export function DayRow(props: { row: DayListRow; today: string; leaving?: boolea
         )}
       </span>
     </li>
+  );
+}
+
+/**
+ * A day's row as a chip on Week's band, one line across the days it's for: the kind's edge, the circle and the name,
+ * with Due on a deadline's day. Missed, it's drawn gone by, as a block whose time passed is.
+ */
+export function DayChip(props: {
+  row: DayListRow;
+  today: string;
+  style: CSSProperties;
+  onToggle(row: DayListRow, box: HTMLInputElement): void;
+  /** Dragging it onto a day's hours gives it a time there. */
+  onPointerDown?(event: ReactPointerEvent<HTMLElement>): void;
+}) {
+  const { row } = props;
+  const { task } = row;
+  const open = useOpenTask();
+  const kind = KIND[task.kind] ?? KIND.one_off!;
+  const words = rowWords(row, props.today);
+  const missed = row.reason === 'overdue' || row.day < props.today;
+  const said = [task.title, kind.name, words.said, missed && !words.overdue ? 'missed' : ''].filter(Boolean).join(', ');
+  return (
+    <div className={`dlchip ${kind.cls}${missed ? ' goneby' : ''}`} style={props.style} onPointerDown={props.onPointerDown}>
+      <CheckCircle checked={row.done} label={`${task.title} done`} onChange={(_, box) => props.onToggle(row, box)} />
+      <button className="dlname" type="button" title={task.title} aria-label={said} onClick={() => open(task.id)}>
+        {task.kind === 'inbox' && <Icon name="inbox" size={16} className="dlinbox" />}
+        {task.title}
+      </button>
+      {row.reason === 'deadline' && (
+        <span className="dlmeta" aria-hidden="true">
+          Due
+        </span>
+      )}
+    </div>
   );
 }

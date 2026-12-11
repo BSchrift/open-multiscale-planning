@@ -135,3 +135,96 @@
   flex-basis: 100%;
   margin-left: 0;
 }
+
+/* Week's band (DayChip): one line in the lane above a day, across a run's days. Plain like the rows, its circle and edge
+   at the band's size; gone by, a dashed outline as a missed block has. */
+.dlchip {
+  position: absolute;
+  left: 0;
+  z-index: calc(var(--z-raised) + 1);
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--icon-lg);
+  padding-right: var(--space-2);
+  border: var(--border-hairline) solid var(--hairline);
+  border-left: var(--edge) solid var(--kc);
+  border-radius: var(--radius-block);
+  background: var(--card);
+  color: var(--ink);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  white-space: nowrap;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.dlchip.k-oneoff {
+  border-left-style: dotted;
+}
+
+.dlchip.k-inbox {
+  border-left-style: dashed;
+}
+
+.dlchip .checktarget {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+}
+
+.dlchip .checkcircle {
+  width: var(--icon-md);
+  height: var(--icon-md);
+  margin: 0;
+  background-size: var(--icon-sm);
+}
+
+.dlchip .dlname {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+.dlchip .dlname:focus-visible,
+.dlchip .checkcircle:focus-visible {
+  outline-offset: calc(-1 * var(--border-emphasis));
+}
+
+.dlchip .dlinbox {
+  margin-right: var(--space-1);
+}
+
+.dlchip .dlmeta {
+  flex: none;
+  padding-left: var(--space-2);
+  color: var(--ink-3);
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.dlchip.goneby {
+  border-color: transparent;
+  border-left-color: var(--kc);
+  outline: var(--border-hairline) dashed var(--ink-3);
+  outline-offset: calc(-1 * var(--border-hairline));
+  color: var(--ink-2);
+}
+
+/* "3 more", where a day's band has more than its three rows. */
+.dlmore {
+  position: absolute;
+  left: 0;
+  height: var(--icon-lg);
+  padding: 0 var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-strong);
+  cursor: pointer;
+}

@@ -21,6 +21,10 @@ const native = vi.hoisted(() => {
     widgetsEnabled: undefined as boolean | undefined,
     widgetCalls: [] as unknown[][],
     widgetQueue: [] as { id: string; text: string }[],
+    // false: an app built before the duration wheel, with no plugin to answer.
+    durationWheel: true,
+    durationCalls: [] as unknown[],
+    closeDuration: () => undefined as void,
   };
 });
 
@@ -74,8 +78,21 @@ vi.mock('@aparajita/capacitor-secure-storage', () => ({
   },
 }));
 vi.mock('@capacitor/core', () => ({
+  Capacitor: { isPluginAvailable: (name: string) => name !== 'MultiscaleDurationPicker' || native.durationWheel },
   registerPlugin: (name: string) =>
-    name === 'MultiscaleAppearance'
+    name === 'MultiscaleDurationPicker'
+      ? {
+          open: (options: unknown) =>
+            new Promise<void>((resolve) => {
+              native.durationCalls.push(options);
+              native.closeDuration = resolve;
+            }),
+          addListener: async (event: string, handler: (data: never) => void) => {
+            native.handlers.set(`duration:${event}`, handler);
+            return { remove: vi.fn(async () => void native.handlers.delete(`duration:${event}`)) };
+          },
+        }
+      : name === 'MultiscaleAppearance'
       ? { set: async (options: unknown) => void native.appearances.push(options) }
       : name === 'MultiscaleWidgets'
         ? {
@@ -294,6 +311,14 @@ describe('notifications', () => {
     const { notifications } = await createCapacitorPlatform();
     await notifications.replaceAll([reminder({ at: '2001-01-01T00:00:00Z' }), reminder({ id: 'b1:start' })]);
     expect(vi.mocked(LocalNotifications.schedule).mock.calls[0]![0].notifications).toHaveLength(1);
+  });
+
+  it('schedules only the soonest 64 coming reminders, since iOS keeps no more', async () => {
+    const { notifications } = await createCapacitorPlatform();
+    const list = Array.from({ length: 70 }, (_, i) => reminder({ id: `b${i}:end`, block_id: `b${i}`, at: new Date(Date.parse('2030-01-01T10:00:00Z') + i * 60_000).toISOString() }));
+    await notifications.replaceAll([reminder({ id: 'past:end', at: '2001-01-01T00:00:00Z' }), ...list]);
+    const scheduled = vi.mocked(LocalNotifications.schedule).mock.calls[0]![0].notifications;
+    expect(scheduled.map((n) => (n.extra as { reminder: Reminder }).reminder.id)).toEqual(list.slice(0, 64).map((r) => r.id));
   });
 
   it('does not call schedule with an empty list', async () => {
@@ -523,5 +548,30 @@ describe('haptics', () => {
     vi.mocked(Haptics.impact).mockRejectedValueOnce(new Error('not available'));
     const platform = await createCapacitorPlatform();
     await expect(platform.haptic!()).resolves.toBeUndefined();
+  });
+});
+
+describe('the duration wheel', () => {
+  it('opens at the value, passes on each stop of the wheel, and ends when the popover closes', async () => {
+    native.durationWheel = true;
+    const { pickDuration } = await createCapacitorPlatform();
+    const changes: number[] = [];
+    const anchor = { x: 280, y: 400, width: 76, height: 44 };
+    const done = pickDuration!({ minutes: 300, max: 5995, anchor }, (minutes) => changes.push(minutes));
+    await vi.waitFor(() => expect(native.durationCalls).toEqual([{ minutes: 300, max: 5995, anchor }]));
+    native.fire('duration:change', { minutes: 305 });
+    native.fire('duration:change', { minutes: 320 });
+    native.closeDuration();
+    await done;
+    expect(changes).toEqual([305, 320]);
+    // Closed, the wheel no longer reaches the slider.
+    native.fire('duration:change', { minutes: 0 });
+    expect(changes).toEqual([305, 320]);
+  });
+
+  it('is not offered by an app installed before it, so its time sliders keep the typed field', async () => {
+    native.durationWheel = false;
+    expect((await createCapacitorPlatform()).pickDuration).toBeUndefined();
+    native.durationWheel = true;
   });
 });

@@ -133,7 +133,7 @@ describe('switching accounts', () => {
       expect(localStorage.getItem('multiscale.appearance')).toBe('dark');
     });
 
-    it("keeps this device's Show completed and Process keys choices, which aren't the account's either", async () => {
+    it("keeps this device's Show done and Process keys choices, which aren't the account's either", async () => {
       const sync = fakeSync();
       const t = await renderApp({ layout, sync, seed });
       localStorage.setItem('multiscale.showCompleted', 'true');

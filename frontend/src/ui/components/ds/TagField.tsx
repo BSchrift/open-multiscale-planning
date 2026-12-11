@@ -1,0 +1,296 @@
+// The Tags field: an item's tags in the popups, Process and Capture's Add details (docs/design.md). With none it's one
+// Add tag line, as dates have + End date. With tags, they're removable pills, then:
+// - on desktop, a field to add one, built as Belongs to's search is: the list opens under it as you type, the tags that
+//   have the letters with their counts and New tag last, the first lit. Enter adds the lit row; a comma or a space adds
+//   the word as typed, never the lit row, so typing ho and a space fast never gives #home. In the empty field Backspace
+//   or ← chooses the last pill, and a second Backspace or Delete removes it. Tab only moves focus.
+// - on phone, Add tag, which opens the Tags sheet: every tag, a tap on a row toggling it.
+// It refuses an 11th tag, saying so, since setTags would throw on it. What changed is said politely, as "tag errands",
+// since VoiceOver reads the # aloud.
+
+import { useEffect, useId, useRef, useState } from 'react';
+import type { KeyboardEvent } from 'react';
+import { MAX_TAGS, normalTag, suggestTags } from '../../../core/tags';
+import type { TagColour } from '../../../core/tags';
+import { optionId, SearchList } from '../SearchList';
+import type { Choice } from '../SearchList';
+import { Sheet } from '../Sheet';
+import { Button } from './Button';
+import { Icon } from './Icon';
+import { AS_TYPED, TagChooser, tagRows } from './TagChooser';
+import type { TagRow } from './TagChooser';
+import { TagPill } from './TagPill';
+
+const TOO_MANY = `${MAX_TAGS} tags is the most`;
+const NEW = '\u0000new';
+const items = (n: number) => (n === 1 ? '1 item' : `${n} items`);
+const counted = (n: number) => (n === 1 ? '1 tag' : `${n} tags`);
+
+export function TagField(props: {
+  tags: readonly string[];
+  onChange(tags: string[]): void;
+  /** Every tag on this device, with how many items have it: the tag list. */
+  known: readonly { tag: string; n: number }[];
+  colourOf(tag: string): TagColour;
+  phone: boolean;
+  /** Opened from a menu, as Process's Add details: on desktop the field shows with focus in it, on phone the Tags sheet opens. */
+  open?: boolean;
+}) {
+  const { tags, known, phone } = props;
+  // Once shown, the field stays, so removing the last tag leaves you where you type.
+  const [shown, setShown] = useState(tags.length > 0 || !!props.open);
+  const [q, setQ] = useState('');
+  // The lit row, from the first; the pill chosen with Backspace; what was said last.
+  const [at, setAt] = useState(0);
+  const [chosen, setChosen] = useState<number | null>(null);
+  const [said, setSaid] = useState('');
+  const [full, setFull] = useState(false);
+  const [sheet, setSheet] = useState(phone && !!props.open);
+  const inputId = useId();
+  const listId = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const add = useRef<HTMLButtonElement>(null);
+  const pills = useRef<HTMLDivElement>(null);
+  // Where focus goes once the change has drawn: a pill's remove button, by place, Add tag, or the field.
+  const focusNext = useRef<number | 'add' | 'input' | null>(props.open && !phone ? 'input' : null);
+
+  useEffect(() => {
+    const to = focusNext.current;
+    if (to === null) return;
+    focusNext.current = null;
+    if (to === 'input') input.current?.focus();
+    else if (to === 'add') add.current?.focus();
+    else pills.current?.querySelectorAll<HTMLButtonElement>('.tagx')[to]?.focus();
+  });
+
+  const put = (text: string) => {
+    const tag = normalTag(text);
+    if (!tag) return false;
+    if (tags.includes(tag)) return true;
+    if (tags.length >= MAX_TAGS) {
+      setFull(true);
+      setSaid(TOO_MANY);
+      return false;
+    }
+    props.onChange([...tags, tag]);
+    setSaid(`Added tag ${tag}, ${counted(tags.length + 1)}`);
+    return true;
+  };
+  /** Removes a pill. After it, the next pill, else the one before, else where you add one. */
+  const remove = (i: number, after: 'select' | 'focus' | 'stay') => {
+    const next = tags.filter((_, k) => k !== i);
+    props.onChange(next);
+    setFull(false);
+    setSaid(`Removed tag ${tags[i]}, ${counted(next.length)}`);
+    const to = i < next.length ? i : next.length ? i - 1 : null;
+    if (after === 'select') {
+      setChosen(to);
+      focusNext.current = 'input';
+    } else if (after === 'focus') {
+      focusNext.current = to ?? 'add';
+    }
+  };
+
+  const typed = q.trim();
+  const fresh = normalTag(typed);
+  const found = typed ? suggestTags(typed, known).filter((t) => !tags.includes(t.tag)) : [];
+  const choices: Choice[] = found.map((t) => ({
+    key: t.tag,
+    said: `#${t.tag}, ${items(t.n)}`,
+    className: 'tagopt',
+    body: (
+      <>
+        <TagPill tag={t.tag} colour={props.colourOf(t.tag)} />
+        <span className="tagcount">{items(t.n)}</span>
+      </>
+    ),
+  }));
+  if (fresh && !tags.includes(fresh) && !known.some((t) => t.tag === fresh)) {
+    choices.push({
+      key: NEW,
+      said: `New tag #${fresh}`,
+      className: 'tagopt',
+      body: (
+        <>
+          <Icon name="plus" size={16} />
+          <span>New tag</span>
+          <TagPill tag={fresh} colour={props.colourOf(fresh)} />
+        </>
+      ),
+    });
+  }
+  const open = choices.length > 0;
+  const lit = Math.min(at, choices.length - 1);
+  const take = (c: Choice | undefined) => {
+    if (c && put(c.key === NEW ? typed : c.key)) {
+      setQ('');
+      setAt(0);
+    }
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.altKey || event.metaKey || event.ctrlKey) return;
+    const { key } = event;
+    if (chosen !== null) {
+      if (key === 'Backspace' || key === 'Delete') {
+        event.preventDefault();
+        if (!event.repeat) remove(chosen, 'select');
+      } else if (key === 'ArrowLeft') {
+        event.preventDefault();
+        setChosen(Math.max(0, chosen - 1));
+      } else if (key === 'ArrowRight') {
+        event.preventDefault();
+        setChosen(chosen + 1 < tags.length ? chosen + 1 : null);
+      } else if (key !== 'Shift' && key !== 'Tab') {
+        // Typing goes back to the field.
+        setChosen(null);
+      }
+      return;
+    }
+    const atStart = event.currentTarget.selectionStart === 0 && event.currentTarget.selectionEnd === 0;
+    if ((key === 'Backspace' || key === 'ArrowLeft') && atStart && tags.length) {
+      // A held Backspace stops at the pills.
+      if (event.repeat) return;
+      event.preventDefault();
+      setChosen(tags.length - 1);
+    } else if (key === 'ArrowDown' || key === 'ArrowUp') {
+      if (!open) return;
+      event.preventDefault();
+      setAt((lit + (key === 'ArrowDown' ? 1 : -1) + choices.length) % choices.length);
+    } else if (key === 'Enter' && open) {
+      // Adds the lit row rather than saving the popup.
+      event.preventDefault();
+      take(choices[lit]);
+    } else if (key === ',' || key === ' ') {
+      event.preventDefault();
+      if (typed && put(typed)) setQ('');
+    } else if (key === 'Escape' && open) {
+      // The list closes; what holds the field stays open.
+      event.stopPropagation();
+      event.nativeEvent.stopImmediatePropagation();
+      setQ('');
+    }
+  };
+
+  const live = (
+    <span className="sr tagfieldsaid" aria-live="polite">
+      {said}
+    </span>
+  );
+  const note = full && <span className="fieldhelp">{TOO_MANY}</span>;
+
+  if (phone) {
+    const rows: TagRow[] = tagRows(known, tags, q).map((t) => ({ tag: t.tag, said: `#${t.tag}, ${items(t.n)}`, count: items(t.n), checked: t.checked }));
+    if (fresh && !rows.some((r) => r.tag === fresh)) rows.push({ tag: fresh, said: `New tag #${fresh}`, count: '', checked: false, fresh: true });
+    const close = () => {
+      setSheet(false);
+      setQ('');
+    };
+    return (
+      <div className="tagfieldsec">
+        <span>Tags</span>
+        {tags.length > 0 && (
+          <div ref={pills} className="tagfieldpills">
+            {tags.map((tag, i) => (
+              <TagPill key={tag} tag={tag} colour={props.colourOf(tag)} onRemove={() => remove(i, 'focus')} whole />
+            ))}
+          </div>
+        )}
+        <Button ref={add} variant="quiet" icon="plus" type="button" onClick={() => setSheet(true)}>
+          Add tag
+        </Button>
+        {note}
+        {live}
+        {sheet && (
+          <Sheet label="Tags" tall className="tagsheet" onClose={close}>
+            <div className="tagsheethead">
+              <h2>Tags</h2>
+              <Button variant="quiet" type="button" onClick={close}>
+                Done
+              </Button>
+            </div>
+            <TagChooser
+              groups={[{ key: 'all', rows }]}
+              q={q}
+              onSearch={setQ}
+              colourOf={props.colourOf}
+              phone
+              whole
+              onToggle={(tag) => {
+                const i = tags.indexOf(tag);
+                if (i >= 0) remove(i, 'stay');
+                else if (put(tag)) setQ('');
+              }}
+            >
+              {note}
+            </TagChooser>
+          </Sheet>
+        )}
+      </div>
+    );
+  }
+
+  if (!shown) {
+    return (
+      <div className="tagfieldsec">
+        <Button
+          ref={add}
+          variant="quiet"
+          size="compact"
+          icon="plus"
+          type="button"
+          onClick={() => {
+            setShown(true);
+            focusNext.current = 'input';
+          }}
+        >
+          Add tag
+        </Button>
+        {live}
+      </div>
+    );
+  }
+
+  return (
+    <div className="tagfieldsec">
+      <label htmlFor={inputId}>Tags</label>
+      {/* A press on the box between pills goes to where you type. */}
+      <div
+        ref={pills}
+        className="tagfield"
+        onMouseDown={(event) => {
+          if (event.target !== event.currentTarget) return;
+          event.preventDefault();
+          input.current?.focus();
+        }}
+      >
+        {tags.map((tag, i) => (
+          <TagPill key={tag} tag={tag} colour={props.colourOf(tag)} selected={chosen === i} onRemove={() => remove(i, 'select')} whole />
+        ))}
+        <input
+          ref={input}
+          id={inputId}
+          role="combobox"
+          aria-expanded={open}
+          aria-autocomplete="list"
+          aria-controls={open ? listId : undefined}
+          aria-activedescendant={open ? optionId(listId, lit) : undefined}
+          autoComplete="off"
+          {...AS_TYPED}
+          enterKeyHint="done"
+          value={q}
+          onChange={(event) => {
+            setQ(event.target.value.replace(/[\s,]/g, ''));
+            setAt(0);
+            setChosen(null);
+          }}
+          onKeyDown={onKeyDown}
+          onBlur={() => setChosen(null)}
+        />
+      </div>
+      {open && <SearchList id={listId} label="Tags" groups={[{ key: 'all', choices }]} lit={lit} onChoose={take} />}
+      {note}
+      {live}
+    </div>
+  );
+}

@@ -8,12 +8,12 @@
 //
 // Tests import this file; the app never does.
 
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { RenderResult } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { Suspense } from 'react';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 import { fixedClock } from '../../core/clock';
 import { transact, updateSettings } from '../../core/records';
 import type { Writer } from '../../core/records';
@@ -109,6 +109,26 @@ function harness(
 // The page's own clock, read before any test moves it on.
 const realNow = performance.now.bind(performance);
 let heldFor = 0;
+/**
+ * Types an exact time into a time slider from its value, after checking that Esc there closes only the field. `stays`
+ * checks that whatever holds the slider is still there and did nothing, after Esc and again after Enter, so neither key
+ * also closes, saves or adds.
+ */
+export async function typeTime(scope: HTMLElement, label: string, text: string, stays: () => void | Promise<void>) {
+  const name = label.charAt(0).toLowerCase() + label.slice(1);
+  const value = () => within(scope).getByRole('button', { name: new RegExp(`, edit ${name}$`) });
+  const field = () => within(scope).queryByRole('textbox', { name: label });
+  await userEvent.click(value());
+  await userEvent.keyboard('{Escape}');
+  expect(field()).toBeNull();
+  await stays();
+  await userEvent.click(value());
+  await userEvent.keyboard(`${text}{Enter}`);
+  expect(field()).toBeNull();
+  expect(within(scope).getByRole('slider', { name: label })).toHaveFocus();
+  await stays();
+}
+
 /** Picks from a search of choices, as Belongs to is: its field opens the list, on phone in a sheet, then a click picks. */
 export async function pickFrom(field: HTMLElement, option: string) {
   await userEvent.click(field);

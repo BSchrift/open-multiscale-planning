@@ -130,7 +130,7 @@ describe('Today on phone', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it("shows what's due as chips above the day, each opening its tick, Find a time and Change date; today's notes are a chip too", async () => {
+  it("shows what's due as chips above the day, each opening its tick, Find a time and Update date; today's notes are a chip too", async () => {
     const t = await open(
       async (w) => {
         await w.create('task', { kind: 'one_off', title: 'Pay the electricity bill', estimate_min: 15, schedule: { type: 'once', from: DAY } }, 'o1');
@@ -143,7 +143,7 @@ describe('Today on phone', () => {
     await userEvent.click(within(due).getByRole('button', { name: 'Pay the electricity bill, one off due today' }));
     const sheet = await dialog('Pay the electricity bill');
     expect(within(sheet).getByRole('button', { name: 'Find a time for Pay the electricity bill' })).toBeVisible();
-    expect(within(sheet).getByRole('button', { name: /^Change date/ })).toBeVisible();
+    expect(within(sheet).getByRole('button', { name: /^Update date/ })).toBeVisible();
     await userEvent.click(within(sheet).getByRole('checkbox'));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'o1'))?.done_at).toBeTruthy());
     await userEvent.keyboard('{Escape}');

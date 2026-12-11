@@ -1,5 +1,5 @@
 // A short message at the bottom of the screen, with Undo when a change can be reversed. And a green check over the page,
-// as Process closes on a clear Inbox, which holds a moment then fades by itself; a toast shown with it waits for it.
+// as Process closes on a clear Inbox, which holds a moment then quickly fades; a toast shown with it waits for it.
 //
 //   const toast = useToast();
 //   toast.show('Task moved', { undo: () => restore() });
@@ -9,13 +9,22 @@ import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, 
 import type { ReactNode } from 'react';
 
 const PLAIN_MS = 3500;
-const WITH_UNDO_MS = 5000;
-/** The check draws in 0.7s, holds about 1.5s, then fades over 0.4s, or 0.15s with less motion. */
-const CHECK_MS = 2200;
-const FADE_MS = 400;
-const FADE_LESS_MS = 150;
+export const WITH_UNDO_MS = 5000;
+/** The check draws in half a second and starts to go 1.2s after it shows, fading over --dur-medium, or at once with less motion. */
+const CHECK_MS = 1200;
+const FADE_MS = 200;
 /** How long Undo, given focus by the change it undoes, ignores keys: a second press of the key that saved, from habit. */
 const KEY_GUARD_MS = 500;
+
+declare global {
+  interface Window {
+    /**
+     * Set by the iPhone app's debug build for an XCUITest that taps a toast's Undo (BridgeViewController.swift): on CI's
+     * Simulator, finding and tapping it has taken longer than a toast stays. Every toast then stays until a tap.
+     */
+    multiscaleToastsStay?: boolean;
+  }
+}
 
 interface ToastOptions {
   /** Shows an Undo button that runs this and dismisses the toast. */
@@ -104,24 +113,24 @@ export function ToastProvider(props: { children: ReactNode }) {
     [],
   );
 
-  // The check holds, then fades. A tap or Esc puts it away sooner; it never takes focus. A tap counts once it finishes,
-  // its click: put away as the finger went down, the toast waiting behind the check came in and moved the page, so the
-  // release landed on something else.
+  // The check holds, then fades. A tap on it or Esc puts it away sooner, and goes no further; it never takes focus.
+  const leave = () => setCheck((c) => (c && !c.leaving ? { ...c, leaving: true } : c));
   useEffect(() => {
     if (!check) return;
     if (check.leaving) {
       const less = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      const timer = setTimeout(() => setCheck(null), less ? FADE_LESS_MS : FADE_MS);
+      const timer = setTimeout(() => setCheck(null), less ? 0 : FADE_MS);
       return () => clearTimeout(timer);
     }
-    const leave = () => setCheck((c) => c && { ...c, leaving: true });
     const timer = setTimeout(leave, CHECK_MS);
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && leave();
-    const stopTaps = onTaps(leave);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      leave();
+    };
     document.addEventListener('keydown', onKey, true);
     return () => {
       clearTimeout(timer);
-      stopTaps();
       document.removeEventListener('keydown', onKey, true);
     };
   }, [check]);
@@ -172,9 +181,34 @@ export function ToastProvider(props: { children: ReactNode }) {
     };
   }, [showing]);
 
+  // Above a bar docked at the foot of the screen, marked data-dock, such as Process's buttons or a flow's Continue, never
+  // over it, whatever its height at the text size in use. Only a bar in view counts: not one under a flow opened over it.
+  useLayoutEffect(() => {
+    const el = toastEl.current;
+    if (!showing || !el) return;
+    const docks = [...document.querySelectorAll<HTMLElement>('[data-dock]')];
+    const place = () => {
+      const tops = docks.flatMap((dock) => {
+        const r = dock.getBoundingClientRect();
+        const hit = r.height ? document.elementFromPoint?.(r.left + r.width / 2, r.top + r.height / 2) : null;
+        return hit && (dock.contains(hit) || el.contains(hit)) ? [r.top] : [];
+      });
+      if (tops.length) el.style.setProperty('--dock', `${window.innerHeight - Math.min(...tops)}px`);
+      el.toggleAttribute('data-docked', tops.length > 0);
+    };
+    place();
+    const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
+    docks.forEach((dock) => watch?.observe(dock));
+    window.addEventListener('resize', place);
+    return () => {
+      watch?.disconnect();
+      window.removeEventListener('resize', place);
+    };
+  }, [current, showing]);
+
   const paused = held.focus || held.hover;
   useEffect(() => {
-    if (!current || paused || check || current.stay) return;
+    if (!current || paused || check || current.stay || window.multiscaleToastsStay) return;
     const timer = setTimeout(() => setCurrent(null), current.undo ? WITH_UNDO_MS : PLAIN_MS);
     return () => clearTimeout(timer);
   }, [current, paused, !!check]);
@@ -185,7 +219,8 @@ export function ToastProvider(props: { children: ReactNode }) {
       {/* The live region stays mounted so screen readers announce what appears inside it. */}
       <div role="status" aria-live="polite">
         {check && (
-          <div className={`clearveil${check.leaving ? ' leaving' : ''}`}>
+          // The tap that puts it away lands on it, so nothing under it is pressed, and keeps focus where it was.
+          <div className={`clearveil${check.leaving ? ' leaving' : ''}`} onMouseDown={(event) => event.preventDefault()} onClick={leave}>
             <div className="clearcard">
               <svg className="doneck" width="64" height="64" viewBox="0 0 56 56" aria-hidden="true">
                 <circle cx="28" cy="28" r="24" />

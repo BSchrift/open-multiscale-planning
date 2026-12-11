@@ -15,6 +15,7 @@
   position: fixed;
   z-index: var(--z-dialog);
   min-width: 240px;
+  max-width: calc(100vw - 2 * var(--space-4));
   padding: var(--space-1);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-control);
@@ -37,7 +38,6 @@
   color: var(--ink);
   font: inherit;
   text-align: left;
-  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -54,7 +54,9 @@
 }
 
 .cmenu .mkey {
+  flex-shrink: 0;
   margin-left: auto;
+  white-space: nowrap;
 }
 
 .cmenu .sep {
@@ -123,4 +125,12 @@
 .imenu .mi.mdanger,
 .imenu .mi.mdanger .ico {
   color: var(--danger);
+}
+
+/* The item the keys are on is ringed over its tint, inset since the menu clips, at 3:1 against the menu (design.md,
+   Focus). */
+.cmenu .mi:focus-visible,
+.imenu .mi:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
 }

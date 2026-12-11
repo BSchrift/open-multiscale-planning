@@ -506,11 +506,11 @@ describe.each(['desktop', 'phone'] as const)('Capture from a hold on a calendar,
   };
   // What a calendar's finder offers: two tasks to schedule and a practice that can't go here, then, once typed, a one off.
   const todo: FoundTask[] = [
-    { key: 't1', title: 'Write the report', kind: 'project', meta: 'Project · 1h', tag: 'Fits' },
+    { key: 't1', title: 'Write the report', kind: 'project', meta: 'Project · 1h', hint: 'Fits' },
     { key: 'r1', title: 'Morning run', kind: 'practice', meta: 'Practice · 30m', off: 'Already on Monday, 7am' },
-    { key: 't2', title: 'Plan the offsite', kind: 'project', meta: 'Project · 2h', tag: 'Longer by 45m', quiet: true },
+    { key: 't2', title: 'Plan the offsite', kind: 'project', meta: 'Project · 2h', hint: 'Longer by 45m', quiet: true },
   ];
-  const flights: FoundTask = { key: 'o1', title: 'Book flights', kind: 'one_off', meta: 'One off · 30m', tag: 'Fits' };
+  const flights: FoundTask = { key: 'o1', title: 'Book flights', kind: 'one_off', meta: 'One off · 30m', hint: 'Fits' };
   // Placing closes Capture, as a calendar's finder does once the task is in the time.
   const finder = (close: () => void, placed: boolean | Promise<boolean> = true) => {
     const pick = vi.fn(async () => {

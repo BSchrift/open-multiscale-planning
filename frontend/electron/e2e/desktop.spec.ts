@@ -152,6 +152,32 @@ test('the shortcut opens a one-field window that saves to the Inbox, and it surv
   expect(await inbox(again.page)).toEqual([{ title: 'Paint the fence' }]);
 });
 
+test("a tag typed at the end of a capture window line becomes the task's tag when someone has it, and other #words stay", async () => {
+  const { app: running, page } = await launch();
+  // A note tagged #errands, so the tag is one someone has.
+  await begin(page);
+  await page.evaluate(async () => {
+    const db = (window.multiscaleElectron as ElectronBridge).db;
+    await db.run("INSERT INTO records (id, type, data, clocks) VALUES ('n1', 'memo', ?, '{}')", [JSON.stringify({ title: 'Shops on the high street', tags: ['errands'] })]);
+    await db.exec('COMMIT');
+  });
+  const capture = await captureWindow(running);
+  const field = capture.getByRole('textbox', { name: 'Capture' });
+  await field.fill('Buy milk #Errands');
+  await field.press('Enter');
+  const tagged = () =>
+    page.evaluate(() => (window.multiscaleElectron as ElectronBridge).db.all("SELECT title, tags FROM task WHERE kind = 'inbox' ORDER BY title", []));
+  await expect.poll(tagged).toEqual([{ title: 'Buy milk', tags: '["errands"]' }]);
+
+  await running.evaluate(({ app: a }) => void a.emit('capture-shortcut'));
+  await field.fill('Post the parcel #town');
+  await field.press('Enter');
+  await expect.poll(tagged).toEqual([
+    { title: 'Buy milk', tags: '["errands"]' },
+    { title: 'Post the parcel #town', tags: null },
+  ]);
+});
+
 test('a save that fails keeps the text and says so', async () => {
   const { app: running, page } = await launch();
   // In a transaction of its own, so the page's startup one can't end around the drop and undo it.

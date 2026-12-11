@@ -1,0 +1,49 @@
+/* Tags at capture: the Saves as line and + Tag. */
+
+/* What Enter saves: the name, then its tags as pills, wrapping at the larger text sizes. */
+.capsaves {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+  color: var(--ink-2);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+  overflow-wrap: anywhere;
+}
+
+.capsavesnote {
+  color: var(--ink-3);
+}
+
+/* On desktop it sits under the name, or the list, in the details' type, with Time under it. */
+[data-layout='desktop'] .capsheet .capsaves {
+  padding: var(--space-2) var(--space-4) var(--space-3);
+}
+
+[data-layout='desktop'] .capsheet .pkopts ~ .capsaves {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--hairline);
+}
+
+[data-layout='desktop'] .capsheet .capsaves ~ .captime {
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* On phone the list of tags, which has a few rows, is as tall as they are, up to the height the tasks' list keeps; above
+   the keyboard it gives way as that list does. */
+[data-layout='phone'] .capform > .pkopts:has(> .tagopt) {
+  height: auto;
+  max-height: min(30vh, 232px);
+  max-height: min(30dvh, 232px);
+}
+
+/* On phone, + Tag beside Add details. */
+.caplinkrow {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-4);
+}

@@ -1,7 +1,8 @@
 // Capture: one field, with Time, the estimate, right under it. Enter saves to the Inbox and Esc cancels. Add details is
 // optional and folded away: Send to, where choosing a project, and then one of its milestones, or One offs skips the
-// Inbox, then a description, in which Enter makes a new line and ⌘Enter saves, then attachments, which upload once the
-// task is saved. A goal's backlog can take it straight away too, with no milestone.
+// Inbox, then Tags, then a description, in which Enter makes a new line and ⌘Enter saves, then attachments, which
+// upload once the task is saved. A goal's backlog can take it straight away too, with no milestone. Tags typed in the
+// line, and the Saves as line under it, are tags.tsx's.
 // Opened from a hold on a calendar, it's given that time: it says the day and time, the task is saved with a block
 // there, Time is the block's length, and Save's toast has Undo. On desktop it opens beside the draft, with no scrim, and
 // a press on the draft goes back to the calendar, which moves it or changes its length.
@@ -50,6 +51,7 @@ import './capture.css';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { openFindable, search } from './existing';
+import { CaptureLine, useCaptureTags } from './tags';
 
 const ONE_OFFS = 'oneoffs';
 /** A goal's backlog in the Send to choice: `b:<goal id>`. */
@@ -113,8 +115,8 @@ export interface FoundTask {
   /** Where it lives, as its heading shows it, for a screen reader, which doesn't reliably read headings: "Inbox". */
   where?: string | undefined;
   /** Beside it: "Fits", "Longer by 15m" or "Moves from Tuesday 9am". */
-  tag?: string | undefined;
-  /** A tag that only informs, drawn quieter than Fits. */
+  hint?: string | undefined;
+  /** A hint that only informs, drawn quieter than Fits. */
   quiet?: boolean | undefined;
   /** Why it can't go here, so it's greyed: "Already on Monday, 7am". */
   off?: string | undefined;
@@ -141,7 +143,7 @@ function fieldsFor(title: string, where: string, milestone: string, est: Minutes
 }
 
 export default function Screen(props: ScreenProps) {
-  return <Capture layout={props.layout} close={props.close} finder={useOwnFinder()} />;
+  return <Capture layout={props.layout} close={props.close} finder={useOwnFinder()} untagged={props.params.from === 'outside'} />;
 }
 
 /** Capture on its own: the open tasks and active practices you have, and picking one opens it in Capture's place. */
@@ -175,7 +177,8 @@ function useOwnFinder(): TaskFinder {
   };
 }
 
-export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSlot | undefined; finder?: TaskFinder | undefined }) {
+/** Untagged: opened from outside the app, as by the Capture control, so it never takes the tag filter's tags. */
+export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSlot | undefined; finder?: TaskFinder | undefined; untagged?: boolean | undefined }) {
   const { layout, close, slot } = props;
   const today = useToday();
   const toast = useToast();
@@ -221,7 +224,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const ids = { field: useId(), where: useId(), milestone: useId() };
   const save = useMutation(async (w, fields: Fields<'task'>, drafts: readonly NewAttachment[], at: Slot | undefined) => {
     const goal = where.startsWith(BACKLOG) ? where.slice(BACKLOG.length) : null;
-    const task = goal ? await addToBacklog(w, goal, fields, clock) : await w.create('task', fields);
+    const task = goal ? await addToBacklog(w, goal, { ...fields, ...tagged.fields }, clock) : await w.create('task', { ...fields, ...tagged.fields });
     // Each attachment goes in with the task; a photo's bytes are kept once both are saved.
     const kept: [string, Blob][] = [];
     const attached: string[] = [];
@@ -258,7 +261,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const title = captureTitle(text);
+    const title = captureTitle(tagged.title);
     if (!title || saved || save.pending) return;
     const done = await save.run(fieldsFor(title, where, milestone, est, notes, today), drafts, slot?.slot);
     if (done === undefined) return perf.cancel('capture.save');
@@ -284,6 +287,8 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     perf.stopAfterPaint('capture.save');
   };
 
+  // The tags typed in the line and picked besides, which the new task gets.
+  const tagged = useCaptureTags({ text, type, phone, untagged: !!props.untagged, save: () => form.current?.requestSubmit() });
   const whereSelect = (
     <select
       id={ids.where}
@@ -375,9 +380,10 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     return tasks.length ? [{ ...g, tasks }] : [];
   });
   const newWords = where ? `New task in ${place}` : 'New Inbox task';
+  const named = tagged.title;
   const taskChoice = (t: FoundTask): Choice => ({
     key: t.key,
-    said: [t.title, t.where, t.meta, t.tag].filter(Boolean).join(', '),
+    said: [t.title, t.where, t.meta, t.hint].filter(Boolean).join(', '),
     off: t.off,
     body: (
       <>
@@ -386,7 +392,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
           <span className="pktitle">{mark(t.title, typed)}</span>
           <span className="pkmeta">{t.meta}</span>
         </span>
-        {t.tag && !t.off && <span className={`pktag${t.quiet ? ' mute' : ''}`}>{t.tag}</span>}
+        {t.hint && !t.off && <span className={`pktag${t.quiet ? ' mute' : ''}`}>{t.hint}</span>}
       </>
     ),
   });
@@ -394,7 +400,8 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     ? [
         {
           key: NEW,
-          choices: [{ key: NEW, said: typed ? `${newWords}: ${typed}` : newWords, className: 'pknew', body: <span>{typed ? `${newWords}: ${typed}` : newWords}</span> }],
+          // What Enter saves: the name, without the tags at its end.
+          choices: [{ key: NEW, said: named ? `${newWords}: ${named}` : newWords, className: 'pknew', body: <span>{named ? `${newWords}: ${named}` : newWords}</span> }],
         },
         ...shown.map((g) => ({ key: g.label, label: g.label, choices: g.tasks.map(taskChoice) })),
       ]
@@ -408,7 +415,8 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     if (!(await finder.pick(key))) setPicking(false);
   };
   const onKeys = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (listShown && !event.altKey && !event.metaKey && !event.ctrlKey && !event.nativeEvent.isComposing) {
+    if (tagged.onKeys(event)) return;
+    if (listShown &&!event.altKey && !event.metaKey && !event.ctrlKey && !event.nativeEvent.isComposing) {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
         return setLit(step(choices, at, event.key === 'ArrowDown' ? 1 : -1));
@@ -431,36 +439,51 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     const timer = setTimeout(() => setHeard(said), SAY_MS);
     return () => clearTimeout(timer);
   }, [said]);
-  const combo = finder && {
+  // While the caret is in a tag word, the list is of tags, in place of the tasks found, and then Saves as.
+  const combo = (finder || tagged.open) && {
     role: 'combobox',
     autoComplete: 'off',
-    'aria-expanded': listShown,
+    'aria-expanded': listShown || tagged.open,
     'aria-autocomplete': 'list' as const,
-    ...(listShown ? { 'aria-controls': listId, 'aria-activedescendant': optionId(listId, at) } : {}),
+    ...(tagged.open ? tagged.combo : listShown ? { 'aria-controls': listId, 'aria-activedescendant': optionId(listId, at) } : {}),
   };
-  const list = finder && (
+  const list = (
     <>
-      {listShown && (
-        <SearchList id={listId} label="A new task or one you have" groups={groups} lit={at} onChoose={(c) => void pick(c.key)}>
-          {/* The count is the live region's to say, so this isn't a row a screen reader steps onto. */}
-          {total > MAX_SHOWN && (
-            <div className="pkempty" aria-hidden="true">
-              {`${total - MAX_SHOWN} more`}
-            </div>
-          )}
-        </SearchList>
-      )}
+      {tagged.list ||
+        (listShown && (
+          <SearchList id={listId} label="A new task or one you have" groups={groups} lit={at} onChoose={(c) => void pick(c.key)}>
+            {/* The count is the live region's to say, so this isn't a row a screen reader steps onto. */}
+            {total > MAX_SHOWN && (
+              <div className="pkempty" aria-hidden="true">
+                {`${total - MAX_SHOWN} more`}
+              </div>
+            )}
+          </SearchList>
+        ))}
       {/* Mounted empty from the start, as a live region that arrives already filled can go unread. */}
-      <span className="sr" aria-live="polite">
-        {heard}
-      </span>
+      {finder && (
+        <span className="sr" aria-live="polite">
+          {tagged.heard ?? heard}
+        </span>
+      )}
+      {tagged.saves}
     </>
   );
-  const detailsToggle = (className: string) => (
-    <button className={className} type="button" aria-expanded={details} onClick={() => setDetails(!details)}>
-      {details ? 'Hide details' : 'Add details'}
-    </button>
-  );
+  const detailsToggle = (className: string) => {
+    const toggle = (
+      <button className={className} type="button" aria-expanded={details} onClick={() => setDetails(!details)}>
+        {details ? 'Hide details' : 'Add details'}
+      </button>
+    );
+    return tagged.plusTag ? (
+      <span className="caplinkrow">
+        {toggle}
+        {tagged.plusTag}
+      </span>
+    ) : (
+      toggle
+    );
+  };
 
   if (picking) return null;
   if (phone) {
@@ -472,7 +495,8 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
             Capture to {place}
           </label>
           {when}
-          <input
+          <CaptureLine
+            tags={tagged.line}
             id={ids.field}
             className="field"
             autoFocus
@@ -504,6 +528,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
                   {milestoneSelect}
                 </div>
               )}
+              {tagged.field}
               {description}
               {attachments}
             </>
@@ -541,7 +566,8 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     >
       <DesktopSheet fade={fade} onClose={close} {...(slot?.anchor ? { anchor: slot.anchor } : {})}>
         <form ref={form} onSubmit={submit}>
-          <input
+          <CaptureLine
+            tags={tagged.line}
             className="capinput"
             autoFocus
             aria-label={`Capture to ${place}`}
@@ -572,6 +598,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
                   </div>
                 )}
               </div>
+              {tagged.field}
               {description}
               {attachments}
             </div>

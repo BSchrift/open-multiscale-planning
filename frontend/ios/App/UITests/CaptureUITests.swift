@@ -113,6 +113,35 @@ final class CaptureUITests: ShellTestCase {
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
     }
 
+    /// Tags at capture on iPhone: #home typed at the end of the name, made a tag by a tap on New tag in the list under the
+    /// field, so the Saves as line says the name without it. Then, with a tag to pick, + Tag beside Add details opens the
+    /// Tags sheet, and the tag picked there shows on the Saves as line as a pill with its remove button.
+    func testCaptureTypesATagThenPicksOneFromPlusTag() {
+        let app = launchApp(seed: "Seed plan")
+        let field = app.captureField
+        app.tapWeb("Capture a task", until: field)
+        app.type("Call the plumber #home", into: field)
+        let saves = app.webText("Saves as “Call the plumber”")
+        app.tapWeb(anyStartingWith: "New tag #home", until: saves)
+        let tagged = XCTAttachment(screenshot: app.screenshot())
+        tagged.name = "Capture with a typed tag"
+        tagged.lifetime = .keepAlways
+        add(tagged)
+        app.tapWeb("Save")
+        XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
+
+        app.tapWeb("Capture a task", until: field)
+        let home = app.webElement(startingWith: "#home, 1 item")
+        app.tapWeb("Tag", until: home)
+        home.tap()
+        let remove = app.webButton("Remove tag home")
+        app.tapWeb("Done", until: remove)
+        app.type("Ring the bank", into: field)
+        exists(app.webText("Saves as “Ring the bank”"))
+        app.tapWeb("Save")
+        XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
+    }
+
     func testCaptureSitsAboveTheKeyboardOpenedByItsLinkWithTheAppClosedAndFromThePlusButton() {
         // On the real clock, since the link launches the app with none of the test's settings, its clock included.
         let app = launchApp(seed: "Seed plan", realClock: true)

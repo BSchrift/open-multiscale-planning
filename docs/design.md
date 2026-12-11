@@ -217,8 +217,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   size. With none, one Add tag line. On desktop, a combobox built like `SearchSelect`: matching tags with their counts,
   then New tag, the first lit; Enter adds the lit one, a comma or a space adds the word as typed, never the lit one;
   in the empty field Backspace or ← chooses the last pill and a second Backspace removes it. On phone, Add tag opens
-  the Tags sheet, where a tap toggles a tag. It refuses an 11th tag, saying "10 tags is the most", and says each change
-  politely, as "Added tag home, 3 tags".
+  the Tags sheet, `TagSheet`, where a tap toggles a tag; Capture's + Tag opens it too. It refuses an 11th tag, saying
+  "10 tags is the most", and says each change politely, as "Added tag home, 3 tags".
 - **`TagFilter`**: the one slot for the tag filter, after a screen's title on desktop and on its own row under it on
   phone. At rest a quiet Tags button, shown once there's a tag; with tags chosen the button holds their pills (two joined
   by or or and on desktop, then "or 2 more"; on phone the first, then "or 1 more"), then × Show all and the count, "3 of

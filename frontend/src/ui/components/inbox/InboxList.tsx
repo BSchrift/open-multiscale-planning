@@ -1,13 +1,16 @@
 // What's waiting in the Inbox, in added order, as rows of one card. The whole row opens the item's popup, to change it
 // or write its description; its pencil renames it in the row; and Assign on desktop, or › on phone, opens Process on it. Select ticks many
 // items and gives them all a home at once, so a long Inbox takes a few actions rather than a card each. The Inbox and
-// planning's Inbox step show it.
+// planning's Inbox step show it. Given colourOf, each row's tags show at the end of its meta line; with the tag filter on,
+// the rows given are the ones shown, so Select all reaches only those, and says so.
 
 import { useRef, useState } from 'react';
 import type { FormEvent, MouseEvent } from 'react';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { formatMinutes, localDate } from '../../../core/dates';
 import type { InboxRow } from '../../../core/queries';
+import { tagsShown } from '../../../core/tags';
+import type { TagColour, TagFilter } from '../../../core/tags';
 import type { Fields } from '../../../core/types';
 import { useApp, useMutation, useToday } from '../../app/store';
 import { dayWord, formatRange } from '../blocks/describe';
@@ -18,9 +21,16 @@ import { SelectBar } from './SelectBar';
 import './inbox.css';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
+import { TagPills } from '../ds/TagPill';
 
-export function InboxList(props: { rows: readonly InboxRow[]; phone: boolean; onOpen(id: string): void }) {
-  const { rows, phone, onOpen } = props;
+export function InboxList(props: {
+  rows: readonly InboxRow[];
+  phone: boolean;
+  onOpen(id: string): void;
+  colourOf?(tag: string): TagColour;
+  filter?: TagFilter | null;
+}) {
+  const { rows, phone, onOpen, colourOf, filter = null } = props;
   const land = useFocusLanding();
   const [selecting, setSelecting] = useState(false);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
@@ -87,7 +97,7 @@ export function InboxList(props: { rows: readonly InboxRow[]; phone: boolean; on
           {selecting && (
             <>
               <button className="link" type="button" onClick={() => setTicked(new Set(rows.map((i) => i.id)))}>
-                Select all
+                {filter ? `Select all shown (${rows.length})` : 'Select all'}
               </button>
               <span className="inboxcount" role="status">
                 {selected.length} selected
@@ -112,6 +122,14 @@ export function InboxList(props: { rows: readonly InboxRow[]; phone: boolean; on
           ) : i.estimate_min ? (
             `${formatMinutes(i.estimate_min)} estimate`
           ) : null;
+          // Its tags at the end of the line, less those the filter chose.
+          const pills = colourOf && <TagPills tags={tagsShown(i.tags, filter)} colourOf={colourOf} size="meta" />;
+          const meta = (est || (colourOf && tagsShown(i.tags, filter).length > 0)) && (
+            <>
+              {est && <span>{est}</span>}
+              {pills}
+            </>
+          );
           // While selecting, the whole row is the checkbox's label.
           if (selecting) {
             return (
@@ -119,7 +137,7 @@ export function InboxList(props: { rows: readonly InboxRow[]; phone: boolean; on
                 <input type="checkbox" aria-label={i.title} checked={ticked.has(i.id)} onChange={() => tick(i.id)} />
                 <span className="inboxlines">
                   <span className="rowname">{i.title}</span>
-                  {est && <span className="small quiet">{est}</span>}
+                  {meta && <span className="small quiet inboxmeta">{meta}</span>}
                 </span>
               </label>
             );
@@ -134,7 +152,7 @@ export function InboxList(props: { rows: readonly InboxRow[]; phone: boolean; on
           // The name, its estimate and the icons are cells of one grid, so the icons centre on the name's line, not on
           // the name and estimate together.
           const name = <TaskName id={i.id} title={i.title} details={!!i.has_notes} className={phone ? 'rowname inboxname' : 'rowname'} />;
-          const estimate = est && <span className="small quiet inboxest">{est}</span>;
+          const estimate = meta && <span className="small quiet inboxest inboxmeta">{meta}</span>;
           const pencil = (
             <button className="rowpen" type="button" aria-label={`Rename ${i.title}`} title="Rename" onClick={() => setRenaming(i.id)}>
               <Icon name="pen" />

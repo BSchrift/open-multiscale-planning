@@ -3,7 +3,8 @@ import XCTest
 /// A practice's popup and a task's popup.
 final class TaskPopupUITests: ShellTestCase {
     func testAPracticeOnMondayTuesdayAndFridaySavesWithUndo() {
-        let app = launchApp(seed: "Seed plan")
+        // Its toast stays for Undo, which on CI's Simulator has taken longer to reach than a toast stays by itself.
+        let app = launchApp(seed: "Seed plan", toastsStay: true)
         app.show(tab: "Goals")
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread")
@@ -122,6 +123,12 @@ final class TaskPopupUITests: ShellTestCase {
         save.tap()
         XCTAssertTrue(description.waitForNonExistence(timeout: patience), "the popup is still open")
 
+        // Save's toast sits over Add task for the five seconds it stays, and a tap meanwhile lands on the toast, so the
+        // tap waits for Add task to be in reach.
+        let addTask = app.webButton("Add task to A starter that rises")
+        let inReach = NSPredicate { _, _ in addTask.exists && addTask.isHittable }
+        let reached = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: inReach, object: nil)], timeout: patience) == .completed
+        XCTAssertTrue(reached, "Add task is out of reach. On screen:\n\(app.debugDescription)")
         let title = app.searchField("Title")
         app.tapWeb("Add task to A starter that rises", until: title)
         app.type("Proof the dough", into: title)
@@ -129,5 +136,62 @@ final class TaskPopupUITests: ShellTestCase {
         app.clearOfTheKeyboard([title, add])
         add.tap()
         exists(app.webText("Added Proof the dough."))
+    }
+
+    func testATimeEstimatesValueOpensTheSystemsWheelInAPopoverThatSetsTheTimeAsItTurns() {
+        let app = launchApp(seed: "Seed to schedule")
+        app.show(tab: "Goals")
+        onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
+        app.tapWeb(startingWith: "Learn to bake bread")
+        app.tapWeb(startingWith: "Bake a sourdough loaf")
+        app.tapWeb(startingWith: "Edit task Mix the dough")
+        let value = app.page.buttons.matching(NSPredicate(format: "label ENDSWITH ', edit time estimate'")).firstMatch
+        exists(value)
+        value.tap()
+        // The system's own wheel, not the page's field: one wheel for hours and one for minutes, named for each.
+        let hours = app.pickerWheels.element(boundBy: 0)
+        if !hours.waitForExistence(timeout: 5), value.isHittable { value.tap() }
+        exists(hours)
+        XCTAssertFalse(app.page.textFields["Time estimate"].exists, "the typed field opened rather than the wheel")
+        XCTAssertEqual(app.pickerWheels.count, 2)
+        hours.adjust(toPickerWheelValue: "5 hours")
+        app.pickerWheels.element(boundBy: 1).adjust(toPickerWheelValue: "20 minutes")
+        // Each stop sets the time, as a slider change does; the popup still waits for Save.
+        exists(app.webButton("5h 20m, edit time estimate"))
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "The time estimate's wheel at 5h 20m"
+        shot.lifetime = .keepAlways
+        add(shot)
+        // A tap outside closes it.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+        XCTAssertTrue(hours.waitForNonExistence(timeout: patience), "the wheel stayed open")
+        app.tapWeb("Save")
+        app.tapWeb(startingWith: "Edit task Mix the dough")
+        exists(app.webButton("5h 20m, edit time estimate"))
+    }
+
+    func testTheTimeEstimatesWheelFitsTheScreenAtTheLargestText() {
+        let app = launchApp(seed: "Seed to schedule", arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        app.show(tab: "Goals")
+        onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
+        app.tapWeb(startingWith: "Learn to bake bread")
+        app.tapWeb(startingWith: "Bake a sourdough loaf")
+        app.tapWeb(startingWith: "Edit task Mix the dough")
+        let value = app.page.buttons.matching(NSPredicate(format: "label ENDSWITH ', edit time estimate'")).firstMatch
+        exists(value)
+        value.tap()
+        let hours = app.pickerWheels.element(boundBy: 0)
+        if !hours.waitForExistence(timeout: 5), value.isHittable { value.tap() }
+        exists(hours)
+        let screen = app.windows.firstMatch.frame
+        for wheel in [hours, app.pickerWheels.element(boundBy: 1)] {
+            XCTAssertTrue(screen.contains(wheel.frame), "a wheel at \(wheel.frame) runs off the screen at \(screen)")
+        }
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "The time estimate's wheel at the largest text"
+        shot.lifetime = .keepAlways
+        add(shot)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+        XCTAssertTrue(hours.waitForNonExistence(timeout: patience), "the wheel stayed open")
     }
 }

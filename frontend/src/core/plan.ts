@@ -249,7 +249,7 @@ export function gatherBacklogs(projects: readonly Project[], _milestones: readon
 
 const earlier = (a: LocalDate, b: LocalDate) => (a < b ? a : b);
 
-/** A milestone's date. With none, it means by the stretch's end, capped at the project's end so Done stays last. */
+/** A milestone's date. With none, it means by the stretch's end, capped at the project's end so Project end stays last. */
 export function effectiveDue({ project }: ProjectPlan, m: Milestone, ctx: PlanContext): LocalDate {
   if (m.due) return m.due;
   return m.stretch ? earlier(stretchEnd(m.stretch, ctx.settings, today(ctx.clock)), project.end) : project.end;
@@ -316,11 +316,11 @@ export function doneInPlan({ project }: ProjectPlan, st: Stretch): boolean {
   return project.state === 'active' && project.end >= st.start && project.end <= st.end;
 }
 
-/** Every project has an implicit Done at its end, always last. It's a view, never stored, and only Finish marks it met. */
+/** Every project has an implicit Project end at its end, always last. It's a view, never stored, and only Mark done marks it done. */
 export function doneOf({ project, tasks }: ProjectPlan) {
   return {
     id: `done:${project.id}`,
-    title: 'Done',
+    title: 'Project end',
     due: project.end,
     met: project.state === 'finished',
     tasks: tasks.filter((t) => !t.milestone_id),
@@ -826,7 +826,7 @@ export function unplanMilestone(plan: ProjectPlan, id: string, st: Stretch, ctx:
     from,
     to: outside ? m.due : null,
     days: 0,
-    text: `Took ${m.title} out of this plan${m.due && !outside ? ' and cleared its date' : ''}.`,
+    text: `Removed ${m.title} from this plan${m.due && !outside ? ' and cleared its date' : ''}.`,
   });
 }
 
@@ -934,8 +934,8 @@ export function dropMilestone(plan: ProjectPlan, id: string, options: { cancelOp
   const what = !open.length
     ? ''
     : options.cancelOpen
-      ? ` Cancelled ${plural(open.length)}.`
-      : ` Moved ${plural(open.length)} to ${target?.title ?? 'Done'}.`;
+      ? ` Dropped ${plural(open.length)}.`
+      : ` Moved ${plural(open.length)} to ${target?.title ?? 'Project end'}.`;
   return logged(plan, ctx, edits, { kind: 'drop', milestone_id: id, text: `Dropped ${m.title}.${what}` });
 }
 
@@ -958,18 +958,18 @@ export function markMilestoneNotMet(plan: ProjectPlan, id: string, ctx: PlanCont
   return logged(plan, ctx, [{ type: 'milestone', record: m, fields: { met_at: null } }], {
     kind: 'met',
     milestone_id: id,
-    text: `Marked ${m.title} not met.`,
+    text: `Marked ${m.title} not done.`,
   });
 }
 
-/** Done stays last, so its date can't go before a dated milestone or the start. Null when the date is fine. */
+/** Project end stays last, so its date can't go before a dated milestone or the start. Null when the date is fine. */
 export function doneDateError({ project, milestones }: ProjectPlan, end: LocalDate): string | null {
   const floor = milestones.filter((m) => m.due && !m.dropped_at).reduce((max, m) => later(max, m.due!), project.start);
-  return end < floor ? `Done stays last. Pick ${formatDate(floor)} or later.` : null;
+  return end < floor ? `Project end stays last. Pick ${formatDate(floor)} or later.` : null;
 }
 
 /**
- * Changes the project's end, which is its implicit Done. Undated milestones follow it. Only a later date is slip. A
+ * Changes the project's end, which is its implicit Project end. Undated milestones follow it. Only a later date is slip. A
  * new start saved with it is checked with it and undone with it.
  */
 export function moveDone(plan: ProjectPlan, end: LocalDate, ctx: PlanContext, start?: LocalDate): PlanChange {
@@ -981,7 +981,7 @@ export function moveDone(plan: ProjectPlan, end: LocalDate, ctx: PlanContext, st
     from: project.end,
     to: end,
     days: Math.max(0, diffDays(project.end, end)),
-    text: `Done moved to ${formatDate(end)}.`,
+    text: `Ends ${formatDate(end)}.`,
   });
 }
 

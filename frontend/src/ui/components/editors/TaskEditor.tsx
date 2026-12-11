@@ -125,8 +125,8 @@ export function TaskEditor(props: {
       <label className="popfield">
         Milestone
         <select className="field" aria-label="Milestone" value={milestone} onChange={(event) => setMilestone(event.target.value)}>
-          {/* No milestone: the task sits under the project's Done. */}
-          <option value="">Done</option>
+          {/* No milestone: the task sits under the project's Project end. */}
+          <option value="">Project end</option>
           {options.map((m) => (
             <option key={m.id} value={m.id}>
               {m.title}
@@ -158,7 +158,7 @@ export function TaskEditor(props: {
           Add
         </Button>
         <Button size="compact" type="button" onClick={onClose}>
-          {props.write ? 'Close' : last && !title.trim() ? 'Done' : 'Cancel'}
+          {props.write ? 'Close' : last && !title.trim() ? 'Close' : 'Cancel'}
         </Button>
       </div>
     </form>

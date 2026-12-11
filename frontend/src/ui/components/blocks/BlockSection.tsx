@@ -215,7 +215,7 @@ export function BlockSection(props: {
           )}
           {props.onRemove && (
             <Button size="compact" type="button" onClick={props.onRemove}>
-              {practice ? 'Take off calendar' : 'Remove from calendar'}
+              Remove from calendar
             </Button>
           )}
         </div>

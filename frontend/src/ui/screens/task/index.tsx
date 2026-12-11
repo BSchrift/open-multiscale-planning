@@ -87,7 +87,7 @@ async function loadTask(sql: Sql, id: string, zone: string) {
     ...projects.flatMap((p) => [
       ...milestones.filter((m) => m.project_id === p.id).map((m) => ({ value: `m:${m.id}`, label: `${p.title}, ${m.title}`, projectId: p.id, milestoneId: m.id })),
       // No milestone: it sits under the project's Done.
-      { value: `p:${p.id}`, label: `${p.title}, Done`, projectId: p.id },
+      { value: `p:${p.id}`, label: `${p.title}, Project end`, projectId: p.id },
     ]),
   ];
   // A new repeat counts from the latest finish, as One offs counts it.

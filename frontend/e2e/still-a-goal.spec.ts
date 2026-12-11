@@ -4,7 +4,7 @@ import { expectTapTarget, openSeeded } from './seed';
 import type { Seed } from './seed';
 
 // A goal with nothing active, and nothing under it changed for a stretch, asks "Still a goal?": not now (asking again
-// next stretch), archive it, or add work. Archived goals can be restored or deleted.
+// next stretch), drop it, or add work. Dropped goals can be restored or deleted.
 
 test.use({ timezoneId: 'America/Chicago' });
 
@@ -44,7 +44,7 @@ test('Yes, not now quiets the question until the next stretch, with Undo, and th
   const notNow = page.getByRole('button', { name: 'Yes, not now' });
   if (phone) {
     await expectTapTarget(notNow);
-    await expectTapTarget(page.getByRole('button', { name: 'No, archive it' }));
+    await expectTapTarget(page.getByRole('button', { name: 'No, drop it' }));
   }
   await page.screenshot({ path: info.outputPath(`still-a-goal-${info.project.name}.png`) });
   await notNow.click();
@@ -64,12 +64,12 @@ test('Yes, not now quiets the question until the next stretch, with Undo, and th
   expect(errors).toEqual([]);
 });
 
-test('No, archive it moves the goal to Archived, where Restore brings it back with Undo, and Delete asks first', async ({ page }, info) => {
+test('No, drop it moves the goal to Archived, where Restore brings it back with Undo, and Delete asks first', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await openGoals(page);
   await goal(page, 'Learn Spanish').click();
-  await page.getByRole('button', { name: 'No, archive it' }).click();
-  await expect(page.getByText('Archived Learn Spanish.')).toBeVisible();
+  await page.getByRole('button', { name: 'No, drop it' }).click();
+  await expect(page.getByText('Dropped Learn Spanish.')).toBeVisible();
   await expect(goal(page, 'Learn Spanish')).toHaveCount(0);
   const archived = page.getByRole('button', { name: 'Archived (1)' });
   // Focus follows the goal to Archived; WebKit doesn't focus a tapped button, so only desktop has focus to follow.
@@ -80,7 +80,7 @@ test('No, archive it moves the goal to Archived, where Restore brings it back wi
 
   // Back as it was, still open.
   await expect(goal(page, 'Learn Spanish')).toHaveAttribute('aria-expanded', 'true');
-  await page.getByRole('button', { name: 'No, archive it' }).click();
+  await page.getByRole('button', { name: 'No, drop it' }).click();
   await archived.click();
   const restore = page.getByRole('button', { name: 'Restore Learn Spanish' });
   if (phone) {
@@ -89,7 +89,7 @@ test('No, archive it moves the goal to Archived, where Restore brings it back wi
   }
   await restore.click();
   const undo = page.locator('.toast').getByRole('button', { name: 'Undo' });
-  await expect(page.getByText('Learn Spanish restored.')).toBeVisible();
+  await expect(page.getByText('Restored Learn Spanish.')).toBeVisible();
   await expect(undo).toBeFocused();
   await expect(goal(page, 'Learn Spanish')).toBeVisible();
   await undo.click();

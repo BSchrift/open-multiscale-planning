@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { formatClock } from '../src/core/clock';
-import { expectTapTarget, holdMouse, openSeeded, overNowLine, saved, settled, skipPlanningOnToday, touchDrag, wobblyClick } from './seed';
+import { expectTapTarget, grabMouse, openSeeded, overNowLine, saved, settled, skipPlanningOnToday, touchDrag, wobblyClick } from './seed';
 import type { Seed } from './seed';
 import { askOnBlock, nowCard, openBlock, phoneView, showNow, todayRead, waitingSheet } from './today';
 
@@ -177,7 +177,7 @@ test('a pause running to the end asks the end question, whose Resume runs into t
   const errors = await open(page, [planned, report, fence, paused, block('b2', 't2', '14:15', '14:45')]);
   await page.clock.setFixedTime(NOW);
   // On phone the block asks on itself, raised on the day.
-  const prompt = phone ? await askOnBlock(page, /^Write the report, 1pm to 1:50pm/) : page.getByRole('dialog', { name: 'Block finished' });
+  const prompt = phone ? await askOnBlock(page, /^Write the report, 1pm to 1:50pm/) : page.getByRole('dialog', { name: 'Block ended' });
   if (!phone) await expect(prompt.getByText('22m spent. Paused at 1:22pm.')).toBeVisible();
   await expect(prompt.getByRole('button', { name: /Still going/ })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath(`end-paused-${info.project.name}.png`) });
@@ -203,7 +203,7 @@ test('a finished block asks how it went; Partly sets the time left and it waits 
   const phone = info.project.name === 'phone';
   const errors = await open(page, [planned, report, block('b1', 't1', '12:00', '13:00')]);
   // On phone the block asks on itself, raised on the day.
-  const prompt = phone ? await askOnBlock(page, /^Write the report, 12pm to 1pm/) : page.getByRole('dialog', { name: 'Block finished' });
+  const prompt = phone ? await askOnBlock(page, /^Write the report, 12pm to 1pm/) : page.getByRole('dialog', { name: 'Block ended' });
   await expect(prompt.getByText('Write the report')).toBeVisible();
   // Each answer is its word after its icon, a whole tap target on phone.
   for (const name of ['Done', 'Partly', 'Not done']) {
@@ -413,7 +413,7 @@ test('a block still to come drags to a new time, held first on phone; arrow keys
   await b.scrollIntoViewIfNeeded();
   const box = (await b.boundingBox())!;
   const x = box.x + box.width / 3;
-  await holdMouse(page, { x, y: box.y + 4 });
+  await grabMouse(page, { x, y: box.y + 4 });
   // Half an hour later: desktop's first zoom draws 30px an hour, and the phone's day 72pt.
   const half = phone ? 36 : 15;
   await page.mouse.move(x, box.y + 4 + half / 2, { steps: 3 });
@@ -540,7 +540,7 @@ test('on desktop, a 15-minute block moves from wherever it is pressed, even righ
   // 2px from its bottom, where a handle to change its length used to take most of a block this short.
   const x = box.x + box.width / 3;
   const y = box.y + box.height - 2;
-  await holdMouse(page, { x, y });
+  await grabMouse(page, { x, y });
   // 15px is half an hour: start and end both move.
   await page.mouse.move(x, y + 8, { steps: 3 });
   await page.mouse.move(x, y + 15, { steps: 3 });
@@ -760,7 +760,7 @@ test("to schedule sits just above the day, or on phone in the waiting row's shee
   // The first zoom draws 30px an hour from 7am, so 3pm is 240px down.
   const to = { x: d.x + d.width / 2, y: d.y + 240 + 2 };
   const c = (await card.boundingBox())!;
-  await holdMouse(page, { x: c.x + 20, y: c.y + 10 });
+  await grabMouse(page, { x: c.x + 20, y: c.y + 10 });
   await page.mouse.move(to.x, to.y, { steps: 8 });
   await page.mouse.up();
   await expect(page.getByRole('button', { name: /^Paint the fence, 3pm to 3:30pm/ })).toBeVisible();

@@ -103,7 +103,7 @@ test('on desktop, a small dialog in the middle, answered row by row, in Select m
   // 1 finishes the focused row; the chapter's later block goes with it, and Undo brings both back.
   await dialog.getByRole('group').first().focus();
   await page.keyboard.press('1');
-  await expect(page.getByText('Draft chapter five: finished, and 1 later block.')).toBeVisible();
+  await expect(page.getByText('Draft chapter five: done, and 1 later block.')).toBeVisible();
   await expect(sheet(page, 4)).toBeVisible();
   await expect.poll(() => focusedRow(page)).toBe('Email the editor');
   await page.getByRole('button', { name: 'Undo' }).click();

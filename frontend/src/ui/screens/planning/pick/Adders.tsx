@@ -222,7 +222,7 @@ export function OneOffAdder(props: PickProps & { phone: boolean; adder: AddingSt
   }
   return (
     <div className="pkadd">
-      <button id="addoneoff" className="addlink oo" type="button" aria-label="Add a one off" onClick={() => add.setAdding({ kind: 'oneoff' })}>
+      <button id="addoneoff" className="addlink oo" type="button" aria-label="Add one off" onClick={() => add.setAdding({ kind: 'oneoff' })}>
         + One off
       </button>
     </div>

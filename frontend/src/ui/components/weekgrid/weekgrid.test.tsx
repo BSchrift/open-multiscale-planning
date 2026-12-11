@@ -263,7 +263,7 @@ describe('the week grid', () => {
     const t = draw();
     fireEvent.click(screen.getByRole('button', { name: /Write the report/ }));
     expect(t.onOpen).toHaveBeenCalledWith('b1');
-    expect(screen.queryByRole('button', { name: 'Remove Write the report' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Remove Write the report from the calendar' })).toBeNull();
   });
 
   it('a drag moves on the 15-minute grid and saves once, on drop', () => {
@@ -354,14 +354,14 @@ describe('the week grid', () => {
 
   it('× removes a block', async () => {
     const t = draw({ editing: true });
-    await userEvent.click(screen.getByRole('button', { name: 'Remove Write the report' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Write the report from the calendar' }));
     expect(t.onRemove).toHaveBeenCalledWith('b1');
     expect(t.onOpen).not.toHaveBeenCalled();
   });
 
   it('keyboard on ×: Enter removes the block, and arrows leave it where it is', async () => {
     const t = draw({ editing: true });
-    screen.getByRole('button', { name: 'Remove Write the report' }).focus();
+    screen.getByRole('button', { name: 'Remove Write the report from the calendar' }).focus();
     await userEvent.keyboard('{ArrowDown}{ArrowRight}');
     expect(t.onChange).not.toHaveBeenCalled();
     await userEvent.keyboard('{Enter}');
@@ -373,7 +373,7 @@ describe('the week grid', () => {
     const past: GridBlock = { id: 'b0', date: '2026-11-03', start: 17 * 60, end: 18 * 60, title: 'Read a chapter', kind: 'project' };
     const t = draw({ editing: true, lockPast: true, blocks: [past, report] });
     expect(screen.queryByRole('group', { name: /^Read a chapter/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Remove Read a chapter' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Remove Read a chapter from the calendar' })).toBeNull();
     expect(t.container.querySelectorAll('.colbody')[1]!.querySelector('.ev-closed')).toHaveStyle({ top: '0px' });
     // Thursday 5pm, three days left is Monday: in the past.
     drag(block(/^Write the report/), { x: 50, y: 100 }, { x: -250, y: 100 });
@@ -383,7 +383,7 @@ describe('the week grid', () => {
   it('a suggested time is a button that takes the block there', async () => {
     const accept = vi.fn();
     draw({ editing: true, ghosts: [{ date: '2026-11-07', start: 9 * 60, end: 10 * 60, label: 'Sat Nov 7, 9am', onAccept: accept }] });
-    await userEvent.click(screen.getByRole('button', { name: 'Use suggested time, Sat Nov 7, 9am' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Suggested Sat Nov 7, 9am: use this time' }));
     expect(accept).toHaveBeenCalled();
   });
 

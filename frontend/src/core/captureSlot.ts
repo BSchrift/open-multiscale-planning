@@ -6,6 +6,7 @@
 import { addDays, formatMinutes, formatTimeOfDay, isDay, weekday } from './dates';
 import { DRAWN_DAY, firstFit, GRID, isOpen } from './slots';
 import type { Slot, SlotContext, WorkKind } from './slots';
+import type { Between } from './dayList';
 import type { LocalDate, Minutes, TimeOfDay } from './types';
 
 /** The last start that leaves a quarter hour before the calendar ends. */
@@ -122,6 +123,10 @@ export interface FoundWhen {
   date: LocalDate;
   /** Null when only a day was found: the row then opens on that day's first free time. */
   start: TimeOfDay | null;
+  /** By Friday or due Friday: a deadline on that day, with no time. */
+  deadline?: true;
+  /** Between 3 and 5, after 2pm or before 4pm: a time range on that day, with no start. */
+  between?: Between;
   name: string;
   words: string;
 }
@@ -132,6 +137,12 @@ const DAY_WORDS = /\b(?:(?:on|this)\s+)?(today|tomorrow|monday|tuesday|wednesday
 const TIME_WORDS = /\b(?:at\s+)?(?:(\d{1,2})(?::([0-5]\d))?\s*([ap]m)|(\d{1,2}):([0-5]\d))\b/gi;
 // At 2, read as a working day's hours.
 const AT_HOUR = /\bat\s+(\d{1,2})\b/gi;
+// By Friday, due Friday, due by tomorrow: a deadline.
+const DUE_WORDS = /\b(?:due\s+(?:by\s+)?|by\s+)(?:(?:on|this)\s+)?(today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/gi;
+// Between 3 and 5, between 3pm and 5pm, between 13:00 and 15:30: a time range.
+const BETWEEN_WORDS = /\bbetween\s+(\d{1,2})(?::([0-5]\d))?\s*([ap]m)?\s+and\s+(\d{1,2})(?::([0-5]\d))?\s*([ap]m)?\b/gi;
+// After 2pm, before 4:30: a time range with one end. Not after a bare number, as in after 2 weeks.
+const ONE_END_WORDS = /\b(after|before)\s+(?:(\d{1,2})(?::([0-5]\d))?\s*([ap]m)|(\d{1,2}):([0-5]\d))\b/gi;
 /**
  * Words before a day or a time that make it something other than when to do the task: a deadline (by Friday), a
  * repeat (every Monday), another event (the 3pm meeting), a day's name (Black Friday), or next Thursday, which people
@@ -146,17 +157,35 @@ const NOT_A_START = new Set(
 /** An hour with no am or pm, as a working day has it: 7 to 11 in the morning, 12 to 6 after noon. */
 const workingHour = (hour: number) => (hour >= 7 && hour <= 12 ? hour : hour + 12);
 
-function timeOf(m: RegExpExecArray): TimeOfDay | null {
-  const minutes = Number(m[2] ?? m[5] ?? 0);
-  if (m[3] !== undefined) {
-    const hour = Number(m[1]);
+/** A time from its hour, its minutes and its am or pm, either of the last two missing. */
+function clock(h: string, min: string | undefined, meridiem: string | undefined): TimeOfDay | null {
+  const minutes = Number(min ?? 0);
+  const hour = Number(h);
+  if (meridiem !== undefined) {
     if (hour < 1 || hour > 12) return null;
-    return ((hour % 12) + (m[3].toLowerCase() === 'pm' ? 12 : 0)) * 60 + minutes;
+    return ((hour % 12) + (meridiem.toLowerCase() === 'pm' ? 12 : 0)) * 60 + minutes;
   }
-  const hour = Number(m[4] ?? m[1]);
   // 06:30 and 15:00 are the 24-hour clock's; 6:30 and at 2 a working day's.
-  if (m[4] !== undefined && (m[4].startsWith('0') || hour >= 13)) return hour <= 23 ? hour * 60 + minutes : null;
+  if (min !== undefined && (h.startsWith('0') || hour >= 13)) return hour <= 23 ? hour * 60 + minutes : null;
   return hour >= 1 && hour <= 12 ? workingHour(hour) * 60 + minutes : null;
+}
+
+const timeOf = (m: RegExpExecArray) => (m[4] !== undefined ? clock(m[4], m[5], undefined) : clock(m[1]!, m[2], m[3]));
+
+/** The range a between, after or before gives, or null for one that ends before it starts. */
+function rangeOf(m: RegExpExecArray): Between | null {
+  const word = m[1]!.toLowerCase();
+  if (word === 'after' || word === 'before') {
+    const at = m[5] !== undefined ? clock(m[5], m[6], undefined) : clock(m[2]!, m[3], m[4]);
+    if (at === null) return null;
+    return word === 'after' ? { from: at, to: null } : { from: null, to: at };
+  }
+  const to = clock(m[4]!, m[5], m[6]);
+  let from = clock(m[1]!, m[2], m[3]);
+  // Between 7 and 9pm: the first takes the second's pm when that keeps it before the end.
+  const same = m[3] === undefined && m[6] !== undefined ? clock(m[1]!, m[2], m[6]) : null;
+  if (same !== null && to !== null && same < to) from = same;
+  return from !== null && to !== null && from < to ? { from, to } : null;
 }
 
 /** The word before a match, lowercased, without its punctuation. */
@@ -179,13 +208,20 @@ function firstWord(re: RegExp, text: string, valid: (m: RegExpExecArray) => bool
  * or tomorrow's once it has gone by. Null when the name has neither, when a word before either says it isn't when to do
  * the task, for today alone, which Add a day and time already opens on, when the time wouldn't place as found (gone by
  * today, outside the calendar's hours, off the quarter hour), or when nothing of the name would be left.
+ * By Friday or due Friday is a deadline on that day, and between 3 and 5, after 2pm or before 4pm a time range, today's
+ * until it has ended; with another time beside either, which one is meant isn't clear, so neither is offered.
  */
 export function findWhen(text: string, earliest: SlotContext['earliest']): FoundWhen | null {
-  const day = firstWord(DAY_WORDS, text);
-  const time = firstWord(TIME_WORDS, text, (m) => timeOf(m) !== null) ?? firstWord(AT_HOUR, text, (m) => timeOf(m) !== null);
-  if (!day && !time) return null;
-  const found = [day, time].filter((m): m is RegExpExecArray => !!m).sort((a, b) => a.index - b.index);
-  if (found.some((m) => NOT_A_START.has(wordBefore(text, m)))) return null;
+  const due = firstWord(DUE_WORDS, text);
+  const range = firstWord(BETWEEN_WORDS, text, (m) => rangeOf(m) !== null) ?? firstWord(ONE_END_WORDS, text, (m) => rangeOf(m) !== null);
+  const outside = (m: RegExpExecArray) => !range || m.index >= range.index + range[0].length || m.index + m[0].length <= range.index;
+  const day = due ?? firstWord(DAY_WORDS, text);
+  const time = firstWord(TIME_WORDS, text, (m) => outside(m) && timeOf(m) !== null) ?? firstWord(AT_HOUR, text, (m) => outside(m) && timeOf(m) !== null);
+  if (!day && !time && !range) return null;
+  if ((due || range) && (time || (due && range))) return null;
+  const found = [day, time, range].filter((m): m is RegExpExecArray => !!m).sort((a, b) => a.index - b.index);
+  // A deadline's and a range's own words say what they are; only a plain day or time is checked.
+  if ([due ? null : day, time].some((m) => m && NOT_A_START.has(wordBefore(text, m)))) return null;
   let name = text;
   for (const m of [...found].reverse()) name = name.slice(0, m.index) + ' ' + name.slice(m.index + m[0].length);
   name = name
@@ -193,7 +229,8 @@ export function findWhen(text: string, earliest: SlotContext['earliest']): Found
     .replace(/^[\s,;:–-]+|[\s,;:–-]+$/g, '');
   if (!name) return null;
   const start = time && timeOf(time);
-  const gone = start != null && start < earliest.minutes;
+  const between = range && rangeOf(range);
+  const gone = start != null ? start < earliest.minutes : between?.to != null && between.to <= earliest.minutes;
   const word = day?.[1]!.toLowerCase();
   let date = earliest.date;
   if (word === 'tomorrow' || (!word && gone)) date = addDays(date, 1);
@@ -201,8 +238,11 @@ export function findWhen(text: string, earliest: SlotContext['earliest']): Found
     const ahead = (WEEKDAYS.indexOf(word) - weekday(date) + 7) % 7;
     date = addDays(date, ahead === 0 && gone ? 7 : ahead);
   }
-  if (start == null) return date === earliest.date ? null : { date, start: null, name, words: day![0] };
+  const words = found.map((m) => m[0]).join(' ');
+  if (due) return { date, start: null, deadline: true, name, words };
+  if (between) return { date, start: null, between, name, words };
+  if (start == null) return date === earliest.date ? null : { date, start: null, name, words };
   const placed = captureWhen({ date, at: timeField(start) }, GRID, earliest).slot;
   if (placed?.date !== date || placed.start !== start) return null;
-  return { date, start, name, words: found.map((m) => m[0]).join(' ') };
+  return { date, start, name, words };
 }

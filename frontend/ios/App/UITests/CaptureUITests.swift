@@ -189,6 +189,37 @@ final class CaptureUITests: ShellTestCase {
         exists(app.webButton("Undo"))
     }
 
+    /// A deadline typed in the name is offered, and taken opens the row on No set time with Deadline on, the line saying
+    /// the day it's due; Save saves it with no block, its toast saying when it's due, with Undo.
+    func testCaptureOffersADeadlineFoundInTheNameAndSavesIt() {
+        let app = launchApp(seed: "Seed plan")
+        let field = app.captureField
+        app.tapWeb("Capture a task", until: field)
+        app.type("Renew the car insurance by Friday", into: field)
+        // The keyboard goes by its bar's Done, so the offer and the row aren't under it.
+        let keyboard = app.keyboards.element
+        XCTAssertTrue(keyboard.waitForExistence(timeout: patience), "no software keyboard came up, as when the Mac's keyboard is connected. On screen:\n\(app.debugDescription)")
+        app.toolbars.firstMatch.buttons["Done"].tap()
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: patience), "the keyboard is still up. On screen:\n\(app.debugDescription)")
+        let offer = app.webButton(startingWith: "Add this deadline: Due ")
+        exists(offer)
+        // A tap on the page is now and then lost on CI's Simulator, so one that brought nothing is made again.
+        let remove = app.webButton("Remove the day and time")
+        offer.tap()
+        if !remove.waitForExistence(timeout: 5), offer.exists, offer.isHittable { offer.tap() }
+        exists(remove)
+        exists(app.webElement("Deadline"))
+        exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Due '")).firstMatch)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Capture with a deadline found in the name"
+        shot.lifetime = .keepAlways
+        add(shot)
+        app.webButton("Save").tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
+        exists(app.webElement(startingWith: "Saved to Inbox, due "))
+        exists(app.webButton("Undo"))
+    }
+
     /// Capture's field and Save stay on screen above the software keyboard, which covers the page rather than shrinking
     /// it, and Save then saves.
     private func captureAboveTheKeyboard(_ app: XCUIApplication, saving title: String, file: StaticString = #filePath, line: UInt = #line) {

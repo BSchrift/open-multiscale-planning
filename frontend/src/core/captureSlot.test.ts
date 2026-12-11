@@ -200,12 +200,9 @@ describe('findWhen, a day and time in the name', () => {
     expect(findWhen("Plan today's agenda 3pm", NOW)).toEqual({ date: TUE, start: 15 * 60, name: "Plan today's agenda", words: '3pm' });
   });
 
-  it('offers nothing for a deadline, a repeat or another event’s time, nor after next, which could be either week', () => {
+  it('offers nothing for a repeat or another event’s time, nor after next, which could be either week', () => {
     for (const name of [
-      'Pay rent by Friday',
       'Prep for tomorrow',
-      'Report due Friday',
-      'Finish before 5pm',
       'Quiet until 3pm',
       'Book a table for 7pm',
       'Call Sam about the 3pm meeting',
@@ -223,6 +220,67 @@ describe('findWhen, a day and time in the name', () => {
 
   it('finds nothing in words it doesn’t know, or when nothing of the name would be left', () => {
     for (const name of ['Room 101', 'Meet at 25:00', 'Dinner 13pm', 'Thursdays club', 'tomorrow 9am', 'Tuesday', 'Call Sam', 'Buy 2 apples', 'Up 10% at 3pm-ish']) {
+      expect(findWhen(name, NOW), name).toBeNull();
+    }
+  });
+
+  it('finds a deadline after by or due: that day, the name without the words, today’s included', () => {
+    expect(findWhen('Pay rent by Friday', NOW)).toEqual({ date: '2026-12-04', start: null, deadline: true, name: 'Pay rent', words: 'by Friday' });
+    expect(findWhen('Report due Friday', NOW)).toMatchObject({ date: '2026-12-04', deadline: true, name: 'Report' });
+    expect(findWhen('Report due by tomorrow', NOW)).toEqual({ date: WED, start: null, deadline: true, name: 'Report', words: 'due by tomorrow' });
+    expect(findWhen('Send the form by today', NOW)).toMatchObject({ date: TUE, deadline: true, name: 'Send the form' });
+    expect(findWhen('Pay rent by Tuesday', NOW)).toMatchObject({ date: TUE, deadline: true });
+    expect(findWhen('Renew the car insurance BY FRIDAY', NOW)).toMatchObject({ date: '2026-12-04', deadline: true, name: 'Renew the car insurance' });
+  });
+
+  it('finds a time range between two times, an hour with no am or pm read as a working day’s', () => {
+    expect(findWhen('Pick up the parcel between 3 and 5', NOW)).toEqual({
+      date: TUE,
+      start: null,
+      between: { from: 15 * 60, to: 17 * 60 },
+      name: 'Pick up the parcel',
+      words: 'between 3 and 5',
+    });
+    expect(findWhen('Pick up the parcel between 3pm and 5pm', NOW)).toMatchObject({ date: TUE, between: { from: 15 * 60, to: 17 * 60 } });
+    // An hour with no am or pm takes the other's, when that keeps it before the end.
+    expect(findWhen('Film between 7 and 9pm', NOW)).toMatchObject({ between: { from: 19 * 60, to: 21 * 60 } });
+    expect(findWhen('Lunch between 11 and 1', NOW)).toMatchObject({ date: WED, between: { from: 11 * 60, to: 13 * 60 } });
+    expect(findWhen('Call Sam between 13:00 and 15:30', NOW)).toMatchObject({ between: { from: 13 * 60, to: 15 * 60 + 30 } });
+    expect(findWhen('Call Sam Thursday between 2 and 4', NOW)).toEqual({
+      date: '2026-12-03',
+      start: null,
+      between: { from: 14 * 60, to: 16 * 60 },
+      name: 'Call Sam',
+      words: 'Thursday between 2 and 4',
+    });
+  });
+
+  it('finds after or before a time as a range with one end', () => {
+    expect(findWhen('Call Sam after 2pm', NOW)).toEqual({ date: TUE, start: null, between: { from: 14 * 60, to: null }, name: 'Call Sam', words: 'after 2pm' });
+    expect(findWhen('Finish before 5pm', NOW)).toMatchObject({ date: TUE, between: { from: null, to: 17 * 60 }, name: 'Finish' });
+    expect(findWhen('Water the plants after 6:30', NOW)).toMatchObject({ between: { from: 18 * 60 + 30, to: null } });
+    expect(findWhen('Post the letter tomorrow before 11am', NOW)).toMatchObject({ date: WED, between: { from: null, to: 11 * 60 }, name: 'Post the letter' });
+  });
+
+  it('puts a range that has ended today on tomorrow, and on today’s weekday, next week', () => {
+    expect(findWhen('Call the bank between 9 and 11', NOW)).toMatchObject({ date: WED });
+    expect(findWhen('Call the bank before 1pm', NOW)).toMatchObject({ date: WED });
+    expect(findWhen('Call the bank after 9am', NOW)).toMatchObject({ date: TUE });
+    expect(findWhen('Call the bank between 1 and 2', NOW)).toMatchObject({ date: TUE });
+    expect(findWhen('Gym Tuesday between 7 and 9am', NOW)).toMatchObject({ date: '2026-12-08' });
+  });
+
+  it('offers nothing for a range that ends before it starts, another time beside a deadline or a range, or after a bare number', () => {
+    for (const name of [
+      'Meet between 5 and 3',
+      'Pay rent by Friday 5pm',
+      'Pay rent by Friday after 2pm',
+      'Call Sam between 2 and 4 at 3pm',
+      'Call Sam about the 3pm meeting after 4pm',
+      'Back after 2 weeks',
+      'Leave after 3',
+      'Pay rent by next Friday',
+    ]) {
       expect(findWhen(name, NOW), name).toBeNull();
     }
   });

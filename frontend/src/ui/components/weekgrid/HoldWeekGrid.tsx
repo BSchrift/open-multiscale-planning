@@ -27,8 +27,8 @@ export function HoldWeekGrid(props: WeekGridProps & { holdOff: boolean; newTaskM
   const hr = hourPx(!!grid.editing, grid.zoom);
   const hold = useHoldToCreate({
     at: (_x, py, el) => ({ date: el.dataset.dropDate!, minute: DRAWN_DAY.from + (py * 60) / hr }),
-    move: (s, dx, dy, el) => {
-      const next = dragResult(s, 'move', Math.round(dx / ((el.getBoundingClientRect().width || 100) + COLUMN_GAP)), (dy * 60) / hr, []);
+    move: (s, dx, dy, el, mode = 'move') => {
+      const next = dragResult(s, mode, Math.round(dx / ((el.getBoundingClientRect().width || 100) + COLUMN_GAP)), (dy * 60) / hr, []);
       return isPast(next.date, next.start, ctx) ? null : next;
     },
     earliest: ctx.earliest,

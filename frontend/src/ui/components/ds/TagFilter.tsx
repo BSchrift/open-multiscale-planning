@@ -21,11 +21,11 @@ import { TagPill } from './TagPill';
 
 const joiner = (filter: Filter) => (filter.match === 'all' ? 'and' : 'or');
 /** The chosen tags as the button names them: "#errands or #work". */
-const named = (filter: Filter) => filter.tags.map((tag) => `#${tag}`).join(` ${joiner(filter)} `);
+export const tagsNamed = (filter: Filter) => filter.tags.map((tag) => `#${tag}`).join(` ${joiner(filter)} `);
 
 /** What an empty result says where the list would be: "Nothing in the Inbox is tagged #errands." */
 export function nothingTagged(where: string, filter: Filter): string {
-  return `Nothing in ${where} is tagged ${named(filter)}.`;
+  return `Nothing in ${where} is tagged ${tagsNamed(filter)}.`;
 }
 
 /** Someone typing, or working in a dialog, whose keys Alt+T would take. */
@@ -159,7 +159,7 @@ export function TagFilter(props: {
           aria-haspopup="dialog"
           aria-expanded={open}
           aria-keyshortcuts="Alt+T"
-          label={filter ? `Tags, showing ${filter.tags.length === 1 ? 'only ' : ''}${named(filter)}` : 'Tags, showing all'}
+          label={filter ? `Tags, showing ${filter.tags.length === 1 ? 'only ' : ''}${tagsNamed(filter)}` : 'Tags, showing all'}
           title="Show only a tag (⌥T)"
           onClick={() => (open ? close() : setOpen(true))}
         >
@@ -311,7 +311,7 @@ export function useTagFilter(known?: readonly string[]): { filter: Filter | null
     if (kept.length === live.tags.length) return;
     if (kept.length) return setStored({ ...live, tags: kept });
     setStored(null);
-    setNotice(`No item has ${named(live)} any more, so every item shows again.`);
+    setNotice(`No item has ${tagsNamed(live)} any more, so every item shows again.`);
   }, [known, live, setStored]);
 
   const setFilter = useCallback(

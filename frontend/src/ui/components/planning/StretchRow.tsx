@@ -59,14 +59,14 @@ export function StretchRow(props: { stretch: Stretch; first: boolean; onGone(aft
       <div className={phone ? 'stack8' : 'row'}>
         {best &&
           (soon ? (
-            <Button variant="primary" className={btn} type="button" aria-label="Start planning now" onClick={() => void act.start(p, minutes)}>
+            <Button variant="primary" className={btn} type="button" aria-label="Start now: planning" onClick={() => void act.start(p, minutes)}>
               Start now
             </Button>
           ) : (
             <Button
               variant="primary" className={btn}
               type="button"
-              aria-label={`Schedule planning for ${longTime(best)}`}
+              aria-label={`Schedule for ${longTime(best)}: planning`}
               disabled={act.pending}
               onClick={() => void act.schedule(p, best).then(gone())}
             >

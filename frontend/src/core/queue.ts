@@ -80,13 +80,14 @@ export async function keepWork(w: Writer, item: QueueItem, clock: Clock): Promis
 }
 
 /**
- * Delete on a row. A repeating one off drops just this missed time: the task, its schedule and the answer stay, so
- * analytics still counts the miss, and a Partly answer's time left goes with it so the next occurrence is its estimate.
- * Other work is deleted. Returns the exact reverse, for Undo.
+ * Drop on a row, and the no to Still want this?. A repeating one off drops just this missed time: the task, its
+ * schedule and the answer stay, so analytics still counts the miss, and a Partly answer's time left goes with it so the
+ * next occurrence is its estimate. Other work is dropped, staying in history, as Drop in planning does. Returns the
+ * exact reverse, for Undo.
  */
-export async function deleteWork(w: Writer, item: QueueItem, clock: Clock): Promise<PlanChange> {
+export async function dropWork(w: Writer, item: QueueItem, clock: Clock): Promise<PlanChange> {
   const task = await getRecord(w.sql, 'task', item.id);
-  if (!task || !isRepeating(task)) return closeTask(w, item.id, 'deleted', clock);
+  if (!task || !isRepeating(task)) return closeTask(w, item.id, 'cancelled', clock);
   return applyPlanChange(w, {
     writes: [
       { type: 'block_outcome', id: outcomeId(item.block_id), fields: { dropped_at: nowInstant(clock) } },

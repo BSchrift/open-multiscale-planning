@@ -55,13 +55,13 @@ test('the prompt to plan, next week’s planning task, and finishing it', async 
   await expect(pane(page, 'Today').getByText("This week isn't planned", { exact: true })).toHaveCount(0);
   if (phone) await expect(planThis).toHaveCount(0);
   if (phone) {
-    for (const name of ['Schedule planning for Friday, Nov 6 at 5pm', 'Choose a time to plan next week', 'Delete planning task: Plan the week of Nov 9']) {
+    for (const name of ['Schedule for Friday, Nov 6 at 5pm: planning', 'Choose a time to plan next week', 'Delete planning task: Plan the week of Nov 9']) {
       await expectTapTarget(row.getByRole('button', { name }));
     }
   }
 
   // One tap schedules it, with Undo.
-  await row.getByRole('button', { name: 'Schedule planning for Friday, Nov 6 at 5pm' }).click();
+  await row.getByRole('button', { name: 'Schedule for Friday, Nov 6 at 5pm: planning' }).click();
   await expect(page.getByText('Planning scheduled for Fri 5pm.')).toBeVisible();
   await expect(row).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();

@@ -43,6 +43,13 @@ describe('reminder timers', () => {
     expect(shown).toEqual(['a', 'b']);
   });
 
+  it('fires every reminder it is given, with no cap like the iPhone’s 64', () => {
+    const timers = setup();
+    timers.replaceAll(Array.from({ length: 100 }, (_, i) => reminder(`r${i}`, (i + 1) * MINUTE)));
+    vi.advanceTimersByTime(DAY);
+    expect(shown).toHaveLength(100);
+  });
+
   it('replaceAll drops what is no longer in the list', () => {
     const timers = setup();
     timers.replaceAll([reminder('a', MINUTE), reminder('b', MINUTE)]);
@@ -60,6 +67,32 @@ describe('reminder timers', () => {
     expect(timers.scheduled().map((r) => r.id)).toEqual(['c']);
     vi.advanceTimersByTime(DAY);
     expect(shown).toEqual(['a', 'c']);
+  });
+
+  it('closes one still showing a day after its time, which a reloaded page no longer knows to close', () => {
+    const timers = setup();
+    timers.replaceAll([reminder('a', MINUTE)]);
+    vi.advanceTimersByTime(DAY);
+    timers.replaceAll([]);
+    expect(closed).toEqual([]);
+    vi.advanceTimersByTime(MINUTE);
+    timers.replaceAll([]);
+    expect(closed).toEqual(['a']);
+    // And forgets it, so it's closed once.
+    timers.cancel(['a']);
+    expect(closed).toEqual(['a']);
+  });
+
+  it('a reminder shown again closes its earlier notification, which nothing could close after', () => {
+    const timers = setup();
+    timers.replaceAll([reminder('a', MINUTE)]);
+    vi.advanceTimersByTime(MINUTE);
+    timers.replaceAll([reminder('a', 10 * MINUTE)]);
+    vi.advanceTimersByTime(10 * MINUTE);
+    expect(shown).toEqual(['a', 'a']);
+    expect(closed).toEqual(['a']);
+    timers.cancel(['a']);
+    expect(closed).toEqual(['a', 'a']);
   });
 
   it('a delay beyond what setTimeout can hold waits instead of firing at once', () => {

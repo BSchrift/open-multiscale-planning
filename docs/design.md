@@ -181,6 +181,10 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **`Card`**: a section card named by its heading, with the section's actions beside it.
 - **`ListRow`**: a row's title and meta line, then its trailing icons in one fixed column, so a pencil and a chevron
   line up from row to row.
+- **The plain day row** (`DayRow`, in `components/day`): a task on a day's list with no time, plain as To schedule's cards
+  are: its kind's edge (solid for a project, dotted for a one off, dashed for an Inbox item), the check circle, the name,
+  and a short meta line (an estimate, From Mon, Due Fri, a time range's hours by the clock, or the red Overdue pill with
+  the warning icon). No tint, since a tint is for what holds time. Ticked, it keeps Done's look for a moment and fades.
 - **`Pill`**, **`Sheet`** (a dialog on desktop, a bottom sheet on phone) and **`useToast`** were built before the folder
   and are exported from it.
 - **`EstimateSlider`** (`components/EstimateSlider.tsx`), also built before the folder: every time estimate and aim,

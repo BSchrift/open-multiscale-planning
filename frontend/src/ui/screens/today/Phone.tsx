@@ -14,7 +14,6 @@ import type { ScreenProps } from '../../app/registry';
 import { blockAhead, coveredWeek, rowState, stretchRow, weekGate, weekRow } from '../../../core/planning';
 import { DRAWN_DAY, GRID, isOpen } from '../../../core/slots';
 import { notesForDay } from '../../../core/queries';
-import type { OneOffRow } from '../../../core/schedule';
 import { PaneShown, useNav } from '../../app/nav';
 import { useApp, useQuery, useStickyState, useToday } from '../../app/store';
 import { Menu } from '../../components/Menu';
@@ -28,7 +27,6 @@ import { StretchRow } from '../../components/planning/StretchRow';
 import { About } from '../../components/planning/About';
 import { usePlanningActions, usePlanningRequest, usePlanningTimes } from '../../components/planning/usePlanning';
 import { useFocusLanding } from '../../components/useFocusLanding';
-import { useOneOffTick } from '../../components/oneoff';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { DoneLine } from '../done/DoneLine';
@@ -47,13 +45,14 @@ import type { TodayData } from './data';
 import { DayTimeline, PHONE_ZOOM, ZOOM } from './DayTimeline';
 import type { PhoneDay } from './DayTimeline';
 import { spoken } from './NowCard';
-import { OneOffRowItem, oneOffsToday } from './OneOffsToday';
 import { QueueRows } from './QueuePanel';
 import { minutesWords } from './Raised';
 import { defaultSelection, openMinute, raiseOf } from './selection';
 import { ShiftPanel, useConflict } from './ShiftPanel';
 import { ToScheduleActions, useToSchedule } from './ToSchedule';
 import { useLargeText } from './list';
+import { dayList } from '../../../core/dayList';
+import { DayListBand } from './DayListBand';
 import { useLanding } from '../week/landing';
 import { useWeekActions } from '../week/useWeekActions';
 import { usePrompts } from './usePrompts';
@@ -337,6 +336,9 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
           </>
         ),
         above: evening && <DoneLine />,
+        // Today's and the days after: a day gone by has Done on it instead.
+        band: (date) =>
+          date >= data.date && <DayListBand key={date} rows={dayList(data.tasks, [...data.recent, ...data.ahead], data.completions, date, clock)} day={date} today={data.date} big={big} />,
         rows: (
           <>
             {!shift && gap > 0 && <div aria-hidden="true" style={{ height: gap }} />}
@@ -368,7 +370,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
             {panel?.kind === 'shift' && shift && <ShiftPanel plan={shift} connected={data.connected} onClose={() => setPanel(null)} />}
             {set && <PlanningSet week={data.planning.this.week} block={set} />}
             {stretchShown && <StretchRow stretch={stretchPlan.stretch} first={stretchPlan.first} onGone={onGone} />}
-            <DueRow data={data} />
+            <NotesRow />
           </>
         ),
         foot: (w) =>
@@ -772,70 +774,28 @@ function WaitingSheet(props: {
   );
 }
 
-/** What's due today, as chips above the day: each one off dated today and not on the calendar, and today's notes. */
-function DueRow(props: { data: TodayData }) {
-  const { data } = props;
-  const { clock } = useApp();
+/** Today's notes, as a chip above the day that opens them. The day's tasks are in its list under the day row. */
+function NotesRow() {
   const day = useToday();
-  const ticks = useOneOffTick();
-  const land = useFocusLanding();
   const notes = useQuery((sql) => notesForDay(sql, day), [day]).data ?? [];
-  const [open, setOpen] = useState<string | null>(null);
-  const rows = oneOffsToday(data, clock);
-  if (!rows.length && !notes.length) return null;
-  const row = rows.find((r) => r.task.id === open);
+  const [open, setOpen] = useState(false);
+  if (!notes.length) return null;
   return (
     <div className="tddue" role="group" aria-label="Due today">
       <span className="tdduel" aria-hidden="true">
         Due
       </span>
       <div className="tdchips">
-        {rows.map((r) => (
-          <DueChip key={r.task.id} row={r} onOpen={() => setOpen(r.task.id)} />
-        ))}
-        {notes.length > 0 && (
-          <button className="tdchip notes" type="button" aria-haspopup="dialog" onClick={() => setOpen('notes')}>
-            <Icon name="notes" size={16} />
-            {notes.length === 1 ? '1 note' : `${notes.length} notes`}
-          </button>
-        )}
+        <button className="tdchip notes" type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+          <Icon name="notes" size={16} />
+          {notes.length === 1 ? '1 note' : `${notes.length} notes`}
+        </button>
       </div>
-      {row && (
-        <Sheet label={row.task.title} onClose={() => setOpen(null)} className="tdsheet">
-          <div className="card">
-            <OneOffRowItem
-              row={row}
-              onToggle={(box) => void ticks.toggle(row, box)}
-              // A new date off today takes it off Today, and its chip with it, so focus goes to the toast's Undo.
-              onSave={() => {
-                setOpen(null);
-                land(() => document.querySelector<HTMLElement>('[role="status"] .toastact'));
-              }}
-            />
-          </div>
-        </Sheet>
-      )}
-      {open === 'notes' && (
-        <Sheet label="Notes for today" onClose={() => setOpen(null)} tall>
+      {open && (
+        <Sheet label="Notes for today" onClose={() => setOpen(false)} tall>
           <TodaysNotes notes={notes} />
         </Sheet>
       )}
     </div>
-  );
-}
-
-function DueChip(props: { row: OneOffRow; onOpen(): void }) {
-  const { row } = props;
-  return (
-    <button
-      className={`tdchip blk k-oneoff ${row.checked ? 's-done' : 's-planned'}`}
-      type="button"
-      aria-haspopup="dialog"
-      aria-label={`${row.task.title}, one off due today${row.checked ? ', done' : ''}`}
-      onClick={props.onOpen}
-    >
-      {row.checked && <Icon name="done" size={16} />}
-      <span className="blktitle">{row.task.title}</span>
-    </button>
   );
 }

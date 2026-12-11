@@ -130,8 +130,8 @@ describe('Today on phone', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it("shows what's due as chips above the day, each opening its tick, Find a time and Change date; today's notes are a chip too", async () => {
-    const t = await open(
+  it("shows today's notes as a chip above the day, and a one off dated today in the day's list rather than beside them", async () => {
+    await open(
       async (w) => {
         await w.create('task', { kind: 'one_off', title: 'Pay the electricity bill', estimate_min: 15, schedule: { type: 'once', from: DAY } }, 'o1');
         await w.create('memo', { title: 'Gate code 4417', saved_on: DAY, show_on: DAY }, 'note:n1');
@@ -140,13 +140,8 @@ describe('Today on phone', () => {
     );
     const due = await screen.findByRole('group', { name: 'Due today' });
     expect(screen.queryByRole('heading', { name: 'One offs today' })).toBeNull();
-    await userEvent.click(within(due).getByRole('button', { name: 'Pay the electricity bill, one off due today' }));
-    const sheet = await dialog('Pay the electricity bill');
-    expect(within(sheet).getByRole('button', { name: 'Find a time for Pay the electricity bill' })).toBeVisible();
-    expect(within(sheet).getByRole('button', { name: /^Change date/ })).toBeVisible();
-    await userEvent.click(within(sheet).getByRole('checkbox'));
-    await waitFor(async () => expect((await getRecord(t.db, 'task', 'o1'))?.done_at).toBeTruthy());
-    await userEvent.keyboard('{Escape}');
+    expect(within(due).queryByRole('button', { name: /Pay the electricity bill/ })).toBeNull();
+    expect(within(await screen.findByRole('region', { name: 'For today' })).getByRole('checkbox', { name: 'Pay the electricity bill done' })).toBeVisible();
     await userEvent.click(await within(due).findByRole('button', { name: '1 note' }));
     expect(within(await dialog('Notes for today')).getByText('Gate code 4417')).toBeVisible();
   });

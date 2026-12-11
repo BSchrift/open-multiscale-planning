@@ -1,0 +1,137 @@
+/* A day's list (DayRow.tsx, docs/design.md): plain rows, the kind's edge beside the check circle, the name and a meta
+   line. No tint: a tint is for what holds time. */
+.dllist {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dlrow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap);
+  border-top: var(--border-hairline) solid var(--hairline);
+  color: var(--ink);
+}
+
+.dllist > .dlrow:first-child {
+  border-top-color: transparent;
+}
+
+.dlrow::before {
+  content: '';
+  flex: none;
+  align-self: stretch;
+  margin-block: var(--space-2);
+  border-left: var(--edge) solid var(--kc);
+}
+
+.dlrow.k-oneoff::before {
+  border-left-style: dotted;
+}
+
+.dlrow.k-inbox::before {
+  border-left-style: dashed;
+}
+
+.dlrow .checktarget {
+  flex: none;
+}
+
+.dlrt {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+  padding-block: var(--space-1);
+}
+
+.dlname {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.dlrow.s-done .blktitle {
+  text-decoration: line-through;
+  color: var(--ink-2);
+}
+
+.dlinbox {
+  margin-right: var(--space-1);
+  color: var(--ink-3);
+  vertical-align: middle;
+}
+
+.dlmeta {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+}
+
+.dlmeta .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* Ticked, the row keeps Done's look for a moment, then fades and closes up into "N done". */
+.dlrow.leaving {
+  overflow: hidden;
+  animation: dlrow-leave var(--dur-slow) var(--ease) var(--dur-slow) both;
+}
+
+@keyframes dlrow-leave {
+  from {
+    opacity: 1;
+    max-height: calc(4 * var(--tap));
+  }
+  to {
+    opacity: 0;
+    max-height: 0;
+    min-height: 0;
+  }
+}
+
+/* With reduced motion it fades where it is, and nothing moves. */
+@media (prefers-reduced-motion: reduce) {
+  .dlrow.leaving {
+    animation-name: dlrow-fade;
+  }
+
+  @keyframes dlrow-fade {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+}
+
+/* At the accessibility text sizes the meta goes under the name. */
+.dlbig .dlrow {
+  align-items: flex-start;
+}
+
+.dlbig .dlmeta {
+  flex-basis: 100%;
+  margin-left: 0;
+}

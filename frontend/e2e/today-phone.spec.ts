@@ -1,6 +1,6 @@
 // Today on phone: the day's calendar first. The block in progress is raised out of its lane as a card; a tap selects
 // another block, which grows into the card as the one before settles back, and a second tap opens it. A block that
-// ended asks on itself, what's waiting for a time is one row and one sheet, what's due is chips, the prompt to plan is
+// ended asks on itself, what's waiting for a time is one row and one sheet, the prompt to plan is
 // a row, and the hours before the day opens fold into one row. Desktop's Today is unchanged, so these run on phone.
 
 import { expect, test } from '@playwright/test';
@@ -243,16 +243,6 @@ test("what's waiting for a time is one row and one sheet; a card held there lift
   await touchDrag(page, report, { x: 200, y: seven!.y + seven!.height / 2 + 4 });
   await expect(page.getByRole('slider', { name: /^Read the Q4 report, 7pm to 8pm/ })).toBeVisible();
   await expect(sheet).toHaveCount(0);
-});
-
-test("what's due is a chip above the day, opening its tick, Find a time and Change date", async ({ page }) => {
-  await open(page, '14:10', [...day, { type: 'task', id: 'o1', fields: { kind: 'one_off', title: 'Pay electricity bill', estimate_min: 15, schedule: { type: 'once', from: '2026-11-02' } } }]);
-  const chip = page.getByRole('group', { name: 'Due today' }).getByRole('button', { name: 'Pay electricity bill, one off due today' });
-  await expectTapTarget(chip);
-  await chip.click();
-  const sheet = page.getByRole('dialog', { name: 'Pay electricity bill' });
-  await expect(sheet.getByRole('button', { name: 'Find a time for Pay electricity bill' })).toBeVisible();
-  await expect(sheet.getByRole('button', { name: /^Change date/ })).toBeVisible();
 });
 
 test("an unplanned week's prompt is the strip's footer over today's calendar; its sheet's Skip is the saved skip", async ({ page }) => {

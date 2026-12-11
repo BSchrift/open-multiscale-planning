@@ -14,6 +14,8 @@ import type { WeekData } from '../week/data';
 const DAY_MS = 86_400_000;
 /** Welcome back looks this far back for missed blocks. */
 const RECENT_DAYS = 90;
+/** Past any block's start. */
+const FAR_AHEAD = '9999-12-31T00:00:00Z';
 
 export async function loadToday(sql: Sql, clock: Clock) {
   const date = today(clock);
@@ -29,6 +31,8 @@ export async function loadToday(sql: Sql, clock: Clock) {
     date,
     recent,
     blocks: recent.filter((b) => b.start >= day.from_utc),
+    // Blocks still to come, which keep a task off the day's lists (core/dayList.ts).
+    ahead: await blocksInRange(sql, { from_utc: day.to_utc, to_utc: FAR_AHEAD }),
     settings: await getSettings(sql),
     // Open tasks, every task of an active project, those finished today and those today's blocks name, and the active
     // projects' milestones: what Pick one thing, Next up, One offs, the timeline, the queue and the prompt to plan look

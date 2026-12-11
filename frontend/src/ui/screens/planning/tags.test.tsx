@@ -36,7 +36,7 @@ const pills = (el: Element) => [...el.querySelectorAll('.tagpill')].map((p) => p
 const slotButton = () => screen.getByRole('button', { name: /^Tags, showing/ });
 const statusOf = (heading: HTMLElement) => document.getElementById(heading.getAttribute('aria-describedby')!);
 /** A Pick row, found by its done circle. */
-const pickRow = (title: string) => screen.getByRole('checkbox', { name: `Already done: ${title}` }).closest('li')!;
+const pickRow = (title: string) => screen.getByRole('checkbox', { name: `Mark done: ${title}` }).closest('li')!;
 const pickNames = () => [...document.querySelectorAll('.plist .tk .tt')].map((n) => n.textContent);
 
 describe.each(['desktop', 'phone'] as const)('the Inbox step, on %s', (layout) => {

@@ -52,8 +52,30 @@ func TestOptionalParts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Integration.SecondTestUser != "second-test@example.com" || got.Integration.HistoryUser != "history-test@example.com" || got.App == nil || got.App.BundleID != "com.example.planner" || got.DNS != nil || got.Files != nil {
+	if got.Integration.SecondTestUser != "second-test@example.com" || got.Integration.HistoryUser != "history-test@example.com" || got.App == nil || got.App.BundleID != "com.example.planner" || got.DNS != nil || got.Files != nil || got.Paging != nil {
 		t.Fatalf("%+v", got)
+	}
+}
+
+// The paging section names the central paging bus, in another account, that the environment's chosen alarms go to.
+// The infrastructure checks the ARN's shape; here only that it's there.
+func TestPagingBus(t *testing.T) {
+	const bus = "arn:aws:events:us-west-2:444444444444:event-bus/paging"
+	got, err := Load(folder(t, map[string]string{"prod.yaml": example(t, "prod") + "paging:\n  busArn: " + bus + "\n"}), "prod")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Paging == nil || got.Paging.BusARN != bus {
+		t.Fatalf("%+v", got.Paging)
+	}
+	for name, section := range map[string]string{
+		"no bus":         "paging: {}\n",
+		"an empty bus":   "paging:\n  busArn: ''\n",
+		"an unknown key": "paging:\n  busArn: " + bus + "\n  alarms: [Api5xxRate]\n",
+	} {
+		if _, err := Load(folder(t, map[string]string{"prod.yaml": example(t, "prod") + section}), "prod"); err == nil || !strings.Contains(err.Error(), "paging.busArn") && !strings.Contains(err.Error(), "alarms") {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }
 

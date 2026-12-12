@@ -6,6 +6,11 @@ import type { Reminder } from '../src/core/types';
 const MAX_DELAY_MS = 2 ** 31 - 1;
 /** Older than this on waking and it's no longer useful: the app asks about missed blocks itself. */
 const LATE_LIMIT_MS = 5 * 60_000;
+/**
+ * The page closes a notification once its block is answered, moved or deleted, and looks back this far, but a reload
+ * forgets which it showed. One still showing this long after its time is closed here.
+ */
+const SHOWING_LIMIT_MS = 24 * 60 * 60_000;
 
 export interface ShownReminder {
   close(): void;
@@ -14,12 +19,19 @@ export interface ShownReminder {
 export function createReminderTimers(show: (reminder: Reminder) => ShownReminder) {
   const pending = new Map<string, { reminder: Reminder; timer: ReturnType<typeof setTimeout> }>();
   // Also keeps each notification alive: a collected one stops reporting clicks.
-  const showing = new Map<string, ShownReminder>();
+  const showing = new Map<string, { at: number; shown: ShownReminder }>();
+
+  const close = (id: string) => {
+    showing.get(id)?.shown.close();
+    showing.delete(id);
+  };
 
   const fire = (reminder: Reminder) => {
     pending.delete(reminder.id);
+    // One shown again, such as a check-in after Ask again, replaces the earlier one, which nothing could close after.
+    close(reminder.id);
     try {
-      showing.set(reminder.id, show(reminder));
+      showing.set(reminder.id, { at: Date.parse(reminder.at), shown: show(reminder) });
     } catch (err) {
       console.error('Showing a reminder failed', err);
     }
@@ -43,14 +55,14 @@ export function createReminderTimers(show: (reminder: Reminder) => ShownReminder
     replaceAll(reminders: readonly Reminder[]) {
       clear();
       reminders.forEach(arm);
+      for (const [id, { at }] of showing) if (at <= Date.now() - SHOWING_LIMIT_MS) close(id);
     },
     cancel(ids: readonly string[]) {
       for (const id of ids) {
         const entry = pending.get(id);
         if (entry) clearTimeout(entry.timer);
         pending.delete(id);
-        showing.get(id)?.close();
-        showing.delete(id);
+        close(id);
       }
     },
     scheduled: () => [...pending.values()].map((p) => p.reminder),

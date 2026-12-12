@@ -6,12 +6,44 @@
 
 import { parseClock } from './clock';
 import type { Sql } from './db';
-import type { Attachment, BlockResult, Instant, LocalDate, Milestone, Minutes, Task, TaskCompletion, TaskKind, TimeBlock, WeekPick } from './types';
+import { tagsOf } from './tags';
+import type { TagFilter } from './tags';
+import type { Attachment, BlockOutcome, BlockResult, Instant, LocalDate, Memo, MemoHome, Milestone, Minutes, Task, TaskCompletion, TaskKind, TimeBlock, WeekPick, WeekPlan } from './types';
 import type { UtcRange } from './dates';
+
+/** A block as Today and Week draw it, with its task's or practice's title and its answer. */
+const BLOCK_ROW = `
+    SELECT b.id, b.start, b.end, b.tz, b.task_id, b.practice_id, b.started_at, b.ended_at, b.paused_at, b.paused_min,
+           COALESCE(t.title, p.title) AS title,
+           t.kind AS task_kind,
+           o.result, o.remaining_min, o.logged_min
+    FROM time_block b
+    LEFT JOIN task t ON t.id = b.task_id
+    LEFT JOIN practice p ON p.id = b.practice_id
+    LEFT JOIN block_outcome o ON o.id = 'outcome:' || b.id AND o.deleted_at IS NULL`;
+
+// The weeks pushbackLately (core/capacity.ts) counts, the last four planned and finished before :this_week, as a range of
+// block starts from the first to the last. SQL has no time zones, so the range is a day wider at each end, which holds
+// those weeks in any zone; Week works out each week's own blocks from it. Read in SQL, Week needn't wait for its week
+// plans before sending the statements that read these, so it sends all of its statements at once (screens/week/data.ts).
+const PUSHBACK_PLANS = `FROM week_plan WHERE COALESCE(finished_at, '') != '' AND deleted_at IS NULL AND week_start < :this_week`;
+const PUSHBACK_FROM = `date(COALESCE(
+  (SELECT week_start ${PUSHBACK_PLANS} ORDER BY week_start DESC LIMIT 1 OFFSET 3),
+  (SELECT MIN(week_start) ${PUSHBACK_PLANS})), '-1 day')`;
+const PUSHBACK_TO = `date((SELECT MAX(week_start) ${PUSHBACK_PLANS}), '+8 days')`;
+
+/**
+ * Finished's tag filter: with :tags a JSON list of names, a task with any of them, or every one when :match is 'all'.
+ * It reads the task view's tags column, which is NULL for anything but a list, since json_each on an encrypted space's
+ * ciphertext would fail the whole page.
+ */
+const FINISHED_TAGS = `(:tags IS NULL OR (
+        SELECT COUNT(DISTINCT j.value) FROM json_each(t.tags) j WHERE j.value IN (SELECT value FROM json_each(:tags))
+      ) >= CASE :match WHEN 'all' THEN json_array_length(:tags) ELSE 1 END)`;
 
 export const SQL = {
   inbox: `
-    SELECT id, title, estimate_min, notes IS NOT NULL AND notes != '' AS has_notes,
+    SELECT id, title, estimate_min, notes IS NOT NULL AND notes != '' AS has_notes, tags,
       (SELECT b.start FROM time_block b WHERE b.task_id = task.id AND b.cancelled IS NOT 1 AND b.deleted_at IS NULL ORDER BY b.start LIMIT 1) AS block_start,
       (SELECT b.end FROM time_block b WHERE b.task_id = task.id AND b.cancelled IS NOT 1 AND b.deleted_at IS NULL ORDER BY b.start LIMIT 1) AS block_end
     FROM task
@@ -25,18 +57,14 @@ export const SQL = {
     WHERE kind = 'inbox'
       AND done_at IS NULL AND cancelled_at IS NULL AND deleted_at IS NULL`,
 
-  blocks: `
-    SELECT b.id, b.start, b.end, b.tz, b.task_id, b.practice_id, b.started_at, b.ended_at, b.paused_at, b.paused_min,
-           COALESCE(t.title, p.title) AS title,
-           t.kind AS task_kind,
-           o.result, o.remaining_min, o.logged_min
-    FROM time_block b
-    LEFT JOIN task t ON t.id = b.task_id
-    LEFT JOIN practice p ON p.id = b.practice_id
-    LEFT JOIN block_outcome o ON o.id = 'outcome:' || b.id AND o.deleted_at IS NULL
+  blocks: `${BLOCK_ROW}
     WHERE b.start >= :from_utc AND b.start < :to_utc
       AND b.cancelled IS NOT 1 AND b.deleted_at IS NULL
     ORDER BY b.start`,
+
+  block: `${BLOCK_ROW}
+    WHERE b.id = :id
+      AND b.cancelled IS NOT 1 AND b.deleted_at IS NULL`,
 
   placed: `
     SELECT ROUND(COALESCE(SUM(
@@ -50,11 +78,14 @@ export const SQL = {
         WHERE k.week_start = :week_start AND k.task_id = b.task_id
           AND k.deleted_at IS NULL)`,
 
+  // The join names an answer by its block both ways, so whichever SQLite starts from, the other is found by its id. With
+  // only b.id = o.block_id, starting from open tasks, as the statistics of a long history lead it to, read every answer
+  // again for each block.
   queue: `
     SELECT t.id, t.title, t.kind, t.project_id, b.id AS block_id, b.start AS block_start, b.end AS block_end,
            o.answered_at, o.result, o.remaining_min
     FROM block_outcome o
-    JOIN time_block b ON b.id = o.block_id
+    JOIN time_block b ON b.id = o.block_id AND o.id = 'outcome:' || b.id
     JOIN task t ON t.id = b.task_id
     WHERE o.result IN ('partly', 'not')
       AND o.deleted_at IS NULL AND o.dropped_at IS NULL
@@ -70,12 +101,13 @@ export const SQL = {
           AND julianday(c.done_at) >= julianday(b.start))`,
 
   finished: `
-    SELECT c.id, c.task_id, t.title, c.done_at,
+    SELECT c.id, c.task_id, t.title, c.done_at, t.tags,
            json_extract(t.became, '$.type') AS became_type, json_extract(t.became, '$.id') AS became_id
     FROM task_completion c
     JOIN task t ON t.id = c.task_id
     WHERE c.deleted_at IS NULL
       AND t.title LIKE '%' || :search || '%'
+      AND ${FINISHED_TAGS}
     ORDER BY c.done_at DESC
     LIMIT 10 OFFSET :offset`,
 
@@ -84,13 +116,70 @@ export const SQL = {
     FROM task_completion c
     JOIN task t ON t.id = c.task_id
     WHERE c.deleted_at IS NULL
-      AND t.title LIKE '%' || :search || '%'`,
+      AND t.title LIKE '%' || :search || '%'
+      AND ${FINISHED_TAGS}`,
 
   taskAttachments: `
     SELECT id, task_id, kind, name, url, size, type, sha256, uploaded_at, deleted_at
     FROM attachment
     WHERE task_id = :task_id AND deleted_at IS NULL
     ORDER BY id`,
+
+  memoAttachments: `
+    SELECT id, task_id, memo_id, kind, name, url, size, type, sha256, uploaded_at, deleted_at
+    FROM attachment
+    WHERE memo_id = :memo_id AND deleted_at IS NULL
+    ORDER BY id`,
+
+  notes: `
+    SELECT id, title, body, saved_on, home, show_on, tags, deleted_at
+    FROM memo
+    WHERE deleted_at IS NULL
+    ORDER BY saved_on DESC, id DESC`,
+
+  notesForDay: `
+    SELECT id, title, body, saved_on, home, show_on, tags, deleted_at
+    FROM memo
+    WHERE deleted_at IS NULL AND show_on = :day
+    ORDER BY saved_on DESC, id DESC`,
+
+  // Not a save that was undone: memos.noteId names the item it came from, after "note:", back in the Inbox or wherever
+  // it went next.
+  deletedNotes: `
+    SELECT id, title, body, saved_on, home, show_on, tags, deleted_at
+    FROM memo m
+    WHERE deleted_at IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM task t WHERE t.id = substr(m.id, 6) AND t.deleted_at IS NULL)
+    ORDER BY deleted_at DESC, id DESC`,
+
+  // Each tag on a live task or note, with how many have it. Only a list holds tags: a value that isn't one, such as an
+  // encrypted space's ciphertext, adds none, and json_each reads it from the record, where a string can't fail it.
+  tagList: `
+    SELECT j.value AS tag, COUNT(DISTINCT r.id) AS n
+    FROM records r, json_each(r.data, '$.tags') j
+    WHERE r.type IN ('task', 'memo') AND json_type(r.data, '$.tags') = 'array'
+      AND json_extract(r.data, '$.deleted_at') IS NULL AND j.type = 'text'
+    GROUP BY j.value
+    ORDER BY j.value`,
+
+  // Every task and note, deleted ones included, whose tags hold any of :tags, a JSON list: what a rename, merge or delete
+  // of a tag rewrites. A value that isn't a list is never one of them.
+  taggedWith: `
+    SELECT DISTINCT r.id, r.type, json_extract(r.data, '$.tags') AS tags, json_extract(r.data, '$.deleted_at') IS NOT NULL AS deleted
+    FROM records r, json_each(r.data, '$.tags') j
+    WHERE r.type IN ('task', 'memo') AND json_type(r.data, '$.tags') = 'array' AND j.value IN (SELECT value FROM json_each(:tags))`,
+
+  // Each tag on any task or note, deleted ones included, since a deleted one can come back with its tags.
+  heldTags: `
+    SELECT DISTINCT j.value AS tag
+    FROM records r, json_each(r.data, '$.tags') j
+    WHERE r.type IN ('task', 'memo') AND json_type(r.data, '$.tags') = 'array' AND j.type = 'text'`,
+
+  noteAttachments: `
+    SELECT memo_id, kind, COUNT(*) AS n
+    FROM attachment
+    WHERE memo_id IS NOT NULL AND deleted_at IS NULL
+    GROUP BY memo_id, kind`,
 
   oneOffs: `
     SELECT id, data
@@ -128,6 +217,12 @@ export const SQL = {
     FROM records
     WHERE type = 'task' AND json_extract(data, '$.project_id') = :project_id`,
 
+  // In no order: Capture sorts them.
+  openTasks: `
+    SELECT id, data FROM records
+    WHERE type = 'task' AND json_extract(data, '$.done_at') IS NULL AND json_extract(data, '$.cancelled_at') IS NULL
+      AND json_extract(data, '$.deleted_at') IS NULL`,
+
   projectTasks: `
     SELECT id, data
     FROM records
@@ -135,6 +230,72 @@ export const SQL = {
       AND json_extract(data, '$.project_id') IN (
         SELECT id FROM project WHERE state IN ('active', 'paused') AND deleted_at IS NULL)
       AND json_extract(data, '$.deleted_at') IS NULL
+    ORDER BY id`,
+
+  // The tasks Today or Week shows, rather than all of them: open ones; those finished since :done_from; every task of an
+  // active project, done and cancelled ones too, which plan.plannable needs for a milestone's progress; those named by
+  // blocks starting in the range or in the weeks pushbackLately counts before :this_week; and those picked for :week. A
+  // null leaves its part out.
+  shownTasks: `
+    SELECT id, data FROM records
+    WHERE type = 'task' AND json_extract(data, '$.done_at') IS NULL AND json_extract(data, '$.cancelled_at') IS NULL
+      AND json_extract(data, '$.deleted_at') IS NULL
+    UNION
+    SELECT id, data FROM records
+    WHERE type = 'task' AND json_extract(data, '$.done_at') >= :done_from AND json_extract(data, '$.deleted_at') IS NULL
+    UNION
+    SELECT id, data FROM records
+    WHERE type = 'task'
+      AND json_extract(data, '$.project_id') IN (SELECT id FROM project WHERE state = 'active' AND deleted_at IS NULL)
+      AND json_extract(data, '$.deleted_at') IS NULL
+    UNION
+    SELECT id, data FROM records
+    WHERE type = 'task' AND json_extract(data, '$.deleted_at') IS NULL
+      AND id IN (
+        SELECT task_id FROM time_block WHERE start >= :from_utc AND start < :to_utc
+        UNION ALL
+        SELECT task_id FROM time_block WHERE start >= ${PUSHBACK_FROM} AND start < ${PUSHBACK_TO}
+        UNION ALL
+        SELECT task_id FROM week_pick WHERE week_start = :week)
+    ORDER BY id`,
+
+  // The milestones of active projects, the only ones Today and Week plan with.
+  activeMilestones: `
+    SELECT id, data FROM records
+    WHERE type = 'milestone' AND json_extract(data, '$.deleted_at') IS NULL
+      AND json_extract(data, '$.project_id') IN (SELECT id FROM project WHERE state = 'active' AND deleted_at IS NULL)
+    ORDER BY id`,
+
+  // Today's week plan and the one finished last, which the queue checks against.
+  todayPlans: `
+    SELECT id, data FROM records
+    WHERE type = 'week_plan' AND json_extract(data, '$.deleted_at') IS NULL
+      AND (json_extract(data, '$.week_start') = :week
+        OR id = (
+          SELECT id FROM week_plan WHERE COALESCE(finished_at, '') != '' AND deleted_at IS NULL
+          ORDER BY finished_at DESC, id LIMIT 1))
+    ORDER BY id`,
+
+  // The picks of :week and of the week of the plan finished last, which the queue checks against.
+  weekPicks: `
+    SELECT id, data FROM records
+    WHERE type = 'week_pick'
+      AND json_extract(data, '$.week_start') IN (:week, (
+        SELECT week_start FROM week_plan WHERE COALESCE(finished_at, '') != '' AND deleted_at IS NULL
+        ORDER BY finished_at DESC, id LIMIT 1))
+      AND json_extract(data, '$.deleted_at') IS NULL
+    ORDER BY id`,
+
+  pushbackBlocks: `
+    SELECT id, data FROM records
+    WHERE type = 'time_block' AND json_extract(data, '$.start') >= ${PUSHBACK_FROM} AND json_extract(data, '$.start') < ${PUSHBACK_TO}
+      AND json_extract(data, '$.deleted_at') IS NULL
+    ORDER BY id`,
+
+  pushbackOutcomes: `
+    SELECT id, data FROM records
+    WHERE type = 'block_outcome' AND json_extract(data, '$.deleted_at') IS NULL
+      AND id IN (SELECT 'outcome:' || id FROM time_block WHERE start >= ${PUSHBACK_FROM} AND start < ${PUSHBACK_TO})
     ORDER BY id`,
 
   futureBlocks: `
@@ -185,18 +346,35 @@ export const QUERY_INDEX = {
   inbox: ['task_kind', 'block_task'],
   inboxCount: ['task_kind'],
   blocks: ['block_start'],
+  block: [],
   placed: ['block_start', 'pick_week'],
-  queue: ['outcome_result', 'block_task'],
+  // Which side it starts from is the planner's choice, by the statistics: answers by their result, or blocks, or open tasks.
+  queue: ['block_task', 'completion_task'],
   finished: [],
   finishedCount: [],
   taskAttachments: [],
+  memoAttachments: [],
+  notes: [],
+  notesForDay: ['memo_show_on'],
+  deletedNotes: [],
+  tagList: ['records_by_type'],
+  taggedWith: ['records_by_type'],
+  heldTags: ['records_by_type'],
+  noteAttachments: [],
   oneOffs: ['task_kind'],
   completionsSince: [],
   doneTasks: ['task_done'],
   doneCompletions: ['completion_done'],
   metMilestones: ['milestone_met'],
   tasksOfProject: ['task_project'],
+  openTasks: [],
   projectTasks: ['task_project'],
+  shownTasks: ['task_done', 'task_project', 'block_start', 'pick_week'],
+  activeMilestones: [],
+  todayPlans: [],
+  weekPicks: ['pick_week'],
+  pushbackBlocks: ['block_start'],
+  pushbackOutcomes: ['block_start'],
   futureBlocks: ['block_task'],
   taskBlocks: ['block_task'],
   futurePicks: ['pick_week'],
@@ -210,6 +388,7 @@ export interface InboxRow {
   estimate_min: Minutes | null;
   /** 1 when it has a description. */
   has_notes: number;
+  tags: string[];
   /** Its first block still on the calendar, which hold to create gives it. */
   block_start: Instant | null;
   block_end: Instant | null;
@@ -220,8 +399,85 @@ export function taskAttachments(sql: Sql, taskId: string): Promise<Attachment[]>
   return sql.all<Attachment>(SQL.taskAttachments, { task_id: taskId });
 }
 
-export function inboxTasks(sql: Sql): Promise<InboxRow[]> {
-  return sql.all<InboxRow>(SQL.inbox);
+/** A note's attachments, in the order they were added. */
+export function memoAttachments(sql: Sql, memoId: string): Promise<Attachment[]> {
+  return sql.all<Attachment>(SQL.memoAttachments, { memo_id: memoId });
+}
+
+/** A note in a list, with what's attached to it. */
+export interface NoteRow extends Required<Pick<Memo, 'id' | 'title' | 'body' | 'saved_on' | 'home' | 'show_on' | 'deleted_at'>> {
+  tags: string[];
+  photos: number;
+  links: number;
+  files: number;
+}
+
+const HOME_TYPES: readonly unknown[] = ['objective', 'project', 'practice'] satisfies MemoHome['type'][];
+
+/**
+ * A note's home as its view holds it, an object as JSON text, read defensively: anything else another device or a newer
+ * app sent, such as another type of home or not an object at all, is no home. One that's gone the screens leave out.
+ */
+function readHome(value: unknown): MemoHome | null {
+  let home: unknown = value;
+  try {
+    if (typeof value === 'string') home = JSON.parse(value);
+  } catch {
+    return null;
+  }
+  if (!home || typeof home !== 'object') return null;
+  const { type, id } = home as Record<string, unknown>;
+  return HOME_TYPES.includes(type) && typeof id === 'string' ? { type: type as MemoHome['type'], id } : null;
+}
+
+/** Tags as a view holds them: a list as JSON text, or NULL for any other value (db.ts), so it never parses ciphertext. */
+const readTags = (column: unknown): string[] => (typeof column === 'string' ? tagsOf(JSON.parse(column)) : []);
+
+async function withAttachments(sql: Sql, memos: Promise<Memo[]>): Promise<NoteRow[]> {
+  const counts = new Map<string, Record<string, number>>();
+  for (const c of await sql.all<{ memo_id: string; kind: string; n: number }>(SQL.noteAttachments)) {
+    counts.set(c.memo_id, { ...counts.get(c.memo_id), [c.kind]: c.n });
+  }
+  return (await memos).map((m) => {
+    const n = counts.get(m.id) ?? {};
+    return {
+      id: m.id,
+      title: m.title,
+      body: m.body ?? null,
+      saved_on: m.saved_on ?? null,
+      home: readHome(m.home),
+      show_on: m.show_on ?? null,
+      deleted_at: m.deleted_at ?? null,
+      tags: readTags(m.tags),
+      photos: n.photo ?? 0,
+      links: n.link ?? 0,
+      files: n.file ?? 0,
+    };
+  });
+}
+
+/** Every note, newest first. Search filters these in JavaScript (memos.searchNotes). */
+export function notesList(sql: Sql): Promise<NoteRow[]> {
+  return withAttachments(sql, sql.all<Memo>(SQL.notes));
+}
+
+/** The notes to show on Today on a day, which only the person sets. */
+export function notesForDay(sql: Sql, day: LocalDate): Promise<NoteRow[]> {
+  return withAttachments(sql, sql.all<Memo>(SQL.notesForDay, { day }));
+}
+
+/** Notes deleted and not yet gone, latest first, for Recently deleted. */
+export function deletedNotes(sql: Sql): Promise<NoteRow[]> {
+  return withAttachments(sql, sql.all<Memo>(SQL.deletedNotes));
+}
+
+export async function inboxTasks(sql: Sql): Promise<InboxRow[]> {
+  return (await sql.all<InboxRow>(SQL.inbox)).map((row) => ({ ...row, tags: readTags(row.tags) }));
+}
+
+/** Each tag on a live task or note, with how many have it, by name. Read when something lists tags, never as a screen changes. */
+export function tagList(sql: Sql): Promise<{ tag: string; n: number }[]> {
+  return sql.all(SQL.tagList);
 }
 
 export async function inboxCount(sql: Sql): Promise<number> {
@@ -250,6 +506,11 @@ export interface BlockRow {
 /** Today and Week: turn the local day or week into a range with dayRange or weekRange. */
 export function blocksInRange(sql: Sql, range: UtcRange): Promise<BlockRow[]> {
   return sql.all<BlockRow>(SQL.blocks, { from_utc: range.from_utc, to_utc: range.to_utc });
+}
+
+/** One block, as blocksInRange has it, for a popup opened from somewhere that names it, such as the Now card. */
+export async function blockRow(sql: Sql, id: string): Promise<BlockRow | undefined> {
+  return (await sql.all<BlockRow>(SQL.block, { id }))[0];
 }
 
 /** Time placed this week that wasn't picked, from now on: practices and repeating work. Add picks and divide by open time. */
@@ -289,15 +550,22 @@ export interface FinishedRow {
   /** What an Inbox item became, as Task.became has it. */
   became_type: 'project' | 'practice' | 'objective' | null;
   became_id: string | null;
+  /** Its task's tags. */
+  tags: string[];
 }
 
-/** Completions newest first, ten at a time. */
-export function finishedTasks(sql: Sql, params: { search?: string; offset?: number } = {}): Promise<FinishedRow[]> {
-  return sql.all<FinishedRow>(SQL.finished, { search: params.search ?? '', offset: params.offset ?? 0 });
+/** The tag filter as Finished's predicate takes it: the tags as one JSON list, or null for every task, and Any or All. */
+const tagParams = (filter: TagFilter | null | undefined) =>
+  filter?.tags.length ? { tags: JSON.stringify(filter.tags), match: filter.match } : { tags: null, match: 'any' };
+
+/** Completions newest first, ten at a time; with tags chosen, those whose task has them. */
+export async function finishedTasks(sql: Sql, params: { search?: string; offset?: number; tags?: TagFilter | null } = {}): Promise<FinishedRow[]> {
+  const rows = await sql.all<FinishedRow>(SQL.finished, { search: params.search ?? '', offset: params.offset ?? 0, ...tagParams(params.tags) });
+  return rows.map((row) => ({ ...row, tags: readTags(row.tags) }));
 }
 
-export async function finishedCount(sql: Sql, params: { search?: string } = {}): Promise<number> {
-  return (await sql.get<{ n: number }>(SQL.finishedCount, { search: params.search ?? '' }))?.n ?? 0;
+export async function finishedCount(sql: Sql, params: { search?: string; tags?: TagFilter | null } = {}): Promise<number> {
+  return (await sql.get<{ n: number }>(SQL.finishedCount, { search: params.search ?? '', ...tagParams(params.tags) }))?.n ?? 0;
 }
 
 /** One offs still open, or finished since the start of today, as whole records for schedule.oneOffRows. */
@@ -333,10 +601,59 @@ export async function tasksOfProject(sql: Sql, projectId: string): Promise<Task[
   return wholeRecords<Task>(await sql.all(SQL.tasksOfProject, { project_id: projectId }));
 }
 
+/** Every open task, as whole records, for Capture's search of the tasks you have. */
+export async function openTasks(sql: Sql): Promise<Task[]> {
+  return wholeRecords<Task>(await sql.all(SQL.openTasks));
+}
+
 /** Tasks of active and paused projects, done and cancelled ones too, as whole records for plan.gatherPlans. */
 export async function projectTasks(sql: Sql): Promise<Task[]> {
   const rows = await sql.all<{ id: string; data: string }>(SQL.projectTasks);
   return rows.map(({ id, data }) => ({ ...(JSON.parse(data) as Omit<Task, 'id'>), id }));
+}
+
+/**
+ * The tasks a screen shows, as whole records: open ones, every task of an active project, those finished since doneFrom,
+ * those named by the blocks starting in the ranges given, and those picked for the week given.
+ */
+export async function shownTasks(
+  sql: Sql,
+  params: { doneFrom?: Instant; blocks: UtcRange; pushbackBefore?: LocalDate; week?: LocalDate },
+): Promise<Task[]> {
+  return wholeRecords<Task>(
+    await sql.all(SQL.shownTasks, {
+      done_from: params.doneFrom ?? null,
+      from_utc: params.blocks.from_utc,
+      to_utc: params.blocks.to_utc,
+      this_week: params.pushbackBefore ?? null,
+      week: params.week ?? null,
+    }),
+  );
+}
+
+/** The milestones of active projects, as whole records for plan.gatherPlans. */
+export async function activeMilestones(sql: Sql): Promise<Milestone[]> {
+  return wholeRecords<Milestone>(await sql.all(SQL.activeMilestones));
+}
+
+/** This week's plan and the one finished last, as whole records. */
+export async function todayPlans(sql: Sql, week: LocalDate): Promise<WeekPlan[]> {
+  return wholeRecords<WeekPlan>(await sql.all(SQL.todayPlans, { week }));
+}
+
+/** The picks of a week, if one is given, and of the week of the plan finished last, as whole records. */
+export async function weekPicks(sql: Sql, week: LocalDate | null): Promise<WeekPick[]> {
+  return wholeRecords<WeekPick>(await sql.all(SQL.weekPicks, { week }));
+}
+
+/** The blocks of the weeks pushbackLately counts before thisWeek, cancelled ones too, as whole records for analytics. */
+export async function pushbackBlocks(sql: Sql, thisWeek: LocalDate): Promise<TimeBlock[]> {
+  return wholeRecords<TimeBlock>(await sql.all(SQL.pushbackBlocks, { this_week: thisWeek }));
+}
+
+/** The answers to the blocks of the weeks pushbackLately counts before thisWeek, as whole records for analytics. */
+export async function pushbackOutcomes(sql: Sql, thisWeek: LocalDate): Promise<BlockOutcome[]> {
+  return wholeRecords<BlockOutcome>(await sql.all(SQL.pushbackOutcomes, { this_week: thisWeek }));
 }
 
 /** A task's blocks not yet started. A closed task gives these up. */

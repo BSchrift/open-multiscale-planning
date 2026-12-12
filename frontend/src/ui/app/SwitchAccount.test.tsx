@@ -20,12 +20,19 @@ function fakeSync(email: string | null = 'reader@example.com') {
     signIn: vi.fn(async () => undefined),
     signOut: vi.fn(async () => undefined),
     syncNow: vi.fn(async () => undefined),
+    settled: vi.fn(async () => undefined),
+    syncing: () => false,
+    onSyncing: () => () => {},
     connectCalendar: vi.fn(async () => undefined),
     refreshCalendar: vi.fn(async () => undefined),
     disconnectCalendar: vi.fn(async () => undefined),
     stop: vi.fn(),
     email: vi.fn(async () => email),
     eraseAndSignIn: vi.fn(async () => undefined),
+    signedInAt: vi.fn(async (): Promise<number | null> => null),
+    exportData: vi.fn(async () => 'https://files.example.test/export.zip'),
+    deletionTarget: vi.fn(async () => ({ sameAccount: true, email: 'reader@example.com' as string | null })),
+    deleteAccount: vi.fn(async (): Promise<'deleted' | 'sign_in_again' | 'wrong_account'> => 'deleted'),
     files: noFiles(),
   } satisfies AppSync;
 }
@@ -126,7 +133,7 @@ describe('switching accounts', () => {
       expect(localStorage.getItem('multiscale.appearance')).toBe('dark');
     });
 
-    it("keeps this device's Show completed and Process keys choices, which aren't the account's either", async () => {
+    it("keeps this device's Show done and Process keys choices, which aren't the account's either", async () => {
       const sync = fakeSync();
       const t = await renderApp({ layout, sync, seed });
       localStorage.setItem('multiscale.showCompleted', 'true');

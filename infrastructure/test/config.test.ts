@@ -112,6 +112,16 @@ describe('loadConfig', () => {
     });
   }
 
+  // A rule forwards an alarm to another account's bus, and that bus's policy takes it, only within one Region.
+  it("reads the optional paging bus, another account's event bus in this Region", () => {
+    const busArn = 'arn:aws:events:us-west-2:444444444444:event-bus/paging';
+    assert.equal(loadConfig('staging', withStaging({ ...good, paging: { busArn } }), true).config.paging?.busArn, busArn);
+    assert.equal(loadConfig('staging', withStaging(good), true).config.paging, undefined);
+    for (const bad of [undefined, '', 'paging', busArn.replace('us-west-2', 'us-east-1'), 'arn:aws:sns:us-west-2:444444444444:paging', busArn.replace('444444444444', '4444')]) {
+      assert.throws(() => loadConfig('staging', withStaging({ ...good, paging: { busArn: bad } }), false), /paging\.busArn/, String(bad));
+    }
+  });
+
   it('lists what is missing instead of crashing on a missing section or an empty file', () => {
     assert.throws(() => loadConfig('staging', withStaging({ ...good, auth: undefined }), false), /auth\.cognitoDomainPrefix/);
     assert.throws(() => loadConfig('staging', withStaging(''), false), /aws\.account/);
@@ -143,6 +153,16 @@ describe('loadConfig', () => {
   it('allows https and a custom scheme, and plain http only on localhost', () => {
     const urls = ['https://example.com/cb', 'multiscale://auth/callback', 'http://localhost:5173/auth/callback'];
     assert.deepEqual(loadConfig('staging', withStaging(withField(good, 'auth.signInCallbackUrls', urls)), false).config.auth.signInCallbackUrls, urls);
+  });
+
+  it('reads the second test user, whose email secondUser needs, since the deploy makes it', () => {
+    const second = { testUser: 'test@example.net', secondTestUser: 'second-test@example.net', capabilities: ['googleClient', 'secondUser'] };
+    assert.deepEqual(loadConfig('staging', withStaging({ ...good, integration: second }), true).config.integration, second);
+    for (const secondTestUser of [undefined, '', 'second-test']) {
+      throwsNaming(() => loadConfig('staging', withStaging({ ...good, integration: { ...second, secondTestUser } }), false), 'integration.secondTestUser');
+    }
+    // Without secondUser it isn't made, so it isn't needed.
+    assert.equal(loadConfig('staging', withStaging(good), true).config.integration?.secondTestUser, undefined);
   });
 
   describe('files', () => {

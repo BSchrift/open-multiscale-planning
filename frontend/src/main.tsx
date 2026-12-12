@@ -9,6 +9,7 @@ import type { Fields, RecordChange, RecordType } from './core/types';
 import { startAppSync } from './core/syncRunner';
 import { createUpdater } from './core/updates';
 import { createPlatform } from './platform';
+import { forgetScreenState } from './ui/app/screenState';
 import { Shell } from './ui/app/Shell';
 import { AppProvider } from './ui/app/store';
 import './ui/styles/index.css';
@@ -75,7 +76,7 @@ createPlatform(__APP_CONFIG__.env).then(
     });
     root.render(
       <StrictMode>
-        <AppProvider platform={platform} clock={systemClock} sync={startAppSync(platform, systemClock, __APP_CONFIG__, updates ? { updates } : {})} updates={updates}>
+        <AppProvider platform={platform} clock={systemClock} sync={startAppSync(platform, systemClock, __APP_CONFIG__, { forget: forgetScreenState, ...(updates ? { updates } : {}) })} updates={updates} build={build}>
           <Shell />
         </AppProvider>
       </StrictMode>,

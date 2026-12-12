@@ -41,7 +41,9 @@ describe('the missed blocks sheet', () => {
     const dialog = await sheet();
     expect(rows(dialog)).toEqual(['Draft chapter five', 'Email the editor', 'Piano', 'Draft chapter five', 'Pay the water bill']);
     const first = within(dialog).getAllByRole('group')[0]!;
-    expect(within(first).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
+    // Its name, which opens its popup, then its three answers.
+    expect(within(first).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual([
+      'Draft chapter five',
       'Done: Draft chapter five',
       'Partly: Draft chapter five',
       'Not done: Draft chapter five',
@@ -52,6 +54,14 @@ describe('the missed blocks sheet', () => {
     expect(within(dialog).queryByRole('checkbox')).toBeNull();
     expect(within(dialog).queryByRole('button', { name: /None of them/ })).toBeNull();
     expect(within(dialog).getByRole('button', { name: 'Select' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it("opens a row's practice in its popup from its name, with the session's section at its top", async () => {
+    await open();
+    await userEvent.click(within(await sheet()).getByRole('button', { name: 'Piano' }));
+    const popup = await screen.findByRole('dialog', { name: 'Piano' });
+    expect(popup).toHaveClass('taskpop');
+    expect(within(within(popup).getByRole('region', { name: 'Time block' })).getByRole('group', { name: 'How did it go?' })).toBeVisible();
   });
 
   it('says the time spent and the pauses on a row that was started', async () => {
@@ -83,7 +93,7 @@ describe('the missed blocks sheet', () => {
   it('Done saves at once with Undo, and the task takes its later missed block with it', async () => {
     const t = await open();
     await userEvent.click(within(await sheet()).getAllByRole('button', { name: 'Done: Draft chapter five' })[0]!);
-    expect(await screen.findByText('Draft chapter five: finished, and 1 later block.')).toBeVisible();
+    expect(await screen.findByText('Draft chapter five: done, and 1 later block.')).toBeVisible();
     const dialog = await sheet(3);
     expect(rows(dialog)).toEqual(['Email the editor', 'Piano', 'Pay the water bill']);
     expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBe(at(10));
@@ -105,7 +115,7 @@ describe('the missed blocks sheet', () => {
     expect(await outcome(t, 'b2')).toMatchObject({ result: 'not' });
     expect(await outcome(t, 'pb')).toMatchObject({ result: 'not', logged_min: 0 });
     await userEvent.click(within(await sheet(3)).getByRole('button', { name: 'Done: Pay the water bill' }));
-    expect(await screen.findByText('Pay the water bill: finished.')).toBeVisible();
+    expect(await screen.findByText('Pay the water bill: done.')).toBeVisible();
   });
 
   it("the top row's Done is filled, as the end-of-block prompt's is, and the row under takes it once that one is answered", async () => {
@@ -143,6 +153,20 @@ describe('the missed blocks sheet', () => {
     // The task is still open, so its later block stays to be answered.
     dialog = await sheet(4);
     expect(rows(dialog)[2]).toBe('Draft chapter five');
+  });
+
+  it("in Partly, a row's name opens its task's popup; closed, the sheet is still on Partly with nothing answered", async () => {
+    const t = await open();
+    const dialog = await sheet();
+    await userEvent.click(within(dialog).getAllByRole('button', { name: 'Partly: Draft chapter five' })[0]!);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'More time left: Draft chapter five' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Draft chapter five' }));
+    const popup = await screen.findByRole('dialog', { name: 'Draft chapter five' });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Draft chapter five' })).toBeNull());
+    expect(within(dialog).getByRole('heading', { name: 'How much is left?' })).toBeVisible();
+    expect(within(dialog).getByText('2h 30m left')).toBeVisible();
+    expect(await outcome(t, 'b1')).toBeUndefined();
   });
 
   it("a practice's Some logs the minutes done", async () => {
@@ -194,7 +218,7 @@ describe('the missed blocks sheet', () => {
     expect(within(dialog).getByText('2h left')).toBeVisible();
     expect(within(dialog).getByText('30m left')).toBeVisible();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Less time left: Email the editor' }));
-    expect(within(dialog).getByText('15m left')).toBeVisible();
+    expect(within(dialog).getByText('25m left')).toBeVisible();
 
     // Back keeps the selection.
     await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }));
@@ -297,9 +321,16 @@ describe('the missed blocks sheet', () => {
     expect(await sheet()).toBeVisible();
   });
 
-  it('on phone is a modal sheet with a way to put it away', async () => {
+  it("on phone, today's blocks ask on themselves on the day, and earlier days' open the sheet from the strip footer's count: a modal sheet with a way to put it away", async () => {
     await open('phone');
-    const dialog = await sheet();
+    await screen.findByRole('region', { name: "Today's timeline" });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    cleanup();
+    // The next day, they're from an earlier day; the practice, a day's own, has passed.
+    await renderScreen('today', { now: localToInstant('2026-11-03', 14 * 60, ZONE), zone: ZONE, layout: 'phone', seed: morning });
+    await userEvent.click(await screen.findByRole('button', { name: '4 missed blocks to check in on' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'To schedule' })).getByRole('button', { name: 'Review' }));
+    const dialog = await sheet(4);
     expect(dialog).toHaveAttribute('aria-modal', 'true');
     expect(within(dialog).getByRole('button', { name: 'Later' })).toBeVisible();
   });

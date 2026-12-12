@@ -57,6 +57,11 @@ export async function seedLarge(db: Db) {
       }
       await add(tx, `completion-${d}`, 'task_completion', { task_id: `one-off-${d % 300}`, done_at: toInstant(start + d * 86_400_000 + 18 * 3_600_000) });
     }
+    // Notes, a tenth with a link, and a few deleted.
+    for (let n = 0; n < 300; n++) {
+      await add(tx, `note:inbox-${n}`, 'memo', { title: `Note ${n}`, body: 'Pale Oat, eggshell', saved_on: addDays('2024-11-04', n), ...(n % 20 === 0 ? { deleted_at: toInstant(start) } : {}) });
+      if (n % 10 === 3) await add(tx, `link-${n}`, 'attachment', { memo_id: `note:inbox-${n}`, kind: 'link', name: 'example.com', url: 'https://example.com' });
+    }
     for (let w = 0; w < 104; w++) {
       const weekStart = addDays('2024-11-04', w * 7);
       for (let t = 0; t < 12; t++) {
@@ -75,25 +80,62 @@ const PLAN_PARAMS: Params = {
   offset: 0,
   since: '2026-11-02T05:00:00Z',
   task_id: 'task-3-45',
+  id: 'block-3-45',
+  memo_id: 'note:inbox-3',
+  day: '2026-11-02',
   project_id: 'project-3',
   now: '2026-11-02T05:00:00Z',
+  done_from: '2026-11-02T05:00:00Z',
+  this_week: '2026-11-02',
+  week: '2026-11-02',
+  tags: null,
+  match: 'any',
 };
 
-const planParams = (sql: string): Params => Object.fromEntries(Object.entries(PLAN_PARAMS).filter(([k]) => new RegExp(`:${k}\\b`).test(sql)));
+/**
+ * Queries checked again with other parameters, against the same indexes: Finished with one tag, and any or all of two,
+ * and the records a rename rewrites, with a tag, since :tags is none by default.
+ */
+const PLAN_CASES: readonly { query: keyof typeof QUERY_INDEX; name: string; params: Params }[] = [
+  ...(['finished', 'finishedCount'] as const).flatMap((query) => [
+    { query, name: `${query}, one tag`, params: { tags: '["tag-1"]', match: 'any' } },
+    { query, name: `${query}, any of two tags`, params: { tags: '["tag-1","tag-2"]', match: 'any' } },
+    { query, name: `${query}, all of two tags`, params: { tags: '["tag-1","tag-2"]', match: 'all' } },
+  ]),
+  { query: 'taggedWith', name: 'taggedWith, one tag', params: { tags: '["errands"]' } },
+];
+
+const planParams = (sql: string, params: Params = {}): Params =>
+  Object.fromEntries(Object.entries({ ...PLAN_PARAMS, ...params }).filter(([k]) => new RegExp(`:${k}\\b`).test(sql)));
 
 /** On seeded data: each index a query should use and doesn't, each scan, and each query that fails to run. */
 export async function planProblems(db: Db): Promise<string[]> {
   const problems: string[] = [];
-  for (const [name, indexes] of Object.entries(QUERY_INDEX)) {
-    const sql = SQL[name as keyof typeof QUERY_INDEX];
-    const details = (await db.all<{ detail: string }>(`EXPLAIN QUERY PLAN ${sql}`, planParams(sql))).map((p) => p.detail);
+  const cases = [
+    ...Object.keys(QUERY_INDEX).map((name) => ({ query: name as keyof typeof QUERY_INDEX, name, params: {} })),
+    ...PLAN_CASES,
+  ];
+  for (const { query, name, params } of cases) {
+    const sql = SQL[query];
+    const indexes = QUERY_INDEX[query];
+    const details = (await db.all<{ detail: string }>(`EXPLAIN QUERY PLAN ${sql}`, planParams(sql, params))).map((p) => p.detail);
     for (const index of indexes) {
       if (!details.some((d) => new RegExp(`USING (COVERING )?INDEX ${index}\\b`).test(d))) problems.push(`${name} misses ${index}: ${details.join(' | ')}`);
     }
-    for (const d of details) if (/^SCAN\b|AUTOMATIC/.test(d)) problems.push(`${name} scans: ${d}`);
+    // json_each reads one record's list, which shows as a scan of a virtual table rather than of a table.
+    for (const d of details) if (/^SCAN\b(?! \S+ VIRTUAL TABLE)|AUTOMATIC/.test(d)) problems.push(`${name} scans: ${d}`);
   }
+  return [...problems, ...(await queryFailures(db))];
+}
+
+/** Each query that fails to run on this data. */
+export async function queryFailures(db: Db): Promise<string[]> {
+  const failures: string[] = [];
   for (const [name, sql] of Object.entries(SQL)) {
-    await db.all(sql, planParams(sql)).catch((err: unknown) => problems.push(`${name} fails: ${String(err)}`));
+    await db.all(sql, planParams(sql)).catch((err: unknown) => failures.push(`${name} fails: ${String(err)}`));
   }
-  return problems;
+  for (const { query, name, params } of PLAN_CASES) {
+    await db.all(SQL[query], planParams(SQL[query], params)).catch((err: unknown) => failures.push(`${name} fails: ${String(err)}`));
+  }
+  return failures;
 }

@@ -11,13 +11,17 @@ stack:
   # How a new backend version takes traffic: this share of invocations first, for this many minutes, then all of it.
   # A release alarm in that time moves the traffic back. CloudFormation waits about 2 hours for the alias and then rolls
   # the stack back, so 90 minutes is about as long as it can be (see maxCanaryMinutes in config/app.go). 10%, so those
-  # minutes still see some real use.
+  # minutes still see some real use. 5 minutes while the beta's features are built, so releases reach prod sooner: the
+  # owner's choice on Nov 18, to lengthen again before more people use it. The release alarms still roll a bad version back.
   canaryPercent: 10
-  canaryMinutes: 90
+  canaryMinutes: 5
   # Whether DynamoDB throttling the API's requests stops a release and rolls it back. On prod only people, the release
   # canary and the release's own tests use the API, and the tests pace their full batches under a partition's write
   # rate (backend/integration), so a throttle there is real.
   throttleReleaseAlarm: true
+  # Whether the stack has the performance KPIs' dashboard (docs/performance.md). Only staging's: CI's results are
+  # published there.
+  performanceDashboard: false
 
 attachments:
   # What one person may store, unless make storage-quota raised theirs in meta#quota: 1 GiB.
@@ -26,3 +30,15 @@ attachments:
   uploadsPerHour: 60
   # What one person may download in an hour, counted as the API hands out links: 1 GiB.
   downloadBytesPerHour: 1073741824
+
+calendar:
+  # How the calendar worker learns that a Google calendar changed: off reads every calendar on the schedule, shadow
+  # adds Google's notifications but keeps the schedule's reads and counts what they missed, and on reads a calendar
+  # when Google says it changed. Off until the owner turns it on, through shadow first: docs/releasing.md has the steps.
+  push: "off"
+
+paging:
+  # The alarms that page someone, by their ids in the stack, through the central pager whose bus the private config
+  # names as paging.busArn. Without that bus nothing pages. Only the user-impacting ones, which are also release
+  # alarms; every other alarm only emails.
+  alarms: [Api5xxRate, ApiLatency, LambdaErrors, CanaryFailures]

@@ -33,6 +33,7 @@ export function AimsPopover(props: PickProps & { phone: boolean; onClose(): void
           return (
             <div key={a.bucket} className="stack8">
               <EstimateSlider
+                kind="aim"
                 label={`Aim for ${a.name} this week`}
                 value={draft[a.bucket]}
                 noneLabel="No aim"

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { before, describe, it } from 'node:test';
@@ -17,8 +17,8 @@ const config: Config = {
 };
 const control: ControlConfig = { aws: { account: '333333333333', region: 'us-west-2', profile: 'control' }, dns: { domain: 'example.net', hostedZoneId: 'Z0PARENTZONE' } };
 
-function build(envName: 'staging' | 'prod' = 'staging', backendDist = '/nonexistent', requireBinaries = false, withConfig = config, canary?: 'skip', alarms?: 'off') {
-  return new MultiscaleStack(new App(), `Multiscale-${envName}`, { envName, config: withConfig, control, backendDist, requireBinaries, canary, alarms });
+function build(envName: 'staging' | 'prod' = 'staging', backendDist = '/nonexistent', requireBinaries = false, withConfig = config, canary?: 'skip', alarms?: 'off', firstDeploy?: boolean) {
+  return new MultiscaleStack(new App(), `Multiscale-${envName}`, { envName, config: withConfig, control, backendDist, requireBinaries, canary, alarms, firstDeploy });
 }
 
 type Resource = { Type: string; Properties: Record<string, any>; DeletionPolicy?: string };
@@ -87,6 +87,62 @@ describe('sign-in', () => {
   });
 });
 
+describe('the second test user', () => {
+  const withSecond = (envName: 'staging' | 'prod', capabilities: string[]) => {
+    const integration = { testUser: 'test@example.net', secondTestUser: 'second-test@example.net', capabilities };
+    return Template.fromStack(build(envName, '/nonexistent', false, { ...config, integration })).toJSON().Resources as Record<string, Resource>;
+  };
+  const ids = (resources: Record<string, Resource>, type: string) => Object.keys(resources).filter((id) => resources[id].Type === type);
+
+  it("is made by each deploy that has secondUser in integration.capabilities, with its password beside the first test user's", () => {
+    for (const envName of ['staging', 'prod'] as const) {
+      const resources = withSecond(envName, ['googleClient', 'secondUser']);
+      const users = ids(resources, 'Custom::TestUser');
+      assert.equal(users.length, 1, envName);
+      const { ServiceToken, ...properties } = resources[users[0]].Properties;
+      assert.ok(ServiceToken, envName);
+      assert.deepEqual(properties, {
+        UserPoolId: { Ref: ids(resources, 'AWS::Cognito::UserPool')[0] },
+        Username: 'second-test@example.net',
+        Parameter: `/multiscale/${envName}/second-test-user-password`,
+      });
+    }
+  });
+
+  it('is not made without secondUser', () => {
+    assert.deepEqual(ofType('Custom::TestUser'), []);
+    assert.deepEqual(ids(withSecond('staging', ['googleClient']), 'Custom::TestUser'), []);
+  });
+
+  it('is made by a function that may only look up, make and set the password of users in this pool, and only write its own password', () => {
+    const resources = withSecond('staging', ['googleClient', 'secondUser']);
+    const fn = Object.keys(resources).find((id) => id.startsWith('TestUserFunction') && resources[id].Type === 'AWS::Lambda::Function')!;
+    assert.ok(fn);
+    assert.equal(resources[fn].Properties.Runtime, 'nodejs24.x');
+    assert.deepEqual(resources[fn].Properties.Architectures, ['arm64']);
+    const role = resources[fn].Properties.Role['Fn::GetAtt'][0];
+    const statements = ids(resources, 'AWS::IAM::Policy')
+      .filter((id) => resources[id].Properties.Roles.some((r: any) => r.Ref === role))
+      .flatMap((id) => resources[id].Properties.PolicyDocument.Statement as any[])
+      .map((s) => ({ Action: [s.Action].flat().sort(), Resource: JSON.stringify(s.Resource) }));
+    const pool = ids(resources, 'AWS::Cognito::UserPool')[0];
+    assert.deepEqual(statements.map((s) => s.Action), [
+      ['cognito-idp:AdminCreateUser', 'cognito-idp:AdminGetUser', 'cognito-idp:AdminSetUserPassword'],
+      ['ssm:GetParameter', 'ssm:PutParameter'],
+    ]);
+    assert.equal(statements[0].Resource, JSON.stringify({ 'Fn::GetAtt': [pool, 'Arn'] }));
+    assert.match(statements[1].Resource, /:parameter\/multiscale\/staging\/second-test-user-password"/);
+    assert.doesNotMatch(statements[1].Resource, /\*/);
+  });
+
+  it("keeps the function's logs for 30 days, as every function's", () => {
+    const resources = withSecond('staging', ['googleClient', 'secondUser']);
+    const fn = Object.keys(resources).find((id) => id.startsWith('TestUserFunction') && resources[id].Type === 'AWS::Lambda::Function')!;
+    const group = resources[fn].Properties.LoggingConfig.LogGroup.Ref;
+    assert.equal(resources[group].Properties.RetentionInDays, 30);
+  });
+});
+
 describe('API', () => {
   const route = (key: string) => {
     const hit = ofType('AWS::ApiGatewayV2::Route').find(([, r]) => r.Properties.RouteKey === key);
@@ -94,20 +150,25 @@ describe('API', () => {
     return hit[1].Properties;
   };
 
-  it('has exactly the nine routes, the files ones whether or not the environment stores files', () => {
+  it('has exactly the fourteen routes, the files ones whether or not the environment stores files', () => {
     const keys = ofType('AWS::ApiGatewayV2::Route').map(([, r]) => r.Properties.RouteKey).sort();
     assert.deepEqual(keys, [
-      'GET /calendar/callback', 'GET /files/usage', 'POST /calendar/connect', 'POST /calendar/disconnect', 'POST /calendar/refresh',
-      'POST /files/download', 'POST /files/upload', 'POST /sync', 'POST /v1/logs',
+      'GET /account/export', 'GET /calendar/callback', 'GET /files/usage', 'POST /account/delete', 'POST /account/export', 'POST /account/status',
+      'POST /calendar/connect', 'POST /calendar/disconnect', 'POST /calendar/notify', 'POST /calendar/refresh', 'POST /files/download', 'POST /files/upload',
+      'POST /sync', 'POST /v1/logs',
     ]);
   });
 
-  it('protects every route with the JWT authorizer except the Google callback', () => {
-    for (const key of ['POST /sync', 'POST /calendar/connect', 'POST /calendar/refresh', 'POST /calendar/disconnect', 'POST /v1/logs', 'POST /files/upload', 'POST /files/download', 'GET /files/usage']) {
+  it("protects every route with the JWT authorizer except Google's callback and notifications and a lapsed token's account status", () => {
+    for (const key of [
+      'POST /sync', 'POST /calendar/connect', 'POST /calendar/refresh', 'POST /calendar/disconnect', 'POST /v1/logs', 'POST /files/upload',
+      'POST /files/download', 'GET /files/usage', 'POST /account/export', 'GET /account/export', 'POST /account/delete',
+    ]) {
       assert.equal(route(key).AuthorizationType, 'JWT', key);
       assert.ok(route(key).AuthorizerId, key);
     }
-    assert.equal(route('GET /calendar/callback').AuthorizationType, 'NONE');
+    // The API checks a lapsed token's signature itself, against the pool's keys.
+    for (const key of ['GET /calendar/callback', 'POST /calendar/notify', 'POST /account/status']) assert.equal(route(key).AuthorizationType, 'NONE', key);
   });
 
   it('authorizer accepts the app and test clients, from this pool', () => {
@@ -118,9 +179,14 @@ describe('API', () => {
   });
 
   it('allows browser-style preflight from the app, which has no fixed web origin', () => {
+    // The build and device headers must be allowed a release before any app sends them, or every request fails its
+    // preflight.
     t.hasResourceProperties('AWS::ApiGatewayV2::Api', {
       ProtocolType: 'HTTP',
-      CorsConfiguration: Match.objectLike({ AllowOrigins: ['*'], AllowHeaders: Match.arrayWith(['authorization', 'content-type']) }),
+      CorsConfiguration: Match.objectLike({
+        AllowOrigins: ['*'],
+        AllowHeaders: Match.arrayWith(['authorization', 'content-type', 'x-multiscale-build', 'x-multiscale-device']),
+      }),
     });
     const cors = ofType('AWS::ApiGatewayV2::Api')[0][1].Properties.CorsConfiguration;
     assert.notEqual(cors.AllowCredentials, true);
@@ -137,6 +203,15 @@ describe('API', () => {
     assert.ok(stage.Properties.DefaultRouteSettings.ThrottlingRateLimit > 0);
   });
 
+  it("gives Google's notifications per-route metrics, and a throttle no lower than every other route's", () => {
+    const [[, stage]] = ofType('AWS::ApiGatewayV2::Stage');
+    const notify = stage.Properties.RouteSettings['POST /calendar/notify'];
+    assert.equal(notify.DetailedMetricsEnabled, true);
+    // A lower limit would take less of a flood to crowd Google's own out, and Google doesn't retry a 429.
+    assert.equal(notify.ThrottlingRateLimit, stage.Properties.DefaultRouteSettings.ThrottlingRateLimit);
+    assert.equal(notify.ThrottlingBurstLimit, stage.Properties.DefaultRouteSettings.ThrottlingBurstLimit);
+  });
+
   it('writes access log lines that stay valid JSON when the gateway reports an error', () => {
     const [[, stage]] = ofType('AWS::ApiGatewayV2::Stage');
     // AWS fills $context.error.messageString with an already quoted string and every other variable bare.
@@ -148,9 +223,9 @@ describe('API', () => {
 });
 
 describe('Lambdas', () => {
-  it('are exactly four arm64 Go functions', () => {
+  it('are exactly five arm64 Go functions', () => {
     const fns = ofType('AWS::Lambda::Function');
-    assert.equal(fns.length, 4);
+    assert.equal(fns.length, 5);
     for (const [, f] of fns) {
       assert.deepEqual(f.Properties.Architectures, ['arm64']);
       assert.equal(f.Properties.Runtime, 'provided.al2023');
@@ -160,7 +235,7 @@ describe('Lambdas', () => {
 
   it('each has its own role', () => {
     const roles = new Set(ofType('AWS::Lambda::Function').map(([, f]) => f.Properties.Role['Fn::GetAtt'][0]));
-    assert.equal(roles.size, 4);
+    assert.equal(roles.size, 5);
   });
 
   it('get what they need through the environment', () => {
@@ -169,16 +244,79 @@ describe('Lambdas', () => {
     assert.equal(env.ENV_NAME, 'staging');
     assert.equal(env.SSM_PREFIX, '/multiscale/staging');
     // Exactly what the Go code reads: the metric namespace comes from ENV_NAME there, so it isn't passed twice.
-    assert.deepEqual(Object.keys(env).sort(), ['API_URL', 'CALENDAR_FUNCTION_NAME', 'ENV_NAME', 'SSM_PREFIX', 'TABLE_NAME']);
+    assert.deepEqual(Object.keys(env).sort(), [
+      'ACCOUNT_FUNCTION_NAME', 'API_URL', 'CALENDAR_QUEUE_URL', 'ENV_NAME', 'GOOGLE_TOKEN_KEY', 'SSM_PREFIX', 'TABLE_NAME',
+      'USER_POOL_CLIENT_IDS', 'USER_POOL_ID',
+    ]);
+    // The app's client and the integration suite's, which a lapsed token may be from.
+    assert.equal(env.USER_POOL_CLIENT_IDS['Fn::Join'][1].length, 3);
     assert.ok(env.API_URL);
-    assert.ok(env.CALENDAR_FUNCTION_NAME);
     const worker = all[logicalId('Calendar')].Properties.Environment.Variables;
     assert.ok(worker.TABLE_NAME);
+    // Where Google posts the notifications for the channels the worker makes.
+    assert.deepEqual(worker.API_URL, env.API_URL);
     assert.equal(worker.SSM_PREFIX, '/multiscale/staging');
+    // Both start runs through the queue and read people's tokens with the key.
+    for (const vars of [env, worker]) {
+      assert.deepEqual(vars.CALENDAR_QUEUE_URL, { Ref: ofType('AWS::SQS::Queue').find(([id]) => id.startsWith('CalendarQueue'))![0] });
+      assert.deepEqual(vars.GOOGLE_TOKEN_KEY, { 'Fn::GetAtt': [ofType('AWS::KMS::Key')[0][0], 'Arn'] });
+    }
     // The retention periods are built into the binaries, picked by ENV_NAME, so they aren't passed here.
     const retention = all[logicalId('Retention')].Properties.Environment.Variables;
     assert.ok(retention.TABLE_NAME);
     assert.equal(retention.ENV_NAME, 'staging');
+    const accounts = all[logicalId('Account')].Properties;
+    // The Google key and queue, which ending a deleted account's Google connection reads, as the API's and the worker's do.
+    assert.deepEqual(Object.keys(accounts.Environment.Variables).sort(), ['CALENDAR_QUEUE_URL', 'ENV_NAME', 'GOOGLE_TOKEN_KEY', 'SSM_PREFIX', 'TABLE_NAME', 'USER_POOL_ID']);
+    // Lambda's most: an export of a five-year history with its photos takes a while.
+    assert.equal(accounts.Timeout, 900);
+  });
+
+  it('gives the API four times the CPU of the calendar and retention functions, for building and gzipping pages', () => {
+    // Lambda's CPU grows with its memory, and a first sync's pages are up to 2,000 records each.
+    const memory = (prefix: string) => all[logicalId(prefix)].Properties.MemorySize;
+    assert.equal(memory('Api'), 1024);
+    assert.equal(memory('Calendar'), 256);
+    assert.equal(memory('Retention'), 256);
+  });
+
+  it("gives the account function the memory a zip's upload needs, no reserved concurrency, and no retries", () => {
+    const accounts = all[logicalId('Account')].Properties;
+    assert.ok(accounts.MemorySize >= 1024, String(accounts.MemorySize));
+    // Reserving any would fail the deploy while an account's concurrency limit is under 100 more than what's reserved,
+    // as staging's 10 is. One export at a time per person, and the delete gate, bound it instead.
+    assert.equal(accounts.ReservedConcurrentExecutions, undefined);
+    for (const [, fn] of ofType('AWS::Lambda::Function')) assert.equal(fn.Properties.ReservedConcurrentExecutions, undefined);
+    // The API starts jobs on the alias, so that's where retries are turned off: a retried export or deletion only adds
+    // to what the app's next request or the schedule does anyway.
+    const configs = ofType('AWS::Lambda::EventInvokeConfig').filter(([, r]) => JSON.stringify(r.Properties.FunctionName).includes(logicalId('Account')));
+    assert.equal(configs.length, 1);
+    assert.equal(configs[0]![1].Properties.MaximumRetryAttempts, 0);
+    assert.match(JSON.stringify(configs[0]![1].Properties.Qualifier), new RegExp(aliasOf('Account')));
+  });
+
+  it("names the integration suite's users to the API, which never deletes them", () => {
+    const resources = Template.fromStack(build('staging', '/nonexistent', false, {
+      ...config, integration: { testUser: 'integration-test@example.com', secondTestUser: 'second-test@example.com', capabilities: ['secondUser'] },
+    } as Config)).toJSON().Resources as Record<string, Resource>;
+    const api = Object.entries(resources).find(([id, r]) => id.startsWith('ApiFunction') && r.Type === 'AWS::Lambda::Function')![1];
+    assert.equal(api.Properties.Environment.Variables.PROTECTED_EMAILS, 'integration-test@example.com,second-test@example.com');
+  });
+
+  it("keeps the app's and the integration suite's tokens to an hour, which the account function's mark outlasts", () => {
+    // The mark stays for Settle after the sign-in goes, which only works while no token either client can be issued
+    // lives longer: the API takes both.
+    const source = readFileSync(join(import.meta.dirname, '../../backend/internal/account/account.go'), 'utf8');
+    const settle = Number(source.match(/Settle = (\d+) \* time\.Minute/)?.[1]);
+    assert.ok(settle > 60, `Settle is ${settle} minutes`);
+    const clients = ofType('AWS::Cognito::UserPoolClient').filter(([id]) => id.startsWith('UserPoolAppClient') || id.startsWith('UserPoolTestClient'));
+    assert.equal(clients.length, 2);
+    for (const [id, { Properties: client }] of clients) {
+      for (const field of ['AccessTokenValidity', 'IdTokenValidity']) {
+        const minutes = client[field] === undefined ? 60 : client.TokenValidityUnits?.[field === 'AccessTokenValidity' ? 'AccessToken' : 'IdToken'] === 'minutes' ? client[field] : client[field] * 60;
+        assert.ok(minutes <= 60 && minutes < settle, `${id} ${field}: ${minutes} minutes`);
+      }
+    }
   });
 });
 
@@ -196,12 +334,22 @@ describe('table', () => {
         // The old image, for the sequence number of what TTL removed.
         StreamSpecification: { StreamViewType: 'OLD_IMAGE' },
         TimeToLiveSpecification: { AttributeName: 'expires_at', Enabled: true },
-        PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true },
+        // docs/retention.md and the privacy policy say a deleted account stays in backups for 35 days.
+        PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true, RecoveryPeriodInDays: 35 },
         DeletionProtectionEnabled: true,
       },
       DeletionPolicy: 'Retain',
       UpdateReplacePolicy: 'Retain',
     });
+  });
+
+  it('names the keys DynamoDB throttles, and only those, on staging and prod', () => {
+    for (const template of [t, Template.fromStack(build('prod'))]) {
+      const [table] = Object.values(template.findResources('AWS::DynamoDB::Table'));
+      assert.deepEqual(table.Properties.ContributorInsightsSpecification, { Enabled: true, Mode: 'THROTTLED_KEYS' });
+      // CloudFormation and DynamoDB take contributor insights on a table or a global index only, not on by_seq.
+      assert.equal(table.Properties.LocalSecondaryIndexes[0].ContributorInsightsSpecification, undefined);
+    }
   });
 });
 
@@ -223,6 +371,98 @@ describe('calendar triggers', () => {
     ]);
     assert.ok(mapping.Properties.MaximumRetryAttempts <= 3, 'the next run fixes anything a failed one missed');
   });
+
+  // Every person's run goes through one queue, the API's refresh included, so its concurrency bounds Google's load and
+  // the worker's however many people there are.
+  it("runs each person's run from the queue, ten at a time, at bounded concurrency, handing back only failures", () => {
+    const queueId = ofType('AWS::SQS::Queue').find(([id]) => id.startsWith('CalendarQueue'))![0];
+    const [, mapping] = ofType('AWS::Lambda::EventSourceMapping').find(([, m]) => JSON.stringify(m.Properties.EventSourceArn).includes(queueId))!;
+    assert.deepEqual(mapping.Properties.FunctionName, { 'Fn::Join': ['', [{ 'Fn::GetAtt': [logicalId('Calendar'), 'Arn'] }, ':live']] });
+    assert.equal(mapping.Properties.BatchSize, 10);
+    assert.deepEqual(mapping.Properties.FunctionResponseTypes, ['ReportBatchItemFailures']);
+    assert.ok(mapping.Properties.ScalingConfig.MaximumConcurrency <= 5, 'the bound keeps Google under 10,000 calls a minute');
+    const queue = all[queueId].Properties;
+    // Long enough that a run still going is never handed out again: six times the worker's timeout, as Lambda advises.
+    assert.ok(queue.VisibilityTimeout >= 6 * all[logicalId('Calendar')].Properties.Timeout);
+    assert.equal(queue.RedrivePolicy.maxReceiveCount, 3);
+    assert.equal(queue.SqsManagedSseEnabled, true);
+  });
+
+  // By the alias's ARN, with nothing that waits on the alias: anything that refers to the alias, even through another
+  // resource, waits for its CodeDeploy update, so the mapping would first appear after the canary, and the per-person
+  // runs would first run where no alarm rolls them back. Only a stack's first deploy, which has no alias yet, makes the
+  // mapping wait for it.
+  it('names the alias by ARN and waits on nothing that waits on it, so it exists through the canary', () => {
+    const queueMapping = (template: Template) => {
+      const resources = template.toJSON().Resources as Record<string, Resource & { DependsOn?: string | string[] }>;
+      const queueId = Object.keys(resources).find((id) => id.startsWith('CalendarQueue') && resources[id].Type === 'AWS::SQS::Queue')!;
+      return { resources, mapping: Object.values(resources).find((r) => r.Type === 'AWS::Lambda::EventSourceMapping' && JSON.stringify(r.Properties.EventSourceArn).includes(queueId))! };
+    };
+    const { resources, mapping } = queueMapping(t);
+    assert.doesNotMatch(JSON.stringify(mapping), new RegExp(`"${aliasOf('Calendar')}"`));
+    // Nothing it depends on refers to the alias, directly or through its own dependencies.
+    const refersToAlias = (id: string, seen = new Set<string>()): boolean => {
+      if (seen.has(id)) return false;
+      seen.add(id);
+      const r = resources[id];
+      if (id === aliasOf('Calendar') || JSON.stringify(r.Properties ?? {}).includes(`"${aliasOf('Calendar')}"`)) return true;
+      return [r.DependsOn ?? []].flat().some((d) => refersToAlias(d, seen));
+    };
+    for (const d of [mapping.DependsOn ?? []].flat()) assert.ok(!refersToAlias(d), `depends on ${d}`);
+    // A first deploy waits for the alias, which an update already has.
+    const first = queueMapping(Template.fromStack(build('staging', '/nonexistent', false, config, undefined, undefined, true)));
+    const alias = Object.keys(first.resources).find((id) => id.startsWith('CalendarLive') && first.resources[id].Type === 'AWS::Lambda::Alias')!;
+    assert.ok([first.mapping.DependsOn ?? []].flat().includes(alias), JSON.stringify(first.mapping.DependsOn));
+  });
+
+  // On arrivals, not on what's there: a message stays up to 14 days, and an alarm on the count would stay in alarm.
+  it('alarms when a run lands in the dead-letter queue, outside the release alarms', () => {
+    const dead = ofType('AWS::CloudWatch::Alarm').find(([id]) => id.startsWith('CalendarDeadLetterAlarm'))![1].Properties;
+    const [expression] = dead.Metrics.filter((m: any) => m.Expression);
+    assert.match(expression.Expression, /DIFF/);
+    assert.equal(dead.Metrics.find((m: any) => m.MetricStat).MetricStat.Metric.MetricName, 'ApproximateNumberOfMessagesVisible');
+    assert.equal(dead.Threshold, 1);
+  });
+});
+
+describe("people's Google tokens", () => {
+  it('are encrypted with a key of their own, rotated, and kept if the stack goes', () => {
+    const [[, key], ...others] = ofType('AWS::KMS::Key');
+    assert.equal(others.length, 0);
+    assert.equal(key.Properties.EnableKeyRotation, true);
+    assert.equal(key.DeletionPolicy, 'Retain');
+  });
+
+  const condition = { StringEquals: { 'kms:EncryptionContext:purpose': 'google-refresh-token', 'kms:EncryptionContext:env': 'staging' } };
+
+  // Only the API seals tokens, at consent. Deleting an account ends its Google connection, which opens the token to
+  // revoke it at Google.
+  it('may be encrypted only by the API, decrypted by it, the worker and the account function, with this key alone, only for this environment and purpose', () => {
+    const kms = (fn: string) => policyFor(fn).filter((s) => s.Action.some((a: string) => a.startsWith('kms:')));
+    assert.deepEqual(kms('Api').flatMap((s) => s.Action).sort(), ['kms:Decrypt', 'kms:Encrypt']);
+    assert.deepEqual(kms('Calendar').flatMap((s) => s.Action), ['kms:Decrypt']);
+    assert.deepEqual(kms('Account').flatMap((s) => s.Action), ['kms:Decrypt']);
+    for (const s of [...kms('Api'), ...kms('Calendar'), ...kms('Account')]) {
+      assert.deepEqual(s.Condition, condition);
+      assert.deepEqual(s.Resource, { 'Fn::GetAtt': [ofType('AWS::KMS::Key')[0][0], 'Arn'] });
+    }
+  });
+
+  // The key's own policy lets the account administer it, never use it, so only the two roles can, whatever IAM says.
+  it("lets only the three functions' roles use the key, by its own policy", () => {
+    const [[, key]] = ofType('AWS::KMS::Key');
+    const statements = key.Properties.KeyPolicy.Statement as any[];
+    const role = (fn: string) => (all[logicalId(fn)].Properties.Role as any)['Fn::GetAtt'][0];
+    const uses = statements.filter((s) => [s.Action].flat().some((a: string) => a === 'kms:Decrypt' || a === 'kms:Encrypt' || a === 'kms:*'));
+    for (const s of uses) {
+      assert.deepEqual(s.Condition, condition);
+      for (const principal of [s.Principal.AWS].flat()) assert.ok([role('Api'), role('Calendar'), role('Account')].includes(principal['Fn::GetAtt']?.[0]), JSON.stringify(principal));
+    }
+    const decrypt = uses.filter((s) => [s.Action].flat().includes('kms:Decrypt')).flatMap((s) => [s.Principal.AWS].flat().map((p: any) => p['Fn::GetAtt'][0]));
+    assert.deepEqual(decrypt.sort(), [role('Api'), role('Calendar'), role('Account')].sort());
+    const encrypt = uses.filter((s) => [s.Action].flat().includes('kms:Encrypt')).flatMap((s) => [s.Principal.AWS].flat().map((p: any) => p['Fn::GetAtt'][0]));
+    assert.deepEqual(encrypt, [role('Api')]);
+  });
 });
 
 describe('retention', () => {
@@ -240,15 +480,15 @@ describe('retention', () => {
     });
   });
 
-  it("runs staging's cleanup every 5 minutes, from retention.yaml, and prod has none", () => {
+  it("runs staging's cleanup every 4 minutes, from retention.yaml, and prod has none", () => {
     t.hasResourceProperties('AWS::Scheduler::Schedule', {
-      ScheduleExpression: 'rate(5 minutes)',
+      ScheduleExpression: 'rate(4 minutes)',
       Target: Match.objectLike({ Arn: { Ref: aliasOf('Retention') } }),
     });
     const prod = Template.fromStack(build('prod'));
     const prodSchedules = Object.values(prod.toJSON().Resources as Record<string, Resource>).filter((r) => r.Type === 'AWS::Scheduler::Schedule');
-    // The worker's and the canary's.
-    assert.deepEqual(prodSchedules.map((r) => r.Properties.ScheduleExpression).sort(), ['rate(30 minutes)', 'rate(5 minutes)']);
+    // The worker's, the canary's and the account function's.
+    assert.deepEqual(prodSchedules.map((r) => r.Properties.ScheduleExpression).sort(), ['rate(30 minutes)', 'rate(5 minutes)', 'rate(5 minutes)']);
     assert.ok(mapping(prod));
   });
 
@@ -268,13 +508,30 @@ describe('retention', () => {
 
 describe('least privilege', () => {
   const data = ['dynamodb:BatchGetItem', 'dynamodb:PutItem', 'dynamodb:Query', 'dynamodb:UpdateItem'];
+  const connections = ['dynamodb:DeleteItem', 'dynamodb:GetItem'];
 
   for (const fn of ['Api', 'Calendar']) {
-    it(`${fn} has only the data actions a sync transaction uses, on this table`, () => {
+    it(`${fn} has only the data actions a sync transaction uses, on this table, and reads or deletes only connections`, () => {
       const isStream = (a: string) => /Stream|Shard|GetRecords/.test(a);
       const dynamo = policyFor(fn).filter((s) => s.Action.some((a: string) => a.startsWith('dynamodb:') && !isStream(a)));
-      assert.deepEqual(dynamo.flatMap((s) => s.Action).filter((a: string) => !isStream(a)).sort(), data);
+      const [general, keyed] = [dynamo.filter((s) => !s.Condition), dynamo.filter((s) => s.Condition)];
+      // The API also reads single items: an account's deletion mark and its export.
+      const expected = fn === 'Api' ? [...data, 'dynamodb:GetItem'].sort() : data;
+      assert.deepEqual(general.flatMap((s) => s.Action).filter((a: string) => !isStream(a)).sort(), expected);
+      const connection = keyed.filter((s) => s.Condition['ForAllValues:StringEquals']);
+      assert.deepEqual(connection.flatMap((s) => s.Action).sort(), connections);
+      assert.deepEqual(connection[0].Condition, { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': ['google#connection', 'google#account'] } });
+      // A disconnect, in the API, and the worker forget push channels, and only those.
+      const channels = keyed.filter((s) => !s.Condition['ForAllValues:StringEquals']);
+      assert.deepEqual(channels.flatMap((s) => s.Action), ['dynamodb:DeleteItem']);
+      assert.deepEqual(channels[0].Condition, { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['google#channel', 'google#channels#*'] } });
       for (const s of dynamo) assert.notEqual(s.Resource, '*');
+    });
+
+    it(`${fn} may only send to the worker's queue`, () => {
+      const send = policyFor(fn).filter((s) => s.Action.includes('sqs:SendMessage'));
+      assert.equal(send.length, 1);
+      assert.match(JSON.stringify(send[0].Resource), /CalendarQueue/);
     });
 
     it(`${fn} has no wildcard actions or a wildcard resource, except what the stream API needs`, () => {
@@ -293,11 +550,14 @@ describe('least privilege', () => {
     }
   });
 
-  it('API may read this environment\'s secrets and write or delete only the refresh token', () => {
-    for (const action of ['ssm:PutParameter', 'ssm:DeleteParameter']) {
-      const write = policyFor('Api').filter((s) => s.Action.includes(action));
-      assert.equal(write.length, 1, action);
-      assert.match(JSON.stringify(write[0].Resource), /parameter\/multiscale\/staging\/google\/refresh-token"/, action);
+  // The legacy connection is only ever deleted now: by the worker's schedule once its person has their own, or by the
+  // API's disconnect of that person.
+  it('lets both functions delete only the legacy connection, and neither write a secret', () => {
+    for (const fn of ['Api', 'Calendar']) {
+      const remove = policyFor(fn).filter((s) => s.Action.includes('ssm:DeleteParameter'));
+      assert.equal(remove.length, 1, fn);
+      assert.match(JSON.stringify(remove[0].Resource), /parameter\/multiscale\/staging\/google\/refresh-token"/, fn);
+      assert.ok(!actions(fn).includes('ssm:PutParameter'), fn);
     }
   });
 
@@ -310,28 +570,58 @@ describe('least privilege', () => {
     assert.match(JSON.stringify(policyFor('Api').find((s) => s.Action.includes('ssm:GetParameter'))!.Resource), /google\/\*"/);
   });
 
-  it('lets the worker read only the client and the connection, not the key that signs consents', () => {
+  it("lets the worker read only the client, the connection and the key that signs channels' tokens, not the key that signs consents", () => {
     const get = policyFor('Calendar').filter((s) => s.Action.includes('ssm:GetParameter'));
     const names = [get[0].Resource].flat().map((r: unknown) => JSON.stringify(r).match(/google\/([a-z-]+)"/)?.[1]);
-    assert.deepEqual(names.sort(), ['client-id', 'client-secret', 'refresh-token']);
+    assert.deepEqual(names.sort(), ['channel-key', 'client-id', 'client-secret', 'refresh-token']);
   });
 
-  it('worker reads secrets but cannot write them, and only it reads the stream', () => {
-    assert.ok(actions('Calendar').includes('ssm:GetParameter'));
-    assert.ok(!actions('Calendar').includes('ssm:PutParameter'));
-    assert.ok(!actions('Calendar').includes('ssm:DeleteParameter'));
+  it('only the worker reads the stream', () => {
     assert.ok(actions('Calendar').includes('dynamodb:GetRecords'));
     assert.ok(!actions('Api').includes('dynamodb:GetRecords'));
   });
 
-  it('only the API can invoke the worker', () => {
+  it('Account has no wildcard actions or resources, and works only on this table, pool and Google connection', () => {
+    for (const s of policyFor('Account')) {
+      for (const a of s.Action) assert.ok(!a.endsWith(':*') && a !== '*', a);
+      assert.notEqual(s.Resource, '*');
+    }
+    const dynamo = policyFor('Account').filter((s) => s.Action.some((a: string) => a.startsWith('dynamodb:')));
+    const [general, connection] = [dynamo.filter((s) => !s.Condition), dynamo.filter((s) => s.Condition)];
+    assert.deepEqual(general.flatMap((s) => s.Action).sort(), [
+      'dynamodb:BatchGetItem', 'dynamodb:BatchWriteItem', 'dynamodb:DeleteItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:UpdateItem',
+    ]);
+    // A person's Google connection, as the API and the worker read and delete it.
+    assert.deepEqual(connection.flatMap((s) => s.Action).sort(), ['dynamodb:DeleteItem', 'dynamodb:GetItem']);
+    assert.deepEqual(connection[0].Condition, { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': ['google#connection', 'google#account'] } });
+    for (const s of dynamo) assert.doesNotMatch(JSON.stringify(s.Resource), /index/);
+    const get = policyFor('Account').find((s) => s.Action.includes('ssm:GetParameter'))!;
+    const names = [get.Resource].flat().map((r: unknown) => JSON.stringify(r).match(/google\/([a-z-]+)"/)?.[1]);
+    assert.deepEqual(names.sort(), ['client-id', 'client-secret', 'refresh-token']);
+    const remove = policyFor('Account').filter((s) => s.Action.includes('ssm:DeleteParameter'));
+    assert.equal(remove.length, 1);
+    assert.match(JSON.stringify(remove[0].Resource), /google\/refresh-token"/);
+    assert.ok(!actions('Account').includes('ssm:PutParameter'));
+    const cognito = policyFor('Account').filter((s) => s.Action.some((a: string) => a.startsWith('cognito-idp:')));
+    assert.deepEqual(cognito.flatMap((s) => s.Action).sort(), ['cognito-idp:AdminDeleteUser', 'cognito-idp:ListUsers']);
+    for (const s of cognito) assert.match(JSON.stringify(s.Resource), /UserPool/);
+  });
+
+  it('lets the API find a sign-in but never delete one', () => {
+    const cognito = policyFor('Api').filter((s) => s.Action.some((a: string) => a.startsWith('cognito-idp:')));
+    assert.deepEqual(cognito.flatMap((s) => s.Action), ['cognito-idp:ListUsers']);
+    for (const fn of ['Calendar', 'Retention']) assert.ok(!actions(fn).some((a) => a.startsWith('cognito-idp:')), fn);
+  });
+
+  // Every run starts through the queue, so nothing invokes the worker; the API starts only an export or a deletion.
+  it('nothing invokes the worker, and the API only the account function', () => {
     assert.ok(actions('Api').includes('lambda:InvokeFunction'));
     assert.ok(!actions('Calendar').includes('lambda:InvokeFunction'));
   });
 });
 
 describe('the backend canary', () => {
-  const functions = ['Api', 'Calendar', 'Retention'];
+  const functions = ['Api', 'Calendar', 'Retention', 'Account'];
   // Staging's: its test load goes through the API, so a throttle there isn't a release's doing. Prod adds DynamoThrottles.
   const releaseAlarms = ['Api5xxRate', 'ApiLatency', 'LambdaErrors', 'CalendarFailures', 'RetentionBehind', 'CanaryFailures'];
   const prodReleaseAlarms = [...releaseAlarms, 'DynamoThrottles'];
@@ -352,28 +642,31 @@ describe('the backend canary', () => {
     const [, integration] = ofType('AWS::ApiGatewayV2::Integration')[0];
     assert.deepEqual(integration.Properties.IntegrationUri, { Ref: aliasOf('Api') });
     for (const [id, schedule] of ofType('AWS::Scheduler::Schedule').filter(([id]) => !id.startsWith('CanarySchedule'))) {
-      assert.ok([aliasOf('Calendar'), aliasOf('Retention')].includes(schedule.Properties.Target.Arn.Ref), `${id}: ${JSON.stringify(schedule.Properties.Target)}`);
+      assert.ok([aliasOf('Calendar'), aliasOf('Retention'), aliasOf('Account')].includes(schedule.Properties.Target.Arn.Ref), `${id}: ${JSON.stringify(schedule.Properties.Target)}`);
     }
-    const mapped = ofType('AWS::Lambda::EventSourceMapping').map(([, m]) => mappedTo(m)).sort();
-    assert.deepEqual(mapped, [aliasOf('Calendar'), aliasOf('Retention')].sort());
-    // The API starts the worker by this name, and may invoke only the alias.
-    // By ARN, not the alias resource, which would make a loop through the alias's deployment group (cycles.test.ts).
+    // The streams' by the alias resource; the queue's by the alias's ARN (calendar triggers, above).
     const calendarLive = { 'Fn::Join': ['', [{ 'Fn::GetAtt': [logicalId('Calendar'), 'Arn'] }, ':live']] };
-    assert.deepEqual(all[logicalId('Api')].Properties.Environment.Variables.CALENDAR_FUNCTION_NAME, calendarLive);
+    const mapped = ofType('AWS::Lambda::EventSourceMapping').map(([, m]) => mappedTo(m) ?? JSON.stringify(m.Properties.FunctionName)).sort();
+    assert.deepEqual(mapped, [aliasOf('Calendar'), aliasOf('Retention'), JSON.stringify(calendarLive)].sort());
+    // The API starts the account function by this name, and may invoke only its alias, by ARN, not the alias resource,
+    // which would make a loop through the alias's deployment group (cycles.test.ts). Nothing names the worker.
+    assert.equal(all[logicalId('Api')].Properties.Environment.Variables.CALENDAR_FUNCTION_NAME, undefined);
+    const accountLive = { 'Fn::Join': ['', [{ 'Fn::GetAtt': [logicalId('Account'), 'Arn'] }, ':live']] };
+    assert.deepEqual(all[logicalId('Api')].Properties.Environment.Variables.ACCOUNT_FUNCTION_NAME, accountLive);
     const invoke = policyFor('Api').filter((s) => s.Action.includes('lambda:InvokeFunction'));
-    assert.deepEqual(invoke.flatMap((s) => [s.Resource].flat()), [calendarLive]);
+    assert.deepEqual(invoke.flatMap((s) => [s.Resource].flat()), [accountLive]);
   });
 
   it('keeps the stream mappings where they are, so they move to the alias in place rather than start over', () => {
     // A new mapping would read retention's stream from its start again, and both would run while the old one went.
     // Their ids from before the aliases.
-    const ids = ofType('AWS::Lambda::EventSourceMapping').map(([id]) => id).sort();
+    const ids = ofType('AWS::Lambda::EventSourceMapping').filter(([, m]) => m.Properties.StartingPosition).map(([id]) => id).sort();
     assert.deepEqual(ids, ['CalendarFunctionDynamoDBEventSourceMultiscalestagingTable7176ACF0553642AA', 'RetentionFunctionDynamoDBEventSourceMultiscalestagingTable7176ACF049B960A6']);
   });
 
   it('shifts each alias with CodeDeploy, and any release alarm rolls it back', () => {
     const found = groups(t);
-    assert.equal(found.length, 3);
+    assert.equal(found.length, 4);
     const alarmIds = (group: Resource) => group.Properties.AlarmConfiguration.Alarms.map((a: any) => a.Name.Ref.replace(/[0-9A-F]{8}$/, '')).sort();
     for (const group of found) {
       assert.equal(group.Properties.AlarmConfiguration.Enabled, true);
@@ -403,7 +696,7 @@ describe('the backend canary', () => {
   it('canaries 5% for a day on prod', () => {
     const prod = Template.fromStack(build('prod'));
     const { id, routing } = canaryOf(prod);
-    assert.deepEqual(routing, { Type: 'TimeBasedCanary', TimeBasedCanary: { CanaryPercentage: 10, CanaryInterval: 90 } });
+    assert.deepEqual(routing, { Type: 'TimeBasedCanary', TimeBasedCanary: { CanaryPercentage: 10, CanaryInterval: 5 } });
     for (const group of groups(prod)) assert.deepEqual(group.Properties.DeploymentConfigName, { Ref: id });
   });
 
@@ -507,7 +800,7 @@ describe('the backend canary', () => {
       .map(([, r]) => r.Properties.PolicyDocument));
     // The same with another build of the API, as a release has.
     const built = mkdtempSync(join(tmpdir(), 'dist-'));
-    for (const name of ['api', 'calendar', 'retention', 'canary']) {
+    for (const name of ['api', 'calendar', 'retention', 'canary', 'account']) {
       mkdirSync(join(built, name));
       writeFileSync(join(built, name, 'bootstrap'), `${name} as released`);
     }
@@ -557,16 +850,16 @@ describe('the backend canary', () => {
 });
 
 describe('observability', () => {
-  it('sets 30-day retention on all five log groups, and every function uses its own', () => {
+  it('sets 30-day retention on all six log groups, and every function uses its own', () => {
     const groups = ofType('AWS::Logs::LogGroup');
-    assert.equal(groups.length, 5);
+    assert.equal(groups.length, 6);
     for (const [, g] of groups) assert.equal(g.Properties.RetentionInDays, 30);
     for (const [, f] of ofType('AWS::Lambda::Function')) assert.ok(f.Properties.LoggingConfig.LogGroup);
   });
 
-  it('has exactly ten alarms, all sent to one topic that emails the configured address', () => {
+  it('has exactly twenty alarms, all sent to one topic that emails the configured address', () => {
     const alarms = ofType('AWS::CloudWatch::Alarm');
-    assert.equal(alarms.length, 10);
+    assert.equal(alarms.length, 20);
     const [[topicId]] = ofType('AWS::SNS::Topic');
     for (const [, a] of alarms) assert.deepEqual(a.Properties.AlarmActions, [{ Ref: topicId }]);
     t.hasResourceProperties('AWS::SNS::Subscription', { Protocol: 'email', Endpoint: 'alarms@example.com' });
@@ -588,6 +881,23 @@ describe('observability', () => {
   it('Lambda errors alarm covers every function', () => {
     const body = JSON.stringify(alarm('LambdaErrors').Metrics);
     for (const fn of ['Api', 'Calendar', 'Retention']) assert.ok(body.includes(logicalId(fn)), fn);
+    // One person's export or deletion says little about a release, so the account function has its own alarm.
+    assert.ok(!body.includes(logicalId('Account')));
+  });
+
+  it("alarms on the account function's own errors, without holding back a release", () => {
+    const a = alarm('AccountFunctionErrors');
+    assert.ok(JSON.stringify(a).includes(logicalId('Account')));
+    const [[id]] = ofType('AWS::CloudWatch::Alarm').filter(([id]) => id.startsWith('AccountFunctionErrors'));
+    assert.ok(!JSON.stringify(ofType('AWS::CodeDeploy::DeploymentGroup')).includes(id));
+  });
+
+  it("alarms on a deletion failing three runs in a row, without holding back a release", () => {
+    const a = alarm('AccountDeletionFailing');
+    assert.equal(a.MetricName, 'AccountDeletionFailures');
+    assert.equal(a.EvaluationPeriods, 3);
+    const [[id]] = ofType('AWS::CloudWatch::Alarm').filter(([id]) => id.startsWith('AccountDeletionFailing'));
+    assert.ok(!JSON.stringify(ofType('AWS::CodeDeploy::DeploymentGroup')).includes(id));
   });
 
   it("throttle alarm counts only the API's own operations, not the cleanup's scan and deletes", () => {
@@ -597,16 +907,110 @@ describe('observability', () => {
       return m.MetricStat.Metric.Dimensions.find((d: any) => d.Name === 'Operation').Value;
     });
     // What the API and the worker call, through the store: the sync's reads and its transaction, and the consent state.
-    assert.deepEqual(operations.sort(), ['BatchGetItem', 'PutItem', 'Query', 'TransactWriteItems', 'UpdateItem']);
+    assert.deepEqual(operations.sort(), ['BatchGetItem', 'GetItem', 'PutItem', 'Query', 'TransactWriteItems', 'UpdateItem']);
     const [expression] = metrics.filter((m) => m.Expression);
     for (const m of metrics.filter((x) => x.MetricStat)) assert.ok(expression.Expression.includes(`FILL(${m.Id}, 0)`), expression.Expression);
   });
 
-  it('worker failure alarm reads the custom metric', () => {
+  // A count floor and a rate under the smallest canary share: one person's lasting failure, a run every 30 minutes, never
+  // reaches three in five minutes, and a new version failing all its runs at a 10% canary is still over 2% of them all.
+  // A person's removed token, quota, unticked permission or organisation's policy isn't a failure at all (internal/gcal).
+  // While runs are few, any failure fires it, so one person's deployment still rolls back a broken worker.
+  it('worker failure alarm fires on any failed run while runs are few, else on three that are also 2% of them', () => {
     const a = alarm('CalendarFailures');
-    assert.equal(a.MetricName, 'CalendarRunFailures');
-    assert.equal(a.Namespace, 'Multiscale/staging');
-    assert.equal(a.Dimensions, undefined, 'each dimension combination is billed as a metric');
+    assert.equal(a.Threshold, 1);
+    const [expression] = a.Metrics.filter((m: any) => m.Expression);
+    assert.match(expression.Expression, /runs < 10 AND FILL\(failures, 0\) >= 1/);
+    assert.match(expression.Expression, /FILL\(failures, 0\) >= 3 AND 100 \* FILL\(failures, 0\) \/ runs >= 2/);
+    const stats = Object.fromEntries(a.Metrics.filter((m: any) => m.MetricStat).map((m: any) => [m.Id, m.MetricStat]));
+    for (const [id, stat] of [['failures', 'Sum'], ['runs', 'SampleCount']]) {
+      assert.equal(stats[id].Metric.MetricName, 'CalendarRunFailures');
+      assert.equal(stats[id].Metric.Namespace, 'Multiscale/staging');
+      assert.equal(stats[id].Metric.Dimensions, undefined, 'each dimension combination is billed as a metric');
+      assert.equal(stats[id].Stat, stat);
+    }
+  });
+
+  // Not a release alarm: the migration reports each half hour, and two hours of it unfinished means someone looks.
+  it('alarms when the legacy connection stays unmigrated for two hours', () => {
+    const a = alarm('CalendarLegacyNotMigrated');
+    assert.equal(a.MetricName, 'CalendarLegacyUnmigrated');
+    assert.equal(a.Statistic, 'Minimum');
+    assert.equal(a.Period * a.EvaluationPeriods, 2 * 3600);
+    assert.equal(a.Threshold, 1);
+    assert.equal(a.TreatMissingData, 'notBreaching');
+  });
+
+  // Not a release alarm: a wave of people's tokens refused at once is more likely Google than a release, but someone looks.
+  it('alarms when at least half the runs, and at least three, find their token refused', () => {
+    const a = alarm('CalendarRevocations');
+    assert.equal(a.Threshold, 1);
+    const [expression] = a.Metrics.filter((m: any) => m.Expression);
+    assert.match(expression.Expression, /FILL\(revoked, 0\) >= 3/);
+    assert.match(expression.Expression, /100 \* FILL\(revoked, 0\) \/ runs >= 50/);
+    assert.equal(a.Metrics.find((m: any) => m.Id === 'revoked').MetricStat.Metric.MetricName, 'CalendarRevoked');
+  });
+
+  // Google push (internal/gcal/push.go). None is a release alarm: each is more likely Google, or a prober, than a release.
+  it('alarms on any push channel the worker could not make or renew in an hour', () => {
+    const a = alarm('CalendarChannelRenewals');
+    assert.equal(a.MetricName, 'CalendarChannelRenewFailures');
+    assert.equal(a.Statistic, 'Sum');
+    assert.equal(a.Period, 3600);
+    assert.equal(a.Threshold, 1);
+    assert.equal(a.TreatMissingData, 'notBreaching');
+  });
+
+  it('alarms on over 100 rejected notifications in 5 minutes, a sign of probing', () => {
+    const a = alarm('CalendarNotificationsRejected');
+    assert.equal(a.MetricName, 'CalendarNotificationsRejected');
+    assert.equal(a.Period, 300);
+    assert.equal(a.Threshold, 101);
+    assert.equal(a.TreatMissingData, 'notBreaching');
+  });
+
+  it("alarms when shadow's schedule finds over 5% of a day's changes, and at least 3, that no notification reported", () => {
+    const a = alarm('CalendarMissedNotifications');
+    const [expression] = a.Metrics.filter((m: any) => m.Expression);
+    assert.match(expression.Expression, /FILL\(missed, 0\) >= 3/);
+    assert.match(expression.Expression, /100 \* FILL\(missed, 0\) \/ \(FILL\(missed, 0\) \+ FILL\(notified, 0\)\) > 5/);
+    for (const [id, name] of [['missed', 'CalendarMissedChanges'], ['notified', 'CalendarNotifications']]) {
+      const stat = a.Metrics.find((m: any) => m.Id === id).MetricStat;
+      assert.equal(stat.Metric.MetricName, name);
+      assert.equal(stat.Period, 86400);
+    }
+  });
+
+  it("alarms on the notify route's own 5xx, from API Gateway's metrics for that route", () => {
+    const a = alarm('CalendarNotify5xx');
+    assert.equal(a.Namespace, 'AWS/ApiGateway');
+    assert.equal(a.MetricName, '5xx');
+    assert.deepEqual(a.Dimensions.find((d: any) => d.Name === 'Route'), { Name: 'Route', Value: 'POST /calendar/notify' });
+    assert.equal(a.Threshold, 5);
+    assert.equal(a.TreatMissingData, 'notBreaching');
+  });
+
+  it("graphs Google push on the stack's dashboard", () => {
+    const [[, dashboard]] = ofType('AWS::CloudWatch::Dashboard').filter(([, d]) => d.Properties.DashboardName === 'Multiscale-staging');
+    const body = JSON.stringify(dashboard.Properties.DashboardBody);
+    for (const name of ['CalendarNotifications', 'CalendarNotificationsRejected', 'CalendarMissedChanges', 'CalendarChannelsRenewed', 'CalendarChannelRenewFailures', 'CalendarPollOnlySources']) {
+      assert.match(body, new RegExp(`${name}\\b`), name);
+    }
+  });
+
+  it("alarms on any notification the gateway's throttle turned away, since Google doesn't retry a 429", () => {
+    const a = alarm('CalendarNotifyThrottled');
+    assert.equal(a.Namespace, 'AWS/ApiGateway');
+    assert.equal(a.MetricName, '4xx');
+    assert.deepEqual(a.Dimensions.find((d: any) => d.Name === 'Route'), { Name: 'Route', Value: 'POST /calendar/notify' });
+    assert.equal(a.Threshold, 1);
+  });
+
+  it('keeps the push alarms out of the release alarms', () => {
+    const release = JSON.stringify(t.toJSON().Outputs.ReleaseAlarms.Value);
+    for (const name of ['CalendarChannelRenewals', 'CalendarNotificationsRejected', 'CalendarMissedNotifications', 'CalendarNotify5xx', 'CalendarNotifyThrottled']) {
+      assert.doesNotMatch(release, new RegExp(name), name);
+    }
   });
 
   it('worker silence alarm fires after 2 hours with no success, and missing data breaches', () => {
@@ -649,12 +1053,13 @@ describe('observability', () => {
     assert.equal(filter.Properties.MetricTransformations[0].MetricNamespace, 'Multiscale/staging');
   });
 
-  it('has one dashboard with requests, errors, latency, sync volume, worker health and the largest user', () => {
-    const dashboards = ofType('AWS::CloudWatch::Dashboard');
+  it('has a dashboard of its own with requests, errors, latency, sync volume, worker health and the largest user', () => {
+    // Beside it on staging, the performance KPIs' (test/perf-dashboard.test.ts).
+    const dashboards = ofType('AWS::CloudWatch::Dashboard').filter(([, d]) => d.Properties.DashboardName === 'Multiscale-staging');
     assert.equal(dashboards.length, 1);
     const body = JSON.stringify(dashboards[0][1].Properties.DashboardBody);
     for (const title of ['Requests', 'Errors', 'Latency', 'Sync volume', 'Worker health', 'Largest user (GB of the 10 GB cap)']) assert.ok(body.includes(title), title);
-    for (const metric of ['SyncRecordsMerged', 'SyncConflictRetries', 'SyncRequestsRejected', 'CalendarRunFailures', 'CalendarEventsChanged', 'ItemCollectionSizeGB']) {
+    for (const metric of ['SyncRecordsMerged', 'SyncConflictRetries', 'SyncRequestsRejected', 'CalendarRunFailures', 'CalendarUnreachable', 'CalendarEventsChanged', 'ItemCollectionSizeGB']) {
       assert.ok(body.includes(metric), metric);
     }
     assert.match(body, /ItemCollectionSizeGB[^\]]*Maximum/);
@@ -665,19 +1070,50 @@ describe('observability', () => {
     for (const title of ['App memory (MB), by platform and version', 'App memory, by platform and version', 'How app runs ended', 'App errors', 'App events by screen', 'Update checks', 'Updates rolled back']) {
       assert.ok(body.includes(title), title);
     }
-    assert.equal(body.match(/\\"type\\":\\"log\\"/g)?.length, 7);
-    assert.equal(body.match(/client_event/g)?.length, 7);
-    // Every panel tells desktop from mobile and one build from another.
-    assert.equal(body.match(/app\.platform/g)?.length, 7);
-    assert.equal(body.match(/service\.version/g)?.length, 8);
+    // Those seven, the server's two (per-route latency and Lambda init), and the Battery section's six.
+    assert.equal(body.match(/\\"type\\":\\"log\\"/g)?.length, 15);
+    assert.equal(body.match(/client_event/g)?.length, 13);
+    // Every panel tells desktop from mobile, the Battery section's by the events only one platform sends, and one build
+    // from another.
+    assert.equal(body.match(/app\.platform/g)?.length, 9);
+    assert.equal(body.match(/service\.version/g)?.length, 15);
     for (const field of ['app.update.check', 'app.update.outcome', 'app.update.failure', 'app.update.rollback', 'app.update.build']) assert.ok(body.includes(field), field);
     assert.ok(body.includes('ApiLogs'));
   });
 
-  it('uses only the five allowed custom metrics', () => {
+  it('has a Battery section, report-only, split by version: syncs an hour, the Mac in the background, the iPhone each day', () => {
+    const body = JSON.stringify(ofType('AWS::CloudWatch::Dashboard')[0]![1].Properties.DashboardBody);
+    assert.match(body, /## Battery/);
+    for (const title of [
+      'Syncs per active hour, by platform',
+      'Syncs per active hour, by platform and version',
+      'Mac app idle wakeups a second, window closed, on battery',
+      'Mac app, window closed, on battery, by process and version',
+      'iPhone energy per device per day (MetricKit), by version',
+      'iPhone CPU and disk exceptions (MetricKit)',
+    ]) {
+      assert.ok(body.includes(title), title);
+    }
+    for (const event of ['app.sync.count', 'app.energy.sample', 'app.energy.daily', 'app.energy.exception']) assert.ok(body.includes(event), event);
+    // Each active minute sends one app.sync.count, so an hour is 60 of them.
+    assert.match(body, /sum\(`sync\.count`\) \* 60 \/ count\(\*\)/);
+    // The Mac's background: the window closed and on battery, read from the line as the API writes it.
+    assert.match(body, /energy\.window_visible\\\\\\":false/);
+    assert.match(body, /device\.battery\.charging\\\\\\":false/);
+    for (const field of ['energy.cpu_seconds', 'energy.background_seconds', 'energy.cellular_bytes', 'energy.hang_seconds', 'energy.exception.kind', 'code.function', 'energy.idle_wakeups_per_s', 'energy.cpu_percent']) {
+      assert.ok(body.includes(field), field);
+    }
+    // Medians and 90th percentiles across devices.
+    assert.match(body, /pct\(`energy\.cpu_seconds`, 50\)/);
+    assert.match(body, /pct\(`energy\.cpu_seconds`, 90\)/);
+  });
+
+  // The two per-person outcomes, and a run left to its follow-up, count apart from the worker's failures, so none can roll
+  // a release back.
+  it('uses only the nine allowed custom metrics', () => {
     const text = JSON.stringify(t.toJSON());
-    const used = new Set([...text.matchAll(/\b(Sync[A-Z]\w+|Calendar(?:Run|Events)\w+)\b/g)].map((m) => m[1]));
-    assert.deepEqual([...used].sort(), ['CalendarEventsChanged', 'CalendarRunFailures', 'SyncConflictRetries', 'SyncRecordsMerged', 'SyncRequestsRejected']);
+    const used = new Set([...text.matchAll(/\b(Sync[A-Z]\w+|Calendar(?:Run|Events|Revoked|RateLimited|LegacyUnmigrated|Unreachable)\w*)\b/g)].map((m) => m[1]));
+    assert.deepEqual([...used].sort(), ['CalendarEventsChanged', 'CalendarLegacyUnmigrated', 'CalendarRateLimited', 'CalendarRevoked', 'CalendarRunFailures', 'CalendarUnreachable', 'SyncConflictRetries', 'SyncRecordsMerged', 'SyncRequestsRejected']);
   });
 
   it('has a budget that alerts at $5 a month', () => {
@@ -713,6 +1149,12 @@ describe('environments', () => {
       assert.ok(outputs.includes(name), name);
     }
   });
+
+  it("outputs the calendar worker's live alias, which make calendar-resync invokes", () => {
+    const value = JSON.stringify(t.toJSON().Outputs.CalendarWorker.Value);
+    assert.match(value, new RegExp(logicalId('Calendar')));
+    assert.match(value, /:live/);
+  });
 });
 
 describe('Go binaries', () => {
@@ -726,7 +1168,7 @@ describe('Go binaries', () => {
 
   const dist = (files: string[]) => {
     const dir = mkdtempSync(join(tmpdir(), 'dist-'));
-    for (const name of ['api', 'calendar', 'retention', 'canary']) {
+    for (const name of ['api', 'calendar', 'retention', 'canary', 'account']) {
       mkdirSync(join(dir, name));
       for (const file of files) writeFileSync(join(dir, name, file), name);
     }
@@ -906,6 +1348,77 @@ describe('release role', () => {
   });
 });
 
+describe('paging', () => {
+  const busArn = 'arn:aws:events:us-west-2:444444444444:event-bus/paging';
+  const pagingConfig: Config = { ...config, paging: { busArn } };
+  const synth = (envName: 'staging' | 'prod', withConfig = pagingConfig) => {
+    const stack = new MultiscaleStack(new App(), `Multiscale-${envName}`, {
+      envName, config: { ...withConfig, dns: { zone: `${envName}.example.net` } }, control, backendDist: '/nonexistent', requireBinaries: false, pipelineAccount: '333333333333',
+    });
+    return Template.fromStack(stack).toJSON() as { Resources: Record<string, Resource>; Outputs: Record<string, { Value: unknown }> };
+  };
+  const forwards = (resources: Record<string, Resource>) =>
+    Object.values(resources).filter((r) => r.Type === 'AWS::Events::Rule' && JSON.stringify(r.Properties.Targets ?? []).includes(busArn));
+  const smokes = (resources: Record<string, Resource>) => Object.entries(resources).filter(([, r]) => r.Type === 'AWS::CloudWatch::Alarm' && r.Properties.AlarmName === 'PagingSmoke');
+  const releaseStatements = (resources: Record<string, Resource>) => {
+    const [roleId] = Object.entries(resources).find(([, r]) => r.Type === 'AWS::IAM::Role' && r.Properties.RoleName === 'multiscale-release')!;
+    return Object.values(resources)
+      .filter((r) => r.Type === 'AWS::IAM::Policy' && r.Properties.Roles.some((x: any) => x.Ref === roleId))
+      .flatMap((p) => p.Properties.PolicyDocument.Statement as any[]);
+  };
+
+  it("forwards only prod's four user-impacting alarms, and its PagingSmoke, to the paging bus", () => {
+    const { Resources } = synth('prod');
+    const [rule, ...others] = forwards(Resources);
+    assert.ok(rule, 'no rule forwards to the bus');
+    assert.equal(others.length, 0);
+    const forwarded = (rule.Properties.EventPattern.resources as any[]).map((r) => r['Fn::GetAtt'][0].replace(/[0-9A-F]{8}$/, ''));
+    assert.deepEqual(forwarded, ['Api5xxRate', 'ApiLatency', 'LambdaErrors', 'CanaryFailures', 'PagingLinkPagingSmoke']);
+    assert.deepEqual(rule.Properties.EventPattern.detail, { state: { value: ['ALARM', 'OK'] } });
+  });
+
+  it('forwards nothing from staging, even with a bus in its config, since none of its alarms page', () => {
+    const { Resources } = synth('staging');
+    assert.deepEqual(forwards(Resources), []);
+    assert.deepEqual(smokes(Resources), []);
+    assert.ok(!releaseStatements(Resources).some((s) => [s.Action].flat().includes('cloudwatch:SetAlarmState')));
+  });
+
+  it('adds nothing for paging where the config names no bus', () => {
+    const { Resources, Outputs } = synth('prod', config);
+    assert.deepEqual(forwards(Resources), []);
+    assert.deepEqual(smokes(Resources), []);
+    assert.equal(Outputs.PagingSmokeAlarm, undefined);
+  });
+
+  it('has a PagingSmoke in prod, which is never a release alarm', () => {
+    const { Resources, Outputs } = synth('prod');
+    const [[smokeId], ...others] = smokes(Resources);
+    assert.equal(others.length, 0);
+    for (const [, group] of Object.entries(Resources).filter(([, r]) => r.Type === 'AWS::CodeDeploy::DeploymentGroup')) {
+      assert.ok(!JSON.stringify(group.Properties.AlarmConfiguration).includes(smokeId), 'PagingSmoke would hold a release back and roll a canary back');
+    }
+    assert.ok(!JSON.stringify(Outputs.ReleaseAlarms.Value).includes(smokeId));
+  });
+
+  // On any alarm, SetAlarmState could set Api5xxRate to OK and hide an incident, or to ALARM, which pages and rolls a
+  // canary back.
+  it("lets the release role set PagingSmoke's state, and no other alarm's", () => {
+    const { Resources } = synth('prod');
+    const [[smokeId]] = smokes(Resources);
+    const sets = releaseStatements(Resources).filter((s) => [s.Action].flat().includes('cloudwatch:SetAlarmState'));
+    assert.deepEqual(sets, [{ Action: 'cloudwatch:SetAlarmState', Effect: 'Allow', Resource: { 'Fn::GetAtt': [smokeId, 'Arn'] } }]);
+  });
+
+  it("names PagingSmoke and the link's rule for the smoke check", () => {
+    const { Resources, Outputs } = synth('prod');
+    const [[smokeId]] = smokes(Resources);
+    const [ruleId] = Object.entries(Resources).find(([, r]) => forwards({ x: r }).length === 1)!;
+    assert.deepEqual(Outputs.PagingSmokeAlarm.Value, { Ref: smokeId });
+    assert.deepEqual(Outputs.PagingRule.Value, { Ref: ruleId });
+  });
+});
+
 describe('attachments', () => {
   const publicKey = () => generateKeyPairSync('rsa', { modulusLength: 2048 }).publicKey.export({ type: 'spki', format: 'pem' }) as string;
   // Two keys, as during a rotation: both trusted, the API signing with the newer.
@@ -961,8 +1474,11 @@ describe('attachments', () => {
     assert.equal(b.DeletionPolicy, 'Retain');
   });
 
-  it('has one lifecycle rule, aborting uploads left unfinished for a day, and no expiry or move to another class', () => {
-    assert.deepEqual(zr[bucket].Properties.LifecycleConfiguration.Rules, [{ AbortIncompleteMultipartUpload: { DaysAfterInitiation: 1 }, Status: 'Enabled' }]);
+  it('aborts uploads left unfinished for a day, expires exports after a day, and never expires or moves a file', () => {
+    assert.deepEqual(zr[bucket].Properties.LifecycleConfiguration.Rules, [
+      { AbortIncompleteMultipartUpload: { DaysAfterInitiation: 1 }, Status: 'Enabled' },
+      { ExpirationInDays: 1, Prefix: 'exports/', Status: 'Enabled' },
+    ]);
   });
 
   it('lets only the files distribution read the bucket, through origin access control, and refuses plain HTTP', () => {
@@ -1051,7 +1567,7 @@ describe('attachments', () => {
     assert.equal(br[bareDistribution].Properties.DistributionConfig.Aliases, undefined);
   });
 
-  it('lets the API presign uploads only into u/, and read only the key it signs with beside the Google secrets', () => {
+  it('lets the API presign uploads only into u/, and read only the configured keys beside the Google secrets', () => {
     const api = policyIn(zr, 'Api');
     const s3 = api.filter((s) => s.Action.some((a: string) => a.startsWith('s3:')));
     assert.deepEqual(s3.map((s) => [s.Action, s.Resource]), [[['s3:PutObject'], underU(bucket)]]);
@@ -1059,7 +1575,10 @@ describe('attachments', () => {
     assert.equal(get.length, 2);
     const files = get.find((s) => JSON.stringify(s.Resource).includes('/files/'))!;
     assert.deepEqual(files.Action, ['ssm:GetParameter']);
-    assert.match(JSON.stringify(files.Resource), /:parameter\/multiscale\/staging\/files\/k2"\]\]\}$/);
+    // Both while signWith moves to k2: the role changes before the canary ends, and the version still taking most
+    // traffic reads k1, the key it signs with.
+    const named = [files.Resource].flat().map((r: unknown) => JSON.stringify(r).match(/:parameter\/multiscale\/staging\/files\/(\w+)"\]\]\}$/)?.[1]);
+    assert.deepEqual(named.sort(), ['k1', 'k2']);
     assert.match(JSON.stringify(get.find((s) => s !== files)!.Resource), /google\/\*"/);
   });
 
@@ -1076,7 +1595,7 @@ describe('attachments', () => {
   it('gives no other role any access to the files bucket', () => {
     const resources = resourcesOf(withFiles('staging', true, '333333333333'));
     const files = idOf(resources, 'AWS::S3::Bucket', 'Files');
-    const allowed = new Set([roleOf(resources, 'Api'), roleOf(resources, 'Retention')]);
+    const allowed = new Set([roleOf(resources, 'Api'), roleOf(resources, 'Retention'), roleOf(resources, 'Account')]);
     const naming = Object.values(resources)
       .filter((r) => r.Type === 'AWS::IAM::Policy' && JSON.stringify(r.Properties.PolicyDocument).includes(`"${files}"`))
       .flatMap((r) => r.Properties.Roles.map((x: any) => x.Ref));
@@ -1084,6 +1603,24 @@ describe('attachments', () => {
     for (const r of Object.values(resources).filter((r) => r.Type === 'AWS::IAM::Role')) {
       assert.doesNotMatch(JSON.stringify(r.Properties.Policies ?? []), new RegExp(`"${files}"`));
     }
+  });
+
+  it("lets the account function reach only people's own prefixes: read files, put exports, list and delete both", () => {
+    const resources = resourcesOf(withFiles('staging', true, '333333333333'));
+    const files = idOf(resources, 'AWS::S3::Bucket', 'Files');
+    const role = roleOf(resources, 'Account');
+    const statements = Object.values(resources)
+      .filter((r) => r.Type === 'AWS::IAM::Policy' && r.Properties.Roles.some((x: any) => x.Ref === role))
+      .flatMap((r) => r.Properties.PolicyDocument.Statement as any[])
+      .filter((st) => JSON.stringify(st.Resource).includes(`"${files}"`));
+    const byAction = (action: string) => statements.filter((st) => [st.Action].flat().includes(action)).flatMap((st) => [st.Resource].flat().map((r: unknown) => JSON.stringify(r)));
+    const under = (prefix: string) => new RegExp(`"/${prefix.replace('*', '\\*')}"`);
+    assert.ok(byAction('s3:GetObject').every((r) => under('u/*').test(r)));
+    assert.ok(byAction('s3:PutObject').length > 0 && byAction('s3:PutObject').every((r) => under('exports/*').test(r)));
+    assert.deepEqual(byAction('s3:DeleteObject').map((r) => (under('u/*').test(r) ? 'u' : under('exports/*').test(r) ? 'exports' : r)), ['u', 'exports']);
+    const list = statements.find((st) => [st.Action].flat().includes('s3:ListBucket'));
+    // IfExists: a GetObject of a key that isn't there checks ListBucket with no prefix, and so answers 404, not 403.
+    assert.deepEqual(list.Condition, { StringLikeIfExists: { 's3:prefix': ['u/*', 'exports/*'] } });
   });
 
   it("adds the files host and the bucket to the web app's connect-src, and blob: images", () => {
@@ -1096,7 +1633,7 @@ describe('attachments', () => {
 
   it('has none of it until the environment sets files', () => {
     for (const type of ['AWS::CloudFront::KeyGroup', 'AWS::CloudFront::PublicKey', 'AWS::CloudFront::Distribution', 'AWS::S3::Bucket']) t.resourceCountIs(type, 0);
-    for (const fn of ['Api', 'Retention']) assert.ok(!actions(fn).some((a) => a.startsWith('s3:')), fn);
+    for (const fn of ['Api', 'Retention', 'Account']) assert.ok(!actions(fn).some((a) => a.startsWith('s3:')), fn);
     const variables = ofType('AWS::Lambda::Function').flatMap(([, r]) => Object.keys(r.Properties.Environment?.Variables ?? {}));
     assert.ok(!variables.some((name) => name.startsWith('FILES_')));
     assert.ok(!Object.keys(t.toJSON().Outputs).some((name) => name.startsWith('Files')));

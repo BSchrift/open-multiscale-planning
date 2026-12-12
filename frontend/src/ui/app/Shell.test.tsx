@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { answerBlock } from '../../core/blocks';
-import { listRecords, updateSettings, weekPlanId } from '../../core/records';
+import { listRecords, outcomeId, updateSettings, weekPlanId } from '../../core/records';
 import type { Writer } from '../../core/records';
 import { setAppearance } from './appearance';
 import { AREAS, DESKTOP_TABS, PHONE_TABS, tabForArea } from './registry';
@@ -39,13 +39,13 @@ describe('shell on desktop', () => {
     await renderApp();
     await showsPane('Today');
     const labels = within(main()).getAllByRole('button').map((b) => b.textContent);
-    expect(labels.slice(2)).toEqual(['Today', 'Inbox', 'Week', 'Plan', 'Goals', 'One offs', 'Analytics', 'Done', 'Settings']);
+    expect(labels.slice(2)).toEqual(['Today', 'Inbox', 'Week', 'Plan', 'Goals', 'One offs', 'Notes', 'Analytics', 'Done', 'Settings']);
     expect(tab('Today')).toHaveAttribute('aria-current', 'page');
   });
 
   it('opens Done from the side navigation, after Analytics, on today, and Today’s line opens it too', async () => {
     await renderApp({ seed: planned });
-    await userEvent.click(await screen.findByRole('button', { name: 'Done: nothing finished yet today' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Done: nothing done yet today' }));
     // Opened on a day, it's a page above Done's own, which stays hidden.
     expect(await screen.findByRole('region', { name: 'Done' })).toBeVisible();
     expect(tab('Done')).toHaveAttribute('aria-current', 'page');
@@ -68,6 +68,9 @@ describe('shell on desktop', () => {
     expect(tab('Today')).not.toHaveAttribute('aria-current');
     expect(paneOf('Today')).toHaveAttribute('aria-hidden', 'true');
     expect(paneOf('Today')).not.toBeVisible();
+    // Out of the layout, not just out of sight: the iPhone's web view showed a pane hidden by visibility blank, now and
+    // then, once it was shown again.
+    expect(paneOf('Today')).toHaveStyle({ display: 'none' });
     expect(paneOf('Today')!.childElementCount).toBeGreaterThan(0);
   });
 
@@ -158,7 +161,7 @@ describe('shell on both layouts', () => {
     await showsPane('Today');
     // Nothing awaited: a Capture that had to load first would open 300ms late.
     fireEvent.click(screen.getByRole('button', { name: layout === 'phone' ? 'Capture a task' : /^Capture/ }));
-    expect(screen.getByRole('textbox', { name: 'Capture to Inbox' })).toHaveFocus();
+    expect(screen.getByRole('combobox', { name: 'Capture to Inbox' })).toHaveFocus();
   });
 
   it.each(['desktop', 'phone'] as const)('keeps toasts inside the %s layout, so they get its styles', async (layout) => {
@@ -181,32 +184,46 @@ describe('block prompts', () => {
     return act(() => t.write((w) => w.create('task', { kind: 'inbox', title: 'Rake the leaves' })));
   };
 
-  it.each(['desktop', 'phone'] as const)('on %s, asks when a block ends while another tab is showing', async (layout) => {
-    const t = await renderApp({ layout, seed: running });
+  it('on desktop, asks when a block ends while another tab is showing', async () => {
+    const t = await renderApp({ layout: 'desktop', seed: running });
     await screen.findByRole('region', { name: 'Current block' });
     await userEvent.click(tab('Week'));
     await showsPane('Week');
     await blockEnds(t);
-    expect(await screen.findByRole('dialog', { name: 'Block finished' })).toBeVisible();
+    expect(await screen.findByRole('dialog', { name: 'Block ended' })).toBeVisible();
   });
 
-  it.each(['desktop', 'phone'] as const)('on %s, waits for Capture to close rather than take its typing', async (layout) => {
+  it("on phone, a block that ends asks on itself on Today's day, with no sheet over another tab", async () => {
+    const t = await renderApp({ layout: 'phone', seed: running });
+    await screen.findByRole('button', { name: /^Write the report, 1pm to 2:05pm/ });
+    await userEvent.click(tab('Goals'));
+    await showsPane('Goals');
+    await blockEnds(t);
+    await userEvent.click(tab('Today'));
+    await showsPane('Today');
+    // Selected by Today, it keeps to its own times with How did it go?, which grows it to its answers.
+    await waitFor(() => expect(document.querySelector('.cev.raised.inlane')).toHaveTextContent('How did it go?'));
+    expect(screen.queryByRole('dialog', { name: 'Block ended' })).toBeNull();
+  });
+
+  it('on desktop, waits for Capture to close rather than take its typing', async () => {
+    const layout = 'desktop';
     const t = await renderApp({ layout, seed: running });
     await screen.findByRole('region', { name: 'Current block' });
     await userEvent.click(screen.getByRole('button', { name: /^Capture/ }));
-    const field = await screen.findByRole('textbox', { name: /^Capture to/ });
+    const field = await screen.findByRole('combobox', { name: /^Capture to/ });
     await userEvent.type(field, 'Buy milk');
     await blockEnds(t);
     // Keys only, no click, as someone still typing would.
     await userEvent.keyboard(' and eggs');
     expect(field).toHaveFocus();
     expect(field).toHaveValue('Buy milk and eggs');
-    expect(screen.queryByRole('dialog', { name: 'Block finished' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Block ended' })).toBeNull();
     await userEvent.keyboard('{Enter}');
     // Desktop shows what it saved for a moment before closing.
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Capture' })).toBeNull(), { timeout: 3000 });
     expect((await listRecords(t.db, 'task')).map((r) => r.title)).toContain('Buy milk and eggs');
-    const prompt = await screen.findByRole('dialog', { name: 'Block finished' });
+    const prompt = await screen.findByRole('dialog', { name: 'Block ended' });
     await waitFor(() => expect(prompt).toHaveFocus());
   });
 
@@ -216,12 +233,12 @@ describe('block prompts', () => {
     await userEvent.click(tab('Week'));
     await showsPane('Week');
     await blockEnds(t);
-    await waitFor(async () => expect(await screen.findByRole('dialog', { name: 'Block finished' })).toHaveFocus());
+    await waitFor(async () => expect(await screen.findByRole('dialog', { name: 'Block ended' })).toHaveFocus());
     await userEvent.click(screen.getByRole('button', { name: /^Capture/ }));
-    const field = await screen.findByRole('textbox', { name: /^Capture to/ });
+    const field = await screen.findByRole('combobox', { name: /^Capture to/ });
     await userEvent.type(field, 'Buy milk');
     await act(() => t.write((w) => answerBlock(w, 'b1', { result: 'done' }, t.clock)));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Block finished' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Block ended' })).toBeNull());
     expect(field).toHaveFocus();
   });
 });
@@ -230,7 +247,7 @@ describe('shell on phone', () => {
   it('has exactly five tabs and a Capture button, and no side navigation', async () => {
     await renderApp({ layout: 'phone' });
     await showsPane('Today');
-    expect(within(main()).getAllByRole('button').map((b) => b.textContent)).toEqual(['Today', 'Week', 'Inbox', 'Goals', 'More']);
+    expect(within(main()).getAllByRole('button').map((b) => b.textContent)).toEqual(['Today', 'Plan', 'Inbox', 'Goals', 'More']);
     expect(screen.getByRole('button', { name: 'Capture a task' })).toBeInTheDocument();
   });
 
@@ -238,7 +255,7 @@ describe('shell on phone', () => {
     await renderApp({ layout: 'phone' });
     await userEvent.click(await screen.findByRole('button', { name: 'More' }));
     // A row's name starts with its label and goes on with its live line.
-    for (const name of ['Plan', 'One offs', 'Analytics', 'Done', 'Settings']) expect(await screen.findByRole('button', { name: new RegExp(`^${name}`) })).toBeInTheDocument();
+    for (const name of ['Plan', 'One offs', 'Notes', 'Analytics', 'Done', 'Settings']) expect(await screen.findByRole('button', { name: new RegExp(`^${name}`) })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /^Settings/ }));
     await showsPane('Settings');
     expect(tab('More')).toHaveAttribute('aria-current', 'page');
@@ -250,16 +267,22 @@ describe('shell on phone', () => {
     expect(screen.queryByRole('button', { name: 'Back to More' })).toBeNull();
   });
 
-  it('has Done under More with today’s line, and Today’s Done line opens it with a way back to Today', async () => {
-    await renderApp({ layout: 'phone', seed: planned });
-    await userEvent.click(await screen.findByRole('button', { name: 'Done: nothing finished yet today' }));
+  it('has Done under More with today’s line, and Today’s Done line, there in the evening, opens it with a way back to Today', async () => {
+    const answered = async (w: Writer) => {
+      await planned(w);
+      await w.create('task', { kind: 'one_off', title: 'Write the report' }, 't1');
+      await w.create('time_block', { task_id: 't1', start: '2026-11-02T19:00:00Z', end: '2026-11-02T20:00:00Z', tz: 'America/Chicago' }, 'b1');
+      await w.create('block_outcome', { result: 'not', answered_at: '2026-11-02T20:00:00Z' }, outcomeId('b1'));
+    };
+    await renderApp({ layout: 'phone', seed: answered, now: '2026-11-03T03:00:00Z' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Done: nothing done yet today' }));
     await showsPane('Done');
     expect(tab('More')).toHaveAttribute('aria-current', 'page');
     expect(await screen.findByRole('heading', { name: 'Monday, Nov 2' })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Back to Today' }));
     await showsPane('Today');
     await userEvent.click(tab('More'));
-    expect(await screen.findByText('Nothing finished yet today', { selector: '.morerow .small' })).toBeVisible();
+    expect(await screen.findByText('Nothing done yet today', { selector: '.morerow .small' })).toBeVisible();
   });
 
   it('tapping the current tab returns to its root, and other tabs keep their page', async () => {
@@ -478,11 +501,13 @@ describe('first run', () => {
 });
 
 describe('registry', () => {
-  it.each(Object.keys(AREAS) as AreaId[])('renders %s on both layouts', async (area) => {
-    for (const layout of ['desktop', 'phone'] as const) {
-      // A task's popup needs its task.
+  it.each(Object.keys(AREAS) as AreaId[])('renders %s on both layouts, or on desktop only for Week, which is Today on phone', async (area) => {
+    for (const layout of area === 'week' ? (['desktop'] as const) : (['desktop', 'phone'] as const)) {
+      // A task's popup needs its task, and a practice's its practice.
       const task = area === 'task' ? { params: { task: 't1' }, seed: (w: Writer) => w.create('task', { kind: 'inbox', title: 'Call the bank' }, 't1') } : {};
-      const t = await renderScreen(area, { layout, ...task });
+      const practice =
+        area === 'practice' ? { params: { practice: 'pr' }, seed: (w: Writer) => w.create('practice', { title: 'Piano practice', target_min: 30, per: 'day', state: 'active' }, 'pr') } : {};
+      const t = await renderScreen(area, { layout, ...task, ...practice });
       // More than the toast region the layout always holds.
       await waitFor(() => expect(t.container.querySelector(`[data-layout='${layout}']`)?.childElementCount ?? 0).toBeGreaterThan(1));
       cleanup();

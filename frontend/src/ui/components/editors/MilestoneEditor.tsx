@@ -1,5 +1,5 @@
 // Adds or edits a milestone: a popover on desktop, a sheet on phone. Adding stays open with the last one named.
-// Editing previews what a new date does to the project's status, and holds Mark met, Not met and Drop. Its fields
+// Editing previews what a new date does to the project's status, and holds Mark done, Mark not done and Drop. Its fields
 // wait for Save, and Esc or a click outside keeps any changes rather than dropping them.
 
 import { useEffect, useId, useRef, useState } from 'react';
@@ -93,7 +93,7 @@ function Fields(props: {
 
   const add = useMutation(async (w, title: string) => {
     await w.create('milestone', { project_id: plan.project.id, title, due, start: start || null, added_on: on });
-    // Done stays last, so a date past the end moves it.
+    // Project end stays last, so a date past the end moves it.
     if (due > plan.project.end) await applyPlanChange(w, moveDone(plan, due, ctx));
     return true;
   });
@@ -213,7 +213,7 @@ function Fields(props: {
           {m ? 'Save' : 'Add'}
         </Button>
         <Button size="compact" type="button" onClick={onClose}>
-          {last && !name.trim() ? 'Done' : 'Cancel'}
+          {last && !name.trim() ? 'Close' : 'Cancel'}
         </Button>
       </div>
       {/* Act at once, each with its Undo, so they sit apart from Save and Cancel. */}
@@ -230,12 +230,12 @@ function Fields(props: {
           <div className="row">
             {!met && live.length === 0 && (
               <Button size="compact" type="button" onClick={after(() => withStatusLine(plan, markMilestoneDone(plan, m.id, {}, ctx), ctx))}>
-                Mark met
+                Mark done
               </Button>
             )}
             {!!m.met_at && live.length === 0 && (
               <Button size="compact" type="button" onClick={after(() => withStatusLine(plan, markMilestoneNotMet(plan, m.id, ctx), ctx))}>
-                Not met
+                Mark not done
               </Button>
             )}
             {!met && (

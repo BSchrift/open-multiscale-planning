@@ -11,12 +11,21 @@ export function Chip(props: Omit<ComponentPropsWithRef<'button'>, 'type'> & { pr
 }
 
 /** An on-off setting, such as Add to this week: a switch named by its label, the track and thumb drawn beside it. */
-export function Switch(props: { checked: boolean; onChange(next: boolean): void; label: ReactNode; className?: string; children?: ReactNode }) {
+export function Switch(props: {
+  checked: boolean;
+  onChange(next: boolean): void;
+  label: ReactNode;
+  className?: string;
+  /** A key that flips it, as aria-keyshortcuts names it. */
+  keys?: string | undefined;
+  children?: ReactNode;
+}) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={props.checked}
+      aria-keyshortcuts={props.keys}
       className={`switch${props.className ? ` ${props.className}` : ''}`}
       onClick={() => props.onChange(!props.checked)}
     >

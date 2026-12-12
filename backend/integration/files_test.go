@@ -7,10 +7,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -19,7 +21,10 @@ import (
 )
 
 // The attachment limits under test, from the files the server reads them from.
-var maxFileBytes = appconfig.Protocol.Attachments.MaxFileBytes
+var (
+	maxFileBytes = appconfig.Protocol.Attachments.MaxFileBytes
+	maxPerTask   = appconfig.Protocol.Attachments.MaxPerTask
+)
 
 func defaultQuota(t *testing.T) int {
 	t.Helper()
@@ -101,6 +106,20 @@ func (a *account) usage() (used, quota int64) {
 		a.t.Fatalf("usage: %d %s", res.status, truncated(res.body))
 	}
 	return got.UsedBytes, got.QuotaBytes
+}
+
+// tookNoStorage checks that the refused uploads of ids stored nothing: no file to download for any of them, since a
+// grant writes the file and adds its bytes to the person's usage in one transaction. used is the usage before the
+// refusals. Only the local stack, whose users are each test's own, compares it as well: on a deployment the test user's
+// usage is every suite's, and TTL removing an earlier run's attachment, a month after its cleanup, lowers it at any moment.
+func (a *account) tookNoStorage(used int64, ids ...string) {
+	a.t.Helper()
+	for _, f := range a.grantDownloads(ids...).Files {
+		a.t.Errorf("a refusal stored a file: %s", f.ID)
+	}
+	if now, _ := a.usage(); target.local() && now != used {
+		a.t.Errorf("a refusal took storage: %d, then %d", used, now)
+	}
 }
 
 // direct sends a request to a link outside the API, as the app does to the bucket and the files host.
@@ -217,9 +236,29 @@ func TestUploadRefusals(t *testing.T) {
 	if res := request(t, "GET", "/files/usage", "", nil); res.status != 401 {
 		t.Errorf("usage without a token: %d", res.status)
 	}
-	if now, _ := a.usage(); now != used {
-		t.Errorf("a refusal took storage: %d, then %d", used, now)
+	a.tookNoStorage(used, slices.Collect(maps.Values(ids))...)
+}
+
+// A task takes as many attachments as config/protocol.yaml allows, links among them, as the apps count them. A photo
+// past that, as two devices adding at once can make, gets no upload until another is removed.
+func TestATaskTakesOnlySoManyAttachments(t *testing.T) {
+	needs(t, filesStored)
+	a := signIn(t)
+	task := fresh("task")
+	var links []record
+	for i := 0; i < maxPerTask; i++ {
+		links = append(links, a.record("attachment", fresh("link"), "task_id", task, "kind", "link", "name", "example.com", "url", "https://example.com"))
 	}
+	a.sync(a.startCursor(), links...)
+	id := fresh("photo")
+	a.attach(id, []byte("one too many"), "task_id", task)
+	used, _ := a.usage()
+	if res := a.askUpload(id); res.status != 400 || res.errorCode() != "too_many_attachments" {
+		t.Fatalf("%d %s", res.status, truncated(res.body))
+	}
+	a.tookNoStorage(used, id)
+	a.sync(a.startCursor(), a.record("attachment", links[0].ID, "deleted_at", time.Now().UTC().Format(time.RFC3339)))
+	a.grantUpload(id)
 }
 
 // The quota and the hourly upload limit, each reached on the local stack by someone new.

@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fixedClock, parseClock } from './clock';
+import { fixedClock, formatClock, parseClock } from './clock';
 import { getMeta, META, setMeta } from './db';
 import type { Db } from './db';
-import { CALENDAR_ID, getRecord, transact } from './records';
+import { applyRemote, CALENDAR_ID, getRecord, transact } from './records';
 import { configureRetention } from './retention';
 import { parsePeriod } from '../../../config/retention';
 import { SyncError, syncStatus, unsyncedChanges } from './sync';
@@ -11,7 +11,7 @@ import { fakeSyncServer } from './sync-testing';
 import { createSyncRunner, startAppSync } from './syncRunner';
 import { createDiagnosticLog, watchErrors } from './diagnosticLog';
 import { perf } from './perf';
-import { memoryLifecycle } from '../platform/memory';
+import { memoryLifecycle, memoryWidgets } from '../platform/memory';
 import { openTestDb } from '../platform/node-sqlite';
 import { createTestPlatform } from '../platform/testing';
 
@@ -37,6 +37,38 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+});
+
+/** Rows of planner statistics on the records table, 0 before any. */
+async function statistics(db: Db): Promise<number> {
+  if (!(await db.get("SELECT 1 FROM sqlite_schema WHERE name = 'sqlite_stat1'"))) return 0;
+  return (await db.all("SELECT 1 FROM sqlite_stat1 WHERE tbl = 'records'")).length;
+}
+
+describe('the planner statistics', () => {
+  const tasks = (n: number) => Array.from({ length: n }, (_, i) => ({ type: 'task', id: `task-${i}`, fields: { kind: { v: 'inbox', c: `1793541600000-000000-other` }, title: { v: `Task ${i}`, c: `1793541600000-000000-other` } } }));
+
+  // As another device sends them, 99 to a request.
+  const seed = async (t: Awaited<ReturnType<typeof setup>>, changes: ReturnType<typeof tasks>) => {
+    for (let i = 0; i < changes.length; i += 99) await t.server.send({ cursor: 0, changes: changes.slice(i, i + 99) });
+  };
+
+  it('are made after a sync that brought down a large history, as a launch would make them', async () => {
+    const t = await setup();
+    await seed(t, tasks(1200));
+    expect(await statistics(t.db)).toBe(0);
+    await t.runner.syncNow();
+    expect(await getMeta(t.db, META.cursor)).not.toBe('0');
+    expect(await statistics(t.db)).toBeGreaterThan(0);
+  });
+
+  it('are left alone after an ordinary sync', async () => {
+    const t = await setup();
+    await seed(t, tasks(20));
+    await t.runner.syncNow();
+    expect(await getMeta(t.db, META.cursor)).not.toBe('0');
+    expect(await statistics(t.db)).toBe(0);
+  });
 });
 
 describe('when it syncs', () => {
@@ -88,6 +120,46 @@ describe('when it syncs', () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(t.send).toHaveBeenCalledTimes(1);
     expect(t.send.mock.calls[0]![0].changes).toHaveLength(2);
+    t.runner.stop();
+  });
+
+  it('not again for an edit a sync since has already sent', async () => {
+    const t = await setup();
+    t.runner.start();
+    await flush();
+    t.send.mockClear();
+
+    await transact(t.db, t.clock, (w) => w.create('task', { kind: 'inbox', title: 'Write the report' }));
+    await vi.advanceTimersByTimeAsync(500);
+    // Sync now in Settings, or a return to the foreground, sends the edit before its 2 seconds are up.
+    await t.runner.syncNow();
+    expect(t.send).toHaveBeenCalledTimes(1);
+    expect(t.send.mock.calls[0]![0].changes).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(10 * SECOND);
+    expect(t.send).toHaveBeenCalledTimes(1);
+    t.runner.stop();
+  });
+
+  it('for an edit made while a sync was under way', async () => {
+    let release = () => {};
+    const t = await setup();
+    t.runner.start();
+    await flush();
+    t.send.mockClear();
+    t.send.mockImplementationOnce(async (req) => {
+      await new Promise<void>((resolve) => (release = resolve));
+      return t.server.send(req);
+    });
+
+    const running = t.runner.syncNow();
+    await flush();
+    await transact(t.db, t.clock, (w) => w.create('task', { kind: 'inbox', title: 'Paint the fence' }));
+    release();
+    await running;
+    expect(t.send).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(2 * SECOND);
+    expect(t.send).toHaveBeenCalledTimes(2);
+    expect(t.send.mock.calls[1]![0].changes).toHaveLength(1);
     t.runner.stop();
   });
 
@@ -162,6 +234,48 @@ describe('when it syncs', () => {
     await Promise.all([first, second, third]);
     expect(t.send).toHaveBeenCalledTimes(2);
   });
+
+  it('says whether a sync is under way, and calls back when that changes, so Settings can say so', async () => {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const t = await setup();
+    t.send.mockImplementationOnce(async (req) => {
+      await gate;
+      return t.server.send(req);
+    });
+    const seen: boolean[] = [];
+    const stop = t.runner.onSyncing(() => seen.push(t.runner.syncing()));
+    expect(t.runner.syncing()).toBe(false);
+    const sync = t.runner.syncNow();
+    expect(t.runner.syncing()).toBe(true);
+    release();
+    await sync;
+    expect(t.runner.syncing()).toBe(false);
+    expect(seen).toEqual([true, false]);
+    stop();
+    await t.runner.syncNow();
+    expect(seen).toEqual([true, false]);
+  });
+
+  it('says when the sync under way has finished or failed, without starting one', async () => {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const t = await setup(async () => {
+      await gate;
+      throw new SyncError('offline');
+    });
+    await t.runner.settled();
+    expect(t.send).not.toHaveBeenCalled();
+    t.runner.start();
+    let settled = false;
+    void t.runner.settled().then(() => (settled = true));
+    await flush();
+    expect(settled).toBe(false);
+    release();
+    await vi.waitFor(() => expect(settled).toBe(true));
+    expect(t.send).toHaveBeenCalledTimes(1);
+    t.runner.stop();
+  });
 });
 
 // The sync KPIs in docs/performance.md.
@@ -214,6 +328,48 @@ describe('what it measures', () => {
   });
 });
 
+describe("a note's leftover attachments", () => {
+  it('are swept after a sync that pulled to the end, and never at launch or after one that failed', async () => {
+    const t = await setup();
+    const by = (iso: string) => `${Date.parse(iso)}-000000-other`;
+    // Pulled from another device: a note deleted there, and a photo added to it offline before.
+    await applyRemote(t.db, [
+      { type: 'memo', id: 'note:a', fields: { title: { v: 'Hall paint', c: by(NOW) }, deleted_at: { v: NOW, c: by(NOW) } } },
+      { type: 'attachment', id: 'photo', fields: { memo_id: { v: 'note:a', c: by('2026-11-02T14:00:00Z') }, kind: { v: 'photo', c: by('2026-11-02T14:00:00Z') } } },
+    ]);
+    t.send.mockRejectedValueOnce(new SyncError('offline'));
+    await t.runner.syncNow();
+    expect((await getRecord(t.db, 'attachment', 'photo'))!.deleted_at ?? null).toBeNull();
+    await t.runner.syncNow();
+    expect((await getRecord(t.db, 'attachment', 'photo'))!.deleted_at).toBe(NOW);
+  });
+});
+
+describe('picked tag colours', () => {
+  afterEach(() => configureRetention(null));
+
+  // Retention: a colour goes with its tag, so none outlives every task and note with that tag.
+  it('go after the sync whose expiry pass removed the last item with their tag, and never at launch or after a sync that failed', async () => {
+    configureRetention({ scheduling: parsePeriod('P2Y'), closed: parsePeriod('P5Y'), deleted: parsePeriod('P30D') });
+    const t = await setup();
+    await transact(t.db, t.clock, async (w) => {
+      await w.create('task', { kind: 'one_off', title: 'Old errand', done_at: '2020-06-01T10:00:00Z', tags: ['town'] }, 'old');
+      await w.create('memo', { title: 'Bus times', deleted_at: '2026-10-25T10:00:00Z', tags: ['bus'] }, 'note:bus');
+      await w.create('task', { kind: 'inbox', title: 'Post office', tags: ['errands'] }, 'open');
+      await w.create('settings', { tag_colours: { town: 'teal', bus: 'blue', errands: 'pink' } }, 'settings');
+    });
+    const colours = async () => (await getRecord(t.db, 'settings', 'settings'))?.tag_colours;
+    t.send.mockRejectedValueOnce(new SyncError('offline'));
+    await t.runner.syncNow();
+    // The launch's expiry pass removed the closed task, but a pull could still bring another item with its tag.
+    expect(await getRecord(t.db, 'task', 'old')).toBeUndefined();
+    expect(await colours()).toEqual({ town: 'teal', bus: 'blue', errands: 'pink' });
+    await t.runner.syncNow();
+    // A deleted note still counts until it expires.
+    expect(await colours()).toEqual({ bus: 'blue', errands: 'pink' });
+  });
+});
+
 describe('what Settings shows', () => {
   it('records the last sync time on success and clears any old error', async () => {
     const t = await setup();
@@ -238,7 +394,7 @@ describe('what Settings shows', () => {
     const seen: string[] = [];
     t.db.subscribe((change) => seen.push(change.source));
     await t.runner.syncNow();
-    expect(seen).toEqual(['remote']);
+    expect(seen).toEqual(['status']);
   });
 
   it('records an unexpected failure as a general error, and never rejects', async () => {
@@ -473,6 +629,42 @@ describe('startAppSync', () => {
     });
   });
 
+  it("sends telemetry with this build and this device named, as every request to the API is", async () => {
+    vi.stubGlobal('window', new EventTarget());
+    let headers: (() => Promise<Record<string, string>>) | undefined;
+    vi.doMock('./telemetry', () => ({
+      startTelemetry: async (deps: { headers(): Promise<Record<string, string>> }) => {
+        headers = deps.headers;
+        return { stop: () => undefined };
+      },
+    }));
+    try {
+      const platform = await createTestPlatform();
+      const clock = fixedClock(NOW);
+      const tokens = { access_token: 'access-1', refresh_token: 'refresh-1', expires_in: 3600 };
+      const fetchFn = vi.fn(async () => new Response(JSON.stringify(tokens)));
+      const sync = startAppSync(platform, clock, { env: 'local', apiUrl: API, authUrl: AUTH, authClientId: 'client-1', release: 512 }, { fetch: fetchFn });
+      await sync.signIn();
+      const state = new URL(platform.opened.at(-1)!).searchParams.get('state');
+      platform.openDeepLink(`${platform.signInRedirectUri}?code=c&state=${state}`);
+      // Telemetry starts with the app, not with the sign-in, so wait for both: the sync that follows the sign-in asks the
+      // API only once its tokens are kept.
+      await vi.waitFor(() => {
+        expect(headers).toBeDefined();
+        expect(fetchFn).toHaveBeenCalledWith(expect.stringContaining(API), expect.anything());
+      });
+      expect(await headers!()).toEqual({
+        authorization: 'Bearer access-1',
+        'x-multiscale-build': '512',
+        'x-multiscale-device': await getMeta(platform.db, META.deviceId),
+      });
+      sync.stop();
+    } finally {
+      vi.doUnmock('./telemetry');
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('a failed sign-in shows as an error rather than vanishing', async () => {
     const t = await app();
     await flush();
@@ -482,6 +674,14 @@ describe('startAppSync', () => {
     expect((await syncStatus(t.platform.db)).lastError).toBe('sign_in_failed');
     expect(log).toHaveBeenCalled();
     log.mockRestore();
+    // A sync that follows, for an edit or on returning from the sign-in page, finds no sign-in but keeps saying why.
+    await transact(t.platform.db, t.clock, (w) => w.create('task', { kind: 'inbox', title: 'Paint the fence' }));
+    await vi.advanceTimersByTimeAsync(2 * SECOND);
+    t.platform.lifecycle.foreground();
+    await flush();
+    expect((await syncStatus(t.platform.db)).lastError).toBe('sign_in_failed');
+    await t.finishSignIn();
+    expect(await syncStatus(t.platform.db)).toEqual({ lastSyncAt: NOW, lastError: null });
     t.sync.stop();
   });
 
@@ -872,6 +1072,268 @@ describe('startAppSync', () => {
   });
 });
 
+describe('a deleted account', () => {
+  const API = 'https://api.example.test';
+  const AUTH = 'https://auth.example.test';
+  const jwt = (claims: object) => `e30.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.sig`;
+
+  /**
+   * One device of user-a, with records, a file kept, shared text waiting and a reminder scheduled. The server deletes
+   * the account when asked, or when told to, and answers as the API does from then on.
+   */
+  async function device(prepare?: (platform: Awaited<ReturnType<typeof createTestPlatform>>) => void) {
+    const shares = [{ id: 'share-1', text: 'Buy flour' }];
+    const widgets = memoryWidgets();
+    const platform = Object.assign(await createTestPlatform(), {
+      shareImport: {
+        peek: async () => [...shares],
+        remove: async (ids: string[]) => void shares.splice(0, shares.length, ...shares.filter((s) => !ids.includes(s.id))),
+      },
+      widgets,
+    });
+    prepare?.(platform);
+    await widgets.write('{"v":1}');
+    widgets.queued.set('1795111241000-6F9619FF-8B86-4011-B42D-00C04FC96401.json', '{}');
+    const clock = fixedClock(NOW);
+    const server = fakeSyncServer({ now: () => clock.now() });
+    const state = { deleted: false, refuseRefresh: false, signedInAt: Date.parse(NOW) / 1000, who: 'a', deleteAnswer: 202 };
+    const token = () => jwt({ sub: `user-${state.who}`, auth_time: state.signedInAt });
+    const requests: { url: string; body: unknown; authorization?: string; headers: Record<string, string> }[] = [];
+    const fetchFn = vi.fn(async (url: string, init: RequestInit) => {
+      const authorization = (init.headers as Record<string, string> | undefined)?.authorization;
+      const json = (init.headers as Record<string, string> | undefined)?.['content-type'] === 'application/json';
+      requests.push({ url, body: json ? JSON.parse(init.body as string) : null, authorization, headers: { ...(init.headers as Record<string, string> | undefined) } });
+      if (url === `${AUTH}/oauth2/token`) {
+        if (new URLSearchParams(init.body as string).get('grant_type') === 'refresh_token' && state.refuseRefresh) {
+          return new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 400 });
+        }
+        return new Response(JSON.stringify({ access_token: token(), id_token: jwt({ sub: `user-${state.who}`, email: `${state.who}@example.com` }), refresh_token: 'refresh-1', expires_in: 3600 }));
+      }
+      if (url === `${API}/account/status`) return new Response(JSON.stringify({ deleted: state.deleted }));
+      if (authorization !== `Bearer ${token()}`) return new Response('{}', { status: 401 });
+      if (url === `${API}/account/delete`) {
+        if (state.deleteAnswer !== 202) return new Response(JSON.stringify({ error: 'sign_in_again' }), { status: state.deleteAnswer });
+        state.deleted = true;
+        return new Response(JSON.stringify({ state: 'deleting' }), { status: 202 });
+      }
+      if (state.deleted && state.who === 'a') return new Response(JSON.stringify({ error: 'account_deleted' }), { status: 401 });
+      return new Response(JSON.stringify(await server.send(JSON.parse(init.body as string))));
+    });
+    const forget = vi.fn();
+    const sync = startAppSync(platform, clock, { env: 'local', apiUrl: API, authUrl: AUTH, authClientId: 'client-1', release: 512 }, { fetch: fetchFn, forget });
+    await sync.signIn();
+    const signInState = new URL(platform.opened.at(-1)!).searchParams.get('state');
+    platform.openDeepLink(`${platform.signInRedirectUri}?code=c&state=${signInState}`);
+    await flush();
+    const db = platform.db;
+    const id = await transact(db, clock, (w) => w.create('task', { kind: 'inbox', title: 'Paint the fence' }));
+    await sync.syncNow();
+    await transact(db, clock, (w) => w.create('task', { kind: 'inbox', title: 'Not sent yet' }));
+    await platform.files.put('photo-1', new Blob(['a photo']));
+    await platform.notifications.replaceAll([{ id: 'r1', block_id: 'b1', at: NOW, title: 'Write', body: '' } as never]);
+    const device = await getMeta(db, META.deviceId);
+    return { platform, clock, server, state, sync, db, id, shares, requests, forget, device, fetchFn };
+  }
+
+  async function expectErased(t: Awaited<ReturnType<typeof device>>) {
+    expect(await t.db.all('SELECT id FROM records')).toEqual([]);
+    expect(await outboxCount(t.db)).toBe(0);
+    expect(t.platform.files.kept.size).toBe(0);
+    expect(t.shares).toEqual([]);
+    expect(await t.platform.notifications.scheduled()).toEqual([]);
+    // The widgets' snapshot and anything their buttons queued.
+    expect(t.platform.widgets.written.at(-1)).toBe('');
+    expect(t.platform.widgets.queued.size).toBe(0);
+    expect(await getMeta(t.db, META.account)).toBeNull();
+    expect(await getMeta(t.db, META.deviceId)).toBe(t.device);
+    expect(t.forget).toHaveBeenCalled();
+    expect((await syncStatus(t.db)).lastError).toBe('account_deleted');
+  }
+
+  it("a sync refused as deleted erases this device's copy, signs it out, and says so until someone signs in", async () => {
+    const t = await device();
+    t.state.deleted = true;
+    await t.sync.syncNow();
+    await expectErased(t);
+    // Signed out now, which changes nothing it says.
+    await t.sync.syncNow();
+    expect((await syncStatus(t.db)).lastError).toBe('account_deleted');
+    expect(t.requests.filter((r) => r.url === `${API}/sync`).at(-1)?.authorization).toBeDefined();
+    // Someone else signs in here, and it's their device.
+    t.state.who = 'b';
+    await t.sync.signIn();
+    const signInState = new URL(t.platform.opened.at(-1)!).searchParams.get('state');
+    t.platform.openDeepLink(`${t.platform.signInRedirectUri}?code=c&state=${signInState}`);
+    await flush();
+    expect(await syncStatus(t.db)).toEqual({ lastSyncAt: NOW, lastError: null });
+    expect(await getMeta(t.db, META.account)).toBe('user-b');
+    t.sync.stop();
+  });
+
+  /**
+   * Has obj[name] do its work and then never return, as when the app closes just after it, by a reload or the phone
+   * ending it: nothing after it runs. closed resolves once it has.
+   */
+  function closeAfter<T extends object>(obj: T, name: keyof T) {
+    const target = obj as Record<keyof T, unknown>;
+    const step = target[name] as (...args: unknown[]) => Promise<void>;
+    let reached!: () => void;
+    const closed = new Promise<void>((resolve) => (reached = resolve));
+    target[name] = async (...args: unknown[]) => {
+      await step.apply(obj, args);
+      reached();
+      return new Promise<void>(() => {});
+    };
+    return { closed, restore: () => void (target[name] = step) };
+  }
+
+  it.each([
+    ['as it signs out', (t: Awaited<ReturnType<typeof device>>) => closeAfter(t.platform.tokens, 'remove')],
+    ['while it erases its files', (t: Awaited<ReturnType<typeof device>>) => closeAfter(t.platform.files, 'clear')],
+  ])('an erase the app closes %s still says so, and the next launch finishes it', async (_, close) => {
+    const t = await device();
+    t.state.deleted = true;
+    const app = close(t);
+    void t.sync.syncNow();
+    await app.closed;
+    t.sync.stop();
+    expect((await syncStatus(t.db)).lastError).toBe('account_deleted');
+
+    app.restore();
+    const next = startAppSync(t.platform, t.clock, { env: 'local', apiUrl: API, authUrl: AUTH, authClientId: 'client-1' }, { fetch: t.fetchFn, forget: t.forget });
+    await next.syncNow();
+    await expectErased(t);
+    expect(await next.signedInAt()).toBeNull();
+    next.stop();
+  });
+
+  // The server reads them to refuse a build too old for the account, and to tell devices apart. Sign-in's own host
+  // allows neither, so its requests carry none.
+  it("names this build and this device on every request to the API, the lapsed sign-in's account check too", async () => {
+    const t = await device();
+    t.state.refuseRefresh = true;
+    t.clock.set(Date.parse(NOW) + 2 * 60 * MINUTE);
+    await t.sync.syncNow();
+    const api = t.requests.filter((r) => r.url.startsWith(`${API}/`));
+    expect(api.map((r) => r.url)).toEqual(expect.arrayContaining([`${API}/sync`, `${API}/account/status`]));
+    for (const r of api) expect(r.headers).toMatchObject({ 'x-multiscale-build': '512', 'x-multiscale-device': t.device });
+    const signIn = t.requests.filter((r) => r.url.startsWith(`${AUTH}/`));
+    expect(signIn.length).toBeGreaterThan(0);
+    for (const r of signIn) expect(Object.keys(r.headers).filter((name) => name.startsWith('x-multiscale-'))).toEqual([]);
+    t.sync.stop();
+  });
+
+  // One failed read of the device's id fails only the request that made it: the next reads it again, rather than every
+  // request, account check and telemetry flush failing until the app restarts.
+  it("reads the device's id again after a read of it fails, and names the device from then on", async () => {
+    let failed = 0;
+    const t = await device((platform) => {
+      const get = platform.db.get.bind(platform.db);
+      vi.spyOn(platform.db, 'get').mockImplementation(async (sql, params) => {
+        if (failed === 0 && (params as { key?: string } | undefined)?.key === META.deviceId) {
+          failed++;
+          throw new Error('disk I/O error');
+        }
+        return get(sql, params as never);
+      });
+    });
+    await t.sync.syncNow();
+    expect(failed).toBe(1);
+    const api = t.requests.filter((r) => r.url === `${API}/sync`);
+    expect(api.length).toBeGreaterThan(0);
+    for (const r of api) expect(r.headers).toMatchObject({ 'x-multiscale-build': '512', 'x-multiscale-device': t.device });
+    t.sync.stop();
+  });
+
+  it('a device whose token lapsed asks with it, and erases its copy only when the account is gone', async () => {
+    const t = await device();
+    t.state.refuseRefresh = true;
+    t.clock.set(Date.parse(NOW) + 2 * 60 * MINUTE);
+    await t.sync.syncNow();
+    // Its sign-in lapsed some other way: signed out, with everything kept.
+    expect((await syncStatus(t.db)).lastError).toBe('sign_in_expired');
+    expect(await getRecord(t.db, 'task', t.id)).toMatchObject({ title: 'Paint the fence' });
+    const asked = t.requests.filter((r) => r.url === `${API}/account/status`);
+    expect(asked).toHaveLength(1);
+    expect(asked[0]!.authorization).toBe(`Bearer ${jwt({ sub: 'user-a', auth_time: t.state.signedInAt })}`);
+    t.sync.stop();
+
+    const u = await device();
+    u.state.refuseRefresh = true;
+    u.state.deleted = true;
+    u.clock.set(Date.parse(NOW) + 2 * 60 * MINUTE);
+    await u.sync.syncNow();
+    await expectErased(u);
+    u.sync.stop();
+  });
+
+  /** Signs this device in as user-b, whose sync is refused, since the device's data is user-a's. */
+  async function signInAsB(t: Awaited<ReturnType<typeof device>>) {
+    t.state.who = 'b';
+    await t.sync.signIn({ again: true });
+    const signInState = new URL(t.platform.opened.at(-1)!).searchParams.get('state');
+    t.platform.openDeepLink(`${t.platform.signInRedirectUri}?code=c&state=${signInState}`);
+    await flush();
+    expect((await syncStatus(t.db)).lastError).toBe('other_account');
+  }
+
+  it("Delete my account asks the server once DELETE is typed, then erases this device's copy", async () => {
+    const t = await device();
+    expect(await t.sync.signedInAt()).toBe(Date.parse(NOW));
+    expect(await t.sync.deletionTarget()).toEqual({ sameAccount: true, email: 'a@example.com' });
+    expect(await t.sync.deleteAccount()).toBe('deleted');
+    expect(t.requests.find((r) => r.url === `${API}/account/delete`)?.body).toEqual({ confirm: 'DELETE', sub: 'user-a' });
+    await expectErased(t);
+    expect(await t.sync.signedInAt()).toBeNull();
+    t.sync.stop();
+  });
+
+  it('Delete my account with a sign-in too old for it changes nothing', async () => {
+    const t = await device();
+    t.state.deleteAnswer = 403;
+    expect(await t.sync.deleteAccount()).toBe('sign_in_again');
+    expect(await getRecord(t.db, 'task', t.id)).toMatchObject({ title: 'Paint the fence' });
+    expect((await syncStatus(t.db)).lastError).toBeNull();
+    t.sync.stop();
+  });
+
+  it("Delete my account signed in again as another account deletes nothing, and erases nothing", async () => {
+    const t = await device();
+    await signInAsB(t);
+    // The other account's email isn't this device's account's, so it isn't named.
+    expect(await t.sync.deletionTarget()).toEqual({ sameAccount: false, email: null });
+    expect(await t.sync.deleteAccount()).toBe('wrong_account');
+    expect(t.requests.some((r) => r.url === `${API}/account/delete`)).toBe(false);
+    expect(t.state.deleted).toBe(false);
+    expect(await getRecord(t.db, 'task', t.id)).toMatchObject({ title: 'Paint the fence' });
+    t.sync.stop();
+  });
+
+  it("another account's lapsed token, found deleted, signs this device out and erases nothing of its own account", async () => {
+    const t = await device();
+    await signInAsB(t);
+    t.state.refuseRefresh = true;
+    t.state.deleted = true;
+    t.clock.set(Date.parse(NOW) + 2 * 60 * MINUTE);
+    const waiting = await outboxCount(t.db);
+    expect(waiting).toBeGreaterThan(0);
+    await t.sync.syncNow();
+    expect(await getRecord(t.db, 'task', t.id)).toMatchObject({ title: 'Paint the fence' });
+    expect(await outboxCount(t.db)).toBe(waiting);
+    expect(await getMeta(t.db, META.account)).toBe('user-a');
+    expect(t.forget).not.toHaveBeenCalled();
+    expect((await syncStatus(t.db)).lastError).toBe('sign_in_expired');
+    t.sync.stop();
+  });
+
+  it('signing in again for it asks the sign-in page to ask, even if the browser is still signed in', async () => {
+    const t = await device();
+    await t.sync.signIn({ again: true });
+    expect(new URL(t.platform.opened.at(-1)!).searchParams.get('prompt')).toBe('login');
+    t.sync.stop();
+  });
+});
+
 describe('expiry', () => {
   afterEach(() => configureRetention(null));
 
@@ -890,6 +1352,22 @@ describe('expiry', () => {
     await t.runner.syncNow();
     expect(await getRecord(t.db, 'task', done)).toBeUndefined();
     t.runner.stop();
+  });
+
+  it('works the expiries it filled in out again once the sync that sends them has pulled to the end', async () => {
+    const t = await setup();
+    const id = await transact(t.db, t.clock, (w) => w.create('task', { kind: 'inbox', title: 'Oil the hinges', deleted_at: '2026-10-30T00:00:00Z' }));
+    // Restored on the server meanwhile by a writer that works no expiry out, the calendar worker or an app from before.
+    const restored = formatClock({ wall: Date.parse(NOW) + MINUTE, counter: 0, device: 'other' });
+    await t.server.send({ cursor: 0, changes: [{ type: 'task', id, fields: { deleted_at: { v: null, c: restored } } }] });
+    configureRetention({ scheduling: parsePeriod('P2Y'), closed: parsePeriod('P5Y'), deleted: parsePeriod('P30D') });
+
+    // The launch fills in the expiry its copy says, 30 days after a delete the server has already undone.
+    await t.runner.syncNow();
+    const task = (await t.db.get<{ data: string }>('SELECT data FROM records WHERE id = :id', { id }))!;
+    expect(JSON.parse(task.data)).toMatchObject({ deleted_at: null, expires_at: null });
+    await t.runner.syncNow();
+    expect(t.server.record(id)!.expires_at!.v).toBeNull();
   });
 
   it('never stops a sync', async () => {

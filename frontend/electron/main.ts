@@ -5,16 +5,18 @@ import { accessSync, existsSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { app, autoUpdater as squirrel, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeTheme, net, Notification, powerMonitor, protocol, safeStorage, shell, Tray } from 'electron';
-import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron';
+import type { IpcMainEvent, IpcMainInvokeEvent, MenuItemConstructorOptions } from 'electron';
 import Database from 'better-sqlite3';
 import type { Reminder } from '../src/core/types';
 import type { DownloadedRelease, SignedRelease } from '../src/core/updates';
-import type { ReminderResponse } from '../src/platform/types';
+import type { NativeMenuItem, ReminderResponse } from '../src/platform/types';
 import { afterMove, appUpdates, MOVED_FILE, readOnlyPlace, setsLoginItem } from './appUpdates';
 import type { Updater } from './appUpdates';
+import { processEnergy } from './energy';
 import { captureHotkey } from './hotkey';
+import { quitAfterSave } from './quitAfterSave';
 import { createReminderTimers } from './reminder-timers';
-import { appFilePath, cleanCapture, contentSecurityPolicy, isDeepLink, isExternalUrl, isOwnDbSql, isSqlValues, isWebUrl } from './security';
+import { appFilePath, cleanCapture, contentSecurityPolicy, isDeepLink, isExternalUrl, isOwnDbSql, isSqlValues, isWebUrl, menuItems } from './security';
 import { betterSqliteDriver } from './sqlite-driver';
 import { fileTokens } from './tokens';
 import { webBundles } from './updates';
@@ -30,6 +32,8 @@ const SAVE_TIMEOUT_MS = 15_000;
 const WEB_ROOT = join(__dirname, '../dist');
 /** How long a newly downloaded web bundle has to start and draw the app before it's rolled back. */
 const TRIAL_MS = 20_000;
+/** How long after a right-click's menu closes its chosen item still counts. */
+const MENU_CLOSE_MS = 100;
 
 // Before anything reads the data folder, which is named after the app, so each environment gets its own.
 app.setName(__BUILD__.name);
@@ -55,15 +59,18 @@ let movedHere = false;
 const appPath = () => (__E2E__ && process.env.MULTISCALE_E2E_APP_PATH) || resolve(app.getPath('exe'), '../../..');
 /** Whether this can be a packaged app that moves and updates itself. */
 const selfUpdating = () => app.isPackaged || __E2E__;
-/** macOS's own dialog, or in an e2e build the answer the test gives, with what it would have said printed for the test. */
+/** In an e2e build, the answer the test gives, with what the dialog would have said printed for the test. */
+function testAnswer(options: Electron.MessageBoxOptions): number | null {
+  if (!__E2E__ || !process.env.MULTISCALE_E2E_ANSWER) return null;
+  const said = [options.message, options.detail].filter(Boolean).join(' ');
+  console.log(`dialog: ${said}`);
+  ((globalThis as unknown as { multiscaleE2eDialogs?: string[] }).multiscaleE2eDialogs ??= []).push(said);
+  return Number(process.env.MULTISCALE_E2E_ANSWER);
+}
+
+/** macOS's own dialog, or in an e2e build the answer the test gives. */
 async function ask(options: Electron.MessageBoxOptions): Promise<number> {
-  if (__E2E__ && process.env.MULTISCALE_E2E_ANSWER) {
-    const said = `${options.message} ${options.detail ?? ''}`;
-    console.log(`dialog: ${said}`);
-    ((globalThis as unknown as { multiscaleE2eDialogs?: string[] }).multiscaleE2eDialogs ??= []).push(said);
-    return Number(process.env.MULTISCALE_E2E_ANSWER);
-  }
-  return (await dialog.showMessageBox(options)).response;
+  return testAnswer(options) ?? (await dialog.showMessageBox(options)).response;
 }
 
 // The page must be up before it can take a capture or a deep link: it loads hidden at login, and reloads after a crash.
@@ -169,6 +176,27 @@ function createMainWindow(rollbackOpenTransaction: () => void, startHidden: bool
     event.preventDefault();
     mainWindow.hide();
   });
+  // An open editor with changes holds the page (useLeave.ts), so quitting asks first, as leaving the editor does, rather
+  // than dropping them. A reload the app makes itself, for an update or after a crash, goes ahead as it always has.
+  mainWindow.webContents.on('will-prevent-unload', (event) => {
+    if (quitting) {
+      // Quit from the tray can come with the window hidden: shown, the dialog is a sheet on it, over the changes.
+      showMain();
+      const options = {
+        type: 'warning' as const,
+        message: "Your changes aren't saved",
+        buttons: ['Cancel', 'Quit Anyway'],
+        defaultId: 0,
+        cancelId: 0,
+      };
+      if ((testAnswer(options) ?? dialog.showMessageBoxSync(mainWindow, options)) === 0) {
+        // The quit stops, so the window's close goes back to hiding it.
+        quitting = false;
+        return;
+      }
+    }
+    event.preventDefault();
+  });
   // Out of sight is the moment to switch to a downloaded update.
   mainWindow.on('hide', () => {
     if (bundles && bundles.newest().build > web.build) loadPage();
@@ -218,6 +246,11 @@ function createCaptureWindow() {
     if (quitting) return;
     event.preventDefault();
     captureWindow?.hide();
+  });
+  // A quit can close it and then stop, when the main window's page asks first and the answer is Cancel. The next press
+  // makes it again.
+  captureWindow.on('closed', () => {
+    captureWindow = undefined;
   });
   void captureWindow.loadFile(join(__dirname, 'capture.html'));
 }
@@ -275,10 +308,45 @@ function trayMenu(hotkey: string) {
       { label: 'Capture', accelerator: hotkey, click: () => app.emit(CAPTURE_EVENT) },
       { type: 'separator' },
       // A ready app update, in its own group above Quit. Quit always quits: an update installs then, and doesn't reopen.
-      ...(appUpdater?.ready() ? [{ label: 'Restart to update', click: () => appUpdater?.restart() }, { type: 'separator' as const }] : []),
+      ...(appUpdater?.ready() ? [{ label: 'Restart to Update', click: () => appUpdater?.restart() }, { type: 'separator' as const }] : []),
       { label: 'Quit', role: 'quit' },
     ]),
   );
+}
+
+/**
+ * The menu bar: the app's menu, Edit, whose roles give text fields undo, cut, copy and paste, View, with zoom for larger
+ * text and full screen, and Window. Not Electron's default, whose View menu also reloads the page and opens developer
+ * tools: only a build against the dev server keeps those.
+ */
+function setAppMenu() {
+  const develop: MenuItemConstructorOptions[] = __BUILD__.devUrl
+    ? [{ role: 'reload' }, { role: 'forceReload' }, { role: 'toggleDevTools' }, { type: 'separator' }]
+    : [];
+  const template: MenuItemConstructorOptions[] = [
+    {
+      label: __BUILD__.name,
+      submenu: [
+        { role: 'about' },
+        { type: 'separator' },
+        { role: 'services' },
+        { type: 'separator' },
+        { role: 'hide' },
+        { role: 'hideOthers' },
+        { role: 'unhide' },
+        { type: 'separator' },
+        { role: 'quit' },
+      ],
+    },
+    { role: 'editMenu' },
+    {
+      label: 'View',
+      submenu: [...develop, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }],
+    },
+    // Close hides the window, as its red button does.
+    { role: 'windowMenu', submenu: [{ role: 'minimize' }, { role: 'zoom' }, { role: 'close' }, { type: 'separator' }, { role: 'front' }] },
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
 /**
@@ -317,7 +385,7 @@ async function offerMove(): Promise<boolean> {
     type: 'question',
     message: `Move ${__BUILD__.name} to Applications?`,
     detail: `${from}, so it can't keep itself up to date or open when you log in. Moving it takes a moment, then it opens again.`,
-    buttons: ['Move to Applications', 'Not now'],
+    buttons: ['Move to Applications', 'Not Now'],
     defaultId: 0,
     cancelId: 1,
   });
@@ -348,9 +416,10 @@ function start() {
   const main = () => mainWindow;
   const capture = () => captureWindow;
 
+  const saved = quitAfterSave(app, sqlite);
   handleFrom(main, 'db:exec', (sql: unknown) => {
     checkedSql(sql);
-    return driver.exec(sql);
+    return driver.exec(sql).finally(saved);
   });
   handleFrom(main, 'db:all', (sql: unknown, values: unknown) => {
     checkedSql(sql, values);
@@ -381,6 +450,12 @@ function start() {
   };
   powerMonitor.on('resume', wake);
   powerMonitor.on('unlock-screen', wake);
+  // Each minute, with telemetry's heartbeat: Electron measures CPU and idle wakeups since it was last asked.
+  handleFrom(main, 'energy:sample', () => ({
+    power: { charging: !powerMonitor.isOnBatteryPower(), thermal: powerMonitor.getCurrentThermalState() },
+    processes: processEnergy(app.getAppMetrics()),
+    windowVisible: mainWindow.isVisible(),
+  }));
   handleFrom(main, 'notifications:permission', () => Notification.isSupported());
   handleFrom(main, 'notifications:replace', (reminders: Reminder[]) => timers.replaceAll(reminders));
   handleFrom(main, 'notifications:cancel', (ids: string[]) => timers.cancel(ids));
@@ -393,6 +468,26 @@ function start() {
     nativeTheme.themeSource = appearance;
   });
   nativeTheme.on('updated', () => mainWindow.setBackgroundColor(pageBackground()));
+
+  // A right-click's menu, such as a Today block's, with the items the page gives: macOS draws it at the pointer.
+  handleFrom(main, 'menu:show', (items: unknown) => {
+    const checked = menuItems(items);
+    if (!checked) throw new Error('Bad menu');
+    return new Promise<string | null>((resolve) => {
+      const template = (list: readonly NativeMenuItem[]): MenuItemConstructorOptions[] =>
+        list.map((item) =>
+          'type' in item
+            ? { type: 'separator' }
+            : item.submenu
+              ? { label: item.label, submenu: template(item.submenu) }
+              : // A key the page handles itself, only shown here.
+                { label: item.label, click: () => resolve(item.id), ...(item.shortcut ? { accelerator: item.shortcut, registerAccelerator: false } : {}) },
+        );
+      // macOS can close the menu before it sends the chosen item's click, so closing waits a moment before it means no
+      // choice. shortcut: a fixed wait; resolve on the click's own event if Electron ever orders them.
+      Menu.buildFromTemplate(template(checked)).popup({ window: mainWindow, callback: () => setTimeout(() => resolve(null), MENU_CLOSE_MS) });
+    });
+  });
 
   handleFrom(main, 'open-external', async (url: unknown) => {
     if (!isWebUrl(url)) throw new Error('Only web links can open in the browser');
@@ -487,10 +582,12 @@ function start() {
   handleFrom(capture, 'capture:dismiss', () => captureWindow?.hide());
 
   registerAppScheme();
+  setAppMenu();
   const { wasOpenedAtLogin } = app.getLoginItemSettings();
   createMainWindow(() => {
     // A page that died mid-transaction must not leave it open for the next one.
     if (sqlite.inTransaction) sqlite.exec('ROLLBACK');
+    saved();
   }, wasOpenedAtLogin);
   (app as NodeJS.EventEmitter).on(CAPTURE_EVENT, openCapture);
   hotkey = captureHotkey(join(app.getPath('userData'), 'capture-shortcut.json'), globalShortcut, () => app.emit(CAPTURE_EVENT));

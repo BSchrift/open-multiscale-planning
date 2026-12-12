@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { fixedClock } from '../../../core/clock';
-import { getRecord } from '../../../core/records';
+import { getRecord, listRecords } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { renderScreen } from '../../app/testing';
 import { moreLine } from './moreLine';
@@ -42,14 +42,14 @@ describe('One offs on desktop', () => {
   it('ticks a one-time one, freeing its time, out of view with Undo, focus moving to the next one', async () => {
     const t = await renderScreen('oneoffs', { seed: seedList });
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Return the drill done' }));
-    expect(await screen.findByText('Completed Return the drill.')).toBeVisible();
+    expect(await screen.findByText('Marked Return the drill done.')).toBeVisible();
     await waitFor(() => expect(screen.queryByText('Return the drill')).toBeNull());
     expect(box('Tidy the shed')).toHaveFocus();
     expect((await getRecord(t.db, 'task', 'day'))?.done_at).toBeTruthy();
     expect((await getRecord(t.db, 'time_block', 'day-block'))?.cancelled).toBe(true);
     // The toast says it, so the list's own line doesn't say it again.
     expect(screen.getAllByRole('status').some((s) => s.textContent === 'Return the drill done')).toBe(false);
-    expect(screen.getByRole('button', { name: 'Show 1 completed in One offs' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { name: 'Show 1 done in One offs' })).toHaveAttribute('aria-expanded', 'false');
 
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(box('Return the drill')).toHaveFocus());
@@ -59,12 +59,12 @@ describe('One offs on desktop', () => {
     expect((await getRecord(t.db, 'time_block', 'day-block'))?.cancelled).toBeNull();
   });
 
-  it('Show completed shows the ones ticked today, which untick and tick in place', async () => {
+  it('Show done shows the ones ticked today, which untick and tick in place', async () => {
     const t = await renderScreen('oneoffs', { seed: seedList });
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Return the drill done' }));
-    const show = await screen.findByRole('button', { name: 'Show 1 completed in One offs' });
+    const show = await screen.findByRole('button', { name: 'Show 1 done in One offs' });
     await userEvent.click(show);
-    expect(show).toHaveAccessibleName('Hide completed in One offs');
+    expect(show).toHaveAccessibleName('Hide done in One offs');
     expect(box('Return the drill')).toBeChecked();
     expect(screen.getByRole('button', { name: 'Return the drill' }).parentElement).toHaveClass('done');
     expect(lineOf('Return the drill')).toBe('Done today');
@@ -124,24 +124,86 @@ describe('One offs on desktop', () => {
   });
 });
 
-describe('changing how a one off repeats', () => {
-  it('opens on its current rule, and saving it unchanged keeps its next date', async () => {
+describe('a one off at a time of day', () => {
+  const timed = async (w: Writer) => {
+    await w.create('task', { kind: 'one_off', title: 'Renew passport', schedule: { type: 'once', from: '2026-11-04' }, next_due: '2026-11-04', estimate_min: 30, time: 540 }, 'pass');
+    await w.create('time_block', { task_id: 'pass', start: '2026-11-04T15:00:00Z', end: '2026-11-04T15:30:00Z', tz: 'America/Chicago' }, 'due:pass:2026-11-04');
+  };
+  const block = (t: { db: Parameters<typeof getRecord>[0] }, date: string) => getRecord(t.db, 'time_block', `due:pass:${date}`);
+
+  it('asks for a time only with one date, and one added with a time lands then, said with Undo', async () => {
     const t = await renderScreen('oneoffs', { seed: seedList });
-    await userEvent.click(await screen.findByRole('button', { name: 'Change repeat for Feed the fish' }));
-    const form = screen.getByRole('form', { name: 'Change Feed the fish' });
-    expect(within(form).getByLabelText('Repeats')).toHaveValue('recurring');
-    expect(within(form).getByLabelText('How often')).toHaveValue('week');
-    await userEvent.click(within(form).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(screen.queryByRole('form', { name: 'Change Feed the fish' })).toBeNull());
-    expect((await getRecord(t.db, 'task', 'weekly'))?.next_due).toBe('2026-11-09');
-    expect(screen.getByRole('button', { name: 'Change repeat for Feed the fish' })).toHaveFocus();
+    const form = await screen.findByRole('form', { name: 'Add a one off' });
+    const time = () => within(form).queryByLabelText('At a time of day (optional)');
+    expect(time()).toBeNull();
+    await userEvent.type(within(form).getByLabelText('Title'), 'Renew passport');
+    fireEvent.change(within(form).getByLabelText('Date (optional)'), { target: { value: '2026-11-04' } });
+    expect(time()).toHaveAccessibleDescription("With a time, it's placed then by itself when that time is free.");
+    await userEvent.click(within(form).getByRole('button', { name: '+ End date' }));
+    fireEvent.change(within(form).getByLabelText('End date'), { target: { value: '2026-11-05' } });
+    expect(time()).toBeNull();
+    fireEvent.change(within(form).getByLabelText('End date'), { target: { value: '' } });
+    fireEvent.change(time()!, { target: { value: '09:00' } });
+    await userEvent.click(within(form).getByRole('button', { name: 'Add one off' }));
+    expect(await screen.findByText('Placed Renew passport at its set time, Wed 9am.')).toBeVisible();
+    await waitFor(() => expect(lineOf('Renew passport')).toBe('Nov 4, 9am, 30m'));
+    const blocks = async () => (await listRecords(t.db, 'time_block')).filter((b) => b.id.startsWith('due:') && !b.cancelled);
+    expect((await blocks()).map((b) => b.start)).toEqual(['2026-11-04T15:00:00Z']);
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect(await blocks()).toEqual([]));
   });
 
-  it('deletes one from its form, freeing its time, with Undo', async () => {
+  it('moves its block when its popup gives it a new time, with Undo', async () => {
+    const t = await renderScreen('oneoffs', { seed: timed });
+    await userEvent.click(await screen.findByRole('button', { name: 'Renew passport' }));
+    const popup = await screen.findByRole('dialog', { name: 'Renew passport' });
+    fireEvent.change(within(popup).getByLabelText('At a time of day (optional)'), { target: { value: '10:30' } });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Saved Renew passport. Moved Renew passport to Wed 10:30am.')).toBeVisible();
+    expect((await block(t, '2026-11-04'))?.start).toBe('2026-11-04T16:30:00Z');
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect((await block(t, '2026-11-04'))?.start).toBe('2026-11-04T15:00:00Z'));
+    expect((await getRecord(t.db, 'task', 'pass'))?.time).toBe(540);
+  });
+
+  it('takes its block to a new date set in place, with Undo', async () => {
+    const t = await renderScreen('oneoffs', { seed: timed });
+    await userEvent.click(await screen.findByRole('button', { name: 'Update date for Renew passport' }));
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-11-05' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Set date' }));
+    expect(await screen.findByText('Renew passport, Nov 5. Placed Renew passport at its set time, Thu 9am.')).toBeVisible();
+    expect((await block(t, '2026-11-04'))?.cancelled).toBe(true);
+    expect((await block(t, '2026-11-05'))?.start).toBe('2026-11-05T15:00:00Z');
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect((await block(t, '2026-11-04'))?.cancelled).toBeNull());
+  });
+});
+
+describe("changing how a one off repeats, in its popup", () => {
+  /** A row's name opens its popup, which has the add form's repeat fields. */
+  const popupOf = async (title: string) => {
+    await userEvent.click(await screen.findByRole('button', { name: title }));
+    return screen.findByRole('dialog', { name: title });
+  };
+  const save = async (popup: HTMLElement) => {
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  };
+
+  it('opens on its current rule, and saving it unchanged keeps its next date', async () => {
     const t = await renderScreen('oneoffs', { seed: seedList });
-    await userEvent.click(await screen.findByRole('button', { name: 'Change repeat for Return the drill' }));
-    const form = screen.getByRole('form', { name: 'Change Return the drill' });
-    await userEvent.click(within(form).getByRole('button', { name: 'Delete' }));
+    const popup = await popupOf('Feed the fish');
+    expect(within(popup).getByLabelText('Repeats')).toHaveValue('recurring');
+    expect(within(popup).getByLabelText('How often')).toHaveValue('week');
+    await save(popup);
+    expect((await getRecord(t.db, 'task', 'weekly'))?.next_due).toBe('2026-11-09');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Feed the fish' })).toHaveFocus());
+  });
+
+  it('deletes one from its popup, freeing its time, with Undo', async () => {
+    const t = await renderScreen('oneoffs', { seed: seedList });
+    const popup = await popupOf('Return the drill');
+    await userEvent.click(within(popup).getByRole('button', { name: 'Delete task' }));
     await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Return the drill done' })).toBeNull());
     expect((await getRecord(t.db, 'task', 'day'))?.deleted_at).toBeTruthy();
     expect((await getRecord(t.db, 'time_block', 'day-block'))?.cancelled).toBe(true);
@@ -155,18 +217,16 @@ describe('changing how a one off repeats', () => {
 
   it('changes weekly to monthly, and makes a one-time one repeat', async () => {
     const t = await renderScreen('oneoffs', { seed: seedList });
-    await userEvent.click(await screen.findByRole('button', { name: 'Change repeat for Feed the fish' }));
-    let form = screen.getByRole('form', { name: 'Change Feed the fish' });
-    await userEvent.selectOptions(within(form).getByLabelText('How often'), 'Monthly');
-    await userEvent.click(within(form).getByRole('button', { name: 'Save' }));
+    let popup = await popupOf('Feed the fish');
+    await userEvent.selectOptions(within(popup).getByLabelText('How often'), 'Monthly');
+    await save(popup);
     await waitFor(() => expect(lineOf('Feed the fish')).toBe('Monthly on the 2nd, next Nov 2'));
     expect((await getRecord(t.db, 'task', 'weekly'))?.schedule).toEqual({ type: 'recurring', every: 1, unit: 'month', anchor: '2026-11-02' });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Change repeat for Tidy the shed' }));
-    form = screen.getByRole('form', { name: 'Change Tidy the shed' });
-    expect(within(form).getByLabelText('Repeats')).toHaveValue('once');
-    await userEvent.selectOptions(within(form).getByLabelText('Repeats'), 'float');
-    await userEvent.click(within(form).getByRole('button', { name: 'Save' }));
+    popup = await popupOf('Tidy the shed');
+    expect(within(popup).getByLabelText('Repeats')).toHaveValue('once');
+    await userEvent.selectOptions(within(popup).getByLabelText('Repeats'), 'float');
+    await save(popup);
     await waitFor(() => expect(checkboxes(repeating())).toContain('Tidy the shed done'));
     expect(await getRecord(t.db, 'task', 'undated')).toMatchObject({ schedule: { type: 'float', every: 6, unit: 'week' }, next_due: null });
   });
@@ -178,21 +238,19 @@ describe('changing how a one off repeats', () => {
         await w.create('task_completion', { task_id: 'weekly', done_at: '2026-11-02T15:00:00Z', previous_next: '2026-11-02' }, 'fish-done');
       },
     });
-    await userEvent.click(await screen.findByRole('button', { name: 'Change repeat for Feed the fish' }));
-    let form = screen.getByRole('form', { name: 'Change Feed the fish' });
-    await userEvent.selectOptions(within(form).getByLabelText('How often'), 'Daily');
-    await userEvent.click(within(form).getByRole('button', { name: 'Save' }));
+    let popup = await popupOf('Feed the fish');
+    await userEvent.selectOptions(within(popup).getByLabelText('How often'), 'Daily');
+    await save(popup);
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'weekly'))?.next_due).toBe('2026-11-03'));
 
-    await userEvent.click(screen.getByRole('button', { name: 'Change repeat for Feed the fish' }));
-    form = screen.getByRole('form', { name: 'Change Feed the fish' });
-    await userEvent.selectOptions(within(form).getByLabelText('Repeats'), 'float');
-    await userEvent.click(within(form).getByRole('button', { name: 'Save' }));
+    popup = await popupOf('Feed the fish');
+    await userEvent.selectOptions(within(popup).getByLabelText('Repeats'), 'float');
+    await save(popup);
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'weekly'))?.next_due).toBe('2026-12-14'));
   });
 });
 
-describe('Finished tasks', () => {
+describe('Done tasks', () => {
   async function seedFinished(w: Writer) {
     await w.create('task', { kind: 'one_off', title: 'Feed the fish', schedule: { type: 'recurring', every: 1, unit: 'week', anchor: '2026-01-05' }, next_due: '2026-11-09' }, 'weekly');
     for (let i = 1; i <= 25; i++) {
@@ -202,14 +260,14 @@ describe('Finished tasks', () => {
     await w.create('task', { kind: 'one_off', title: 'Paint the fence', schedule: { type: 'once' }, done_at: '2026-10-28T15:00:00Z' }, 'fence');
     await w.create('task_completion', { task_id: 'fence', done_at: '2026-10-28T15:00:00Z', previous_next: null }, 'fence-done');
   }
-  const finished = () => screen.getByRole('region', { name: 'Finished tasks' });
+  const finished = () => screen.getByRole('region', { name: 'Done tasks' });
 
   it('shows the newest ten in months, more on request, and searches', async () => {
     await renderScreen('oneoffs', { seed: seedFinished });
-    const open = await screen.findByRole('button', { name: 'Finished tasks' });
+    const open = await screen.findByRole('button', { name: 'Done tasks' });
     expect(open).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(open);
-    expect(await within(finished()).findByText('26 finished')).toBeVisible();
+    expect(await within(finished()).findByText('26 done')).toBeVisible();
     await waitFor(() => expect(checkboxes(finished())).toHaveLength(10));
     expect(within(finished()).getAllByRole('heading').map((h) => h.textContent)).toEqual(['October', 'September', 'August']);
     expect(checkboxes(finished())[0]).toBe('Paint the fence done');
@@ -218,20 +276,20 @@ describe('Finished tasks', () => {
     await waitFor(() => expect(checkboxes(finished())).toHaveLength(26));
     expect(within(finished()).queryByRole('button', { name: /more/ })).toBeNull();
 
-    await userEvent.type(within(finished()).getByRole('searchbox', { name: 'Search finished tasks' }), 'fence');
+    await userEvent.type(within(finished()).getByRole('searchbox', { name: 'Search done tasks' }), 'fence');
     await waitFor(() => expect(checkboxes(finished())).toEqual(['Paint the fence done']));
     expect(within(finished()).getByText('1 matching')).toBeVisible();
     await userEvent.type(within(finished()).getByRole('searchbox'), 'zzz');
-    expect(await within(finished()).findByText('No finished tasks match.')).toBeVisible();
+    expect(await within(finished()).findByText('No done tasks match.')).toBeVisible();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Finished tasks' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Finished tasks' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Done tasks' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Done tasks' }));
     expect(within(finished()).getByRole('searchbox')).toHaveValue('');
   });
 
   it('unticking there reopens a one-time task and keeps the row to re-tick', async () => {
     const t = await renderScreen('oneoffs', { seed: seedFinished });
-    await userEvent.click(await screen.findByRole('button', { name: 'Finished tasks' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Done tasks' }));
     const fence = await within(finished()).findByRole('checkbox', { name: 'Paint the fence done' });
     expect(fence.closest('.maintrow')).toHaveTextContent('Done Oct 28');
     await userEvent.click(fence);
@@ -248,7 +306,7 @@ describe('Finished tasks', () => {
 
   it('unticking the latest finish of a repeating task gives back its date', async () => {
     const t = await renderScreen('oneoffs', { seed: seedFinished });
-    await userEvent.click(await screen.findByRole('button', { name: 'Finished tasks' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Done tasks' }));
     await waitFor(() => expect(checkboxes(finished())[1]).toBe('Feed the fish done'));
     await userEvent.click(within(finished()).getAllByRole('checkbox', { name: 'Feed the fish done' })[0]!);
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'weekly'))?.next_due).toBe('2026-10-24'));
@@ -268,7 +326,7 @@ describe('Finished tasks', () => {
         await became('i2', 'Plan the Japan trip', 'project', 'p1');
       },
     });
-    await userEvent.click(await screen.findByRole('button', { name: 'Finished tasks' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Done tasks' }));
     const link = await within(finished()).findByRole('button', { name: 'Became the practice Meditate' });
     expect(link.closest('.maintrow')).toHaveTextContent('Done Nov 1');
     await userEvent.click(link);
@@ -295,9 +353,9 @@ describe('One offs on phone', () => {
     expect(add).toHaveFocus();
 
     await userEvent.click(box('Post the letter'));
-    expect(await screen.findByText('Completed Post the letter.')).toBeVisible();
+    expect(await screen.findByText('Marked Post the letter done.')).toBeVisible();
     await waitFor(() => expect(screen.queryByText('Post the letter')).toBeNull());
-    const show = screen.getByRole('button', { name: 'Show 1 completed in One offs' });
+    const show = screen.getByRole('button', { name: 'Show 1 done in One offs' });
     expect(show).toHaveClass('link');
     expect(show).not.toHaveClass('small');
   });

@@ -1,8 +1,11 @@
 package integration
 
 import (
+	"bytes"
+	"compress/gzip"
 	"encoding/json"
 	"fmt"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
@@ -41,10 +44,10 @@ func TestSmokeSyncPushAndPull(t *testing.T) {
 	}
 	// Another device starts from before the write and sees it. It is the same user, so it shares the record's history.
 	all, end := writer.pullAll(start)
-	if _, ok := find(all, "task", id); !ok || end != res.Cursor {
-		t.Fatalf("end %d, cursor %d: %+v", end, res.Cursor, all)
+	if _, ok := find(all, "task", id); !ok || !writer.isTheCounter(end, res.Cursor) {
+		t.Fatalf("end %d, cursor %d: %+v", end, res.Cursor, ours(all))
 	}
-	if again := writer.sync(end); len(again.Changes) != 0 || again.Cursor != end || again.More {
+	if again := writer.sync(end); len(ours(again.Changes)) != 0 || !writer.isTheCounter(again.Cursor, end) {
 		t.Fatalf("nothing new should come back: %+v", again)
 	}
 }
@@ -160,17 +163,18 @@ func TestIdsMayHoldTheKeySeparator(t *testing.T) {
 
 func TestPagingReturnsEverythingOnceInOrder(t *testing.T) {
 	needs(t)
-	// Its 594 records stay in the test user's partition as deleted records for prod's 30-day deleted period, and every new
+	// Its 2,079 records stay in the test user's partition as deleted records for prod's 30-day deleted period, and every new
 	// device of that user downloads them all. Run twice on every prod release, they left the shared test user with tens
 	// of thousands, and the deployed web app suite's first sync with them. Staging, whose deleted period is minutes, and
 	// the local stack still run it, against the same code and, on staging, the same DynamoDB.
 	if target.Env == "prod" {
-		t.Skip("leaves 594 deleted records on prod's shared test user for 30 days; local and staging run it")
+		t.Skip("leaves 2,079 deleted records on prod's shared test user for 30 days; local and staging run it")
 	}
 	a := signIn(t)
 	start := a.startCursor()
 	want := map[string]bool{}
-	for batch := 0; batch < 6; batch++ {
+	// One more batch than a page of 2,000 holds.
+	for batch := 0; batch < 21; batch++ {
 		if batch > 0 {
 			time.Sleep(fullBatchPause)
 		}
@@ -183,15 +187,19 @@ func TestPagingReturnsEverythingOnceInOrder(t *testing.T) {
 		a.sync(a.startCursor(), changes...)
 	}
 	first := a.sync(start)
-	if !first.More || len(first.Changes) != 500 {
+	// A page of only these small records holds 2,000. Another writer's records among them may be large, such as another
+	// integration run's, and fill a page by size first.
+	if short := len(first.Changes) < 2000 && len(ours(first.Changes)) == len(first.Changes); !first.More || short || len(first.Changes) > 2000 {
 		t.Fatalf("first page: more %v with %d changes", first.More, len(first.Changes))
 	}
 	if first.Cursor <= start {
 		t.Fatalf("cursor %d", first.Cursor)
 	}
+	before := a.startCursor()
 	all, end := a.pullAll(start)
+	// Only this test's: a record another writer edits during the pull moves to the end and rightly comes again.
 	seen := map[string]bool{}
-	for _, r := range all {
+	for _, r := range ours(all) {
 		if seen[r.ID] {
 			t.Fatalf("%s came twice", r.ID)
 		}
@@ -202,8 +210,8 @@ func TestPagingReturnsEverythingOnceInOrder(t *testing.T) {
 			t.Fatalf("%s never came", id)
 		}
 	}
-	if end != a.startCursor() {
-		t.Fatalf("ended at %d, counter %d", end, a.startCursor())
+	if !a.isTheCounter(end, before) {
+		t.Fatalf("ended at %d, counter %d before the pull and %d after", end, before, a.startCursor())
 	}
 }
 
@@ -226,8 +234,8 @@ func TestLargeRecordsSplitAndPage(t *testing.T) {
 		changes = append(changes, a.record("task", id, "body", text))
 	}
 	res := a.sync(start, changes...)
-	if !res.More || len(res.Changes) >= 50 {
-		t.Fatalf("expected a short page: more %v, %d changes", res.More, len(res.Changes))
+	if got := len(ours(res.Changes)); !res.More || got >= 50 {
+		t.Fatalf("expected a short page: more %v, %d of the 50 records, %d changes in all", res.More, got, len(res.Changes))
 	}
 	all, _ := a.pullAll(start)
 	for _, r := range all {
@@ -235,6 +243,43 @@ func TestLargeRecordsSplitAndPage(t *testing.T) {
 	}
 	if len(want) != 0 {
 		t.Fatalf("%d records never came", len(want))
+	}
+}
+
+// Gzipped only when asked. On a deployment this is the one check that API Gateway passes the Lambda's base64 body on as
+// the gzipped bytes, which no test without it can show.
+func TestAPullIsGzippedOnlyWhenAsked(t *testing.T) {
+	needs(t)
+	a := signIn(t)
+	start := a.startCursor()
+	title := strings.Repeat("Paint the fence. ", 20)
+	var changes []record
+	for i := 0; i < 5; i++ {
+		changes = append(changes, a.record("task", fresh("gzip"), "title", title))
+	}
+	a.sync(start, changes...)
+	pull := mustJSON(t, syncRequest{Cursor: start, Changes: []record{}})
+
+	// Asking for gzip by hand turns off Go's own unpacking, so the body is what came over the wire.
+	res := request(t, "POST", "/sync", a.tokens.access, pull, "Accept-Encoding", "gzip")
+	if res.status != 200 || res.header.Get("Content-Encoding") != "gzip" || !strings.Contains(res.header.Get("Vary"), "Accept-Encoding") {
+		t.Fatalf("%d %v %s", res.status, res.header, truncated(res.body))
+	}
+	unpacked, err := gzip.NewReader(bytes.NewReader(res.body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := io.ReadAll(unpacked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page := decodeSync(t, response{200, raw, res.header}); len(page.Changes) < len(changes) {
+		t.Fatalf("%d changes, want at least %d", len(page.Changes), len(changes))
+	}
+
+	plain := request(t, "POST", "/sync", a.tokens.access, pull, "Accept-Encoding", "identity")
+	if plain.status != 200 || plain.header.Get("Content-Encoding") != "" || !json.Valid(plain.body) {
+		t.Fatalf("%d %v %s", plain.status, plain.header, truncated(plain.body))
 	}
 }
 
@@ -248,7 +293,7 @@ func TestLatestWriteMovesARecordToTheEnd(t *testing.T) {
 	a.sync(a.startCursor(), a.record("task", first, "title", "three"))
 	all, _ := a.pullAll(start)
 	var order []string
-	for _, r := range all {
+	for _, r := range ours(all) {
 		order = append(order, r.ID)
 	}
 	if !reflect.DeepEqual(order, []string{second, first}) {
@@ -410,7 +455,7 @@ func TestResendingChangesNothing(t *testing.T) {
 	change := a.record("task", fresh("resend"), "title", "Write the report")
 	first := a.sync(start, change)
 	again := a.sync(first.Cursor, change)
-	if len(again.Changes) != 0 || again.Cursor != first.Cursor {
+	if len(ours(again.Changes)) != 0 || !a.isTheCounter(again.Cursor, first.Cursor) {
 		t.Fatalf("a resend wrote: %+v", again)
 	}
 	got, _ := a.get(change.Type, change.ID)
@@ -448,8 +493,8 @@ func TestLargestAllowedBatchAndRecord(t *testing.T) {
 	}
 	a.sync(start, changes...)
 	all, _ := a.pullAll(start)
-	if len(all) != maxChanges {
-		t.Fatalf("%d", len(all))
+	if len(ours(all)) != maxChanges {
+		t.Fatalf("%d", len(ours(all)))
 	}
 	// As near the limit as JSON allows, with the shape that costs DynamoDB most per byte of JSON.
 	time.Sleep(fullBatchPause)
@@ -478,8 +523,8 @@ func TestMergedRecordMustFitToo(t *testing.T) {
 	if res.status != 413 || res.errorCode() != "record_too_large" {
 		t.Fatalf("%d %s", res.status, truncated(res.body))
 	}
-	if a.startCursor() != before {
-		t.Fatal("the refused write moved the counter")
+	if written := a.oursSince(before); len(written) != 0 {
+		t.Fatalf("the refused write was stored: %+v", written)
 	}
 	got, _ := a.get("task", id)
 	if _, ok := got.Fields["two"]; ok {
@@ -524,8 +569,8 @@ func TestABadRecordRefusesTheWholeBatch(t *testing.T) {
 	if res.status != 400 {
 		t.Fatalf("%d", res.status)
 	}
-	if a.startCursor() != before {
-		t.Fatal("part of a refused batch was written")
+	if written := a.oursSince(before); len(written) != 0 {
+		t.Fatalf("part of a refused batch was written: %+v", written)
 	}
 }
 
@@ -553,7 +598,9 @@ func TestConcurrentDevicesLoseNothing(t *testing.T) {
 			defer wg.Done()
 			for r := 0; r < rounds; r++ {
 				clock := clockAt(wall, r, fmt.Sprintf("device-%d", d))
-				body := mustJSON(t, syncRequest{Cursor: 0, Changes: []record{
+				// From start, not 0: on a deployment the shared test user holds tens of thousands of records, and six
+				// devices each pulling a full page of them at once go over a partition's read rate and throttle.
+				body := mustJSON(t, syncRequest{Cursor: start, Changes: []record{
 					{"task", ids[d][r], map[string]field{"who": {d, clock}}},
 					// Each device owns a field of the shared record, so a lost update would show as a missing one.
 					{"task", shared, map[string]field{fmt.Sprintf("device_%d", d): {r, clock}}},
@@ -577,6 +624,7 @@ func TestConcurrentDevicesLoseNothing(t *testing.T) {
 	for e := range errs {
 		t.Error(e)
 	}
+	before := a.startCursor()
 	all, end := a.pullAll(start)
 	for d := range ids {
 		for _, id := range ids[d] {
@@ -595,9 +643,8 @@ func TestConcurrentDevicesLoseNothing(t *testing.T) {
 		}
 	}
 	// Sequence numbers are one per write, so a device pulling from any point sees a consistent history.
-	counter := a.startCursor()
-	if end != counter {
-		t.Errorf("pull ended at %d, counter %d", end, counter)
+	if !a.isTheCounter(end, before) {
+		t.Errorf("pull ended at %d, counter %d before it and %d after", end, before, a.startCursor())
 	}
 }
 
@@ -647,7 +694,7 @@ func TestCursorAboveTheCounterMeansARestore(t *testing.T) {
 	// A device from before a restore: nothing it sends is written, and it hears the real counter.
 	lost := fresh("lost")
 	res := a.sync(counter+1000, a.record("task", lost, "title", "Paint the fence"))
-	if res.Cursor != counter || len(res.Changes) != 0 || res.More {
+	if !a.isTheCounter(res.Cursor, counter) || len(res.Changes) != 0 || res.More {
 		t.Fatalf("%+v", res)
 	}
 	all, _ := a.pullAll(start)
@@ -663,7 +710,8 @@ func TestCursorAboveTheCounterMeansARestore(t *testing.T) {
 	if _, ok := find(all, "task", kept); !ok {
 		t.Fatal("the reset lost a record")
 	}
-	if res := a.sync(math.MaxInt64); res.Cursor != a.startCursor() {
+	// The re-send moved the counter on, and a device above it hears where it is now.
+	if res := a.sync(math.MaxInt64); res.Cursor <= counter || len(res.Changes) != 0 {
 		t.Fatalf("%+v", res)
 	}
 }
@@ -671,10 +719,16 @@ func TestCursorAboveTheCounterMeansARestore(t *testing.T) {
 func TestAtTheCounterThereIsNothingToPull(t *testing.T) {
 	needs(t)
 	a := signIn(t)
-	counter := a.startCursor()
-	res := a.send(counter)
-	if res.status != 200 || !strings.Contains(string(res.body), `"changes":[]`) {
-		t.Fatalf("an empty pull must be an empty list: %d %s", res.status, res.body)
+	// Above the counter too, where nothing ever comes. At it, another writer on a deployment's test user may just have
+	// added records, which are then all that come.
+	for _, cursor := range []int64{a.startCursor(), math.MaxInt64} {
+		res := a.send(cursor)
+		if res.status != 200 {
+			t.Fatalf("%d %s", res.status, truncated(res.body))
+		}
+		if page := decodeSync(t, res); len(ours(page.Changes)) != 0 || len(page.Changes) == 0 && !strings.Contains(string(res.body), `"changes":[]`) {
+			t.Fatalf("an empty pull must be an empty list: %s", truncated(res.body))
+		}
 	}
 }
 
@@ -767,8 +821,8 @@ func TestUsersCanOnlySeeTheirOwnRecords(t *testing.T) {
 			t.Fatalf("the other user saw %s", id)
 		}
 	}
-	if got := other.startCursor(); got != otherStart {
-		t.Fatalf("one user's write moved another's counter: %d to %d", otherStart, got)
+	if written := other.oursSince(otherStart); len(written) != 0 {
+		t.Fatalf("one user's write reached another's: %+v", written)
 	}
 
 	// The same id is an independent record for each, and nothing in a request can name another user.
@@ -782,7 +836,42 @@ func TestUsersCanOnlySeeTheirOwnRecords(t *testing.T) {
 	if valueOf(t, mine, "title") != "belongs to one" || valueOf(t, theirs, "title") != "belongs to other" {
 		t.Fatalf("%+v %+v", mine, theirs)
 	}
-	if one.startCursor() != oneCursor {
-		t.Fatal("the other user's write moved this one's counter")
+	if written := one.oursSince(oneCursor); len(written) != 0 {
+		t.Fatalf("the other user's write reached this one's: %+v", written)
+	}
+}
+
+// Every suite on a deployment syncs as its one test user, so another suite, the nightly's request mix or its browsers can
+// write as that user while a test runs, and a test that counts or orders the whole change feed fails on staging for
+// records that aren't its own. The local stack's users are each test's own, so here the tests that run on a deployment
+// and read the feed run again with another device of the same user writing before each of their syncs.
+func TestFeedTestsHoldWhileAnotherDeviceWrites(t *testing.T) {
+	needs(t)
+	if !target.local() {
+		t.Skip("a deployment's test user has other writers already; the local stack's users are each test's own")
+	}
+	for _, c := range []struct {
+		name string
+		test func(*testing.T)
+	}{
+		{"SmokeSyncPushAndPull", TestSmokeSyncPushAndPull},
+		{"PagingReturnsEverythingOnceInOrder", TestPagingReturnsEverythingOnceInOrder},
+		{"LargeRecordsSplitAndPage", TestLargeRecordsSplitAndPage},
+		{"LatestWriteMovesARecordToTheEnd", TestLatestWriteMovesARecordToTheEnd},
+		{"ResendingChangesNothing", TestResendingChangesNothing},
+		{"LargestAllowedBatchAndRecord", TestLargestAllowedBatchAndRecord},
+		{"MergedRecordMustFitToo", TestMergedRecordMustFitToo},
+		{"ABadRecordRefusesTheWholeBatch", TestABadRecordRefusesTheWholeBatch},
+		{"ConcurrentDevicesLoseNothing", TestConcurrentDevicesLoseNothing},
+		{"CursorAboveTheCounterMeansARestore", TestCursorAboveTheCounterMeansARestore},
+		{"AtTheCounterThereIsNothingToPull", TestAtTheCounterThereIsNothingToPull},
+		{"SyncRefusesBadRequests", TestSyncRefusesBadRequests},
+		{"UsersCanOnlySeeTheirOwnRecords", TestUsersCanOnlySeeTheirOwnRecords},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			anotherDevice = true
+			t.Cleanup(func() { anotherDevice = false })
+			c.test(t)
+		})
 	}
 }

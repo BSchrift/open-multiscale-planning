@@ -7,7 +7,7 @@ import type { Sql } from '../../../core/db';
 import { currentStretch, gatherBacklogs, gatherPlans, plannedIds } from '../../../core/plan';
 import { backlogId } from '../../../core/backlog';
 import type { ProjectPlan, Stretch } from '../../../core/plan';
-import { inboxTasks, projectTasks } from '../../../core/queries';
+import { inboxTasks, projectTasks, tagList } from '../../../core/queries';
 import type { InboxRow } from '../../../core/queries';
 import { getSettings, listRecords } from '../../../core/records';
 import type { LocalDate, Objective, Settings } from '../../../core/types';
@@ -34,18 +34,21 @@ export interface ProcessData {
   backlogs: { id: string; title: string; open: number }[];
   /** Where a new project ends: with the stretch being planned, else the one under way, else in three months. */
   end: LocalDate;
-  /** For a milestone's date, when it has none of its own. */
+  /** For a milestone's date, when it has none of its own, and a tag's colour. */
   settings: Settings;
+  /** Every tag on this device, with how many items have it: the card's Tags field and the tag filter's slot list them. */
+  tags: { tag: string; n: number }[];
 }
 
 export async function loadProcess(sql: Sql, clock: Clock, stretch?: Stretch): Promise<ProcessData> {
-  const [inbox, projects, milestones, tasks, settings, objectives] = await Promise.all([
+  const [inbox, projects, milestones, tasks, settings, objectives, tags] = await Promise.all([
     inboxTasks(sql),
     listRecords(sql, 'project'),
     listRecords(sql, 'milestone'),
     projectTasks(sql),
     getSettings(sql),
     listRecords(sql, 'objective'),
+    tagList(sql),
   ]);
   const dests = gatherPlans(projects, milestones, tasks)
     .filter((plan) => plan.project.state === 'active' || plan.project.state === 'paused')
@@ -73,6 +76,7 @@ export async function loadProcess(sql: Sql, clock: Clock, stretch?: Stretch): Pr
     goals: objectives,
     backlogs,
     settings,
+    tags,
     end: stretch?.end ?? currentStretch(settings, on)?.end ?? addMonths(on, 3),
   };
 }

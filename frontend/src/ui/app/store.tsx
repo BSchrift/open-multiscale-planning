@@ -12,7 +12,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { DependencyList, ReactNode } from 'react';
 import type { Clock } from '../../core/clock';
 import { today as todayOf } from '../../core/dates';
-import type { Db, DbChange, Sql } from '../../core/db';
+import type { Db, DbChange, Row, Sql } from '../../core/db';
 import { perf } from '../../core/perf';
 import { transact } from '../../core/records';
 import type { Writer } from '../../core/records';
@@ -32,6 +32,8 @@ export interface App {
   sync?: AppSync;
   /** Over-the-air updates; only in the apps, for an environment that publishes them. */
   updates?: Updater;
+  /** When the running bundle was built: its commit's time in seconds. What's new dates an update by it. */
+  build?: number;
 }
 
 const AppContext = createContext<App | null>(null);
@@ -40,6 +42,11 @@ export function useApp(): App {
   const app = useContext(AppContext);
   if (!app) throw new Error('useApp needs an AppProvider');
   return app;
+}
+
+/** The app, or null outside one, for a shared control that also draws on its own, as in its tests. */
+export function useAppIfAny(): App | null {
+  return useContext(AppContext);
 }
 
 const PHONE_QUERY = '(max-width: 640px)';
@@ -60,10 +67,10 @@ function useLayout(platform: Platform, forced?: Layout): Layout {
   return narrow ? 'phone' : 'desktop';
 }
 
-export function AppProvider(props: { platform: Platform; clock: Clock; layout?: Layout; sync?: AppSync; updates?: Updater; children: ReactNode }) {
-  const { platform, clock, sync, updates, children } = props;
+export function AppProvider(props: { platform: Platform; clock: Clock; layout?: Layout; sync?: AppSync; updates?: Updater; build?: number; children: ReactNode }) {
+  const { platform, clock, sync, updates, build, children } = props;
   const layout = useLayout(platform, props.layout);
-  const app = useMemo(() => ({ platform, db: platform.db, clock, layout, sync, updates }), [platform, clock, layout, sync, updates]);
+  const app = useMemo(() => ({ platform, db: platform.db, clock, layout, sync, updates, build }), [platform, clock, layout, sync, updates, build]);
   return <AppContext.Provider value={app}>{children}</AppContext.Provider>;
 }
 
@@ -73,6 +80,28 @@ interface QueryResult<T> {
   error: unknown;
 }
 
+/** A database row is a plain object, or one with no prototype, as some drivers return. */
+const plain = (o: object) => [Object.prototype, null].includes(Object.getPrototypeOf(o));
+
+/**
+ * Whether two query results hold the same data: plain objects, arrays and primitives, compared all the way down.
+ * Anything else, such as a Map, is the same only as the same object.
+ */
+export function sameData(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (!sameData(a[i], b[i])) return false;
+    return true;
+  }
+  if (!plain(a) || !plain(b)) return false;
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  for (const key of keys) if (!Object.hasOwn(b, key) || !sameData((a as Row)[key], (b as Row)[key])) return false;
+  return true;
+}
+
 function queryStore<T>(run: () => Promise<T>, db: Db, seed: T | undefined) {
   let snapshot: QueryResult<T> = { data: seed, error: undefined };
   let generation = 0;
@@ -80,6 +109,7 @@ function queryStore<T>(run: () => Promise<T>, db: Db, seed: T | undefined) {
   let stale = true;
   let reading = false;
   let again = false;
+  let mixed = false;
   // Set by a sync's changes until a read shows them, which ends sync.pull (core/syncRunner.ts) if one is timing.
   let remote = false;
   const notifiers = new Set<() => void>();
@@ -87,27 +117,33 @@ function queryStore<T>(run: () => Promise<T>, db: Db, seed: T | undefined) {
     snapshot = next;
     for (const notify of notifiers) notify();
   };
+  // A read that finds what the last one did keeps it, and draws nothing. Every change reads every query on every
+  // screen still mounted, so publishing each would draw them all again for one change, which on a long history took
+  // the slowed-down browser seconds for each (e2e/stack/history-journey.spec.ts).
+  //
   // One read at a time, and changes made while it runs share the next one. A read is many statements, which on the web
   // app's database, in a worker (platform/web.ts), each wait their turn, so a read for every change in a burst would
   // queue behind the others and leave the screen seconds behind. A read a change landed in may mix before and after,
-  // so only the next one is shown.
+  // so only the next one is shown. A sync's status changes no record, so the read it lands in is still shown.
   const refresh = (change?: DbChange) => {
     if (change?.source === 'remote') remote = true;
     stale = false;
     if (reading) {
       again = true;
+      if (change?.source !== 'status') mixed = true;
       return;
     }
     reading = true;
     again = false;
+    mixed = false;
     const mine = generation;
-    const current = () => mine === generation && !again;
+    const current = () => mine === generation && !mixed;
     // A query that throws before its first await still ends its read, as a rejection.
     new Promise<T>((resolve) => resolve(run()))
       .then(
         (data) => {
           if (!current()) return;
-          publish({ data, error: undefined });
+          if (snapshot.error !== undefined || !sameData(snapshot.data, data)) publish({ data, error: undefined });
           if (remote) perf.stopAfterPaint('sync.pull');
           remote = false;
         },

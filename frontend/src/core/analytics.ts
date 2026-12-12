@@ -4,7 +4,7 @@
 
 import { timeSpentMs } from './blocks';
 import type { Clock } from './clock';
-import { addWeeks, instantMs, localDate, localMinutes, thisWeek, today, weekday, weekStart } from './dates';
+import { addWeeks, diffDays, instantMs, localDate, localMinutes, thisWeek, today, weekday, weekRange, weekStart } from './dates';
 import type { Sql } from './db';
 import { msTasks } from './plan';
 import { isAway } from './queue';
@@ -62,14 +62,21 @@ export interface AnalyticsData {
   avoided_slots: AvoidedSlot[];
 }
 
-export async function loadAnalyticsData(sql: Sql): Promise<AnalyticsData> {
+/**
+ * Every record analytics reads, or, given some of the milestones, tasks, blocks and answers, those in place of the whole
+ * tables. A read given as a promise is still under way, so a caller can send it with the rest.
+ */
+export async function loadAnalyticsData(
+  sql: Sql,
+  only: { [K in 'milestones' | 'tasks' | 'blocks' | 'outcomes']?: AnalyticsData[K] | Promise<AnalyticsData[K]> } = {},
+): Promise<AnalyticsData> {
   const [objectives, projects, milestones, tasks, blocks, outcomes, practices, away, settings] = await Promise.all([
     listRecords(sql, 'objective'),
     listRecords(sql, 'project'),
-    listRecords(sql, 'milestone'),
-    listRecords(sql, 'task'),
-    listRecords(sql, 'time_block'),
-    listRecords(sql, 'block_outcome'),
+    only.milestones ?? listRecords(sql, 'milestone'),
+    only.tasks ?? listRecords(sql, 'task'),
+    only.blocks ?? listRecords(sql, 'time_block'),
+    only.outcomes ?? listRecords(sql, 'block_outcome'),
     listRecords(sql, 'practice'),
     listRecords(sql, 'away_period'),
     getSettings(sql),
@@ -320,15 +327,50 @@ export function weekAnalytics(data: AnalyticsData, clock: Clock, week: LocalDate
   return buildAnalytics(data, clock, [week], true);
 }
 
+/**
+ * The time planned and delivered in each of these weeks, as weekAnalytics totals it. Only blocks starting in them are
+ * read, since a local date costs a formatter call, and Week and planning work this out on every change, over an
+ * account's whole history of blocks.
+ */
+export function weeksTime(data: AnalyticsData, clock: Clock, weeks: readonly LocalDate[]): { planned_min: Minutes; delivered_min: Minutes }[] {
+  const zone = clock.zone();
+  const ranges = weeks.map((w) => weekRange(w, zone)).map((r) => [instantMs(r.from_utc), instantMs(r.to_utc)] as const);
+  const inWeeks = (b: TimeBlock) => {
+    const at = instantMs(b.start);
+    return ranges.some(([from, to]) => at >= from && at < to);
+  };
+  const facts = blockFacts({ ...data, blocks: data.blocks.filter(inWeeks) }, zone);
+  return weeks.map((w) => {
+    const own = facts.filter((f) => f.week === w);
+    return { planned_min: own.reduce((sum, f) => sum + f.planned, 0), delivered_min: sumDelivered(own) };
+  });
+}
+
 const PACE_WEEKS = 4;
 
-/** Minutes a week of project work done over the last four whole weeks, which a plan's hours are compared with. Null with none. */
-export function recentPace(data: AnalyticsData, clock: Clock): Minutes | null {
+export interface Pace {
+  /** Minutes a week of project work marked done. */
+  perWeek: Minutes;
+  /** The whole weeks it's averaged over: up to four, fewer when history starts later. */
+  weeks: number;
+  /** Project blocks in those weeks with no answer, which count as nothing done. */
+  unanswered: number;
+}
+
+/**
+ * Project work done over the last four whole weeks, or fewer when the first block is more recent, which a plan's hours
+ * are compared with. Null with none.
+ */
+export function recentPace(data: AnalyticsData, clock: Clock): Pace | null {
   const now = thisWeek(clock);
-  const from = addWeeks(now, -PACE_WEEKS);
+  const all = blockFacts(data, clock.zone());
+  const first = all.reduce<LocalDate | null>((min, f) => (min === null || f.week < min ? f.week : min), null);
+  const weeks = first === null ? 0 : Math.min(PACE_WEEKS, Math.round(diffDays(first, now) / 7));
+  const from = addWeeks(now, -weeks);
   // shortcut: away weeks still count as weeks, so they lower the pace; leave them out if planning after time away reads low.
-  const facts = blockFacts(data, clock.zone()).filter((f) => f.block.task_id && f.row !== ONE_OFFS_BUCKET && f.week >= from && f.week < now);
-  return facts.some((f) => f.delivered > 0) ? Math.round(sumDelivered(facts) / PACE_WEEKS) : null;
+  const facts = all.filter((f) => f.block.task_id && f.row !== ONE_OFFS_BUCKET && f.week >= from && f.week < now);
+  if (weeks < 1 || !facts.some((f) => f.delivered > 0)) return null;
+  return { perWeek: Math.round(sumDelivered(facts) / weeks), weeks, unanswered: facts.filter((f) => !f.result).length };
 }
 
 /** The current stretch, or the last eight weeks with no stretch. Counts each week touching it, up to this week. */

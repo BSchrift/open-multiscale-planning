@@ -60,7 +60,7 @@ test('a goal backlog on Goals: add a task, tick one done and drag one to a new p
   // Tick one done, with Undo.
   // Clicked, not checked: the row leaves as it's ticked, so a check would find the next one.
   await page.getByRole('checkbox', { name: 'Ask Sam for his focaccia recipe done' }).click();
-  await expect(page.getByText('Completed Ask Sam for his focaccia recipe.')).toBeVisible();
+  await expect(page.getByText('Marked Ask Sam for his focaccia recipe done.')).toBeVisible();
   await expect(ticks(page)).toHaveCount(1);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(ticks(page)).toHaveCount(2);

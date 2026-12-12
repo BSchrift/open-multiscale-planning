@@ -1,9 +1,11 @@
-// Add date or Change date on a one off that doesn't repeat, edited in place under its title. Anywhere a one off
+// Add date or Update date on a one off that doesn't repeat, edited in place under its title. Anywhere a one off
 // shows as a row (One offs, Today, Process) uses OneOffDates. The plan opens OneOffDateForm from its own date
 // controls, with commit putting the change on its Undo line.
 
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { applyPlanChange } from '../../../core/plan';
+import type { PlanChange } from '../../../core/plan';
 import { isRepeating, onceWhen, setOnceDates, validateSchedule } from '../../../core/schedule';
 import type { Fields, LocalDate, Task } from '../../../core/types';
 import { useApp, useMutation } from '../../app/store';
@@ -26,16 +28,25 @@ export function OneOffDateForm(props: {
   commit?(from: LocalDate | null, to: LocalDate | null): Promise<unknown>;
   /** Called as the dates save, so a list can say where focus lands if they take the row out of it. */
   onSave?(): void;
+  /** For a caller that can move on with the form still open, as Process's card does: set to save the dates typed, if whole. */
+  pending?: { current: (() => Promise<boolean>) | null };
   onClose(): void;
 }) {
   const { task, onClose } = props;
-  const { layout } = useApp();
+  const { clock, layout } = useApp();
   const toast = useToast();
-  const write = useMutation((w, fields: Fields<'task'>) => w.set('task', task.id, fields));
+  // A one off at a time of day takes its block to the new date, in the same Undo.
+  const write = useMutation(async (w, fields: Fields<'task'>) => {
+    const back = await applyPlanChange(w, { writes: [{ type: 'task', id: task.id, fields }] });
+    const { followOneOff } = await import('../../../core/setTimes');
+    const follow = await followOneOff(w, task, { ...task, ...fields }, clock);
+    return { writes: [...follow.writes, ...back.writes], said: follow.said };
+  });
+  const undo = useMutation((w, reverse: PlanChange) => applyPlanChange(w, reverse));
   const save = async (from: LocalDate | null, to: LocalDate | null) => {
-    const previous = await write.run(setOnceDates(from, to));
-    if (previous) toast.show(`${task.title}, ${onceWhen({ type: 'once', from, to }) || 'no date'}.`, { undo: () => write.run(previous) });
-    return previous;
+    const done = await write.run(setOnceDates(from, to));
+    if (done) toast.show([`${task.title}, ${onceWhen({ type: 'once', from, to }) || 'no date'}.`, done.said].filter(Boolean).join(' '), { undo: () => undo.run(done) });
+    return done;
   };
   const commit = props.commit ?? save;
   const s = task.schedule?.type === 'once' ? task.schedule : null;
@@ -49,13 +60,14 @@ export function OneOffDateForm(props: {
     props.onSave?.();
     if (await commit(from, to)) onClose();
   };
+  const to = ed.ranged && ed.to ? ed.to : null;
+  const invalid = ed.from ? validateSchedule(setOnceDates(ed.from, to).schedule!) : 'Pick a date.';
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const to = ed.ranged && ed.to ? ed.to : null;
-    const error = ed.from ? validateSchedule(setOnceDates(ed.from, to).schedule!) : 'Pick a date.';
-    if (error) return put({ error });
+    if (invalid) return put({ error: invalid });
     await apply(ed.from, to);
   };
+  if (props.pending) props.pending.current = changed && !invalid ? async () => !!(await commit(ed.from, to)) : null;
 
   return (
     <form
@@ -110,7 +122,7 @@ export function OneOffDateForm(props: {
   );
 }
 
-/** Add date or Change date, and the dates under it when open. Closing puts focus back on it. */
+/** Add date or Update date, and the dates under it when open. Closing puts focus back on it. */
 export function OneOffDates(props: { task: Task; onSave?(): void }) {
   const { task } = props;
   const { layout } = useApp();
@@ -118,7 +130,7 @@ export function OneOffDates(props: { task: Task; onSave?(): void }) {
   const toggleRef = useRef<HTMLButtonElement>(null);
   if (isRepeating(task) || task.done_at) return null;
 
-  const label = task.schedule?.type === 'once' && task.schedule.from ? 'Change date' : 'Add date';
+  const label = task.schedule?.type === 'once' && task.schedule.from ? 'Update date' : 'Add date';
   const close = () => {
     setOpen(false);
     toggleRef.current?.focus();

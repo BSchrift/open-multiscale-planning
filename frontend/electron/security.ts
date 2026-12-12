@@ -3,6 +3,7 @@
 import { resolve, sep } from 'node:path';
 import { captureTitle } from '../src/core/captureTitle';
 import type { SqlValue } from '../src/core/db';
+import type { NativeMenuItem } from '../src/platform/types';
 
 /** The file a request to the app's own scheme means, or null if it would leave the app's folder. */
 export function appFilePath(root: string, pathname: string): string | null {
@@ -55,6 +56,41 @@ export function isOwnDbSql(sql: unknown): sql is string {
 
 export function isSqlValues(values: unknown): values is SqlValue[] {
   return Array.isArray(values) && values.every((v) => v === null || typeof v === 'string' || typeof v === 'number');
+}
+
+const MENU_ITEMS = 40;
+const MENU_TEXT = 200;
+const isText = (x: unknown): x is string => typeof x === 'string' && x.length > 0 && x.length <= MENU_TEXT;
+/** A key a menu choice shows: one letter or digit, with Option held or alone. */
+const isShortcut = (x: unknown): x is string => typeof x === 'string' && /^(Alt\+)?[A-Z0-9]$/.test(x);
+
+/**
+ * A menu the page asks macOS to draw, or null if it's anything but labelled choices and separators, with one level of
+ * submenu: nothing that could carry a role or a click of its own into the main process. A choice's key is one letter or
+ * digit, which the menu shows and never registers.
+ */
+export function menuItems(items: unknown, depth = 0): NativeMenuItem[] | null {
+  if (!Array.isArray(items) || items.length === 0 || items.length > MENU_ITEMS) return null;
+  const out: NativeMenuItem[] = [];
+  for (const item of items as unknown[]) {
+    if (typeof item !== 'object' || item === null) return null;
+    const keys = Object.keys(item);
+    const { type, id, label, shortcut, submenu } = item as Record<string, unknown>;
+    if (type === 'separator' && keys.length === 1) {
+      out.push({ type: 'separator' });
+      continue;
+    }
+    if (!isText(id) || !isText(label) || keys.some((k) => k !== 'id' && k !== 'label' && k !== 'shortcut' && k !== 'submenu')) return null;
+    if (shortcut !== undefined && (!isShortcut(shortcut) || submenu !== undefined)) return null;
+    if (submenu === undefined) {
+      out.push(shortcut === undefined ? { id, label } : { id, label, shortcut });
+      continue;
+    }
+    const inner = depth === 0 ? menuItems(submenu, 1) : null;
+    if (!inner) return null;
+    out.push({ id, label, submenu: inner });
+  }
+  return out;
 }
 
 export function contentSecurityPolicy(backendOrigins: readonly string[]): string {

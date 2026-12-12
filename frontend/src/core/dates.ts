@@ -235,3 +235,35 @@ export function formatMinutes(minutes: Minutes): string {
   const m = minutes % 60;
   return h && m ? `${h}h ${m}m` : h ? `${h}h` : `${m}m`;
 }
+
+/** The longest time that can be typed for an estimate or an aim: 99h 55m. */
+export const MAX_TYPED_MIN: Minutes = 99 * 60 + 55;
+
+const NUM = String.raw`(\d+(?:\.\d*)?|\.\d+)`;
+const HOURS = String.raw`h(?:ours?|rs?)?`;
+const MINS = String.raw`m(?:in(?:ute)?s?)?`;
+const UNITS = new RegExp(String.raw`^(?:${NUM}${HOURS})?(?:${NUM}(${MINS})?)?$`);
+const CLOCK = /^(\d+):([0-5]\d)$/;
+
+/**
+ * A typed time in minutes, rounded to 5 and at most 99h 55m, or null when the text isn't a time. Reads "5h 20m", "5h20",
+ * "5:20", "320m", "1.5h" and "1 hour 30 min", in any case and with any spaces. An empty field or 0 is none. A number on
+ * its own is hours for an aim (`bare: 'hours'`); for an estimate (`bare: 'split'`) it's hours up to 9 and minutes from 10.
+ */
+export function parseMinutes(text: string, opts: { bare: 'hours' | 'split' }): Minutes | null {
+  const t = text.toLowerCase().replace(/\s+/g, '');
+  let minutes: number;
+  const clock = CLOCK.exec(t);
+  const units = UNITS.exec(t);
+  if (!t) minutes = 0;
+  else if (clock) minutes = Number(clock[1]) * 60 + Number(clock[2]);
+  else if (units && (units[1] || units[2])) {
+    const [, h, rest, unit] = units;
+    // After hours, a number with no unit is minutes, as in "5h20".
+    const bareHours = !h && !unit && (opts.bare === 'hours' || Number(rest) <= 9);
+    minutes = Number(h ?? 0) * 60 + Number(rest ?? 0) * (bareHours ? 60 : 1);
+  } else return null;
+  if (minutes > MAX_TYPED_MIN) return MAX_TYPED_MIN;
+  const rounded = Math.round(minutes / 5) * 5;
+  return minutes > 0 && rounded === 0 ? 5 : rounded;
+}

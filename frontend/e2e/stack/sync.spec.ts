@@ -45,7 +45,7 @@ test('two devices sign in, sync, merge edits made offline, and sync deletes', as
   for (const d of [a, b]) {
     await go(d.page, 'One offs');
     await d.page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /Capture/ }).click();
-    await expect(d.page.getByRole('textbox', { name: 'Capture to Inbox' })).toBeFocused();
+    await expect(d.page.getByRole('combobox', { name: 'Capture to Inbox' })).toBeFocused();
     await d.page.keyboard.press('Escape');
     await expect(d.page.getByRole('dialog', { name: 'Capture' })).toHaveCount(0);
     await d.context.setOffline(true);
@@ -151,6 +151,8 @@ test("two devices change a practice's days and its days' own times at once, and 
 
 test('two devices offline for a week, editing the same records, converge when they reconnect', async ({ browser }) => {
   test.skip(!t.localApi, 'needs: fakeClock');
+  // With staging's retention a done or deleted record expires within the hour, so a week on, there's nothing to converge.
+  test.skip(t.retention !== 'local', "needs: a deleted record kept longer than the week it moves the clock, as local's retention does");
   test.setTimeout(180_000);
   const setServerClock = async (now: string) => {
     const res = await fetch(`${t.localApi}/_local/clock`, { method: 'POST', body: JSON.stringify({ now }) });
@@ -180,7 +182,7 @@ test('two devices offline for a week, editing the same records, converge when th
     await seed(a.page, [{ type: 'task', id: ids.garage, fields: { title: `${garage} and the shed` } }]);
     await seed(b.page, [{ type: 'task', id: ids.garage, fields: { estimate_min: 90 } }]);
     await pane(a.page, 'One offs').getByRole('checkbox', { name: `${drill} done` }).click();
-    await expect(a.page.getByText(`Completed ${drill}.`)).toBeVisible();
+    await expect(a.page.getByText(`Marked ${drill} done.`)).toBeVisible();
     await seed(b.page, [{ type: 'task', id: ids.drill, fields: { deleted_at: new Date().toISOString() } }]);
     for (const [d, name] of [[a, 'a'] as const, [b, 'b'] as const]) {
       for (let i = 1; i <= 3; i++) {

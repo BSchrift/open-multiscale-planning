@@ -4,6 +4,7 @@
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { formatDate } from '../src/core/dates';
+import { GRAB_PX, HOLD_MS } from '../src/ui/components/weekgrid/holdMs';
 import type { RecordChange } from '../src/core/types';
 import { FILE, STORE } from '../src/platform/web-file';
 
@@ -41,10 +42,15 @@ export async function openSeeded(page: Page, records: readonly Seed[] = []): Pro
   await seed(page, [{ type: 'settings', id: 'settings', fields: { setup_done_at: '2026-01-01T00:00:00.000Z' } }, ...records]);
 }
 
+/** How long a change may take to reach the database file the browser build keeps in IndexedDB. */
+export const SAVED_TIMEOUT_MS = 15_000;
+
 /**
  * Waits until the database file the browser build keeps in IndexedDB has this text in it, so a reload keeps it. Without
  * OPFS, as in phone's WebKit here, the browser build saves the whole file there 200ms after the last change, and a
- * reload sooner loses it (a shortcut in platform/web.ts); with OPFS, a copy follows as soon.
+ * reload sooner loses it (a shortcut in platform/web.ts); with OPFS, a copy follows once 2 seconds pass without a change
+ * (platform/opfs.worker.ts). The app's own writes after a launch or a sync, such as its planning tasks and the sync that
+ * sends them, can keep changing it for several seconds before that.
  */
 export async function saved(page: Page, text: string): Promise<void> {
   await expect
@@ -65,8 +71,52 @@ export async function saved(page: Page, text: string): Promise<void> {
           }),
         { store: STORE, file: FILE, text },
       ),
+      { timeout: SAVED_TIMEOUT_MS },
     )
     .toBe(true);
+}
+
+/**
+ * Waits until the browser build has loaded every screen's code and the app's font, so a page measured next keeps its
+ * layout. Once it has drawn, the app loads each screen's code in turn (preloadScreens in app/screenLoad.tsx), and each
+ * brings its stylesheet, which can restyle the page already drawn: one moves Today's timeline down a few pixels. This
+ * loads them all now, through the app's own registry, which the dev server shares with the page.
+ */
+export async function settled(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    // A variable, so TypeScript leaves the dev server's path alone.
+    const registry = '/src/ui/app/registry.tsx';
+    const { AREAS } = (await import(registry)) as { AREAS: Record<string, { Screen: { preload?(): Promise<boolean> } }> };
+    const loaded = await Promise.all(Object.values(AREAS).map((a) => a.Screen.preload?.() ?? true));
+    if (loaded.includes(false)) throw new Error("A screen's code didn't load");
+    await document.fonts.ready;
+  });
+}
+
+/**
+ * Checks nothing, such as a sticky bar, draws over an element: at points across it, near its edges and in its middle, the
+ * browser's hit is it or inside it. Scrolled into view first, as in a popover taller than its room.
+ */
+export async function expectOnTop(target: Locator): Promise<void> {
+  await expect(target).toBeVisible();
+  await target.scrollIntoViewIfNeeded();
+  const covered = await target.evaluate((e) => {
+    const r = e.getBoundingClientRect();
+    for (const fy of [0.15, 0.5, 0.85]) {
+      for (const fx of [0.1, 0.5, 0.9]) {
+        const at = document.elementFromPoint(r.left + r.width * fx, r.top + r.height * fy);
+        if (!at || !(e === at || e.contains(at))) return at?.outerHTML.slice(0, 120) ?? 'nothing';
+      }
+    }
+    return 'nothing over it';
+  });
+  expect(covered, 'what the browser hits on it').toBe('nothing over it');
+}
+
+/** At an accessibility text size, as the iPhone app's text follows the phone's setting; read as the app comes back from Settings, where it's changed. */
+export async function textSize(page: Page, body: number): Promise<void> {
+  await page.addStyleTag({ content: `[data-layout='phone'] { --pt: calc(${body}px / 17) !important; }` });
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 }
 
 /** Checks a control is at least 44pt each way, the smallest a finger can hit reliably. */
@@ -92,6 +142,18 @@ export async function expectTapTarget(target: Locator): Promise<void> {
 }
 
 /** A main area's page. */
+/** Takes a place from a task popup's Belongs to: its field opens the list, under it on desktop and in a sheet on phone. */
+export async function belongsTo(page: Page, popup: Locator, place: string): Promise<void> {
+  await popup.getByLabel('Belongs to').click();
+  await page.getByRole('listbox', { name: 'Belongs to' }).getByRole('option', { name: place, exact: true }).click();
+}
+
+/** Where a task popup's Belongs to says the task goes: the field's text on desktop, its button's name on phone. */
+export async function expectBelongs(popup: Locator, place: string, phone: boolean): Promise<void> {
+  if (phone) await expect(popup.getByRole('button', { name: `Belongs to: ${place}`, exact: true })).toBeVisible();
+  else await expect(popup.getByRole('combobox', { name: 'Belongs to' })).toHaveValue(place);
+}
+
 export const pane = (page: Page, label: string) => page.locator(`.pane[aria-label='${label}']:visible`);
 export const account = (page: Page) => pane(page, 'Settings').getByRole('region', { name: 'Account' });
 
@@ -104,13 +166,41 @@ export async function go(page: Page, label: string, heading: string | RegExp = l
 
 /**
  * Presses Sync now and waits for it to finish, allowing for a deployment's slower network. A sync already under way
- * finishes first, so a caller that may meet one passes a timeout for it.
+ * finishes first, since the button reads Syncing… until then, so a caller that may meet one passes a timeout for it.
  */
 export async function syncNow(page: Page, timeout = 30_000) {
   await go(page, 'Settings');
-  await account(page).getByRole('button', { name: 'Sync now' }).click();
-  await expect(account(page).getByRole('button', { name: 'Sync now', disabled: true })).toHaveCount(0, { timeout });
+  await account(page).getByRole('button', { name: 'Sync now' }).click({ timeout });
+  await expect(account(page).getByRole('button', { name: SYNCING, disabled: true })).toHaveCount(0, { timeout });
 }
+
+/** Sync now's button while a sync runs: Syncing…, or in a bundle from before, Sync now greyed out. */
+export const SYNCING = /^(Syncing…|Sync now)$/;
+
+/**
+ * Starts planning from Today's prompt to plan this week: its button on desktop, and on phone, where the prompt is a row
+ * above the day, its Plan it, then Start planning.
+ */
+export async function startPlanningOnToday(page: Page): Promise<void> {
+  // On phone, the strip footer's Plan this week, or Plan next week once that's due, opens the way to start.
+  const planIt = page.getByRole('button', { name: /^Plan (this|next) week$/ });
+  // Start planning, or a planning row's Start now; the last release named that one Start planning now.
+  const start = page.getByRole('button', { name: /Start planning|^Start now: planning$/ });
+  await expect(planIt.or(start).first()).toBeVisible();
+  if (await planIt.isVisible()) await planIt.click();
+  await start.first().click();
+}
+
+/** Skip planning this week from Today: on phone, in the sheet the strip footer's Plan this week opens. */
+export async function skipPlanningOnToday(page: Page): Promise<void> {
+  const planIt = page.getByRole('button', { name: 'Plan this week', exact: true });
+  await expect(planIt.or(page.getByRole('button', { name: /^Skip (for now|planning this week)$/ })).first()).toBeVisible();
+  if (await planIt.isVisible()) await planIt.click();
+  await page.getByRole('button', { name: /^Skip (for now|planning this week)$/ }).click();
+}
+
+/** Today's prompt to plan this week: on phone, the strip footer's Plan this week. */
+export const planPrompt = (page: Page): Locator => page.getByRole('button', { name: 'Plan this week', exact: true }).or(page.getByRole('button', { name: /Start planning|^Start now: planning$/ })).first();
 
 /**
  * Start planning, then its toast's Undo, which keeps this week's times free: Start puts planning on the clock from now.
@@ -118,7 +208,7 @@ export async function syncNow(page: Page, timeout = 30_000) {
  * let go beside it, which leaves the toast and the planning block in place.
  */
 export async function startPlanningThenUndo(page: Page) {
-  await page.getByRole('button', { name: 'Start planning' }).first().click();
+  await startPlanningOnToday(page);
   await expect(page.getByRole('navigation', { name: 'Planning steps' })).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByText(/^Planning until /)).toHaveCount(0);
@@ -155,8 +245,44 @@ export async function overNowLine(line: Locator, x: number): Promise<{ at: strin
 }
 
 /**
+ * The mouse pressed at a point and moved sideways just past a click's wobble, so what's under it lifts to drag straight
+ * away, as a person grabs a block. The caller then moves the mouse on and lets go. A press let go before moving that far
+ * is a click.
+ */
+export async function grabMouse(page: Page, at: { x: number; y: number }): Promise<void> {
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  // Sideways, which changes no time: a day's column is far wider than this.
+  await page.mouse.move(at.x + GRAB_PX + 1, at.y);
+  // What's under the mouse, since a block dropped a moment ago stays lifted until its new time is saved.
+  await expect.poll(() => page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('.lifted'), at)).toBe(true);
+}
+
+/**
+ * Runs steps with the page's installed clock standing still, so they take no time on the page however far apart a busy
+ * machine spaces them: a click or a swipe that has to beat the app's hold to drag still does.
+ */
+export async function withClockStill(page: Page, steps: () => Promise<void>): Promise<void> {
+  // A pause can't go back in time, and the page's clock runs on while this is asked, so it stops a little ahead.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 5_000);
+  await steps();
+  await page.clock.resume();
+}
+
+/** A click whose mouse shifts by each of `wobble` before it's let go, as a hand's does. */
+export async function wobblyClick(page: Page, at: { x: number; y: number }, wobble: readonly { x: number; y: number }[]): Promise<void> {
+  await page.mouse.move(at.x, at.y);
+  await withClockStill(page, async () => {
+    await page.mouse.down();
+    for (const by of wobble) await page.mouse.move(at.x + by.x, at.y + by.y);
+    await page.mouse.up();
+  });
+}
+
+/**
  * A finger held on an element, then dragged to a point and let go, as touch pointer events: Playwright's touchscreen
- * only taps. The hold is real time, so the app's hold-to-drag timer runs as it would.
+ * only taps. A hold is real time, so the app's hold-to-drag timer runs as it would. A swipe, a hold shorter than the
+ * app's, moves with the page's clock standing still, so it reads as a swipe however slowly its steps arrive.
  */
 export async function touchDrag(page: Page, target: Locator, to: { x: number; y: number }, holdMs = 500, dwellMs = 0, letGo: { x: number; y: number } | Locator | (() => Promise<{ x: number; y: number }>) = to): Promise<void> {
   const box = (await target.boundingBox())!;
@@ -169,9 +295,12 @@ export async function touchDrag(page: Page, target: Locator, to: { x: number; y:
       },
       { type, x: at.x, y: at.y, onTarget },
     );
-  await fire('pointerdown', from, true);
-  await page.waitForTimeout(holdMs);
-  for (let i = 1; i <= 4; i++) await fire('pointermove', { x: from.x + ((to.x - from.x) * i) / 4, y: from.y + ((to.y - from.y) * i) / 4 });
+  const press = async () => {
+    await fire('pointerdown', from, true);
+    await page.waitForTimeout(holdMs);
+    for (let i = 1; i <= 4; i++) await fire('pointermove', { x: from.x + ((to.x - from.x) * i) / 4, y: from.y + ((to.y - from.y) * i) / 4 });
+  };
+  await (holdMs < HOLD_MS ? withClockStill(page, press) : press());
   // Held still there, as a finger waits at the edge for the page to scroll.
   if (dwellMs) await page.waitForTimeout(dwellMs);
   // Let go over an element: the middle of the part of it on screen, once the page has stopped scrolling.
@@ -184,4 +313,46 @@ export async function touchDrag(page: Page, target: Locator, to: { x: number; y:
   }
   if (end !== to) await fire('pointermove', end);
   await fire('pointerup', end);
+}
+
+/**
+ * Puts a pointer down at a time on an element that draws part of a day, as hold to create is started: a finger on
+ * phone, a mouse on desktop. The element covers `range` in minutes, or what its data-drop-from and data-drop-to say.
+ * It's measured as it's pressed, since what loads above it can still move it down the page. Returns where it pressed,
+ * for `release`.
+ */
+export async function pressOn(target: Locator, minute: number, phone: boolean, range?: { from: number; to: number }): Promise<{ x: number; y: number }> {
+  await target.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  return target.evaluate(
+    (el, { minute, range, pointerType }) => {
+      const box = el.getBoundingClientRect();
+      const [from, to] = range ? [range.from, range.to] : [Number((el as HTMLElement).dataset.dropFrom), Number((el as HTMLElement).dataset.dropTo)];
+      const at = { x: box.x + box.width * 0.6, y: box.y + ((minute - from) / (to - from)) * box.height };
+      const init = { bubbles: true, cancelable: true, pointerId: 7, pointerType, isPrimary: true, button: 0, buttons: 1, clientX: at.x, clientY: at.y };
+      document.elementFromPoint(at.x, at.y)!.dispatchEvent(new PointerEvent('pointerdown', init));
+      return at;
+    },
+    { minute, range, pointerType: phone ? 'touch' : 'mouse' },
+  );
+}
+
+/** Lets go of a pointer `pressOn` put down. */
+export async function release(page: Page, at: { x: number; y: number }, phone: boolean): Promise<void> {
+  await page.evaluate(
+    ({ x, y, pointerType }) => window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 7, pointerType, isPrimary: true, button: 0, clientX: x, clientY: y })),
+    { ...at, pointerType: phone ? 'touch' : 'mouse' },
+  );
+}
+
+/** Nothing in the popup's body reaches past its right edge, so it never scrolls sideways or cuts its content off. */
+export async function expectNoSideways(popup: Locator) {
+  const body = popup.locator('.taskpopbody');
+  await body.evaluate((e) => Promise.all(e.closest('.sheet')!.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
+  const fit = await body.evaluate((el) => {
+    const right = el.getBoundingClientRect().right;
+    const past = [...el.querySelectorAll('*')].filter((c) => c.getBoundingClientRect().right > right + 0.5).map((c) => c.outerHTML.slice(0, 90));
+    return { past, scroll: el.scrollWidth, client: el.clientWidth };
+  });
+  expect(fit.past).toEqual([]);
+  expect(fit.scroll).toBeLessThanOrEqual(fit.client);
 }

@@ -69,14 +69,14 @@ export function BothRows(props: { week: WeekPlanning; stretch: Stretch; first: b
       <div className={phone ? 'stack8' : 'row'}>
         {best &&
           (soon ? (
-            <Button variant="primary" className={btn} type="button" aria-label="Start planning now" onClick={() => void act.startBoth(s, week.week, minutes)}>
+            <Button variant="primary" className={btn} type="button" aria-label="Start now: planning" onClick={() => void act.startBoth(s, week.week, minutes)}>
               Start now
             </Button>
           ) : (
             <Button
               variant="primary" className={btn}
               type="button"
-              aria-label={`Schedule planning for ${longTime(best)}`}
+              aria-label={`Schedule for ${longTime(best)}: planning`}
               disabled={act.pending}
               onClick={() => void act.scheduleBoth(s, week.week, best).then(gone())}
             >

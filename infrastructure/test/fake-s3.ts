@@ -31,6 +31,12 @@ const missing = (path: string) => {
   console.error(`fatal error: An error occurred (404) when calling the HeadObject operation: Key "${path}" does not exist`);
   process.exit(1);
 };
+// A read S3 fails, as it does when it's throttling or unavailable past the CLI's retries: of $S3_UNREADABLE, an s3:// URL.
+const unreadable = (path: string) => {
+  if (path !== process.env.S3_UNREADABLE) return;
+  console.error('fatal error: An error occurred (503) when calling the HeadObject operation (reached max retries: 2): Service Unavailable');
+  process.exit(1);
+};
 // What S3 prints for each object: its time, size and key.
 const line = (file: string) => {
   const { mtime, size } = statSync(file);
@@ -47,6 +53,7 @@ switch (command) {
         if (!excludes.some((e) => e.test(name))) put(file, join(local(to), name));
       }
     } else if (to === '-') {
+      unreadable(from);
       if (!existsSync(local(from)) || statSync(local(from)).isDirectory()) missing(from);
       process.stdout.write(readFileSync(local(from)));
     } else if (from === '-') {

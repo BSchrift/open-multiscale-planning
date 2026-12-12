@@ -22,8 +22,9 @@ describe('the committed policy', () => {
     const prod = loadRetention('prod', io);
     expect([prod.scheduling.iso, prod.closed.iso, prod.deleted.iso, prod.cleanup]).toEqual(['P2Y', 'P5Y', 'P30D', undefined]);
     const staging = loadRetention('staging', io);
-    // Each period ends more than two cleanup runs after the one before, so the deployed suite sees every stage apart.
-    expect([staging.deleted.minutes, staging.scheduling.minutes, staging.closed.minutes, staging.cleanup?.minutes]).toEqual([5, 20, 35, 5]);
+    // Short enough that the deployed suite fits a 45-minute build, and each period ends more than two cleanup runs after
+    // the one before, so the deployed suite sees every stage apart.
+    expect([staging.deleted.minutes, staging.scheduling.minutes, staging.closed.minutes, staging.cleanup?.minutes]).toEqual([5, 14, 23, 4]);
     expect(staging.cleanupReadUnitsPerSecond).toBe(500);
     expect(loadRetention('local', io)).toEqual(prod);
     expect(() => loadRetention('test', io)).toThrow(/prod, staging and local/);
@@ -107,6 +108,56 @@ describe('expiryFor', () => {
     expect(expiry('attachment', { task_id: 't', kind: 'photo' }, {}, task({}))).toBeNull();
     expect(expiry('attachment', { task_id: 't', kind: 'photo' })).toBeNull();
     expect(expiry('attachment', { task_id: 't', kind: 'photo', deleted_at: '2026-11-02T15:00:00Z' }, {}, task({}))).toBe('2026-12-02T15:00:00Z');
+  });
+
+  it("keeps a note until it's deleted, and its attachments with it, whatever its home or age", () => {
+    expect(expiry('memo', { title: 'Paint for the hall', saved_on: '2020-01-01', end: '2020-01-01T00:00:00Z' })).toBeNull();
+    expect(expiry('memo', { title: 'x', deleted_at: '2026-11-02T15:00:00Z' })).toBe('2026-12-02T15:00:00Z');
+    expect(expiry('attachment', { memo_id: 'note:t', task_id: null, kind: 'photo' })).toBeNull();
+    expect(expiry('attachment', { memo_id: 'note:t', kind: 'photo', deleted_at: '2026-11-02T15:00:00Z' })).toBe('2026-12-02T15:00:00Z');
+  });
+
+  // Tags are a field of their task or note, so they go with it, and never change when it goes. The colours picked for
+  // tags sit on the settings record, which is kept: the apps drop a colour with its tag.
+  it('gives a tagged task or note the expiry it has without its tags, and keeps settings holding picked tag colours', () => {
+    const tags = { tags: ['errands', 'home'] };
+    for (const data of [
+      { kind: 'one_off', title: 'x', done_at: '2026-11-02T15:00:00Z' },
+      { kind: 'inbox', title: 'x' },
+      { kind: 'project', title: 'x', deleted_at: '2026-11-02T15:00:00Z' },
+    ]) {
+      expect(expiry('task', { ...data, ...tags })).toBe(expiry('task', data));
+    }
+    expect(expiry('memo', { title: 'x', saved_on: '2020-01-01', ...tags })).toBeNull();
+    expect(expiry('memo', { title: 'x', deleted_at: '2026-11-02T15:00:00Z', ...tags })).toBe('2026-12-02T15:00:00Z');
+    expect(expiry('settings', { tag_colours: { errands: 'red' } })).toBeNull();
+  });
+
+  // The answered link offers are a field of their task, so they go with it, and never change when it goes.
+  it('gives a task with answered link offers the expiry it has without them', () => {
+    const answered = { link_offers_answered: ['3f9a0c1d22be'] };
+    for (const data of [
+      { kind: 'one_off', title: 'x', done_at: '2026-11-02T15:00:00Z' },
+      { kind: 'inbox', title: 'x' },
+      { kind: 'project', title: 'x', deleted_at: '2026-11-02T15:00:00Z' },
+    ]) {
+      expect(expiry('task', { ...data, ...answered })).toBe(expiry('task', data));
+    }
+  });
+
+  // A day, a deadline and a time range are fields of their task, and a day's list stores nothing, so an open task long
+  // past its day is kept as any open task is, and a finished one goes when it would without them.
+  it('gives a task with a day, a deadline or a time range the expiry it has without them', () => {
+    const when = { schedule: { type: 'once', from: '2020-01-06', to: null }, next_due: '2020-01-06', deadline: true, between_from: 900, between_to: 1020 };
+    for (const data of [
+      { kind: 'one_off', title: 'x' },
+      { kind: 'inbox', title: 'x' },
+      { kind: 'one_off', title: 'x', done_at: '2026-11-02T15:00:00Z' },
+      { kind: 'project', title: 'x', deleted_at: '2026-11-02T15:00:00Z' },
+    ]) {
+      expect(expiry('task', { ...data, ...when })).toBe(expiry('task', data));
+    }
+    expect(expiry('task', { kind: 'one_off', title: 'x', ...when })).toBeNull();
   });
 
   it('keeps practices, settings and the calendar records', () => {

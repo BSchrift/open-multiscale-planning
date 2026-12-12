@@ -13,3 +13,11 @@
 [data-layout='phone'] .inboxdocked:has(.inboxsel) > .tray {
   display: none;
 }
+
+/* Desktop: the tag filter's slot after the title, on its line. */
+[data-layout='desktop'] .inboxtitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}

@@ -1,29 +1,72 @@
 // Dragging between To schedule and the calendar. A drop lands on whatever carries data-drop-date: a drawn day, whose
 // height runs from data-drop-from to data-drop-to in minutes (DRAWN_DAY without them). A block let go over
-// data-unscheduled comes off the calendar. Week, its phone day and Today use it.
+// data-unscheduled comes off the calendar. Week, its phone day and Today use it, and holdToDrag, the press every block
+// and card that moves shares.
 
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { formatTimeOfDay } from '../../../core/dates';
 import { dropSlot, DRAWN_DAY } from '../../../core/slots';
 import type { Slot, SlotContext } from '../../../core/slots';
+import { GRAB_PX, HOLD_MS } from './holdMs';
 
-/** On touch, a card lifts once held this long without moving, so a swipe still scrolls. Every hold to drag uses it. */
-export const HOLD_MS = 400;
+export { GRAB_PX, HOLD_MS };
 /** How far a finger can drift during a hold before it counts as a swipe instead. */
 export const SLOP_PX = 8;
-/** How far a mouse moves while pressed before it drags, so a hand that shifts during a click still clicks. */
+/** How far a mouse pressed on empty time moves before it draws a draft there instead of waiting for the hold. */
 export const DRAG_PX = 6;
+/**
+ * The pointers whose hold has lifted something, a block, a card or a draft, until they let go. A swipe from day to day
+ * leaves them be, so dragging what's held never also changes the day.
+ */
+export const heldPointers = new Set<number>();
 /** Near the top or bottom of the screen, where the strip and tab bar sit, a dragged card scrolls the page. */
-const EDGE_PX = 120;
+export const EDGE_PX = 120;
 const SCROLL_PX = 12;
 
 /** What scrolls under an element: its nearest scrolling ancestor, else the page. */
-function scrollerOf(el: Element): Element {
+export function scrollerOf(el: Element): Element {
   for (let e = el.parentElement; e; e = e.parentElement) {
     const o = getComputedStyle(e).overflowY;
     if ((o === 'auto' || o === 'scroll') && e.scrollHeight > e.clientHeight) return e;
   }
   return document.scrollingElement ?? document.documentElement;
+}
+
+/**
+ * While something held is dragged near the top or bottom of the screen, where the strip and tab bar sit, what scrolls
+ * under `el` keeps scrolling, and `scrolled` runs after each step so what's dragged follows the time under the finger.
+ * Only once the pointer has left the edge it started at, so a press near the top doesn't scroll the page away as it lifts.
+ */
+export function edgeScroll(el: Element, scrolled: () => void) {
+  const scroller = scrollerOf(el);
+  const top = scroller.scrollTop;
+  let y = 0;
+  let armed = false;
+  let raf = 0;
+  const edge = () => (!armed ? 0 : y > innerHeight - EDGE_PX ? SCROLL_PX : y < EDGE_PX ? -SCROLL_PX : 0);
+  const step = () => {
+    raf = 0;
+    const by = edge();
+    if (!by) return;
+    const was = scroller.scrollTop;
+    scroller.scrollTop += by;
+    if (scroller.scrollTop === was) return;
+    scrolled();
+    raf = requestAnimationFrame(step);
+  };
+  return {
+    follow(at: number) {
+      y = at;
+      armed ||= at > EDGE_PX && at < innerHeight - EDGE_PX;
+      if (edge() && !raf) raf = requestAnimationFrame(step);
+    },
+    /** How far it has scrolled since the press. */
+    scrolled: () => scroller.scrollTop - top,
+    stop() {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    },
+  };
 }
 
 /** The drop target under a point: a day to place on, or To schedule. */
@@ -64,17 +107,134 @@ export function swallowClick(el: Element) {
 }
 
 /**
+ * A press on a block or card that moves. A click or tap opens it. A mouse drags it as soon as it has moved past a
+ * click's wobble (GRAB_PX), with no hold, so a click whose hand shifts a few pixels is still a click. A finger or a pen
+ * lifts it only after a hold (HOLD_MS): before that, one that moves is scrolling, so the press lets go. Once lifted, the
+ * page holds still, and moving past a tap's wobble drags it: `drag` gets the pointer's distance from the press. Let go
+ * after dragging, it drops; a finger let go in place is held, which opens nothing unless `held` does. Either way the
+ * click that follows is swallowed.
+ */
+export function holdToDrag(
+  event: ReactPointerEvent,
+  on: {
+    lift(): void;
+    drag(dx: number, dy: number, e: PointerEvent): void;
+    drop(e: PointerEvent): void;
+    /** Let go before it lifted. An element with a click of its own leaves this out, since its click still comes. */
+    tap?(): void;
+    /** Lifted, then let go without dragging, or the browser took the press back. */
+    cancel?(): void;
+    /** Lifted, then let go without dragging, after cancel: as a phone's hold, then let go, opens a menu. */
+    held?(): void;
+    /** The platform's light tap, as a finger's hold lifts. */
+    haptic?(): unknown;
+  },
+): void {
+  if (event.button !== 0) return;
+  const touch = event.pointerType === 'touch' || event.pointerType === 'pen';
+  const mouse = event.pointerType === 'mouse';
+  // A press on a block's length handle drags the block it's in, whose click comes with letting go.
+  const target = (event.currentTarget as Element).closest('.cev, .ev') ?? (event.currentTarget as Element);
+  const [x0, y0] = [event.clientX, event.clientY];
+  const pressed = performance.now();
+  let lifted = false;
+  let dragged = false;
+  // Marked while pressed, so it shows the press as it's held, until it lifts or the press ends sooner.
+  target.toggleAttribute('data-pressing', true);
+  const lift = () => {
+    clearTimeout(timer);
+    target.removeAttribute('data-pressing');
+    lifted = true;
+    heldPointers.add(event.pointerId);
+    if (touch) void on.haptic?.();
+    on.lift();
+  };
+  // Only the pointer that pressed: a mouse resting elsewhere sends moves of its own as the page changes under it.
+  const own = (e: PointerEvent) => e.pointerId === event.pointerId;
+  const move = (e: PointerEvent) => {
+    if (!own(e)) return;
+    const [dx, dy] = [e.clientX - x0, e.clientY - y0];
+    const far = Math.hypot(dx, dy) >= (touch ? SLOP_PX : GRAB_PX);
+    if (!lifted) {
+      if (mouse) {
+        if (!far) return;
+        lift();
+      }
+      // Held long enough, though a busy page ran the timer late: it lifts rather than reading as a swipe.
+      else if (performance.now() - pressed >= HOLD_MS) lift();
+      else {
+        if (touch && far) end();
+        return;
+      }
+    }
+    if (!dragged && !far) return;
+    dragged = true;
+    on.drag(dx, dy, e);
+  };
+  // Once lifted, the page stays still under the finger and the long-press menu stays away.
+  const still = (e: Event) => {
+    if (lifted) e.preventDefault();
+  };
+  const up = (e: PointerEvent) => {
+    if (!own(e)) return;
+    end();
+    if (!lifted) return on.tap?.();
+    swallowClick(target);
+    if (dragged) return on.drop(e);
+    on.cancel?.();
+    on.held?.();
+  };
+  const cancel = (e: PointerEvent) => {
+    if (!own(e)) return;
+    end();
+    if (lifted) on.cancel?.();
+  };
+  // A second finger down means a pinch, which the press gives way to.
+  const second = (e: PointerEvent) => {
+    if (own(e)) return;
+    end();
+    if (lifted) on.cancel?.();
+  };
+  const end = () => {
+    clearTimeout(timer);
+    target.removeAttribute('data-pressing');
+    heldPointers.delete(event.pointerId);
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+    window.removeEventListener('pointercancel', cancel);
+    window.removeEventListener('pointerdown', second);
+    window.removeEventListener('touchmove', still);
+    window.removeEventListener('contextmenu', still);
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+  window.addEventListener('pointercancel', cancel);
+  window.addEventListener('pointerdown', second);
+  window.addEventListener('touchmove', still, { passive: false });
+  window.addEventListener('contextmenu', still);
+  // A mouse has no hold, so one held still and let go is a click however long it was held.
+  const timer = mouse ? undefined : setTimeout(lift, HOLD_MS);
+}
+
+/**
  * A copy of the card follows the pointer, saying the time it would land at; let go over a day, the item is placed
- * there. A mouse drags at once. A finger holds first, and moving before then scrolls instead. A press without a drag
- * is a click.
+ * there. It lifts as holdToDrag has it, at once with a mouse and after a hold with a finger, so a click or tap opens it
+ * and a swipe scrolls.
  */
 export function dragCard(
   event: ReactPointerEvent<HTMLElement>,
   item: { length: number; offers: readonly Slot[] },
   ctx: SlotContext,
-  on: { preview(slot: Slot | null): void; drop(slot: Slot): void; /** The platform's light tap, as a held card lifts. */ haptic?(): unknown },
+  on: {
+    preview(slot: Slot | null): void;
+    drop(slot: Slot): void;
+    /** The platform's light tap, as a held card lifts. */
+    haptic?(): unknown;
+    /** As the card lifts, and as it's put down, dropped or not: a sheet it was in steps aside meanwhile. */
+    lift?(): void;
+    put?(): void;
+  },
 ) {
-  if (event.button !== 0) return;
   const card = event.currentTarget;
   const touch = event.pointerType === 'touch' || event.pointerType === 'pen';
   const [x0, y0] = [event.clientX, event.clientY];
@@ -82,35 +242,14 @@ export function dragCard(
   let when: HTMLElement | null = null;
   let last: Slot | null = null;
   let at = { x: x0, y: y0 };
-  let raf = 0;
-  const scroller = scrollerOf(card);
-  // Keeps scrolling while the card is held near an edge, and the time under it follows. Only once it has left the edge
-  // it started at, so a card near the top doesn't scroll the page away as it lifts.
-  let armed = false;
-  const edge = () => (!armed ? 0 : at.y > innerHeight - EDGE_PX ? SCROLL_PX : at.y < EDGE_PX ? -SCROLL_PX : 0);
-  const scroll = () => {
-    raf = 0;
-    if (!ghost || !edge()) return;
-    const was = scroller.scrollTop;
-    scroller.scrollTop += edge();
-    if (scroller.scrollTop !== was) follow(at.x, at.y);
-  };
-  const lift = (x: number, y: number) => {
-    ghost = card.cloneNode(true) as HTMLElement;
-    ghost.classList.add('cardghost');
-    ghost.setAttribute('aria-hidden', 'true');
-    ghost.style.width = `${card.getBoundingClientRect().width}px`;
-    when = ghost.appendChild(document.createElement('span'));
-    when.className = 'small strong ghostwhen';
-    // Inside the layout, so its styles still apply.
-    (card.closest('[data-layout]') ?? document.body).appendChild(ghost);
-    card.classList.add('lifted');
-    follow(x, y);
-  };
+  // Keeps scrolling while the card is held near an edge, and the time under it follows. A card in a sheet, outside what
+  // scrolls, as on the phone's Today, scrolls the day it's dragged onto instead, even when the sheet scrolls its cards.
+  const own = scrollerOf(card);
+  const outside = own === document.scrollingElement || !own.contains(document.querySelector('[data-drop-date]'));
+  const edges = edgeScroll((outside && document.querySelector('[data-drop-date]')) || card, () => ghost && follow(at.x, at.y));
   const follow = (x: number, y: number) => {
     at = { x, y };
-    armed ||= y > EDGE_PX && y < innerHeight - EDGE_PX;
-    if (edge() && !raf) raf = requestAnimationFrame(scroll);
+    edges.follow(y);
     ghost!.style.left = `${x - 16}px`;
     ghost!.style.top = `${y - (touch ? 48 : 12)}px`;
     const slot = slotAt(x, y, item.length, ctx, item.offers);
@@ -118,52 +257,35 @@ export function dragCard(
     last = slot;
     when!.textContent = slot ? formatTimeOfDay(slot.start) : '';
   };
-  const pressed = performance.now();
-  // Only the pointer that pressed: a mouse resting elsewhere sends moves of its own as the page changes under it.
-  const own = (e: PointerEvent) => e.pointerId === event.pointerId;
-  const move = (e: PointerEvent) => {
-    if (!own(e)) return;
-    if (ghost) return follow(e.clientX, e.clientY);
-    // Held long enough, though a busy page ran the timer late: it lifts rather than reading as a swipe.
-    if (touch && performance.now() - pressed >= HOLD_MS) {
-      clearTimeout(timer);
-      lift(x0, y0);
-      return follow(e.clientX, e.clientY);
-    }
-    const far = Math.hypot(e.clientX - x0, e.clientY - y0) >= (touch ? SLOP_PX : DRAG_PX);
-    if (far && touch) return end(false)();
-    if (far) lift(e.clientX, e.clientY);
-  };
-  // Once lifted, the page stays still under the finger and the long-press menu stays away.
-  const still = (e: Event) => {
-    if (ghost) e.preventDefault();
-  };
-  const end = (drop: boolean) => () => {
-    clearTimeout(timer);
-    cancelAnimationFrame(raf);
-    window.removeEventListener('pointermove', move);
-    window.removeEventListener('pointerup', up);
-    window.removeEventListener('pointercancel', cancel);
-    window.removeEventListener('touchmove', still);
-    window.removeEventListener('contextmenu', still);
-    if (!ghost) return;
-    (ghost as HTMLElement).remove();
+  const put = () => {
+    edges.stop();
+    ghost?.remove();
+    ghost = null;
     card.classList.remove('lifted');
     on.preview(null);
-    swallowClick(card);
-    if (drop && last) on.drop(last);
+    on.put?.();
   };
-  const up = (e: PointerEvent) => own(e) && end(true)();
-  const cancel = (e: PointerEvent) => own(e) && end(false)();
-  window.addEventListener('pointermove', move);
-  window.addEventListener('pointerup', up);
-  window.addEventListener('pointercancel', cancel);
-  window.addEventListener('touchmove', still, { passive: false });
-  window.addEventListener('contextmenu', still);
-  const timer = touch
-    ? setTimeout(() => {
-        void on.haptic?.();
-        lift(x0, y0);
-      }, HOLD_MS)
-    : undefined;
+  holdToDrag(event, {
+    lift: () => {
+      ghost = card.cloneNode(true) as HTMLElement;
+      ghost.classList.add('cardghost');
+      ghost.setAttribute('aria-hidden', 'true');
+      ghost.style.width = `${card.getBoundingClientRect().width}px`;
+      when = ghost.appendChild(document.createElement('span'));
+      when.className = 'small strong ghostwhen';
+      // Inside the layout, so its styles still apply.
+      (card.closest('[data-layout]') ?? document.body).appendChild(ghost);
+      card.classList.add('lifted');
+      on.lift?.();
+      follow(x0, y0);
+    },
+    drag: (_dx, _dy, e) => follow(e.clientX, e.clientY),
+    drop: () => {
+      const slot = last;
+      put();
+      if (slot) on.drop(slot);
+    },
+    cancel: put,
+    ...(on.haptic ? { haptic: on.haptic } : {}),
+  });
 }

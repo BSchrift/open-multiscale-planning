@@ -10,6 +10,8 @@ import type { Task } from '../../../core/types';
 import { createTestPlatform } from '../../../platform/testing';
 import type { Layout } from '../../app/registry';
 import { AppProvider } from '../../app/store';
+import { typeTime } from '../../app/testing';
+import { EST_STEPS } from '../EstimateSlider';
 import { ToastProvider } from '../Toast';
 import { draftSchedule, emptyDraft, oneOffFields, OneOffDateForm, OneOffDates, OneOffForm } from '.';
 
@@ -45,6 +47,8 @@ describe('a draft becomes a schedule', () => {
       schedule: { type: 'once', from: null, to: null },
       next_due: null,
       estimate_min: 30,
+      // The form owns the time of day, so it writes none rather than leaving another's.
+      time: null,
     });
   });
 
@@ -107,7 +111,7 @@ describe('OneOffForm', () => {
     expect(onSave).not.toHaveBeenCalled();
 
     fireEvent.change(field('End date'), { target: { value: '2026-11-05' } });
-    fireEvent.change(field('Time'), { target: { value: '3' } });
+    fireEvent.change(field('Time'), { target: { value: String(EST_STEPS.indexOf(45)) } });
     await userEvent.click(screen.getByRole('button', { name: 'Add one off' }));
     expect(onSave).toHaveBeenCalledWith({
       kind: 'one_off',
@@ -117,6 +121,8 @@ describe('OneOffForm', () => {
       schedule: { type: 'once', from: '2026-11-04', to: '2026-11-05' },
       next_due: '2026-11-04',
       estimate_min: 45,
+      // A range has no one day for a time of day.
+      time: null,
     });
     expect(field('Title')).toHaveValue('');
     expect(screen.queryByRole('alert')).toBeNull();
@@ -206,16 +212,17 @@ describe('OneOffForm', () => {
     expect(onSave.mock.calls[1]![0].schedule).toEqual({ type: 'recurring', every: 1, unit: 'month', anchor: TODAY });
   });
 
-  it("keeps a weekly task's days when it's changed", async () => {
+  it('takes a typed time, where Esc and Enter stop at the field rather than cancelling or adding', async () => {
     const onSave = vi.fn();
-    const task: Task = { id: 't', kind: 'one_off', title: 'Put the bins out', schedule: { type: 'recurring', every: 1, unit: 'week', anchor: '2026-10-05', days: [3, 0] } };
-    await inApp(<OneOffForm task={task} onSave={onSave} />);
-    const on = screen.getByRole('group', { name: 'On' });
-    expect(within(on).getAllByRole('checkbox', { checked: true }).map((c) => c.getAttribute('aria-label'))).toEqual(['Monday', 'Thursday']);
-    await userEvent.clear(field('Title'));
-    await userEvent.type(field('Title'), 'Put the recycling out');
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(onSave.mock.calls[0]![0]).toMatchObject({ title: 'Put the recycling out', schedule: { type: 'recurring', every: 1, unit: 'week', anchor: '2026-10-05', days: [0, 3] } });
+    const onCancel = vi.fn();
+    await inApp(<OneOffForm onSave={onSave} onCancel={onCancel} />);
+    await userEvent.type(field('Title'), 'Collect the parcel');
+    await typeTime(document.body, 'Time', '45', () => {
+      expect(onSave).not.toHaveBeenCalled();
+      expect(onCancel).not.toHaveBeenCalled();
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Add one off' }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ title: 'Collect the parcel', estimate_min: 45 }));
   });
 
   it('can be cancelled when it sits in a sheet', async () => {
@@ -266,12 +273,12 @@ describe('OneOffDates', () => {
   it('changes or clears a date, and Escape closes it', async () => {
     const t = task({ type: 'once', from: '2026-11-03', to: '2026-11-06' });
     const { db } = await inApp(<OneOffDates task={t} />, 'desktop', saved(t));
-    await userEvent.click(screen.getByRole('button', { name: 'Change date for Tidy the shed' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Update date for Tidy the shed' }));
     expect(screen.getByLabelText('Date')).toHaveValue('2026-11-03');
     expect(screen.getByLabelText('End date')).toHaveValue('2026-11-06');
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByLabelText('Date')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Change date for Tidy the shed' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Update date for Tidy the shed' }));
     await userEvent.click(screen.getByRole('button', { name: 'Clear date' }));
     await waitFor(async () => expect((await getRecord(db, 'task', 't'))?.schedule).toEqual({ type: 'once', from: null, to: null }));
     expect(screen.getByText('Tidy the shed, no date.')).toBeVisible();

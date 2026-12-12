@@ -7,7 +7,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { partlyLeft, spentLine, workMinutes } from '../../../core/blocks';
+import { halfOfPractice, partlyLeft, spentLine, workMinutes } from '../../../core/blocks';
 import type { BlockAnswer } from '../../../core/blocks';
 import { formatMinutes, formatTime, formatWeekday, localDate } from '../../../core/dates';
 import type { BlockRow } from '../../../core/queries';
@@ -16,6 +16,7 @@ import type { Minutes } from '../../../core/types';
 import { useApp, useQuery } from '../../app/store';
 import { EST_STEPS } from '../EstimateSlider';
 import { useFocusLanding } from '../useFocusLanding';
+import { BlockName } from './BlockName';
 import { PromptFrame } from './BlockPrompts';
 import { formatRange } from './describe';
 import { useBlockActions } from './useBlockActions';
@@ -53,11 +54,11 @@ export function answerFor(b: BlockRow, choice: Choice, minutes: Minutes): BlockA
   return choice === 'partly' ? { result: 'partly', remaining_min: minutes } : { result: choice };
 }
 
-/** The toast for one row: 'Draft chapter five: finished.' */
+/** The toast for one row: 'Draft chapter five: done.' */
 export function saidOf(b: BlockRow, choice: Choice, minutes: Minutes, freed: number): string {
   const name = nameOf(b);
   if (b.practice_id) return { done: `${name}: did it.`, partly: `${name}: logged ${formatMinutes(minutes)}.`, not: `${name}: skipped.` }[choice];
-  if (choice === 'done') return `${name}: finished${andLater(freed)}.`;
+  if (choice === 'done') return `${name}: done${andLater(freed)}.`;
   return choice === 'partly' ? `${name}: partly, ${formatMinutes(minutes)} left.` : `${name}: not done. It's in Needs a new time.`;
 }
 
@@ -123,7 +124,7 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
 
   /** Where Partly starts: what was left before, or for a practice half its length. */
   const startOf = (b: BlockRow): Minutes => {
-    if (b.practice_id) return Math.max(5, Math.round(workMinutes(b) / 10) * 5);
+    if (b.practice_id) return halfOfPractice(b);
     const task = tasks?.find((t) => t?.id === b.task_id);
     return task ? partlyLeft(task, b) : workMinutes(b);
   };
@@ -353,7 +354,9 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
           <>
             {stepRows.map((b) => (
               <div key={`step:${b.id}`} className="missstep" role="group" aria-label={nameOf(b)}>
-                <div className="missname">{nameOf(b)}</div>
+                <div className="missname">
+                  <BlockName block={{ ...b, title: nameOf(b) }} className="rowname" />
+                </div>
                 <Stepper block={b} value={valueOf(b)} onChange={(m) => setMinutes((all) => ({ ...all, [b.id]: m }))} />
               </div>
             ))}
@@ -374,7 +377,9 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
               ) : (
                 <>
                   <div className="misstext grow">
-                    <div className="missname">{nameOf(b)}</div>
+                    <div className="missname">
+                      <BlockName block={{ ...b, title: nameOf(b) }} />
+                    </div>
                     <div className="small quiet">
                       {day(b)} {formatRange(b.start, b.end, zone)}
                       {practice(b)}

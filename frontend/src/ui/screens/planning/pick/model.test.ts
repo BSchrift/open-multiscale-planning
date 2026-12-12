@@ -5,22 +5,24 @@ import { describe, expect, it } from 'vitest';
 import { fixedClock } from '../../../../core/clock';
 import { openDb } from '../../../../core/db';
 import { outcomeId, transact, updateSettings, weekPickId } from '../../../../core/records';
+import { closeTask, tickOneOff } from '../../../../core/tasks';
 import type { Writer } from '../../../../core/records';
 import { nodeSqliteDriver } from '../../../../platform/node-sqlite';
-import { loadPlanning, weekModel } from '../model';
-import { needWords, pickModel } from './model';
+import { loadFit, loadPlanning, weekFit, weekModel } from '../model';
+import { holdOrder, needWords, pickModel } from './model';
 import type { PickView } from './model';
+import type { TagFilter } from '../../../../core/tags';
 
 // Monday Nov 16, 2pm in Chicago. This stretch is Oct 1 to Dec 31, planned.
 const NOW = '2026-11-16T20:00:00Z';
 const WEEK = '2026-11-16';
 
-async function viewOf(seed: (w: Writer) => Promise<void>, now = NOW, week = WEEK): Promise<PickView> {
+async function viewOf(seed: (w: Writer) => Promise<void>, now = NOW, week = WEEK, tags: TagFilter | null = null): Promise<PickView> {
   const clock = fixedClock(now, 'America/Chicago');
   const db = await openDb(nodeSqliteDriver());
   await transact(db, clock, seed);
   const data = await loadPlanning(db, clock, week);
-  return pickModel(data, weekModel(data, clock), clock);
+  return pickModel(data, weekModel(data, clock), clock, tags);
 }
 
 const pick = (w: Writer, week: string, task: string, minutes: number) => w.create('week_pick', { week_start: week, task_id: task, minutes }, weekPickId(week, task));
@@ -238,7 +240,7 @@ describe('Pick: what this stretch means', () => {
     });
     const garden = project(v, 'Plan the garden');
     expect(garden).toMatchObject({ shown: true, whole: true, reason: { long: 'New since you planned this stretch', short: 'New', tone: 'new' } });
-    expect(garden.groups.map((g) => [g.head, g.folded])).toEqual([['Done, by Feb 28', false]]);
+    expect(garden.groups.map((g) => [g.head, g.folded])).toEqual([['Project end, Feb 28', false]]);
     // Older projects have no added_on, which never counts as new.
     expect(project(v, 'Plan a party')).toMatchObject({ shown: false, whole: false });
     // One with a milestone tagged to a stretch has joined planning, so it isn't new.
@@ -283,11 +285,212 @@ describe('Pick: what this stretch means', () => {
     expect(none).toMatchObject({ n: 0, line: 'Everything due or overdue is in the week, and nothing is waiting for an answer.', next: 'Continue to scheduling' });
   });
 
+  it('a project past its end date is a question that names it as a project', async () => {
+    const v = await viewOf(async (w) => {
+      await sample(w);
+      await w.create('project', { title: 'Replace the bed', state: 'active', start: '2026-08-01', end: '2026-11-06' }, 'bed');
+    });
+    expect(v.needYou.questions.find((q) => q.title === 'Replace the bed')).toMatchObject({ where: 'Project past its end date', why: 'ended Nov 6' });
+  });
+
   it('counts planned milestones with no tasks yet, as stretch planning does', async () => {
     const v = await viewOf(async (w) => {
       await sample(w);
       await w.create('milestone', { project_id: 'report', title: 'Send it out', due: '2026-12-10' }, 'send');
     });
     expect(v.noTasks).toBe(1);
+  });
+});
+
+describe("Pick: the aim meter's sum", () => {
+  // A project aiming at 4h this week, and one task in it with an hour on Tuesday's calendar.
+  const withBlock = (share: number | null) => async (w: Writer) => {
+    await w.create('project', { title: 'Fix up the bike', state: 'active', start: '2026-10-01', end: '2026-12-31', weekly_aim: 240 }, 'bike');
+    await task(w, 'b1', 'bike', null, 'Replace the chain', 120);
+    await w.create('time_block', { task_id: 'b1', start: '2026-11-17T15:00:00Z', end: '2026-11-17T16:00:00Z', tz: 'America/Chicago' }, 'tbb1');
+    if (share != null) await pick(w, WEEK, 'b1', share);
+  };
+
+  it("counts a task's time on this week's calendar toward its project's aim, even with a 0m share", async () => {
+    expect(project(await viewOf(withBlock(0)), 'Fix up the bike').aim?.got).toBe(60);
+  });
+
+  it('counts the larger of its share and its time on the calendar, never both, since placed time comes out of the share', async () => {
+    expect(project(await viewOf(withBlock(null)), 'Fix up the bike').aim?.got).toBe(60);
+    expect(project(await viewOf(withBlock(30)), 'Fix up the bike').aim?.got).toBe(60);
+    expect(project(await viewOf(withBlock(90)), 'Fix up the bike').aim?.got).toBe(90);
+  });
+});
+
+describe("Pick: Does it fit and the week's shape", () => {
+  // A project task with a share and an hour on Tuesday's calendar, and a one off with a 0m share and 30m on Wednesday's.
+  async function figures(share: number) {
+    const clock = fixedClock(NOW, 'America/Chicago');
+    const db = await openDb(nodeSqliteDriver());
+    await transact(db, clock, async (w) => {
+      await w.create('project', { title: 'Fix up the bike', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'bike');
+      await task(w, 'b1', 'bike', null, 'Replace the chain', 120);
+      await w.create('time_block', { task_id: 'b1', start: '2026-11-17T15:00:00Z', end: '2026-11-17T16:00:00Z', tz: 'America/Chicago' }, 'tbb1');
+      await pick(w, WEEK, 'b1', share);
+      await w.create('task', { kind: 'one_off', title: 'Return the library books', estimate_min: 30, schedule: { type: 'once' } }, 'o9');
+      await w.create('time_block', { task_id: 'o9', start: '2026-11-18T15:00:00Z', end: '2026-11-18T15:30:00Z', tz: 'America/Chicago' }, 'tbo9');
+      await pick(w, WEEK, 'o9', 0);
+    });
+    const data = await loadPlanning(db, clock, WEEK);
+    const model = weekModel(data, clock);
+    const view = pickModel(data, model, clock);
+    const fit = weekFit(await loadFit(db, clock, WEEK), clock);
+    return { used: model.use.used, fit: fit.use.used, project: project(view, 'Fix up the bike').planned, oneOffs: view.oneOffs.planned };
+  }
+
+  it("counts a picked task's time on this week's calendar, even with a 0m share", async () => {
+    expect(await figures(0)).toEqual({ used: 90, fit: 90, project: 60, oneOffs: 30 });
+  });
+
+  it('counts the larger of its share and its time on the calendar, never both', async () => {
+    expect(await figures(30)).toEqual({ used: 90, fit: 90, project: 60, oneOffs: 30 });
+    expect(await figures(90)).toEqual({ used: 120, fit: 120, project: 90, oneOffs: 30 });
+  });
+
+  it('counts no practice sessions on days away', async () => {
+    const clock = fixedClock(NOW, 'America/Chicago');
+    const db = await openDb(nodeSqliteDriver());
+    // Wednesday to Friday, away Thursday and Friday: only Wednesday's half hour is still to place.
+    await transact(db, clock, async (w) => {
+      await w.create('practice', { title: 'Morning run', target_min: 30, per: 'day', days: [2, 3, 4], preferred_times: [7 * 60], state: 'active' }, 'run');
+      await w.create('away_period', { start: '2026-11-19', end: '2026-11-20' });
+    });
+    expect(weekFit(await loadFit(db, clock, WEEK), clock).repeating).toBe(30);
+    expect(weekModel(await loadPlanning(db, clock, WEEK), clock).repeating).toBe(30);
+  });
+});
+
+describe("Pick's lists with the tag filter", () => {
+  async function tagged(w: Writer) {
+    await sample(w);
+    await w.set('task', 'r3', { tags: ['writing'] });
+    await w.set('task', 'k2', { tags: ['calls', 'kitchen'] });
+    await w.set('task', 'k3', { tags: ['kitchen'] });
+    await w.set('task', 's2', { tags: ['calls'] });
+    await w.set('task', 'o3', { tags: ['calls', 'weekend'] });
+  }
+  const rowsOf = (v: PickView) => [...v.projects.flatMap((p) => p.groups.flatMap((g) => g.rows)), ...v.backlogs.flatMap((b) => b.rows), ...v.oneOffs.rows];
+  const calls: TagFilter = { tags: ['calls'], match: 'any' };
+
+  it("keeps only the tasks with the chosen tags in its lists, and leaves out projects with none of them", async () => {
+    const all = await viewOf(tagged);
+    const v = await viewOf(tagged, NOW, WEEK, calls);
+    expect(titles(rowsOf(v)).sort()).toEqual(['Get three quotes', 'Order the timber', 'Paint the fence']);
+    expect(v.projects.filter((p) => p.listed).map((p) => p.plan.project.title).sort()).toEqual(['Build the garden shed', 'Kitchen renovation']);
+    expect(all.projects.every((p) => p.listed)).toBe(true);
+    // Headline counts follow what shows: nothing picked has the tag, and what needs you is among what shows.
+    expect(v.planned).toEqual([]);
+    expect(titles(v.needYou.newTime)).toEqual([]);
+    expect(all.needYou.questions.length).toBeGreaterThan(0);
+    expect(v.needYou.questions).toEqual([]);
+    // The picker's counts come from every task Pick lists.
+    expect(v.tagged).toEqual({ total: rowsOf(all).length, shown: 3, here: new Map([['writing', 1], ['calls', 3], ['kitchen', 2], ['weekend', 1]]) });
+  });
+
+  it("leaves the week's time as it was: what's planned for each project and for One offs", async () => {
+    const all = await viewOf(tagged);
+    const v = await viewOf(tagged, NOW, WEEK, calls);
+    expect(v.projects.map((p) => p.planned)).toEqual(all.projects.map((p) => p.planned));
+    expect(v.oneOffs.planned).toBe(all.oneOffs.planned);
+    expect(all.oneOffs.planned).toBeGreaterThan(0);
+  });
+
+  it('shows the tasks with every chosen tag under All', async () => {
+    const v = await viewOf(tagged, NOW, WEEK, { tags: ['calls', 'kitchen'], match: 'all' });
+    expect(titles(rowsOf(v))).toEqual(['Get three quotes']);
+    expect(v.tagged.shown).toBe(1);
+  });
+});
+
+describe('Pick: rows hold still while you stay on the step', () => {
+  // Paint the hall ranks first by its milestone on Nov 20. Tape the edges wasn't done in its block last week, so it
+  // needs a new time. Fix the bike's milestone is Dec 1. Water the plants repeats, due this week; Stay fit's backlog
+  // has one task.
+  async function moving(w: Writer) {
+    await w.create('project', { title: 'Paint the hall', state: 'active', start: '2026-10-01', end: '2027-01-31' }, 'hall');
+    await w.create('milestone', { project_id: 'hall', title: 'Buy the paint', due: '2026-11-20' }, 'paint');
+    await w.create('milestone', { project_id: 'hall', title: 'Paint the walls', due: '2026-12-20' }, 'walls');
+    await task(w, 'h1', 'hall', 'paint', 'Choose a colour', 30);
+    await task(w, 'h2', 'hall', 'walls', 'Sand the walls', 120);
+    await task(w, 'h3', 'hall', 'walls', 'Tape the edges', 60);
+    await w.create('time_block', { task_id: 'h3', start: '2026-11-12T23:00:00Z', end: '2026-11-13T00:00:00Z', tz: 'America/Chicago' }, 'tbh3');
+    await w.create('block_outcome', { result: 'not', answered_at: '2026-11-13T00:05:00Z' }, outcomeId('tbh3'));
+    await w.create('project', { title: 'Fix the bike', state: 'active', start: '2026-10-01', end: '2027-01-31' }, 'bike');
+    await w.create('milestone', { project_id: 'bike', title: 'Ride again', due: '2026-12-01' }, 'ride');
+    await task(w, 'k1', 'bike', 'ride', 'Patch the tyre', 30);
+    await w.create('task', { kind: 'one_off', title: 'Water the plants', estimate_min: 15, schedule: { type: 'recurring', every: 1, unit: 'week', anchor: '2026-11-17' }, next_due: '2026-11-17' }, 'o1');
+    await w.create('task', { kind: 'one_off', title: 'Paint the fence', estimate_min: 90, schedule: { type: 'once' } }, 'o2');
+    await w.create('objective', { title: 'Stay fit', state: 'active', order: 1 }, 'fit');
+    await w.create('project', { objective_id: 'fit', title: 'Stay fit, Backlog', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'backlog:fit');
+    await task(w, 'f1', 'backlog:fit', null, 'Get a bike fit', 60);
+  }
+
+  /** Pick as the step was entered, and again after a change, from one database. */
+  async function enterThen(change: (w: Writer, clock: ReturnType<typeof fixedClock>) => Promise<unknown>) {
+    const clock = fixedClock(NOW, 'America/Chicago');
+    const db = await openDb(nodeSqliteDriver());
+    await transact(db, clock, moving);
+    const view = async () => {
+      const data = await loadPlanning(db, clock, WEEK);
+      return pickModel(data, weekModel(data, clock), clock);
+    };
+    const was = await view();
+    await transact(db, clock, (w) => change(w, clock));
+    return { was, now: await view() };
+  }
+
+  /** Every list's order: each project's groups and their rows, One offs' parts, and each backlog's rows. */
+  const order = (v: PickView) => [
+    ...v.projects.map((p) => `${p.plan.project.id}: ${p.groups.map((g) => `${g.key} ${g.rows.map((r) => r.c.task.id).join(' ')}`).join(', ')}`),
+    `one offs: ${v.oneOffs.groups.map((g) => `${g.key} ${g.rows.map((r) => r.c.task.id).join(' ')}`).join(', ')}`,
+    ...v.backlogs.map((b) => `${b.goalId}: ${b.rows.map((r) => r.c.task.id).join(' ')}`),
+  ];
+  const entered = [
+    'hall: carried h3, paint h1, walls h2',
+    'bike: ride k1',
+    'one offs: week o1, later o2',
+    'fit: f1',
+  ];
+
+  it('keeps a project where it was when its first milestone is reached', async () => {
+    const { was, now } = await enterThen((w, clock) => closeTask(w, 'h1', 'done', clock));
+    expect(order(was)).toEqual(entered);
+    // Live, the hall now ranks by Dec 20, after the bike.
+    expect(now.projects.map((p) => p.plan.project.id)).toEqual(['bike', 'hall']);
+    expect(order(holdOrder(now, was))).toEqual(entered);
+    expect(holdOrder(now, was).projects[0]!.groups[1]!.rows[0]).toMatchObject({ title: 'Choose a colour', done: true });
+  });
+
+  it('keeps a task that needed a new time in its place, under its own heading, once done', async () => {
+    const { was, now } = await enterThen((w, clock) => closeTask(w, 'h3', 'done', clock));
+    expect(order(now)[0]).toBe('hall: paint h1, walls h2 h3');
+    const held = holdOrder(now, was);
+    expect(order(held)).toEqual(entered);
+    expect(held.projects[0]!.groups[0]).toMatchObject({ key: 'carried', head: 'Needs a new time' });
+  });
+
+  it("keeps a repeating one off in this week's part once ticked, though its next date is next week", async () => {
+    const { was, now } = await enterThen((w, clock) => tickOneOff(w, 'o1', clock));
+    expect(order(now)[2]).toBe('one offs: later o1 o2');
+    expect(order(holdOrder(now, was))).toEqual(entered);
+  });
+
+  it("keeps a backlog listed once its last open task is done, the task struck through in it", async () => {
+    const { was, now } = await enterThen((w, clock) => closeTask(w, 'f1', 'done', clock));
+    expect(order(holdOrder(now, was))).toEqual(entered);
+    expect(now.backlogs[0]!.rows[0]).toMatchObject({ title: 'Get a bike fit', done: true });
+  });
+
+  it('puts a task added since where it goes, after what comes before it', async () => {
+    const { was, now } = await enterThen(async (w, clock) => {
+      await closeTask(w, 'h1', 'done', clock);
+      await task(w, 'h4', 'hall', 'paint', 'Buy brushes', 15);
+    });
+    expect(order(holdOrder(now, was))).toEqual(['hall: carried h3, paint h1 h4, walls h2', 'bike: ride k1', 'one offs: week o1, later o2', 'fit: f1']);
   });
 });

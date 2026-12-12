@@ -2,10 +2,12 @@ package api
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http/httptest"
 	"reflect"
 	"strings"
@@ -43,7 +45,13 @@ type fakeCalendar struct {
 	sub, state, code string
 	url              string
 	disconnected     bool
+	notified         []Notification
 	err              error
+}
+
+func (f *fakeCalendar) Notify(_ context.Context, n Notification) error {
+	f.notified = append(f.notified, n)
+	return f.err
 }
 
 func (f *fakeCalendar) Connect(_ context.Context, sub string) (string, error) {
@@ -111,6 +119,60 @@ func TestSyncPassesTheTokenSubAndReturnsTheResponse(t *testing.T) {
 	}
 	if rec.Header().Get("Content-Type") != "application/json" {
 		t.Fatalf("headers %v", rec.Header())
+	}
+}
+
+// A page of a first sync is up to 2 MB of JSON, which gzip makes about eight times smaller.
+func TestSyncGzipsAResponseOver1KBWhenAsked(t *testing.T) {
+	changes := make([]sync.Change, 50)
+	for i := range changes {
+		changes[i] = sync.Change{Type: "task", ID: fmt.Sprintf("r%02d", i), Fields: sync.Fields{"title": {V: "Paint the fence", C: "1800000000000-000000-a"}}}
+	}
+	large := sync.Response{Cursor: 50, Changes: changes}
+	small := sync.Response{Cursor: 9, Changes: []sync.Change{}}
+	for _, c := range []struct {
+		name           string
+		res            sync.Response
+		acceptEncoding string
+		gzipped        bool
+	}{
+		{"asked", large, "gzip, deflate, br", true},
+		{"asked alone, in any case", large, "GZIP", true},
+		{"not asked", large, "", false},
+		{"asked for something else", large, "br", false},
+		{"refused", large, "gzip;q=0, br", false},
+		{"too small to be worth it", small, "gzip", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s, _ := newServer(&fakeSyncer{res: c.res}, nil)
+			req := httptest.NewRequest("POST", "/sync", strings.NewReader(goodBody))
+			req = req.WithContext(WithSub(req.Context(), testSub))
+			if c.acceptEncoding != "" {
+				req.Header.Set("Accept-Encoding", c.acceptEncoding)
+			}
+			rec := httptest.NewRecorder()
+			s.Handler().ServeHTTP(rec, req)
+			if rec.Code != 200 || rec.Header().Get("Content-Type") != "application/json" || rec.Header().Get("Vary") != "Accept-Encoding" {
+				t.Fatalf("%d %v", rec.Code, rec.Header())
+			}
+			body := rec.Body.Bytes()
+			if got := rec.Header().Get("Content-Encoding") == "gzip"; got != c.gzipped {
+				t.Fatalf("gzipped %v, want %v", got, c.gzipped)
+			}
+			if c.gzipped {
+				zr, err := gzip.NewReader(bytes.NewReader(body))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if body, err = io.ReadAll(zr); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var got sync.Response
+			if err := json.Unmarshal(body, &got); err != nil || got.Cursor != c.res.Cursor || len(got.Changes) != len(c.res.Changes) {
+				t.Fatalf("%+v %v", got, err)
+			}
+		})
 	}
 }
 
@@ -361,6 +423,31 @@ func TestCalendarDisconnect(t *testing.T) {
 	}
 }
 
+func TestCalendarNotifyNeedsNoTokenAndAnswersAlikeTakenOrNot(t *testing.T) {
+	calendar := &fakeCalendar{}
+	s, logs := newServer(&fakeSyncer{}, calendar)
+	req := httptest.NewRequest("POST", "/calendar/notify", strings.NewReader("ignored"))
+	req.Header.Set("X-Goog-Channel-ID", "chan-1")
+	req.Header.Set("X-Goog-Channel-Token", "channel-token")
+	req.Header.Set("X-Goog-Resource-ID", "res-1")
+	req.Header.Set("X-Goog-Resource-State", "exists")
+	req.Header.Set("X-Goog-Message-Number", "7")
+	rec := httptest.NewRecorder()
+	s.Handler().ServeHTTP(rec, req)
+	want := Notification{ChannelID: "chan-1", Token: "channel-token", ResourceID: "res-1", State: "exists", MessageNumber: "7"}
+	if rec.Code != 200 || rec.Body.Len() != 0 || len(calendar.notified) != 1 || calendar.notified[0] != want {
+		t.Fatalf("%d %q %+v", rec.Code, rec.Body, calendar.notified)
+	}
+	if strings.Contains(logs.String(), "channel-token") {
+		t.Fatalf("leak: %s", logs)
+	}
+	// One it couldn't check or queue is a 500, which Google sends again.
+	calendar.err = errors.New("table unreachable")
+	if rec := do(s, "POST", "/calendar/notify", "", ""); rec.Code != 500 || rec.Body.Len() != 0 {
+		t.Fatalf("%d %q", rec.Code, rec.Body)
+	}
+}
+
 func TestCalendarCallbackNeedsNoTokenAndChecksItsInput(t *testing.T) {
 	calendar := &fakeCalendar{}
 	s, logs := newServer(&fakeSyncer{}, calendar)
@@ -383,8 +470,10 @@ func TestCalendarCallbackErrors(t *testing.T) {
 		err    error
 		status int
 	}{
-		"forged state": {ErrInvalidState, 400},
-		"google down":  {errors.New("upstream"), 502},
+		"forged state":          {ErrInvalidState, 400},
+		"google down":           {errors.New("upstream"), 502},
+		"account taken":         {ErrAccountTaken, 409},
+		"a permission unticked": {ErrScopesMissing, 400},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -393,6 +482,15 @@ func TestCalendarCallbackErrors(t *testing.T) {
 				t.Fatalf("%d", rec.Code)
 			}
 		})
+	}
+}
+
+// A Google account someone else connected is refused in words that say what to do.
+func TestCalendarCallbackSaysWhenTheGoogleAccountIsTaken(t *testing.T) {
+	s, _ := newServer(&fakeSyncer{}, &fakeCalendar{err: ErrAccountTaken})
+	rec := do(s, "GET", "/calendar/callback?state=s&code=c", "", "")
+	if !strings.Contains(rec.Body.String(), "This Google account is connected to another Multiscale account. Disconnect it there, or connect a different Google account.") {
+		t.Fatalf("%s", rec.Body)
 	}
 }
 

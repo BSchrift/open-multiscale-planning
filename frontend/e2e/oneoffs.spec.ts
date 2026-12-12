@@ -51,13 +51,13 @@ test('lists, ticks until the day changes, and shows what was finished', async ({
     }
   }
 
-  // Done today, it waits behind Show completed, focus moving to the next one.
+  // Done today, it waits behind Show done, focus moving to the next one.
   const drill = pane(page, 'One offs').getByRole('checkbox', { name: 'Return the drill done' });
   await drill.click();
-  await expect(page.getByText('Completed Return the drill.')).toBeVisible();
+  await expect(page.getByText('Marked Return the drill done.')).toBeVisible();
   await expect(drill).toHaveCount(0);
   await expect(pane(page, 'One offs').getByRole('checkbox', { name: 'Tidy the shed done' })).toBeFocused();
-  const show = pane(page, 'One offs').getByRole('button', { name: 'Show 1 completed in One offs' });
+  const show = pane(page, 'One offs').getByRole('button', { name: 'Show 1 done in One offs' });
   if (phone) await expectTapTarget(show);
   await show.click();
   await expect(drill).toBeChecked();
@@ -68,14 +68,14 @@ test('lists, ticks until the day changes, and shows what was finished', async ({
   await plants.click();
   await expect(pane(page, 'One offs').getByText('Weekly, next Mon Nov 9')).toBeVisible();
 
-  await pane(page, 'One offs').getByRole('button', { name: 'Finished tasks' }).click();
-  const finished = pane(page, 'One offs').getByRole('region', { name: 'Finished tasks' });
-  await expect(finished.getByText('1 finished')).toBeVisible();
+  await pane(page, 'One offs').getByRole('button', { name: 'Done tasks' }).click();
+  const finished = pane(page, 'One offs').getByRole('region', { name: 'Done tasks' });
+  await expect(finished.getByText('1 done')).toBeVisible();
   await expect(finished.getByRole('heading', { name: 'November' })).toBeVisible();
   await expect(finished.getByText('Done Nov 2')).toBeVisible();
 
   await page.clock.fastForward('24:00:00');
-  // Only its entry under Finished tasks is left.
+  // Only its entry under Done tasks is left.
   await expect(pane(page, 'One offs').getByRole('checkbox', { name: 'Return the drill done' })).toHaveCount(1);
   await expect(finished.getByRole('checkbox', { name: 'Return the drill done' })).toBeChecked();
   await expect(boxes(page)).toHaveCount(4);
@@ -147,9 +147,9 @@ test('repeats weekly on chosen days, and changing it keeps them', async ({ page 
   await form.getByRole('button', { name: 'Add one off' }).click();
   await expect(pane(page, 'One offs').getByText(/^Weekly on Mon and Thu/)).toBeVisible();
 
-  // Changed, it keeps its days, and Mon to Fri reads as every weekday.
-  await pane(page, 'One offs').getByRole('button', { name: 'Change repeat for Put the bins out' }).click();
-  form = page.getByRole('form', { name: 'Change Put the bins out' });
+  // Changed in its popup, it keeps its days, and Mon to Fri reads as every weekday.
+  await pane(page, 'One offs').getByRole('button', { name: 'Put the bins out', exact: true }).click();
+  form = page.getByRole('dialog', { name: 'Put the bins out' });
   const kept = form.getByRole('group', { name: 'On' });
   await expect(kept.getByRole('checkbox', { name: 'Monday' })).toBeChecked();
   await expect(kept.getByRole('checkbox', { name: 'Thursday' })).toBeChecked();
@@ -168,7 +168,10 @@ test('phone: a tall sheet rises above the keyboard without its top going off the
   await sheet.getByLabel('Repeats').selectOption('seasonal');
   const height = page.viewportSize()!.height;
   // As in the Capture sheet's test: what app/keyboard.ts would set for a 336pt keyboard.
-  await page.evaluate(() => document.documentElement.style.setProperty('--keyboard', '336px'));
+  await page.evaluate((room) => {
+    document.documentElement.style.setProperty('--keyboard', '336px');
+    document.documentElement.style.setProperty('--viewport', `${room}px`);
+  }, height - 336);
   await expect.poll(async () => Math.round((await sheet.boundingBox())!.y + (await sheet.boundingBox())!.height)).toBe(height - 336);
   expect((await sheet.boundingBox())!.y).toBeGreaterThanOrEqual(0);
   await expect(sheet.getByLabel('Title')).toBeInViewport();

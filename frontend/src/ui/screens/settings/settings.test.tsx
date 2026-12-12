@@ -6,7 +6,7 @@ import { CALENDAR_ID, getSettings, listRecords, updateSettings } from '../../../
 import type { Writer } from '../../../core/records';
 import type { AppSync } from '../../../core/syncRunner';
 import { configureRetention } from '../../../core/retention';
-import { fakeUpdater, renderApp, renderScreen } from '../../app/testing';
+import { fakeUpdater, renderApp, renderScreen, typeTime } from '../../app/testing';
 import type { UpdateStatus } from '../../../core/updates';
 import type { Harness } from '../../app/testing';
 import { moreLine } from './moreLine';
@@ -14,22 +14,40 @@ import { describePeriod } from './Retention';
 import { parsePeriod } from '../../../../../config/retention';
 import { noFiles } from '../../../core/sync-testing';
 import { diagnosticLog } from '../../../core/diagnosticLog';
+import { EST_STEPS } from '../../components/EstimateSlider';
 
 afterEach(cleanup);
 
 function fakeSync() {
+  const watchers = new Set<() => void>();
+  let syncing = false;
   return {
     signIn: vi.fn(async () => undefined),
     signOut: vi.fn(async () => undefined),
     syncNow: vi.fn(async () => undefined),
+    settled: vi.fn(async () => undefined),
+    syncing: () => syncing,
+    onSyncing: (listener: () => void) => {
+      watchers.add(listener);
+      return () => void watchers.delete(listener);
+    },
+    /** A sync starting or ending, as the runner tells it. */
+    setSyncing(on: boolean) {
+      syncing = on;
+      for (const watcher of watchers) watcher();
+    },
     connectCalendar: vi.fn(async () => undefined),
     refreshCalendar: vi.fn(async () => undefined),
     disconnectCalendar: vi.fn(async () => undefined),
     stop: vi.fn(),
     email: vi.fn(async () => null),
     eraseAndSignIn: vi.fn(async () => undefined),
+    signedInAt: vi.fn(async (): Promise<number | null> => null),
+    exportData: vi.fn(async () => 'https://files.example.test/export.zip'),
+    deletionTarget: vi.fn(async () => ({ sameAccount: true, email: 'reader@example.com' as string | null })),
+    deleteAccount: vi.fn(async (): Promise<'deleted' | 'sign_in_again' | 'wrong_account' | 'protected'> => 'deleted'),
     files: noFiles(),
-  } satisfies AppSync;
+  } satisfies AppSync & { setSyncing(on: boolean): void };
 }
 
 async function syncState(t: Harness, at: string | null, error: string | null) {
@@ -99,6 +117,135 @@ describe('Settings', () => {
     expect(screen.queryByRole('checkbox', { name: 'Single-key shortcuts in Process' })).toBeNull();
   });
 
+  describe('your data and your account', () => {
+    const NOW = Date.parse('2026-11-02T20:00:00Z');
+
+    it('signed in, offers Export my data and Delete my account and data; signed out, neither', async () => {
+      const t = await renderScreen('settings', { sync: fakeSync() });
+      await syncState(t, '2026-11-02T19:30:00Z', null);
+      const account = section('Account');
+      expect(await within(account).findByRole('button', { name: 'Export my data' })).toBeVisible();
+      await userEvent.click(within(account).getByRole('button', { name: 'Delete my account and data' }));
+      await waitFor(() => expect(t.nav().route).toMatchObject({ area: 'settings', params: { page: 'delete-account' } }));
+      cleanup();
+      const u = await renderScreen('settings', { sync: fakeSync() });
+      await syncState(u, null, 'sign_in_expired');
+      await within(section('Account')).findByText('Signed out');
+      expect(within(section('Account')).queryByRole('button', { name: 'Export my data' })).toBeNull();
+      expect(within(section('Account')).queryByRole('button', { name: 'Delete my account and data' })).toBeNull();
+    });
+
+    it("downloads the export the server built, the device's own way", async () => {
+      const sync = fakeSync();
+      const t = await renderScreen('settings', { sync });
+      const openDownload = vi.fn(async () => undefined);
+      Object.assign(t.platform, { openDownload });
+      await syncState(t, '2026-11-02T19:30:00Z', null);
+      await userEvent.click(await within(section('Account')).findByRole('button', { name: 'Export my data' }));
+      expect(sync.exportData).toHaveBeenCalledOnce();
+      await waitFor(() => expect(openDownload).toHaveBeenCalledWith('https://files.example.test/export.zip'));
+      expect(await screen.findByText('Your export is ready and downloading.')).toBeVisible();
+    });
+
+    it('says why an export failed', async () => {
+      const { ExportError } = await import('../../../core/account');
+      const sync = fakeSync();
+      sync.exportData.mockRejectedValueOnce(new ExportError('unavailable'));
+      const t = await renderScreen('settings', { sync });
+      await syncState(t, '2026-11-02T19:30:00Z', null);
+      await userEvent.click(await within(section('Account')).findByRole('button', { name: 'Export my data' }));
+      expect(await screen.findByText("Export isn't available on this server.")).toBeVisible();
+    });
+
+    it('a deleted account says so, and offers Sign in', async () => {
+      const t = await renderScreen('settings', { sync: fakeSync() });
+      await syncState(t, null, 'account_deleted');
+      const account = section('Account');
+      expect(await within(account).findByText('Account deleted')).toBeVisible();
+      expect(within(account).getByText('Your account and its data were deleted, and erased from this device.')).toBeVisible();
+      expect(within(account).getByRole('button', { name: 'Sign in' })).toBeVisible();
+    });
+
+    describe.each(['desktop', 'phone'] as const)('Delete my account and data, on %s', (layout) => {
+      const open = async (signedInAt: number | null, target = { sameAccount: true, email: 'reader@example.com' as string | null }) => {
+        const sync = fakeSync();
+        sync.signedInAt.mockResolvedValue(signedInAt);
+        sync.deletionTarget.mockResolvedValue(target);
+        const t = await renderScreen('settings', { sync, layout, params: { page: 'delete-account' } });
+        await screen.findByRole('heading', { level: 1, name: 'Delete my account and data' });
+        return { sync, t };
+      };
+      const remove = () => screen.getByRole('button', { name: 'Delete my account and data' });
+
+      it("says what goes, that it can't be undone and how long backups keep it, and offers an export first", async () => {
+        await open(NOW - 60_000);
+        expect(screen.getByRole('heading', { level: 1, name: 'Delete my account and data' })).toHaveFocus();
+        expect(screen.getByText(/It can't be undone\./)).toBeVisible();
+        expect(screen.getByText(/Your goals, projects, milestones, tasks, practices, notes, time blocks/)).toBeVisible();
+        expect(screen.getByText(/Your Google Calendar connection/)).toBeVisible();
+        expect(screen.getByText(/Copies in Multiscale's backups are kept for 35 days/)).toBeVisible();
+        const sections = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+        expect(sections).toEqual(["What's deleted", '1. Export your data first', '2. Sign in again', '3. Delete']);
+        expect(within(screen.getByRole('region', { name: '1. Export your data first' })).getByRole('button', { name: 'Export my data' })).toBeVisible();
+      });
+
+      it('needs a sign-in of the last few minutes first', async () => {
+        const { sync } = await open(NOW - 11 * 60_000);
+        await userEvent.type(screen.getByRole('textbox', { name: 'Type DELETE to confirm' }), 'DELETE');
+        expect(remove()).toBeDisabled();
+        await userEvent.click(screen.getByRole('button', { name: 'Sign in again' }));
+        expect(sync.signIn).toHaveBeenCalledWith({ again: true });
+      });
+
+      it('then needs DELETE typed, and deletes', async () => {
+        const { sync } = await open(NOW - 60_000);
+        expect(screen.getByText(/signed in recently enough to delete/)).toBeVisible();
+        expect(screen.queryByRole('button', { name: 'Sign in again' })).toBeNull();
+        const field = screen.getByRole('textbox', { name: 'Type DELETE to confirm' });
+        await userEvent.type(field, 'delete');
+        expect(remove()).toBeDisabled();
+        await userEvent.clear(field);
+        await userEvent.type(field, 'DELETE');
+        expect(remove()).toBeEnabled();
+        await userEvent.click(remove());
+        expect(sync.deleteAccount).toHaveBeenCalledOnce();
+      });
+
+      it('names the account it deletes', async () => {
+        await open(NOW - 60_000);
+        expect(await screen.findByText(/This deletes the account reader@example\.com/)).toBeVisible();
+      });
+
+      it("signed in again as another account than this device's, deletes nothing", async () => {
+        const { sync } = await open(NOW - 60_000, { sameAccount: false, email: 'someone@example.com' });
+        expect(await screen.findByText(/You're signed in to another account than the one whose data is on this device/)).toBeVisible();
+        expect(screen.queryByText(/someone@example\.com/)).toBeNull();
+        expect(screen.getByRole('textbox', { name: 'Type DELETE to confirm' })).toBeDisabled();
+        expect(remove()).toBeDisabled();
+        expect(sync.deleteAccount).not.toHaveBeenCalled();
+      });
+
+      it("asks for a sign-in again when the server finds the last one too old, and says when it's offline", async () => {
+        const { SyncError } = await import('../../../core/sync');
+        const { sync } = await open(NOW - 60_000);
+        sync.deleteAccount.mockResolvedValueOnce('sign_in_again').mockRejectedValueOnce(new SyncError('offline'));
+        await userEvent.type(screen.getByRole('textbox', { name: 'Type DELETE to confirm' }), 'DELETE');
+        await userEvent.click(remove());
+        expect(await screen.findByText('Sign in again first: your last sign-in was too long ago.')).toBeVisible();
+        await userEvent.click(remove());
+        expect(await screen.findByText("You're offline. Connect to delete your account.")).toBeVisible();
+      });
+
+      it('says when the account is one the server keeps, deleting nothing', async () => {
+        const { sync } = await open(NOW - 60_000);
+        sync.deleteAccount.mockResolvedValueOnce('protected');
+        await userEvent.type(screen.getByRole('textbox', { name: 'Type DELETE to confirm' }), 'DELETE');
+        await userEvent.click(remove());
+        expect(await screen.findByText("Couldn't delete this account.")).toBeVisible();
+      });
+    });
+  });
+
   describe('account and sync', () => {
     it('signed out, offers Sign in', async () => {
       const sync = fakeSync();
@@ -124,6 +271,21 @@ describe('Settings', () => {
       expect(sync.signOut).toHaveBeenCalledOnce();
     });
 
+    it('while a sync is under way, says so in place of Sync now, so pressing it starts no second one', async () => {
+      const sync = fakeSync();
+      const t = await renderScreen('settings', { sync });
+      await syncState(t, '2026-11-02T19:30:00Z', null);
+      const account = section('Account');
+      await within(account).findByText('Synced');
+      act(() => sync.setSyncing(true));
+      const running = within(account).getByRole('button', { name: 'Syncing…' });
+      expect(running).toBeDisabled();
+      await userEvent.click(running);
+      expect(sync.syncNow).not.toHaveBeenCalled();
+      act(() => sync.setSyncing(false));
+      expect(within(account).getByRole('button', { name: 'Sync now' })).toBeEnabled();
+    });
+
     it('a sync on another day shows its date', async () => {
       const t = await renderScreen('settings', { sync: fakeSync() });
       await syncState(t, '2026-10-30T15:00:00Z', null);
@@ -137,6 +299,9 @@ describe('Settings', () => {
       ['too_large', 'Partly synced', /too long to sync/],
       ['error', 'Not synced', /try again/i],
       ['sign_in_failed', 'Signed out', /didn't finish/],
+      ['update_required', 'Not synced', /^Update Multiscale to sync\.$/],
+      // A code from a newer build, as after a switch back to an older one, reads as any other failure.
+      ['a_code_from_a_newer_build', 'Not synced', /try again/i],
     ])('explains %s calmly, keeping the last sync time', async (code, pill, line) => {
       const t = await renderScreen('settings', { sync: fakeSync() });
       await syncState(t, '2026-11-02T19:30:00Z', code);
@@ -268,9 +433,18 @@ describe('Settings', () => {
       const t = await renderScreen('settings');
       const aim = await screen.findByRole('slider', { name: 'Weekly one offs aim' });
       expect(aim).toHaveAttribute('aria-valuetext', 'No aim');
-      fireEvent.change(aim, { target: { value: '13' } });
+      fireEvent.change(aim, { target: { value: String(EST_STEPS.indexOf(300)) } });
       await waitFor(async () => expect((await stored(t)).one_offs_weekly_aim).toBe(300));
       expect(aim).toHaveAttribute('aria-valuetext', '5h');
+    });
+
+    it('takes a typed one offs aim, a number on its own being hours, and saves it at once', async () => {
+      const t = await renderScreen('settings');
+      await screen.findByRole('slider', { name: 'Weekly one offs aim' });
+      await typeTime(document.body, 'Weekly one offs aim', '3', () => {
+        expect(screen.getByRole('slider', { name: 'Weekly one offs aim' })).toBeInTheDocument();
+      });
+      await waitFor(async () => expect((await stored(t)).one_offs_weekly_aim).toBe(180));
     });
   });
 
@@ -281,7 +455,8 @@ describe('Settings', () => {
       expect(within(await screen.findByRole('region', { name: 'Planning cadence' })).getByText('Calendar quarters')).toBeVisible();
       await userEvent.click(screen.getByRole('button', { name: 'Change planning cadence' }));
       await waitFor(() => expect(t.nav().route).toMatchObject({ area: 'plan', params: { cadence: 'edit' } }));
-      expect(t.nav().backLabel).toBe('Settings');
+      // Plan is a tab of its own on phone, so back goes to More's tab, where Settings was left.
+      expect(t.nav().backLabel).toBe('More');
     });
 
     it('with none, says so', async () => {
@@ -372,6 +547,24 @@ describe('Settings', () => {
       expect(await screen.findByText('Google access was removed. Connect again.')).toBeVisible();
       expect(screen.getByRole('button', { name: 'Connect' })).toBeVisible();
     });
+
+    for (const [error, line] of [
+      ['calendar_rate_limited', 'Google asked to slow down. It will try again soon.'],
+      ['too_many_events', 'Some events were left out. There were too many to read.'],
+    ] as const) {
+      it(`says what ${error} means while still connected`, async () => {
+        await renderScreen('settings', {
+          sync: fakeSync(),
+          seed: async (w) => {
+            await connected(w);
+            await w.set('calendar', CALENDAR_ID, { last_error: error });
+          },
+        });
+        const cal = await screen.findByRole('region', { name: 'Google Calendar' });
+        expect(await within(cal).findByText(line)).toBeVisible();
+        expect(within(cal).getByText('Connected. Blocks go to your Time blocks calendar.')).toBeVisible();
+      });
+    }
   });
 
   describe('away dates', () => {
@@ -401,6 +594,25 @@ describe('Settings', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
       expect(await within(away).findByText('Dec 20 to Dec 28')).toBeVisible();
       expect(await listRecords(t.db, 'away_period')).toMatchObject([{ start: '2026-12-20', end: '2026-12-28' }]);
+    });
+
+    it('take the practice sessions on them off the calendar, and say so, with Undo', async () => {
+      const t = await renderScreen('settings', {
+        seed: async (w) => {
+          await w.create('practice', { title: 'Morning run', target_min: 30, per: 'day', preferred_times: [7 * 60], state: 'active' }, 'run');
+          for (const d of ['04', '05', '06']) await w.create('time_block', { practice_id: 'run', start: `2026-11-${d}T13:00:00Z`, end: `2026-11-${d}T13:30:00Z`, tz: 'America/Chicago' }, `session:run:2026-11-${d}`);
+        },
+      });
+      const away = await screen.findByRole('region', { name: 'Away dates' });
+      fireEvent.change(within(away).getByLabelText('From'), { target: { value: '2026-11-04' } });
+      fireEvent.change(within(away).getByLabelText(/^to$/i), { target: { value: '2026-11-05' } });
+      await userEvent.click(within(away).getByRole('button', { name: 'Add' }));
+      expect(await screen.findByText('Added away dates Nov 4 to Nov 5. Removed 2 practice sessions from the calendar.')).toBeVisible();
+      const off = async () => (await listRecords(t.db, 'time_block')).filter((b) => b.cancelled).map((b) => b.id);
+      expect(await off()).toEqual(['session:run:2026-11-04', 'session:run:2026-11-05']);
+      await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      await waitFor(async () => expect(await off()).toEqual([]));
+      expect(await listRecords(t.db, 'away_period')).toEqual([]);
     });
 
     it('leaves out away dates that have passed', async () => {
@@ -669,6 +881,8 @@ describe('Data retention', () => {
     expect(page.getByText('5 years after they\'re closed')).toBeVisible();
     expect(page.getByText('30 days after you delete them')).toBeVisible();
     expect(page.getByRole('heading', { level: 2, name: 'Kept until you delete it' })).toBeVisible();
+    expect(page.getByText('Notes: kept until you delete them, even once what they belong to is done or gone.')).toBeVisible();
+    expect(page.getByText('Photos and files on notes: kept with the note, and counted in your storage while kept.')).toBeVisible();
     expect(page.queryAllByRole('button').filter((b) => !/^Back/.test(b.getAttribute('aria-label') ?? ''))).toEqual([]);
     expect(page.queryAllByRole('textbox')).toEqual([]);
     expect(screen.getByRole('button', { name: 'Back to Settings' })).toBeVisible();

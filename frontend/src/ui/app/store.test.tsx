@@ -98,6 +98,57 @@ describe('useQuery', () => {
     expect(reads - before).toBeLessThanOrEqual(2);
   });
 
+  it('draws again only for a change to what it read, though every change reads it again', async () => {
+    let reads = 0;
+    let draws = 0;
+    function Drawn() {
+      const { data } = useQuery(async (sql) => {
+        reads++;
+        return (await listRecords(sql, 'task')).filter((t) => t.kind === 'inbox').map((t) => ({ title: t.title }));
+      }, []);
+      draws++;
+      return <div data-testid="titles">{data?.map((t) => t.title).join(',') ?? 'none yet'}</div>;
+    }
+    const platform = await setup(<Drawn />);
+    await waitFor(() => expect(screen.getByTestId('titles').textContent).toBe(''));
+    const [readBefore, drawnBefore] = [reads, draws];
+    await act(() => transact(platform.db, clock, (w) => w.create('task', { kind: 'one_off', title: 'Not in the Inbox' })));
+    await waitFor(() => expect(reads).toBe(readBefore + 1));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(draws).toBe(drawnBefore);
+    await act(() => transact(platform.db, clock, (w) => w.create('task', { kind: 'inbox', title: 'Paint the fence' })));
+    await waitFor(() => expect(screen.getByTestId('titles').textContent).toBe('Paint the fence'));
+  });
+
+  // A sync ends by writing when it last synced. Throwing away the read that lands in kept a change made just before from
+  // showing until every screen had read again, which on a long history took seconds (e2e/stack/history-journey.spec.ts).
+  it("shows a read that only the sync's status changed during, then reads again", async () => {
+    let gate: Promise<void> | null = null;
+    let reads = 0;
+    function Gated() {
+      const { data } = useQuery(async (sql) => {
+        reads++;
+        const titles = (await listRecords(sql, 'task')).map((t) => t.title).join(',');
+        if (gate) await gate;
+        return titles;
+      }, []);
+      return <div data-testid="titles">{data ?? 'none yet'}</div>;
+    }
+    const platform = await setup(<Gated />);
+    await waitFor(() => expect(screen.getByTestId('titles').textContent).toBe(''));
+    let open!: () => void;
+    gate = new Promise((resolve) => (open = resolve));
+    const before = reads;
+    await act(() => transact(platform.db, clock, (w) => w.create('task', { kind: 'inbox', title: 'Paint the fence' })));
+    await waitFor(() => expect(reads).toBe(before + 1));
+    act(() => platform.db.notifyChanged({ source: 'status' }));
+    // The read after it never finishes, so what's drawn is the one the status landed in.
+    gate = new Promise(() => undefined);
+    act(() => open());
+    await waitFor(() => expect(screen.getByTestId('titles').textContent).toBe('Paint the fence'));
+    expect(reads).toBe(before + 2);
+  });
+
   it('reports a failed query instead of throwing, and stops listening when unmounted', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     let calls = 0;

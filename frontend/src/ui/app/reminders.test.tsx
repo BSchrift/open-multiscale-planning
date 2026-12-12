@@ -1,7 +1,8 @@
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { extendBlock, markDoneNow, moveBlock, removeBlock, swapBlocks } from '../../core/blocks';
+import { extendBlock, markDoneNow, moveBlock, removeBlock, startBlock, swapBlocks } from '../../core/blocks';
 import { fixedClock } from '../../core/clock';
+import type { Clock } from '../../core/clock';
 import { localToInstant } from '../../core/dates';
 import { perf } from '../../core/perf';
 import { getRecord, outcomeId } from '../../core/records';
@@ -41,12 +42,19 @@ function fakeSync() {
     signIn: vi.fn(async () => undefined),
     signOut: vi.fn(async () => undefined),
     syncNow: vi.fn(async () => undefined),
+    settled: vi.fn(async () => undefined),
+    syncing: () => false,
+    onSyncing: () => () => {},
     connectCalendar: vi.fn(async () => undefined),
     refreshCalendar: vi.fn(async () => undefined),
     disconnectCalendar: vi.fn(async () => undefined),
     stop: vi.fn(),
     email: vi.fn(async () => null),
     eraseAndSignIn: vi.fn(async () => undefined),
+    signedInAt: vi.fn(async (): Promise<number | null> => null),
+    exportData: vi.fn(async () => 'https://files.example.test/export.zip'),
+    deletionTarget: vi.fn(async () => ({ sameAccount: true, email: 'reader@example.com' as string | null })),
+    deleteAccount: vi.fn(async (): Promise<'deleted' | 'sign_in_again' | 'wrong_account'> => 'deleted'),
     files: noFiles(),
   } satisfies AppSync;
 }
@@ -80,10 +88,56 @@ describe('reminders', () => {
     expect(permission).toHaveBeenCalledTimes(1);
   });
 
+  it('hands the platform every coming reminder, more than the iPhone’s 64, so the Mac app gets them all', async () => {
+    const t = await renderApp({
+      now: NOW,
+      zone: ZONE,
+      seed: async (w) => {
+        await seed(w);
+        for (let d = 3; d <= 27; d++) {
+          const date = `2026-11-${String(d).padStart(2, '0')}`;
+          await w.create('time_block', { task_id: 't1', start: localToInstant(date, 9 * 60, ZONE), end: localToInstant(date, 10 * 60, ZONE), tz: ZONE }, `d${d}`);
+        }
+      },
+    });
+    await waitFor(async () => expect(await t.platform.notifications.scheduled()).toHaveLength(78));
+    const times = (await t.platform.notifications.scheduled()).map((r) => r.at);
+    expect(times).toEqual(times.toSorted());
+  });
+
   it('follows the records: an answer from anywhere clears that block', async () => {
     const t = await open();
     await act(() => t.write((w) => w.create('block_outcome', { result: 'done', answered_at: NOW }, outcomeId('b1'))));
     await waitFor(async () => expect(await t.scheduled()).toEqual([]));
+  });
+
+  describe('a notification already showing', () => {
+    // 3:02pm: the start notification is showing, and nothing scheduled after it takes it down. The check-in is to come.
+    const showing = async () => {
+      const t = await open();
+      const cancel = vi.spyOn(t.platform.notifications, 'cancel');
+      t.clock.set(at(15, 2));
+      return { ...t, cancel };
+    };
+
+    it.each<[string, (w: Writer, clock: Clock) => Promise<unknown>]>([
+      ['started', (w, clock) => startBlock(w, 'b1', clock)],
+      ['answered', (w) => w.create('block_outcome', { result: 'not', answered_at: NOW }, outcomeId('b1'))],
+      ['moved', (w) => moveBlock(w, 'b1', { start: at(17), end: at(18) })],
+      ['taken off the calendar', (w) => removeBlock(w, 'b1')],
+      ['deleted', (w) => w.delete('time_block', 'b1')],
+    ])('closes once its block is %s', async (_, change) => {
+      const t = await showing();
+      await act(() => t.write((w) => change(w, t.clock)));
+      await waitFor(() => expect(t.cancel).toHaveBeenCalledWith([t.shown.block_start!.id]));
+    });
+
+    it('stays while its block still asks, whatever else changes', async () => {
+      const t = await showing();
+      await act(() => t.write((w) => w.create('time_block', { task_id: 't1', start: at(17), end: at(18), tz: ZONE }, 'b2')));
+      await waitFor(async () => expect((await t.scheduled()).some((r) => r.block_id === 'b2')).toBe(true));
+      expect(t.cancel).not.toHaveBeenCalled();
+    });
   });
 
   it('records Start and Still going from the notification', async () => {
@@ -150,6 +204,22 @@ describe('reminders', () => {
       expect(await screen.findByRole('dialog', { name: 'When will you plan next week?' })).toBeVisible();
     });
 
+    it('once showing, stays until next week’s planning has a time, then closes', async () => {
+      const t = await renderApp({ now: FRIDAY, zone: ZONE, seed });
+      await waitFor(async () => expect(await weekly(t)).toBeDefined());
+      const r = (await weekly(t))!;
+      const cancel = vi.spyOn(t.platform.notifications, 'cancel');
+      t.clock.set(localToInstant('2026-11-06', 14 * 60 + 5, ZONE));
+      await act(() => t.write((w) => w.create('time_block', { task_id: 't1', start: localToInstant('2026-11-06', 18 * 60, ZONE), end: localToInstant('2026-11-06', 19 * 60, ZONE), tz: ZONE }, 'b2')));
+      await waitFor(async () => expect((await t.platform.notifications.scheduled()).some((s) => s.block_id === 'b2')).toBe(true));
+      expect(cancel).not.toHaveBeenCalled();
+      await act(async () => {
+        await t.write((w) => w.create('task', { kind: 'planning', title: 'Plan the week of Nov 9', plans: ['week:2026-11-09'] }, 'planning:week:2026-11-09'));
+        await t.write((w) => w.create('time_block', { task_id: 'planning:week:2026-11-09', start: localToInstant('2026-11-06', 17 * 60, ZONE), end: localToInstant('2026-11-06', 17 * 60 + 30, ZONE), tz: ZONE }, 'p1'));
+      });
+      await waitFor(() => expect(cancel).toHaveBeenCalledWith([r.id]));
+    });
+
     it('is not sent with its switch off', async () => {
       const t = await renderApp({
         now: FRIDAY,
@@ -188,9 +258,9 @@ describe('reminders', () => {
       let end: Reminder | undefined;
       await waitFor(async () => {
         end = (await t.scheduled()).find((r) => r.kind === 'block_end');
-        expect(end?.actions.map((a) => a.title)).toEqual(['Resume, 38m left', 'Partly', 'Not done']);
+        expect(end?.actions.map((a) => a.title)).toEqual(['Resume, 38m left', 'Mark done', 'Partly', 'Not done']);
       });
-      expect(end!.body).toBe('22m spent. Paused at 3:22pm. Did you finish Write the report?');
+      expect(end!.body).toBe('22m spent. Paused at 3:22pm. Is Write the report done?');
       act(() => t.clock.set(at(16, 5)));
       await act(() => t.platform.notifications.respond({ reminder_id: end!.id, block_id: 'b1', action_id: REMINDER_ACTION.resume }));
       await waitFor(async () => expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ paused_at: null, paused_min: 43, end: at(16, 43) }));
@@ -245,11 +315,24 @@ describe('reminders', () => {
     });
   });
 
-  it('never finishes a task from a notification: Done left on an old one opens Today to ask', async () => {
+  it("Mark done marks the task done as of the block's end without opening the app, and says so with Undo", async () => {
+    const t = await open({ initial: { area: 'week', params: {} } });
+    t.clock.set(at(16, 5));
+    await respond(t, REMINDER_ACTION.taskFinished);
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBe(at(16)));
+    expect((await getRecord(t.db, 'block_outcome', outcomeId('b1')))?.result).toBe('done');
+    const toast = (await screen.findByText('Marked Write the report done.')).closest('.toast') as HTMLElement;
+    expect(screen.queryByRole('region', { name: 'Today' })).toBeNull();
+    await act(async () => within(toast).getByRole('button', { name: 'Undo' }).click());
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBeFalsy());
+    expect((await getRecord(t.db, 'block_outcome', outcomeId('b1')))?.deleted_at).toBeTruthy();
+  });
+
+  it('Done left on an old notification opens Today to ask, rather than marking the task done', async () => {
     const t = await open();
     t.clock.set(at(16, 5));
     await respond(t, REMINDER_ACTION.done);
-    const prompt = await screen.findByRole('dialog', { name: 'Block finished' });
+    const prompt = await screen.findByRole('dialog', { name: 'Block ended' });
     expect(within(prompt).getByRole('button', { name: 'Done' })).toBeVisible();
     await act(() => t.write(async () => {}));
     expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBeFalsy();
@@ -292,6 +375,8 @@ describe('reminders', () => {
 
   it("Do next block instead trades this block's work with the next block's, and each keeps its time", async () => {
     const t = await open();
+    // Alone that day, nothing would take the trade, so it isn't offered.
+    expect(t.shown.block_start!.actions.map((x) => x.id)).not.toContain(REMINDER_ACTION.nextBlock);
     await act(() =>
       t.write(async (w) => {
         await w.create('task', { kind: 'one_off', title: 'Paint the fence' }, 't2');
@@ -299,7 +384,9 @@ describe('reminders', () => {
       }),
     );
     await waitFor(async () => expect(await t.scheduled()).toHaveLength(6));
-    await respond(t, REMINDER_ACTION.nextBlock, 'start');
+    const start = (await t.scheduled()).find((r) => r.kind === 'block_start' && r.block_id === 'b1')!;
+    expect(start.actions.map((x) => x.id)).toContain(REMINDER_ACTION.nextBlock);
+    await act(() => t.platform.notifications.respond({ reminder_id: start.id, block_id: 'b1', action_id: REMINDER_ACTION.nextBlock }));
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.task_id).toBe('t2'));
     expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ start: at(15), end: at(16) });
     expect(await getRecord(t.db, 'time_block', 'b2')).toMatchObject({ task_id: 't1', start: at(17), end: at(18) });
@@ -335,6 +422,14 @@ describe('reminders', () => {
       await respond(t, REMINDER_ACTION.skip);
       await waitFor(async () => expect(await getRecord(t.db, 'block_outcome', outcomeId('b1'))).toMatchObject({ result: 'not', logged_min: 0 }));
       expect((await getRecord(t.db, 'time_block', 'b1'))?.cancelled).toBeFalsy();
+    });
+
+    it('Mark done, which it never offers, logs nothing and opens Today', async () => {
+      const t = await open({ seed: practice, initial: { area: 'week', params: {} } });
+      t.clock.set(at(16, 1));
+      await respond(t, REMINDER_ACTION.taskFinished);
+      expect(await screen.findByRole('region', { name: 'Today' })).toBeVisible();
+      expect(await getRecord(t.db, 'block_outcome', outcomeId('b1'))).toBeUndefined();
     });
   });
 
@@ -403,6 +498,22 @@ describe('reminders', () => {
       act(() => t.platform.notifications.respond({ reminder_id: 'reminder:b1:start', block_id: 'b1', action_id: REMINDER_ACTION.start }));
       expect(await today()).toBeVisible();
       expect((await getRecord(t.db, 'time_block', 'b1'))?.started_at).toBeFalsy();
+    });
+
+    it('the next block taken off on another device: Do next block instead trades with nothing', async () => {
+      const t = await changedElsewhere((w) => removeBlock(w, 'b2'));
+      await act(() =>
+        t.write(async (w) => {
+          await w.create('task', { kind: 'one_off', title: 'Paint the fence' }, 't2');
+          await w.create('time_block', { task_id: 't2', start: at(17), end: at(18), tz: ZONE }, 'b2');
+        }),
+      );
+      await waitFor(async () => expect(await t.scheduled()).toHaveLength(6));
+      const start = (await t.scheduled()).find((r) => r.kind === 'block_start' && r.block_id === 'b1')!;
+      t.clock.set(at(15, 1));
+      act(() => t.platform.notifications.respond({ reminder_id: start.id, block_id: 'b1', action_id: REMINDER_ACTION.nextBlock }));
+      expect(await today()).toBeVisible();
+      expect((await getRecord(t.db, 'time_block', 'b1'))?.task_id).toBe('t1');
     });
 
     it("a practice's All, answered for a block that holds a task, finishes nothing", async () => {

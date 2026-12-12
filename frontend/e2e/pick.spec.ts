@@ -4,7 +4,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { NOW, SAMPLE } from './pick-sample';
-import { expectTapTarget, openSeeded } from './seed';
+import { expectOnTop, expectTapTarget, openSeeded, startPlanningOnToday } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -12,7 +12,7 @@ test.use({ timezoneId: 'America/Chicago' });
 async function openPick(page: Page, records: readonly Seed[] = SAMPLE, now = NOW) {
   await page.clock.install({ time: now });
   await openSeeded(page, records);
-  await page.getByRole('button', { name: 'Start planning' }).first().click();
+  await startPlanningOnToday(page);
   await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
   await expect(page.getByRole('heading', { name: /^Pick tasks/ })).toBeVisible();
 }
@@ -54,7 +54,7 @@ test('walks every way a task could go unseen, and the toggle shows the rest in p
     await answer.click();
     await expect(answer).toHaveAttribute('aria-expanded', 'true');
   }
-  await expect(measure.getByRole('button', { name: 'Keep Measure the walls in the plan' })).toBeVisible();
+  await expect(measure.getByRole('button', { name: 'Add to this week: Measure the walls' })).toBeVisible();
 
   // 6. A fold names its milestone, date and count; opened, it stays as Hide and focus moves to the task it showed.
   const kitchen = project(page, 'Kitchen renovation');
@@ -154,12 +154,77 @@ test('walk case 3: a milestone added here is tagged to this stretch, reads "by D
   await form.getByRole('button', { name: 'Add' }).click();
   const tasks = page.getByRole('form', { name: /^New task in / });
   await tasks.getByRole('textbox', { name: 'Title' }).fill('Get a print quote');
-  await tasks.getByRole('checkbox', { name: 'This week' }).uncheck();
-  await tasks.getByRole('button', { name: 'Add' }).click();
+  // The week planned, named by its dates, is on to start: off, the task isn't added to it.
+  const planned = tasks.getByRole('group', { name: 'Add to a week' }).getByRole('button').first();
+  await expect(planned).toHaveAttribute('aria-pressed', 'true');
+  await planned.click();
+  await expect(planned).toHaveAttribute('aria-pressed', 'false');
+  await tasks.getByRole('button', { name: 'Add', exact: true }).click();
   await tasks.getByRole('button', { name: 'Close' }).click();
   // By the stretch's end, or the project's when that's sooner.
   await expect(page.getByRole('heading', { name: phone ? 'Milestone: Print and bind, by Dec 31' : 'Milestone: Print and bind, by Dec 15' })).toBeVisible();
   await expect(row(page, 'Get a print quote')).toBeVisible();
+});
+
+test('on desktop, Need you, Change aims and + Add draw over the sticky Does it fit? bar, header and all', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'The bar and these popovers are the desktop layout');
+  await openPick(page);
+  const bar = page.locator('.planpin');
+  await expect(bar).toBeVisible();
+
+  // Need you opens centred near the top, where the bar is: each heading in it is what's drawn at its own place.
+  await page.getByRole('button', { name: 'Show the 6 that need you' }).click();
+  const need = page.getByRole('dialog', { name: 'Need you (6)' });
+  await expectOnTop(need.getByRole('heading', { name: 'Need you (6)' }));
+  await expectOnTop(need.getByRole('button', { name: 'Close' }));
+  for (const heading of await need.getByRole('heading', { level: 3 }).all()) await expectOnTop(heading);
+  await page.screenshot({ path: info.outputPath('pick-need-you-desktop.png') });
+  await need.getByRole('button', { name: 'Close' }).click();
+
+  // The same with the list scrolled, so the bar is stuck at the top.
+  await page.locator('.flowpane').evaluate((el) => el.scrollBy(0, 600));
+  await page.getByRole('button', { name: 'Show the 6 that need you' }).click();
+  await expectOnTop(need.getByRole('heading', { name: 'Need you (6)' }));
+  await need.getByRole('button', { name: 'Close' }).click();
+
+  await page.getByRole('button', { name: 'Change aims for this week' }).click();
+  const aims = page.getByRole('dialog', { name: 'Aims for this week' });
+  await expectOnTop(aims.locator('label').first());
+  await expectOnTop(aims.getByRole('slider').first());
+  await page.keyboard.press('Escape');
+  await expect(aims).toHaveCount(0);
+
+  await page.locator('.flowpane').evaluate((el) => el.scrollTo(0, 0));
+  // The header's, first on the page; a task with no estimate has its own.
+  await page.getByRole('button', { name: '+ Add', exact: true }).first().click();
+  const add = page.getByRole('dialog', { name: 'Add' });
+  for (const item of await add.getByRole('button').all()) await expectOnTop(item);
+});
+
+test('Change aims fits the window, and Save stays in reach while its aims scroll', async ({ page }, info) => {
+  // Both projects' windows already are this tall (playwright.config.ts); set here so the test keeps its window.
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: info.project.name === 'desktop' ? 1000 : 844 });
+  await openPick(page);
+  if (info.project.name === 'phone') {
+    await page.getByRole('button', { name: 'More: change aims, select' }).click();
+    await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Change aims for this week' }).click();
+  } else await page.getByRole('button', { name: 'Change aims for this week' }).click();
+  const aims = page.getByRole('dialog', { name: 'Aims for this week' });
+  await expect(aims.getByRole('slider').first()).toBeVisible();
+  const box = (await aims.boundingBox())!;
+  expect(box.y, 'the popover starts in the window').toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height, 'the popover ends in the window').toBeLessThanOrEqual(page.viewportSize()!.height);
+  // Save is what the browser hits, without scrolling, at the top of the aims and with them scrolled to the end.
+  const save = aims.getByRole('button', { name: 'Save' });
+  const reachable = () => save.evaluate((e) => {
+    const r = e.getBoundingClientRect();
+    const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return !!at && (at === e || e.contains(at));
+  });
+  expect(await reachable(), 'Save in reach with the aims at the top').toBe(true);
+  await aims.evaluate((e) => e.scrollTo(0, e.scrollHeight));
+  expect(await reachable(), 'Save in reach with the aims scrolled').toBe(true);
+  await page.screenshot({ path: info.outputPath(`pick-aims-${info.project.name}.png`) });
 });
 
 test('until this stretch is planned, every project shows and one line says why', async ({ page }) => {

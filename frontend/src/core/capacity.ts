@@ -2,14 +2,14 @@
 // outside the unavailable list, minus calendar events. Aims are soft, so nothing here ever blocks.
 
 import { isBacklog } from './backlog';
-import { weekAnalytics } from './analytics';
+import { weeksTime } from './analytics';
 import type { AnalyticsData } from './analytics';
 import type { Clock } from './clock';
 import { formatDate, formatMinutes, formatWeekday, thisWeek, weekDates } from './dates';
 import { dayAvail, dayBase, dayBaseAhead, dayFree, spansAhead, TIGHT_SHARE } from './slots';
 import type { SlotContext, Span, WorkKind } from './slots';
 import { ONE_OFFS_BUCKET } from './types';
-import type { AvailabilityBlock, LocalDate, Minutes, Project, WeekPlan } from './types';
+import type { AvailabilityBlock, LocalDate, Minutes, Project, Task, WeekPlan } from './types';
 
 /** Weekly hours per kind of work, from the unavailable list alone. */
 export function availableHours(availability: AvailabilityBlock[], week: LocalDate): Record<WorkKind, Minutes> {
@@ -48,12 +48,7 @@ export function pushbackLately(weekPlans: readonly WeekPlan[], data: AnalyticsDa
     .map((p) => p.week_start)
     .sort()
     .slice(-4);
-  return recentPushback(
-    finished.map((w) => {
-      const { time } = weekAnalytics(data, clock, w);
-      return { planned: time.planned_min, done: time.delivered_min };
-    }),
-  );
+  return recentPushback(weeksTime(data, clock, finished).map((t) => ({ planned: t.planned_min, done: t.delivered_min })));
 }
 
 /** `placed` is time placed that wasn't picked, from placedMinutes. Share is what the capacity ring draws. */
@@ -88,6 +83,12 @@ export interface AimRow {
   pct: number;
   tickPct: number;
 }
+
+/**
+ * The aim a task's time counts toward: its project's, else One offs for a one off, as Pick's suggestions count it.
+ * Planning and Inbox tasks have no project either, but count toward no aim.
+ */
+export const aimBucket = (t: Pick<Task, 'kind' | 'project_id'>): string | null => t.project_id ?? (t.kind === 'one_off' ? ONE_OFFS_BUCKET : null);
 
 /** A row per active project with an aim this week, then One offs. `got` is minutes by bucket. */
 export function weeklyAims(input: {

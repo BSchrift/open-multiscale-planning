@@ -90,13 +90,24 @@ export function sessionDay(id: string, practiceId: string): LocalDate | null {
   return isDay(date) ? date : null;
 }
 
+/**
+ * The note an Inbox item is saved as (memos.ts): one per item, so saving it again after an Undo, or on two devices, makes
+ * one note. The prefix sorts after every newId, so a push split across requests sends a note's attachments before the
+ * note: a note deleted or made a task never reaches another device ahead of the attachments it let go
+ * (attachments.sweepOrphans).
+ */
+export function noteId(taskId: string): string {
+  return `note:${taskId}`;
+}
+
 /** The id of one finish of a recurring task, so that two offline devices finishing the same occurrence merge. */
 export function occurrenceId(taskId: string, date: LocalDate): string {
   return `occ-done:${taskId}:${date}`;
 }
 
 const parse = (json: string) => JSON.parse(json) as Record<string, unknown>;
-const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+/** Whether two field values are the same, with a missing value as null. */
+export const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 interface StoredRow {
   type: string;
@@ -115,11 +126,30 @@ async function writeRow(sql: Sql, id: string, type: string, data: object, clocks
   );
 }
 
+/** One record's changed fields, in a setMany. */
+export interface ManyWrite {
+  type: RecordType;
+  id: string;
+  fields: Record<string, unknown>;
+}
+
+/**
+ * The most records, and bytes of them, one setMany statement carries: a pull's page (pageSize and pageBytes in
+ * backend/internal/sync/store.go), the most applyRemote already sends across the iPhone's bridge at once.
+ */
+const MANY_RECORDS = 2000;
+const MANY_BYTES = 2 << 20;
+
 export interface Writer {
   /** Adds a record and returns its id. With a deterministic id that already exists, merges into it. */
   create<T extends RecordType>(type: T, fields: Fields<T>, id?: string): Promise<string>;
   /** Changes fields on an existing record and returns the values it replaced, for Undo. */
   set<T extends RecordType>(type: T, id: string, fields: Fields<T>): Promise<Fields<T>>;
+  /**
+   * Changes fields on many existing records with one clock between them, as set would one by one, and returns the
+   * values each replaced, in order, for Undo. Only for writes too many for set's three statements a record.
+   */
+  setMany(writes: readonly ManyWrite[]): Promise<Record<string, unknown>[]>;
   /** Marks a record deleted. Setting deleted_at back to null undoes it. */
   delete(type: RecordType, id: string): Promise<void>;
   /** Writes what follows from a record as it stands, such as its expiry, if that has changed. */
@@ -172,6 +202,7 @@ class TxWriter implements Writer {
       sql: this.sql,
       create: (type, fields, id) => this.create(type, fields, id, true),
       set: (type, id, fields) => this.set(type, id, fields, true),
+      setMany: (writes) => this.setMany(writes, true),
       delete: (type, id) => this.delete(type, id),
       refresh: (id) => this.refresh(id, true),
       get automatic() {
@@ -187,11 +218,7 @@ class TxWriter implements Writer {
   private async write(type: string, id: string, row: StoredRow | undefined, fields: Record<string, unknown>, automatic = false) {
     const data = row ? parse(row.data) : {};
     const previous: Record<string, unknown> = {};
-    const changed = Object.keys(fields).filter((f) => {
-      if (f === 'id') throw new Error('A record id cannot be changed');
-      // An explicit null is a value, and can override a default or another device's write.
-      return fields[f] !== undefined && (!row || !(f in data) || !same(data[f], fields[f]));
-    });
+    const changed = changedFields(data, fields);
     if (changed.length === 0 && row) return previous;
     for (const field of changed) previous[field] = data[field] ?? null;
     await this.commit(type, id, row, Object.fromEntries(changed.map((f) => [f, fields[f]])), automatic);
@@ -203,10 +230,10 @@ class TxWriter implements Writer {
    * trimmed. An automatic write gives a field it writes for the first time the lowest clock, so any other write to it
    * wins, and leaves lists alone, since trimming one is a real change.
    */
-  private async commit(type: string, id: string, row: StoredRow | undefined, changes: Record<string, unknown>, automatic: boolean) {
+  private async commit(type: string, id: string, row: StoredRow | undefined, changes: Record<string, unknown>, automatic: boolean, clock?: string) {
     const data = row ? parse(row.data) : {};
     const clocks = row ? parse(row.clocks) : {};
-    let ticked: string | undefined;
+    let ticked = clock;
     const clockFor = async (field: string) =>
       automatic && !(field in clocks) ? formatClock({ wall: 0, counter: 0, device: await this.deviceId() }) : (ticked ??= await this.tick());
     const written: Record<string, string> = {};
@@ -294,9 +321,106 @@ class TxWriter implements Writer {
     return (await this.write(type, id, row, fields, automatic)) as Fields<T>;
   }
 
+  /**
+   * set for many records in a few statements: one read of each chunk's rows, then the outbox and the rows each written
+   * from one JSON list, as applyRemote writes a page. Every changed field gets the same clock. A record whose expiry
+   * moves goes through commit instead, with that clock, so what follows from it, such as its attachments' expiry, is
+   * refreshed as set would.
+   */
+  async setMany(writes: readonly ManyWrite[], automatic = false): Promise<Record<string, unknown>[]> {
+    const replaced: Record<string, unknown>[] = [];
+    const policy = activeRetention();
+    let clock: string | undefined;
+    let outbox: [string, string, string, string][] = [];
+    let rows: [string, string, string, string][] = [];
+    let bytes = 0;
+    const flush = async () => {
+      if (outbox.length > 0) {
+        await this.sql.run(
+          `INSERT INTO outbox (record_id, type, field, clock)
+           SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]'), json_extract(value, '$[3]')
+           FROM json_each(:rows) WHERE true
+           ON CONFLICT (record_id, field) DO UPDATE SET clock = excluded.clock`,
+          { rows: JSON.stringify(outbox) },
+        );
+      }
+      if (rows.length > 0) {
+        await this.sql.run(
+          `INSERT INTO records (id, type, data, clocks)
+           SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]'), json_extract(value, '$[3]')
+           FROM json_each(:rows) WHERE true
+           ON CONFLICT (id) DO UPDATE SET data = excluded.data, clocks = excluded.clocks`,
+          { rows: JSON.stringify(rows) },
+        );
+        this.wrote = true;
+      }
+      outbox = [];
+      rows = [];
+      bytes = 0;
+    };
+    for (let start = 0; start < writes.length; start += MANY_RECORDS) {
+      const chunk = writes.slice(start, start + MANY_RECORDS);
+      const stored = new Map(
+        (
+          await this.sql.all<StoredRow & { id: string }>('SELECT id, type, data, clocks FROM records WHERE id IN (SELECT value FROM json_each(:ids))', {
+            ids: JSON.stringify(chunk.map((w) => w.id)),
+          })
+        ).map((row) => [row.id, row]),
+      );
+      for (const { type, id, fields } of chunk) {
+        const row = stored.get(id);
+        if (!row) throw new Error(`No ${type} record ${id}`);
+        if (row.type !== type) throw new Error(`Record ${id} is a ${row.type}, not a ${type}`);
+        const data = parse(row.data);
+        const clocks = parse(row.clocks);
+        const changed = changedFields(data, fields);
+        replaced.push(Object.fromEntries(changed.map((f) => [f, data[f] ?? null])));
+        if (changed.length === 0) continue;
+        clock ??= await this.tick();
+        const lowest = automatic ? formatClock({ wall: 0, counter: 0, device: await this.deviceId() }) : '';
+        const written: Record<string, string> = {};
+        const apply = (values: Record<string, unknown>) => {
+          for (const [field, value] of Object.entries(values)) {
+            data[field] = value;
+            clocks[field] = written[field] = automatic && !(field in clocks) ? lowest : clock!;
+          }
+        };
+        apply(Object.fromEntries(changed.map((f) => [f, fields[f]])));
+        // A milestone's, an attachment's or an answer's expiry follows another record, read as stored, so what's written
+        // so far goes first, as it would have with set.
+        if (policy && (type === 'milestone' || type === 'attachment' || type === 'block_outcome')) await flush();
+        const follows = policy ? await this.retentionChanges(type, id, data, clocks, policy, automatic) : {};
+        if ('expires_at' in follows) {
+          await flush();
+          await this.commit(type, id, row, Object.fromEntries(changed.map((f) => [f, fields[f]])), automatic, clock);
+          stored.set(id, (await readRow(this.sql, id)) as StoredRow & { id: string });
+          continue;
+        }
+        apply(follows);
+        for (const [field, c] of Object.entries(written)) outbox.push([id, type, field, c]);
+        const next: StoredRow & { id: string } = { id, type, data: JSON.stringify(data), clocks: JSON.stringify(clocks) };
+        // A later write to the same record in this call builds on this one.
+        stored.set(id, next);
+        rows.push([id, type, next.data, next.clocks]);
+        bytes += next.data.length + next.clocks.length;
+        if (rows.length >= MANY_RECORDS || bytes >= MANY_BYTES) await flush();
+      }
+    }
+    await flush();
+    return replaced;
+  }
+
   async delete(type: RecordType, id: string): Promise<void> {
     await this.set(type, id, { deleted_at: nowInstant(this.clock) } as Fields<typeof type>);
   }
+}
+
+/** The fields a write changes on a record as stored. An explicit null is a value, and can override a default or another device's write. */
+function changedFields(data: Record<string, unknown>, fields: Record<string, unknown>): string[] {
+  return Object.keys(fields).filter((f) => {
+    if (f === 'id') throw new Error('A record id cannot be changed');
+    return fields[f] !== undefined && (!(f in data) || !same(data[f], fields[f]));
+  });
 }
 
 /** Runs fn in one transaction and announces the change once it has committed. */
@@ -321,31 +445,65 @@ const isWellFormed = (change: RecordChange) =>
  * order converges. Unknown types and fields are kept for a newer app version. A pending outbox row for a field
  * that lost is removed, since the server already holds something newer. A malformed change is skipped: failing the
  * batch would stop the cursor advancing, and this device would never sync again. Returns how many fields changed.
+ *
+ * A whole page takes a few statements, whatever its size: on the Mac and the iPhone each statement crosses a bridge, and
+ * a first sync brings down tens of thousands of records. Lists go in as one JSON parameter, read with json_extract,
+ * which every platform's SQLite has.
  */
 export async function applyRemote(db: Db, changes: readonly RecordChange[]): Promise<number> {
   let applied = 0;
+  const wellFormed = changes.filter(isWellFormed);
   await db.transaction(async (tx) => {
     let highest = await getMeta(tx, META.clock);
     const start = highest;
-    for (const change of changes) {
-      if (!isWellFormed(change)) continue;
-      const row = await readRow(tx, change.id);
-      const data = row ? parse(row.data) : {};
-      const clocks = row ? parse(row.clocks) : {};
-      let changed = false;
+    const held = new Map<string, { type: string; data: Record<string, unknown>; clocks: Record<string, unknown> }>();
+    if (wellFormed.length > 0) {
+      const ids = JSON.stringify([...new Set(wellFormed.map((c) => c.id))]);
+      const rows = await tx.all<StoredRow & { id: string }>(
+        'SELECT id, type, data, clocks FROM records WHERE id IN (SELECT value FROM json_each(:ids))',
+        { ids },
+      );
+      for (const row of rows) held.set(row.id, { type: row.type, data: parse(row.data), clocks: parse(row.clocks) });
+    }
+    const changed = new Set<string>();
+    const lost: [string, string][] = [];
+    for (const change of wellFormed) {
+      const record = held.get(change.id) ?? { type: change.type, data: {}, clocks: {} };
       for (const [field, entry] of Object.entries(change.fields)) {
         const { v, c } = entry ?? {};
         // A malformed clock must not poison this device's clock, which every later write builds on.
         if (!isClock(c)) continue;
         highest = observeClock(highest, c);
-        if (!clockWins(c, clocks[field] as string | undefined)) continue;
-        data[field] = v;
-        clocks[field] = c;
-        changed = true;
+        if (!clockWins(c, record.clocks[field] as string | undefined)) continue;
+        held.set(change.id, record);
+        record.data[field] = v;
+        record.clocks[field] = c;
+        changed.add(change.id);
         applied++;
-        await tx.run('DELETE FROM outbox WHERE record_id = :id AND field = :field', { id: change.id, field });
+        lost.push([change.id, field]);
       }
-      if (changed) await writeRow(tx, change.id, row?.type ?? change.type, data, clocks);
+    }
+    if (changed.size > 0) {
+      const rows = [...changed].map((id) => {
+        const { type, data, clocks } = held.get(id)!;
+        return [id, type, JSON.stringify(data), JSON.stringify(clocks)];
+      });
+      // WHERE true tells SQLite the ON CONFLICT belongs to the INSERT, not to a join in the SELECT.
+      await tx.run(
+        `INSERT INTO records (id, type, data, clocks)
+         SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]'), json_extract(value, '$[3]')
+         FROM json_each(:rows) WHERE true
+         ON CONFLICT (id) DO UPDATE SET data = excluded.data, clocks = excluded.clocks`,
+        { rows: JSON.stringify(rows) },
+      );
+    }
+    // A new device's outbox is empty, and the iPhone's plugin does extra work for every DELETE, so look first.
+    if (lost.length > 0 && (await tx.get('SELECT 1 FROM outbox LIMIT 1'))) {
+      await tx.run(
+        `DELETE FROM outbox WHERE (record_id, field) IN (
+           SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(:lost))`,
+        { lost: JSON.stringify(lost) },
+      );
     }
     if (highest && highest !== start) await setMeta(tx, META.clock, highest);
   });

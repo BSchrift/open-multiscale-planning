@@ -130,12 +130,15 @@ function Group(props: ListProps & { s: PickProject; group: PickGroup; head: stri
   );
 }
 
-/** A project's name, with the reason it shows when it's outside this stretch: shown as a tag, read as part of the name. */
+/**
+ * A project's name after its mark, with the reason it shows when it's outside this stretch: shown as a tag, read as part
+ * of the name.
+ */
 export function ProjectSection(props: ListProps & { s: PickProject }) {
   const { s, phone, out } = props;
   const { project } = s.plan;
   const head = `ph-${project.id}`;
-  if (!out.visible(s)) return null;
+  if (!s.listed || !out.visible(s)) return null;
   // A task added to a folded milestone, not in the week, stays folded: focus goes to the fold, which counts it.
   const folded = (milestone: string | null) => {
     const g = s.groups.find((x) => x.key === (milestone ?? 'none'));
@@ -146,7 +149,10 @@ export function ProjectSection(props: ListProps & { s: PickProject }) {
   return (
     <section className="pproj" aria-label={project.title} data-project={project.id}>
       <h3 className="pph" id={head}>
-        <span className="pn">{project.title}</span>
+        <span className="pn">
+          <span className="projmark" aria-hidden="true" />
+          {project.title}
+        </span>
         {s.reason && (
           <>
             <span className={`rtag ${s.reason.tone}`.trim()} aria-hidden="true">
@@ -166,7 +172,7 @@ export function ProjectSection(props: ListProps & { s: PickProject }) {
   );
 }
 
-/** One offs, never filtered: those this week, then the rest, and what's still in the Inbox, with a way back to it. */
+/** One offs, never folded: those this week, then the rest, and what's still in the Inbox, with a way back to it. */
 export function OneOffsSection(props: ListProps) {
   const { view } = props;
   const n = view.inbox;
@@ -182,7 +188,7 @@ export function OneOffsSection(props: ListProps) {
           <Rows {...props} rows={g.rows} />
         </div>
       ))}
-      {!view.oneOffs.rows.length && <p className="small quiet emptyline">Nothing due this week.</p>}
+      {!view.oneOffs.rows.length && !props.tags.filter && <p className="small quiet emptyline">Nothing due this week.</p>}
       {n > 0 && (
         <p className="pinbox small">
           {n} still in your Inbox. Sort them to pick them here.{' '}
@@ -200,15 +206,19 @@ export function OneOffsSection(props: ListProps) {
 export function OtherLine(props: { title: string; pill: ReactNode; sum: string }) {
   return (
     <section className="pother" aria-label={props.title}>
-      <span className="pn">{props.title}</span>
+      <span className="pn">
+        <span className="projmark" aria-hidden="true" />
+        {props.title}
+      </span>
       {props.pill}
       <span className="small pmr">{props.sum}</span>
     </section>
   );
 }
 
+/** Hidden while a tag is chosen, since a project line is no task with it. */
 export function Others(props: ListProps) {
-  if (!props.out.others) return null;
+  if (!props.out.others || props.tags.filter) return null;
   return (
     <>
       {props.view.others.map((o) => (

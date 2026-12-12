@@ -4,7 +4,7 @@ import { SHOW_COMPLETED_KEY, useShowCompleted, useShowCompletedState } from './s
 
 afterEach(() => vi.restoreAllMocks());
 
-// Show completed's own toggle, as in components/ShowCompleted.tsx.
+// Show done's own toggle, as in components/ShowCompleted.tsx.
 const toggle = () => renderHook(() => useShowCompletedState());
 
 describe('show completed', () => {

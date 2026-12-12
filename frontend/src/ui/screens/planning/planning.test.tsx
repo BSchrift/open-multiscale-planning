@@ -79,6 +79,9 @@ describe('the planning frame', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Add a task, one off, milestone or project' }));
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Add' })).getByRole('button', { name: 'Task to Inbox' }));
     expect(t.nav().overlay?.area).toBe('capture');
+    // On Schedule, + is New task at a time; back on Inbox it captures again.
+    await userEvent.click(within(steps).getByRole('button', { name: 'Schedule' }));
+    expect(await screen.findByRole('button', { name: 'New task' })).toBeInTheDocument();
     await userEvent.click(within(steps).getByRole('button', { name: 'Inbox' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Capture a task' }));
     expect(t.nav().overlay?.area).toBe('capture');
@@ -319,6 +322,21 @@ describe('the Review step', () => {
       await userEvent.click(within(next).getByRole('button', { name: 'Undo' }));
       await waitFor(async () => expect(await blocks()).toEqual([]));
       expect(await screen.findByRole('button', { name: 'Schedule planning for Sunday, Nov 15 at 5pm' })).toBeVisible();
+    });
+
+    it('shows with the rest of Review, so Finish plan under it never moves down from under the pointer as it loads', async () => {
+      // Its estimate is a read of its own, which can come after the rest of Review. On 24 November it came between a
+      // test's aim at Finish plan and its click, and the click landed on the row instead.
+      const early: string[] = [];
+      const finish = () => [...document.querySelectorAll('button')].some((b) => b.textContent === 'Finish plan');
+      const row = () => !!document.querySelector('[aria-label="Next planning"]');
+      const watch = new MutationObserver(() => void (finish() && !row() && early.push('Finish plan without the row above it')));
+      watch.observe(document.body, { childList: true, subtree: true });
+      await openPlanning({ now: SUNDAY, step: 3, params: { week: '2026-11-09' } });
+      expect(await screen.findByRole('region', { name: 'Next planning' })).toBeVisible();
+      watch.disconnect();
+      expect(screen.getByRole('button', { name: 'Finish plan' })).toBeVisible();
+      expect(early).toEqual([]);
     });
 
     it('offers Choose a time for next week too', async () => {

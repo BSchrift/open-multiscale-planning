@@ -5,11 +5,13 @@ import type { Clock } from '../../../core/clock';
 import { addWeeks, formatDate, formatMinutes, formatTime, localDate, nowInstant, thisWeek, today } from '../../../core/dates';
 import type { Sql } from '../../../core/db';
 import { diagnosticLog, diagnosticReport, MAX_LOG_AGE_DAYS } from '../../../core/diagnosticLog';
-import { cadenceLabel } from '../../../core/plan';
+import { applyPlanChange, cadenceLabel } from '../../../core/plan';
+import type { PlanChange } from '../../../core/plan';
+import { addAwayDates, awayMessage } from '../../../core/setTimes';
 import { CALENDAR_ID, getRecord, getSettings, listRecords, updateSettings } from '../../../core/records';
 import { PAUSE_REMINDER_MIN } from '../../../core/reminders';
 import { slotContext } from '../../../core/slots';
-import { syncStatus } from '../../../core/sync';
+import { isSignedOut, syncStatus } from '../../../core/sync';
 import type { SyncErrorCode } from '../../../core/sync';
 import type { AppPlace, UpdateStatus, Updater } from '../../../core/updates';
 import type { CalendarMode, Fields, Instant, ReminderSettings } from '../../../core/types';
@@ -26,6 +28,7 @@ import { HowToUpdate } from '../../components/HowToUpdate';
 import { Pill } from '../../components/Pill';
 import type { PillTone } from '../../components/Pill';
 import { useToast } from '../../components/Toast';
+import { DeleteAccountPage, ExportButton } from './AccountData';
 import { UnavailableList } from './Availability';
 import { RetentionPage } from './Retention';
 import { useCalendarCall } from './useCalendarCall';
@@ -56,26 +59,28 @@ const SYNC_STATE: Record<SyncErrorCode, { pill: string; tone: PillTone; line: st
   clock_ahead: { pill: 'Not synced', tone: 'red', line: "This device's clock is ahead. Set the right time to sync." },
   other_account: { pill: 'Not synced', tone: 'red', line: 'This device has data from another account. Erase it to sign in, or sign out to keep it.' },
   too_large: { pill: 'Partly synced', tone: 'amber', line: 'One item is too long to sync. Everything else syncs, and it will too once shortened.' },
+  account_deleted: { pill: 'Account deleted', tone: 'grey', line: 'Your account and its data were deleted, and erased from this device.' },
+  update_required: { pill: 'Not synced', tone: 'red', line: 'Update Multiscale to sync.' },
   error: { pill: 'Not synced', tone: 'red', line: "Sync didn't work. It will try again." },
 };
 
+const noSyncs = () => () => {};
+
 function Account(props: { layout: Layout }) {
   const { sync, clock } = useApp();
+  const nav = useNav();
   const { data: status } = useQuery((sql) => syncStatus(sql), []);
-  const [busy, setBusy] = useState(false);
+  // Any sync, the button's or one the app started, so pressing it then never asks for a second.
+  const syncing = useSyncExternalStore(sync?.onSyncing ?? noSyncs, () => sync?.syncing() ?? false);
   if (!status) return null;
+  // A code this build doesn't know, written by a newer one before a switch back to this, reads as any other failure.
   const state = status.lastError
-    ? SYNC_STATE[status.lastError]
+    ? (SYNC_STATE[status.lastError] ?? SYNC_STATE.error)
     : status.lastSyncAt
       ? { pill: 'Synced', tone: 'green' as const, line: null }
       : { pill: 'Not synced yet', tone: 'grey' as const, line: null };
-  const signedOut = status.lastError === 'sign_in_expired' || status.lastError === 'sign_in_failed';
+  const signedOut = isSignedOut(status);
   const btn = { size: 'compact' as const };
-  const syncNow = async () => {
-    setBusy(true);
-    await sync?.syncNow();
-    setBusy(false);
-  };
   return (
     <Section title="Account">
       <div className={props.layout === 'phone' ? 'stack8' : 'setrow'}>
@@ -94,8 +99,8 @@ function Account(props: { layout: Layout }) {
               </Button>
             ) : (
               <>
-                <Button {...btn} type="button" disabled={busy} onClick={() => void syncNow()}>
-                  Sync now
+                <Button {...btn} type="button" disabled={syncing} onClick={() => void sync.syncNow()}>
+                  {syncing ? 'Syncing…' : 'Sync now'}
                 </Button>
                 <Button {...btn} type="button" onClick={() => void sync.signOut()}>
                   Sign out
@@ -105,6 +110,23 @@ function Account(props: { layout: Layout }) {
           </div>
         )}
       </div>
+      {sync && !signedOut && status.lastSyncAt && (
+        <div className={props.layout === 'phone' ? 'stack8' : 'setrow'}>
+          <span className="small">Your data, and your account.</span>
+          <div className="row">
+            <ExportButton layout={props.layout} />
+            <Button
+              {...btn}
+              variant="destructive"
+              className={props.layout === 'phone' ? 'grow' : undefined}
+              type="button"
+              onClick={() => nav.go('settings', { page: 'delete-account' })}
+            >
+              Delete my account and data
+            </Button>
+          </div>
+        </div>
+      )}
     </Section>
   );
 }
@@ -137,7 +159,7 @@ function AvailableHours(props: { layout: Layout }) {
       <UnavailableList layout={props.layout} />
       {settings && (
         <div className={`${props.layout === 'phone' ? 'rowline' : 'setrow'} mhead`}>
-          <EstimateSlider label="Weekly one offs aim" noneLabel="No aim" value={settings.one_offs_weekly_aim} onChange={(m) => void setAim.run(m)} />
+          <EstimateSlider kind="aim" label="Weekly one offs aim" noneLabel="No aim" value={settings.one_offs_weekly_aim} onChange={(m) => void setAim.run(m)} />
         </div>
       )}
     </Section>
@@ -282,7 +304,9 @@ function Away(props: { layout: Layout }) {
     async (sql) => (await listRecords(sql, 'away_period')).filter((a) => a.end >= day).sort((a, b) => a.start.localeCompare(b.start)),
     [day],
   );
-  const add = useMutation((w, start: string, end: string) => w.create('away_period', { start, end }));
+  // Practice sessions on the new dates come off, as nothing is placed or asks on a day away.
+  const add = useMutation((w, start: string, end: string) => addAwayDates(w, start, end, clock));
+  const undo = useMutation((w, reverse: PlanChange) => applyPlanChange(w, reverse));
   const setAway = useMutation((w, id: string, fields: Fields<'away_period'>) => w.set('away_period', id, fields));
   const phone = props.layout === 'phone';
   const remove = async (id: string, text: string) => {
@@ -295,9 +319,11 @@ function Away(props: { layout: Layout }) {
       toast.show('Choose a start and an end date');
       return;
     }
-    if ((await add.run(from, to)) !== undefined) {
+    const added = await add.run(from, to);
+    if (added) {
       setFrom('');
       setTo('');
+      toast.show(awayMessage(from, to, added.off), { undo: () => undo.run(added) });
     }
   };
   return (
@@ -328,7 +354,7 @@ function Away(props: { layout: Layout }) {
           </div>
         );
       })}
-      <p className="small quiet">Reminders are muted, and pace and reliability exclude these dates.</p>
+      <p className="small quiet">Reminders are muted, practices aren't placed, and pace and reliability exclude these dates.</p>
     </Section>
   );
 }
@@ -702,6 +728,7 @@ export default function Screen(props: ScreenProps) {
   const { layout } = props;
   const { updates } = useApp();
   if (props.params.page === 'retention') return <RetentionPage layout={layout} />;
+  if (props.params.page === 'delete-account') return <DeleteAccountPage layout={layout} />;
   return (
     <div className={layout === 'phone' ? 'stack settings' : 'wrap stack32 settings'}>
       <h1>Settings</h1>

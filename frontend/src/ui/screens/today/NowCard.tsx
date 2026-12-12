@@ -1,10 +1,15 @@
 // The block in progress with its countdown and time-spent ring, or the next one with Start early. The ring is also
 // Pause and Resume: a tap stops the countdown and the ring together, and the sign inside says which a tap will do. On
 // desktop, P does the same.
-// During a task's block the card also shows the first lines of its description and how many attachments it has, and a
-// task's name opens its popup.
+// During a task's block the card also shows the first lines of its description, its links, which open in the browser,
+// and how many photos it has. The block's name opens its popup: a task's, or a practice's with the block's section at
+// its top.
+// Once a task's block is started, it can end early either way: Mark done now, or Stop for now, which asks how much is
+// left, as Partly at the end does. A practice's block has only Mark done now, which already logs just the time spent,
+// and a practice has no time left to place.
 
 import { useEffect, useId, useRef, useState } from 'react';
+import { webAddress } from '../../../core/attachments';
 import { currentBlock, isPaused, nextBlock, pauseWords, ringFill, timeLeftMs, timeSpentMs } from '../../../core/blocks';
 import { formatTime, instantMs } from '../../../core/dates';
 import { notesLines } from '../../../core/notes';
@@ -12,11 +17,12 @@ import { taskAttachments } from '../../../core/queries';
 import type { BlockRow } from '../../../core/queries';
 import { getRecord } from '../../../core/records';
 import type { Layout } from '../../app/registry';
+import { requestPrompt } from '../../app/reminders';
 import { useApp, useNow, useQuery } from '../../app/store';
 import { busy } from '../../components/blocks/BlockPrompts';
 import { formatRange } from '../../components/blocks/describe';
 import { useBlockActions } from '../../components/blocks/useBlockActions';
-import { TaskName } from '../../components/task/TaskName';
+import { BlockName } from '../../components/blocks/BlockName';
 import { PlanningNow } from './PlanningNow';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
@@ -36,7 +42,7 @@ function Countdown(props: { block: BlockRow; now: number }) {
 }
 
 /** '22 minutes', '1 hour 4 minutes', for screen readers, which read '1h 4m' letter by letter. */
-function spoken(minutes: number): string {
+export function spoken(minutes: number): string {
   const unit = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
@@ -61,7 +67,20 @@ const dash = (share: number, length: number) => `${(share * length).toFixed(1)} 
  * The ring, which fills toward the block's end, and the control that pauses and resumes it. It never disables while
  * saving, which would drop its focus to the page; a tap that lands meanwhile finds Pause or Resume already done.
  */
-function SpentRing(props: { block: BlockRow; now: number; phone: boolean; onToggle(): void }) {
+/**
+ * The ring alone, small and silent, beside the same said in words: the block in progress on the phone's Today, drawn
+ * within its own times until a tap shows its actions.
+ */
+export function MiniRing(props: { block: BlockRow; now: number }) {
+  return (
+    <svg className={`miniring${isPaused(props.block) ? ' paused' : ''}`} viewBox="0 0 64 64" aria-hidden="true">
+      <circle className="rtrack" cx="32" cy="32" r={R} />
+      <circle className="rfill" cx="32" cy="32" r={R} strokeDasharray={dash(ringFill(props.block, props.now), C)} />
+    </svg>
+  );
+}
+
+export function SpentRing(props: { block: BlockRow; now: number; phone: boolean; onToggle(): void }) {
   const { block, now } = props;
   const paused = isPaused(block);
   const spent = Math.floor(timeSpentMs(block, now) / MINUTE_MS);
@@ -148,11 +167,12 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
   const phone = layout === 'phone';
   const taskId = cur?.task_id ?? null;
   const details = useQuery(
-    async (sql) => (taskId ? { task: await getRecord(sql, 'task', taskId), attached: (await taskAttachments(sql, taskId)).length } : null),
+    async (sql) => (taskId ? { task: await getRecord(sql, 'task', taskId), attached: await taskAttachments(sql, taskId) } : null),
     [taskId],
   ).data;
   const glance = details?.task?.notes ? notesLines(details.task.notes, 2) : [];
-  const attached = details?.attached ?? 0;
+  const links = details?.attached.filter((a) => a.kind === 'link') ?? [];
+  const photos = (details?.attached.length ?? 0) - links.length;
   // The ring's tap, and P on desktop: the same action, so the same toast and take-back.
   const toggle = cur?.started_at ? () => void (isPaused(cur) ? actions.resume(cur) : actions.pause(cur)) : null;
   const latest = useRef(toggle);
@@ -177,18 +197,43 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
     const started = !!cur.started_at;
     const paused = isPaused(cur);
     const markDone = (
-      <Button type="button" disabled={actions.pending} onClick={() => void actions.markDoneNow(cur, next)}>
+      <Button type="button" className={phone ? 'grow' : undefined} disabled={actions.pending} onClick={() => void actions.markDoneNow(cur, next)}>
         Mark done now
       </Button>
     );
+    const stop =
+      started && cur.task_id ? (
+        <Button type="button" className={phone ? 'grow' : undefined} disabled={actions.pending} onClick={() => requestPrompt(cur.id, true)}>
+          Stop for now
+        </Button>
+      ) : null;
     return (
       <section className={`now stack${started ? ' timed' : ''}`} aria-label="Current block">
         <div className="small quiet">Now, {formatRange(cur.start, cur.end, zone)}</div>
         <h2 ref={head} tabIndex={-1}>
-          {cur.task_id ? <TaskName id={cur.task_id} title={cur.title ?? ''} /> : cur.title}
+          <BlockName block={cur} />
         </h2>
         {glance.length > 0 && <p className="nownotes">{glance.join('\n')}</p>}
-        {attached > 0 && <div className="small quiet">{attached === 1 ? '1 attachment' : `${attached} attachments`}</div>}
+        {links.length > 0 && (
+          <ul className="nowlinks">
+            {links.map((a) => {
+              const href = webAddress(a.url);
+              return (
+                <li key={a.id}>
+                  <Icon name="link" />
+                  {href ? (
+                    <a href={href} target="_blank" rel="noreferrer">
+                      {a.name}
+                    </a>
+                  ) : (
+                    a.name
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {photos > 0 && <div className="small quiet">{photos === 1 ? '1 photo' : `${photos} photos`}</div>}
         {toggle && <SpentRing block={cur} now={now} phone={phone} onToggle={toggle} />}
         {started && (
           <div>
@@ -197,7 +242,12 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
             {paused && <div className="small quiet">Ends at {formatTime(cur.end, zone)} unless you resume.</div>}
           </div>
         )}
-        {phone && started && markDone}
+        {phone && started && (
+          <div className="row">
+            {markDone}
+            {stop}
+          </div>
+        )}
         {(!phone || !started) && (
           <div className="row">
             {!started && (
@@ -213,6 +263,7 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
               </>
             )}
             {!phone && markDone}
+            {!phone && stop}
           </div>
         )}
       </section>
@@ -226,7 +277,7 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
         <div className="small quiet">{phone ? `${free}. Next:` : free}</div>
         <h2 ref={head} tabIndex={-1}>
           {!phone && 'Next: '}
-          {next.task_id ? <TaskName id={next.task_id} title={next.title ?? ''} /> : next.title}
+          <BlockName block={next} />
         </h2>
         <div className="row">
           <Button variant={phone ? 'primary' : 'secondary'} type="button" disabled={actions.pending} onClick={() => thenFocus(actions.startEarly(next))}>

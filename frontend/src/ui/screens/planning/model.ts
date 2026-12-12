@@ -3,19 +3,18 @@
 
 import { loadAnalyticsData } from '../../../core/analytics';
 import type { AnalyticsData } from '../../../core/analytics';
-import { openTime, pushbackLately, weeklyAims, weekUse } from '../../../core/capacity';
+import { aimBucket, openTime, pushbackLately, weeklyAims, weekUse } from '../../../core/capacity';
 import type { Clock } from '../../../core/clock';
 import { blockMinutes, nowInstant, weekRange } from '../../../core/dates';
 import type { Sql } from '../../../core/db';
-import { gatherBacklogs, gatherPlans, plannable, suggestions } from '../../../core/plan';
+import { gatherBacklogs, gatherPlans, plannable, suggestions, weekMinutesByTask } from '../../../core/plan';
 import type { PlanContext, WeekInput } from '../../../core/plan';
 import { blocksInRange, needsNewTime, placedMinutes } from '../../../core/queries';
 import type { BlockRow, QueueRow } from '../../../core/queries';
 import { queueItems } from '../../../core/queue';
 import { CALENDAR_ID, getRecord, getSettings, listRecords, weekPlanId } from '../../../core/records';
 import { practicesLeft, slotContext } from '../../../core/slots';
-import { ONE_OFFS_BUCKET } from '../../../core/types';
-import type { CalendarSource, CalendarState, LocalDate, Minutes, Practice, Settings, TimeBlock, WeekPick, WeekPlan } from '../../../core/types';
+import type { AwayPeriod, CalendarSource, CalendarState, LocalDate, Minutes, Practice, Settings, TimeBlock, WeekPick, WeekPlan } from '../../../core/types';
 
 export interface PlanningData {
   week: LocalDate;
@@ -62,12 +61,14 @@ export interface FitData {
   calendar: CalendarState | null;
   sources: CalendarSource[];
   placed: Minutes;
+  /** Away dates, where a practice's set days need nothing. */
+  away: AwayPeriod[];
 }
 
 /** Only what the fit needs, so Does it fit can show on every step without reading the whole history again. */
 export async function loadFit(sql: Sql, clock: Clock, week: LocalDate): Promise<FitData> {
   const range = weekRange(week, clock.zone());
-  const [settings, picks, weekPlan, practices, blocks, calendar, sources, placed] = await Promise.all([
+  const [settings, picks, weekPlan, practices, blocks, calendar, sources, placed, away] = await Promise.all([
     getSettings(sql),
     listRecords(sql, 'week_pick'),
     getRecord(sql, 'week_plan', weekPlanId(week)),
@@ -76,6 +77,7 @@ export async function loadFit(sql: Sql, clock: Clock, week: LocalDate): Promise<
     getRecord(sql, 'calendar', CALENDAR_ID),
     listRecords(sql, 'calendar_source'),
     placedMinutes(sql, { ...range, week_start: week, now: nowInstant(clock) }),
+    listRecords(sql, 'away_period'),
   ]);
   return {
     week,
@@ -87,6 +89,7 @@ export async function loadFit(sql: Sql, clock: Clock, week: LocalDate): Promise<
     calendar: calendar ?? null,
     sources,
     placed,
+    away,
   };
 }
 
@@ -100,10 +103,14 @@ export function weekFit(d: FitData, clock: Clock) {
     calendar: d.calendar,
     blocks: d.blocks,
     clock,
+    away: d.away,
   });
   const open = openTime(slot);
+  // A pick counts its share, or its task's time placed this week when that's more, as the aim meters count it:
+  // placedMinutes leaves out picked tasks' blocks.
   // shortcut: picks count in full in a week under way, work already done on them too; take off their past blocks if replanning mid-week reads too full.
-  const picked = d.picks.reduce((sum, p) => sum + p.minutes, 0);
+  const counted = weekMinutesByTask({ weekStart: d.week, picks: d.picks, blocks: d.blocks.map((b) => ({ ...b, tz: b.tz ?? clock.zone() })) });
+  const picked = d.picks.reduce((sum, p) => sum + (counted.get(p.task_id) ?? p.minutes), 0);
   // Practices still to place take their time too, so Pick tasks counts them before Schedule.
   const practices = practicesLeft(d.practices, slot, d.weekPlan?.skipped_practices ?? [], d.weekPlan?.skipped_sessions ?? []).reduce((sum, p) => sum + p.minutes, 0);
   const repeating = d.placed + practices;
@@ -122,7 +129,7 @@ export function weekModel(d: PlanningData, clock: Clock) {
   const queue = queueItems(d.queue, d.weekPlans, d.picks, clock);
   const picks = d.picks.filter((p) => p.week_start === week);
   const blocks: TimeBlock[] = d.blocks.map((b) => ({ ...b, tz: b.tz ?? clock.zone() }));
-  const { slot, open, repeating, use } = weekFit({ ...d, picks, weekPlan, practices: records.practices }, clock);
+  const { slot, open, repeating, use } = weekFit({ ...d, picks, weekPlan, practices: records.practices, away: records.away }, clock);
   const input: WeekInput = {
     weekStart: week,
     picks,
@@ -136,20 +143,16 @@ export function weekModel(d: PlanningData, clock: Clock) {
   const oneOffs = records.tasks.filter((t) => t.kind === 'one_off');
   const hints = suggestions(plans, oneOffs, input, ctx);
 
-  const bucketOf = new Map(records.tasks.map((t) => [t.id, t.project_id ?? ONE_OFFS_BUCKET]));
+  const bucketOf = new Map(records.tasks.map((t) => [t.id, aimBucket(t)]));
   const add = (into: Record<string, Minutes>, taskId: string | null | undefined, minutes: Minutes) => {
     const bucket = taskId ? bucketOf.get(taskId) : undefined;
     if (bucket) into[bucket] = (into[bucket] ?? 0) + minutes;
   };
-  // Pick tasks counts picks and time already placed for anything not picked; Review counts what's placed.
-  const pickedIds = new Set(picks.map((p) => p.task_id));
+  // Pick tasks counts each task's share or its time placed, as suggestions do; Review counts what's placed.
   const planned: Record<string, Minutes> = {};
   const placedBy: Record<string, Minutes> = {};
-  for (const p of picks) add(planned, p.task_id, p.minutes);
-  for (const b of d.blocks) {
-    if (!pickedIds.has(b.task_id ?? '')) add(planned, b.task_id, blockMinutes(b));
-    add(placedBy, b.task_id, blockMinutes(b));
-  }
+  for (const [taskId, minutes] of weekMinutesByTask(input)) add(planned, taskId, minutes);
+  for (const b of d.blocks) add(placedBy, b.task_id, blockMinutes(b));
   const aimRows = (got: Record<string, Minutes>) =>
     weeklyAims({ projects: ranked.map((p) => p.project), oneOffsAim: settings.one_offs_weekly_aim, weekPlan, got });
 

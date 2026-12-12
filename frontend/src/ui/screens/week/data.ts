@@ -1,7 +1,7 @@
 // Everything Week reads for one week, and the figures both layouts draw from it. The rules live in core.
 
 import { loadAnalyticsData } from '../../../core/analytics';
-import { openTime, plannedByKind, pushbackLately, weekAlerts, weeklyAims } from '../../../core/capacity';
+import { aimBucket, openTime, plannedByKind, pushbackLately, weekAlerts, weeklyAims } from '../../../core/capacity';
 import type { Clock } from '../../../core/clock';
 import { addDays, addWeeks, formatMinutes, formatTimeOfDay, instantMs, thisWeek, today, weekday, weekRange } from '../../../core/dates';
 import type { Sql } from '../../../core/db';
@@ -10,30 +10,47 @@ import { FIRST_BLOCK_MIN, gatherBacklogs, gatherPlans, minutesLeft, NO_ESTIMATE_
 import type { Candidate, PlanContext, ProjectPlan, WeekInput } from '../../../core/plan';
 import { loadWeekPlanning, PLANNING_LEAD_DAYS, weekEstimate, weekGate, weekRow } from '../../../core/planning';
 import type { WeekPlanning } from '../../../core/planning';
-import { blocksInRange, inboxCount, needsNewTime } from '../../../core/queries';
+import { activeMilestones, blocksInRange, inboxCount, needsNewTime, pushbackBlocks, pushbackOutcomes, shownTasks, weekPicks } from '../../../core/queries';
 import { blockConflicts, busyEvents, queueItems } from '../../../core/queue';
+import type { QueueItem } from '../../../core/queue';
 import { CALENDAR_ID, getRecord, getSettings, listRecords } from '../../../core/records';
 import { onceOverlaps } from '../../../core/schedule';
+import { oneOffWhy, setTimeFit } from '../../../core/setTimes';
+import type { SetTimeWhy } from '../../../core/setTimes';
 import { closestFit, fits, infoSpans, offers, practicesLeft, practiceSlots, practiceTime, sessionOffers, skippedSessionKey, slotContext, spansAhead } from '../../../core/slots';
 import type { Slot, SlotContext, Span, Work } from '../../../core/slots';
-import { ONE_OFFS_BUCKET } from '../../../core/types';
 import type { LocalDate, Minutes, Practice, Task, TimeBlock } from '../../../core/types';
 import { placedBlocks } from '../../components/weekgrid';
 import type { PlacedBlock } from '../../components/weekgrid';
 import type { BlockKind } from '../../components/blocks/describe';
 
-// shortcut: reads every task, project and block on each change, as planning does; add narrower queries if Week slows.
+/**
+ * Reads the week it shows, not the whole history: its blocks and picks, and the last finished plan's picks for the queue;
+ * open tasks, every task and milestone of an active project, and the tasks the blocks and picks name; and the blocks and
+ * answers of the weeks pushbackLately counts. Every goal, project, practice, time away and week plan, which are few.
+ *
+ * Every statement goes to the database at once, none waiting on another's answer. Each change has every open screen
+ * read again through one queue (core/db.ts), and a statement sent after an answer joins the back of it: read in rounds,
+ * Week waited behind the other screens' reads once for each, and on a long history its read-back outlasted the 15
+ * seconds the deployed journey gives it (e2e/stack/history-journey.spec.ts).
+ */
 export async function loadWeek(sql: Sql, clock: Clock, week: LocalDate) {
   const range = weekRange(week, clock.zone());
+  const current = thisWeek(clock);
   const [blocks, settings, calendar, sources, weekPlans, picks, queue, records, planning, nextPlanning, inbox] = await Promise.all([
     blocksInRange(sql, range),
     getSettings(sql),
     getRecord(sql, 'calendar', CALENDAR_ID),
     listRecords(sql, 'calendar_source'),
     listRecords(sql, 'week_plan'),
-    listRecords(sql, 'week_pick'),
+    weekPicks(sql, week),
     needsNewTime(sql),
-    loadAnalyticsData(sql),
+    loadAnalyticsData(sql, {
+      milestones: activeMilestones(sql),
+      tasks: shownTasks(sql, { blocks: range, pushbackBefore: current, week }),
+      blocks: pushbackBlocks(sql, current),
+      outcomes: pushbackOutcomes(sql, current),
+    }),
     loadWeekPlanning(sql, week),
     loadWeekPlanning(sql, addWeeks(week, 1)),
     inboxCount(sql),
@@ -78,8 +95,10 @@ export interface LaneItem {
   dates?: { from: LocalDate; to: LocalDate };
   /** A practice's sessions still to place, which To schedule's count counts. Anything else is one. */
   sessions?: number;
-  /** Why the first suggested time isn't the usual one: '9:30am is taken, so 10am'. */
+  /** Why the first suggested time isn't the usual one: '9:30am is taken by Dentist, so 10am'. */
   note?: string;
+  /** A set day's session whose set time can't be used, and why: the card warns 'Thu · 7am is taken'. */
+  why?: SetTimeWhy;
   task?: Task;
   practice?: Practice;
   /** Picked for this week, so it can be taken out again. */
@@ -119,6 +138,7 @@ export function weekModel(d: WeekData, clock: Clock) {
     calendar,
     blocks: d.blocks,
     clock,
+    away: records.away,
   });
   const info: Span[] = infoSpans({ week, calendar, sources, clock });
 
@@ -181,6 +201,9 @@ export function weekModel(d: WeekData, clock: Clock) {
     const plan = ranked.find((p) => p.project.id === t.project_id) ?? null;
     const { work } = workOf(t, plan, week, planCtx);
     const length = Math.min(left, FIRST_BLOCK_MIN);
+    // A one off at a time of day whose time is taken waits saying so, as a practice's day does.
+    const dates = datesOf(t);
+    const why = dates && dates.from === dates.to ? oneOffWhy(t, dates.from, ctx) : null;
     return {
       id: t.id,
       title: t.title,
@@ -193,6 +216,7 @@ export function weekModel(d: WeekData, clock: Clock) {
       task: t,
       picked: picked !== null,
       offers: offers(length, work, ctx).slice(0, 3),
+      ...(why ? { why } : {}),
     };
   };
   const picks = scheduleOrder(plans, oneOffs, input, planCtx);
@@ -212,8 +236,10 @@ export function weekModel(d: WeekData, clock: Clock) {
         return x.dates.map((date) => {
           const offers = sessionOffers(p, date, ctx);
           const time = practiceTime(p, weekday(date));
-          const line = time === null ? formatMinutes(x.length) : `${formatMinutes(x.length)} · ${formatTimeOfDay(time)}`;
-          return { ...each, id: skippedSessionKey(p.id, date), left: x.length, line, dates: { from: date, to: date }, sessions: 1, offers, note: offers[0]?.note };
+          const line = time === null ? formatMinutes(x.length) : `${formatMinutes(x.length)} · usually ${formatTimeOfDay(time)}`;
+          const fit = setTimeFit(p, date, ctx);
+          const why = fit && 'why' in fit ? { why: fit } : {};
+          return { ...each, id: skippedSessionKey(p.id, date), left: x.length, line, dates: { from: date, to: date }, sessions: 1, offers, note: offers[0]?.note, ...why };
         });
       }
       const offers = practiceSlots(p, ctx, skippedSessions).slice(0, 3);
@@ -249,7 +275,7 @@ export function weekModel(d: WeekData, clock: Clock) {
   ];
 
   const got: Record<string, Minutes> = {};
-  const bucketOf = new Map(records.tasks.map((t) => [t.id, t.project_id ?? ONE_OFFS_BUCKET]));
+  const bucketOf = new Map(records.tasks.map((t) => [t.id, aimBucket(t)]));
   for (const b of blocks) {
     const bucket = b.task_id ? bucketOf.get(b.task_id) : undefined;
     if (bucket) got[bucket] = (got[bucket] ?? 0) + b.end - b.start;
@@ -267,6 +293,11 @@ export function weekModel(d: WeekData, clock: Clock) {
     alerts: week >= current ? weekAlerts(ctx, aims, pushback) : [],
     addGroups,
     unscheduled: [...planning, ...unscheduled],
+    toSchedule: toSchedule(unscheduled, queue),
+    /** A task as To schedule shows it, with its suggested times: its own card there, or one for all its time left. */
+    itemFor: (t: Task): LaneItem => unscheduled.find((x) => x.id === t.id) ?? taskItem(t, minutesLeft(t) || NO_ESTIMATE_MIN, null),
+    /** Whether Week's Choose a time can place it: it's a task to add, or waiting in To schedule. */
+    canChoose: (id: string) => unscheduled.some((x) => x.id === id) || addGroups.some((g) => g.rows.some((r) => r.task.id === id)),
     practices: records.practices,
     current,
     thisPlanned: d.weekPlans.some((p) => p.week_start === current && !!p.finished_at),
@@ -274,3 +305,16 @@ export function weekModel(d: WeekData, clock: Clock) {
 }
 
 export type WeekModel = ReturnType<typeof weekModel>;
+
+/**
+ * To schedule's count and time, as Today's strip footer, its sheet and the Plan page's This week say them: the week's
+ * cards but planning, which has its own row, a practice counting its sessions as To schedule's lane does; and the tasks
+ * needing a new time that aren't among them.
+ */
+function toSchedule(cards: readonly LaneItem[], queue: readonly QueueItem[]): { count: number; minutes: Minutes } {
+  const rest = queue.filter((q) => !cards.some((x) => x.id === q.id));
+  return {
+    count: cards.reduce((n, x) => n + (x.sessions ?? 1), 0) + rest.length,
+    minutes: cards.reduce((sum, x) => sum + x.left, 0) + rest.reduce((sum, q) => sum + q.minutes, 0),
+  };
+}

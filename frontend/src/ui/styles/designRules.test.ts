@@ -53,6 +53,12 @@ describe('the stylesheet rules', () => {
     ]);
   });
 
+  it("report a tag's colour used outside the pill's own stylesheet, since a tag's colour is only ever inside its pill", () => {
+    const css = '.a { color: var(--tag-red); } .b { --x: var(--tag-blue-fill); }';
+    expect(rules(cssViolations('screens/a.css', css))).toEqual(['tag: color: var(--tag-red)', 'tag: --x: var(--tag-blue-fill)']);
+    expect(cssViolations('components/ds/tags.css', '.tag-red { --pill-ink: var(--tag-red); --pill-fill: var(--tag-red-fill); }')).toEqual([]);
+  });
+
   it('leave the tokens file and comments alone', () => {
     expect(cssViolations('styles/tokens.css', ':root { --ink: #1e2126; }')).toEqual([]);
     expect(cssViolations('a.css', '/* gap: 6px; color: #fff */ .a { color: var(--ink); }')).toEqual([]);

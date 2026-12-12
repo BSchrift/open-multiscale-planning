@@ -1,6 +1,6 @@
 // Every change Week makes, as one transaction each with its message and Undo. Both layouts share it.
 
-import { keepPracticeChange, moveBlock, placeBlock, placeSession, removeBlock, skipPractice, skipSession, unscheduleBlock } from '../../../core/blocks';
+import { moveBlock, placeBlock, placeSession, removeBlock, skipPractice, skipSession, unscheduleBlock } from '../../../core/blocks';
 import { formatTimeOfDay, formatWeekday, nowInstant, weekday } from '../../../core/dates';
 import { applyPlanChange } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
@@ -14,7 +14,8 @@ import { useApp, useMutation } from '../../app/store';
 import { DAY_NAMES } from '../../components/editors/PracticeSchedule';
 import type { KeepChoice } from '../../components/editors/PracticeSchedule';
 import { useToast } from '../../components/Toast';
-import { dayName } from '../../components/weekgrid';
+import { dayName } from '../../components/blocks/describe';
+import { resetWeek } from '../../../core/weekReset';
 import type { Placeable } from './data';
 
 /** A placed block as both layouts hold it. */
@@ -30,9 +31,16 @@ export function useWeekActions() {
   const { run } = useMutation((w, fn: (w: Writer) => Promise<PlanChange>) => fn(w));
   const zone = clock.zone();
 
-  const withUndo = async (fn: (w: Writer) => Promise<PlanChange>, message: string, focusUndo = false) => {
+  /** `undone` runs as Undo is pressed, before Undo saves. A message can be made from what the change did. */
+  const withUndo = async <C extends PlanChange>(fn: (w: Writer) => Promise<C>, message: string | ((done: C) => string), focusUndo = false, undone?: () => void) => {
     const reverse = await run(fn);
-    if (reverse) toast.show(message, { undo: () => run((w) => applyPlanChange(w, reverse)), focusUndo });
+    if (reverse) {
+      const undo = () => {
+        undone?.();
+        return run((w) => applyPlanChange(w, reverse));
+      };
+      toast.show(typeof message === 'function' ? message(reverse as C) : message, { undo, focusUndo });
+    }
     return reverse;
   };
   const at = (slot: Slot) => `${dayName(slot.date)}, ${formatTimeOfDay(slot.start)}`;
@@ -41,7 +49,7 @@ export function useWeekActions() {
   return {
     /** Saves as you go, with no message: the block shows where it landed. */
     move: (id: string, slot: Slot) => run((w) => moveBlock(w, id, slotInstants(slot, zone))),
-    moveWithUndo: (id: string, title: string, slot: Slot) => withUndo((w) => moveBlock(w, id, slotInstants(slot, zone)), `Moved ${title} to ${at(slot)}`),
+    moveWithUndo: (id: string, title: string, slot: Slot, undone?: () => void) => withUndo((w) => moveBlock(w, id, slotInstants(slot, zone)), `Moved ${title} to ${at(slot)}`, false, undone),
     /**
      * A practice session moved to another day: this week only, and it stays the session of the day it's for. A day that
      * has another of its sessions refuses it. Resolves to whether it moved.
@@ -67,18 +75,27 @@ export function useWeekActions() {
       return reverse;
     },
     /** Off the calendar and back to schedule, still in the week. */
-    unschedule: (id: string, title: string, week: LocalDate) => withUndo((w) => unscheduleBlock(w, id, week, clock), `Took ${title} off the calendar`, true),
+    unschedule: (id: string, title: string, week: LocalDate) => withUndo((w) => unscheduleBlock(w, id, week, clock), `Removed ${title} from the calendar`, true),
     /** A pick comes out of the week; a practice is skipped this week. */
     takeOut: (item: Placeable, week: LocalDate) =>
       withUndo(async (w) => {
         if (item.practice) return skipPractice(w, week, item.practice.id, true, clock);
         const id = weekPickId(week, item.id);
         return { writes: [{ type: 'week_pick', id, fields: await w.set('week_pick', id, { deleted_at: nowInstant(clock) }) }] };
-      }, `Took ${item.title} out of this week`),
+      }, `Removed ${item.title} from this week`),
     /** Skips one set day's session this week; the practice's other days stay. */
     skipDay: (item: Placeable, week: LocalDate) =>
-      withUndo((w) => skipSession(w, week, item.practice!.id, item.dates!.from, true, clock), `Skipped ${item.title} on ${DAY_NAMES[weekday(item.dates!.from)]} this week.`),
+      withUndo((w) => skipSession(w, week, item.practice!.id, item.dates!.from, true), `Skipped ${item.title} on ${DAY_NAMES[weekday(item.dates!.from)]} this week.`),
     markDone: (task: Task) => withUndo((w) => (task.kind === 'one_off' ? tickOneOff(w, task.id, clock) : closeTask(w, task.id, 'done', clock)), `${task.title} done`),
-    keepPractice: (blockId: string, choice: KeepChoice) => withUndo((w) => keepPracticeChange(w, blockId, choice.keep, clock), choice.done),
+    /**
+     * Its other sessions at the old set time follow, in the same Undo. Set times load as it saves: the task popup brings
+     * this file into the first load, and they aren't part of it.
+     */
+    keepPractice: async (blockId: string, choice: KeepChoice) => {
+      const { followMessage, keepSetTime } = await import('../../../core/setTimes');
+      return withUndo((w) => keepSetTime(w, blockId, choice.keep, clock), (done) => [choice.done, followMessage(done)].filter(Boolean).join(' '));
+    },
+    /** Resets a week's plan, with one Undo. The button that did it goes, so focus moves to Undo. */
+    reset: (week: LocalDate, message: (reverse: PlanChange) => string, undone?: () => void) => withUndo((w) => resetWeek(w, week, clock), message, true, undone),
   };
 }

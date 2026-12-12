@@ -16,6 +16,8 @@ import { Popover } from '../Popover';
 import { useToast } from '../Toast';
 import { SheetOnPhone } from './SheetOnPhone';
 import { Button } from '../ds/Button';
+import { WeekPills } from '../ds/WeekPills';
+import type { WeekChoice } from '../ds/WeekPills';
 import { useLeave } from './useLeave';
 
 /** A goal's backlog to add to, in place of a project. */
@@ -37,10 +39,10 @@ export function TaskEditor(props: {
   /** In place on desktop rather than hanging from its button, named for where it adds. */
   inPlace?: boolean;
   label?: string;
-  /** Shows a This week tick, on to start with, which goes to write. */
-  week?: boolean;
+  /** Shows the week pills under these names, the first on to start with, which goes to write. */
+  week?: readonly [string, string];
   /** Saves the task instead of the form, with what goes with it, resolving to its id. The caller then reports it. */
-  write?(fields: Fields<'task'>, inWeek: boolean): Promise<string | undefined>;
+  write?(fields: Fields<'task'>, week: WeekChoice): Promise<string | undefined>;
 }) {
   const { plan, ctx, backlog, onClose } = props;
   const { clock } = useApp();
@@ -49,7 +51,7 @@ export function TaskEditor(props: {
   const [estimate, setEstimate] = useState(60);
   const [milestone, setMilestone] = useState(props.milestoneId ?? '');
   const [notes, setNotes] = useState('');
-  const [inWeek, setInWeek] = useState(true);
+  const [week, setWeek] = useState<WeekChoice>('this');
   // The key starts the field afresh after each add, so it opens empty for the next task.
   const [added, setAdded] = useState(0);
   const [error, setError] = useState('');
@@ -77,7 +79,7 @@ export function TaskEditor(props: {
     event.preventDefault();
     const name = title.trim();
     if (!name) return setError('Give it a title.');
-    const id = props.write ? await props.write(fieldsOf(name), inWeek) : await add.run(name);
+    const id = props.write ? await props.write(fieldsOf(name), week) : await add.run(name);
     if (!id) return;
     props.onAdded?.(id, milestone || null);
     if (backlog) {
@@ -130,12 +132,7 @@ export function TaskEditor(props: {
       </label>
       )}
       <NotesField key={added} value={notes} onChange={setNotes} />
-      {props.week && (
-        <label className="row small weektick">
-          <input type="checkbox" checked={inWeek} onChange={(event) => setInWeek(event.target.checked)} />
-          This week
-        </label>
-      )}
+      {props.week && <WeekPills className="stacked" names={props.week} value={week} onChange={setWeek} />}
       {error && (
         <div className="fielderr" role="alert">
           {error}

@@ -202,6 +202,17 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **`Chip`**: a toggle, such as a day or a filter: `<Chip pressed={on} onClick={...}>Mon</Chip>`.
 - **`Switch`**: an on-off setting, such as Add to this week: `<Switch checked={on} onChange={setOn} label="Add to this
   week" />`. Its name stays the same; on or off says the rest.
+- **`WeekPills`**: Add to a week: "Add to", then two toggle pills, This week and Next week. `<WeekPills value={week}
+  onChange={setWeek} keys={{ this: 'Alt+W', next: 'Alt+N' }} />`, with `value` `'this'`, `'next'` or `null`. In the tag
+  pill's geometry, sides at 0.9 of the text size and 0.15 above and below, with the 3:1 control line for an edge; the
+  one on takes Chip's chosen look, the accent's tint, an accent edge and strong text, and each keeps the width of its
+  strong text, so choosing one moves nothing. At most one is on, and tapping the one on turns it off. Each is named in
+  full, "Add to next week", since iPhone's VoiceOver doesn't read a group's name; the "Add to" shown isn't read. Its tap
+  area reaches past its edge, 36px tall on desktop and 44pt on phone, and the pills wrap under the words at large text.
+  Inside planning the weeks go by their dates, `names={['Nov 16 to 22', 'Nov 23 to 29']}`, named "Add to Nov 23 to 29";
+  in a form whose labels sit above their fields, `className="stacked"` puts "Add to" above the pills in the label style.
+  It's the one way to choose a week: where nothing around it handles keys, as in planning, `letterKeys` lets W and N
+  toggle the pills while one has focus.
 - **`Segmented`**: two or three views of one thing, such as Calendar and List.
 - **`TextField`**: a field with its label above, and help and error text tied to it.
 - **Sliders**: `EstimateSlider` sets a time estimate or an aim. Every `<input type="range">` takes one look from

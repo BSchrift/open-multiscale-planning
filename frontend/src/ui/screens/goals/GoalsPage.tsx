@@ -10,6 +10,7 @@ import { backlogId } from '../../../core/backlog';
 import { cadenceBefore, nextStretch, restoreProject } from '../../../core/plan';
 import type { PlanContext, ProjectPlan } from '../../../core/plan';
 import { shortWord, status } from '../../../core/status';
+import { colourOf } from '../../../core/tags';
 import { deleteGoal, goalContents } from '../../../core/tasks';
 import type { Fields, Objective, Practice } from '../../../core/types';
 import { useNav } from '../../app/nav';
@@ -287,6 +288,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
             <ProjectBody
               plan={plan}
               ctx={ctx}
+              colourOf={(tag) => colourOf(tag, data.settings)}
               goals={data.objectives}
               onMoved={(goal) => {
                 // The row moves under its new goal, so that opens and focus follows the row there.
@@ -360,7 +362,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
         </div>
         {open[key] && (
           <div className="detail">
-            <BacklogBody goal={goal} plan={plan} touches={data.touches} />
+            <BacklogBody goal={goal} plan={plan} touches={data.touches} colourOf={(tag) => colourOf(tag, data.settings)} />
           </div>
         )}
       </div>

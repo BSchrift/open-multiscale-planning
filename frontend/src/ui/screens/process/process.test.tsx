@@ -630,12 +630,27 @@ describe('Process on desktop', () => {
 
   it('adds to the plan being made, as a pick rather than a block', async () => {
     const t = await open({ params: { planning: '2026-11-09' } });
-    await userEvent.click(await screen.findByRole('switch', { name: 'Add to the plan for Nov 9 to 15' }));
+    // The week is chosen on the pill line, the one way to choose a week, by the weeks' dates as planning names them.
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add to Nov 9 to 15' })).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(screen.getByRole('button', { name: 'Add to Nov 9 to 15' }));
     await addTo('Learn to bake bread');
     await screen.findByRole('heading', { name: 'Fix the gate' });
     expect(toast()).toHaveTextContent('Added Call the bank to Learn to bake bread and to the plan.');
     expect(await getRecord(t.db, 'week_pick', weekPickId('2026-11-09', 'i1'))).toMatchObject({ minutes: 60, deleted_at: null });
     expect(await listRecords(t.db, 'time_block')).toHaveLength(0);
+  });
+
+  it('planning a week, adds to the week after it from its pill', async () => {
+    const t = await open({ params: { planning: '2026-11-09' } });
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.click(screen.getByRole('button', { name: 'Add to Nov 16 to 22' }));
+    await addTo('Learn to bake bread');
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    expect(toast()).toHaveTextContent('Added Call the bank to Learn to bake bread and to Nov 16 to 22.');
+    expect(await getRecord(t.db, 'week_pick', weekPickId('2026-11-16', 'i1'))).toMatchObject({ minutes: 60, deleted_at: null });
+    expect(await getRecord(t.db, 'week_pick', weekPickId('2026-11-09', 'i1'))).toBeUndefined();
   });
 
   it('opens on the item it was given', async () => {

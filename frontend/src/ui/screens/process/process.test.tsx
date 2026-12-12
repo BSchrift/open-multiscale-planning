@@ -1022,6 +1022,7 @@ describe('Process on desktop', () => {
       const copies = m.animated.length;
       altKey('KeyG', picker());
       await userEvent.type(within(form()).getByRole('textbox', { name: 'Name' }), '{Control>}a{/Control}Tidy home');
+      await userEvent.click(within(form()).getByRole('checkbox', { name: /in its backlog$/ }));
       await userEvent.click(within(form()).getByRole('checkbox', { name: 'Keep it on this card to file next' }));
       await userEvent.click(within(form()).getByRole('button', { name: 'Add goal' }));
       await waitFor(() => expect(m.mark()).toHaveTextContent('Tidy home'));
@@ -1383,6 +1384,8 @@ describe('Making a home from the card', () => {
     await userEvent.type(picker(), 'Money in order');
     await userEvent.click(screen.getByRole('option', { name: 'New goal “Money in order”' }));
     expect(within(form()).getByRole('textbox', { name: 'Name' })).toHaveValue('Money in order');
+    expect(within(form()).getByRole('checkbox', { name: 'Put "Call the bank" in its backlog' })).toBeChecked();
+    await userEvent.click(within(form()).getByRole('checkbox', { name: 'Put "Call the bank" in its backlog' }));
     expect(within(form()).getByRole('checkbox', { name: 'Keep it on this card to file next' })).toBeChecked();
     await userEvent.keyboard('{Escape}');
     // Option P and G go by the same rule.
@@ -1478,6 +1481,8 @@ describe('Making a home from the card', () => {
     await userEvent.click(screen.getByRole('option', { name: 'New goal' }));
     await userEvent.clear(within(form()).getByRole('textbox', { name: 'Name' }));
     await userEvent.type(within(form()).getByRole('textbox', { name: 'Name' }), 'Money in order');
+    await userEvent.click(within(form()).getByRole('checkbox', { name: 'Put "Call the bank" in its backlog' }));
+    expect(within(form()).getByRole('button', { name: 'Make it a goal' })).toBeInTheDocument();
     await userEvent.click(within(form()).getByRole('checkbox', { name: 'Keep it on this card to file next' }));
     await userEvent.click(within(form()).getByRole('button', { name: 'Add goal' }));
     await waitFor(() => expect(toast()).toHaveTextContent('Created Money in order.'));
@@ -1495,6 +1500,28 @@ describe('Making a home from the card', () => {
     expect(title()).toHaveTextContent('Call the bank');
     expect(await t.db.all("SELECT id FROM objective WHERE title = 'Money in order' AND deleted_at IS NULL")).toEqual([]);
     expect((await task(t.db, 'i1'))?.kind).toBe('inbox');
+  });
+
+  it('makes a goal and files the item in its backlog by default, in one change with one Undo', async () => {
+    const t = await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.click(picker());
+    await userEvent.click(screen.getByRole('option', { name: 'New goal' }));
+    await userEvent.keyboard('Money in order');
+    expect(within(form()).getByRole('checkbox', { name: 'Put "Call the bank" in its backlog' })).toBeChecked();
+    // The item leaves the card, so keeping it there isn't asked.
+    expect(within(form()).queryByRole('checkbox', { name: 'Keep it on this card to file next' })).toBeNull();
+    await userEvent.click(within(form()).getByRole('button', { name: 'Add goal' }));
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    expect(toast()).toHaveTextContent('Added Call the bank to the backlog for Money in order.');
+    const [goal] = await t.db.all<{ id: string }>("SELECT id FROM objective WHERE title = 'Money in order' AND deleted_at IS NULL");
+    expect(await task(t.db, 'i1')).toMatchObject({ kind: 'project', project_id: `backlog:${goal!.id}`, milestone_id: null });
+
+    await userEvent.click(toastUndo());
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await waitFor(() => expect(toast()).toHaveTextContent('Undone: Money in order removed. Call the bank is back.'));
+    expect(await t.db.all("SELECT id FROM objective WHERE title = 'Money in order' AND deleted_at IS NULL")).toEqual([]);
+    expect(await task(t.db, 'i1')).toMatchObject({ kind: 'inbox', project_id: null });
   });
 });
 

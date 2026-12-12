@@ -586,18 +586,25 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
 
   /**
    * Makes a new home for the item, in one change with one Undo. Kept on the card, the item waits to be added: to the
-   * project just made, which the picker then holds, or anywhere after a practice or goal. Otherwise the item becomes it.
+   * project just made, which the picker then holds, or anywhere after a practice or goal. A new goal can take it into
+   * its backlog, as Goal backlog files it. Otherwise the item becomes it.
    */
   const addHome = async (home: Home) => {
     if (!item) return false;
     let made: Made | undefined;
     const pick = home.kind === 'goal' ? null : home.goal;
     const goal = pick ? ('title' in pick ? pick.title : (data.goals.find((g) => g.id === pick.id)?.title ?? null)) : null;
+    const filing = home.kind === 'goal' && !!home.backlog;
+    const once = filing && current?.schedule?.type === 'once' && current.schedule.from;
     const run = closing(async (w: Writer): Promise<PlanChange> => {
-      const result = await makeHome(w, item.id, home, clock);
+      const result = await makeHome(w, item.id, home, clock, filing ? { estimate_min: est || null } : {});
       made = result.made;
-      return result.reverse;
+      return filing && s.week ? addToWeek(w, est || 60, result.reverse) : result.reverse;
     });
+    const says = () =>
+      filing
+        ? `Added ${name} to the backlog for ${home.title}${s.week ? ` ${weekWords}` : ''}.${once ? ' Backlog tasks have no date, so its date was cleared.' : ''}${stays}`
+        : `${homeLine(home, name, goal)}${cameOff()}`;
     const done = await commit(
       run,
       () =>
@@ -609,13 +616,14 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
               made: made!.type === 'project' ? { id: made!.id } : null,
             }
           : { sorted: s.sorted + 1 },
-      () => `${homeLine(home, name, goal)}${cameOff()}`,
+      says,
       {
         home: () => ({ made: made!, itemId: item.id, item: name, title: home.title, goal: made!.goal ? goal : null, left: !home.keep }),
-        look: () => ({ look: home.keep ? 'kept' : 'home', text: home.title, kind: home.kind }),
+        look: () => (filing ? { look: 'backlog', text: `Backlog for ${home.title}` } : { look: home.keep ? 'kept' : 'home', text: home.title, kind: home.kind }),
       },
     );
     if (!done || !made) return false;
+    if (filing) setLastBacklog(made.id);
     // The picker holds a project just made, over a place picked before it.
     if (home.keep && made.type === 'project') setPick(null);
     if (home.kind !== 'goal') setLastGoal(made.goal ?? (home.goal && 'id' in home.goal ? home.goal.id : ''));

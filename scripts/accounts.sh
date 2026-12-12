@@ -9,6 +9,8 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=scripts/lib.sh
+source "$root/scripts/lib.sh"
 
 command="${1:-}"
 case "$command" in
@@ -30,25 +32,13 @@ if ! [[ "$email" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]]; then
   exit 1
 fi
 
-config_dir="${MULTISCALE_CONFIG_DIR:-$root/config}"
-case "$config_dir" in /*) ;; *) config_dir="$PWD/$config_dir" ;; esac
-export MULTISCALE_CONFIG_DIR="$config_dir"
+use_config_dir
 
 [ -d "$root/infrastructure/node_modules" ] || (cd "$root/infrastructure" && npm ci)
 # Checks the config, naming any missing file.
-target_env="$(cd "$root/infrastructure" && node bin/target.ts "$env_name")"
-read -r account region profile <<<"$target_env"
-export AWS_PROFILE="$profile" AWS_REGION="$region"
-signed_in="$(aws sts get-caller-identity --query Account --output text)"
-if [ "$signed_in" != "$account" ]; then
-  echo "Profile $profile is signed in to account $signed_in, but $config_dir/$env_name.yaml is for $account." >&2
-  exit 1
-fi
-outputs="$config_dir/$env_name.outputs.json"
-if [ ! -f "$outputs" ]; then
-  echo "Missing $outputs. Run make deploy ENV=$env_name first." >&2
-  exit 1
-fi
+read_target "$env_name"
+check_signed_in "$env_name"
+need_outputs "$env_name"
 pool="$(node -p "JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).UserPoolId" "$outputs")"
 
 # The email is the account's sign-in name, so a second account for it can't exist. This says so before Cognito does.

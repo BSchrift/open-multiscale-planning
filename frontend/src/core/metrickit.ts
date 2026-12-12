@@ -38,7 +38,7 @@ export interface MetricReports {
   exceptions: MetricException[];
 }
 
-const round = (value: number) => Math.round(value * 100) / 100;
+export const round = (value: number) => Math.round(value * 100) / 100;
 
 export function dailyAttributes(day: MetricDay): Attributes {
   const numbers: [string, number | undefined][] = [

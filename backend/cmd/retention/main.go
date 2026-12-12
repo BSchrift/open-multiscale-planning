@@ -21,6 +21,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 
+	"github.com/BSchrift/open-multiscale-planning/backend/internal/ddb"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/files"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/obs"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/sync"
@@ -122,7 +123,7 @@ func marksFrom(records []events.DynamoDBEventRecord) map[string]int64 {
 func attachmentsFrom(records []events.DynamoDBEventRecord) [][2]string {
 	var removed [][2]string
 	for _, record := range records {
-		if pk, sk, _, ok := expired(record); ok && strings.HasPrefix(sk, "rec#attachment#") {
+		if pk, sk, _, ok := expired(record); ok && strings.HasPrefix(sk, ddb.RecordPrefix+"attachment#") {
 			removed = append(removed, [2]string{pk, sk})
 		}
 	}
@@ -140,7 +141,7 @@ func expired(record events.DynamoDBEventRecord) (string, string, int64, bool) {
 	if pk.DataType() != events.DataTypeString || sk.DataType() != events.DataTypeString || seq.DataType() != events.DataTypeNumber {
 		return "", "", 0, false
 	}
-	if !strings.HasPrefix(pk.String(), "user#") || !strings.HasPrefix(sk.String(), "rec#") {
+	if !strings.HasPrefix(pk.String(), ddb.UserPrefix) || !strings.HasPrefix(sk.String(), ddb.RecordPrefix) {
 		return "", "", 0, false
 	}
 	n, err := strconv.ParseInt(seq.Number(), 10, 64)

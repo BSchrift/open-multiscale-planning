@@ -17,6 +17,9 @@ import type { LaneItem } from './data';
 import './week.css';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { TagPills } from '../../components/ds/TagPill';
+import type { CalendarTags } from '../../components/blocks/BlockTags';
+import { matchesFilter, tagsOf, tagsShown } from '../../../core/tags';
 
 const KIND_CLASS = { project: 'k-project', practice: 'k-practice', one_off: 'k-maint', planning: 'k-planning' } as const;
 
@@ -34,6 +37,9 @@ const sessionDay = (item: LaneItem) => {
 };
 
 /** What a card says to a screen reader after its name: '30 minutes on Friday around 9:30 AM', or its line and dates. */
+/** To schedule's cards under the tag filter: only those whose task has its tags. */
+export const laneShown = (items: readonly LaneItem[], tags: CalendarTags | undefined) => items.filter((x) => matchesFilter(tagsOf(x.task?.tags), tags?.filter ?? null));
+
 export function laneWords(item: LaneItem): string {
   const s = sessionDay(item);
   if (s && item.why) return `${sayMinutes(item.length)} on ${DAY_NAMES[s.day]}, ${sayTime(item.why.time)} ${item.why.why}`;
@@ -56,15 +62,19 @@ export function LaneCard(props: {
   /** As it lifts to drag, and as it's put down: To schedule's sheet on Today steps aside meanwhile. */
   onLift?(): void;
   onPut?(): void;
+  /** Its task's tags as pills after its line, less those the tag filter chose; named in full. */
+  tags?: CalendarTags;
 }) {
   const { item } = props;
   const { platform } = useApp();
+  const all = tagsOf(item.task?.tags);
+  const shown = props.tags ? tagsShown(all, props.tags.filter) : [];
   return (
     <button
       type="button"
       className={`lanecard ${KIND_CLASS[item.kind]}${props.open ? ' on' : ''}`}
       aria-expanded={props.open}
-      aria-label={`${item.title}, ${KIND_WORD[item.kind]}, ${laneWords(item)}, to schedule`}
+      aria-label={`${item.title}, ${KIND_WORD[item.kind]}, ${laneWords(item)}, to schedule${all.length ? `, tags: ${all.join(', ')}` : ''}`}
       onPointerDown={props.draggable ? (e) => dragCard(e, item, props.ctx, { preview: props.onPreview, drop: props.onDrop, haptic: platform.haptic, lift: props.onLift, put: props.onPut }) : undefined}
       onClick={props.onToggle}
     >
@@ -77,6 +87,7 @@ export function LaneCard(props: {
       ) : (
         <span className="small quiet">{item.line}</span>
       )}
+      {shown.length > 0 && <TagPills tags={shown} colourOf={props.tags!.colourOf} size="meta" />}
     </button>
   );
 }

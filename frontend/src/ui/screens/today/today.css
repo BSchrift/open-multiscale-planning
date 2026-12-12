@@ -243,3 +243,11 @@
   scroll-padding-top: calc(var(--pane-start) + var(--fold-band, 56px) + var(--space-2));
   overflow-anchor: none;
 }
+
+/* The tag filter's slot. Desktop: after the title, on its line. Phone: at rest the quiet Tags button on the title's line
+   before ⋯; once a tag is chosen, a row of its own under the title, the date and ⋯. */
+[data-layout='desktop'] .tdtitle { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
+[data-layout='phone'] .tdslot { display: flex; min-width: 0; margin-left: auto; align-self: center; }
+[data-layout='phone'] .tdslot + .tdacts { margin-left: 0; }
+[data-layout='phone'] .tdslot.on { order: 1; flex-basis: 100%; margin-left: 0; }
+[data-layout='phone'] .tdslot.on + .tdacts { margin-left: auto; }

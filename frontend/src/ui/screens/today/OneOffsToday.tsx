@@ -13,9 +13,13 @@ import { useFocusLanding } from '../../components/useFocusLanding';
 import { TaskRow } from '../../components/TaskRow';
 import type { TodayData } from './data';
 import { Button } from '../../components/ds/Button';
+import { TagPills } from '../../components/ds/TagPill';
+import type { CalendarTags } from '../../components/blocks/BlockTags';
+import { matchesFilter, tagsOf, tagsShown } from '../../../core/tags';
 
-export function OneOffRowItem(props: { row: OneOffRow; onToggle(box: HTMLInputElement): void; onSave(): void }) {
+export function OneOffRowItem(props: { row: OneOffRow; onToggle(box: HTMLInputElement): void; onSave(): void; tags?: CalendarTags }) {
   const { row } = props;
+  const shown = props.tags ? tagsShown(tagsOf(row.task.tags), props.tags.filter) : [];
   const { task, checked } = row;
   const { layout } = useApp();
   const nav = useNav();
@@ -28,6 +32,7 @@ export function OneOffRowItem(props: { row: OneOffRow; onToggle(box: HTMLInputEl
       onOpen={() => openTask(task.id)}
       onToggle={(_, box) => props.onToggle(box)}
       line={rowLine(row)}
+      pills={shown.length > 0 && <TagPills tags={shown} colourOf={props.tags!.colourOf} size="meta" />}
     >
       {!checked && (
         <div className="row oorow">
@@ -47,7 +52,8 @@ export function oneOffsToday(data: TodayData, clock: ReturnType<typeof useApp>['
   return oneOffRows(data.tasks, data.completions, clock).filter((r) => isOnToday(r.task, data.date) && !placed.has(r.task.id));
 }
 
-export function OneOffsToday(props: { data: TodayData }) {
+/** tags: the tag filter, which leaves only the one offs with its tags, and the rows' pills. */
+export function OneOffsToday(props: { data: TodayData; tags?: CalendarTags }) {
   const { data } = props;
   const { clock } = useApp();
   const ticks = useOneOffTick();
@@ -55,7 +61,7 @@ export function OneOffsToday(props: { data: TodayData }) {
   const land = useFocusLanding();
   const listRef = useRef<HTMLDivElement>(null);
   const headRef = useRef<HTMLHeadingElement>(null);
-  const rows = oneOffsToday(data, clock);
+  const rows = oneOffsToday(data, clock).filter((r) => matchesFilter(tagsOf(r.task.tags), props.tags?.filter ?? null));
   if (rows.length === 0) return null;
   const shown = rows.filter((r) => showCompleted || !r.checked);
   // New dates off today take the row away, so focus lands on the row now in its place, the one before, the heading,
@@ -72,7 +78,7 @@ export function OneOffsToday(props: { data: TodayData }) {
       </h3>
       <div ref={listRef} className="card">
         {shown.map((row, i) => (
-          <OneOffRowItem key={row.task.id} row={row} onToggle={(box) => void ticks.toggle(row, box)} onSave={() => landFrom(i)} />
+          <OneOffRowItem key={row.task.id} row={row} tags={props.tags} onToggle={(box) => void ticks.toggle(row, box)} onSave={() => landFrom(i)} />
         ))}
         <ShowCompleted count={rows.filter((r) => r.checked).length} list="One offs today" />
       </div>

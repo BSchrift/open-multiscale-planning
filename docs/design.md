@@ -77,6 +77,7 @@ recipe. Most are a colour at a strength, written as eight hex digits, so they re
 | `--accent-hover` | the accent with 18% ink | A hovered primary. |
 | `--danger-tint`, `--warn-tint`, `--ok-tint` | the tone at 14% | Status pills. |
 | `--placing-tint` | placing at 16% | The block being placed. |
+| `--veil` | the ground at 70% | A calendar block outside the tag filter, over its fill and edge. |
 
 **Contrast** is computed from the tokens in both themes by `tokens.test.ts`: text at 4.5:1 on what it sits on, and
 icons that carry meaning, focus rings, control boundaries, kind edges, bars and meters at 3:1. A new pairing goes into
@@ -159,6 +160,7 @@ word. Answer badges are round, in ink rather than the kind's colour: 16px on Tod
 | Information only | No fill, a dashed line-coloured outline. |
 | Free time, in the phone's list | Information only's dashed outline, with a plus at the end: a tap adds a task in that time. |
 | Now, in the phone's list, with nothing under way | The current-time line, with its dot, along the top of its row and the word Now in bold ink; free time from now in free time's look, which adds a task from the next quarter hour. During an event, no outline, and the words Busy until. |
+| Outside the tag filter | Its state's look (tint, edge shape, answer badge, strike, an event's stripes) under `--veil`, laid over the fill, with the same mix over the edge; the title and its pills' names in ink-3 above it, the pills' fills under it. The block under way is never veiled. A Planning or Inbox block outside the filter is veiled too, so a veiled block never looks like one that matches. |
 | Selected, on the phone's Today | Its state's look, raised out of its lane as a card: over both lane edges and its own hour labels, a little taller each way, on the card's radius with `--shadow-3`, and what it can do now on it. It grows from the lane in `--dur-medium` on `--ease`, at once with reduced motion. |
 
 Only Done is ever struck through. The current-time line passes behind blocks, with only its dot in front.
@@ -226,7 +228,9 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   target on desktop and 44pt on phone, out of the Tab order. `selected` gives it the focus ring, as the Tags field does
   for a pill chosen with Backspace. It's not a button, and its colour comes from a class, never an inline style. With
   forced colours or more contrast it gains a hairline in its text colour. **`TagPills`** draws a row's or a block's
-  tags: two pills, then "+3", with screen readers hearing one string, "tags: errands, calls".
+  tags: two pills, then "+3", with screen readers hearing one string, "tags: errands, calls". On a Today or Week block
+  they're Caption, on a line under the title, drawn only once the block is tall enough for that line at its text size
+  (`BlockTags`); the block's name says every tag, ", tags: finance, work", and ", matches filter" with the filter on.
 - **`TagFills`**: the fill behind tag words in a text field, such as Capture's line and the searches. The field keeps
   its own letters, caret, selection, autocorrect and undo; a layer under it holds the same text, see-through, with each
   tag word's fill 2px past its letters. Both set word spacing to `--space-1`. Nothing is drawn while text is being

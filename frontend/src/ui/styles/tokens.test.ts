@@ -39,6 +39,7 @@ const DERIVED: [string, string, number, string?][] = [
   ['warn-tint', 'warn', 0.14],
   ['ok-tint', 'ok', 0.14],
   ['placing-tint', 'placing', 0.16],
+  ['veil', 'ground', 0.7],
 ];
 const EFFECTS = ['shadow-1', 'shadow-2', 'shadow-3', 'scrim', 'check'];
 // The eight tag colours, each an ink and the fill under it: 16 roles, drawn only inside a tag's pill.
@@ -204,6 +205,14 @@ describe('the colour tokens', () => {
     it.each(PAIRS)('%s on %s meets %s:1', (fg, bg, least) => {
       const surface = colour(bg);
       expect(contrast(over(parse(raw(fg)), surface), surface)).toBeGreaterThanOrEqual(least);
+    });
+
+    // A calendar block outside the tag filter keeps its state's fill under the veil, the ground at 70%, with its title
+    // and its pills' names drawn above it in ink-3 (docs/design.md, Calendar blocks).
+    const VEILED = ['project-tint', 'practice-tint', 'oneoff-tint', 'wash', 'pressed', 'card', ...TAG_COLOURS.map((colour) => `tag-${colour}-fill`)];
+    it.each(VEILED)('draw ink-3 on a veiled %s at 4.5:1', (fill) => {
+      const veiled = over(parse(raw('veil')), colour(fill));
+      expect(contrast(over(parse(raw('ink-3')), veiled), veiled)).toBeGreaterThanOrEqual(BODY);
     });
 
     it('draw the checkbox tick in the colour on the accent', () => {

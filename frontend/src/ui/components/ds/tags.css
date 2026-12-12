@@ -143,6 +143,14 @@
   vertical-align: middle;
 }
 
+/* On a calendar block outside the tag filter, a pill's fill and edge go under the veil with the block's, and its name
+   is drawn above it in ink-3, as the block's title is (block.css). */
+.blk.veiled .tagpill {
+  --pill-ink: var(--ink-3);
+  --pill-edge: color-mix(in srgb, var(--ink-3) 15%, transparent);
+  background: color-mix(in srgb, var(--pill-fill) 30%, var(--ground));
+}
+
 /* A row's meta line ending with its tags (TaskRow's, Done's): its words, then the pills, which wrap under them. */
 [data-layout] .rowmeta {
   display: flex;

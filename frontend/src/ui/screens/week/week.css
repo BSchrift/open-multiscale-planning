@@ -123,3 +123,10 @@
 [data-layout='phone'] .dnday { min-height: 44px; margin: 0 0 var(--space-1); }
 [data-layout='phone'] .dnday .wkday { margin: 0; }
 [data-layout='phone'] .dnday .dnlink { min-height: 44px; font-size: var(--fs-meta); font-weight: var(--fw-strong); text-decoration: none; }
+
+/* The tag filter's slot after the week's title, on its line. The slot keeps its length, so the buttons beside the title
+   wrap under it first; only then do its pills give way. */
+[data-layout] .wkhead { min-width: 0; }
+[data-layout] .wkhead > div { min-width: 0; }
+[data-layout] .wktitle { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
+[data-layout] .wktitle .tagslot { flex: 0 1 auto; }

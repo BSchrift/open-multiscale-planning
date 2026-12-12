@@ -21,7 +21,7 @@ const packed = (date: LocalDate, ctx: SlotContext) => free(date, ctx) < dayBaseA
 export const weekFree = (week: LocalDate, ctx: SlotContext): Minutes => DAYS.reduce((sum, i) => sum + free(addDays(week, i), ctx), 0);
 
 /** A day in the strip, half an hour a slice: the block being placed, a suggested time, then planned, busy, free or closed. Open time gone by is drawn as closed. */
-function DayShape(props: { ctx: SlotContext; placed: readonly Span[]; date: LocalDate; draft?: Slot | null; suggested?: Slot | null }) {
+function DayShape(props: { ctx: SlotContext; placed: readonly Span[]; date: LocalDate; draft?: Slot | null; suggested?: Slot | null; veiled?: ReadonlySet<string> | undefined }) {
   const { ctx, date } = props;
   const hit = (x: Slot | null | undefined, m: number) => !!x && x.date === date && x.start < m + 30 && m < x.end;
   return (
@@ -36,7 +36,9 @@ function DayShape(props: { ctx: SlotContext; placed: readonly Span[]; date: Loca
             ? 'sug'
             : !isOpen(ctx.availability, date, m, 'project') && !busy
               ? 'closed'
-              : placed
+              : placed && props.veiled?.has(placed.id ?? '')
+                ? 'busy'
+                : placed
                 ? `planned${placed.kind === 'practice' ? ' practice' : placed.kind === 'one_off' ? ' maint' : ''}`
                 : busy
                   ? 'busy'
@@ -73,6 +75,8 @@ export function DayStrip(props: {
   suggestions?: boolean;
   /** What each day says under its shape, in place of its free time: the phone's Today says the hours planned. */
   under?(date: LocalDate): { text: string; say: string };
+  /** The blocks outside the tag filter, by id: their time draws as busy, taken but of no kind. */
+  veiled?: ReadonlySet<string>;
   onPick(date: LocalDate): void;
 }) {
   const { week, ctx, draft } = props;
@@ -104,7 +108,7 @@ export function DayStrip(props: {
             </span>
             {!!waiting && <span className="wwait" aria-hidden="true" />}
             {/* A suggestion at the block's own time is the block. */}
-            <DayShape ctx={ctx} placed={props.placed} date={date} draft={draft} suggested={suggested && !(draft?.date === date && draft.start === suggested.start) ? suggested : null} />
+            <DayShape ctx={ctx} placed={props.placed} date={date} veiled={props.veiled} draft={draft} suggested={suggested && !(draft?.date === date && draft.start === suggested.start) ? suggested : null} />
             {props.suggestions ? (
               <>
                 <span className="wfree">{freeText}</span>

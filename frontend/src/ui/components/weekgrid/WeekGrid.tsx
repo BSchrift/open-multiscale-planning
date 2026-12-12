@@ -10,7 +10,7 @@
 // Everything here is in local dates and minutes after midnight, as core/slots.ts works.
 
 import { useEffect, useRef, useState } from 'react';
-import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent as ReactPointerEvent } from 'react';
+import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { diffDays, formatMinutes, formatTimeOfDay, instantMs, weekDates } from '../../../core/dates';
 import type { BlockRow } from '../../../core/queries';
 import { dayBaseAhead, dayFree, dragResult, DRAWN_DAY, isOpen, TIGHT_SHARE } from '../../../core/slots';
@@ -27,6 +27,8 @@ import { useNudge } from './nudge';
 import type { useHoldToCreate } from './holdCreate';
 import './weekgrid.css';
 import { Icon } from '../ds/Icon';
+import { BlockTags, blockTagLook } from '../blocks/BlockTags';
+import type { CalendarTags } from '../blocks/BlockTags';
 import { hourHeight, hourLabelStep } from '../zoom';
 
 export interface GridBlock extends Slot {
@@ -49,6 +51,8 @@ export interface GridBlock extends Slot {
   result?: BlockResult | null;
   /** Opens a dialog, a task's popup, rather than details in place. */
   popup?: boolean;
+  /** Its task's tags: pills on a line under its title when it has room, and in its name. */
+  tags?: readonly string[];
 }
 
 /** A block already on the week, as Week and the Schedule step show it. */
@@ -157,6 +161,8 @@ export interface WeekGridProps {
    * menu at `at` and says whether it did. Each day can then take focus, for the keys.
    */
   onEmptyMenu?(date: LocalDate, minute: number | null, at: { x: number; y: number }, from: HTMLElement): boolean;
+  /** The tag filter, which veils the blocks and events without its tags, and each tag's colour, for the blocks' pills. */
+  tags?: CalendarTags;
 }
 
 const { from: FROM, to: TO } = DRAWN_DAY;
@@ -196,6 +202,8 @@ export function WeekGrid(props: WeekGridProps) {
   }, [positions]);
 
   const holdNew = props.hold;
+  // With the tag filter on, another calendar's events are outside it: they have no tags.
+  const veilAll = props.tags?.filter?.tags.length ? ' veiled' : '';
   const held = holdNew?.draft?.slot;
 
   const days = weekDates(ctx.week);
@@ -388,14 +396,14 @@ export function WeekGrid(props: WeekGridProps) {
                 {ctx.busy
                   .filter((e) => e.date === date && !blocks.some((b) => b.id === e.id))
                   .map((e, i) => (
-                    <div key={`b${i}`} className={`ev ${blockClass('event', 'planned')}`} style={{ top: y(e.start), height: y(e.end) - y(e.start) }}>
+                    <div key={`b${i}`} className={`ev ${blockClass('event', 'planned')}${veilAll}`} style={{ top: y(e.start), height: y(e.end) - y(e.start) }}>
                       {e.title || 'Busy'}
                     </div>
                   ))}
                 {info
                   .filter((e) => e.date === date)
                   .map((e, i) => (
-                    <div key={`i${i}`} className={`ev ${blockClass('info', 'planned')}`} style={{ top: y(e.start), height: y(e.end) - y(e.start) }} title={e.title ?? ''}>
+                    <div key={`i${i}`} className={`ev ${blockClass('info', 'planned')}${veilAll}`} style={{ top: y(e.start), height: y(e.end) - y(e.start) }} title={e.title ?? ''}>
                       {e.title}
                     </div>
                   ))}
@@ -406,7 +414,8 @@ export function WeekGrid(props: WeekGridProps) {
                   const lane = laneOf.get(b.id);
                   const style = { top: y(at.start), height: Math.max(13, h), ...lane?.style };
                   const when = `${dayName(at.date)}, ${formatTimeOfDay(at.start)} to ${formatTimeOfDay(at.end)}`;
-                  const said = `${b.title}, ${when}, ${KIND_WORD[b.kind]}.${b.result ? ` ${OUTCOME_WORD[b.result]}.` : ''}${b.note ? ` ${b.note}.` : ''}${overlapNote(lane?.with ?? [])}`;
+                  const tagged = blockTagLook(b.tags ?? [], props.tags, !!b.now || !!b.draft);
+                  const said = `${b.title}, ${when}, ${KIND_WORD[b.kind]}${tagged.said}.${b.result ? ` ${OUTCOME_WORD[b.result]}.` : ''}${b.note ? ` ${b.note}.` : ''}${overlapNote(lane?.with ?? [])}`;
                   // The block being placed floats beside what it overlaps, so nothing under it moves or hides.
                   const beside = b.draft && [...blocks.filter((o) => !o.draft), ...ctx.busy].some((o) => o.date === at.date && o.start < at.end && at.start < o.end);
                   // Under two lines tall, the title stays on one line rather than being cut through.
@@ -414,7 +423,18 @@ export function WeekGrid(props: WeekGridProps) {
                   const state = b.draft ? (b.fixed ? 'drop' : 'placing') : blockState({ result: b.result, ended: !!b.ended, now: b.now });
                   const short = h < 30;
                   const look = blockClass(LOOK[b.kind], state, { short });
-                  const cls = b.draft ? `ev evdrag evdraft${beside ? ' beside' : ''} ${look}` : `ev ${look}${b.clash ? ' clash' : ''}`;
+                  const pills = props.tags && tagged.shown.length > 0;
+                  const cls = `${b.draft ? `ev evdrag evdraft${beside ? ' beside' : ''} ${look}` : `ev ${look}${b.clash ? ' clash' : ''}`}${tagged.veiled ? ' veiled' : ''}${pills ? ' tagged' : ''}`;
+                  // With pills to show, the marks and title go in one box, which keeps to the lines the pills leave.
+                  const top = (marks: ReactNode) =>
+                    pills ? (
+                      <>
+                        <span className="blktop">{marks}</span>
+                        <BlockTags tags={tagged.shown} colourOf={props.tags!.colourOf} />
+                      </>
+                    ) : (
+                      marks
+                    );
                   if (movable(b)) {
                     // One drawn as placing that opens a popup is a placed block chosen to change, as the Schedule step does.
                     const help = b.draft && !b.popup
@@ -455,8 +475,12 @@ export function WeekGrid(props: WeekGridProps) {
                             <Icon name="close" size={16} />
                           </button>
                         )}
-                        <BlockMarks state={state} short={short} look={LOOK[b.kind]} />
-                        <span className="blktitle">{b.draft ? `${b.title}, ${formatTimeOfDay(at.start)}` : b.title}</span>
+                        {top(
+                          <>
+                            <BlockMarks state={state} short={short} look={LOOK[b.kind]} />
+                            <span className="blktitle">{b.draft ? `${b.title}, ${formatTimeOfDay(at.start)}` : b.title}</span>
+                          </>,
+                        )}
                         {h >= EDGE_MIN && <span className="evh" aria-hidden="true" onPointerDown={(e) => startDrag(e, at, 'resize')} />}
                         {/* Drawn over the edge, at full strength where the edge's hover is faint; presses pass through. */}
                         {!short && <i className="evbar" />}
@@ -476,17 +500,25 @@ export function WeekGrid(props: WeekGridProps) {
                         title={b.note}
                         onClick={() => props.onOpen?.(b.id)}
                       >
-                        <BlockMarks state={state} short={short} look={LOOK[b.kind]} />
-                        <OutcomeTag result={b.result} />
-                        <span className="blktitle">{b.title}</span>
+                        {top(
+                          <>
+                            <BlockMarks state={state} short={short} look={LOOK[b.kind]} />
+                            <OutcomeTag result={b.result} />
+                            <span className="blktitle">{b.title}</span>
+                          </>,
+                        )}
                       </button>
                     );
                   }
                   return (
                     <div key={b.id} className={cls} style={style} title={said}>
-                      <BlockMarks state={state} short={short} look={LOOK[b.kind]} />
-                      <OutcomeTag result={b.result} />
-                      <span className="blktitle">{b.title}</span>
+                      {top(
+                        <>
+                          <BlockMarks state={state} short={short} look={LOOK[b.kind]} />
+                          <OutcomeTag result={b.result} />
+                          <span className="blktitle">{b.title}</span>
+                        </>,
+                      )}
                     </div>
                   );
                 })}

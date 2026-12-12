@@ -10,7 +10,9 @@ import { useApp, useQuery } from '../../app/store';
 import { Sheet } from '../../components/Sheet';
 import { loadWeek, weekModel } from '../week/data';
 import type { WeekModel } from '../week/data';
-import { LaneActions, LaneCard, laneCount } from '../week/lane';
+import { LaneActions, LaneCard, laneCount, laneShown } from '../week/lane';
+import type { CalendarTags } from '../../components/blocks/BlockTags';
+import { nothingTagged } from '../../components/ds/TagFilter';
 import { useWeekActions } from '../week/useWeekActions';
 import { useLanding } from '../week/landing';
 import type { Slot } from '../../../core/slots';
@@ -97,7 +99,8 @@ export function ToScheduleActions(props: { item: Item; week: LocalDate; onClose(
   );
 }
 
-export function ToSchedule(props: { date: LocalDate }) {
+/** tags: the tag filter, which leaves only the cards with its tags, and the cards' pills. */
+export function ToSchedule(props: { date: LocalDate; tags?: CalendarTags }) {
   const { layout } = useApp();
   const nav = useNav();
   const act = useWeekActions();
@@ -106,7 +109,9 @@ export function ToSchedule(props: { date: LocalDate }) {
   // A card let go on a block asks first: keep both, replace it, or leave it.
   const { landing, takeOff, asking } = useLanding(lane?.model.blocks ?? [], lane?.week ?? weekStart(props.date));
   if (!lane) return null;
-  const { model, items, week } = lane;
+  const { model, week } = lane;
+  const items = laneShown(lane.items, props.tags);
+  const filter = props.tags?.filter;
   const dropCard = async (x: Item, slot: Slot) => {
     const { go, off } = await landing(x.title, slot);
     if (go && (await act.place(x, slot))) takeOff(off);
@@ -126,7 +131,7 @@ export function ToSchedule(props: { date: LocalDate }) {
       <div className="between">
         <div className="small">
           <span className="strong">To schedule</span>{' '}
-          <span className="quiet">{items.length ? laneCount(items) : model.unscheduled.length ? 'Nothing waiting for today.' : 'Everything this week is on the calendar.'}</span>
+          <span className="quiet">{items.length ? laneCount(items) : lane.items.length && filter ? nothingTagged('To schedule', filter) : model.unscheduled.length ? 'Nothing waiting for today.' : 'Everything this week is on the calendar.'}</span>
         </div>
         {!phone && items.length > 0 && planOne}
       </div>
@@ -138,6 +143,7 @@ export function ToSchedule(props: { date: LocalDate }) {
                 key={x.id}
                 item={x}
                 ctx={model.ctx}
+                tags={props.tags}
                 open={openId === x.id}
                 draggable
                 onToggle={() => setOpenId(openId === x.id ? null : x.id)}

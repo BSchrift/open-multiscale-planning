@@ -959,7 +959,8 @@ describe('setMany', () => {
       events.push(c);
     });
     await transact(db, later, (w) => w.setMany(['a', 'b'].map((id) => ({ type: 'task' as const, id, fields: { tags: ['errands'] } }))));
-    expect(events).toEqual([{ source: 'local', ids: ['a', 'b'] }]);
+    // It wrote tags, so the screens' tag list is read again.
+    expect(events).toEqual([{ source: 'local', ids: ['a', 'b'], tags: true }]);
   });
 });
 

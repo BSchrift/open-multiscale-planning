@@ -10,7 +10,7 @@ import { formatClock } from '../../src/core/clock';
 import { toInstant } from '../../src/core/dates';
 import type { RecordChange } from '../../src/core/types';
 import { standInApi } from '../api';
-import { syncNow } from '../seed';
+import { account, go, pane, SYNCING } from '../seed';
 import { scenarioData, SCENARIOS } from './harness';
 
 export const BATTERY_SCENARIOS = ['idle', 'busy'];
@@ -42,19 +42,33 @@ export function batteryData(): RecordChange[] {
   ];
 }
 
+/** Opens Settings, from More on the phone, and presses Sync now, then waits for it to finish. */
+async function syncNow(page: Page, phone: boolean, timeout = 30_000) {
+  const heading = pane(page, 'Settings').getByRole('heading', { name: 'Settings', level: 1 });
+  if (phone && !(await heading.isVisible())) {
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'More' }).click();
+    await page.getByRole('button', { name: /^Settings/ }).click();
+    await expect(heading).toBeVisible();
+  } else if (!phone) {
+    await go(page, 'Settings');
+  }
+  await account(page).getByRole('button', { name: 'Sync now' }).click({ timeout });
+  await expect(account(page).getByRole('button', { name: SYNCING, disabled: true })).toHaveCount(0, { timeout });
+}
+
 /**
  * Waits until the launch's syncs have pushed everything: a history from before retention fills in every record's expiry
  * at its first launch (core/expiry.ts), which goes up a few hundred records a request. Sync now pushes what's left,
  * until a sync pushes nothing. Leaves the app on Settings.
  */
-export async function launchSynced(page: Page, api: StandIn): Promise<void> {
+export async function launchSynced(page: Page, api: StandIn, phone: boolean): Promise<void> {
   await expect.poll(() => api.syncs, { timeout: 60_000 }).toBeGreaterThanOrEqual(1);
   await expect
     .poll(
       async () => {
         if (api.asked !== api.syncs) return false;
         if (api.pushed === 0) return true;
-        await syncNow(page, 120_000);
+        await syncNow(page, phone, 120_000);
         return false;
       },
       { timeout: 600_000, intervals: [1_000] },
@@ -102,7 +116,7 @@ export async function busyMinute(page: Page, api: StandIn, phone: boolean): Prom
   await expect(page.getByText(new RegExp(`^${BLOCK_TASK} is now `))).toBeVisible();
   await synced(api, start + 5);
 
-  await syncNow(page);
+  await syncNow(page, phone);
   await synced(api, start + 6);
   await expect.poll(() => api.asked === api.syncs).toBe(true);
   return api.syncs - start;

@@ -199,9 +199,11 @@ The release records it: the email before prod shows the run's canary and alarm s
 
 ## Paging
 
-Four of prod's alarms page someone as well as emailing: `Api5xxRate`, `ApiLatency`, `LambdaErrors` and
-`CanaryFailures`, the release alarms people would notice. `paging.alarms` in `config/env/prod.yaml` lists them.
-Staging's and local's list none, so nothing on staging pages. Every other alarm only emails, as before.
+Four of prod's alarms page someone as well as emailing: `Api5xxRate`, `ApiLatency`, `LambdaErrorRate` and
+`CanaryFailures`, the ones people would notice. `paging.alarms` in `config/env/prod.yaml` lists them. `LambdaErrorRate`
+fires on at least 3 crashes or timeouts of the API, calendar and retention functions that are also at least 1% of their
+invocations in 5 minutes. The release alarm `LambdaErrors` still fires on a single one, and still rolls a canary back,
+but only emails. Staging's and local's list none, so nothing on staging pages. Every other alarm only emails, as before.
 
 The pager runs in a separate ops account, the only one that holds the on-call service's address. Prod reaches it
 through `infrastructure/lib/paging-link.ts`, a copy of that account's construct:

@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getRecord, outcomeId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { renderApp } from '../../app/testing';
@@ -465,6 +465,29 @@ describe('the Now card', () => {
       const now = await screen.findByRole('region', { name: 'Current block' });
       await within(now).findByRole('button', { name: 'Mark done now' });
       expect(within(now).queryByRole('button', { name: 'Stop for now' })).toBeNull();
+    });
+  });
+
+  describe('at midnight', () => {
+    beforeEach(() => void vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'], shouldAdvanceTime: true }));
+    afterEach(() => void vi.useRealTimers());
+
+    it('turns to the new day with nothing written, keeping a block that runs past midnight, with its Pause and Mark done now', async () => {
+      const t = await open(async (w) => {
+        await task(w, 't1', 'Write the report');
+        await block(w, 'evening', 't1', '20:00', '21:00');
+        await w.create('time_block', { task_id: 't1', start: at('23:15'), end: at('01:15', '2026-11-03'), tz: ZONE, started_at: at('23:15') }, 'late');
+      }, { now: at('23:30') });
+      expect(await screen.findByRole('button', { name: /^Write the report, 8pm to 9pm/ })).toBeVisible();
+      await within(await screen.findByRole('region', { name: 'Current block' })).findByRole('button', { name: /^Pause, / });
+
+      t.clock.set(at('00:30', '2026-11-03'));
+      await act(async () => void (await vi.advanceTimersByTimeAsync(30_000)));
+      await waitFor(() => expect(screen.queryByRole('button', { name: /^Write the report, 8pm to 9pm/ })).toBeNull());
+      const now = await screen.findByRole('region', { name: 'Current block' });
+      expect(within(now).getByRole('heading', { name: 'Write the report' })).toBeVisible();
+      expect(within(now).getByRole('button', { name: /^Pause, / })).toBeVisible();
+      expect(within(now).getByRole('button', { name: 'Mark done now' })).toBeVisible();
     });
   });
 });

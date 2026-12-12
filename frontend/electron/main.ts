@@ -145,7 +145,11 @@ function lockDown(window: BrowserWindow) {
   window.webContents.on('will-navigate', (event) => event.preventDefault());
 }
 
-/** --ground in each theme, so a resize or a reload never shows white around a dark page. */
+/**
+ * --ground in each theme, so a resize or a reload never shows white around a dark page. A copy, since this process can't
+ * read the stylesheet: tokens.test.ts keeps it the same as tokens.css. Settings › Appearance reaches it through
+ * nativeTheme.themeSource, which shouldUseDarkColors follows.
+ */
 const pageBackground = () => (nativeTheme.shouldUseDarkColors ? '#0d0e10' : '#efefea');
 
 function createMainWindow(rollbackOpenTransaction: () => void, startHidden: boolean) {

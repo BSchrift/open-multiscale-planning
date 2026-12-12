@@ -47,6 +47,18 @@ describe('the stylesheet rules', () => {
     ]);
   });
 
+  // design.md: one curve. A keyword or a curve of its own moves differently from everything else.
+  it('report a timing function other than the curve token, and pass linear and the token', () => {
+    const css = `.a { animation: pop var(--dur-medium) ease-out; } .b { transition: opacity var(--dur-fast) ease; }
+      .c { animation-timing-function: cubic-bezier(0.4, 0, 1, 1); } .d { transition: opacity var(--dur-fast) var(--ease); }
+      .e { animation: spin .8s linear infinite; }`;
+    expect(rules(cssViolations('a.css', css))).toEqual([
+      'motion: animation: pop var(--dur-medium) ease-out',
+      'motion: transition: opacity var(--dur-fast) ease',
+      'motion: animation-timing-function: cubic-bezier(0.4, 0, 1, 1)',
+    ]);
+  });
+
   it('say where each one is', () => {
     expect(cssViolations('screens/x.css', '.a {\n  color: var(--ink);\n  gap: 6px;\n}')).toEqual([
       { file: 'screens/x.css', line: 3, rule: 'spacing', text: 'gap: 6px' },

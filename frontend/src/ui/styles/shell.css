@@ -320,12 +320,12 @@ p {
   justify-content: center;
   padding: var(--space-6);
   background: color-mix(in srgb, var(--ground) 40%, transparent);
-  animation: ck-veil var(--dur-medium) ease-out both;
+  animation: ck-veil var(--dur-medium) var(--ease) both;
 }
 
 /* Fading, the page under it can be pressed again. */
 .clearveil.leaving {
-  animation: ck-out var(--dur-medium) ease-in both;
+  animation: ck-out var(--dur-medium) var(--ease) both;
   pointer-events: none;
 }
 
@@ -341,7 +341,7 @@ p {
   background: var(--card);
   box-shadow: var(--shadow-3);
   text-align: center;
-  animation: ck-in var(--dur-slow) ease-out both;
+  animation: ck-in var(--dur-slow) var(--ease) both;
 }
 
 .doneck {
@@ -364,13 +364,13 @@ p {
   stroke-dasharray: 151;
   transform: rotate(-90deg);
   transform-origin: 50% 50%;
-  animation: ck-ring var(--dur-slow) ease-out both;
+  animation: ck-ring var(--dur-slow) var(--ease) both;
 }
 
 .doneck path {
   stroke-width: 3.5;
   stroke-dasharray: 32;
-  animation: ck-tick var(--dur-slow) var(--dur-slow) ease-out both;
+  animation: ck-tick var(--dur-slow) var(--dur-slow) var(--ease) both;
 }
 
 .cleartitle {

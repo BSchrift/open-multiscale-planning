@@ -1,7 +1,8 @@
 // A day's done list: what was finished that day and the time worked, read from the records the app already keeps.
 // Nothing about it is stored, so a day's list shrinks as retention removes what it reads (docs/retention.md). doneOn
 // builds one day's list from records; loadDone reads the records for a day, or a week, through indexed queries, never
-// the whole history.
+// the whole history. Each finish and block carries its task's tags, from the tasks read, and doneShown keeps those the
+// tag filter shows.
 
 import { deliveredMinutes, metAt } from './analytics';
 import { workMinutes } from './blocks';
@@ -11,6 +12,8 @@ import type { Sql } from './db';
 import { blocksInRange, doneCompletions, doneTasks, metMilestones, tasksOfProject } from './queries';
 import type { BlockRow } from './queries';
 import { getRecords } from './records';
+import { matchesFilter, tagsOf } from './tags';
+import type { TagFilter } from './tags';
 import type { Instant, LocalDate, Milestone, Minutes, Project, Task, TaskCompletion } from './types';
 
 /** Blue for projects, purple for one offs, teal for practices and grey for planning, as Week draws them. */
@@ -39,6 +42,8 @@ export interface DoneBlock {
   zone: string;
   /** Its task was deleted since. */
   deleted: boolean;
+  /** Its task's tags: none for a practice's or planning's. */
+  tags: string[];
 }
 
 /** Time worked: a block answered Done or Partly, or a practice logged. */
@@ -60,6 +65,8 @@ export interface DoneFinish {
   at: Instant;
   zone: string;
   deleted: boolean;
+  /** Its task's tags: none for a milestone. */
+  tags: string[];
   /** The day's time worked on the task, shown under its finish rather than twice. */
   work: DoneWork[];
 }
@@ -104,7 +111,7 @@ export function doneOn(date: LocalDate, records: DoneRecords, clock: Clock): Don
     if (!onDay(at, z)) return;
     const milestone = task.milestone_id ? (milestones.get(task.milestone_id)?.title ?? null) : null;
     const kind = task.kind === 'project' ? 'project' : 'one_off';
-    finished.push({ id, type: 'task', task_id: task.id, title: task.title, kind, project: projectOf(task), milestone, at, zone: z, deleted: !!task.deleted_at, work: [] });
+    finished.push({ id, type: 'task', task_id: task.id, title: task.title, kind, project: projectOf(task), milestone, at, zone: z, deleted: !!task.deleted_at, tags: tagsOf(task.tags), work: [] });
   };
   const completions = records.completions.filter((c) => !c.deleted_at);
   for (const c of completions) {
@@ -124,7 +131,7 @@ export function doneOn(date: LocalDate, records: DoneRecords, clock: Clock): Don
     const last = m.met_at ? undefined : kept.find((t) => t.milestone_id === m.id && t.done_at === at);
     const z = last ? finishZone(last.id, at) : zone;
     if (!onDay(at, z)) continue;
-    finished.push({ id: m.id, type: 'milestone', task_id: null, title: m.title, kind: 'project', project: project.title, milestone: null, at, zone: z, deleted: !!m.deleted_at, work: [] });
+    finished.push({ id: m.id, type: 'milestone', task_id: null, title: m.title, kind: 'project', project: project.title, milestone: null, at, zone: z, deleted: !!m.deleted_at, tags: [], work: [] });
   }
   // Newest last, and a milestone after the task that reached it.
   finished.sort((a, b) => instantMs(a.at) - instantMs(b.at) || (a.type === b.type ? 0 : a.type === 'task' ? -1 : 1));
@@ -141,7 +148,7 @@ export function doneOn(date: LocalDate, records: DoneRecords, clock: Clock): Don
     // Once a deleted task's tombstone has gone, its blocks name nothing and leave with it.
     if (b.task_id ? !task : !b.title) continue;
     const kind = kindOf(b);
-    const shown: DoneBlock = { block: b, kind, project: projectOf(task), zone: z, deleted: !!task?.deleted_at };
+    const shown: DoneBlock = { block: b, kind, project: projectOf(task), zone: z, deleted: !!task?.deleted_at, tags: tagsOf(task?.tags) };
     if (b.result === 'done' || b.result === 'partly') {
       const minutes = deliveredMinutes(b, { result: b.result, logged_min: b.logged_min ?? null }, workMinutes(b));
       if (minutes <= 0) continue;
@@ -161,6 +168,20 @@ export function doneOn(date: LocalDate, records: DoneRecords, clock: Clock): Don
   }
   const worked_min = worked.reduce((sum, w) => sum + w.minutes, 0);
   return { date, finished, worked: loose, unmarked, total: { finished: finished.length, worked_min, by_kind } };
+}
+
+/**
+ * The day as the tag filter shows it: the finishes and the time worked whose task has the chosen tags, a finish with
+ * its time under it, and the totals adding up only those. Blocks waiting for an answer stay, as the filter isn't theirs.
+ */
+export function doneShown(day: DoneDay, filter: TagFilter | null): DoneDay {
+  if (!filter?.tags.length) return day;
+  const finished = day.finished.filter((f) => matchesFilter(f.tags, filter));
+  const worked = day.worked.filter((w) => matchesFilter(w.tags, filter));
+  const by_kind: Record<DoneKind, Minutes> = { project: 0, practice: 0, one_off: 0, planning: 0 };
+  for (const w of [...finished.flatMap((f) => f.work), ...worked]) by_kind[w.kind] += w.minutes;
+  const worked_min = Object.values(by_kind).reduce((sum, m) => sum + m, 0);
+  return { ...day, finished, worked, total: { finished: finished.length, worked_min, by_kind } };
 }
 
 /** The most two zones' clocks differ by, UTC-12 to UTC+14, and so how far a record's day in its own zone can be from here. */

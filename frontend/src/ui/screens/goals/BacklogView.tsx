@@ -1,15 +1,18 @@
 // A goal's backlog: the goal's tasks that aren't part of a project, in the order they arrived, each ticked done from its
 // row and opened by its title. A task can be dragged to a new place: by its handle on desktop, by holding the row on
 // phone, and with the arrow keys on its handle. It opens in place on Goals on desktop, and as its own page on phone.
+// Each task shows its tags; the page, as phone and planning open it, has the tag filter's slot after its title.
 
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { orderBetween, untouchedSince } from '../../../core/backlog';
 import { formatDate, formatMinutes, today } from '../../../core/dates';
 import { applyPlanChange, minutesLeft } from '../../../core/plan';
 import type { PlanChange, ProjectPlan } from '../../../core/plan';
+import { colourOf, hereCounts, matchesFilter, tagsOf, tagsShown } from '../../../core/tags';
+import type { TagColour, TagFilter as Filter } from '../../../core/tags';
 import { closeTask } from '../../../core/tasks';
-import type { Objective, Task } from '../../../core/types';
+import type { Objective, Settings, Task } from '../../../core/types';
 import { useShowCompleted } from '../../app/showCompleted';
 import { useApp, useMutation } from '../../app/store';
 import { TaskEditor, usePlanChange } from '../../components/editors';
@@ -18,7 +21,8 @@ import { ShowCompleted, useTickAway } from '../../components/ShowCompleted';
 import { useOpenTask } from '../../components/task/TaskName';
 import { useFocusLanding } from '../../components/useFocusLanding';
 import { useHoldToMove } from './ProjectView';
-import { Button } from '../../components/ds/Button';
+import { Button, nothingTagged, TagFilter, useTagFilter } from '../../components/ds';
+import { TagPills } from '../../components/ds/TagPill';
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const isOpen = (t: Task) => !t.done_at && !t.cancelled_at;
@@ -37,8 +41,16 @@ export function backlogSummary(plan: ProjectPlan | undefined): string {
   return minutes ? `${plural(open.length, 'task')}, ${formatMinutes(minutes)}` : plural(open.length, 'task');
 }
 
-export function BacklogBody(props: { goal: Objective; plan: ProjectPlan | undefined; touches: Record<string, number> }) {
+/** filter: the tag filter, which only the page gives, showing only the tasks with the chosen tags. */
+export function BacklogBody(props: {
+  goal: Objective;
+  plan: ProjectPlan | undefined;
+  touches: Record<string, number>;
+  colourOf(tag: string): TagColour;
+  filter?: Filter | null;
+}) {
   const { goal, plan, touches } = props;
+  const filter = props.filter ?? null;
   const { layout, clock } = useApp();
   const phone = layout === 'phone';
   const apply = usePlanChange();
@@ -49,7 +61,7 @@ export function BacklogBody(props: { goal: Objective; plan: ProjectPlan | undefi
   const [adding, setAdding] = useState(false);
   const addRef = useRef<HTMLButtonElement>(null);
   const ticked = useRef(new Map<string, PlanChange>());
-  const tasks = plan?.tasks ?? [];
+  const tasks = (plan?.tasks ?? []).filter((t) => matchesFilter(tagsOf(t.tags), filter));
   const open = tasks.filter(isOpen);
   const done = tasks.filter((t) => t.done_at);
   const shown = tasks.filter((t) => isOpen(t) || (showCompleted && t.done_at));
@@ -98,6 +110,14 @@ export function BacklogBody(props: { goal: Objective; plan: ProjectPlan | undefi
     const index = open.indexOf(t);
     const since = isOpen(t) ? untouchedSince(touches[t.id], on) : null;
     const meta = t.estimate_min ? formatMinutes(t.estimate_min) : 'No estimate';
+    // Its tags at the end of its line, less those the filter chose.
+    const tags = tagsShown(tagsOf(t.tags), filter);
+    const line = (
+      <span className={tags.length ? 'small quiet rowmeta' : 'small quiet'}>
+        {tags.length ? <span>{meta}</span> : meta}
+        {tags.length > 0 && <TagPills tags={tags} colourOf={props.colourOf} size="meta" />}
+      </span>
+    );
     const dropOn = drag && drag.over === t.id && drag.id !== t.id ? ' dropon' : '';
     return (
       <div key={t.id} className={`taskline editrow backlogline${drag?.id === t.id ? ' lifted' : ''}${dropOn}`} data-drop={isOpen(t) ? t.id : undefined}>
@@ -116,7 +136,7 @@ export function BacklogBody(props: { goal: Objective; plan: ProjectPlan | undefi
           <button
             className="rowbtn"
             type="button"
-            aria-label={`Edit task ${t.title}, ${meta}${since ? `, untouched since ${formatDate(since)}` : ''}${t.notes ? ', has details' : ''}`}
+            aria-label={`Edit task ${t.title}, ${meta}${since ? `, untouched since ${formatDate(since)}` : ''}${t.notes ? ', has details' : ''}${tags.length ? `, tags: ${tags.join(', ')}` : ''}`}
             onPointerDown={phone ? byRow.press(t.id, t.title) : undefined}
             onClick={() => openTask(t.id)}
           >
@@ -125,7 +145,7 @@ export function BacklogBody(props: { goal: Objective; plan: ProjectPlan | undefi
               {t.notes && <NoteMark />}
               {since && <span className="small quiet lineblock">Untouched since {formatDate(since)}</span>}
             </span>
-            <span className="small quiet">{meta}</span>
+            {line}
             <span className="editcue" aria-hidden="true">
               Edit
             </span>
@@ -133,7 +153,7 @@ export function BacklogBody(props: { goal: Objective; plan: ProjectPlan | undefi
         ) : (
           <div className="rowstatic taskstatic grow">
             <span className="grow done">{t.title}</span>
-            <span className="small quiet">{meta}</span>
+            {line}
           </div>
         )}
         {isOpen(t) && open.length > 1 && (
@@ -159,7 +179,7 @@ export function BacklogBody(props: { goal: Objective; plan: ProjectPlan | undefi
       <span id={`${goal.id}-reorder`} className="sr" hidden>
         Up and down arrows move it.
       </span>
-      {open.length === 0 && !showCompleted && (
+      {open.length === 0 && !showCompleted && !filter && (
         <p className="small quiet">No tasks yet. Add tasks for this goal that don't belong to a project, or move Inbox items here from Process.</p>
       )}
       <div className="backlogtasks" role="group" aria-label={`Tasks in ${list}`}>
@@ -194,26 +214,65 @@ export function BacklogAdd(props: { goal: Objective; onClose(): void }) {
   return <TaskEditor backlog={{ goalId: props.goal.id, goalTitle: props.goal.title }} label={`Add task to ${backlogFor(props.goal)}`} onClose={props.onClose} />;
 }
 
-/** The backlog as its own page on phone, its goal inside the heading so the headings rotor tells goals apart. */
-export function BacklogPage(props: { goal: Objective | undefined; plan: ProjectPlan | undefined; touches: Record<string, number> }) {
+/**
+ * The backlog as its own page on phone, its goal inside the heading so the headings rotor tells goals apart. The tag
+ * filter's slot after the title shows only the tasks with the chosen tags.
+ */
+export function BacklogPage(props: { goal: Objective | undefined; plan: ProjectPlan | undefined; touches: Record<string, number>; settings: Settings; known: readonly string[] }) {
+  const { known } = props;
+  const { layout } = useApp();
   const heading = useRef<HTMLHeadingElement>(null);
   const focused = useRef(false);
+  const { filter, setFilter, notice } = useTagFilter(known);
+  const statusId = useId();
   if (!props.goal) return <p className="quiet">This goal is no longer here.</p>;
+  const tagColour = (tag: string) => colourOf(tag, props.settings);
+  const tags = (props.plan?.tasks ?? []).map((t) => tagsOf(t.tags));
+  const shown = tags.filter((t) => matchesFilter(t, filter)).length;
+  const title = (
+    <h1
+      ref={(el) => {
+        heading.current = el;
+        if (el && !focused.current) {
+          focused.current = true;
+          el.focus();
+        }
+      }}
+      tabIndex={-1}
+      aria-describedby={known.length > 0 || filter ? statusId : undefined}
+    >
+      <span className="small quiet lineblock">{props.goal.title}</span> Backlog
+    </h1>
+  );
+  const slot = (
+    <TagFilter
+      filter={filter}
+      onChange={setFilter}
+      known={known}
+      here={hereCounts(tags)}
+      shown={shown}
+      total={tags.length}
+      colourOf={tagColour}
+      phone={layout === 'phone'}
+      statusId={statusId}
+      notice={notice}
+    />
+  );
   return (
     <div className="stack">
-      <h1
-        ref={(el) => {
-          heading.current = el;
-          if (el && !focused.current) {
-            focused.current = true;
-            el.focus();
-          }
-        }}
-        tabIndex={-1}
-      >
-        <span className="small quiet lineblock">{props.goal.title}</span> Backlog
-      </h1>
-      <BacklogBody goal={props.goal} plan={props.plan} touches={props.touches} />
+      {layout === 'phone' ? (
+        <>
+          {title}
+          {slot}
+        </>
+      ) : (
+        <div className="tagtitle">
+          {title}
+          {slot}
+        </div>
+      )}
+      {filter && tags.length > 0 && !shown && <p className="quiet">{nothingTagged(backlogFor(props.goal), filter)}</p>}
+      <BacklogBody goal={props.goal} plan={props.plan} touches={props.touches} colourOf={tagColour} filter={filter} />
     </div>
   );
 }

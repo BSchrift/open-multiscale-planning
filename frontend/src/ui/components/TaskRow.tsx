@@ -25,6 +25,8 @@ export function TaskRow(props: {
   onToggle(checked: boolean, box: HTMLInputElement): void;
   /** A quiet line under the title, such as its next date. */
   line?: ReactNode;
+  /** Its tags as pills, at the end of that line. */
+  pills?: ReactNode;
   /** Whether it has details, such as a description, which a mark beside the title shows. */
   details?: boolean;
   /** Opens the task, from its title. */
@@ -49,7 +51,14 @@ export function TaskRow(props: {
             </>
           )}
         </div>
-        {props.line && <div className="small quiet">{props.line}</div>}
+        {props.pills ? (
+          <div className="small quiet rowmeta">
+            {props.line && <span>{props.line}</span>}
+            {props.pills}
+          </div>
+        ) : (
+          props.line && <div className="small quiet">{props.line}</div>
+        )}
         {props.children}
       </div>
     </div>

@@ -1,6 +1,7 @@
 // A one off with its tick, its line and its dates, as on the One offs page. How it repeats is changed in its popup.
 
 import { useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { applyPlanChange } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
 import { isRepeating, rowLine } from '../../../core/schedule';
@@ -50,7 +51,8 @@ export function useOneOffTick() {
   };
 }
 
-export function OneOffRow(props: { row: Row; onToggle(row: Row, box: HTMLInputElement): void }) {
+/** pills: its tags, at the end of its line. */
+export function OneOffRow(props: { row: Row; pills?: ReactNode; onToggle(row: Row, box: HTMLInputElement): void }) {
   const { row } = props;
   const openTask = useOpenTask();
   return (
@@ -58,6 +60,7 @@ export function OneOffRow(props: { row: Row; onToggle(row: Row, box: HTMLInputEl
       title={row.task.title}
       checked={row.checked}
       line={rowLine(row)}
+      pills={props.pills}
       details={!!row.task.notes}
       onOpen={() => openTask(row.task.id)}
       onToggle={(_, box) => props.onToggle(row, box)}

@@ -54,7 +54,9 @@ final class CaptureUITests: ShellTestCase {
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
 
         // At the foot of the place list, in its sheet; Process closes itself on the last item, and its toast shows.
-        app.tapWeb(startingWith: "Inbox")
+        // The Inbox's page, read before its rows arrive, can stay empty in the tree; onTab brings it in.
+        app.show(tab: "Inbox", label: "Inbox, 1 to sort")
+        onTab("Inbox", label: "Inbox, 1 to sort", app.webButton("Process 1 item"), in: app)
         app.tapWeb("Process 1 item")
         exists(app.webButton("Gate code at the allotment"))
         app.tapWeb(anyStartingWith: "Where it goes", until: app.webElement("Places"))
@@ -183,7 +185,9 @@ final class CaptureUITests: ShellTestCase {
         app.tapWeb("Capture a task", until: field)
         app.type("Fix the gate\n", into: field)
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
-        app.tapWeb(startingWith: "Inbox")
+        // The Inbox's page, read before its rows arrive, can stay empty in the tree; onTab brings it in.
+        app.show(tab: "Inbox", label: "Inbox, 1 to sort")
+        onTab("Inbox", label: "Inbox, 1 to sort", app.webButton("Process 1 item"), in: app)
         app.tapWeb("Process 1 item")
         exists(app.webButton("Fix the gate"))
         // A row at the foot of Where it goes, whose sheet of places opens from the card. The keyboard, up for the search,

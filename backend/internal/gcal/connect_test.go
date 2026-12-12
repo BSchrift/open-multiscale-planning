@@ -14,6 +14,7 @@ import (
 
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/api"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/fakes"
+	"google.golang.org/api/calendar/v3"
 )
 
 func TestConsentURLAsksForOfflineAccessAndTheThreeScopes(t *testing.T) {
@@ -503,3 +504,71 @@ func TestForgetEndsTheConnectionWithoutWritingOrNamingAnyone(t *testing.T) {
 var _ interface {
 	Forget(ctx context.Context, sub string) error
 } = (*Google)(nil)
+
+// copyHome connects, gives the person a Home calendar with a meeting in it, and runs, so the app holds the calendar's
+// name and the meeting's title.
+func copyHome(t *testing.T) *world {
+	t.Helper()
+	w := newWorld(t)
+	w.connect(testSub)
+	w.fake.AddCalendar("home@example.test", "Home")
+	w.fake.AddEvent("home@example.test", &calendar.Event{
+		Summary: "Dentist with Sam",
+		Start:   &calendar.EventDateTime{DateTime: at(3).Format(time.RFC3339)},
+		End:     &calendar.EventDateTime{DateTime: at(4).Format(time.RFC3339)},
+	})
+	w.run()
+	if home := w.sources()["home@example.test"]; home["name"].V != "Home" || home["deleted_at"].V != nil || len(w.storedEvents()) != 1 {
+		t.Fatalf("not copied: %+v, %v", home, w.storedEvents())
+	}
+	return w
+}
+
+// What the app copied from Google goes with the connection (docs/retention.md): the events at once, and the calendars,
+// which hold their names, as deleted records, which go after the deleted period as anything deleted does.
+func expectCopiesDropped(t *testing.T, w *world) {
+	t.Helper()
+	if events := w.storedEvents(); len(events) != 0 {
+		t.Fatalf("events kept: %v", events)
+	}
+	if home := w.sources()["home@example.test"]; home["deleted_at"].V != instant(w.now) {
+		t.Fatalf("calendar kept: %+v", home)
+	}
+}
+
+func TestDisconnectDeletesTheCopiedEventsAndCalendars(t *testing.T) {
+	w := copyHome(t)
+	w.write(testSub, "calendar_source", EventID("home@example.test"), map[string]any{"mode": "ignore"})
+	w.now = w.now.Add(time.Minute)
+	if err := w.g.Disconnect(context.Background(), testSub); err != nil {
+		t.Fatal(err)
+	}
+	expectCopiesDropped(t, w)
+
+	// Connecting again within the deleted period brings the calendar back as the person left it.
+	w.now = w.now.Add(time.Minute)
+	w.connect(testSub)
+	w.run()
+	if home := w.sources()["home@example.test"]; home["deleted_at"].V != nil || home["mode"].V != "ignore" {
+		t.Fatalf("%+v", home)
+	}
+}
+
+func TestAccessRemovedAtGoogleDeletesTheCopiedEventsAndCalendars(t *testing.T) {
+	w := copyHome(t)
+	w.fake.Revoke()
+	w.now = w.now.Add(time.Minute)
+	w.run()
+	if rec := w.calendarRecord(testSub); rec["last_error"].V != ErrorRevoked {
+		t.Fatalf("%+v", rec)
+	}
+	expectCopiesDropped(t, w)
+}
+
+func TestAnUnreadableConnectionDeletesTheCopiedEventsAndCalendars(t *testing.T) {
+	w := copyHome(t)
+	w.conns.unreadable = map[string]bool{testSub: true}
+	w.now = w.now.Add(time.Minute)
+	w.run()
+	expectCopiesDropped(t, w)
+}

@@ -345,7 +345,8 @@ func (g *Google) Refresh(ctx context.Context, sub string) error {
 	return g.Trigger(ctx, sub)
 }
 
-// Disconnect ends this person's connection, as DeleteConnection does, and the app shows it unconnected.
+// Disconnect ends this person's connection, as DeleteConnection does, and the app shows it unconnected, with what it
+// copied from Google deleted.
 func (g *Google) Disconnect(ctx context.Context, sub string) error {
 	if err := g.DeleteConnection(ctx, sub); err != nil {
 		return err
@@ -354,7 +355,7 @@ func (g *Google) Disconnect(ctx context.Context, sub string) error {
 	if err != nil {
 		return err
 	}
-	return g.writeCalendar(ctx, sub, stored, map[string]any{"connected": false, "calendar_id": nil, "events": []any{}, "last_error": nil})
+	return g.dropCopies(ctx, sub, stored, map[string]any{"connected": false, "calendar_id": nil, "last_error": nil})
 }
 
 // DeleteConnection ends this person's connection: Time blocks is removed from their Google, Google's access is revoked,

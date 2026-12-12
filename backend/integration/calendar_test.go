@@ -518,14 +518,23 @@ func TestRevokedTokenIsReportedAndReconnectingKeepsTheCalendar(t *testing.T) {
 	a := connectedUser(t)
 	start := clock.now.Add(2 * time.Hour)
 	a.pushBlock(fresh("b"), "Write the report", start, start.Add(time.Hour))
+	home := addGoogleCalendar(t, a, "Home")
+	addGoogleEvent(t, a, home, "Dentist", start.Add(2*time.Hour), start.Add(3*time.Hour))
 	runWorker(t, a)
 	before, _ := oneEvent(t, a)
+	if len(mirrored(t, a, home)) != 1 {
+		t.Fatalf("not mirrored: %+v", calendarFields(t, a))
+	}
 
 	googleControl(t, a, "revoke", nil)
 	runWorker(t, a)
 	values := calendarFields(t, a)
 	if values["last_error"] != "calendar_revoked" || values["connected"] != false {
 		t.Fatalf("%+v", values)
+	}
+	// What was copied from Google goes with the access: the events at once, the calendars as deleted records.
+	if len(mirrored(t, a, home)) != 0 || sourceOf(t, a, home).Fields["deleted_at"].V == nil {
+		t.Fatalf("copies kept: %+v, %+v", values, sourceOf(t, a, home))
 	}
 
 	connectCalendar(t, a)
@@ -543,11 +552,22 @@ func TestDisconnectRemovesTimeBlocksAndReconnectingStartsAfresh(t *testing.T) {
 	needs(t, fakeGoogle)
 	a := connectedUser(t)
 	before := timeBlocks(t, a)
+	home := addGoogleCalendar(t, a, "Home")
+	start := time.Now().Add(3 * time.Hour).Truncate(time.Minute)
+	addGoogleEvent(t, a, home, "Dentist", start, start.Add(time.Hour))
+	runWorker(t, a)
+	if len(mirrored(t, a, home)) != 1 {
+		t.Fatalf("not mirrored: %+v", calendarFields(t, a))
+	}
 	if res := request(t, "POST", "/calendar/disconnect", a.tokens.access, nil); res.status != 204 {
 		t.Fatalf("disconnect: %d %s", res.status, res.body)
 	}
 	if values := calendarFields(t, a); values["connected"] != false || values["calendar_id"] != nil {
 		t.Fatalf("%+v", values)
+	}
+	// What was copied from Google goes with the connection: the events at once, the calendars as deleted records.
+	if len(mirrored(t, a, home)) != 0 || sourceOf(t, a, home).Fields["deleted_at"].V == nil {
+		t.Fatalf("copies kept: %+v, %+v", calendarFields(t, a), sourceOf(t, a, home))
 	}
 	for _, c := range googleCalendars(t, a) {
 		if c.ID == before.ID {

@@ -866,6 +866,32 @@ func (g *Google) writeCalendar(ctx context.Context, sub string, stored sync.Fiel
 	return err
 }
 
+// dropCopies writes values to the calendar record with no events, and deletes every calendar_source, in one push. What
+// the app copied from Google, the events' titles and the calendars' names, goes when the connection does: on a
+// disconnect, and when Google refuses the token or it won't open. A deleted source goes after the deleted period, as
+// anything deleted does, and a run after connecting again within it brings it back with the mode the person chose.
+func (g *Google) dropCopies(ctx context.Context, sub string, stored sync.Fields, values map[string]any) error {
+	values["events"] = []any{}
+	sources, err := g.Records.List(ctx, sub, "calendar_source")
+	if err != nil {
+		return err
+	}
+	var changes []sync.Change
+	if changed := changedFields(stored, values); len(changed) > 0 {
+		changes = append(changes, g.change("calendar", CalendarRecordID, stored, changed))
+	}
+	for _, source := range sources {
+		if !isDeleted(source.Fields) {
+			changes = append(changes, g.change("calendar_source", source.ID, source.Fields, map[string]any{"deleted_at": instant(g.Now())}))
+		}
+	}
+	if len(changes) == 0 {
+		return nil
+	}
+	_, err = g.Records.Push(ctx, sub, 0, changes)
+	return err
+}
+
 func changedFields(stored sync.Fields, values map[string]any) map[string]any {
 	changed := map[string]any{}
 	for name, value := range values {
@@ -908,12 +934,12 @@ func (g *Google) recordFailure(ctx context.Context, conn connection, code string
 	if err != nil {
 		return err
 	}
-	values := map[string]any{"last_error": code}
+	write := g.writeCalendar(ctx, conn.Sub, stored, map[string]any{"last_error": code})
 	if code == ErrorRevoked {
-		values["connected"] = false
+		write = g.dropCopies(ctx, conn.Sub, stored, map[string]any{"last_error": code, "connected": false})
 	}
-	if err := g.writeCalendar(ctx, conn.Sub, stored, values); err != nil {
-		return err
+	if write != nil {
+		return write
 	}
 	if !revoked {
 		return nil
@@ -934,7 +960,7 @@ func (g *Google) markUnreadable(ctx context.Context, sub string) error {
 	if err != nil {
 		return err
 	}
-	if err := g.writeCalendar(ctx, sub, stored, map[string]any{"connected": false, "last_error": ErrorRevoked}); err != nil {
+	if err := g.dropCopies(ctx, sub, stored, map[string]any{"connected": false, "last_error": ErrorRevoked}); err != nil {
 		return err
 	}
 	return g.Connections.MarkRevoked(ctx, conn)

@@ -31,7 +31,6 @@ import {
   workMinutes,
 } from './blocks';
 import { fixedClock } from './clock';
-import { openDb } from './db';
 import { applyPlanChange } from './plan';
 import type { BlockRow } from './queries';
 import { blocksInRange } from './queries';
@@ -41,14 +40,14 @@ import { missedBlocks } from './reminders';
 import { runSync } from './sync';
 import { fakeSyncServer } from './sync-testing';
 import { tickOneOff } from './tasks';
-import { nodeSqliteDriver, openTestDb } from '../platform/node-sqlite';
+import { openTestDb } from '../platform/node-sqlite';
 
 const NOW = '2026-11-02T18:30:00Z';
 const at = (time: string) => `2026-11-02T${time}:00Z`;
 
 async function setup(seed: (w: Writer) => Promise<unknown> = async () => undefined) {
   const clock = fixedClock(NOW);
-  const db = await openDb(nodeSqliteDriver());
+  const db = await openTestDb();
   await transact(db, clock, async (w) => {
     await w.create('task', { kind: 'project', project_id: 'p', title: 'Write the report', estimate_min: 180, remaining_min: 180 }, 't');
     await w.create('time_block', { task_id: 't', start: at('18:00'), end: at('19:00'), tz: 'UTC' }, 'now');

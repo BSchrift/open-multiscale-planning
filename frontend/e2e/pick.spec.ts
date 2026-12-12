@@ -196,7 +196,7 @@ test('on desktop, Need you, Change aims and + Add draw over the sticky Does it f
 
   await page.locator('.flowpane').evaluate((el) => el.scrollTo(0, 0));
   // The header's, first on the page; a task with no estimate has its own.
-  await page.getByRole('button', { name: '+ Add', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Add', exact: true }).first().click();
   const add = page.getByRole('dialog', { name: 'Add' });
   for (const item of await add.getByRole('button').all()) await expectOnTop(item);
 });

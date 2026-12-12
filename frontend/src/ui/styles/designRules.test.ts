@@ -71,6 +71,11 @@ describe('the component rules', () => {
     expect(rules(tsxViolations('screens/a.tsx', tsx))).toEqual(['glyph: ›', 'glyph: ▾', 'glyph: ▸']);
   });
 
+  it('report a bullet, a star or a leading + drawn as text, but not a sign on a number', () => {
+    const tsx = `export const A = () => <div><b>•</b><span>★ Suggested</span><Button>+ Task</Button>{phone ? '+ Project' : 'Add project'}<i>+{more}</i><i>+ {minutes}</i><i>+3 more</i></div>;`;
+    expect(rules(tsxViolations('screens/a.tsx', tsx))).toEqual(['glyph: •', 'glyph: ★', 'glyph: +', 'glyph: +']);
+  });
+
   it('report a button hand-built with the btn class, outside the design-system components', () => {
     const tsx = `export const A = () => <><button className="btn pri" type="button">Save</button><button className={\`btn \${x}\`}>B</button><button className="icbtn">C</button></>;`;
     expect(rules(tsxViolations('screens/a.tsx', tsx))).toEqual(['button: <button className="btn pri"', 'button: <button className={`btn ${x}`}']);

@@ -187,7 +187,7 @@ describe('the Inbox step', () => {
     expect(screen.getByText('30m estimate')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Process 2 items' }));
     expect(t.nav().overlay).toEqual({ area: 'process', params: { planning: '2026-11-02' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Assign Paint the fence' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Process Paint the fence' }));
     expect(t.nav().overlay).toEqual({ area: 'process', params: { planning: '2026-11-02', item: 'i2' } });
     await userEvent.click(screen.getByRole('button', { name: 'Continue to picking tasks' }));
     expect(await screen.findByRole('heading', { name: 'Pick tasks for the week' })).toBeInTheDocument();
@@ -315,6 +315,8 @@ describe('the Review step', () => {
       const next = await screen.findByRole('region', { name: 'Next planning' });
       expect(within(next).getByText('Sun Nov 15, 5pm')).toBeVisible();
       expect(within(next).getByText('Same time as today')).toBeVisible();
+      // Finish plan is the step's one filled button (docs/design.md, principle 2); Schedule is outlined.
+      expect([...document.querySelectorAll('.planning .btn.pri')].map((x) => x.textContent)).toEqual(['Finish plan']);
       await userEvent.click(within(next).getByRole('button', { name: 'Schedule planning for Sunday, Nov 15 at 5pm' }));
       expect(await within(next).findByText('Scheduled for Sun Nov 15, 5pm.')).toBeVisible();
       const blocks = async () => (await listRecords(t.db, 'time_block')).filter((b) => b.task_id === 'planning:week:2026-11-16' && !b.deleted_at);

@@ -63,7 +63,7 @@ export function NextPlanning(props: { week: LocalDate; began: Instant; planning:
             <div className="small quiet">{found?.same ? 'Same time as today' : 'Before the week starts'}</div>
           </div>
           <div className={phone ? 'stack8' : 'row'}>
-            <Button variant="primary" type="button" aria-label={`Schedule planning for ${longTime(slot)}`} disabled={schedule.pending} onClick={() => void place()}>
+            <Button type="button" aria-label={`Schedule planning for ${longTime(slot)}`} disabled={schedule.pending} onClick={() => void place()}>
               Schedule
             </Button>
             <Button type="button" aria-label={`Choose a time to plan ${name}`} onClick={() => setChoosing(true)}>

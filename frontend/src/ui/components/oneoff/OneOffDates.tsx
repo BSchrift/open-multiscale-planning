@@ -94,8 +94,8 @@ export function OneOffDateForm(props: {
           </label>
         ) : (
           <div>
-            <Button variant={phone ? 'quiet' : 'secondary'} size="compact" type="button" onClick={() => put({ ranged: true })}>
-              + End date
+            <Button variant={phone ? 'quiet' : 'secondary'} size="compact" icon="plus" type="button" onClick={() => put({ ranged: true })}>
+              Add end date
             </Button>
           </div>
         )}

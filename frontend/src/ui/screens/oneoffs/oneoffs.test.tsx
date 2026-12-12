@@ -139,7 +139,7 @@ describe('a one off at a time of day', () => {
     await userEvent.type(within(form).getByLabelText('Title'), 'Renew passport');
     fireEvent.change(within(form).getByLabelText('Date (optional)'), { target: { value: '2026-11-04' } });
     expect(time()).toHaveAccessibleDescription("With a time, it's placed then by itself when that time is free.");
-    await userEvent.click(within(form).getByRole('button', { name: '+ End date' }));
+    await userEvent.click(within(form).getByRole('button', { name: 'Add end date' }));
     fireEvent.change(within(form).getByLabelText('End date'), { target: { value: '2026-11-05' } });
     expect(time()).toBeNull();
     fireEvent.change(within(form).getByLabelText('End date'), { target: { value: '' } });

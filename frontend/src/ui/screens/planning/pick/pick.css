@@ -65,7 +65,7 @@
 :where([data-layout]) .needrow .tt{padding:0;border:0;background:transparent;color:inherit;font-size:var(--fs-label);text-align:left}
 :where([data-layout]) .needrow .tt:hover{text-decoration:underline}
 :where([data-layout]) .needrow .tm{font-size:var(--fs-meta);color:var(--ink-2)}
-:where([data-layout]) .needrow .tp{display:inline-flex;align-items:center;justify-content:center;min-width:72px;min-height:32px;padding:0 var(--space-3);border:1px solid var(--hairline);border-radius:var(--radius-pill);background:var(--card);color:var(--accent-text);font-size:var(--fs-label);font-weight:var(--fw-strong);white-space:nowrap}
+:where([data-layout]) .needrow .tp{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-1);min-width:72px;min-height:32px;padding:0 var(--space-3);border:1px solid var(--hairline);border-radius:var(--radius-pill);background:var(--card);color:var(--accent-text);font-size:var(--fs-label);font-weight:var(--fw-strong);white-space:nowrap}
 :where([data-layout]) .needrow .answer{min-height:var(--tap)}
 :where([data-layout]) .planning .emptycard{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-2);padding:var(--space-4);border:1px dashed var(--line);box-shadow:none;background:transparent}
 :where([data-layout]) .planning .emptyline{padding:var(--space-1) var(--space-1) var(--space-3) var(--space-4)}

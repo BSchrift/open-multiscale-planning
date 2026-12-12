@@ -55,7 +55,7 @@ test('weeks of answered blocks add up in Analytics, and a pattern changes Schedu
   await skipPlanningOnToday(page);
   await tab(page, phone, 'Goals');
   const project = await addProject(page, phone, 'Write a novel', 'Finish the first draft', '2027-03-26');
-  await project.getByRole('button', { name: phone ? '+ Task' : 'Add task', exact: true }).click();
+  await project.getByRole('button', { name: 'Add task', exact: true }).click();
   const editor = page.getByRole('dialog', { name: 'Add task' });
   for (const n of ORDINALS) {
     for (const title of [`Draft chapter ${n}`, `Notes for chapter ${n}`]) {

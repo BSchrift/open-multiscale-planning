@@ -17,7 +17,7 @@ import { TimePopover } from './TimePopover';
 import { Icon } from '../../../components/ds/Icon';
 import { TagPills } from '../../../components/ds/TagPill';
 
-/** What a row's time button says, and its name: '+ 1h', '2h of 4h', '15m on calendar', 'On the calendar'. */
+/** What a row's time button says, and its name: '1h' after a plus icon, '2h of 4h', '15m on calendar', 'On the calendar'. */
 export function timeWords(r: PickTask) {
   const t = r.c.task;
   const none = t.estimate_min == null && t.remaining_min == null;
@@ -30,8 +30,8 @@ export function timeWords(r: PickTask) {
   }
   // All of it is on this week's calendar already, so there's nothing to add.
   if (!r.c.left && r.c.placed && !none) return { text: 'On the calendar', name: '', opens: false, full: true };
-  if (!r.adds) return { text: '+ Add', name: `Add to this week: ${r.title}`, opens: true };
-  return { text: `+ ${formatMinutes(r.adds)}`, name: `Add ${formatMinutes(r.adds)} to this week: ${r.title}`, opens: false };
+  if (!r.adds) return { text: 'Add', name: `Add to this week: ${r.title}`, opens: true, plus: true };
+  return { text: formatMinutes(r.adds), name: `Add ${formatMinutes(r.adds)} to this week: ${r.title}`, opens: false, plus: true };
 }
 
 /** The line under the title: why it's suggested, a date, or that it has no estimate, then its tags. Picked, the tint says so. */
@@ -49,7 +49,10 @@ function Why(props: { row: PickTask; selecting: boolean; pills: ReactNode }) {
     <Line pills={pills}>
       {suggested && (
         <>
-          <span className="why">★ Suggested</span>: {r.hint!.why.replace(/^Suggested: /, '')}
+          <span className="why">
+            <Icon name="star" size={16} />
+            Suggested
+          </span>: {r.hint!.why.replace(/^Suggested: /, '')}
           {rest && '. '}
         </>
       )}
@@ -103,6 +106,7 @@ export function PickRow(props: PickProps & { row: PickTask; phone: boolean; sele
       aria-expanded={time.opens && r.c.picked ? open : undefined}
       onClick={() => (time.opens ? setOpen(!open) : props.add(r))}
     >
+      {'plus' in time && <Icon name="plus" size={16} />}
       {time.text}
       {r.c.picked && (
         <span className="tv" aria-hidden="true">

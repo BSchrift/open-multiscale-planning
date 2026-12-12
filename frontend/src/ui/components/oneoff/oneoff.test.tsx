@@ -104,7 +104,7 @@ describe('OneOffForm', () => {
     await inApp(<OneOffForm onSave={onSave} />);
     await userEvent.type(field('Title'), 'Collect the parcel');
     fireEvent.change(field('Date (optional)'), { target: { value: '2026-11-04' } });
-    await userEvent.click(screen.getByRole('button', { name: '+ End date' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add end date' }));
     fireEvent.change(field('End date'), { target: { value: '2026-11-01' } });
     await userEvent.click(screen.getByRole('button', { name: 'Add one off' }));
     expect(screen.getByRole('alert')).toHaveTextContent('The end date is before the start date.');
@@ -255,7 +255,7 @@ describe('OneOffDates', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Pick a date.');
 
     fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-11-20' } });
-    await userEvent.click(screen.getByRole('button', { name: '+ End date' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add end date' }));
     fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2026-11-10' } });
     await userEvent.click(screen.getByRole('button', { name: 'Set date' }));
     expect(screen.getByRole('alert')).toHaveTextContent('The end date is before the start date.');

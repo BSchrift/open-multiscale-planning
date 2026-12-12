@@ -351,6 +351,7 @@ const buttonsIn = (section: HTMLElement) => within(section).getAllByRole('button
 const FIELDS = ['Time estimate', 'Belongs to', 'Dates', 'Tags', 'Description', 'Attachments'];
 
 describe('the same popup wherever a task opens', () => {
+  const filled = (popup: HTMLElement) => [...popup.querySelectorAll('.btn.pri')].map((b) => b.textContent);
   async function everywhere(w: Writer) {
     await report(w);
     await w.create('week_plan', { week_start: '2026-11-02', finished_at: '2026-11-02T14:00:00Z' }, 'week:2026-11-02');
@@ -365,6 +366,8 @@ describe('the same popup wherever a task opens', () => {
     expect(sections(popup)).toEqual(['Actions', ...FIELDS]);
     // An Inbox item gets a time once it has a home, and says how to give it a date.
     expect(buttonsIn(within(popup).getByRole('region', { name: 'Actions' }))).toEqual(['Mark done']);
+    // Save is the popup's one filled button (docs/design.md, principle 2), whatever the actions are.
+    expect(filled(popup)).toEqual(['Save']);
     expect(within(popup).getByText('Inbox items have no date. To give it one, choose One offs or a project under Belongs to.')).toBeVisible();
     cleanup();
 
@@ -374,6 +377,7 @@ describe('the same popup wherever a task opens', () => {
     expect(sections(popup)).toEqual(['Actions', ...FIELDS]);
     expect(buttonsIn(within(popup).getByRole('region', { name: 'Actions' }))).toEqual(['Start now', 'Mark done', 'Schedule…']);
     expect(within(popup).getByLabelText('Repeats')).toHaveValue('once');
+    expect(filled(popup)).toEqual(['Save']);
     cleanup();
 
     await renderScreen('goals', { seed: everywhere, params: { project: 'p1' } });
@@ -384,6 +388,7 @@ describe('the same popup wherever a task opens', () => {
     // A project's task can have a date, but never repeats.
     expect(within(popup).queryByLabelText('Repeats')).toBeNull();
     expect(within(popup).getByLabelText('Date (optional)')).toHaveValue('');
+    expect(filled(popup)).toEqual(['Save']);
     cleanup();
 
     await renderScreen('today', { seed: everywhere });
@@ -392,6 +397,7 @@ describe('the same popup wherever a task opens', () => {
     // The block's own section takes the actions' place, with the block's Start now, Mark done and Move….
     expect(sections(popup)).toEqual(['Time block', ...FIELDS]);
     expect(buttonsIn(within(popup).getByRole('region', { name: 'Time block' }))).toEqual(['Start now', 'Mark done', 'Move…', 'Remove from calendar']);
+    expect(filled(popup)).toEqual(['Save']);
   });
 });
 
@@ -536,7 +542,7 @@ describe("the popup's dates", () => {
     const { t } = await open('o1');
     const popup = await screen.findByRole('dialog', { name: 'Return the drill' });
     fireEvent.change(within(popup).getByLabelText('Date (optional)'), { target: { value: '2026-11-10' } });
-    await userEvent.click(within(popup).getByRole('button', { name: '+ End date' }));
+    await userEvent.click(within(popup).getByRole('button', { name: 'Add end date' }));
     fireEvent.change(within(popup).getByLabelText('End date'), { target: { value: '2026-11-08' } });
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     // An end before the start is refused, as on One offs, and nothing is saved.

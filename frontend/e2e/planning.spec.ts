@@ -268,7 +268,7 @@ test('adds a task while picking, from the card or from Add, in this week, with U
     await expect(menu.getByRole('button', { name: 'Task to Inbox' })).toBeVisible();
     await menu.getByRole('button', { name: 'Task in Write the report' }).click();
   } else {
-    await page.getByRole('button', { name: '+ Add', exact: true }).click();
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Add' }).getByRole('button', { name: 'Project' })).toBeVisible();
     await page.getByRole('dialog', { name: 'Add' }).getByRole('button', { name: 'Task in Write the report' }).click();
   }

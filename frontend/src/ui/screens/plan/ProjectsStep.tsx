@@ -540,7 +540,8 @@ function ProjectRow(props: RowProps) {
         setEditing(null);
       }}
     >
-      + Milestone
+      <Icon name="plus" />
+      Add milestone
     </Button>
   );
   const menuButton = (
@@ -980,8 +981,8 @@ export function ProjectsStep(props: {
         )}
         {active.map(row)}
         <div className={phone ? 'planadd' : 'planadd planlater'}>
-          <Button size="compact" type="button" onClick={() => setAdding(true)}>
-            + Add project
+          <Button size="compact" icon="plus" type="button" onClick={() => setAdding(true)}>
+            Add project
           </Button>
         </div>
         {adding && <ProjectAdd objectiveId={null} end={st.end} write={add.project} onClose={() => setAdding(false)} />}

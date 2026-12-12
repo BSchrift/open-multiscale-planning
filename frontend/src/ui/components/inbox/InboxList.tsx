@@ -180,8 +180,8 @@ export function InboxList(props: {
                 {estimate}
                 {pencil}
               </div>
-              <Button size="compact" type="button" aria-label={`Assign ${i.title}`} onClick={() => onOpen(i.id)}>
-                Assign
+              <Button size="compact" type="button" aria-label={`Process ${i.title}`} onClick={() => onOpen(i.id)}>
+                Process
               </Button>
             </div>
           );

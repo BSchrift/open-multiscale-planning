@@ -74,7 +74,7 @@ test('from a list: Start now, Mark done and Schedule… save at once with Undo, 
   // A date range, with the rules One offs uses, saved with the rest of the popup and its Undo.
   await expect(popup.getByLabel('Repeats')).toHaveValue('once');
   await popup.getByLabel('Date (optional)').fill('2026-11-04');
-  await popup.getByRole('button', { name: '+ End date' }).click();
+  await popup.getByRole('button', { name: 'Add end date', exact: true }).click();
   await popup.getByLabel('End date').fill('2026-11-06');
   await shoot(page, popup, shot('dates'));
   await popup.getByRole('button', { name: 'Save' }).click();
@@ -185,7 +185,7 @@ test("phone: no popup scrolls sideways, whatever its fields, from a list or a bl
   await pane(page, 'One offs').getByRole('button', { name: 'Return the drill', exact: true }).tap();
   popup = popupOf(page, 'Return the drill');
   await expectNoSideways(popup);
-  await popup.getByRole('button', { name: '+ End date' }).tap();
+  await popup.getByRole('button', { name: 'Add end date', exact: true }).tap();
   await expectNoSideways(popup);
   await popup.getByRole('button', { name: 'Cancel' }).tap();
   await pane(page, 'One offs').getByRole('button', { name: 'Put the bins out', exact: true }).tap();

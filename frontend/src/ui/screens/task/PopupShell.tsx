@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode, Ref } from 'react';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useApp } from '../../app/store';
-import { LeavePopup } from '../../components/blocks/BlockSection';
+import { LeavePopup, PopupSaves } from '../../components/blocks/BlockSection';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { Sheet } from '../../components/Sheet';
@@ -72,7 +72,9 @@ export function PopupShell(props: {
           {props.top}
         </div>
         <div className="taskpopbody">
-          <LeavePopup.Provider value={props.leave}>{props.children}</LeavePopup.Provider>
+          <LeavePopup.Provider value={props.leave}>
+            <PopupSaves.Provider value={!!props.save}>{props.children}</PopupSaves.Provider>
+          </LeavePopup.Provider>
           {props.error && (
             <div className="fielderr" role="alert">
               {props.error}

@@ -151,12 +151,12 @@ jobs:
           if-no-files-found: ignore
 
   # Battery's busy minute (docs/performance.md, Battery) on the browser at both sizes and in the Mac app, this commit
-  # alone, signed in to a stand-in API: a few minutes, mostly the build.
+  # alone, signed in to a stand-in API: about 15 minutes, most of it loading a year of history and pushing its expiries.
   battery:
     needs: moved
     if: needs.moved.outputs.run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

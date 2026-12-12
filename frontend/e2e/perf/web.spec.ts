@@ -109,10 +109,11 @@ if (SCENARIOS.includes('busy')) {
     const page = await context.newPage();
     await openLaunched(page, batteryData());
     await signIn(page);
-    if (phone) await slowCpu(page, CPU);
     await page.reload();
     await settled(page);
     await launchSynced(page, api, phone);
+    // Slowed only now: the first sync's push of a year's expiries is setup, not measured.
+    if (phone) await slowCpu(page, CPU);
     const [cpu, bytes] = [await cpuSeconds(browser), api.bytes];
     const syncs = await busyMinute(page, api, phone);
     const results = new Results(target.name, platform, 'busy');

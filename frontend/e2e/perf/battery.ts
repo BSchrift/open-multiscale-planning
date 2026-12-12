@@ -42,10 +42,24 @@ export function batteryData(): RecordChange[] {
   ];
 }
 
-/** Waits for the launch's syncs to be answered: none still on its way. */
-export async function launchSynced(api: StandIn): Promise<void> {
+/**
+ * Waits until the launch's syncs have pushed everything: a history from before retention fills in every record's expiry
+ * at its first launch (core/expiry.ts), which goes up a few hundred records a request. Sync now pushes what's left,
+ * until a sync pushes nothing. Leaves the app on Settings.
+ */
+export async function launchSynced(page: Page, api: StandIn): Promise<void> {
   await expect.poll(() => api.syncs, { timeout: 60_000 }).toBeGreaterThanOrEqual(1);
-  await expect.poll(() => api.asked === api.syncs, { timeout: 30_000 }).toBe(true);
+  await expect
+    .poll(
+      async () => {
+        if (api.asked !== api.syncs) return false;
+        if (api.pushed === 0) return true;
+        await syncNow(page, 120_000);
+        return false;
+      },
+      { timeout: 600_000, intervals: [1_000] },
+    )
+    .toBe(true);
 }
 
 /** Waits until the stand-in has answered at least this many syncs: any more are what the busy minute counts. */
@@ -54,7 +68,7 @@ const synced = (api: StandIn, count: number) => expect.poll(() => api.syncs, { t
 /**
  * The busy minute: capture, process three Inbox items, move a block, then Sync now, each change pushed before the next
  * starts, as when someone pauses between them, so the count is the same each run, six, unless something syncs more.
- * Returns the syncs it made. The page is signed in, on Today, with the block batteryData made.
+ * Returns the syncs it made. The page is signed in, with the block batteryData made, and launchSynced.
  */
 export async function busyMinute(page: Page, api: StandIn, phone: boolean): Promise<number> {
   const start = api.syncs;

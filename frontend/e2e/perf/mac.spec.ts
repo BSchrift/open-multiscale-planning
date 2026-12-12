@@ -134,7 +134,7 @@ async function signedIn(app: ElectronApplication, page: Page) {
   await page.evaluate((s) => (window.multiscaleElectron as ElectronBridge).tokens.set('auth.session', s), session);
   await page.reload();
   await settled(page);
-  await launchSynced(api);
+  await launchSynced(page, api);
   return api;
 }
 

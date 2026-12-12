@@ -200,7 +200,9 @@ timed beside the same commit built again (an A/A run), with the OS file cache em
   a 10-second outage every 2 minutes), shaped once the devices are signed in: `sync.send`, `sync.push` and `sync.pull`;
 - on the good network, capture and the screens while 5,000 records from a third device come down, against the same
   device idle (p95 within 1.5 times, and no main-thread task over 200 ms), and two devices capturing every second for
-  a minute, which must end up with the same Inbox.
+  a minute, which must end up with the same Inbox;
+- battery's busy minute on the browser at both sizes and in the Mac app on Linux, and the Mac app's idle soak on a
+  macOS runner, this commit alone (Battery, below).
 
 What the A/A run calls slower or faster is a false alarm. Each night's go to `perf-data` with the results, and their
 rate over two weeks decides in phase 3 whether a KPI may ever block. A KPI more than 10% and its floor over main's

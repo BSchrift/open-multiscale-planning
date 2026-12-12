@@ -112,7 +112,7 @@ if (SCENARIOS.includes('busy')) {
     if (phone) await slowCpu(page, CPU);
     await page.reload();
     await settled(page);
-    await launchSynced(api);
+    await launchSynced(page, api);
     const [cpu, bytes] = [await cpuSeconds(browser), api.bytes];
     const syncs = await busyMinute(page, api, phone);
     const results = new Results(target.name, platform, 'busy');

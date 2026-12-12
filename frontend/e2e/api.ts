@@ -26,12 +26,13 @@ function sentEvents(body: string | null): SentEvent[] {
 
 /**
  * A stand-in for the API, on its own origin as the real one is, with nothing new for each sync. It counts the syncs the
- * app was answered and the bytes of JSON they carried, both ways, and keeps the telemetry the app sends. isApi picks the
+ * app was answered, the bytes of JSON they carried, both ways, and how many changes the last one pushed, and keeps the
+ * telemetry the app sends. isApi picks the
  * requests it answers: by default, those to any origin but the page's.
  */
 export async function standInApi(context: BrowserContext, baseURL: string, isApi = (url: URL) => url.origin !== new URL(baseURL).origin) {
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, x-multiscale-build, x-multiscale-device' };
-  const api = { asked: 0, syncs: 0, bytes: 0, events: [] as SentEvent[] };
+  const api = { asked: 0, syncs: 0, bytes: 0, pushed: 0, events: [] as SentEvent[] };
   // Counted as the page gets each answer, not as the stand-in sends it. Playwright's clock also runs the app's request
   // timeout, so a clock run past it gives up on a sync still in flight, which the app then never counts as answered.
   context.on('response', (response) => {
@@ -49,6 +50,7 @@ export async function standInApi(context: BrowserContext, baseURL: string, isApi
       const body = JSON.stringify({ cursor: 0, more: false, changes: [] });
       if (request.url().endsWith('/sync')) {
         api.asked++;
+        api.pushed = (JSON.parse(request.postData() ?? '{}') as { changes?: unknown[] }).changes?.length ?? 0;
         api.bytes += Buffer.byteLength(request.postData() ?? '') + Buffer.byteLength(body);
       }
       return route.fulfill({ headers: cors, contentType: 'application/json', body });

@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode, Ref } from 'react';
 import { MAX_TITLE } from '../../../core/captureTitle';
+import { useLargeText } from '../../app/largeText';
 import { useApp } from '../../app/store';
 import { LeavePopup } from '../../components/blocks/BlockSection';
 import { Button } from '../../components/ds/Button';
@@ -34,6 +35,8 @@ export function PopupShell(props: {
 }) {
   const { layout } = useApp();
   const phone = layout === 'phone';
+  // At the accessibility sizes on phone the whole popup scrolls, its name and bar with the body (task.css).
+  const big = useLargeText() && phone;
   const [renaming, setRenaming] = useState(false);
   const head = useRef<HTMLHeadingElement>(null);
 
@@ -42,7 +45,7 @@ export function PopupShell(props: {
 
   const submit = (event: FormEvent) => (props.save ? props.save.submit(event) : event.preventDefault());
   return (
-    <Sheet label={props.label} className="taskpop" onClose={props.leave}>
+    <Sheet label={props.label} className={big ? 'taskpop big' : 'taskpop'} onClose={props.leave}>
       <form className="taskpopform" onSubmit={submit} noValidate>
         <div className="taskpoptop">
           {phone && <div className="taskpopgrab" aria-hidden="true" />}

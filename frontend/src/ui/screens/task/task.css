@@ -1,5 +1,5 @@
 /* The task popup. One column: the name and the buttons stay put, and what's between scrolls once the popup reaches 70%
-   of the window's height. On phone it rises from the bottom with a grab handle; on desktop it's a 480px dialog in the
+   of the window's height (at the phone's accessibility text sizes, all of it scrolls). On phone it rises from the bottom with a grab handle; on desktop it's a 480px dialog in the
    middle of the dimmed window, as the missed blocks sheet is. */
 
 [data-layout] .sheet.taskpop {
@@ -200,6 +200,19 @@
 [data-layout='phone'] .taskpopbar .btn {
   flex-shrink: 0;
   min-width: 88px;
+}
+
+/* At the accessibility text sizes a pinned name and bar would leave the body a strip, so the whole popup scrolls as one
+   page, the name and the bar with the body, as planning and Process do at those sizes. */
+[data-layout='phone'] .sheet.taskpop.big .taskpopform {
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}
+
+[data-layout='phone'] .sheet.taskpop.big .taskpopbody {
+  flex: none;
+  overflow: visible;
 }
 
 @keyframes taskpop-up {

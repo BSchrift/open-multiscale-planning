@@ -1,7 +1,8 @@
 // Adds a project under a goal. It needs a name and an end date on or after its start. Planning gives it the end of the
-// stretch it plans, and saves it its own way, so the project lands on its Undo line rather than in a toast.
+// stretch it plans, and saves it its own way, so the project lands on its Undo line rather than in a toast. Made from a
+// backlog's tasks, it says how many go in it, and keeps a typed name from being lost to Esc or a click outside.
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
 import { addMonths, formatDate, isDay, today } from '../../../core/dates';
 import { currentStretch, planStretch } from '../../../core/plan';
@@ -10,8 +11,8 @@ import type { Fields, LocalDate, Objective } from '../../../core/types';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { useToast } from '../Toast';
 import { SheetOnPhone } from './SheetOnPhone';
+import { useLeave } from './useLeave';
 import { Button } from '../ds/Button';
-
 
 export function ProjectAdd(props: {
   objectiveId: string | null;
@@ -26,6 +27,8 @@ export function ProjectAdd(props: {
   save?(fields: Fields<'project'> & { title: string }): Promise<boolean>;
   /** Goals to put it under, which shows a Goal field. */
   goals?: readonly Objective[];
+  /** How many backlog tasks go in it, which makes it "New project from 2 tasks". */
+  fromTasks?: number;
 }) {
   const { clock } = useApp();
   const toast = useToast();
@@ -40,6 +43,10 @@ export function ProjectAdd(props: {
   const [error, setError] = useState('');
   const [goal, setGoal] = useState(props.objectiveId ?? '');
   const add = useMutation((w, fields: Fields<'project'>) => w.create('project', fields));
+  const goalLine = useId();
+  const from = props.fromTasks;
+  const label = from ? `New project from ${from} task${from === 1 ? '' : 's'}` : 'Add project';
+  const { saveRef, leave } = useLeave(!!from && !!title.trim(), props.onClose, setError, "This project isn't made yet. Make it, or Cancel to drop it.");
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
@@ -64,15 +71,19 @@ export function ProjectAdd(props: {
   };
 
   return (
-    <SheetOnPhone label="Add project" onClose={props.onClose}>
-      <form className="stack8 editor" aria-label="Add project" onSubmit={save}>
+    <SheetOnPhone label={label} onClose={leave}>
+      <form className="stack8 editor" aria-label={label} onSubmit={save}>
         <div>
-          {props.goalTitle && <div className="small quiet">{props.goalTitle}</div>}
-          <h2>Add project</h2>
+          {props.goalTitle && (
+            <div id={goalLine} className="small quiet">
+              {props.goalTitle}
+            </div>
+          )}
+          <h2>{label}</h2>
         </div>
         <label className="popfield">
           Name
-          <input className="field" autoFocus value={title} onChange={change(setTitle)} />
+          <input className="field" autoFocus value={title} onChange={change(setTitle)} aria-describedby={props.goalTitle ? goalLine : undefined} />
         </label>
         {props.goals && (
           <label className="popfield">
@@ -105,8 +116,8 @@ export function ProjectAdd(props: {
           </div>
         )}
         <div className="row">
-          <Button variant="primary" size="compact" className="grow" type="submit">
-            Add project
+          <Button ref={saveRef} variant="primary" size="compact" className="grow" type="submit">
+            {from ? 'Make project' : 'Add project'}
           </Button>
           <Button size="compact" type="button" onClick={props.onClose}>
             Cancel

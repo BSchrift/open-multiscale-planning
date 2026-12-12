@@ -246,6 +246,18 @@ test('at the largest text, each step of stretch planning keeps at least half the
   }
 });
 
+test("at the largest text, a status pill's words stay inside its tint", async ({ page }, info) => {
+  await open(page);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'More' }).click();
+  await pane(page, 'More').getByRole('button', { name: /^Settings/ }).click();
+  const pills = pane(page, 'Settings').locator('.pill');
+  await expect(pills.first()).toBeVisible();
+  await textSize(page, 53);
+  await pills.first().scrollIntoViewIfNeeded();
+  expect(await spills(pills)).toEqual([]);
+  await page.screenshot({ path: info.outputPath('settings-pill-53.png') });
+});
+
 /** The popup's bottom bar, the task popup's and the note popup's: each button whole, over none of the others. */
 async function expectBarApart(popup: Locator, what: string) {
   const buttons = popup.locator('.taskpopbar').getByRole('button');
@@ -329,16 +341,4 @@ test("at 200% text, the day's menu fits a 390pt screen with each item's words in
   expect(panel.x + panel.width).toBeLessThanOrEqual(390);
   expect(await spills(items)).toEqual([]);
   await page.screenshot({ path: info.outputPath('menu-200.png') });
-});
-
-test("at the largest text, a status pill's words stay inside its tint", async ({ page }, info) => {
-  await open(page);
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'More' }).click();
-  await pane(page, 'More').getByRole('button', { name: /^Settings/ }).click();
-  const pills = pane(page, 'Settings').locator('.pill');
-  await expect(pills.first()).toBeVisible();
-  await textSize(page, 53);
-  await pills.first().scrollIntoViewIfNeeded();
-  expect(await spills(pills)).toEqual([]);
-  await page.screenshot({ path: info.outputPath('settings-pill-53.png') });
 });

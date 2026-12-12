@@ -230,7 +230,7 @@ test('Change aims fits the window, and Save stays in reach while its aims scroll
 test('on desktop, a task near the bottom of the window opens its time popover above it, Save and all in the window', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'The popover hangs from its row on desktop; phone opens a sheet');
   await openPick(page);
-  await page.getByRole('button', { name: 'Add 2h to this week: Collect the sources' }).click();
+  // Already in the week, so its time button opens the popover.
   const time = page.getByRole('button', { name: /^2h this week: Collect the sources/ });
   await expect(time).toBeVisible();
   // The row at the foot of the window, as a list scrolled down leaves it.

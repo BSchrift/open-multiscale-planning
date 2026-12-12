@@ -23,7 +23,7 @@
 /* The tab bar is a card floating on the ground; the tab you're on is a tinted pill, as a chosen step or day is. */
 :where([data-layout='phone']) .tabs{display:flex;gap:var(--space-1);margin:0 var(--space-4) max(var(--space-2),env(safe-area-inset-bottom));padding:var(--space-1);border:1px solid var(--hairline);border-radius:var(--radius-sheet);background:var(--card);box-shadow:var(--shadow-1)}
 :where([data-layout='phone']) .tabs button{flex:1 1 0;min-width:0;min-height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-1);padding:var(--space-1) 0;border:0;border-radius:var(--radius-card);background:transparent;color:var(--ink-3);font-size:var(--fs-caption);font-weight:var(--fw-strong);line-height:1.2}
-:where([data-layout='phone']) .tabs button.on{background:var(--accent-tint);color:var(--project-ink);font-weight:var(--fw-strong)}
+:where([data-layout='phone']) .tabs button.on{background:var(--accent-tint);color:var(--accent-text);font-weight:var(--fw-strong)}
 :where([data-layout='phone']) .tabs button:focus-visible{outline-offset:-2px}
 :where([data-layout='phone']) .ticon{position:relative;display:block;width:24px;height:24px}
 :where([data-layout='phone']) .ticon svg{display:block;width:var(--icon-lg);height:var(--icon-lg)}
@@ -40,7 +40,7 @@
 :where([data-layout='phone']) .weektop{position:sticky;top:-20px;z-index:calc(var(--z-raised) + 2);margin:calc(-1 * calc(var(--space-4) + var(--space-1))) calc(-1 * var(--space-4)) 0;padding:var(--space-3) var(--space-4) var(--space-2);background:var(--card);border-bottom:1px solid var(--hairline)}
 :where([data-layout='phone']) .wstrip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px}
 :where([data-layout='phone']) .wday{display:flex;flex-direction:column;align-items:center;gap:var(--space-1);width:100%;height:116px;padding:var(--space-1) 0;border:0;border-radius:var(--radius-control);background:transparent;color:var(--ink-2);font-size:var(--fs-caption)}
-:where([data-layout='phone']) .wday.on{background:var(--accent-tint);color:var(--project-ink)}
+:where([data-layout='phone']) .wday.on{background:var(--accent-tint);color:var(--accent-text)}
 /* A ring marks today, a fill the day chosen, so today stays plain with another day open. */
 :where([data-layout='phone']) .wday.today{box-shadow:inset 0 0 0 1.5px var(--accent)}
 :where([data-layout='phone']) .wday.tight .wfree{color:var(--warn);font-weight:var(--fw-strong)}
@@ -68,7 +68,7 @@
 :where([data-layout='phone']) .dragblock::before{content:'';position:absolute;left:0;right:0;top:-10px;bottom:-10px}
 :where([data-layout='phone']) .dragblock:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 :where([data-layout='phone']) .tray.dragbar{flex-direction:column;align-items:stretch;padding:var(--space-2) var(--space-3)}
-:where([data-layout='phone']) .tray{position:fixed;left:16px;right:92px;z-index:calc(var(--z-raised) + 4);display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);min-height:52px;padding:var(--space-2) var(--space-2) var(--space-2) var(--space-4);border:1px solid var(--hairline);border-radius:var(--radius-card);background:var(--accent-tint);color:var(--project-ink);font-size:var(--fs-meta);text-align:left;box-shadow:var(--shadow-2)}
+:where([data-layout='phone']) .tray{position:fixed;left:16px;right:92px;z-index:calc(var(--z-raised) + 4);display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);min-height:52px;padding:var(--space-2) var(--space-2) var(--space-2) var(--space-4);border:1px solid var(--hairline);border-radius:var(--radius-card);background:var(--accent-tint);color:var(--accent-text);font-size:var(--fs-meta);text-align:left;box-shadow:var(--shadow-2)}
 :where([data-layout='phone']) button.tray{cursor:pointer}
 :where([data-layout='phone']) .sheet.tall>.btn.pri{position:sticky;bottom:0}
 /* The week's key wraps whole items, so no label is left apart from its swatch. */
@@ -119,7 +119,7 @@
 :where([data-layout='phone']) .goalbtn{display:flex;gap:var(--space-3);align-items:flex-start;width:100%;min-height:60px;padding:var(--space-4) var(--space-4);border:0;background:transparent;text-align:left}
 :where([data-layout='phone']) .nested{gap:0}
 :where([data-layout='phone']) .toast{position:fixed;left:16px;right:16px;padding:var(--space-3) var(--space-4);border-radius:var(--radius-control);background:var(--ink);color:var(--on-accent);font-size:var(--fs-meta);z-index:calc(var(--z-sticky) + 5)}
-:where([data-layout='phone']) .icbtn{flex:none;width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--card);font-size:var(--fs-body);line-height:1}
+:where([data-layout='phone']) .icbtn{flex:none;display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--card);font-size:var(--fs-body);line-height:1}
 :where([data-layout='phone']) .icbtn:disabled{opacity:.35;cursor:default}
 :where([data-layout='phone']) .dzone.lockz{display:flex;align-items:flex-start;justify-content:center;padding-top:var(--space-2);background:repeating-linear-gradient(135deg,var(--wash) 0,var(--wash) 6px,var(--wash) 6px,var(--wash) 12px);color:var(--ink-3);font-size:var(--fs-caption)}
 :where([data-layout='phone']) .cevt{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -155,16 +155,16 @@
 :where([data-layout='phone']) .flowtop .btn{flex:none;padding:var(--space-2) var(--space-3);font-size:var(--fs-meta)}
 :where([data-layout='phone']) .flowsteps{display:flex;flex:1 1 auto;min-width:0;gap:var(--space-1);overflow-x:auto}
 :where([data-layout='phone']) .flowstep{flex:1 0 auto;min-width:var(--tap);min-height:var(--tap);padding:var(--space-1) var(--space-2);border:0;border-radius:var(--radius-control);background:transparent;color:var(--ink-3);font-size:var(--fs-caption)}
-:where([data-layout='phone']) .flowstep.on{background:var(--accent-tint);color:var(--project-ink);font-weight:var(--fw-strong)}
+:where([data-layout='phone']) .flowstep.on{background:var(--accent-tint);color:var(--accent-text);font-weight:var(--fw-strong)}
 :where([data-layout='phone']) .flowstep:focus-visible{outline-offset:-2px}
 :where([data-layout='phone']) .flowdock{padding:var(--space-2) var(--space-4);border-top:1px solid var(--hairline);background:var(--card)}
 :where([data-layout='phone']) .flowbot{display:flex;align-items:center;gap:var(--space-2);padding:var(--space-2) var(--space-4) max(calc(var(--space-4) + var(--space-1)),env(safe-area-inset-bottom));border-top:1px solid var(--hairline);background:var(--card)}
-:where([data-layout='phone']) .flowcap{flex:none;display:flex;align-items:center;justify-content:center;width:48px;height:48px;border:0;border-radius:var(--radius-circle);background:var(--project);color:var(--on-accent)}
+:where([data-layout='phone']) .flowcap{flex:none;display:flex;align-items:center;justify-content:center;width:48px;height:48px;border:0;border-radius:var(--radius-circle);background:var(--accent);color:var(--on-accent)}
 :where([data-layout='phone']) .flowcap svg{width:var(--icon-lg);height:var(--icon-lg)}
 :where([data-layout='phone']) .flowsum{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);width:100%;min-height:44px;padding:var(--space-1) 0;border:0;background:transparent;text-align:left}
 :where([data-layout='phone']) .pkaxis{position:sticky;top:-20px;z-index:calc(var(--z-raised) + 2);margin:0 calc(-1 * var(--space-4));padding:var(--space-2) var(--space-4) var(--space-1);background:var(--card);border-bottom:1px solid var(--hairline)}
 :where([data-layout='phone']) .paxis{position:relative;height:34px;font-size:var(--fs-caption);color:var(--ink-3)}
-:where([data-layout='phone']) .paxis .wk{top:16px;color:var(--project-ink);font-weight:var(--fw-strong)}
+:where([data-layout='phone']) .paxis .wk{top:16px;color:var(--accent-text);font-weight:var(--fw-strong)}
 :where([data-layout='phone']) .prow{display:flex;flex-direction:column;gap:var(--space-1);padding:var(--space-2) 0;border-top:1px solid var(--hairline)}
 :where([data-layout='phone']) .prow.muted{color:var(--ink-3)}
 :where([data-layout='phone']) .prow.muted .pspan{background:var(--line)}

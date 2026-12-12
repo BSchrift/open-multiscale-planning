@@ -39,7 +39,7 @@ export function WeekCards() {
 
 function Head(props: { title: string; week: string }) {
   return (
-    <div className="between">
+    <div className="between planhead">
       <h2>{props.title}</h2>
       <span className="small quiet">{label(props.week)}</span>
     </div>

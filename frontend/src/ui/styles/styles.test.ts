@@ -56,6 +56,20 @@ describe('the stylesheets', () => {
     expect(rules.some(([sel, body]) => /\.tlrow:has\(\.tlblock\)\s*>\s*\.nowline$/.test(sel) && /background:\s*none/.test(body))).toBe(true);
   });
 
+  // Hue is kept for the kind of work (design.md, principle 3): what's chosen, the current step and the bars that act on
+  // a choice take the accent, not a project's colour.
+  it("show what's chosen in the accent, not a kind's colour", () => {
+    const chosen = ['.tabs button.on', '.wday.on', '.flowstep.on', '.tray', '.paxis .wk', '.flowcap'];
+    const rules = readFileSync(join(ui, 'styles/phone.css'), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .split('}')
+      .map((rule) => rule.split('{').map((part) => part.trim()) as [string, string]);
+    const kind = chosen.flatMap((sel) =>
+      rules.filter(([s, body]) => body && s.split(',').some((one) => one.trim().endsWith(` ${sel}`)) && /var\(--(project|practice|oneoff)/.test(body)).map(([s]) => s),
+    );
+    expect(kind).toEqual([]);
+  });
+
   // Dark mode reaches only colours that come from tokens.css. Black shadows suit both themes, and the select's
   // mid-grey chevron, inside an image, is 3:1 on both themes' fields.
   it('take every colour from the tokens', () => {

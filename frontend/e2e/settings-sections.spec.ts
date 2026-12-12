@@ -184,3 +184,16 @@ test('Google Calendar, signed out: Connect asks for a sign-in, and Disconnect as
   await expect(cal.getByText('Connected. Blocks go to your Time blocks calendar.')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("Unavailable hours: Closed to's two ticks line up under each other, One offs' edge out in the margin", async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await open(page, phone);
+  const hours = section(page, 'Unavailable hours');
+  await hours.getByRole('button', { name: 'Add unavailable time' }).click();
+  const row = hours.getByRole('group', { name: 'Unavailable, 12pm to 1pm' });
+  const [projects, oneOffs] = [row.getByRole('checkbox', { name: 'Projects' }), row.getByRole('checkbox', { name: 'One offs' })];
+  await expect(oneOffs).toBeVisible();
+  if (phone) expect(Math.abs((await oneOffs.boundingBox())!.x - (await projects.boundingBox())!.x)).toBeLessThanOrEqual(0.5);
+  await row.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath(`closed-to-${info.project.name}.png`) });
+});

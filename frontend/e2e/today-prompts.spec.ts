@@ -236,7 +236,8 @@ test('a corner prompt that opens by itself leaves focus where it was, lets Tab r
   await check.getByRole('button', { name: 'Skip, choose a new time later' }).focus();
   await page.keyboard.press('Tab');
   expect(await check.evaluate((el) => el.contains(document.activeElement))).toBe(false);
-  await check.getByRole('button', { name: 'Yes, started' }).focus();
+  // Its first control is the block's name, which opens its popup.
+  await check.getByRole('button').first().focus();
   await page.keyboard.press('Shift+Tab');
   expect(await check.evaluate((el) => el.contains(document.activeElement))).toBe(false);
 

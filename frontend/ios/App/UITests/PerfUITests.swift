@@ -3,7 +3,8 @@ import XCTest
 /**
  * The iPhone's performance KPIs (docs/performance.md), for scripts/test-perf-ios.sh only: a year of history loaded as a
  * sync would, then launches, capture, the screens and coming back to the app, timed by the app's own marks, which it
- * keeps for the test page to hand back as one line, PERF iphone {…}. Nothing here is checked against a target.
+ * keeps for the test page to hand back as one line, PERF iphone {…}. And battery's busy minute and idle soak, as PERF
+ * battery {…}. Nothing here is checked against a target.
  */
 final class PerfUITests: XCTestCase {
     private let environment = ProcessInfo.processInfo.environment
@@ -69,5 +70,77 @@ final class PerfUITests: XCTestCase {
         numbers["launched"] = launched
         let json = try JSONSerialization.data(withJSONObject: numbers, options: [.sortedKeys])
         print("PERF iphone \(String(decoding: json, as: UTF8.self))")
+    }
+
+    /**
+     * Battery (docs/performance.md, Battery): the busy minute, then the idle soak, on a year of history signed in to the
+     * stand-in API scripts/test-perf-ios.sh starts. The debug build notes its CPU time and the page's counts each time
+     * the app leaves the screen and comes back, so the busy minute runs from coming back to leaving, and the soak from
+     * leaving to coming back. Prints those marks as one line, PERF battery {…}, for the script to read.
+     */
+    func testBatteryBusyMinuteThenIdleSoak() throws {
+        guard environment["MULTISCALE_BATTERY"] == "YES" else { throw XCTSkip("needs: scripts/test-perf-ios.sh, which starts the stand-in API and reads the numbers this prints.") }
+        let soakMinutes = Double(environment["MULTISCALE_SOAK_MINUTES"] ?? "") ?? 10
+        let checks = XCUIApplication()
+        let app = XCUIApplication()
+        // The seed's block is half an hour out on a clock run from 10am, so it's on Today at any hour, as in launchApp.
+        let shift = String(Int(clockShift(now: Date()) * 1000))
+        for launched in [checks, app] { launched.launchEnvironment["MULTISCALE_CLOCK_SHIFT_MS"] = shift }
+        checks.launchEnvironment["MULTISCALE_START_PAGE"] = "native-checks/index.html"
+        checks.launchLoaded()
+        exists(checks.webText("ready"), timeout: launchPatience)
+        checks.tapWeb("Erase", until: checks.webText("erased"))
+        checks.tapWeb("Seed battery", until: checks.webText("battery seeded"))
+        checks.terminate()
+
+        app.launchEnvironment["MULTISCALE_BATTERY"] = "YES"
+        app.launchLoaded()
+        exists(app.webButton("Today"), timeout: launchPatience)
+        // Asked once the block's reminders are set, so the question can't land in the busy minute.
+        allowNotificationsIfAsked()
+        // Away and back, so the busy minute starts from the app's mark for coming back.
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        exists(app.webButton("Today"))
+
+        // The busy minute: capture, process three Inbox items, move a block, then Sync now.
+        app.capture("Buy stamps")
+        let process = app.page.buttons.matching(NSPredicate(format: "label MATCHES 'Process [0-9]+ items?'")).firstMatch
+        app.tapWeb(startingWith: "Inbox", until: process)
+        process.tap()
+        for _ in 0..<3 {
+            let more = app.webElement(startingWith: "More for ")
+            exists(more)
+            let title = String(more.label.dropFirst("More for ".count))
+            app.tapWeb("Mark done")
+            exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Marked \(title) done.")).firstMatch)
+        }
+        app.tapWeb("Exit")
+        app.show(tab: "Today")
+        // Starting within the hour, the block is raised as a card with Move under its name.
+        let block = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Shape the loaf, '")).firstMatch
+        onToday(block, in: app)
+        app.tapWeb("Move", until: app.webElement(startingWith: "Next free time"))
+        app.tapWeb(anyStartingWith: "Next free time")
+        exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Moved Shape the loaf to '")).firstMatch)
+        app.tapWeb("More")
+        app.tapWeb(startingWith: "Settings")
+        app.tapWeb("Sync now")
+        // It says Syncing… until the sync is answered.
+        exists(app.webButton("Sync now"))
+
+        // The soak: the app left in the background, the one fixed wait in the tests, since the time is what's measured.
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: soakMinutes * 60)
+        app.activate()
+        exists(app.webButton("Sync now"))
+        app.terminate()
+
+        checks.launchLoaded()
+        exists(checks.webText("ready"), timeout: launchPatience)
+        checks.tapWeb("Battery")
+        let line = checks.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'battery:'")).firstMatch
+        exists(line)
+        print("PERF battery \(line.label.dropFirst("battery:".count))")
     }
 }

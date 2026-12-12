@@ -46,6 +46,7 @@ export const SECTIONS = [
   { id: 'drag', title: 'Calendar drag and drop, and Plan the week' },
   { id: 'sync', title: 'Sync' },
   { id: 'other', title: 'Notifications, memory, web bytes and the server' },
+  { id: 'battery', title: 'Battery' },
 ] as const;
 export type Section = (typeof SECTIONS)[number]['id'];
 
@@ -164,6 +165,13 @@ export const KPIS: readonly Kpi[] = [
   { name: 'mem.heap', label: 'Web heap', section: 'other', unit: 'MB', kind: 'run', targets: [{ platforms: DESKTOP, p50: 60 }, { platforms: DESKTOP, scenario: 'five-year', p50: 120 }] },
   { name: 'web.initial', label: 'Page scripts and styles', section: 'other', unit: 'KB', kind: 'build', targets: [{ platforms: ['web-desktop'], p50: 200 }] },
   { name: 'web.firstload', label: 'First-load bytes', section: 'other', unit: 'KB', kind: 'build', targets: [{ platforms: ['web-desktop'], p50: 800 }] },
+  // Battery (docs/performance.md, Battery): the idle soak and the busy minute, each a scenario of its own.
+  { name: 'battery.idle.cpu', label: 'CPU time in a 10-minute idle soak', section: 'battery', unit: 'ms', kind: 'run', targets: [] },
+  { name: 'battery.idle.syncs', label: 'Syncs in a 10-minute idle soak', section: 'battery', unit: 'count', kind: 'run', targets: [] },
+  { name: 'battery.idle.timers', label: 'Timer fires in a 10-minute idle soak', section: 'battery', unit: 'count', kind: 'run', targets: [] },
+  { name: 'battery.busy.cpu', label: 'CPU time in the busy minute', section: 'battery', unit: 'ms', kind: 'run', targets: [] },
+  { name: 'battery.busy.bytes', label: "The busy minute's sync bytes", section: 'battery', unit: 'KB', kind: 'run', targets: [] },
+  { name: 'battery.busy.syncs', label: 'Syncs in the busy minute', section: 'battery', unit: 'count', kind: 'run', targets: [] },
 ];
 
 /** API Gateway's responseLatency per route, from staging's access logs under the nightly request mix. Milliseconds. */

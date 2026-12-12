@@ -8,7 +8,7 @@
 // drops what didn't come back unless it made it since it last synced, and sends its outbox after.
 
 import { protocol } from '@multiscale/config';
-import { getMeta, META, setMeta } from './db';
+import { getMeta, META, refreshStatistics, setMeta } from './db';
 import { perf } from './perf';
 import type { Db, Sql } from './db';
 import { applyRemote } from './records';
@@ -283,7 +283,13 @@ export async function runSync(db: Db, send: SyncSend): Promise<number> {
       ahead.catch(() => undefined);
     }
     // A pull of everything says which of its pages has more to come, so the search list waits for its end.
-    await applyRemote(db, res.changes, { landing: !!(received || pulled || snapshot) && res.more });
+    const landing = !!(received || pulled || snapshot) && res.more;
+    await applyRemote(db, res.changes, { landing });
+    // Every page has every open screen read again. Planned by the statistics of the few records the device opened with,
+    // Today's queue on a five-year history read every open task again for each answer, and once the last page was in
+    // it ran for minutes in the browser, with the statistics made after the sync queued behind it. SQLite makes them
+    // again only when a table has grown tenfold, so this costs nothing on most pages.
+    if (landing) await refreshStatistics(db);
     applied += res.changes.length;
     for (const change of res.changes) {
       received?.add(change.id);

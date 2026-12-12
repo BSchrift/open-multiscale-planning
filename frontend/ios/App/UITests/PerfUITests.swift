@@ -106,7 +106,11 @@ final class PerfUITests: XCTestCase {
         // The busy minute: capture, process three Inbox items, move a block, then Sync now.
         app.capture("Buy stamps")
         let process = app.page.buttons.matching(NSPredicate(format: "label MATCHES 'Process [0-9]+ items?'")).firstMatch
-        app.tapWeb(startingWith: "Inbox", until: process)
+        // The Inbox's page, read before its rows arrive, can stay empty in the tree; onTab brings it in.
+        let inbox = app.webButton(startingWith: "Inbox, ")
+        exists(inbox)
+        app.show(tab: "Inbox", label: inbox.label)
+        onTab("Inbox", label: inbox.label, process, in: app)
         process.tap()
         for _ in 0..<3 {
             let more = app.webElement(startingWith: "More for ")

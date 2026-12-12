@@ -216,6 +216,24 @@ test('a block not started a few minutes in asks whether it has; Do next block in
   expect(errors).toEqual([]);
 });
 
+test("on desktop, the corner card never keeps a page's rows out of reach: scrolled to the end, the last row is clear of it", async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'The corner card is desktop’s; phone asks in a sheet or on the block.');
+  const inbox = Array.from({ length: 14 }, (_, i): Seed => ({ type: 'task', id: `i${i}`, fields: { kind: 'inbox', title: `Inbox item ${i + 1}`, order: i } }));
+  await open(page, [planned, report, fence, block('b1', 't1', '13:50', '15:00'), ...inbox]);
+  const check = page.getByRole('dialog', { name: 'Have you started?' });
+  await expect(check).toBeVisible();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Inbox/ }).click();
+  const row = page.locator('.inboxrow').last();
+  await expect(row).toContainText('Inbox item 14');
+  await page.evaluate(() => {
+    for (const pane of document.querySelectorAll('.pane')) pane.scrollTop = pane.scrollHeight;
+  });
+  const card = (await check.boundingBox())!;
+  const button = (await row.getByRole('button').last().boundingBox())!;
+  expect(button.y + button.height).toBeLessThanOrEqual(card.y);
+  await page.screenshot({ path: info.outputPath('corner-card-inbox.png') });
+});
+
 test('Skip, choose a new time later takes the block off the calendar into To schedule, and Undo puts it back', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, [planned, project, report, fence, block('b1', 't1', '13:50', '15:00'), block('b2', 't2', '16:00', '17:00')]);

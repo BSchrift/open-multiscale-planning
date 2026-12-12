@@ -4,7 +4,7 @@
 // close. One that opens while you're typing or in another dialog waits until you're done. The block's name opens its
 // popup, its task's or practice's, as it does anywhere a block is named.
 
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { halfOfPractice, isPaused, partlyLeft, spentLine, timeLeftMs, workMinutes } from '../../../core/blocks';
 import type { BlockAnswer } from '../../../core/blocks';
@@ -24,6 +24,21 @@ import { Icon } from '../ds/Icon';
 
 function DesktopPrompt(props: { label: string; onClose(): void; children: ReactNode }) {
   const ref = useDialogFocus<HTMLDivElement>(props.onClose);
+  // The corner card sits over the page, so the page gets room at its foot as tall as the card: scrolled to the end,
+  // nothing is left under it, such as an Inbox row's button or the timeline's times (shell.css, --prompt).
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const root = el?.closest<HTMLElement>('[data-layout]');
+    if (!el || !root) return;
+    const measure = () => root.style.setProperty('--prompt', `${el.offsetHeight}px`);
+    measure();
+    const sized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    sized?.observe(el);
+    return () => {
+      sized?.disconnect();
+      root.style.removeProperty('--prompt');
+    };
+  }, [ref]);
   return (
     <div ref={ref} className="prompt stack" role="dialog" aria-label={props.label} tabIndex={-1}>
       {props.children}

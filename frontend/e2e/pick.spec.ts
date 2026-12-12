@@ -227,6 +227,24 @@ test('Change aims fits the window, and Save stays in reach while its aims scroll
   await page.screenshot({ path: info.outputPath(`pick-aims-${info.project.name}.png`) });
 });
 
+test('on desktop, a task near the bottom of the window opens its time popover above it, Save and all in the window', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'The popover hangs from its row on desktop; phone opens a sheet');
+  await openPick(page);
+  await page.getByRole('button', { name: 'Add 2h to this week: Collect the sources' }).click();
+  const time = page.getByRole('button', { name: /^2h this week: Collect the sources/ });
+  await expect(time).toBeVisible();
+  // The row at the foot of the window, as a list scrolled down leaves it.
+  await time.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+  await time.click();
+  const popover = page.getByRole('dialog', { name: 'Collect the sources' });
+  await expect(popover).toBeVisible();
+  const box = (await popover.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+  await expect(popover.getByRole('button', { name: 'Save' })).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath('pick-time-popover-bottom.png') });
+});
+
 test('until this stretch is planned, every project shows and one line says why', async ({ page }) => {
   await openPick(page, [...SAMPLE, { type: 'settings', id: 'settings', fields: { plan_stretch: {} } }]);
   await expect(page.getByText("Oct 1 to Dec 31 isn't planned yet, so every project shows.")).toBeVisible();

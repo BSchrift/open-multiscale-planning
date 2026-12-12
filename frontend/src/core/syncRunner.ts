@@ -1,6 +1,6 @@
-// Decides when to sync: at launch, on returning to the foreground, on coming back online, 2 seconds after an edit,
-// every 5 minutes while open, and every 5 seconds for 2 minutes after Google's consent page opens. The result goes in
-// the meta table, so Settings reads it with syncStatus like any other query, and it survives a restart. A failed sync changes nothing but that status: the outbox keeps everything for next time.
+// Decides when to sync: at launch, on returning to the foreground, on coming back online, 2 seconds after an edit (or
+// 10 seconds after the first edit it hasn't sent, while edits keep coming), every 5 minutes while open, and every 5
+// seconds for 2 minutes after Google's consent page opens. The result goes in the meta table, so Settings reads it with syncStatus like any other query, and it survives a restart. A failed sync changes nothing but that status: the outbox keeps everything for next time.
 //
 // There's no paused state to manage. Once a sign-in has expired the tokens are gone, so each trigger fails at once
 // without any network traffic, and the next sync after signing in again carries on from the outbox.
@@ -36,6 +36,8 @@ import type { Reminder } from './types';
 import type { Updater } from './updates';
 
 const EDIT_DELAY_MS = 2000;
+/** The longest an edit waits for edits after it to stop, so steady editing still reaches other devices. */
+const EDIT_MAX_WAIT_MS = 10_000;
 const PERIOD_MS = 5 * 60_000;
 const CONNECT_POLL_MS = 5000;
 const CONNECT_POLLS = 24;
@@ -83,9 +85,15 @@ export function createSyncRunner(deps: {
   };
   let cleanup: (() => void) | null = null;
   let launched = false;
-  // The sync 2 seconds after the last edit. Any sync that starts sends what was edited before it, so it takes this one's
-  // place; an edit made during it sets another.
+  // The sync 2 seconds after the last edit, and the one 10 seconds after the first edit no sync has sent. Any sync that
+  // starts sends what was edited before it, so it takes both their places; an edit made during it sets them again.
   let editTimer: ReturnType<typeof setTimeout> | undefined;
+  let editMaxTimer: ReturnType<typeof setTimeout> | undefined;
+  const clearEditTimers = () => {
+    clearTimeout(editTimer);
+    clearTimeout(editMaxTimer);
+    editMaxTimer = undefined;
+  };
 
   /** Expiry never stops a sync: what it misses now, it does next time. */
   const expire = (work: () => Promise<unknown>) => work().catch((err: unknown) => console.error('Expiry failed', err));
@@ -151,7 +159,7 @@ export function createSyncRunner(deps: {
     const sync = (async () => {
       do {
         again = false;
-        clearTimeout(editTimer);
+        clearEditTimers();
         await syncOnce();
       } while (again);
       setRunning(null);
@@ -182,10 +190,11 @@ export function createSyncRunner(deps: {
         if (perf.pending('sync.push') === undefined) perf.start('sync.push');
         clearTimeout(editTimer);
         editTimer = setTimeout(() => void syncNow(), EDIT_DELAY_MS);
+        editMaxTimer ??= setTimeout(() => void syncNow(), EDIT_MAX_WAIT_MS);
       });
       const stopWake = deps.onWake?.(() => void syncNow()) ?? (() => {});
       cleanup = () => {
-        clearTimeout(editTimer);
+        clearEditTimers();
         clearInterval(period);
         stopForeground();
         stopOnline();

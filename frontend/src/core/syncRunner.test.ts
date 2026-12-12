@@ -122,6 +122,48 @@ describe('when it syncs', () => {
     t.runner.stop();
   });
 
+  it('10 seconds after the first edit it has not sent, while edits keep coming less than 2 seconds apart', async () => {
+    const t = await setup();
+    t.runner.start();
+    await flush();
+    t.send.mockClear();
+
+    // An edit a second, as processing the Inbox or dragging the estimate slider makes them.
+    const edit = (n: number) => transact(t.db, t.clock, (w) => w.create('task', { kind: 'inbox', title: `Task ${n}` }));
+    await edit(0);
+    for (let n = 1; n < 10; n++) {
+      await vi.advanceTimersByTimeAsync(SECOND);
+      await edit(n);
+    }
+    await vi.advanceTimersByTimeAsync(SECOND - 1);
+    expect(t.send).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(t.send).toHaveBeenCalledTimes(1);
+    expect(t.send.mock.calls[0]![0].changes).toHaveLength(10);
+
+    // The next 10 seconds start from the first edit after that sync.
+    for (let n = 10; n < 20; n++) {
+      await vi.advanceTimersByTimeAsync(SECOND);
+      await edit(n);
+    }
+    await vi.advanceTimersByTimeAsync(SECOND - 1);
+    expect(t.send).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(t.send).toHaveBeenCalledTimes(2);
+    expect(t.send.mock.calls[1]![0].changes).toHaveLength(10);
+
+    // Once they stop, the last goes 2 seconds after it, as always.
+    await edit(20);
+    await vi.advanceTimersByTimeAsync(2 * SECOND - 1);
+    expect(t.send).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(t.send).toHaveBeenCalledTimes(3);
+    expect(t.send.mock.calls[2]![0].changes).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(10 * SECOND);
+    expect(t.send).toHaveBeenCalledTimes(3);
+    t.runner.stop();
+  });
+
   it('not again for an edit a sync since has already sent', async () => {
     const t = await setup();
     t.runner.start();

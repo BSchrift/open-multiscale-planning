@@ -152,8 +152,8 @@ read too. It's report-only: it fails when a spec can't run, never on a timing.
   `frontend/test-results/perf`.
 - **Slower** means all of: the samples differ (Mann-Whitney, p < 0.01), the p95 is more than 10% over the base's, and
   by more than the KPI's floor (2 ms for frames and typing, 5 ms for quick actions, 25 ms for screens and sync, 100 ms
-  for starts). `sync.push` is never compared: the 2-second wait before a push hides a slower one, which `sync.send`
-  catches.
+  for starts). `sync.push` is never compared: the wait before a push, 2 seconds after the last edit or 10 after the
+  first while edits keep coming, hides a slower one, which `sync.send` catches.
 
 It replaces the two capture benchmarks, `BENCH=1` in `e2e/capture-bench.spec.ts` and the Mac app's: their open, typing
 and Enter-to-saved timings are `capture.open`, `capture.key` and `capture.save`, and the shortcut panel's is
@@ -202,7 +202,8 @@ timed beside the same commit built again (an A/A run), with the OS file cache em
   a 10-second outage every 2 minutes), shaped once the devices are signed in: `sync.send`, `sync.push` and `sync.pull`;
 - on the good network, capture and the screens while 5,000 records from a third device come down, against the same
   device idle (p95 within 1.5 times, and no main-thread task over 200 ms), and two devices capturing every second for
-  a minute, which must end up with the same Inbox.
+  a minute, which must end up with the same Inbox and push within 12 seconds at p95 (`sync.push`), since steady
+  editing waits at most 10 seconds from its first edit.
 
 What the A/A run calls slower or faster is a false alarm. Each night's go to `perf-data` with the results, and their
 rate over two weeks decides in phase 3 whether a KPI may ever block. A KPI more than 10% and its floor over main's

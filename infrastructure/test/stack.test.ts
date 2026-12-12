@@ -1332,17 +1332,47 @@ describe('release role', () => {
     assert.deepEqual(statement.Condition, { ArnEquals: { 'aws:PrincipalArn': { 'Fn::Join': ['', ['arn:', { Ref: 'AWS::Partition' }, ':iam::333333333333:role/multiscale-pipeline']] } } });
   });
 
-  it("may read the test users' passwords, logs, metrics, alarms and outputs, and write the release bucket, and nothing else", () => {
+  const statementsOf = (resources: Record<string, Resource>, roleId: string) => Object.values(resources)
+    .filter((r) => r.Type === 'AWS::IAM::Policy' && r.Properties.Roles.some((x: any) => x.Ref === roleId))
+    .flatMap((p) => p.Properties.PolicyDocument.Statement as any[]);
+
+  it("may read the test users' passwords, logs, metrics, alarms, outputs and the release bucket, and write nothing", () => {
     const resources = withPipeline('prod', 'app.example.net');
     const [roleId] = roleOf(resources)!;
-    const statements = Object.values(resources)
-      .filter((r) => r.Type === 'AWS::IAM::Policy' && r.Properties.Roles.some((x: any) => x.Ref === roleId))
-      .flatMap((p) => p.Properties.PolicyDocument.Statement as any[]);
+    const statements = statementsOf(resources, roleId);
     const actionsOf = statements.flatMap((s) => [s.Action].flat()).sort();
     assert.deepEqual(actionsOf.filter((a) => !a.startsWith('s3:')), ['cloudformation:DescribeStacks', 'cloudwatch:DescribeAlarms', 'cloudwatch:GetMetricStatistics', 'logs:FilterLogEvents', 'ssm:GetParameter']);
+    // The suites' users by name, so no other password under the environment's path, such as the App Store reviewer's.
     const ssm = statements.find((s) => s.Action === 'ssm:GetParameter');
-    assert.match(JSON.stringify(ssm.Resource), /parameter\/multiscale\/prod\/\*-user-password"/);
+    const names = [ssm.Resource].flat().map((r: any) => JSON.stringify(r).match(/parameter\/multiscale\/prod\/([\w*-]+)"/)![1]);
+    assert.deepEqual(names, ['test-user-password', 'second-test-user-password', 'history-user-password']);
     assert.ok(!actionsOf.some((a) => a.startsWith('dynamodb:') || a.startsWith('lambda:') || a === '*'));
+    // Reads only: the steps that sign in as it install and run npm packages.
+    const s3 = actionsOf.filter((a) => a.startsWith('s3:'));
+    assert.ok(s3.length > 0 && s3.every((a) => /^s3:(Get|List)/.test(a)), s3.join());
+    const bucket = statements.filter((s) => [s.Action].flat().some((a: string) => a.startsWith('s3:'))).flatMap((s) => [s.Resource].flat());
+    assert.ok(bucket.every((r: any) => JSON.stringify(r).includes('Releases')), JSON.stringify(bucket));
+  });
+
+  const publishOf = (resources: Record<string, Resource>) => Object.entries(resources).find(([, r]) => r.Type === 'AWS::IAM::Role' && r.Properties.RoleName === 'multiscale-publish');
+
+  it("has a publish role beside it, trusted only by the pipeline's publishing step, in the control account", () => {
+    assert.equal(publishOf(all), undefined);
+    assert.equal(publishOf(withPipeline('staging')), undefined);
+    const [, role] = publishOf(withPipeline('prod', 'app.example.net'))!;
+    const [statement] = role.Properties.AssumeRolePolicyDocument.Statement;
+    assert.deepEqual(statement.Principal, { AWS: { 'Fn::Join': ['', ['arn:', { Ref: 'AWS::Partition' }, ':iam::333333333333:root']] } });
+    assert.deepEqual(statement.Condition, { ArnEquals: { 'aws:PrincipalArn': { 'Fn::Join': ['', ['arn:', { Ref: 'AWS::Partition' }, ':iam::333333333333:role/multiscale-pipeline-publisher']] } } });
+  });
+
+  it("lets the publish role read the stack's outputs and read and write the release bucket, and delete nothing", () => {
+    const resources = withPipeline('prod', 'app.example.net');
+    const [roleId] = publishOf(resources)!;
+    const statements = statementsOf(resources, roleId);
+    const actionsOf = statements.flatMap((s) => [s.Action].flat()).sort();
+    assert.deepEqual(actionsOf.filter((a) => !a.startsWith('s3:')), ['cloudformation:DescribeStacks']);
+    assert.ok(actionsOf.includes('s3:PutObject'));
+    assert.ok(!actionsOf.some((a) => /^s3:(Delete|\*)/.test(a) || a === '*'), actionsOf.join());
     const bucket = statements.filter((s) => [s.Action].flat().some((a: string) => a.startsWith('s3:'))).flatMap((s) => [s.Resource].flat());
     assert.ok(bucket.every((r: any) => JSON.stringify(r).includes('Releases')), JSON.stringify(bucket));
   });

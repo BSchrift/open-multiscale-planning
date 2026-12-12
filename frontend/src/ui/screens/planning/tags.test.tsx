@@ -110,7 +110,8 @@ describe.each(['desktop', 'phone'] as const)('Pick tasks, on %s', (layout) => {
     if (layout === 'phone') await userEvent.click(screen.getByRole('button', { name: 'More: change aims, select' }));
     await userEvent.click(screen.getByRole('button', { name: 'Select' }));
     await userEvent.click(screen.getByRole('button', { name: 'Select all shown (2)' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Add to this week' }));
+    // The fence is in this week already, so Add counts only the loaf.
+    await userEvent.click(screen.getByRole('button', { name: 'Add 1 task to Nov 2 to 8' }));
     await waitFor(async () => expect(await getRecord(t.db, 'week_pick', weekPickId(WEEK, 'b1'))).toBeTruthy());
     expect(await getRecord(t.db, 'week_pick', weekPickId(WEEK, 'o1'))).toBeTruthy();
     expect(await getRecord(t.db, 'week_pick', weekPickId(WEEK, 't2'))).toBeUndefined();

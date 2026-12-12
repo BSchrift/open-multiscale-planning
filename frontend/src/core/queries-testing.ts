@@ -90,6 +90,7 @@ const PLAN_PARAMS: Params = {
   week: '2026-11-02',
   tags: null,
   match: 'any',
+  ids: '["task-3-45", "note:inbox-3"]',
 };
 
 /**

@@ -18,19 +18,41 @@ export function useLargeText(): boolean {
   const [large, setLarge] = useState(largeText);
   useEffect(() => {
     const check = () => setLarge(largeText());
-    // A box a line of body text wide, unseen, changes size with the text, and so says when the text has.
-    const probe = document.createElement('i');
-    probe.setAttribute('aria-hidden', 'true');
-    probe.style.cssText = 'position:absolute;width:1em;height:0;overflow:hidden;visibility:hidden;pointer-events:none';
-    (document.querySelector('[data-layout]') ?? document.body).append(probe);
-    const sized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(check);
-    sized?.observe(probe);
+    const unwatch = watchTextSize(check);
     document.addEventListener('visibilitychange', check);
     return () => {
-      sized?.disconnect();
-      probe.remove();
+      unwatch();
       document.removeEventListener('visibilitychange', check);
     };
   }, []);
   return large;
+}
+
+// A box a line of body text wide, unseen, changes size with the text, and so says when the text has. One for every
+// screen that asks, put on the page by the first: a screen can mount out of sight, as Today does in its hidden pane when
+// its data comes in, and adding a box then would lay out and paint the page in view, under a finger dragging a sheet.
+const watchers = new Set<() => void>();
+let probe: { el: HTMLElement; sized: ResizeObserver | null } | null = null;
+
+function watchTextSize(check: () => void): () => void {
+  watchers.add(check);
+  if (!probe) {
+    const el = document.createElement('i');
+    el.setAttribute('aria-hidden', 'true');
+    el.style.cssText = 'position:absolute;width:1em;height:0;overflow:hidden;visibility:hidden;pointer-events:none';
+    (document.querySelector('[data-layout]') ?? document.body).append(el);
+    const sized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => watchers.forEach((w) => w()));
+    sized?.observe(el);
+    probe = { el, sized };
+  } else {
+    // The probe reported its size when it went on the page, before this screen was watching.
+    check();
+  }
+  return () => {
+    watchers.delete(check);
+    if (watchers.size || !probe) return;
+    probe.sized?.disconnect();
+    probe.el.remove();
+    probe = null;
+  };
 }

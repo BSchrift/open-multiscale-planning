@@ -1,16 +1,20 @@
 // Every finish of a one off, newest first in months, ten at a time with more on request, and searchable so a very
-// long history stays usable. Unticking a row keeps it here until the list closes, so a slip can be re-ticked.
+// long history stays usable. Unticking a row keeps it here until the list closes, so a slip can be re-ticked. With tags
+// chosen in the tag filter, only the finishes of tasks with them, each row showing its other tags.
 
 import { useId, useState } from 'react';
 import { formatDate, localDate, today } from '../../../core/dates';
 import { finishedCount, finishedTasks } from '../../../core/queries';
 import type { FinishedRow } from '../../../core/queries';
+import { matchesFilter, tagsShown } from '../../../core/tags';
+import type { TagColour, TagFilter } from '../../../core/tags';
 import { retickOneOff, untickOneOff } from '../../../core/tasks';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { Became } from '../../components/task/Became';
 import { useOpenTask } from '../../components/task/TaskName';
 import { TaskRow } from '../../components/TaskRow';
 import { Button } from '../../components/ds/Button';
+import { TagPills } from '../../components/ds/TagPill';
 
 const PAGE = 10;
 const MORE = 20;
@@ -20,7 +24,8 @@ function monthName(date: string, thisYear: string): string {
   return date.slice(0, 4) === thisYear ? name : `${name} ${date.slice(0, 4)}`;
 }
 
-export function FinishedTasks() {
+export function FinishedTasks(props: { filter: TagFilter | null; colourOf(tag: string): TagColour }) {
+  const { filter } = props;
   const { clock, layout } = useApp();
   const openTask = useOpenTask();
   const id = useId();
@@ -34,10 +39,10 @@ export function FinishedTasks() {
       if (!open) return { rows: [], count: 0 };
       const q = search.trim();
       const rows: FinishedRow[] = [];
-      for (let offset = 0; offset < shown; offset += PAGE) rows.push(...(await finishedTasks(sql, { search: q, offset })));
-      return { rows, count: await finishedCount(sql, { search: q }) };
+      for (let offset = 0; offset < shown; offset += PAGE) rows.push(...(await finishedTasks(sql, { search: q, offset, tags: filter })));
+      return { rows, count: await finishedCount(sql, { search: q, tags: filter }) };
     },
-    [open, search, shown],
+    [open, search, shown, filter],
   );
   const toggle = useMutation(async (w, row: FinishedRow, reopen: boolean) => {
     await (reopen ? untickOneOff : retickOneOff)(w, row.id, clock);
@@ -47,7 +52,7 @@ export function FinishedTasks() {
   if (!any && !open) return null;
   const zone = clock.zone();
   const q = search.trim().toLowerCase();
-  const kept = [...undone.values()].filter((r) => r.title.toLowerCase().includes(q) && !data?.rows.some((x) => x.id === r.id));
+  const kept = [...undone.values()].filter((r) => r.title.toLowerCase().includes(q) && matchesFilter(r.tags, filter) && !data?.rows.some((x) => x.id === r.id));
   const rows = [...(data?.rows ?? []), ...kept].sort((a, b) => b.done_at.localeCompare(a.done_at));
   const count = (data?.count ?? 0) + kept.length;
   const more = (data?.count ?? 0) - (data?.rows.length ?? 0);
@@ -98,6 +103,7 @@ export function FinishedTasks() {
             const heading = month !== lastMonth;
             lastMonth = month;
             const checked = !undone.has(row.id);
+            const tags = tagsShown(row.tags, filter);
             return (
               <div key={row.id}>
                 {heading && <h3>{month}</h3>}
@@ -105,6 +111,7 @@ export function FinishedTasks() {
                   title={row.title}
                   checked={checked}
                   line={checked ? `Done ${formatDate(day)}` : 'Not done'}
+                  pills={tags.length > 0 && <TagPills tags={tags} colourOf={props.colourOf} size="meta" />}
                   onOpen={() => openTask(row.task_id)}
                   onToggle={() => void flip(row)}
                 >

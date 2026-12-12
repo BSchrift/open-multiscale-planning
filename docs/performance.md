@@ -332,7 +332,10 @@ and in SQLite Wasm in memory about 100 ms, so most of the web's time is the brow
 700 rows' pages. The iPhone Simulator's number is still to come.
 
 **Today and Week** are `loadToday` and `loadWeek`, everything each screen reads, again on every change. **Done** is
-`loadDoneDay` for the account's last day, which reads only that day's records, through indexes. Each is the median
+`loadDoneScreen` for the account's last day, everything Done waits for before it draws: `loadDoneDay`, which reads only
+that day's records, through indexes, and the settings. Until 12 December 2026 it timed `loadDoneDay` alone, while the
+screen also waited for the tag list, which on a phone with this history held Done's first frame back by half a second;
+the screens with a tag filter now draw first and read the tag list after (`useFilterTags`). Each is the median
 of five runs as of the account's end, in the app's own page through the app's own driver: the web app's worker, with
 SQLite on OPFS; the Mac app's bridge to SQLite in the main process; and on iPhone the Capacitor SQLite plugin, from
 the test page the app's test copy carries.

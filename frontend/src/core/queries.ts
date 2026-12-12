@@ -481,7 +481,7 @@ export function tagList(sql: Sql): Promise<{ tag: string; n: number }[]> {
   return sql.all(SQL.tagList);
 }
 
-const tagLists = new WeakMap<Sql, { version: number; list: Promise<{ tag: string; n: number }[]> }>();
+const tagLists = new WeakMap<Sql, { version: number; list: Promise<{ tag: string; n: number }[]>; read?: { tag: string; n: number }[] }>();
 
 /**
  * tagList for the screens that list tags, which read again on every change: it's read again only after a change that
@@ -494,12 +494,24 @@ export function cachedTagList(sql: Sql): Promise<{ tag: string; n: number }[]> {
   const held = tagLists.get(sql);
   if (held?.version === version) return held.list;
   const list = tagList(sql);
-  tagLists.set(sql, { version, list });
-  // A read that failed is read again next time.
-  list.catch(() => {
-    if (tagLists.get(sql)?.list === list) tagLists.delete(sql);
-  });
+  const entry: { version: number; list: typeof list; read?: Awaited<typeof list> } = { version, list };
+  tagLists.set(sql, entry);
+  list.then(
+    (read) => {
+      entry.read = read;
+    },
+    // A read that failed is read again next time.
+    () => {
+      if (tagLists.get(sql) === entry) tagLists.delete(sql);
+    },
+  );
   return list;
+}
+
+/** What cachedTagList last read, while still current, so a screen opened again has its tags from its first frame. */
+export function heldTagList(sql: Sql): { tag: string; n: number }[] | undefined {
+  const held = tagLists.get(sql);
+  return held && held.version === tagsVersion(sql) ? held.read : undefined;
 }
 
 export async function inboxCount(sql: Sql): Promise<number> {

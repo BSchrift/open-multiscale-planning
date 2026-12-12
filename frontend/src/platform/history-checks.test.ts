@@ -14,7 +14,7 @@ import { tagsOf } from '../core/tags';
 import { oneOffRows } from '../core/schedule';
 import type { Task } from '../core/types';
 import { findable } from '../ui/screens/capture/existing';
-import { loadDoneDay } from '../ui/screens/done/data';
+import { loadDoneScreen } from '../ui/screens/done/data';
 import { loadToday } from '../ui/screens/today/data';
 import type { TodayData } from '../ui/screens/today/data';
 import { loadWeek, weekModel } from '../ui/screens/week/data';
@@ -157,7 +157,7 @@ describe('the history on a device', () => {
       },
       run: (query, params) => db.run(query, params),
     };
-    const done = await loadDoneDay(counted, clock, addDays(localDate(clock.now(), HISTORY.zone), -1));
+    const { done } = await loadDoneScreen(counted, clock, addDays(localDate(clock.now(), HISTORY.zone), -1));
     expect(done.total.finished).toBeGreaterThan(0);
     expect(done.total.worked_min).toBeGreaterThan(0);
     expect(rows).toBeLessThan(300);

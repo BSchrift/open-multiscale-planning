@@ -19,7 +19,7 @@ import { moveBlock, nextBlock, placeBlock, placeSession, placeWeekPractices, rem
 import { addDays, formatMinutes, formatTimeOfDay, formatWeekday, localDate, weekday, weekRange } from '../../../../core/dates';
 import { applyPlanChange } from '../../../../core/plan';
 import type { PlanChange, RecordWrite } from '../../../../core/plan';
-import { cachedTagList, weekPractices } from '../../../../core/queries';
+import { weekPractices } from '../../../../core/queries';
 import { followMessage, keepSetTime, setTime, whySaid } from '../../../../core/setTimes';
 import type { FollowChange } from '../../../../core/setTimes';
 import { sessionDay } from '../../../../core/records';
@@ -57,7 +57,7 @@ import { pickChange } from '../pick/PickStep';
 import { scheduleModel } from './model';
 import type { SchedRow } from './model';
 import './schedule.css';
-import { Button, nothingTagged, TagFilter, useTagFilter } from '../../../components/ds';
+import { Button, nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../../components/ds';
 import { Icon } from '../../../components/ds/Icon';
 
 interface ScheduleStepProps {
@@ -79,12 +79,9 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const { clock } = useApp();
   const toast = useToast();
   const zone = clock.zone();
-  const read = useQuery(async (sql) => {
-    const [data, tags] = await Promise.all([loadPlanning(sql, clock, week), cachedTagList(sql)]);
-    return { data, known: tags.map((t) => t.tag) };
-  }, [week]).data;
-  const data = read?.data;
-  const { filter, setFilter, notice } = useTagFilter(read?.known);
+  const data = useQuery((sql) => loadPlanning(sql, clock, week), [week]).data;
+  const known = useFilterTags(!!data)?.known;
+  const { filter, setFilter, notice } = useTagFilter(known);
   const statusId = useId();
   const sessions = useQuery((sql) => weekPractices(sql, weekRange(week, zone)), [week]).data;
   const { run } = useMutation((w, fn: (w: Writer) => Promise<PlanChange>) => fn(w));
@@ -141,7 +138,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const newTaskRef = useRef<() => void>(() => {});
   useNewTask(phone ? () => newTaskRef.current() : undefined);
 
-  if (!read || !data || !sessions) return null;
+  if (!data || !sessions) return null;
   const model = weekModel(data, clock);
   const s = scheduleModel(data, model, sessions, clock, filter);
   const ctx = model.slot;
@@ -407,7 +404,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
     <TagFilter
       filter={filter}
       onChange={setFilter}
-      known={read.known}
+      known={known ?? []}
       here={s.tagged.here}
       shown={s.rows.length}
       total={s.tagged.total}

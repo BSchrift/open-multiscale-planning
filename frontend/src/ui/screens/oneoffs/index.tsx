@@ -7,7 +7,6 @@ import { useId, useState } from 'react';
 import { isRepeating } from '../../../core/schedule';
 import type { OneOffRow as Row } from '../../../core/schedule';
 import { applyPlanChange } from '../../../core/plan';
-import { cachedTagList } from '../../../core/queries';
 import { getSettings } from '../../../core/records';
 import { colourOf, hereCounts, matchesFilter, tagsOf, tagsShown } from '../../../core/tags';
 import type { PlanChange } from '../../../core/plan';
@@ -23,21 +22,22 @@ import { ShowCompleted } from '../../components/ShowCompleted';
 import { FinishedTasks } from './FinishedTasks';
 import { oneOffList } from './rows';
 import './oneoffs.css';
-import { Button, nothingTagged, TagFilter, useTagFilter } from '../../components/ds';
+import { Button, nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
 import { TagPills } from '../../components/ds/TagPill';
 
 export default function OneOffsScreen({ layout }: ScreenProps) {
   const day = useToday();
   const data = useQuery(
     async (sql, clock) => {
-      const [rows, tags, settings] = await Promise.all([oneOffList(sql, clock), cachedTagList(sql), getSettings(sql)]);
-      return { rows, known: tags.map((t) => t.tag), settings };
+      const [rows, settings] = await Promise.all([oneOffList(sql, clock), getSettings(sql)]);
+      return { rows, settings };
     },
     [day],
   ).data;
   const all = data?.rows ?? [];
-  const known = data?.known ?? [];
-  const { filter, setFilter, notice } = useTagFilter(data?.known);
+  const tags = useFilterTags(!!data)?.known;
+  const known = tags ?? [];
+  const { filter, setFilter, notice } = useTagFilter(tags);
   const statusId = useId();
   const ticks = useOneOffTick();
   const showCompleted = useShowCompleted();

@@ -68,7 +68,7 @@ import { Button } from '../../components/ds/Button';
 import { Switch } from '../../components/ds/Controls';
 import { WeekPills } from '../../components/ds/WeekPills';
 import type { WeekChoice } from '../../components/ds/WeekPills';
-import { nothingTagged, tagsNamed, TagFilter, useTagFilter } from '../../components/ds';
+import { nothingTagged, tagsNamed, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
 import { Sheet } from '../../components/Sheet';
 import { HomeList, useHomes } from '../notes/HomePicker';
 import type { HomeOption } from '../notes/HomePicker';
@@ -172,7 +172,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const [runs, setRuns] = useStickyState(RUNS_KEY, lastKey ? FIRST_RUNS : 0);
   const [firstRun] = useState(() => runs < FIRST_RUNS);
   const counted = useRef(false);
-  const known = useMemo(() => data.tags.map((t) => t.tag), [data.tags]);
+  const tags = useFilterTags(true);
+  const known = tags?.known;
   const tagged = useTagFilter(known);
   const { filter } = tagged;
   const statusId = useId();
@@ -955,7 +956,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         shortcut={(k) => keyshortcuts(k, keysOn)}
         slider={slider}
         when={onCalendar}
-        known={data.tags}
+        known={tags?.tags ?? []}
         colourOf={tagColour}
         onTags={(next) => void saveTags(next)}
       />
@@ -1010,12 +1011,12 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   );
   // The tag filter's slot, as on the Inbox, its count where the card is in the walk.
   const tagColour = (tag: string) => colourOf(tag, data.settings);
-  const slotted = known.length > 0 || !!filter;
+  const slotted = (known?.length ?? 0) > 0 || !!filter;
   const slot = slotted && (
     <TagFilter
       filter={filter}
       onChange={retarget}
-      known={known}
+      known={known ?? []}
       here={hereCounts(data.inbox.map((i) => i.tags))}
       shown={at}
       total={total}

@@ -7,6 +7,7 @@
 import { parseClock } from './clock';
 import type { Sql } from './db';
 import { tagsOf } from './tags';
+import type { TagFilter } from './tags';
 import type { Attachment, BlockOutcome, BlockResult, Instant, LocalDate, Memo, MemoHome, Milestone, Minutes, Task, TaskCompletion, TaskKind, TimeBlock, WeekPick, WeekPlan } from './types';
 import type { UtcRange } from './dates';
 
@@ -30,6 +31,21 @@ const PUSHBACK_FROM = `date(COALESCE(
   (SELECT week_start ${PUSHBACK_PLANS} ORDER BY week_start DESC LIMIT 1 OFFSET 3),
   (SELECT MIN(week_start) ${PUSHBACK_PLANS})), '-1 day')`;
 const PUSHBACK_TO = `date((SELECT MAX(week_start) ${PUSHBACK_PLANS}), '+8 days')`;
+
+// What the search list keeps of a record (core/search.ts): only the fields it finds and orders by, so a long history's
+// read crosses the bridge as small as it can, all in one json_extract, which parses each record once.
+const SEARCH_ROW = `
+    SELECT id, type, json_extract(data, '$.title', '$.notes', '$.body', '$.tags', '$.kind', '$.project_id', '$.home.id', '$.task_id',
+      '$.done_at', '$.cancelled_at', '$.next_due', '$.schedule.from', '$.saved_on', '$.deleted_at') AS fields`;
+
+/**
+ * Finished's tag filter: with :tags a JSON list of names, a task with any of them, or every one when :match is 'all'.
+ * It reads the task view's tags column, which is NULL for anything but a list, since json_each on an encrypted space's
+ * ciphertext would fail the whole page.
+ */
+const FINISHED_TAGS = `(:tags IS NULL OR (
+        SELECT COUNT(DISTINCT j.value) FROM json_each(t.tags) j WHERE j.value IN (SELECT value FROM json_each(:tags))
+      ) >= CASE :match WHEN 'all' THEN json_array_length(:tags) ELSE 1 END)`;
 
 export const SQL = {
   inbox: `
@@ -91,12 +107,13 @@ export const SQL = {
           AND julianday(c.done_at) >= julianday(b.start))`,
 
   finished: `
-    SELECT c.id, c.task_id, t.title, c.done_at,
+    SELECT c.id, c.task_id, t.title, c.done_at, t.tags,
            json_extract(t.became, '$.type') AS became_type, json_extract(t.became, '$.id') AS became_id
     FROM task_completion c
     JOIN task t ON t.id = c.task_id
     WHERE c.deleted_at IS NULL
       AND t.title LIKE '%' || :search || '%'
+      AND ${FINISHED_TAGS}
     ORDER BY c.done_at DESC
     LIMIT 10 OFFSET :offset`,
 
@@ -105,7 +122,8 @@ export const SQL = {
     FROM task_completion c
     JOIN task t ON t.id = c.task_id
     WHERE c.deleted_at IS NULL
-      AND t.title LIKE '%' || :search || '%'`,
+      AND t.title LIKE '%' || :search || '%'
+      AND ${FINISHED_TAGS}`,
 
   taskAttachments: `
     SELECT id, task_id, kind, name, url, size, type, sha256, uploaded_at, deleted_at
@@ -324,6 +342,18 @@ export const SQL = {
     UNION ALL SELECT COALESCE(p.objective_id, pr.objective_id), 0, r.clocks FROM records r JOIN time_block b ON b.id = substr(r.id, 9)
       LEFT JOIN task t ON t.id = b.task_id LEFT JOIN project p ON p.id = t.project_id
       LEFT JOIN practice pr ON pr.id = b.practice_id WHERE r.type = 'block_outcome'`,
+
+  // Everything Search finds, and the names of the places they live in, live ones only.
+  // Tasks are most of these, so the planner can judge a scan as quick, which it isn't once blocks outnumber them.
+  searchList: `${SEARCH_ROW}
+    FROM records INDEXED BY records_by_type
+    WHERE type IN ('task', 'memo', 'task_completion', 'project', 'objective', 'practice')
+      AND json_extract(data, '$.deleted_at') IS NULL`,
+
+  // The records a change named, deleted ones too, so the list lets them go.
+  searchChanged: `${SEARCH_ROW}
+    FROM records
+    WHERE id IN (SELECT value FROM json_each(:ids))`,
 } as const;
 
 /**
@@ -368,6 +398,8 @@ export const QUERY_INDEX = {
   futurePicks: ['pick_week'],
   weekPractices: ['block_start'],
   goalClocks: [],
+  searchList: ['records_by_type'],
+  searchChanged: [],
 } as const satisfies Record<keyof typeof SQL, readonly string[]>;
 
 export interface InboxRow {
@@ -468,6 +500,50 @@ export function tagList(sql: Sql): Promise<{ tag: string; n: number }[]> {
   return sql.all(SQL.tagList);
 }
 
+/** A record as the search list reads it (core/search.ts). */
+export interface SearchRow {
+  id: string;
+  type: string;
+  title: string | null;
+  /** A task's description or a note's body. */
+  text: string | null;
+  /** Only a list is tags (tagsOf). */
+  tags: unknown;
+  kind: string | null;
+  /** A task's project, or a note's goal, project or practice. */
+  home: string | null;
+  /** A repeat finish's task. */
+  task_id: string | null;
+  done_at: Instant | null;
+  cancelled_at: Instant | null;
+  /** An open task's next date, or a note's saved day. */
+  day: LocalDate | null;
+  deleted: boolean;
+}
+
+/** Every live record the search list holds, or, given ids, those records as they now are, deleted ones too. */
+export async function searchRows(sql: Sql, ids?: readonly string[]): Promise<SearchRow[]> {
+  const rows = await sql.all<{ id: string; type: string; fields: string }>(ids ? SQL.searchChanged : SQL.searchList, ids ? { ids: JSON.stringify(ids) } : {});
+  return rows.map(({ id, type, fields }) => {
+    const [title, notes, body, tags, kind, project, home, task, done, cancelled, due, from, saved, deleted] = JSON.parse(fields) as unknown[];
+    const text = (x: unknown) => (typeof x === 'string' ? x : null);
+    return {
+      id,
+      type,
+      title: text(title),
+      text: text(notes) ?? text(body),
+      tags,
+      kind: text(kind),
+      home: text(project) ?? text(home),
+      task_id: text(task),
+      done_at: text(done),
+      cancelled_at: text(cancelled),
+      day: text(due) ?? text(from) ?? text(saved),
+      deleted: deleted != null,
+    };
+  });
+}
+
 export async function inboxCount(sql: Sql): Promise<number> {
   return (await sql.get<{ n: number }>(SQL.inboxCount))?.n ?? 0;
 }
@@ -538,15 +614,22 @@ export interface FinishedRow {
   /** What an Inbox item became, as Task.became has it. */
   became_type: 'project' | 'practice' | 'objective' | null;
   became_id: string | null;
+  /** Its task's tags. */
+  tags: string[];
 }
 
-/** Completions newest first, ten at a time. */
-export function finishedTasks(sql: Sql, params: { search?: string; offset?: number } = {}): Promise<FinishedRow[]> {
-  return sql.all<FinishedRow>(SQL.finished, { search: params.search ?? '', offset: params.offset ?? 0 });
+/** The tag filter as Finished's predicate takes it: the tags as one JSON list, or null for every task, and Any or All. */
+const tagParams = (filter: TagFilter | null | undefined) =>
+  filter?.tags.length ? { tags: JSON.stringify(filter.tags), match: filter.match } : { tags: null, match: 'any' };
+
+/** Completions newest first, ten at a time; with tags chosen, those whose task has them. */
+export async function finishedTasks(sql: Sql, params: { search?: string; offset?: number; tags?: TagFilter | null } = {}): Promise<FinishedRow[]> {
+  const rows = await sql.all<FinishedRow>(SQL.finished, { search: params.search ?? '', offset: params.offset ?? 0, ...tagParams(params.tags) });
+  return rows.map((row) => ({ ...row, tags: readTags(row.tags) }));
 }
 
-export async function finishedCount(sql: Sql, params: { search?: string } = {}): Promise<number> {
-  return (await sql.get<{ n: number }>(SQL.finishedCount, { search: params.search ?? '' }))?.n ?? 0;
+export async function finishedCount(sql: Sql, params: { search?: string; tags?: TagFilter | null } = {}): Promise<number> {
+  return (await sql.get<{ n: number }>(SQL.finishedCount, { search: params.search ?? '', ...tagParams(params.tags) }))?.n ?? 0;
 }
 
 /** One offs still open, or finished since the start of today, as whole records for schedule.oneOffRows. */

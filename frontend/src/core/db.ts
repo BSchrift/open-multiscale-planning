@@ -37,8 +37,15 @@ export interface Sql {
 }
 
 export interface DbChange {
-  /** Local edits start a sync soon after; remote ones came from a sync. */
-  source: 'local' | 'remote';
+  /**
+   * Local edits start a sync soon after; remote ones came from a sync. A status change is the sync's own state in meta,
+   * such as when it last synced, and no record.
+   */
+  source: 'local' | 'remote' | 'status';
+  /** The records that changed, when known. */
+  ids?: readonly string[];
+  /** A page of a pull of everything, such as a first sync, with more pages to come. */
+  landing?: boolean;
 }
 
 export interface Db extends Sql {

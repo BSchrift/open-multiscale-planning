@@ -119,7 +119,7 @@
 :where([data-layout='phone']) .goalbtn{display:flex;gap:var(--space-3);align-items:flex-start;width:100%;min-height:60px;padding:var(--space-4) var(--space-4);border:0;background:transparent;text-align:left}
 :where([data-layout='phone']) .nested{gap:0}
 :where([data-layout='phone']) .toast{position:fixed;left:16px;right:16px;padding:var(--space-3) var(--space-4);border-radius:var(--radius-control);background:var(--ink);color:var(--on-accent);font-size:var(--fs-meta);z-index:calc(var(--z-sticky) + 5)}
-:where([data-layout='phone']) .icbtn{flex:none;display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--card);font-size:var(--fs-body);line-height:1}
+:where([data-layout='phone']) .icbtn{flex:none;width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--card);font-size:var(--fs-body);line-height:1}
 :where([data-layout='phone']) .icbtn:disabled{opacity:.35;cursor:default}
 :where([data-layout='phone']) .dzone.lockz{display:flex;align-items:flex-start;justify-content:center;padding-top:var(--space-2);background:repeating-linear-gradient(135deg,var(--wash) 0,var(--wash) 6px,var(--wash) 6px,var(--wash) 12px);color:var(--ink-3);font-size:var(--fs-caption)}
 :where([data-layout='phone']) .cevt{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

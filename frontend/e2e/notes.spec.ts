@@ -135,6 +135,6 @@ test("a note's row: the dot before its tags sits level with the middle of their 
     const middle = (r: DOMRect) => r.top + r.height / 2;
     return [middle(range.getBoundingClientRect()), middle(el.querySelector('.tagpill, .tagpills > *')!.getBoundingClientRect())];
   });
-  expect(Math.abs(dot! - pill!)).toBeLessThanOrEqual(1.5);
+  expect(Math.abs(dot! - pill!)).toBeLessThanOrEqual(0.5);
   await meta.screenshot({ path: info.outputPath(`note-meta-${info.project.name}.png`) });
 });

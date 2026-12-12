@@ -286,7 +286,7 @@ test('the links between areas reach their page and come back', async ({ page }, 
 
   // Inbox: one item straight into Process.
   await tab(page, phone, 'Inbox');
-  await shown('Inbox').getByRole('button', { name: phone ? /^Order more coffee beans/ : 'Assign' }).nth(phone ? 0 : 1).click();
+  await shown('Inbox').getByRole('button', { name: phone ? /^Order more coffee beans/ : 'Process Order more coffee beans', exact: !phone }).first().click();
   await expect(page.getByRole('dialog')).toContainText('Order more coffee beans');
   await page.keyboard.press('Escape');
   if (!phone) await page.keyboard.press('Escape');

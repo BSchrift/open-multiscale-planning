@@ -115,7 +115,7 @@ export async function capture(page: Page, title: string) {
 
 export async function deleteFromInbox(page: Page, title: string) {
   await go(page, 'Inbox');
-  await pane(page, 'Inbox').getByRole('button', { name: `Assign ${title}` }).click();
+  await pane(page, 'Inbox').getByRole('button', { name: `Process ${title}`, exact: true }).click();
   const card = page.getByRole('dialog', { name: 'Process Inbox' });
   await expect(card.getByRole('heading', { name: title, level: 1 })).toBeVisible();
   // This release keeps Delete in More; the last, which the compat suite runs beside this one, has it on the card, and

@@ -1,22 +1,29 @@
 // Pick tasks: add the week's work from projects and One offs. Nothing is picked until added, and suggestions only
 // say what to offer. Does it fit, above every step, shows what each change does to the week. A card per project, with
-// its overdue question inside it, and the week's shape beside them on desktop and as a tab on phone.
+// its overdue question inside it, and the week's shape beside them on desktop and as a tab on phone. The tag filter's
+// slot after the title shows only the tasks with the chosen tags; the week's shape still counts every one.
 
-import { useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { Clock } from '../../../../core/clock';
-import { formatDate, formatMinutes, nowInstant, today } from '../../../../core/dates';
+import { addWeeks, formatDate, formatMinutes, formatWeekRange, nowInstant, today } from '../../../../core/dates';
 import { applyPlanChange, dropMilestone, markMilestoneDone, minutesLeft, moveMilestone } from '../../../../core/plan';
 import type { PlanChange, ProjectPlan, RecordWrite } from '../../../../core/plan';
+import { tagList } from '../../../../core/queries';
 import { getRecord, newId, setWeekPick, weekPickId, weekPlanId } from '../../../../core/records';
 import type { Writer } from '../../../../core/records';
 import { withStatusLine } from '../../../../core/status';
+import { colourOf } from '../../../../core/tags';
+import type { TagColour, TagFilter as Filter } from '../../../../core/tags';
 import { closeTask, scheduledWork, tickOneOff } from '../../../../core/tasks';
 import { ONE_OFFS_BUCKET } from '../../../../core/types';
 import type { Fields, LocalDate, Milestone, Minutes, Objective, Task } from '../../../../core/types';
+import type { WeekChoice } from '../../../components/ds/WeekPills';
 import { placedMessage, placeSetTimes } from '../../../../core/setTimes';
 import type { Layout } from '../../../app/registry';
 import { useApp, useMutation, useQuery } from '../../../app/store';
 import { useToast } from '../../../components/Toast';
+import { nothingTagged, TagFilter, useTagFilter } from '../../../components/ds';
 import { loadPlanning, weekModel } from '../model';
 import type { WeekModel } from '../model';
 import { aimWords, holdOrder, pickModel } from './model';
@@ -69,6 +76,13 @@ export interface PickProps {
   undoDone(row: PickTask): void;
   /** Several at once, each as one change with one toast and Undo, which takes focus since what was pressed has gone. */
   pickMany(rows: PickTask[]): void;
+  /** The week planned and the week after, by their dates, as planning names them: 'Nov 16 to 22', 'Nov 23 to 29'. */
+  weekNames: readonly [string, string];
+  /**
+   * Into the week after, as one change with one toast and Undo: a task in the week planned moves all its minutes there,
+   * any other adds what adding it here would. focusUndo when what was pressed has gone.
+   */
+  toNextWeek(rows: PickTask[], focusUndo?: boolean): void;
   doneMany(rows: PickTask[]): void;
   dropMany(rows: PickTask[]): void;
   /** Update date on an overdue milestone: its new date, and the open tasks to add with it. */
@@ -83,21 +97,33 @@ export interface PickProps {
   /** Goals a new project can go under. */
   goals: Objective[];
   /** Adding while you pick: each saves at once, with a toast whose Undo deletes it, and resolves to its id. A task or one
-   * off can start in this week. A task added out of sight, to a folded milestone, keeps its toast until the next action. */
-  addTask(plan: ProjectPlan, fields: Fields<'task'>, inWeek: boolean, folded?: boolean): Promise<string | undefined>;
+   * off can start in the week planned or the week after. A task added out of sight, to a folded milestone, keeps its toast
+   * until the next action. */
+  addTask(plan: ProjectPlan, fields: Fields<'task'>, week: WeekChoice, folded?: boolean): Promise<string | undefined>;
   addMilestone(plan: ProjectPlan, title: string, due: LocalDate | null): Promise<string | undefined>;
   addProject(fields: Fields<'project'>): Promise<string | undefined>;
-  addOneOff(fields: Fields<'task'>, inWeek: boolean): Promise<string | undefined>;
+  addOneOff(fields: Fields<'task'>, week: WeekChoice): Promise<string | undefined>;
   skipPastEnd(projectId: string): void;
   onNext(): void;
   /** Back to step 1, where what's still in the Inbox is sorted. */
   onInbox(): void;
+  /**
+   * The tag filter: its slot, which goes after the title; the id of its status, which the title points at with
+   * aria-describedby while the slot shows; what an empty result says; and the colours rows draw their tags in.
+   */
+  tags: { filter: Filter | null; slot: ReactNode; statusId: string | undefined; nothing: string | null; colourOf(tag: string): TagColour };
 }
 
 export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): void; onInbox(): void }) {
   const { week } = props;
   const { clock } = useApp();
-  const data = useQuery((sql) => loadPlanning(sql, clock, week), [week]).data;
+  const read = useQuery(async (sql) => {
+    const [data, tags] = await Promise.all([loadPlanning(sql, clock, week), tagList(sql)]);
+    return { data, known: tags.map((t) => t.tag) };
+  }, [week]).data;
+  const data = read?.data;
+  const { filter, setFilter, notice } = useTagFilter(read?.known);
+  const statusId = useId();
   const toast = useToast();
   const [said, setSaid] = useState('');
 
@@ -110,17 +136,17 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
   // Pick as the step was entered: its rows keep that order, and the groups they were in, until it's entered again.
   const entered = useRef<PickView | null>(null);
 
-  // Both read the whole history, so they're worked out only when the data changes, not on every render: a live region
-  // line, a card opening or a save's pending state. On a five-year account each took about 200 ms.
-  const models = useMemo(() => {
-    if (!data) return null;
-    const model = weekModel(data, clock);
-    const view = pickModel(data, model, clock);
-    entered.current ??= view;
-    return { model, view: holdOrder(view, entered.current) };
-  }, [data, clock]);
-  if (!data || !models) return null;
-  const { model, view } = models;
+  // Both read the whole history, so they're worked out only when the data changes, and the lists when the tag filter
+  // does, not on every render: a live region line, a card opening or a save's pending state. On a five-year account each
+  // took about 200 ms.
+  const model = useMemo(() => data && weekModel(data, clock), [data, clock]);
+  const view = useMemo(() => {
+    if (!data || !model) return null;
+    const live = pickModel(data, model, clock, filter);
+    entered.current ??= live;
+    return holdOrder(live, entered.current);
+  }, [data, model, clock, filter]);
+  if (!read || !data || !model || !view) return null;
   const { open, use, weekPlan } = model;
 
   // The week's time once a change is made, ending with how far over it goes: '7h 5m of 30h', '25h 20m of 24h, 1h 20m over'.
@@ -140,6 +166,7 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
     return { bucket, name, value: aimsNow[bucket] ?? usual ?? 0, usual: usual ?? 0, canSkip: !!row && aimWords(row).canSkip, skipped: skipped.includes(bucket) };
   };
   const tasks = (n: number) => `${n} ${n === 1 ? 'task' : 'tasks'}`;
+  const tagColour = (tag: string) => colourOf(tag, data.settings);
   const many = async (rows: readonly PickTask[], fn: (w: Writer, row: PickTask) => Promise<PlanChange>) =>
     taskWrite.run(async (w) => {
       const writes = [];
@@ -149,21 +176,31 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
   const finish = (w: Writer, t: PickTask['c']['task']) => (t.kind === 'one_off' ? tickOneOff(w, t.id, clock) : closeTask(w, t.id, 'done', clock));
   // A new record, and with it, for a task in this week, its pick; Undo deletes both.
   /** Adds a record, picked for the week or not. A one off at a time of day lands then too, which its message says. */
-  const create = async <T extends 'task' | 'milestone' | 'project'>(type: T, fields: Fields<T>, pick: Minutes | null, message: string, stay = false) => {
+  const after = addWeeks(week, 1);
+  const afterName = formatWeekRange(after);
+  const create = async <T extends 'task' | 'milestone' | 'project'>(type: T, fields: Fields<T>, pick: Minutes | null, message: string, stay = false, into = week) => {
     const id = newId(clock);
     let placed = '';
     const reverse = await taskWrite.run(async (w) => {
       await w.create(type, fields, id);
-      const picked = pick === null ? { writes: [] } : await pickChange(w, week, id, pick, clock);
+      const picked = pick === null ? { writes: [] } : await pickChange(w, into, id, pick, clock);
       const timed = type === 'task' ? await placeSetTimes(w, clock, { ...(fields as Fields<'task'>), id } as Task) : { writes: [], placed: [] };
       placed = timed.placed.length ? ` ${placedMessage(timed.placed, clock)}` : '';
       return { writes: [...timed.writes, ...picked.writes, { type, id, fields: { deleted_at: nowInstant(clock) } }] };
     });
     if (!reverse) return undefined;
-    undoable(reverse, `${message}${placed}`, { ...(pick === null ? {} : { spoken: `${fitWords(use.used + pick)}.` }), ...(stay ? { stay } : {}) });
+    undoable(reverse, `${message}${placed}`, { ...(pick === null || into !== week ? {} : { spoken: `${fitWords(use.used + pick)}.` }), ...(stay ? { stay } : {}) });
     return id;
   };
-  const inThisWeek = (minutes: Minutes, inWeek: boolean) => (inWeek ? `, ${formatMinutes(minutes)} in this week` : '');
+  const inWeekWords = (minutes: Minutes, choice: WeekChoice) => (choice ? `, ${formatMinutes(minutes)} in ${choice === 'next' ? afterName : 'this week'}` : '');
+  /** A task's minutes into the week after, on top of any it has there: from the week planned, or what adding it adds. */
+  const intoNext = async (w: Writer, r: PickTask): Promise<PlanChange> => {
+    const had = await getRecord(w.sql, 'week_pick', weekPickId(after, r.c.task.id));
+    const there = had && !had.deleted_at ? had.minutes : 0;
+    const added = await pickChange(w, after, r.c.task.id, there + (r.c.picked ? r.c.week : r.adds), clock);
+    const dropped = r.c.picked ? await pickChange(w, week, r.c.task.id, null, clock) : { writes: [] };
+    return { writes: [...dropped.writes, ...added.writes] };
+  };
 
   const pickProps: PickProps = {
     week,
@@ -182,6 +219,15 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
       const sum = rows.reduce((s, r) => s + r.adds, 0);
       const reverse = await many(rows, (w, r) => pickChange(w, week, r.c.task.id, r.adds, clock));
       undoable(reverse, `Added ${rows.length === 1 ? rows[0]!.title : tasks(rows.length)}, ${formatMinutes(sum)}.`, { spoken: `${fitWords(use.used + sum)}.`, focusUndo: true });
+    },
+    weekNames: [formatWeekRange(week), afterName],
+    toNextWeek: async (rows, focusUndo = true) => {
+      const sum = rows.reduce((s, r) => s + (r.c.picked ? r.c.week : r.adds), 0);
+      const freed = rows.reduce((s, r) => s + (r.c.picked ? r.c.week : 0), 0);
+      const reverse = await many(rows, intoNext);
+      const one = rows.length === 1 ? rows[0]! : null;
+      const message = one?.c.picked ? `Moved ${one.title} to ${afterName}.` : `Added ${one ? one.title : tasks(rows.length)} to ${afterName}, ${formatMinutes(sum)}.`;
+      undoable(reverse, message, { ...(freed ? { spoken: `${freeWords(use.free + freed)}.` } : {}), focusUndo });
     },
     dropMany: async (rows) => {
       const sum = rows.reduce((s, r) => s + r.c.week, 0);
@@ -240,19 +286,19 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
     },
     skipPastEnd: (id) => void planWrite.run({ skipped_past_end: [...(weekPlan?.skipped_past_end ?? []), id] }),
     goals: data.records.objectives,
-    addTask: (plan, fields, inWeek, folded = false) => {
+    addTask: (plan, fields, choice, folded = false) => {
       const minutes = fields.estimate_min ?? 0;
       const where = plan.milestones.find((m) => m.id === fields.milestone_id)?.title ?? plan.project.title;
-      return create('task', fields, inWeek ? minutes : null, `Added ${fields.title} to ${where}${inThisWeek(minutes, inWeek)}.`, folded);
+      return create('task', fields, choice ? minutes : null, `Added ${fields.title} to ${where}${inWeekWords(minutes, choice)}.`, folded, choice === 'next' ? after : week);
     },
     // Tagged to this stretch, so one with no date reads "by" its end and is never outside it as soon as it's made.
     addMilestone: (plan, title, due) =>
       create('milestone', { project_id: plan.project.id, title, due, stretch: view.stretch?.start ?? null, added_on: today(clock) }, null, `Added milestone ${title} to ${plan.project.title}.`),
     addProject: (fields) =>
       create('project', { ...fields, added_on: today(clock) }, null, `Added project ${fields.title}, ${formatDate(fields.start!)} to ${formatDate(fields.end!)}.`),
-    addOneOff: (fields, inWeek) => {
+    addOneOff: (fields, choice) => {
       const minutes = fields.estimate_min ?? 0;
-      return create('task', fields, inWeek ? minutes : null, `Added ${fields.title} to One offs${inThisWeek(minutes, inWeek)}.`);
+      return create('task', fields, choice ? minutes : null, `Added ${fields.title} to One offs${inWeekWords(minutes, choice)}.`, false, choice === 'next' ? after : week);
     },
     saveTime: async (row, minutes, estimate) => {
       const t = row.c.task;
@@ -301,6 +347,26 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
     },
     onNext: props.onNext,
     onInbox: props.onInbox,
+    tags: {
+      filter,
+      slot: (
+        <TagFilter
+          filter={filter}
+          onChange={setFilter}
+          known={read.known}
+          here={view.tagged.here}
+          shown={view.tagged.shown}
+          total={view.tagged.total}
+          colourOf={tagColour}
+          phone={props.layout === 'phone'}
+          statusId={statusId}
+          notice={notice}
+        />
+      ),
+      statusId: read.known.length > 0 || filter ? statusId : undefined,
+      nothing: filter && view.tagged.total > 0 && !view.tagged.shown ? nothingTagged('your projects or One offs', filter) : null,
+      colourOf: tagColour,
+    },
   };
   return props.layout === 'phone' ? <PickPhone {...pickProps} /> : <PickDesktop {...pickProps} />;
 }

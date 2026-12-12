@@ -2,14 +2,14 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { fixedClock, formatClock } from './clock';
-import { getMeta, META, setMeta } from './db';
+import { createDb, getMeta, META, openDb, setMeta } from './db';
 import type { Db } from './db';
 import { sweepOrphans } from './attachments';
 import { applyRemote, getRecord, transact } from './records';
 import { createHttpSend, runSync, SyncError, syncStatus } from './sync';
 import { fakeSyncServer } from './sync-testing';
 import type { FieldChange, RecordChange } from './types';
-import { openTestDb } from '../platform/node-sqlite';
+import { nodeSqliteDriver, openTestDb } from '../platform/node-sqlite';
 
 const NOW = Date.parse('2026-11-02T15:00:00Z');
 const clock = fixedClock(NOW);
@@ -77,6 +77,30 @@ describe('runSync pushing', () => {
     await runSync(db, s.send);
     expect(await outbox(db)).toEqual([]);
     expect(s.record(id)!.title!.v).toBe('During');
+  });
+
+  // On the web the database is in a worker, and every statement waits its turn behind every screen's reads, so a delete
+  // for each field sent kept a change made just after a push from showing for seconds (e2e/stack/history-journey.spec.ts).
+  it('clears what a push sent in one statement, however many fields it carried', async () => {
+    const inner = nodeSqliteDriver();
+    await openDb(inner);
+    const deletes: string[] = [];
+    const db = createDb({
+      ...inner,
+      run: async (sql, values) => {
+        if (sql.startsWith('DELETE FROM outbox')) deletes.push(sql);
+        await inner.run(sql, values);
+      },
+    });
+    const s = server();
+    await transact(db, clock, async (w) => {
+      for (let i = 0; i < 20; i++) await w.create('task', { kind: 'inbox', title: `Task ${i}`, order: i });
+    });
+
+    await runSync(db, s.send);
+
+    expect(await outbox(db)).toEqual([]);
+    expect(deletes).toHaveLength(1);
   });
 
   it('sends up to 99 records per request, however many fields they have', async () => {

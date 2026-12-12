@@ -118,10 +118,11 @@ describe('the timeline', () => {
     const popup = await taskPopup('Write the report');
     const asks = within(popup).getByRole('group', { name: 'How did it go?' });
     expect(within(popup).queryByRole('button', { name: /^Start/ })).toBeNull();
-    // The end-of-block prompt's answers: each word after its icon, Done filled.
+    // The end-of-block prompt's answers: each word after its icon, all outlined, as Save is the popup's one filled button.
     const answers = ['Done', 'Partly', 'Not done'].map((name) => within(asks).getByRole('button', { name }));
     for (const b of answers) expect(b.firstElementChild).toHaveAttribute('aria-hidden', 'true');
-    expect(answers.map((b) => b.classList.contains('pri'))).toEqual([true, false, false]);
+    expect(answers.map((b) => b.classList.contains('pri'))).toEqual([false, false, false]);
+    expect([...popup.querySelectorAll('.btn.pri')].map((b) => b.textContent)).toEqual(['Save']);
     await userEvent.click(within(asks).getByRole('button', { name: 'Partly' }));
     // 3 hours estimated, an hour of it done.
     expect(within(asks).getByText('2h left')).toBeVisible();

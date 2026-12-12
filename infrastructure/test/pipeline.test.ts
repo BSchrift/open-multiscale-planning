@@ -62,7 +62,7 @@ describe('the release pipeline', () => {
   });
 
   it('builds once, then deploys and tests staging, waits out the window, and promotes the same build to prod', () => {
-    assert.deepEqual(actions('Build').map(step), ['build']);
+    assert.deepEqual(actions('Build').map(step), ['synth', 'build']);
     assert.deepEqual(actions('Staging').map(step), ['deploy-staging', 'Sign', 'release-staging']);
     // No person needs to approve: a state machine emails and waits, and the owner may stop the run in that time.
     assert.ok(!stages.some((s) => s.Actions.some((a) => a.ActionTypeId.Category === 'Approval')));
@@ -71,9 +71,11 @@ describe('the release pipeline', () => {
     const prod = actions('Prod');
     assert.deepEqual(prod.map((a) => a.Name), ['PublishAssets', 'Prepare', 'Deploy', 'Test', 'Sign', 'Release']);
     assert.deepEqual([prod[0], prod[3], prod[5]].map(step), ['prod-assets', 'test-prod', 'release-prod']);
-    // Every step after the build reads its output, and each release reads what its signing step signed.
+    // The deploy steps read only the Synth step's assemblies, every other step after the build its output, and each
+    // release what its signing step signed.
     const [deployStaging, , releaseStaging] = actions('Staging');
-    for (const action of [deployStaging, prod[0], prod[3]]) assert.deepEqual(action.InputArtifacts.map((a: any) => a.Name), ['Source', 'Built']);
+    for (const action of [deployStaging, prod[0]]) assert.deepEqual(action.InputArtifacts.map((a: any) => a.Name), ['Source', 'Assemblies']);
+    assert.deepEqual(prod[3].InputArtifacts.map((a: any) => a.Name), ['Source', 'Built']);
     assert.deepEqual(releaseStaging.InputArtifacts.map((a: any) => a.Name), ['Source', 'Built', 'SignedStaging']);
     assert.deepEqual(prod[5].InputArtifacts.map((a: any) => a.Name), ['Source', 'Built', 'SignedProd']);
   });
@@ -82,7 +84,7 @@ describe('the release pipeline', () => {
     const [, prepare, deploy] = actions('Prod');
     assert.equal(prepare.Configuration.ActionMode, 'CHANGE_SET_REPLACE');
     assert.equal(prepare.Configuration.StackName, 'Multiscale-prod');
-    assert.equal(prepare.Configuration.TemplatePath, 'Built::infrastructure/cdk.out/prod/Multiscale-prod.template.json');
+    assert.equal(prepare.Configuration.TemplatePath, 'Assemblies::infrastructure/cdk.out/prod/Multiscale-prod.template.json');
     // Prod's stack names its IAM roles (multiscale-release), which CloudFormation refuses to change without this.
     assert.equal(prepare.Configuration.Capabilities, 'CAPABILITY_NAMED_IAM');
     assert.deepEqual(prepare.RoleArn, bootstrapRole('222222222222', 'deploy'));
@@ -123,11 +125,43 @@ describe('the release pipeline', () => {
     assert.ok(writes.length === 3 && writes.every((r) => /pipeline\/(released|nightly|nightly-retention)"/.test(r)), writes.join());
   });
 
+  // The web build installs and runs the web app's npm packages. The templates CloudFormation deploys are made apart from
+  // them, and deployed only as the step that made them recorded.
+  it('synthesizes the stacks in a step of its own, beside the web build, as a role that signs in nowhere', () => {
+    const [synth, build] = actions('Build');
+    assert.deepEqual([synth.Name, build.Name], ['Synth', 'Build']);
+    assert.deepEqual([synth.RunOrder, build.RunOrder], [1, 1]);
+    assert.deepEqual(synth.InputArtifacts.map((a: any) => a.Name), ['Source']);
+    assert.deepEqual(synth.OutputArtifacts.map((a: any) => a.Name), ['Assemblies']);
+    assert.deepEqual(build.OutputArtifacts.map((a: any) => a.Name), ['Built']);
+    const synthProject = projectOf(synth);
+    assert.notEqual(synthProject, projectOf(build));
+    assert.deepEqual(synthProject.Properties.ServiceRole, { 'Fn::GetAtt': [roleNamed('multiscale-pipeline-synth'), 'Arn'] });
+    const spec = JSON.parse(synthProject.Properties.Source.BuildSpec);
+    assert.deepEqual(spec.artifacts.files, ['infrastructure/cdk.out/**/*']);
+    assert.deepEqual(spec.env['exported-variables'], ['CDK_OUT_SHA256']);
+    assert.deepEqual(spec.phases.build.commands, ['scripts/pipeline.sh "$STEP"', '[ ! -f exported.env ] || . ./exported.env']);
+    // The web build's output holds no template.
+    assert.deepEqual(JSON.parse(projectOf(build).Properties.Source.BuildSpec).artifacts.files, ['web/**/*', 'mac/**/*']);
+    // It reads the config folder's files, and writes its artifact: no role in any account, and no other parameter.
+    const statements = policiesOf(roleNamed('multiscale-pipeline-synth'));
+    const acts = statements.flatMap((s) => [s.Action].flat() as string[]);
+    assert.ok(!acts.some((a) => a.startsWith('sts:') || a === '*' || a.endsWith(':*') || a === 'ssm:PutParameter'), acts.join());
+    const ssm = statements.filter((s) => [s.Action].flat().some((a: string) => a.startsWith('ssm:'))).map((s) => JSON.stringify(s.Resource).match(/pipeline\/([\w/*.-]+)"/)![1]);
+    assert.deepEqual(ssm, ['config/*']);
+    // The deploy steps check the assemblies against its record, which CodePipeline keeps where no later step can change it.
+    assert.equal(synth.Namespace, 'SynthStep');
+    for (const action of [actions('Staging')[0], actions('Prod')[0]]) {
+      assert.equal(envOf(action).find((v) => v.name === 'CDK_OUT_SHA256')!.value, '#{SynthStep.CDK_OUT_SHA256}');
+    }
+  });
+
   it("deploys with CDK's bootstrap roles only from the two deploy steps, which run none of the app's packages", () => {
     const deployer = roleNamed('multiscale-pipeline-deployer');
     const statements = policiesOf(deployer);
     const assume = statements.filter((s) => s.Action === 'sts:AssumeRole').flatMap((s) => s.Resource);
-    assert.deepEqual(assume, ['111111111111', '222222222222'].flatMap((account) => ['deploy', 'file-publishing', 'lookup'].map((kind) => bootstrapRole(account, kind))));
+    // Not the lookup role, which may read the whole account and which deploying an assembly doesn't need.
+    assert.deepEqual(assume, ['111111111111', '222222222222'].flatMap((account) => ['deploy', 'file-publishing'].map((kind) => bootstrapRole(account, kind))));
     // No parameters, and the pipeline's artifacts only to read: it writes no output.
     const actionsOf = statements.flatMap((s) => [s.Action].flat() as string[]);
     assert.ok(!actionsOf.some((a) => a.startsWith('ssm:') || /^s3:(Put|Delete|Abort|\*)/.test(a)), actionsOf.join());

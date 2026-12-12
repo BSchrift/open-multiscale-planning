@@ -21,12 +21,12 @@ import { createPortal } from 'react-dom';
 import { addToBacklog, backlogTitle, isBacklog } from '../../../core/backlog';
 import { placeBlock } from '../../../core/blocks';
 import { captureTitle, MAX_TITLE } from '../../../core/captureTitle';
-import { formatTimeOfDay, nowInstant } from '../../../core/dates';
+import { addWeeks, formatTimeOfDay, nowInstant, thisWeek } from '../../../core/dates';
 import { perf } from '../../../core/perf';
 import { applyPlanChange } from '../../../core/plan';
 import type { PlanChange, RecordWrite } from '../../../core/plan';
 import { inboxCount, openTasks } from '../../../core/queries';
-import { listRecords } from '../../../core/records';
+import { listRecords, setWeekPick } from '../../../core/records';
 import { GRID, slotInstants } from '../../../core/slots';
 import type { Slot } from '../../../core/slots';
 import type { Fields, LocalDate, Minutes } from '../../../core/types';
@@ -39,6 +39,8 @@ import { dragToClose } from '../../components/dragToClose';
 import { dayWord } from '../../components/blocks/describe';
 import type { NewAttachment } from '../../components/attachments/Attachments';
 import { EstimateSlider } from '../../components/EstimateSlider';
+import { WeekPills } from '../../components/ds/WeekPills';
+import type { WeekChoice } from '../../components/ds/WeekPills';
 import { NotesField } from '../../components/notes/NotesField';
 import { count, mark, optionId, SearchList, step } from '../../components/SearchList';
 import type { Choice, ChoiceGroup } from '../../components/SearchList';
@@ -200,6 +202,11 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const [details, setDetails] = useState(false);
   const [where, setWhere] = useState('');
   const [milestone, setMilestone] = useState('');
+  // Once Send to is a project or One offs, the task can go in this week or next too. An Inbox item gets its week when
+  // it's processed, a backlog task waits for its project, and one captured into a time on the calendar has its time.
+  const [week, setWeek] = useState<WeekChoice>(null);
+  const weekable = !slot && (where === ONE_OFFS || (!!where && !where.startsWith(BACKLOG)));
+  const chosenWeek = weekable ? week : null;
   // The chosen project's open milestones, soonest due first.
   const milestones =
     useQuery(
@@ -221,7 +228,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const [saved, setSaved] = useState<string | null>(null);
   const [fade, setFade] = useState(false);
   const ids = { field: useId(), where: useId(), milestone: useId() };
-  const save = useMutation(async (w, fields: Fields<'task'>, drafts: readonly NewAttachment[], at: Slot | undefined) => {
+  const save = useMutation(async (w, fields: Fields<'task'>, drafts: readonly NewAttachment[], at: Slot | undefined, into: WeekChoice) => {
     const goal = where.startsWith(BACKLOG) ? where.slice(BACKLOG.length) : null;
     const task = goal ? await addToBacklog(w, goal, fields, clock) : await w.create('task', fields);
     // Each attachment goes in with the task; a photo's bytes are kept once both are saved.
@@ -233,6 +240,10 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       if (a.kind === 'photo') kept.push([id, a.file]);
     }
     const placed = at ? await placeBlock(w, task, slotInstants(at, clock.zone()), clock) : null;
+    // Next week is the same pick, dated a week later. With no estimate it counts as Process counts it: an hour in a
+    // project, half an hour in One offs.
+    const pickWeek = into && addWeeks(thisWeek(clock), into === 'next' ? 1 : 0);
+    if (pickWeek) await setWeekPick(w, pickWeek, task, fields.estimate_min || (fields.kind === 'project' ? 60 : 30));
     // Undo takes away what this made: the block, the attachments and the task.
     const gone = { deleted_at: nowInstant(clock) };
     const undo: PlanChange = {
@@ -250,6 +261,8 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const goal = goals.find((g) => `${BACKLOG}${g.id}` === where)?.title;
   const ms = milestones.find((m) => m.id === milestone)?.title;
   const place = where === ONE_OFFS ? 'One offs' : goal ? `the backlog for ${goal}` : project ? (ms ? `${project}, ${ms}` : project) : 'Inbox';
+  // Where it saves, with the week once one is chosen, since that's all that shows once the details are hidden.
+  const savesTo = `${place}${chosenWeek ? `, ${chosenWeek} week` : ''}`;
   const phone = layout === 'phone';
 
   useEffect(() => {
@@ -262,7 +275,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     event.preventDefault();
     const title = captureTitle(text);
     if (!title || saved || save.pending) return;
-    const done = await save.run(fieldsFor(title, where, milestone, est, notes, today), drafts, slot?.slot);
+    const done = await save.run(fieldsFor(title, where, milestone, est, notes, today), drafts, slot?.slot, chosenWeek);
     if (done === undefined) return perf.cancel('capture.save');
     const { waiting, kept, undo } = done;
     for (const [id, file] of kept) await platform.files.put(id, file);
@@ -273,7 +286,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       close();
       return;
     }
-    const message = where ? `Saved to ${place}` : phone ? 'Saved to Inbox' : `Saved to Inbox, ${waiting} waiting`;
+    const message = where ? `Saved to ${savesTo}` : phone ? 'Saved to Inbox' : `Saved to Inbox, ${waiting} waiting`;
     if (phone) {
       toast.show(message);
       close();
@@ -294,6 +307,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       onChange={(e) => {
         setWhere(e.target.value);
         setMilestone('');
+        setWeek(null);
       }}
     >
       <option value="">Inbox</option>
@@ -314,6 +328,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       )}
     </select>
   );
+  const weekPills = weekable && <WeekPills className="stacked capweek" value={week} onChange={setWeek} />;
   const milestoneSelect = milestones.length > 0 && (
     <select id={ids.milestone} className="field" value={milestone} onChange={(e) => setMilestone(e.target.value)}>
       <option value="">No milestone</option>
@@ -510,6 +525,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
                   {milestoneSelect}
                 </div>
               )}
+              {weekPills}
               {description}
               {attachments}
             </>
@@ -573,6 +589,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
                   </div>
                 )}
               </div>
+              {weekPills}
               {description}
               {attachments}
             </div>
@@ -590,7 +607,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
             {!saved && (
               <>
                 <span className="row">
-                  <span>Saves to {place}</span>
+                  <span>Saves to {savesTo}</span>
                   {detailsToggle('capact')}
                 </span>
                 <span className="row capkeys">

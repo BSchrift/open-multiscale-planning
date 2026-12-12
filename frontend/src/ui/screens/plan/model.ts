@@ -1,5 +1,6 @@
 // The wording and shapes the Plan page, the flow and the More line share. Domain rules stay in core/plan.
 
+import type { Pace } from '../../../core/analytics';
 import type { Clock } from '../../../core/clock';
 import { diffDays, formatDate, formatMinutes, localDate, today } from '../../../core/dates';
 import { status } from '../../../core/status';
@@ -34,9 +35,6 @@ export const range = (st: Stretch) => `${formatDate(st.start)} to ${formatDate(s
  */
 /** Text is what the change says, or for one whose words depend on what it did, made from the change once it's written. */
 export type Act = (key: string, text: string | ((done: PlanChange) => string), build: (w: Writer) => Promise<PlanChange>, goingOn?: boolean) => Promise<boolean>;
-
-/** Rounded, for totals that are only ever about right. */
-export const hrs = (minutes: number) => `${Math.round(minutes / 60)}h`;
 
 export function planContext(data: PlanData, clock: Clock, planning: boolean): PlanContext {
   return { settings: data.settings, clock, away: data.away, planning };
@@ -109,33 +107,59 @@ export function whereNow(settings: CadenceSettings, on: LocalDate, flow: PlanFlo
   };
 }
 
+/** A total for the stretch: whole hours, or minutes under an hour. */
+export const total = (minutes: number) => {
+  const m = Math.round(minutes);
+  return m === 0 ? '0h' : m < 60 ? `${m}m` : `${Math.round(m / 60)}h`;
+};
+
 export interface Fit {
   /** Projects with time under the plan: those under way soonest first, then any starting later in the stretch. */
   plans: ProjectPlan[];
   startsLater: (plan: ProjectPlan) => boolean;
   planned: Minutes;
-  /** What your recent pace would do over the stretch, or null with no pace yet. */
+  /** The stretch still ahead, from its start or today if later, which planned and pace are measured over. */
+  ahead: Stretch;
+  weeks: number;
+  pace: Pace | null;
+  /** What your pace would do over the weeks ahead, or null with no pace yet. */
   capacity: number | null;
   over: boolean;
-  /** 'About 2h planned, about 6h at your recent pace.' */
-  text: string;
+  /** Planned milestones, and Dones, with no open tasks under them, so planned reads low. */
+  noTasks: number;
 }
 
-/** Does it fit: the open time under the plan against what recent pace would do over the stretch. */
-export function fitOf(data: PlanData, ctx: PlanContext, st: Stretch, pace: Minutes | null): Fit {
+/** Planned milestones, and Dones, with no open tasks under them. */
+export function noTasksIn(plans: readonly ProjectPlan[], st: Stretch): number {
+  return plans.reduce((n, plan) => {
+    const ids = plannedIds(plan, st);
+    const openUnder = (id: string | null) => plan.tasks.some((t) => (t.milestone_id ?? null) === id && !t.done_at && !t.cancelled_at);
+    const anyOpen = plan.tasks.some((t) => !t.done_at && !t.cancelled_at);
+    return n + ids.filter((id) => (id.startsWith('done:') ? !anyOpen : !openUnder(id))).length;
+  }, 0);
+}
+
+/** Does it fit: the open time under the plan against what your pace would do over the weeks of the stretch still ahead. */
+export function fitOf(data: PlanData, ctx: PlanContext, st: Stretch, pace: Pace | null): Fit {
   const on = today(ctx.clock);
   const ranked = plannable(data.plans, ctx);
   const starting = data.plans.filter((p) => p.project.state === 'active' && p.project.start > on && p.project.start <= st.end);
   const plans = [...ranked, ...starting].filter((p) => plannedIds(p, st).length);
   const planned = plans.reduce((sum, p) => sum + planMinutes(p, st), 0);
-  const capacity = pace == null ? null : (pace * (diffDays(st.start, st.end) + 1)) / 7;
+  // A first plan resumed days after it began doesn't count the days already gone.
+  const ahead = { start: st.start > on ? st.start : on, end: st.end };
+  const weeks = (diffDays(ahead.start, ahead.end) + 1) / 7;
+  const capacity = pace == null ? null : pace.perWeek * weeks;
   return {
     plans,
     startsLater: (plan) => !ranked.includes(plan),
     planned,
+    ahead,
+    weeks,
+    pace,
     capacity,
     over: capacity != null && planned > capacity,
-    text: capacity == null ? `About ${hrs(planned)} planned.` : `About ${hrs(planned)} planned, about ${hrs(capacity)} at your recent pace.`,
+    noTasks: noTasksIn(data.plans, st),
   };
 }
 
@@ -222,14 +246,14 @@ export function needsCall(data: PlanData, ctx: PlanContext): Call[] {
     .filter((p) => p.project.end < on)
     .map((plan): Call => {
       const left = status(plan, ctx).leftMin;
-      const sub = `Project ended ${formatDate(plan.project.end)}${left ? `, ${formatMinutes(left)} left.` : '.'}`;
+      const sub = `Was due to end ${formatDate(plan.project.end)}.${left ? ` ${formatMinutes(left)} of tasks still open.` : ''}`;
       return { key: plan.project.id, plan, title: plan.project.title, sub, leftMin: left };
     });
   const late = active.flatMap((plan) =>
     plan.milestones
       .filter((m) => !m.dropped_at && !msReached(plan, m) && msLate(m, ctx))
       .map((m): Call => {
-        const sub = `${plan.project.title}. Was due ${formatDate(effectiveDue(plan, m, ctx))} and isn't marked done.`;
+        const sub = `In ${plan.project.title}. Was due ${formatDate(effectiveDue(plan, m, ctx))} and isn't marked done.`;
         return { key: m.id, plan, milestone: m, title: m.title, sub, leftMin: 0 };
       }),
   );

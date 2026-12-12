@@ -19,7 +19,7 @@ import { loadToday } from '../ui/screens/today/data';
 import type { TodayData } from '../ui/screens/today/data';
 import { loadWeek, weekModel } from '../ui/screens/week/data';
 import type { WeekData } from '../ui/screens/week/data';
-import { timeHistoryQueries } from './history-checks';
+import { timeHistoryQueries, timeSearch } from './history-checks';
 import { openTestDb } from './node-sqlite';
 
 describe('the history on a device', () => {
@@ -205,6 +205,20 @@ describe('the history on a device', () => {
     expect(tag_list_ms).toBeGreaterThan(0);
     expect(records).toBe(historyFacts().live);
     expect(deleted_records).toBe(historyFacts().deleted);
+  }, 60_000);
+
+  it("times Search's list being made and a keystroke's work on it, and the same with an FTS5 index, leaving nothing behind", async () => {
+    const tables = () => db.all("SELECT name FROM sqlite_temp_master UNION ALL SELECT name FROM sqlite_master WHERE name LIKE 'search%'");
+    const before = await tables();
+    const { search_ready_ms, search_key_ms, search_hits, fts_ready_ms, fts_key_ms, fts_hits } = await timeSearch(db);
+    expect(search_ready_ms).toBeGreaterThan(0);
+    expect(search_key_ms).toBeGreaterThan(0);
+    expect(fts_ready_ms).toBeGreaterThan(0);
+    expect(fts_key_ms).toBeGreaterThan(0);
+    // Both find the descriptions that name Émile.
+    expect(search_hits).toBeGreaterThan(100);
+    expect(fts_hits).toBeGreaterThan(100);
+    expect(await tables()).toEqual(before);
   }, 60_000);
 });
 

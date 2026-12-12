@@ -686,7 +686,8 @@ describe('records', () => {
       await w.create('objective', { title: 'y', state: 'active' });
       expect(events).toEqual([]);
     });
-    expect(events).toEqual([{ source: 'local' }]);
+    // Neither wrote tags, so a screen's tag list needn't be read again.
+    expect(events).toEqual([{ source: 'local', tags: false }]);
   });
 });
 
@@ -794,7 +795,7 @@ describe('applyRemote', () => {
     const change = { type: 'task', id: 't', fields: { title: { v: 'x', c: c(1) } } };
     await applyRemote(db, [change]);
     await applyRemote(db, [change]);
-    expect(events).toEqual([{ source: 'remote' }]);
+    expect(events).toEqual([{ source: 'remote', tags: false }]);
   });
 
   // A first sync applies tens of thousands of records, and on the Mac and the iPhone every statement crosses a bridge.

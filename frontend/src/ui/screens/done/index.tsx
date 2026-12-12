@@ -11,7 +11,7 @@ import type { ReactNode } from 'react';
 import { addDays, formatDayLong, formatMinutes, formatTime } from '../../../core/dates';
 import { doneShown } from '../../../core/done';
 import type { DoneBlock, DoneDay, DoneFinish, DoneKind, DoneWork } from '../../../core/done';
-import { tagList } from '../../../core/queries';
+import { cachedTagList } from '../../../core/queries';
 import { getSettings } from '../../../core/records';
 import { colourOf, hereCounts, tagsShown } from '../../../core/tags';
 import type { TagColour } from '../../../core/tags';
@@ -139,7 +139,7 @@ export default function DoneScreen(props: ScreenProps) {
 
   const read = useQuery(
     async (sql, clock) => {
-      const [done, tags, settings] = await Promise.all([loadDoneDay(sql, clock, day), tagList(sql), getSettings(sql)]);
+      const [done, tags, settings] = await Promise.all([loadDoneDay(sql, clock, day), cachedTagList(sql), getSettings(sql)]);
       return { done, known: tags.map((t) => t.tag), settings };
     },
     [day],

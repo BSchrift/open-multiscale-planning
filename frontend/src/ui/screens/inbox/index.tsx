@@ -3,7 +3,7 @@
 // with the chosen tags, and Process then walks only those.
 
 import { useId, useRef } from 'react';
-import { inboxTasks, tagList } from '../../../core/queries';
+import { cachedTagList, inboxTasks } from '../../../core/queries';
 import { getSettings } from '../../../core/records';
 import { colourOf, hereCounts, matchesFilter } from '../../../core/tags';
 import { useNav } from '../../app/nav';
@@ -17,7 +17,7 @@ import './inbox.css';
 export default function Screen(props: ScreenProps) {
   const nav = useNav();
   const data = useQuery(async (sql) => {
-    const [rows, tags, settings] = await Promise.all([inboxTasks(sql), tagList(sql), getSettings(sql)]);
+    const [rows, tags, settings] = await Promise.all([inboxTasks(sql), cachedTagList(sql), getSettings(sql)]);
     return { rows, known: tags.map((t) => t.tag), settings };
   }, []).data;
   const { filter, setFilter, notice } = useTagFilter(data?.known);

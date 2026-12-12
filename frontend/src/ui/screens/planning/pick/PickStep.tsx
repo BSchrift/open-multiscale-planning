@@ -9,7 +9,7 @@ import type { Clock } from '../../../../core/clock';
 import { addWeeks, formatDate, formatMinutes, formatWeekRange, nowInstant, today } from '../../../../core/dates';
 import { applyPlanChange, dropMilestone, markMilestoneDone, minutesLeft, moveMilestone } from '../../../../core/plan';
 import type { PlanChange, ProjectPlan, RecordWrite } from '../../../../core/plan';
-import { tagList } from '../../../../core/queries';
+import { cachedTagList } from '../../../../core/queries';
 import { getRecord, newId, setWeekPick, weekPickId, weekPlanId } from '../../../../core/records';
 import type { Writer } from '../../../../core/records';
 import { withStatusLine } from '../../../../core/status';
@@ -118,7 +118,7 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
   const { week } = props;
   const { clock } = useApp();
   const read = useQuery(async (sql) => {
-    const [data, tags] = await Promise.all([loadPlanning(sql, clock, week), tagList(sql)]);
+    const [data, tags] = await Promise.all([loadPlanning(sql, clock, week), cachedTagList(sql)]);
     return { data, known: tags.map((t) => t.tag) };
   }, [week]).data;
   const data = read?.data;

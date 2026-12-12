@@ -10,7 +10,7 @@ import { addDays, formatDate, localDate, today } from '../../../core/dates';
 import { readSearch, restore, searchNotes } from '../../../core/memos';
 import { applyPlanChange } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
-import { deletedNotes, notesList, tagList } from '../../../core/queries';
+import { cachedTagList, deletedNotes, notesList } from '../../../core/queries';
 import type { NoteRow } from '../../../core/queries';
 import { getSettings } from '../../../core/records';
 import { colourOf, hereCounts, matchesFilter, tagsShown } from '../../../core/tags';
@@ -41,7 +41,7 @@ export default function Screen(props: ScreenProps) {
   const toast = useToast();
   const ids = { search: useId(), help: useId(), all: useId(), deleted: useId(), status: useId() };
   const data = useQuery(async (sql) => {
-    const [notes, tags, settings] = await Promise.all([notesList(sql), tagList(sql), getSettings(sql)]);
+    const [notes, tags, settings] = await Promise.all([notesList(sql), cachedTagList(sql), getSettings(sql)]);
     return { notes, known: tags.map((t) => t.tag), settings };
   }, []).data;
   const notes = data?.notes;

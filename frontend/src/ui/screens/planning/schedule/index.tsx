@@ -19,7 +19,7 @@ import { moveBlock, nextBlock, placeBlock, placeSession, placeWeekPractices, rem
 import { addDays, formatMinutes, formatTimeOfDay, formatWeekday, localDate, weekday, weekRange } from '../../../../core/dates';
 import { applyPlanChange } from '../../../../core/plan';
 import type { PlanChange, RecordWrite } from '../../../../core/plan';
-import { tagList, weekPractices } from '../../../../core/queries';
+import { cachedTagList, weekPractices } from '../../../../core/queries';
 import { followMessage, keepSetTime, setTime, whySaid } from '../../../../core/setTimes';
 import type { FollowChange } from '../../../../core/setTimes';
 import { sessionDay } from '../../../../core/records';
@@ -80,7 +80,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const toast = useToast();
   const zone = clock.zone();
   const read = useQuery(async (sql) => {
-    const [data, tags] = await Promise.all([loadPlanning(sql, clock, week), tagList(sql)]);
+    const [data, tags] = await Promise.all([loadPlanning(sql, clock, week), cachedTagList(sql)]);
     return { data, known: tags.map((t) => t.tag) };
   }, [week]).data;
   const data = read?.data;

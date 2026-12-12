@@ -315,7 +315,10 @@ they have a baseline. Where sql.js runs, every edit rewrites the whole database 
 and some 20,000 characters long, make that file larger for every edit.
 
 **The tag list** is `tagList`: each tag on a live task or note, with how many have it, read on the type index when
-something lists tags, such as the tag filter's picker, and never as a screen changes. It's read on each device's own
+something lists tags, such as the tag filter's picker, and never as a screen changes. The screens with a tag filter ask for it on
+every change, so since 12 December 2026 they read it through `cachedTagList`, which reads it again only after a change
+that wrote a task's or note's tags or deleted one, from this device or another, and shares it between them until then.
+Before, one edit with the Inbox, One offs, Notes and Done visited read it four times. It's read on each device's own
 database after its first sync, the median of five runs, and is report only. On 8 December 2026, against the local stack
 on a busy Mac, it took 11 ms on the web and 8 ms on the Mac app. A miss on the iPhone Simulator is the signal to add an
 index for tags, with the time it takes to build at open measured first.

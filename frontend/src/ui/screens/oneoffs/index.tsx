@@ -7,7 +7,7 @@ import { useId, useState } from 'react';
 import { isRepeating } from '../../../core/schedule';
 import type { OneOffRow as Row } from '../../../core/schedule';
 import { applyPlanChange } from '../../../core/plan';
-import { tagList } from '../../../core/queries';
+import { cachedTagList } from '../../../core/queries';
 import { getSettings } from '../../../core/records';
 import { colourOf, hereCounts, matchesFilter, tagsOf, tagsShown } from '../../../core/tags';
 import type { PlanChange } from '../../../core/plan';
@@ -30,7 +30,7 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
   const day = useToday();
   const data = useQuery(
     async (sql, clock) => {
-      const [rows, tags, settings] = await Promise.all([oneOffList(sql, clock), tagList(sql), getSettings(sql)]);
+      const [rows, tags, settings] = await Promise.all([oneOffList(sql, clock), cachedTagList(sql), getSettings(sql)]);
       return { rows, known: tags.map((t) => t.tag), settings };
     },
     [day],

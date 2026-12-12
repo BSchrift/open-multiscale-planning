@@ -7,7 +7,7 @@ import type { Sql } from '../../../core/db';
 import { currentStretch, gatherBacklogs, gatherPlans, plannedIds } from '../../../core/plan';
 import { backlogId } from '../../../core/backlog';
 import type { ProjectPlan, Stretch } from '../../../core/plan';
-import { inboxTasks, projectTasks, tagList } from '../../../core/queries';
+import { cachedTagList, inboxTasks, projectTasks } from '../../../core/queries';
 import type { InboxRow } from '../../../core/queries';
 import { getSettings, listRecords } from '../../../core/records';
 import type { LocalDate, Objective, Settings } from '../../../core/types';
@@ -48,7 +48,7 @@ export async function loadProcess(sql: Sql, clock: Clock, stretch?: Stretch): Pr
     projectTasks(sql),
     getSettings(sql),
     listRecords(sql, 'objective'),
-    tagList(sql),
+    cachedTagList(sql),
   ]);
   const dests = gatherPlans(projects, milestones, tasks)
     .filter((plan) => plan.project.state === 'active' || plan.project.state === 'paused')

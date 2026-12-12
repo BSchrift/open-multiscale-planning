@@ -283,18 +283,6 @@ test("at the largest text, the task popup's and the note popup's Delete, Cancel 
   await page.screenshot({ path: info.outputPath('note-popup-bar-53.png') });
 });
 
-test("at the largest text, a status pill's words stay inside its tint", async ({ page }, info) => {
-  await open(page);
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'More' }).click();
-  await pane(page, 'More').getByRole('button', { name: /^Settings/ }).click();
-  const pills = pane(page, 'Settings').locator('.pill');
-  await expect(pills.first()).toBeVisible();
-  await textSize(page, 53);
-  await pills.first().scrollIntoViewIfNeeded();
-  expect(await spills(pills)).toEqual([]);
-  await page.screenshot({ path: info.outputPath('settings-pill-53.png') });
-});
-
 test("at the largest text with the keyboard up, the page panned to the name as on iOS: Capture's sheet ends at the keyboard, the name and Save above it", async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page);
@@ -341,4 +329,16 @@ test("at 200% text, the day's menu fits a 390pt screen with each item's words in
   expect(panel.x + panel.width).toBeLessThanOrEqual(390);
   expect(await spills(items)).toEqual([]);
   await page.screenshot({ path: info.outputPath('menu-200.png') });
+});
+
+test("at the largest text, a status pill's words stay inside its tint", async ({ page }, info) => {
+  await open(page);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'More' }).click();
+  await pane(page, 'More').getByRole('button', { name: /^Settings/ }).click();
+  const pills = pane(page, 'Settings').locator('.pill');
+  await expect(pills.first()).toBeVisible();
+  await textSize(page, 53);
+  await pills.first().scrollIntoViewIfNeeded();
+  expect(await spills(pills)).toEqual([]);
+  await page.screenshot({ path: info.outputPath('settings-pill-53.png') });
 });

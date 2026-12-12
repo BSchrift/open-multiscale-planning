@@ -14,7 +14,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -27,15 +26,15 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/fakes"
+	"github.com/BSchrift/open-multiscale-planning/backend/internal/fakes/dynamotest"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/files"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/obs"
 	msync "github.com/BSchrift/open-multiscale-planning/backend/internal/sync"
 )
 
 var (
-	tableSeq atomic.Int64
-	start    = time.Date(2030, 6, 1, 10, 20, 0, 0, time.UTC)
-	creds    = aws.Credentials{AccessKeyID: "dummy", SecretAccessKey: "dummy"}
+	start = time.Date(2030, 6, 1, 10, 20, 0, 0, time.UTC)
+	creds = aws.Credentials{AccessKeyID: "dummy", SecretAccessKey: "dummy"}
 )
 
 // env is a service on a fresh table in DynamoDB Local, the bucket stand-in serving its links, and a clock the test moves.
@@ -51,21 +50,7 @@ type env struct {
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
-	endpoint := os.Getenv("DYNAMODB_ENDPOINT")
-	if endpoint == "" {
-		t.Skip("DYNAMODB_ENDPOINT not set: start DynamoDB Local to run this test")
-	}
-	client := dynamodb.New(dynamodb.Options{
-		Region: "us-west-2", BaseEndpoint: aws.String(endpoint),
-		Credentials: credentials.NewStaticCredentialsProvider("dummy", "dummy", ""),
-	})
-	table := fmt.Sprintf("files-test-%d-%d", os.Getpid(), tableSeq.Add(1))
-	if err := fakes.CreateTable(context.Background(), client, table); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		client.DeleteTable(context.Background(), &dynamodb.DeleteTableInput{TableName: aws.String(table)})
-	})
+	client, table := dynamotest.Table(t, "files")
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		t.Fatal(err)

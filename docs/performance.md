@@ -216,7 +216,8 @@ back, since XCUITest can't read the app's page: a debug switch the test page set
 peak memory and memory warnings come from the diagnostics plugin's report of that session, and the web view's peak from
 the Mac's side, where the Simulator's processes run (its resident size, near enough its footprint). Then the same on
 an iPhone SE (3rd generation) Simulator, for its small screen and older WebKit; a Simulator runs at the Mac's speed,
-so it's not a slow phone. The nightly's results go to `perf-data`.
+so it's not a slow phone. Then battery's busy minute and idle soak on an iPhone 16 (Battery, below). The nightly's results go to
+`perf-data`.
 
 **Once a week** (`.github/workflows/perf-mac.yml`, Sunday at 06:00 UTC): the Mac app's KPIs on a macOS runner, 200
 samples and 20 cold and warm starts after emptying the file cache, set beside the Linux numbers in main's baseline in
@@ -374,3 +375,33 @@ with Xcode's Debug menu, Simulate MetricKit Payloads, then the event in the API'
 
 Each sync wakes the radio, so a sync loop is the battery bug most likely to slip in, and `app.sync.count` is the web
 app's only battery signal: browsers don't say how much power a page uses.
+
+### The iPhone's battery run in CI
+
+Each night, after the iPhone's other KPIs, `PerfUITests` times two windows on an iPhone 16 Simulator
+(`scripts/test-perf-ios.sh`, `.github/workflows/perf-ios.yml`), report-only, its results on `perf-data` with the rest.
+The app has a year of history and a block half an hour out, and is signed in from the test page to a stand-in API
+(`frontend/scripts/stand-in-api.ts`) that answers every sync with nothing new, as the browser's battery run's does.
+GitHub's macOS runners have no Docker, so the local stack can't run there; the app's syncs are real requests, only
+their answers are empty.
+
+- **The busy minute,** scenario `busy`: from coming back to the app to leaving it, capture, process three Inbox items
+  (Mark done), move a block (Move, then the next free time), and Sync now. `battery.busy.cpu`, `battery.busy.bytes` and
+  `battery.busy.syncs`.
+- **The idle soak,** scenario `idle`: the app left in the background for 10 minutes (`PERF_SOAK_MINUTES`), the one fixed
+  wait in the tests, since the time is what's measured. `battery.idle.cpu`, `battery.idle.syncs` and
+  `battery.idle.timers`.
+
+The debug build, with the switch only this test sets, notes each time the app leaves the screen or comes back: the
+app's CPU time from `task_info` (its threads that ended and those still running), and the page's counts so far, its
+timer fires (each `setTimeout` and `setInterval` callback), and the syncs it was answered and their bytes, counted as
+`app.sync.count` counts them (`BatteryMarks` in `BridgeViewController.swift`; a release build never compiles it). The
+test page hands the marks back. The page's JavaScript runs in WebKit's own processes, outside the app's, so their CPU
+time comes from the Mac, where the Simulator's processes run, sampled each second with `ps`: each end of a window can be
+up to a second early. A window's CPU time is the app's and WebKit's together.
+
+A Simulator runs at the Mac's speed, and XCUITest reading the screen costs the app CPU in the busy minute, so these
+numbers compare only with earlier runs on the same runner type, which `perf-data` keeps with each run (`macos-15`),
+never with a phone. Only a real iPhone shows what the radio costs when a sync wakes it, how soon iOS suspends the app,
+and the energy it all takes: those come from the telemetry above.
+

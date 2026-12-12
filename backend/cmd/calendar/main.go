@@ -8,7 +8,6 @@ import (
 	"log"
 	"os"
 	"slices"
-	"strings"
 	gosync "sync"
 	"time"
 
@@ -17,6 +16,7 @@ import (
 	"github.com/aws/aws-lambda-go/lambdacontext"
 	"github.com/aws/aws-sdk-go-v2/config"
 
+	"github.com/BSchrift/open-multiscale-planning/backend/internal/ddb"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/gcal"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/sync"
 	appconfig "github.com/BSchrift/open-multiscale-planning/config"
@@ -78,7 +78,7 @@ func handle(ctx context.Context, w worker, payload json.RawMessage, requestID st
 	case len(e.Records) > 0:
 		var subs []string
 		for _, record := range e.Records {
-			if sub, ok := strings.CutPrefix(record.Dynamodb.Keys["pk"].S, "user#"); ok && !slices.Contains(subs, sub) {
+			if sub, ok := ddb.CutUser(record.Dynamodb.Keys["pk"].S); ok && !slices.Contains(subs, sub) {
 				subs = append(subs, sub)
 			}
 		}

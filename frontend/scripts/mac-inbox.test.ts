@@ -1,13 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { APP_VERSION, BUILD, DOWNLOADS, fakeBuild, file, link, linkedMachO, makeIdentity, OUR_FUSES, signMachO, trustOf, writeApp, writeZip, zipOf } from './fake-mac-build';
 import type { FakeBuild } from './fake-mac-build';
-import { appRecord, appVersion, buildConfig, inboxBuildFor, liveRecord, notarizations, parsePlist, readManifest, readZip, sameMacNativeCode, stampLength, unpackConfig, verifyInbox, writeManifest } from './mac-inbox';
+import { appRecord, appVersion, buildConfig, inboxBuildFor, liveRecord, notarizations, parsePlist, readManifest, readTree, readZip, sameMacNativeCode, stampLength, unpackConfig, verifyInbox, writeManifest, zipProblems } from './mac-inbox';
 import type { Manifest } from './mac-inbox';
 
 const TEAM = 'TEAMID0001';
@@ -491,12 +491,36 @@ describe('the build config for GitHub Actions', () => {
   });
 });
 
+// GitHub Actions' signing job zips the stapled app with Info-ZIP's zip, as scripts/mac-sign.sh does, not electron-builder.
+describe("the signing job's zip", () => {
+  it('holds exactly the app, its folders, files and links, with their modes, as the check reads a zip', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mac-sign-zip-'));
+    const framework = join(dir, 'Multiscale.app/Contents/Frameworks/X.framework');
+    mkdirSync(join(framework, 'Versions/A'), { recursive: true });
+    writeFileSync(join(framework, 'Versions/A/X'), 'binary');
+    chmodSync(join(framework, 'Versions/A/X'), 0o755);
+    symlinkSync('A', join(framework, 'Versions/Current'));
+    symlinkSync('Versions/Current/X', join(framework, 'X'));
+    writeFileSync(join(dir, 'Multiscale.app/Contents/Info.plist'), 'plist');
+    execFileSync('zip', ['-qryX', 'Multiscale.zip', 'Multiscale.app'], { cwd: dir });
+    const zip = readZip(readFileSync(join(dir, 'Multiscale.zip')));
+    expect(zipProblems(zip, 'Multiscale', readTree(join(dir, 'Multiscale.app')))).toEqual([]);
+    expect(zip.get('Multiscale.app/Contents/Frameworks/X.framework/X')?.type).toBe('link');
+    expect(zip.get('Multiscale.app/Contents/Frameworks/X.framework/Versions/A/X')?.mode).toBe(0o755);
+  });
+});
+
 describe('the Mac release workflow', () => {
+  type Step = { uses?: string; run?: string; env?: Record<string, string> };
+  type Job = { environment?: string; needs?: string | string[]; permissions?: Record<string, string>; steps: Step[] };
   const workflow = parse(readFileSync(join(import.meta.dirname, '../../.github/workflows/mac-release.yml'), 'utf8')) as {
     on: Record<string, object>;
     permissions: object;
-    jobs: Record<string, { environment?: string; steps: { uses?: string }[] }>;
+    jobs: Record<string, Job>;
   };
+  const SIGNING_SECRETS = ['ASC_API_KEY', 'MAC_CERT_P12', 'MAC_CERT_PASSWORD'];
+  const secretsOf = (job: Job) => SIGNING_SECRETS.filter((name) => JSON.stringify(job).includes(`secrets.${name}`));
+  const runsNpm = (job: Job) => job.steps.some((step) => step.uses?.startsWith('actions/setup-node@') || /\b(npm|npx|node)\b/.test(step.run ?? ''));
 
   // Every push, so the app is in the inbox whenever the pipeline needs one, as when the downloads host serves none it checked.
   it('starts for every push to main, and never for pull requests', () => {
@@ -506,10 +530,30 @@ describe('the Mac release workflow', () => {
   });
 
   it('signs only in the release environment, with official actions pinned by commit', () => {
-    expect(Object.values(workflow.jobs).filter((job) => job.environment).map((job) => job.environment)).toEqual(['release']);
+    expect(Object.fromEntries(Object.entries(workflow.jobs).map(([name, job]) => [name, job.environment ?? null]))).toEqual({
+      check: null, build: 'release', sign: 'release', package: null, mac: 'release',
+    });
     for (const step of Object.values(workflow.jobs).flatMap((job) => job.steps)) {
       if (step.uses) expect(step.uses).toMatch(/^(actions|aws-actions)\/[\w-]+@[0-9a-f]{40}$/);
     }
+  });
+
+  // Each job on a runner of its own: what runs npm packages never holds a signing secret, and what holds one runs none.
+  it('builds with npm before any job holds a signing secret, and signs and uploads with nothing from npm', () => {
+    const { build, sign, package: checked, mac } = workflow.jobs as Record<string, Job>;
+    expect([build!.needs, sign!.needs, checked!.needs, mac!.needs]).toEqual(['check', ['check', 'build'], ['check', 'sign'], ['check', 'package']]);
+    expect(Object.fromEntries(Object.entries(workflow.jobs).map(([name, job]) => [name, secretsOf(job)]))).toEqual({
+      check: [], build: [], sign: SIGNING_SECRETS, package: [], mac: [],
+    });
+    expect(runsNpm(build!)).toBe(true);
+    expect(runsNpm(checked!)).toBe(true);
+    expect(runsNpm(sign!)).toBe(false);
+    expect(runsNpm(mac!)).toBe(false);
+    // Signing is scripts/mac-sign.sh, on Apple's tools alone.
+    expect(sign!.steps.some((step) => step.run?.includes('scripts/mac-sign.sh'))).toBe(true);
+    // Only the upload has a token for AWS, and it checks out nothing.
+    expect(Object.entries(workflow.jobs).filter(([, job]) => job.permissions?.['id-token']).map(([name]) => name)).toEqual(['mac']);
+    expect(mac!.steps.some((step) => step.uses?.startsWith('actions/checkout@'))).toBe(false);
   });
 });
 

@@ -70,6 +70,27 @@ test("a tab's page is out of the layout while another tab shows, and comes back 
   expect((await row.boundingBox())!.y).toBe(at);
 });
 
+test('desktop: the first Tab shows Skip to content, which takes focus past the nav to the page', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'The nav to skip is the desktop sidebar; the phone has its tab bar at the bottom.');
+  await openSeeded(page, [{ type: 'task', id: 'i1', fields: { kind: 'inbox', title: 'Book the car service' } }]);
+  await tabButton(page, 'Inbox').click();
+  await expect(pane(page, 'Inbox').getByText('Book the car service')).toBeVisible();
+  const skip = page.getByRole('link', { name: 'Skip to content' });
+  // Out of sight until it has focus.
+  await expect(skip).toHaveCSS('clip-path', 'inset(50%)');
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press('Tab');
+  await expect(skip).toBeFocused();
+  await expect(skip).not.toHaveCSS('clip-path', 'inset(50%)');
+  expect((await skip.boundingBox())!.width).toBeGreaterThan(44);
+  await page.screenshot({ path: info.outputPath('skip-link.png') });
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('main')).toBeFocused();
+  // The next Tab is in the page, not the nav.
+  await page.keyboard.press('Tab');
+  expect(await pane(page, 'Inbox').evaluate((el) => el.contains(document.activeElement))).toBe(true);
+});
+
 // On the iPhone a tab's code loads as it's first tapped. Slow to arrive, and tapped past, each tab still ends drawn.
 test('screens whose code is slow to arrive, tapped through quickly, each end drawn', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', "the phone's tabs");

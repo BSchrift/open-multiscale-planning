@@ -1,5 +1,5 @@
-// Adding to next week from Process, and in Pick to the week after the one planned, named by its dates: the same week
-// pick dated a week later, so that week's planning opens with the task already picked. At desktop and phone size.
+// Adding to next week from Process, Capture, and in Pick to the week after the one planned, named by its dates: the same
+// week pick dated a week later, so that week's planning opens with the task already picked. At desktop and phone size.
 
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
@@ -129,5 +129,39 @@ test("in Pick, a task's time popover moves it to the week after, and Select adds
   await expect(toast).toContainText('Added Interview the finance team to Nov 23 to 29, 1h.');
   // Still not in the week planned.
   await expect(page.getByRole('button', { name: /^Add .*to this week: Interview the finance team/ })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("Capture's Add details offers the weeks once Send to is One offs, and the task waits in next week", async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, records);
+  await (phone ? page.getByRole('button', { name: 'Capture a task' }) : nav(page).getByRole('button', { name: /Capture/ })).click();
+  const capture = page.getByRole('dialog', { name: 'Capture' });
+  await capture.getByRole('combobox', { name: /^Capture to/ }).fill('Return the library books');
+  await capture.getByRole('button', { name: 'Add details' }).click();
+  await expect(capture.getByRole('group', { name: 'Add to a week' })).toHaveCount(0);
+  await capture.getByLabel('Send to').selectOption({ label: 'One offs' });
+  const next = capture.getByRole('button', { name: 'Add to next week' });
+  if (phone) await expectTapTarget(next);
+  await next.click();
+  await expect(next).toHaveAttribute('aria-pressed', 'true');
+  if (phone) await capture.getByRole('button', { name: 'Save' }).click();
+  else {
+    await expect(capture.getByText('Saves to One offs, next week')).toBeVisible();
+    await capture.getByRole('combobox', { name: 'Capture to One offs' }).press('Enter');
+  }
+  await expect(phone ? page.locator('.toast') : capture.getByRole('status')).toContainText('Saved to One offs, next week');
+  await expect(capture).toHaveCount(0);
+
+  // Waiting in next week to be scheduled, not in this one.
+  if (!phone) {
+    await nav(page).getByRole('button', { name: 'Week' }).click();
+    await expect(page.getByRole('region', { name: 'To schedule' }).getByRole('button', { name: /^Return the library books/ })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Next week' }).first().click();
+    await expect(page.getByRole('region', { name: 'To schedule' }).getByRole('button', { name: /^Return the library books/ })).toBeVisible();
+  }
   expect(errors).toEqual([]);
 });

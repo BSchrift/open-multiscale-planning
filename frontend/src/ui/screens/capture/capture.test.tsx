@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { localToInstant } from '../../../core/dates';
-import { listRecords } from '../../../core/records';
+import { getRecord, listRecords, weekPickId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import type { Slot } from '../../../core/slots';
 import { renderApp, renderInApp, renderScreen, typeTime } from '../../app/testing';
@@ -136,6 +136,49 @@ describe('Capture on desktop', () => {
     await userEvent.type(field(), 'Buy brushes{Enter}');
     expect(await screen.findByText('Saved to Paint the fence, Primer on')).toBeInTheDocument();
     expect(await tasks(t.db)).toMatchObject([{ kind: 'project', project_id: 'p1', milestone_id: 'm1', title: 'Buy brushes' }]);
+  });
+
+  it('adds to next week once Send to is a project or One offs, saying so in the footer, as the same pick dated a week later', async () => {
+    const t = await open();
+    await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
+    // An Inbox item gets its week when it's processed.
+    expect(screen.queryByRole('group', { name: 'Add to a week' })).toBeNull();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'One offs');
+    const weeks = screen.getByRole('group', { name: 'Add to a week' });
+    expect(within(weeks).getAllByRole('button').map((b) => [b.getAttribute('aria-label'), b.getAttribute('aria-pressed')])).toEqual([
+      ['Add to this week', 'false'],
+      ['Add to next week', 'false'],
+    ]);
+    await userEvent.click(within(weeks).getByRole('button', { name: 'Add to next week' }));
+    expect(screen.getByText('Saves to One offs, next week')).toBeInTheDocument();
+    // Hidden, the details still say where it goes, the week too.
+    await userEvent.click(screen.getByRole('button', { name: 'Hide details' }));
+    expect(screen.getByText('Saves to One offs, next week')).toBeInTheDocument();
+    await userEvent.type(field(), 'Return the library books{Enter}');
+    expect(await screen.findByText('Saved to One offs, next week')).toBeInTheDocument();
+    const [task] = await tasks(t.db);
+    expect(task).toMatchObject({ kind: 'one_off', title: 'Return the library books' });
+    // Like Process, a one off with no estimate goes in at 30 minutes.
+    expect(await getRecord(t.db, 'week_pick', weekPickId('2026-11-09', task!.id))).toMatchObject({ minutes: 30, deleted_at: null });
+    expect(await getRecord(t.db, 'week_pick', weekPickId('2026-11-02', task!.id))).toBeUndefined();
+  });
+
+  it('adds to this week with a project, at its estimate; the pills go, and the choice with them, when Send to is the Inbox', async () => {
+    const t = await open();
+    await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
+    fireEvent.change(screen.getByRole('slider', { name: 'Time' }), { target: { value: String(EST_STEPS.indexOf(120)) } });
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'Paint the fence');
+    await userEvent.click(screen.getByRole('button', { name: 'Add to this week' }));
+    expect(screen.getByText('Saves to Paint the fence, this week')).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'Inbox');
+    expect(screen.queryByRole('group', { name: 'Add to a week' })).toBeNull();
+    expect(screen.getByText('Saves to Inbox')).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'Paint the fence');
+    await userEvent.click(screen.getByRole('button', { name: 'Add to this week' }));
+    await userEvent.type(field(), 'Buy brushes{Enter}');
+    expect(await screen.findByText('Saved to Paint the fence, this week')).toBeInTheDocument();
+    const [task] = await tasks(t.db);
+    expect(await getRecord(t.db, 'week_pick', weekPickId('2026-11-02', task!.id))).toMatchObject({ minutes: 120, deleted_at: null });
   });
 
   it('forgets the milestone when the place changes', async () => {

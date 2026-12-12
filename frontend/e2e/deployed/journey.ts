@@ -158,13 +158,14 @@ async function editWeek(page: Page): Promise<void> {
  * is marked done. A check left on the calendar changes what the next run meets: on prod, on 19 November, one left at
  * 7pm on the last day, the time the journey drags to, was drawn beside the journey's own block, and the journey's press
  * landed on that block's ×; this checkout's web app asks before putting a second block there at all. A check that has
- * already ended stays, as Week can't take it off, and putPromptsAway puts its question away.
+ * already ended stays, as Week can't take it off, and putPromptsAway puts its question away. `checks` is how the titles
+ * of the checks to take away start, as a regular expression: by default every run's.
  */
-export async function clearLeftChecks(page: Page): Promise<void> {
+export async function clearLeftChecks(page: Page, checks = '(Deployed|Staging|Compat) check '): Promise<void> {
   const nav = page.getByRole('navigation', { name: 'Main' });
   await nav.getByRole('button', { name: /Inbox/ }).click();
   const process = page.getByRole('dialog', { name: 'Process Inbox' });
-  for (let left = page.getByRole('button', { name: /^Assign (Deployed|Staging|Compat) check / }); await left.count(); ) {
+  for (let left = page.getByRole('button', { name: new RegExp(`^Assign ${checks}`) }); await left.count(); ) {
     const name = (await left.first().getAttribute('aria-label'))!.replace(/^Assign /, '');
     const row = page.getByRole('button', { name: `Assign ${name}`, exact: true });
     await left.first().click();
@@ -201,7 +202,7 @@ export async function clearLeftChecks(page: Page): Promise<void> {
   await nav.getByRole('button', { name: 'Week' }).click();
   // Its × takes a block off the calendar while editing, and puts a one off picked for the week back in To schedule.
   await editWeek(page);
-  for (let left = page.getByRole('button', { name: /^Remove (Deployed|Staging|Compat) check / }); await left.count(); ) {
+  for (let left = page.getByRole('button', { name: new RegExp(`^Remove ${checks}`) }); await left.count(); ) {
     const name = (await left.first().getAttribute('aria-label'))!;
     // Its click event, sent to the × itself: this is clean-up, not the journey under test. Checks left at the same time are
     // drawn side by side, and each one's × sits under the next block, which takes a real click (prod's Test, 20
@@ -212,7 +213,7 @@ export async function clearLeftChecks(page: Page): Promise<void> {
   }
   await page.getByRole('button', { name: 'Done editing' }).click();
   const lane = page.getByRole('region', { name: 'To schedule' });
-  for (let left = lane.getByRole('button', { name: /^(Deployed|Staging|Compat) check [^,]*, One off, .*, to schedule$/ }); await left.count(); ) {
+  for (let left = lane.getByRole('button', { name: new RegExp(`^${checks}[^,]*, One off, .*, to schedule$`) }); await left.count(); ) {
     const name = (await left.first().getAttribute('aria-label'))!;
     await left.first().click();
     await page.getByRole('group', { name: name.replace(/, One off, .*$/, '') }).getByRole('button', { name: 'Mark done' }).click();

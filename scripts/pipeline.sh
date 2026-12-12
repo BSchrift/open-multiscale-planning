@@ -781,6 +781,8 @@ case "$command" in
     done
     ;;
   release-staging)
+    # The suites sign in as staging's shared test users, so the step runs holding their lease (scripts/staging-lease.sh).
+    [ -n "${STAGING_LEASE_HELD:-}" ] || exec "$root/scripts/staging-lease.sh" "release-staging of ${COMMIT:-a commit}" "$0" "$@"
     fetch_config
     profiles
     outputs staging
@@ -874,6 +876,8 @@ case "$command" in
       echo "Nothing new on main since the last nightly run passed at $commit."
       exit 0
     fi
+    # Its suites sign in as staging's shared test users, and seed the history user, so it runs holding their lease.
+    [ -n "${STAGING_LEASE_HELD:-}" ] || exec "$root/scripts/staging-lease.sh" "nightly of $commit" "$0" "$@"
     fetch_config
     profiles
     outputs staging
@@ -918,6 +922,8 @@ case "$command" in
       echo "Nothing new on main since the retention suite last passed at $commit."
       exit 0
     fi
+    # Its suite signs in as staging's shared test user, so it runs holding the lease, after nightly's run gives it back.
+    [ -n "${STAGING_LEASE_HELD:-}" ] || exec "$root/scripts/staging-lease.sh" "nightly-retention of $commit" "$0" "$@"
     fetch_config
     profiles
     outputs staging

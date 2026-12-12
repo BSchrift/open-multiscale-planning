@@ -45,6 +45,14 @@ publishes and runs its suites against the new release as before. So a step only 
 the checks earlier runs left on the test user, meets the web app before it on staging, not first on prod. It adds about
 a minute to a staging run.
 
+Staging's test users are shared by the staging step, the nightly builds and the iPhone against staging
+(`ios-staging.yml`), so each takes a lease on them first and gives it back when done (`scripts/staging-lease.sh`, an
+item in the pipeline stack's `multiscale-pipeline-leases` table). A run that finds them held logs who holds them and
+waits up to 30 minutes, then fails. Retry it once that run is done. A lease that was never given back lapses after
+3 hours, or 90 minutes for the iPhone's. Suites run by hand against staging (`make test-deployed`) take no lease, so
+run them when no pipeline run is on staging. The clean-up after the deployed journey takes away only that run's
+checks. The one before it takes away every earlier run's, since none of those runs is still going.
+
 The history-scale budgets only report for now (`HISTORY_REPORT_ONLY=1`). A missed budget never stops a release.
 
 Staging's own test user holds next to nothing, since its deleted period is minutes, while prod's shared test user holds

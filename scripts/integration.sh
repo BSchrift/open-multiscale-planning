@@ -104,5 +104,9 @@ if [ "$env_name" = local ] && [ -z "${SMOKE:-}${INTEGRATION_RUN:-}" ]; then
   echo
   echo "TypeScript client against cmd/local"
   (cd "$root/frontend" && npx vitest run --maxWorkers=1 --project node src/core/sync.stack.test.ts src/core/retention.stack.test.ts src/core/account.stack.test.ts) || status=1
+  # The lease the release pipeline's runs take on staging's test users, against DynamoDB Local.
+  echo
+  echo "The staging test users' lease against DynamoDB Local"
+  (cd "$root/frontend" && npx vitest run --maxWorkers=1 --project node scripts/staging-lease.stack.test.ts) || status=1
 fi
 exit "$status"

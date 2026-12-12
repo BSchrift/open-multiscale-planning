@@ -7,7 +7,7 @@ import { describe, it } from 'node:test';
 import { parse } from 'yaml';
 import { App } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
-import { MAC_INBOX_ROLE_NAME, MAC_RELEASE_ENVIRONMENT, PipelineStack, PLAYWRIGHT_IMAGE } from '../lib/pipeline-stack.ts';
+import { LEASE_TABLE_NAME, MAC_INBOX_ROLE_NAME, MAC_RELEASE_ENVIRONMENT, PipelineStack, PLAYWRIGHT_IMAGE } from '../lib/pipeline-stack.ts';
 import type { Config, ControlConfig, PipelineConfig } from '../lib/config.ts';
 
 const env = (account: string, name: string): Config => ({
@@ -358,6 +358,28 @@ describe('the release pipeline', () => {
   });
 });
 
+describe("the lease on staging's test users", () => {
+  const [[leasesId, leases]] = ofType('AWS::DynamoDB::Table');
+
+  it('is one table, named for scripts/staging-lease.sh, whose items lapse by themselves', () => {
+    assert.equal(ofType('AWS::DynamoDB::Table').length, 1);
+    assert.equal(leases.Properties.TableName, LEASE_TABLE_NAME);
+    assert.deepEqual(leases.Properties.KeySchema, [{ AttributeName: 'name', KeyType: 'HASH' }]);
+    assert.equal(leases.Properties.BillingMode, 'PAY_PER_REQUEST');
+    assert.deepEqual(leases.Properties.TimeToLiveSpecification, { AttributeName: 'expires', Enabled: true });
+    assert.match(readFileSync(join(import.meta.dirname, '../../scripts/staging-lease.sh'), 'utf8'), new RegExp(`STAGING_LEASE_TABLE:-${LEASE_TABLE_NAME}\\}`));
+  });
+
+  it("lets the pipeline's builds take it and give it back, and nothing more", () => {
+    const pipelineRole = ofType('AWS::IAM::Role').find(([, r]) => r.Properties.RoleName === 'multiscale-pipeline')![0];
+    const onTable = ofType('AWS::IAM::Policy')
+      .filter(([, p]) => p.Properties.Roles.some((r: any) => r.Ref === pipelineRole))
+      .flatMap(([, p]) => p.Properties.PolicyDocument.Statement as any[])
+      .filter((statement) => JSON.stringify(statement.Resource).includes(leasesId));
+    assert.deepEqual(onTable.map((statement) => statement.Action), [['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:DeleteItem']]);
+  });
+});
+
 describe("the Mac release's inbox", () => {
   const withMac = (githubOidcProvider: 'create' | 'existing') => {
     const stack = new PipelineStack(new App(), 'Multiscale-pipeline', { control: { ...control, pipeline: { ...control.pipeline, mac: { teamId: 'ABCDE12345', waitFor: 'PT3H', githubOidcProvider } } }, environments });
@@ -414,8 +436,12 @@ describe("the Mac release's inbox", () => {
     assert.equal(inboxRole.Properties.MaxSessionDuration, 3600);
   });
 
-  it('lets GitHub put objects under inbox/ in that bucket, and do nothing else', () => {
-    assert.deepEqual(statementsOf(inboxRoleId), [{ Action: 's3:PutObject', Effect: 'Allow', Resource: inboxObjects }]);
+  it("lets GitHub put objects under inbox/ in that bucket, and take the lease on staging's test users, and do nothing else", () => {
+    const [[leasesId]] = m.ofType('AWS::DynamoDB::Table');
+    assert.deepEqual(statementsOf(inboxRoleId), [
+      { Action: 's3:PutObject', Effect: 'Allow', Resource: inboxObjects },
+      { Action: ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:DeleteItem'], Effect: 'Allow', Resource: { 'Fn::GetAtt': [leasesId, 'Arn'] } },
+    ]);
     assert.equal(inboxRole.Properties.ManagedPolicyArns, undefined);
     assert.equal(inboxRole.Properties.Policies, undefined);
     assert.equal(inboxRole.Properties.PermissionsBoundary, undefined);

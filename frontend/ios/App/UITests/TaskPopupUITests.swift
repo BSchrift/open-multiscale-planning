@@ -61,10 +61,7 @@ final class TaskPopupUITests: ShellTestCase {
         // The keyboard goes by its bar's Done before Save is tapped. With it up, WebKit has the page panned to keep the
         // field in view, and a tap on Save there can land as the page moves: on CI the keyboard went, the page slid back,
         // and the editor stayed open. Put away first, Save is tapped where it rests.
-        let done = app.toolbars.buttons["Done"]
-        exists(done)
-        done.tap()
-        XCTAssertTrue(keyboard.waitForNonExistence(timeout: patience), "the keyboard is still up. On screen:\n\(app.debugDescription)")
+        app.putTheKeyboardAway()
         app.tapWeb("Save")
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "the editor is still open")
 
@@ -123,14 +120,14 @@ final class TaskPopupUITests: ShellTestCase {
         save.tap()
         XCTAssertTrue(description.waitForNonExistence(timeout: patience), "the popup is still open")
 
-        // Save's toast sits over Add task for the five seconds it stays, and a tap meanwhile lands on the toast, so the
-        // tap waits for Add task to be in reach.
-        let addTask = app.webButton("Add task to A starter that rises")
-        let inReach = NSPredicate { _, _ in addTask.exists && addTask.isHittable }
-        let reached = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: inReach, object: nil)], timeout: patience) == .completed
-        XCTAssertTrue(reached, "Add task is out of reach. On screen:\n\(app.debugDescription)")
+        // Save's toast sits over Add task for the five seconds it stays, and a tap meanwhile lands on the toast. Add task
+        // alone can read as in reach in the moment before the toast slides in, so the tap waits for the toast to come and
+        // go, then for Add task to be in reach.
+        let saved = app.webText("Saved Mix the dough.")
+        exists(saved)
+        XCTAssertTrue(saved.waitForNonExistence(timeout: patience), "Save's toast is still there. On screen:\n\(app.debugDescription)")
         let title = app.page.textFields["Title"]
-        app.tapWeb("Add task to A starter that rises", until: title)
+        app.tapWhenInReach(app.webButton("Add task to A starter that rises"))
         app.type("Proof the dough", into: title)
         let add = app.webButton("Add")
         app.clearOfTheKeyboard([title, add])

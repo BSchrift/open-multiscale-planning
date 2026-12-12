@@ -120,6 +120,25 @@ extension XCUIApplication {
         XCTAssertTrue(reached, "\(at): not all clear above the keyboard and its bar, from \(top()). On screen:\n\(debugDescription)", file: file, line: line)
     }
 
+    /// Puts the software keyboard away with the Done on its bar, as a person would, and waits for it to go. Done is
+    /// tapped once it's in reach: tapped while the keyboard and its bar still slide up, XCUITest found it out of reach
+    /// and failed trying to scroll it into view ("failed to scroll to visible (by AX action)").
+    func putTheKeyboardAway(file: StaticString = #filePath, line: UInt = #line) {
+        let keyboard = keyboards.element
+        let done = toolbars.buttons["Done"]
+        tapWhenInReach(done, file: file, line: line)
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: patience), "the keyboard is still up. On screen:\n\(debugDescription)", file: file, line: line)
+    }
+
+    /// Waits until the element is on the screen and nothing covers it, such as a toast or the keyboard's bar, then taps
+    /// it once. A tap while something covers it lands on that instead, or XCUITest fails it as out of reach.
+    func tapWhenInReach(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let inReach = NSPredicate { _, _ in element.exists && element.isHittable }
+        let reached = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: inReach, object: nil)], timeout: patience) == .completed
+        XCTAssertTrue(reached, "\(element) is out of reach. On screen:\n\(debugDescription)", file: file, line: line)
+        element.tap()
+    }
+
     /// Launches, then waits for the web view to load its page before anything reads the page. Reading a web view whose
     /// WebKit processes the Simulator is still holding fails the test at once ("Timed out while evaluating UI query"),
     /// however long the wait around it allows, so the wait is for the app's own word instead.

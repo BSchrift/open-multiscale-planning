@@ -63,16 +63,15 @@ final class CaptureUITests: ShellTestCase {
         // The keyboard, up for the search, leaves the list room for its first few rows; put away with its Done, as a person
         // would, it lets the sheet grow to show the rest. A tap on a row cut off at the list's foot lands on the
         // keyboard's toolbar.
-        let done = app.toolbars.buttons["Done"]
-        exists(done)
-        done.tap()
+        app.putTheKeyboardAway()
         let places = app.webElement("Places")
         let note = app.webElement(startingWith: "Save as a note")
         let whole = NSPredicate { _, _ in note.exists && places.frame.contains(note.frame) }
         let shown = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: whole, object: nil)], timeout: patience) == .completed
         XCTAssertTrue(shown, "Save as a note… at \(note.frame) is not whole in the place list at \(places.frame)")
         // A row of the list, which WebKit doesn't call a button.
-        app.tapWeb(anyStartingWith: "Save as a note", until: app.webElement(startingWith: "On its own"))
+        app.tapWhenInReach(note)
+        exists(app.webElement(startingWith: "On its own"))
         // Then where it lives, in a sheet: On its own comes first. Picking it only chooses where the note goes, and the
         // filled button saves it.
         app.tapWeb(anyStartingWith: "On its own", until: app.webButton("Save as a note"))
@@ -194,15 +193,13 @@ final class CaptureUITests: ShellTestCase {
         // leaves the list room for only its first rows, so it goes away with its Done first, as in
         // testSaveAsNoteFromProcessThenFindItInNotesUnderMore, and the form's Name brings it back.
         app.tapWeb(anyStartingWith: "Where it goes", until: app.webElement("Places"))
-        let done = app.toolbars.buttons["Done"]
-        exists(done)
-        done.tap()
+        app.putTheKeyboardAway()
         let places = app.webElement("Places")
         let practice = app.webElement(startingWith: "New practice")
         let whole = NSPredicate { _, _ in practice.exists && places.frame.contains(practice.frame) }
         let shown = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: whole, object: nil)], timeout: patience) == .completed
         XCTAssertTrue(shown, "New practice at \(practice.frame) is not whole in the place list at \(places.frame)")
-        app.tapWeb(anyStartingWith: "New practice", until: app.page.textFields["Name"])
+        app.tapWhenInReach(practice)
         let name = app.page.textFields["Name"]
         exists(name)
         if !app.keyboards.element.waitForExistence(timeout: 5) { name.tap() }

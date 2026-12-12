@@ -2,6 +2,9 @@ import XCTest
 
 /// A practice's popup and a task's popup.
 final class TaskPopupUITests: ShellTestCase {
+    // With the extensions off, which run the fewer tests otherwise.
+    override class var withTheExtensions: Bool { false }
+
     func testAPracticeOnMondayTuesdayAndFridaySavesWithUndo() {
         // Its toast stays for Undo, which on CI's Simulator has taken longer to reach than a toast stays by itself.
         let app = launchApp(seed: "Seed plan", toastsStay: true)

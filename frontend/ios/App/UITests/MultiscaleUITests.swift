@@ -256,11 +256,16 @@ func openLink(_ link: String, until opened: @escaping () -> Bool) {
 }
 
 /// The real app, through its web view: what ShellUITests, CaptureUITests, TaskPopupUITests and TodayUITests share.
-/// Nothing in them touches what the extensions add, so these run once, with them on, as the released app has them.
-/// With them off, OfflineUITests and NativeUITests run the app as a free personal team's.
+/// Nothing in them touches what the extensions add, so each runs once: with them on, as the released app has them, or
+/// with them off, where a file says so, to even out the two builds' runs, which CI gives a Mac each. With them off,
+/// OfflineUITests also runs the app as a free personal team's.
 class ShellTestCase: XCTestCase {
+    /// Which build this file's tests run in.
+    class var withTheExtensions: Bool { true }
+
     override func setUpWithError() throws {
         continueAfterFailure = false
-        try XCTSkipUnless(extensionsEnabled, "the shell tests run once, with the extensions on")
+        let build = Self.withTheExtensions ? "on" : "off"
+        try XCTSkipUnless(extensionsEnabled == Self.withTheExtensions, "this file's shell tests run once, with the extensions \(build)")
     }
 }

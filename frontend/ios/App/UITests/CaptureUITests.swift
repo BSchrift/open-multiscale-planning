@@ -2,6 +2,9 @@ import XCTest
 
 /// Capture, Process and Notes, Capture above the keyboard, and Capture dragged down to close.
 final class CaptureUITests: ShellTestCase {
+    // With the extensions off, which run the fewer tests otherwise.
+    override class var withTheExtensions: Bool { false }
+
     func testCaptureFromThePlusButtonThenProcessToAProjectAndAOneOff() {
         let app = launchApp(seed: "Seed plan")
         for title in ["Buy a proofing basket", "Return the library books"] {

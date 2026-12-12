@@ -497,14 +497,11 @@ function Diagnostics(props: { layout: Layout }) {
   return (
     <Section title="Diagnostics">
       <div className={phone ? 'stack8' : 'setrow'}>
-        <span className={phone ? 'small' : undefined}>Recent errors and syncs on this device, as a file.</span>
+        <span className={phone ? 'small' : undefined}>This device's errors and syncs from the last {MAX_LOG_AGE_DAYS} days.</span>
         <Button size="compact" type="button" disabled={busy} onClick={() => void save()}>
           Export diagnostic log
         </Button>
       </div>
-      <p className={phone ? 'small quiet' : 'quiet'}>
-        For looking into a problem. It leaves out what you've written and your sign-in. Kept on this device for {MAX_LOG_AGE_DAYS} days.
-      </p>
     </Section>
   );
 }

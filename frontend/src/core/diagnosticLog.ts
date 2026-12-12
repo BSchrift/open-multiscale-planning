@@ -66,6 +66,8 @@ const SECRETS: [RegExp, string][] = [
   [/[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b(?!:\d)/gi, '[email]'],
   // V8 quotes the start of text it couldn't parse as JSON, which can be what someone wrote.
   [/"[^"\n]*"(\.\.\.)? is not valid JSON/g, '"[text]" is not valid JSON'],
+  // WebKit quotes the word it stopped at, as in Unexpected identifier "Buy".
+  [/(JSON Parse error: [^"\n]*)"[^"\n]*"/g, '$1"[text]"'],
 ];
 
 /** The text with anything secret or personal taken out. */

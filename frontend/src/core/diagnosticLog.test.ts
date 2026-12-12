@@ -155,6 +155,8 @@ describe('scrub', () => {
 
   it("takes out the start of text that couldn't be parsed, which can be what someone wrote", () => {
     expect(scrub(`Unexpected token 'B', "Buy milk a"... is not valid JSON`)).not.toContain('Buy milk');
+    // WebKit, on the iPhone and in Safari, quotes the word it stopped at.
+    expect(scrub('SyntaxError: JSON Parse error: Unexpected identifier "Buy"')).toBe('SyntaxError: JSON Parse error: Unexpected identifier "[text]"');
   });
 });
 
@@ -280,6 +282,29 @@ describe('diagnosticReport', () => {
     });
     const text = JSON.stringify(report);
     for (const words of ['milk', 'cake', 'bank']) expect(text).not.toContain(words);
+  });
+
+  it("holds nothing anyone wrote, in any kind of record, nor the sign-in under way", async () => {
+    const db = await openTestDb();
+    const clock = fixedClock('2026-11-16T09:00:00Z');
+    await transact(db, clock, async (w) => {
+      const goal = await w.create('objective', { title: 'Sourdough mastery', state: 'active' });
+      const project = await w.create('project', { objective_id: goal, title: 'Rye loaf', state: 'active' });
+      const task = await w.create('task', { kind: 'inbox', project_id: project, title: 'Feed the starter', notes: 'Rye flour at noon', tags: ['kitchen-secret'] });
+      const memo = await w.create('memo', { title: 'Hydration ratios', body: 'Seventy-two percent', tags: ['bakery-notes'] });
+      await w.create('attachment', { task_id: task, kind: 'link', name: 'Crumb photo guide', url: 'https://bread.example/crumb?id=breadlink99' });
+      await w.create('attachment', { memo_id: memo, kind: 'file', name: 'Flour-receipt.pdf' });
+    });
+    await setMeta(db, META.signingIn, `{"verifier":"pkceverifier55","state":"statevalue9"}`);
+    const t = setup();
+    const p = page();
+    watchErrors(t.log, p.target, p.out);
+    // What a failure in WebKit would print, parsing text someone wrote.
+    p.out.error('Import failed', new SyntaxError('JSON Parse error: Unexpected identifier "Sourdough"'));
+    const report = await diagnosticReport(db, t.log, { userAgent: 'test' });
+    const written = ['Sourdough', 'Rye', 'starter', 'noon', 'kitchen-secret', 'Hydration', 'Seventy-two', 'bakery-notes', 'Crumb', 'breadlink99', 'Flour-receipt', 'pkceverifier55', 'statevalue9'];
+    for (const words of written) expect(report).not.toContain(words);
+    expect(JSON.parse(report)).toMatchObject({ records: { objective: 1, project: 1, task: 1, memo: 1, attachment: 2 }, sync: { signingIn: true } });
   });
 
   it('holds no token, cookie or auth header that reached the log', async () => {

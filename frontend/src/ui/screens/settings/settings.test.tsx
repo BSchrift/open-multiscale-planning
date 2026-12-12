@@ -914,7 +914,9 @@ describe('Diagnostics', () => {
     });
     diagnosticLog.add('warn', 'sync', 'Sync failed: offline');
     const row = within(await screen.findByRole('region', { name: 'Diagnostics' }));
-    expect(row.getByText(/Recent errors and syncs on this device/)).toBeVisible();
+    expect(row.getByText("This device's errors and syncs from the last 7 days.")).toBeVisible();
+    // One line and the button: nothing that explains or reassures (docs/design.md, Words).
+    expect(row.queryByText(/leaves out|looking into/)).toBeNull();
     await userEvent.click(row.getByRole('button', { name: 'Export diagnostic log' }));
 
     await waitFor(() => expect(t.platform.saved).toHaveLength(1));

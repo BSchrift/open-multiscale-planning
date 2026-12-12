@@ -195,7 +195,7 @@ test('Export diagnostic log downloads a file of what happened here, with no sign
   // As the app reports an error it caught, here one that quotes a token.
   await page.evaluate(() => console.error('Request failed', new Error('401 for Bearer abc.def.ghi')));
   const row = pane(page, 'Settings').getByRole('region', { name: 'Diagnostics' });
-  await expect(row.getByText(/Recent errors and syncs on this device/)).toBeVisible();
+  await expect(row.getByText("This device's errors and syncs from the last 7 days.")).toBeVisible();
   const button = row.getByRole('button', { name: 'Export diagnostic log' });
   if (phone) await expectTapTarget(button);
   await row.scrollIntoViewIfNeeded();

@@ -141,6 +141,9 @@
 [data-layout] .settings .source {
   align-self: flex-start;
 }
+[data-layout] .settings .links {
+  gap: var(--space-4);
+}
 [data-layout='phone'] .settings .source {
   display: inline-flex;
   align-items: center;

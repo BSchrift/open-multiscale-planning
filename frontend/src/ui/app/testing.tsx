@@ -44,6 +44,8 @@ export interface HarnessOptions {
   sync?: AppSync;
   /** Over-the-air updates as the page sees them. Absent by default, as in a browser. */
   updates?: Updater;
+  /** The public site's privacy policy. Absent by default, as in a build with no site. */
+  privacyUrl?: string;
   /** The native side of updates, on the platform. */
   nativeUpdates?: NativeUpdates;
   /** The platform the screens think they're on. */
@@ -99,7 +101,7 @@ function harness(
 ): Harness {
   const { platform, clock, write } = prepared;
   const result = render(
-    <AppProvider platform={platform} clock={clock} layout={options.layout ?? 'desktop'} {...(options.sync ? { sync: options.sync } : {})} {...(options.updates ? { updates: options.updates } : {})} {...(options.build ? { build: options.build } : {})}>
+    <AppProvider platform={platform} clock={clock} layout={options.layout ?? 'desktop'} {...(options.sync ? { sync: options.sync } : {})} {...(options.updates ? { updates: options.updates } : {})} {...(options.build ? { build: options.build } : {})} {...(options.privacyUrl ? { privacyUrl: options.privacyUrl } : {})}>
       {ui}
     </AppProvider>,
   );

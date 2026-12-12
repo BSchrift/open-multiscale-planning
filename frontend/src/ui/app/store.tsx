@@ -34,6 +34,8 @@ export interface App {
   updates?: Updater;
   /** When the running bundle was built: its commit's time in seconds. What's new dates an update by it. */
   build?: number;
+  /** The public site's privacy policy, for Settings to link to; absent in a build with no site. */
+  privacyUrl?: string;
 }
 
 const AppContext = createContext<App | null>(null);
@@ -67,10 +69,10 @@ function useLayout(platform: Platform, forced?: Layout): Layout {
   return narrow ? 'phone' : 'desktop';
 }
 
-export function AppProvider(props: { platform: Platform; clock: Clock; layout?: Layout; sync?: AppSync; updates?: Updater; build?: number; children: ReactNode }) {
-  const { platform, clock, sync, updates, build, children } = props;
+export function AppProvider(props: { platform: Platform; clock: Clock; layout?: Layout; sync?: AppSync; updates?: Updater; build?: number; privacyUrl?: string | undefined; children: ReactNode }) {
+  const { platform, clock, sync, updates, build, privacyUrl, children } = props;
   const layout = useLayout(platform, props.layout);
-  const app = useMemo(() => ({ platform, db: platform.db, clock, layout, sync, updates, build }), [platform, clock, layout, sync, updates, build]);
+  const app = useMemo(() => ({ platform, db: platform.db, clock, layout, sync, updates, build, privacyUrl }), [platform, clock, layout, sync, updates, build, privacyUrl]);
   return <AppContext.Provider value={app}>{children}</AppContext.Provider>;
 }
 

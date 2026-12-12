@@ -691,7 +691,7 @@ function Updates(props: { layout: Layout; updates: Updater }) {
 
 export default function Screen(props: ScreenProps) {
   const { layout } = props;
-  const { updates } = useApp();
+  const { updates, privacyUrl } = useApp();
   if (props.params.page === 'retention') return <RetentionPage layout={layout} />;
   if (props.params.page === 'delete-account') return <DeleteAccountPage layout={layout} />;
   return (
@@ -708,10 +708,18 @@ export default function Screen(props: ScreenProps) {
       <CaptureKeys />
       {updates && <Updates layout={layout} updates={updates} />}
       <DataRetention layout={layout} />
-      {/* AGPL-3.0: the app shows where its source is. A target="_blank" link opens in the system browser on Electron and iOS too. */}
-      <a className="small source" href="https://github.com/BSchrift/open-multiscale-planning" target="_blank" rel="noreferrer">
-        Source code
-      </a>
+      {/* App Review wants the privacy policy findable in the app (guideline 5.1.1(i)). AGPL-3.0: the app shows where its
+          source is. A target="_blank" link opens in the system browser on Electron and iOS too. */}
+      <div className="row links">
+        {privacyUrl && (
+          <a className="small source" href={privacyUrl} target="_blank" rel="noreferrer">
+            Privacy policy
+          </a>
+        )}
+        <a className="small source" href="https://github.com/BSchrift/open-multiscale-planning" target="_blank" rel="noreferrer">
+          Source code
+        </a>
+      </div>
     </div>
   );
 }

@@ -6,26 +6,22 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 	gosync "sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/account"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/fakes"
+	"github.com/BSchrift/open-multiscale-planning/backend/internal/fakes/dynamotest"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/obs"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/sync"
 )
-
-var tableSeq atomic.Int64
 
 // world is a table in DynamoDB Local, with stand-ins for the bucket, the user pool and Google around the service.
 type world struct {
@@ -44,22 +40,7 @@ type world struct {
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
-	endpoint := os.Getenv("DYNAMODB_ENDPOINT")
-	if endpoint == "" {
-		t.Skip("DYNAMODB_ENDPOINT not set: start DynamoDB Local to run this test")
-	}
-	client := dynamodb.New(dynamodb.Options{
-		Region:       "us-west-2",
-		BaseEndpoint: aws.String(endpoint),
-		Credentials:  credentials.NewStaticCredentialsProvider("dummy", "dummy", ""),
-	})
-	table := fmt.Sprintf("account-test-%d-%d", os.Getpid(), tableSeq.Add(1))
-	if err := fakes.CreateTable(context.Background(), client, table); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		client.DeleteTable(context.Background(), &dynamodb.DeleteTableInput{TableName: aws.String(table)})
-	})
+	client, table := dynamotest.Table(t, "account")
 	w := &world{
 		t: t, client: client, table: table,
 		identity: &identity{users: map[string]bool{}},

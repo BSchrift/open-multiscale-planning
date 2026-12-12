@@ -3,9 +3,10 @@
 
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { addMonths, formatDate, isDay, today } from '../../../core/dates';
+import { addMonths, formatDate, isDay, nowInstant, today } from '../../../core/dates';
 import { currentStretch, planStretch } from '../../../core/plan';
 import { getSettings } from '../../../core/records';
+import { recorded } from '../../../core/undo';
 import type { Fields, LocalDate, Objective } from '../../../core/types';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { useToast } from '../Toast';
@@ -39,7 +40,11 @@ export function ProjectAdd(props: {
   const end = picked ?? props.end ?? (settings && currentStretch(settings, on) ? planStretch(settings, on).end : addMonths(on, 3));
   const [error, setError] = useState('');
   const [goal, setGoal] = useState(props.objectiveId ?? '');
-  const add = useMutation((w, fields: Fields<'project'>) => w.create('project', fields));
+  // Undo deletes it, which the undo history refuses once something else has been put in it.
+  const add = useMutation(async (w, fields: Fields<'project'>) => {
+    const id = await w.create('project', fields);
+    return { id, undo: await recorded(w.sql, { writes: [{ type: 'project', id, fields: { deleted_at: nowInstant(clock) } }] }) };
+  });
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
@@ -51,9 +56,14 @@ export function ProjectAdd(props: {
       if (await props.save({ ...fields, title: name })) props.onClose();
       return;
     }
-    const id = props.write ? await props.write(fields) : await add.run(fields);
+    let id: string | undefined;
+    if (props.write) id = await props.write(fields);
+    else {
+      const added = await add.run(fields);
+      id = added?.id;
+      if (added) toast.show(`Project added, ${formatDate(start)} to ${formatDate(end)}.`, { step: { name: 'Add project', words: `Added project ${name}.`, subject: { type: 'project', id: added.id }, ...added.undo } });
+    }
     if (!id) return;
-    if (!props.write) toast.show(`Project added, ${formatDate(start)} to ${formatDate(end)}.`);
     props.onAdded?.(id);
     props.onClose();
   };

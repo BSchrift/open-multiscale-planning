@@ -47,6 +47,7 @@ import { LOOK } from '../../components/ds/Block';
 import { emptyDraft, oneOffFields } from '../../components/oneoff/draft';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
+import type { ToastStep } from '../../components/Toast';
 import { useDialogFocus } from '../../components/useDialogFocus';
 import './capture.css';
 import { Button } from '../../components/ds/Button';
@@ -220,6 +221,16 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const form = useRef<HTMLFormElement>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [fade, setFade] = useState(false);
+  // On desktop the app's toast says it again with Undo as Capture closes, so the two never show at once. Closed sooner,
+  // it says so then.
+  const unsaid = useRef<{ message: string; step: ToastStep } | null>(null);
+  const sayUnsaid = useRef<() => void>(() => undefined);
+  sayUnsaid.current = () => {
+    const said = unsaid.current;
+    unsaid.current = null;
+    if (said) toast.show(said.message, { step: said.step });
+  };
+  useEffect(() => () => sayUnsaid.current(), []);
   const ids = { field: useId(), where: useId(), milestone: useId() };
   const save = useMutation(async (w, fields: Fields<'task'>, drafts: readonly NewAttachment[], at: Slot | undefined) => {
     const goal = where.startsWith(BACKLOG) ? where.slice(BACKLOG.length) : null;
@@ -253,7 +264,13 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
 
   useEffect(() => {
     if (!saved) return;
-    const timers = [setTimeout(() => setFade(true), SAVED_MS), setTimeout(close, SAVED_MS + FADE_MS)];
+    const timers = [
+      setTimeout(() => setFade(true), SAVED_MS),
+      setTimeout(() => {
+        sayUnsaid.current();
+        close();
+      }, SAVED_MS + FADE_MS),
+    ];
     return () => timers.forEach(clearTimeout);
   }, [saved, close]);
 
@@ -275,10 +292,12 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       return;
     }
     const message = where ? `Saved to ${place}` : phone ? 'Saved to Inbox' : `Saved to Inbox, ${waiting} waiting`;
+    const step = { name: 'Save', subject: { type: 'task' as const, id: task }, ...undo };
     if (phone) {
-      toast.show(message);
+      toast.show(message, { step });
       close();
     } else {
+      unsaid.current = { message, step };
       setText('');
       setNotes('');
       setDrafts([]);

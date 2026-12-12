@@ -86,6 +86,13 @@ describe('the Now card', () => {
     expect(await within(now).findByText('Now, 2pm to 3pm')).toBeVisible();
     expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ start: NOW, end: at('15:00'), started_at: NOW });
     await waitFor(() => expect(within(now).getByRole('heading', { name: 'Write the report' })).toHaveFocus());
+    // It says where the block now runs, with Undo, which puts its times back and its start away, as it does after the toast.
+    expect(screen.getByText('Started Write the report. It now runs 2pm to 3pm.')).toBeVisible();
+    expect(t.history.next().undo).toBe('Start early');
+    expect(await t.history.undo()).toMatchObject({ kind: 'done', step: { words: 'Started Write the report.' } });
+    const back = await getRecord(t.db, 'time_block', 'b1');
+    expect(back).toMatchObject({ start: at('16:00'), end: at('17:00') });
+    expect(back?.started_at ?? null).toBeNull();
   });
 
   it('says when nothing else is planned', async () => {

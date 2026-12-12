@@ -216,6 +216,36 @@ test('a block not started a few minutes in asks whether it has; Do next block in
   expect(errors).toEqual([]);
 });
 
+test('a corner prompt that opens by itself leaves focus where it was, lets Tab reach the page and back out, and is announced', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'The corner prompt is the desktop layout; the phone asks in a sheet.');
+  const errors = await open(page, [planned, report, fence, block('b1', 't1', '13:50', '15:00'), block('b2', 't2', '16:00', '17:00')]);
+  const check = page.getByRole('dialog', { name: 'Have you started?' });
+  await expect(check.getByText('Have you started Write the report?')).toBeVisible();
+  // Said once, politely, rather than by taking focus.
+  await expect(page.getByRole('status').filter({ hasText: 'Have you started Write the report?' })).toHaveCount(1);
+  await expect(check).not.toBeFocused();
+  expect(await check.evaluate((el) => el.contains(document.activeElement))).toBe(false);
+
+  // Tab from the start of the page reaches the nav, not the prompt.
+  await page.keyboard.press('Tab');
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  await expect.poll(() => nav.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+
+  // The prompt is still reached by Tab, after the page, and Tab goes on out of it rather than round.
+  await check.getByRole('button', { name: 'Skip, choose a new time later' }).focus();
+  await page.keyboard.press('Tab');
+  expect(await check.evaluate((el) => el.contains(document.activeElement))).toBe(false);
+  await check.getByRole('button', { name: 'Yes, started' }).focus();
+  await page.keyboard.press('Shift+Tab');
+  expect(await check.evaluate((el) => el.contains(document.activeElement))).toBe(false);
+
+  // Esc from inside still puts it away.
+  await check.getByRole('button', { name: 'Yes, started' }).focus();
+  await page.keyboard.press('Escape');
+  await expect(check).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('Skip, choose a new time later takes the block off the calendar into To schedule, and Undo puts it back', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, [planned, project, report, fence, block('b1', 't1', '13:50', '15:00'), block('b2', 't2', '16:00', '17:00')]);

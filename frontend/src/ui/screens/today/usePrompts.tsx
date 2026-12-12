@@ -61,9 +61,9 @@ export function usePrompts(
     setOpen(null);
     setLater((keys) => new Set(keys).add(key));
   };
-  const end = (id: string) => {
+  const end = (id: string, asked: boolean) => {
     const block = find(id);
-    return block ? <EndPrompt key={id} block={block} onClose={close(id)} /> : null;
+    return block ? <EndPrompt key={id} block={block} asked={asked} onClose={close(id)} /> : null;
   };
 
   // The sheet opens by itself for two or more, and stays up as they're answered, until none are left.
@@ -76,11 +76,12 @@ export function usePrompts(
     const { blockId, stop } = request;
     prompt = <EndPrompt key={`request:${blockId}:${stop}`} block={find(blockId)!} partly stop={stop} onClose={() => requestPrompt(null)} />;
   } else if (open?.kind === 'end') {
-    prompt = end(open.id);
+    // From Review.
+    prompt = end(open.id, true);
   } else if (open?.kind === 'sheet' && missed.length > 0) {
     prompt = <MissedSheet blocks={missed} onClose={close(sheetKey)} />;
   } else if (!opts.onItself && missed.length === 1 && !later.has(missed[0]!.id)) {
-    prompt = end(missed[0]!.id);
+    prompt = end(missed[0]!.id, false);
   } else if (starting && !later.has(`start:${starting.id}:${snoozed[starting.id] ?? ''}`)) {
     // Keyed by its snooze too, so "Ask again" brings it back while closing it doesn't.
     const next = nextBlock(data.blocks.filter((b) => b.id !== starting.id), clock);

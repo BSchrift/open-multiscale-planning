@@ -44,7 +44,8 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ steps.playwright.outputs.os }}-${{ steps.playwright.outputs.version }}-chromium
-      - run: npx playwright install --with-deps chromium
+      - name: Install the browser, trying again if a download fails
+        run: ../scripts/retry.sh "the browser install" npx playwright install --with-deps chromium
         working-directory: frontend
       - name: Time the PR beside its base, in turns
         run: scripts/test-perf.sh

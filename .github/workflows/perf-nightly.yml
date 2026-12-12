@@ -77,7 +77,8 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ steps.versions.outputs.os }}-${{ steps.versions.outputs.playwright }}-chromium
-      - run: npx playwright install --with-deps chromium
+      - name: Install the browser, trying again if a download fails
+        run: ../scripts/retry.sh "the browser install" npx playwright install --with-deps chromium
         working-directory: frontend
       - if: matrix.platform == 'mac'
         uses: actions/cache@v4
@@ -126,7 +127,8 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --ignore-scripts
         working-directory: frontend
-      - run: npx playwright install --with-deps chromium
+      - name: Install the browser, trying again if a download fails
+        run: ../scripts/retry.sh "the browser install" npx playwright install --with-deps chromium
         working-directory: frontend
       - name: Time sync on a good, a slow 3G and a flaky network
         run: scripts/test-perf.sh

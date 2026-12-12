@@ -105,7 +105,8 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ steps.playwright.outputs.os }}-${{ steps.playwright.outputs.version }}-chromium-webkit
       # The system libraries aren't cached, so this runs either way. It skips browsers already there.
-      - run: npx playwright install --with-deps chromium webkit
+      - name: Install the browsers, trying again if a download fails
+        run: ../scripts/retry.sh "the browser install" npx playwright install --with-deps chromium webkit
         working-directory: frontend
       - run: scripts/e2e.sh browser
       - uses: actions/upload-artifact@v4
@@ -144,7 +145,8 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ steps.playwright.outputs.os }}-${{ steps.playwright.outputs.version }}-chromium
-      - run: npx playwright install --with-deps chromium
+      - name: Install the browser, trying again if a download fails
+        run: ../scripts/retry.sh "the browser install" npx playwright install --with-deps chromium
         working-directory: frontend
       - run: scripts/e2e.sh stack
       - uses: actions/upload-artifact@v4
@@ -184,7 +186,8 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
-      - run: npx playwright install --with-deps chromium
+      - name: Install the browser, trying again if a download fails
+        run: ../scripts/retry.sh "the browser install" npx playwright install --with-deps chromium
         working-directory: frontend
       - run: scripts/e2e.sh compat
       - uses: actions/upload-artifact@v4
@@ -226,7 +229,8 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
-      - run: npx playwright install --with-deps chromium
+      - name: Install the browser, trying again if a download fails
+        run: ../scripts/retry.sh "the browser install" npx playwright install --with-deps chromium
         working-directory: frontend
       - run: scripts/e2e.sh stack compat
         env:

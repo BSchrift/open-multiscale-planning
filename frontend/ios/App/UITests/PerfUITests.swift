@@ -2,8 +2,10 @@ import XCTest
 
 /**
  * The iPhone's performance KPIs (docs/performance.md), for scripts/test-perf-ios.sh only: a year of history loaded as a
- * sync would, then launches, capture, the screens and coming back to the app, timed by the app's own marks, which it
- * keeps for the test page to hand back as one line, PERF iphone {…}. Nothing here is checked against a target.
+ * sync would and as the app's first launch leaves it, then launches, capture, the screens and coming back to the app,
+ * timed by the app's own marks, which it keeps for the test page to hand back as one line, PERF iphone {…}. Each
+ * launch's start is the app's too: from its web view's navigation to Today interactive. Nothing here is checked
+ * against a target.
  */
 final class PerfUITests: XCTestCase {
     private let environment = ProcessInfo.processInfo.environment
@@ -22,16 +24,12 @@ final class PerfUITests: XCTestCase {
         checks.tapWeb("Keep measures", until: checks.webText("keeping"))
         checks.terminate()
 
-        // Each launch from the test's clock, which the page's wall clock shares, to Today interactive.
         let app = XCUIApplication()
-        var launched: [Double] = []
         for _ in 0..<launches {
-            launched.append(Date().timeIntervalSince1970 * 1000)
             app.launchLoaded()
             exists(app.webButton("Today"), timeout: launchPatience)
             app.terminate()
         }
-        launched.append(Date().timeIntervalSince1970 * 1000)
         app.launchLoaded()
         exists(app.webButton("Today"), timeout: launchPatience)
 
@@ -65,8 +63,7 @@ final class PerfUITests: XCTestCase {
         checks.tapWeb("Measures")
         let line = checks.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'measures:'")).firstMatch
         exists(line, timeout: 120)
-        var numbers = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(line.label.dropFirst("measures:".count).utf8)) as? [String: Any])
-        numbers["launched"] = launched
+        let numbers = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(line.label.dropFirst("measures:".count).utf8)) as? [String: Any])
         let json = try JSONSerialization.data(withJSONObject: numbers, options: [.sortedKeys])
         print("PERF iphone \(String(decoding: json, as: UTF8.self))")
     }

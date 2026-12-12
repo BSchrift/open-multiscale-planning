@@ -49,7 +49,8 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ steps.versions.outputs.os }}-${{ steps.versions.outputs.playwright }}-chromium
-      - run: npx playwright install --with-deps chromium
+      - name: Install the browser, trying again if a download fails
+        run: ../scripts/retry.sh "the browser install" npx playwright install --with-deps chromium
         working-directory: frontend
       # The Mac app's Electron, fetched with retries as CI's Electron job does.
       - if: matrix.platform == 'mac'

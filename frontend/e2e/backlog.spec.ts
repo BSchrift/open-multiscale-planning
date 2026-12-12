@@ -133,6 +133,13 @@ test('make a project from backlog tasks: select them, name it, and Undo puts the
   await expect(page.getByText('2 selected')).toBeVisible();
   const make = page.getByRole('button', { name: 'Make a project' });
   if (phone) for (const target of [make, page.getByRole('button', { name: 'Select all' }), page.getByRole('button', { name: 'Cancel', exact: true })]) await expectTapTarget(target);
+  if (phone) {
+    // At the largest text size the bar wraps, so Cancel stays on screen.
+    await textSize(page, 53);
+    const cancel = await page.getByRole('button', { name: 'Cancel', exact: true }).boundingBox();
+    expect(cancel!.x + cancel!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+    await textSize(page, 17);
+  }
   await shots(page, 'select', phone);
   await make.click();
   const form = page.getByRole('form', { name: 'New project from 2 tasks' });

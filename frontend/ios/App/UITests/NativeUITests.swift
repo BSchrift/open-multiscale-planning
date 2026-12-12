@@ -98,6 +98,19 @@ final class NativeUITests: XCTestCase {
         run("Haptic", expect: "haptic:ok")
     }
 
+    /// Search's list and an FTS5 index timed on the five-year history (the full-text search spec's budgets: ready within
+    /// 100 ms, a keystroke within 16 ms). Report only: the numbers go out on one line starting SEARCH iphone.
+    func testSearchTimingsOnTheFiveYearHistory() throws {
+        tap("Search")
+        let line = app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'search:' OR label BEGINSWITH 'Search failed'")).firstMatch
+        exists(line, timeout: 600)
+        XCTAssertTrue(line.label.hasPrefix("search:"), line.label)
+        let numbers = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(line.label.dropFirst("search:".count).utf8)) as? [String: Any])
+        XCTAssertGreaterThan(numbers["search_hits"] as? Int ?? 0, 0)
+        print("SEARCH iphone \(line.label.dropFirst("search:".count))")
+        add(XCTAttachment(string: line.label))
+    }
+
     func testQueryPlansOnThePluginsSQLite() {
         run("Plans", expect: "queryplans:ok", timeout: 300)
         let version = app.page.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'sqlite:'")).firstMatch

@@ -459,6 +459,7 @@ describe('Pick tasks: select mode', () => {
     expect(await nextMinutesOf(t, 't1')).toBe(120);
     expect(await nextMinutesOf(t, 'o1')).toBe(90);
     expect(await minutesOf(t, 'o1')).toBeNull();
+    expect(t.history.next().undo).toBe('Add to next week');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus());
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect(await nextMinutesOf(t, 't1')).toBeNull());
@@ -698,6 +699,7 @@ describe('Pick tasks: estimates and Mark done', () => {
     expect(await screen.findByText('Moved Collect the sources to Nov 9 to 15.')).toBeInTheDocument();
     expect(await minutesOf(t, 't1')).toBeNull();
     expect(await nextMinutesOf(t, 't1')).toBe(60);
+    expect(t.history.next().undo).toBe('Move');
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect(await minutesOf(t, 't1')).toBe(60));
     expect(await nextMinutesOf(t, 't1')).toBeNull();

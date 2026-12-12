@@ -47,6 +47,12 @@ describe('the stylesheet rules', () => {
     ]);
   });
 
+  // A line height in px stays put as the phone's text grows, so the words spill out of their box at the larger sizes.
+  it('report a line height in px, and pass one from the tokens or as a multiple of the size', () => {
+    const css = `.a { line-height: 16px; } .b { line-height: var(--lh-caption); } .c { line-height: 1.25; } .d { line-height: 1; }`;
+    expect(rules(cssViolations('a.css', css))).toEqual(['type: line-height: 16px']);
+  });
+
   it('say where each one is', () => {
     expect(cssViolations('screens/x.css', '.a {\n  color: var(--ink);\n  gap: 6px;\n}')).toEqual([
       { file: 'screens/x.css', line: 3, rule: 'spacing', text: 'gap: 6px' },

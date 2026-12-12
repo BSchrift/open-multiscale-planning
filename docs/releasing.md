@@ -800,6 +800,30 @@ skips one it can't run, saying it needs a new version of the app (`frontend/src/
 **Staging** reads the same record, since there's no staging TestFlight build, so its switch rehearses prod's. An iPhone
 app built for staging comes from Xcode: run it from Xcode again.
 
+### Privacy: the manifest and App Store Connect's answers
+
+App Store Connect refuses a build (ITMS-91053) whose code calls a "required reason" API that no privacy manifest in it
+declares. The SDKs bring their own; `frontend/ios/App/App/PrivacyInfo.xcprivacy` is the app's own, copied into the app
+by the App target. It declares `UserDefaults` with reason `CA92.1`, since `BridgeViewController.swift` and
+`EnergyPlugin.swift` use the app's own `UserDefaults.standard`, which nothing else reads. The extensions call no such
+API, so they need none. `frontend/src/platform/ios-project.test.ts` fails when the app's Swift starts calling one the
+manifest doesn't declare, or an extension's starts calling any.
+
+The manifest also lists the data the app collects, and App Store Connect's App Privacy answers say the same. Every item
+is linked to the person's account, and none is used for tracking: the app has no third-party SDKs and talks to no one
+but its own backend and, when connected, Google.
+
+| App Store Connect | Data | Purposes | From |
+| --- | --- | --- | --- |
+| Contact Info | Email Address | App Functionality | Sign-in |
+| User Content | Photos or Videos; Other User Content (tasks, notes, files, event titles copied from Google) | App Functionality | Sync, attachments, Google Calendar |
+| Identifiers | User ID (the account, hashed in logs); Device ID (a random install id) | App Functionality, Analytics | Telemetry (`backend/internal/api/telemetry.go`) |
+| Usage Data | Product Interaction (the screen open) | Analytics | Telemetry |
+| Diagnostics | Crash Data; Performance Data (memory, energy, battery); Other Diagnostic Data | App Functionality, Analytics | Telemetry |
+
+A change to what telemetry sends, or a new kind of data synced, changes the manifest, this table and the answers in App
+Store Connect together.
+
 ### What's new
 
 The first time an update with something new runs on an iPhone, the app shows a sheet titled "Multiscale has been

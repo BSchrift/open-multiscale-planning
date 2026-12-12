@@ -1,13 +1,13 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadAnalyticsData } from '../core/analytics';
-import { fixedClock } from '../core/clock';
+import { fixedClock, parseClock } from '../core/clock';
 import { addDays, addWeeks, localDate, thisWeek, weekStart } from '../core/dates';
 import { META, refreshStatistics } from '../core/db';
 import type { Db, Sql } from '../core/db';
 import { historyChanges, historyFacts, HISTORY, keptHistory } from '../core/history-testing';
 import { parsePeriod } from '../../../config/retention';
 import { gatherPlans, oneOffCandidates, plannable, projectCandidates, taskDue } from '../core/plan';
-import { needsNewTime, SQL, tagList } from '../core/queries';
+import { goalChanges, needsNewTime, SQL, tagList } from '../core/queries';
 import { queueItems, welcomeOptions } from '../core/queue';
 import { applyRemote, listRecords } from '../core/records';
 import { tagsOf } from '../core/tags';
@@ -178,6 +178,28 @@ describe('the history on a device', () => {
     }
   }, 60_000);
 
+  it('works out when each goal last changed in the database, bringing back a row a goal, as every record’s clocks would', async () => {
+    // Goals and Plan read this again on every change while open. Bringing back every record's clocks to find the newest
+    // in the page took 84 to 110 ms in Node and 26,089 rows, each crossing the iPhone's bridge.
+    const counted = counting();
+    const changed = await goalChanges(counted.sql);
+    // Deleted goals too, as a goal's records outlive it.
+    const goals = (await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM records WHERE type = 'objective'"))!.n;
+    expect(Object.keys(changed).length).toBe(goals);
+    expect(counted.rows).toBeLessThanOrEqual(goals);
+
+    // As goalChanges worked it out before, from each record under a goal.
+    const fromEveryRecord: Record<string, number> = {};
+    for (const { goal, own, clocks } of await db.all<{ goal: string | null; own: number; clocks: string }>(EVERY_GOAL_CLOCK)) {
+      if (!goal) continue;
+      for (const [field, clock] of Object.entries(JSON.parse(clocks) as Record<string, string>)) {
+        if (own && (field === 'state' || field === 'not_now_until' || field === 'expires_at')) continue;
+        fromEveryRecord[goal] = Math.max(fromEveryRecord[goal] ?? 0, parseClock(clock).wall);
+      }
+    }
+    expect(changed).toEqual(fromEveryRecord);
+  }, 60_000);
+
   it('lists each tag on the live tasks and notes with how many have it', async () => {
     const counts = new Map<string, number>();
     for (const c of historyChanges()) {
@@ -237,3 +259,19 @@ describe('the history as a server with retention keeps it, on a device that has 
     expect(await queue()).toEqual(before);
   }, 120_000);
 });
+
+/** Each goal with the clocks of every record under it, deleted ones too: the statement goalChanges read before it worked
+ * out the newest in the database. */
+const EVERY_GOAL_CLOCK = `
+    SELECT id AS goal, 1 AS own, clocks FROM records WHERE type = 'objective'
+    UNION ALL SELECT json_extract(data, '$.objective_id'), 0, clocks FROM records WHERE type IN ('project', 'practice')
+    UNION ALL SELECT p.objective_id, 0, r.clocks FROM records r JOIN project p ON p.id = json_extract(r.data, '$.project_id')
+      WHERE r.type IN ('milestone', 'task')
+    UNION ALL SELECT p.objective_id, 0, r.clocks FROM records r JOIN task t ON t.id = json_extract(r.data, '$.task_id')
+      JOIN project p ON p.id = t.project_id WHERE r.type = 'task_completion'
+    UNION ALL SELECT COALESCE(p.objective_id, pr.objective_id), 0, r.clocks FROM records r
+      LEFT JOIN task t ON t.id = json_extract(r.data, '$.task_id') LEFT JOIN project p ON p.id = t.project_id
+      LEFT JOIN practice pr ON pr.id = json_extract(r.data, '$.practice_id') WHERE r.type = 'time_block'
+    UNION ALL SELECT COALESCE(p.objective_id, pr.objective_id), 0, r.clocks FROM records r JOIN time_block b ON b.id = substr(r.id, 9)
+      LEFT JOIN task t ON t.id = b.task_id LEFT JOIN project p ON p.id = t.project_id
+      LEFT JOIN practice pr ON pr.id = b.practice_id WHERE r.type = 'block_outcome'`;

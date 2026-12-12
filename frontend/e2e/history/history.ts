@@ -208,6 +208,8 @@ export interface HistoryTimes {
   today_query_ms: number;
   week_query_ms: number;
   week_figures_ms: number;
+  planning_query_ms: number;
+  widget_data_ms: number;
   done_query_ms: number;
   notes_list_ms: number;
   notes_search_ms: number;

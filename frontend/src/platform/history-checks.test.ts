@@ -1,20 +1,26 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { loadAnalyticsData } from '../core/analytics';
+import { loadAnalyticsData, weekAnalytics } from '../core/analytics';
 import { fixedClock } from '../core/clock';
-import { addDays, addWeeks, localDate, thisWeek, weekStart } from '../core/dates';
+import { addDays, addWeeks, dayRange, formatMinutes, localDate, thisWeek, today, weekRange, weekStart } from '../core/dates';
 import { META, refreshStatistics } from '../core/db';
 import type { Db, Sql } from '../core/db';
 import { historyChanges, historyFacts, HISTORY, keptHistory } from '../core/history-testing';
 import { parsePeriod } from '../../../config/retention';
 import { gatherPlans, oneOffCandidates, plannable, projectCandidates, taskDue } from '../core/plan';
-import { needsNewTime, SQL, tagList } from '../core/queries';
+import { blocksInRange, needsNewTime, SQL, tagList, weekPractices } from '../core/queries';
 import { queueItems, welcomeOptions } from '../core/queue';
-import { applyRemote, listRecords } from '../core/records';
+import { applyRemote, getSettings, listRecords } from '../core/records';
 import { tagsOf } from '../core/tags';
 import { oneOffRows } from '../core/schedule';
 import type { Task } from '../core/types';
+import { loadWidgetData, widgetWeek } from '../core/widgetSnapshot';
+import { moreLine } from '../ui/screens/analytics/moreLine';
 import { findable } from '../ui/screens/capture/existing';
 import { loadDoneDay } from '../ui/screens/done/data';
+import { loadPlanning, weekModel as planningModel } from '../ui/screens/planning/model';
+import type { PlanningData } from '../ui/screens/planning/model';
+import { pickModel } from '../ui/screens/planning/pick/model';
+import { scheduleModel } from '../ui/screens/planning/schedule/model';
 import { loadToday } from '../ui/screens/today/data';
 import type { TodayData } from '../ui/screens/today/data';
 import { loadWeek, weekModel } from '../ui/screens/week/data';
@@ -121,6 +127,78 @@ describe('the history on a device', () => {
     }
   }, 120_000);
 
+  it("opens Plan your week's steps reading the weeks they show, and works out what every record would", async () => {
+    // Each stop of Pick's estimate slider is a write, and every write has the steps read again before they settle.
+    const current = thisWeek(clock);
+    for (const week of [current, addWeeks(current, 1)]) {
+      const counted = counting();
+      const data = await loadPlanning(counted.sql, clock, week);
+      const records = await loadAnalyticsData(db);
+      const whole: PlanningData = { ...data, picks: await listRecords(db, 'week_pick'), records };
+      expect(data.records.tasks.length).toBeLessThan(records.tasks.length / 3);
+      expect(data.records.blocks.length).toBeLessThan(records.blocks.length / 10);
+      expect(counted.rows).toBeLessThan(6000);
+
+      // Every task a step can show is read: open ones, those finished today, which Pick keeps struck through, and every
+      // task of an active or paused project, whose cards and status Pick draws.
+      const projects = new Map(records.projects.map((p) => [p.id, p]));
+      const day = dayRange(today(clock), clock.zone());
+      const shown = records.tasks.filter(
+        (t) => (!t.done_at && !t.cancelled_at) || (t.done_at && t.done_at >= day.from_utc) || ['active', 'paused'].includes(projects.get(t.project_id ?? '')?.state ?? ''),
+      );
+      const read = new Set(data.records.tasks.map((t) => t.id));
+      expect(shown.filter((t) => !read.has(t.id))).toEqual([]);
+
+      const model = planningModel(data, clock);
+      const wholeModel = planningModel(whole, clock);
+      // Pick tasks, Schedule and Review, as each step draws them.
+      expect(pickModel(data, model, clock)).toEqual(pickModel(whole, wholeModel, clock));
+      const sessions = await weekPractices(db, weekRange(week, clock.zone()));
+      expect(scheduleModel(data, model, sessions, clock)).toEqual(scheduleModel(whole, wholeModel, sessions, clock));
+      expect(model.aimRows(model.placedBy)).toEqual(wholeModel.aimRows(wholeModel.placedBy));
+      expect(model.aimRows(model.planned)).toEqual(wholeModel.aimRows(wholeModel.planned));
+      const figures = ({ ctx, ranked, backlogs, weekPlan, queue, picks, open, repeating, use, input, hints, pushback, planned, placedBy }: typeof model) =>
+        ({ ctx, ranked, backlogs, weekPlan, queue, picks, open, repeating, use, input, hints, pushback, planned, placedBy });
+      expect(figures(model)).toEqual(figures(wholeModel));
+    }
+  }, 120_000);
+
+  it("writes the iPhone's widgets reading the week they show, and works out what every record would", async () => {
+    const counted = counting();
+    const data = await loadWidgetData(counted.sql, clock);
+    expect(counted.rows).toBeLessThan(3000);
+    expect(data.week.aims.length).toBeGreaterThan(0);
+    const week = weekStart(today(clock));
+    const records = {
+      blocks: await blocksInRange(db, weekRange(week, clock.zone())),
+      settings: await getSettings(db),
+      projects: await listRecords(db, 'project'),
+      milestones: await listRecords(db, 'milestone'),
+      tasks: await listRecords(db, 'task'),
+      practices: await listRecords(db, 'practice'),
+      away: await listRecords(db, 'away_period'),
+    };
+    expect(data.week).toEqual(widgetWeek(records, clock, await listRecords(db, 'week_plan')));
+  }, 60_000);
+
+  it("writes the More page's line from the week's blocks, and says what every record would", async () => {
+    let answered = 0;
+    // As of the history's end, and two weeks before, a week with answers to its project blocks.
+    for (const at of [clock, fixedClock(Date.parse(HISTORY.now) - 14 * 86_400_000, HISTORY.zone)]) {
+      const counted = counting();
+      const line = await moreLine(counted.sql, at);
+      expect(counted.rows).toBeLessThan(3000);
+      const { reliability, time } = weekAnalytics(await loadAnalyticsData(db), at, thisWeek(at));
+      answered += reliability.project.total;
+      const parts = [
+        reliability.project.total ? `${reliability.project.pct}% reliable this week` : '',
+        time.planned_min ? `${formatMinutes(time.delivered_min)} of ${formatMinutes(time.planned_min)} so far` : '',
+      ];
+      expect(line).toBe(parts.filter(Boolean).join(', ') || null);
+    }
+    expect(answered).toBeGreaterThan(0);
+  }, 60_000);
+
   it('sends every statement Week reads at once, so after a change it waits its turn behind the other screens once', async () => {
     // Each change has every open screen read again, through the one queue to the database (core/db.ts), so a statement
     // sent once another has answered joins the back of it, behind what every other screen has sent since. In rounds,
@@ -188,9 +266,9 @@ describe('the history on a device', () => {
     expect(await tagList(db)).toEqual([...counts].map(([tag, n]) => ({ tag, n })).sort((a, b) => (a.tag < b.tag ? -1 : 1)));
   }, 60_000);
 
-  it("times Today, Week, Week's figures, Done, Notes, the tag list and a tag's rename as of the history end, the median of five runs each, and counts the live and deleted records that arrived", async () => {
+  it("times Today, Week, Week's figures, Plan your week, the widgets, Done, Notes, the tag list and a tag's rename as of the history end, the median of five runs each, and counts the live and deleted records that arrived", async () => {
     const before = await db.get('SELECT COUNT(*) AS records, (SELECT COUNT(*) FROM outbox) AS outbox, (SELECT value FROM meta WHERE key = :clock) AS clock FROM records', { clock: META.clock });
-    const { today_query_ms, week_query_ms, week_figures_ms, done_query_ms, notes_list_ms, notes_search_ms, tag_list_ms, rename_tag_ms, rename_tag_write_ms, records, deleted_records } = await timeHistoryQueries(db);
+    const { today_query_ms, week_query_ms, week_figures_ms, planning_query_ms, widget_data_ms, done_query_ms, notes_list_ms, notes_search_ms, tag_list_ms, rename_tag_ms, rename_tag_write_ms, records, deleted_records } = await timeHistoryQueries(db);
     // The rename is rolled back, so the device keeps nothing of it and sends nothing.
     expect(await db.get('SELECT COUNT(*) AS records, (SELECT COUNT(*) FROM outbox) AS outbox, (SELECT value FROM meta WHERE key = :clock) AS clock FROM records', { clock: META.clock })).toEqual(before);
     expect((await tagList(db)).find((t) => t.tag === 'renamed')).toBeUndefined();
@@ -199,6 +277,8 @@ describe('the history on a device', () => {
     expect(today_query_ms).toBeGreaterThan(0);
     expect(week_query_ms).toBeGreaterThan(0);
     expect(week_figures_ms).toBeGreaterThan(0);
+    expect(planning_query_ms).toBeGreaterThan(0);
+    expect(widget_data_ms).toBeGreaterThan(0);
     expect(done_query_ms).toBeGreaterThan(0);
     expect(notes_list_ms).toBeGreaterThan(0);
     expect(notes_search_ms).toBeGreaterThan(0);

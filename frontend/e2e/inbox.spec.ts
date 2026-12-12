@@ -483,7 +483,7 @@ test('keyboard shortcuts on the desktop card: with Option or Alt, or alone once 
   await expect(card(page)).toHaveCount(0);
 
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('checkbox', { name: 'Single-key shortcuts in Process' }).check();
+  await page.getByRole('checkbox', { name: 'Single-key shortcuts' }).check();
   await nav(page).getByRole('button', { name: /^Inbox/ }).click();
   await inboxPane(page).getByRole('button', { name: 'Assign Fix the gate' }).click();
   await expect(picker).toBeFocused();

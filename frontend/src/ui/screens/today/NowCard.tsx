@@ -17,12 +17,14 @@ import { taskAttachments } from '../../../core/queries';
 import type { BlockRow } from '../../../core/queries';
 import { getRecord } from '../../../core/records';
 import type { Layout } from '../../app/registry';
+import { useProcessKeys } from '../../app/processKeys';
 import { requestPrompt } from '../../app/reminders';
 import { useApp, useNow, useQuery } from '../../app/store';
 import { busy } from '../../components/blocks/BlockPrompts';
 import { formatRange } from '../../components/blocks/describe';
 import { useBlockActions } from '../../components/blocks/useBlockActions';
 import { BlockName } from '../../components/blocks/BlockName';
+import { capText, keyshortcuts } from '../process/Keys';
 import { PlanningNow } from './PlanningNow';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
@@ -81,6 +83,7 @@ export function MiniRing(props: { block: BlockRow; now: number }) {
 }
 
 export function SpentRing(props: { block: BlockRow; now: number; phone: boolean; onToggle(): void }) {
+  const [keysOn] = useProcessKeys();
   const { block, now } = props;
   const paused = isPaused(block);
   const spent = Math.floor(timeSpentMs(block, now) / MINUTE_MS);
@@ -93,7 +96,7 @@ export function SpentRing(props: { block: BlockRow; now: number; phone: boolean;
       type="button"
       className={`spentring${paused ? ' paused' : ''}`}
       aria-label={label}
-      aria-keyshortcuts={props.phone ? undefined : 'P'}
+      aria-keyshortcuts={props.phone ? undefined : keyshortcuts('P', keysOn)}
       onClick={props.onToggle}
     >
       <svg viewBox="0 0 64 64" aria-hidden="true">
@@ -112,6 +115,7 @@ export function SpentRing(props: { block: BlockRow; now: number; phone: boolean;
 function ClockLabel(props: { block: BlockRow; now: number; phone: boolean }) {
   const { block, now } = props;
   const [open, setOpen] = useState(false);
+  const [keysOn] = useProcessKeys();
   const keyId = useId();
   const paused = isPaused(block);
   const pausedFor = paused ? Math.floor((now - instantMs(block.paused_at!)) / MINUTE_MS) : 0;
@@ -141,7 +145,7 @@ function ClockLabel(props: { block: BlockRow; now: number; phone: boolean }) {
           </div>
           <div className="nowkeyrow">
             <Sign paused={false} />
-            {props.phone ? 'Tap the ring to pause the countdown' : 'Tap the ring or press P to pause the countdown'}
+            {props.phone ? 'Tap the ring to pause the countdown' : `Tap the ring or press ${capText('P', keysOn)} to pause the countdown`}
           </div>
           <div className="nowkeyrow">
             <Sign paused />
@@ -173,16 +177,22 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
   const glance = details?.task?.notes ? notesLines(details.task.notes, 2) : [];
   const links = details?.attached.filter((a) => a.kind === 'link') ?? [];
   const photos = (details?.attached.length ?? 0) - links.length;
-  // The ring's tap, and P on desktop: the same action, so the same toast and take-back.
+  // The ring's tap, and P on desktop: the same action, so the same toast and take-back. P alone only once Settings turns
+  // single keys on, as Process's, since speech input can type it (WCAG 2.1.4); Option or Alt with P either way.
+  const [keysOn] = useProcessKeys();
+  const keysAlone = useRef(keysOn);
+  keysAlone.current = keysOn;
   const toggle = cur?.started_at ? () => void (isPaused(cur) ? actions.resume(cur) : actions.pause(cur)) : null;
   const latest = useRef(toggle);
   latest.current = toggle;
   useEffect(() => {
     if (phone) return;
-    // Not while someone types or works in a dialog, nor with a modifier held, leaving the browser's and the Mac's keys be.
-    // Nor while another tab or a flow is in front: Today's pane stays mounted behind them, hidden.
+    // Not while someone types or works in a dialog, nor with another modifier held, leaving the browser's and the Mac's
+    // keys be. Nor while another tab or a flow is in front: Today's pane stays mounted behind them, hidden. Option with
+    // P types another character on a Mac, so its code says which key it was.
     const onKey = (event: KeyboardEvent) => {
-      if ((event.key !== 'p' && event.key !== 'P') || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      const p = event.altKey ? event.code === 'KeyP' : (event.key === 'p' || event.key === 'P') && keysAlone.current;
+      if (!p || event.metaKey || event.ctrlKey || event.shiftKey) return;
       if (event.repeat || event.defaultPrevented || busy() || !latest.current) return;
       if (head.current?.closest('[aria-hidden="true"]')) return;
       event.preventDefault();

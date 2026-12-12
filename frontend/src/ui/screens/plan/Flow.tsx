@@ -508,7 +508,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
       .then(() => {
         close();
         nav.go('goals', { show: id });
-        toast.show('Planning is saved, so you can continue it later.');
+        toast.show('Planning saved.');
       });
   const openProject = (id: string) =>
     void time
@@ -517,7 +517,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
       .then(() => {
         close();
         nav.go('goals', { project: id });
-        toast.show('Planning is saved, so you can continue it later.');
+        toast.show('Planning saved.');
       });
   // Finishing saves the plan and finishes its planning task, freeing what's left of its block; Undo puts both back.
   const save = useMutation(async (w, fields: Fields<'settings'>, andWeek: boolean) => {

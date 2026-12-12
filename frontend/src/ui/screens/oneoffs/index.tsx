@@ -104,13 +104,7 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
             {slot}
           </div>
         )}
-        {phone ? (
-          <p className="small quiet">Not part of a project or goal.</p>
-        ) : (
-          <p className="quiet">
-            Things to do that don't belong to a project. Give one a date or a date range and it shows up in that plan and week, or on that day.
-          </p>
-        )}
+        <p className={phone ? 'small quiet' : 'quiet'}>Not part of a project or goal.</p>
         {phone ? (
           <div>
             <Button type="button" onClick={() => setAdding(true)}>

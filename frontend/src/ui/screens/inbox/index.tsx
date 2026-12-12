@@ -78,7 +78,7 @@ export default function Screen(props: ScreenProps) {
         {title}
         {slot}
       </div>
-      <p className="quiet inboxintro">Things you've captured. Give each one a home, now or when you plan.</p>
+      <p className="quiet inboxintro">Things you've captured.</p>
       {rows.length === 0 ? (
         <p className="quiet">Inbox is empty.</p>
       ) : (

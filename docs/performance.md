@@ -374,3 +374,9 @@ with Xcode's Debug menu, Simulate MetricKit Payloads, then the event in the API'
 
 Each sync wakes the radio, so a sync loop is the battery bug most likely to slip in, and `app.sync.count` is the web
 app's only battery signal: browsers don't say how much power a page uses.
+
+The browser suite counts them exactly, at desktop and phone sizes, on every PR (`e2e/sync-count.spec.ts`), against
+the stand-in API in `e2e/api.ts` and on a clock the test moves: a launch makes one sync; an idle hour makes one every
+5 minutes, 12, each pushing nothing; one edit makes one push, 2 seconds later, carrying it; three edits within those
+2 seconds make one push carrying all three; Sync now makes one sync; and none of these makes any other request to the
+API. A change that syncs more fails it.

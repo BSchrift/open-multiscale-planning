@@ -136,13 +136,16 @@ function readBatch(db: Db, refused: ReadonlySet<string>, oneByOne: string) {
   });
 }
 
-/** Removes only rows whose clock still matches what was sent, so an edit made during the sync goes next time. */
+/**
+ * Removes only rows whose clock still matches what was sent, so an edit made during the sync goes next time. One
+ * statement, since on the web each one waits its turn in the database worker behind every screen's reads.
+ */
 function clearSent(db: Db, rows: readonly OutboxRow[]) {
-  return db.transaction(async (tx) => {
-    for (const { record_id, field, clock } of rows) {
-      await tx.run('DELETE FROM outbox WHERE record_id = :record_id AND field = :field AND clock = :clock', { record_id, field, clock });
-    }
-  });
+  return db.run(
+    `DELETE FROM outbox WHERE (record_id, field, clock) IN (
+       SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]') FROM json_each(:sent))`,
+    { sent: JSON.stringify(rows.map((r) => [r.record_id, r.field, r.clock])) },
+  );
 }
 
 /** After the server's table was restored from a backup: start over from 0 and queue every field of every record. */

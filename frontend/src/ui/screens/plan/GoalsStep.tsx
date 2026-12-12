@@ -25,6 +25,7 @@ import { ProjectProgress } from '../goals/ProjectTimeline';
 // The project timeline's finer points live with the Goals screen, which may not have loaded yet.
 import '../goals/goals.css';
 import type { LookBack, PlanData } from './data';
+import { paceLine } from './FitBlock';
 import { GoalPicker, NewGoalForm, useAdd } from './GoalPicker';
 import type { Linked } from './GoalPicker';
 import type { Act } from './model';
@@ -439,7 +440,7 @@ export function GoalsStep(props: {
         {behind && look && (
           <div className="stack8">
             <div className={phone ? 'small' : undefined}>{metLine(look.met)}</div>
-            {look.pace != null && <div className="small quiet">About {formatMinutes(look.pace)} a week went to your goals.</div>}
+            {look.pace != null && <div className="small quiet">{paceLine(look.pace)}.</div>}
           </div>
         )}
       </div>

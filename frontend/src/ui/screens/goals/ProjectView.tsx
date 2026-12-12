@@ -27,7 +27,7 @@ import { closeTask, undoProjectChange } from '../../../core/tasks';
 import type { Milestone, Objective, Settings, Task } from '../../../core/types';
 import { useShowCompleted } from '../../app/showCompleted';
 import { useApp, useMutation } from '../../app/store';
-import { CloseProject, diamondFor, doneDiamond, GoalSelect, MilestoneEditor, OverdueFix, TaskEditor, useLeave, usePlanChange } from '../../components/editors';
+import { CloseProject, diamondFor, doneDiamond, GoalSelect, MilestoneEditor, OverdueFix, TaskEditor, UNSAVED, useLeave, usePlanChange } from '../../components/editors';
 import { EstimateSlider } from '../../components/EstimateSlider';
 import { LateWarning, lateSaid, lateText } from '../../components/LateWarning';
 import { MilestoneDiamond } from '../../components/MilestoneDiamond';
@@ -42,6 +42,7 @@ import { Button, nothingTagged, TagFilter, useTagFilter } from '../../components
 import { Icon } from '../../components/ds/Icon';
 import { TagPills } from '../../components/ds/TagPill';
 import { HomeNotes } from '../notes/NoteList';
+import { useFieldError } from '../../components/ds/Controls';
 
 type Editing =
   | { kind: 'addTask'; at: string; milestone: string | null }
@@ -436,6 +437,7 @@ function ProjectSettings(props: {
   const [edits, setEdits] = useState<Partial<typeof live>>({});
   const form = { ...live, ...edits };
   const [error, setError] = useState('');
+  const tie = useFieldError(error !== UNSAVED && error);
   const st = status(plan, ctx);
   const older = (project.slip_log ?? []).slice(0, -1).reverse();
   const btn = { size: 'compact' as const, className: layout === 'phone' ? 'grow' : undefined };
@@ -471,7 +473,7 @@ function ProjectSettings(props: {
         <h2>Project settings</h2>
         <label className="popfield">
           Name
-          <input className="field" value={form.title} onChange={(event) => edit({ title: event.target.value })} />
+          <input className="field" {...tie.field(!form.title.trim())} value={form.title} onChange={(event) => edit({ title: event.target.value })} />
         </label>
         <GoalSelect goals={props.goals} value={form.objective_id ?? ''} onChange={(id) => edit({ objective_id: id || null })} />
         <div className="row nowrap">
@@ -481,14 +483,14 @@ function ProjectSettings(props: {
           </label>
           <label className="popfield grow">
             Ends
-            <input className="field datefield" type="date" value={form.end} onChange={(event) => edit({ end: event.target.value })} />
+            <input className="field datefield" {...tie.field(!!form.title.trim())} type="date" value={form.end} onChange={(event) => edit({ end: event.target.value })} />
           </label>
         </div>
         {project.state === 'active' && (
           <EstimateSlider kind="aim" label="Weekly aim" noneLabel="None" value={form.weekly_aim} onChange={(aim) => edit({ weekly_aim: aim || null })} />
         )}
         {error && (
-          <div className="fielderr" role="alert">
+          <div className="fielderr" {...tie.message} role="alert">
             {error}
           </div>
         )}

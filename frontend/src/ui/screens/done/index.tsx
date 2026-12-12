@@ -74,9 +74,15 @@ function FinishedLine(props: { where: string; tags: readonly string[]; colourOf(
 /** Empty, only its foot shows, in the same place, so what the foot holds keeps its state and focus as the list fills. */
 function Group(props: { title: string; children: ReactNode; foot?: ReactNode; empty?: boolean }) {
   const id = useId();
+  // One level under the page's heading: desktop's h1, the phone's h2. Drawn the same either way.
+  const Heading = useApp().layout === 'phone' ? 'h3' : 'h2';
   return (
     <section className="stack8" aria-labelledby={props.empty ? undefined : id}>
-      {!props.empty && <h3 id={id}>{props.title}</h3>}
+      {!props.empty && (
+        <Heading id={id} className="subhead">
+          {props.title}
+        </Heading>
+      )}
       {!props.empty && <ul className="card donelist">{props.children}</ul>}
       {props.foot}
     </section>

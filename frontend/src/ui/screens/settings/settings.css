@@ -181,3 +181,170 @@
   height: 100%;
   background: var(--accent);
 }
+
+/* Settings › Tags: a row per tag, its pill and count, then its colour button, pen and bin. When the text is large for
+   the list's width, as at the accessibility sizes, the buttons go on a line under the pill and count. The list
+   measures itself in its own text's size. */
+[data-layout] .settings .card.tagset {
+  container-type: inline-size;
+  gap: 0;
+  padding-block: 0;
+  font-size: var(--fs-label);
+}
+.tagsetrow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: var(--border-hairline) solid var(--hairline);
+}
+[data-layout] .settings .tagset > .tagsetrow:first-child {
+  padding-top: var(--space-2);
+  border-top: 0;
+}
+/* The pen and the bin are quiet, as in the row's other actions: icons alone, ink-2. */
+.tagsetacts .btn.btn-icon {
+  border-color: transparent;
+  background: transparent;
+}
+.tagsetmain {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.tagsetrow.editing .tagsetmain {
+  align-items: stretch;
+}
+.tagsetcount {
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+}
+.tagsetacts {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  color: var(--ink-2);
+}
+/* "Green ⌄": the colour's name, a fixed width so the rows' buttons line up. */
+.tagcolourbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 7.5em;
+  min-height: var(--tap-compact);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+[data-layout='phone'] .tagcolourbtn {
+  width: 7em;
+  min-height: var(--tap);
+}
+[data-layout='desktop'] .tagcolourbtn:hover,
+.tagcolourbtn.open {
+  background: var(--pressed);
+  color: var(--ink);
+}
+.tagcolourbtn .ico {
+  flex: none;
+  width: max(var(--icon-sm), 0.8em);
+  height: max(var(--icon-sm), 0.8em);
+}
+@container (max-width: 18em) {
+  .tagsetrow {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .tagsetacts {
+    flex-basis: 100%;
+  }
+  [data-layout] .tagcolourbtn {
+    width: auto;
+    padding-left: 0;
+  }
+  .tagsetacts .btn .ico {
+    width: max(var(--icon-md), 0.8em);
+    height: max(var(--icon-md), 0.8em);
+  }
+}
+
+/* The Colour menu: a popover under the button on desktop, a sheet on phone. */
+.tagcolourpop {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  z-index: calc(var(--z-raised) + 7);
+  width: 240px;
+  padding-bottom: var(--space-2);
+  border: var(--border-hairline) solid var(--hairline);
+  border-radius: var(--radius-control);
+  background: var(--raised);
+  box-shadow: var(--shadow-2);
+}
+.tagcolourshead {
+  padding: var(--space-3) var(--space-3) var(--space-1);
+  color: var(--ink-3);
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-strong);
+}
+.tagcolour {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--tap-compact);
+  padding: var(--space-1) var(--space-3);
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--fs-label);
+  text-align: left;
+  cursor: pointer;
+}
+[data-layout='phone'] .tagcolour {
+  gap: var(--space-3);
+  min-height: var(--tap);
+  padding-inline: 0;
+}
+[data-layout='desktop'] .tagcolour:hover {
+  background: var(--wash);
+}
+.tagcolour.on {
+  font-weight: var(--fw-strong);
+}
+.tagcolourname {
+  color: var(--ink-2);
+}
+.tagcolour.on .tagcolourname {
+  color: var(--ink);
+}
+.tagtickslot {
+  display: inline-flex;
+  flex: none;
+  width: max(var(--icon-md), 1em);
+  height: max(var(--icon-md), 1em);
+}
+.tagtickslot .tagtick,
+.tagcolour .tagtick {
+  flex: none;
+  width: max(var(--icon-md), 1em);
+  height: max(var(--icon-md), 1em);
+  color: var(--accent-text);
+}
+[data-layout='phone'] .tagcolour .tagtick {
+  margin-left: auto;
+}
+/* Settings' cards are padded; this one is a single full-width row. */
+[data-layout] .settings .card.tagsrow {
+  padding: 0;
+}

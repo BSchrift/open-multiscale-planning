@@ -10,6 +10,7 @@ import type { ReactNode, RefObject } from 'react';
 import { suggestTags } from '../../../core/tags';
 import type { TagColour, TagFilter as Filter } from '../../../core/tags';
 import type { LocalDate } from '../../../core/types';
+import { useOptionalNav } from '../../app/nav';
 import { useStickyState, useToday } from '../../app/store';
 import { Sheet } from '../Sheet';
 import { useDialogFocus } from '../useDialogFocus';
@@ -51,10 +52,11 @@ export function TagFilter(props: {
   statusId: string;
   /** Said once, when the filter turned itself off: useTagFilter's notice. */
   notice?: string | null | undefined;
-  /** Manage tags, at the picker's foot. */
+  /** Manage tags, at the picker's foot: Settings › Tags unless given. */
   onManage?(): void;
 }) {
   const { filter, known, phone } = props;
+  const nav = useOptionalNav();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   // Show all was pressed: the status says so until a tag is chosen again.
@@ -165,6 +167,16 @@ export function TagFilter(props: {
             onMatch={(match) => filter && change({ ...filter, match })}
             onShowAll={showAll}
             onClose={close}
+            onManage={
+              props.onManage ??
+              (nav
+                ? () => {
+                    close();
+                    nav.closeOverlay();
+                    nav.go('settings', { page: 'tags' });
+                  }
+                : undefined)
+            }
             wrap={wrap}
           />
         )}

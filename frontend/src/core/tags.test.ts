@@ -10,7 +10,7 @@ import { configureRetention } from './retention';
 import { runSync } from './sync';
 import { fakeSyncServer } from './sync-testing';
 import { makeHome } from './tasks';
-import { changeTagColours, colourOf, hereCounts, matchesFilter, MAX_TAG_CHARS, MAX_TAG_COLOURS, MAX_TAGS, normalTag, pruneTagColours, retag, setTags, suggestTags, TAG_COLOURS, tagColour, tagsOf, tagsShown, tagWords, undoRetag } from './tags';
+import { changeTagColours, colourOf, pickTagColour, hereCounts, matchesFilter, MAX_TAG_CHARS, MAX_TAG_COLOURS, MAX_TAGS, normalTag, pruneTagColours, retag, setTags, suggestTags, TAG_COLOURS, tagColour, tagsOf, tagsShown, tagWords, undoRetag } from './tags';
 import type { Retagged, TagChange, TagFilter } from './tags';
 import type { Settings } from './types';
 import { parsePeriod } from '../../../config/retention';
@@ -178,6 +178,44 @@ describe("a tag's colour", () => {
     expect(colourOf('errands', colours({ errands: 'magenta' }))).toBe('yellow');
     for (const value of [null, undefined, SEALED, ['blue']]) expect(colourOf('errands', colours(value))).toBe('yellow');
     expect(colourOf('constructor', colours({}))).toBe(tagColour('constructor'));
+  });
+});
+
+describe('picking a colour', () => {
+  async function tagged(colours?: Record<string, unknown> | string) {
+    const db = await openTestDb();
+    await transact(db, clock, async (w) => {
+      await w.create('task', { kind: 'inbox', title: 'Post office', tags: ['town', 'errands'] });
+      if (colours !== undefined) await updateSettings(w, { tag_colours: colours as Settings['tag_colours'] });
+    });
+    return {
+      pick: (tag: string, colour: (typeof TAG_COLOURS)[number]) => transact(db, clock, (w) => pickTagColour(w, tag, colour)),
+      colours: async () => (await getRecord(db, 'settings', SETTINGS_ID))?.tag_colours,
+    };
+  }
+
+  it("stores a colour picked for a tag, and nothing for its name's own colour, which needs none", async () => {
+    const t = await tagged();
+    expect(tagColour('errands')).toBe('yellow');
+    expect(await t.pick('errands', 'blue')).toEqual({ before: null, after: { errands: 'blue' } });
+    expect(colourOf('errands', { tag_colours: (await t.colours()) ?? null })).toBe('blue');
+    await t.pick('town', 'green');
+    expect(await t.colours()).toEqual({ errands: 'blue', town: 'green' });
+    // Back to the name's colour: the entry goes.
+    await t.pick('errands', 'yellow');
+    expect(await t.colours()).toEqual({ town: 'green' });
+    await t.pick('town', tagColour('town'));
+    expect(await t.colours()).toBeNull();
+    expect(await t.pick('town', tagColour('town'))).toBeNull();
+  });
+
+  it("leaves colours it can't read alone, and keeps a later app's entries", async () => {
+    const sealed = await tagged(SEALED);
+    expect(await sealed.pick('errands', 'blue')).toBeNull();
+    expect(await sealed.colours()).toBe(SEALED);
+    const later = await tagged({ town: 'magenta' });
+    await later.pick('errands', 'blue');
+    expect(await later.colours()).toEqual({ town: 'magenta', errands: 'blue' });
   });
 });
 

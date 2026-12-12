@@ -29,6 +29,7 @@ import { useToast } from '../../components/Toast';
 import { DeleteAccountPage, ExportButton } from './AccountData';
 import { UnavailableList } from './Availability';
 import { RetentionPage } from './Retention';
+import { TagsPage, TagsRow, TagsSection } from './Tags';
 import { useCalendarCall } from './useCalendarCall';
 import './settings.css';
 import { Button } from '../../components/ds/Button';
@@ -694,6 +695,7 @@ export default function Screen(props: ScreenProps) {
   const { updates } = useApp();
   if (props.params.page === 'retention') return <RetentionPage layout={layout} />;
   if (props.params.page === 'delete-account') return <DeleteAccountPage layout={layout} />;
+  if (props.params.page === 'tags') return <TagsPage layout={layout} />;
   return (
     <div className={layout === 'phone' ? 'stack settings' : 'wrap stack32 settings'}>
       <h1>Settings</h1>
@@ -704,7 +706,9 @@ export default function Screen(props: ScreenProps) {
       <Away layout={layout} />
       <Reminders layout={layout} />
       <Appearance layout={layout} />
+      {layout === 'phone' && <TagsRow />}
       {layout === 'desktop' && <ProcessKeys />}
+      {layout === 'desktop' && <TagsSection />}
       <CaptureKeys />
       {updates && <Updates layout={layout} updates={updates} />}
       <DataRetention layout={layout} />

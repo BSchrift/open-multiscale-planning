@@ -117,12 +117,15 @@ final class PerfUITests: XCTestCase {
         }
         app.tapWeb("Exit")
         app.show(tab: "Today")
-        // Starting within the hour, the block is raised as a card with Move under its name.
+        // Next, the block is raised as a card with Start early and Details, which opens its popup, where Move… is.
         let block = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Shape the loaf, '")).firstMatch
         onToday(block, in: app)
-        app.tapWeb("Move", until: app.webElement(startingWith: "Next free time"))
+        app.tapWeb("Details", until: app.webButton("Move…"))
+        app.tapWeb("Move…", until: app.webElement(startingWith: "Next free time"))
         app.tapWeb(anyStartingWith: "Next free time")
         exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Moved Shape the loaf to '")).firstMatch)
+        // The move saved as it was chosen, so the popup closes with nothing left to save.
+        app.tapWeb("Cancel")
         app.tapWeb("More")
         app.tapWeb(startingWith: "Settings")
         app.tapWeb("Sync now")

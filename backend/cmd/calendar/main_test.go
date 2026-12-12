@@ -51,14 +51,14 @@ func TestWhatWokeTheWorkerDecidesWhatItDoes(t *testing.T) {
 	for payload, want := range map[string]string{
 		`{}`: "dispatch:schedule",
 		`{"version":"0","source":"aws.scheduler"}`: "dispatch:schedule",
-		`null`:                            "dispatch:schedule",
-		`not json`:                        "dispatch:schedule",
-		`{"trigger":"refresh","sub":"a"}`: "run:a:refresh",
+		`null`:     "dispatch:schedule",
+		`not json`: "dispatch:schedule",
 		// An operator's resync, for one person or everyone.
 		`{"trigger":"resync","sub":"a"}`: "run:a:resync",
 		`{"trigger":"resync"}`:           "dispatch:resync",
-		// The API from before per-person connections named no one, and has long gone.
-		`{"trigger":"refresh"}`: "dispatch:schedule",
+		// A refresh comes through the queue. The API from before that invoked the worker with one, and has long gone.
+		`{"trigger":"refresh"}`:           "dispatch:schedule",
+		`{"trigger":"refresh","sub":"a"}`: "dispatch:schedule",
 	} {
 		f := &fakeWorker{}
 		if _, err := handle(context.Background(), f, json.RawMessage(payload), "r"); err != nil {

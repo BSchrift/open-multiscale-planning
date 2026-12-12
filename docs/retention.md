@@ -126,6 +126,11 @@ across a change that then expires is reset when it next syncs, which on staging 
 - **Removing what has expired.** At launch and after each sync, the app deletes records whose `expires_at` has passed,
   with their outbox rows. One whose filled-in expiry hasn't reached the server yet waits for the next sync, so the
   server's copy gets it and goes too.
+- **Removing the files that went with them.** After each of those passes, the app deletes the photos and files it keeps
+  whose attachment it no longer holds: expired, or left out of the pull of everything after a reset
+  ([files.ts](../frontend/src/core/files.ts), `sweep`). A removed attachment's record stays until it expires, and its
+  file with it, so Undo brings back both, as on the server. A device signed out by hand keeps its copy, files included,
+  until another account signs in on it.
 - Every change a device sends carries the record's `expires_at` as it stands, so the server can tell a change to an
   expired record even when it no longer holds the record.
 

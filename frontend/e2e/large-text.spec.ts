@@ -287,7 +287,9 @@ test("at the largest text, the task popup's and the note popup's Delete, Cancel 
 
 /** The share of a popup's height that shows what scrolls, sampled down its middle, as `scrollingShare` does the screen's. */
 const scrollingShareIn = (popup: Locator) =>
-  popup.evaluate((sheet) => {
+  popup.evaluate(async (sheet) => {
+    // Measured once it has finished sliding up: partway, most of it is still below the screen.
+    await Promise.all(sheet.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined)));
     const box = sheet.getBoundingClientRect();
     let rows = 0;
     let all = 0;
@@ -301,7 +303,7 @@ const scrollingShareIn = (popup: Locator) =>
         if (/sticky|fixed/.test(css.position)) break;
       }
     }
-    return rows / all;
+    return all ? rows / all : 0;
   });
 
 test("at the largest text, the task popup and a block's popup scroll whole, the name with the rest, and keep Save in reach", async ({ page }, info) => {

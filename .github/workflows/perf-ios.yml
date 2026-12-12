@@ -68,6 +68,9 @@ jobs:
         working-directory: frontend
       - name: Time the iPhone
         run: scripts/test-perf-ios.sh
+        env:
+          PERF_IOS_DEVICES: none
+          PERF_SOAK_MINUTES: "2"
       - if: github.event_name == 'schedule'
         name: Add the run to perf-data
         env:

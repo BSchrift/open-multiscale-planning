@@ -22,6 +22,7 @@ export TEST_RUNNER_MULTISCALE_PERF=YES TEST_RUNNER_MULTISCALE_PERF_ROUNDS="${PER
 
 IFS=, read -r -a devices <<<"${PERF_IOS_DEVICES:-iPhone 16,iPhone SE (3rd generation)}"
 for device in "${devices[@]}"; do
+  [ "$device" != none ] || continue
   case "$device" in "iPhone 16") scenario=one-year ;; *) scenario=one-year+older ;; esac
   echo "== $device =="
   # The largest the Simulator's web content processes get, in MB, sampled each second from the Mac's side.

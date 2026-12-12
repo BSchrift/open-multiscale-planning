@@ -91,7 +91,7 @@ const TAG_NAME = 6.5;
 const PAIRS: [string, string, number][] = [
   ...['ground', 'card', 'raised', 'wash', 'pressed', 'accent-tint'].map((bg): [string, string, number] => ['ink', bg, BODY]),
   ...['ground', 'card', 'raised', 'wash'].map((bg): [string, string, number] => ['ink-2', bg, BODY]),
-  ...['ground', 'card', 'raised', 'wash'].map((bg): [string, string, number] => ['ink-3', bg, BODY]),
+  ...['ground', 'card', 'raised', 'wash', 'pressed', 'accent-tint', 'project-tint', 'practice-tint', 'oneoff-tint'].map((bg): [string, string, number] => ['ink-3', bg, BODY]),
   ...['ground', 'card', 'raised', 'accent-tint'].map((bg): [string, string, number] => ['accent-text', bg, BODY]),
   ['on-accent', 'accent', BODY],
   ['on-accent', 'accent-hover', BODY],
@@ -130,6 +130,19 @@ const PAIRS: [string, string, number][] = [
     [`tag-${colour}`, `tag-${colour}-fill`, TAG_NAME],
     ['focus', `tag-${colour}-fill`, PART],
   ]),
+];
+
+// [text, a translucent surface, the opaque one under it, the least contrast it needs]: the pairs drawn on a raised
+// sheet, menu or popover, or straight on the ground, rather than on a card.
+const OVER: [string, string, string, number][] = [
+  // A row under the pointer or pressed, in a menu, a popover or a sheet, with its meta text.
+  ...['ink', 'ink-2', 'ink-3', 'accent-text'].map((fg): [string, string, string, number] => [fg, 'wash', 'raised', BODY]),
+  ...['ink', 'ink-2'].map((fg): [string, string, string, number] => [fg, 'pressed', 'raised', BODY]),
+  ['danger', 'danger-tint', 'raised', BODY],
+  ['ok', 'ok-tint', 'raised', BODY],
+  ['warn', 'warn-tint', 'raised', BODY],
+  ['warn', 'warn-tint', 'ground', BODY],
+  ['ink-3', 'wash', 'ground', BODY],
 ];
 
 describe('the colour tokens', () => {
@@ -203,6 +216,11 @@ describe('the colour tokens', () => {
 
     it.each(PAIRS)('%s on %s meets %s:1', (fg, bg, least) => {
       const surface = colour(bg);
+      expect(contrast(over(parse(raw(fg)), surface), surface)).toBeGreaterThanOrEqual(least);
+    });
+
+    it.each(OVER)('%s on %s over %s meets %s:1', (fg, bg, under, least) => {
+      const surface = over(parse(raw(bg)), parse(raw(under)));
       expect(contrast(over(parse(raw(fg)), surface), surface)).toBeGreaterThanOrEqual(least);
     });
 

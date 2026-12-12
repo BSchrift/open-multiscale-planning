@@ -46,9 +46,12 @@ export function batteryData(): RecordChange[] {
 async function syncNow(page: Page, phone: boolean, timeout = 30_000) {
   const heading = pane(page, 'Settings').getByRole('heading', { name: 'Settings', level: 1 });
   if (phone && !(await heading.isVisible())) {
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'More' }).click();
-    await page.getByRole('button', { name: /^Settings/ }).click();
-    await expect(heading).toBeVisible();
+    // More opens on the page it was left on, so on Settings once it's been there.
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'More' }).click({ timeout });
+    const row = page.getByRole('button', { name: /^Settings/ });
+    await expect(heading.or(row)).toBeVisible({ timeout });
+    if (await row.isVisible()) await row.click({ timeout });
+    await expect(heading).toBeVisible({ timeout });
   } else if (!phone) {
     await go(page, 'Settings');
   }

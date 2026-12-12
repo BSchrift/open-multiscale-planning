@@ -226,8 +226,9 @@ test('a corner prompt that opens by itself leaves focus where it was, lets Tab r
   await expect(check).not.toBeFocused();
   expect(await check.evaluate((el) => el.contains(document.activeElement))).toBe(false);
 
-  // Tab from the start of the page reaches the nav, not the prompt.
+  // Tab from the start of the page reaches the nav, not the prompt; past Skip to content first, where it's there.
   await page.keyboard.press('Tab');
+  if (await page.evaluate(() => !!document.activeElement?.classList.contains('skiplink'))) await page.keyboard.press('Tab');
   const nav = page.getByRole('navigation', { name: 'Main' });
   await expect.poll(() => nav.evaluate((el) => el.contains(document.activeElement))).toBe(true);
 

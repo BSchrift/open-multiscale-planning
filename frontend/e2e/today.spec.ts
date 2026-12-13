@@ -84,7 +84,7 @@ test('the time-spent ring pauses and resumes the block under way, each with a to
     await expect(now.getByRole('timer')).toHaveText('38:00');
     const key = now.getByRole('button', { name: 'What the ring means' });
     await key.click();
-    await expect(now.getByRole('group', { name: 'Key' })).toContainText('Tap the ring or press P to pause the countdown');
+    await expect(now.getByRole('group', { name: 'Key' })).toContainText('Tap the ring or press Alt+P to pause the countdown');
     await shot('ring-key');
     await key.click();
     await expect(now.getByRole('group', { name: 'Key' })).toHaveCount(0);
@@ -124,10 +124,12 @@ test('the time-spent ring pauses and resumes the block under way, each with a to
 
 test("on desktop, P pauses and resumes the block under way, and each toast's Undo takes back what it did", async ({ page }, info) => {
   test.skip(info.project.name === 'phone', 'P is a desktop key');
+  // P alone needs Settings' single keys on (WCAG 2.1.4); Alt+P works without.
+  await page.addInitScript(() => localStorage.setItem('multiscale.processKeys', 'true'));
   const errors = await open(page, [planned, report, block('b1', 't1', '13:38', '14:38', { started_at: at('13:38') })]);
   await page.clock.setFixedTime(NOW);
   const now = page.getByRole('region', { name: 'Current block' });
-  await expect(now.getByRole('button', { name: /^Pause, / })).toHaveAttribute('aria-keyshortcuts', 'P');
+  await expect(now.getByRole('button', { name: /^Pause, / })).toHaveAttribute('aria-keyshortcuts', 'P Alt+P');
 
   await page.keyboard.press('p');
   await expect(now.getByRole('button', { name: /^Resume, / })).toBeVisible();
@@ -444,12 +446,22 @@ test("a click on a block opens its task, on phone a tap selects it and a second 
   const phone = info.project.name === 'phone';
   const errors = await open(page, [planned, report, block('b1', 't1', '16:00', '17:00')]);
   const role = phone ? 'slider' : 'button';
-  // Measured once what's above the day has settled its height, as in the drag test above.
+  // Measured once what's above the day has settled its height, and the other screens' styles have loaded, as in the
+  // drag test above. Measured before those styles, the day moved under the desktop click, which then missed the block,
+  // only 30px tall, and opened nothing.
   await todayRead(page, phone);
+  await settled(page);
   const b = page.getByRole(role, { name: /^Write the report, 4pm to 5pm/ });
   await b.scrollIntoViewIfNeeded();
-  const box = (await b.boundingBox())!;
-  const mid = { x: box.x + box.width / 3, y: box.y + box.height / 2 };
+  // The point is where the block rests: measured alike twice running, with the block what the browser hits there.
+  let mid = { x: NaN, y: NaN };
+  await expect.poll(async () => {
+    const box = (await b.boundingBox())!;
+    const at = { x: box.x + box.width / 3, y: box.y + box.height / 2 };
+    const still = at.x === mid.x && at.y === mid.y;
+    mid = at;
+    return still && (await b.evaluate((el, p) => el.contains(document.elementFromPoint(p.x, p.y)), at));
+  }).toBe(true);
   if (phone) await openBlock(page, b, true);
   // 3px is six minutes at this zoom, under the few pixels a drag needs.
   else await wobblyClick(page, mid, [{ x: 1, y: 1.5 }, { x: 2, y: 3 }]);

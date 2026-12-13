@@ -143,7 +143,7 @@ function held(blocks: readonly DayBlock[] | undefined, task: Task, occurrence: L
 
 function byTask(blocks: readonly DayBlock[]): Map<string, DayBlock[]> {
   const map = new Map<string, DayBlock[]>();
-  for (const b of blocks) if (b.task_id) map.set(b.task_id, [...(map.get(b.task_id) ?? []), b]);
+  for (const b of blocks) if (b.task_id) (map.get(b.task_id) ?? map.set(b.task_id, []).get(b.task_id)!).push(b);
   return map;
 }
 
@@ -179,7 +179,8 @@ function latestFinish(completions: readonly TaskCompletion[], taskId: string, da
 
 /**
  * A day's list, in order, then what was ticked that day, oldest tick first. A task with a block that holds it isn't on
- * it. Pass every block of the tasks, from the past and still to come (blocksInRange's rows), and the day's finishes.
+ * it. Pass the day's finishes, and the blocks that can hold a task (held): every block of a one-time task, and of a
+ * repeat only those on or after its date as of the day, or not yet over, so a repeat's years of past blocks stay unread.
  */
 export function dayList(tasks: readonly Task[], blocks: readonly DayBlock[], completions: readonly TaskCompletion[], day: LocalDate, clock: Clock): DayListRow[] {
   const zone = clock.zone();
@@ -214,6 +215,36 @@ export function dayList(tasks: readonly Task[], blocks: readonly DayBlock[], com
   open.sort((a, b) => compare(a, b, day));
   done.sort((a, b) => a.at - b.at);
   return [...open, ...done.map((d) => d.row)];
+}
+
+/**
+ * A day's open rows as Week's band draws them: each task on its own days only, so a leftover, an earlier must Overdue on
+ * Today, or a deadline's lead days aren't drawn twice across the week. A missed plan stays on its day.
+ */
+export function bandRows(tasks: readonly Task[], blocks: readonly DayBlock[], day: LocalDate, clock: Clock): DayListRow[] {
+  return dayList(tasks, blocks, [], day, clock).filter((r) => !r.done && r.reason !== 'carried' && (r.day === day || r.reason === 'run' || r.reason === 'own'));
+}
+
+/**
+ * Whether an open task is on a day's list this week or later: it has a day, a run, a deadline or a time range, the last
+ * of whose days is from this week's start on. To schedule and Needs a new time leave such a task to the list. A day
+ * before this week counts as none, so the task waits there for a new time.
+ */
+export function onDayList(task: Task, clock: Clock): boolean {
+  if (!listed(task) || task.done_at) return false;
+  const todayDate = today(clock);
+  const when = whenOf(task, todayDate, clock.zone());
+  return !!when && when.to >= weekStart(todayDate);
+}
+
+/**
+ * Whether a missed block of a task brings it back to a day's list rather than to Needs a new time: the task is on a
+ * list this week or later, and for a repeat, the block was for the date it's on now or a later one, since a block of an
+ * earlier date waits in Needs a new time, where Delete drops just that missed time.
+ */
+export function backOnList(task: Task, blockStart: Instant, clock: Clock): boolean {
+  if (!onDayList(task, clock)) return false;
+  return !isRepeating(task) || localDate(blockStart, clock.zone()) >= (whenOf(task, today(clock), clock.zone())?.from ?? '');
 }
 
 /**

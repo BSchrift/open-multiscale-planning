@@ -94,16 +94,17 @@ export function readManifest(text: string): Manifest {
   const fail = (what: string): never => {
     throw new Error(`The inbox manifest's ${what}`);
   };
+  if (typeof m !== 'object' || m === null) throw new Error('The inbox manifest is not a JSON object');
   if (typeof m.commit !== 'string' || !/^[0-9a-f]{40}$/.test(m.commit)) fail('commit is not a full commit hash');
   if (!ENVS.includes(m.env as Env)) fail('env is not staging or prod');
   if (typeof m.version !== 'string' || !m.version) fail('version is missing');
-  if (!Number.isInteger(m.build)) fail('build is not a whole number');
+  if (!Number.isSafeInteger(m.build) || m.build! <= 0) fail('build is not a whole number');
   if (typeof m.appVersion !== 'string' || !/^\d+\.\d+\.\d+$/.test(m.appVersion)) fail('appVersion is not a version');
   if (typeof m.electron !== 'string' || !/^\d+\.\d+\.\d+/.test(m.electron)) fail('electron is not a version');
   if (typeof m.shell !== 'string' || !/^[0-9a-f]{16}$/.test(m.shell)) fail('shell is not a shell hash');
   for (const name of [DMG, ZIP, ASAR] as const) {
     const f = m.files?.[name];
-    if (!f || typeof f.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(f.sha256) || !Number.isInteger(f.size)) fail(`files lack ${name}'s SHA-256 and size`);
+    if (!f || typeof f.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(f.sha256) || !Number.isSafeInteger(f.size) || f.size < 0) fail(`files lack ${name}'s SHA-256 and size`);
   }
   if (!Array.isArray(m.notarizations) || m.notarizations.length === 0 || !m.notarizations.every((n) => typeof n?.id === 'string' && typeof n.name === 'string' && typeof n.status === 'string')) {
     fail('notarizations are missing');
@@ -134,16 +135,40 @@ export function readAsar(data: Buffer): { entries: AsarEntry[]; contents(entry: 
   if (data.readUInt32LE(0) !== 4) throw new Error('app.asar is not an asar archive');
   const base = 8 + data.readUInt32LE(4);
   type Node = { files?: Record<string, Node>; size?: number; offset?: string; unpacked?: boolean; link?: string };
-  const header = JSON.parse(data.toString('utf8', 16, 16 + data.readUInt32LE(12))) as Node;
+  const fail = (what: string): never => {
+    throw new Error(`app.asar ${what}`);
+  };
+  const isNode = (value: unknown): value is Node => typeof value === 'object' && value !== null && !Array.isArray(value);
+  let header: unknown;
+  try {
+    header = JSON.parse(data.toString('utf8', 16, 16 + data.readUInt32LE(12)));
+  } catch {
+    fail('has a header that is not JSON');
+  }
   const entries: AsarEntry[] = [];
+  // Every name one plain path segment, so each path has one spelling, and every packed file inside the archive.
   const visit = (node: Node, prefix: string) => {
-    for (const [name, child] of Object.entries(node.files ?? {})) {
+    const files = node.files ?? {};
+    if (!isNode(files)) fail(`lists ${prefix || 'its root'} with files that are not an object`);
+    for (const [name, child] of Object.entries(files)) {
       const path = prefix ? `${prefix}/${name}` : name;
-      if (child.files) visit(child, path);
-      else entries.push({ path, size: child.size ?? 0, offset: Number(child.offset ?? 0), unpacked: child.unpacked === true, ...(child.link ? { link: child.link } : {}) });
+      if (!name || name === '.' || name === '..' || name.includes('/')) fail(`holds ${JSON.stringify(path)}, which is not a plain path`);
+      if (!isNode(child)) fail(`holds ${path}, which is neither a file nor a folder`);
+      if (child.files) {
+        visit(child, path);
+        continue;
+      }
+      const size = child.size ?? 0;
+      if (!Number.isSafeInteger(size) || size < 0) fail(`holds ${path} with a size that is not a whole number`);
+      const offset = child.offset ?? '0';
+      if (typeof offset !== 'string' || !/^\d+$/.test(offset) || !Number.isSafeInteger(Number(offset))) fail(`holds ${path} with an offset that is not a whole number`);
+      // electron-builder writes an unpacked file's size but no offset, since its contents are beside the archive.
+      if (child.unpacked !== true && !child.link && (child.offset === undefined || base + Number(offset) + size > data.length)) fail(`holds ${path} past its end`);
+      entries.push({ path, size, offset: Number(offset), unpacked: child.unpacked === true, ...(child.link ? { link: child.link } : {}) });
     }
   };
-  visit(header, '');
+  if (!isNode(header)) fail('has a header that is not an object');
+  visit(header as Node, '');
   return { entries, contents: (e) => data.subarray(base + e.offset, base + e.offset + e.size) };
 }
 
@@ -189,25 +214,27 @@ export function readZip(zip: Buffer): Map<string, AppFile> {
     const nameLength = zip.readUInt16LE(p + 28);
     const next = p + 46 + nameLength + zip.readUInt16LE(p + 30) + zip.readUInt16LE(p + 32);
     if (next > eocd) fail(`has a central directory entry at ${p} that runs past its end`);
-    const name = zip.toString('utf8', p + 46, p + 46 + nameLength);
+    const rawName = zip.subarray(p + 46, p + 46 + nameLength);
+    const name = rawName.toString('utf8');
     const mode = zip.readUInt32LE(p + 38) >>> 16;
     const local = zip.readUInt32LE(p + 42);
     p = next;
     if (flags & 1) fail(`encrypts ${name}`);
     if (method !== 0 && method !== 8) fail(`compresses ${name} in a way this check does not read`);
     const path = name.replace(/\/$/, '');
-    if (!path || name.startsWith('/') || name.includes('\\') || path.split('/').some((part) => part === '' || part === '.' || part === '..')) fail(`holds ${JSON.stringify(name)}, which is not a plain relative path`);
+    if (!path || name.startsWith('/') || name.includes('\\') || /[\0-\x1f\x7f]/.test(name) || path.split('/').some((part) => part === '' || part === '.' || part === '..')) fail(`holds ${JSON.stringify(name)}, which is not a plain relative path`);
     if (files.has(path)) fail(`holds ${path} twice`);
     const type = TYPES[mode & S_IFMT] ?? fail(`holds ${path} with no Unix file type`);
     if ((type === 'dir') !== name.endsWith('/')) fail(`holds ${path} with the wrong file type for its name`);
     // The local header, which is what unzipping reads, must say what the central directory does.
     if (local + 30 > start || zip.readUInt32LE(local) !== 0x04034b50) fail(`has no local header for ${path}`);
     const localFlags = zip.readUInt16LE(local + 6);
-    const localName = zip.toString('utf8', local + 30, local + 30 + zip.readUInt16LE(local + 26));
+    // Byte for byte, since two names that aren't UTF-8 can decode alike.
+    const localName = zip.subarray(local + 30, local + 30 + zip.readUInt16LE(local + 26));
     const dataStart = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
     let dataEnd = dataStart + packed;
     const sizes = (at: number) => [zip.readUInt32LE(at), zip.readUInt32LE(at + 4), zip.readUInt32LE(at + 8)].join();
-    let agrees = localName === name && zip.readUInt16LE(local + 8) === method && localFlags === flags;
+    let agrees = localName.equals(rawName) && zip.readUInt16LE(local + 8) === method && localFlags === flags;
     if (!(flags & 8)) agrees &&= sizes(local + 14) === [crc, packed, unpacked].join();
     else {
       // A data descriptor after the data, with or without its signature.
@@ -222,8 +249,18 @@ export function readZip(zip: Buffer): Map<string, AppFile> {
       mode: mode & 0o7777,
       data() {
         const raw = zip.subarray(dataStart, dataStart + packed);
-        const data = method === 8 ? inflateRawSync(raw) : raw;
-        if (data.length !== unpacked || crc32(data) !== crc) fail(`holds ${path} with contents that don't match its size and CRC`);
+        const mismatch = () => fail(`holds ${path} with contents that don't match its size and CRC`);
+        let data = raw;
+        if (method === 8) {
+          try {
+            // No more than it declares, so a small entry can't inflate to fill memory. Node refuses a cap of 0.
+            data = inflateRawSync(raw, { maxOutputLength: Math.max(1, unpacked) });
+          } catch (error) {
+            if ((error as { code?: string }).code === 'ERR_BUFFER_TOO_LARGE') fail(`holds ${path}, which inflates past its size`);
+            mismatch();
+          }
+        }
+        if (data.length !== unpacked || crc32(data) !== crc) mismatch();
         return data;
       },
     });
@@ -250,7 +287,8 @@ export function readTree(dir: string, files = new Map<string, AppFile>(), prefix
 /** A value from an XML property list, as electron-builder writes Info.plist and codesign writes CodeResources. */
 export function parsePlist(xml: string): unknown {
   if (xml.startsWith('bplist')) throw new Error('A binary property list, which this check does not read');
-  const tokens = (xml.replace(/<\?xml[^>]*\?>|<!DOCTYPE[^>]*>|<!--[\s\S]*?-->/g, '').match(/<[^>]+>|[^<]+/g) ?? []).filter((t) => t.trim());
+  // Whitespace between tags is layout, but a string or key of spaces is its value.
+  const tokens = (xml.replace(/<\?xml[^>]*\?>|<!DOCTYPE[^>]*>|<!--[\s\S]*?-->/g, '').match(/<[^>]+>|[^<]+/g) ?? []).filter((t, n, all) => t.trim() || all[n - 1] === '<string>' || all[n - 1] === '<key>');
   const entities: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
   let i = 0;
   const text = (close: string) => {
@@ -258,31 +296,39 @@ export function parsePlist(xml: string): unknown {
     if (tokens[i++] !== close) throw new Error(`The property list has no ${close} where expected`);
     return t.replace(/&(\w+);/g, (match, name: string) => entities[name] ?? match);
   };
-  const value = (): unknown => {
+  const nested = (depth: number) => {
+    if (depth >= 64) throw new Error('The property list nests deeper than 64');
+    return depth + 1;
+  };
+  const value = (depth: number): unknown => {
     const tag = tokens[i++];
     if (tag?.startsWith('<plist')) {
-      const v = value();
+      const v = value(depth);
       i++;
       return v;
     }
     switch (tag) {
       case '<dict>': {
-        const dict: Record<string, unknown> = {};
+        // No prototype, so a key such as __proto__ is a key like any other, and every key read is one the file has.
+        const dict = Object.create(null) as Record<string, unknown>;
+        const inner = nested(depth);
         while (tokens[i] !== '</dict>') {
           if (tokens[i++] !== '<key>') throw new Error('The property list has a dict entry without a key');
           const key = text('</key>');
-          dict[key] = value();
+          if (key in dict) throw new Error(`The property list has ${key} twice`);
+          dict[key] = value(inner);
         }
         i++;
         return dict;
       }
       case '<array>': {
         const array: unknown[] = [];
-        while (tokens[i] !== '</array>') array.push(value());
+        const inner = nested(depth);
+        while (tokens[i] !== '</array>') array.push(value(inner));
         i++;
         return array;
       }
-      case '<dict/>': return {};
+      case '<dict/>': return Object.create(null);
       case '<array/>': return [];
       case '<string/>': return '';
       case '<true/>': return true;
@@ -293,7 +339,7 @@ export function parsePlist(xml: string): unknown {
       default: throw new Error(`The property list has ${tag ?? 'nothing'} where a value should be`);
     }
   };
-  return value();
+  return value(0);
 }
 
 /** Reads a file only if it is a plain file, not a link that an extracted disk image could point anywhere. */
@@ -898,7 +944,9 @@ export function unpackConfig(encoded: string, dir: string): string[] {
     const strings = (value: unknown): string[] => (typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : []);
     for (const value of strings(JSON.parse(files[name]!))) {
       hidden.add(value);
-      if (/^https:\/\//.test(value)) hidden.add(new URL(value).host);
+      if (/^https:\/\//.test(value) && URL.canParse(value)) hidden.add(new URL(value).host);
+      // GitHub Actions masks one line at a time, so a value over several lines hides each of them.
+      if (value.includes('\n')) for (const line of value.split(/\r?\n/)) if (line) hidden.add(line);
     }
   }
   return [...hidden];

@@ -105,7 +105,11 @@ export function occurrenceId(taskId: string, date: LocalDate): string {
   return `occ-done:${taskId}:${date}`;
 }
 
-const parse = (json: string) => JSON.parse(json) as Record<string, unknown>;
+/**
+ * A stored record's data or clocks. With no prototype, a field named like one of Object.prototype's members, which ids
+ * allow, reads as itself rather than as the inherited member, and `__proto__` is a field like any other.
+ */
+export const parse = (json: string) => Object.assign(Object.create(null), JSON.parse(json)) as Record<string, unknown>;
 /** Whether two field values are the same, with a missing value as null. */
 export const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
@@ -169,6 +173,8 @@ class TxWriter implements Writer {
   private device: string | null = null;
   /** The records this transaction wrote, which its change names. */
   readonly ids = new Set<string>();
+  /** Whether it wrote a task's or note's tags, or whether one is deleted, which is all that changes tagList. */
+  wroteTags = false;
 
   constructor(
     readonly sql: Sql,
@@ -217,11 +223,11 @@ class TxWriter implements Writer {
   }
 
   private async write(type: string, id: string, row: StoredRow | undefined, fields: Record<string, unknown>, automatic = false) {
-    const data = row ? parse(row.data) : {};
-    const previous: Record<string, unknown> = {};
+    const data = row ? parse(row.data) : Object.create(null);
     const changed = changedFields(data, fields);
+    // Own keys, as setMany's, so a field named __proto__ is reported like any other.
+    const previous: Record<string, unknown> = Object.fromEntries(changed.map((f) => [f, data[f] ?? null]));
     if (changed.length === 0 && row) return previous;
-    for (const field of changed) previous[field] = data[field] ?? null;
     await this.commit(type, id, row, Object.fromEntries(changed.map((f) => [f, fields[f]])), automatic);
     return previous;
   }
@@ -232,12 +238,12 @@ class TxWriter implements Writer {
    * wins, and leaves lists alone, since trimming one is a real change.
    */
   private async commit(type: string, id: string, row: StoredRow | undefined, changes: Record<string, unknown>, automatic: boolean, clock?: string) {
-    const data = row ? parse(row.data) : {};
-    const clocks = row ? parse(row.clocks) : {};
+    const data = row ? parse(row.data) : Object.create(null);
+    const clocks = row ? parse(row.clocks) : Object.create(null);
     let ticked = clock;
     const clockFor = async (field: string) =>
       automatic && !(field in clocks) ? formatClock({ wall: 0, counter: 0, device: await this.deviceId() }) : (ticked ??= await this.tick());
-    const written: Record<string, string> = {};
+    const written: Record<string, string> = Object.create(null);
     const apply = async (fields: Record<string, unknown>) => {
       for (const [field, value] of Object.entries(fields)) {
         data[field] = value;
@@ -261,6 +267,7 @@ class TxWriter implements Writer {
     }
     await writeRow(this.sql, id, type, data, clocks);
     this.ids.add(id);
+    if (changesTags(type, names)) this.wroteTags = true;
     // A milestone goes with its project, an attachment with its task, and an answer is counted from its block's end.
     if ('expires_at' in follows && type === 'task') {
       const attachments = await this.sql.all<{ id: string }>(
@@ -379,7 +386,7 @@ class TxWriter implements Writer {
         if (changed.length === 0) continue;
         clock ??= await this.tick();
         const lowest = automatic ? formatClock({ wall: 0, counter: 0, device: await this.deviceId() }) : '';
-        const written: Record<string, string> = {};
+        const written: Record<string, string> = Object.create(null);
         const apply = (values: Record<string, unknown>) => {
           for (const [field, value] of Object.entries(values)) {
             data[field] = value;
@@ -398,6 +405,7 @@ class TxWriter implements Writer {
           continue;
         }
         apply(follows);
+        if (changesTags(type, Object.keys(written))) this.wroteTags = true;
         for (const [field, c] of Object.entries(written)) outbox.push([id, type, field, c]);
         const next: StoredRow & { id: string } = { id, type, data: JSON.stringify(data), clocks: JSON.stringify(clocks) };
         // A later write to the same record in this call builds on this one.
@@ -424,21 +432,29 @@ function changedFields(data: Record<string, unknown>, fields: Record<string, unk
   });
 }
 
+/** Whether writing these fields of a record of this type can change the tags tagList finds on live tasks and notes. */
+const changesTags = (type: string, fields: readonly string[]) =>
+  (type === 'task' || type === 'memo') && fields.some((f) => f === 'tags' || f === 'deleted_at');
+
 /** Runs fn in one transaction and announces the change once it has committed. */
 export async function transact<R>(db: Db, clock: Clock, fn: (w: Writer) => Promise<R>): Promise<R> {
   let ids: string[] = [];
+  let tags = false;
   const result = await db.transaction(async (tx) => {
     const writer = new TxWriter(tx, clock);
     const value = await fn(writer);
     await writer.finish();
     ids = [...writer.ids];
+    tags = writer.wroteTags;
     return value;
   });
-  if (ids.length) db.notifyChanged({ source: 'local', ids });
+  if (ids.length) db.notifyChanged({ source: 'local', ids, tags });
   return result;
 }
 
 const isWellFormed = (change: RecordChange) =>
+  !!change &&
+  typeof change === 'object' &&
   typeof change.id === 'string' && ID_PATTERN.test(change.id) && typeof change.type === 'string' && !!change.fields;
 
 /**
@@ -453,6 +469,7 @@ const isWellFormed = (change: RecordChange) =>
  */
 export async function applyRemote(db: Db, changes: readonly RecordChange[], options: { landing?: boolean } = {}): Promise<number> {
   let applied = 0;
+  let tags = false;
   const wellFormed = changes.filter(isWellFormed);
   const changed = new Set<string>();
   await db.transaction(async (tx) => {
@@ -469,7 +486,7 @@ export async function applyRemote(db: Db, changes: readonly RecordChange[], opti
     }
     const lost: [string, string][] = [];
     for (const change of wellFormed) {
-      const record = held.get(change.id) ?? { type: change.type, data: {}, clocks: {} };
+      const record = held.get(change.id) ?? { type: change.type, data: Object.create(null), clocks: Object.create(null) };
       for (const [field, entry] of Object.entries(change.fields)) {
         const { v, c } = entry ?? {};
         // A malformed clock must not poison this device's clock, which every later write builds on.
@@ -477,10 +494,11 @@ export async function applyRemote(db: Db, changes: readonly RecordChange[], opti
         highest = observeClock(highest, c);
         if (!clockWins(c, record.clocks[field] as string | undefined)) continue;
         held.set(change.id, record);
-        record.data[field] = v;
+        record.data[field] = v ?? null;
         record.clocks[field] = c;
         changed.add(change.id);
         applied++;
+        if (changesTags(record.type, [field])) tags = true;
         lost.push([change.id, field]);
       }
     }
@@ -508,7 +526,7 @@ export async function applyRemote(db: Db, changes: readonly RecordChange[], opti
     }
     if (highest && highest !== start) await setMeta(tx, META.clock, highest);
   });
-  if (applied > 0) db.notifyChanged({ source: 'remote', ids: [...changed], ...(options.landing ? { landing: true } : {}) });
+  if (applied > 0) db.notifyChanged({ source: 'remote', ids: [...changed], tags, ...(options.landing ? { landing: true } : {}) });
   return applied;
 }
 
@@ -557,7 +575,8 @@ interface DataRow {
   data: string;
 }
 
-const toRecord = <T>({ id, data }: DataRow) => ({ ...parse(data), id }) as T;
+// JSON.parse's own keys, __proto__ included, are all a read needs, so it skips parse's extra copy.
+const toRecord = <T>({ id, data }: DataRow) => ({ ...(JSON.parse(data) as object), id }) as T;
 
 /** One record, or undefined if it doesn't exist or isn't that type. Includes deleted records. */
 export async function getRecord<T extends RecordType>(sql: Sql, type: T, id: string): Promise<RecordMap[T] | undefined> {
@@ -622,9 +641,4 @@ export function setWeekPick(w: Writer, weekStart: LocalDate, taskId: string, min
     { week_start: weekStart, task_id: taskId, minutes, deleted_at: null },
     weekPickId(weekStart, taskId),
   );
-}
-
-/** Takes a task out of a week. */
-export async function removeWeekPick(w: Writer, weekStart: LocalDate, taskId: string): Promise<void> {
-  await w.delete('week_pick', weekPickId(weekStart, taskId));
 }

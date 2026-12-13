@@ -24,10 +24,11 @@ import { status } from '../../../core/status';
 import { colourOf, hereCounts, matchesFilter, tagsOf, tagsShown } from '../../../core/tags';
 import type { TagColour, TagFilter as Filter } from '../../../core/tags';
 import { closeTask, undoProjectChange } from '../../../core/tasks';
+import { recorded } from '../../../core/undo';
 import type { Milestone, Objective, Settings, Task } from '../../../core/types';
 import { useShowCompleted } from '../../app/showCompleted';
 import { useApp, useMutation } from '../../app/store';
-import { CloseProject, diamondFor, doneDiamond, GoalSelect, MilestoneEditor, OverdueFix, TaskEditor, useLeave, usePlanChange } from '../../components/editors';
+import { CloseProject, diamondFor, doneDiamond, GoalSelect, MilestoneEditor, OverdueFix, TaskEditor, UNSAVED, useLeave, usePlanChange } from '../../components/editors';
 import { EstimateSlider } from '../../components/EstimateSlider';
 import { LateWarning, lateSaid, lateText } from '../../components/LateWarning';
 import { MilestoneDiamond } from '../../components/MilestoneDiamond';
@@ -42,6 +43,7 @@ import { Button, nothingTagged, TagFilter, useTagFilter } from '../../components
 import { Icon } from '../../components/ds/Icon';
 import { TagPills } from '../../components/ds/TagPill';
 import { HomeNotes } from '../notes/NoteList';
+import { useFieldError } from '../../components/ds/Controls';
 
 type Editing =
   | { kind: 'addTask'; at: string; milestone: string | null }
@@ -138,7 +140,7 @@ export function ProjectBody(props: {
     const to = key === LOOSE ? null : key;
     if ((t.milestone_id ?? null) === to) return;
     const name = to ? plan.milestones.find((m) => m.id === to)?.title : 'Project end';
-    void apply(() => ({ writes: [{ type: 'task', id: t.id, fields: { milestone_id: to, moved_from: null } }] }), { message: `Moved ${t.title} to ${name}.` });
+    void apply(() => ({ writes: [{ type: 'task', id: t.id, fields: { milestone_id: to, moved_from: null } }] }), { message: `Moved ${t.title} to ${name}.`, name: 'Move', subject: { type: 'task', id: t.id } });
   });
   // A new task can land in a folded group, Project end included, so that group opens to show it.
   const onAdded = (_id: string, milestoneId: string | null) => setFold((f) => ({ ...f, [milestoneId ?? LOOSE]: true }));
@@ -163,8 +165,9 @@ export function ProjectBody(props: {
   const undo = useMutation((w, p: ProjectPlan) => undoProjectChange(w, p, clock));
   const tick = useMutation(async (w, task: Task, done: boolean) => {
     if (done) {
-      ticked.current.set(task.id, await closeTask(w, task.id, 'done', clock));
-      return true;
+      const reverse = await closeTask(w, task.id, 'done', clock);
+      ticked.current.set(task.id, reverse);
+      return { subject: { type: 'task' as const, id: task.id }, ...(await recorded(w.sql, reverse)) };
     }
     // Unticking reverses the tick, giving back the time it freed, while that's still known.
     const reverse = ticked.current.get(task.id);
@@ -200,7 +203,7 @@ export function ProjectBody(props: {
             disabled={locked || !!t.cancelled_at}
             onChange={(event) => {
               if (!event.target.checked || showCompleted) return void tick.run(t, event.target.checked);
-              void tickAway(event.target, t.title, () => tick.run(t, true), () => tick.run(t, false));
+              void tickAway(event.target, t.title, () => tick.run(t, true));
             }}
           />
         </label>
@@ -436,6 +439,7 @@ function ProjectSettings(props: {
   const [edits, setEdits] = useState<Partial<typeof live>>({});
   const form = { ...live, ...edits };
   const [error, setError] = useState('');
+  const tie = useFieldError(error !== UNSAVED && error);
   const st = status(plan, ctx);
   const older = (project.slip_log ?? []).slice(0, -1).reverse();
   const btn = { size: 'compact' as const, className: layout === 'phone' ? 'grow' : undefined };
@@ -462,7 +466,7 @@ function ProjectSettings(props: {
     if (!moved && !Object.keys(fields).length) return props.onClose();
     if ('objective_id' in fields) props.onMoved?.(form.objective_id);
     const writes = [{ type: 'project' as const, id: project.id, fields }, ...(moved ? moveDone(plan, end, ctx, 'start' in fields ? start : undefined).writes : [])];
-    if (await apply(() => ({ writes }), { message: `Saved ${title}.` })) props.onClose();
+    if (await apply(() => ({ writes }), { message: `Saved ${title}.`, name: 'Save', subject: { type: 'project', id: project.id } })) props.onClose();
   };
 
   return (
@@ -471,7 +475,7 @@ function ProjectSettings(props: {
         <h2>Project settings</h2>
         <label className="popfield">
           Name
-          <input className="field" value={form.title} onChange={(event) => edit({ title: event.target.value })} />
+          <input className="field" {...tie.field(!form.title.trim())} value={form.title} onChange={(event) => edit({ title: event.target.value })} />
         </label>
         <GoalSelect goals={props.goals} value={form.objective_id ?? ''} onChange={(id) => edit({ objective_id: id || null })} />
         <div className="row nowrap">
@@ -481,14 +485,14 @@ function ProjectSettings(props: {
           </label>
           <label className="popfield grow">
             Ends
-            <input className="field datefield" type="date" value={form.end} onChange={(event) => edit({ end: event.target.value })} />
+            <input className="field datefield" {...tie.field(!!form.title.trim())} type="date" value={form.end} onChange={(event) => edit({ end: event.target.value })} />
           </label>
         </div>
         {project.state === 'active' && (
           <EstimateSlider kind="aim" label="Weekly aim" noneLabel="None" value={form.weekly_aim} onChange={(aim) => edit({ weekly_aim: aim || null })} />
         )}
         {error && (
-          <div className="fielderr" role="alert">
+          <div className="fielderr" {...tie.message} role="alert">
             {error}
           </div>
         )}
@@ -512,7 +516,6 @@ function ProjectSettings(props: {
               {project.state === 'paused' ? 'Resume' : 'Pause'}
             </Button>
           </div>
-          <p className="small quiet">Pausing takes the project out of planning. Resuming moves its end date and open milestones later by the time it was paused.</p>
         </div>
       )}
       {!st.ended && <CloseProject plan={plan} ctx={ctx} changeEnd={false} {...(props.onClosed ? { onClosed: props.onClosed } : {})} />}

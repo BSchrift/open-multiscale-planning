@@ -3,8 +3,14 @@ package api
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
+	"maps"
+	"reflect"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func clientEvents(t *testing.T, logs *bytes.Buffer) []map[string]any {
@@ -212,5 +218,498 @@ func TestTelemetryRefusesWhatIsNotAnExport(t *testing.T) {
 	}
 	if rec := do(s, "POST", "/v1/logs", export, ""); rec.Code != 401 {
 		t.Fatalf("%d", rec.Code)
+	}
+}
+
+// clientEventBytes is how much the client_event lines in logs take up.
+func clientEventBytes(logs *bytes.Buffer) (total, longest int) {
+	for _, line := range strings.SplitAfter(logs.String(), "\n") {
+		if strings.Contains(line, `"msg":"client_event"`) {
+			total += len(line)
+			longest = max(longest, len(line))
+		}
+	}
+	return total, longest
+}
+
+func otlpString(key, value string) string {
+	return `{"key":"` + key + `","value":{"stringValue":"` + value + `"}}`
+}
+
+// otlpBatch is an export of one resource and its records, each joined with commas.
+func otlpBatch(resource []string, records []string) string {
+	return `{"resourceLogs":[{"resource":{"attributes":[` + strings.Join(resource, ",") + `]},"scopeLogs":[{"logRecords":[` +
+		strings.Join(records, ",") + `]}]}]}`
+}
+
+func TestTelemetryKeepsEachAttributeOnce(t *testing.T) {
+	s, logs := newServer(&fakeSyncer{}, nil)
+	body := otlpBatch(
+		[]string{otlpString("app.platform", "mobile"), otlpString("app.platform", "desktop")},
+		[]string{`{"eventName":"app.start","attributes":[` + otlpString("app.screen.name", "week") + "," + otlpString("app.screen.name", "today") + `]}`})
+	if rec := do(s, "POST", "/v1/logs", body, testSub); rec.Code != 200 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	line := logs.String()
+	if strings.Count(line, `"app.platform"`) != 1 || !strings.Contains(line, `"app.platform":"mobile"`) ||
+		strings.Count(line, `"app.screen.name"`) != 1 || !strings.Contains(line, `"app.screen.name":"week"`) {
+		t.Fatalf("repeated keys: %s", line)
+	}
+}
+
+// Each line repeats its device's attributes, so a small request of many short records could otherwise write many times
+// its size.
+func TestTelemetryWritesAtMostASmallMultipleOfTheRequest(t *testing.T) {
+	long := strings.Repeat("a", 80)
+	var device []string
+	for key := range telemetryResource {
+		device = append(device, otlpString(key, long))
+	}
+	var everything []string
+	for key := range telemetryAttributes {
+		everything = append(everything, otlpString(key, long))
+	}
+	short := strings.Repeat(`{"eventName":"app.start"},`, maxTelemetryRecords)
+	short = short[:len(short)-1]
+	full := strings.Repeat(`{"eventName":"exception","attributes":[`+strings.Join(everything, ",")+`]},`, maxTelemetryRecords)
+	full = full[:len(full)-1]
+	repeated := []string{}
+	for len(strings.Join(repeated, ",")) < maxTelemetryBytes-len(short)-1000 {
+		repeated = append(repeated, otlpString("device.model.identifier", long))
+	}
+	for name, body := range map[string]string{
+		"one attribute repeated": otlpBatch(repeated, []string{short}),
+		"every attribute":        otlpBatch(device, []string{short}),
+		"long records":           otlpBatch(device, []string{full[:strings.LastIndex(full[:maxTelemetryBytes-2000], `},{"eventName"`)+1]}),
+	} {
+		if len(body) > maxTelemetryBytes {
+			t.Fatalf("%s: %d bytes", name, len(body))
+		}
+		s, logs := newServer(&fakeSyncer{}, nil)
+		if rec := do(s, "POST", "/v1/logs", body, testSub); rec.Code != 200 {
+			t.Fatalf("%s: %d %s", name, rec.Code, rec.Body)
+		}
+		total, longest := clientEventBytes(logs)
+		if total > telemetryLogFactor*len(body) || longest > maxTelemetryLineBytes {
+			t.Errorf("%s: a %d-byte request wrote %d bytes, the longest line %d", name, len(body), total, longest)
+		}
+	}
+}
+
+func TestTelemetryKeepsAFullBatchAsTheAppSendsIt(t *testing.T) {
+	device := []string{otlpString("service.name", "multiscale-app"), otlpString("service.version", "0.1.0-cb510fd"),
+		otlpString("os.name", "ios"), otlpString("app.platform", "mobile"), otlpString("deployment.environment.name", "prod"),
+		otlpString("session.id", "0b6f8f9e-6c1d-4c0e-9a51-6d2b8f3f4a10"), otlpString("device.id", "5a3c2d1e-8f7b-4a69-b0c1-2d3e4f5a6b7c"),
+		otlpString("telemetry.sdk.language", "webjs"), otlpString("telemetry.sdk.name", "opentelemetry"), otlpString("telemetry.sdk.version", "2.0.1")}
+	// The record as the OTel SDK's JSON exporter writes it.
+	heartbeat := `{"timeUnixNano":"1800000000000000000","observedTimeUnixNano":"1800000000000000000","body":{},"eventName":"app.heartbeat","attributes":[` +
+		otlpString("app.screen.name", "week") + `,{"key":"app.uptime","value":{"intValue":"3600"}}],"droppedAttributesCount":0}`
+	records := make([]string, maxTelemetryRecords)
+	for i := range records {
+		records[i] = heartbeat
+	}
+	s, logs := newServer(&fakeSyncer{}, nil)
+	if rec := do(s, "POST", "/v1/logs", otlpBatch(device, records), testSub); rec.Code != 200 || strings.TrimSpace(rec.Body.String()) != `{}` {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if events := clientEvents(t, logs); len(events) != maxTelemetryRecords || events[0]["app.platform"] != "mobile" || events[0]["app.uptime"] != 3600.0 {
+		t.Fatalf("%d kept: %+v", len(events), events[0])
+	}
+}
+
+// telemetryGen builds an OTLP export from fuzz bytes, and says which of its tagged strings may be logged: every string it
+// writes carries a tag MK00000 of its own, and each record's first attribute is code.line.number, its index in the body,
+// so the lines say which records were kept.
+type telemetryGen struct {
+	data    []byte
+	tags    int
+	records []genRecord
+	// resourceTags are each resource's tags that are logged on every kept line of it, and only there.
+	resourceTags [][]string
+}
+
+type genRecord struct {
+	resource int
+	listed   bool
+	// tags are logged on the record's line if it's kept, and nowhere else.
+	tags []string
+}
+
+func (g *telemetryGen) next() byte {
+	if len(g.data) == 0 {
+		return 0
+	}
+	b := g.data[0]
+	g.data = g.data[1:]
+	return b
+}
+
+var (
+	genEvents         = sortedKeys(telemetryEvents)
+	genResourceKeys   = append(sortedKeys(telemetryResource), "MARKER.key", "app.screen.name")
+	genAttributeKeys  = append(slices.DeleteFunc(sortedKeys(telemetryAttributes), func(k string) bool { return k == "code.line.number" }), "MARKER.key", "device.id")
+	genDoubles        = []string{"1.7976931348623157e308", "-1.7976931348623157e308", "5e-324", "-2.2250738585072014e-308", "0"}
+	genTag            = regexp.MustCompile(`MK\d{5}`)
+	telemetryLineKeys = map[string]bool{"time": true, "level": true, "msg": true, "user": true, "event": true, "at": true}
+)
+
+func sortedKeys(m map[string]bool) []string {
+	keys := slices.Collect(maps.Keys(m))
+	slices.Sort(keys)
+	return keys
+}
+
+// attributes writes a list of n attributes, and returns the tags allowed would log from it.
+func (g *telemetryGen) attributes(out *strings.Builder, n int, keys []string, favourites []string, listed map[string]bool) []string {
+	var logged []string
+	seen := map[string]bool{}
+	for i := range n {
+		if i > 0 {
+			out.WriteString(",")
+		}
+		key := keys[int(g.next())%len(keys)]
+		if b := g.next(); b < 96 {
+			key = favourites[int(b)%len(favourites)]
+		}
+		b := g.next()
+		g.tags++
+		tag := fmt.Sprintf("MK%05d", g.tags)
+		text := func(s string) string { quoted, _ := json.Marshal(s); return string(quoted) }
+		var value string
+		passes, logs := true, false
+		switch b % 15 {
+		case 0:
+			value, logs = `{"stringValue":`+text(tag)+`}`, true
+		case 1:
+			value, logs = `{"stringValue":`+text(tag+strings.Repeat("a", 80-len(tag)))+`}`, true
+		case 2:
+			value, passes = `{"stringValue":`+text(tag+strings.Repeat("a", 81-len(tag)))+`}`, false
+		case 3:
+			value, passes = `{"stringValue":`+text(tag+" MARKER")+`}`, false
+		case 4:
+			value, passes = `{"stringValue":`+text(tag+`"MARKER`)+`}`, false
+		case 5:
+			value, passes = `{"stringValue":`+text(tag+"<MARKER")+`}`, false
+		case 6:
+			value = `{"intValue":123}`
+		case 7:
+			value = `{"intValue":"123"}`
+		case 8:
+			value, passes = `{"intValue":"1e400"}`, false
+		case 9:
+			value = `{"intValue":"-0"}`
+		case 10:
+			value = `{"doubleValue":` + genDoubles[int(b/15)%len(genDoubles)] + `}`
+		case 11:
+			value = `{"boolValue":true}`
+		case 12:
+			value, passes = `{}`, false
+		case 13:
+			// allowed takes the first case that matches: the number, so the string is dropped.
+			value = `{"stringValue":` + text(tag+" MARKER") + `,"intValue":7}`
+		case 14:
+			value, logs = `{"stringValue":`+text(tag)+`,"boolValue":true}`, true
+		}
+		out.WriteString(`{"key":` + text(key) + `,"value":` + value + `}`)
+		if !listed[key] || seen[key] || !passes {
+			continue
+		}
+		seen[key] = true
+		if logs {
+			logged = append(logged, tag)
+		}
+	}
+	return logged
+}
+
+func (g *telemetryGen) build() string {
+	var out strings.Builder
+	out.WriteString(`{"resourceLogs":[`)
+	resources := 1 + int(g.next())%3
+	for r := range resources {
+		if r > 0 {
+			out.WriteString(",")
+		}
+		out.WriteString(`{"resource":{"attributes":[`)
+		g.resourceTags = append(g.resourceTags, g.attributes(&out, int(g.next())%10, genResourceKeys, []string{"app.platform", "os.name"}, telemetryResource))
+		out.WriteString(`]},"scopeLogs":[`)
+		scopes := 1 + int(g.next())%2
+		for sc := range scopes {
+			if sc > 0 {
+				out.WriteString(",")
+			}
+			out.WriteString(`{"logRecords":[`)
+			n := int(g.next()) % 71
+			for i := 0; i < n && out.Len() < 60<<10; i++ {
+				if i > 0 {
+					out.WriteString(",")
+				}
+				event := "MARKER.event"
+				if b := g.next(); b < 208 {
+					event = genEvents[int(b)%len(genEvents)]
+				} else if b >= 232 {
+					event = ""
+				}
+				at := []string{"1800000000000000000", "-1", "9223372036854775807", "junk"}[g.next()%4]
+				fmt.Fprintf(&out, `{"timeUnixNano":%q,"eventName":%q,"attributes":[{"key":"code.line.number","value":{"intValue":%d}}`, at, event, len(g.records))
+				var attrs strings.Builder
+				tags := g.attributes(&attrs, int(g.next())%6, genAttributeKeys, []string{"app.screen.name", "exception.type", "sync.count"}, telemetryAttributes)
+				if attrs.Len() > 0 {
+					out.WriteString("," + attrs.String())
+				}
+				out.WriteString("]}")
+				g.records = append(g.records, genRecord{r, telemetryEvents[event], tags})
+			}
+			out.WriteString("]}")
+		}
+		out.WriteString("]}")
+	}
+	out.WriteString("]}")
+	return out.String()
+}
+
+// genScope is the bytes of a scope of n plain listed records, for seeds.
+func genScope(n int) []byte { return append([]byte{byte(n)}, make([]byte, 3*n)...) }
+
+func FuzzTelemetry(f *testing.F) {
+	for _, body := range []string{export, `{}`, `null`, `[]`, `{"resourceLogs":null}`, `not json`,
+		otlpBatch([]string{otlpString("app.platform", "mobile"), otlpString("app.platform", "desktop")},
+			[]string{`{"eventName":"app.start","attributes":[` + otlpString("app.screen.name", "week") + "," + otlpString("app.screen.name", "today") + `]}`}),
+		sizeDropBody(),
+	} {
+		f.Add(uint8(0), []byte(body))
+	}
+	// Structured: values at 80 and 81 characters and every other kind, under listed and unlisted keys, repeated.
+	var kinds []byte
+	for kind := range byte(15) {
+		kinds = append(kinds, kind, 0, kind, 200, 0, kind)
+	}
+	f.Add(uint8(1), append([]byte{0, 3, 64, 0, 1, 64, 0, 2, 0, 5, 0, 0, 5}, kinds...))
+	f.Add(uint8(1), append([]byte{1, 0, 0, 2, 210, 0, 5}, append(kinds, 240, 3, 5, 0, 0, 13, 0, 0, 14, 0, 0, 1, 0, 0, 3)...))
+	// More than a full batch: 3 resources of 2 scopes of 70.
+	full := []byte{2}
+	for range 3 {
+		full = append(append(append(full, 0, 1), genScope(70)...), genScope(70)...)
+	}
+	f.Add(uint8(1), full)
+
+	f.Fuzz(func(t *testing.T, mode uint8, body []byte) {
+		var gen *telemetryGen
+		if mode%2 == 1 {
+			gen = &telemetryGen{data: body}
+			body = []byte(gen.build())
+		}
+		s, logs := newServer(&fakeSyncer{}, nil)
+		rec := do(s, "POST", "/v1/logs", string(body), testSub)
+		switch {
+		case rec.Code == 400 && rec.Body.String() == "{\"error\":\"invalid\"}\n":
+		case rec.Code == 413 && rec.Body.String() == "{\"error\":\"too_large\"}\n" && len(body) > maxTelemetryBytes:
+		case rec.Code == 200:
+		default:
+			t.Fatalf("%d %s", rec.Code, rec.Body)
+		}
+		if strings.Contains(logs.String(), "MARKER") {
+			t.Fatalf("logged a value that should be dropped: %s", logs)
+		}
+
+		var lines []string
+		var request map[string]any
+		for _, line := range strings.Split(strings.TrimSuffix(logs.String(), "\n"), "\n") {
+			if strings.Contains(line, `"msg":"client_event"`) {
+				lines = append(lines, line)
+			} else {
+				json.Unmarshal([]byte(line), &request)
+			}
+		}
+		if rec.Code != 200 {
+			if len(lines) != 0 {
+				t.Fatal("logged events from a refused request")
+			}
+			return
+		}
+
+		total := 0
+		indexes := make([]int, len(lines))
+		for i, line := range lines {
+			attrs, index := checkClientEvent(t, line)
+			if size := lineBytes(attrs); size < len(line) {
+				t.Fatalf("lineBytes %d under the line's %d: %s", size, len(line), line)
+			}
+			if len(line) > maxTelemetryLineBytes {
+				t.Fatalf("a line of %d bytes", len(line))
+			}
+			total += len(line)
+			indexes[i] = index
+		}
+		if len(lines) > maxTelemetryRecords || total > telemetryLogFactor*len(body) {
+			t.Fatalf("%d lines of %d bytes for %d", len(lines), total, len(body))
+		}
+
+		var sent otlpLogs
+		if err := json.Unmarshal(body, &sent); err != nil {
+			t.Fatal(err)
+		}
+		records := 0
+		for _, resource := range sent.ResourceLogs {
+			for _, scope := range resource.ScopeLogs {
+				records += len(scope.LogRecords)
+			}
+		}
+		rejected := records - len(lines)
+		want := "{}\n"
+		if rejected > 0 {
+			want = fmt.Sprintf("{\"partialSuccess\":{\"rejectedLogRecords\":%d}}\n", rejected)
+		}
+		if rec.Body.String() != want || request["events"] != float64(len(lines)) || request["rejected"] != float64(rejected) {
+			t.Fatalf("answered %s, logged %v, for %d records and %d lines", rec.Body, request, records, len(lines))
+		}
+		if gen != nil {
+			checkKeptTags(t, gen, lines, indexes)
+		}
+	})
+}
+
+// checkClientEvent checks a line carries only listed content, each key once, and returns its attributes as lineBytes
+// takes them, and its code.line.number, or -1.
+func checkClientEvent(t *testing.T, line string) ([]any, int) {
+	t.Helper()
+	dec := json.NewDecoder(strings.NewReader(line))
+	dec.UseNumber()
+	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
+		t.Fatalf("not an object: %s", line)
+	}
+	var attrs []any
+	seen := map[string]bool{}
+	index := -1
+	for dec.More() {
+		tok, err := dec.Token()
+		key, isKey := tok.(string)
+		if err != nil || !isKey || seen[key] {
+			t.Fatalf("key %v repeated or bad in %s", tok, line)
+		}
+		seen[key] = true
+		var value any
+		if err := dec.Decode(&value); err != nil {
+			t.Fatal(err)
+		}
+		if !telemetryLineKeys[key] && !telemetryResource[key] && !telemetryAttributes[key] {
+			t.Fatalf("unlisted key %s", key)
+		}
+		text, isText := value.(string)
+		switch {
+		case key == "event" && !telemetryEvents[text]:
+			t.Fatalf("unlisted event %q", text)
+		case key == "at":
+			if _, err := time.Parse(time.RFC3339, text); err != nil {
+				t.Fatalf("at %q", text)
+			}
+		case !telemetryLineKeys[key] && isText && !telemetryString.MatchString(text):
+			t.Fatalf("%s: %q", key, text)
+		case !telemetryLineKeys[key] && !isText:
+			if _, ok := value.(bool); !ok {
+				if _, ok := value.(json.Number); !ok {
+					t.Fatalf("%s: %v", key, value)
+				}
+			}
+		}
+		if key == "code.line.number" {
+			n, _ := value.(json.Number).Int64()
+			index = int(n)
+		}
+		if key == "time" || key == "level" || key == "msg" {
+			continue
+		}
+		if !isText {
+			value = 0
+		}
+		attrs = append(attrs, key, value)
+	}
+	return attrs, index
+}
+
+// checkKeptTags checks, given the records the lines say were kept, that each tag is logged exactly where it may be.
+func checkKeptTags(t *testing.T, gen *telemetryGen, lines []string, indexes []int) {
+	t.Helper()
+	lineOf := map[int]int{}
+	for i, index := range indexes {
+		if index < 0 || index >= len(gen.records) || !gen.records[index].listed || (i > 0 && index <= indexes[i-1]) {
+			t.Fatalf("line %d is record %d, which can't be kept", i, index)
+		}
+		lineOf[index] = i
+	}
+	where := map[string][]int{}
+	for i, line := range lines {
+		for _, tag := range genTag.FindAllString(line, -1) {
+			where[tag] = append(where[tag], i)
+		}
+	}
+	want := map[string][]int{}
+	for index, record := range gen.records {
+		line, kept := lineOf[index]
+		if !kept {
+			continue
+		}
+		for _, tag := range record.tags {
+			want[tag] = append(want[tag], line)
+		}
+		for _, tag := range gen.resourceTags[record.resource] {
+			want[tag] = append(want[tag], line)
+		}
+	}
+	for tag := range want {
+		slices.Sort(want[tag])
+	}
+	if !reflect.DeepEqual(where, want) {
+		t.Fatalf("tags logged %v, want %v", where, want)
+	}
+}
+
+// sizeDropBody is a first resource whose one record is over the line limit, with every attribute at 80 characters, and
+// a second whose 200 records are small.
+func sizeDropBody() string {
+	var device, everything []string
+	for _, key := range sortedKeys(telemetryResource) {
+		device = append(device, otlpString(key, strings.Repeat("a", 80)))
+	}
+	for _, key := range genAttributeKeys[:len(genAttributeKeys)-2] {
+		everything = append(everything, ","+otlpString(key, strings.Repeat("a", 80)))
+	}
+	small := make([]string, maxTelemetryRecords)
+	for i := range small {
+		small[i] = fmt.Sprintf(`{"eventName":"app.start","attributes":[{"key":"code.line.number","value":{"intValue":%d}}]}`, i+1)
+	}
+	first := otlpBatch(device, []string{`{"eventName":"app.start","attributes":[{"key":"code.line.number","value":{"intValue":0}}` + strings.Join(everything, "") + `]}`})
+	second := otlpBatch(nil, small)
+	return first[:len(first)-2] + "," + second[len(`{"resourceLogs":[`):]
+}
+
+// A record dropped for its size takes no place in the batch's 200.
+func TestTelemetryARecordDroppedForSizeTakesNoSlot(t *testing.T) {
+	s, logs := newServer(&fakeSyncer{}, nil)
+	if rec := do(s, "POST", "/v1/logs", sizeDropBody(), testSub); rec.Code != 200 || rec.Body.String() != "{\"partialSuccess\":{\"rejectedLogRecords\":1}}\n" {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	events := clientEvents(t, logs)
+	if len(events) != maxTelemetryRecords || events[0]["code.line.number"] != 1.0 || events[len(events)-1]["code.line.number"] != float64(maxTelemetryRecords) {
+		t.Fatalf("%d kept, first %v", len(events), events[0])
+	}
+}
+
+func TestTelemetryNumbersSentAsText(t *testing.T) {
+	record := func(attrs ...string) string {
+		return otlpBatch(nil, []string{`{"eventName":"app.start","attributes":[` + strings.Join(attrs, ",") + `]}`})
+	}
+	s, _ := newServer(&fakeSyncer{}, nil)
+	// Not a number at all: the whole batch is refused.
+	if rec := do(s, "POST", "/v1/logs", record(`{"key":"app.uptime","value":{"intValue":"abc"}}`), testSub); rec.Code != 400 || rec.Body.String() != "{\"error\":\"invalid\"}\n" {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	// Out of a float's range: that value is dropped, and a later one for the same key is kept.
+	s, logs := newServer(&fakeSyncer{}, nil)
+	if rec := do(s, "POST", "/v1/logs", record(`{"key":"app.uptime","value":{"intValue":"1e400"}}`, `{"key":"app.uptime","value":{"intValue":"123"}}`), testSub); rec.Code != 200 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if events := clientEvents(t, logs); len(events) != 1 || events[0]["app.uptime"] != 123.0 {
+		t.Fatalf("%v", events)
 	}
 }

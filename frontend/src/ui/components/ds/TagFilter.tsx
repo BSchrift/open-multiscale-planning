@@ -7,10 +7,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
+import { cachedTagList, heldTagList } from '../../../core/queries';
 import { suggestTags } from '../../../core/tags';
 import type { TagColour, TagFilter as Filter } from '../../../core/tags';
 import type { LocalDate } from '../../../core/types';
-import { useStickyState, useToday } from '../../app/store';
+import { useApp, useQuery, useStickyState, useToday } from '../../app/store';
 import { Sheet } from '../Sheet';
 import { useDialogFocus } from '../useDialogFocus';
 import { Button } from './Button';
@@ -284,17 +285,35 @@ interface Stored extends Filter {
   day: LocalDate;
 }
 
+/** The stored filter while it's today's and names tags, or null. Each tag is text, as a chip draws it. */
+export function liveOf(stored: unknown, today: string): Stored | null {
+  const s = stored as Partial<Stored> | null;
+  return s && s.day === today && Array.isArray(s.tags) && s.tags.length > 0 && s.tags.every((t) => typeof t === 'string') ? (s as Stored) : null;
+}
+
 /**
  * The tag filter, kept on this device and never synced: every screen showing the slot shares it, until Show all or the
  * day changes. Given the tag list, a chosen tag no item has any more leaves it; with none left the filter turns off,
  * and the notice says so once. The tag list keeps a renamed tag's old name until its last item is renamed, so a rename
  * arriving over two pages of a pull doesn't flicker the filter off.
  */
+/**
+ * The tags a screen's tag filter offers, with how many have each, which never hold the screen up: read once the screen's
+ * own data is in, which `ready` says, and then only after a change to tags (queries.cachedTagList). Tags already read
+ * are there from the first frame. Undefined until read, which useTagFilter takes as not known yet.
+ */
+export function useFilterTags(ready: boolean): { tags: { tag: string; n: number }[]; known: string[] } | undefined {
+  const { db } = useApp();
+  const read = useQuery(async (sql) => (ready ? cachedTagList(sql) : undefined), [ready]).data;
+  const tags = read ?? heldTagList(db);
+  return useMemo(() => tags && { tags, known: tags.map((t) => t.tag) }, [tags]);
+}
+
 export function useTagFilter(known?: readonly string[]): { filter: Filter | null; setFilter(filter: Filter | null): void; notice: string | null } {
   const today = useToday();
   const [stored, setStored] = useStickyState<Stored | null>('tagFilter', null);
   const [notice, setNotice] = useState<string | null>(null);
-  const live = stored && stored.day === today && Array.isArray(stored.tags) && stored.tags.length > 0 ? stored : null;
+  const live = liveOf(stored, today);
 
   useEffect(() => {
     if (!known || !live) return;

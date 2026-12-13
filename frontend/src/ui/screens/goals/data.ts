@@ -10,7 +10,7 @@ import type { Sql } from '../../../core/db';
 import { backlogTouches } from '../../../core/backlog';
 import { gatherBacklogs, gatherPlans } from '../../../core/plan';
 import type { ProjectPlan } from '../../../core/plan';
-import { blocksInRange, goalChanges, projectTasks, tagList } from '../../../core/queries';
+import { blocksInRange, cachedTagList, goalChanges, projectTasks } from '../../../core/queries';
 import { getRecord, getSettings, listRecords, outcomeId } from '../../../core/records';
 import type { AwayPeriod, BlockOutcome, Objective, Practice, Settings, TimeBlock } from '../../../core/types';
 
@@ -44,7 +44,7 @@ export async function loadGoals(sql: Sql, clock: Clock, page = false): Promise<G
     listRecords(sql, 'away_period'),
     goalChanges(sql),
     backlogTouches(sql),
-    page ? tagList(sql) : [],
+    page ? cachedTagList(sql) : [],
   ]);
   const week = thisWeek(clock);
   const blocks: TimeBlock[] = (await blocksInRange(sql, weekRange(week, clock.zone())))

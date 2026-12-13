@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page, Route } from '@playwright/test';
 // By pane rather than by content, so this keeps working whatever each screen goes on to render.
-import { openSeeded, pane } from './seed';
+import { openSeeded, pane, settled, textSize } from './seed';
 import type { Seed } from './seed';
 
 test('starts at setup on an empty database, then shows the shell', async ({ page }, info) => {
@@ -86,5 +86,66 @@ test('screens whose code is slow to arrive, tapped through quickly, each end dra
     // Today opens scrolled down its day, past its title.
     const drawn = name === 'Today' ? pane(page, name).getByRole('region', { name: "Today's timeline" }) : pane(page, name).getByRole('heading', { name, level: 1 });
     await expect(drawn).toBeInViewport();
+  }
+});
+
+// A week with plenty on each tab, so every page scrolls.
+const busy: Seed[] = [
+  { type: 'project', id: 'p', fields: { title: 'The book', state: 'active', start: '2026-10-01', end: '2026-12-31', weekly_aim: 240 } },
+  ...Array.from({ length: 12 }, (_, i): Seed => ({ type: 'task', id: `t${i}`, fields: { kind: 'project', project_id: 'p', title: `Write chapter ${i + 1}`, estimate_min: 60 } })),
+  ...Array.from({ length: 12 }, (_, i): Seed => ({ type: 'task', id: `i${i}`, fields: { kind: 'inbox', title: `Thing to sort ${i + 1}` } })),
+  { type: 'objective', id: 'g', fields: { title: 'Write a book', state: 'active' } },
+];
+
+/** The controls and words of the page shown that lie under the + button, its page scrolled to the end. */
+const underCapture = (page: Page) =>
+  page.evaluate(() => {
+    const visible = document.querySelector<HTMLElement>('.pane:not([hidden])')!;
+    for (const el of [visible, ...visible.querySelectorAll<HTMLElement>('*')]) if (el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY)) el.scrollTop = el.scrollHeight;
+    const fab = document.querySelector('.fab')!.getBoundingClientRect();
+    return [...visible.querySelectorAll<HTMLElement>('button, a, input, select, textarea, h1, h2, h3, p, li, [role="button"]')]
+      .filter((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden' && r.left < fab.right && r.right > fab.left && r.top < fab.bottom && r.bottom > fab.top;
+      })
+      .filter((el, _, all) => !all.some((other) => other !== el && other.contains(el)))
+      .map((el) => el.getAttribute('aria-label') ?? el.textContent!.trim().slice(0, 40));
+  });
+
+test('phone: each tab scrolled to the end leaves nothing under the + button, at the usual and the largest text', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', "the phone's + button");
+  await page.clock.install({ time: new Date('2026-11-02T20:00:00Z') });
+  await openSeeded(page, busy);
+  for (const body of [17, 53]) {
+    await textSize(page, body);
+    for (const tab of ['Today', 'Plan', 'Inbox', 'Goals']) {
+      await tabButton(page, tab).click();
+      await expect(pane(page, tab)).toBeVisible();
+      await settled(page);
+      expect(await underCapture(page), `${tab} at ${body}pt`).toEqual([]);
+      await page.screenshot({ path: info.outputPath(`end-${tab}-${body}.png`) });
+    }
+  }
+});
+
+test("phone: the page doesn't show beside or under the floating tab bar as it scrolls", async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', "the phone's tab bar");
+  await openSeeded(page, busy);
+  await tabButton(page, 'Inbox').click();
+  const inbox = pane(page, 'Inbox');
+  await expect(inbox.getByText('Thing to sort 12')).toBeAttached();
+  const bar = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!;
+  const view = page.viewportSize()!;
+  // Beside the bar, clear of its rounded corners, and under it to the foot of the screen.
+  const beside = { x: 0, y: bar.y + 20, width: bar.x, height: bar.height - 40 };
+  const under = { x: 0, y: bar.y + bar.height, width: view.width, height: view.height - bar.y - bar.height };
+  const looks = async () => Promise.all([beside, under].map((clip) => page.screenshot({ clip, animations: 'disabled' })));
+  const before = await looks();
+  for (const top of [120, 240]) {
+    await inbox.evaluate((el, y) => el.scrollTo({ top: y }), top);
+    await expect.poll(() => inbox.evaluate((el) => el.scrollTop)).toBe(top);
+    const now = await looks();
+    expect(now[0]!.equals(before[0]!), `beside the bar, scrolled to ${top}`).toBe(true);
+    expect(now[1]!.equals(before[1]!), `under the bar, scrolled to ${top}`).toBe(true);
   }
 });

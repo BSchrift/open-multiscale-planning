@@ -27,6 +27,26 @@ const png = (page: Page) =>
       }),
   );
 
+/** The ids of the files the page keeps on this device, after keeping one more under extra if given. */
+const keptFiles = (page: Page, extra?: string) =>
+  page.evaluate(
+    (extra) =>
+      new Promise<string[]>((resolve, reject) => {
+        const open = indexedDB.open('multiscale-attachments', 1);
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const files = open.result.transaction('files', 'readwrite').objectStore('files');
+          if (extra) files.put(new Blob(['left behind']), extra);
+          const keys = files.getAllKeys();
+          keys.onsuccess = () => {
+            open.result.close();
+            resolve(keys.result as string[]);
+          };
+        };
+      }),
+    extra,
+  );
+
 async function openTask(page: Page, title: string) {
   await go(page, 'One offs');
   await pane(page, 'One offs').getByRole('button', { name: title, exact: true }).click();
@@ -101,6 +121,10 @@ test('a link and a photo added on one device reach another, which opens the phot
   await expect(popup.locator('.attachicon img')).toBeVisible();
   await b.page.screenshot({ path: info.outputPath('attachments-desktop.png') });
   await b.page.keyboard.press('Escape');
+  // A file whose attachment this device no longer holds, as when its task expired: the launch removes it, if a sync
+  // hasn't already.
+  const [photo] = await keptFiles(b.page);
+  expect((await keptFiles(b.page, 'left-behind')).sort()).toEqual(['left-behind', photo].sort());
   // The same popup on a phone's screen, a sheet from the bottom, with the photo kept on the device from before.
   await b.page.setViewportSize({ width: 390, height: 844 });
   await b.page.reload();
@@ -109,6 +133,7 @@ test('a link and a photo added on one device reach another, which opens the phot
   await b.page.getByRole('button', { name: title, exact: true }).click();
   await expect(popup.locator('.taskpopgrab')).toBeVisible();
   await expect(popup.locator('.attachicon img')).toBeVisible();
+  await expect.poll(() => keptFiles(b.page), NETWORK).toEqual([photo]);
   await popup.locator('.taskpopbody').evaluate((el) => el.scrollTo(0, el.scrollHeight));
   // Risen all the way: a page behind another device's runs its animations only once it's in front.
   await b.page.bringToFront();

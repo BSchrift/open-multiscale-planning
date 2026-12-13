@@ -223,8 +223,10 @@ describe('block prompts', () => {
     // Desktop shows what it saved for a moment before closing.
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Capture' })).toBeNull(), { timeout: 3000 });
     expect((await listRecords(t.db, 'task')).map((r) => r.title)).toContain('Buy milk and eggs');
+    // Then it shows, announced rather than taking focus, as it isn't modal.
     const prompt = await screen.findByRole('dialog', { name: 'Block ended' });
-    await waitFor(() => expect(prompt).toHaveFocus());
+    expect(await screen.findByText('Block ended: Write the report', { selector: '[role=status]' })).toBeInTheDocument();
+    expect(prompt.contains(document.activeElement)).toBe(false);
   });
 
   it('leaves focus where it is when another device answers an open prompt', async () => {
@@ -233,7 +235,7 @@ describe('block prompts', () => {
     await userEvent.click(tab('Week'));
     await showsPane('Week');
     await blockEnds(t);
-    await waitFor(async () => expect(await screen.findByRole('dialog', { name: 'Block ended' })).toHaveFocus());
+    expect(await screen.findByRole('dialog', { name: 'Block ended' })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: /^Capture/ }));
     const field = await screen.findByRole('combobox', { name: /^Capture to/ });
     await userEvent.type(field, 'Buy milk');

@@ -13,20 +13,19 @@ import {
   untouchedSince,
 } from './backlog';
 import { fixedClock, parseClock } from './clock';
-import { openDb } from './db';
 import { applyPlanChange, gatherBacklogs, gatherPlans, msTasks, plannable, suggestions } from './plan';
 import { welcomeOptions } from './queue';
 import { context } from './plan-testing';
 import { getRecord, listRecords, transact, updateSettings } from './records';
 import type { Project, Task } from './types';
-import { nodeSqliteDriver } from '../platform/node-sqlite';
+import { openTestDb } from '../platform/node-sqlite';
 
 const NOW = '2026-11-16T12:00:00Z';
 const CADENCE = { plan_cadence: { every: 2, unit: 'weeks' as const, anchor: '2026-11-02' }, plan_stretch: {} };
 
 async function setup() {
   const clock = fixedClock(NOW);
-  const db = await openDb(nodeSqliteDriver());
+  const db = await openTestDb();
   await transact(db, clock, async (w) => {
     await updateSettings(w, CADENCE);
     await w.create('objective', { title: 'Learn to bake bread', state: 'active' }, 'bread');
@@ -208,7 +207,7 @@ describe('Next up and Welcome back', () => {
 describe('untouched backlog tasks', () => {
   it('counts a task touched by its own writes, a pick or a block, but not by automatic writes', async () => {
     const clock = fixedClock('2026-04-02T12:00:00Z');
-    const db = await openDb(nodeSqliteDriver());
+    const db = await openTestDb();
     await transact(db, clock, async (w) => {
       await w.create('objective', { title: 'Learn to bake bread', state: 'active' }, 'bread');
       await addToBacklog(w, 'bread', { title: 'Ask Sam for his focaccia recipe' }, clock);

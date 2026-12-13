@@ -17,7 +17,6 @@ import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { moveBlock, nextBlock, placeBlock, placeSession, placeWeekPractices, removeBlock, skipPractice, skipSession, unscheduleBlock } from '../../../../core/blocks';
 import { addDays, formatMinutes, formatTimeOfDay, formatWeekday, localDate, weekday, weekRange } from '../../../../core/dates';
-import { applyPlanChange } from '../../../../core/plan';
 import type { PlanChange, RecordWrite } from '../../../../core/plan';
 import { tagList, weekPractices } from '../../../../core/queries';
 import { followMessage, keepSetTime, setTime, whySaid } from '../../../../core/setTimes';
@@ -29,9 +28,11 @@ import { closestFit, defaultSlot, DRAFT_MIN, DRAWN_DAY, GRID, offers, otherOffer
 import { SLIDER_STEP } from '../../../components/EstimateSlider';
 import type { Slot, SlotContext, Work } from '../../../../core/slots';
 import type { LocalDate, Minutes } from '../../../../core/types';
+import { recorded } from '../../../../core/undo';
 import type { Layout } from '../../../app/registry';
 import { useNav } from '../../../app/nav';
 import { useApp, useMutation, useQuery } from '../../../app/store';
+import { undoMessage, useUndoHistory } from '../../../app/undoHistory';
 import { isTaskBlock } from '../../../components/blocks/describe';
 import { KeepAsk } from '../../../components/editors/KeepAsk';
 import { useBothAsk } from '../../../components/blocks/BothAsk';
@@ -43,7 +44,7 @@ import type { KeepChoice } from '../../../components/editors/PracticeSchedule';
 import { Popover } from '../../../components/Popover';
 import { Sheet } from '../../../components/Sheet';
 import { useToast } from '../../../components/Toast';
-import type { Say } from '../../../components/Toast';
+import type { Say, ToastStep } from '../../../components/Toast';
 import { TaskName, useOpenTask } from '../../../components/task/TaskName';
 import { useFocusLanding } from '../../../components/useFocusLanding';
 import { dayName, slotRange } from '../../../components/weekgrid';
@@ -87,7 +88,9 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const { filter, setFilter, notice } = useTagFilter(read?.known);
   const statusId = useId();
   const sessions = useQuery((sql) => weekPractices(sql, weekRange(week, zone)), [week]).data;
-  const { run } = useMutation((w, fn: (w: Writer) => Promise<PlanChange>) => fn(w));
+  // Each change comes back with what it wrote, for the undo history.
+  const { run } = useMutation(async (w, fn: (w: Writer) => Promise<PlanChange>) => recorded(w.sql, await fn(w)));
+  const history = useUndoHistory();
 
   /** The task chosen from the list, else the first with time to place. */
   const [selected, setSelected] = useState<string | null>(null);
@@ -128,9 +131,21 @@ export function ScheduleStep(props: ScheduleStepProps) {
     const timer = setTimeout(() => setFlash(null), flash.undo ? 5000 : 3500);
     return () => clearTimeout(timer);
   }, [flash]);
-  const notify = (text: string, undo?: () => Promise<unknown>, focusUndo = false) =>
-    phone ? setFlash({ text, ...(undo ? { undo } : {}) }) : toast.show(text, undo ? { undo, focusUndo } : {});
-  const say = useCallback<Say>((text, o) => setFlash({ text, ...(o?.undo ? { undo: o.undo } : {}) }), []);
+  // A change is recorded in the undo history, as the app's toast records it, and Undo here undoes it from there.
+  const say = useCallback<Say>(
+    (text, o) => {
+      if (o?.step && history) {
+        history.push({ ...o.step, words: o.step.words ?? text });
+        const undo = async () => {
+          const outcome = await history.undo({ showing: true });
+          if (outcome.kind !== 'done') setFlash({ text: undoMessage(outcome) });
+        };
+        setFlash({ text, undo });
+      } else setFlash({ text, ...(o?.undo ? { undo: o.undo } : {}) });
+    },
+    [history],
+  );
+  const notify = (text: string, step?: ToastStep, focusUndo = false) => (phone ? say : toast.show)(text, step ? { step, focusUndo } : {});
   // Mark done says what it did as Today's block popup does, in the step's own toast on phone.
   const commands = useBlockCommands(phone ? say : undefined);
   const nav = useNav();
@@ -148,6 +163,9 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const blockOf = (id: string | null) => (id ? s.blocks.find((b) => b.id === id) : undefined);
   /** The row a block belongs to: its task's or its practice's. */
   const rowId = (x: PlacedBlock) => x.task_id ?? x.practice_id;
+  // What the undo history names a change by.
+  const ofRow = (r: SchedRow) => ({ type: r.practice ? ('practice' as const) : ('task' as const), id: r.id });
+  const ofBlock = (x: PlacedBlock) => ({ type: 'time_block' as const, id: x.id });
 
   // On phone, a block outside the list, such as a practice session, can be selected too.
   const edited = blockOf(editId);
@@ -233,7 +251,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
     landOnCurrent();
     const times = slotInstants(draftSlot, zone);
     let refused = false;
-    const reverse = await run(async (w) => {
+    const done = await run(async (w) => {
       const placed = await (cur.practice ? placeSession(w, cur.id, times, clock) : placeBlock(w, cur.id, times, clock));
       // A practice has one session a day, so a day with one refuses another, and nothing else moves either.
       if (!placed.writes.length) {
@@ -245,10 +263,10 @@ export function ScheduleStep(props: ScheduleStepProps) {
       return { writes: [...placed.writes, ...writes] };
     });
     if (refused) return notify(`${cur.title} is already on ${DAY_NAMES[weekday(draftSlot.date)]}.`);
-    if (!reverse) return;
+    if (!done) return;
     // Placed, it waits nowhere: after Undo, or taken off the calendar again, it starts from its suggested time.
     setDrafts((d) => ({ ...d, [draftKey]: undefined }));
-    if (off.length) notify(`Removed ${offNames} from the calendar to place again`, () => run((w) => applyPlanChange(w, reverse)));
+    if (off.length) notify(`Removed ${offNames} from the calendar to place again`, { name: 'Place here', subject: ofRow(cur), ...done });
     reset();
     setEditId(null);
     setSelected(cur.toPlace - len > 0 ? cur.id : null);
@@ -268,11 +286,13 @@ export function ScheduleStep(props: ScheduleStepProps) {
     reset();
   };
   /** A practice's session waits in To schedule for its day, so it says where it was. */
-  const tookOff = (x: PlacedBlock) => `Removed ${x.title} from ${formatWeekday(x.date)} ${formatTimeOfDay(x.start)}. It's in To schedule.`;
+  const tookOffWords = (x: PlacedBlock) => `Removed ${x.title} from ${formatWeekday(x.date)} ${formatTimeOfDay(x.start)}.`;
+  const tookOff = (x: PlacedBlock) => `${tookOffWords(x)} It's in To schedule.`;
   const remove = async (x: PlacedBlock) => {
-    const reverse = await run((w) => removeBlock(w, x.id));
-    if (!reverse) return;
-    notify(x.practice_id ? tookOff(x) : `Removed ${x.title}`, () => run((w) => applyPlanChange(w, reverse)));
+    const done = await run((w) => removeBlock(w, x.id));
+    if (!done) return;
+    if (x.practice_id) notify(tookOff(x), { name: 'Remove from calendar', words: tookOffWords(x), subject: ofBlock(x), ...done });
+    else notify(`Removed ${x.title}`, { name: 'Remove from calendar', subject: ofBlock(x), ...done });
     setEditId(null);
     if (rowId(x)) setSelected(rowId(x));
     reset();
@@ -291,7 +311,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
       }
       const day = sessionDay(x.id, x.practice_id) ?? x.date;
       const text = `Moved ${DAY_NAMES[weekday(day)]}'s ${x.title} to ${formatWeekday(slot.date)} ${formatTimeOfDay(slot.start)}, this week only.`;
-      return run((w) => moveBlock(w, x.id, slotInstants(slot, zone))).then((reverse) => reverse && notify(text, () => run((w) => applyPlanChange(w, reverse))));
+      return run((w) => moveBlock(w, x.id, slotInstants(slot, zone))).then((done) => done && notify(text, { name: 'Move', subject: ofBlock(x), ...done }));
     }
     // A failed save resolves to nothing, so the block goes back, and nothing asks about a change that didn't happen.
     return run((w) => moveBlock(w, x.id, slotInstants(slot, zone))).then((saved) => {
@@ -313,22 +333,25 @@ export function ScheduleStep(props: ScheduleStepProps) {
     setAsk(null);
     if (!a || !x?.practice_id) return;
     // Its other sessions at the old set time follow, in the same Undo.
-    const reverse = await run((w) => keepSetTime(w, a.blockId, choice.keep, clock));
-    if (reverse) notify([choice.done, followMessage(reverse as FollowChange)].filter(Boolean).join(' '), () => run((w) => applyPlanChange(w, reverse)));
+    const done = await run((w) => keepSetTime(w, a.blockId, choice.keep, clock));
+    if (!done) return;
+    const followed = followMessage(done.reverse as FollowChange);
+    const words = choice.done && followed ? { words: choice.done } : {};
+    notify([choice.done, followed].filter(Boolean).join(' '), { name: 'Use in future weeks', subject: { type: 'practice', id: x.practice_id }, ...words, ...done });
   };
   const togglePractice = (id: string, off: boolean) => void run((w) => skipPractice(w, week, id, off, clock));
   /** A session at its set time, off the calendar from the group's list: it waits in To schedule. */
   const takeOff = async (x: PlacedBlock) => {
-    const reverse = await run((w) => removeBlock(w, x.id));
-    if (reverse) notify(tookOff(x), () => run((w) => applyPlanChange(w, reverse)), true);
+    const done = await run((w) => removeBlock(w, x.id));
+    if (done) notify(tookOff(x), { name: 'Remove from calendar', words: tookOffWords(x), subject: ofBlock(x), ...done }, true);
   };
   // A set day's session, as Place the rest would put it, is for its own day, which Skip skips this week.
   const skipDay = cur?.practice && usual?.[0] && setTime(cur.practice, usual[0].date) !== null ? usual[0].date : null;
   const skipThatDay = async () => {
     if (!cur || !skipDay) return;
     landOnCurrent();
-    const reverse = await run((w) => skipSession(w, week, cur.id, skipDay, true));
-    if (reverse) notify(`Skipped ${cur.title} on ${DAY_NAMES[weekday(skipDay)]} this week.`, () => run((w) => applyPlanChange(w, reverse)));
+    const done = await run((w) => skipSession(w, week, cur.id, skipDay, true));
+    if (done) notify(`Skipped ${cur.title} on ${DAY_NAMES[weekday(skipDay)]} this week.`, { name: 'Skip', subject: ofRow(cur), ...done });
     reset();
   };
   /**
@@ -338,12 +361,12 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const removeFromWeek = async (r: SchedRow) => {
     setRemoving(null);
     const ahead = r.blocks.filter((x) => !x.past);
-    const reverse = await run(async (w) => {
+    const done = await run(async (w) => {
       const writes: RecordWrite[] = [];
       for (const x of ahead) writes.unshift(...(await removeBlock(w, x.id)).writes);
       return { writes: [...(await pickChange(w, week, r.id, null, clock)).writes, ...writes] };
     });
-    if (!reverse) return;
+    if (!done) return;
     if (cur?.id === r.id) {
       setSelected(null);
       setEditId(null);
@@ -352,7 +375,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
     setListOpen(false);
     const blocks = ahead.length === 1 ? 'its block' : `its ${ahead.length} blocks`;
     // What was pressed has gone with its row, so focus goes to Undo.
-    notify(`Removed ${r.title} from this week${ahead.length ? `, and removed ${blocks} from the calendar` : ''}.`, () => run((w) => applyPlanChange(w, reverse)), true);
+    notify(`Removed ${r.title} from this week${ahead.length ? `, and removed ${blocks} from the calendar` : ''}.`, { name: 'Remove from this week', subject: ofRow(r), ...done }, true);
   };
   /** Tasks at their suggested times, then the practices around them. */
   const placeTheRest = async () => {
@@ -361,7 +384,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
       ctx,
     );
     let count = placed.length;
-    const reverse = await run(async (w) => {
+    const done = await run(async (w) => {
       const writes: RecordWrite[] = [];
       for (const p of placed) writes.unshift(...(await placeBlock(w, p.id, slotInstants(p, zone), clock)).writes);
       if (rest.some((r) => r.practice)) {
@@ -371,13 +394,15 @@ export function ScheduleStep(props: ScheduleStepProps) {
       }
       return { writes };
     });
-    if (!reverse) return;
+    if (!done) return;
     if (!count) return notify('No open time is left for the rest.');
     landOnCurrent();
     setSelected(null);
     setEditId(null);
     reset();
-    notify(`Placed ${count} ${count === 1 ? 'block' : 'blocks'}`, () => run((w) => applyPlanChange(w, reverse)));
+    // Named by a block it placed, so a refusal names that block's task or practice.
+    const first = done.reverse.writes.find((x) => x.type === 'time_block');
+    notify(`Placed ${count} ${count === 1 ? 'block' : 'blocks'}`, first ? { name: 'Place the rest', subject: { type: 'time_block', id: first.id }, ...done } : undefined);
   };
 
   // What the current task or block says about itself.

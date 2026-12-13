@@ -329,8 +329,9 @@ jobs:
       fail-fast: false
       matrix:
         extensions: [NO, YES]
-    # About 20 minutes with the extensions off and 30 with them on, plus up to 11 when a test on the real clock reaches
-    # its seed in the last ten minutes of a day (UTC), which it waits out.
+    # About 30 minutes each: each test runs in one build only, Capture's and the task popup's with the extensions off to
+    # even the two out. Plus up to 11 when a test on the real clock reaches its seed in the last ten minutes of a day
+    # (UTC), which it waits out.
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4

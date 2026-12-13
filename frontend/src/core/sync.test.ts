@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { fixedClock, formatClock } from './clock';
 import { createDb, getMeta, META, openDb, setMeta } from './db';
-import type { Db } from './db';
+import type { Db, DbChange } from './db';
 import { sweepOrphans } from './attachments';
 import { applyRemote, getRecord, transact } from './records';
 import { createHttpSend, runSync, SyncError, syncStatus } from './sync';
@@ -171,6 +171,18 @@ describe('runSync pulling', () => {
     return { s, b: await openTestDb() };
   }
   const titles = async (db: Db) => (await db.all<{ id: string }>("SELECT id FROM task ORDER BY id")).map((r) => r.id);
+
+  it("names each page's records, and says a first sync's pages are landing until its last", async () => {
+    const { s, b } = await fivePages();
+    const events: DbChange[] = [];
+    b.subscribe((e) => events.push(e));
+    await runSync(b, s.send);
+    expect(events).toEqual([
+      { source: 'remote', ids: ['t0', 't1'], tags: false, landing: true },
+      { source: 'remote', ids: ['t2', 't3'], tags: false, landing: true },
+      { source: 'remote', ids: ['t4'], tags: false },
+    ]);
+  });
 
   it('asks for the next page before applying this one, when it has nothing to send', async () => {
     const { s, b } = await fivePages();
@@ -512,6 +524,17 @@ describe('runSync failures', () => {
     const big = await transact(db, clock, (w) => w.create('task', { kind: 'inbox', title: 'x'.repeat(100 * 1024 + 200) }));
     await expect(runSync(db, sizeLimits(s))).rejects.toMatchObject({ code: 'too_large' });
     expect(s.record(big)).toBeUndefined();
+  });
+
+  // Go writes each line or paragraph separator as a 6-byte escape where JSON.stringify writes 3 bytes, so a note of them
+  // at the most characters allowed is about 60 KB here and 120 KB to the server.
+  it('measures a record as the server does, line separators included, and sets aside one too large by its measure', async () => {
+    const db = await openTestDb();
+    const s = server();
+    await transact(db, clock, (w) => w.create('task', { kind: 'inbox', title: 'Separators', notes: '\u2028'.repeat(20_000) }, 'sep'));
+    await expect(runSync(db, s.send)).rejects.toMatchObject({ code: 'too_large' });
+    expect(s.requests.flatMap((r) => r.changes)).toEqual([]);
+    expect((await outbox(db)).map((r) => r.record_id)).toEqual(['sep', 'sep', 'sep']);
   });
 
   // Like the server's check on a description: one task's is too long, and the whole request is refused with

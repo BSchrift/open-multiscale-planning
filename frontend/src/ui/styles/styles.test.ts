@@ -38,6 +38,20 @@ describe('the stylesheets', () => {
     expect(struck).toEqual([]);
   });
 
+  // Hue is kept for the kind of work (design.md, principle 3): what's chosen, the current step and the bars that act on
+  // a choice take the accent, not a project's colour.
+  it("show what's chosen in the accent, not a kind's colour", () => {
+    const chosen = ['.tabs button.on', '.wday.on', '.flowstep.on', '.tray', '.paxis .wk', '.flowcap'];
+    const rules = readFileSync(join(ui, 'styles/phone.css'), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .split('}')
+      .map((rule) => rule.split('{').map((part) => part.trim()) as [string, string]);
+    const kind = chosen.flatMap((sel) =>
+      rules.filter(([s, body]) => body && s.split(',').some((one) => one.trim().endsWith(` ${sel}`)) && /var\(--(project|practice|oneoff)/.test(body)).map(([s]) => s),
+    );
+    expect(kind).toEqual([]);
+  });
+
   // The current-time line passes behind blocks, so it never strikes through the block under way, and only its dot is
   // drawn in front. Each calendar draws the line before its blocks, so the line takes no z-index of its own (which would
   // lift it, dot and all, over them); the dot takes one. Phone Week's rows hold a block in the flow, under anything
@@ -54,6 +68,21 @@ describe('the stylesheets', () => {
     expect(style('.nowline')).toMatch(/pointer-events:none/);
     expect(rules.filter(([, body]) => /z-index/.test(body)).map(([sel]) => sel)).toEqual(['.nowline i']);
     expect(rules.some(([sel, body]) => /\.tlrow:has\(\.tlblock\)\s*>\s*\.nowline$/.test(sel) && /background:\s*none/.test(body))).toBe(true);
+  });
+
+  // design.md: dialogs, sheets, popovers and the tab bar are raised, in dark a step above the cards behind them. What
+  // stays put inside a sheet as it scrolls, such as its Save row, is drawn in the sheet's colour to cover what passes.
+  it('draw sheets, dialogs, the tab bar and the bars that stay put in a sheet on --raised', () => {
+    const sheetish = /(^|[\s>)])\.(sheet|tabs|bothask|capsheet|capgrab|capbtns|homeacts)$|\.sheet form > \.row:last-child:has\(> \.btn\.pri\)$/;
+    const card = sheets.flatMap((file) =>
+      readFileSync(join(ui, file), 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .split('}')
+        .map((rule) => rule.split('{').map((part) => part.trim()) as [string, string])
+        .filter(([sel, body]) => body && sel.split(',').some((one) => sheetish.test(one.trim())) && /var\(--card\)/.test(body))
+        .map(([sel]) => `${file}: ${sel}`),
+    );
+    expect(card).toEqual([]);
   });
 
   // Dark mode reaches only colours that come from tokens.css. Black shadows suit both themes, and the select's

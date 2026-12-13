@@ -47,6 +47,7 @@ export function memoryFiles(): FileStore & { readonly kept: Map<string, Blob> } 
     get: async (id) => kept.get(id) ?? null,
     put: async (id, file) => void kept.set(id, file),
     remove: async (id) => void kept.delete(id),
+    ids: async () => [...kept.keys()],
     clear: async () => kept.clear(),
   };
 }

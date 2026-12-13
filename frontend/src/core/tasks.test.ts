@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { backlogId } from './backlog';
 import { fixedClock } from './clock';
-import { openDb } from './db';
 import { applyPlanChange, gatherPlans, markMilestoneDone } from './plan';
 import type { PlanChange } from './plan';
 import { finishedTasks } from './queries';
@@ -21,13 +21,13 @@ import {
   untickOneOff,
 } from './tasks';
 import type { Home, Made } from './tasks';
-import { nodeSqliteDriver } from '../platform/node-sqlite';
+import { openTestDb } from '../platform/node-sqlite';
 
 const NOW = '2026-11-04T12:00:00Z'; // a Wednesday; its week starts 2026-11-02
 
 async function setup() {
   const clock = fixedClock(NOW);
-  const db = await openDb(nodeSqliteDriver());
+  const db = await openTestDb();
   await transact(db, clock, async (w) => {
     await w.create('task', { kind: 'project', title: 'Write the report', project_id: 'p' }, 't');
     await w.create('task', { kind: 'project', title: 'Paint the fence', project_id: 'p' }, 'other');
@@ -422,7 +422,7 @@ describe('undoProjectChange', () => {
 describe('makeHome', () => {
   async function inbox() {
     const clock = fixedClock(NOW);
-    const db = await openDb(nodeSqliteDriver());
+    const db = await openTestDb();
     await transact(db, clock, async (w) => {
       await w.create('objective', { title: 'Travel more', state: 'active' }, 'g');
       await w.create('task', { kind: 'inbox', title: 'Book flights to Osaka', estimate_min: 45 }, 'i');
@@ -493,6 +493,22 @@ describe('makeHome', () => {
     expect(await live('practice')).toEqual([]);
     expect(await live('objective')).toEqual(['Travel more']);
     expect(await getRecord(db, 'task', 'i')).toEqual(before);
+  });
+
+  it('makes a goal and files the item in its new backlog, in one change that undoes exactly', async () => {
+    const { db, make, undo, live } = await inbox();
+    const before = await getRecord(db, 'task', 'i');
+    const { made, reverse } = await make({ kind: 'goal', title: 'See Asia', keep: false, backlog: true });
+    expect(made).toEqual({ type: 'objective', id: expect.any(String), goal: null });
+    expect(await getRecord(db, 'project', backlogId(made.id))).toMatchObject({ objective_id: made.id, state: 'active' });
+    const filed = await getRecord(db, 'task', 'i');
+    expect(filed).toMatchObject({ kind: 'project', project_id: backlogId(made.id), milestone_id: null, estimate_min: 45 });
+    expect([filed?.done_at ?? null, filed?.became ?? null]).toEqual([null, null]);
+
+    expect(await undo(made, reverse)).toBe(false);
+    expect(await live('objective')).toEqual(['Travel more']);
+    expect(await live('project')).toEqual([]);
+    expect(await getRecord(db, 'task', 'i')).toMatchObject({ kind: 'inbox', title: before!.title, project_id: null, estimate_min: 45 });
   });
 
   it('keeps a project another device has put tasks in since, with its new goal, and gives back only the item', async () => {

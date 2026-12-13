@@ -199,9 +199,11 @@ The release records it: the email before prod shows the run's canary and alarm s
 
 ## Paging
 
-Four of prod's alarms page someone as well as emailing: `Api5xxRate`, `ApiLatency`, `LambdaErrors` and
-`CanaryFailures`, the release alarms people would notice. `paging.alarms` in `config/env/prod.yaml` lists them.
-Staging's and local's list none, so nothing on staging pages. Every other alarm only emails, as before.
+Four of prod's alarms page someone as well as emailing: `Api5xxRate`, `ApiLatency`, `LambdaErrorRate` and
+`CanaryFailures`, the ones people would notice. `paging.alarms` in `config/env/prod.yaml` lists them. `LambdaErrorRate`
+fires on at least 3 crashes or timeouts of the API, calendar and retention functions that are also at least 1% of their
+invocations in 5 minutes. The release alarm `LambdaErrors` still fires on a single one, and still rolls a canary back,
+but only emails. Staging's and local's list none, so nothing on staging pages. Every other alarm only emails, as before.
 
 The pager runs in a separate ops account, the only one that holds the on-call service's address. Prod reaches it
 through `infrastructure/lib/paging-link.ts`, a copy of that account's construct:
@@ -466,14 +468,23 @@ before publishing it. The pipeline never trusts GitHub's word for any of it.
 1. **GitHub Actions builds it.** `.github/workflows/mac-release.yml` runs for every push to main, so the app is in the
    inbox whenever a release needs one, or by hand for a main commit:
    `gh workflow run mac-release.yml -f commit=<full commit hash>`. A first job, with no secrets, checks that the commit
-   is on main. The signing job then runs in the `release` environment, after the owner's approval if the environment
-   has a reviewer. It installs the lockfile's packages with no install scripts, imports the Developer ID into a keychain
-   of its own, builds the staging and prod apps with `scripts/mac-app.sh`, each as a disk image and a zip of the same
-   app (signed, notarized and stapled, and the zip unpacked with `ditto` and that copy checked by `codesign`, opened by
-   `spctl`, its ticket validated and started, as `make release` does), and writes a manifest beside each: the commit,
-   the versions, the app's version, the shell hash, SHA-256s and the notary submissions. It uploads the disk image, the
-   zip, its blockmap and the manifest to `s3://<inbox bucket>/inbox/<commit>/<env>/`, the manifest last, and deletes
-   the keychain and the notary key.
+   is on main. Then four jobs, each on a runner of its own, so the jobs that run npm packages never hold a signing
+   secret and the jobs that hold one run nothing from npm:
+   - **build** installs the lockfile's packages with no install scripts and builds the staging and prod apps with
+     electron-builder and no signing identity, signed ad hoc. It reads only `MAC_BUILD_CONFIG` from the `release`
+     environment, and has no AWS token.
+   - **sign**, in the `release` environment, installs nothing. It imports the Developer ID into a keychain of its own
+     and runs `scripts/mac-sign.sh` on each app, Apple's tools alone: `codesign` on every binary and nested bundle
+     inside out, then the app, with the same entitlements and hardened runtime as `make release`; `notarytool` and
+     `stapler`; a zip of the stapled app; and electron-builder's disk image with its app swapped for the signed one,
+     so its window keeps its layout, signed, notarized and stapled too. It deletes the keychain and the notary key.
+   - **package**, with no secrets, checks each app as `make release` does (`scripts/mac-app.sh check`: the zip
+     unpacked with `ditto` and that copy checked by `codesign`, opened by `spctl`, its ticket validated and started),
+     writes the zip's blockmap with electron-builder's code, and writes a manifest beside each: the commit, the
+     versions, the app's version, the shell hash, SHA-256s and the notary submissions.
+   - **mac**, in the `release` environment, checks out nothing and runs nothing from the repo. It uploads the disk
+     image, the zip, its blockmap and the manifest to `s3://<inbox bucket>/inbox/<commit>/<env>/`, the manifest last,
+     with the inbox role.
 2. **The pipeline waits for it.** The Staging stage's MacApp step, beside staging's deploy, compares each
    environment's feed with this build, and looks for the record of a checked Mac app beside its downloads. For each
    that needs a new Mac app, it waits for a build in the inbox, up to `pipeline.mac.waitFor` (two hours unless
@@ -641,8 +652,10 @@ For each environment's upload, on Linux, with OpenSSL and 7-Zip:
 
 ### The release environment
 
-The signing job, like the TestFlight workflows' jobs, runs in the GitHub environment `release`, which takes deployments
-only from `main`, may need the owner's approval, and holds the only copies of the signing secrets:
+The Mac release's build, signing and upload jobs, like the TestFlight workflows' jobs, run in the GitHub environment
+`release`, which takes deployments only from `main`, may need the owner's approval for each job, and holds the only
+copies of the signing secrets. Only the signing job reads the signing secrets, and only the upload job has a token for
+AWS:
 
 | Name | Kind | Holds |
 | --- | --- | --- |
@@ -779,6 +792,9 @@ build is a prod build, numbered by its commit's time, and its native code is nam
    any other way counts the same, whether from the workflow by hand or with `make testflight` on a Mac. Uploads go one
    at a time, and a push's upload that waited for another asks again first, so two pushes with the same new native code
    upload once. By hand it always uploads: `gh workflow run testflight.yml --ref main [-f commit=<full commit hash>]`.
+   The Mac builds the web app into the iOS project (`npm run ios:sync`) before the App Store Connect key is written
+   to it, and runs no npm script after; `scripts/testflight.sh` then archives and uploads the synced project
+   (`SYNCED=1`).
 2. **The TestFlight review records what testers can install.** `.github/workflows/testflight-review.yml` runs every
    hour on Linux. It asks App Store Connect for the newest build in the **Testers** group that Beta App Review has
    passed, so that it's in beta testing, and that hasn't expired. That's the build TestFlight offers testers. It hashes
@@ -803,6 +819,30 @@ skips one it can't run, saying it needs a new version of the app (`frontend/src/
 
 **Staging** reads the same record, since there's no staging TestFlight build, so its switch rehearses prod's. An iPhone
 app built for staging comes from Xcode: run it from Xcode again.
+
+### Privacy: the manifest and App Store Connect's answers
+
+App Store Connect refuses a build (ITMS-91053) whose code calls a "required reason" API that no privacy manifest in it
+declares. The SDKs bring their own; `frontend/ios/App/App/PrivacyInfo.xcprivacy` is the app's own, copied into the app
+by the App target. It declares `UserDefaults` with reason `CA92.1`, since `BridgeViewController.swift` and
+`EnergyPlugin.swift` use the app's own `UserDefaults.standard`, which nothing else reads. The extensions call no such
+API, so they need none. `frontend/src/platform/ios-project.test.ts` fails when the app's Swift starts calling one the
+manifest doesn't declare, or an extension's starts calling any.
+
+The manifest also lists the data the app collects, and App Store Connect's App Privacy answers say the same. Every item
+is linked to the person's account, and none is used for tracking: the app has no third-party SDKs and talks to no one
+but its own backend and, when connected, Google.
+
+| App Store Connect | Data | Purposes | From |
+| --- | --- | --- | --- |
+| Contact Info | Email Address | App Functionality | Sign-in |
+| User Content | Photos or Videos; Other User Content (tasks, notes, files, event titles copied from Google) | App Functionality | Sync, attachments, Google Calendar |
+| Identifiers | User ID (the account, hashed in logs); Device ID (a random install id) | App Functionality, Analytics | Telemetry (`backend/internal/api/telemetry.go`) |
+| Usage Data | Product Interaction (the screen open) | Analytics | Telemetry |
+| Diagnostics | Crash Data; Performance Data (memory, energy, battery); Other Diagnostic Data | App Functionality, Analytics | Telemetry |
+
+A change to what telemetry sends, or a new kind of data synced, changes the manifest, this table and the answers in App
+Store Connect together.
 
 ### What's new
 

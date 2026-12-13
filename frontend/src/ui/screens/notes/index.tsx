@@ -8,16 +8,15 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { addDays, formatDate, localDate, today } from '../../../core/dates';
 import { readSearch, restore, searchNotes } from '../../../core/memos';
-import { applyPlanChange } from '../../../core/plan';
-import type { PlanChange } from '../../../core/plan';
-import { deletedNotes, notesList, tagList } from '../../../core/queries';
+import { deletedNotes, notesList } from '../../../core/queries';
 import type { NoteRow } from '../../../core/queries';
 import { getSettings } from '../../../core/records';
 import { colourOf, hereCounts, matchesFilter, tagsShown } from '../../../core/tags';
+import { recorded } from '../../../core/undo';
 import type { ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { useToast } from '../../components/Toast';
-import { Button, Icon, nothingTagged, TagFills, TagFilter, useTagFilter } from '../../components/ds';
+import { Button, Icon, nothingTagged, TagFills, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
 import { useHomeNames } from './HomePicker';
 import { NoteRowButton } from './NoteList';
 import { NotePopup } from './NotePopup';
@@ -41,12 +40,13 @@ export default function Screen(props: ScreenProps) {
   const toast = useToast();
   const ids = { search: useId(), help: useId(), all: useId(), deleted: useId(), status: useId() };
   const data = useQuery(async (sql) => {
-    const [notes, tags, settings] = await Promise.all([notesList(sql), tagList(sql), getSettings(sql)]);
-    return { notes, known: tags.map((t) => t.tag), settings };
+    const [notes, settings] = await Promise.all([notesList(sql), getSettings(sql)]);
+    return { notes, settings };
   }, []).data;
   const notes = data?.notes;
-  const known = data?.known ?? [];
-  const { filter, setFilter, notice } = useTagFilter(data?.known);
+  const tags = useFilterTags(!!data)?.known;
+  const known = tags ?? [];
+  const { filter, setFilter, notice } = useTagFilter(tags);
   const names = useHomeNames();
   const deleted = useQuery((sql) => deletedNotes(sql), []).data ?? [];
   const [query, setQuery] = useState('');
@@ -56,8 +56,7 @@ export default function Screen(props: ScreenProps) {
   const [open, setOpen] = useState<{ id: string; opener: HTMLElement | null } | null>(null);
   const firstNew = useRef<string | null>(null);
   const rows = useRef(new Map<string, HTMLButtonElement>());
-  const bring = useMutation((w, id: string) => restore(w, id));
-  const undo = useMutation((w, reverse: PlanChange) => applyPlanChange(w, reverse));
+  const bring = useMutation(async (w, id: string) => recorded(w.sql, await restore(w, id)));
 
   const term = query.trim();
   // The typed tags are why a note is found, so its row leaves them out, and only the other words are underlined.
@@ -95,9 +94,9 @@ export default function Screen(props: ScreenProps) {
     setSaid('Showing all notes');
   };
   const restoreNote = async (note: NoteRow) => {
-    const reverse = await bring.run(note.id);
-    if (!reverse) return;
-    toast.show(`Restored ${note.title}.`, { undo: () => undo.run(reverse), focusUndo: true });
+    const done = await bring.run(note.id);
+    if (!done) return;
+    toast.show(`Restored ${note.title}.`, { step: { name: 'Restore', subject: { type: 'memo', id: note.id }, ...done }, focusUndo: true });
   };
 
   const thisYear = today(clock).slice(0, 4);
@@ -184,12 +183,12 @@ export default function Screen(props: ScreenProps) {
           Finds words and #tags in titles, descriptions and tags, ignoring case and accents.
         </p>
       </div>
-      <p className={`quiet${phone ? ' small' : ''}`}>Things to look up or remember. Nothing here is due or ticked.</p>
+      <p className={`quiet${phone ? ' small' : ''}`}>Things to look up or remember.</p>
       <div className="sr" role="status" aria-live="polite">
         {said}
       </div>
       {notes && notes.length === 0 && (
-        <p className={text}>No notes yet. In Process, Save as note keeps an Inbox item here, with what you wrote and attached.</p>
+        <p className={text}>No notes yet.</p>
       )}
       {term ? (
         <section className="stack8" aria-label="Search results">

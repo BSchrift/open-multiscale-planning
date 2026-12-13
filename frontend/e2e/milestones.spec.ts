@@ -176,7 +176,7 @@ test("the overdue question's Drop milestone and Mark done each answer it with Un
   await fix.getByRole('button', { name: 'Back' }).click();
 
   await fix.getByRole('button', { name: 'Drop milestone' }).click();
-  await expect(fix).toContainText('Its 1 done task stays on record.');
+  await expect(fix).not.toContainText('stays on record');
   const choice = fix.getByRole('group', { name: 'Feed the starter (2h):' });
   await expect(choice.getByRole('radio', { name: 'Move to First loaf, due Nov 20' })).toBeChecked();
   await expect(choice.getByRole('radio', { name: 'Drop it, 2h off the project' })).not.toBeChecked();

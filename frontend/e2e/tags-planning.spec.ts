@@ -81,7 +81,8 @@ test('the filter carries from the Inbox step to Pick tasks and Schedule, and Sel
   if (phone) await page.getByRole('button', { name: 'More: change aims, select' }).click();
   await page.getByRole('button', { name: 'Select', exact: true }).click();
   await page.getByRole('button', { name: 'Select all shown (2)' }).click();
-  await page.getByRole('button', { name: 'Add to this week' }).click();
+  // The fence is in this week already, so Add counts only the loaf.
+  await page.getByRole('button', { name: 'Add 1 task to Nov 2 to 8' }).click();
   await expect.poll(async () => !!(await readRecord(page, 'week_pick', 'pick:2026-11-02:b1'))).toBe(true);
   await expect.poll(async () => !!(await readRecord(page, 'week_pick', 'pick:2026-11-02:o1'))).toBe(true);
   expect(await readRecord(page, 'week_pick', 'pick:2026-11-02:t2')).toBeFalsy();

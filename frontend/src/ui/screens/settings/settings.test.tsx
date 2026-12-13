@@ -99,10 +99,10 @@ describe('Settings', () => {
 
   it("offers single-key shortcuts in Process on desktop, off until switched on, and keeps the choice on this device's storage", async () => {
     await renderScreen('settings');
-    const keys = await screen.findByRole('checkbox', { name: 'Single-key shortcuts in Process' });
+    const keys = await screen.findByRole('checkbox', { name: 'Single-key shortcuts' });
     expect(keys).not.toBeChecked();
     // Process has no number keys now: letters typed in its Add to field search.
-    expect(screen.getByText(/^Keys such as S to skip and W for this week work on their own, away from a field\./)).toBeInTheDocument();
+    expect(screen.getByText(/^Keys such as S to skip in Process and P to pause on Today work on their own, away from a field\./)).toBeInTheDocument();
     await userEvent.click(keys);
     expect(keys).toBeChecked();
     expect(localStorage.getItem('multiscale.processKeys')).toBe('true');
@@ -113,7 +113,7 @@ describe('Settings', () => {
   it("has no keyboard setting on phone, which has no keyboard", async () => {
     await renderScreen('settings', { layout: 'phone' });
     await screen.findByRole('heading', { level: 1, name: 'Settings' });
-    expect(screen.queryByRole('checkbox', { name: 'Single-key shortcuts in Process' })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: 'Single-key shortcuts' })).toBeNull();
   });
 
   describe('your data and your account', () => {

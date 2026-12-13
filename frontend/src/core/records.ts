@@ -169,6 +169,8 @@ class TxWriter implements Writer {
   private device: string | null = null;
   /** The records this transaction wrote, which its change names. */
   readonly ids = new Set<string>();
+  /** Whether it wrote a task's or note's tags, or whether one is deleted, which is all that changes tagList. */
+  wroteTags = false;
 
   constructor(
     readonly sql: Sql,
@@ -261,6 +263,7 @@ class TxWriter implements Writer {
     }
     await writeRow(this.sql, id, type, data, clocks);
     this.ids.add(id);
+    if (changesTags(type, names)) this.wroteTags = true;
     // A milestone goes with its project, an attachment with its task, and an answer is counted from its block's end.
     if ('expires_at' in follows && type === 'task') {
       const attachments = await this.sql.all<{ id: string }>(
@@ -398,6 +401,7 @@ class TxWriter implements Writer {
           continue;
         }
         apply(follows);
+        if (changesTags(type, Object.keys(written))) this.wroteTags = true;
         for (const [field, c] of Object.entries(written)) outbox.push([id, type, field, c]);
         const next: StoredRow & { id: string } = { id, type, data: JSON.stringify(data), clocks: JSON.stringify(clocks) };
         // A later write to the same record in this call builds on this one.
@@ -424,17 +428,23 @@ function changedFields(data: Record<string, unknown>, fields: Record<string, unk
   });
 }
 
+/** Whether writing these fields of a record of this type can change the tags tagList finds on live tasks and notes. */
+const changesTags = (type: string, fields: readonly string[]) =>
+  (type === 'task' || type === 'memo') && fields.some((f) => f === 'tags' || f === 'deleted_at');
+
 /** Runs fn in one transaction and announces the change once it has committed. */
 export async function transact<R>(db: Db, clock: Clock, fn: (w: Writer) => Promise<R>): Promise<R> {
   let ids: string[] = [];
+  let tags = false;
   const result = await db.transaction(async (tx) => {
     const writer = new TxWriter(tx, clock);
     const value = await fn(writer);
     await writer.finish();
     ids = [...writer.ids];
+    tags = writer.wroteTags;
     return value;
   });
-  if (ids.length) db.notifyChanged({ source: 'local', ids });
+  if (ids.length) db.notifyChanged({ source: 'local', ids, tags });
   return result;
 }
 
@@ -453,6 +463,7 @@ const isWellFormed = (change: RecordChange) =>
  */
 export async function applyRemote(db: Db, changes: readonly RecordChange[], options: { landing?: boolean } = {}): Promise<number> {
   let applied = 0;
+  let tags = false;
   const wellFormed = changes.filter(isWellFormed);
   const changed = new Set<string>();
   await db.transaction(async (tx) => {
@@ -481,6 +492,7 @@ export async function applyRemote(db: Db, changes: readonly RecordChange[], opti
         record.clocks[field] = c;
         changed.add(change.id);
         applied++;
+        if (changesTags(record.type, [field])) tags = true;
         lost.push([change.id, field]);
       }
     }
@@ -508,7 +520,7 @@ export async function applyRemote(db: Db, changes: readonly RecordChange[], opti
     }
     if (highest && highest !== start) await setMeta(tx, META.clock, highest);
   });
-  if (applied > 0) db.notifyChanged({ source: 'remote', ids: [...changed], ...(options.landing ? { landing: true } : {}) });
+  if (applied > 0) db.notifyChanged({ source: 'remote', ids: [...changed], tags, ...(options.landing ? { landing: true } : {}) });
   return applied;
 }
 

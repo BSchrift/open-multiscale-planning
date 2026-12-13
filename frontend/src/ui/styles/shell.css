@@ -220,10 +220,13 @@ p {
   bottom: calc(60px + max(8px, env(safe-area-inset-bottom)) + 16px);
 }
 
+/* The page scrolls behind the bar, so the ground fills its margins, beside it and down to the foot of the screen, and
+   the page shows only above it: two solid shadows, 16px wider each way, one down past the home indicator. */
 [data-layout='phone'] .tabs {
   position: absolute;
   inset: auto 0 0;
   z-index: calc(var(--z-raised) + 3);
+  box-shadow: var(--shadow-1), 0 var(--space-4) 0 var(--space-4) var(--ground), 0 var(--space-12) 0 var(--space-4) var(--ground);
 }
 
 [data-layout='phone'] .toast {
@@ -285,8 +288,8 @@ p {
 [data-layout='phone'] .sheet form > .row:last-child:has(> .btn.pri) {
   position: sticky;
   bottom: 0;
-  background: var(--card);
-  box-shadow: 0 var(--space-3) 0 var(--space-3) var(--card);
+  background: var(--raised);
+  box-shadow: 0 var(--space-3) 0 var(--space-3) var(--raised);
 }
 
 /* iOS draws a date field as its own control, which kept its width past the field's width: 100%, so a popup holding one
@@ -342,33 +345,23 @@ p {
   box-shadow: var(--shadow-3);
   text-align: center;
   animation: ck-in var(--dur-slow) ease-out both;
+  /* Moved so its check lands on the page's, where Toast.tsx found one. */
+  translate: var(--land, none);
 }
 
-.doneck {
-  display: block;
-  flex: none;
+/* The card's DoneCheck: the ring draws, then the tick. */
+.clearcard .doneck {
   margin-bottom: var(--space-2);
 }
 
-.doneck circle,
-.doneck path {
-  fill: none;
-  stroke: var(--ok);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-/* The ring draws, then the tick. */
-.doneck circle {
-  stroke-width: 3;
+.clearcard .doneck circle {
   stroke-dasharray: 151;
   transform: rotate(-90deg);
   transform-origin: 50% 50%;
   animation: ck-ring var(--dur-slow) ease-out both;
 }
 
-.doneck path {
-  stroke-width: 3.5;
+.clearcard .doneck path {
   stroke-dasharray: 32;
   animation: ck-tick var(--dur-slow) var(--dur-slow) ease-out both;
 }
@@ -440,8 +433,8 @@ p {
 
 /* With less motion: no pop or draw, the check already drawn, a short fade in, and it simply goes. */
 @media (prefers-reduced-motion: reduce) {
-  .doneck circle,
-  .doneck path {
+  .clearcard .doneck circle,
+  .clearcard .doneck path {
     animation: none;
   }
 
@@ -487,7 +480,7 @@ p {
 /* "Schedule both at the same time?", fixed under the block let go or the button pressed (BothAsk.tsx). */
 .bothask {
   width: 320px;
-  background: var(--card);
+  background: var(--raised);
   box-shadow: var(--shadow-2);
 }
 

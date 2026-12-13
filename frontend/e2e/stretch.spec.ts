@@ -129,7 +129,7 @@ test('turning the schedule off says there will be no stretches; Cancel keeps the
   const scheduled = editor.getByRole('checkbox', { name: 'Remind me to plan on a schedule' });
   if (phone) await expectTapTarget(scheduled.locator('xpath=ancestor::label'));
   await scheduled.uncheck();
-  await expect(editor.getByText('No stretches or reminders. You can still plan whenever you like.')).toBeVisible();
+  await expect(editor.getByText('No stretches or reminders.', { exact: true })).toBeVisible();
   await expect(editor.getByRole('combobox', { name: 'How often' })).toHaveCount(0);
   await editor.getByRole('button', { name: 'Cancel' }).click();
   await expect(editor).toHaveCount(0);
@@ -217,7 +217,7 @@ test('a first plan begun on another device continues at its step, and from Finis
   await expect(steps(page)).toHaveCount(0);
   await expect(cadence(page).getByRole('button', { name: 'Continue planning' })).toBeVisible();
   // Still a first plan: Save and exit planned nothing.
-  await expect(page.getByText('Plan your first stretch. Projects keep their own dates.')).toBeVisible();
+  await expect(page.getByText('Plan your first stretch.', { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

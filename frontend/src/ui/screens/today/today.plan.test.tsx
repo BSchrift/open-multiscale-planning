@@ -133,7 +133,7 @@ describe('Needs a new time', () => {
 
   it('offers the best open time, and placing it clears the row', async () => {
     const t = await open(missed(at('09:00')));
-    expect(await screen.findByText("1 task that didn't get done. Choose when it suits you.")).toBeVisible();
+    expect(await screen.findByText("1 task that didn't get done.")).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Review' }));
     const panel = screen.getByRole('region', { name: 'Needs a new time' });
     expect(within(panel).getByText('Not done Nov 1')).toBeVisible();

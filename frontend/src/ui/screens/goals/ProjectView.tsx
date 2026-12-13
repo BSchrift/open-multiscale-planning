@@ -522,7 +522,6 @@ function ProjectSettings(props: {
               {project.state === 'paused' ? 'Resume' : 'Pause'}
             </Button>
           </div>
-          <p className="small quiet">Pausing takes the project out of planning. Resuming moves its end date and open milestones later by the time it was paused.</p>
         </div>
       )}
       {!st.ended && <CloseProject plan={plan} ctx={ctx} changeEnd={false} {...(props.onClosed ? { onClosed: props.onClosed } : {})} />}

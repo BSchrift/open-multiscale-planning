@@ -113,7 +113,7 @@ test("Process's forms for a new practice, goal and project keep their buttons ab
   // Each is a row at the foot of Where it goes, whose sheet of places opens from the card.
   const forms = [
     { name: 'New practice', save: 'Make it a practice' },
-    { name: 'New goal', save: 'Make it a goal' },
+    { name: 'New goal', save: 'Add goal' },
     { name: 'New project', save: 'Add project' },
   ];
   for (const form of forms) {

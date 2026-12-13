@@ -1,1 +1,1 @@
-At the largest text sizes, Process now scrolls as one page so the item gets most of the screen, and Pick's project names no longer cover the tasks under them.
+At the largest text, Process scrolls as one page and Pick's project names no longer cover tasks.

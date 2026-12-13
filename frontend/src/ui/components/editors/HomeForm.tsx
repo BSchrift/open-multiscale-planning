@@ -60,6 +60,9 @@ export function HomeForm(props: {
   const [timing, setTiming] = useState(false);
   const [firstTask, setFirstTask] = useState(true);
   const [onCard, setOnCard] = useState(props.keep ?? false);
+  // A new goal is usually for the item, so it goes in the goal's backlog unless unticked.
+  const [backlog, setBacklog] = useState(true);
+  const filing = kind === 'goal' && backlog;
   const [error, setError] = useState('');
   // Each message is about one field: the name, the new goal's name, the goal or the end date.
   const tie = useFieldError(error);
@@ -116,7 +119,7 @@ export function HomeForm(props: {
     } else if (kind === 'practice') {
       home = { kind, title: name, goal: pick, target_min: target, per, keep: onCard };
     } else {
-      home = { kind, title: name, keep: onCard };
+      home = backlog ? { kind, title: name, keep: false, backlog } : { kind, title: name, keep: onCard };
     }
     await props.onSave(home);
   };
@@ -124,7 +127,7 @@ export function HomeForm(props: {
   const btn = { size: 'compact' as const };
   const label = `New ${kind}`;
   // Adding the item is the next step, so a project's button only makes it.
-  const submit = kind === 'project' ? 'Add project' : onCard ? `Add ${kind}` : `Make it a ${kind}`;
+  const submit = kind === 'project' ? 'Add project' : onCard || filing ? `Add ${kind}` : `Make it a ${kind}`;
   const cap = (k: string) =>
     !phone && (
       <kbd className="keycap" aria-hidden="true">
@@ -244,14 +247,22 @@ export function HomeForm(props: {
             </button>
           </div>
         ))}
-      <label className="taskrow">
-        {kind === 'project' ? (
-          <input type="checkbox" checked={firstTask} onChange={() => setFirstTask(!firstTask)} />
-        ) : (
-          <input type="checkbox" checked={onCard} onChange={() => setOnCard(!onCard)} />
-        )}
-        <span>{kind === 'project' ? `Keep "${props.item}" as its first task` : 'Keep it on this card to file next'}</span>
-      </label>
+      {kind === 'goal' && (
+        <label className="taskrow">
+          <input type="checkbox" checked={backlog} onChange={() => setBacklog(!backlog)} />
+          <span>{`Put "${props.item}" in its backlog`}</span>
+        </label>
+      )}
+      {!filing && (
+        <label className="taskrow">
+          {kind === 'project' ? (
+            <input type="checkbox" checked={firstTask} onChange={() => setFirstTask(!firstTask)} />
+          ) : (
+            <input type="checkbox" checked={onCard} onChange={() => setOnCard(!onCard)} />
+          )}
+          <span>{kind === 'project' ? `Keep "${props.item}" as its first task` : 'Keep it on this card to file next'}</span>
+        </label>
+      )}
       {error && (
         <div className="fielderr" {...tie.message} role="alert">
           {error}

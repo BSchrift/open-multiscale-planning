@@ -43,7 +43,7 @@ export function notarizeEnv(dir: string): NotarizeEnv | null {
   const problems: string[] = [];
   const keyId = keys.length === 1 ? /^AuthKey_([A-Z0-9]{10})\.p8$/.exec(keys[0]!)?.[1] : undefined;
   if (keys.length === 0) problems.push('asc-issuer-id needs its key, AuthKey_<key id>.p8, beside it');
-  else if (keys.length > 1) problems.push(`holds ${keys.length} AuthKey_*.p8 files, so keep only the one that notarizes`);
+  else if (keys.length > 1) problems.push(`holds ${keys.length} AuthKey_*.p8 files, so keep only the one to use`);
   else if (!keyId) problems.push('the key must be named AuthKey_<key id>.p8, as App Store Connect names it');
   const issuer = existsSync(issuerFile) ? readFileSync(issuerFile, 'utf8').trim() : '';
   if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(issuer)) {

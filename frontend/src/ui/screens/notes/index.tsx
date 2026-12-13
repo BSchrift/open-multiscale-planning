@@ -8,12 +8,11 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { addDays, formatDate, localDate, today } from '../../../core/dates';
 import { readSearch, restore, searchNotes } from '../../../core/memos';
-import { applyPlanChange } from '../../../core/plan';
-import type { PlanChange } from '../../../core/plan';
 import { deletedNotes, notesList, tagList } from '../../../core/queries';
 import type { NoteRow } from '../../../core/queries';
 import { getSettings } from '../../../core/records';
 import { colourOf, hereCounts, matchesFilter, tagsShown } from '../../../core/tags';
+import { recorded } from '../../../core/undo';
 import type { ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { useToast } from '../../components/Toast';
@@ -56,8 +55,7 @@ export default function Screen(props: ScreenProps) {
   const [open, setOpen] = useState<{ id: string; opener: HTMLElement | null } | null>(null);
   const firstNew = useRef<string | null>(null);
   const rows = useRef(new Map<string, HTMLButtonElement>());
-  const bring = useMutation((w, id: string) => restore(w, id));
-  const undo = useMutation((w, reverse: PlanChange) => applyPlanChange(w, reverse));
+  const bring = useMutation(async (w, id: string) => recorded(w.sql, await restore(w, id)));
 
   const term = query.trim();
   // The typed tags are why a note is found, so its row leaves them out, and only the other words are underlined.
@@ -95,9 +93,9 @@ export default function Screen(props: ScreenProps) {
     setSaid('Showing all notes');
   };
   const restoreNote = async (note: NoteRow) => {
-    const reverse = await bring.run(note.id);
-    if (!reverse) return;
-    toast.show(`Restored ${note.title}.`, { undo: () => undo.run(reverse), focusUndo: true });
+    const done = await bring.run(note.id);
+    if (!done) return;
+    toast.show(`Restored ${note.title}.`, { step: { name: 'Restore', subject: { type: 'memo', id: note.id }, ...done }, focusUndo: true });
   };
 
   const thisYear = today(clock).slice(0, 4);

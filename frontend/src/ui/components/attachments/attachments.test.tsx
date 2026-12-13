@@ -98,6 +98,18 @@ describe('attachments in the popup', () => {
     expect(await within(section).findByRole('link', { name: 'Q3 numbers' })).toBeVisible();
   });
 
+  it('undoes a removal from the history, after its toast has gone', async () => {
+    const { t, section } = await open({
+      signedIn: false,
+      seed: (w) => w.create('attachment', { task_id: 't1', kind: 'link', name: 'Q3 numbers', url: 'https://docs.example.com/q3' }, 'a1').then(() => undefined),
+    });
+    await userEvent.click(await within(section).findByRole('button', { name: 'Remove Q3 numbers' }));
+    expect(await screen.findByText('Removed Q3 numbers.')).toBeVisible();
+    expect(t.history.next().undo).toBe('Remove');
+    expect((await t.history.undo()).kind).toBe('done');
+    expect(await within(section).findByRole('link', { name: 'Q3 numbers' })).toBeVisible();
+  });
+
   it("shows a link that doesn't go to the web as text", async () => {
     const { section } = await open({ signedIn: false, seed: (w) => w.create('attachment', { task_id: 't1', kind: 'link', name: 'Run me', url: 'javascript:alert(1)' }) });
     expect(await within(section).findByText('Run me')).toBeVisible();

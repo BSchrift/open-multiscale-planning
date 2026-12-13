@@ -32,7 +32,7 @@ import type { PlanChange, PlanContext, ProjectPlan, Stretch } from '../../../cor
 import { newId } from '../../../core/records';
 import { moveOnce, onceWhen, setOnceDates } from '../../../core/schedule';
 import { status, withStatusLine } from '../../../core/status';
-import { closeProject, scheduledWork } from '../../../core/tasks';
+import { closeProject, isOpenTask, scheduledWork } from '../../../core/tasks';
 import type { Fields, LocalDate, Milestone, Objective, Task } from '../../../core/types';
 import { useApp } from '../../app/store';
 import { CloseQuestion, DateForm, ProjectAdd, useLeave } from '../../components/editors';
@@ -678,7 +678,7 @@ function CallRow(props: { call: Call; st: Stretch; ctx: PlanContext; phone: bool
   const markDone = (ms: Milestone) => {
     leaving();
     void act(`ms-${ms.id}`, `Marked ${ms.title} done.`, async (w) => {
-      const open = plan.tasks.filter((t) => t.milestone_id === ms.id && !t.done_at && !t.cancelled_at).map((t) => t.id);
+      const open = plan.tasks.filter((t) => t.milestone_id === ms.id && isOpenTask(t)).map((t) => t.id);
       const work = open.length ? await scheduledWork(w.sql, open, clock) : {};
       return applyPlanChange(w, withStatusLine(plan, markMilestoneDone(plan, ms.id, work, ctx), ctx));
     });

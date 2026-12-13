@@ -3,12 +3,16 @@
 // happened. Mark how it went asks such a block the missed blocks question, whose answer moves it into the list, with
 // Undo. Nothing here is stored: it's all read from the records (core/done.ts). Add something you did, under Done,
 // writes a done one off to the day shown (AddDone). Params: day, to open on that day, as Today's line and Week's day
-// headings do.
+// headings do. The tag filter's slot after the title shows only what has the chosen tags in Done and Time worked,
+// the totals adding up only that, and Add something you did starts with those tags.
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { addDays, formatDayLong, formatMinutes, formatTime } from '../../../core/dates';
+import { doneShown } from '../../../core/done';
 import type { DoneBlock, DoneDay, DoneFinish, DoneKind, DoneWork } from '../../../core/done';
+import { colourOf, hereCounts, tagsShown } from '../../../core/tags';
+import type { TagColour } from '../../../core/tags';
 import type { LocalDate } from '../../../core/types';
 import { useDrawn } from '../../app/drawn';
 import { useNav } from '../../app/nav';
@@ -22,11 +26,12 @@ import { TaskName } from '../../components/task/TaskName';
 import { useFocusLanding } from '../../components/useFocusLanding';
 import { DayArrows } from '../../components/WeekArrows';
 import { AddDone } from './AddDone';
-import { loadDoneDay } from './data';
+import { loadDoneScreen } from './data';
 import '../week/week.css';
 import './done.css';
-import { Button } from '../../components/ds/Button';
+import { Button, nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
 import { Icon } from '../../components/ds/Icon';
+import { TagPills } from '../../components/ds/TagPill';
 
 /** Week's colours for each kind. */
 const SWATCH: Record<DoneKind, string> = { project: 'blk k-project', practice: 'blk k-practice', one_off: 'blk k-oneoff', planning: 'blk k-planning' };
@@ -53,12 +58,29 @@ function Name(props: { item: DoneBlock | DoneFinish; title: string; taskId: stri
   );
 }
 
+/** A finish's line: where it's from, then its tags, which wrap under it at larger sizes. */
+function FinishedLine(props: { where: string; tags: readonly string[]; colourOf(tag: string): TagColour }) {
+  if (!props.tags.length) return <span className="small quiet">{props.where}</span>;
+  return (
+    <span className="small quiet rowmeta">
+      {props.where && <span>{props.where}</span>}
+      <TagPills tags={props.tags} colourOf={props.colourOf} size="meta" />
+    </span>
+  );
+}
+
 /** Empty, only its foot shows, in the same place, so what the foot holds keeps its state and focus as the list fills. */
 function Group(props: { title: string; children: ReactNode; foot?: ReactNode; empty?: boolean }) {
   const id = useId();
+  // One level under the page's heading: desktop's h1, the phone's h2. Drawn the same either way.
+  const Heading = useApp().layout === 'phone' ? 'h3' : 'h2';
   return (
     <section className="stack8" aria-labelledby={props.empty ? undefined : id}>
-      {!props.empty && <h3 id={id}>{props.title}</h3>}
+      {!props.empty && (
+        <Heading id={id} className="subhead">
+          {props.title}
+        </Heading>
+      )}
       {!props.empty && <ul className="card donelist">{props.children}</ul>}
       {props.foot}
     </section>
@@ -119,7 +141,12 @@ export default function DoneScreen(props: ScreenProps) {
     signal.current = nav.topSignal;
   }, [nav.topSignal, nav.tab, today]);
 
-  const done = useQuery((sql, clock) => loadDoneDay(sql, clock, day), [day]).data;
+  const read = useQuery((sql, clock) => loadDoneScreen(sql, clock, day), [day]).data;
+  const known = useFilterTags(!!read)?.known;
+  const all = read?.done;
+  const { filter, setFilter, notice } = useTagFilter(known);
+  const statusId = useId();
+  const done = useMemo(() => all && doneShown(all, filter), [all, filter]);
   const [marking, setMarking] = useState<string | null>(null);
   const land = useFocusLanding();
   const root = useRef<HTMLDivElement>(null);
@@ -133,13 +160,33 @@ export default function DoneScreen(props: ScreenProps) {
 
   useDrawn('nav.done', !!done);
   const className = phone ? 'stack donepage' : 'wrap stack24 donepage';
-  if (!done) return <div className={className} />;
+  if (!read || !all || !done) return <div className={className} />;
   const date = done.date;
   const title = formatDayLong(date);
   const range = (b: DoneBlock) => formatRange(b.block.start, b.block.end, b.zone);
   const where = (b: DoneBlock) => (b.kind === 'project' ? (b.project ?? KIND_WORD.project) : KIND_WORD[b.kind]);
   const finishedWhere = (f: DoneFinish) =>
     f.type === 'milestone' ? ['Milestone reached', f.project].filter(Boolean).join(', ') : f.kind === 'one_off' ? KIND_WORD.one_off : [f.project, f.milestone].filter(Boolean).join(', ');
+  const tagColour = (tag: string) => colourOf(tag, read.settings);
+  // What the filter acts on: the finishes and the time worked.
+  const listed = [...all.finished, ...all.worked];
+  const shown = done.finished.length + done.worked.length;
+  const describedBy = (known?.length ?? 0) > 0 || filter ? statusId : undefined;
+  const slot = (
+    <TagFilter
+      filter={filter}
+      onChange={setFilter}
+      known={known ?? []}
+      here={hereCounts(listed.map((x) => x.tags))}
+      shown={shown}
+      total={listed.length}
+      colourOf={tagColour}
+      phone={phone}
+      statusId={statusId}
+      notice={notice}
+    />
+  );
+  const untagged = filter && listed.length > 0 && shown === 0;
 
   const head = phone ? (
     <div className="stack8 donehead">
@@ -149,7 +196,9 @@ export default function DoneScreen(props: ScreenProps) {
         </button>
         <div className="wktitle">
           <div className="small quiet">Done</div>
-          <h2 tabIndex={-1}>{title}</h2>
+          <h2 tabIndex={-1} aria-describedby={describedBy}>
+            {title}
+          </h2>
         </div>
         <button className="icbtn" type="button" aria-label="Next day" disabled={day >= today} onClick={() => setDay(addDays(day, 1))}>
           <Icon name="chevron-right" />
@@ -168,8 +217,11 @@ export default function DoneScreen(props: ScreenProps) {
       <DayArrows day={day} today={today} last={today} onDay={setDay} />
       <div>
         <div className="date">Done</div>
-        <h1 tabIndex={-1}>{title}</h1>
+        <h1 tabIndex={-1} aria-describedby={describedBy}>
+          {title}
+        </h1>
       </div>
+      {slot}
     </div>
   );
 
@@ -196,13 +248,16 @@ export default function DoneScreen(props: ScreenProps) {
   return (
     <div ref={root} className={className}>
       {head}
+      {phone && slot}
       {done.total.finished > 0 ? (
         <Totals done={done} />
       ) : (
-        <div className="card doneempty">{date === today ? 'Nothing done yet today' : `Nothing done on ${title.split(',')[0]}`}</div>
+        <div className="card doneempty">
+          {untagged ? nothingTagged('Done', filter) : date === today ? 'Nothing done yet today' : `Nothing done on ${title.split(',')[0]}`}
+        </div>
       )}
       {/* Add something you did sits under the day's finished list, or under the line that says there's none. */}
-      <Group title="Done" empty={!done.finished.length} foot={<AddDone key={date} day={date} />}>
+      <Group title="Done" empty={!done.finished.length} foot={<AddDone key={date} day={date} tags={filter?.tags ?? []} colourOf={tagColour} />}>
         {done.finished.map((f) => (
           <li key={f.id} className="donerow" tabIndex={-1}>
             <span className="donetime">{formatTime(f.at, f.zone)}</span>
@@ -211,7 +266,7 @@ export default function DoneScreen(props: ScreenProps) {
             </span>
             <span className="donewhat">
               <Name item={f} title={f.title} taskId={f.task_id} />
-              <span className="small quiet">{finishedWhere(f)}</span>
+              <FinishedLine where={finishedWhere(f)} tags={tagsShown(f.tags, filter)} colourOf={tagColour} />
               {f.work.map((w) => (
                 <span key={w.block.id} className="donesub small quiet" data-block={w.block.id}>
                   <i className={`sw ${SWATCH[w.kind]}`} aria-hidden="true" />

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Button } from './Button';
+import { DoneCheck } from './DoneCheck';
 import { Icon, ICON_NAMES } from './Icon';
 
 afterEach(cleanup);
@@ -94,5 +95,29 @@ describe('Button', () => {
     expect(css).not.toMatch(/\[data-layout='phone'\] \.btn\.sm/);
     // The primary's label is as strong as every other emphasis.
     expect(css).toMatch(/\.btn\.pri \{[^}]*font-weight: var\(--fw-strong\)/);
+  });
+});
+
+describe('DoneCheck', () => {
+  it("draws the Inbox clear card's ring and tick, hidden from screen readers, green or with the ring quiet", () => {
+    const { container } = render(
+      <>
+        <DoneCheck />
+        <DoneCheck quiet />
+      </>,
+    );
+    const [green, quiet] = [...container.querySelectorAll('svg')];
+    for (const svg of [green!, quiet!]) {
+      expect(svg.getAttribute('aria-hidden')).toBe('true');
+      expect(svg.getAttribute('viewBox')).toBe('0 0 56 56');
+      expect(svg.querySelectorAll('circle, path')).toHaveLength(2);
+    }
+    expect(green!.getAttribute('class')).toBe('doneck');
+    expect(quiet!.getAttribute('class')).toBe('doneck quiet');
+    // One size, the mark, which grows with phone text; the tick always green, the quiet ring grey.
+    const css = readFileSync(join(import.meta.dirname, 'ds.css'), 'utf8');
+    expect(css).toMatch(/\.doneck \{[^}]*width: var\(--mark\);[^}]*height: var\(--mark\)/);
+    expect(css).toMatch(/\.doneck circle,\s*\.doneck path \{[^}]*stroke: var\(--ok\)/);
+    expect(css).toMatch(/\.doneck\.quiet circle \{[^}]*stroke: var\(--ink-3\)/);
   });
 });

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -41,6 +40,10 @@ var (
 	// colour's name may be, in code points.
 	MaxTagColours     = config.Protocol.Records.MaxTagColours
 	MaxTagColourChars = config.Protocol.Records.MaxTagColourChars
+	// MaxLinkOffers is the most answered link offers a task may keep, and MaxLinkOfferChars the longest one's
+	// fingerprint may be, in printable ASCII characters.
+	MaxLinkOffers     = config.Protocol.Records.MaxLinkOffers
+	MaxLinkOfferChars = config.Protocol.Records.MaxLinkOfferChars
 )
 
 const (
@@ -48,6 +51,8 @@ const (
 	// A record's values sit three levels down in the item, and DynamoDB allows 32.
 	maxValueDepth = 25
 	maxNumDigits  = 38
+	// A task's time range is in minutes after midnight, so its end may be the day's end.
+	minutesPerDay = 24 * 60
 )
 
 var (
@@ -160,6 +165,12 @@ func validateChange(change Change, latestClock int64) error {
 	if err := validateTagColours(change); err != nil {
 		return err
 	}
+	if err := validateLinkOffers(change); err != nil {
+		return err
+	}
+	if err := validateDayFields(change); err != nil {
+		return err
+	}
 	if recordBytes(change.Fields) > MaxRecordBytes {
 		return tooLarge("record_too_large")
 	}
@@ -249,6 +260,55 @@ func validateTagColours(change Change) error {
 	return nil
 }
 
+// fingerprint is an answered link offer's fingerprint: printable ASCII, so each character is a byte.
+var fingerprint = regexp.MustCompile(`^[\x21-\x7e]+$`)
+
+// validateLinkOffers checks a task's answered link offers: none, or a list of at most MaxLinkOffers fingerprints of 1 to
+// MaxLinkOfferChars printable ASCII characters. The apps keep fewer and shorter ones, so a later app can keep more
+// without a server release.
+func validateLinkOffers(change Change) error {
+	field, ok := change.Fields["link_offers_answered"]
+	if change.Type != "task" || !ok || field.V == nil {
+		return nil
+	}
+	offers, isList := field.V.([]any)
+	if !isList || len(offers) > MaxLinkOffers {
+		return rejected("invalid_link_offers")
+	}
+	for _, offer := range offers {
+		if !validText(offer, MaxLinkOfferChars) || !fingerprint.MatchString(offer.(string)) {
+			return rejected("invalid_link_offers")
+		}
+	}
+	return nil
+}
+
+// validateDayFields checks a task's deadline and time range: a deadline is true, false or none, and each end of a range
+// none or a whole number of minutes after midnight, 0 to the day's end. The apps write a range's two ends together and
+// the start first, which a merge of two devices' writes needn't keep, so the order is the apps' to check.
+func validateDayFields(change Change) error {
+	if change.Type != "task" {
+		return nil
+	}
+	if field, ok := change.Fields["deadline"]; ok && field.V != nil {
+		if _, isBool := field.V.(bool); !isBool {
+			return rejected("invalid_deadline")
+		}
+	}
+	for _, name := range []string{"between_from", "between_to"} {
+		field, ok := change.Fields[name]
+		if !ok || field.V == nil {
+			continue
+		}
+		number, isNumber := field.V.(json.Number)
+		minutes, err := strconv.ParseInt(string(number), 10, 64)
+		if !isNumber || err != nil || minutes < 0 || minutes > minutesPerDay {
+			return rejected("invalid_between")
+		}
+	}
+	return nil
+}
+
 // validText is whether value is text of 1 to limit code points.
 func validText(value any, limit int) bool {
 	text, isText := value.(string)
@@ -278,22 +338,32 @@ func validValue(value any, depth int) bool {
 	return true
 }
 
+// validNumber checks the decimal text, not a float: a float rounds 0.99999999999999999999e-130 up to 1e-130, the smallest
+// magnitude DynamoDB takes, and 1e-400 down to 0, so either would fail the write. It relies on n being JSON number
+// grammar, which only the decoder makes: it doesn't check for digits.
 func validNumber(n string) bool {
-	f, err := strconv.ParseFloat(n, 64)
-	if err != nil {
+	mantissa, exp, hasExp := strings.Cut(strings.ToLower(strings.TrimPrefix(n, "-")), "e")
+	whole, frac, _ := strings.Cut(mantissa, ".")
+	digits := whole + frac
+	// Every digit counts, leading and trailing zeros too, which is stricter than DynamoDB's 38 significant digits.
+	if len(digits) > maxNumDigits {
 		return false
 	}
-	if abs := math.Abs(f); abs != 0 && (abs >= 1e126 || abs < 1e-130) {
-		return false
+	first := strings.IndexFunc(digits, func(r rune) bool { return r != '0' })
+	if first < 0 {
+		return true // any zero, which toAttribute writes as 0
 	}
-	mantissa, _, _ := strings.Cut(strings.ToLower(n), "e")
-	digits := 0
-	for _, r := range mantissa {
-		if r >= '0' && r <= '9' {
-			digits++
+	e := 0
+	if hasExp {
+		var err error
+		if e, err = strconv.Atoi(exp); err != nil {
+			return false // a number that isn't zero, with an exponent past an int, is far out of range
 		}
 	}
-	return digits <= maxNumDigits
+	// The power of ten of the first digit that isn't zero. Near an int's limits the sum can wrap, but the other terms are
+	// at most 38, so a wrapped value lands far outside the range and is still refused.
+	magnitude := len(whole) - 1 - first + e
+	return magnitude >= -130 && magnitude <= 125
 }
 
 // recordBytes is a record's size as compact JSON, the way a device sends it.

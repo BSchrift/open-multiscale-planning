@@ -98,6 +98,18 @@ final class PerfUITests: XCTestCase {
         exists(app.webButton("Today"), timeout: launchPatience)
         // Asked once the block's reminders are set, so the question can't land in the busy minute.
         allowNotificationsIfAsked()
+        // The first syncs after the sign-in send the expiry dates the app fills in on the year's records, thousands of
+        // them, a one-off catch-up that neither window is meant to measure. So both start once Sync now has run to the
+        // end twice: the second sends whatever the first one's pass left to recheck.
+        app.tapWeb("More")
+        app.tapWeb(startingWith: "Settings")
+        for _ in 0..<2 {
+            exists(app.webButton("Sync now"), timeout: 600)
+            app.tapWeb("Sync now")
+            XCTAssertTrue(app.webButton("Syncing…").waitForNonExistence(timeout: 600), "The catch-up sync never finished")
+        }
+        exists(app.webButton("Sync now"))
+        app.show(tab: "Today")
         // Away and back, so the busy minute starts from the app's mark for coming back.
         XCUIDevice.shared.press(.home)
         app.activate()

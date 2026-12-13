@@ -71,6 +71,9 @@ async function capture(page: Page, phone: boolean, title: string) {
 }
 
 test('a launch makes one sync, and an idle hour one every 5 minutes, with no other request', async ({ page, baseURL }) => {
+  // The hour runs every timer the app sets, in order, among them each second's redraw: on CI's phone runs about
+  // 3.5 seconds a step, 45 in all, past the usual 30.
+  test.setTimeout(120_000);
   const count = await signedInAndStill(page, baseURL!);
   // The first sync, then the planning tasks the launch made, pushed 2 seconds later: never more.
   expect(count.launch.syncs).toBeLessThanOrEqual(2);

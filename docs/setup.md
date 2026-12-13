@@ -8,7 +8,7 @@ Two environments exist, `staging` and `prod`. Each has its own AWS account, tabl
 
 ## 1. Tools
 
-- Node 25 and Go 1.25.
+- Node 24 and Go 1.26.
 - Xcode 16 or later, for iPhone.
 - Docker, only for the local test suite.
 - Git, for your config folder.

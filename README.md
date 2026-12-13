@@ -25,7 +25,7 @@ History is kept for a set time: time blocks and week plans for 2 years, finished
 
 ## Run it locally
 
-Needs Node 25, Go 1.25 and Docker. No AWS.
+Needs Node 24, Go 1.26 and Docker. No AWS.
 
 ```sh
 cd frontend && npm ci && cd ..

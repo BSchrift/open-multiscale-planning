@@ -11,6 +11,7 @@ import { useApp, useMutation, useQuery } from '../../app/store';
 import { useToast } from '../Toast';
 import { SheetOnPhone } from './SheetOnPhone';
 import { Button } from '../ds/Button';
+import { MAX_TITLE } from '../../../core/captureTitle';
 
 
 export function ProjectAdd(props: {
@@ -72,7 +73,7 @@ export function ProjectAdd(props: {
         </div>
         <label className="popfield">
           Name
-          <input className="field" autoFocus value={title} onChange={change(setTitle)} />
+          <input maxLength={MAX_TITLE} className="field" autoFocus value={title} onChange={change(setTitle)} />
         </label>
         {props.goals && (
           <label className="popfield">

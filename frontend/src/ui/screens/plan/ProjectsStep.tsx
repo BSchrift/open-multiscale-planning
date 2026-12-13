@@ -54,6 +54,7 @@ import { StepHead } from './StepHead';
 import type { Head } from './StepHead';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { MAX_TITLE } from '../../../core/captureTitle';
 
 /** Within this many days of the band's end, a dropped diamond means "by the end" rather than a date. */
 const EDGE_DAYS = 3;
@@ -519,7 +520,7 @@ function ProjectRow(props: RowProps) {
         });
       }}
     >
-      <input className="field grow" autoFocus aria-label="Milestone name" placeholder="Milestone name" value={adding} onChange={(event) => setAdding(event.target.value)} />
+      <input maxLength={MAX_TITLE} className="field grow" autoFocus aria-label="Milestone name" placeholder="Milestone name" value={adding} onChange={(event) => setAdding(event.target.value)} />
       <div className="row">
         <Button variant={phone ? 'primary' : 'secondary'} size="compact" className={phone ? 'grow' : undefined} type="submit">
           Add

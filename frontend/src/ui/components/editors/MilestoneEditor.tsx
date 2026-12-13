@@ -31,6 +31,7 @@ import { DropMilestone } from './DropMilestone';
 import { useLeave } from './useLeave';
 import { usePlanChange } from './usePlanChange';
 import { Button } from '../ds/Button';
+import { MAX_TITLE } from '../../../core/captureTitle';
 
 
 /** How a milestone's diamond reads: solid in the plan, hollow not, red when overdue, grey once met. */
@@ -153,6 +154,7 @@ function Fields(props: {
       <label className="popfield">
         Name
         <input
+          maxLength={MAX_TITLE}
           className="field"
           autoFocus
           value={name}

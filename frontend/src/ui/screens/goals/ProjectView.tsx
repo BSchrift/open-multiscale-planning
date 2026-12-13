@@ -43,6 +43,7 @@ import { Button, nothingTagged, TagFilter, useTagFilter } from '../../components
 import { Icon } from '../../components/ds/Icon';
 import { TagPills } from '../../components/ds/TagPill';
 import { HomeNotes } from '../notes/NoteList';
+import { MAX_TITLE } from '../../../core/captureTitle';
 
 type Editing =
   | { kind: 'addTask'; at: string; milestone: string | null }
@@ -473,7 +474,7 @@ function ProjectSettings(props: {
         <h2>Project settings</h2>
         <label className="popfield">
           Name
-          <input className="field" value={form.title} onChange={(event) => edit({ title: event.target.value })} />
+          <input maxLength={MAX_TITLE} className="field" value={form.title} onChange={(event) => edit({ title: event.target.value })} />
         </label>
         <GoalSelect goals={props.goals} value={form.objective_id ?? ''} onChange={(id) => edit({ objective_id: id || null })} />
         <div className="row nowrap">

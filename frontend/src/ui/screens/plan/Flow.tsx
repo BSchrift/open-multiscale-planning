@@ -62,6 +62,7 @@ import { StepHead } from './StepHead';
 import type { Head } from './StepHead';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { MAX_TITLE } from '../../../core/captureTitle';
 
 const STEPS: StepKey[] = ['goals', 'practices', 'projects', 'inbox', 'finish'];
 const NAMES: Record<StepKey, string> = { start: 'Start', goals: 'Goals', practices: 'Practices', projects: 'Projects', inbox: 'Inbox', finish: 'Finish' };
@@ -438,6 +439,7 @@ function FinishStep(props: {
           Anything to do differently this stretch? (optional)
         </label>
         <textarea
+          maxLength={MAX_TITLE}
           id={noteId}
           className="field"
           rows={2}

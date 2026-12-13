@@ -29,6 +29,7 @@ import { useStretchPlanning } from '../../components/planning/useStretchPlanning
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { GoalNotes } from '../notes/NoteList';
+import { MAX_TITLE } from '../../../core/captureTitle';
 
 const NO_GOAL = 'nogoal';
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -51,6 +52,7 @@ function RenameGoal(props: { goal: Objective; save(title: string): Promise<unkno
     <form className="stack8 grow goalname" onSubmit={submit} onKeyDown={(event) => event.key === 'Escape' && props.onDone()}>
       <div className="row">
         <input
+          maxLength={MAX_TITLE}
           className="field grow"
           aria-label="Goal name"
           autoFocus
@@ -534,7 +536,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
           <label className="small quiet" htmlFor="newgoal">
             New goal
           </label>
-          <input id="newgoal" className="field grow" value={newGoal} onChange={(event) => setNewGoal(event.target.value)} />
+          <input maxLength={MAX_TITLE} id="newgoal" className="field grow" value={newGoal} onChange={(event) => setNewGoal(event.target.value)} />
           <Button type="submit">
             Add
           </Button>
@@ -558,7 +560,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
           </div>
           {newGoalOpen && (
             <form className="row nowrap" onSubmit={submitGoal}>
-              <input className="field grow" aria-label="New goal" autoFocus value={newGoal} onChange={(event) => setNewGoal(event.target.value)} />
+              <input maxLength={MAX_TITLE} className="field grow" aria-label="New goal" autoFocus value={newGoal} onChange={(event) => setNewGoal(event.target.value)} />
               <Button type="submit">
                 Add
               </Button>

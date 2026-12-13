@@ -68,15 +68,7 @@ const oldSavesNotes = () => {
   const assets = join(process.env.COMPAT_OLD ?? '', 'assets');
   return readdirSync(assets).some((f) => f.endsWith('.js') && readFileSync(join(assets, f), 'utf8').includes('Save as a note'));
 };
-const noOlderThanNotes = 'The bundle before saves no notes, so it has no Save as note to drop tags.';
-// Whether the bundle before already keeps tags, as every bundle since tags core does: on CI, origin/main once that's
-// merged, whose Save as note carries the tags over. Its settings column tag_colours is the sign; bundles before it name
-// only the server's invalid_tag_colours.
-const oldKeepsTags = () => {
-  const assets = join(process.env.COMPAT_OLD ?? '', 'assets');
-  return readdirSync(assets).some((f) => f.endsWith('.js') && /[`'"]tag_colours[`'"]/.test(readFileSync(join(assets, f), 'utf8')));
-};
-const noOlderThanTags = 'The bundle before already keeps tags, so there is no older one to drop them.';
+const noOlderThanNotes = 'The bundle before saves no notes, so it has no Save as note to test.';
 
 /** Notes what the page logs as an error, such as a query the database refused. */
 function consoleErrors(page: Page, errors: string[], name: Bundle) {
@@ -826,11 +818,11 @@ test.describe('one device', () => {
     expect(errors).toEqual([]);
   });
 
-  // The one case that loses tags, which the spec accepts until that release ages out: the note is made from the fields
-  // the bundle before knows. The item it deletes keeps them, and they go with it.
-  test("the bundle before's Save as note makes a note without the item's tags, which go with the deleted item", async ({ context }) => {
+  // Whatever the bundle before is, its Save as note loses no tags. One that keeps tags gives the note the item's. One
+  // from before tags makes the note from the fields it knows, which the spec accepts until that release ages out, and
+  // the item it deletes keeps them, so they go with it. Either way the note never holds tags the item didn't.
+  test("the bundle before's Save as note loses no tags: the note takes the item's tags or none, and the deleted item keeps them", async ({ context }) => {
     test.skip(!oldSavesNotes(), noOlderThanNotes);
-    test.skip(oldKeepsTags(), noOlderThanTags);
     const errors: string[] = [];
     await context.addCookies([bundle('new')]);
     let page = await launch(context, 'new', errors);
@@ -841,14 +833,15 @@ test.describe('one device', () => {
     await pane(page, 'Inbox').getByRole('button', { name: 'Assign Buy a bike lock' }).click();
     const card = page.getByRole('dialog', { name: 'Process Inbox' });
     await page.getByRole('combobox', { name: 'Where it goes' }).click();
-    await card.getByRole('option', { name: /^Save as a note…/ }).click();
-    await card.getByRole('option', { name: 'On its own, In Notes, no home' }).click();
+    await card.getByRole('option', { name: /^Save as a note/ }).click();
+    await card.getByRole('option', { name: /^On its own/ }).click();
     await card.getByRole('button', { name: 'Save as a note' }).click();
-    await expect(page.locator('.toast')).toContainText('Saved Buy a bike lock in Notes.');
-    const note = await readRecord(page, 'memo', 'note:ti1');
-    expect(note).toMatchObject({ title: 'Buy a bike lock' });
-    expect(note).not.toHaveProperty('tags');
-    expect(await readRecord(page, 'task', 'ti1')).toMatchObject({ deleted_at: expect.any(String), tags: ['errands', 'bikes'] });
+    // Read from the database once the note is there, rather than from the bundle's own words for it.
+    await expect.poll(() => readRecord(page, 'memo', 'note:ti1')).toMatchObject({ title: 'Buy a bike lock' });
+    const note = (await readRecord(page, 'memo', 'note:ti1'))!;
+    const kept = tagged[0]!.fields.tags;
+    if (note.tags !== undefined) expect(note.tags).toEqual(kept);
+    expect(await readRecord(page, 'task', 'ti1')).toMatchObject({ deleted_at: expect.any(String), tags: kept });
     expect(errors).toEqual([]);
   });
 

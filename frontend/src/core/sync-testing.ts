@@ -1,13 +1,12 @@
 // An in-memory stand-in for the sync API, for tests. Tests import this file; the app never does.
 
 import { clockWins, parseClock } from './clock';
+import { DAY_MS } from './dates';
 import { OpenError } from './files';
 import type { Files } from './files';
 import { SyncError } from './sync';
 import type { SyncRequest, SyncResponse } from './sync';
 import type { FieldChange, RecordChange } from './types';
-
-const DAY_MS = 86_400_000;
 
 interface Stored {
   type: string;

@@ -90,6 +90,20 @@ describe('what the widget’s buttons queued', () => {
     await waitFor(() => expect(last(widgets).blocks[0]!.startedAt).toBeNull(), { timeout: 500 });
   }, 30_000);
 
+  it('is undone from the undo history once its toast has gone, and the widget stops offering its own Undo', async () => {
+    const rev = await firstRev('now');
+    const widgets = memoryWidgets();
+    queue(widgets, 'start', 'now', at('19:58'), rev);
+    const t = await renderApp({ seed, widgets, kind: 'ios', layout: 'phone' });
+    await screen.findByText('Started Write the report at 1:58pm from the widget.', {}, { timeout: 10_000 });
+    await waitFor(() => expect(last(widgets).fromWidget).toHaveLength(1), { timeout: 3000 });
+    expect(t.history.next().undo).toBe('Start');
+    expect(await t.history.undo()).toMatchObject({ kind: 'done' });
+    expect((await getRecord(t.db, 'time_block', 'now'))!.started_at).toBeNull();
+    // At once, long before the second a change otherwise waits.
+    await waitFor(() => expect([last(widgets).fromWidget, last(widgets).blocks[0]!.startedAt]).toEqual([[], null]), { timeout: 500 });
+  }, 30_000);
+
   it('still shows the widget its Undo while the five minutes last', async () => {
     const rev = await firstRev('now');
     const widgets = memoryWidgets();

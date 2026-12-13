@@ -214,3 +214,99 @@ func TestTelemetryRefusesWhatIsNotAnExport(t *testing.T) {
 		t.Fatalf("%d", rec.Code)
 	}
 }
+
+// clientEventBytes is how much the client_event lines in logs take up.
+func clientEventBytes(logs *bytes.Buffer) (total, longest int) {
+	for _, line := range strings.SplitAfter(logs.String(), "\n") {
+		if strings.Contains(line, `"msg":"client_event"`) {
+			total += len(line)
+			longest = max(longest, len(line))
+		}
+	}
+	return total, longest
+}
+
+func otlpString(key, value string) string {
+	return `{"key":"` + key + `","value":{"stringValue":"` + value + `"}}`
+}
+
+// otlpBatch is an export of one resource and its records, each joined with commas.
+func otlpBatch(resource []string, records []string) string {
+	return `{"resourceLogs":[{"resource":{"attributes":[` + strings.Join(resource, ",") + `]},"scopeLogs":[{"logRecords":[` +
+		strings.Join(records, ",") + `]}]}]}`
+}
+
+func TestTelemetryKeepsEachAttributeOnce(t *testing.T) {
+	s, logs := newServer(&fakeSyncer{}, nil)
+	body := otlpBatch(
+		[]string{otlpString("app.platform", "mobile"), otlpString("app.platform", "desktop")},
+		[]string{`{"eventName":"app.start","attributes":[` + otlpString("app.screen.name", "week") + "," + otlpString("app.screen.name", "today") + `]}`})
+	if rec := do(s, "POST", "/v1/logs", body, testSub); rec.Code != 200 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	line := logs.String()
+	if strings.Count(line, `"app.platform"`) != 1 || !strings.Contains(line, `"app.platform":"mobile"`) ||
+		strings.Count(line, `"app.screen.name"`) != 1 || !strings.Contains(line, `"app.screen.name":"week"`) {
+		t.Fatalf("repeated keys: %s", line)
+	}
+}
+
+// Each line repeats its device's attributes, so a small request of many short records could otherwise write many times
+// its size.
+func TestTelemetryWritesAtMostASmallMultipleOfTheRequest(t *testing.T) {
+	long := strings.Repeat("a", 80)
+	var device []string
+	for key := range telemetryResource {
+		device = append(device, otlpString(key, long))
+	}
+	var everything []string
+	for key := range telemetryAttributes {
+		everything = append(everything, otlpString(key, long))
+	}
+	short := strings.Repeat(`{"eventName":"app.start"},`, maxTelemetryRecords)
+	short = short[:len(short)-1]
+	full := strings.Repeat(`{"eventName":"exception","attributes":[`+strings.Join(everything, ",")+`]},`, maxTelemetryRecords)
+	full = full[:len(full)-1]
+	repeated := []string{}
+	for len(strings.Join(repeated, ",")) < maxTelemetryBytes-len(short)-1000 {
+		repeated = append(repeated, otlpString("device.model.identifier", long))
+	}
+	for name, body := range map[string]string{
+		"one attribute repeated": otlpBatch(repeated, []string{short}),
+		"every attribute":        otlpBatch(device, []string{short}),
+		"long records":           otlpBatch(device, []string{full[:strings.LastIndex(full[:maxTelemetryBytes-2000], `},{"eventName"`)+1]}),
+	} {
+		if len(body) > maxTelemetryBytes {
+			t.Fatalf("%s: %d bytes", name, len(body))
+		}
+		s, logs := newServer(&fakeSyncer{}, nil)
+		if rec := do(s, "POST", "/v1/logs", body, testSub); rec.Code != 200 {
+			t.Fatalf("%s: %d %s", name, rec.Code, rec.Body)
+		}
+		total, longest := clientEventBytes(logs)
+		if total > telemetryLogFactor*len(body) || longest > maxTelemetryLineBytes {
+			t.Errorf("%s: a %d-byte request wrote %d bytes, the longest line %d", name, len(body), total, longest)
+		}
+	}
+}
+
+func TestTelemetryKeepsAFullBatchAsTheAppSendsIt(t *testing.T) {
+	device := []string{otlpString("service.name", "multiscale-app"), otlpString("service.version", "0.1.0-cb510fd"),
+		otlpString("os.name", "ios"), otlpString("app.platform", "mobile"), otlpString("deployment.environment.name", "prod"),
+		otlpString("session.id", "0b6f8f9e-6c1d-4c0e-9a51-6d2b8f3f4a10"), otlpString("device.id", "5a3c2d1e-8f7b-4a69-b0c1-2d3e4f5a6b7c"),
+		otlpString("telemetry.sdk.language", "webjs"), otlpString("telemetry.sdk.name", "opentelemetry"), otlpString("telemetry.sdk.version", "2.0.1")}
+	// The record as the OTel SDK's JSON exporter writes it.
+	heartbeat := `{"timeUnixNano":"1800000000000000000","observedTimeUnixNano":"1800000000000000000","body":{},"eventName":"app.heartbeat","attributes":[` +
+		otlpString("app.screen.name", "week") + `,{"key":"app.uptime","value":{"intValue":"3600"}}],"droppedAttributesCount":0}`
+	records := make([]string, maxTelemetryRecords)
+	for i := range records {
+		records[i] = heartbeat
+	}
+	s, logs := newServer(&fakeSyncer{}, nil)
+	if rec := do(s, "POST", "/v1/logs", otlpBatch(device, records), testSub); rec.Code != 200 || strings.TrimSpace(rec.Body.String()) != `{}` {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if events := clientEvents(t, logs); len(events) != maxTelemetryRecords || events[0]["app.platform"] != "mobile" || events[0]["app.uptime"] != 3600.0 {
+		t.Fatalf("%d kept: %+v", len(events), events[0])
+	}
+}

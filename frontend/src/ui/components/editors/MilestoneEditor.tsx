@@ -28,9 +28,10 @@ import { MilestoneDiamond } from '../MilestoneDiamond';
 import type { DiamondState } from '../MilestoneDiamond';
 import { Popover } from '../Popover';
 import { DropMilestone } from './DropMilestone';
-import { useLeave } from './useLeave';
+import { UNSAVED, useLeave } from './useLeave';
 import { usePlanChange } from './usePlanChange';
 import { Button } from '../ds/Button';
+import { useFieldError } from '../ds/Controls';
 
 
 /** How a milestone's diamond reads: solid in the plan, hollow not, red when overdue, grey once met. */
@@ -89,6 +90,7 @@ function Fields(props: {
   const [start, setStart] = useState(m?.start ?? '');
   const [startOpen, setStartOpen] = useState(!!m?.start);
   const [error, setError] = useState('');
+  const tie = useFieldError(error !== UNSAVED && error);
   const [last, setLast] = useState('');
 
   const add = useMutation(async (w, title: string) => {
@@ -155,6 +157,7 @@ function Fields(props: {
         <input
           className="field"
           autoFocus
+          {...tie.field(error.startsWith('Give'))}
           value={name}
           onChange={(event) => {
             setName(event.target.value);
@@ -170,6 +173,7 @@ function Fields(props: {
           <input
             id={ids.due}
             className="field datefield"
+            {...tie.field(error.startsWith('Pick'))}
             type="date"
             value={due}
             onChange={(event) => {
@@ -183,7 +187,7 @@ function Fields(props: {
               <label className="popfield" htmlFor={ids.start}>
                 Start date (optional)
               </label>
-              <input id={ids.start} className="field datefield" type="date" value={start} onChange={(event) => setStart(event.target.value)} />
+              <input id={ids.start} className="field datefield" {...tie.field(error.startsWith('A start'))} type="date" value={start} onChange={(event) => setStart(event.target.value)} />
             </>
           ) : (
             <div>
@@ -195,7 +199,7 @@ function Fields(props: {
         </>
       )}
       {error && (
-        <div className="fielderr" role="alert">
+        <div className="fielderr" {...tie.message} role="alert">
           {error}
         </div>
       )}

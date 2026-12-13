@@ -29,6 +29,7 @@ import { useStretchPlanning } from '../../components/planning/useStretchPlanning
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { GoalNotes } from '../notes/NoteList';
+import { useFieldError } from '../../components/ds/Controls';
 
 const NO_GOAL = 'nogoal';
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -40,6 +41,7 @@ type Adding = { kind: 'project' | 'practice'; goal: string | null };
 function RenameGoal(props: { goal: Objective; save(title: string): Promise<unknown>; onDone(): void; onDelete(): void }) {
   const [name, setName] = useState(props.goal.title);
   const [error, setError] = useState('');
+  const tie = useFieldError(error);
   const btn = { size: 'compact' as const };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -51,6 +53,7 @@ function RenameGoal(props: { goal: Objective; save(title: string): Promise<unkno
     <form className="stack8 grow goalname" onSubmit={submit} onKeyDown={(event) => event.key === 'Escape' && props.onDone()}>
       <div className="row">
         <input
+          {...tie.field()}
           className="field grow"
           aria-label="Goal name"
           autoFocus
@@ -71,7 +74,7 @@ function RenameGoal(props: { goal: Objective; save(title: string): Promise<unkno
         </Button>
       </div>
       {error && (
-        <div className="fielderr" role="alert">
+        <div className="fielderr" {...tie.message} role="alert">
           {error}
         </div>
       )}

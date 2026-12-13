@@ -1,7 +1,7 @@
 // Attachments' bytes kept on this device, in IndexedDB, which the page has on the web, in the Mac app and on iPhone: a
-// photo added here until it has uploaded, and any file once it has downloaded, so each is fetched once per device.
-// shortcut: a file whose attachment expires or is removed stays here until another account signs in on the device;
-// sweep out files with no live record at launch if devices start to fill up.
+// photo added here until it has uploaded, and any file once it has downloaded, so each is fetched once per device. A
+// file goes when its attachment's record leaves the device (Files.sweep in core/files.ts), and all of them when another
+// account signs in here.
 
 import type { FileStore } from './types';
 
@@ -34,5 +34,6 @@ export const indexedDbFiles: FileStore = {
   get: async (id) => (await run<Blob | undefined>('readonly', (files) => files.get(id))) ?? null,
   put: async (id, file) => void (await run('readwrite', (files) => files.put(file, id))),
   remove: async (id) => void (await run('readwrite', (files) => files.delete(id))),
+  ids: async () => (await run<IDBValidKey[]>('readonly', (files) => files.getAllKeys())).map(String),
   clear: async () => void (await run('readwrite', (files) => files.clear())),
 };

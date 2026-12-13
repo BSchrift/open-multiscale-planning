@@ -1,4 +1,5 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import initSqlJs from 'sql.js';
@@ -288,6 +289,29 @@ describe('db', () => {
     expect(Number(await getMeta(db, META.schemaVersion))).toBeLessThanOrEqual(RELEASED.version);
     for (const [type, columns] of Object.entries(RELEASED.views)) await db.all(`SELECT ${columns.join(', ')} FROM ${type}`);
     expect(await db.get(`SELECT ${RELEASED.views.task.join(', ')} FROM task`)).toMatchObject({ id: 't1', kind: 'inbox', title: 'Paint the fence' });
+  });
+
+  it('zeroes what it deletes, so a removed value leaves nothing in the file', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'db-'));
+    try {
+      const driver = nodeSqliteDriver(join(dir, 'app.db'));
+      const db = await openDb(driver);
+      await setMeta(db, 'note', 'Paint the fence before the rain');
+      await db.run("DELETE FROM meta WHERE key = 'note'");
+      await driver.close();
+      expect(readFileSync(join(dir, 'app.db')).includes('Paint the fence')).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    ['this platform', async () => nodeSqliteDriver()],
+    ['sql.js', async () => sqlJsDriver(new (await initSqlJs()).Database())],
+    ['SQLite Wasm', async () => sqliteWasmDriver(new (await sqlite3InitModule()).oo1.DB(':memory:'))],
+  ])('turns secure_delete on at open, on %s', async (_, make) => {
+    const db = await openDb(await make());
+    expect(await db.all('PRAGMA secure_delete')).toEqual([{ secure_delete: 1 }]);
   });
 
   it('keeps every column of the version 4 views', async () => {

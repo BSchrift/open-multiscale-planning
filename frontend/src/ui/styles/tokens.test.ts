@@ -91,7 +91,7 @@ const TAG_NAME = 6.5;
 const PAIRS: [string, string, number][] = [
   ...['ground', 'card', 'raised', 'wash', 'pressed', 'accent-tint'].map((bg): [string, string, number] => ['ink', bg, BODY]),
   ...['ground', 'card', 'raised', 'wash'].map((bg): [string, string, number] => ['ink-2', bg, BODY]),
-  ...['ground', 'card', 'raised', 'wash'].map((bg): [string, string, number] => ['ink-3', bg, BODY]),
+  ...['ground', 'card', 'raised', 'wash', 'pressed', 'accent-tint', 'project-tint', 'practice-tint', 'oneoff-tint'].map((bg): [string, string, number] => ['ink-3', bg, BODY]),
   ...['ground', 'card', 'raised', 'accent-tint'].map((bg): [string, string, number] => ['accent-text', bg, BODY]),
   ['on-accent', 'accent', BODY],
   ['on-accent', 'accent-hover', BODY],
@@ -117,6 +117,10 @@ const PAIRS: [string, string, number][] = [
   ...['card', 'ground', 'raised'].map((bg): [string, string, number] => ['line', bg, PART]),
   ...['card', 'ground', 'raised'].map((bg): [string, string, number] => ['focus', bg, PART]),
   ['accent', 'card', PART],
+  // The lit row's edge in a menu or a list, beside its tint, on the raised menu.
+  ['accent', 'raised', PART],
+  ['accent', 'accent-tint', PART],
+  ['accent', 'wash', PART],
   ...['project', 'practice', 'oneoff'].flatMap((kind): [string, string, number][] => [
     [kind, 'card', PART],
     [kind, `${kind}-tint`, PART],
@@ -132,9 +136,22 @@ const PAIRS: [string, string, number][] = [
   ]),
 ];
 
+// [text, a translucent surface, the opaque one under it, the least contrast it needs]: the pairs drawn on a raised
+// sheet, menu or popover, or straight on the ground, rather than on a card.
+const OVER: [string, string, string, number][] = [
+  // A row under the pointer or pressed, in a menu, a popover or a sheet, with its meta text.
+  ...['ink', 'ink-2', 'ink-3', 'accent-text'].map((fg): [string, string, string, number] => [fg, 'wash', 'raised', BODY]),
+  ...['ink', 'ink-2'].map((fg): [string, string, string, number] => [fg, 'pressed', 'raised', BODY]),
+  ['danger', 'danger-tint', 'raised', BODY],
+  ['ok', 'ok-tint', 'raised', BODY],
+  ['warn', 'warn-tint', 'raised', BODY],
+  ['warn', 'warn-tint', 'ground', BODY],
+  ['ink-3', 'wash', 'ground', BODY],
+];
+
 describe('the colour tokens', () => {
   it('are the 27 roles, the 16 tag colours, the colours derived from the roles and the shadows, in dark under the same names', () => {
-    const colours = [...light.keys()].filter((name) => !/^--(font|fw-|fs-|lh-|space-|radius-|border-|edge|tap|icon-|z-|dur-|ease|pt)/.test(name));
+    const colours = [...light.keys()].filter((name) => !/^--(font|fw-|fs-|lh-|space-|radius-|border-|edge|tap|icon-|mark|z-|dur-|ease|pt)/.test(name));
     expect(colours.sort()).toEqual([...colourNames].sort());
     expect([...themes.dark.keys()].sort()).toEqual(colours.sort());
     expect(themes.chosenDark).toEqual(themes.dark);
@@ -215,6 +232,11 @@ describe('the colour tokens', () => {
       expect(contrast(over(parse(raw(fg)), surface), surface)).toBeGreaterThanOrEqual(least);
     });
 
+    it.each(OVER)('%s on %s over %s meets %s:1', (fg, bg, under, least) => {
+      const surface = over(parse(raw(bg)), parse(raw(under)));
+      expect(contrast(over(parse(raw(fg)), surface), surface)).toBeGreaterThanOrEqual(least);
+    });
+
     it('draw the checkbox tick in the colour on the accent', () => {
       const stroke = /stroke='([^']+)'/.exec(raw('check'))?.[1]?.replace('%23', '#');
       expect(contrast(parse(stroke === 'white' ? '#fff' : stroke!), parse(raw('accent')))).toBeGreaterThanOrEqual(BODY);
@@ -291,6 +313,13 @@ describe('the scales', () => {
 
   it('round by role: four radii, the pill and the circle', () => {
     expect(names('--radius-')).toEqual(['--radius-block', '--radius-control', '--radius-card', '--radius-sheet', '--radius-pill', '--radius-circle']);
+  });
+
+  it('size taps, icons and the clear check: one mark, growing with phone text to 96px', () => {
+    expect([...names('--tap'), ...names('--icon-'), ...names('--mark')]).toEqual(['--tap', '--tap-compact', '--icon-sm', '--icon-md', '--icon-lg', '--icon-stroke', '--mark']);
+    expect(light.get('--mark')).toBe('min(calc(64 * var(--pt)), 96px)');
+    // Set again where phone text sets --pt, as the text styles are, so the mark follows the text size there.
+    expect(css.slice(css.indexOf("[data-layout='phone'] {"))).toMatch(/--mark: min\(calc\(64 \* var\(--pt\)\), 96px\)/);
   });
 
   it('lift with three shadows, stack in six named layers, and move in three durations', () => {

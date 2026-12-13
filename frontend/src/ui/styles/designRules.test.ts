@@ -59,6 +59,12 @@ describe('the stylesheet rules', () => {
     ]);
   });
 
+  // A line height in px stays put as the phone's text grows, so the words spill out of their box at the larger sizes.
+  it('report a line height in px, and pass one from the tokens or as a multiple of the size', () => {
+    const css = `.a { line-height: 16px; } .b { line-height: var(--lh-caption); } .c { line-height: 1.25; } .d { line-height: 1; }`;
+    expect(rules(cssViolations('a.css', css))).toEqual(['type: line-height: 16px']);
+  });
+
   it('say where each one is', () => {
     expect(cssViolations('screens/x.css', '.a {\n  color: var(--ink);\n  gap: 6px;\n}')).toEqual([
       { file: 'screens/x.css', line: 3, rule: 'spacing', text: 'gap: 6px' },
@@ -89,13 +95,19 @@ describe('the component rules', () => {
     expect(tsxViolations('components/ds/Button.tsx', tsx)).toEqual([]);
   });
 
+  it("report a field's error with no id for its field to name", () => {
+    const tsx = `export const A = () => <><div className="fielderr" role="alert">No</div><p className="fielderr" id={id}>Ok</p><p className="fielderr" {...err.message}>Ok</p></>;`;
+    expect(rules(tsxViolations('screens/a.tsx', tsx))).toEqual(['fielderr: className="fielderr"']);
+  });
+
   it('pass text and buttons that use the shared components', () => {
     const tsx = `export const A = () => <Button variant="primary">Save <Icon name="chevron-right" /></Button>;`;
     expect(tsxViolations('screens/a.tsx', tsx)).toEqual([]);
   });
 });
 
-// Nothing in the app breaks them: a raw value, a glyph icon or a hand-built button fails here, saying where it is.
+// Nothing in the app breaks them: a raw value, a glyph icon, a hand-built button or an untied field error fails here,
+// saying where it is.
 describe('the app', () => {
   const ui = join(import.meta.dirname, '..');
   const files = readdirSync(ui, { recursive: true, encoding: 'utf8' }).filter((file) => !/\.test\.tsx?$/.test(file));

@@ -45,11 +45,13 @@
   color: var(--ink-3);
 }
 
-/* The item under the pointer or the keys, and the one whose submenu is open. */
+/* The item under the pointer or the keys, and the one whose submenu is open. The tint is all but the menu's own colour
+   in dark, so an accent edge at its start says which it is, as the search list's lit row does (searchlist.css). */
 .cmenu .mi:hover,
 .cmenu .mi:focus,
 .cmenu .mi[aria-expanded='true'] {
   background: var(--accent-tint);
+  box-shadow: inset 4px 0 0 var(--accent);
   outline: none;
 }
 
@@ -99,9 +101,11 @@
   color: var(--ink-2);
 }
 
+/* The wash alone is about 1.2:1 on the menu, so the item pressed or focused takes the accent edge as well. */
 .imenu .mi:active,
 .imenu .mi:focus {
   background: var(--wash);
+  box-shadow: inset 4px 0 0 var(--accent);
   outline: none;
 }
 

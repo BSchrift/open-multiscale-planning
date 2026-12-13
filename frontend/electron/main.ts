@@ -14,6 +14,7 @@ import { afterMove, appUpdates, MOVED_FILE, readOnlyPlace, setsLoginItem } from 
 import type { Updater } from './appUpdates';
 import { processEnergy } from './energy';
 import { captureHotkey } from './hotkey';
+import { pageCalls } from './pageCalls';
 import { quitAfterSave } from './quitAfterSave';
 import { createReminderTimers } from './reminder-timers';
 import { appFilePath, cleanCapture, contentSecurityPolicy, isDeepLink, isExternalUrl, isOwnDbSql, isSqlValues, isWebUrl, menuItems } from './security';
@@ -208,7 +209,8 @@ function createMainWindow(rollbackOpenTransaction: () => void, startHidden: bool
   mainWindow.webContents.on('did-start-navigation', (details) => {
     if (!details.isMainFrame || details.isSameDocument) return;
     pageReady = false;
-    rollbackOpenTransaction();
+    // No rollback here: the page keeps running until the next one commits, and its statements after a rollback would
+    // each save alone. The next page's first call rolls back what this one leaves open (pageCalls.ts).
   });
   mainWindow.webContents.on('render-process-gone', () => {
     pageReady = false;
@@ -421,15 +423,24 @@ function start() {
   const capture = () => captureWindow;
 
   const saved = quitAfterSave(app, sqlite);
-  handleFrom(main, 'db:exec', (sql: unknown) => {
+  // A page that died mid-transaction must not leave it open for the next one.
+  const rollbackOpenTransaction = () => {
+    if (sqlite.inTransaction) sqlite.exec('ROLLBACK');
+    saved();
+  };
+  const fromPage = pageCalls(rollbackOpenTransaction);
+  handleFrom(main, 'db:exec', (page: unknown, sql: unknown) => {
+    fromPage(page);
     checkedSql(sql);
     return driver.exec(sql).finally(saved);
   });
-  handleFrom(main, 'db:all', (sql: unknown, values: unknown) => {
+  handleFrom(main, 'db:all', (page: unknown, sql: unknown, values: unknown) => {
+    fromPage(page);
     checkedSql(sql, values);
     return driver.all(sql, values as never);
   });
-  handleFrom(main, 'db:run', (sql: unknown, values: unknown) => {
+  handleFrom(main, 'db:run', (page: unknown, sql: unknown, values: unknown) => {
+    fromPage(page);
     checkedSql(sql, values);
     return driver.run(sql, values as never);
   });
@@ -588,11 +599,7 @@ function start() {
   registerAppScheme();
   setAppMenu();
   const { wasOpenedAtLogin } = app.getLoginItemSettings();
-  createMainWindow(() => {
-    // A page that died mid-transaction must not leave it open for the next one.
-    if (sqlite.inTransaction) sqlite.exec('ROLLBACK');
-    saved();
-  }, wasOpenedAtLogin);
+  createMainWindow(rollbackOpenTransaction, wasOpenedAtLogin);
   (app as NodeJS.EventEmitter).on(CAPTURE_EVENT, openCapture);
   hotkey = captureHotkey(join(app.getPath('userData'), 'capture-shortcut.json'), globalShortcut, () => app.emit(CAPTURE_EVENT));
   handleFrom(main, 'shortcut:get', () => hotkey.get());

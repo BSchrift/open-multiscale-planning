@@ -17,8 +17,14 @@ export function toInstant(ms: number): Instant {
   return new Date(Math.floor(ms / 1000) * 1000).toISOString().replace('.000Z', 'Z');
 }
 
-/** A 'YYYY-MM-DD' that names a real day, for checking what a date field or a synced record holds. */
-export const isDay = (d: unknown): d is LocalDate => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d));
+/** A 'YYYY-MM-DD' that names a real day, for checking what a date field or a synced record holds. Feb 30 isn't one. */
+export const isDay = (d: unknown): d is LocalDate => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && fromDayNumber(dayNumber(d)) === d;
+
+/** A whole minute of the day, 0 to 1439, for checking a time a synced record holds. */
+export const isTime = (t: unknown): t is TimeOfDay => Number.isInteger(t) && (t as number) >= 0 && (t as number) < 1440;
+
+/** A weekday, 0 for Monday to 6. */
+export const isWeekday = (d: unknown): d is Weekday => Number.isInteger(d) && (d as number) >= 0 && (d as number) <= 6;
 
 export function instantMs(instant: Instant): number {
   return Date.parse(instant);
@@ -91,6 +97,8 @@ function offsetMs(ms: number, zone: string): number {
  * jump, and a time that happens twice gives the earlier one.
  */
 export function localToMs(date: LocalDate, minutes: TimeOfDay, zone: string): number {
+  // A range's end may be 1440, the day's end, which is the next day's midnight: a day with a clock change isn't 1440 long.
+  if (minutes >= 1440) return localToMs(addDays(date, Math.floor(minutes / 1440)), minutes % 1440, zone);
   const asUtc = dayNumber(date) * DAY_MS + minutes * 60_000;
   // A zone's offset changes at most once either side of a date, so these two guesses cover every case.
   const offsets = [offsetMs(asUtc - DAY_MS, zone), offsetMs(asUtc + DAY_MS, zone)];
@@ -122,12 +130,17 @@ export function weekRange(weekStartDate: LocalDate, zone: string): UtcRange {
   return { from_utc: localToInstant(weekStartDate, 0, zone), to_utc: localToInstant(addDays(weekStartDate, 7), 0, zone) };
 }
 
+/** Midnight UTC of a year, month and day. Date.UTC would read years 0 to 99 as 1900 to 1999. */
+const utcDay = (year: number, month: number, day: number) => new Date(0).setUTCFullYear(year, month - 1, day);
+
 /** Days since 1970-01-01. Subtract two to count days between dates. */
 export function dayNumber(date: LocalDate): number {
-  return Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) / DAY_MS;
+  return utcDay(Number(date.slice(0, 4)), Number(date.slice(5, 7)), Number(date.slice(8, 10))) / DAY_MS;
 }
 
 export function fromDayNumber(n: number): LocalDate {
+  // Past this a Date can't hold the day.
+  if (!Number.isFinite(n) || Math.abs(n) > 1e8) throw new RangeError(`Day number out of range: ${n}`);
   return new Date(n * DAY_MS).toISOString().slice(0, 10);
 }
 
@@ -177,7 +190,7 @@ export function monthStart(date: LocalDate): LocalDate {
 export function monthEnd(date: LocalDate): LocalDate {
   const year = Number(date.slice(0, 4));
   const month = Number(date.slice(5, 7));
-  return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+  return new Date(utcDay(year, month + 1, 0)).toISOString().slice(0, 10);
 }
 
 export function quarterStart(date: LocalDate): LocalDate {
@@ -202,6 +215,11 @@ export function formatMonth(date: LocalDate): string {
 /** 'Mon' */
 export function formatWeekday(date: LocalDate): string {
   return WEEKDAYS[weekday(date)]!;
+}
+
+/** 'Monday' */
+export function formatWeekdayLong(date: LocalDate): string {
+  return WEEKDAYS_LONG[weekday(date)]!;
 }
 
 /** 'Monday, Nov 2' */
@@ -248,7 +266,7 @@ const CLOCK = /^(\d+):([0-5]\d)$/;
 /**
  * A typed time in minutes, rounded to 5 and at most 99h 55m, or null when the text isn't a time. Reads "5h 20m", "5h20",
  * "5:20", "320m", "1.5h" and "1 hour 30 min", in any case and with any spaces. An empty field or 0 is none. A number on
- * its own is hours for an aim (`bare: 'hours'`); for an estimate (`bare: 'split'`) it's hours up to 9 and minutes from 10.
+ * its own is hours for an aim (`bare: 'hours'`); for an estimate (`bare: 'split'`) it's hours under 10 and minutes from 10.
  */
 export function parseMinutes(text: string, opts: { bare: 'hours' | 'split' }): Minutes | null {
   const t = text.toLowerCase().replace(/\s+/g, '');
@@ -260,7 +278,7 @@ export function parseMinutes(text: string, opts: { bare: 'hours' | 'split' }): M
   else if (units && (units[1] || units[2])) {
     const [, h, rest, unit] = units;
     // After hours, a number with no unit is minutes, as in "5h20".
-    const bareHours = !h && !unit && (opts.bare === 'hours' || Number(rest) <= 9);
+    const bareHours = !h && !unit && (opts.bare === 'hours' || Number(rest) < 10);
     minutes = Number(h ?? 0) * 60 + Number(rest ?? 0) * (bareHours ? 60 : 1);
   } else return null;
   if (minutes > MAX_TYPED_MIN) return MAX_TYPED_MIN;

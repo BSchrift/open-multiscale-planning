@@ -685,7 +685,8 @@ describe('records', () => {
       expect(events).toEqual([]);
       return written;
     });
-    expect(events).toEqual([{ source: 'local', ids }]);
+    // Neither wrote tags, so a screen's tag list needn't be read again.
+    expect(events).toEqual([{ source: 'local', ids, tags: false }]);
   });
 });
 
@@ -795,8 +796,8 @@ describe('applyRemote', () => {
     await applyRemote(db, [change]);
     await applyRemote(db, [{ ...change, fields: { title: { v: 'y', c: c(2) } } }], { landing: true });
     expect(events).toEqual([
-      { source: 'remote', ids: ['t'] },
-      { source: 'remote', ids: ['t'], landing: true },
+      { source: 'remote', ids: ['t'], tags: false },
+      { source: 'remote', ids: ['t'], tags: false, landing: true },
     ]);
   });
 
@@ -957,7 +958,8 @@ describe('setMany', () => {
       events.push(c);
     });
     await transact(db, later, (w) => w.setMany(['a', 'b'].map((id) => ({ type: 'task' as const, id, fields: { tags: ['errands'] } }))));
-    expect(events).toEqual([{ source: 'local', ids: ['a', 'b'] }]);
+    // It wrote tags, so the screens' tag list is read again.
+    expect(events).toEqual([{ source: 'local', ids: ['a', 'b'], tags: true }]);
   });
 });
 

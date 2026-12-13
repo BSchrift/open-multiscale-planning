@@ -1,10 +1,10 @@
 import { protocol } from '@multiscale/config';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fixedClock, formatClock } from './clock';
 import { META, setMeta } from './db';
 import type { Db } from './db';
 import { applyPlanChange } from './plan';
-import { tagList } from './queries';
+import { cachedTagList, SQL, tagList } from './queries';
 import { applyRemote, getRecord, SETTINGS_ID, transact, updateSettings } from './records';
 import { configureRetention } from './retention';
 import { runSync } from './sync';
@@ -210,6 +210,38 @@ describe('the tag list', () => {
       { tag: 'café', n: 1 },
       { tag: 'errands', n: 3 },
     ]);
+  });
+});
+
+describe('the tag list as screens read it', () => {
+  it('reads it again only after a change that may have changed the tags, from this device or another', async () => {
+    const db = await openTestDb();
+    await transact(db, clock, (w) => w.create('task', { kind: 'inbox', title: 'Buy a bike lock', tags: ['errands'] }, 't'));
+    const all = vi.spyOn(db, 'all');
+    const reads = () => all.mock.calls.filter(([query]) => query === SQL.tagList).length;
+    expect(await cachedTagList(db)).toEqual([{ tag: 'errands', n: 1 }]);
+    expect(await cachedTagList(db)).toEqual([{ tag: 'errands', n: 1 }]);
+    expect(reads()).toBe(1);
+
+    // A change to anything but tags, here or from another device, leaves them as they were.
+    await transact(db, clock, (w) => w.set('task', 't', { title: 'Buy a D lock', estimate_min: 15 }));
+    await applyRemote(db, [{ type: 'task', id: 't', fields: { title: { v: 'Buy a U lock', c: other('2026-12-08T11:00:00Z') } } }]);
+    await transact(db, clock, (w) => w.create('task', { kind: 'inbox', title: 'Untagged' }, 'u'));
+    expect(await cachedTagList(db)).toEqual([{ tag: 'errands', n: 1 }]);
+    expect(reads()).toBe(1);
+
+    // Tags written, a task or note deleted, or either from another device, read it again.
+    await transact(db, clock, (w) => w.set('task', 't', { tags: ['errands', 'bikes'] }));
+    expect(await cachedTagList(db)).toEqual([{ tag: 'bikes', n: 1 }, { tag: 'errands', n: 1 }]);
+    await transact(db, clock, (w) => w.create('memo', { title: 'Gift ideas', tags: ['gifts'] }, 'note:n'));
+    expect(await cachedTagList(db)).toEqual([{ tag: 'bikes', n: 1 }, { tag: 'errands', n: 1 }, { tag: 'gifts', n: 1 }]);
+    await transact(db, clock, (w) => w.delete('memo', 'note:n'));
+    expect(await cachedTagList(db)).toEqual([{ tag: 'bikes', n: 1 }, { tag: 'errands', n: 1 }]);
+    await applyRemote(db, [{ type: 'task', id: 't', fields: { tags: { v: ['bikes'], c: other('2026-12-08T11:05:00Z') } } }]);
+    expect(await cachedTagList(db)).toEqual([{ tag: 'bikes', n: 1 }]);
+    await applyRemote(db, [{ type: 'task', id: 't', fields: { deleted_at: { v: NOW, c: other('2026-12-08T11:10:00Z') } } }]);
+    expect(await cachedTagList(db)).toEqual([]);
+    expect(reads()).toBe(6);
   });
 });
 

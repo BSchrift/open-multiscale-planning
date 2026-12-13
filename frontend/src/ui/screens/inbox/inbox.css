@@ -14,6 +14,21 @@
   display: none;
 }
 
+/* Empty, the page fills what's visible, and the clear check sits centred in the room under the title or the intro line:
+   on phone down to just above the Capture button, and on desktop to the window's foot, through the room the pane keeps
+   at its bottom (shell.css). Words too big for it scroll. */
+.inboxempty {
+  min-height: 100%;
+}
+
+.inboxempty > .inboxclear {
+  flex: 1 0 auto;
+}
+
+[data-layout='desktop'] .inboxempty > .inboxclear {
+  margin-bottom: calc(-1 * (var(--space-16) + var(--space-8)));
+}
+
 /* Desktop: the tag filter's slot after the title, on its line. */
 [data-layout='desktop'] .inboxtitle {
   display: flex;

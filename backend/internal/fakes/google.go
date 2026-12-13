@@ -33,6 +33,8 @@ type googleCalendar struct {
 	account    string
 	appCreated bool
 	events     map[string]*calendar.Event
+	// unreadable answers every call that names the calendar with this status, while it stays in the list.
+	unreadable int
 }
 
 // grant is what a token stands for: one Google account's consent to this client.
@@ -246,6 +248,14 @@ func (g *Google) DeleteCalendar(id string) {
 	delete(g.calendars, id)
 	g.changedLocked(id, false)
 	g.listChangedLocked(c.account)
+}
+
+// Unreadable keeps a calendar in the list but answers every call that names it with status, as Google does for a calendar
+// shared with the person and then unshared, or deleted by its owner: 403, 404 or 410.
+func (g *Google) Unreadable(id string, status int) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.calendars[id].unreadable = status
 }
 
 // AddEvent adds an event as the person would in Google, returning its id.
@@ -651,6 +661,9 @@ func (g *Google) calendarOf(w http.ResponseWriter, r *http.Request) (*googleCale
 	ok = ok && c.account == caller(r)
 	if !ok {
 		writeGoogleError(w, http.StatusNotFound, "notFound", "Not Found")
+	} else if c.unreadable != 0 {
+		writeGoogleError(w, c.unreadable, "notFound", http.StatusText(c.unreadable))
+		return nil, false
 	}
 	return c, ok
 }

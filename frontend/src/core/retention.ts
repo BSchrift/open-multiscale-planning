@@ -47,17 +47,14 @@ export function activeRetention(): Retention | null {
 /** ms plus the period. Years, months and days are calendar steps in UTC, as the server takes them. */
 export function addPeriod(ms: number, p: Period): number {
   const d = new Date(ms);
-  const date = Date.UTC(
-    d.getUTCFullYear() + p.years,
-    d.getUTCMonth() + p.months,
-    d.getUTCDate() + p.days,
-    d.getUTCHours(),
-    d.getUTCMinutes(),
-    d.getUTCSeconds(),
-    d.getUTCMilliseconds(),
-  );
+  // Not Date.UTC, which reads years 0 to 99 as 1900 to 1999.
+  const date = d.setUTCFullYear(d.getUTCFullYear() + p.years, d.getUTCMonth() + p.months, d.getUTCDate() + p.days);
   return date + ((p.hours * 60 + p.minutes) * 60 + p.seconds) * 1000;
 }
+
+/** The instants the format holds: a later one would print as '+010000-…', which sorts before now as text. */
+const MIN_MS = Date.parse('0000-01-01T00:00:00Z');
+const MAX_MS = Date.parse('9999-12-31T23:59:59Z');
 
 const instantMs = (value: unknown): number | null => {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T/.test(value)) return null;
@@ -86,7 +83,7 @@ export interface StoredRecord {
  */
 export function expiryFor(type: string, record: StoredRecord, policy: Retention, parent?: StoredRecord | null): Instant | null {
   const { data, clocks } = record;
-  const after = (from: number | null, period: Period) => (from === null ? null : toInstant(addPeriod(from, period)));
+  const after = (from: number | null, period: Period) => (from === null ? null : toInstant(Math.min(Math.max(addPeriod(from, period), MIN_MS), MAX_MS)));
   if (typeof data.deleted_at === 'string') return after(instantMs(data.deleted_at), policy.deleted);
   switch (type) {
     case 'time_block':

@@ -73,7 +73,7 @@ func TestGooglePushNotifiesWatchersOfAChangedCalendar(t *testing.T) {
 	if watched.Id != "channel-1" || watched.ResourceId == "" {
 		t.Fatalf("%+v", watched)
 	}
-	if life := time.UnixMilli(watched.Expiration).Sub(time.Now()); life < 6*24*time.Hour || life > 7*24*time.Hour {
+	if life := time.Until(time.UnixMilli(watched.Expiration)); life < 6*24*time.Hour || life > 7*24*time.Hour {
 		t.Fatalf("a channel lives 7 days by default, got %s", life)
 	}
 	// A new channel says hello first, numbered 1.
@@ -197,7 +197,7 @@ func TestGooglePushControls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if life := time.UnixMilli(watched.Expiration).Sub(time.Now()); life > time.Hour || life < 59*time.Minute {
+	if life := time.Until(time.UnixMilli(watched.Expiration)); life > time.Hour || life < 59*time.Minute {
 		t.Fatalf("life %s", life)
 	}
 	channels := g.Channels(DefaultGoogleAccount)

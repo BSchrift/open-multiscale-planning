@@ -331,7 +331,7 @@ func (s *Service) writeArchive(ctx context.Context, sub string, w io.Writer, at 
 			if _, stored := files[a.id]; stored {
 				name := unique(fileName(a.name, "file"), extension(fileName(a.name, "file")), usedFiles)
 				paths[a.id] = "notes/" + stem + "/" + name
-				link := "[" + label + "](<" + stem + "/" + name + ">)"
+				link := "[" + label + "](<" + linkPath(stem+"/"+name) + ">)"
 				if strings.HasPrefix(a.contentType, "image/") {
 					link = "!" + link
 				}
@@ -395,22 +395,26 @@ func text(fields sync.Fields, name string) string {
 func unique(name, ext string, used map[string]bool) string {
 	stem := strings.TrimSuffix(name, ext)
 	candidate := name
-	for n := 2; used[strings.ToLower(candidate)]; n++ {
+	for n := 2; used[folded(candidate)]; n++ {
 		candidate = fmt.Sprintf("%s (%d)%s", stem, n, ext)
 	}
-	used[strings.ToLower(candidate)] = true
+	used[folded(candidate)] = true
 	return candidate
 }
 
 // uniqueStem is a note's name for both its Markdown, stem.md, and its folder, stem: one neither of which is taken.
 func uniqueStem(stem string, used map[string]bool) string {
 	candidate := stem
-	for n := 2; used[strings.ToLower(candidate)] || used[strings.ToLower(candidate)+".md"]; n++ {
+	for n := 2; used[folded(candidate)] || used[folded(candidate)+".md"]; n++ {
 		candidate = fmt.Sprintf("%s (%d)", stem, n)
 	}
-	used[strings.ToLower(candidate)], used[strings.ToLower(candidate)+".md"] = true, true
+	used[folded(candidate)], used[folded(candidate)+".md"] = true, true
 	return candidate
 }
+
+// folded is a name as a case-insensitive file system compares it. Lowering alone keeps apart letters such as "ſ" and
+// "s", which fold together.
+func folded(name string) string { return strings.ToLower(strings.ToUpper(name)) }
 
 // extension is a file name's extension with its dot, or "" when it has none.
 func extension(name string) string {
@@ -420,14 +424,29 @@ func extension(name string) string {
 	return ""
 }
 
-// markdownLabel escapes what would end a link's text early.
+// markdownLabel escapes what would end a link's text early, or start a code span or tag that would swallow its end.
 func markdownLabel(s string) string {
-	return strings.NewReplacer(`\`, `\\`, "[", `\[`, "]", `\]`, "\n", " ").Replace(s)
+	return strings.NewReplacer(`\`, `\\`, "[", `\[`, "]", `\]`, "`", "\\`", "<", `\<`, ">", `\>`, "\n", " ", "\r", " ").Replace(s)
 }
 
-// markdownURL escapes what would end a link's address early.
+// markdownURL escapes what would end a link's address early: spaces and control characters, brackets, and a backslash,
+// which would escape the closing one.
 func markdownURL(s string) string {
-	return strings.NewReplacer(" ", "%20", "(", "%28", ")", "%29", "<", "%3C", ">", "%3E", "\n", "").Replace(s)
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if c := s[i]; c < 0x21 || c == 0x7f || strings.IndexByte(`()<>\`, c) >= 0 {
+			fmt.Fprintf(&b, "%%%02X", c)
+		} else {
+			b.WriteByte(c)
+		}
+	}
+	return b.String()
+}
+
+// linkPath is a note's link to a file beside it. A Markdown reader takes "#" as the start of a fragment, and decodes "%"
+// escapes and "&" entities in the address, so each is escaped there; the file's name keeps them.
+func linkPath(path string) string {
+	return strings.NewReplacer("%", "%25", "#", "%23", "&", "%26").Replace(path)
 }
 
 // file is a granted attachment's object in the bucket, from its file# item.
@@ -498,7 +517,8 @@ func recordJSON(c sync.Change) ([]byte, error) {
 const maxNameBytes = 100
 
 // safeName makes an id safe as one part of a path in the zip: letters, digits, dots, dashes and underscores. An id it
-// had to change also gets a short hash of itself, so two ids never share a name.
+// had to change also gets a short hash of itself, so two ids never share a name. So does one with a capital letter, so
+// that ids differing only in case don't share a folder where names ignore case. The apps make lowercase ids.
 func safeName(id string) string {
 	var b strings.Builder
 	for _, r := range id {
@@ -509,7 +529,7 @@ func safeName(id string) string {
 		}
 	}
 	name := portable(b.String(), "_", maxNameBytes-9)
-	if name == id {
+	if name == id && strings.ToLower(id) == id {
 		return name
 	}
 	sum := sha256.Sum256([]byte(id))
@@ -532,7 +552,8 @@ func fileName(name, fallback string) string {
 }
 
 // portable trims what Windows and macOS drop or refuse: leading dots and spaces, trailing dots and spaces, and
-// Windows' device names such as CON and LPT1, with or without an extension. It cuts to limit bytes at a character.
+// Windows' device names such as CON and LPT1, with or without spaces and an extension after them. It cuts to limit
+// bytes at a character.
 func portable(name, fallback string, limit int) string {
 	name = strings.TrimLeft(name, ". ")
 	for len(name) > limit {
@@ -543,7 +564,7 @@ func portable(name, fallback string, limit int) string {
 	if name == "" {
 		return fallback
 	}
-	if reserved[strings.ToUpper(strings.SplitN(name, ".", 2)[0])] {
+	if reserved[strings.ToUpper(strings.TrimRight(strings.SplitN(name, ".", 2)[0], " "))] {
 		return "_" + name
 	}
 	return name
@@ -552,8 +573,8 @@ func portable(name, fallback string, limit int) string {
 var reserved = map[string]bool{"CON": true, "PRN": true, "AUX": true, "NUL": true}
 
 func init() {
-	for n := 1; n <= 9; n++ {
-		reserved[fmt.Sprintf("COM%d", n)], reserved[fmt.Sprintf("LPT%d", n)] = true, true
+	for _, n := range []string{"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "¹", "²", "³"} {
+		reserved["COM"+n], reserved["LPT"+n] = true, true
 	}
 }
 

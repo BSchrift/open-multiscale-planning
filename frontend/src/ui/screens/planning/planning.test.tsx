@@ -160,7 +160,7 @@ describe('Does it fit?', () => {
     await openPlanning({ step: 0, seed: big });
     await waitFor(() => expect(fit()).toHaveTextContent('101h 30m of 98h · 3h 30m over'));
     expect(within(fit()).getByText('101h 30m of 98h · 3h 30m over')).toHaveClass('over');
-    expect(within(fit()).getByText("What doesn't fit stays on its project or in One offs.")).toBeInTheDocument();
+    expect(within(fit()).queryByText(/stays on its project/)).toBeNull();
   });
 
   it('on phone, sits in the top bar, and on Pick shows This week', async () => {
@@ -193,9 +193,12 @@ describe('the Inbox step', () => {
     expect(await screen.findByRole('heading', { name: 'Pick tasks for the week' })).toBeInTheDocument();
   });
 
-  it('says when the Inbox is empty', async () => {
+  it('says Inbox clear beside a small quiet check, in line with the step, when the Inbox is empty', async () => {
     await openPlanning();
-    expect(await screen.findByText('Inbox is empty.')).toBeInTheDocument();
+    const clear = (await screen.findByText('Inbox clear')).closest('.inboxclear')!;
+    expect(clear).toHaveClass('inline');
+    expect(clear.querySelector('svg.doneck.quiet')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.queryByText(/Inbox is empty/)).toBeNull();
   });
 
   it('on phone lists rows as the Inbox does, each name opening its popup and each › the cards on it', async () => {
@@ -242,7 +245,7 @@ describe('the Review step', () => {
     expect(await screen.findByRole('heading', { name: '2 aims not reached' })).toBeInTheDocument();
     expect(screen.getByText('Write the report: 0m of 4h aim')).toBeInTheDocument();
     expect(screen.getByText('Learn to bake bread: 0m of 2h aim')).toBeInTheDocument();
-    expect(await screen.findByText("1h 30m of what you picked isn't scheduled. It stays on its project or in One offs.")).toBeInTheDocument();
+    expect(await screen.findByText("1h 30m of what you picked isn't scheduled.")).toBeInTheDocument();
     expect(screen.getByText('98h free')).toBeInTheDocument();
     // The same card as Week's, with each part of the bar named on hover.
     const used = screen.getByRole('region', { name: "How this week's time is used" });
@@ -265,7 +268,7 @@ describe('the Review step', () => {
         await w.create('time_block', { task_id: 't2', start: '2026-11-09T05:00:00Z', end: '2026-11-09T07:00:00Z', tz: 'America/Chicago' });
       },
     });
-    expect(await screen.findByText("3h of what you picked isn't scheduled. It stays on its project or in One offs.")).toBeInTheDocument();
+    expect(await screen.findByText("3h of what you picked isn't scheduled.")).toBeInTheDocument();
   });
 
   it('counts placed blocks toward aims, and skipped aims do not count', async () => {

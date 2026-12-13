@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { fixedClock } from './clock';
-import { openDb } from './db';
 import type { Db } from './db';
 import { applyPlanChange, dropMilestone, gatherPlans, moveMilestone, msTasks, pauseProject, restoreProject, resumeProject } from './plan';
 import type { ProjectPlan } from './plan';
@@ -9,13 +8,13 @@ import { getRecord, listRecords, transact } from './records';
 import { runSync } from './sync';
 import { fakeSyncServer } from './sync-testing';
 import { closeProject, closeTask, scheduledWork } from './tasks';
-import { nodeSqliteDriver, openTestDb } from '../platform/node-sqlite';
+import { openTestDb } from '../platform/node-sqlite';
 
 const NOW = '2026-11-04T12:00:00Z'; // a Wednesday; its week starts 2026-11-02
 
 async function setup() {
   const clock = fixedClock(NOW);
-  const db = await openDb(nodeSqliteDriver());
+  const db = await openTestDb();
   await transact(db, clock, async (w) => {
     await w.create('project', { title: 'Paint the fence', state: 'paused', start: '2026-10-01', end: '2026-12-31' }, 'p');
     await w.create('milestone', { project_id: 'p', title: 'First coat', due: '2026-10-20' }, 'm');

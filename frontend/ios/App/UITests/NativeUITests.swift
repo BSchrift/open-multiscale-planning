@@ -1,11 +1,14 @@
 import XCTest
 
-/// The adapter and plugins against real iOS, on a test page the script adds to this build only.
+/// The adapter and plugins against real iOS, on a test page the script adds to this build only. Run once, with the
+/// extensions on, as the released app has them: what the extensions add is an App Group, which only the widgets and the
+/// share queue read, so the rest is the same in both builds. WidgetUITests checks both are off without them.
 final class NativeUITests: XCTestCase {
     private var app: XCUIApplication!
 
-    override func setUp() {
+    override func setUpWithError() throws {
         continueAfterFailure = false
+        try XCTSkipUnless(extensionsEnabled, "the native checks run once, with the extensions on")
         app = XCUIApplication()
         app.launchEnvironment["MULTISCALE_START_PAGE"] = "native-checks/index.html"
         app.launchEnvironment[remindersOnLeave] = "YES"
@@ -98,6 +101,19 @@ final class NativeUITests: XCTestCase {
         run("Haptic", expect: "haptic:ok")
     }
 
+    /// Search's list and an FTS5 index timed on the five-year history (the full-text search spec's budgets: ready within
+    /// 100 ms, a keystroke within 16 ms). Report only: the numbers go out on one line starting SEARCH iphone.
+    func testSearchTimingsOnTheFiveYearHistory() throws {
+        tap("Search")
+        let line = app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'search:' OR label BEGINSWITH 'Search failed'")).firstMatch
+        exists(line, timeout: 600)
+        XCTAssertTrue(line.label.hasPrefix("search:"), line.label)
+        let numbers = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(line.label.dropFirst("search:".count).utf8)) as? [String: Any])
+        XCTAssertGreaterThan(numbers["search_hits"] as? Int ?? 0, 0)
+        print("SEARCH iphone \(line.label.dropFirst("search:".count))")
+        add(XCTAttachment(string: line.label))
+    }
+
     func testQueryPlansOnThePluginsSQLite() {
         run("Plans", expect: "queryplans:ok", timeout: 300)
         let version = app.page.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'sqlite:'")).firstMatch
@@ -135,13 +151,7 @@ final class NativeUITests: XCTestCase {
         exists(app.webText("foreground"))
     }
 
-    func testShareImportIsOffWithoutTheExtensions() throws {
-        try XCTSkipIf(extensionsEnabled)
-        run("Shared", expect: "shared:off")
-    }
-
     func testShareExtensionQueuesForTheApp() throws {
-        try XCTSkipUnless(extensionsEnabled, "extensions are off")
         // shortcut: iOS 26 Safari keeps Share behind its More button, which ignores XCUITest taps (plain or by
         // coordinate) on CI's iOS 26.2 Simulator, so sharing is proven on iOS 18 only; retry when Xcode's UI testing
         // can open that menu.
@@ -172,8 +182,7 @@ final class NativeUITests: XCTestCase {
 
     /// A 21,000-character share reaches the app whole through the extension's queue, and the app cuts its description on
     /// a word to the 20,000 characters the server takes, and says so, so the share can't stop sync.
-    func testALongShareReachesTheAppWholeAndItsDescriptionIsCut() throws {
-        try XCTSkipUnless(extensionsEnabled, "extensions are off")
+    func testALongShareReachesTheAppWholeAndItsDescriptionIsCut() {
         run("Share long", expect: "shared-long:21000:19999:cut")
     }
 
@@ -182,8 +191,7 @@ final class NativeUITests: XCTestCase {
     // shortcut: Control Center itself isn't driven. On CI's Simulator a tapped control now and then never opened the app,
     // on every try (the logs say "begin request watchdogged after 15.000000s"), so the debug build runs the intent
     // instead. Drive Control Center again once a Simulator starts a control's extension reliably.
-    func testControlCenterButtonsIntentOpensCapture() throws {
-        try XCTSkipUnless(extensionsEnabled, "extensions are off")
+    func testControlCenterButtonsIntentOpensCapture() {
         run("Control", expect: "capture")
     }
 }

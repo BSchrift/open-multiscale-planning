@@ -13,3 +13,4 @@ change as the tests: a new feature gets a row, and a test that covers a cell get
 | Show it on Today on: the day's notes on Today, read only, above the timeline | covered (notes-list: "…and one chosen for today shows on Today") | covered (same) | missing | missing |
 | A note's title with nowhere to break, in its row, its popup and the Process card | covered (long-titles: "a 200-character title with nowhere to break…") | covered (same) | missing | missing |
 | Notes on the last release: the item leaves its Inbox unfinished, and its launch writes nothing to them | covered (compat: "Inbox items the update saved as notes…") | missing | missing | missing |
+| Phone, at the largest text: the note popup's Delete note, Cancel and Save wrap onto another line rather than overlap, each whole and a tap target | n/a | covered (large-text: "at the largest text, the task popup's and the note popup's Delete, Cancel and Save keep apart…") | n/a | missing |

@@ -31,7 +31,6 @@ import {
   workMinutes,
 } from './blocks';
 import { fixedClock } from './clock';
-import { openDb } from './db';
 import { applyPlanChange } from './plan';
 import type { BlockRow } from './queries';
 import { blocksInRange } from './queries';
@@ -41,14 +40,14 @@ import { missedBlocks } from './reminders';
 import { runSync } from './sync';
 import { fakeSyncServer } from './sync-testing';
 import { tickOneOff } from './tasks';
-import { nodeSqliteDriver, openTestDb } from '../platform/node-sqlite';
+import { openTestDb } from '../platform/node-sqlite';
 
 const NOW = '2026-11-02T18:30:00Z';
 const at = (time: string) => `2026-11-02T${time}:00Z`;
 
 async function setup(seed: (w: Writer) => Promise<unknown> = async () => undefined) {
   const clock = fixedClock(NOW);
-  const db = await openDb(nodeSqliteDriver());
+  const db = await openTestDb();
   await transact(db, clock, async (w) => {
     await w.create('task', { kind: 'project', project_id: 'p', title: 'Write the report', estimate_min: 180, remaining_min: 180 }, 't');
     await w.create('time_block', { task_id: 't', start: at('18:00'), end: at('19:00'), tz: 'UTC' }, 'now');
@@ -566,9 +565,16 @@ describe("placing the week's practices", () => {
     expect((await getRecord(t.db, 'week_plan', weekPlanId(WEEK)))?.skipped_practices).toEqual(['sk']);
     await t.run((w) => applyPlanChange(w, undo));
     expect(await sessions(t.db)).toHaveLength(2);
-    expect((await getRecord(t.db, 'week_plan', weekPlanId(WEEK)))?.deleted_at).toBeTruthy();
+    expect(await getRecord(t.db, 'week_plan', weekPlanId(WEEK))).toMatchObject({ skipped_practices: null });
+    // Undone, Place the rest treats it as included again.
+    await t.run((w) => placeWeekPractices(w, WEEK, t.clock));
+    expect(await sessions(t.db)).toHaveLength(2);
 
+    // Skipped again after the Undo, it lands on a live plan.
     await t.run((w) => skipPractice(w, WEEK, 'sk', true, t.clock));
+    const plan = await getRecord(t.db, 'week_plan', weekPlanId(WEEK));
+    expect(plan?.skipped_practices).toEqual(['sk']);
+    expect(plan?.deleted_at ?? null).toBeNull();
     await t.run((w) => skipPractice(w, WEEK, 'sk', false, t.clock));
     expect(await sessions(t.db)).toEqual([]);
     await t.run((w) => placeWeekPractices(w, WEEK, t.clock));
@@ -636,7 +642,7 @@ describe("placing the week's practices", () => {
 
   it("puts each session at its own day's time, leaving out one skipped this week", async () => {
     const t = await setup(alone({ days: [1, 2, 4], day_times: [null, null, 9 * 60, null, null, null, null] }));
-    await t.run((w) => skipSession(w, WEEK, 'sk', '2026-11-06', true, t.clock));
+    await t.run((w) => skipSession(w, WEEK, 'sk', '2026-11-06', true));
     await t.run((w) => placeWeekPractices(w, WEEK, t.clock));
     expect(await sessions(t.db)).toEqual([
       ['2026-11-03T07:00:00Z', '2026-11-03T08:00:00Z'],
@@ -659,14 +665,20 @@ describe("placing the week's practices", () => {
   it('skipping one session writes it to the week, and Undo takes it out', async () => {
     const t = await setup(sketch());
     const plan = () => getRecord(t.db, 'week_plan', weekPlanId(WEEK));
-    const undo = await t.run((w) => skipSession(w, WEEK, 'sk', '2026-11-04', true, t.clock));
+    const undo = await t.run((w) => skipSession(w, WEEK, 'sk', '2026-11-04', true));
     expect((await plan())?.skipped_sessions).toEqual(['sk:2026-11-04']);
     await t.run((w) => applyPlanChange(w, undo));
-    expect((await plan())?.deleted_at).toBeTruthy();
+    expect(await plan()).toMatchObject({ skipped_sessions: null });
+    // Undone, Place the rest puts that session back.
+    await t.run((w) => placeWeekPractices(w, WEEK, t.clock));
+    expect(await sessions(t.db)).toHaveLength(2);
 
-    await t.run((w) => skipSession(w, WEEK, 'sk', '2026-11-04', true, t.clock));
-    await t.run((w) => skipSession(w, WEEK, 'sk', '2026-11-03', true, t.clock));
-    const back = await t.run((w) => skipSession(w, WEEK, 'sk', '2026-11-04', false, t.clock));
+    // Skipped again after the Undo, it lands on a live plan.
+    await t.run((w) => skipSession(w, WEEK, 'sk', '2026-11-04', true));
+    expect((await plan())?.skipped_sessions).toEqual(['sk:2026-11-04']);
+    expect((await plan())?.deleted_at ?? null).toBeNull();
+    await t.run((w) => skipSession(w, WEEK, 'sk', '2026-11-03', true));
+    const back = await t.run((w) => skipSession(w, WEEK, 'sk', '2026-11-04', false));
     expect((await plan())?.skipped_sessions).toEqual(['sk:2026-11-03']);
     await t.run((w) => applyPlanChange(w, back));
     expect((await plan())?.skipped_sessions).toEqual(['sk:2026-11-04', 'sk:2026-11-03']);

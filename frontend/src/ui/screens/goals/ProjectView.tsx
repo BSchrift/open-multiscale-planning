@@ -2,7 +2,7 @@
 // collapsible groups of tasks, and Project settings in a dialog. The same body opens inline on desktop and as a page
 // on phone.
 
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { FormEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { formatDate, formatMinutes, isDay, localDate } from '../../../core/dates';
 import {
@@ -21,8 +21,11 @@ import {
 import type { PlanChange, PlanContext, ProjectPlan } from '../../../core/plan';
 import { onceWhen } from '../../../core/schedule';
 import { status } from '../../../core/status';
+import { colourOf, hereCounts, matchesFilter, tagsOf, tagsShown } from '../../../core/tags';
+import type { TagColour, TagFilter as Filter } from '../../../core/tags';
 import { closeTask, undoProjectChange } from '../../../core/tasks';
-import type { Milestone, Objective, Task } from '../../../core/types';
+import { recorded } from '../../../core/undo';
+import type { Milestone, Objective, Settings, Task } from '../../../core/types';
 import { useShowCompleted } from '../../app/showCompleted';
 import { useApp, useMutation } from '../../app/store';
 import { CloseProject, diamondFor, doneDiamond, GoalSelect, MilestoneEditor, OverdueFix, TaskEditor, useLeave, usePlanChange } from '../../components/editors';
@@ -36,8 +39,9 @@ import { ShowCompleted, useTickAway } from '../../components/ShowCompleted';
 import { useOpenTask } from '../../components/task/TaskName';
 import { HOLD_MS, SLOP_PX, swallowClick } from '../../components/weekgrid';
 import { ProjectProgress } from './ProjectTimeline';
-import { Button } from '../../components/ds/Button';
+import { Button, nothingTagged, TagFilter, useTagFilter } from '../../components/ds';
 import { Icon } from '../../components/ds/Icon';
+import { TagPills } from '../../components/ds/TagPill';
 import { HomeNotes } from '../notes/NoteList';
 
 type Editing =
@@ -103,9 +107,22 @@ export function useHoldToMove(onDrop: (taskId: string, key: string) => void, hol
   return { drag, press };
 }
 
-/** onMoved runs as the project is moved to another goal (null for none), before the move is saved. */
-export function ProjectBody(props: { plan: ProjectPlan; ctx: PlanContext; goals: readonly Objective[]; page?: boolean; onClosed?(): void; onMoved?(goal: string | null): void }) {
+/**
+ * onMoved runs as the project is moved to another goal (null for none), before the move is saved. Its tasks and notes
+ * show their tags; filter, which a project's page gives, shows only those with the chosen tags.
+ */
+export function ProjectBody(props: {
+  plan: ProjectPlan;
+  ctx: PlanContext;
+  goals: readonly Objective[];
+  page?: boolean;
+  colourOf(tag: string): TagColour;
+  filter?: Filter | null;
+  onClosed?(): void;
+  onMoved?(goal: string | null): void;
+}) {
   const { plan, ctx } = props;
+  const filter = props.filter ?? null;
   const { layout, clock } = useApp();
   const phone = layout === 'phone';
   const apply = usePlanChange();
@@ -122,7 +139,7 @@ export function ProjectBody(props: { plan: ProjectPlan; ctx: PlanContext; goals:
     const to = key === LOOSE ? null : key;
     if ((t.milestone_id ?? null) === to) return;
     const name = to ? plan.milestones.find((m) => m.id === to)?.title : 'Project end';
-    void apply(() => ({ writes: [{ type: 'task', id: t.id, fields: { milestone_id: to, moved_from: null } }] }), { message: `Moved ${t.title} to ${name}.` });
+    void apply(() => ({ writes: [{ type: 'task', id: t.id, fields: { milestone_id: to, moved_from: null } }] }), { message: `Moved ${t.title} to ${name}.`, name: 'Move', subject: { type: 'task', id: t.id } });
   });
   // A new task can land in a folded group, Project end included, so that group opens to show it.
   const onAdded = (_id: string, milestoneId: string | null) => setFold((f) => ({ ...f, [milestoneId ?? LOOSE]: true }));
@@ -147,8 +164,9 @@ export function ProjectBody(props: { plan: ProjectPlan; ctx: PlanContext; goals:
   const undo = useMutation((w, p: ProjectPlan) => undoProjectChange(w, p, clock));
   const tick = useMutation(async (w, task: Task, done: boolean) => {
     if (done) {
-      ticked.current.set(task.id, await closeTask(w, task.id, 'done', clock));
-      return true;
+      const reverse = await closeTask(w, task.id, 'done', clock);
+      ticked.current.set(task.id, reverse);
+      return { subject: { type: 'task' as const, id: task.id }, ...(await recorded(w.sql, reverse)) };
     }
     // Unticking reverses the tick, giving back the time it freed, while that's still known.
     const reverse = ticked.current.get(task.id);
@@ -166,6 +184,14 @@ export function ProjectBody(props: { plan: ProjectPlan; ctx: PlanContext; goals:
     const late = lateBy && lateText(lateBy);
     const editable = !locked && !t.cancelled_at && !t.done_at;
     const cls = t.done_at || t.cancelled_at ? 'done' : undefined;
+    // Its tags at the end of its line, less those the filter chose.
+    const tags = tagsShown(tagsOf(t.tags), filter);
+    const line = (
+      <span className={tags.length ? 'small quiet rowmeta' : 'small quiet'}>
+        {tags.length ? <span>{when ? `${when} · ${meta}` : meta}</span> : when ? `${when} · ${meta}` : meta}
+        {tags.length > 0 && <TagPills tags={tags} colourOf={props.colourOf} size="meta" />}
+      </span>
+    );
     return (
       <div key={t.id} className={`taskline editrow${drag?.id === t.id ? ' lifted' : ''}`}>
         <label className="taskcheck">
@@ -176,7 +202,7 @@ export function ProjectBody(props: { plan: ProjectPlan; ctx: PlanContext; goals:
             disabled={locked || !!t.cancelled_at}
             onChange={(event) => {
               if (!event.target.checked || showCompleted) return void tick.run(t, event.target.checked);
-              void tickAway(event.target, t.title, () => tick.run(t, true), () => tick.run(t, false));
+              void tickAway(event.target, t.title, () => tick.run(t, true));
             }}
           />
         </label>
@@ -184,7 +210,7 @@ export function ProjectBody(props: { plan: ProjectPlan; ctx: PlanContext; goals:
           <button
             className="rowbtn"
             type="button"
-            aria-label={`Edit task ${t.title}, ${when ? `${when}, ` : ''}${meta}${lateSaid(late)}${t.notes ? ', has details' : ''}`}
+            aria-label={`Edit task ${t.title}, ${when ? `${when}, ` : ''}${meta}${lateSaid(late)}${t.notes ? ', has details' : ''}${tags.length ? `, tags: ${tags.join(', ')}` : ''}`}
             onPointerDown={phone ? press(t.id, t.title) : undefined}
             onClick={() => openTask(t.id)}
           >
@@ -192,7 +218,7 @@ export function ProjectBody(props: { plan: ProjectPlan; ctx: PlanContext; goals:
               {t.title}
               {t.notes && <NoteMark />}
             </span>
-            <span className="small quiet">{when ? `${when} · ${meta}` : meta}</span>
+            {line}
             <span className="editcue" aria-hidden="true">
               Edit
             </span>
@@ -201,7 +227,7 @@ export function ProjectBody(props: { plan: ProjectPlan; ctx: PlanContext; goals:
         ) : (
           <div className="rowstatic taskstatic grow">
             <span className={`grow ${cls ?? ''}`.trim()}>{t.title}</span>
-            <span className="small quiet">{when ? `${when} · ${meta}` : meta}</span>
+            {line}
           </div>
         )}
       </div>
@@ -209,12 +235,15 @@ export function ProjectBody(props: { plan: ProjectPlan; ctx: PlanContext; goals:
   };
 
   // Completed tasks wait behind each group's Show completed, counted as in the progress (cancelled ones aren't).
-  const taskRows = (tasks: Task[], locked: boolean, label: string) => (
-    <>
-      {tasks.filter((t) => showCompleted || !t.done_at).map((t) => taskRow(t, locked))}
-      <ShowCompleted count={tasks.filter((t) => t.done_at).length} list={label} />
-    </>
-  );
+  const taskRows = (all: Task[], locked: boolean, label: string) => {
+    const tasks = all.filter((t) => matchesFilter(tagsOf(t.tags), filter));
+    return (
+      <>
+        {tasks.filter((t) => showCompleted || !t.done_at).map((t) => taskRow(t, locked))}
+        <ShowCompleted count={tasks.filter((t) => t.done_at).length} list={label} />
+      </>
+    );
+  };
 
   const addTaskButton = (at: string, milestone: Milestone | null) => (
     <div className="editrow addrow">
@@ -358,7 +387,7 @@ export function ProjectBody(props: { plan: ProjectPlan; ctx: PlanContext; goals:
         </div>
       </div>
 
-      <HomeNotes home={{ type: 'project', id: plan.project.id }} />
+      <HomeNotes home={{ type: 'project', id: plan.project.id }} filter={filter} />
 
       <button className={layout === 'phone' ? 'card projbtn morerow' : 'link small settingsbtn'} type="button" aria-haspopup="dialog" onClick={() => setSettingsOpen(true)}>
         <span>Project settings</span>
@@ -435,7 +464,7 @@ function ProjectSettings(props: {
     if (!moved && !Object.keys(fields).length) return props.onClose();
     if ('objective_id' in fields) props.onMoved?.(form.objective_id);
     const writes = [{ type: 'project' as const, id: project.id, fields }, ...(moved ? moveDone(plan, end, ctx, 'start' in fields ? start : undefined).writes : [])];
-    if (await apply(() => ({ writes }), { message: `Saved ${title}.` })) props.onClose();
+    if (await apply(() => ({ writes }), { message: `Saved ${title}.`, name: 'Save', subject: { type: 'project', id: project.id } })) props.onClose();
   };
 
   return (
@@ -503,19 +532,61 @@ function ProjectSettings(props: {
   );
 }
 
-/** A project on its own page, as phone opens it and as other areas link to it. */
-export function ProjectPage(props: { plan: ProjectPlan | undefined; goal: string | undefined; goals: readonly Objective[]; ctx: PlanContext; onClosed(): void }) {
-  const { plan } = props;
+/**
+ * A project on its own page, as phone opens it and as other areas link to it. The tag filter's slot after the title
+ * shows only the tasks and notes with the chosen tags, counting the tasks.
+ */
+export function ProjectPage(props: {
+  plan: ProjectPlan | undefined;
+  goal: string | undefined;
+  goals: readonly Objective[];
+  ctx: PlanContext;
+  settings: Settings;
+  known: readonly string[];
+  onClosed(): void;
+}) {
+  const { plan, ctx, known } = props;
+  const { layout } = useApp();
+  const { filter, setFilter, notice } = useTagFilter(known);
+  const statusId = useId();
   if (!plan || plan.project.state === 'finished' || plan.project.state === 'dropped') {
     return <p className="quiet">This project is no longer active.</p>;
   }
+  const phone = layout === 'phone';
+  const tagColour = (tag: string) => colourOf(tag, props.settings);
+  const tags = plan.tasks.map((t) => tagsOf(t.tags));
+  const shown = tags.filter((t) => matchesFilter(t, filter)).length;
+  const title = <h1 aria-describedby={known.length > 0 || filter ? statusId : undefined}>{plan.project.title}</h1>;
+  const slot = (
+    <TagFilter
+      filter={filter}
+      onChange={setFilter}
+      known={known}
+      here={hereCounts(tags)}
+      shown={shown}
+      total={tags.length}
+      colourOf={tagColour}
+      phone={phone}
+      statusId={statusId}
+      notice={notice}
+    />
+  );
   return (
     <div className="stack projectpage">
       <div>
-        <h1>{plan.project.title}</h1>
+        {phone ? (
+          title
+        ) : (
+          <div className="tagtitle">
+            {title}
+            {slot}
+          </div>
+        )}
         <div className="small quiet">{props.goal ?? 'No goal'}</div>
       </div>
-      <ProjectBody plan={plan} ctx={props.ctx} goals={props.goals} page onClosed={props.onClosed} />
+      {phone && slot}
+      {filter && tags.length > 0 && !shown && <p className="quiet">{nothingTagged(plan.project.title, filter)}</p>}
+      <ProjectBody plan={plan} ctx={ctx} goals={props.goals} page colourOf={tagColour} filter={filter} onClosed={props.onClosed} />
     </div>
   );
 }

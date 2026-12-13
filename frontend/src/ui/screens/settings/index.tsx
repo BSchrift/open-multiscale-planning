@@ -454,7 +454,7 @@ function Appearance(props: { layout: Layout }) {
   );
 }
 
-/** Desktop: whether Process takes single keys. Off, Option or Alt with the key still works. */
+/** Desktop: whether Process and Today's P take single keys. Off, Option or Alt with the key still works. */
 function ProcessKeys() {
   const [on, set] = useProcessKeys();
   return (
@@ -462,11 +462,12 @@ function ProcessKeys() {
       <div className="setrow">
         <label className="taskrow">
           <input type="checkbox" checked={on} onChange={() => set(!on)} />
-          <span>Single-key shortcuts in Process</span>
+          <span>Single-key shortcuts</span>
         </label>
       </div>
       <p className="quiet">
-        Keys such as S to skip and W for this week work on their own, away from a field. Off, hold Option or Alt with the key, so speech input can't press them.
+        Keys such as S to skip in Process and P to pause on Today work on their own, away from a field. Off, hold Option or Alt with the key, so speech input
+        can't press them.
         For this device only.
       </p>
     </Section>

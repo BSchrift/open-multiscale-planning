@@ -56,6 +56,21 @@ describe('the stylesheets', () => {
     expect(rules.some(([sel, body]) => /\.tlrow:has\(\.tlblock\)\s*>\s*\.nowline$/.test(sel) && /background:\s*none/.test(body))).toBe(true);
   });
 
+  // design.md: dialogs, sheets, popovers and the tab bar are raised, in dark a step above the cards behind them. What
+  // stays put inside a sheet as it scrolls, such as its Save row, is drawn in the sheet's colour to cover what passes.
+  it('draw sheets, dialogs, the tab bar and the bars that stay put in a sheet on --raised', () => {
+    const sheetish = /(^|[\s>)])\.(sheet|tabs|bothask|capsheet|capgrab|capbtns|homeacts)$|\.sheet form > \.row:last-child:has\(> \.btn\.pri\)$/;
+    const card = sheets.flatMap((file) =>
+      readFileSync(join(ui, file), 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .split('}')
+        .map((rule) => rule.split('{').map((part) => part.trim()) as [string, string])
+        .filter(([sel, body]) => body && sel.split(',').some((one) => sheetish.test(one.trim())) && /var\(--card\)/.test(body))
+        .map(([sel]) => `${file}: ${sel}`),
+    );
+    expect(card).toEqual([]);
+  });
+
   // Dark mode reaches only colours that come from tokens.css. Black shadows suit both themes, and the select's
   // mid-grey chevron, inside an image, is 3:1 on both themes' fields.
   it('take every colour from the tokens', () => {

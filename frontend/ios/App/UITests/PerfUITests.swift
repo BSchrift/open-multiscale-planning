@@ -128,8 +128,9 @@ final class PerfUITests: XCTestCase {
         let details = app.webButton("Details")
         block.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
         if !details.waitForExistence(timeout: 5) { block.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap() }
-        app.tapWeb("Details", until: app.webButton("Move…"))
-        app.tapWeb("Move…", until: app.webElement(startingWith: "Next free time"))
+        // Move… opens a menu, so iOS may call it a pop-up button rather than a button.
+        app.tapWeb("Details", until: app.webElement("Move…"))
+        app.tapWeb(anyStartingWith: "Move…", until: app.webElement(startingWith: "Next free time"))
         app.tapWeb(anyStartingWith: "Next free time")
         exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Moved Shape the loaf to '")).firstMatch)
         // The move saved as it was chosen, so the popup closes with nothing left to save.

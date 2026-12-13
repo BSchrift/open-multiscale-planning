@@ -3,10 +3,9 @@
 
 import { describe, expect, it } from 'vitest';
 import { fixedClock } from '../../../core/clock';
-import { openDb } from '../../../core/db';
 import { transact, updateSettings } from '../../../core/records';
 import { ONE_OFFS_BUCKET } from '../../../core/types';
-import { nodeSqliteDriver } from '../../../platform/node-sqlite';
+import { openTestDb } from '../../../platform/node-sqlite';
 import { loadWeek, weekModel as weekView } from '../week/data';
 import { loadPlanning, weekModel } from './model';
 import { seedWeek } from './testing';
@@ -17,7 +16,7 @@ const WEEK = '2026-11-02';
 /** A One offs aim of 1h, with 1h30m of one offs on Wednesday, then an hour of planning and an hour of an Inbox task. */
 async function open() {
   const clock = fixedClock(NOW, 'America/Chicago');
-  const db = await openDb(nodeSqliteDriver());
+  const db = await openTestDb();
   await transact(db, clock, async (w) => {
     await seedWeek(w);
     await updateSettings(w, { one_offs_weekly_aim: 60 });

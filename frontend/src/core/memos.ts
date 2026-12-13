@@ -13,6 +13,7 @@ import { applyPlanChange } from './plan';
 import type { PlanChange, RecordWrite } from './plan';
 import { getRecord, noteId } from './records';
 import type { Writer } from './records';
+import { tagsOf, tagWords } from './tags';
 import { closeTask } from './tasks';
 import type { Fields, Memo, MemoHome } from './types';
 
@@ -151,11 +152,37 @@ function fold(text: string): { folded: string; starts: number[]; ends: number[] 
 /** Text as search compares it, ignoring case and accents: decomposed, marks dropped and lower-cased. */
 export const folded = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-/** The notes whose title or description has the words searched for, ignoring case and accents. Nothing typed is all. */
-export function searchNotes<T extends Pick<Memo, 'title' | 'body'>>(notes: readonly T[], query: string): T[] {
-  const q = folded(query.trim());
-  if (!q) return [...notes];
-  return notes.filter((n) => folded(n.title).includes(q) || (!!n.body && folded(n.body).includes(q)));
+/**
+ * A search as typed: each #word for a tag someone has (known) is that tag, and the rest is text to find. A #word for no
+ * tag stays text, so "C# #region" finds what it says.
+ */
+export function readSearch(query: string, known: readonly string[]): { tags: string[]; text: string } {
+  const tags: string[] = [];
+  let text = '';
+  let at = 0;
+  for (const word of tagWords(query)) {
+    if (!known.includes(word.tag)) continue;
+    if (!tags.includes(word.tag)) tags.push(word.tag);
+    text += `${query.slice(at, word.start)} `;
+    at = word.end;
+  }
+  return { tags, text: `${text}${query.slice(at)}`.replace(/\s+/g, ' ').trim() };
+}
+
+/**
+ * The notes with every #tag searched for, whose title, description or a tag's name has the rest, ignoring case and
+ * accents. Nothing typed is all.
+ */
+export function searchNotes<T extends Pick<Memo, 'title' | 'body'> & { tags?: readonly string[] | null }>(notes: readonly T[], query: string, known: readonly string[] = []): T[] {
+  const { tags, text } = readSearch(query.trim(), known);
+  const q = folded(text);
+  if (!q && !tags.length) return [...notes];
+  return notes.filter((n) => {
+    const own = tagsOf(n.tags);
+    if (!tags.every((tag) => own.includes(tag))) return false;
+    // A tag's name with its #, so a #word typed before its tag is whole still finds it.
+    return !q || folded(n.title).includes(q) || (!!n.body && folded(n.body).includes(q)) || own.some((tag) => folded(`#${tag}`).includes(q));
+  });
 }
 
 /** Where a search matched in text as written, as [start, end) pairs, for the underline. */

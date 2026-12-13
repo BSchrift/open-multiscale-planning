@@ -9,17 +9,9 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { formatMinutes, MAX_TYPED_MIN, parseMinutes } from '../../core/dates';
 import type { Minutes } from '../../core/types';
 import { useAppIfAny } from '../app/store';
+import { EST_STEPS } from './estimateSteps';
 
-/**
- * Every time and length slider moves in steps of this many minutes, finer than a drag's GRID. Here rather than in
- * core/slots, so what imports the slider's steps, such as an e2e spec run in Node, doesn't load the whole of core.
- */
-export const SLIDER_STEP = 5;
-
-export const EST_STEPS: readonly Minutes[] = [
-  ...Array.from({ length: 120 / SLIDER_STEP + 1 }, (_, i) => i * SLIDER_STEP),
-  ...[150, 180, 210, 240, 300, 360, 420, 480, 600, 720, 960],
-];
+export { EST_STEPS, SLIDER_STEP } from './estimateSteps';
 
 /** The nearest step to a value that may have come from elsewhere, such as a block's length. */
 export function estIndex(minutes: Minutes): number {

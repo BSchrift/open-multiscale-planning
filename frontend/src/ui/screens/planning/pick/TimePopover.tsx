@@ -1,6 +1,6 @@
 // A task's time, from its row's time button: how much of it is in this week, and its estimate, or its time left when
 // it has some recorded. Both wait for Save, which writes them as one change with Undo; Cancel drops them, and Esc or a
-// click outside does when nothing has changed. Mark done and Remove from this week act at once. Once all of it is on
+// click outside does when nothing has changed. Mark done, Remove from this week and the week pills act at once. Once all of it is on
 // this week's calendar, that's said in place of the This week slider, until a bigger estimate leaves some to add. It
 // starts with no day unless it has one: Add day gives it one of the week's days, for that day's list, and once it has a
 // day Add time gives it a time range on it. Each has its Clear, and both wait for Save too. A repeat has neither here.
@@ -19,6 +19,7 @@ import { stopIndex, weekStops } from './model';
 import type { PickTask } from './model';
 import { Button } from '../../../components/ds/Button';
 import { Chip } from '../../../components/ds/Controls';
+import { WeekPills } from '../../../components/ds/WeekPills';
 
 /** The day a task has, or '' for none: a run's first day, which a choice here makes its only one. */
 const dayOf = (row: PickTask): LocalDate | '' => (row.c.task.schedule?.type === 'once' ? (row.c.task.schedule.from ?? '') : '');
@@ -39,10 +40,13 @@ export function TimePopover(props: {
   row: PickTask;
   week: LocalDate;
   phone: boolean;
+  /** The week planned and the week after, by their dates, for the pills that move the task between them. */
+  names: readonly [string, string];
   /** when is undefined when its day and time are as they were. */
   onSave(week: Minutes, estimate: Minutes, when?: DayChange): void;
   onDone(): void;
   onRemove(): void;
+  onMove(): void;
   onClose(): void;
 }) {
   const { row } = props;
@@ -250,6 +254,9 @@ export function TimePopover(props: {
           </button>
         )}
       </div>
+      {/* Where the task is, on the pill line every week choice uses: the week after moves it there at once, and the week
+          planned turned off takes it out, as Remove does, each with Undo. */}
+      {row.c.picked && <WeekPills className="stacked" names={props.names} value="this" letterKeys onChange={(week) => (week === 'next' ? props.onMove() : props.onRemove())} />}
       {(error || said) && (
         <div className="fielderr" role="alert">
           {error || said}

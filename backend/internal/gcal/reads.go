@@ -205,7 +205,7 @@ func (g *Google) readChanged(ctx context.Context, conn connection, calendars []s
 // writeIfConnected writes the calendar record unless a disconnect ended the connection while the run went on, which
 // has already shown the person unconnected.
 func (g *Google) writeIfConnected(ctx context.Context, conn connection, stored sync.Fields, values map[string]any) error {
-	still, err := g.stillConnected(ctx, conn)
+	still, err := g.Connections.Has(ctx, conn.Sub)
 	if err != nil {
 		return err
 	}

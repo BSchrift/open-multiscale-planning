@@ -10,7 +10,7 @@ import { getMeta, META } from './db';
 import type { Sql } from './db';
 import { gatherPlans, plannable } from './plan';
 import type { PlanContext } from './plan';
-import { blocksInRange, inboxCount } from './queries';
+import { activeMilestones, blocksInRange, inboxCount, shownTasks } from './queries';
 import type { BlockRow } from './queries';
 import { busyEvents } from './queue';
 import { CALENDAR_ID, getRecord, getSettings, listRecords } from './records';
@@ -18,7 +18,7 @@ import { isLive, slotContext, weeklySessions } from './slots';
 import { status } from './status';
 import type { StatusTone } from './status';
 import { isSignedOut, syncStatus } from './sync';
-import type { BlockResult, CalendarEvent, Instant, LocalDate, Minutes, WeekPlan } from './types';
+import type { AwayPeriod, BlockResult, CalendarEvent, Instant, LocalDate, Milestone, Minutes, Practice, Project, Settings, Task, WeekPlan } from './types';
 
 /** Bumped only for a change an older widget would misread. A widget that finds a newer one says "Open Multiscale". */
 export const WIDGET_SNAPSHOT_VERSION = 1;
@@ -162,18 +162,32 @@ export async function loadWidgetData(sql: Sql, clock: Clock): Promise<WidgetData
   };
 }
 
-// shortcut: reads every project, milestone and task on each change, as Week does; add narrower queries if it slows.
+/**
+ * Reads the week the This week widget shows, not the whole history: its blocks, open tasks, every task and milestone of
+ * an active project, and the tasks the blocks name, as Week reads them (screens/week/data.ts). Every project, practice and
+ * time away, which are few.
+ */
 async function loadWeek(sql: Sql, clock: Clock, plans: readonly WeekPlan[]): Promise<WidgetData['week']> {
-  const week = weekStart(today(clock));
+  const range = weekRange(weekStart(today(clock)), clock.zone());
   const [blocks, settings, projects, milestones, tasks, practices, away] = await Promise.all([
-    blocksInRange(sql, weekRange(week, clock.zone())),
+    blocksInRange(sql, range),
     getSettings(sql),
     listRecords(sql, 'project'),
-    listRecords(sql, 'milestone'),
-    listRecords(sql, 'task'),
+    activeMilestones(sql),
+    shownTasks(sql, { blocks: range }),
     listRecords(sql, 'practice'),
     listRecords(sql, 'away_period'),
   ]);
+  return widgetWeek({ blocks, settings, projects, milestones, tasks, practices, away }, clock, plans);
+}
+
+/** The This week widget's figures, from what loadWeek reads, or from every record, which works out the same. */
+export function widgetWeek(
+  { blocks, settings, projects, milestones, tasks, practices, away }: { blocks: BlockRow[]; settings: Settings; projects: Project[]; milestones: Milestone[]; tasks: Task[]; practices: Practice[]; away: AwayPeriod[] },
+  clock: Clock,
+  plans: readonly WeekPlan[],
+): WidgetData['week'] {
+  const week = weekStart(today(clock));
   // Blocks cut at midnight, as Week places them. Only the blocks are wanted, so no hours or calendars.
   const { placed } = slotContext({ week, availability: [], avoided: [], sources: [], calendar: null, blocks, clock });
   const weekPlan = plans.find((p) => p.week_start === week) ?? null;

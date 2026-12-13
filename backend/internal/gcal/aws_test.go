@@ -23,7 +23,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/ssm/types"
 
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/api"
-	"github.com/BSchrift/open-multiscale-planning/backend/internal/fakes"
+	"github.com/BSchrift/open-multiscale-planning/backend/internal/fakes/dynamotest"
 )
 
 func TestSecretsThroughTheRealSDK(t *testing.T) {
@@ -65,20 +65,8 @@ func TestSecretsThroughTheRealSDK(t *testing.T) {
 }
 
 func TestStatesAreSingleUseInDynamoDB(t *testing.T) {
-	endpoint := os.Getenv("DYNAMODB_ENDPOINT")
-	if endpoint == "" {
-		t.Skip("DYNAMODB_ENDPOINT not set: start DynamoDB Local to run this test")
-	}
-	client := dynamodb.New(dynamodb.Options{
-		Region: "us-west-2", BaseEndpoint: aws.String(endpoint),
-		Credentials: credentials.NewStaticCredentialsProvider("dummy", "dummy", ""),
-	})
+	client, table := dynamotest.Table(t, "states")
 	ctx := context.Background()
-	table := fmt.Sprintf("states-test-%d", time.Now().UnixNano())
-	if err := fakes.CreateTable(ctx, client, table); err != nil {
-		t.Fatal(err)
-	}
-	defer client.DeleteTable(ctx, &dynamodb.DeleteTableInput{TableName: aws.String(table)})
 	states := &DynamoStates{DB: client, Table: table}
 
 	if ok, err := states.Consume(ctx, "one", "n1"); ok || err != nil {
@@ -113,19 +101,16 @@ func TestStatesAreSingleUseInDynamoDB(t *testing.T) {
 // Each person's token is stored encrypted by KMS for them alone: a token copied to another person's item doesn't
 // decrypt, the table holds no plain token, and a Google account stays with one person.
 func TestConnectionsThroughDynamoDBAndKMS(t *testing.T) {
-	dynamoEndpoint, motoEndpoint := os.Getenv("DYNAMODB_ENDPOINT"), os.Getenv("SSM_ENDPOINT")
-	if dynamoEndpoint == "" || motoEndpoint == "" {
-		t.Skip("DYNAMODB_ENDPOINT or SSM_ENDPOINT not set: start DynamoDB Local and Moto to run this test")
+	motoEndpoint := os.Getenv("SSM_ENDPOINT")
+	if motoEndpoint == "" {
+		t.Skip("SSM_ENDPOINT not set: start Moto to run this test")
 	}
-	creds := credentials.NewStaticCredentialsProvider("dummy", "dummy", "")
-	db := dynamodb.New(dynamodb.Options{Region: "us-west-2", BaseEndpoint: aws.String(dynamoEndpoint), Credentials: creds})
-	keys := kms.New(kms.Options{Region: "us-west-2", BaseEndpoint: aws.String(motoEndpoint), Credentials: creds})
+	db, table := dynamotest.Table(t, "connections")
+	keys := kms.New(kms.Options{
+		Region: "us-west-2", BaseEndpoint: aws.String(motoEndpoint),
+		Credentials: credentials.NewStaticCredentialsProvider("dummy", "dummy", ""),
+	})
 	ctx := context.Background()
-	table := fmt.Sprintf("connections-test-%d", time.Now().UnixNano())
-	if err := fakes.CreateTable(ctx, db, table); err != nil {
-		t.Fatal(err)
-	}
-	defer db.DeleteTable(ctx, &dynamodb.DeleteTableInput{TableName: aws.String(table)})
 	key, err := keys.CreateKey(ctx, &kms.CreateKeyInput{})
 	if err != nil {
 		t.Fatal(err)
@@ -378,20 +363,8 @@ func TestCachedSecretsKeepTheClientButNeverTheLegacyConnection(t *testing.T) {
 }
 
 func TestChannelsThroughDynamoDB(t *testing.T) {
-	endpoint := os.Getenv("DYNAMODB_ENDPOINT")
-	if endpoint == "" {
-		t.Skip("DYNAMODB_ENDPOINT not set: start DynamoDB Local to run this test")
-	}
-	client := dynamodb.New(dynamodb.Options{
-		Region: "us-west-2", BaseEndpoint: aws.String(endpoint),
-		Credentials: credentials.NewStaticCredentialsProvider("dummy", "dummy", ""),
-	})
+	client, table := dynamotest.Table(t, "channels")
 	ctx := context.Background()
-	table := fmt.Sprintf("channels-test-%d", time.Now().UnixNano())
-	if err := fakes.CreateTable(ctx, client, table); err != nil {
-		t.Fatal(err)
-	}
-	defer client.DeleteTable(ctx, &dynamodb.DeleteTableInput{TableName: aws.String(table)})
 	channels := &DynamoChannels{DB: client, Table: table}
 
 	if _, err := channels.Find(ctx, "chan-1"); !errors.Is(err, ErrNoChannel) {

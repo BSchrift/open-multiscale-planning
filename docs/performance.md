@@ -14,6 +14,8 @@ reports, as `make test-deployed` does on staging.
 | Today query | Web, Mac, iPhone Simulator | 100 ms |
 | Week query | Web, Mac, iPhone Simulator | 100 ms |
 | Week figures (report only) | Web, Mac, iPhone Simulator | 100 ms |
+| Plan your week query (report only) | Web, Mac, iPhone Simulator | 100 ms |
+| Widget snapshot query (report only) | iPhone Simulator | 100 ms |
 | Pick estimate drag, slowest step (report only) | Web, Mac | 50 ms |
 | Done query (report only) | Web, Mac, iPhone Simulator | 100 ms |
 | Notes list (report only) | Web, Mac, iPhone Simulator | 100 ms |
@@ -21,6 +23,8 @@ reports, as `make test-deployed` does on staging.
 | Tag list (report only) | Web, Mac, iPhone Simulator | 100 ms |
 | Rename a tag on 700 records (report only) | Web, Mac, iPhone Simulator | 300 ms |
 | Rename a tag, its batched write (report only) | Web, Mac, iPhone Simulator | 300 ms |
+| Search ready, and with FTS5 (report only) | Web, Mac, iPhone Simulator | 100 ms |
+| Search keystroke, slowest, and with FTS5 (report only) | Web, Mac, iPhone Simulator | 16 ms |
 
 `frontend/scripts/history-report.ts` holds the same budgets and checks every run against them. A report-only budget is
 shown in the report but never fails a run, missed or not measured, until it has a baseline of its own.
@@ -67,7 +71,12 @@ What the runs showed beside the numbers:
   (`src/platform/history-checks.test.ts` checks they work out the same as from every record). Week sends all of its
   statements at once: every open screen's reads share one queue to the database, and read in rounds, as it first was,
   Week waited behind the others once for each round, which on prod's shared test user outlasted the deployed journey's
-  15 seconds, so it was reverted on 26 November and came back in one round. Every query on a screen still mounted reads again on every change;
+  15 seconds, so it was reverted on 26 November and came back in one round. Three readers were left reading whole tables
+  until 12 December 2026: Plan your week's Pick, Schedule and Review steps (`loadPlanning`), the iPhone's widget snapshot
+  (`loadWidgetData`), which is written on every change while the app is open, and the More page's line. They now read
+  the same way, which on this account took Plan your week from 29,202 rows to 4,340 for each change, each stop of Pick's
+  estimate slider too, the widget from 9,939 to 2,191 and the More line from 24,584 to 2,084, and
+  `src/platform/history-checks.test.ts` checks each works out the same as from every record. Every query on a screen still mounted reads again on every change;
   since 19 November 2026 a read that finds what the last one did draws nothing (`useQuery` in
   `frontend/src/ui/app/store.tsx`), where before each one drew its screen again, which on a long history took a
   slowed-down browser seconds for one change.
@@ -282,11 +291,11 @@ ending on a Wednesday noon in Chicago, 4 November 2026. Each week has about 35 t
 tasks (20 for projects, 10 one offs with now and then a repeating one, and 10 Inbox captures, sorted later or still
 waiting), 20 picks, 10 finishes of repeating tasks, and 10 of a week plan, a project, its 6 milestones and 2 goals, time
 off, practices or calendars, and 10 notes: most 50 to 300 characters, one in fifty a full 20,000, a tenth with a link.
-One settings record ends it. That's 41,685 records, 8,301 of them (20%) deleted, at 430 bytes each on average, measured
+One settings record ends it. That's 41,685 records, 8,301 of them (20%) deleted, at 449 bytes each on average, measured
 as the sync API does: a record's fields with their clocks, as JSON. The notes came on 17 November 2026, from randomness
 of their own, so the 38,836 records before them are unchanged. Tags came on 8 December 2026, also from randomness of
 their own: three in ten tasks and notes carry one to three of forty tags, a few far commoner than the rest (the
-commonest is on 865 items, 665 of them live) and three with accents. They took the mean from 423 bytes, and
+commonest is on 865 items, 665 of them live) and three with accents. They took the mean from 423 bytes to 430, and
 `HISTORY.version` to 2, so a reseed's clocks win. They're seeded in
 the order they were last written, oldest first and settings last, so a first sync brings them down in that order too.
 
@@ -328,7 +337,18 @@ only, with 300 ms each. On 8 December 2026, against the local stack on a busy Ma
 and in SQLite Wasm in memory about 100 ms, so most of the web's time is the browser's private file system taking about
 700 rows' pages. The iPhone Simulator's number is still to come.
 
-**Today and Week** are `loadToday` and `loadWeek`, everything each screen reads, again on every change. **Done** is
+**Search ready and Search keystroke** are the full-text search spec's: Search's list (`frontend/src/core/search.ts`)
+made from the whole database, which happens the first time Search or a search field is used after the app opens, and a
+keystroke's work on it, the slowest of one letter ("e"), a word ("emile") and a word nothing has ("xq"), the median of
+five runs each. Beside them, the same searches on an FTS5 index of titles, descriptions and bodies, made in the temp
+schema and dropped after, where that SQLite has FTS5: the spec adds FTS5 where the list misses a budget. The five-year
+history gives a third of its tasks a description for these, which took the mean to 449 bytes and `HISTORY.version` to 3. On iPhone they're also
+timed on every CI run, by `NativeUITests.testSearchTimingsOnTheFiveYearHistory`, on the history landed in a database of
+its own, its numbers on one line starting `SEARCH iphone`.
+
+**Today and Week** are `loadToday` and `loadWeek`, everything each screen reads, again on every change. **Plan your week** is `loadPlanning`, what its Pick, Schedule and Review steps read, for the account's last week, and
+**the widget snapshot** is `loadWidgetData`, what the iPhone's widgets are written from. Both are report only until
+they have a baseline; the widget's budget is the iPhone's alone, since only the iPhone has widgets. **Done** is
 `loadDoneDay` for the account's last day, which reads only that day's records, through indexes. Each is the median
 of five runs as of the account's end, in the app's own page through the app's own driver: the web app's worker, with
 SQLite on OPFS; the Mac app's bridge to SQLite in the main process; and on iPhone the Capacitor SQLite plugin, from

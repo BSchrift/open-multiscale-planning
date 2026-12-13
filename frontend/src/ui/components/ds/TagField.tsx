@@ -8,10 +8,12 @@
 // It refuses an 11th tag, saying so, since setTags would throw on it. What changed is said politely, as "tag errands",
 // since VoiceOver reads the # aloud.
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
+import { tagList } from '../../../core/queries';
 import { MAX_TAGS, normalTag, suggestTags } from '../../../core/tags';
 import type { TagColour } from '../../../core/tags';
+import { useApp } from '../../app/store';
 import { optionId, SearchList } from '../SearchList';
 import type { Choice } from '../SearchList';
 import { Sheet } from '../Sheet';
@@ -25,6 +27,27 @@ const TOO_MANY = `${MAX_TAGS} tags is the most`;
 const NEW = '\u0000new';
 const items = (n: number) => (n === 1 ? '1 item' : `${n} items`);
 const counted = (n: number) => (n === 1 ? '1 tag' : `${n} tags`);
+
+/**
+ * The tag list for a Tags field, read once when someone first reaches the field rather than as its screen opens or
+ * redraws, so it adds no read to a screen's change path (docs/performance.md). Until then, and while it reads, it's
+ * empty: the field still shows the item's own tags and offers New tag.
+ */
+export function useTagList(): { known: readonly { tag: string; n: number }[]; load(): void } {
+  const { db } = useApp();
+  const [known, setKnown] = useState<readonly { tag: string; n: number }[]>([]);
+  const asked = useRef(false);
+  const load = useCallback(() => {
+    if (asked.current) return;
+    asked.current = true;
+    tagList(db).then(setKnown, (error: unknown) => {
+      // The next reach tries again; meanwhile the field works without suggestions.
+      asked.current = false;
+      console.error('Tag list failed', error);
+    });
+  }, [db]);
+  return { known, load };
+}
 
 export function TagField(props: {
   tags: readonly string[];

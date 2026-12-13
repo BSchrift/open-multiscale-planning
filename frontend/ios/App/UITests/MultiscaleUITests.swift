@@ -257,10 +257,15 @@ func answerNotification(with action: String, alsoOffering others: [String], notO
     button.tap()
 }
 
-/// The app asks once there's a block to remind about. Whichever test gets there first answers.
-func allowNotificationsIfAsked() {
+/// The app asks once there's a block to remind about. Whichever test gets there first answers, and waits for the
+/// question to go. A tap on it is now and then lost, as on the page, and on CI the question left up took the test's next
+/// tap on the page: XCUITest answered it first, and Today's region then stayed empty in the tree for the whole wait.
+func allowNotificationsIfAsked(file: StaticString = #filePath, line: UInt = #line) {
     let allow = springboard.alerts.buttons["Allow"]
-    if allow.waitForExistence(timeout: 5) { allow.tap() }
+    guard allow.waitForExistence(timeout: 5) else { return }
+    allow.tap()
+    if !allow.waitForNonExistence(timeout: 5), allow.exists { allow.tap() }
+    XCTAssertTrue(allow.waitForNonExistence(timeout: patience), "the notifications question is still up", file: file, line: line)
 }
 
 /// Opens one of the app's links, as another app would. iOS asks first, though not every time, and on CI's Simulator the

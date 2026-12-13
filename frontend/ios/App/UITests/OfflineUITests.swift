@@ -125,8 +125,10 @@ final class OfflineUITests: XCTestCase {
         let app = launchApp(seed: "Seed today", offline: true)
         allowNotificationsIfAsked()
         // The one that began six minutes ago without a Start asks whether it has, its name a button that opens its popup.
-        // The one that ended half an hour ago asks on itself once a tap selects it.
-        exists(app.webButton("Shape the dough"))
+        // The one that ended half an hour ago asks on itself once a tap selects it. Read with `onToday`: on CI the tree
+        // kept Today's region as it was before the question came, scrolled to the block in progress with no question in
+        // it, for the whole wait.
+        onToday(app.webButton("Shape the dough"), in: app)
         app.tapWeb("Yes, started", until: app.startedNow("Shape the dough"))
         app.tapWeb(anyStartingWith: "Feed the starter, ", until: app.webButton("Not done"))
         // Answered, the selection goes back to the block in progress.

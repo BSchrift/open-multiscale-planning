@@ -320,6 +320,14 @@ describe('weekAlerts', () => {
     ]);
   });
 
+  it('never says one offs crowd out projects when One offs have no aim', () => {
+    const rows = [
+      { bucket: 'a', aim: 120, got: 60, short: 60, skipped: false, met: false, pct: 50, tickPct: 100 },
+      { bucket: 'one_offs', aim: 0, got: 45, short: 0, skipped: false, met: true, pct: 100, tickPct: 0 },
+    ];
+    expect(titles(weekAlerts(ctx(), rows, 0))).not.toContain('One offs are crowding out projects');
+  });
+
   it('names a packed day', () => {
     expect(weekAlerts(ctx({ placed: [span(MON, 420, 1200)] }), [], 0)).toEqual([
       { title: 'Mon Nov 2 is packed', text: '2h free of 15h available that day.' },

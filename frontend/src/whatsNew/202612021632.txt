@@ -1,0 +1,1 @@
+Dismiss a scheduling conflict on Today, and it stays hidden on this device until it changes.

@@ -153,6 +153,10 @@ for extensions in $runs; do
     if [ "$widgets" = NO ]; then echo "The widget extension has no App Group with extensions on"; exit 1; fi
   fi
   xcrun simctl bootstatus "$device" >/dev/null
+  # A new Simulator's keyboard once shows its slide-to-type introduction, at a moment of its own, over the keyboard and
+  # its bar of Previous, Next and Done, until its Continue is tapped. A test that then tapped Done failed, so it's marked
+  # as already shown.
+  xcrun simctl spawn "$device" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
   # A new Simulator's first web view takes 5 to 30 s to start WebKit and draw its page, against about a second for
   # later ones, and the first test would wait that out. So the app opens its test page once here, before the tests.
   bundle="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"

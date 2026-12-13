@@ -13,7 +13,6 @@ const stackOutputs = JSON.stringify([
   { OutputKey: 'ReleaseBucket', OutputValue: 'bucket' },
   { OutputKey: 'WebUrl', OutputValue: 'https://web.example.net' },
   { OutputKey: 'ReleaseUrl', OutputValue: 'https://release.example.net' },
-  { OutputKey: 'ReleaseAlarms', OutputValue: 'Api5xxRate-1,LambdaErrors-2' },
 ]);
 const shell = { electron: 'e1', ios: 'i1' };
 // The MacApp step's record of an app it checked (mac-inbox.ts appRecord).
@@ -34,8 +33,7 @@ case "$*" in
   *"sts get-caller-identity"*) echo "\${ACCOUNT:-210987654321}";;
   *list-state-machines*) echo arn:aws:states:us-west-2:111111111111:stateMachine:Promotion03C22B74-abc;;
   *list-executions*) echo arn:aws:states:us-west-2:111111111111:execution:Promotion03C22B74-abc:run-1;;
-  *describe-stacks*) [ -n "$OLD_STACK" ] && echo '${stackOutputs.replace(/,\s*\{[^}]*ReleaseAlarms[^}]*\}/, '')}' || echo '${stackOutputs}';;
-  *"cloudwatch describe-alarms"*) cat "$PARAMS/alarming" 2>/dev/null || true;;
+  *describe-stacks*) echo '${stackOutputs}';;
   *"s3api head-object"*) [ -f "$PARAMS/s3/$(echo "$*" | sed -E 's|.*--bucket ([^ ]+) --key ([^ ]+).*|\\1/\\2|')" ] || exit 254;;
   *"s3api list-objects-v2"*) (cd "$PARAMS/s3/$(echo "$*" | sed -E 's|.*--bucket ([^ ]+).*|\\1|')" 2>/dev/null && find "$(echo "$*" | sed -E 's|.*--prefix ([^ ]+).*|\\1|')" -type f 2>/dev/null) || true;;
   "s3 "*) exec node ${fakeS3} "$@";;
@@ -432,6 +430,29 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     assert.doesNotMatch(s.log(), /npx cdk/);
   });
 
+  it('tries the package downloads again when they fail, logging each retry so they can be counted', () => {
+    const s = configured();
+    s.stub('n', `echo "n $*" >> "$LOG"`);
+    // The registry fails the infrastructure's install once.
+    s.stub('npm', `echo "npm $*" >> "$LOG"; case "$*" in ci*) [ "$(grep -c '^npm ci' "$LOG")" -gt 1 ] || exit 1;; esac`);
+    const r = s.run(['install']);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(s.log().match(/^npm ci /gm)?.length, 2);
+    assert.match(r.stderr, /^Retrying: the infrastructure's packages failed \(exit 1, attempt 1 of 3\)/m);
+  });
+
+  it('fetches the Go modules, trying again when that fails, before building with them or running the suites', () => {
+    for (const [step, then] of [['build', 'go run'], ['test-prod', 'test-deployed']] as const) {
+      const s = configured();
+      s.stub('go', `echo "go $*" >> "$LOG"; case "$*" in "mod download") [ "$(grep -c '^go mod download' "$LOG")" -gt 1 ] || exit 1;; esac`);
+      const r = s.run([step], { RUN: 'hand' });
+      assert.equal(r.status, 0, r.stderr);
+      assert.match(r.stderr, /^Retrying: the Go modules in config failed/m, step);
+      const log = s.log();
+      assert.ok(log.indexOf('go mod download') < log.indexOf(then), log);
+    }
+  });
+
   it("installs the infrastructure's packages without running their install scripts, as the deploy steps do", () => {
     const s = configured();
     s.stub('n', `echo "n $*" >> "$LOG"`);
@@ -552,6 +573,20 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     assert.match(s.log(), /test-deployed ENV=prod .*DEPLOYED_BEFORE_PUBLISH=1/);
   });
 
+  // pipeline-stack.ts runs the steps that drive browsers in Playwright's image, which sets PLAYWRIGHT_BROWSERS_PATH to
+  // where it holds them, with their system libraries and a virtual display.
+  it("installs no browsers and nothing from apt in Playwright's image", () => {
+    const image = { PLAYWRIGHT_BROWSERS_PATH: '/ms-playwright' };
+    for (const step of ['release-staging', 'test-prod', 'release-prod', 'nightly']) {
+      const s = configured();
+      live(s);
+      const r = s.run([step], { ...artifacts(s, shell, step === 'release-prod' ? 'prod' : 'staging'), COMMIT: 'abc123', ...image });
+      assert.equal(r.status, 0, `${step}: ${r.stderr}`);
+      assert.match(s.log(), /test-deployed ENV=/, step);
+      assert.doesNotMatch(s.log(), /playwright install|apt-get/, step);
+    }
+  });
+
   it('tries the browser install again while a package mirror syncs, up to three times', () => {
     for (const [fails, passes] of [[2, true], [3, false]] as const) {
       const s = configured();
@@ -569,6 +604,19 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     s.put('s3://bucket/state/history.json', JSON.stringify({ web: [{ version: '0.1.0-old', build: 0, at: '2026-11-01T00:00:00Z' }] }));
     assert.equal(s.run(['release-staging'], artifacts(s)).status, 0);
     assert.deepEqual(history(s).web!.map((l) => l.version), ['0.1.0-old', VERSION]);
+  });
+
+  // Read as empty, it was written back with this release alone, so a switch back after the suites failed found no version
+  // before and left the release live.
+  it("stops before switching anything when the history can't be read, and keeps the history as it was", () => {
+    const s = configured();
+    kept(s);
+    const before = s.get('s3://bucket/state/history.json');
+    const r = s.run(['release-staging'], { ...artifacts(s), S3_UNREADABLE: 's3://bucket/state/history.json' });
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /Couldn't read state\/history\.json from bucket, so nothing switches: .*Service Unavailable/);
+    assert.equal(s.get('s3://bucket/state/history.json'), before);
+    for (const key of ['web/version.json', 'release/desktop/release.json', 'release/iphone/release.json']) assert.equal(served(s, key), '0.1.0-ccc', key);
   });
 
   for (const [why, feed] of [['needs newer native code than the feeds serve', feedWith({ electron: 'e2', ios: 'i2' })], ['finds no feed yet', '']] as const) {
@@ -1081,21 +1129,6 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     assert.match(s.log(), /EXPECT_FEEDS= iphone SKIP_IOS/);
   });
 
-  // Prod as a run's surface stage leaves it: the surfaces named switched from 0.1.0-ccc to this run's version.
-  const released = (s: ReturnType<typeof sandbox>, surfaces: string[]) => {
-    kept(s);
-    const env = artifacts(s, shell, 'prod');
-    s.put(`s3://bucket/versions/${VERSION}/web/version.json`, JSON.stringify({ version: VERSION, build: 5, shell }));
-    s.put(`s3://bucket/versions/${VERSION}/release.json`, release);
-    const h = JSON.parse(s.get('s3://bucket/state/history.json')!) as Record<string, object[]>;
-    for (const surface of surfaces) {
-      s.put(surface === 'web' ? 's3://bucket/web/version.json' : FEEDS[surface as keyof typeof FEEDS], surface === 'web' ? JSON.stringify({ version: VERSION, build: 5, shell }) : release);
-      h[surface]!.push({ version: VERSION, build: 5, at: '2026-11-10T10:00:00Z' });
-    }
-    s.put('s3://bucket/state/history.json', JSON.stringify(h));
-    return env;
-  };
-
   // Prod's Test step runs the suites against prod before each release publishes. A release that published and then
   // failed them, as 2ea48ea's did when its desktop feed named a Mac app the downloads host didn't have, left prod
   // failing every later run's Test step, so no run could publish the fix.
@@ -1123,55 +1156,6 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     assert.equal(served(s, 'release/iphone/release.json'), '0.1.0-ccc');
     assert.doesNotMatch(r.stdout, /Switched prod's iphone/);
     assert.equal(served(s, 'release/desktop/release.json'), '0.1.0-ccc');
-  });
-
-  it("passes a surface's bake when no release alarm is in ALARM, reading prod's alarms as its release role", () => {
-    const s = configured();
-    const r = s.run(['bake-check', 'web'], released(s, ['web']));
-    assert.equal(r.status, 0, r.stderr);
-    assert.match(s.log(), /aws AWS_PROFILE=ms-prod cloudwatch describe-alarms --alarm-names Api5xxRate-1 LambdaErrors-2 --state-value ALARM --query MetricAlarms\[\]\.AlarmName --output text/);
-    assert.match(r.stdout, /No release alarm is in ALARM after web's bake/);
-    assert.equal(served(s, 'web/version.json'), VERSION);
-  });
-
-  it('switches web back to the version it served before this run, then stops the run, when a release alarm is in ALARM', () => {
-    const s = configured();
-    writeFileSync(join(s.params, 'alarming'), 'Api5xxRate-1\n');
-    const r = s.run(['bake-check', 'web'], released(s, ['web']));
-    assert.notEqual(r.status, 0);
-    assert.equal(served(s, 'web/version.json'), '0.1.0-ccc');
-    assert.equal(s.get('s3://bucket/web/index.html'), '<html>0.1.0-ccc</html>');
-    assert.match(r.stdout, /Switched prod's web back from 0\.1\.0-abc to 0\.1\.0-ccc/);
-    assert.match(r.stderr, /Api5xxRate-1 in ALARM after web's bake/);
-    assert.deepEqual((JSON.parse(s.get('s3://bucket/state/history.json')!) as Record<string, { version: string }[]>).web!.slice(-2).map((l) => l.version), [VERSION, '0.1.0-ccc']);
-  });
-
-  it('switches the desktop feed back to its version before, and only that feed', () => {
-    const s = configured();
-    writeFileSync(join(s.params, 'alarming'), 'LambdaErrors-2\n');
-    const r = s.run(['bake-check', 'desktop'], released(s, ['desktop']));
-    assert.notEqual(r.status, 0);
-    assert.equal(served(s, 'release/desktop/release.json'), '0.1.0-ccc');
-    assert.match(r.stdout, /Switched prod's desktop back from 0\.1\.0-abc to 0\.1\.0-ccc/);
-    assert.doesNotMatch(r.stdout, /shared/);
-    assert.doesNotMatch(s.log(), /release\/release\.json/);
-  });
-
-  it('only reports an alarm in ALARM when the run has the release alarms off', () => {
-    const s = configured();
-    writeFileSync(join(s.params, 'alarming'), 'Api5xxRate-1\n');
-    const r = s.run(['bake-check', 'web'], { ...released(s, ['web']), ALARMS: 'off' });
-    assert.equal(r.status, 0, r.stderr);
-    assert.match(r.stdout, /Api5xxRate-1 in ALARM after web's bake, but this run has the release alarms off, so it goes on/);
-    assert.equal(served(s, 'web/version.json'), VERSION);
-  });
-
-  it("fails a bake check before prod's stack names its release alarms, and one for no surface", () => {
-    const s = configured();
-    const r = s.run(['bake-check', 'web'], { ...released(s, ['web']), OLD_STACK: '1' });
-    assert.notEqual(r.status, 0);
-    assert.match(r.stderr, /no ReleaseAlarms output/);
-    assert.notEqual(configured().run(['bake-check', 'iphone']).status, 0);
   });
 
   it('runs no nightly suites when main has not moved since the last one passed', () => {

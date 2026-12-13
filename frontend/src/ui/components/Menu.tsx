@@ -2,7 +2,8 @@
 // look, and a submenu opens beside its item; on phone it sits by what was held, and a submenu takes its place with
 // Back at the top. Focus starts on the first item: the arrow keys move it, Home and End jump, Enter or Space chooses,
 // Right and Left open and close a submenu, and Esc, Tab or a press outside closes it, for whoever opened it to put
-// focus back. The Mac app draws the same items as macOS's own menu instead (nativeMenu).
+// focus back. The Mac app draws the same items as macOS's own menu instead (nativeMenu). A choice with a key shows it in
+// a column of keycaps, as macOS's menu shows a key equivalent; the screen handles the key itself.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
@@ -18,14 +19,34 @@ export interface MenuChoice {
   label: string;
   icon?: IconName;
   tone?: 'ok' | 'danger';
+  /** The key that does the same from the screen, as aria-keyshortcuts names it: "Alt+D", or "D" alone. */
+  shortcut?: string;
   submenu?: readonly MenuEntry[];
 }
 export type MenuEntry = MenuChoice | 'separator';
 
-/** The same items for macOS to draw, labels and ids only. */
-export function nativeMenu(entries: readonly MenuEntry[]): NativeMenuItem[] {
-  return entries.map((e) => (e === 'separator' ? { type: 'separator' } : e.submenu ? { id: e.id, label: e.label, submenu: nativeMenu(e.submenu) } : { id: e.id, label: e.label }));
+// Short words Apple's title case keeps lower case, unless they start or end the label.
+const SHORT = new Set(['a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'from', 'in', 'into', 'nor', 'of', 'on', 'or', 'the', 'to', 'up', 'via', 'with']);
+
+/** A glossary verb as Apple's own menus and dialogs say it: "Remove from Calendar", "Not Now", with no ellipsis. */
+export function appleTitle(label: string): string {
+  const words = label.replace(/…$/, '').split(' ');
+  return words.map((w, i) => (i > 0 && i < words.length - 1 && SHORT.has(w.toLowerCase()) ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
 }
+
+/** The same items for macOS to draw, in its title case: labels, ids and keys only. */
+export function nativeMenu(entries: readonly MenuEntry[]): NativeMenuItem[] {
+  return entries.map((e) =>
+    e === 'separator'
+      ? { type: 'separator' }
+      : e.submenu
+        ? { id: e.id, label: appleTitle(e.label), submenu: nativeMenu(e.submenu) }
+        : { id: e.id, label: appleTitle(e.label), ...(e.shortcut ? { shortcut: e.shortcut } : {}) },
+  );
+}
+
+/** A key as its cap shows it: Option as ⌥ on a Mac, Alt+ elsewhere. */
+export const keyText = (shortcut: string) => shortcut.replace('Alt+', /Mac/.test(navigator.userAgent) ? '⌥' : 'Alt+');
 
 /** Room kept between the menu and the window's edge. */
 const EDGE = 8;
@@ -137,6 +158,7 @@ export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: 
           data-id={e.id}
           className={`mi${e.tone ? ` m${e.tone}` : ''}${e.id === BACK ? ' mback' : ''}`}
           {...(e.submenu ? { 'aria-haspopup': 'menu' as const, 'aria-expanded': open?.id === e.id } : {})}
+          {...(e.shortcut ? { 'aria-keyshortcuts': e.shortcut } : {})}
           onClick={() => choose(e)}
           // The item under the pointer takes focus, so the keys go on from there, and its submenu, if any, opens beside it.
           onPointerEnter={
@@ -150,7 +172,15 @@ export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: 
         >
           {!phone && e.icon && <Icon name={e.icon} size={16} />}
           <span>{e.label}</span>
-          {e.submenu ? <Icon name="chevron-right" size={16} className="mkey" /> : phone && e.icon && <Icon name={e.icon} size={20} />}
+          {e.submenu ? (
+            <Icon name="chevron-right" size={16} className="mkey" />
+          ) : !phone && e.shortcut ? (
+            <kbd className="keycap mkey" aria-hidden="true">
+              {keyText(e.shortcut)}
+            </kbd>
+          ) : (
+            phone && e.icon && <Icon name={e.icon} size={20} />
+          )}
         </button>
       ),
     );

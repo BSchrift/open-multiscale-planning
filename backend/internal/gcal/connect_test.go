@@ -5,12 +5,14 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"math"
 	"net/http"
 	"net/url"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/api"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/fakes"
@@ -418,6 +420,37 @@ func TestDeleteConnectionThatFailsCanBeTriedAgain(t *testing.T) {
 	}
 }
 
+// Deleting an account removes Time blocks from Google, as its screen says. A delete Google didn't answer, or asked to
+// slow down for, must not lose the way back to it: Forget fails with the connection kept, so the deletion's next run
+// still removes it.
+func TestForgetThatCannotReachGoogleKeepsTheConnectionToTryAgain(t *testing.T) {
+	for name, cut := range map[string]func(*world){
+		"no answer":    func(w *world) { w.fake.Outage(fakes.GoogleOutage{Calls: 1}) },
+		"5xx":          func(w *world) { w.fake.Outage(fakes.GoogleOutage{Calls: 1, Status: http.StatusServiceUnavailable}) },
+		"rate limited": func(w *world) { w.fake.RateLimit(1) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			ctx := context.Background()
+			w.connect(testSub)
+			stored := w.storedToken(testSub)
+			cut(w)
+			if err := w.g.Forget(ctx, testSub); err == nil {
+				t.Fatal("forgot with Time blocks left in Google")
+			}
+			if w.storedToken(testSub) != stored || !w.refreshWorks(stored) {
+				t.Fatal("the connection went with Time blocks still in Google")
+			}
+			if err := w.g.Forget(ctx, testSub); err != nil {
+				t.Fatalf("again: %v", err)
+			}
+			if w.timeBlocks() != "" || w.storedToken(testSub) != "" || w.refreshWorks(stored) {
+				t.Fatal("Time blocks left, or the token kept or still honoured")
+			}
+		})
+	}
+}
+
 func TestDisconnectStillDisconnectsWhenGoogleAccessIsAlreadyGone(t *testing.T) {
 	w := newWorld(t)
 	w.connect(testSub)
@@ -472,3 +505,63 @@ func TestForgetEndsTheConnectionWithoutWritingOrNamingAnyone(t *testing.T) {
 var _ interface {
 	Forget(ctx context.Context, sub string) error
 } = (*Google)(nil)
+
+func FuzzVerifyState(f *testing.F) {
+	for _, raw := range []string{"", "junk", "e30.", "%%%.%%%", "a.b.c", "eyJzdWIiOiJzb21lb25lLWVsc2UifQ.x"} {
+		f.Add(testSub, "n1", int64(StateTTL/time.Second), uint16(65535), byte(0), raw)
+	}
+	for _, shift := range []int64{-1, 0, 1, int64(StateTTL / time.Second), math.MaxInt64, math.MinInt64} {
+		f.Add(testSub, "n1", shift, uint16(65535), byte(0), "")
+	}
+	f.Add(testSub, "", int64(60), uint16(65535), byte(0), "")
+	f.Add("\xff", "n1", int64(60), uint16(65535), byte(0), "")
+	f.Add(testSub, "\xff", int64(60), uint16(65535), byte(0), "")
+	f.Add("", "n1", int64(60), uint16(65535), byte(0), "")
+	f.Add(testSub, "n1", int64(60), uint16(0), byte('x'), "")
+	f.Add(testSub, "n1", int64(60), uint16(40), byte('.'), "")
+	f.Add(testSub, "n1", int64(60), uint16(80), byte('A'), "")
+	now := time.Unix(1800000000, 0)
+	f.Fuzz(func(t *testing.T, sub, nonce string, expShift int64, pos uint16, b byte, raw string) {
+		ctx := context.Background()
+		states := memStates{}
+		g := &Google{Secrets: &memSecrets{values: map[string]string{SecretState: "state-key"}}, States: states, Now: func() time.Time { return now }}
+		exp := now.Unix() + expShift // may wrap, as the code compares it
+		states.Put(ctx, sub, nonce)
+		claims, _ := json.Marshal(stateClaims{sub, nonce, exp})
+		payload := base64.RawURLEncoding.EncodeToString(claims)
+		genuine := payload + "." + signState("state-key", payload)
+		acceptable := sub != "" && nonce != "" && utf8.ValidString(sub) && utf8.ValidString(nonce) && exp >= now.Unix()
+
+		state := genuine
+		if raw != "" {
+			state = raw
+		} else if int(pos) < len(genuine) && genuine[pos] != b {
+			state = genuine[:pos] + string([]byte{b}) + genuine[pos+1:]
+		}
+		got, err := g.verifyState(ctx, state)
+		if state == genuine && acceptable {
+			if err != nil || got != sub {
+				t.Fatalf("the genuine state: %q %v", got, err)
+			}
+			if _, err := g.verifyState(ctx, genuine); !errors.Is(err, api.ErrInvalidState) {
+				t.Fatalf("used twice: %v", err)
+			}
+			return
+		}
+		if !errors.Is(err, api.ErrInvalidState) {
+			t.Fatalf("%q accepted as %q, %v", state, got, err)
+		}
+		// A refused state cancels nothing, so the genuine one still works, once.
+		if states[sub] != nonce {
+			t.Fatalf("stored nonce %q, want %q", states[sub], nonce)
+		}
+		if acceptable {
+			if got, err := g.verifyState(ctx, genuine); err != nil || got != sub {
+				t.Fatalf("the genuine state after a refused one: %q %v", got, err)
+			}
+			if _, err := g.verifyState(ctx, genuine); !errors.Is(err, api.ErrInvalidState) {
+				t.Fatalf("used twice: %v", err)
+			}
+		}
+	})
+}

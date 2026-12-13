@@ -9,6 +9,7 @@
 #   OUT=<folder> scripts/mac-update-check.sh
 set -euo pipefail
 
+root="$(cd "$(dirname "$0")/.." && pwd)"
 name="Multiscale Staging"
 # No apostrophes in these messages: inside "${VAR:?...}" bash reads one as opening a quote, which ran on to the next
 # line's and swallowed the downloads host's assignment.
@@ -20,7 +21,7 @@ mkdir -p "$out"
 
 # The app staging's desktop feed names, from its signed manifest. The app itself checks the signature; this only
 # needs to know which app to expect.
-read -r version build folder <<<"$(curl -fsS --retry 3 "$release_url/desktop/release.json" |
+read -r version build folder <<<"$("$root/scripts/retry.sh" "staging's desktop feed" curl -fsS "$release_url/desktop/release.json" |
   node -e 'let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => { const a = JSON.parse(JSON.parse(s).manifest).app; console.log(a ? `${a.version} ${a.build} ${a.folder}` : ""); });')"
 if [ -z "${version:-}" ]; then
   echo "Staging's desktop feed names no app yet, so there's nothing to check."
@@ -44,7 +45,7 @@ install() {
   local dmg mount
   dmg="$(mktemp -d)/Multiscale.dmg"
   mount="$(mktemp -d)"
-  curl -fsS --retry 3 -o "$dmg" "$1"
+  "$root/scripts/retry.sh" "the Mac app's download" curl -fsS -o "$dmg" "$1"
   hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$dmg" >/dev/null
   rm -rf "$app"
   ditto "$mount/$name.app" "$app"

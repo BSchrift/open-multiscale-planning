@@ -19,12 +19,14 @@ type Props = ComponentPropsWithRef<'button'> & {
   iconEnd?: IconName;
   /** The name read out, in full. Required when the button is only an icon. */
   label?: string;
+  /** Quiet, holding tag pills, as the tag filter's is when on: outlined, to show they're chosen. The look only. */
+  pills?: boolean;
 };
 
 export function Button(props: Props) {
-  const { variant = 'secondary', filled, size = 'default', icon, iconEnd, label, className, children, ...rest } = props;
+  const { variant = 'secondary', filled, size = 'default', icon, iconEnd, label, pills, className, children, ...rest } = props;
   const base = filled ? VARIANT[variant].replace('btn', 'btn pri') : VARIANT[variant];
-  const cls = `${base}${size === 'compact' && variant !== 'link' ? ' sm' : ''}${className ? ` ${className}` : ''}`;
+  const cls = `${base}${size === 'compact' && variant !== 'link' ? ' sm' : ''}${pills ? ' pills' : ''}${className ? ` ${className}` : ''}`;
   return (
     <button aria-label={label} {...rest} className={cls}>
       {icon && <Icon name={icon} />}

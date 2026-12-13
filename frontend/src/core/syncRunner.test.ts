@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fixedClock, parseClock } from './clock';
-import { getMeta, META, setMeta } from './db';
+import { fixedClock, formatClock, parseClock } from './clock';
+import { getMeta, META, refreshStatistics, setMeta } from './db';
 import type { Db } from './db';
 import { applyRemote, CALENDAR_ID, getRecord, transact } from './records';
 import { configureRetention } from './retention';
@@ -18,13 +18,13 @@ const NOW = '2026-11-02T15:00:00Z';
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
 
-async function setup(sendImpl?: SyncSend) {
+async function setup(sendImpl?: SyncSend, more: Partial<Parameters<typeof createSyncRunner>[0]> = {}) {
   const db = await openTestDb();
   const clock = fixedClock(NOW);
   const lifecycle = memoryLifecycle();
   const server = fakeSyncServer({ now: () => clock.now() });
   const send = vi.fn<SyncSend>(sendImpl ?? ((req) => server.send(req)));
-  const runner = createSyncRunner({ db, clock, lifecycle, send });
+  const runner = createSyncRunner({ db, clock, lifecycle, send, ...more });
   return { db, clock, lifecycle, server, send, runner };
 }
 
@@ -44,6 +44,13 @@ async function statistics(db: Db): Promise<number> {
   return (await db.all("SELECT 1 FROM sqlite_stat1 WHERE tbl = 'records'")).length;
 }
 
+/** How many records the planner statistics say there are, 0 before any. */
+async function statisticsRows(db: Db): Promise<number> {
+  if (!(await statistics(db))) return 0;
+  const row = await db.get<{ stat: string }>("SELECT stat FROM sqlite_stat1 WHERE tbl = 'records' AND idx = 'records_by_type'");
+  return Number(row?.stat.split(' ')[0] ?? 0);
+}
+
 describe('the planner statistics', () => {
   const tasks = (n: number) => Array.from({ length: n }, (_, i) => ({ type: 'task', id: `task-${i}`, fields: { kind: { v: 'inbox', c: `1793541600000-000000-other` }, title: { v: `Task ${i}`, c: `1793541600000-000000-other` } } }));
 
@@ -59,6 +66,24 @@ describe('the planner statistics', () => {
     await t.runner.syncNow();
     expect(await getMeta(t.db, META.cursor)).not.toBe('0');
     expect(await statistics(t.db)).toBeGreaterThan(0);
+  });
+
+  it('are made again as a first sync lands its pages, so screens that read meanwhile use indexes', async () => {
+    // A device past first-run setup has a few records, and the launch made statistics of them. Planned by those, Today's
+    // queue on a long history read every open task again for each answer: seconds in the browser by the middle of the
+    // pull, and every page waited for it (e2e/stack/history-journey.spec.ts).
+    let asked: number | undefined;
+    const t = await setup(async (req) => {
+      asked = await statisticsRows(t.db);
+      return t.server.send(req);
+    });
+    await applyRemote(t.db, tasks(30).map((c) => ({ ...c, id: `setup-${c.id}` })));
+    await refreshStatistics(t.db);
+    expect(await statisticsRows(t.db)).toBe(30);
+    await seed(t, tasks(1200));
+    await t.runner.syncNow();
+    // Pages of 500: the last was asked for once the first had landed.
+    expect(asked).toBeGreaterThanOrEqual(530);
   });
 
   it('are left alone after an ordinary sync', async () => {
@@ -234,6 +259,28 @@ describe('when it syncs', () => {
     expect(t.send).toHaveBeenCalledTimes(2);
   });
 
+  it('says whether a sync is under way, and calls back when that changes, so Settings can say so', async () => {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const t = await setup();
+    t.send.mockImplementationOnce(async (req) => {
+      await gate;
+      return t.server.send(req);
+    });
+    const seen: boolean[] = [];
+    const stop = t.runner.onSyncing(() => seen.push(t.runner.syncing()));
+    expect(t.runner.syncing()).toBe(false);
+    const sync = t.runner.syncNow();
+    expect(t.runner.syncing()).toBe(true);
+    release();
+    await sync;
+    expect(t.runner.syncing()).toBe(false);
+    expect(seen).toEqual([true, false]);
+    stop();
+    await t.runner.syncNow();
+    expect(seen).toEqual([true, false]);
+  });
+
   it('says when the sync under way has finished or failed, without starting one', async () => {
     let release = () => {};
     const gate = new Promise<void>((resolve) => (release = resolve));
@@ -322,6 +369,31 @@ describe("a note's leftover attachments", () => {
   });
 });
 
+describe('picked tag colours', () => {
+  afterEach(() => configureRetention(null));
+
+  // Retention: a colour goes with its tag, so none outlives every task and note with that tag.
+  it('go after the sync whose expiry pass removed the last item with their tag, and never at launch or after a sync that failed', async () => {
+    configureRetention({ scheduling: parsePeriod('P2Y'), closed: parsePeriod('P5Y'), deleted: parsePeriod('P30D') });
+    const t = await setup();
+    await transact(t.db, t.clock, async (w) => {
+      await w.create('task', { kind: 'one_off', title: 'Old errand', done_at: '2020-06-01T10:00:00Z', tags: ['town'] }, 'old');
+      await w.create('memo', { title: 'Bus times', deleted_at: '2026-10-25T10:00:00Z', tags: ['bus'] }, 'note:bus');
+      await w.create('task', { kind: 'inbox', title: 'Post office', tags: ['errands'] }, 'open');
+      await w.create('settings', { tag_colours: { town: 'teal', bus: 'blue', errands: 'pink' } }, 'settings');
+    });
+    const colours = async () => (await getRecord(t.db, 'settings', 'settings'))?.tag_colours;
+    t.send.mockRejectedValueOnce(new SyncError('offline'));
+    await t.runner.syncNow();
+    // The launch's expiry pass removed the closed task, but a pull could still bring another item with its tag.
+    expect(await getRecord(t.db, 'task', 'old')).toBeUndefined();
+    expect(await colours()).toEqual({ town: 'teal', bus: 'blue', errands: 'pink' });
+    await t.runner.syncNow();
+    // A deleted note still counts until it expires.
+    expect(await colours()).toEqual({ bus: 'blue', errands: 'pink' });
+  });
+});
+
 describe('what Settings shows', () => {
   it('records the last sync time on success and clears any old error', async () => {
     const t = await setup();
@@ -346,7 +418,7 @@ describe('what Settings shows', () => {
     const seen: string[] = [];
     t.db.subscribe((change) => seen.push(change.source));
     await t.runner.syncNow();
-    expect(seen).toEqual(['remote']);
+    expect(seen).toEqual(['status']);
   });
 
   it('records an unexpected failure as a general error, and never rejects', async () => {
@@ -550,6 +622,42 @@ describe('startAppSync', () => {
     });
   });
 
+  it("sends telemetry with this build and this device named, as every request to the API is", async () => {
+    vi.stubGlobal('window', new EventTarget());
+    let headers: (() => Promise<Record<string, string>>) | undefined;
+    vi.doMock('./telemetry', () => ({
+      startTelemetry: async (deps: { headers(): Promise<Record<string, string>> }) => {
+        headers = deps.headers;
+        return { stop: () => undefined };
+      },
+    }));
+    try {
+      const platform = await createTestPlatform();
+      const clock = fixedClock(NOW);
+      const tokens = { access_token: 'access-1', refresh_token: 'refresh-1', expires_in: 3600 };
+      const fetchFn = vi.fn(async () => new Response(JSON.stringify(tokens)));
+      const sync = startAppSync(platform, clock, { env: 'local', apiUrl: API, authUrl: AUTH, authClientId: 'client-1', release: 512 }, { fetch: fetchFn });
+      await sync.signIn();
+      const state = new URL(platform.opened.at(-1)!).searchParams.get('state');
+      platform.openDeepLink(`${platform.signInRedirectUri}?code=c&state=${state}`);
+      // Telemetry starts with the app, not with the sign-in, so wait for both: the sync that follows the sign-in asks the
+      // API only once its tokens are kept.
+      await vi.waitFor(() => {
+        expect(headers).toBeDefined();
+        expect(fetchFn).toHaveBeenCalledWith(expect.stringContaining(API), expect.anything());
+      });
+      expect(await headers!()).toEqual({
+        authorization: 'Bearer access-1',
+        'x-multiscale-build': '512',
+        'x-multiscale-device': await getMeta(platform.db, META.deviceId),
+      });
+      sync.stop();
+    } finally {
+      vi.doUnmock('./telemetry');
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('a failed sign-in shows as an error rather than vanishing', async () => {
     const t = await app();
     await flush();
@@ -637,6 +745,34 @@ describe('startAppSync', () => {
     expect(await outboxCount(t.platform.db)).toBe(0);
     expect((await syncStatus(t.platform.db)).lastError).toBeNull();
     t.sync.stop();
+  });
+
+  it("removes the files of attachments that expired, and keeps a removed one's while Undo can bring it back", async () => {
+    configureRetention({ scheduling: parsePeriod('PT10M'), closed: parsePeriod('PT20M'), deleted: parsePeriod('PT5M') });
+    try {
+      const ids: Record<string, string> = {};
+      const t = await app(async (platform) => {
+        await transact(platform.db, fixedClock(NOW), async (w) => {
+          const photo = { kind: 'photo', name: 'Gate.jpg', size: 3, type: 'image/jpeg', sha256: 'x' } as const;
+          const done = await w.create('task', { kind: 'one_off', title: 'Paint the fence', done_at: '2026-11-02T14:00:00Z' });
+          const open = await w.create('task', { kind: 'inbox', title: 'Fix the gate' });
+          ids.expired = await w.create('attachment', { task_id: done, ...photo });
+          ids.removed = await w.create('attachment', { task_id: open, ...photo, deleted_at: NOW });
+          ids.live = await w.create('attachment', { task_id: open, ...photo });
+        });
+        for (const id of Object.values(ids)) await platform.files.put(id, new Blob(['abc']));
+      });
+      // At launch, signed out and before any sync.
+      await t.sync.syncNow();
+      expect([...t.platform.files.kept.keys()].sort()).toEqual([ids.removed, ids.live].sort());
+      await t.finishSignIn();
+      t.clock.set(Date.parse(NOW) + 6 * MINUTE);
+      await t.sync.syncNow();
+      expect([...t.platform.files.kept.keys()]).toEqual([ids.live]);
+      t.sync.stop();
+    } finally {
+      configureRetention(null);
+    }
   });
 
   it('signing out keeps local work and shows the prompt', async () => {
@@ -966,7 +1102,7 @@ describe('a deleted account', () => {
    * One device of user-a, with records, a file kept, shared text waiting and a reminder scheduled. The server deletes
    * the account when asked, or when told to, and answers as the API does from then on.
    */
-  async function device() {
+  async function device(prepare?: (platform: Awaited<ReturnType<typeof createTestPlatform>>) => void) {
     const shares = [{ id: 'share-1', text: 'Buy flour' }];
     const widgets = memoryWidgets();
     const platform = Object.assign(await createTestPlatform(), {
@@ -976,17 +1112,18 @@ describe('a deleted account', () => {
       },
       widgets,
     });
+    prepare?.(platform);
     await widgets.write('{"v":1}');
     widgets.queued.set('1795111241000-6F9619FF-8B86-4011-B42D-00C04FC96401.json', '{}');
     const clock = fixedClock(NOW);
     const server = fakeSyncServer({ now: () => clock.now() });
     const state = { deleted: false, refuseRefresh: false, signedInAt: Date.parse(NOW) / 1000, who: 'a', deleteAnswer: 202 };
     const token = () => jwt({ sub: `user-${state.who}`, auth_time: state.signedInAt });
-    const requests: { url: string; body: unknown; authorization?: string }[] = [];
+    const requests: { url: string; body: unknown; authorization?: string; headers: Record<string, string> }[] = [];
     const fetchFn = vi.fn(async (url: string, init: RequestInit) => {
       const authorization = (init.headers as Record<string, string> | undefined)?.authorization;
       const json = (init.headers as Record<string, string> | undefined)?.['content-type'] === 'application/json';
-      requests.push({ url, body: json ? JSON.parse(init.body as string) : null, authorization });
+      requests.push({ url, body: json ? JSON.parse(init.body as string) : null, authorization, headers: { ...(init.headers as Record<string, string> | undefined) } });
       if (url === `${AUTH}/oauth2/token`) {
         if (new URLSearchParams(init.body as string).get('grant_type') === 'refresh_token' && state.refuseRefresh) {
           return new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 400 });
@@ -1004,7 +1141,7 @@ describe('a deleted account', () => {
       return new Response(JSON.stringify(await server.send(JSON.parse(init.body as string))));
     });
     const forget = vi.fn();
-    const sync = startAppSync(platform, clock, { env: 'local', apiUrl: API, authUrl: AUTH, authClientId: 'client-1' }, { fetch: fetchFn, forget });
+    const sync = startAppSync(platform, clock, { env: 'local', apiUrl: API, authUrl: AUTH, authClientId: 'client-1', release: 512 }, { fetch: fetchFn, forget });
     await sync.signIn();
     const signInState = new URL(platform.opened.at(-1)!).searchParams.get('state');
     platform.openDeepLink(`${platform.signInRedirectUri}?code=c&state=${signInState}`);
@@ -1089,6 +1226,44 @@ describe('a deleted account', () => {
     await expectErased(t);
     expect(await next.signedInAt()).toBeNull();
     next.stop();
+  });
+
+  // The server reads them to refuse a build too old for the account, and to tell devices apart. Sign-in's own host
+  // allows neither, so its requests carry none.
+  it("names this build and this device on every request to the API, the lapsed sign-in's account check too", async () => {
+    const t = await device();
+    t.state.refuseRefresh = true;
+    t.clock.set(Date.parse(NOW) + 2 * 60 * MINUTE);
+    await t.sync.syncNow();
+    const api = t.requests.filter((r) => r.url.startsWith(`${API}/`));
+    expect(api.map((r) => r.url)).toEqual(expect.arrayContaining([`${API}/sync`, `${API}/account/status`]));
+    for (const r of api) expect(r.headers).toMatchObject({ 'x-multiscale-build': '512', 'x-multiscale-device': t.device });
+    const signIn = t.requests.filter((r) => r.url.startsWith(`${AUTH}/`));
+    expect(signIn.length).toBeGreaterThan(0);
+    for (const r of signIn) expect(Object.keys(r.headers).filter((name) => name.startsWith('x-multiscale-'))).toEqual([]);
+    t.sync.stop();
+  });
+
+  // One failed read of the device's id fails only the request that made it: the next reads it again, rather than every
+  // request, account check and telemetry flush failing until the app restarts.
+  it("reads the device's id again after a read of it fails, and names the device from then on", async () => {
+    let failed = 0;
+    const t = await device((platform) => {
+      const get = platform.db.get.bind(platform.db);
+      vi.spyOn(platform.db, 'get').mockImplementation(async (sql, params) => {
+        if (failed === 0 && (params as { key?: string } | undefined)?.key === META.deviceId) {
+          failed++;
+          throw new Error('disk I/O error');
+        }
+        return get(sql, params as never);
+      });
+    });
+    await t.sync.syncNow();
+    expect(failed).toBe(1);
+    const api = t.requests.filter((r) => r.url === `${API}/sync`);
+    expect(api.length).toBeGreaterThan(0);
+    for (const r of api) expect(r.headers).toMatchObject({ 'x-multiscale-build': '512', 'x-multiscale-device': t.device });
+    t.sync.stop();
   });
 
   it('a device whose token lapsed asks with it, and erases its copy only when the account is gone', async () => {
@@ -1198,6 +1373,38 @@ describe('expiry', () => {
     await t.runner.syncNow();
     expect(await getRecord(t.db, 'task', done)).toBeUndefined();
     t.runner.stop();
+  });
+
+  it('runs afterExpiry once what expired has gone: at launch, offline too, and after each sync', async () => {
+    let offline = true;
+    const server = fakeSyncServer({ now: () => Date.parse(NOW) });
+    const held: unknown[] = [];
+    const t = await setup((req) => (offline ? Promise.reject(new SyncError('offline')) : server.send(req)), {
+      afterExpiry: async () => void held.push(await getRecord(t.db, 'task', old)),
+    });
+    const old = await transact(t.db, t.clock, (w) => w.create('task', { kind: 'inbox', title: 'Oil the hinges', deleted_at: '2026-09-01T00:00:00Z' }));
+    configureRetention({ scheduling: parsePeriod('PT10M'), closed: parsePeriod('PT20M'), deleted: parsePeriod('PT5M') });
+    await t.runner.syncNow();
+    expect(held).toEqual([undefined]);
+    offline = false;
+    await t.runner.syncNow();
+    expect(held).toEqual([undefined, undefined]);
+  });
+
+  it('works the expiries it filled in out again once the sync that sends them has pulled to the end', async () => {
+    const t = await setup();
+    const id = await transact(t.db, t.clock, (w) => w.create('task', { kind: 'inbox', title: 'Oil the hinges', deleted_at: '2026-10-30T00:00:00Z' }));
+    // Restored on the server meanwhile by a writer that works no expiry out, the calendar worker or an app from before.
+    const restored = formatClock({ wall: Date.parse(NOW) + MINUTE, counter: 0, device: 'other' });
+    await t.server.send({ cursor: 0, changes: [{ type: 'task', id, fields: { deleted_at: { v: null, c: restored } } }] });
+    configureRetention({ scheduling: parsePeriod('P2Y'), closed: parsePeriod('P5Y'), deleted: parsePeriod('P30D') });
+
+    // The launch fills in the expiry its copy says, 30 days after a delete the server has already undone.
+    await t.runner.syncNow();
+    const task = (await t.db.get<{ data: string }>('SELECT data FROM records WHERE id = :id', { id }))!;
+    expect(JSON.parse(task.data)).toMatchObject({ deleted_at: null, expires_at: null });
+    await t.runner.syncNow();
+    expect(t.server.record(id)!.expires_at!.v).toBeNull();
   });
 
   it('never stops a sync', async () => {

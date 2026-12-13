@@ -10,7 +10,7 @@ assertInstalled(import.meta.dirname);
 export default defineConfig({
   plugins: [react()],
   test: {
-    maxWorkers: maxWorkers(process.env),
+    maxWorkers: maxWorkers(process.env, process.argv),
     // Off unless asked for, with `npx vitest run --coverage`. Every source file counts, so code no test loads shows as
     // uncovered rather than missing. There's no threshold: the numbers are for finding what's untested.
     coverage: {
@@ -25,7 +25,13 @@ export default defineConfig({
         test: {
           name: 'node',
           environment: 'node',
-          include: ['src/core/**/*.test.ts', 'src/platform/**/*.test.ts', 'electron/**/*.test.ts', 'scripts/**/*.test.ts'],
+          include: [
+            'src/core/**/*.test.ts',
+            'src/platform/**/*.test.ts',
+            'src/test/**/*.test.ts',
+            'electron/**/*.test.ts',
+            'scripts/**/*.test.ts',
+          ],
         },
       },
       {

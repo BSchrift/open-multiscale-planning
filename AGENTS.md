@@ -56,6 +56,28 @@ on that page.
 **Anything you check by hand belongs in a layer.** That includes a scratch script, a device check, or a curl. Add it
 to the right layer in the same change, or say why it can't be automated.
 
+## Fuzz and property tests
+
+Code that reads outside input gets property tests. Outside input is anything this code didn't make itself: typed or
+pasted text, shared content, data from the server or another device, files, IPC and deep links, and config.
+
+- **A change that adds or changes such code adds or updates its property test in the same PR:** in TypeScript, a
+  `<module>.fuzz.test.ts` using `fuzz` and the shared inputs in [frontend/src/test/fuzz.ts](frontend/src/test/fuzz.ts);
+  in Go, a `func FuzzX(f *testing.F)` seeded with `f.Add` from the table cases.
+- **Check rules, not examples:** it never throws; it returns null or a valid value; what's written reads back the same;
+  results stay in bounds, such as a range that starts before it ends; sanitising twice gives what sanitising once does;
+  and long input never makes unbounded work.
+- **A failure found becomes a fixed regression example.** Fix the code and keep the input: in the property's `examples`
+  or an `it` of its own in TypeScript, or in `testdata/fuzz/FuzzX/` in Go.
+- **PR CI stays deterministic and fast.** Properties run from a fixed seed at the default count, and a slow one lowers
+  `runs`. Never time a property. Wider searches are the nightly job's.
+- **To reproduce a failure,** set the `FUZZ_SEED` and `FUZZ_PATH` it prints and run the same test file; in Go, run
+  `go test -run 'FuzzX/<input file>'` in the package.
+- **Reviewers check for it.** A PR that reads new outside input without a property test isn't done.
+
+[README.md](README.md#fuzz-tests) has the details: the shared inputs, `FUZZ_RUNS`, long input and searching with Go
+targets.
+
 ## Before you open a PR
 
 For contributors and agents alike. None of this needs a deployment or AWS access: everything here runs locally.
@@ -95,6 +117,7 @@ For contributors and agents alike. None of this needs a deployment or AWS access
 **4. Open the PR with:**
 
 - the tests you added, and that they failed first;
+- the property tests or fuzz targets for any outside input it reads or changes;
 - the commands you ran, with their results;
 - screenshots of UI changes;
 - compatibility notes for older app versions and stored data;

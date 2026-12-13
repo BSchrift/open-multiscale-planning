@@ -10,9 +10,15 @@ const outputs = { Region: 'us-east-2', ApiLogGroup: 'apilogs', CalendarLogGroup:
 // Each aws stub prints a count per call. $COUNT_FILE lets a stub start returning results partway through.
 const AWS_ALL_GOOD = `echo "aws $* with AWS_PROFILE=$AWS_PROFILE AWS_REGION=$AWS_REGION" >> "$LOG"; echo 1`;
 
-function sandbox(awsBody = AWS_ALL_GOOD, integrationBody = 'echo "integration ENV=$ENV SMOKE=$SMOKE AWS_PROFILE=$AWS_PROFILE" >> "$LOG"') {
+// Prod's stack with the paging link names its PagingSmoke alarm and the link's rule.
+const pagingOutputs = { ...outputs, PagingSmokeAlarm: 'PagingSmoke', PagingRule: 'pagingrule' };
+// Everything arrives, and the paging bus took every event it was sent.
+const PAGING_GOOD = `echo "aws $*" >> "$LOG"; case "$*" in *FailedInvocations*) echo 0;; *) echo 1;; esac`;
+
+function sandbox(awsBody = AWS_ALL_GOOD, integrationBody = 'echo "integration ENV=$ENV SMOKE=$SMOKE AWS_PROFILE=$AWS_PROFILE" >> "$LOG"', prodOutputs: Record<string, string> = outputs) {
   const s = sandboxRepo('smoke.sh');
-  for (const env of ['staging', 'prod']) writeFileSync(join(s.config, `${env}.outputs.json`), JSON.stringify(outputs));
+  writeFileSync(join(s.config, 'staging.outputs.json'), JSON.stringify(outputs));
+  writeFileSync(join(s.config, 'prod.outputs.json'), JSON.stringify(prodOutputs));
   writeFileSync(join(s.root, 'scripts/integration.sh'), `#!/bin/sh\n${integrationBody}\n`, { mode: 0o755 });
   s.stub('aws', awsBody);
   s.stub('sleep', ':');
@@ -129,6 +135,43 @@ describe('scripts/smoke.sh', () => {
     const r = s.run();
     assert.notEqual(r.status, 0);
     assert.match(r.stderr, /ItemCollectionSizeGB/);
+  });
+
+  describe("prod's paging path", () => {
+    const prod = { ENV: 'prod', CONFIRM_PROD: 'yes' };
+
+    it('sends a test page down it, PagingSmoke to ALARM and back to OK, and checks the paging bus took both', () => {
+      const s = sandbox(PAGING_GOOD, undefined, pagingOutputs);
+      const r = s.run(prod);
+      assert.equal(r.status, 0, r.stderr);
+      const sets = s.log().split('\n').filter((line) => line.includes('set-alarm-state'));
+      assert.equal(sets.length, 2, s.log());
+      assert.match(sets[0], /--alarm-name PagingSmoke .*--state-value ALARM/);
+      assert.match(sets[1], /--alarm-name PagingSmoke .*--state-value OK/);
+      assert.match(s.log(), /get-metric-statistics .*--namespace AWS\/Events .*--metric-name Invocations .*Name=RuleName,Value=pagingrule/);
+      assert.match(s.log(), /get-metric-statistics .*--namespace AWS\/Events .*--metric-name FailedInvocations .*Name=RuleName,Value=pagingrule/);
+    });
+
+    it('is not checked where the stack has no paging link, as on staging', () => {
+      const s = sandbox(PAGING_GOOD);
+      assert.equal(s.run().status, 0);
+      assert.equal(s.run(prod).status, 0);
+      assert.doesNotMatch(s.log(), /set-alarm-state|AWS\/Events/);
+    });
+
+    it("fails when the link's rule never forwards PagingSmoke", () => {
+      const s = sandbox(`case "$*" in *Invocations*) echo 0;; *) echo 1;; esac`, undefined, pagingOutputs);
+      const r = s.run(prod);
+      assert.notEqual(r.status, 0);
+      assert.match(r.stderr, /never forwarded PagingSmoke/);
+    });
+
+    it('fails when the paging bus refuses the test page', () => {
+      const s = sandbox(`case "$*" in *FailedInvocations*) echo 2.0;; *) echo 1;; esac`, undefined, pagingOutputs);
+      const r = s.run(prod);
+      assert.notEqual(r.status, 0);
+      assert.match(r.stderr, /paging bus refused/);
+    });
   });
 
   it('only warns when the worker has not run yet, since the schedule can take 30 minutes after a first deploy', () => {

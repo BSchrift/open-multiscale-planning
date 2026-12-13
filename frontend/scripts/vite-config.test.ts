@@ -26,3 +26,39 @@ it("stamps the version with the commit's first seven characters, however long gi
   const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: frontend, encoding: 'utf8' }).trim();
   expect(JSON.parse(viteConfig.define!.__APP_CONFIG__ as string)).toMatchObject({ version: `${version}-${commit.slice(0, 7)}` });
 });
+
+// The server's update gate (encrypted spaces) compares builds by this number, so it has to say which code a build holds:
+// its commit's place on main. A later main commit is always higher; a build of an older commit, as when a run is started
+// by hand on one, is lower, as its code is. The same commit counts the same in any full clone, as the MacApp step's
+// rebuild needs. A shallow clone can't count, so it numbers the build 0, which the gate reads as the oldest.
+it("numbers the build by its commit's place on main, or 0 in a clone too shallow to count", async () => {
+  vi.resetModules();
+  vi.stubEnv('ENV', '');
+  vi.stubEnv('LOCAL_API_URL', '');
+  const { default: viteConfig } = await import('../vite.config');
+  const frontend = join(import.meta.dirname, '..');
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: frontend, encoding: 'utf8' }).trim();
+  const release = git('rev-parse', '--is-shallow-repository') === 'true' ? 0 : Number(git('rev-list', '--count', 'HEAD'));
+  expect(JSON.parse(viteConfig.define!.__APP_CONFIG__ as string)).toMatchObject({ release });
+});
+
+// An edit saved while the browser tests run would otherwise reach the pages of the tests in flight as a hot update,
+// leaving a page on two copies of a module, as when two at the start of a full run failed with "useNav needs a NavProvider".
+it("starts the browser tests' dev server without watching the files", async () => {
+  vi.resetModules();
+  vi.stubEnv('ENV', '');
+  vi.stubEnv('LOCAL_API_URL', '');
+  vi.stubEnv('E2E_DEV_SERVER', '1');
+  const { default: viteConfig } = await import('../vite.config');
+  expect(viteConfig.server?.watch).toBeNull();
+});
+
+it('has the browser and stack tests start their dev server that way', async () => {
+  // The stack's config asks for the local stack it runs against.
+  vi.stubEnv('ENV', '');
+  vi.stubEnv('LOCAL_API_URL', 'http://localhost:1');
+  for (const path of ['../playwright.config', '../e2e/stack/playwright.config']) {
+    const { default: tests } = (await import(path)) as { default: { webServer: { env?: Record<string, string> } } };
+    expect(tests.webServer.env).toMatchObject({ E2E_DEV_SERVER: '1' });
+  }
+});

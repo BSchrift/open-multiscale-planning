@@ -12,6 +12,7 @@ import { FlowFrame, NavProvider, PaneShown, useNav, useOverlay } from './nav';
 import type { Route } from './nav';
 import { AREAS, FLOW_TABS, tabLabel } from './registry';
 import { useKeyboardInset } from './keyboard';
+import { useLargeText } from './largeText';
 import { useReminders } from './reminders';
 import { useSetTimes } from './setTimes';
 import { useShareImport } from './shareImport';
@@ -129,6 +130,9 @@ function Pane(props: { route: Route; visible: boolean; isTop: boolean }) {
 function Panes() {
   const nav = useNav();
   const flowFrame = useRef<HTMLDivElement>(null);
+  // At the accessibility text sizes on phone, a flow's top and bottom bars would leave its step too little room, so the
+  // whole flow scrolls, bars and all, as it does on desktop.
+  const big = useLargeText();
   const visibleTab = nav.flow ? null : nav.tab;
   const tabs = Object.keys(nav.stacks) as TabId[];
   return (
@@ -145,7 +149,7 @@ function Panes() {
         ));
       })}
       {nav.flow && (
-        <div ref={flowFrame} className="flowpane" role="region" tabIndex={-1} aria-label={AREAS[nav.flow.area].label}>
+        <div ref={flowFrame} className={big ? 'flowpane big' : 'flowpane'} role="region" tabIndex={-1} aria-label={AREAS[nav.flow.area].label}>
           <FlowFrame.Provider value={flowFrame}>
             <AreaScreen area={nav.flow.area} params={nav.flow.params} presentation="flow" close={nav.closeFlow} />
           </FlowFrame.Provider>
@@ -377,8 +381,21 @@ function Frame() {
 
   return (
     <>
+      {layout === 'desktop' && (
+        // Out of sight until the first Tab reaches it, then past the nav to the page (WCAG 2.4.1).
+        <a
+          className="sr skiplink"
+          href="#main"
+          onClick={(event) => {
+            event.preventDefault();
+            document.getElementById('main')?.focus();
+          }}
+        >
+          Skip to content
+        </a>
+      )}
       {layout === 'desktop' && <DesktopNav />}
-      <main className="mainarea">
+      <main id="main" className="mainarea" tabIndex={-1}>
         <Panes />
       </main>
       {layout === 'phone' && <PhoneNav />}

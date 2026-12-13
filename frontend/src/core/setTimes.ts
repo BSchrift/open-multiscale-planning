@@ -19,7 +19,7 @@
 import { keepPracticeChange } from './blocks';
 import type { PracticeKeep } from './blocks';
 import type { Clock } from './clock';
-import { addDays, addWeeks, blockMinutes, dayRange, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, instantMs, localDate, localMinutes, nowInstant, thisWeek, today, weekday, weekRange, weekStart } from './dates';
+import { addDays, addWeeks, blockMinutes, dayRange, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, instantMs, isDay, isTime, localDate, localMinutes, nowInstant, thisWeek, today, weekday, weekRange, weekStart } from './dates';
 import type { Sql } from './db';
 import { applyPlanChange, minutesLeft, NO_ESTIMATE_MIN } from './plan';
 import type { PlanChange, RecordWrite } from './plan';
@@ -28,7 +28,7 @@ import { blocksInRange, weekPractices } from './queries';
 import type { BlockRow } from './queries';
 import { CALENDAR_ID, getRecord, getSettings, listRecords, practiceSessionId, sessionDay, weekPlanId } from './records';
 import type { Writer } from './records';
-import { existingTime, fits, practiceDays, practiceTime, sessionLength, skippedSessionKey, slotContext, slotInstants, takenBy, whyNot } from './slots';
+import { backupTimes, existingTime, fits, isLive as wantsSessions, practiceDays, practiceTime, sessionLength, skippedSessionKey, slotContext, slotInstants, takenBy, whyNot } from './slots';
 import type { SlotContext, Span } from './slots';
 import type { LocalDate, Minutes, Practice, Task, TimeOfDay } from './types';
 
@@ -52,7 +52,7 @@ export function setTime(p: Practice, date: LocalDate): TimeOfDay | null {
 function listedTimes(p: Practice, date: LocalDate, zone: string | undefined): TimeOfDay[] {
   const own = setTime(p, date);
   if (own === null) return [];
-  return [...new Set([own, ...(p.preferred_times ?? []).slice(1)].map((t) => existingTime(date, t, zone)))];
+  return [...new Set([own, ...backupTimes(p)].map((t) => existingTime(date, t, zone)))];
 }
 
 /** Why a set time can't be used: 'is taken', with what takes it, 'has passed' or 'is outside your available hours'. */
@@ -84,11 +84,13 @@ export const whySaid = (w: SetTimeWhy, by = true) => `${formatTimeOfDay(w.time)}
 /** Whether a session sits at one of its practice's set times on the day it's for, at the practice's length. */
 export function atSetTime(p: Practice, b: { id: string; start: string; end: string }, zone: string): boolean {
   const day = sessionDay(b.id, p.id) ?? localDate(b.start, zone);
-  return localDate(b.start, zone) === day && listedTimes(p, day, zone).includes(localMinutes(b.start, zone)) && blockMinutes(b) === sessionLength(p);
+  const start = localMinutes(b.start, zone);
+  // Where placing would end it: across a clock change its real minutes differ from the session's length.
+  const end = slotInstants({ date: day, start, end: start + sessionLength(p) }, zone).end;
+  return localDate(b.start, zone) === day && listedTimes(p, day, zone).includes(start) && instantMs(b.end) === instantMs(end);
 }
 
-const isLive = (p: Practice) => p.state === 'active' && !p.deleted_at && p.target_min > 0;
-const isTime = (t: unknown): t is TimeOfDay => Number.isInteger(t) && (t as number) >= 0 && (t as number) < 1440;
+const isLive = (p: Practice) => wantsSessions(p, []);
 
 /** A one off's block for the day it's due, so two devices placing it make one, as a practice's session does. */
 export const dueBlockId = (taskId: string, date: LocalDate) => `due:${taskId}:${date}`;
@@ -338,7 +340,7 @@ export function followMessage(r: Omit<FollowChange, 'writes'>): string {
   if (r.moved) said.push(`Moved ${sessions(r.moved)} to ${r.to.length === 1 ? formatTimeOfDay(r.to[0]!) : 'their new times'}.`);
   if (r.resized) said.push(`${r.resized === 1 ? 'Made 1 session' : `Made ${r.resized} sessions`} ${formatMinutes(r.length!)}.`);
   if (r.placed.length) said.push(`Placed ${sessions(r.placed.length)} at ${r.placed.length === 1 ? 'its set time' : 'their set times'}.`);
-  if (r.dropped) said.push(`Took ${sessions(r.dropped)} off the calendar.`);
+  if (r.dropped) said.push(`Removed ${sessions(r.dropped)} from the calendar.`);
   if (r.waiting) said.push(`${r.waiting} ${r.waiting === 1 ? 'waits' : 'wait'} in To schedule.`);
   return said.join(' ');
 }
@@ -373,7 +375,7 @@ export async function followOneOff(w: Writer, before: Task, after: Task, clock: 
       }
     } else {
       await set({ cancelled: true });
-      if (!now || now.date === was!.date) said.push(`Took ${after.title} off ${formatWeekday(was!.date)} ${formatTimeOfDay(was!.time)}. It's in To schedule.`);
+      if (!now || now.date === was!.date) said.push(`Removed ${after.title} from ${formatWeekday(was!.date)} ${formatTimeOfDay(was!.time)}. It's in To schedule.`);
     }
   }
   const placed = await placeSetTimes(w, clock, after);
@@ -438,11 +440,19 @@ export async function resumePractice(w: Writer, practiceId: string, clock: Clock
   return { writes: [...state.writes, ...placed.writes, ...reverse], back: reverse.length + placed.placed.length };
 }
 
-/** "Paused Morning run. Took 4 sessions off the calendar." */
-export const pausedMessage = (title: string, off: number) => `Paused ${title}.${off ? ` Took ${sessions(off)} off the calendar.` : ''}`;
+/** "Paused Morning run. Removed 4 sessions from the calendar." */
+export const pausedMessage = (title: string, off: number) => `Paused ${title}.${off ? ` Removed ${sessions(off)} from the calendar.` : ''}`;
 /** "Resumed Morning run. 3 sessions are back on the calendar." */
 export const resumedMessage = (title: string, back: number) =>
   `Resumed ${title}.${back ? ` ${sessions(back)} ${back === 1 ? 'is' : 'are'} back on the calendar.` : ''}`;
+
+/**
+ * Why away dates from `from` to `to`, as typed, can't be added, or null. They need a day either side that a date can hold:
+ * addAwayDates looks a day before the start and up to two after the end.
+ */
+export function awayError(from: string, to: string): string | null {
+  return isDay(from) && isDay(to) && from <= to && isDay(addDays(from, -1)) && isDay(addDays(to, 2)) ? null : 'Choose a start and an end date';
+}
 
 /**
  * Adds away dates, from start to end, and takes every practice's sessions still to come on them off the calendar, since
@@ -461,6 +471,6 @@ export async function addAwayDates(w: Writer, start: LocalDate, end: LocalDate, 
   return { writes: [...off.writes, { type: 'away_period', id, fields: { deleted_at: nowInstant(clock) } }], off: ahead.length };
 }
 
-/** "Added away dates Dec 1 to Dec 3. Took 3 practice sessions off the calendar." */
+/** "Added away dates Dec 1 to Dec 3. Removed 3 practice sessions from the calendar." */
 export const awayMessage = (start: LocalDate, end: LocalDate, off: number) =>
-  `Added away dates ${formatDate(start)} to ${formatDate(end)}.${off ? ` Took ${off} practice ${off === 1 ? 'session' : 'sessions'} off the calendar.` : ''}`;
+  `Added away dates ${formatDate(start)} to ${formatDate(end)}.${off ? ` Removed ${off} practice ${off === 1 ? 'session' : 'sessions'} from the calendar.` : ''}`;

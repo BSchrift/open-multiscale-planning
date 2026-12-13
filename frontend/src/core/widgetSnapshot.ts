@@ -3,14 +3,14 @@
 // it (frontend/ios/App/MultiscaleWidgets). Built here by a pure function from the same queries Today uses, beside the
 // reminders. The shape is a contract with the Swift side: widgetFixtures.test.ts writes the JSON both sides test against.
 
-import { plannedByKind, weeklyAims } from './capacity';
+import { aimBucket, plannedByKind, weeklyAims } from './capacity';
 import type { Clock } from './clock';
 import { addDays, dayRange, instantMs, toInstant, today, weekDates, weekRange, weekStart } from './dates';
 import { getMeta, META } from './db';
 import type { Sql } from './db';
 import { gatherPlans, plannable } from './plan';
 import type { PlanContext } from './plan';
-import { blocksInRange, inboxCount } from './queries';
+import { activeMilestones, blocksInRange, inboxCount, shownTasks } from './queries';
 import type { BlockRow } from './queries';
 import { busyEvents } from './queue';
 import { CALENDAR_ID, getRecord, getSettings, listRecords } from './records';
@@ -18,8 +18,7 @@ import { isLive, slotContext, weeklySessions } from './slots';
 import { status } from './status';
 import type { StatusTone } from './status';
 import { isSignedOut, syncStatus } from './sync';
-import { ONE_OFFS_BUCKET } from './types';
-import type { BlockResult, CalendarEvent, Instant, LocalDate, Minutes, WeekPlan } from './types';
+import type { AwayPeriod, BlockResult, CalendarEvent, Instant, LocalDate, Milestone, Minutes, Practice, Project, Settings, Task, WeekPlan } from './types';
 
 /** Bumped only for a change an older widget would misread. A widget that finds a newer one says "Open Multiscale". */
 export const WIDGET_SNAPSHOT_VERSION = 1;
@@ -163,25 +162,40 @@ export async function loadWidgetData(sql: Sql, clock: Clock): Promise<WidgetData
   };
 }
 
-// shortcut: reads every project, milestone and task on each change, as Week does; add narrower queries if it slows.
+/**
+ * Reads the week the This week widget shows, not the whole history: its blocks, open tasks, every task and milestone of
+ * an active project, and the tasks the blocks name, as Week reads them (screens/week/data.ts). Every project, practice and
+ * time away, which are few.
+ */
 async function loadWeek(sql: Sql, clock: Clock, plans: readonly WeekPlan[]): Promise<WidgetData['week']> {
-  const week = weekStart(today(clock));
+  const range = weekRange(weekStart(today(clock)), clock.zone());
   const [blocks, settings, projects, milestones, tasks, practices, away] = await Promise.all([
-    blocksInRange(sql, weekRange(week, clock.zone())),
+    blocksInRange(sql, range),
     getSettings(sql),
     listRecords(sql, 'project'),
-    listRecords(sql, 'milestone'),
-    listRecords(sql, 'task'),
+    activeMilestones(sql),
+    shownTasks(sql, { blocks: range }),
     listRecords(sql, 'practice'),
     listRecords(sql, 'away_period'),
   ]);
+  return widgetWeek({ blocks, settings, projects, milestones, tasks, practices, away }, clock, plans);
+}
+
+/** The This week widget's figures, from what loadWeek reads, or from every record, which works out the same. */
+export function widgetWeek(
+  { blocks, settings, projects, milestones, tasks, practices, away }: { blocks: BlockRow[]; settings: Settings; projects: Project[]; milestones: Milestone[]; tasks: Task[]; practices: Practice[]; away: AwayPeriod[] },
+  clock: Clock,
+  plans: readonly WeekPlan[],
+): WidgetData['week'] {
+  const week = weekStart(today(clock));
   // Blocks cut at midnight, as Week places them. Only the blocks are wanted, so no hours or calendars.
   const { placed } = slotContext({ week, availability: [], avoided: [], sources: [], calendar: null, blocks, clock });
   const weekPlan = plans.find((p) => p.week_start === week) ?? null;
 
-  // Planned time by aim, as planning's aim meter counts it: each block's minutes go to its task's project, else One offs.
+  // Planned time by aim, as planning's aim meter counts it: each block's minutes go to its task's project, else One offs
+  // for a one off.
   const taskOf = new Map(blocks.map((b) => [b.id, b.task_id]));
-  const bucketOf = new Map(tasks.map((t) => [t.id, t.project_id ?? ONE_OFFS_BUCKET]));
+  const bucketOf = new Map(tasks.map((t) => [t.id, aimBucket(t)]));
   const got: Record<string, Minutes> = {};
   for (const s of placed) {
     const bucket = bucketOf.get(taskOf.get(s.id!) ?? '');
@@ -222,14 +236,20 @@ const KINDS: Record<string, WidgetBlockKind> = { project: 'project', one_off: 'o
 
 function kindOf(b: BlockRow): WidgetBlockKind {
   if (b.practice_id) return 'practice';
-  return KINDS[b.task_kind ?? ''] ?? 'project';
+  const kind = b.task_kind ?? '';
+  // Own keys only, so a kind named like one of an object's own, such as toString, is a project too.
+  return Object.hasOwn(KINDS, kind) ? KINDS[kind]! : 'project';
 }
 
-/** By characters rather than UTF-16 units, so an emoji is never cut in half. */
+/**
+ * By characters rather than UTF-16 units, so an emoji is never cut in half. Half of a pair already alone is written as
+ * the replacement character: JSON.stringify would escape it, and a strict JSON decoder refuses the whole file for one.
+ */
 function cut(text: string | null): string | null {
   if (text === null) return null;
-  const chars = Array.from(text);
-  return chars.length > WIDGET_TITLE_MAX ? chars.slice(0, WIDGET_TITLE_MAX).join('') : text;
+  const whole = text.replace(/\p{Cs}/gu, '\uFFFD');
+  const chars = Array.from(whole);
+  return chars.length > WIDGET_TITLE_MAX ? chars.slice(0, WIDGET_TITLE_MAX).join('') : whole;
 }
 
 /** FNV-1a over the fields a widget button depends on: its times, its work, and whether it's started, paused or over. */

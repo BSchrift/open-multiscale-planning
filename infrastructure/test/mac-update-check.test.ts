@@ -25,7 +25,7 @@ case "$*" in *https://release.example.net/desktop/release.json*) printf '%s\\n' 
   chmodSync(join(bin, 'curl'), 0o755);
   const r = spawnSync('bash', [script], {
     encoding: 'utf8',
-    env: { PATH: `${bin}:${process.env.PATH}`, HOME: dir, OUT: join(dir, 'out'), RELEASE_URL: 'https://release.example.net', DOWNLOADS_URL: 'https://downloads.example.net', ...env },
+    env: { PATH: `${bin}:${process.env.PATH}`, HOME: dir, OUT: join(dir, 'out'), RELEASE_URL: 'https://release.example.net', DOWNLOADS_URL: 'https://downloads.example.net', RETRY_WAIT: '0', ...env },
   });
   return { ...r, log: readFileSync(log, 'utf8') };
 }
@@ -37,6 +37,12 @@ describe('scripts/mac-update-check.sh', () => {
       assert.doesNotMatch(r.stderr, /unbound variable/);
       assert.match(r.log, new RegExp(`^curl .*https://downloads\\.example\\.net/${dmg}$`, 'm'), r.stderr);
     }
+  });
+
+  it('tries a download that fails again, logging each retry', () => {
+    const r = check({ PREVIOUS: '' });
+    assert.equal(r.log.match(/^curl .*Multiscale\.dmg$/gm)?.length, 3, r.log);
+    assert.equal(r.stderr.match(/^Retrying: the Mac app's download failed/gm)?.length, 2, r.stderr);
   });
 
   // The apps from before electron-builder wrote app-update.yml into them can't download an update, so updating from one

@@ -85,9 +85,9 @@ describe('the timeline', () => {
       // Today has read the change: the Now card is on the new block, and the stopped one's question waits for the popup.
       const now = await screen.findByRole('region', { name: 'Current block' });
       expect(await within(now).findByRole('heading', { name: 'Write the report' })).toBeVisible();
-      expect(screen.queryByRole('dialog', { name: 'Block finished' })).toBeNull();
+      expect(screen.queryByRole('dialog', { name: 'Block ended' })).toBeNull();
       await userEvent.click(within(popup).getByRole('button', { name: 'Cancel' }));
-      expect(within(await dialog('Block finished')).getByText('Paint the fence')).toBeVisible();
+      expect(within(await dialog('Block ended')).getByText('Paint the fence')).toBeVisible();
     });
 
     it('from the quick menu, then asks how the stopped one went, Partly starting from its estimate less the time spent', async () => {
@@ -95,7 +95,7 @@ describe('the timeline', () => {
       fireEvent.contextMenu(await screen.findByRole('button', { name: /^Write the report, 4pm to 5pm/ }), { clientX: 200, clientY: 300 });
       await userEvent.click(await screen.findByRole('menuitem', { name: 'Start now' }));
       expect(await screen.findByText('Started Write the report. It now runs 2pm to 3pm. Stopped Paint the fence at 2pm.')).toBeVisible();
-      const prompt = await dialog('Block finished');
+      const prompt = await dialog('Block ended');
       expect(within(prompt).getByText('Paint the fence')).toBeVisible();
       expect(within(prompt).getByText('1h spent.')).toBeVisible();
       // It was stopped, so it isn't still going.
@@ -138,7 +138,7 @@ describe('the timeline', () => {
     const t = await open(day);
     await userEvent.click(await screen.findByRole('button', { name: /^Write the report, 4pm to 5pm/ }));
     await userEvent.click(within(await taskPopup('Write the report')).getByRole('button', { name: 'Remove from calendar' }));
-    expect(await screen.findByText("Took Write the report off the calendar. It's in To schedule on Week.")).toBeVisible();
+    expect(await screen.findByText("Removed Write the report from the calendar. It's in To schedule on Week.")).toBeVisible();
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.cancelled).toBe(true));
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.cancelled).toBeNull());
@@ -166,13 +166,12 @@ describe('the timeline', () => {
       await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
     };
 
-    // The same four choices as the menu's Move to, the first one focused; Esc closes them and keeps the popup.
+    // The same three choices as the menu's Move to, the first one focused; Esc closes them and keeps the popup.
     await userEvent.click(moveButton);
     const menu = await screen.findByRole('menu', { name: 'Move to' });
     expect([...menu.querySelectorAll('[role="menuitem"], [role="separator"]')].map((el) => (el.getAttribute('role') === 'separator' ? '-' : el.textContent))).toEqual([
       'Next free time, 6pm',
       'Tomorrow, 4pm',
-      'Back to To schedule',
       '-',
       'Choose a time…',
     ]);
@@ -197,11 +196,6 @@ describe('the timeline', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.start).toBe(at('16:00')));
 
-    await pick('Back to To schedule');
-    expect(await screen.findByText(`Took Write the report off the calendar. It's in ${layout === 'phone' ? 'To schedule' : 'To schedule on Week'}.`)).toBeVisible();
-    await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.cancelled).toBe(true));
-    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.cancelled).toBeNull());
 
     // By hand: the popup goes, and Week opens ready to edit, with the block where it was. On phone the block waits on
     // Today's own day, ready to drag or carry to another day on the strip, with Move here and Cancel.
@@ -244,7 +238,7 @@ describe('the timeline', () => {
 
     // Replace sends the fence back to To schedule, with one Undo for both.
     await userEvent.click(within(await tomorrow()).getByRole('button', { name: 'Replace' }));
-    expect(await screen.findByText('Moved Write the report to tomorrow, 4pm. Took Paint the fence off the calendar.')).toBeVisible();
+    expect(await screen.findByText('Moved Write the report to tomorrow, 4pm. Removed Paint the fence from the calendar.')).toBeVisible();
     expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ start: at('16:00', TOMORROW) });
     expect((await getRecord(t.db, 'time_block', 'b2'))?.cancelled).toBe(true);
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -274,7 +268,7 @@ describe('the timeline', () => {
     await userEvent.click(within(notStarted).getByRole('button', { name: 'Move…' }));
     const menu = await screen.findByRole('menu', { name: 'Move to' });
     // Plan the talk runs to 3pm.
-    expect([...menu.querySelectorAll('[role="menuitem"]')].map((el) => el.textContent)).toEqual(['Next free time, 3pm', 'Tomorrow, 1:30pm', 'Back to To schedule']);
+    expect([...menu.querySelectorAll('[role="menuitem"]')].map((el) => el.textContent)).toEqual(['Next free time, 3pm', 'Tomorrow, 1:30pm']);
     await userEvent.keyboard('{Escape}');
     await close('Read the brief');
     // Started, or gone by, it stays where it is.
@@ -699,7 +693,7 @@ describe('a block landing on another on the timeline', () => {
   it('asks, and Replace sends the block landed on back to To schedule, with one Undo for both', async () => {
     const t = await open(day);
     await userEvent.click(within(await step()).getByRole('button', { name: 'Replace' }));
-    expect(await screen.findByText(/^Write the report is now 4:15pm to 5:15pm\. Took Paint the fence off the calendar\./)).toBeVisible();
+    expect(await screen.findByText(/^Write the report is now 4:15pm to 5:15pm\. Removed Paint the fence from the calendar\./)).toBeVisible();
     expect((await getRecord(t.db, 'time_block', 'b2'))?.cancelled).toBe(true);
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b2'))?.cancelled).toBeFalsy());

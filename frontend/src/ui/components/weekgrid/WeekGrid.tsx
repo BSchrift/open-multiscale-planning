@@ -9,9 +9,9 @@
 //
 // Everything here is in local dates and minutes after midnight, as core/slots.ts works.
 
-import { useEffect, useRef, useState } from 'react';
-import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent as ReactPointerEvent } from 'react';
-import { diffDays, formatMinutes, formatTimeOfDay, instantMs, weekDates } from '../../../core/dates';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
+import { diffDays, formatMinutes, formatTimeOfDay, formatWeekdayLong, instantMs, weekDates } from '../../../core/dates';
 import type { BlockRow } from '../../../core/queries';
 import { dayBaseAhead, dayFree, dragResult, DRAWN_DAY, isOpen, TIGHT_SHARE } from '../../../core/slots';
 import type { Slot, SlotContext, Span } from '../../../core/slots';
@@ -22,7 +22,8 @@ import type { BlockKind } from '../blocks/describe';
 import { OutcomeTag } from '../blocks/Outcome';
 import { blockClass, BlockMarks, blockState, LOOK } from '../ds/Block';
 import { columnStyle, laneRows, overlapGroups, overlapNote } from './columns';
-import { clearLane, holdToDrag, overLane } from './drop';
+import { bandAt, clearLane, holdToDrag, overLane } from './drop';
+import { useNudge } from './nudge';
 import type { useHoldToCreate } from './holdCreate';
 import './weekgrid.css';
 import { Icon } from '../ds/Icon';
@@ -85,8 +86,8 @@ export function placedBlocks(placed: readonly Span[], rows: readonly BlockRow[],
   });
 }
 
-/** '4 finished' under a day's heading, which opens Done on that day. */
-export const finishedCount = (n: number) => (n ? `${n} finished` : 'Nothing finished');
+/** '4 done' under a day's heading, which opens Done on that day. */
+export const finishedCount = (n: number) => (n ? `${n} done` : 'Nothing done');
 
 /** '5pm to 6:30pm' */
 export const slotRange = (s: { start: number; end: number }) => `${formatTimeOfDay(s.start)} to ${formatTimeOfDay(s.end)}`;
@@ -97,21 +98,23 @@ export interface GridGhost extends Slot {
   onAccept(): void;
 }
 
-/** A one off with dates in the week but no time yet. */
+/** Something for days of the week with no time yet: a task given a day, a practice's session or planning. */
 interface GridLaneItem {
   id: string;
   title: string;
   from: LocalDate;
   to: LocalDate;
   alt: string;
+  /** Draws itself at the place given, as a task given a day does (DayChip). It has no toggle of its own then. */
+  draw?(style: CSSProperties): ReactNode;
   /** Planning, drawn grey rather than as a one off. */
   planning?: boolean;
   /** A practice's session for that day, drawn teal as practices are. */
   practice?: boolean;
   /** Its set time is taken: the warning icon leads, and alt says why. */
   warn?: boolean;
-  open: boolean;
-  onToggle(): void;
+  open?: boolean;
+  onToggle?(): void;
   /** Dragging it onto a day places it there. */
   onPointerDown?(event: ReactPointerEvent<HTMLElement>): void;
 }
@@ -125,8 +128,10 @@ export interface WeekGridProps {
   /** Suggested times for the selected block, which are also where a drag snaps. */
   ghosts?: readonly GridGhost[];
   lane?: readonly GridLaneItem[];
-  /** Taller hours, with drag, resize and × to remove. */
+  /** Taller hours, with drag, resize and × to remove. Each block that can change shows its grip, its bottom edge and ×. */
   editing?: boolean;
+  /** Week's edit mode: as it starts, the first block that can change lifts once and settles, showing that blocks move now. */
+  nudge?: boolean;
   /** How far its hours are zoomed in, as Week's Zoom in and Zoom out step them: a multiple of the usual hour. */
   zoom?: number;
   /** Time before ctx.earliest is greyed, its blocks stay put, and nothing moves into it. */
@@ -137,8 +142,12 @@ export interface WeekGridProps {
    */
   onChange?(id: string, slot: Slot): unknown;
   onRemove?(id: string): void;
-  /** A block let go over To schedule, which takes it off the calendar. */
-  onUnschedule?(id: string): void;
+  /** A block let go over To schedule, which takes it off the calendar, or over a day's band, which also gives it that day. */
+  onUnschedule?(id: string, date?: LocalDate): void;
+  /** Time ranges, each drawn by `draw` across its hours on its day: blocks across one keep clear of its rail. */
+  ranges?: readonly { key: string; date: LocalDate; from: number; to: number; draw(top: number, height: number): ReactNode }[];
+  /** "3 more", on a day whose band has more than its three rows. */
+  onMore?(date: LocalDate): void;
   /** A click on a block, or Enter on it. */
   onOpen?(id: string): void;
   /** The block whose details are open, when not editing. */
@@ -157,11 +166,14 @@ export interface WeekGridProps {
 }
 
 const { from: FROM, to: TO } = DRAWN_DAY;
-export const COLUMN_GAP = 2;
+// The grid's gap between days, --space-1 (desktop.css): a chip across days spans it, and a drag steps a day by a column and it.
+export const COLUMN_GAP = 4;
 // Shorter than this, a block draws no edge to change its length: the edge, at least 4px, would take more than a quarter
 // of it, and most presses would change its length instead of moving it. Shift and the arrow keys still do.
 const EDGE_MIN = 16;
 const LANE_ROW = 28;
+/** A day's band shows this many rows at most, the last saying how many more there are. */
+const LANE_MAX = 3;
 
 const same = (a: Slot, b: Slot) => a.date === b.date && a.start === b.start && a.end === b.end;
 /** An hour's height: taller while editing, and at the zoom chosen. */
@@ -213,6 +225,10 @@ export function WeekGrid(props: WeekGridProps) {
     lockPast && (date < ctx.earliest.date || (date === ctx.earliest.date && minute < ctx.earliest.minutes));
   const movable = (b: GridBlock) => editing && !b.fixed && !isPast(b.date, b.start) && !!props.onChange;
   const targets = ghosts.map((g) => ({ date: g.date, start: g.start }));
+  const nudge = useNudge(
+    props.nudge,
+    blocks.filter((b) => movable(b) && !b.draft).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start)[0]?.id,
+  );
 
   const startDrag = (event: ReactPointerEvent, b: GridBlock, mode: 'move' | 'resize') => {
     if (event.button !== 0) return;
@@ -224,7 +240,10 @@ export function WeekGrid(props: WeekGridProps) {
     let last: Slot = b;
     const leaving = (e: PointerEvent) => mode === 'move' && !!live.current.onUnschedule && overLane(e.clientX, e.clientY);
     holdToDrag(event, {
-      lift: () => setDrag({ id: b.id, slot: b, held: true }),
+      lift: () => {
+        nudge.held();
+        setDrag({ id: b.id, slot: b, held: true });
+      },
       drag: (dx, dy, e) => {
         if (leaving(e)) return;
         const next = dragResult(b, mode, Math.round(dx / wide), (dy * 60) / hr, mode === 'move' ? targets : []);
@@ -237,7 +256,7 @@ export function WeekGrid(props: WeekGridProps) {
         clearLane();
         if (off) {
           setDrag(null);
-          live.current.onUnschedule?.(b.id);
+          live.current.onUnschedule?.(b.id, bandAt(e.clientX, e.clientY) ?? undefined);
         } else if (!same(last, b)) {
           setDrag({ id: b.id, slot: last });
           const saved = live.current.onChange?.(b.id, last);
@@ -277,7 +296,14 @@ export function WeekGrid(props: WeekGridProps) {
   const laneAt = laneRows(
     lane.map((a) => ({ from: Math.max(0, diffDays(days[0]!, a.from)), to: Math.min(6, diffDays(days[0]!, a.to)), ...(a.practice ? { group: a.title } : {}) })),
   );
-  const laneH = laneAt.count ? laneAt.count * LANE_ROW + 4 : 0;
+  // A day with more than three rows shows two, then "N more" for the rest. What it hides is hidden across its days.
+  // shortcut: "N more" opens the day's tasks only. Practices and planning take the first rows, so one is hidden only on a
+  // day with three or more of them; list them there too if that happens.
+  const covers = (a: GridLaneItem, date: LocalDate) => (a.from < days[0]! ? days[0]! : a.from) <= date && date <= a.to;
+  const depth = (date: LocalDate) => Math.max(0, ...lane.map((a, i) => (covers(a, date) ? laneAt.rows[i]! + 1 : 0)));
+  const full = new Set(days.filter((date) => depth(date) > LANE_MAX));
+  const hidden = new Set(lane.flatMap((a, i) => (laneAt.rows[i]! >= LANE_MAX - 1 && days.some((date) => full.has(date) && covers(a, date)) ? [i] : [])));
+  const laneH = laneAt.count ? Math.min(laneAt.count, LANE_MAX) * LANE_ROW + 4 : 0;
   const gridH = (TO - FROM) * (hr / 60);
   const hours: number[] = [];
   for (let h = FROM / 60; h < TO / 60; h += hourLabelStep(hr)) hours.push(h);
@@ -323,17 +349,21 @@ export function WeekGrid(props: WeekGridProps) {
                   <span className="free">{editing || past ? '' : `${formatMinutes(free)} free`}</span>
                 </div>
               )}
-              <div className="collane" style={{ height: laneH }} data-unscheduled>
+              <div className="collane" style={{ height: laneH }} data-unscheduled data-band-date={date}>
                 {lane.map((a, i) => {
                   const first = a.from < days[0]! ? days[0]! : a.from;
-                  if (first !== date) return null;
+                  if (hidden.has(i)) return null;
+                  // Across its days it's one chip, from its first: each later day has its words for a screen reader.
+                  if (first !== date) return covers(a, date) && a.draw ? <span key={a.id} className="sr">{a.alt}</span> : null;
                   const span = diffDays(first, a.to > days[6]! ? days[6]! : a.to) + 1;
+                  const style = { top: laneAt.rows[i]! * LANE_ROW + 2, width: `calc(${span} * 100% + ${(span - 1) * COLUMN_GAP}px)` };
+                  if (a.draw) return <span key={a.id}>{a.draw(style)}</span>;
                   return (
                     <button
                       key={a.id}
                       type="button"
                       className={a.planning ? 'oochip planchip' : a.practice ? 'oochip pracchip' : 'oochip'}
-                      style={{ top: laneAt.rows[i]! * LANE_ROW + 2, width: `calc(${span} * 100% + ${(span - 1) * COLUMN_GAP}px)` }}
+                      style={style}
                       title={a.alt}
                       aria-label={a.alt}
                       aria-expanded={a.open}
@@ -345,6 +375,18 @@ export function WeekGrid(props: WeekGridProps) {
                     </button>
                   );
                 })}
+                {full.has(date) && props.onMore && (
+                  <button
+                    type="button"
+                    className="dlbandmore"
+                    style={{ top: (LANE_MAX - 1) * LANE_ROW + 2 }}
+                    aria-label={`${lane.filter((a, i) => hidden.has(i) && covers(a, date)).length} more on ${formatWeekdayLong(date)}`}
+                    aria-haspopup="dialog"
+                    onClick={() => props.onMore!(date)}
+                  >
+                    {lane.filter((a, i) => hidden.has(i) && covers(a, date)).length} more
+                  </button>
+                )}
               </div>
               <div
                 className="colbody"
@@ -389,9 +431,15 @@ export function WeekGrid(props: WeekGridProps) {
                       {e.title}
                     </div>
                   ))}
+                {props.ranges
+                  ?.filter((r) => r.date === date)
+                  .map((r) => (
+                    <Fragment key={r.key}>{r.draw(y(r.from), Math.max(LANE_ROW, y(r.to) - y(r.from)))}</Fragment>
+                  ))}
                 {blocks.map((b) => {
                   const at = drag?.id === b.id ? { ...b, ...drag.slot } : b;
                   if (at.date !== date) return null;
+                  const railed = !!props.ranges?.some((r) => r.date === date && r.from < at.end && at.start < r.to);
                   const h = y(at.end) - y(at.start);
                   const lane = laneOf.get(b.id);
                   const style = { top: y(at.start), height: Math.max(13, h), ...lane?.style };
@@ -402,17 +450,23 @@ export function WeekGrid(props: WeekGridProps) {
                   // Under two lines tall, the title stays on one line rather than being cut through.
                   // Being placed, or where a card would land (a draft that can't move); otherwise its answer and time.
                   const state = b.draft ? (b.fixed ? 'drop' : 'placing') : blockState({ result: b.result, ended: !!b.ended, now: b.now });
-                  const look = blockClass(LOOK[b.kind], state, { short: h < 30 });
-                  const cls = b.draft ? `ev evdrag evdraft${beside ? ' beside' : ''} ${look}` : `ev ${look}${b.clash ? ' clash' : ''}`;
+                  const short = h < 30;
+                  const look = blockClass(LOOK[b.kind], state, { short });
+                  const cls = `${b.draft ? `ev evdrag evdraft${beside ? ' beside' : ''} ${look}` : `ev ${look}${b.clash ? ' clash' : ''}`}${railed ? ' railclear' : ''}`;
                   if (movable(b)) {
-                    const help = b.draft
+                    // One drawn as placing that opens a popup is a placed block chosen to change, as the Schedule step does.
+                    const help = b.draft && !b.popup
                       ? ' Being placed. Arrow keys move it, Shift and arrows change its length, Enter places it.'
                       : ` Arrow keys move it, Shift and arrows change its length${b.popup ? ', Enter opens it' : ''}.`;
+                    // What it can do is drawn on it rather than said beside the grid: a grip to move it, its bottom edge
+                    // to change its length, and × to take it off. They're for a pointer, so a screen reader passes over
+                    // the grip and the edge: its keys are in its name, and × is the one control inside. Under two lines
+                    // tall, there's no room for the grip or the bar beside the title; its grab cursor still shows it moves.
                     return (
                       <div
                         key={b.id}
                         data-id={b.id}
-                        className={`${cls}${b.draft ? '' : ' evdrag'}${drag?.id === b.id && drag.held ? ' lifted' : ''}`}
+                        className={`${cls}${b.draft ? '' : ' evdrag'}${drag?.id === b.id && drag.held ? ' lifted' : ''}${nudge.cls(b.id)}`}
                         tabIndex={0}
                         role="group"
                         aria-label={said + help}
@@ -420,21 +474,30 @@ export function WeekGrid(props: WeekGridProps) {
                         style={style}
                         onPointerDown={(e) => startDrag(e, at, 'move')}
                         onKeyDown={(e) => onKey(e, b)}
+                        {...nudge.bind(b.id)}
                       >
-                        <BlockMarks state={state} short={h < 30} look={LOOK[b.kind]} />
-                        <span className="blktitle">{b.draft ? `${b.title}, ${formatTimeOfDay(at.start)}` : b.title}</span>
-                        {h >= EDGE_MIN && <span className="evh" onPointerDown={(e) => startDrag(e, at, 'resize')} />}
+                        {/* Before the title, so the title wraps around them. */}
+                        {!short && (
+                          <span className="evgrip" aria-hidden="true">
+                            <Icon name="drag" size={16} />
+                          </span>
+                        )}
                         {!b.draft && props.onRemove && (
                           <button
                             type="button"
                             className="evx"
-                            aria-label={`Remove ${b.title}`}
+                            aria-label={`Remove ${b.title} from the calendar`}
                             onPointerDown={(e) => e.stopPropagation()}
                             onClick={() => props.onRemove?.(b.id)}
                           >
-                            <Icon name="close" />
+                            <Icon name="close" size={16} />
                           </button>
                         )}
+                        <BlockMarks state={state} short={short} look={LOOK[b.kind]} />
+                        <span className="blktitle">{b.draft ? `${b.title}, ${formatTimeOfDay(at.start)}` : b.title}</span>
+                        {h >= EDGE_MIN && <span className="evh" aria-hidden="true" onPointerDown={(e) => startDrag(e, at, 'resize')} />}
+                        {/* Drawn over the edge, at full strength where the edge's hover is faint; presses pass through. */}
+                        {!short && <i className="evbar" />}
                       </div>
                     );
                   }
@@ -451,7 +514,7 @@ export function WeekGrid(props: WeekGridProps) {
                         title={b.note}
                         onClick={() => props.onOpen?.(b.id)}
                       >
-                        <BlockMarks state={state} short={h < 30} look={LOOK[b.kind]} />
+                        <BlockMarks state={state} short={short} look={LOOK[b.kind]} />
                         <OutcomeTag result={b.result} />
                         <span className="blktitle">{b.title}</span>
                       </button>
@@ -459,7 +522,7 @@ export function WeekGrid(props: WeekGridProps) {
                   }
                   return (
                     <div key={b.id} className={cls} style={style} title={said}>
-                      <BlockMarks state={state} short={h < 30} look={LOOK[b.kind]} />
+                      <BlockMarks state={state} short={short} look={LOOK[b.kind]} />
                       <OutcomeTag result={b.result} />
                       <span className="blktitle">{b.title}</span>
                     </div>
@@ -484,7 +547,7 @@ export function WeekGrid(props: WeekGridProps) {
                       type="button"
                       className={`ev ev-ghost ${blockClass('project', 'suggested')}`}
                       style={{ top: y(g.start), height: y(g.end) - y(g.start) }}
-                      aria-label={`Use suggested time, ${g.label}`}
+                      aria-label={`Suggested ${g.label}: use this time`}
                       onClick={g.onAccept}
                     >
                       Suggested {formatTimeOfDay(g.start)}

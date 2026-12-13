@@ -1,10 +1,10 @@
 import { skipPlanningOnToday } from '../seed';
 import { expect, test } from '../platform';
 import type { Page } from '@playwright/test';
-import { addMilestones, addProject, chicago, firstRun, jumpTo, openProject, pane, processTo, start, tab, TZ } from './journey';
+import { addDetail, addMilestones, addProject, chicago, deleteFromProcess, firstRun, fromPlaceList, jumpTo, openProject, pane, processTo, start, tab, TZ } from './journey';
 
 // Capture from anywhere, sort the Inbox to a project with a date, a dated one off, an undated one off, a practice made
-// from its card and the bin, then live with the One offs page across days: ticking, Today's one offs, Finished tasks
+// from its card and the bin, then live with the One offs page across days: ticking, Today's one offs, Done tasks
 // and the Repeating group.
 
 test.use({ timezoneId: TZ, actionTimeout: 15_000 });
@@ -45,34 +45,38 @@ test('capture, process each item to its place, then one offs across the week', a
 
   // Dated on the card before it moves, then to the project, its date going with it, under its next milestone.
   await expect(card.getByRole('heading', { name: 'Buy a proofing basket' })).toBeVisible();
-  await card.getByRole('button', { name: 'Add date' }).click();
+  await addDetail(page, 'Date');
   await card.getByLabel('Date', { exact: true }).fill('2026-11-13');
   await card.getByRole('button', { name: 'Set date' }).click();
-  await expect(card.getByRole('button', { name: 'Change date, Nov 13' })).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Update date, Nov 13' })).toBeVisible();
   await processTo(page, phone, 'Bake a sourdough loaf');
   await expect(page.locator('.toast')).toContainText('Added Buy a proofing basket to Bake a sourdough loaf, under A starter that rises, for Nov 13.');
 
   // To One offs, dated Friday.
   await expect(card.getByRole('heading', { name: 'Return the library books' })).toBeVisible();
-  await card.getByRole('button', { name: 'Add date' }).click();
+  await addDetail(page, 'Date');
   await card.getByLabel('Date', { exact: true }).fill('2026-11-06');
   await card.getByRole('button', { name: 'Set date' }).click();
-  await expect(card.getByRole('button', { name: 'Change date, Nov 6' })).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Update date, Nov 6' })).toBeVisible();
   await processTo(page, phone, 'One offs');
   await expect(page.locator('.toast')).toContainText('Added Return the library books to One offs, for Nov 6.');
 
-  // To One offs with no date: on desktop, Enter from Time adds it where Add to shows, the place last used.
+  // To One offs with no date. A first run carries nothing: on desktop, Enter on the card opens the list on the place last
+  // used, for Enter to choose it and Enter to add it.
   await expect(card.getByRole('heading', { name: 'Pay the water bill' })).toBeVisible();
   if (phone) await processTo(page, phone, 'One offs');
   else {
-    await card.getByRole('slider', { name: 'Time' }).focus();
+    await card.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('option', { name: /^One offs.*same as last/ })).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('Enter');
     await page.keyboard.press('Enter');
   }
   await expect(page.locator('.toast')).toContainText('Added Pay the water bill to One offs.');
 
   // A practice of its own, made from its card: the item becomes it, and leaves the Inbox.
   await expect(card.getByRole('heading', { name: 'Stretch every morning' })).toBeVisible();
-  await card.getByRole('button', { name: 'New practice from this item' }).click();
+  await fromPlaceList(page, phone, 'New practice');
   const practice = phone ? page.getByRole('dialog', { name: 'New practice' }) : card.getByRole('form', { name: 'New practice' });
   await expect(practice.getByRole('textbox', { name: 'Name' })).toHaveValue('Stretch every morning');
   await practice.getByRole('button', { name: 'Change time' }).click();
@@ -82,12 +86,14 @@ test('capture, process each item to its place, then one offs across the week', a
 
   // And the bin, after asking.
   await expect(card.getByRole('heading', { name: 'An old idea to let go' })).toBeVisible();
-  await card.getByRole('button', { name: 'Delete', exact: true }).click();
+  // From More on phone; on desktop by Option D, since the Mac app draws More as macOS's own menu, out of the page's reach.
+  if (phone) await deleteFromProcess(page);
+  else await page.keyboard.press('Alt+KeyD');
   await card.getByRole('button', { name: 'Yes, delete' }).click();
   // Process closes itself, and a check over the Inbox says it's clear.
   await expect(card).toHaveCount(0);
   await expect(page.locator('.clearveil')).toHaveText('Inbox clear5 items processed');
-  await expect(inbox.getByText(/^Inbox is empty\./)).toBeVisible();
+  await expect(inbox.locator('.inboxclear')).toHaveText('Inbox clear');
 
   // Each landed where it was sent.
   // A project task keeps its date, shown on its row under its milestone.
@@ -113,39 +119,33 @@ test('capture, process each item to its place, then one offs across the week', a
   await expect(repeating.getByRole('checkbox', { name: 'Oil the bike chain done' })).toBeVisible();
   await expect(repeating).toContainText('Weekly, next Wed Nov 4');
 
-  // Ticking: the undated one is done today, behind Show completed, and the repeating one moves to next week, both
+  // Ticking: the undated one is done today, behind Show done, and the repeating one moves to next week, both
   // until the day changes.
   await oneOffs.getByRole('checkbox', { name: 'Pay the water bill done' }).click();
-  await expect(oneOffs.getByRole('button', { name: 'Show 1 completed in One offs' })).toBeVisible();
+  await expect(oneOffs.getByRole('button', { name: 'Show 1 done in One offs' })).toBeVisible();
   await repeating.getByRole('checkbox', { name: 'Oil the bike chain done' }).click();
   await expect(repeating).toContainText('Done today, next Wed Nov 11');
 
   // Friday: the dated one is on Today with its tick, and ticking it there counts.
   await jumpTo(page, chicago('2026-11-06', '09:00'));
   await tab(page, phone, 'Today');
-  if (phone) {
-    // A chip in the row of what's due today, which opens its tick.
-    const due = page.getByRole('group', { name: 'Due today' });
-    await due.getByRole('button', { name: 'Return the library books, one off due today' }).click();
-    await page.getByRole('dialog', { name: 'Return the library books' }).getByRole('checkbox', { name: 'Return the library books done' }).click();
-    await expect(due.getByRole('button', { name: 'Return the library books, one off due today, done' })).toBeVisible();
-    await page.keyboard.press('Escape');
-  } else {
-    const today = page.getByRole('region', { name: 'One offs today' });
-    await today.getByRole('checkbox', { name: 'Return the library books done' }).click();
-    await expect(today.getByRole('button', { name: 'Show 1 completed in One offs today' })).toBeVisible();
-  }
+  // A row of the day's list, under the day row on phone and beside the day on desktop, ticked in place, which folds it
+  // away with the rest that are done.
+  const list = page.getByRole('region', { name: 'For today' });
+  await list.getByRole('checkbox', { name: 'Return the library books done' }).click();
+  await expect(page.getByText('Marked Return the library books done.')).toBeVisible();
+  await expect(list.getByRole('checkbox', { name: 'Return the library books done', checked: false })).toHaveCount(0);
 
   await tab(page, phone, 'One offs');
-  // Wednesday's ticks have cleared from the list, and today's waits behind Show completed; the repeating one waits for
+  // Wednesday's ticks have cleared from the list, and today's waits behind Show done; the repeating one waits for
   // next week.
-  await oneOffs.getByRole('button', { name: 'Show 1 completed in One offs' }).click();
+  await oneOffs.getByRole('button', { name: 'Show 1 done in One offs' }).click();
   await expect(oneOffs.getByRole('checkbox', { name: 'Pay the water bill done' })).toHaveCount(0);
   await expect(oneOffs.getByRole('checkbox', { name: 'Return the library books done' })).toBeChecked();
   await expect(repeating).toContainText('Weekly, next Wed Nov 11');
-  await oneOffs.getByRole('button', { name: 'Finished tasks' }).click();
-  const finished = oneOffs.getByRole('region', { name: 'Finished tasks' });
-  await expect(finished.getByText('4 finished')).toBeVisible();
+  await oneOffs.getByRole('button', { name: 'Done tasks' }).click();
+  const finished = oneOffs.getByRole('region', { name: 'Done tasks' });
+  await expect(finished.getByText('4 done')).toBeVisible();
   await expect(finished.getByRole('checkbox', { name: 'Pay the water bill done' })).toBeChecked();
   // The item that became a practice is finished too, and links to it, open on the Goals page.
   await finished.getByRole('button', { name: 'Became the practice Stretch every morning' }).click();

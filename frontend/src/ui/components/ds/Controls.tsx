@@ -11,12 +11,21 @@ export function Chip(props: Omit<ComponentPropsWithRef<'button'>, 'type'> & { pr
 }
 
 /** An on-off setting, such as Add to this week: a switch named by its label, the track and thumb drawn beside it. */
-export function Switch(props: { checked: boolean; onChange(next: boolean): void; label: ReactNode; className?: string; children?: ReactNode }) {
+export function Switch(props: {
+  checked: boolean;
+  onChange(next: boolean): void;
+  label: ReactNode;
+  className?: string;
+  /** A key that flips it, as aria-keyshortcuts names it. */
+  keys?: string | undefined;
+  children?: ReactNode;
+}) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={props.checked}
+      aria-keyshortcuts={props.keys}
       className={`switch${props.className ? ` ${props.className}` : ''}`}
       onClick={() => props.onChange(!props.checked)}
     >
@@ -40,6 +49,17 @@ export function Segmented<T extends string>(props: { label: string; options: rea
       ))}
     </div>
   );
+}
+
+/**
+ * Ties an error shown by a form to the field it's about, for screen readers: `field()` goes on the field and `message`
+ * on the error. The field then says it's invalid and reads the error with its name, coming back to it later too. A form
+ * whose error can be about one of several fields says which with `field(on)`.
+ */
+export function useFieldError(error: unknown) {
+  const id = useId();
+  const field = (on = true) => (error && on ? { 'aria-invalid': true as const, 'aria-describedby': id } : {});
+  return { field, message: { id } };
 }
 
 /** A text field with its label above, and help and error text tied to it for screen readers. */

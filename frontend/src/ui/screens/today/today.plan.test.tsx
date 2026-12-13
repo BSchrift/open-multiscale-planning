@@ -55,6 +55,66 @@ describe('a conflict with the calendar', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Shift rest of today' }));
     expect(screen.getByRole('region', { name: 'Shift rest of today' })).toBeVisible();
   });
+
+  describe.each(['desktop', 'phone'] as const)('dismissed on %s', (layout) => {
+    it('goes, changing nothing in the plan, with focus on Undo, which shows it again', async () => {
+      const t = await open(day, { layout });
+      await userEvent.click(await screen.findByRole('button', { name: 'Shift rest of today' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Dismiss: Scheduling conflict' }));
+      expect(await screen.findByText('Dismissed the conflict with Quiz night.')).toBeVisible();
+      expect(screen.queryByText('Scheduling conflict')).toBeNull();
+      expect(screen.queryByRole('region', { name: 'Shift rest of today' })).toBeNull();
+      // The button has gone with its row, so focus goes to Undo rather than the page.
+      expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus();
+      expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ start: at('16:00'), end: at('17:00') });
+      expect(await getRecord(t.db, 'time_block', 'b2')).toMatchObject({ start: at('17:00'), end: at('17:30') });
+      await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      expect(await screen.findByText('Write the report conflicts with Quiz night.')).toBeVisible();
+      // Its preview was closed with it, and stays closed. Undo goes with its toast, so focus goes back to Dismiss.
+      expect(screen.queryByRole('region', { name: 'Shift rest of today' })).toBeNull();
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Dismiss: Scheduling conflict' })).toHaveFocus());
+    });
+
+    it('leaves a later conflict showing, whose preview keeps the dismissed one where it is', async () => {
+      const t = await open(
+        async (w) => {
+          await day(w);
+          await w.set('calendar', CALENDAR_ID, {
+            events: [
+              { id: 'e1', calendar: 'g1', title: 'Quiz night', start: at('16:00'), end: at('16:30') },
+              { id: 'e2', calendar: 'g1', title: 'Dinner', start: at('17:00'), end: at('17:15') },
+            ],
+          });
+        },
+        { layout },
+      );
+      await userEvent.click(await screen.findByRole('button', { name: 'Dismiss: Scheduling conflict' }));
+      expect(await screen.findByText('Paint the fence conflicts with Dinner.')).toBeVisible();
+      await userEvent.click(screen.getByRole('button', { name: 'Shift rest of today' }));
+      const rows = within(screen.getByRole('region', { name: 'Shift rest of today' })).getAllByRole('listitem');
+      expect(rows.map((r) => r.textContent)).toEqual(['Paint the fence5pm to 5:30pm now 5:15pm to 5:45pm']);
+      // Both dismissed, neither shows; Undo brings back only the last.
+      await userEvent.click(screen.getByRole('button', { name: 'Dismiss: Scheduling conflict' }));
+      expect(await screen.findByText('Dismissed the conflict with Dinner.')).toBeVisible();
+      expect(screen.queryByText('Scheduling conflict')).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      expect(await screen.findByText('Paint the fence conflicts with Dinner.')).toBeVisible();
+      expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ start: at('16:00'), end: at('17:00') });
+    });
+
+    it('stays dismissed on this device when Today opens again, until the conflict changes', async () => {
+      await open(day, { layout });
+      await userEvent.click(await screen.findByRole('button', { name: 'Dismiss: Scheduling conflict' }));
+      expect(await screen.findByText('Dismissed the conflict with Quiz night.')).toBeVisible();
+      cleanup();
+      const t = await open(day, { layout });
+      expect((await screen.findAllByText('Write the report'))[0]).toBeVisible();
+      expect(screen.queryByText('Scheduling conflict')).toBeNull();
+      // Quiz night moved is a new conflict, so it shows.
+      await t.write((w) => w.set('calendar', CALENDAR_ID, { events: [{ id: 'e1', calendar: 'g1', title: 'Quiz night', start: at('16:15'), end: at('16:45') }] }));
+      expect(await screen.findByText('Write the report conflicts with Quiz night.')).toBeVisible();
+    });
+  });
 });
 
 describe('Needs a new time', () => {
@@ -73,7 +133,7 @@ describe('Needs a new time', () => {
 
   it('offers the best open time, and placing it clears the row', async () => {
     const t = await open(missed(at('09:00')));
-    expect(await screen.findByText("1 task that didn't get done. Choose when it suits you.")).toBeVisible();
+    expect(await screen.findByText("1 task that didn't get done.")).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Review' }));
     const panel = screen.getByRole('region', { name: 'Needs a new time' });
     expect(within(panel).getByText('Not done Nov 1')).toBeVisible();
@@ -136,10 +196,13 @@ describe('Needs a new time', () => {
     expect((await getRecord(t.db, 'block_outcome', outcomeId('old')))?.answered_at).toBe(at('10:00', '2026-11-01'));
     await userEvent.click(within(panel).getByRole('button', { name: 'Keep Rake the leaves' }));
     expect(await within(panel).findByRole('button', { name: /^Place Rake the leaves/ })).toBeVisible();
-    await userEvent.click(within(panel).getByRole('button', { name: 'Delete Rake the leaves' }));
-    await waitFor(async () => expect((await getRecord(t.db, 'task', 't3'))?.deleted_at).toBe(NOW));
+    await userEvent.click(within(panel).getByRole('button', { name: 'Drop Rake the leaves' }));
+    // Dropped, not deleted: it stays in history, as Drop in planning keeps it.
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 't3'))?.cancelled_at).toBe(NOW));
+    expect((await getRecord(t.db, 'task', 't3'))?.deleted_at).toBeUndefined();
+    expect(await screen.findByText('Dropped Rake the leaves.')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(async () => expect((await getRecord(t.db, 'task', 't3'))?.deleted_at).toBeNull());
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 't3'))?.cancelled_at).toBeNull());
   });
 
   const weekly = { type: 'recurring', every: 1, unit: 'week', anchor: '2026-10-05' } as const;
@@ -150,12 +213,12 @@ describe('Needs a new time', () => {
   };
 
   for (const layout of ['desktop', 'phone'] as const) {
-    it(`on ${layout}, Delete on a repeating one off drops just this missed time, and Undo brings it back`, async () => {
+    it(`on ${layout}, Drop on a repeating one off drops just this missed time, and Undo brings it back`, async () => {
       const t = await open(repeating, { layout });
       // On phone it waits in the sheet the strip's footer opens, with what else is waiting for a time.
       await userEvent.click(await screen.findByRole('button', { name: layout === 'phone' ? /^\d+ to schedule/ : 'Review' }));
       const panel = layout === 'phone' ? within(await dialog('To schedule')).getByRole('region', { name: 'Needs a new time' }) : screen.getByRole('region', { name: 'Needs a new time' });
-      (await within(panel).findByRole('button', { name: 'Delete Water the plants' })).focus();
+      (await within(panel).findByRole('button', { name: 'Drop Water the plants' })).focus();
       await userEvent.keyboard('{Enter}');
       // On phone the section goes from the sheet once nothing in it needs a new time.
       if (layout === 'phone') await waitFor(() => expect(screen.queryByRole('region', { name: 'Needs a new time' })).toBeNull());
@@ -168,7 +231,7 @@ describe('Needs a new time', () => {
       expect(await getRecord(t.db, 'block_outcome', outcomeId('missed'))).toMatchObject({ result: 'not', answered_at: at('09:00') });
 
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-      expect(await screen.findByRole('button', { name: 'Delete Water the plants' })).toBeVisible();
+      expect(await screen.findByRole('button', { name: 'Drop Water the plants' })).toBeVisible();
     });
   }
 });
@@ -198,7 +261,7 @@ describe('when the week is not planned', () => {
       await block(w, 'b1', 't1', '12:00', '13:00');
     });
     expect(await screen.findByRole('heading', { name: 'Plan your week' })).toBeVisible();
-    expect(await dialog('Block finished')).toBeVisible();
+    expect(await dialog('Block ended')).toBeVisible();
   });
 
   // The prompt shows on every tab, so one that comes back as planning is skipped takes the key or tap meant for another
@@ -208,14 +271,14 @@ describe('when the week is not planned', () => {
       await work(w);
       await block(w, 'b1', 't1', '12:00', '13:00');
     });
-    await userEvent.click(within(await dialog('Block finished')).getByRole('button', { name: 'Answer later' }));
+    await userEvent.click(within(await dialog('Block ended')).getByRole('button', { name: 'Answer later' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await userEvent.click(screen.getByRole('button', { name: 'Skip planning this week' }));
     expect(await screen.findByText("This week isn't planned")).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
     // Still there to answer, from the day's Review row.
     await userEvent.click(await screen.findByRole('button', { name: 'Review' }));
-    expect(await dialog('Block finished')).toBeVisible();
+    expect(await dialog('Block ended')).toBeVisible();
   });
 
   it('can be skipped, leaving a banner and what to do next, and Start puts it on the clock', async () => {
@@ -281,6 +344,8 @@ describe('Google Calendar', () => {
       signOut: vi.fn(async () => undefined),
       syncNow: vi.fn(async () => undefined),
       settled: vi.fn(async () => undefined),
+      syncing: () => false,
+      onSyncing: () => () => {},
       connectCalendar: vi.fn(async () => undefined),
       refreshCalendar: vi.fn(async () => undefined),
       disconnectCalendar: vi.fn(async () => undefined),
@@ -343,97 +408,9 @@ describe('Google Calendar', () => {
   });
 });
 
-describe('one offs due today', () => {
-  const dated = (w: Writer) => w.create('task', { kind: 'one_off', title: 'Paint the fence', schedule: { type: 'once', from: DAY }, next_due: DAY }, 't2');
-
-  it("its name opens the task's popup, and Esc brings focus back to it", async () => {
-    await open(dated);
-    const name = within(await screen.findByRole('region', { name: 'One offs today' })).getByRole('button', { name: 'Paint the fence' });
-    await userEvent.click(name);
-    await taskPopup('Paint the fence');
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(name).toHaveFocus();
-  });
-
-  it('a tick takes it out of view with Undo; shown, it unticks in place', async () => {
-    const t = await open(dated);
-    const list = await screen.findByRole('region', { name: 'One offs today' });
-    const fence = () => within(list).getByRole('checkbox', { name: 'Paint the fence done' });
-    await userEvent.click(fence());
-    await waitFor(async () => expect((await getRecord(t.db, 'task', 't2'))?.done_at).toBe(NOW));
-    expect(await screen.findByText('Completed Paint the fence.')).toBeVisible();
-    // It was the only one, so focus moves to Show completed.
-    await waitFor(() => expect(within(list).getByRole('button', { name: 'Show 1 completed in One offs today' })).toHaveFocus());
-    expect(within(list).queryByRole('checkbox')).toBeNull();
-
-    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(fence()).toHaveFocus());
-    expect(fence()).not.toBeChecked();
-    expect((await getRecord(t.db, 'task', 't2'))?.done_at).toBeNull();
-
-    await userEvent.click(fence());
-    await userEvent.click(await within(list).findByRole('button', { name: 'Show 1 completed in One offs today' }));
-    expect(fence()).toBeChecked();
-    await userEvent.click(fence());
-    await waitFor(async () => expect((await getRecord(t.db, 'task', 't2'))?.done_at).toBeNull());
-    expect(fence()).not.toBeChecked();
-  });
-
-  it('a row moved off today leaves focus on the next one, and on Undo once none are left', async () => {
-    const t = await open(async (w) => {
-      await dated(w);
-      await w.create('task', { kind: 'one_off', title: 'Wash the car', schedule: { type: 'once', from: DAY }, next_due: DAY }, 't3');
-    });
-    const list = await screen.findByRole('region', { name: 'One offs today' });
-    await userEvent.click(within(list).getByRole('button', { name: 'Change date for Paint the fence' }));
-    fireEvent.change(within(list).getByLabelText('Date'), { target: { value: '2026-11-05' } });
-    await userEvent.click(within(list).getByRole('button', { name: 'Set date' }));
-    await waitFor(() => expect(within(list).queryByText('Paint the fence')).toBeNull());
-    await waitFor(() => expect(within(list).getByRole('checkbox', { name: 'Wash the car done' })).toHaveFocus());
-
-    await userEvent.click(within(list).getByRole('button', { name: 'Change date for Wash the car' }));
-    fireEvent.change(within(list).getByLabelText('Date'), { target: { value: '2026-11-06' } });
-    await userEvent.click(within(list).getByRole('button', { name: 'Set date' }));
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'One offs today' })).toBeNull());
-    expect(screen.getByText('Wash the car, Nov 6.')).toBeVisible();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus());
-    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(async () => expect((await getRecord(t.db, 'task', 't3'))?.schedule).toEqual({ type: 'once', from: DAY }));
-  });
-
-  it('Find a time opens Week to place it, and Change date moves it off today', async () => {
-    const t = await open(dated);
-    const list = await screen.findByRole('region', { name: 'One offs today' });
-    const change = within(list).getByRole('button', { name: 'Change date for Paint the fence' });
-    await userEvent.click(change);
-    await userEvent.keyboard('{Escape}');
-    expect(within(list).queryByLabelText('Date')).toBeNull();
-    // Focus goes back to Change date rather than the page.
-    expect(change).toHaveFocus();
-    await userEvent.click(change);
-    fireEvent.change(within(list).getByLabelText('Date'), { target: { value: '2026-11-05' } });
-    await userEvent.click(within(list).getByRole('button', { name: 'Set date' }));
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'One offs today' })).toBeNull());
-    expect((await getRecord(t.db, 'task', 't2'))?.schedule).toEqual({ type: 'once', from: '2026-11-05', to: null });
-
-    await act(() => t.write((w) => w.set('task', 't2', { schedule: { type: 'once', from: DAY }, next_due: DAY })));
-    await userEvent.click(await screen.findByRole('button', { name: 'Find a time for Paint the fence' }));
-    expect(t.nav().route).toMatchObject({ area: 'week', params: { place: 't2' } });
-  });
-});
-
-describe.each(['desktop', 'phone'] as const)('the Inbox, on %s', (layout) => {
-  it("isn't asked about on Today: the tab shows its count, and planning asks", async () => {
-    await open((w) => w.create('task', { kind: 'inbox', title: 'Rake the leaves' }), { layout });
-    await screen.findByRole('heading', { name: 'Today' });
-    expect(screen.queryByText(/to sort/)).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Open Inbox' })).toBeNull();
-  });
-});
-
 describe('To schedule on Today', () => {
-  // Picked for 2h with nothing placed, a one off dated Wednesday, and one dated today.
+  // Picked for 2h with nothing placed, a one off dated Wednesday, and one dated today: the dated ones wait on their days'
+  // lists rather than here.
   const picks = async (w: Writer) => {
     await w.create('project', { title: 'Report', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'p');
     await task(w, 't1', 'Write the report', { estimate_min: 120 });
@@ -448,8 +425,11 @@ describe('To schedule on Today', () => {
   it('sits just above the day with work for today or any day, and a suggestion places it', async () => {
     const t = await open(picks);
     const lane = await screen.findByRole('region', { name: 'To schedule' });
-    expect(within(lane).getByText('2 · 2h 30m')).toBeVisible();
+    expect(within(lane).getByText('1 · 2h')).toBeVisible();
+    expect(within(lane).getByText('Drag to schedule')).toBeVisible();
     expect(within(lane).queryByRole('button', { name: /^Renew the passport/ })).toBeNull();
+    expect(within(lane).queryByRole('button', { name: /^Call the bank/ })).toBeNull();
+    expect(within(await screen.findByRole('region', { name: 'For today' })).getByRole('checkbox', { name: 'Call the bank done' })).toBeVisible();
     // Right above the timeline.
     expect(lane.nextElementSibling?.querySelector('.day, .daywrap')).not.toBeNull();
     await userEvent.click(within(lane).getByRole('button', { name: /^Write the report, Project, 2h/ }));
@@ -498,7 +478,7 @@ describe('To schedule on Today', () => {
 
   it('a card dragged onto the day is placed where it is let go', async () => {
     const t = await open(picks);
-    const card = await screen.findByRole('button', { name: /^Call the bank, One off/ });
+    const card = await screen.findByRole('button', { name: /^Write the report, Project/ });
     const day = document.querySelector('[data-drop-date="2026-11-02"]')!;
     // The day from 7am to 10pm drawn 450px tall, 30px an hour, so y 330 is 6pm.
     vi.spyOn(day, 'getBoundingClientRect').mockReturnValue({ width: 300, height: 450, top: 0, left: 0, right: 300, bottom: 450, x: 0, y: 0, toJSON: () => ({}) });
@@ -506,7 +486,7 @@ describe('To schedule on Today', () => {
     holdDown(card, { clientX: 10, clientY: 10 });
     fireEvent.pointerMove(window, { clientX: 100, clientY: 330 });
     fireEvent.pointerUp(window, { clientX: 100, clientY: 330 });
-    await waitFor(async () => expect((await live(t, 'o2')).map((b) => b.start)).toEqual([at('18:00')]));
+    await waitFor(async () => expect((await live(t, 't1')).map((b) => b.start)).toEqual([at('18:00')]));
   });
 
   it("on phone, a card in the waiting sheet is held before it drags, with one light tap as it lifts, the sheet steps aside, and a quick swipe leaves it be", async () => {
@@ -515,7 +495,7 @@ describe('To schedule on Today', () => {
       const t = await open(picks, { layout: 'phone' });
       await userEvent.click(await screen.findByRole('button', { name: /^\d+ to schedule/ }));
       const sheet = await dialog('To schedule');
-      const card = within(sheet).getByRole('button', { name: /^Call the bank, One off/ });
+      const card = within(sheet).getByRole('button', { name: /^Write the report, Project/ });
       // The phone's day is drawn from 7am, so the 450px it's drawn runs from 7am to 10pm, and y 330 is 6pm.
       const day = document.querySelector('[data-drop-date="2026-11-02"]')!;
       vi.spyOn(day, 'getBoundingClientRect').mockReturnValue({ width: 300, height: 450, top: 0, left: 0, right: 300, bottom: 450, x: 0, y: 0, toJSON: () => ({}) });
@@ -528,7 +508,7 @@ describe('To schedule on Today', () => {
       };
       press(100);
       expect(document.querySelector('.cardghost')).toBeNull();
-      expect(await live(t, 'o2')).toEqual([]);
+      expect(await live(t, 't1')).toEqual([]);
       expect(t.platform.haptics).toEqual([]);
       expect(sheet).not.toHaveClass('aside');
       fireEvent.pointerDown(card, { clientX: 10, clientY: 10, button: 0, pointerType: 'touch' });
@@ -536,7 +516,7 @@ describe('To schedule on Today', () => {
       fireEvent.pointerMove(window, { clientX: 100, clientY: 330, pointerType: 'touch' });
       expect(sheet).toHaveClass('aside');
       fireEvent.pointerUp(window, { clientX: 100, clientY: 330, pointerType: 'touch' });
-      await waitFor(async () => expect((await live(t, 'o2')).map((b) => b.start)).toEqual([at('18:00')]));
+      await waitFor(async () => expect((await live(t, 't1')).map((b) => b.start)).toEqual([at('18:00')]));
       await waitFor(() => expect(screen.queryByRole('dialog', { name: 'To schedule' })).toBeNull());
       expect(t.platform.haptics).toEqual(['light']);
     } finally {

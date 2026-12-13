@@ -37,8 +37,30 @@ export interface Sql {
 }
 
 export interface DbChange {
-  /** Local edits start a sync soon after; remote ones came from a sync. */
-  source: 'local' | 'remote';
+  /**
+   * Local edits start a sync soon after; remote ones came from a sync. A status change is the sync's own state in meta,
+   * such as when it last synced, and no record.
+   */
+  source: 'local' | 'remote' | 'status';
+  /** The records that changed, when known. */
+  ids?: readonly string[];
+  /** A page of a pull of everything, such as a first sync, with more pages to come. */
+  landing?: boolean;
+  /**
+   * False when the change can't have changed the tags on live tasks and notes, which tagList reads: it wrote neither a
+   * task's or note's tags nor whether one is deleted. Left out, it may have.
+   */
+  tags?: boolean;
+}
+
+const tagVersions = new WeakMap<Sql, number>();
+
+/**
+ * How many changes there have been to a database that may have changed its tags, for queries.cachedTagList. Undefined
+ * for a Sql that isn't a database made by createDb.
+ */
+export function tagsVersion(sql: Sql): number | undefined {
+  return tagVersions.get(sql);
 }
 
 export interface Db extends Sql {
@@ -117,7 +139,7 @@ export function createDb(driver: SqlDriver): Db {
   const read = <T>(work: () => Promise<T>) => enqueue(reads, work);
   const write = <T>(work: () => Promise<T>) => enqueue(writes, work);
 
-  return {
+  const db: Db = {
     all: (s, p) => read(() => sql.all(s, p)),
     get: (s, p) => read(() => sql.get(s, p)),
     run: (s, p) => write(() => sql.run(s, p)),
@@ -138,6 +160,8 @@ export function createDb(driver: SqlDriver): Db {
       return () => listeners.delete(listener);
     },
     notifyChanged(change) {
+      // Counted before any listener runs, so a screen that reads tags for this change reads them again.
+      if (change.source !== 'status' && change.tags !== false) tagVersions.set(db, (tagVersions.get(db) ?? 0) + 1);
       // The write has already committed, so a listener's bug must not make it look failed.
       for (const listener of [...listeners]) {
         try {
@@ -149,6 +173,8 @@ export function createDb(driver: SqlDriver): Db {
     },
     close: () => read(() => driver.close()),
   };
+  tagVersions.set(db, 0);
+  return db;
 }
 
 /** The fields on each record type, which become its view's columns. The checks below keep this list complete. */
@@ -167,6 +193,9 @@ export const RECORD_FIELDS = {
     'schedule',
     'next_due',
     'time',
+    'deadline',
+    'between_from',
+    'between_to',
     'done_at',
     'cancelled_at',
     'cancelled_by',
@@ -175,6 +204,8 @@ export const RECORD_FIELDS = {
     'plans',
     'became',
     'kept_at',
+    'link_offers_answered',
+    'tags',
     'deleted_at',
   ],
   task_completion: ['task_id', 'done_at', 'previous_next', 'undo', 'deleted_at'],
@@ -193,13 +224,14 @@ export const RECORD_FIELDS = {
     'avoided_slots',
     'setup_done_at',
     'stretch_planning',
+    'tag_colours',
     'deleted_at',
   ],
   calendar: ['connected', 'calendar_id', 'events', 'synced_at', 'last_error', 'deleted_at'],
   calendar_source: ['google_id', 'name', 'mode', 'deleted_at'],
   practice: ['objective_id', 'title', 'target_min', 'per', 'days', 'preferred_times', 'sessions', 'day_times', 'state', 'deleted_at'],
   attachment: ['task_id', 'memo_id', 'kind', 'name', 'url', 'size', 'type', 'sha256', 'uploaded_at', 'deleted_at'],
-  memo: ['title', 'body', 'saved_on', 'home', 'show_on', 'deleted_at'],
+  memo: ['title', 'body', 'saved_on', 'home', 'show_on', 'tags', 'deleted_at'],
 } as const satisfies { [K in RecordType]: readonly Exclude<keyof RecordMap[K], 'id'>[] };
 
 // Fails to compile if a record type gains a field that is missing from its view.
@@ -226,8 +258,11 @@ function viewSql(type: RecordType): string {
   const columns = ['id'];
   if (type === 'block_outcome') columns.push("substr(id, 9) AS block_id");
   for (const field of [...RECORD_FIELDS[type], ...(RETIRED_COLUMNS[type] ?? [])]) {
+    // Tags are read only as a list: any other value, such as an encrypted space's ciphertext, reads as NULL, so json_each
+    // in a query, and the screens, never meet a string (tags.ts).
+    if (field === 'tags') columns.push("CASE WHEN json_type(data, '$.tags') = 'array' THEN json_extract(data, '$.tags') END AS tags");
     // ORDER is a keyword, so that field is exposed as sort_order.
-    columns.push(`json_extract(data, '$.${field}') AS ${field === 'order' ? 'sort_order' : field}`);
+    else columns.push(`json_extract(data, '$.${field}') AS ${field === 'order' ? 'sort_order' : field}`);
   }
   return `CREATE VIEW ${type} AS SELECT ${columns.join(', ')} FROM records WHERE type = '${type}'`;
 }
@@ -315,6 +350,8 @@ export const META = {
   signingIn: 'signing_in',
   /** Set during a first sync: the server's counter when it began, so records deleted by then are left out. */
   snapshot: 'snapshot',
+  /** Set once expiries are filled in, until a sync has sent them and they've been worked out again (expiry.ts). */
+  expiryRecheck: 'expiry_recheck',
 } as const;
 
 export async function getMeta(sql: Sql, key: string): Promise<string | null> {

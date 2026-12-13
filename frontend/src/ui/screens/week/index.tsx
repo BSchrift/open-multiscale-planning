@@ -83,7 +83,7 @@ export interface PlacingPlanning extends PlanningPlace {
   last: LocalDate;
 }
 
-function weekTitle(offset: number, editing: boolean) {
+export function weekTitle(offset: number, editing: boolean) {
   if (editing) return 'Editing this week';
   if (offset === 0) return 'This week';
   if (offset === 1) return 'Next week';

@@ -10,6 +10,7 @@ import {
   blockRow,
   blocksInRange,
   completionsSince,
+  deletedNotes,
   doneCompletions,
   doneTasks,
   finishedCount,
@@ -19,12 +20,16 @@ import {
   inboxTasks,
   metMilestones,
   needsNewTime,
+  notesForDay,
+  notesList,
   oneOffTasks,
   placedMinutes,
   projectTasks,
+  tagCounts,
+  tagList,
   tasksOfProject,
 } from './queries';
-import { addRecord, planProblems, seedLarge } from './queries-testing';
+import { addRecord, planProblems, queryFailures, seedLarge } from './queries-testing';
 import { outcomeId } from './records';
 
 const add = addRecord;
@@ -131,7 +136,7 @@ function answers(open: () => Promise<Db>) {
     expect(await completionsSince(db, { since: '2026-10-21T00:00:00Z' })).toEqual([]);
   });
 
-  it('finishes, completions and milestones met in a range, a deleted task’s finish too, and one project’s tasks', async () => {
+  it('finishes, completions and milestones done in a range, a deleted task’s finish too, and one project’s tasks', async () => {
     const october = { from_utc: '2026-10-01T05:00:00Z', to_utc: '2026-10-21T05:00:00Z' };
     expect((await doneTasks(db, october)).map((t) => t.id).sort()).toEqual(['t6', 't8', 't9']);
     expect((await doneTasks(db, october)).find((t) => t.id === 't9')).toMatchObject({ title: 'Deleted since', deleted_at: '2026-10-03T10:00:00Z' });
@@ -181,6 +186,16 @@ describe('when each goal last changed', () => {
     await db.run('UPDATE records SET clocks = json_set(clocks, \'$.state\', :c, \'$.expires_at\', :c) WHERE id = \'g1\'', { c: at(25) });
     expect(await goalChanges(db)).toEqual({ g1: Date.parse('2026-10-03T12:00:00Z') });
   });
+
+  it('leaves out a goal with no change but its answer to Still a goal?', async () => {
+    const db = await openDb(nodeSqliteDriver());
+    const at = (day: number) => `${String(Date.parse(`2026-10-${String(day).padStart(2, '0')}T12:00:00Z`))}-000000-dev`;
+    await db.transaction(async (tx) => {
+      await add(tx, 'g1', 'objective', { title: 'Learn Spanish', state: 'active' }, at(3));
+    });
+    await db.run('UPDATE records SET clocks = json_object(\'state\', :c, \'expires_at\', :c) WHERE id = \'g1\'', { c: at(25) });
+    expect(await goalChanges(db)).toEqual({});
+  });
 });
 
 describe('query answers on node:sqlite', () => {
@@ -227,6 +242,134 @@ describe('query answers on sql.js', () => {
 
 describe('query answers on SQLite Wasm', () => {
   answers(async () => openDb(sqliteWasmDriver(new (await sqlite3InitModule()).oo1.DB(':memory:'))));
+});
+
+// Tags are a list, but a record can hold a value that isn't one: an encrypted space's ciphertext, as an app from before
+// spaces pulls it. json_each on a string fails the whole query with malformed JSON, so no query may meet one.
+function tagged(open: () => Promise<Db>) {
+  let db: Db;
+  const sealed = 'e1.ZXJyYW5kcw';
+  beforeAll(async () => {
+    db = await open();
+    await db.transaction(async (tx) => {
+      await add(tx, 'i1', 'task', { kind: 'inbox', title: 'Buy a bike lock', order: 1, tags: ['errands', 'bikes'] });
+      await add(tx, 'i2', 'task', { kind: 'inbox', title: 'Sealed', order: 2, tags: sealed });
+      await add(tx, 'i3', 'task', { kind: 'inbox', title: 'Untagged', order: 3 });
+      await add(tx, 'o1', 'task', { kind: 'one_off', title: 'Sealed and done', done_at: '2026-11-03T10:00:00Z', tags: sealed });
+      await add(tx, 'c1', 'task_completion', { task_id: 'o1', done_at: '2026-11-03T10:00:00Z' });
+      await add(tx, 'n1', 'memo', { title: 'Gift ideas', saved_on: '2026-11-03', show_on: '2026-11-04', tags: ['gifts', 'café'] });
+      await add(tx, 'n2', 'memo', { title: 'Sealed note', saved_on: '2026-11-02', show_on: '2026-11-04', tags: sealed });
+      await add(tx, 'n3', 'memo', { title: 'Deleted note', saved_on: '2026-11-01', deleted_at: '2026-11-03T10:00:00Z', tags: ['errands'] });
+    });
+  });
+
+  it('reads tags in the task and memo views only as a list, and NULL for anything else', async () => {
+    expect(await db.all('SELECT id, tags FROM task ORDER BY id')).toEqual([
+      { id: 'i1', tags: '["errands","bikes"]' },
+      { id: 'i2', tags: null },
+      { id: 'i3', tags: null },
+      { id: 'o1', tags: null },
+    ]);
+    expect(await db.all('SELECT id, tags FROM memo ORDER BY id')).toEqual([
+      { id: 'n1', tags: '["gifts","café"]' },
+      { id: 'n2', tags: null },
+      { id: 'n3', tags: '["errands"]' },
+    ]);
+  });
+
+  it('gives Inbox rows and note rows their tags, and none for a value that is not a list', async () => {
+    expect((await inboxTasks(db)).map((r) => [r.id, r.tags])).toEqual([
+      ['i1', ['errands', 'bikes']],
+      ['i2', []],
+      ['i3', []],
+    ]);
+    expect((await notesList(db)).map((n) => [n.id, n.tags])).toEqual([
+      ['n1', ['gifts', 'café']],
+      ['n2', []],
+    ]);
+    expect((await notesForDay(db, '2026-11-04')).map((n) => n.tags)).toEqual([['gifts', 'café'], []]);
+    expect((await deletedNotes(db)).map((n) => n.tags)).toEqual([['errands']]);
+  });
+
+  it('lists the tags on live records, past a value that is not a list', async () => {
+    expect(await tagList(db)).toEqual([
+      { tag: 'bikes', n: 1 },
+      { tag: 'café', n: 1 },
+      { tag: 'errands', n: 1 },
+      { tag: 'gifts', n: 1 },
+    ]);
+  });
+
+  it("counts each tag's live tasks and notes apart, for Settings, past a value that is not a list", async () => {
+    await db.transaction((tx) => add(tx, 'o2', 'task', { kind: 'one_off', title: 'Done and tagged', done_at: '2026-11-03T10:00:00Z', tags: ['errands', 'gifts'] }));
+    expect(await tagCounts(db)).toEqual([
+      { tag: 'bikes', tasks: 1, notes: 0 },
+      { tag: 'café', tasks: 0, notes: 1 },
+      { tag: 'errands', tasks: 2, notes: 0 },
+      { tag: 'gifts', tasks: 1, notes: 1 },
+    ]);
+    await db.transaction((tx) => tx.run("DELETE FROM records WHERE id = 'o2'"));
+  });
+
+  it('runs every query without failing on a record whose tags are ciphertext', async () => {
+    expect(await queryFailures(db)).toEqual([]);
+    expect((await finishedTasks(db)).map((r) => r.task_id)).toEqual(['o1']);
+  });
+
+  it('finds no finished task by a tag in ciphertext, and fails on none, with one tag or any or all of two', async () => {
+    for (const filter of [{ tags: ['errands'], match: 'any' }, { tags: ['errands', 'bikes'], match: 'any' }, { tags: ['errands', 'bikes'], match: 'all' }] as const) {
+      const tags = { tags: [...filter.tags], match: filter.match };
+      expect(await finishedTasks(db, { tags })).toEqual([]);
+      expect(await finishedCount(db, { tags })).toBe(0);
+    }
+  });
+}
+
+describe('finished tasks by tag', () => {
+  let db: Db;
+  beforeAll(async () => {
+    db = await openDb(nodeSqliteDriver());
+    await db.transaction(async (tx) => {
+      const done = (id: string, title: string, at: string, tags?: unknown) => add(tx, id, 'task', { kind: 'one_off', title, done_at: at, ...(tags === undefined ? {} : { tags }) });
+      await done('o1', 'Return the library books', '2026-11-03T10:00:00Z', ['errands', 'town']);
+      await done('o2', 'Pick up the dry cleaning', '2026-11-04T10:00:00Z', ['errands']);
+      await done('o3', 'Call the plumber', '2026-11-05T10:00:00Z', ['calls', 'town']);
+      await done('o4', 'Read the article', '2026-11-06T10:00:00Z');
+      for (const [c, task, at] of [['c1', 'o1', '2026-11-03'], ['c2', 'o2', '2026-11-04'], ['c3', 'o3', '2026-11-05'], ['c4', 'o4', '2026-11-06'], ['c5', 'o1', '2026-11-07']]) {
+        await add(tx, c!, 'task_completion', { task_id: task, done_at: `${at}T10:00:00Z` });
+      }
+    });
+  });
+  const ids = async (tags: string[], match: 'any' | 'all', search = '') => (await finishedTasks(db, { search, tags: { tags, match } })).map((r) => r.id);
+
+  it('keeps those whose task has the tag, newest first, and counts them', async () => {
+    expect(await ids(['errands'], 'any')).toEqual(['c5', 'c2', 'c1']);
+    expect(await finishedCount(db, { tags: { tags: ['errands'], match: 'any' } })).toBe(3);
+  });
+
+  it('keeps those with any of two tags, or with both under All', async () => {
+    expect(await ids(['errands', 'calls'], 'any')).toEqual(['c5', 'c3', 'c2', 'c1']);
+    expect(await ids(['errands', 'town'], 'all')).toEqual(['c5', 'c1']);
+    expect(await finishedCount(db, { tags: { tags: ['errands', 'town'], match: 'all' } })).toBe(2);
+  });
+
+  it('takes the search with the tags, and no tags as every one', async () => {
+    expect(await ids(['town'], 'any', 'plumber')).toEqual(['c3']);
+    expect((await finishedTasks(db, { tags: null })).map((r) => r.id)).toEqual(['c5', 'c4', 'c3', 'c2', 'c1']);
+    expect(await finishedCount(db, { tags: { tags: [], match: 'any' } })).toBe(5);
+  });
+});
+
+describe('tags on node:sqlite', () => {
+  tagged(() => openDb(nodeSqliteDriver()));
+});
+
+describe('tags on sql.js', () => {
+  tagged(async () => openDb(sqlJsDriver(new (await initSqlJs()).Database())));
+});
+
+describe('tags on SQLite Wasm', () => {
+  tagged(async () => openDb(sqliteWasmDriver(new (await sqlite3InitModule()).oo1.DB(':memory:'))));
 });
 
 function plans(open: () => Promise<Db>) {

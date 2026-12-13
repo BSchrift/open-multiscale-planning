@@ -105,6 +105,7 @@ Your config lives in a folder of its own, kept in a private Git repository of yo
    | `integration.historyUser` | Staging only: the email of the history-scale test's own user, created in step 8. `make test-history ENV=staging` seeds its account, and staging's deployed web suite (`make test-deployed`, and the release pipeline's staging step) signs in as it too, so the pipeline needs it. |
    | `integration.capabilities` | Keep `googleClient`, set up in step 9. Add `secondUser` to also prove one user can't read another's records; it needs `integration.secondTestUser`, a second test user's email, and the deploy creates that user. Add `testCalendar` only if the test user is connected to a dedicated Google account, and only on staging. Each person connects their own Google account, so the test user's leaves yours alone, but a Google account connects to one person at a time: use one only the test user connects. |
    | `app.bundleId` | Optional. The Mac app's id, if you want your own, such as `com.yourname.multiscale`. Add it as `app:` with `bundleId:` below it. |
+   | `paging.busArn` | Optional, prod only: the ARN of a central pager's EventBridge bus, in another account in the same Region, which `config/env/prod.yaml`'s `paging.alarms` go to as well as emailing. Add it as `paging:` with `busArn:` below it. Without it nothing pages. [releasing.md](releasing.md#paging) covers it, and the order to turn it on in. |
    | `files` | Leave it out: `make files-key` writes it in step 7. It holds the public keys CloudFront checks attachments' download links against, and `signWith`, the one the API signs with. |
 
    No password or secret goes in these files. Test-user passwords go to SSM in step 8. The app's own settings, its limits and what differs between staging and prod for everyone, aren't copied here: they're public, in `config/protocol.yaml` and `config/env/`, as [config.md](config.md) explains.
@@ -281,11 +282,11 @@ make smoke
 
 Both read `staging.yaml` and `staging.outputs.json` from your config folder, and the test-user passwords from SSM with the file's profile and region. The suite signs in with the stack's test client, which allows password sign-in; the app's client doesn't.
 
-The suite signs in as the test user, uses unique ids per run and cleans up. Its records stay behind as deleted rows in the test user's data until the deleted period ends, minutes on staging and 30 days on prod, as [retention.md](retention.md) describes. Run one suite at a time against a deployment. Tests that need a fake clock or injected failures are listed as skipped. Google checks skip unless `testCalendar` is set. `make smoke` is the fast subset, and also confirms that a log line and the `SyncRecordsMerged` and `ItemCollectionSizeGB` metrics arrive in CloudWatch, which can take a few minutes. The second shows DynamoDB reporting each user's size, which the alarm in [sync.md](sync.md) watches. It warns if the calendar worker hasn't run yet, which is normal within 30 minutes of a first deploy.
+The suite signs in as the test user, uses unique ids per run and cleans up. Other suites, and the pipeline's nightly run, may sync as the same user meanwhile, so a test counts and orders only the records its own run wrote; locally, `TestFeedTestsHoldWhileAnotherDeviceWrites` runs those tests again with another device writing as the same user. Its records stay behind as deleted rows in the test user's data until the deleted period ends, minutes on staging and 30 days on prod, as [retention.md](retention.md) describes. Run one suite at a time against a deployment. Tests that need a fake clock or injected failures are listed as skipped. Google checks skip unless `testCalendar` is set. `make smoke` is the fast subset, and also confirms that a log line and the `SyncRecordsMerged` and `ItemCollectionSizeGB` metrics arrive in CloudWatch, which can take a few minutes. The second shows DynamoDB reporting each user's size, which the alarm in [sync.md](sync.md) watches. It warns if the calendar worker hasn't run yet, which is normal within 30 minutes of a first deploy.
 
 Check the `Multiscale-staging` dashboard under **CloudWatch > Dashboards**. Nothing should be red.
 
-Then the retention suite, which writes one record of each kind as the test user and waits out staging's periods, minutes long, while staging's cleanup removes what expires. It takes about 50 minutes, and `make test-deployed` runs it too:
+Then the retention suite, which writes one record of each kind as the test user and waits out staging's periods, minutes long, while staging's cleanup removes what expires. It takes about 35 minutes, and `make test-deployed` runs it too:
 
 ```sh
 make test-retention
@@ -603,7 +604,7 @@ aws logs start-query --log-group-name "$(out staging ApiLogGroup)" --start-time 
   --query-string 'filter msg = "client_event" | fields @timestamp, event, `app.screen.name`, `process.memory.usage`, `app.last_session.state` | sort @timestamp desc'
 ```
 
-Then `aws logs get-query-results --query-id <the id it printed>`. The app speaks plain OTLP, so an OpenTelemetry collector could receive it instead of the API.
+Then `aws logs get-query-results --query-id <the id it printed>`. The app speaks plain OTLP, so an OpenTelemetry collector could receive it instead of the API. The API keeps each listed attribute once per line, and writes at most four times a request's size to the logs, in lines of at most 4 KiB; what doesn't fit is counted in its answer's `rejectedLogRecords`.
 
 The dashboard's **Battery** section reads the same lines, report-only and split by version so a release's change shows as a step: syncs per active hour on every platform, the Mac app's idle wakeups and CPU with its window closed on battery, and the iPhone's MetricKit totals per device per day and its CPU and disk exceptions. [performance.md](performance.md) lists the events.
 

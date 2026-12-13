@@ -118,8 +118,15 @@ export async function deleteFromInbox(page: Page, title: string) {
   await pane(page, 'Inbox').getByRole('button', { name: `Assign ${title}` }).click();
   const card = page.getByRole('dialog', { name: 'Process Inbox' });
   await expect(card.getByRole('heading', { name: title, level: 1 })).toBeVisible();
-  // The last release, which the compat suite runs beside this one, calls Delete "Delete/done".
-  await card.getByRole('button', { name: /^Delete(\/done)?( |$)/ }).click();
+  // This release keeps Delete in More; the last, which the compat suite runs beside this one, has it on the card, and
+  // the one before called it "Delete/done".
+  const more = card.getByRole('button', { name: /^More for / });
+  const onCard = card.getByRole('button', { name: /^Delete(\/done)?( |$)/ });
+  await expect(more.or(onCard).first()).toBeVisible();
+  if (await more.isVisible()) {
+    await more.click();
+    await page.getByRole('menuitem', { name: 'Delete…' }).or(page.getByRole('dialog', { name: /^More for / }).getByRole('button', { name: 'Delete…' })).click();
+  } else await onCard.click();
   await card.getByRole('button', { name: 'Yes, delete' }).click();
   await expect(card.getByRole('heading', { name: title })).toHaveCount(0);
   // Process closes by itself after the last item; otherwise Exit.

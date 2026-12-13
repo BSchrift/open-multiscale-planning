@@ -10,10 +10,11 @@ import type { Clock } from './clock';
 import { fixedClock } from './clock';
 import type { Db } from './db';
 import { editNote, noteId, saveAsNote } from './memos';
-import { notesForDay } from './queries';
+import { notesForDay, tagList } from './queries';
 import { getRecord, transact } from './records';
 import { createHttpSend, runSync, SyncError } from './sync';
 import type { SyncSend } from './sync';
+import { retag, setTags, tagsOf, undoRetag } from './tags';
 import type { FieldChange } from './types';
 import { openTestDb } from '../platform/node-sqlite';
 import { memoryTokens } from '../platform/memory';
@@ -110,6 +111,64 @@ describe.skipIf(!API)('sync.ts against cmd/local', () => {
     await a.sync(a.db);
     expect(await getRecord(a.db, 'memo', noteId(item))).toMatchObject({ home: null, show_on: null });
     expect(await fieldsOf(a.db, noteId(item))).toEqual(await fieldsOf(b.db, noteId(item)));
+  });
+
+  it('two devices renaming one tag offline end with the later name on every record, on both', async () => {
+    const a = await device(clock, send);
+    const b = await device(clock, send);
+    const ids: string[] = [];
+    await transact(a.db, clock, async (w) => {
+      for (let i = 0; i < 3; i++) ids.push(await w.create('task', { kind: 'inbox', title: `Errand ${i}`, tags: ['town', 'errands'] }));
+      ids.push(await w.create('memo', { title: 'Market days', tags: ['town'] }));
+    });
+    await a.sync(a.db);
+    await b.sync(b.db);
+    clock.set(clock.now() + 1);
+    await transact(a.db, clock, (w) => retag(w, 'town', 'city'));
+    clock.set(clock.now() + 1);
+    await transact(b.db, clock, (w) => retag(w, 'town', 'village'));
+    await b.sync(b.db);
+    await a.sync(a.db);
+    await b.sync(b.db);
+    for (const id of ids) {
+      expect(await fieldsOf(a.db, id)).toEqual(await fieldsOf(b.db, id));
+      expect(tagsOf((await fieldsOf(a.db, id)).tags?.v)[0]).toBe('village');
+    }
+    expect(await tagList(a.db)).toEqual(await tagList(b.db));
+  });
+
+  it("a merge meets an offline device's tag edit on one record with the later edit, and a delete's Undo reaches the other device", async () => {
+    const a = await device(clock, send);
+    const b = await device(clock, send);
+    const one = await transact(a.db, clock, (w) => w.create('task', { kind: 'inbox', title: 'Post office', tags: ['town'] }));
+    const two = await transact(a.db, clock, (w) => w.create('task', { kind: 'inbox', title: 'Bank', tags: ['town', 'errands'] }));
+    await a.sync(a.db);
+    await b.sync(b.db);
+    // a merges #town into #errands; b, offline, tags one of those records #urgent a moment later.
+    clock.set(clock.now() + 1);
+    await transact(a.db, clock, (w) => retag(w, 'town', 'errands'));
+    clock.set(clock.now() + 1);
+    await transact(b.db, clock, (w) => setTags(w, 'task', one, { add: ['urgent'] }));
+    await a.sync(a.db);
+    await b.sync(b.db);
+    await a.sync(a.db);
+    // The list written later wins whole on that record, as docs/sync.md says; the merge holds on the other.
+    for (const db of [a.db, b.db]) {
+      expect((await getRecord(db, 'task', one))?.tags).toEqual(['town', 'urgent']);
+      expect((await getRecord(db, 'task', two))?.tags).toEqual(['errands']);
+    }
+
+    clock.set(clock.now() + 1);
+    const deleted = await transact(a.db, clock, (w) => retag(w, 'errands', null));
+    await a.sync(a.db);
+    await b.sync(b.db);
+    expect((await getRecord(b.db, 'task', two))?.tags).toBeNull();
+    clock.set(clock.now() + 1);
+    await transact(a.db, clock, (w) => undoRetag(w, deleted));
+    await a.sync(a.db);
+    await b.sync(b.db);
+    expect((await getRecord(b.db, 'task', two))?.tags).toEqual(['errands']);
+    expect(await outboxSize(a.db)).toBe(0);
   });
 
   it('pushes in batches and pulls in pages', async () => {

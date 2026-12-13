@@ -344,7 +344,7 @@ describe('a practice made or edited', () => {
       await w.set('practice', 'run', { days: after.days });
       return followSetTimes(w, before, after, t.clock);
     });
-    expect(followMessage(done)).toBe('Placed 2 sessions at their set times. Took 2 sessions off the calendar.');
+    expect(followMessage(done)).toBe('Placed 2 sessions at their set times. Removed 2 sessions from the calendar.');
     expect((await t.sessions()).map((s) => s[0])).toEqual([
       'session:run:2026-11-28',
       'session:run:2026-11-30',
@@ -391,7 +391,7 @@ describe('pausing and resuming', () => {
     // Taken off before the pause, it stays off.
     await t.run((w) => removeBlock(w, 'session:run:2026-11-30'));
     const paused = await t.run((w) => pausePractice(w, 'run', t.clock));
-    expect(pausedMessage('Morning run', paused.off)).toBe('Paused Morning run. Took 5 sessions off the calendar.');
+    expect(pausedMessage('Morning run', paused.off)).toBe('Paused Morning run. Removed 5 sessions from the calendar.');
     expect(await t.sessions()).toEqual([]);
     expect((await t.place()).placed).toEqual([]);
 
@@ -430,7 +430,7 @@ describe('away dates', () => {
     const t = await setup();
     await t.place();
     const added = await t.run((w) => addAwayDates(w, '2026-12-01', '2026-12-02', t.clock));
-    expect(awayMessage('2026-12-01', '2026-12-02', added.off)).toBe('Added away dates Dec 1 to Dec 2. Took 2 practice sessions off the calendar.');
+    expect(awayMessage('2026-12-01', '2026-12-02', added.off)).toBe('Added away dates Dec 1 to Dec 2. Removed 2 practice sessions from the calendar.');
     expect((await t.sessions()).map((s) => s[0])).not.toContain('session:run:2026-12-01');
     await t.run((w) => applyPlanChange(w, added));
     expect(await t.sessions()).toHaveLength(6);
@@ -551,7 +551,7 @@ describe('a one off whose time or date changes', () => {
     const t = await setup(FRI, passport);
     await t.place();
     const taken = await change(t, { time: 7 * 60 });
-    expect(taken.said).toBe("Took Renew passport off Wed 9am. It's in To schedule.");
+    expect(taken.said).toBe("Removed Renew passport from Wed 9am. It's in To schedule.");
     await t.run((w) => applyPlanChange(w, taken));
     const cleared = await change(t, { time: null });
     expect(cleared.said).toBe('');

@@ -63,7 +63,7 @@ function StretchPlan(props: { data: PlanData; st: Stretch; title: string; phone:
         <h2>{label}</h2>
         {items.length > 0 && (
           <p className="small quiet">
-            {met} of {items.length} planned milestones met{open ? `, ${open} still open` : ''}.
+            {met} of {items.length} planned milestones done{open ? `, ${open} still open` : ''}.
           </p>
         )}
       </div>
@@ -102,7 +102,7 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
     <div className={`${phone ? 'stack' : 'wrap stack'} planpage`}>
       <div>
         <h1>Plan</h1>
-        <p className={phone ? 'small quiet' : 'quiet'}>{`Plan ${where.firstPlan ? 'your first' : 'the next'} stretch. Projects keep their own dates.`}</p>
+        <p className={phone ? 'small quiet' : 'quiet'}>{`Plan ${where.firstPlan ? 'your first' : 'the next'} stretch.`}</p>
       </div>
       {/* On phone, Plan is a tab, and opens on the weeks; desktop keeps them on Week. */}
       {phone && <WeekCards />}

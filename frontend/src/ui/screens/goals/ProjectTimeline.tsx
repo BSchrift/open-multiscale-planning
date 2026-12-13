@@ -69,7 +69,7 @@ export function ProjectTimeline(props: { plan: ProjectPlan; ctx: PlanContext; st
     const met = msReached(plan, m);
     const late = st.late?.id === m.id;
     const fill = met ? 100 : doneShare(plan.tasks.filter((t) => t.milestone_id === m.id));
-    const state = met ? 'met' : late ? `overdue since ${formatDate(due)}` : `${m.due ? 'due' : 'by'} ${formatDate(due)}${msInPlan(plan, m, stretch) ? ', in the plan' : ''}`;
+    const state = met ? 'done' : late ? `overdue since ${formatDate(due)}` : `${m.due ? 'due' : 'by'} ${formatDate(due)}${msInPlan(plan, m, stretch) ? ', in the plan' : ''}`;
     const end = late ? Math.max(pos(due), pos(on)) : pos(due);
     rows.push({
       key: m.id,
@@ -81,15 +81,15 @@ export function ProjectTimeline(props: { plan: ProjectPlan; ctx: PlanContext; st
       ...(m.start ? { bar: { left: pos(m.start), width: Math.max(1, end - pos(m.start)), fill, cls: late ? 'late' : '' } } : {}),
     });
   }
-  // The implicit Done closes the list at the project's end, with the tasks that have no milestone.
+  // The implicit Project end closes the list at the project's end, with the tasks that have no milestone.
   const fill = doneShare(plan.tasks.filter((t) => !t.milestone_id));
   const done = `due ${formatDate(project.end)}${doneInPlan(plan, stretch) ? ', in the plan' : ''}`;
   const doneMark = doneDiamond(plan, ctx);
-  rows.push({ key: 'done', label: 'Done', state: fill ? `${done}, ${fill}% done` : done, diamond: doneMark, late: !!doneMark.late, dot: 100 });
+  rows.push({ key: 'done', label: 'Project end', state: fill ? `${done}, ${fill}% done` : done, diamond: doneMark, late: !!doneMark.late, dot: 100 });
 
   const todayAt = on >= axis.start && on <= axis.end ? pos(on) : null;
   const alt = `${formatDate(project.start)} to ${formatDate(project.end)}, today is ${formatDate(on)}. ${rows
-    .map((r) => `${r.diamond ? 'Milestone ' : ''}${r.label}, ${r.state}`)
+    .map((r) => `${r.diamond && r.key !== 'done' ? 'Milestone ' : ''}${r.label}, ${r.state}`)
     .join('. ')}.`;
 
   return (
@@ -140,7 +140,7 @@ export function ProjectTimeline(props: { plan: ProjectPlan; ctx: PlanContext; st
         </span>
         <span>
           <MilestoneDiamond state={{ met: true }} />
-          Met
+          Done
         </span>
         <span>
           <MilestoneDiamond state={{ late: true }} />

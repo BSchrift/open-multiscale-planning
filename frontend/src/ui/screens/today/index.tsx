@@ -3,9 +3,9 @@
 // its own Today, the day's calendar first (Phone.tsx), where the prompt to plan is a row above the day.
 
 import { useEffect, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { formatDayLong, instantMs, thisWeek } from '../../../core/dates';
-import { shiftRestOfToday, welcomeBack } from '../../../core/queue';
+import { welcomeBack } from '../../../core/queue';
 import { perf } from '../../../core/perf';
 import { useDrawn } from '../../app/drawn';
 import type { ScreenProps } from '../../app/registry';
@@ -22,10 +22,11 @@ import type { TodayData } from './data';
 import { DayTimeline } from './DayTimeline';
 import { NowCard } from './NowCard';
 import { NotesToday } from '../notes/NoteList';
-import { OneOffsToday } from './OneOffsToday';
+import { DayListColumn } from './DayListColumn';
+import { dayList } from '../../../core/dayList';
 import { QueuePanel } from './QueuePanel';
 import { ToSchedule } from './ToSchedule';
-import { ShiftPanel } from './ShiftPanel';
+import { ShiftPanel, useConflict } from './ShiftPanel';
 import { usePrompts, usePutAway } from './usePrompts';
 import type { PutAway } from './usePrompts';
 import { Banner, Gate, NextUp, PickOne, Welcome } from './Views';
@@ -41,6 +42,8 @@ interface Alert {
   label: string;
   act(): void;
   skip?(): void;
+  dismiss?(): void;
+  dismissRef?: RefObject<HTMLButtonElement | null>;
 }
 
 /** Desktop shows one alert at a time, with the rest a click away. */
@@ -63,6 +66,7 @@ function Alerts(props: { alerts: readonly Alert[] }) {
             Skip for now
           </Button>
         )}
+        {a.dismiss && <Button ref={a.dismissRef} variant="icon" size="compact" icon="close" label={`Dismiss: ${a.title}`} type="button" onClick={a.dismiss} />}
       </div>
     </div>
   );
@@ -101,15 +105,21 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
   const [panel, setPanel] = useState<'shift' | 'queue' | null>(null);
   const [skippedCalendar, setSkippedCalendar] = useStickyState<string | null>('today.skippedCalendar', null);
 
-  const shift = shiftRestOfToday(data.blocks, data.events, data.settings.availability, clock);
+  const [shift, dismissShift, dismissRef] = useConflict(data);
   const clash = shift && `${shift.conflict.block.title} conflicts with ${'event' in shift.conflict ? shift.conflict.event.title : shift.conflict.running.title}.`;
   const queued = data.queue.length;
 
   const alerts: Alert[] = [];
-  if (shift) alerts.push({ key: 'shift', title: 'Scheduling conflict', text: clash!, warn: true, label: 'Shift rest of today', act: () => setPanel('shift') });
+  if (shift) {
+    const dismiss = () => {
+      setPanel(null);
+      dismissShift();
+    };
+    alerts.push({ key: 'shift', title: 'Scheduling conflict', text: clash!, warn: true, label: 'Shift rest of today', act: () => setPanel('shift'), dismiss, dismissRef });
+  }
   if (missed) alerts.push({ key: 'missed', title: missed.title, label: 'Review', act: missed.review });
   if (queued) {
-    alerts.push({ key: 'queue', title: 'Needs a new time', text: `${queued} ${queued === 1 ? 'task' : 'tasks'} that didn't get done. Choose when it suits you.`, label: 'Review', act: () => setPanel('queue') });
+    alerts.push({ key: 'queue', title: 'Needs a new time', text: `${queued} ${queued === 1 ? 'task' : 'tasks'} that didn't get done.`, label: 'Review', act: () => setPanel('queue') });
   }
   // Connecting needs a sign-in. Skipped, it asks again the next week.
   const week = thisWeek(clock);
@@ -138,9 +148,12 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
   const work = data.blocks.some((b) => b.task_kind !== 'planning' || (!b.ended_at && instantMs(b.end) > clock.now()));
   const skipped = unplanned && !!data.planning.this.plan?.planning_skipped_at;
 
+  // The day's tasks with no time, in a column beside the day.
+  const listRows = dayList(data.tasks, [...data.recent, ...data.ahead], data.completions, data.date, clock);
   return (
-    <div className="wrap stack24 today">
+    <div className={`wrap stack24 today${listRows.length ? ' dlgrid' : ''}`}>
       <Head date={data.date} title="Today" />
+      <DayListColumn rows={listRows} today={data.date} />
       {skipped && !nextRow && <Banner />}
       <Alerts alerts={alerts} />
       {panel === 'shift' && shift && <ShiftPanel plan={shift} connected={data.connected} onClose={() => setPanel(null)} />}
@@ -158,7 +171,6 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
         nextRow && <PlanningRow planning={data.planning.next} onGone={(after) => land(() => firstControl(after))} />
       )}
       {stretchShown && <StretchRow stretch={stretch.stretch} first={stretch.first} onGone={(after) => land(() => firstControl(after))} />}
-      <OneOffsToday data={data} />
       <ToSchedule date={data.date} />
       <NotesToday />
       {(work || !unplanned) && <DayTimeline data={data} events={data.events} />}

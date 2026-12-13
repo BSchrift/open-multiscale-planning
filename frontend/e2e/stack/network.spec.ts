@@ -452,7 +452,7 @@ test('two devices editing through repeated drops, some mid-request, converge', a
   const inbox = pane(a.page, 'Inbox');
   await inbox.getByRole('button', { name: 'Select', exact: true }).click();
   for (const title of captured) await inbox.getByRole('checkbox', { name: title }).check();
-  await inbox.getByRole('button', { name: 'Delete/done' }).click();
+  await inbox.getByRole('button', { name: 'Delete…' }).click();
   await inbox.getByRole('button', { name: 'Yes, delete' }).click();
   await expect(a.page.getByText(`Deleted ${captured.length} items.`)).toBeVisible();
   await seed(a.page, [x, y].map((id) => ({ type: 'task', id, fields: { deleted_at: new Date().toISOString() } })));
@@ -485,7 +485,7 @@ test('on a slow network the app stays usable while a sync waits, and what was ed
   await go(a.page, 'Settings');
   await syncButton.click();
   await expect.poll(() => waiting).toBe(true);
-  await expect(syncButton).toBeDisabled();
+  await expect(account(a.page).getByRole('button', { name: 'Syncing…' })).toBeDisabled();
   // Meanwhile everything else works.
   await capture(a.page, title);
   await go(a.page, 'Inbox');

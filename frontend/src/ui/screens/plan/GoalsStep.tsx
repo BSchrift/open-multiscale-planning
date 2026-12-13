@@ -12,8 +12,11 @@ import { backlogId, untouchedSince } from '../../../core/backlog';
 import { applyPlanChange, cadenceBefore, lateMilestone, minutesLeft } from '../../../core/plan';
 import type { PlanContext, ProjectPlan, Stretch } from '../../../core/plan';
 import { shortWord, status } from '../../../core/status';
-import { closeTask } from '../../../core/tasks';
+import { colourOf, tagsOf } from '../../../core/tags';
+import type { TagColour } from '../../../core/tags';
+import { closeTask, isOpenTask } from '../../../core/tasks';
 import type { Fields, Objective, Task } from '../../../core/types';
+import { plural } from '../../../core/words';
 import { PracticeAdd, ProjectAdd } from '../../components/editors';
 import { Pill } from '../../components/Pill';
 import { Popover } from '../../components/Popover';
@@ -23,6 +26,7 @@ import { ProjectProgress } from '../goals/ProjectTimeline';
 // The project timeline's finer points live with the Goals screen, which may not have loaded yet.
 import '../goals/goals.css';
 import type { LookBack, PlanData } from './data';
+import { paceLine } from './FitBlock';
 import { GoalPicker, NewGoalForm, useAdd } from './GoalPicker';
 import type { Linked } from './GoalPicker';
 import type { Act } from './model';
@@ -30,28 +34,30 @@ import { StepHead } from './StepHead';
 import type { Head } from './StepHead';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { TagPills } from '../../components/ds/TagPill';
+import { useFieldError } from '../../components/ds/Controls';
 
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const resting = (g: Objective, on: string) => g.state === 'not_now' && !!g.not_now_until && g.not_now_until > on;
 const kept = (objectives: readonly Objective[]) =>
   objectives
     .filter((g) => g.state !== 'archived' && !g.deleted_at)
     .sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || (a.id < b.id ? -1 : 1));
 
-/** The goals the step asks about: any not archived, and not put off until later. */
+/** The goals the step asks about: any not dropped, and not put off until later. */
 export const shownGoals = (objectives: readonly Objective[], on: string) => kept(objectives).filter((g) => !resting(g, on));
 const live = (plan: ProjectPlan) => plan.project.state === 'active' || plan.project.state === 'paused';
 
-/** Milestones due so far and how many were met, plus any met before their date came. */
+/** Milestones due so far and how many were done, plus any done before their date came. */
 export function metLine({ met, total, early }: LookBack['met']): string {
   const was = early === 1 ? 'was' : 'were';
-  if (!total) return early ? `No milestones were due in this time, but ${early} ${was} met early.` : 'No milestones were due in this time.';
-  return `${met} of ${total} milestones due in this time were met${early ? `, and ${early} more ${was} met early` : ''}.`;
+  if (!total) return early ? `No milestones were due in this time, but ${early} ${was} done early.` : 'No milestones were due in this time.';
+  return `${met} of ${total} milestones due in this time were done${early ? `, and ${early} more ${was} done early` : ''}.`;
 }
 
 function Rename(props: { goal: Objective; phone: boolean; onSave(title: string): Promise<boolean>; onDone(): void }) {
   const [name, setName] = useState(props.goal.title);
   const [error, setError] = useState('');
+  const tie = useFieldError(error);
   const btn = { size: 'compact' as const };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -62,7 +68,7 @@ function Rename(props: { goal: Objective; phone: boolean; onSave(title: string):
   return (
     <form className="stack8 grow" aria-label={`Rename ${props.goal.title}`} onSubmit={submit} onKeyDown={(event) => event.key === 'Escape' && props.onDone()}>
       <div className="row">
-        <input className="field grow" aria-label="Goal name" autoFocus value={name} onChange={(event) => (setName(event.target.value), setError(''))} />
+        <input className="field grow" aria-label="Goal name" {...tie.field()} autoFocus value={name} onChange={(event) => (setName(event.target.value), setError(''))} />
         <Button {...btn} variant="primary" type="submit">
           Save
         </Button>
@@ -71,7 +77,7 @@ function Rename(props: { goal: Objective; phone: boolean; onSave(title: string):
         </Button>
       </div>
       {error && (
-        <div className="fielderr" role="alert">
+        <div className="fielderr" {...tie.message} role="alert">
           {error}
         </div>
       )}
@@ -113,9 +119,10 @@ function ProjectPreview(props: { plan: ProjectPlan; goal: string; ctx: PlanConte
   );
 }
 
-/** A goal's backlog over the step: untouched tasks first, each with Keep and Delete, then the rest. */
+/** A goal's backlog over the step: untouched tasks first, each with Keep and Drop, then the rest, each with its tags. */
 function BacklogPreview(props: {
   goal: Objective;
+  colourOf(tag: string): TagColour;
   plan: ProjectPlan;
   touches: Record<string, number>;
   on: string;
@@ -130,19 +137,20 @@ function BacklogPreview(props: {
   const root = useRef<HTMLDivElement>(null);
   const noteId = useId();
   const btn = { size: 'compact' as const };
-  const open = plan.tasks.filter((t) => !t.done_at && !t.cancelled_at);
+  const open = plan.tasks.filter(isOpenTask);
   const since = (t: Task) => untouchedSince(props.touches[t.id], props.on);
   const untouched = open.filter(since);
   const rest = open.filter((t) => !since(t));
   const oldest = untouched.map((t) => since(t)!).sort()[0];
-  // Each Keep or Delete takes its row away, so focus moves to the next untouched row's Keep, else to Open backlog.
+  const pills = (t: Task) => <TagPills tags={tagsOf(t.tags)} colourOf={props.colourOf} size="meta" />;
+  // Each Keep or Drop takes its row away, so focus moves to the next untouched row's Keep, else to Open backlog.
   const answer = (t: Task, keep: boolean) => {
     const at = untouched.indexOf(t);
     land(() => root.current?.querySelectorAll<HTMLElement>('[data-keep]')[at] ?? root.current?.querySelector<HTMLElement>('[data-open]'));
     void act(
       `backlog-${t.id}`,
-      keep ? `Kept ${t.title}.` : `Deleted ${t.title}.`,
-      keep ? (w) => applyPlanChange(w, { writes: [{ type: 'task', id: t.id, fields: { kept_at: nowInstant(props.clock) } }] }) : (w) => closeTask(w, t.id, 'deleted', props.clock),
+      keep ? `Kept ${t.title}.` : `Dropped ${t.title}.`,
+      keep ? (w) => applyPlanChange(w, { writes: [{ type: 'task', id: t.id, fields: { kept_at: nowInstant(props.clock) } }] }) : (w) => closeTask(w, t.id, 'cancelled', props.clock),
     );
   };
   return (
@@ -159,14 +167,17 @@ function BacklogPreview(props: {
               <div key={t.id} className="between strow">
                 <span className="grow">
                   {t.title}
-                  <span className="small quiet lineblock">Untouched since {formatDate(since(t)!)}</span>
+                  <span className="small quiet lineblock bltags">
+                    <span>Untouched since {formatDate(since(t)!)}</span>
+                    {pills(t)}
+                  </span>
                 </span>
                 <span className="row">
                   <Button {...btn} type="button" data-keep={t.id} aria-label={`Keep ${t.title}`} onClick={() => answer(t, true)}>
                     Keep
                   </Button>
-                  <Button {...btn} type="button" aria-label={`Delete ${t.title}`} onClick={() => answer(t, false)}>
-                    Delete
+                  <Button {...btn} type="button" aria-label={`Drop ${t.title}`} onClick={() => answer(t, false)}>
+                    Drop
                   </Button>
                 </span>
               </div>
@@ -177,7 +188,10 @@ function BacklogPreview(props: {
           <ul className="stack8 bltasks" aria-label={untouched.length ? 'The rest' : 'Tasks'}>
             {rest.map((t) => (
               <li key={t.id} className="between">
-                <span>{t.title}</span>
+                <span>
+                  {t.title}
+                  {tagsOf(t.tags).length > 0 && <span className="lineblock bltags">{pills(t)}</span>}
+                </span>
                 <span className="small quiet">{t.estimate_min ? formatMinutes(t.estimate_min) : 'No estimate'}</span>
               </li>
             ))}
@@ -285,7 +299,7 @@ export function GoalsStep(props: {
   // A goal's backlog, after its projects, in blue with a thin edge and no stripe. With nothing open it isn't shown.
   const backlogBlock = (g: Objective, asks: boolean) => {
     const plan = backlogOf(g);
-    const open = plan?.tasks.filter((t) => !t.done_at && !t.cancelled_at) ?? [];
+    const open = plan?.tasks.filter(isOpenTask) ?? [];
     if (!plan || !open.length) return null;
     const minutes = open.reduce((sum, t) => sum + minutesLeft(t), 0);
     const untouched = open.map((t) => untouchedSince(data.touches[t.id], on)).filter((d): d is string => !!d).sort();
@@ -351,7 +365,7 @@ export function GoalsStep(props: {
                     type="button"
                     aria-haspopup="dialog"
                     aria-expanded={menu === g.id}
-                    aria-label={`More for ${g.title}: Not now, Archive`}
+                    aria-label={`More for ${g.title}: Not now, Drop`}
                     onClick={() => setMenu(menu === g.id ? null : g.id)}
                   >
                     ⋯
@@ -363,8 +377,8 @@ export function GoalsStep(props: {
                         <Button {...btn} type="button" onClick={() => goAway(g, notNowFields, notNowText(g))}>
                           Not now, ask again {formatDate(askAgain)}
                         </Button>
-                        <Button {...btn} type="button" onClick={() => goAway(g, { state: 'archived' }, `Archived ${g.title}.`)}>
-                          Archive
+                        <Button {...btn} type="button" onClick={() => goAway(g, { state: 'archived' }, `Dropped ${g.title}.`)}>
+                          Drop
                         </Button>
                       </div>
                     </Popover>
@@ -391,8 +405,8 @@ export function GoalsStep(props: {
             <Button {...btn} type="button" onClick={() => goAway(g, notNowFields, notNowText(g))}>
               Yes, not now
             </Button>
-            <Button {...btn} type="button" onClick={() => goAway(g, { state: 'archived' }, `Archived ${g.title}.`)}>
-              No, archive it
+            <Button {...btn} type="button" onClick={() => goAway(g, { state: 'archived' }, `Dropped ${g.title}.`)}>
+              No, drop it
             </Button>
           </div>
         )}
@@ -428,7 +442,7 @@ export function GoalsStep(props: {
         {behind && look && (
           <div className="stack8">
             <div className={phone ? 'small' : undefined}>{metLine(look.met)}</div>
-            {look.pace != null && <div className="small quiet">About {formatMinutes(look.pace)} a week went to your goals.</div>}
+            {look.pace != null && <div className="small quiet">{paceLine(look.pace)}.</div>}
           </div>
         )}
       </div>
@@ -456,7 +470,7 @@ export function GoalsStep(props: {
               <span>
                 {x.title} <span className="small quiet">{x.kind}</span>
               </span>
-              <Button {...btn} type="button" data-give={x.id} aria-label={`Give ${x.title} a goal`} onClick={() => setPicking({ item: x, at })}>
+              <Button {...btn} type="button" data-give={x.id} aria-label={`Give it a goal: ${x.title}`} onClick={() => setPicking({ item: x, at })}>
                 Give it a goal
               </Button>
             </div>
@@ -489,6 +503,7 @@ export function GoalsStep(props: {
       {backlogGoal && backlogPlan && (
         <BacklogPreview
           goal={backlogGoal}
+          colourOf={(tag) => colourOf(tag, data.settings)}
           plan={backlogPlan}
           touches={data.touches}
           on={on}

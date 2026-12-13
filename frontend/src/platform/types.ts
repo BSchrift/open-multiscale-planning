@@ -5,7 +5,7 @@
 import type { AppLink } from '../core/appLinks';
 import type { Db } from '../core/db';
 import type { Diagnostics, Energy } from '../core/telemetry';
-import type { Reminder } from '../core/types';
+import type { Minutes, Reminder } from '../core/types';
 import type { NativeUpdates } from '../core/updates';
 
 export type PlatformKind = 'electron' | 'ios' | 'web' | 'test';
@@ -14,7 +14,8 @@ export type PlatformKind = 'electron' | 'ios' | 'web' | 'test';
 export type Appearance = 'system' | 'light' | 'dark';
 
 /** A choice in a menu the platform draws, or a line between groups of them. A choice holds one level of submenu at most. */
-export type NativeMenuItem = { id: string; label: string; submenu?: readonly NativeMenuItem[] } | { type: 'separator' };
+/** A choice for macOS to draw, with the key it shows (as in aria-keyshortcuts: "Alt+D" or "D"), never registered. */
+export type NativeMenuItem = { id: string; label: string; shortcut?: string; submenu?: readonly NativeMenuItem[] } | { type: 'separator' };
 
 export interface ReminderResponse {
   reminder_id: string;
@@ -26,7 +27,7 @@ export interface ReminderResponse {
 export interface Notifications {
   /** Asks the OS for permission if needed, and returns whether notifications can show. */
   requestPermission(): Promise<boolean>;
-  /** Replaces everything scheduled with this list. */
+  /** Replaces everything scheduled with this list, which comes soonest first. */
   replaceAll(reminders: readonly Reminder[]): Promise<void>;
   /** Removes these reminders, including any already showing. */
   cancel(ids: readonly string[]): Promise<void>;
@@ -78,6 +79,8 @@ export interface FileStore {
   get(id: string): Promise<Blob | null>;
   put(id: string, file: Blob): Promise<void>;
   remove(id: string): Promise<void>;
+  /** The ids of every file kept. */
+  ids(): Promise<string[]>;
   /** Everything, as when another account signs in here. */
   clear(): Promise<void>;
 }
@@ -123,6 +126,12 @@ export interface Platform {
    * has one. Absent on the Mac, which can't. Never fails.
    */
   haptic?(): Promise<void>;
+  /**
+   * Only in the iPhone app: the system's hours and minutes wheel in a popover at `anchor`, a box in the page's own
+   * coordinates. Each stop of the wheel is passed to onChange, in minutes; it resolves once the popover closes, however
+   * it closes. Missing in an app installed before it, where the time sliders open their typed field instead.
+   */
+  pickDuration?(options: { minutes: Minutes; max: Minutes; anchor: { x: number; y: number; width: number; height: number } }, onChange: (minutes: Minutes) => void): Promise<void>;
   /**
    * Only in the Mac app: a menu macOS draws at the pointer, as for a right-click. Resolves to the chosen item's id, or
    * null when it closes without a choice. Missing in a Mac app from before it, where the page draws its own.

@@ -48,8 +48,8 @@
 
 /* On phone, as tall as its rows up to about 60% of the screen, above the keyboard; the top strip takes the swipe. */
 [data-layout='phone'] .sheet.missed {
-  max-height: calc(60vh - var(--keyboard, 0px));
-  max-height: calc(60dvh - var(--keyboard, 0px));
+  max-height: min(60vh, var(--sheet-room));
+  max-height: min(60dvh, var(--sheet-room));
   padding-top: 0;
   animation: missed-up var(--dur-slow) ease-out;
 }

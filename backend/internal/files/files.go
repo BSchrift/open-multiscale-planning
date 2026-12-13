@@ -33,6 +33,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 
+	"github.com/BSchrift/open-multiscale-planning/backend/internal/ddb"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/obs"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/sync"
 	"github.com/BSchrift/open-multiscale-planning/config"
@@ -270,9 +271,14 @@ func (s *Service) overCount(ctx context.Context, sub string, fields sync.Fields)
 	if on == nil {
 		return false, nil
 	}
+	// Sync takes any JSON in a field, and comparing two objects or lists panics, so the count compares only a string.
+	id, ok := on.(string)
+	if !ok {
+		return false, refused(http.StatusBadRequest, "invalid_attachment")
+	}
 	count := 0
 	err := s.Records.EachOf(ctx, sub, attachmentType, func(c sync.Change) error {
-		if c.Fields[field].V == on && s.live(c.Fields) {
+		if c.Fields[field].V == id && s.live(c.Fields) {
 			count++
 		}
 		return nil
@@ -281,14 +287,16 @@ func (s *Service) overCount(ctx context.Context, sub string, fields sync.Fields)
 }
 
 // described reads a record's size, type and hash, and whether they make sense: a whole number of bytes, a type, and the
-// base64 of a SHA-256 digest, exactly as S3 takes it in x-amz-checksum-sha256.
+// base64 of a SHA-256 digest, exactly as S3 takes it in x-amz-checksum-sha256. Only the digest's one base64 form is
+// taken: the decoder alone skips line breaks and ignores the last character's spare bits, and the hash is compared as
+// text and signed into a header.
 func described(fields sync.Fields) (file, bool) {
 	number, _ := fields["size"].V.(json.Number)
 	size, err := strconv.ParseInt(string(number), 10, 64)
 	contentType, _ := fields["type"].V.(string)
 	hash, _ := fields["sha256"].V.(string)
 	digest, hashErr := base64.StdEncoding.DecodeString(hash)
-	if err != nil || size <= 0 || contentType == "" || hashErr != nil || len(digest) != 32 {
+	if err != nil || size <= 0 || contentType == "" || hashErr != nil || len(digest) != 32 || base64.StdEncoding.EncodeToString(digest) != hash {
 		return file{}, false
 	}
 	return file{contentType: contentType, sha256: hash, size: size}, true
@@ -315,8 +323,8 @@ func (s *Service) grant(ctx context.Context, sub, id string, f file, c counters,
 		{Put: &types.Put{
 			TableName: aws.String(s.Table),
 			Item: map[string]types.AttributeValue{
-				"pk": str(userKey(sub)), "sk": str(filePrefix + id),
-				"key": str(f.key), "size": num(f.size), "type": str(f.contentType), "sha256": str(f.sha256),
+				"pk": ddb.Str(ddb.UserKey(sub)), "sk": ddb.Str(filePrefix + id),
+				"key": ddb.Str(f.key), "size": num(f.size), "type": ddb.Str(f.contentType), "sha256": ddb.Str(f.sha256),
 			},
 			ConditionExpression: aws.String("attribute_not_exists(sk)"),
 		}},
@@ -498,7 +506,7 @@ func (s *Service) read(ctx context.Context, sub string, ids []string) (counters,
 }
 
 func (c *counters) add(item map[string]types.AttributeValue) error {
-	sk := stringAttr(item["sk"])
+	sk := ddb.StringAttr(item["sk"])
 	var err error
 	switch {
 	case sk == storageKey:
@@ -515,7 +523,7 @@ func (c *counters) add(item map[string]types.AttributeValue) error {
 		var size int64
 		size, err = numberAttr(item["size"])
 		id := sk[len(filePrefix):]
-		c.files[id] = file{key: stringAttr(item["key"]), contentType: stringAttr(item["type"]), sha256: stringAttr(item["sha256"]), size: size}
+		c.files[id] = file{key: ddb.StringAttr(item["key"]), contentType: ddb.StringAttr(item["type"]), sha256: ddb.StringAttr(item["sha256"]), size: size}
 	}
 	if err != nil {
 		return fmt.Errorf("files: read %s: %w", sk, err)
@@ -545,24 +553,12 @@ func updateInput(u *types.Update) *dynamodb.UpdateItemInput {
 	}
 }
 
-func userKey(sub string) string { return "user#" + sub }
-
 func key(sub, sk string) map[string]types.AttributeValue {
-	return map[string]types.AttributeValue{"pk": str(userKey(sub)), "sk": str(sk)}
+	return map[string]types.AttributeValue{"pk": ddb.Str(ddb.UserKey(sub)), "sk": ddb.Str(sk)}
 }
-
-func str(s string) types.AttributeValue { return &types.AttributeValueMemberS{Value: s} }
 
 func num(n int64) types.AttributeValue {
 	return &types.AttributeValueMemberN{Value: strconv.FormatInt(n, 10)}
-}
-
-func stringAttr(value types.AttributeValue) string {
-	s, _ := value.(*types.AttributeValueMemberS)
-	if s == nil {
-		return ""
-	}
-	return s.Value
 }
 
 func numberAttr(value types.AttributeValue) (int64, error) {

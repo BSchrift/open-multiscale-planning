@@ -7,6 +7,7 @@
 package gcal
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/binary"
@@ -246,6 +247,12 @@ func (g *Google) Run(ctx context.Context, sub, trigger, requestID string, calend
 		finish(append([]any{"outcome", "refused", "error_type", code}, obs.Metrics(g.Env, g.Now(), map[string]int{
 			"CalendarRunFailures": 0,
 		})...)...)
+	case trigger != TriggerRetry && unreachable(err):
+		// Counted apart: its follow-up a minute later counts as a failed run if Google still can't be reached. Among a
+		// deployment's few runs, one passing 5xx or dropped connection counted at once rolled releases back.
+		finish(append([]any{"outcome", "failed", "error_type", code}, append(obs.Metrics(g.Env, g.Now(), map[string]int{
+			"CalendarRunFailures": 0, "CalendarUnreachable": 1,
+		}), awsError(err)...)...)...)
 	default:
 		finish(append(failed(code), awsError(err)...)...)
 	}
@@ -384,14 +391,10 @@ func (g *Google) retry(ctx context.Context, sub, requestID string) error {
 	return g.Run(ctx, sub, TriggerRetry, requestID)
 }
 
-// errConnectionGone stops a run whose connection ended while it ran.
+// errConnectionGone stops a run whose connection ended while it ran. A disconnect can end it while a run is under way,
+// and has already shown them unconnected, which the run's own writes would undo. Connections.Has reads no token, so the
+// checks for it cost no decrypt.
 var errConnectionGone = errors.New("gcal: the connection ended during the run")
-
-// stillConnected reports whether conn's person is still connected. A disconnect can end it while a run is under way, and
-// has already shown them unconnected, which the run's own writes would undo. It reads no token, so it costs no decrypt.
-func (g *Google) stillConnected(ctx context.Context, conn connection) (bool, error) {
-	return g.Connections.Has(ctx, conn.Sub)
-}
 
 func (g *Google) pass(ctx context.Context, conn connection, opts passOptions) (runCounts, error) {
 	counts := runCounts{pass: passFull}
@@ -446,7 +449,7 @@ func (g *Google) pass(ctx context.Context, conn connection, opts passOptions) (r
 	if err != nil {
 		return counts, err
 	}
-	still, err := g.stillConnected(ctx, conn)
+	still, err := g.Connections.Has(ctx, conn.Sub)
 	if err != nil {
 		return counts, err
 	}
@@ -545,6 +548,12 @@ func markedCalendar(ctx context.Context, svc *calendar.Service) (string, error) 
 func hasStatus(err error, statuses ...int) bool {
 	var apiErr *googleapi.Error
 	return errors.As(err, &apiErr) && slices.Contains(statuses, apiErr.Code)
+}
+
+// unreadable reports a calendar Google won't let the person read any more, though it's still in their list: one shared
+// with them and then unshared, or deleted by its owner. Not a 403 for their quota, rate or permissions, which is theirs.
+func unreadable(err error) bool {
+	return hasStatus(err, http.StatusNotFound, http.StatusGone) || hasStatus(err, http.StatusForbidden) && errorCode(err) == ErrorFailed
 }
 
 func fieldString(fields sync.Fields, name string) string {
@@ -763,6 +772,13 @@ func (g *Google) readSources(ctx context.Context, svc *calendar.Service, sub, ow
 			}
 			watch(ctx, cal.Id, cal.TimeZone)
 			read, err := readCalendar(ctx, svc, cal, from, to)
+			if unreadable(err) {
+				// Unshared or deleted, but still listed: skipped, so the calendars after it are still read and watched.
+				var apiErr *googleapi.Error
+				errors.As(err, &apiErr)
+				g.Log.Info("calendar_source_unreadable", "user", obs.HashSub(sub), "status", apiErr.Code)
+				continue
+			}
 			if err != nil {
 				return err
 			}
@@ -823,7 +839,7 @@ func eventInstant(at *calendar.EventDateTime, zone *time.Location) (string, bool
 // fitEvents keeps the soonest events that fit in one record, and says when some were left out.
 func fitEvents(events []map[string]any) ([]any, any) {
 	slices.SortFunc(events, func(a, b map[string]any) int {
-		return strings.Compare(a["start"].(string)+a["id"].(string), b["start"].(string)+b["id"].(string))
+		return cmp.Or(strings.Compare(a["start"].(string), b["start"].(string)), strings.Compare(a["id"].(string), b["id"].(string)))
 	})
 	kept, size := []any{}, 0
 	for _, event := range events {
@@ -895,7 +911,7 @@ func (g *Google) change(recordType, id string, stored sync.Fields, values map[st
 // person connected again meanwhile, so their runs stop until they connect again or disconnect; the sealed token stays
 // for a disconnect to revoke.
 func (g *Google) recordFailure(ctx context.Context, conn connection, code string, revoked bool) error {
-	if still, err := g.stillConnected(ctx, conn); err != nil || !still {
+	if still, err := g.Connections.Has(ctx, conn.Sub); err != nil || !still {
 		return err
 	}
 	stored, err := g.calendarRecord(ctx, conn.Sub)

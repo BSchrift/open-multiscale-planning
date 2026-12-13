@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
 import type { BrowserContext, Page } from '@playwright/test';
-import { goals, tab } from './journeys/journey';
+import { deleteFromProcess, goals, tab } from './journeys/journey';
 import { everyScreenLoaded, expectSaved, goOffline, reloadOnline, SCREEN_URLS } from './offline';
 import type { Offline } from './offline';
-import { holdMouse, openSeeded, pane, planPrompt, readRecord, settled, startPlanningOnToday, startPlanningThenUndo } from './seed';
+import { grabMouse, openSeeded, pane, planPrompt, readRecord, settled, startPlanningOnToday, startPlanningThenUndo } from './seed';
 import type { Seed } from './seed';
 import { askOnBlock, openStrip, showNow } from './today';
 
@@ -117,33 +117,35 @@ test('processes the Inbox offline: a home for each item, Undo, and Delete', asyn
   await expect(card.getByRole('heading', { name: 'Call the bank', level: 1 })).toBeVisible();
   /** Picks a place: typed and Enter on desktop, a tap in the sheet on phone. */
   const addTo = async (typed: string, option: string) => {
+    const add = card.getByRole('button', { name: `Add to ${option.split(',')[0]}${option.endsWith('and to this week') ? ' and this week' : ''}`, exact: true });
     if (!phone) {
-      const field = page.getByRole('combobox', { name: 'Add to a project or One offs' });
+      const field = page.getByRole('combobox', { name: 'Where it goes' });
       await field.fill(typed);
       await expect(page.getByRole('option', { name: option })).toHaveAttribute('aria-selected', 'true');
       // Enter picks it, and a second Enter adds the item there.
       await field.press('Enter');
-      await expect(card.getByRole('button', { name: `Add to ${option.split(',')[0]}`, exact: true })).toBeVisible();
+      await expect(add).toBeVisible();
       return field.press('Enter');
     }
-    await card.getByRole('button', { name: /^Add to a project or One offs/ }).click();
-    const sheet = page.getByRole('dialog', { name: 'Add to' });
-    await sheet.getByRole('combobox', { name: 'Add to a project or One offs' }).fill(typed);
+    await card.getByRole('button', { name: /^Where it goes/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Where it goes' });
+    await sheet.getByRole('combobox', { name: 'Where it goes' }).fill(typed);
     await sheet.getByRole('option', { name: option }).click();
-    await card.getByRole('button', { name: `Add to ${option.split(',')[0]}`, exact: true }).click();
+    await add.click();
   };
 
   await addTo('paint', 'Paint the fence');
   await expect(toast(page)).toContainText('Added Call the bank to Paint the fence.');
-  await card.getByRole('switch', { name: 'Add to this week' }).click();
+  await card.getByRole('button', { name: 'Add to this week' }).click();
   await addTo('one', 'One offs, and to this week');
   await expect(toast(page)).toContainText('Added Fix the gate to One offs and to this week.');
   await toast(page).getByRole('button', { name: 'Undo' }).click();
   await expect(card.getByRole('heading', { name: 'Fix the gate' })).toBeVisible();
   expect(await readRecord(page, 'task', 'i2')).toMatchObject({ kind: 'inbox' });
-  await addTo('one', 'One offs, and to this week');
+  // One offs is the place last used now, which a first run's list says.
+  await addTo('one', 'One offs, same as last, and to this week');
   await expect(card.getByRole('heading', { name: 'Buy stamps' })).toBeVisible();
-  await card.getByRole('button', { name: 'Delete', exact: true }).click();
+  await deleteFromProcess(page);
   await card.getByRole('button', { name: 'Yes, delete' }).click();
   await expect(card).toHaveCount(0);
   await expect(page.locator('.clearveil')).toHaveText('Inbox clear3 items processed');
@@ -155,7 +157,7 @@ test('processes the Inbox offline: a home for each item, Undo, and Delete', asyn
 
   await reloadOnline(page, offline);
   await tab(page, phone, 'Inbox');
-  await expect(pane(page, 'Inbox').getByText(phone ? 'Inbox is empty. Anything you capture lands here.' : 'Inbox is empty.')).toBeVisible();
+  await expect(pane(page, 'Inbox').locator('.inboxclear')).toHaveText('Inbox clear');
   await tab(page, phone, 'One offs');
   await expect(pane(page, 'One offs').getByRole('checkbox', { name: 'Fix the gate done' })).toBeVisible();
   expectOffline(offline);
@@ -176,11 +178,11 @@ test('plans the week offline, through each step: Inbox, Pick, Schedule and Revie
   await page.getByRole('button', { name: 'Process 1 item' }).click();
   const card = page.getByRole('dialog', { name: 'Process Inbox' });
   if (phone) {
-    await card.getByRole('button', { name: /^Add to a project or One offs/ }).click();
-    await page.getByRole('dialog', { name: 'Add to' }).getByRole('option', { name: 'Write the report' }).click();
+    await card.getByRole('button', { name: /^Where it goes/ }).click();
+    await page.getByRole('dialog', { name: 'Where it goes' }).getByRole('option', { name: 'Write the report' }).click();
   } else {
-    await page.getByRole('combobox', { name: 'Add to a project or One offs' }).fill('report');
-    await page.getByRole('combobox', { name: 'Add to a project or One offs' }).press('Enter');
+    await page.getByRole('combobox', { name: 'Where it goes' }).fill('report');
+    await page.getByRole('combobox', { name: 'Where it goes' }).press('Enter');
   }
   await card.getByRole('button', { name: 'Add to Write the report', exact: true }).click();
   await expect(card).toHaveCount(0);
@@ -268,7 +270,7 @@ test('schedules the week offline: one task by hand, then the rest, with Undo', a
     const draft = page.getByRole('group', { name: /^Collect the sources, Mon Nov 2, 2pm to 4pm, Project\./ });
     const box = (await draft.boundingBox())!;
     const column = (await page.locator('.colbody').first().boundingBox())!;
-    await holdMouse(page, { x: box.x + box.width / 2, y: box.y + 8 });
+    await grabMouse(page, { x: box.x + box.width / 2, y: box.y + 8 });
     await page.mouse.move(box.x + box.width / 2 + column.width / 2, box.y + 30, { steps: 4 });
     await page.mouse.move(box.x + box.width / 2 + column.width + 2, box.y + 48, { steps: 4 });
     await page.mouse.up();
@@ -310,7 +312,7 @@ test('answers time blocks on Today offline: how the last one went, then Start an
 
   // The block gone by asks how it went, in its prompt or on phone on the block itself: Partly, with the time left.
   const phone = await page.locator('[data-layout="phone"]').count() > 0;
-  const prompt = phone ? await askOnBlock(page, /^Write the report, 12pm to 1pm/) : page.getByRole('dialog', { name: 'Block finished' });
+  const prompt = phone ? await askOnBlock(page, /^Write the report, 12pm to 1pm/) : page.getByRole('dialog', { name: 'Block ended' });
   await expect(prompt.getByText('Write the report')).toBeVisible();
   await prompt.getByRole('button', { name: 'Partly' }).click();
   const left = page.getByRole('dialog', { name: 'How much is left?' }).getByRole('slider', { name: 'Time left' });
@@ -344,7 +346,7 @@ test('answers time blocks on Today offline: how the last one went, then Start an
 
   await reloadOnline(page, offline);
   await expect(phone ? (await showNow(page, true)).getByRole('button', { name: 'Mark done now' }) : page.getByRole('region', { name: 'Current block' }).getByText('In progress, time left')).toBeVisible();
-  await expect(page.getByRole('dialog', { name: 'Block finished' })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Block ended' })).toHaveCount(0);
   expectOffline(offline);
 });
 
@@ -412,7 +414,7 @@ test('adds, dates and ticks one offs offline', async ({ page, context }, info) =
   expect(await readRecord(page, 'task', 'undated')).toMatchObject({ schedule: { type: 'once', from: '2026-11-04' } });
 
   await p.getByRole('checkbox', { name: 'Return the drill done' }).click();
-  await expect(page.getByText('Completed Return the drill.')).toBeVisible();
+  await expect(page.getByText('Marked Return the drill done.')).toBeVisible();
   expect(await readRecord(page, 'task', 'day')).toMatchObject({ done_at: expect.any(String) });
   await expectSaved(page, 'task', 'day', { done_at: expect.any(String) });
 
@@ -456,10 +458,10 @@ test('adds a goal, a project and a task offline, and finishes a task', async ({ 
   await editor.getByLabel('Title').fill('Proof the dough');
   await editor.getByRole('button', { name: 'Add' }).click();
   await expect(editor.getByText('Added Proof the dough.')).toBeVisible();
-  await editor.getByRole('button', { name: 'Done' }).click();
+  await editor.getByRole('button', { name: 'Close' }).click();
   await expect(page.getByRole('button', { name: 'Edit task Proof the dough, 1h' })).toBeVisible();
   await page.getByRole('checkbox', { name: 'Feed the starter done' }).click();
-  await expect(page.getByText('Completed Feed the starter.')).toBeVisible();
+  await expect(page.getByText('Marked Feed the starter done.')).toBeVisible();
   expect(await readRecord(page, 'task', 't2')).toMatchObject({ done_at: expect.any(String) });
   await expectSaved(page, 'task', 't2', { done_at: expect.any(String) });
 

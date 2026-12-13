@@ -21,6 +21,7 @@ class BridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(DiagnosticsPlugin())
         bridge?.registerPluginInstance(EnergyPlugin())
         bridge?.registerPluginInstance(UpdatesPlugin())
+        bridge?.registerPluginInstance(DurationPickerPlugin())
         #if DEBUG
         bridge?.registerPluginInstance(ChecksPlugin())
         // XCUITest waits for this before it reads the page: reading a web view whose WebKit processes the Simulator is
@@ -58,6 +59,11 @@ class BridgeViewController: CAPBridgeViewController {
             })();
             """
             webView?.configuration.userContentController.addUserScript(WKUserScript(source: clock, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+        // An XCUITest that taps a toast's Undo has the page's toasts stay until a tap (Toast.tsx): on CI's Simulator,
+        // finding and tapping Undo has taken longer than a toast stays by itself.
+        if ProcessInfo.processInfo.environment["MULTISCALE_TOASTS_STAY"] != nil {
+            content?.addUserScript(WKUserScript(source: "window.multiscaleToastsStay = true;", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
         // XCUITest answers a notification from its banner on the Home Screen, so it needs the notification to come after
         // the app has left the screen: the app's soonest reminder, as it scheduled it, comes two seconds after.

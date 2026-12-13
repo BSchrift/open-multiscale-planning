@@ -112,7 +112,7 @@ test("changes a one off's date in place to a range and clears it, each with Undo
   const phone = info.project.name === 'phone';
   const errors = await openOneOffs(page, phone);
   const p = pane(page, 'One offs');
-  const change = p.getByRole('button', { name: 'Change date for Return the drill' });
+  const change = p.getByRole('button', { name: 'Update date for Return the drill' });
   if (phone) await expectTapTarget(change);
   await change.click();
   const dates = p.getByRole('form', { name: 'Dates for Return the drill' });

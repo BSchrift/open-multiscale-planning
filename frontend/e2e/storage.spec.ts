@@ -167,7 +167,7 @@ test('copies the database to IndexedDB once a first sync has gone quiet, not bet
     Array.from({ length: 50 }, (_, i) => ({ type: 'task', id: `synced-${p}-${i}`, fields: { kind: { v: 'inbox', c: clock(p) }, title: { v: `Synced ${p}-${i}`, c: clock(p) } } })),
   );
   pages.at(-1)!.push({ type: 'settings', id: 'settings', fields: { setup_done_at: { v: '2026-01-01T00:00:00.000Z', c: clock(9) } } });
-  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type' };
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, x-multiscale-build, x-multiscale-device' };
   // The copy as each page after the first is answered, which a copy between pages would have changed.
   const between: (string | null)[] = [];
   await context.route(

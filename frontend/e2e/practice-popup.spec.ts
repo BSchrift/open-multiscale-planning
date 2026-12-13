@@ -6,7 +6,7 @@ import type { Seed } from './seed';
 
 // A practice's session and a planning block open one popup everywhere, in the task popup's frame: from Today's
 // calendar and list, Week's grid and phone day, the Now card, Done, To schedule, the prompts and Goals. Its block's section
-// comes first, then the practice's goal, schedule and notes, then Discontinue practice, Cancel and Save.
+// comes first, then the practice's goal, schedule and notes, then Drop practice, Cancel and Save.
 
 test.use({ timezoneId: 'America/Chicago' });
 
@@ -61,10 +61,10 @@ async function expectFrame(popup: Locator, first: 'Time block' | 'Actions', phon
   await expect(popup.getByRole('region', { name: first })).toBeVisible();
   await expect(popup.getByLabel('Goal')).toBeVisible();
   await expect(popup.getByRole('group', { name: 'How often' })).toBeVisible();
-  await expect(popup.locator('.taskpopbar').getByRole('button')).toHaveText(['Discontinue practice', 'Cancel', 'Save']);
+  await expect(popup.locator('.taskpopbar').getByRole('button')).toHaveText(['Drop practice', 'Cancel', 'Save']);
   if (phone) {
     for (const button of await popup.getByRole('region', { name: first }).getByRole('button').all()) await expectTapTarget(button);
-    for (const name of ['Discontinue practice', 'Cancel', 'Save']) await expectTapTarget(popup.locator('.taskpopbar').getByRole('button', { name }));
+    for (const name of ['Drop practice', 'Cancel', 'Save']) await expectTapTarget(popup.locator('.taskpopbar').getByRole('button', { name }));
   }
 }
 
@@ -78,7 +78,7 @@ test("Today: a session opens its popup from the calendar, the list and the Now c
   const later = timeline.getByRole(phone ? 'slider' : 'button', { name: /^Piano practice, 4pm to 4:30pm/ });
   await openBlock(page, later, phone);
   await expectFrame(popup, 'Time block', phone);
-  await expect(popup.getByRole('region', { name: 'Time block' }).getByRole('button')).toHaveText(['Start now', 'Mark done', 'Move…', 'Take off calendar', 'Change its set times']);
+  await expect(popup.getByRole('region', { name: 'Time block' }).getByRole('button')).toHaveText(['Start now', 'Mark done', 'Move…', 'Remove from calendar', 'Change its set times']);
   await expect(popup.getByRole('heading', { name: 'Piano practice' })).toBeFocused();
   await shoot(page, popup, shot('today-calendar'));
   await popup.getByLabel('Goal').selectOption({ label: 'Keep fit' });
@@ -216,7 +216,7 @@ test("the prompt that logs a session, or on phone the session asking on itself, 
   if (phone) {
     await askOnBlock(page, /^Piano practice, 1pm to 1:30pm/);
     await openBlock(page, page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: /^Piano practice, 1pm to 1:30pm/ }), true);
-  } else await page.getByRole('dialog', { name: 'Block finished' }).getByRole('button', { name: 'Piano practice' }).click();
+  } else await page.getByRole('dialog', { name: 'Block ended' }).getByRole('button', { name: 'Piano practice' }).click();
   const popup = page.getByRole('dialog', { name: 'Piano practice' });
   await expectFrame(popup, 'Time block', phone);
   const asks = popup.getByRole('group', { name: 'How did it go?' });

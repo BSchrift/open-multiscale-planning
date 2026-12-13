@@ -57,7 +57,7 @@ export function useToSchedule(date: LocalDate) {
   const model = useMemo(() => data && weekModel(data, clock), [data, clock]);
   if (!model) return null;
   const days = byDay(
-    model.unscheduled.filter((x) => x.kind !== 'planning'),
+    model.waiting,
     model.blocks,
     date,
     today(clock),
@@ -126,7 +126,7 @@ export function ToSchedule(props: { date: LocalDate }) {
       <div className="between">
         <div className="small">
           <span className="strong">To schedule</span>{' '}
-          <span className="quiet">{items.length ? laneCount(items) : model.unscheduled.length ? 'Nothing waiting for today.' : 'Everything this week is on the calendar.'}</span>
+          <span className="quiet">{items.length ? laneCount(items) : model.waiting.length ? 'Nothing waiting for today.' : 'Everything this week is on the calendar.'}</span>
         </div>
         {!phone && items.length > 0 && planOne}
       </div>
@@ -147,7 +147,7 @@ export function ToSchedule(props: { date: LocalDate }) {
             ))}
           </div>
           <p className="small quiet">
-            {phone ? 'Hold a card, then drag it onto the day, or tap it for suggested times.' : 'Hold work, then drag it onto the day to place it, or click it for suggested times.'}
+            Drag to schedule
           </p>
           {phone && planOne}
         </>

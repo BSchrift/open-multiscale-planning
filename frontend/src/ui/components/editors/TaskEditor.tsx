@@ -8,7 +8,9 @@ import type { FormEvent } from 'react';
 import { sortedMilestones } from '../../../core/plan';
 import type { PlanContext, ProjectPlan } from '../../../core/plan';
 import { addToBacklog } from '../../../core/backlog';
+import { nowInstant } from '../../../core/dates';
 import type { Fields } from '../../../core/types';
+import { recorded } from '../../../core/undo';
 import { useApp, useMutation } from '../../app/store';
 import { EstimateSlider } from '../EstimateSlider';
 import { NotesField } from '../notes/NotesField';
@@ -16,13 +18,19 @@ import { Popover } from '../Popover';
 import { useToast } from '../Toast';
 import { SheetOnPhone } from './SheetOnPhone';
 import { Button } from '../ds/Button';
+import { WeekPills } from '../ds/WeekPills';
+import type { WeekChoice } from '../ds/WeekPills';
 import { useLeave } from './useLeave';
+import { useFieldError } from '../ds/Controls';
 
 /** A goal's backlog to add to, in place of a project. */
 export interface BacklogOf {
   goalId: string;
   goalTitle: string;
 }
+
+/** What leaving a backlog task typed but not added says. */
+const NOT_ADDED = "This task isn't added yet. Add it, or Cancel to drop it.";
 
 export function TaskEditor(props: {
   /** The project to add to, or with backlog none. */
@@ -37,10 +45,10 @@ export function TaskEditor(props: {
   /** In place on desktop rather than hanging from its button, named for where it adds. */
   inPlace?: boolean;
   label?: string;
-  /** Shows a This week tick, on to start with, which goes to write. */
-  week?: boolean;
+  /** Shows the week pills under these names, the first on to start with, which goes to write. */
+  week?: readonly [string, string];
   /** Saves the task instead of the form, with what goes with it, resolving to its id. The caller then reports it. */
-  write?(fields: Fields<'task'>, inWeek: boolean): Promise<string | undefined>;
+  write?(fields: Fields<'task'>, week: WeekChoice): Promise<string | undefined>;
 }) {
   const { plan, ctx, backlog, onClose } = props;
   const { clock } = useApp();
@@ -49,10 +57,11 @@ export function TaskEditor(props: {
   const [estimate, setEstimate] = useState(60);
   const [milestone, setMilestone] = useState(props.milestoneId ?? '');
   const [notes, setNotes] = useState('');
-  const [inWeek, setInWeek] = useState(true);
+  const [week, setWeek] = useState<WeekChoice>('this');
   // The key starts the field afresh after each add, so it opens empty for the next task.
   const [added, setAdded] = useState(0);
   const [error, setError] = useState('');
+  const tie = useFieldError(error !== NOT_ADDED && error);
   const [last, setLast] = useState('');
   const titleRef = useRef<HTMLInputElement>(null);
   const options = plan && ctx ? sortedMilestones(plan, ctx).filter((m) => !m.dropped_at) : [];
@@ -65,24 +74,26 @@ export function TaskEditor(props: {
     estimate_min: estimate || null,
     ...(notes.trim() ? { notes } : {}),
   });
-  const add = useMutation((w, name: string) => {
-    if (!backlog) return w.create('task', fieldsOf(name));
+  const add = useMutation(async (w, name: string) => {
+    if (!backlog) return { id: await w.create('task', fieldsOf(name)) };
     const { title, estimate_min, notes: details } = fieldsOf(name);
-    return addToBacklog(w, backlog.goalId, { title, estimate_min, ...(details ? { notes: details } : {}) }, clock);
+    const id = await addToBacklog(w, backlog.goalId, { title, estimate_min, ...(details ? { notes: details } : {}) }, clock);
+    // Its reverse takes the new task back, for the undo history.
+    return { id, step: await recorded(w.sql, { writes: [{ type: 'task', id, fields: { deleted_at: nowInstant(clock) } }] }) };
   });
-  const unadd = useMutation((w, id: string) => w.delete('task', id));
-  const { saveRef, leave } = useLeave(!!backlog && !!title.trim(), onClose, setError, "This task isn't added yet. Add it, or Cancel to drop it.");
+  const { saveRef, leave } = useLeave(!!backlog && !!title.trim(), onClose, setError, NOT_ADDED);
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
     const name = title.trim();
     if (!name) return setError('Give it a title.');
-    const id = props.write ? await props.write(fieldsOf(name), inWeek) : await add.run(name);
+    const added = props.write ? { id: await props.write(fieldsOf(name), week) } : await add.run(name);
+    const id = added?.id;
     if (!id) return;
     props.onAdded?.(id, milestone || null);
     if (backlog) {
       onClose();
-      toast.show(`Added ${name} to the backlog for ${backlog.goalTitle}.`, { undo: () => unadd.run(id) });
+      if ('step' in added && added.step) toast.show(`Added ${name} to the backlog for ${backlog.goalTitle}.`, { step: { name: 'Add', subject: { type: 'task', id }, ...added.step } });
       return;
     }
     setTitle('');
@@ -105,6 +116,7 @@ export function TaskEditor(props: {
         Title
         <input
           ref={titleRef}
+          {...tie.field()}
           className="field"
           autoFocus
           value={title}
@@ -119,8 +131,8 @@ export function TaskEditor(props: {
       <label className="popfield">
         Milestone
         <select className="field" aria-label="Milestone" value={milestone} onChange={(event) => setMilestone(event.target.value)}>
-          {/* No milestone: the task sits under the project's Done. */}
-          <option value="">Done</option>
+          {/* No milestone: the task sits under the project's Project end. */}
+          <option value="">Project end</option>
           {options.map((m) => (
             <option key={m.id} value={m.id}>
               {m.title}
@@ -130,14 +142,9 @@ export function TaskEditor(props: {
       </label>
       )}
       <NotesField key={added} value={notes} onChange={setNotes} />
-      {props.week && (
-        <label className="row small weektick">
-          <input type="checkbox" checked={inWeek} onChange={(event) => setInWeek(event.target.checked)} />
-          This week
-        </label>
-      )}
+      {props.week && <WeekPills className="stacked" names={props.week} value={week} onChange={setWeek} />}
       {error && (
-        <div className="fielderr" role="alert">
+        <div className="fielderr" {...tie.message} role="alert">
           {error}
         </div>
       )}
@@ -152,7 +159,7 @@ export function TaskEditor(props: {
           Add
         </Button>
         <Button size="compact" type="button" onClick={onClose}>
-          {props.write ? 'Close' : last && !title.trim() ? 'Done' : 'Cancel'}
+          {props.write ? 'Close' : last && !title.trim() ? 'Close' : 'Cancel'}
         </Button>
       </div>
     </form>

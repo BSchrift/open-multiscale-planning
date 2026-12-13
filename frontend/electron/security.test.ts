@@ -92,6 +92,17 @@ describe('menuItems', () => {
     expect(menuItems(items)).toEqual(items);
   });
 
+  it('accepts a key a choice shows, with Option held or alone, which macOS draws but never registers', () => {
+    const items = [
+      { id: 'delete', label: 'Delete…', shortcut: 'Alt+D' },
+      { id: 'keys', label: 'All keys', shortcut: 'H' },
+    ];
+    expect(menuItems(items)).toEqual(items);
+    expect(menuItems([{ id: 'delete', label: 'Delete…', shortcut: 'CommandOrControl+Q' }])).toBeNull();
+    expect(menuItems([{ id: 'delete', label: 'Delete…', shortcut: 'Alt+DD' }])).toBeNull();
+    expect(menuItems([{ id: 'delete', label: 'Delete…', shortcut: '' }])).toBeNull();
+  });
+
   it('refuses anything else the page could send', () => {
     expect(menuItems('Done')).toBeNull();
     expect(menuItems([])).toBeNull();

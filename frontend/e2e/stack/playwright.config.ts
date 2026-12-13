@@ -26,6 +26,8 @@ export default defineConfig({
   ],
   webServer: {
     command: `npx vite --port ${webPort} --strictPort`,
+    // Not watching the files, so an edit during a run can't change the pages under a test (vite.config.ts).
+    env: { E2E_DEV_SERVER: '1' },
     cwd: '../..',
     wait: { stdout: /Local:\s+http:\/\/localhost:(?<stack_web_port>\d+)/ },
     reuseExistingServer: false,

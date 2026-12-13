@@ -46,12 +46,7 @@ jobs:
       # Capacitor's and SQLCipher's frameworks come from GitHub's release downloads, which fail now and then, so they're
       # resolved with retries first, into the DerivedData the build uses.
       - name: Resolve Swift packages
-        run: |
-          for attempt in 1 2 3; do
-            xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App -derivedDataPath ios/DerivedData && exit 0
-            sleep $((attempt * 20))
-          done
-          exit 1
+        run: ../scripts/retry.sh "the Swift packages" xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App -derivedDataPath ios/DerivedData
         working-directory: frontend
 
       # Staging's addresses and sign-in client, from the build config the Mac release reads, and its test user, as

@@ -96,7 +96,7 @@ describe('status, where the first match wins', () => {
 
   it('shows the grey states first, whatever else is true', () => {
     expect(status(reportPlan({ state: 'paused' }), context())).toMatchObject({ tone: 'grey', pill: 'Paused', word: '1h done, 8h left', rank: 0 });
-    expect(status(reportPlan({ state: 'finished' }), context())).toMatchObject({ tone: 'grey', pill: 'Finished', word: '1h logged' });
+    expect(status(reportPlan({ state: 'finished' }), context())).toMatchObject({ tone: 'grey', pill: 'Done', word: '1h logged' });
     expect(status(reportPlan({ state: 'dropped' }), context())).toMatchObject({ tone: 'grey', pill: 'Dropped' });
     expect(status(reportPlan({ start: '2026-11-15' }), context())).toMatchObject({ tone: 'grey', pill: 'Not started', word: 'Starts Nov 15' });
   });
@@ -123,7 +123,7 @@ describe('an overdue milestone asks one question', () => {
       doneCount: 1,
       markLabel: 'Mark 1 task done',
       keepLabel: 'Move to Draft chapters, due Nov 9',
-      cancelLabel: 'Cancel it, 2h off the project',
+      cancelLabel: 'Drop it, 2h off the project',
     });
     expect(fixSummary(reportPlan(), 'm1', ctx).target?.id).toBe('m2');
   });
@@ -135,7 +135,7 @@ describe('an overdue milestone asks one question', () => {
     expect(fixSummary(p, 'm1', ctx)).toMatchObject({
       sub: 'No tasks under this milestone.',
       markLabel: 'Mark done',
-      keepLabel: 'Move to Done, Dec 15',
+      keepLabel: 'Move to Project end, Dec 15',
     });
   });
 
@@ -151,7 +151,7 @@ describe('an overdue milestone asks one question', () => {
     for (const date of ['', '2026-10-30', 'soon']) {
       expect(previewMove(reportPlan(), 'm1', date, ctx)).toEqual({
         valid: false,
-        moveLabel: 'Move date',
+        moveLabel: 'Update date',
         preview: 'Pick a date after Oct 30.',
         warnings: [],
       });

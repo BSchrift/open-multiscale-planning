@@ -38,12 +38,7 @@ jobs:
           path: ~/Library/Caches/electron
           key: electron-${{ runner.os }}-${{ steps.electron-version.outputs.version }}
       - name: Download Electron
-        run: |
-          for attempt in 1 2 3; do
-            node node_modules/electron/install.js && exit 0
-            sleep $((attempt * 20))
-          done
-          exit 1
+        run: ../scripts/retry.sh "the Electron download" node node_modules/electron/install.js
         working-directory: frontend
       - name: Time the Mac app
         run: scripts/test-perf.sh

@@ -15,7 +15,7 @@ gets named in it.
 | The Mac app's own | `frontend/electron/e2e/` | Mac app (Electron, real main process, preload and SQLite) | `scripts/e2e.sh electron`, CI's e2e-electron (project `mac`), every PR and push to main |
 | The last release beside this one | `frontend/e2e/compat/` | Web desktop | `scripts/e2e.sh compat`, CI's e2e-compat, every PR and push to main |
 | Sync and the last release, with staging's retention | `frontend/e2e/stack/`, `frontend/e2e/compat/` | Web desktop | `RETENTION=staging scripts/e2e.sh stack compat`, CI's e2e-staging-retention, every PR and push to main. Staging runs both suites on every release with its retention of minutes ([config/retention.yaml](../config/retention.yaml)), where the local stack and CI's other jobs keep records for years, so a test that needs an old record to stay fails here first |
-| iPhone | `frontend/ios/App/UITests/` | iPhone Simulator | `make test-ios`, CI's ios, every PR and push to main: each build, extensions off and on, on a Mac of its own (`ios-simulator`), with the shell's tests run once, with the extensions on, and the offline ones with them off. Its signed-in tests (`SignedInUITests`) need a backend, and GitHub's Macs have no Docker for the local stack, so CI's ios skips them; `.github/workflows/ios-staging.yml` runs them against staging every night |
+| iPhone | `frontend/ios/App/UITests/` | iPhone Simulator | `make test-ios`, CI's ios, every PR and push to main: each build, extensions off and on, on a Mac of its own (`ios-simulator`), with each test run in one build only: the native checks, Today's and the shell's tests with the extensions on; the offline tests, Capture's and the task popup's with them off. Its signed-in tests (`SignedInUITests`) need a backend, and GitHub's Macs have no Docker for the local stack, so CI's ios skips them; `.github/workflows/ios-staging.yml` runs them against staging every night |
 | iPhone widgets | `frontend/ios/App/MultiscaleWidgets/` (a Swift package); the contract fixtures it shares with `frontend/src/core/widgetFixtures.test.ts` | macOS, no Simulator; the renders on the iPhone Simulator | `make test-widgets` and `scripts/test-widget-renders.sh`, CI's widgets, every PR and push to main. The fixtures are written by the app's own code and checked by the frontend job, so the app and the widgets can't drift |
 | Against a deployment | `frontend/e2e/deployed/`, `frontend/e2e/stack/` | Web | `make test-deployed`, the release pipeline |
 | History scale | `frontend/e2e/history/` | Web, Mac app, iPhone | `make test-history`, on demand and before releases |
@@ -80,20 +80,22 @@ Each feature area has its own page, so changes to different areas don't touch th
 - [The Mac app's own](testing/mac-app.md)
 - [Undo everywhere](testing/undo.md)
 - [Data and the shell](testing/data-shell.md)
+- [Tags](testing/tags.md)
+- [Search](testing/search.md)
+- [Day tasks](testing/day-tasks.md)
 
 ## Not covered yet, and why
 
 - **The iPhone column** is what's on main. PR #178 adds an iPhone test for each main path (Goals, Inbox and Process, planning, reminders, Today, Week, Done, Analytics, Settings); update the column when it lands.
 - **Seeded screens on the Mac app.** The Mac app runs the journeys, not the seeded screen specs, since its production bundle has no seed hook. Its rows say "missing" where no journey or Mac spec reaches the feature. A journey that adds a feature to the Mac column is the cheapest way to fill one.
 - **Phone in the stack layer.** Two-device sync, photos and Google Calendar run at desktop size only; the phone's screens for them are the same components.
-- **Quitting the Mac app with unsaved edits in a task** drops them without asking. Whether to ask, save or keep a draft is a product decision.
 - **Over-the-air updates and the Updates prompt** only appear in builds with a release feed, which the local layer doesn't have. `electron/updates.test.ts` and `src/core/updates.test.ts` cover the logic.
 - **Away dates' effect** (reminders muted, pace and reliability leaving them out) has component tests (`settings.test.tsx`, `today.prompts.test.tsx`) but no end-to-end test.
 - **First run's Calendar step** needs a sign-in, so it's for the stack layer.
 - **The phone's "future weeks" question** after moving a practice session in Schedule needs a touch drag of a session.
 - **Daily and yearly one offs** aren't added by any test; they take the same form path as monthly.
 - **The planning block's Free this time**, on Today's Now card, has no test at any layer.
-- **Choosing a quick menu's Move to item** (Next free time, Tomorrow, Back to To schedule, Choose a time) is tested in
+- **Choosing a quick menu's Move to item** (Next free time, Tomorrow, Choose a time) is tested in
   `today.quickMenu.test.tsx` only. The e2e specs open the menu and list the items.
 - **Week's "Schedule both at the same time?"** has component tests (`week.test.tsx`) but no e2e drop of a block onto
   another, at either size. Today's is reached by arrow keys only.

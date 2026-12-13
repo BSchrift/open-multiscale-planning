@@ -6,26 +6,22 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 	gosync "sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/account"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/fakes"
+	"github.com/BSchrift/open-multiscale-planning/backend/internal/fakes/dynamotest"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/obs"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/sync"
 )
-
-var tableSeq atomic.Int64
 
 // world is a table in DynamoDB Local, with stand-ins for the bucket, the user pool and Google around the service.
 type world struct {
@@ -44,22 +40,7 @@ type world struct {
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
-	endpoint := os.Getenv("DYNAMODB_ENDPOINT")
-	if endpoint == "" {
-		t.Skip("DYNAMODB_ENDPOINT not set: start DynamoDB Local to run this test")
-	}
-	client := dynamodb.New(dynamodb.Options{
-		Region:       "us-west-2",
-		BaseEndpoint: aws.String(endpoint),
-		Credentials:  credentials.NewStaticCredentialsProvider("dummy", "dummy", ""),
-	})
-	table := fmt.Sprintf("account-test-%d-%d", os.Getpid(), tableSeq.Add(1))
-	if err := fakes.CreateTable(context.Background(), client, table); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		client.DeleteTable(context.Background(), &dynamodb.DeleteTableInput{TableName: aws.String(table)})
-	})
+	client, table := dynamotest.Table(t, "account")
 	w := &world{
 		t: t, client: client, table: table,
 		identity: &identity{users: map[string]bool{}},
@@ -235,6 +216,57 @@ func (d *failingDB) BatchWriteItem(ctx context.Context, in *dynamodb.BatchWriteI
 	}
 	d.Allow--
 	return d.DB.BatchWriteItem(ctx, in, opts...)
+}
+
+// failingReads fails the reads a run makes before any step: the schedule's query for the deletions under way, or the
+// read of one person's entry.
+type failingReads struct {
+	account.DB
+	query, get bool
+}
+
+func (d *failingReads) Query(ctx context.Context, in *dynamodb.QueryInput, opts ...func(*dynamodb.Options)) (*dynamodb.QueryOutput, error) {
+	if d.query {
+		return nil, errors.New("dynamodb unavailable")
+	}
+	return d.DB.Query(ctx, in, opts...)
+}
+
+func (d *failingReads) GetItem(ctx context.Context, in *dynamodb.GetItemInput, opts ...func(*dynamodb.Options)) (*dynamodb.GetItemOutput, error) {
+	if d.get {
+		return nil, errors.New("dynamodb unavailable")
+	}
+	return d.DB.GetItem(ctx, in, opts...)
+}
+
+// A run that can't read the deletions under way is counted as a failed step is, so the alarm on that count fires. The
+// function itself reports success, so nothing else would: a role that lost dynamodb:Query would stall every deletion
+// with no alarm.
+func TestARunThatCantReadTheDeletionsIsCounted(t *testing.T) {
+	for name, breakRead := range map[string]func(w *world){
+		"query": func(w *world) { w.svc.DB = &failingReads{DB: w.client, query: true} },
+		"entry": func(w *world) { w.svc.DB = &failingReads{DB: w.client, get: true} },
+		"entry with no start": func(w *world) {
+			entry := map[string]types.AttributeValue{"pk": &types.AttributeValueMemberS{Value: "account#deleting"}, "sk": &types.AttributeValueMemberS{Value: "alice"}}
+			if _, err := w.client.PutItem(context.Background(), &dynamodb.PutItemInput{TableName: aws.String(w.table), Item: entry}); err != nil {
+				w.t.Fatal(err)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			w.seed("alice", 1)
+			w.mustDelete("alice")
+			breakRead(w)
+			if err := w.run(account.Job{}); err == nil {
+				t.Fatal("no error")
+			}
+			logs := w.logs.String()
+			if !strings.Contains(logs, `"AccountDeletionFailures":1`) || !strings.Contains(logs, `"step":"read"`) {
+				t.Fatalf("no failure counted: %s", logs)
+			}
+		})
+	}
 }
 
 func TestDeletionRemovesEverythingOfThePersonAndNothingOfAnyoneElse(t *testing.T) {

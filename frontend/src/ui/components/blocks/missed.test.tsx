@@ -93,7 +93,7 @@ describe('the missed blocks sheet', () => {
   it('Done saves at once with Undo, and the task takes its later missed block with it', async () => {
     const t = await open();
     await userEvent.click(within(await sheet()).getAllByRole('button', { name: 'Done: Draft chapter five' })[0]!);
-    expect(await screen.findByText('Draft chapter five: finished, and 1 later block.')).toBeVisible();
+    expect(await screen.findByText('Draft chapter five: done, and 1 later block.')).toBeVisible();
     const dialog = await sheet(3);
     expect(rows(dialog)).toEqual(['Email the editor', 'Piano', 'Pay the water bill']);
     expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBe(at(10));
@@ -115,7 +115,7 @@ describe('the missed blocks sheet', () => {
     expect(await outcome(t, 'b2')).toMatchObject({ result: 'not' });
     expect(await outcome(t, 'pb')).toMatchObject({ result: 'not', logged_min: 0 });
     await userEvent.click(within(await sheet(3)).getByRole('button', { name: 'Done: Pay the water bill' }));
-    expect(await screen.findByText('Pay the water bill: finished.')).toBeVisible();
+    expect(await screen.findByText('Pay the water bill: done.')).toBeVisible();
   });
 
   it("the top row's Done is filled, as the end-of-block prompt's is, and the row under takes it once that one is answered", async () => {
@@ -153,6 +153,20 @@ describe('the missed blocks sheet', () => {
     // The task is still open, so its later block stays to be answered.
     dialog = await sheet(4);
     expect(rows(dialog)[2]).toBe('Draft chapter five');
+  });
+
+  it("in Partly, a row's name opens its task's popup; closed, the sheet is still on Partly with nothing answered", async () => {
+    const t = await open();
+    const dialog = await sheet();
+    await userEvent.click(within(dialog).getAllByRole('button', { name: 'Partly: Draft chapter five' })[0]!);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'More time left: Draft chapter five' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Draft chapter five' }));
+    const popup = await screen.findByRole('dialog', { name: 'Draft chapter five' });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Draft chapter five' })).toBeNull());
+    expect(within(dialog).getByRole('heading', { name: 'How much is left?' })).toBeVisible();
+    expect(within(dialog).getByText('2h 30m left')).toBeVisible();
+    expect(await outcome(t, 'b1')).toBeUndefined();
   });
 
   it("a practice's Some logs the minutes done", async () => {

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, holdMouse, openSeeded, overNowLine, saved, settled, skipPlanningOnToday, touchDrag } from './seed';
+import { formatClock } from '../src/core/clock';
+import { expectTapTarget, grabMouse, openSeeded, overNowLine, saved, settled, skipPlanningOnToday, touchDrag, wobblyClick } from './seed';
 import type { Seed } from './seed';
 import { askOnBlock, nowCard, openBlock, phoneView, showNow, todayRead, waitingSheet } from './today';
 
@@ -83,7 +84,7 @@ test('the time-spent ring pauses and resumes the block under way, each with a to
     await expect(now.getByRole('timer')).toHaveText('38:00');
     const key = now.getByRole('button', { name: 'What the ring means' });
     await key.click();
-    await expect(now.getByRole('group', { name: 'Key' })).toContainText('Tap the ring or press P to pause the countdown');
+    await expect(now.getByRole('group', { name: 'Key' })).toContainText('Tap the ring or press Alt+P to pause the countdown');
     await shot('ring-key');
     await key.click();
     await expect(now.getByRole('group', { name: 'Key' })).toHaveCount(0);
@@ -123,10 +124,12 @@ test('the time-spent ring pauses and resumes the block under way, each with a to
 
 test("on desktop, P pauses and resumes the block under way, and each toast's Undo takes back what it did", async ({ page }, info) => {
   test.skip(info.project.name === 'phone', 'P is a desktop key');
+  // P alone needs Settings' single keys on (WCAG 2.1.4); Alt+P works without.
+  await page.addInitScript(() => localStorage.setItem('multiscale.processKeys', 'true'));
   const errors = await open(page, [planned, report, block('b1', 't1', '13:38', '14:38', { started_at: at('13:38') })]);
   await page.clock.setFixedTime(NOW);
   const now = page.getByRole('region', { name: 'Current block' });
-  await expect(now.getByRole('button', { name: /^Pause, / })).toHaveAttribute('aria-keyshortcuts', 'P');
+  await expect(now.getByRole('button', { name: /^Pause, / })).toHaveAttribute('aria-keyshortcuts', 'P Alt+P');
 
   await page.keyboard.press('p');
   await expect(now.getByRole('button', { name: /^Resume, / })).toBeVisible();
@@ -176,7 +179,7 @@ test('a pause running to the end asks the end question, whose Resume runs into t
   const errors = await open(page, [planned, report, fence, paused, block('b2', 't2', '14:15', '14:45')]);
   await page.clock.setFixedTime(NOW);
   // On phone the block asks on itself, raised on the day.
-  const prompt = phone ? await askOnBlock(page, /^Write the report, 1pm to 1:50pm/) : page.getByRole('dialog', { name: 'Block finished' });
+  const prompt = phone ? await askOnBlock(page, /^Write the report, 1pm to 1:50pm/) : page.getByRole('dialog', { name: 'Block ended' });
   if (!phone) await expect(prompt.getByText('22m spent. Paused at 1:22pm.')).toBeVisible();
   await expect(prompt.getByRole('button', { name: /Still going/ })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath(`end-paused-${info.project.name}.png`) });
@@ -202,7 +205,7 @@ test('a finished block asks how it went; Partly sets the time left and it waits 
   const phone = info.project.name === 'phone';
   const errors = await open(page, [planned, report, block('b1', 't1', '12:00', '13:00')]);
   // On phone the block asks on itself, raised on the day.
-  const prompt = phone ? await askOnBlock(page, /^Write the report, 12pm to 1pm/) : page.getByRole('dialog', { name: 'Block finished' });
+  const prompt = phone ? await askOnBlock(page, /^Write the report, 12pm to 1pm/) : page.getByRole('dialog', { name: 'Block ended' });
   await expect(prompt.getByText('Write the report')).toBeVisible();
   // Each answer is its word after its icon, a whole tap target on phone.
   for (const name of ['Done', 'Partly', 'Not done']) {
@@ -213,7 +216,18 @@ test('a finished block asks how it went; Partly sets the time left and it waits 
   await page.screenshot({ path: info.outputPath('today-prompt.png') });
   await prompt.getByRole('button', { name: 'Partly' }).click();
 
-  const left = page.getByRole('dialog', { name: 'How much is left?' }).getByRole('slider', { name: 'Time left' });
+  const question = page.getByRole('dialog', { name: 'How much is left?' });
+  const left = question.getByRole('slider', { name: 'Time left' });
+  await expect(left).toHaveAttribute('aria-valuetext', '2h');
+  // The block's name opens its task's popup, as in the other steps. Closed, the question is still there, unanswered.
+  const named = question.getByRole('button', { name: 'Write the report', exact: true });
+  if (phone) await expectTapTarget(named);
+  await page.screenshot({ path: info.outputPath(`partly-name-${info.project.name}.png`) });
+  await named.click();
+  const popup = page.getByRole('dialog', { name: 'Write the report' });
+  await expect(popup.getByRole('button', { name: 'Delete task' })).toBeVisible();
+  await popup.getByRole('button', { name: 'Cancel' }).click();
+  await expect(popup).toBeHidden();
   await expect(left).toHaveAttribute('aria-valuetext', '2h');
   await left.focus();
   // Five minutes a step, each checked before the next.
@@ -401,7 +415,7 @@ test('a block still to come drags to a new time, held first on phone; arrow keys
   await b.scrollIntoViewIfNeeded();
   const box = (await b.boundingBox())!;
   const x = box.x + box.width / 3;
-  await holdMouse(page, { x, y: box.y + 4 });
+  await grabMouse(page, { x, y: box.y + 4 });
   // Half an hour later: desktop's first zoom draws 30px an hour, and the phone's day 72pt.
   const half = phone ? 36 : 15;
   await page.mouse.move(x, box.y + 4 + half / 2, { steps: 3 });
@@ -432,20 +446,25 @@ test("a click on a block opens its task, on phone a tap selects it and a second 
   const phone = info.project.name === 'phone';
   const errors = await open(page, [planned, report, block('b1', 't1', '16:00', '17:00')]);
   const role = phone ? 'slider' : 'button';
-  // Measured once what's above the day has settled its height, as in the drag test above.
+  // Measured once what's above the day has settled its height, and the other screens' styles have loaded, as in the
+  // drag test above. Measured before those styles, the day moved under the desktop click, which then missed the block,
+  // only 30px tall, and opened nothing.
   await todayRead(page, phone);
+  await settled(page);
   const b = page.getByRole(role, { name: /^Write the report, 4pm to 5pm/ });
   await b.scrollIntoViewIfNeeded();
-  const box = (await b.boundingBox())!;
-  const mid = { x: box.x + box.width / 3, y: box.y + box.height / 2 };
+  // The point is where the block rests: measured alike twice running, with the block what the browser hits there.
+  let mid = { x: NaN, y: NaN };
+  await expect.poll(async () => {
+    const box = (await b.boundingBox())!;
+    const at = { x: box.x + box.width / 3, y: box.y + box.height / 2 };
+    const still = at.x === mid.x && at.y === mid.y;
+    mid = at;
+    return still && (await b.evaluate((el, p) => el.contains(document.elementFromPoint(p.x, p.y)), at));
+  }).toBe(true);
   if (phone) await openBlock(page, b, true);
-  else {
-    // 3px is six minutes at this zoom, under the few pixels a drag needs.
-    await page.mouse.move(mid.x, mid.y);
-    await page.mouse.down();
-    await page.mouse.move(mid.x + 2, mid.y + 3, { steps: 2 });
-    await page.mouse.up();
-  }
+  // 3px is six minutes at this zoom, under the few pixels a drag needs.
+  else await wobblyClick(page, mid, [{ x: 1, y: 1.5 }, { x: 2, y: 3 }]);
   const popup = page.getByRole('dialog', { name: 'Write the report' });
   await expect(popup.getByRole('button', { name: 'Delete task' })).toBeVisible();
   await expect(popup.getByRole('heading', { name: 'Write the report' })).toBeFocused();
@@ -533,7 +552,7 @@ test('on desktop, a 15-minute block moves from wherever it is pressed, even righ
   // 2px from its bottom, where a handle to change its length used to take most of a block this short.
   const x = box.x + box.width / 3;
   const y = box.y + box.height - 2;
-  await holdMouse(page, { x, y });
+  await grabMouse(page, { x, y });
   // 15px is half an hour: start and end both move.
   await page.mouse.move(x, y + 8, { steps: 3 });
   await page.mouse.move(x, y + 15, { steps: 3 });
@@ -560,6 +579,148 @@ test('a clash with the calendar shifts the rest of today', async ({ page }, info
   await panel.getByRole('button', { name: 'Apply' }).click();
   await expect(page.getByText('Rest of today shifted. Time blocks calendar will update.')).toBeVisible();
   await expect(page.getByRole(phone ? 'slider' : 'button', { name: /^Write the report, 4:30pm to 5:30pm/ })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('a clash with the calendar dismissed goes, leaving the day as it is, and Undo brings it back', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  const calendar: Seed = {
+    type: 'calendar',
+    id: 'calendar',
+    fields: { connected: true, events: [{ id: 'e1', calendar: 'g1', title: 'Quiz night', start: at('16:00'), end: at('16:30') }] },
+  };
+  const errors = await open(page, [planned, calendar, report, fence, block('b1', 't1', '16:00', '17:00'), block('b2', 't2', '17:00', '17:30')]);
+  const dismiss = page.getByRole('button', { name: 'Dismiss: Scheduling conflict' });
+  // A full tap target on phone; on desktop as compact as the buttons beside it.
+  if (phone) await expectTapTarget(dismiss);
+  // From the keyboard, as well as by a tap.
+  await dismiss.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Dismissed the conflict with Quiz night.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused();
+  await expect(page.getByText('Write the report conflicts with Quiz night.')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Shift rest of today' })).toHaveCount(0);
+  await expect(page.getByRole(phone ? 'slider' : 'button', { name: /^Write the report, 4pm to 5pm, Project\. Conflicts with Quiz night/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByText('Write the report conflicts with Quiz night.')).toBeVisible();
+  await expect(dismiss).toBeFocused();
+
+  if (phone) {
+    // The planning row below has its bin where Dismiss is once the notice has gone, so the notice keeps its place until
+    // the next tap: tapped twice, or again to check, the second tap lands on nothing.
+    await expect(page.getByRole('region', { name: 'Plan your first stretch' })).toBeVisible();
+    await settled(page);
+    const box = (await dismiss.boundingBox())!;
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    const under = () => page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.closest('button')?.getAttribute('aria-label') ?? null, [x, y]);
+    await page.touchscreen.tap(x, y);
+    await expect(page.getByText('Dismissed the conflict with Quiz night.')).toBeVisible();
+    expect(await under()).toBeNull();
+    const stretch = page.getByRole('region', { name: 'Plan your first stretch' });
+    const top = (await stretch.boundingBox())!.y;
+    await page.touchscreen.tap(x, y);
+    // That tap puts the toast away, and the page closes up.
+    await expect(page.getByText('Dismissed the conflict with Quiz night.')).toHaveCount(0);
+    await expect.poll(async () => (await stretch.boundingBox())!.y).toBeLessThan(top);
+    await expect(stretch).toBeVisible();
+  }
+  expect(errors).toEqual([]);
+});
+
+interface Watched {
+  /** Each time the text came or went, and what saw it: the first look, a change to the page, or a frame drawn. */
+  changes: { on: boolean; by: string; frame: number }[];
+  /** Nodes added with the text in them after it first went, even those gone again before a frame was drawn. */
+  back: number[];
+  /** Where the element watched sat, each time it moved from one frame to the next. */
+  tops: number[];
+  frames: number;
+}
+
+/**
+ * Keeps a record of a text on the page from start on: on every change to the page, by a MutationObserver, and on every
+ * frame drawn, with where an element sits. Made before open, for the browser's own frames: the page's clock, installed
+ * after, fakes them. Chromium keeps them; WebKit installs the clock first, whose frames still come every 16ms.
+ */
+async function watchText(page: Page) {
+  await page.addInitScript(() => Object.assign(window, { watchFrame: window.requestAnimationFrame.bind(window) }));
+  const read = () => page.evaluate(() => (window as unknown as { watched: Watched }).watched);
+  return {
+    read,
+    start: (text: string, top: string) =>
+      page.evaluate(
+        ([text, top]) => {
+          const w = window as unknown as { watchFrame: typeof requestAnimationFrame; watched: Watched };
+          const watched: Watched = { changes: [], back: [], tops: [], frames: 0 };
+          w.watched = watched;
+          const look = (by: string) => {
+            const on = document.body.textContent!.includes(text!);
+            if (watched.changes.at(-1)?.on !== on) watched.changes.push({ on, by, frame: watched.frames });
+          };
+          look('start');
+          new MutationObserver((records) => {
+            const gone = watched.changes.some((c) => !c.on);
+            if (gone && records.some((r) => [...r.addedNodes].some((n) => n.textContent?.includes(text!)))) watched.back.push(watched.frames);
+            look('change');
+          }).observe(document.body, { childList: true, subtree: true, characterData: true });
+          const frame = () => {
+            watched.frames++;
+            look('frame');
+            const y = Math.round(document.querySelector(top!)?.getBoundingClientRect().top ?? -1);
+            if (watched.tops.at(-1) !== y) watched.tops.push(y);
+            w.watchFrame(frame);
+          };
+          w.watchFrame(frame);
+        },
+        [text, top],
+      ),
+    /** Waits for this many more frames to be drawn. */
+    frames: async (n: number) => {
+      const from = (await read()).frames;
+      await expect.poll(async () => (await read()).frames).toBeGreaterThanOrEqual(from + n);
+    },
+  };
+}
+
+test('a clash dismissed never shows again, not for a frame: as the toast comes in, when a sync arrives, or as the space it kept closes', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  const events = [{ id: 'e1', calendar: 'g1', title: 'Quiz night', start: at('16:00'), end: at('16:30') }];
+  const watch = await watchText(page);
+  const errors = await open(page, [planned, { type: 'calendar', id: 'calendar', fields: { connected: true, events } }, report, fence, block('b1', 't1', '16:00', '17:00'), block('b2', 't2', '17:00', '17:30')]);
+  await todayRead(page, phone);
+  const notice = 'Write the report conflicts with Quiz night.';
+  const toast = page.getByText('Dismissed the conflict with Quiz night.');
+  await expect(page.getByText(notice)).toBeVisible();
+  await settled(page);
+  await watch.start(notice, 'section[aria-label="Plan your first stretch"]');
+  await watch.frames(10);
+
+  const dismiss = page.getByRole('button', { name: 'Dismiss: Scheduling conflict' });
+  await (phone ? dismiss.tap() : dismiss.click());
+  await expect(toast).toBeVisible();
+  await watch.frames(60);
+
+  // A sync brings the same event again, as a calendar refresh on another device would, and a new name for a task.
+  const c = formatClock({ wall: NOW.getTime() + 60_000, counter: 0, device: 'other' });
+  const changes = [
+    { type: 'calendar', id: 'calendar', fields: { events: { v: events, c } } },
+    { type: 'task', id: 't2', fields: { title: { v: 'Paint the gate', c } } },
+  ];
+  await page.evaluate((sync) => (window as unknown as { multiscaleApply(sync: unknown): Promise<void> }).multiscaleApply(sync), changes);
+  await expect(page.getByText('Paint the gate').first()).toBeVisible();
+  await watch.frames(60);
+  // On phone the notice's space stays put, on every frame, until the next tap.
+  if (phone) expect((await watch.read()).tops).toHaveLength(1);
+
+  await (phone ? page.getByRole('heading', { name: 'Today' }).tap() : page.getByRole('heading', { name: 'Today' }).click());
+  await expect(toast).toHaveCount(0);
+  await watch.frames(60);
+
+  const watched = await watch.read();
+  expect(watched.changes.map((c) => c.on)).toEqual([true, false]);
+  expect(watched.back).toEqual([]);
+  // That tap lets the space go.
+  if (phone) expect(watched.tops.length).toBeGreaterThan(1);
   expect(errors).toEqual([]);
 });
 
@@ -611,7 +772,7 @@ test("to schedule sits just above the day, or on phone in the waiting row's shee
   // The first zoom draws 30px an hour from 7am, so 3pm is 240px down.
   const to = { x: d.x + d.width / 2, y: d.y + 240 + 2 };
   const c = (await card.boundingBox())!;
-  await holdMouse(page, { x: c.x + 20, y: c.y + 10 });
+  await grabMouse(page, { x: c.x + 20, y: c.y + 10 });
   await page.mouse.move(to.x, to.y, { steps: 8 });
   await page.mouse.up();
   await expect(page.getByRole('button', { name: /^Paint the fence, 3pm to 3:30pm/ })).toBeVisible();

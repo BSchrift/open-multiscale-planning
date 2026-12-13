@@ -6,10 +6,11 @@ import { loadAnalyticsData, raisedEstimates, stretchAnalytics, toggleAvoidedSlot
 import type { Pattern, ReliabilityCount, StretchAnalytics, TrendRow, WeekAnalytics } from '../../../core/analytics';
 import { addDays, formatDate, formatMinutes as hm, nowInstant, thisWeek, today, weekStart } from '../../../core/dates';
 import { applyPlanChange, currentStretch } from '../../../core/plan';
-import type { PlanChange, RecordWrite } from '../../../core/plan';
-import { getSettings, listRecords, updateSettings } from '../../../core/records';
+import type { RecordWrite } from '../../../core/plan';
+import { getSettings, listRecords, SETTINGS_ID, updateSettings } from '../../../core/records';
 import type { AvoidedSlot, LocalDate } from '../../../core/types';
 import { ONE_OFFS_BUCKET } from '../../../core/types';
+import { recorded } from '../../../core/undo';
 import { useDrawn } from '../../app/drawn';
 import type { Layout, ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
@@ -122,7 +123,7 @@ export default function Screen({ params, layout }: ScreenProps) {
               alt={`${r.name}: ${hm(r.spent_min)} of ${hm(r.target_min)} target`}
             />
           ))}
-          <p className="small quiet">Time spent against your target. Missed sessions just pass, and don't need a new time.</p>
+          <p className="small quiet">Time spent against your target.</p>
         </section>
       )}
       <section className="card stack">
@@ -192,33 +193,28 @@ function Patterns(props: { layout: Layout; patterns: Pattern[]; projects: { id: 
     await updateSettings(w, { avoided_slots: change(was) });
     return was;
   });
-  // The project remembers the raise, so the work that led to it isn't offered again.
+  // The project remembers the raise, so the work that led to it isn't offered again. It comes back with its reverse.
   const raise = useMutation(async (w, projectId: string, overPct: number) => {
     const tasks = raisedEstimates(await listRecords(w.sql, 'task'), projectId, overPct).map(({ id, ...fields }): RecordWrite => ({ type: 'task', id, fields }));
-    return applyPlanChange(w, { writes: [...tasks, { type: 'project', id: projectId, fields: { estimates_raised_at: nowInstant(clock) } }] });
-  });
-  const restore = useMutation(async (w, before: PlanChange) => {
-    await applyPlanChange(w, before);
-    return true;
+    return recorded(w.sql, await applyPlanChange(w, { writes: [...tasks, { type: 'project', id: projectId, fields: { estimates_raised_at: nowInstant(clock) } }] }));
   });
 
   const onToggle = async (p: Extract<Pattern, { kind: 'avoid' | 'avoided' }>) => {
     const was = await setAvoided.run((slots) => toggleAvoidedSlot(slots, p.slot));
     if (!was) return;
     toast.show(p.kind === 'avoid' ? 'Stopped suggesting those times.' : 'Suggesting those times again.', {
-      undo: () => setAvoided.run(() => was),
+      // A plan change can't hold settings, so the undo puts them back with its own code, unchecked, and has no redo.
+      step: { name: p.label, subject: { type: 'settings', id: SETTINGS_ID }, reverse: { writes: [] }, wrote: [], apply: (w) => updateSettings(w, { avoided_slots: was }).then(() => null) },
       focusUndo: true,
     });
   };
 
   const onRaise = async (p: Extract<Pattern, { kind: 'estimate' }>) => {
-    const before = await raise.run(p.project_id, p.over_pct);
-    if (!before) return;
+    const done = await raise.run(p.project_id, p.over_pct);
+    if (!done) return;
     setRaised((r) => [...r, p.project_id]);
     toast.show('Estimates raised', {
-      undo: async () => {
-        if (await restore.run(before)) setRaised((r) => r.filter((id) => id !== p.project_id));
-      },
+      step: { name: p.label, subject: { type: 'project', id: p.project_id }, ...done, after: () => setRaised((r) => r.filter((id) => id !== p.project_id)) },
     });
   };
 
@@ -420,7 +416,7 @@ function Stats(props: { layout: Layout; figures: WeekAnalytics | StretchAnalytic
   const stats: [string, string][] = [];
   if (f.started_on_time !== null) stats.push([`${f.started_on_time}%`, 'Blocks started within 10 minutes']);
   if ('milestones_met' in f && f.milestones_met.total) {
-    stats.push([`${f.milestones_met.met} of ${f.milestones_met.total}`, 'Milestones met on their original date']);
+    stats.push([`${f.milestones_met.met} of ${f.milestones_met.total}`, 'Milestones done on their original date']);
   }
   if ('estimate_drift' in f && f.estimate_drift !== null) stats.push([signed(f.estimate_drift), 'Actual time compared with estimates']);
   if (!stats.length) return null;

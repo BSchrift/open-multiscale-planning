@@ -7,7 +7,7 @@
 
 import { expect, test } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
-import { pane } from '../seed';
+import { pane, SYNCING } from '../seed';
 import { device as stackDevice, signIn } from '../stack/devices';
 import { percentile } from '../../scripts/perf-stats';
 import { capture, collect, keep, Results, screens, waitForMeasure } from './harness';
@@ -92,8 +92,8 @@ async function syncNow(page: Page, finish = true) {
   const main = page.getByRole('navigation', { name: 'Main' });
   const settings = pane(page, 'Settings');
   await main.getByRole('button', { name: /^Settings/ }).click();
-  await settings.getByRole('button', { name: 'Sync now' }).click();
-  if (finish) await expect(settings.getByRole('button', { name: 'Sync now', disabled: true })).toHaveCount(0, wait);
+  await settings.getByRole('button', { name: 'Sync now' }).click(wait);
+  if (finish) await expect(settings.getByRole('button', { name: SYNCING, disabled: true })).toHaveCount(0, wait);
   await main.getByRole('button', { name: /^Today/ }).click();
 }
 const newUser = () => `perf-${Date.now()}-${Math.round(Math.random() * 1e6)}`;

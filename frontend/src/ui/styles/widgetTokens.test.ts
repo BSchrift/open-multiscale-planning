@@ -24,9 +24,9 @@ function rgba(hex: string): string {
 }
 
 /** The Swift dictionary literal after `name:`. */
-function swiftTheme(name: 'light' | 'dark'): Map<string, string> {
-  const from = swift.indexOf('= [', swift.indexOf(`static let ${name}:`));
-  const body = swift.slice(from, swift.indexOf(']', from));
+function swiftTheme(name: 'light' | 'dark', source = swift): Map<string, string> {
+  const from = source.indexOf('= [', source.indexOf(`static let ${name}:`));
+  const body = source.slice(from, source.indexOf(']', from));
   return new Map([...body.matchAll(/"([\w-]+)": (0x[0-9A-F]{8})/g)].map((m) => [m[1]!, m[2]!]));
 }
 
@@ -46,6 +46,20 @@ describe('the widgets’ copy of the design tokens', () => {
         expect(original, `${name} --${role} isn't in tokens.css`).toBeDefined();
         expect(value, `${name} --${role}`).toBe(rgba(original!));
       }
+    }
+  });
+});
+
+describe('the iPhone app’s duration wheel', () => {
+  it('draws its popover with tokens.css’s values, in both themes', () => {
+    const plugin = readFileSync(join(import.meta.dirname, '../../../ios/App/App/DurationPickerPlugin.swift'), 'utf8');
+    for (const [name, values] of [
+      ['light', theme(':root {')],
+      ['dark', theme(":root:not([data-theme='light']) {")],
+    ] as const) {
+      const copy = swiftTheme(name, plugin);
+      expect([...copy.keys()], name).toEqual(['raised', 'ink', 'accent']);
+      for (const [role, value] of copy) expect(value, `${name} --${role}`).toBe(rgba(values.get(role)!));
     }
   });
 });

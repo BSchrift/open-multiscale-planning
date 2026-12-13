@@ -3,25 +3,24 @@
 
 import { loadAnalyticsData } from '../../../core/analytics';
 import type { AnalyticsData } from '../../../core/analytics';
-import { openTime, pushbackLately, weeklyAims, weekUse } from '../../../core/capacity';
+import { aimBucket, openTime, pushbackLately, weeklyAims, weekUse } from '../../../core/capacity';
 import type { Clock } from '../../../core/clock';
-import { blockMinutes, nowInstant, weekRange } from '../../../core/dates';
+import { blockMinutes, dayRange, nowInstant, thisWeek, today, weekRange } from '../../../core/dates';
 import type { Sql } from '../../../core/db';
 import { gatherBacklogs, gatherPlans, plannable, suggestions, weekMinutesByTask } from '../../../core/plan';
 import type { PlanContext, WeekInput } from '../../../core/plan';
-import { blocksInRange, needsNewTime, placedMinutes } from '../../../core/queries';
+import { blocksInRange, needsNewTime, placedMinutes, projectMilestones, projectTasks, pushbackBlocks, pushbackOutcomes, shownTasks, weekPicks } from '../../../core/queries';
 import type { BlockRow, QueueRow } from '../../../core/queries';
 import { queueItems } from '../../../core/queue';
 import { CALENDAR_ID, getRecord, getSettings, listRecords, weekPlanId } from '../../../core/records';
 import { practicesLeft, slotContext } from '../../../core/slots';
-import { ONE_OFFS_BUCKET } from '../../../core/types';
-import type { CalendarSource, CalendarState, LocalDate, Minutes, Practice, Settings, TimeBlock, WeekPick, WeekPlan } from '../../../core/types';
+import type { AwayPeriod, CalendarSource, CalendarState, LocalDate, Minutes, Practice, Settings, TimeBlock, WeekPick, WeekPlan } from '../../../core/types';
 
 export interface PlanningData {
   week: LocalDate;
   settings: Settings;
   records: AnalyticsData;
-  /** Every pick and week plan, which the queue needs to tell fresh work from work passed over. */
+  /** This week's picks and the last finished plan's, which the queue checks against, and every week plan. */
   picks: WeekPick[];
   weekPlans: WeekPlan[];
   /** This week's blocks. */
@@ -33,13 +32,29 @@ export interface PlanningData {
   placed: Minutes;
 }
 
-// shortcut: reads every record on each change, which is fine for one person's data; add narrower queries if it slows.
+/**
+ * Reads the week it plans, not the whole history, as Week does (screens/week/data.ts): its blocks and picks, and the last
+ * finished plan's picks for the queue; open tasks, those finished today, which Pick keeps struck through, every task and
+ * milestone of an active or paused project, and the tasks the blocks and picks name; and the blocks and answers of the
+ * weeks pushbackLately counts. Every goal, project, practice, time away and week plan, which are few. Each stop of Pick's
+ * estimate slider is a write, and every write has this read again.
+ */
 export async function loadPlanning(sql: Sql, clock: Clock, week: LocalDate): Promise<PlanningData> {
   const range = weekRange(week, clock.zone());
+  const current = thisWeek(clock);
   const [settings, records, picks, weekPlans, blocks, queue, calendar, sources, placed] = await Promise.all([
     getSettings(sql),
-    loadAnalyticsData(sql),
-    listRecords(sql, 'week_pick'),
+    loadAnalyticsData(sql, {
+      milestones: projectMilestones(sql),
+      // A paused project's tasks too, which shownTasks leaves out, each once, by id as every reader returns them.
+      tasks: Promise.all([
+        shownTasks(sql, { doneFrom: dayRange(today(clock), clock.zone()).from_utc, blocks: range, pushbackBefore: current, week }),
+        projectTasks(sql),
+      ]).then(([shown, ofProjects]) => [...new Map([...shown, ...ofProjects].map((t) => [t.id, t])).values()].sort((a, b) => (a.id < b.id ? -1 : 1))),
+      blocks: pushbackBlocks(sql, current),
+      outcomes: pushbackOutcomes(sql, current),
+    }),
+    weekPicks(sql, week),
     listRecords(sql, 'week_plan'),
     blocksInRange(sql, range),
     needsNewTime(sql),
@@ -62,12 +77,14 @@ export interface FitData {
   calendar: CalendarState | null;
   sources: CalendarSource[];
   placed: Minutes;
+  /** Away dates, where a practice's set days need nothing. */
+  away: AwayPeriod[];
 }
 
 /** Only what the fit needs, so Does it fit can show on every step without reading the whole history again. */
 export async function loadFit(sql: Sql, clock: Clock, week: LocalDate): Promise<FitData> {
   const range = weekRange(week, clock.zone());
-  const [settings, picks, weekPlan, practices, blocks, calendar, sources, placed] = await Promise.all([
+  const [settings, picks, weekPlan, practices, blocks, calendar, sources, placed, away] = await Promise.all([
     getSettings(sql),
     listRecords(sql, 'week_pick'),
     getRecord(sql, 'week_plan', weekPlanId(week)),
@@ -76,6 +93,7 @@ export async function loadFit(sql: Sql, clock: Clock, week: LocalDate): Promise<
     getRecord(sql, 'calendar', CALENDAR_ID),
     listRecords(sql, 'calendar_source'),
     placedMinutes(sql, { ...range, week_start: week, now: nowInstant(clock) }),
+    listRecords(sql, 'away_period'),
   ]);
   return {
     week,
@@ -87,6 +105,7 @@ export async function loadFit(sql: Sql, clock: Clock, week: LocalDate): Promise<
     calendar: calendar ?? null,
     sources,
     placed,
+    away,
   };
 }
 
@@ -100,6 +119,7 @@ export function weekFit(d: FitData, clock: Clock) {
     calendar: d.calendar,
     blocks: d.blocks,
     clock,
+    away: d.away,
   });
   const open = openTime(slot);
   // A pick counts its share, or its task's time placed this week when that's more, as the aim meters count it:
@@ -125,7 +145,7 @@ export function weekModel(d: PlanningData, clock: Clock) {
   const queue = queueItems(d.queue, d.weekPlans, d.picks, clock);
   const picks = d.picks.filter((p) => p.week_start === week);
   const blocks: TimeBlock[] = d.blocks.map((b) => ({ ...b, tz: b.tz ?? clock.zone() }));
-  const { slot, open, repeating, use } = weekFit({ ...d, picks, weekPlan, practices: records.practices }, clock);
+  const { slot, open, repeating, use } = weekFit({ ...d, picks, weekPlan, practices: records.practices, away: records.away }, clock);
   const input: WeekInput = {
     weekStart: week,
     picks,
@@ -139,7 +159,7 @@ export function weekModel(d: PlanningData, clock: Clock) {
   const oneOffs = records.tasks.filter((t) => t.kind === 'one_off');
   const hints = suggestions(plans, oneOffs, input, ctx);
 
-  const bucketOf = new Map(records.tasks.map((t) => [t.id, t.project_id ?? ONE_OFFS_BUCKET]));
+  const bucketOf = new Map(records.tasks.map((t) => [t.id, aimBucket(t)]));
   const add = (into: Record<string, Minutes>, taskId: string | null | undefined, minutes: Minutes) => {
     const bucket = taskId ? bucketOf.get(taskId) : undefined;
     if (bucket) into[bucket] = (into[bucket] ?? 0) + minutes;

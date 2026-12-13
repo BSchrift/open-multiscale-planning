@@ -7,7 +7,7 @@ import { describe, it } from 'node:test';
 import { parse } from 'yaml';
 import { App } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
-import { MAC_INBOX_ROLE_NAME, MAC_RELEASE_ENVIRONMENT, PipelineStack } from '../lib/pipeline-stack.ts';
+import { MAC_INBOX_ROLE_NAME, MAC_RELEASE_ENVIRONMENT, PipelineStack, PLAYWRIGHT_IMAGE } from '../lib/pipeline-stack.ts';
 import type { Config, ControlConfig, PipelineConfig } from '../lib/config.ts';
 
 const env = (account: string, name: string): Config => ({
@@ -291,8 +291,8 @@ describe('the release pipeline', () => {
   });
 
   // The nightly builds: the slow suites, then the retention suite in a build of its own an hour later. Retention alone
-  // takes about 50 minutes, longer than the 45 the control account allows a build while its limit is raised, and run
-  // last in one build it cut off the rest's result.
+  // takes about 35 minutes, and with the rest it passes the 45 the control account allows a build while its limit is
+  // raised: run last in one build it cut off the rest's result.
   const nightlies = () => ofType('AWS::CodeBuild::Project').filter(([, p]) => p.Properties.Source.Type === 'NO_SOURCE');
   const stepOf = ([, p]: [string, { Properties: any }]) => p.Properties.Environment.EnvironmentVariables.find((v: any) => v.Name === 'STEP').Value;
 
@@ -325,6 +325,31 @@ describe('the release pipeline', () => {
       assert.equal(run.status, 0, run.stderr);
       assert.deepEqual(run.stdout.trim().split('\n'), ['step install', `step ${stepOf(project)}`]);
     }
+  });
+
+  // Its browsers come with their system libraries, so no step installs them from Ubuntu's package mirrors, which once
+  // held staging's ReleaseAndTest in apt until CodeBuild's 45 minutes ran out.
+  it("runs the steps that drive browsers in Playwright's image, pinned by digest, and the rest on CodeBuild's own", () => {
+    const pinned = PLAYWRIGHT_IMAGE.replace(/:[^:@/]+@/, '@');
+    assert.match(pinned, /^mcr\.microsoft\.com\/playwright@sha256:[0-9a-f]{64}$/);
+    const imageOf = (name: string) => projectOf(stages.flatMap((s) => s.Actions).find((a) => a.Name === name && a.Configuration.ProjectName)).Properties.Environment.Image;
+    for (const name of ['ReleaseAndTest', 'Test', 'Release']) assert.equal(imageOf(name), pinned, name);
+    for (const name of ['Build', 'Deploy', 'PublishAssets']) assert.equal(imageOf(name), 'aws/codebuild/standard:7.0', name);
+    assert.deepEqual(nightlies().map(([, p]) => p.Properties.Environment.Image), [pinned, 'aws/codebuild/standard:7.0']);
+  });
+
+  it('names the image of the @playwright/test the frontend installs', () => {
+    const lock = JSON.parse(readFileSync(join(import.meta.dirname, '../../frontend/package-lock.json'), 'utf8'));
+    const version: string = lock.packages['node_modules/@playwright/test'].version;
+    assert.equal(PLAYWRIGHT_IMAGE.split('@')[0]!.split(':').at(-1), `v${version}-noble`);
+  });
+
+  // scripts/retry.sh logs each retry on a line starting "Retrying:".
+  it("counts the retries in the builds' logs, so a call that keeps needing them shows", () => {
+    t.hasResourceProperties('AWS::Logs::MetricFilter', {
+      FilterPattern: '"Retrying:"',
+      MetricTransformations: [Match.objectLike({ MetricNamespace: 'Multiscale/Pipeline', MetricName: 'Retries', MetricValue: '1' })],
+    });
   });
 
   it('needs every environment in the control account\'s region', () => {
@@ -465,11 +490,10 @@ describe("the Mac release's inbox", () => {
     m.template.hasOutput('MacInboxRoleArn', { Value: { 'Fn::GetAtt': [inboxRoleId, 'Arn'] } });
   });
 
-  it("is trusted by the environment the workflow's signing job runs in", () => {
+  it("is trusted by the environment the workflow's upload job runs in", () => {
     const workflow = parse(readFileSync(join(import.meta.dirname, '../../.github/workflows/mac-release.yml'), 'utf8')) as { jobs: Record<string, { environment?: string; permissions?: Record<string, string> }> };
-    const signing = Object.values(workflow.jobs).filter((job) => job.environment);
-    assert.deepEqual(signing.map((job) => job.environment), [MAC_RELEASE_ENVIRONMENT]);
-    assert.equal(signing[0]!.permissions!['id-token'], 'write');
+    const uploading = Object.values(workflow.jobs).filter((job) => job.permissions?.['id-token']);
+    assert.deepEqual(uploading.map((job) => [job.environment, job.permissions!['id-token']]), [[MAC_RELEASE_ENVIRONMENT, 'write']]);
   });
 
   it("is reached only by the workflow jobs in that environment: the Mac release's signing, the staging update check and the TestFlight review", () => {

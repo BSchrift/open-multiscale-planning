@@ -8,10 +8,10 @@
 // drops what didn't come back unless it made it since it last synced, and sends its outbox after.
 
 import { protocol } from '@multiscale/config';
-import { getMeta, META, setMeta } from './db';
+import { getMeta, META, refreshStatistics, setMeta } from './db';
 import { perf } from './perf';
 import type { Db, Sql } from './db';
-import { applyRemote } from './records';
+import { applyRemote, parse } from './records';
 import { tokenSubject } from './tokenClaims';
 import type { Instant, RecordChange } from './types';
 
@@ -34,6 +34,8 @@ export type SyncErrorCode =
   | 'too_large'
   /** The account was deleted, here or on another device: this device's copy is erased and it's signed out. */
   | 'account_deleted'
+  /** The server refuses this build for the account, as too old for what it holds: it syncs again once updated. */
+  | 'update_required'
   | 'error';
 
 /** A failed sync, by what the user can be told about it. Stored as last_sync_error. */
@@ -78,7 +80,14 @@ interface OutboxRow {
   clock: string;
 }
 
-const byteLength = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
+/**
+ * A value's size in JSON as the server measures it: Go writes U+2028 and U+2029 as 6-byte escapes, where they are 3 bytes
+ * in UTF-8.
+ */
+const byteLength = (value: unknown) => {
+  const json = JSON.stringify(value);
+  return new TextEncoder().encode(json).length + 3 * (json.match(/[\u2028\u2029]/g)?.length ?? 0);
+};
 
 /**
  * The next records to send, in id order, up to 99 or BATCH_BYTES. A record too large for the server, or one it has
@@ -103,8 +112,8 @@ function readBatch(db: Db, refused: ReadonlySet<string>, oneByOne: string) {
         after = record_id;
         let own = await tx.all<OutboxRow>('SELECT record_id, type, field, clock FROM outbox WHERE record_id = :id', { id: record_id });
         const record = await tx.get<{ data: string; clocks: string }>('SELECT data, clocks FROM records WHERE id = :id', { id: record_id });
-        const data = record ? (JSON.parse(record.data) as Record<string, unknown>) : {};
-        const clocks = record ? (JSON.parse(record.clocks) as Record<string, unknown>) : {};
+        const data = record ? parse(record.data) : {};
+        const clocks = record ? parse(record.clocks) : {};
         // The latest value, so a field edited twice goes once.
         const change: RecordChange = { type: own[0]!.type, id: record_id, fields: Object.fromEntries(own.map((r) => [r.field, { v: data[r.field] ?? null, c: r.clock }])) };
         // Its expiry goes with every change, as it stands, so the server can tell a change to a record that has expired
@@ -134,13 +143,16 @@ function readBatch(db: Db, refused: ReadonlySet<string>, oneByOne: string) {
   });
 }
 
-/** Removes only rows whose clock still matches what was sent, so an edit made during the sync goes next time. */
+/**
+ * Removes only rows whose clock still matches what was sent, so an edit made during the sync goes next time. One
+ * statement, since on the web each one waits its turn in the database worker behind every screen's reads.
+ */
 function clearSent(db: Db, rows: readonly OutboxRow[]) {
-  return db.transaction(async (tx) => {
-    for (const { record_id, field, clock } of rows) {
-      await tx.run('DELETE FROM outbox WHERE record_id = :record_id AND field = :field AND clock = :clock', { record_id, field, clock });
-    }
-  });
+  return db.run(
+    `DELETE FROM outbox WHERE (record_id, field, clock) IN (
+       SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]') FROM json_each(:sent))`,
+    { sent: JSON.stringify(rows.map((r) => [r.record_id, r.field, r.clock])) },
+  );
 }
 
 /** After the server's table was restored from a backup: start over from 0 and queue every field of every record. */
@@ -219,6 +231,7 @@ export async function runSync(db: Db, send: SyncSend): Promise<number> {
   // Set while pulling everything after a reset: the ids that came back.
   let pulled: Set<string> | null = null;
   let resets = 0;
+  let restores = 0;
   let applied = 0;
   // A pull already asked for, from cursor, sent before the page before it was applied.
   let ahead: Promise<SyncResponse> | null = null;
@@ -249,6 +262,9 @@ export async function runSync(db: Db, send: SyncSend): Promise<number> {
     // only until other devices move the counter past this cursor.
     const generation = res.generation ?? '';
     if ((res.cursor < cursor && !res.reset) || generation !== seen) {
+      // One real restore can show twice, as a cursor going back before its generation is written and then as the new
+      // generation. More than that in one sync is a server answering wrongly, which would otherwise loop forever.
+      if (restores++ > 1) throw new SyncError('error');
       await resetForRestoredServer(db, generation);
       cursor = snapshot = 0;
       seen = generation;
@@ -277,7 +293,14 @@ export async function runSync(db: Db, send: SyncSend): Promise<number> {
       // Awaited on the next turn. If applying this page fails first, its failure has nowhere to go.
       ahead.catch(() => undefined);
     }
-    await applyRemote(db, res.changes);
+    // A pull of everything says which of its pages has more to come, so the search list waits for its end.
+    const landing = !!(received || pulled || snapshot) && res.more;
+    await applyRemote(db, res.changes, { landing });
+    // Every page has every open screen read again. Planned by the statistics of the few records the device opened with,
+    // Today's queue on a five-year history read every open task again for each answer, and once the last page was in
+    // it ran for minutes in the browser, with the statistics made after the sync queued behind it. SQLite makes them
+    // again only when a table has grown tenfold, so this costs nothing on most pages.
+    if (landing) await refreshStatistics(db);
     applied += res.changes.length;
     for (const change of res.changes) {
       received?.add(change.id);
@@ -335,6 +358,8 @@ export interface ApiDeps {
   apiUrl: string;
   auth: SyncAuth;
   fetch: FetchFn;
+  /** What every request names besides its sign-in: this build and this device (syncRunner). */
+  headers?: () => Promise<Record<string, string>>;
 }
 
 /** Whether the API refused a request because the account was deleted, which no refresh can mend. */
@@ -348,11 +373,12 @@ export function apiPost(deps: ApiDeps, path: string, body?: unknown): Promise<Re
 
 /** A request to the API signed in, as apiPost makes. */
 export async function apiRequest(deps: ApiDeps, method: 'GET' | 'POST', path: string, body?: unknown): Promise<Response> {
+  const named = await deps.headers?.();
   const post = async (token: string) => {
     try {
       return await deps.fetch(`${deps.apiUrl}${path}`, {
         method,
-        headers: { authorization: `Bearer ${token}`, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
+        headers: { ...named, authorization: `Bearer ${token}`, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
@@ -376,14 +402,27 @@ export async function apiRequest(deps: ApiDeps, method: 'GET' | 'POST', path: st
 }
 
 /**
- * The server's codes for a request refused because one record is too long: its text, or the whole record once merged
- * with what other devices sent, which this one may not have pulled yet. And for one too large as a whole, which no app
- * fills, but whose records each fit alone, so it goes again one record at a time like the rest.
+ * The server's codes for one record it refuses, so the request goes again one record at a time and that record is held:
+ * one too long, by its text or as a whole once merged with what other devices sent, which this one may not have pulled
+ * yet; and one whose tags, picked tag colours, answered link offers, deadline or time range it can't take, which only a
+ * changed client sends. And for a request too large as a whole, which no app fills, but whose records each fit alone, so
+ * it goes again one at a time like the rest.
  */
-const TOO_LONG: unknown[] = ['notes_too_long', 'memo_too_long', 'record_too_large', 'request_too_large'];
+const TOO_LONG: unknown[] = [
+  'notes_too_long',
+  'memo_too_long',
+  'record_too_large',
+  'request_too_large',
+  'invalid_tags',
+  'invalid_tag_colours',
+  'invalid_link_offers',
+  'invalid_deadline',
+  'invalid_between',
+];
 
 /**
- * The real network behind runSync. A record refused as too long is reported as too_large, which runSync holds.
+ * The real network behind runSync. A record refused as too long is reported as too_large, which runSync holds. A build
+ * the server refuses for the account, with a 426, as update_required.
  * counted hears of each request the server answered, with the characters it sent and received, about its bytes for
  * JSON: each one wakes the radio, which telemetry's app.sync.count reports.
  */
@@ -392,14 +431,23 @@ export function createHttpSend(deps: ApiDeps, counted?: (bytes: number) => void)
     const res = await apiPost(deps, '/sync', request);
     const text = await res.text().catch(() => '');
     counted?.(JSON.stringify(request).length + text.length);
-    if (res.ok) return JSON.parse(text) as SyncResponse;
+    if (res.ok) {
+      try {
+        return JSON.parse(text) as SyncResponse;
+      } catch {
+        // Not JSON, such as a captive portal's sign-in page.
+        throw new SyncError('error');
+      }
+    }
     let error: unknown;
     try {
       error = (JSON.parse(text) as { error?: unknown } | null)?.error;
     } catch {
       // Not JSON, such as a proxy's error page.
     }
-    throw new SyncError(error === 'clock_ahead' ? 'clock_ahead' : TOO_LONG.includes(error) ? 'too_large' : 'error');
+    throw new SyncError(
+      error === 'clock_ahead' ? 'clock_ahead' : error === 'app_update_required' ? 'update_required' : TOO_LONG.includes(error) ? 'too_large' : 'error',
+    );
   };
 }
 

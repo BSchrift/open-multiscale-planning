@@ -817,7 +817,7 @@ describe('Week on desktop', () => {
   it("marks the current time across today's column only", async () => {
     await open();
     const container = document.body;
-    const line = await screen.findByRole('img', { name: 'Current time' });
+    const line = await screen.findByRole('img', { name: /^Now, \d/ });
     expect(container.querySelectorAll('.nowline')).toHaveLength(1);
     expect(container.querySelectorAll('.colbody')[0]).toContainElement(line);
     // 2pm is 8 hours after 6am, at 26px an hour.

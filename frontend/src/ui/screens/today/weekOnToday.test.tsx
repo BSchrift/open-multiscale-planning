@@ -665,17 +665,17 @@ describe("the week's blocks on Today's day", () => {
   it('marks the current time on today, and not on another day', async () => {
     await open();
     await heading('Today');
-    const line = screen.getByRole('img', { name: 'Current time' });
+    const line = screen.getByRole('img', { name: /^Now, \d/ });
     expect(screen.getByRole('region', { name: "Today's timeline" })).toContainElement(line);
     await userEvent.click((await strip())[1]!);
     await heading('Tomorrow');
-    expect(screen.queryByRole('img', { name: 'Current time' })).toBeNull();
+    expect(screen.queryByRole('img', { name: /^Now, \d/ })).toBeNull();
   });
 
   it('marks the current time while editing too', async () => {
     await open({ seed: planned });
     await edit();
-    const line = await screen.findByRole('img', { name: 'Current time' });
+    const line = await screen.findByRole('img', { name: /^Now, \d/ });
     expect(line.closest('.dragday')).not.toBeNull();
     // 8 hours after 6am, at Today's 72px an hour.
     expect(line).toHaveStyle({ top: `${8 * 72}px` });
@@ -689,7 +689,7 @@ describe("the week's blocks on Today's day", () => {
       },
     });
     await edit();
-    const line = await screen.findByRole('img', { name: 'Current time' });
+    const line = await screen.findByRole('img', { name: /^Now, \d/ });
     const day = [...line.parentElement!.children];
     const before = (e: Element) => !!(e.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING);
     const zones = day.filter((e) => e.matches('.dzone'));

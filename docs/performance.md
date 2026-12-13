@@ -209,7 +209,9 @@ timed beside the same commit built again (an A/A run), with the OS file cache em
   a 10-second outage every 2 minutes), shaped once the devices are signed in: `sync.send`, `sync.push` and `sync.pull`;
 - on the good network, capture and the screens while 5,000 records from a third device come down, against the same
   device idle (p95 within 1.5 times, and no main-thread task over 200 ms), and two devices capturing every second for
-  a minute, which must end up with the same Inbox.
+  a minute, which must end up with the same Inbox;
+- battery's busy minute on the browser at both sizes and in the Mac app on Linux, and the Mac app's idle soak on a
+  macOS runner, this commit alone (Battery, below).
 
 What the A/A run calls slower or faster is a false alarm. Each night's go to `perf-data` with the results, and their
 rate over two weeks decides in phase 3 whether a KPI may ever block. A KPI more than 10% and its floor over main's
@@ -368,8 +370,8 @@ same run measured 14 ms and 8 ms.
 
 What drains a phone's or a laptop's battery, measured on real devices and reported with the apps' other telemetry
 ([setup.md](setup.md), "What the apps report"). Every value is a number or a fixed word, never what a person wrote, and
-the API keeps only the events and attributes it lists. Nothing has a budget yet: after two weeks of data, each gets one
-at the 90th percentile of a good week plus a margin, reported and never failing a release.
+the API keeps only the events and attributes it lists. CI's battery runs have budgets (below), reported and never
+failing a release; real devices' numbers don't have budgets yet (Budgets, below).
 
 | Event | From | When | Attributes |
 | --- | --- | --- | --- |
@@ -394,3 +396,57 @@ with Xcode's Debug menu, Simulate MetricKit Payloads, then the event in the API'
 
 Each sync wakes the radio, so a sync loop is the battery bug most likely to slip in, and `app.sync.count` is the web
 app's only battery signal: browsers don't say how much power a page uses.
+
+### In CI
+
+Real battery drain can't be measured in CI, but what causes it can, when each run does the same work. Both runs below
+are scenarios of the performance runner (`frontend/e2e/perf/battery.ts`), run each night main moved, this commit
+alone, signed in to the stand-in API in `e2e/api.ts`, which counts the sync requests it answers and the JSON they
+carry both ways. Their numbers go to `perf-data` and the performance dashboard's Battery section, one a run.
+
+- **The idle soak** (`PERF_SCENARIOS=idle`, Mac app): a year of history, signed in, with everything the first launch
+  wrote pushed, then the window closed, as its close button leaves it, for 10 of the app's own heartbeats
+  (`PERF_SOAK_MINUTES`). It counts the CPU time all the app's processes used (`getAppMetrics()`'s cumulative CPU),
+  the idle wakeups a second its own telemetry reported, summed over its processes and averaged over the minutes, and
+  the syncs: the 5-minute timer's two. On a macOS runner, since idle wakeups are macOS's measure.
+- **The busy minute** (`PERF_SCENARIOS=busy`, browser at both sizes and the Mac app, on Linux): capture, process three
+  Inbox items with Mark done, move a block 15 minutes with the keyboard, then Sync now, each change pushed before the
+  next, as when someone pauses between them. It counts the CPU time (the browser's page and GPU processes, or all the
+  Mac app's), the sync bytes and the syncs: six.
+
+A history from before retention fills in every record's expiry at its first launch and pushes them a few hundred
+records a request, about 60 requests for a year; both runs press Sync now until a sync pushes nothing before they
+measure, so that setup isn't counted. `gh workflow run perf-nightly.yml --ref <branch> -f battery=true` runs just these
+two on a branch, recording nothing.
+
+Beside those, the browser suite counts the syncs exactly, at desktop and phone sizes, on every PR
+(`e2e/sync-count.spec.ts`), against the same stand-in API and on a clock the test moves: a launch makes one sync; an
+idle hour makes one every 5 minutes, 12, each pushing nothing; one edit makes one push, 2 seconds later, carrying it;
+three edits within those 2 seconds make one push carrying all three; Sync now makes one sync; and none of these makes
+any other request to the API. A change that syncs more fails it.
+
+### Budgets
+
+Each budget is the 90th percentile of CI's runs plus a quarter, rounded up; the counts are exact, since one sync more
+is the regression they're for. All from `perf-nightly.yml` battery-only runs of this change on 12 December 2026:
+the soak on `macos-15`, the busy minute on `ubuntu-latest`.
+
+| KPI | Platform | Runs | Budget |
+| --- | --- | --- | --- |
+| `battery.idle.cpu` | Mac app | 7 soaks: 8,945 to 14,972 ms, p90 14,972 | 19,000 ms |
+| `battery.idle.wakeups` | Mac app | the same 7: 67.0 to 67.3 a second | 85 a second |
+| `battery.idle.syncs` | Mac app | the same 7: 2 each | 2 |
+| `battery.busy.cpu` | Web desktop | 7 runs: 1,860 to 3,050 ms, p90 3,050 | 4,000 ms |
+| `battery.busy.cpu` | Web phone | none finished in CI yet | none yet |
+| `battery.busy.cpu` | Mac app | 1 run: 2,940 ms | none yet |
+| `battery.busy.bytes` | All three | every run: 1.7 KB | 2 KB |
+| `battery.busy.syncs` | All three | every run: 6 | 6 |
+
+The soaks are runs 49002880696, 49004999622, 49005005405, 49005011533, 49009189671, 49009196110 and 49009202492; the
+busy minutes are the same runs' battery jobs, whose phone runs stopped at a fault in the test, since fixed, before the
+Mac app's turn. The phone's and the Mac app's busy-minute CPU get budgets from their first week of nightly runs. The idle soak's wakeups are steady at about 67 a second with
+the window closed: what a macOS runner's virtual machine shows, not yet compared with a real Mac's.
+
+Real devices' numbers (the environments' dashboards, Battery) get budgets the same way once someone reads two weeks of
+them: they're in staging's and prod's own CloudWatch logs, which this was set without.
+

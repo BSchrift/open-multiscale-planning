@@ -60,7 +60,7 @@ test("the browser's Settings has each section in order, Keyboard on desktop alon
 test('desktop: Keyboard turns single-key shortcuts on for this device, and they stay on after a reload', async ({ page }, info) => {
   test.skip(info.project.name === 'phone', 'Keyboard shortcuts are for the desktop card.');
   const errors = await open(page, false);
-  const keys = section(page, 'Keyboard').getByRole('checkbox', { name: 'Single-key shortcuts in Process' });
+  const keys = section(page, 'Keyboard').getByRole('checkbox', { name: 'Single-key shortcuts' });
   await expect(keys).not.toBeChecked();
   await keys.check();
   await reload(page, false);

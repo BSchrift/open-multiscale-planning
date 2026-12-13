@@ -13,6 +13,8 @@ import type { Manifest } from './mac-inbox';
 const TEAM = 'TEAMID0001';
 const COMMIT = 'c0ffee'.padEnd(40, '0');
 const identity = makeIdentity(TEAM);
+// A chain of the same shape that the verifier doesn't trust, made once for the file like identity.
+const stranger = makeIdentity(TEAM);
 
 const manifest: Manifest = {
   commit: COMMIT,
@@ -123,7 +125,6 @@ describe('verifyInbox', () => {
   });
 
   it('refuses a signature from outside the trusted Developer ID chain, or for another team', async () => {
-    const stranger = makeIdentity(TEAM);
     const b = fakeBuild(stranger, TEAM, COMMIT, 'staging');
     expect(await verify(b)).toEqual([
       "The disk image: The signing certificate isn't issued by Apple's Developer ID CA",

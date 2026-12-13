@@ -8,14 +8,15 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=scripts/lib.sh
+source "$root/scripts/lib.sh"
 env_name="${ENV:-staging}"
 if [ "$env_name" != staging ]; then
   echo "The retention suite runs against staging only, not $env_name: prod's periods are years." >&2
   exit 1
 fi
-config_dir="${MULTISCALE_CONFIG_DIR:-$root/config}"
-case "$config_dir" in /*) ;; *) config_dir="$PWD/$config_dir" ;; esac
-export MULTISCALE_CONFIG_DIR="$config_dir" ENV=staging
+use_config_dir
+export ENV=staging
 
 cd "$root/frontend"
 # make test-deployed has read the test user already.

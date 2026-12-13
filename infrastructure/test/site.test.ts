@@ -41,6 +41,17 @@ describe('site', () => {
     t.resourceCountIs('AWS::CloudFront::OriginAccessControl', 1);
   });
 
+  it('tells browsers to use HTTPS, not sniff types and send only the origin to other sites', () => {
+    const [distribution] = Object.values(t.findResources('AWS::CloudFront::Distribution'));
+    const policy = t.findResources('AWS::CloudFront::ResponseHeadersPolicy')[distribution.Properties.DistributionConfig.DefaultCacheBehavior.ResponseHeadersPolicyId?.Ref];
+    assert.ok(policy, 'www sends no response headers');
+    assert.deepEqual(policy.Properties.ResponseHeadersPolicyConfig.SecurityHeadersConfig, {
+      StrictTransportSecurity: { AccessControlMaxAgeSec: 31536000, IncludeSubdomains: false, Preload: false, Override: true },
+      ContentTypeOptions: { Override: true },
+      ReferrerPolicy: { ReferrerPolicy: 'strict-origin-when-cross-origin', Override: true },
+    });
+  });
+
   it('points www at it, over IPv4 and IPv6', () => {
     for (const Type of ['A', 'AAAA']) {
       t.hasResourceProperties('AWS::Route53::RecordSet', { Name: 'www.example.net.', Type, HostedZoneId: 'Z0PARENTZONE', AliasTarget: Match.anyValue() });

@@ -40,6 +40,7 @@ import { loadRetention } from '../../config/retention.ts';
 import { secondUser } from './config.ts';
 import type { Config, ControlConfig, EnvName } from './config.ts';
 import { DELEGATION_ROLE_NAME } from './control-stack.ts';
+import { securityHeaders } from './headers.ts';
 import { PagingLink } from './paging-link.ts';
 import { PERF_NAMESPACE, perfDashboard, serverWidgets } from './perf-dashboard.ts';
 import { PIPELINE_ROLE_NAME, RELEASE_ROLE_NAME } from './pipeline-stack.ts';
@@ -1039,6 +1040,7 @@ export class MultiscaleStack extends Stack {
           viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
           responseHeadersPolicy: new ResponseHeadersPolicy(this, 'WebHeaders', {
             securityHeadersBehavior: {
+              ...securityHeaders,
               contentSecurityPolicy: {
                 contentSecurityPolicy: [
                   "default-src 'none'",
@@ -1086,11 +1088,14 @@ export class MultiscaleStack extends Stack {
         region: 'us-east-1',
       });
       releaseCertificate.node.addDependency(delegation);
+      // No CORS here: S3 answers it.
+      const releaseHeaders = new ResponseHeadersPolicy(this, 'ReleaseHeaders', { securityHeadersBehavior: securityHeaders });
       for (const [id, host, folder] of [['Downloads', downloadsHost!, 'downloads'], ['Release', releaseHost!, 'release']] as const) {
         const distribution = new Distribution(this, `${id}Distribution`, {
           defaultBehavior: {
             origin: S3BucketOrigin.withOriginAccessControl(releaseBucket, { originPath: `/${folder}` }),
             viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+            responseHeadersPolicy: releaseHeaders,
             ...(folder === 'release' ? { cachePolicy: byOrigin } : {}),
           },
           domainNames: [host],
@@ -1118,7 +1123,7 @@ export class MultiscaleStack extends Stack {
           // runs no script. The API also uploads anything but a JPEG or PNG as an attachment to save.
           responseHeadersPolicy: new ResponseHeadersPolicy(this, 'FilesHeaders', {
             securityHeadersBehavior: {
-              contentTypeOptions: { override: true },
+              ...securityHeaders,
               contentSecurityPolicy: { contentSecurityPolicy: "default-src 'none'; sandbox", override: true },
             },
           }),

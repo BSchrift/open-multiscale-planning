@@ -193,7 +193,11 @@ func (s *Server) Handler() http.Handler {
 	route("POST /account/delete", unnamed, s.accountDelete)
 	// A device whose token has lapsed asks whether its account was deleted: the token's signature says who's asking.
 	route("POST /account/status", public, s.accountStatus)
-	return mux
+	// Answers can hold short-lived signed file and export links, so no browser or proxy keeps any of them.
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		mux.ServeHTTP(w, r)
+	})
 }
 
 // live refuses an account being deleted, so a device that still holds a good token can't write anything back, such as

@@ -198,7 +198,9 @@ func TestRules(t *testing.T) {
 		{"no telemetry", []string{"maxBatchEvents: 200", "maxBatchEvents: 0"}, []string{"telemetry.maxBatchEvents must be positive"}},
 		{"notes past a record", []string{"maxNotesChars: 20000", "maxNotesChars: 25600"}, []string{"records.maxNotesChars is 25600"}},
 		{"no tags", []string{"maxTags: 20", "maxTags: 0"}, []string{"records.maxTags must be positive"}},
-		{"a note's tags past a record", []string{"maxTags: 20", "maxTags: 40"}, []string{"a task or a note at records.maxTitleChars, maxNotesChars and maxTags of maxTagChars takes 98360 bytes"}},
+		{"a note's tags past a record", []string{"maxTags: 20", "maxTags: 40"}, []string{"a task at records.maxTitleChars, maxNotesChars, maxTags of maxTagChars and maxLinkOffers of maxLinkOfferChars takes 101860 bytes"}},
+		{"no link offers", []string{"maxLinkOffers: 100", "maxLinkOffers: 0"}, []string{"records.maxLinkOffers must be positive"}},
+		{"a task's link offers past a record", []string{"maxLinkOfferChars: 32", "maxLinkOfferChars: 64"}, []string{"a task at records.maxTitleChars, maxNotesChars, maxTags of maxTagChars and maxLinkOffers of maxLinkOfferChars takes 99880 bytes"}},
 		{"picked colours past a record", []string{"maxTagColours: 200", "maxTagColours: 300"}, []string{"records.maxTagColours is 300"}},
 		{"no colour names", []string{"maxTagColourChars: 16", "maxTagColourChars: 0"}, []string{"records.maxTagColourChars must be positive"}},
 		{"an empty content type", []string{"    - text/csv\n", "    - ''\n"}, []string{"attachments.contentTypes[", "must be set"}},
@@ -228,6 +230,15 @@ func TestRules(t *testing.T) {
 func TestTagLimits(t *testing.T) {
 	r := Protocol.Records
 	if r.MaxTags != 20 || r.MaxTagChars != 64 || r.MaxTagColours != 200 || r.MaxTagColourChars != 16 {
+		t.Errorf("protocol: %+v", r)
+	}
+}
+
+// The server takes more answered link offers, and longer fingerprints, than the apps keep (50 of 12), so a later app can
+// keep more without a server release.
+func TestLinkOfferLimits(t *testing.T) {
+	r := Protocol.Records
+	if r.MaxLinkOffers != 100 || r.MaxLinkOfferChars != 32 {
 		t.Errorf("protocol: %+v", r)
 	}
 }

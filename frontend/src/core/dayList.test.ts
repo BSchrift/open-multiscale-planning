@@ -211,6 +211,18 @@ describe('dayList', () => {
       expect(brief([bins], { day: FRI, blocks: [block('bins', WED, null, '13:30')], clock: clockAt('13:45') })).toEqual([]);
       expect(brief([bins], { day: FRI, blocks: [block('bins', WED, null, '09:00')], clock: clockAt('13:45') })).toEqual([['bins', 'own', FRI]]);
     });
+
+    it('reads a long history of blocks quickly', () => {
+      const daily = task('water', repeat({ type: 'recurring', every: 1, unit: 'day', anchor: MON }, WED));
+      const day = Date.parse(at(WED, '10:00'));
+      const blocks = Array.from({ length: 50_000 }, (_, i): DayBlock => {
+        const start = new Date(day - (i + 1) * 86_400_000);
+        return { task_id: 'water', start: start.toISOString().replace(/\.\d+Z$/, 'Z'), end: new Date(start.getTime() + 3_600_000).toISOString().replace(/\.\d+Z$/, 'Z'), result: 'not' };
+      });
+      const started = performance.now();
+      expect(brief([daily], { blocks })).toEqual([['water', 'own', WED]]);
+      expect(performance.now() - started).toBeLessThan(1000);
+    });
   });
 
   describe('ticked rows', () => {

@@ -136,13 +136,16 @@ function readBatch(db: Db, refused: ReadonlySet<string>, oneByOne: string) {
   });
 }
 
-/** Removes only rows whose clock still matches what was sent, so an edit made during the sync goes next time. */
+/**
+ * Removes only rows whose clock still matches what was sent, so an edit made during the sync goes next time. One
+ * statement, since on the web each one waits its turn in the database worker behind every screen's reads.
+ */
 function clearSent(db: Db, rows: readonly OutboxRow[]) {
-  return db.transaction(async (tx) => {
-    for (const { record_id, field, clock } of rows) {
-      await tx.run('DELETE FROM outbox WHERE record_id = :record_id AND field = :field AND clock = :clock', { record_id, field, clock });
-    }
-  });
+  return db.run(
+    `DELETE FROM outbox WHERE (record_id, field, clock) IN (
+       SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]') FROM json_each(:sent))`,
+    { sent: JSON.stringify(rows.map((r) => [r.record_id, r.field, r.clock])) },
+  );
 }
 
 /** After the server's table was restored from a backup: start over from 0 and queue every field of every record. */
@@ -279,7 +282,8 @@ export async function runSync(db: Db, send: SyncSend): Promise<number> {
       // Awaited on the next turn. If applying this page fails first, its failure has nowhere to go.
       ahead.catch(() => undefined);
     }
-    await applyRemote(db, res.changes);
+    // A pull of everything says which of its pages has more to come, so the search list waits for its end.
+    await applyRemote(db, res.changes, { landing: !!(received || pulled || snapshot) && res.more });
     applied += res.changes.length;
     for (const change of res.changes) {
       received?.add(change.id);
@@ -383,9 +387,9 @@ export async function apiRequest(deps: ApiDeps, method: 'GET' | 'POST', path: st
 /**
  * The server's codes for one record it refuses, so the request goes again one record at a time and that record is held:
  * one too long, by its text or as a whole once merged with what other devices sent, which this one may not have pulled
- * yet; and one whose tags, picked tag colours, deadline or time range it can't take, which only a changed client sends.
- * And for a request too large as a whole, which no app fills, but whose records each fit alone, so it goes again one at
- * a time like the rest.
+ * yet; and one whose tags, picked tag colours, answered link offers, deadline or time range it can't take, which only a
+ * changed client sends. And for a request too large as a whole, which no app fills, but whose records each fit alone, so
+ * it goes again one at a time like the rest.
  */
 const TOO_LONG: unknown[] = [
   'notes_too_long',
@@ -394,6 +398,7 @@ const TOO_LONG: unknown[] = [
   'request_too_large',
   'invalid_tags',
   'invalid_tag_colours',
+  'invalid_link_offers',
   'invalid_deadline',
   'invalid_between',
 ];

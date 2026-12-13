@@ -22,6 +22,8 @@ import type { Updater } from '../../core/updates';
 import type { Platform } from '../../platform/types';
 import { useToast } from '../components/Toast';
 import type { Layout } from './registry';
+import { createUndoHistory, UndoHistoryContext } from './undoHistory';
+import type { UndoHistory } from './undoHistory';
 
 export interface App {
   platform: Platform;
@@ -34,6 +36,8 @@ export interface App {
   updates?: Updater;
   /** When the running bundle was built: its commit's time in seconds. What's new dates an update by it. */
   build?: number;
+  /** The changes made in this window, for Undo after their toasts have gone. */
+  history: UndoHistory;
 }
 
 const AppContext = createContext<App | null>(null);
@@ -67,11 +71,27 @@ function useLayout(platform: Platform, forced?: Layout): Layout {
   return narrow ? 'phone' : 'desktop';
 }
 
-export function AppProvider(props: { platform: Platform; clock: Clock; layout?: Layout; sync?: AppSync; updates?: Updater; build?: number; children: ReactNode }) {
+export function AppProvider(props: {
+  platform: Platform;
+  clock: Clock;
+  layout?: Layout;
+  sync?: AppSync;
+  updates?: Updater;
+  build?: number;
+  /** A test's own history, to undo from after a toast has gone. */
+  history?: UndoHistory;
+  children: ReactNode;
+}) {
   const { platform, clock, sync, updates, build, children } = props;
   const layout = useLayout(platform, props.layout);
-  const app = useMemo(() => ({ platform, db: platform.db, clock, layout, sync, updates, build }), [platform, clock, layout, sync, updates, build]);
-  return <AppContext.Provider value={app}>{children}</AppContext.Provider>;
+  const made = useMemo(() => createUndoHistory({ db: platform.db, clock, sync: async () => sync?.syncNow() }), [platform, clock, sync]);
+  const history = props.history ?? made;
+  const app = useMemo(() => ({ platform, db: platform.db, clock, layout, sync, updates, build, history }), [platform, clock, layout, sync, updates, build, history]);
+  return (
+    <AppContext.Provider value={app}>
+      <UndoHistoryContext.Provider value={history}>{children}</UndoHistoryContext.Provider>
+    </AppContext.Provider>
+  );
 }
 
 interface QueryResult<T> {
@@ -109,6 +129,7 @@ function queryStore<T>(run: () => Promise<T>, db: Db, seed: T | undefined) {
   let stale = true;
   let reading = false;
   let again = false;
+  let mixed = false;
   // Set by a sync's changes until a read shows them, which ends sync.pull (core/syncRunner.ts) if one is timing.
   let remote = false;
   const notifiers = new Set<() => void>();
@@ -123,18 +144,20 @@ function queryStore<T>(run: () => Promise<T>, db: Db, seed: T | undefined) {
   // One read at a time, and changes made while it runs share the next one. A read is many statements, which on the web
   // app's database, in a worker (platform/web.ts), each wait their turn, so a read for every change in a burst would
   // queue behind the others and leave the screen seconds behind. A read a change landed in may mix before and after,
-  // so only the next one is shown.
+  // so only the next one is shown. A sync's status changes no record, so the read it lands in is still shown.
   const refresh = (change?: DbChange) => {
     if (change?.source === 'remote') remote = true;
     stale = false;
     if (reading) {
       again = true;
+      if (change?.source !== 'status') mixed = true;
       return;
     }
     reading = true;
     again = false;
+    mixed = false;
     const mine = generation;
-    const current = () => mine === generation && !again;
+    const current = () => mine === generation && !mixed;
     // A query that throws before its first await still ends its read, as a rejection.
     new Promise<T>((resolve) => resolve(run()))
       .then(

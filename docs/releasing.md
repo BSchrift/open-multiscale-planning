@@ -3,14 +3,18 @@
 Every change reaches prod the same way: green CI before it merges to main, then a pipeline that builds that main
 commit once, deploys it to staging and tests it there, emails that it passed, and after a window in which the owner
 can stop it, promotes the same build to prod. No one needs to approve it. Prod's backend then takes the new version by
-canary: 10% of traffic for 90 minutes, with alarms that move it back on their own. A commit that changes the Mac app's native
+canary: 10% of traffic for 5 minutes, with alarms that move it back on their own. A commit that changes the Mac app's native
 code gets a new Mac app from GitHub Actions, which the pipeline checks and publishes, once
 [set up](#mac-apps-from-github-actions). One that changes the iPhone app's gets a new TestFlight build from GitHub
 Actions, and the pipeline switches the iPhone feed once testers can install it
 ([iPhone apps from TestFlight](#iphone-apps-from-testflight)).
 
 The pipeline is AWS CodePipeline and CodeBuild in the control account (`infrastructure/lib/pipeline-stack.ts`), and its
-steps are `scripts/pipeline.sh`. Deploy rights stay in AWS: GitHub's CI holds no AWS credentials. The exceptions are the
+steps are `scripts/pipeline.sh`. The steps that drive browsers, the releases with their suites and the nightly suites,
+run in Playwright's own image, pinned by digest, as CI's browser jobs do, so they install nothing from Ubuntu's package
+mirrors; their install step adds Go and the AWS CLI. The rest run on CodeBuild's standard image. The builds' log group
+counts each retry of an outside call (`scripts/retry.sh`) as the metric `Retries` in `Multiscale/Pipeline`. Deploy
+rights stay in AWS: GitHub's CI holds no AWS credentials. The exceptions are the
 Mac release and the TestFlight review, which may only upload to the pipeline's inbox, through GitHub's OIDC token, with
 no long-lived key.
 
@@ -18,14 +22,14 @@ no long-lived key.
 
 | Stage | Runs against | What happens | Stops the release when |
 | --- | --- | --- | --- |
-| **Pull request** | Nothing deployed: the local stack and the iOS Simulator, in GitHub's CI | Unit tests, Go, infrastructure, browser e2e at desktop and phone sizes, the Mac app, the local stack, cross-version, and iOS when the pull request changes something the iPhone app is built from or runs: its smoke set, or every iPhone test when the pull request changes them (`scripts/ci-changes.sh`) | A check fails. Every check must pass before a merge |
+| **Pull request** | Nothing deployed: the local stack and the iOS Simulator, in GitHub's CI | Unit tests, Go, infrastructure, browser e2e at desktop and phone sizes, the Mac app, the local stack, cross-version, those two again with staging's retention, and iOS when the pull request changes something the iPhone app is built from or runs (`scripts/ci-changes.sh`) | A check fails. Every check must pass before a merge |
 | **Mac release** | Nothing: GitHub Actions on macOS, once the owner approves if the `release` environment asks | For each main commit, builds, signs and notarizes the staging and prod Mac apps, and uploads them to the pipeline's inbox | An approval the environment asks for doesn't come, or a build or notarization fails. The pipeline then stops at Staging |
 | **TestFlight** | Nothing: GitHub Actions, on macOS to upload and on Linux every hour | For a main commit whose iPhone native code differs from TestFlight's latest build's, uploads the iPhone app to TestFlight for Beta App Review. Every hour, records in the pipeline's inbox the newest build testers can install | Nothing. Until testers can install a build with a release's iPhone native code, the iPhone and shared feeds wait |
 | **Build** | Nothing | Builds the Lambdas once and synthesizes staging's and prod's stacks from them. Builds each environment's web app and Mac main process from the same commit | A build or config check fails |
-| **Staging** | Staging | Deploys the backend, which takes traffic by staging's canary, 5% for 10 minutes. Beside it, when the build needs a new Mac app, or the downloads host serves none the pipeline checked, waits for GitHub's and checks it. Signs staging's feed in the signing step. Uploads the [version](#versions-and-feeds), then switches the web app, publishes any new Mac app, switches each feed that can take the build, and runs the web app, feed, sync, cross-version, integration and smoke suites | A suite fails, a release alarm rolls the canary back, or a needed Mac app doesn't arrive or fails its checks |
+| **Staging** | Staging | Deploys the backend, which takes traffic by staging's canary, 5% for 10 minutes. Beside it, when the build needs a new Mac app, or the downloads host serves none the pipeline checked, waits for GitHub's, of this commit or an earlier one with the same Mac native code, and checks it. Signs staging's feed in the signing step. Runs this commit's web app suite against the web app staging still serves, as prod's Test step does. Then uploads the [version](#versions-and-feeds), switches the web app, publishes any new Mac app, switches each feed that can take the build, and runs the web app, feed, sync, cross-version, integration and smoke suites, and the same web app checks and journey as the history user, on its five-year account, switching what it switched back if a suite fails | A suite fails, a release alarm rolls the canary back, or a needed Mac app doesn't arrive or fails its checks |
 | **Promote** | Nothing | An email: the commit passed staging and goes to prod at a time it gives, unless the owner stops it, with a link to promote it now. Then a wait until that time, or until the link's button is pressed, two hours unless `control.yaml`'s `pipeline.promoteAfter` says otherwise | `make pipeline-stop` during the window |
-| **Prod** | Prod | Deploys the backend by prod's canary, 10% for 90 minutes. Runs the web app, integration and smoke suites against the apps people already have. Then signs prod's feed in the signing step, uploads the version and switches the web app, any new Mac app the Staging stage checked, and each feed that can take the build, and checks them | A release alarm rolls the canary back, or a suite fails |
-| **Nightly** | Staging | Each surface switched back one version and forward again, read back from its host. Then the full deployed suite with retention and the history-scale test, so slow suites never hold up a release. Runs only when main has moved | Nothing. A failure is emailed |
+| **Prod** | Prod | Deploys the backend by prod's canary, 10% for 5 minutes. Runs the web app, integration and smoke suites against the apps people already have. Then signs prod's feed in the signing step, uploads the version and switches the web app, any new Mac app the Staging stage checked, and each feed that can take the build, and checks them, switching them back if a suite fails | A release alarm rolls the canary back, or a suite fails |
+| **Nightly** | Staging | CI's performance results published to staging's performance dashboard ([docs/performance.md](performance.md)). Each surface switched back one version and forward again, read back from its host. Then the full deployed suite with the history-scale test, so slow suites never hold up a release. An hour later, the retention suite in a build of its own: it takes about 35 minutes, and with the rest it would pass the 45 the control account allows a build until its limit is raised. Each runs only when main has moved since it last passed | Nothing. A failure is emailed |
 | **On the Mac** | Prod | `make release-tag`, then the signed apps from that tag, until the Mac release and TestFlight from GitHub Actions are set up | — |
 
 Two suites stay off prod on purpose. Sync, because prod's sign-in only returns to the deployed app. The 4.5 MB load test,
@@ -34,7 +38,29 @@ or `make test-deployed`. The integration suite's two full-batch tests, paging an
 nothing removes a record outright, so their 694 records would stay on prod's shared test user as deleted records for
 the 30-day deleted period, and every new browser of that user, the deployed web suite's included, downloads them all.
 
+Prod's Test step runs this commit's suites against the web app prod still serves, the release before, and publishes
+only once they pass (`DEPLOYED_BEFORE_PUBLISH=1`, which skips the checks of the release's own screens and feeds until it
+publishes). Staging's step runs this commit's web app suite the same way first, before it uploads anything, and then
+publishes and runs its suites against the new release as before. So a step only the new suite takes, such as clearing
+the checks earlier runs left on the test user, meets the web app before it on staging, not first on prod. It adds about
+a minute to a staging run.
+
 The history-scale budgets only report for now (`HISTORY_REPORT_ONLY=1`). A missed budget never stops a release.
+
+Staging's own test user holds next to nothing, since its deleted period is minutes, while prod's shared test user holds
+tens of thousands of records, where a change takes seconds to read back. So each staging run also signs a desktop
+browser in as the history-scale test's user, whose five-year account, about 33,000 records, stays there
+(`scripts/test-deployed.sh`, the web app suite's `history` project). A setup project seeds the account first, as
+`make test-history` does, with only the live records staging keeps; a rerun writes nothing. Then it checks that the
+first sync pulls the whole history, about 33,000 records, and fails under 25,000; that a reload in the middle of a first sync opens
+the database again; that the data is on OPFS; the desktop journey, from Capture to the calendar and back, with its
+clean-ups; that stretch planning's Save and exit leaves the steps; and that the console stays clean. The account's
+records carry no expiry, so a reload of a browser holding them would fill expiries in and send them, and staging's
+periods would then remove most of the account. So the main page is never reloaded, and the reload is a browser of its
+own that sends nothing once it starts to reload. A failure stops the release, as any staging suite's does. It began
+reported only, and gates since it passed ten staging runs in a row. It adds about 2 to 3 minutes to a staging run: on
+staging's runs from 19 to 23 November the seed took 19 to 30 seconds, the first sync 29 to 38 seconds, and the whole
+project, when it passed, 1.8 to 2.3 minutes.
 
 Each web build carries its environment's backend addresses, from its stack's outputs as Build finds them. A release
 that changes one of those outputs, such as a new sign-in client, reaches the web app with the run after it.
@@ -53,6 +79,7 @@ switches each surface to it (`upload` and `switch` in `scripts/pipeline.sh`, whi
 | `web/index.html` and the rest | A copy of the version web serves | Web host |
 | `release/files/` | Every version's files, named by their contents, cached for a year | Release host |
 | `release/desktop/release.json`, `release/iphone/release.json` | A copy of the Mac's and the iPhone's version's feed, cached for 60 seconds | Release host |
+| `release/release.json` | For bundles from before the apps' own feeds: a feed that names no native code, so they say they need a new app | Release host |
 | `downloads/mac/<app version>/` | Each checked Mac app: its zip, the zip's blockmap, its disk image, then `latest-mac.yml`, written once and cached for good | Downloads host |
 | `downloads/Multiscale.dmg` | A copy of the disk image of the app the desktop feed names, for first installs, cached for 5 minutes | Downloads host |
 | `mac/manifest.json` | The record of the checked Mac app that's live, with its app record | No |
@@ -61,6 +88,13 @@ switches each surface to it (`upload` and `switch` in `scripts/pipeline.sh`, whi
 A version is what its `version.json` names: the package version and the commit, such as `0.1.0-85e85c2`. Switching web
 copies its page to `web/` with `no-cache`, `version.json` last, so the next page load gets it. Switching a feed copies
 its `release.json`, and each device takes it at its next check.
+
+**The release number.** Each build also carries its commit's place on main, counted as every commit behind it, not
+only first parents, which local merges and fast-forward pushes can make drop (`release` in the app's config), and every
+request to the API names it in `x-multiscale-build`, with the device's id in `x-multiscale-device`. It says which code a build holds: a build of an older commit, as `make promote` with an older
+`COMMIT` makes, numbers lower than later ones, and so does a new commit made on top of an older one, which its commit's
+time would count as newer. Build releases from a full clone: a shallow clone can't count, so its build is numbered 0,
+the oldest.
 
 **The Mac app's record.** Where the pipeline checks Mac apps, every manifest names the Mac app that runs its build, as
 `app`: the app's version, `0.1.<build>`, so it only goes up; its build and native code; its folder on the downloads
@@ -81,9 +115,11 @@ For now every surface switches in one step, staging's and prod's Release. Each b
 files from `release/files/`, which both feeds share.
 
 Bundles from before 10 November 2026 read a shared feed, `release/release.json`, which switched only when both apps
-could take a build. It's gone: each release deletes it from the bucket if it's still there, and the feed test checks
-the release host answers 403 or 404 for it. An app still running one of those bundles, having taken no update since,
-gets no more updates and needs installing again.
+could take a build. None of them can take one now, so each release writes it as a feed that names its version and no
+native code, unsigned and listing no files. An app still running one of those bundles then says the update needs a new
+version of the app, and the Mac app offers the disk image, which is the last install by hand; nothing installs from it.
+The feed test checks the release host serves it so. Between 14 and 16 November 2026 releases deleted it instead, and
+those apps said only "Couldn't check for updates".
 
 ## The backend canary
 
@@ -92,28 +128,32 @@ it. A deploy that changes a Lambda publishes a new version, and CodeDeploy moves
 
 1. **Before any traffic,** for the API, the release canary (`cmd/canary`) calls the new version directly. That is a sync
    round trip as a made-up user of its own. If it fails, the deploy stops with nothing shifted.
-2. **A share of traffic for a while:** prod sends 10% of invocations to the new version for 90 minutes, and staging 5%
+2. **A share of traffic for a while:** prod sends 10% of invocations to the new version for 5 minutes (`stack.canaryMinutes`; 5 while the beta's features are built), and staging 5%
    for 10. The shares and times are in `config/env/<env>.yaml`. CloudFormation waits about 2 hours for the alias, then
    rolls the stack back, so a canary can't be much longer than 90 minutes: prod's was a day until every release timed out.
 3. **All of it,** once no release alarm has fired.
 
 Any release alarm on the way moves the alias back at once, with no one watching. The alarms are API 5xx rate, API p99
 latency, Lambda errors, calendar run failures, the retention consumer falling behind, a failed canary run, and on prod,
-DynamoDB throttling the API's own requests. They watch both versions together.
+DynamoDB throttling the API's own requests. They watch both versions together. A calendar run that couldn't reach Google
+counts as failed only when its follow-up a minute later can't either, so one passing Google 5xx or dropped connection
+before a deploy doesn't roll it back.
 
 **Throttles stop releases on prod only.** The throttle alarm counts the operations the API and the worker make
 (`Query`, `BatchGetItem`, `TransactWriteItems`, `PutItem`, `UpdateItem`), by DynamoDB's `ThrottledRequests` for each,
 and not staging's cleanup, whose scan and deletes pace themselves. On staging it still emails, but it doesn't stop a
 release: staging's test load, such as the history seed and the integration suite's largest pushes, goes through the API
 and can throttle at any time, so a throttle there says nothing about the release. `stack.throttleReleaseAlarm` in
-`config/env/<env>.yaml` sets it.
+`config/env/<env>.yaml` sets it. To see which keys were throttled, open the table's Contributor Insights tab in the
+DynamoDB console: on both environments it records the most throttled partition keys, and partition and sort keys, for
+throttled requests only.
 
 **An alarm already firing stops a release before it starts.** CodeDeploy checks the release alarms as a deployment
 begins, not only during it, and refuses to start while any is in ALARM, however long it has been. Usually that's right:
 the environment is already unhealthy, and a canary can't judge a new version against it. For the fix to what is firing,
 see [Shipping while a release alarm fires](#shipping-while-a-release-alarm-fires).
 
-With one real user, 10% of 90 minutes' requests is a handful and might miss what breaks. So a schedule also runs the
+With one real user, 10% of 5 minutes' requests is a handful and might miss what breaks. So a schedule also runs the
 release canary every 5 minutes against the alias. That is about 18 runs in a canary, about 2 of them on the new
 version at 10%, after the check before traffic has already run it once. One failed run is enough to roll back.
 
@@ -126,11 +166,11 @@ and each device's 20-second trial and rollback protects it from a bundle that wo
 
 ## Skipping the canary
 
-`make promote CANARY=skip` starts a run that sends prod's new backend all its traffic at once, rather than 10% for 90 minutes.
+`make promote CANARY=skip` starts a run that sends prod's new backend all its traffic at once, rather than 10% for 5 minutes.
 It still deploys and tests staging first, still waits out the window before prod, and keeps prod's check before traffic, the alarms,
 the automatic rollback and the suites. Use it for:
 
-- a fix that can't wait 90 minutes;
+- a fix that can't wait for the canary;
 - a release whose old and new code can't run side by side, which the compatibility rules should make rare.
 
 **An agent may skip the canary only with the owner's explicit go-ahead, for that release, each time.** Say why in the
@@ -157,14 +197,63 @@ The release records it: the email before prod shows the run's canary and alarm s
 "Release alarms off.", and a deploy from the Mac writes `alarms: off` to `<env>.deployed`.
 `make deploy ENV=<env> ALARMS=off` does the same for a deploy from the Mac.
 
+## Paging
+
+Four of prod's alarms page someone as well as emailing: `Api5xxRate`, `ApiLatency`, `LambdaErrorRate` and
+`CanaryFailures`, the ones people would notice. `paging.alarms` in `config/env/prod.yaml` lists them. `LambdaErrorRate`
+fires on at least 3 crashes or timeouts of the API, calendar and retention functions that are also at least 1% of their
+invocations in 5 minutes. The release alarm `LambdaErrors` still fires on a single one, and still rolls a canary back,
+but only emails. Staging's and local's list none, so nothing on staging pages. Every other alarm only emails, as before.
+
+The pager runs in a separate ops account, the only one that holds the on-call service's address. Prod reaches it
+through `infrastructure/lib/paging-link.ts`, a copy of that account's construct:
+
+- A rule on prod's default event bus forwards each listed alarm, whenever it goes to ALARM or back to OK, to the ops
+  account's paging bus. The pager there turns ALARM into a page and OK into that page resolving.
+- What the bus doesn't take waits in a dead-letter queue. Alarms on failed deliveries and on that queue email like the
+  rest.
+- The bus takes events only from the accounts the ops account lists, and only ones a rule forwarded.
+
+`paging.busArn` in the private `prod.yaml` names the bus ([setup.md](setup.md#4-the-config-folder)). Without it the
+stack has no link, and nothing pages. A staging stack never has one, even with a bus in its config, since none of its
+alarms page.
+
+**The daily check.** The link adds a `PagingSmoke` alarm with no metric. Two schedules set it to ALARM at 9:00 am
+Pacific and back to OK five minutes later. The pager always sends `PagingSmoke` to its silent test route, so it wakes
+no one. If a day passes without one, the pager pages, which catches a broken link even when nothing releases.
+
+**The release check.** Prod's smoke suite (`scripts/smoke.sh`) also sets `PagingSmoke` to ALARM and back to OK, a
+minute apart. Then it checks that the link's rule delivered both: `Invocations` arrive and `FailedInvocations` stay
+at 0. A failure means the bus refused them, most likely because the ops account doesn't list prod's account. The
+release role may set that one alarm's state and no other: set to OK, another alarm could hide an incident, and set to
+ALARM it would page and roll a canary back. `PagingSmoke` is never a release alarm, so it can't hold a release back or
+roll a canary back.
+
+**`ALARMS=off` doesn't stop paging.** It only stops CodeDeploy reading the release alarms. They still fire, email and
+page.
+
+**Turning it on.** The ops account lists prod's account first, so the bus takes the first release's test page. The ops
+repo's docs say how to list an account without the rollout itself paging anyone. Then put `paging.busArn` in
+`prod.yaml`, run `make pipeline-config`, and release. Prod's smoke suite sends the first `PagingSmoke`.
+
+**Turning it off.** Delete `paging` from `prod.yaml`, run `make pipeline-config`, and release. That deploy removes the
+link. Then take prod's account off the ops account's list the same day: once a day passes without a `PagingSmoke`,
+the pager pages.
+
 ## Rolling back
 
 - **During a canary:** an alarm moves the alias back by itself. To stop one by hand, choose **Stop and roll back
   deployment** on the deployment in CodeDeploy, in prod's account. The pipeline's run then fails, and nothing after it
   is published.
-- **After promotion:** revert the bad commit on main and let it release. A fix that can't wait 90 minutes can skip
+- **After promotion:** revert the bad commit on main and let it release. A fix that can't wait for the canary can skip
   the canary.
 - **The web app, or one app's feed:** switch it back to a version kept, as below.
+- **When prod's suites fail after its release publishes,** the release switches the web app and each feed it switched
+  back to what they served before, which prod's Test step had just passed against the new backend, and the run fails.
+  The Test step runs the same suites before each release publishes, so a release left live after failing them would
+  fail every later run there, the fix's too: on 16 November prod's desktop feed named a Mac app its downloads host
+  didn't have, and every run stopped at Test until the feed was switched back by hand. Staging does the same, since its
+  step runs the web app suite against what staging serves before each release publishes there.
 
 ### One surface at a time
 
@@ -237,6 +326,96 @@ For the Mac app, after the release reaches prod, run `make release-tag`, then `g
 pass, it uploads the iPhone app from the same commit to TestFlight; `SKIP_TESTFLIGHT=1` leaves that out, as it may once
 GitHub Actions uploads them ([setup.md](setup.md#testflight)).
 
+## Retries
+
+Calls to services outside the repo fail now and then for a moment, so the release steps run them through
+`scripts/retry.sh`, which tries a failed call again up to twice more, waiting 15 seconds, then 30:
+
+- **Package downloads:** npm, n and Node in the pipeline's steps, Go and the AWS CLI where Playwright's image lacks
+  them, the Go modules before a build or a suite fetches them, 7-Zip, Electron and the Swift packages in GitHub Actions,
+  and the downloads of the staging update check.
+- **Apple:** building, signing and notarizing the Mac app (notarytool submits it and stapler staples it), Gatekeeper's
+  and stapler's checks of it, notarytool's history, and the TestFlight upload. These try again only on a passing error,
+  a lost connection, a timeout or a server error (5xx). Anything else, such as Apple rejecting the app, fails at once.
+
+**Tests are never retried.** A flaky test gets fixed, or replaced with one that isn't flaky. Nor are the bakes, the
+window before prod, or a deploy the canary's alarms rolled back.
+
+Each retry logs a line starting `Retrying:`, naming the call, its exit status and the attempt, and on GitHub Actions it's
+a warning in the run's summary. Count them with a search for `Retrying:` in the step logs, and fix a call that keeps
+needing them rather than letting the retries hide it.
+
+## Google calendar push
+
+Google tells the API when a connected calendar changes, so the calendar worker can read that calendar then instead of
+reading every calendar on its half-hourly schedule. Google posts each notification to `POST /calendar/notify`, which
+takes no sign-in: Google can't send one of ours. Instead the API checks each one against the channel the worker
+stored when it asked Google to watch the calendar, in `internal/gcal/push.go`: the channel's id, a token made from the
+channel key in SSM (`google/channel-key`, set up in [setup.md](setup.md#9-create-the-google-oauth-client)), the
+resource id Google gave, and the channel's expiry. It answers 200 with no body whether it takes a notification or
+not, so a prober learns nothing, and queues at most one run of a channel's calendar a minute, so no flood of
+notifications, replayed ones included, makes more than that. A forgery is turned away before anything is read, so
+the route's gateway throttle is no lower than the other routes': Google doesn't retry a 429, and a lower limit would
+take less of a flood to crowd Google's own notifications out.
+
+`calendar.push` in each `config/env/` file switches it, and a change to it releases like any other commit:
+
+| Value | What the worker does |
+| --- | --- |
+| `off` | Reads every calendar on the schedule, as before push. The webhook answers and does nothing, and any channels left from before lapse within 7 days |
+| `shadow` | Watches each calendar and reads it when Google says it changed, and still reads everything on the schedule, counting the changes no notification reported |
+| `on` | Reads a calendar when Google says it changed. The schedule only renews Google's channels |
+
+The worker watches each calendar it reads, and each person's list of calendars, but not Time blocks, which the app
+owns and writes to (`internal/gcal/channels.go`). It watches a calendar before reading it, so a change made after the
+read always notifies. Google's channels don't renew themselves and last up to a week, so the worker replaces each a day
+and a half before it expires, and a renewal that fails is tried again at the next run while the old channel still
+delivers. It stops a calendar's channel once the calendar is set to Ignore or removed, and every channel of a person's
+before a disconnect or an account deletion revokes their access, since Google takes a stop only from that access. A
+calendar Google won't watch, such as holidays, is read at each full pass instead, and asked again a week on.
+
+A change Google announces is in the calendar record about a minute later, and reaches the app at its next sync: coming
+back to it, an edit, or every 5 minutes while it's open. With `on`, a notification's run reads only the calendar Google
+named and puts its events in the calendar record in place of that calendar's; a plan change only writes Time blocks; and
+the schedule's run reads Google only when a channel needs making or renewing, about once every five days a person, when
+it reads everything. There is no backup poll: Google says some notifications are lost even when all is well, and a
+change it never announces waits for that person's next full pass, their Refresh, or a resync. `shadow` measures how
+often that happens before prod relies on it: its schedule still reads everything every half hour, and counts each
+calendar whose events changed though no notification read them, as `CalendarMissedChanges`, beside
+`CalendarNotifications`.
+
+Local and staging run `on`. Prod is `off` until the owner turns it on, in two releases of `config/env/prod.yaml`:
+
+1. Put prod's channel key in SSM, as in [setup.md](setup.md#9-create-the-google-oauth-client), then set `push:
+   "shadow"`. Leave it a week: `CalendarMissedChanges` under 5% of `CalendarNotifications`, no
+   `CalendarChannelRenewFailures`, and `CalendarNotificationsRejected` near zero, since Google's own are never rejected.
+2. Set `push: "on"`.
+
+To turn it off, set `push: "off"`, or back to `"shadow"`, and let it release. The schedule reads everyone from its
+next run.
+
+### Resync during an incident
+
+When notifications were lost, read people's calendars again with `make calendar-resync`. Use it after an outage of the
+webhook or of the API, after `CalendarNotificationsRejected` climbed for Google's own notifications, or when someone's
+calendar in the app lags what they see in Google. It reads all of a person's calendars, as a full pass does, and makes
+each of their channels anew, in case Google's were what failed:
+
+```sh
+make calendar-resync ENV=prod EMAIL=<their sign-in email>   # one person, at once
+make calendar-resync ENV=prod ALL=yes                       # everyone connected, spread over 15 minutes
+```
+
+It signs in with the environment's profile from the config folder, as `make deploy` does, and invokes the calendar
+worker's live alias (the stack's `CalendarWorker` output) with `{"trigger":"resync"}`, naming the person's sub for one
+person. Everyone's resync goes through the worker's queue, each person at their own offset in the schedule's 15-minute
+spread, so it asks no more of Google at once than the schedule did before push: about 5 reads and 3 watches a person.
+The integration suite runs it against the local stack.
+
+To rotate the channel key, after a leak say: every live channel's token stops matching the new key at once, so put the
+new key in SSM, wait 5 minutes for the API's and the worker's copies of the old one to lapse, then resync everyone with
+`ALL=yes`, which makes each channel anew under the new key. Notifications are turned away in between.
+
 ## Setting it up
 
 Once. The steps marked **by hand** need the AWS console or your own credentials.
@@ -285,21 +464,45 @@ before publishing it. The pipeline never trusts GitHub's word for any of it.
 1. **GitHub Actions builds it.** `.github/workflows/mac-release.yml` runs for every push to main, so the app is in the
    inbox whenever a release needs one, or by hand for a main commit:
    `gh workflow run mac-release.yml -f commit=<full commit hash>`. A first job, with no secrets, checks that the commit
-   is on main. The signing job then runs in the `release` environment, after the owner's approval if the environment
-   has a reviewer. It installs the lockfile's packages with no install scripts, imports the Developer ID into a keychain
-   of its own, builds the staging and prod apps with `scripts/mac-app.sh`, each as a disk image and a zip of the same
-   app (signed, notarized and stapled, and the zip unpacked with `ditto` and that copy checked by `codesign`, opened by
-   `spctl`, its ticket validated and started, as `make release` does), and writes a manifest beside each: the commit,
-   the versions, the app's version, the shell hash, SHA-256s and the notary submissions. It uploads the disk image, the
-   zip, its blockmap and the manifest to `s3://<inbox bucket>/inbox/<commit>/<env>/`, the manifest last, and deletes
-   the keychain and the notary key.
+   is on main. Then four jobs, each on a runner of its own, so the jobs that run npm packages never hold a signing
+   secret and the jobs that hold one run nothing from npm:
+   - **build** installs the lockfile's packages with no install scripts and builds the staging and prod apps with
+     electron-builder and no signing identity, signed ad hoc. It reads only `MAC_BUILD_CONFIG` from the `release`
+     environment, and has no AWS token.
+   - **sign**, in the `release` environment, installs nothing. It imports the Developer ID into a keychain of its own
+     and runs `scripts/mac-sign.sh` on each app, Apple's tools alone: `codesign` on every binary and nested bundle
+     inside out, then the app, with the same entitlements and hardened runtime as `make release`; `notarytool` and
+     `stapler`; a zip of the stapled app; and electron-builder's disk image with its app swapped for the signed one,
+     so its window keeps its layout, signed, notarized and stapled too. It deletes the keychain and the notary key.
+   - **package**, with no secrets, checks each app as `make release` does (`scripts/mac-app.sh check`: the zip
+     unpacked with `ditto` and that copy checked by `codesign`, opened by `spctl`, its ticket validated and started),
+     writes the zip's blockmap with electron-builder's code, and writes a manifest beside each: the commit, the
+     versions, the app's version, the shell hash, SHA-256s and the notary submissions.
+   - **mac**, in the `release` environment, checks out nothing and runs nothing from the repo. It uploads the disk
+     image, the zip, its blockmap and the manifest to `s3://<inbox bucket>/inbox/<commit>/<env>/`, the manifest last,
+     with the inbox role.
 2. **The pipeline waits for it.** The Staging stage's MacApp step, beside staging's deploy, compares each
    environment's feed with this build, and looks for the record of a checked Mac app beside its downloads. For each
-   that needs a new Mac app, it waits for that environment's manifest in the inbox, up to `pipeline.mac.waitFor` (two
-   hours unless `control.yaml` says), then checks the upload (`frontend/scripts/mac-inbox.ts verify`) and writes the
-   app's record, which the signing step signs into the manifest. For each that doesn't, it hands on the live app's
-   record instead. If nothing
-   arrives in time, or the check fails, the run stops before anything is published, and before prod. A new AWS account
+   that needs a new Mac app, it waits for a build in the inbox, up to `pipeline.mac.waitFor` (two hours unless
+   `control.yaml` says), then checks the upload (`frontend/scripts/mac-inbox.ts verify`) and writes the app's record,
+   which the signing step signs into the manifest. For each that doesn't, it hands on the live app's record instead.
+   The build it takes is this commit's own, once its manifest is there, or else the newest of a commit before it whose
+   Mac native code is the same (`mac-inbox.ts pick`): the Mac release workflow runs one build at a time and drops the
+   one queued whenever main moves on, so with steady merges few commits get their own. The same native code means no
+   file the Mac app's shell hash covers differs, and no package it counts changed version (`shell-hash.ts`, the
+   paths under `SHELL_SOURCES.electron`: `electron/`, the scripts that compile, build, sign and entitle the app, and
+   the web app's files the main process bundles; the packages in `ELECTRON_PACKAGES`), the same test the desktop feed
+   applies to bundles. The step then checks out that commit, installs its packages, and builds its web app and main
+   process again as the Build step built this one's. Its build must have this build's Mac shell hash, or the step
+   leaves that commit's app and waits on. The upload is then checked against that commit's build rather than this
+   one's, and an upload that fails is left the same way. A build's version names its commit's first seven characters
+   (`vite.config.ts`), so building it again later, in another clone, stamps it the same. A commit from before that took
+   git's abbreviation, which grows with the clone's objects, so the step builds it with as many characters as its
+   upload's version names (`mac-inbox.ts stamp-length`), and the check still compares every file. The app carries the
+   older commit's web bundle, and takes this release's from the desktop feed, as an app with unchanged native code
+   does. Prod takes the build of the commit staging's app came from first, if it can, since the staging update check
+   passes that app's version. If nothing arrives in time, or this commit's own app fails the check, the run stops
+   before anything is published, and before prod. A new AWS account
    caps every CodeBuild build at 45 minutes whatever the project says, until AWS Support lifts it, so the step stops
    waiting at 40 minutes (`CODEBUILD_LIMIT_SECONDS` in `scripts/pipeline.sh`) rather than being cut off without a word.
 3. **The releases publish it.** Staging's and prod's releases upload the app's folder first,
@@ -329,7 +532,11 @@ app that has this code; every app before it is installed by hand once, as the no
    folder's `latest-mac.yml` says exactly what the signed record does: version, file, SHA-512 and size. It checks the
    zip's SHA-512, including a zip it builds from the blocks that changed, and falls back to the whole zip if that
    doesn't match. `autoDownload`, `allowDowngrade` and `allowPrerelease` are off, and `channel` is never set, since
-   setting it turns `allowDowngrade` on.
+   setting it turns `allowDowngrade` on. Before it downloads, electron-updater reads the app's
+   `Contents/Resources/app-update.yml` for the folder it downloads into. electron-builder writes that file only from a
+   publish setting, so `electron/identity.ts` names the downloads host there and `electron-build.mjs` passes publish
+   never; the pipeline's check refuses an app without it. Apps built before 17 November 2026 have none, so they can't
+   update themselves, and each is installed by hand once more.
 4. **Squirrel.Mac installs it** after checking its signature against the running app's Team ID and bundle id: when
    Multiscale quits or the Mac restarts, or at once with Restart to update, in Settings, the sidebar's notice or the
    menu bar menu. Quit installs it and doesn't reopen.
@@ -346,6 +553,22 @@ fails the build when it bundles a package `ELECTRON_PACKAGES` in `scripts/shell-
 and translocation, once per major macOS version; the administrator's password dialog, once before shipping; VoiceOver
 on macOS's dialogs and the menu bar menu, once.
 
+**How it's tested**, layer by layer:
+
+| Layer | Where | What it shows |
+| --- | --- | --- |
+| Unit | `src/core/updates.test.ts`, the Settings and sidebar tests | The page: which feed it reads, when a release needs the app, every state and failure it shows |
+| Unit | `electron/appUpdates.test.ts` | The main process, with electron-updater stood in for: the signature, the record, where the app runs, and each refusal's code |
+| Unit | `scripts/latest-mac.test.ts`, `scripts/sign-release.test.ts` | `latest-mac.yml` and the signed feed as the pipeline writes them, and electron-updater's own parser reading the yml back as the signed record |
+| Unit | `scripts/mac-inbox.test.ts`, `electron/identity.test.ts` | The pipeline's check of each Mac app, `app-update.yml` included |
+| Integration | `electron/appUpdates.integration.test.ts` | electron-updater's own MacUpdater over HTTP: it reads the pipeline's `latest-mac.yml`, downloads and checks the zip, and hands it to a stand-in for Squirrel.Mac, which fetches it as Squirrel does; a missing folder, a wrong yml, a wrong zip and a missing `app-update.yml` each fail as the app reports them |
+| Pipeline | `infrastructure/test/pipeline-script.test.ts`, `mac-update-check.test.ts` | What each release publishes and in what order, when the desktop feed waits, and the update check's choice of app to update from |
+| Deployed | `e2e/deployed/feed.spec.ts`, on every release | Each feed checks out with the release key, the root feed names no native code, and the desktop feed's app is on the downloads host as `latest-mac.yml` says |
+| macOS | `scripts/mac-update-check.sh`, every half hour | The real thing on staging: the app passed before updates itself, Squirrel checks the signature and installs at quit, and the new app opens |
+
+Only the macOS check proves Squirrel's signature check, ShipIt's install, and that a signed app opens. It runs only when
+staging's desktop feed names an app it hasn't passed, and on staging alone.
+
 ### The staging update check
 
 Before prod takes a new Mac app, staging's app of the same version must have updated itself to it on a Mac.
@@ -359,18 +582,25 @@ stage the new one. Then it quits the app, as from the menu bar, waits for Squirr
 the app didn't open again, and opens it to check it's the new version and starts. A pass goes to
 `inbox/update-check/<app version>.json`. The app it passed is kept in the run's artifact, so the next run updates
 from it. With no app passed before, as for the first app that updates itself, it checks only that the new app installs
-and starts.
+and starts. It does the same when the app passed before has no `Contents/Resources/app-update.yml`, as every app from
+before 17 November 2026 has none: electron-updater reads that file before it downloads, so those apps can't update
+themselves, and updating from one would fail every run.
 
 **Prod waits for it.** Prod's release publishes a new Mac app only once the inbox has its pass. Until then prod's
-desktop feed stays as it is, and the run says so, as the iPhone feed does for TestFlight. A run that needs no new app
-doesn't wait. Staging gets each new app a promote window ahead, which is time for the check to run.
+desktop feed stays as it is, and the run says so, as the iPhone feed does for TestFlight. That holds for a new app with
+unchanged native code too, as when prod's downloads host served no checked app when the MacApp step looked: the
+build's signed manifest names that app, and a feed must never name an app the downloads host doesn't have. The next run
+that finds a checked app live names that one instead. A run that needs no new app doesn't wait. Staging gets each new
+app a promote window ahead, which is time for the check to run.
 
 ### What the check proves
 
 For each environment's upload, on Linux, with OpenSSL and 7-Zip:
 
-- **It's this commit's.** The manifest names the run's commit, and the disk image's and the zip's SHA-256s are the
-  manifest's. The app's version is `0.1.<build>`, in the manifest, the app's `package.json` and its `Info.plist`.
+- **It's the commit's it was taken as.** The manifest names the commit: the run's, or the earlier one with the same Mac
+  native code that the step took. The disk image's and the zip's SHA-256s are the manifest's. The app's version is
+  `0.1.<build>`, in the manifest, the app's `package.json` and its `Info.plist`, and the manifest's shell hash is the
+  pipeline's build's, which the app's record carries into the release's manifest.
 - **The configured team signed it, with a Developer ID.** The disk image's signature and the app's both verify: their
   code directories match every byte of the disk image, and of the app's executable, Info.plist and resource seal.
   OpenSSL checks each CMS signature. Its certificate must be a Developer ID Application certificate naming
@@ -379,13 +609,16 @@ For each environment's upload, on Linux, with OpenSSL and 7-Zip:
 - **Apple notarized it.** Apple's public ticket lookup, which Gatekeeper uses, has a ticket for the disk image's
   cdhash and for the app's.
 - **It runs the pipeline's own code.** `app.asar` holds exactly the web build (`dist`) and main process
-  (`dist-electron`) the Build step made from the commit, byte for byte, with no file more or less, and the app's
+  (`dist-electron`) the pipeline made from the commit, byte for byte: the Build step for the run's own, or the MacApp
+  step for an earlier one, with no file more or less, and the app's
   resource seal covers that `app.asar`. Its `package.json` is the checkout's, as electron-builder trims it.
   better-sqlite3's JavaScript, unpacked beside it, is the installed package's. The web build and main process come
   out the same on macOS and Linux.
 - **It runs Electron's own native code.** Every file in the app is Electron's, from its darwin-arm64 zip, which the
   check downloads and refuses unless it has the SHA-256 in the installed `electron` package's `checksums.json`, or one
-  of the app's own: `app.asar` and what's unpacked beside it, the icon, the resource seals and the stapled ticket. Each
+  of the app's own: `app.asar` and what's unpacked beside it, the icon, `app-update.yml`, the resource seals and the
+  stapled ticket. `app-update.yml` must be there, sealed, and name a generic feed at the environment's downloads host
+  and a folder for downloads, or the app couldn't update itself. Each
   Mach-O binary must equal Electron's byte for byte once signed again: only its signature, the load command that
   points at it, and the `__LINKEDIT` sizes that follow from it are left out, and only after checking that's all
   signing changed. better-sqlite3's binaries must equal the installed package's the same way. Electron's fuses, which
@@ -410,13 +643,15 @@ For each environment's upload, on Linux, with OpenSSL and 7-Zip:
 - **A disk image made to read differently.** The app is read from the disk image with 7-Zip, not macOS. Only someone
   holding both keys could make an image that macOS reads differently, and Apple would have to notarize it.
 - **Revocation after the fact.** It doesn't ask whether Apple has since revoked the certificate or a ticket.
-- **The manifest's other fields.** The versions, shell hash and notary submission ids are for people reading it; only
-  the commit and hashes are checked.
+- **The manifest's other fields.** The web version, Electron version and notary submission ids are for people reading
+  it; only the commit, app version, shell hash and file hashes are checked.
 
 ### The release environment
 
-The signing job, like the TestFlight workflows' jobs, runs in the GitHub environment `release`, which takes deployments
-only from `main`, may need the owner's approval, and holds the only copies of the signing secrets:
+The Mac release's build, signing and upload jobs, like the TestFlight workflows' jobs, run in the GitHub environment
+`release`, which takes deployments only from `main`, may need the owner's approval for each job, and holds the only
+copies of the signing secrets. Only the signing job reads the signing secrets, and only the upload job has a token for
+AWS:
 
 | Name | Kind | Holds |
 | --- | --- | --- |
@@ -426,12 +661,20 @@ only from `main`, may need the owner's approval, and holds the only copies of th
 | `ASC_KEY_ID` | Secret or variable | That key's id |
 | `ASC_ISSUER_ID` | Secret or variable | Its issuer id |
 | `MAC_BUILD_CONFIG` | Secret | What the Mac build reads from the config folder: each environment's backend addresses, attachment hosts, sign-in client, bundle id and release key's public half |
+| `STAGING_TEST_TARGET` | Secret | Staging's API, test client and test user, password included, as `ENV=staging node frontend/scripts/test-target.mjs` prints it, for the nightly iPhone tests against staging (`ios-staging.yml`). Set it again if the test user's password in SSM changes |
 | `AWS_INBOX_ROLE_ARN` | Secret or variable | The inbox role's ARN, from the pipeline stack's outputs |
 | `AWS_INBOX_BUCKET` | Variable | The inbox bucket's name, from the same |
 | `AWS_REGION` | Variable | The control account's region |
 
 The key id, issuer id and role ARN work as either, but a variable's value is printed in the run's log, which anyone can
 read on a public repository, and the role's ARN names the control account. Secrets are masked.
+
+`STAGING_TEST_TARGET` comes from SSM, so set it from the Mac, signed in to AWS for staging and to `gh` as the owner, with
+`MULTISCALE_CONFIG_DIR` set:
+
+```sh
+(cd frontend && ENV=staging node scripts/test-target.mjs) | gh secret set STAGING_TEST_TARGET --env release
+```
 
 The role, `multiscale-mac-inbox`, trusts only GitHub's OIDC tokens whose subject is
 `repo:<owner>/<repo>:environment:release`, as `pipeline.repository` names the repository, letter case included, or the
@@ -521,8 +764,11 @@ with `MULTISCALE_CONFIG_DIR` set and signed in to `gh` as the owner.
   start one for that commit with `gh workflow run mac-release.yml -f commit=<sha>`, and once it has uploaded, retry the
   Staging stage, which its log prints the command for (`aws codepipeline retry-stage-execution ... --retry-mode
   FAILED_ACTIONS`), or run the pipeline again: `make promote COMMIT=<sha>`. GitHub's macOS runners are shared with the
-  PRs' iPhone job, so a Mac build can queue for a while when many PRs are open. Every push to main starts a build, so one that didn't arrive failed or
-  is still queued behind another: its run's log says which.
+  PRs' iPhone job, so a Mac build can queue for a while when many PRs are open. Every push to main starts a build, and
+  a newer push drops the one queued, so a run waits only when no commit since the Mac native code last changed has a
+  finished build: the one building may still arrive, or have failed, and its run's log says which. A commit before
+  this one whose build the step left, because the pipeline's own build of it has other native code, is named in the
+  step's log.
 - **The check failed.** The MacApp step's log lists every problem. Nothing was published. "The build's settings
   differ" means `MAC_BUILD_CONFIG` is out of date: make it again (step 6 above) and build again.
 
@@ -542,6 +788,9 @@ build is a prod build, numbered by its commit's time, and its native code is nam
    any other way counts the same, whether from the workflow by hand or with `make testflight` on a Mac. Uploads go one
    at a time, and a push's upload that waited for another asks again first, so two pushes with the same new native code
    upload once. By hand it always uploads: `gh workflow run testflight.yml --ref main [-f commit=<full commit hash>]`.
+   The Mac builds the web app into the iOS project (`npm run ios:sync`) before the App Store Connect key is written
+   to it, and runs no npm script after; `scripts/testflight.sh` then archives and uploads the synced project
+   (`SYNCED=1`).
 2. **The TestFlight review records what testers can install.** `.github/workflows/testflight-review.yml` runs every
    hour on Linux. It asks App Store Connect for the newest build in the **Testers** group that Beta App Review has
    passed, so that it's in beta testing, and that hasn't expired. That's the build TestFlight offers testers. It hashes
@@ -566,6 +815,58 @@ skips one it can't run, saying it needs a new version of the app (`frontend/src/
 
 **Staging** reads the same record, since there's no staging TestFlight build, so its switch rehearses prod's. An iPhone
 app built for staging comes from Xcode: run it from Xcode again.
+
+### Privacy: the manifest and App Store Connect's answers
+
+App Store Connect refuses a build (ITMS-91053) whose code calls a "required reason" API that no privacy manifest in it
+declares. The SDKs bring their own; `frontend/ios/App/App/PrivacyInfo.xcprivacy` is the app's own, copied into the app
+by the App target. It declares `UserDefaults` with reason `CA92.1`, since `BridgeViewController.swift` and
+`EnergyPlugin.swift` use the app's own `UserDefaults.standard`, which nothing else reads. The extensions call no such
+API, so they need none. `frontend/src/platform/ios-project.test.ts` fails when the app's Swift starts calling one the
+manifest doesn't declare, or an extension's starts calling any.
+
+The manifest also lists the data the app collects, and App Store Connect's App Privacy answers say the same. Every item
+is linked to the person's account, and none is used for tracking: the app has no third-party SDKs and talks to no one
+but its own backend and, when connected, Google.
+
+| App Store Connect | Data | Purposes | From |
+| --- | --- | --- | --- |
+| Contact Info | Email Address | App Functionality | Sign-in |
+| User Content | Photos or Videos; Other User Content (tasks, notes, files, event titles copied from Google) | App Functionality | Sync, attachments, Google Calendar |
+| Identifiers | User ID (the account, hashed in logs); Device ID (a random install id) | App Functionality, Analytics | Telemetry (`backend/internal/api/telemetry.go`) |
+| Usage Data | Product Interaction (the screen open) | Analytics | Telemetry |
+| Diagnostics | Crash Data; Performance Data (memory, energy, battery); Other Diagnostic Data | App Functionality, Analytics | Telemetry |
+
+A change to what telemetry sends, or a new kind of data synced, changes the manifest, this table and the answers in App
+Store Connect together.
+
+### What's new
+
+The first time an update with something new runs on an iPhone, the app shows a sheet titled "Multiscale has been
+updated!" Under "What's new" and the date of the update, such as Nov 24, it has a one-sentence line for each change,
+never a version or a commit. Each phone shows each line once.
+
+- **The lines** are files in [`frontend/src/whatsNew/`](../frontend/src/whatsNew/), one per line, so changes made side
+  by side never edit the same file. A pull request that changes what someone can do on the iPhone adds a file named by
+  the UTC minute it was written, from `date -u +%Y%m%d%H%M`, such as `202612011530.txt`. It holds one plain sentence in
+  the app's voice: sentence case, what the person can now do, no jargon, no pull request numbers. The name is the line's
+  id. Ids are never reused or changed, and `core/whatsNew.test.ts` checks the rules; the first 23 lines were numbered in
+  turn. A line ships with the bundle, so it reaches a phone with the change it describes, whether over the air or in a
+  new TestFlight app.
+- **When it shows.** Each launch, and each switch to a downloaded bundle, which reloads the page, compares the lines in
+  the running bundle with the ones this phone has seen, kept in the web view's local storage and never synced. A line is
+  named by when it was written rather than when it shipped, so a line from a change merged late can be older than one
+  the phone has seen; the phone remembers each line, not only the newest. A phone whose last bundle remembered only the
+  newest line goes by that until it records its first. It shows the unseen lines together, at most six, once the app is
+  idle on a screen: never during setup, a flow such as planning, Capture, Process, a prompt or another sheet. Got it,
+  Esc, the backdrop or a swipe down puts it away and records every line in the bundle as seen.
+- **A new install** records every line as seen during first-run setup, and shows none. A phone that ran the app before
+  What's new existed has recorded none, so it shows the newest lines once. The UI tests' Erase records them as a new
+  install would, since their seeds skip setup.
+- **The date** is the running bundle's build, its commit's time (`build` in `version.json`), as a day in the phone's
+  time zone, such as Nov 24. A commit reaches staging within the hour and prod after its canary, usually the same day.
+- **Only the iPhone, for now.** The Mac app and the web app don't show it. `e2e/whats-new.spec.ts` checks it at phone
+  size in the browser, which stands in for the iPhone in dev builds only.
 
 ### Setting up TestFlight from GitHub Actions
 
@@ -632,9 +933,10 @@ install the new app on every device.
 | CodePipeline V2, and CodeBuild for releases | About $1–3 |
 | Two KMS keys: the artifacts', which prod's account reads them with, and the release keys' | $2 |
 | Ten or so more CloudWatch alarms | About $1 |
+| Paging on prod: the link's three alarms and the events it forwards | About $0.30 |
 | The release canary, about 8,600 short Lambda runs | Under $0.10 |
 | The window before prod, a three-state Step Functions run each release, and its link's Lambda | Under $0.01 |
-| The nightly suites, about 90 small build minutes on each day main moved, half of it the retention suite | About $0.45 a night |
+| The nightly suites, about 55 small build minutes on each day main moved, 35 of them the retention suite's build | About $0.30 a night |
 | The Mac app's check, a small build that waits for GitHub's build, only for a run that needs a new Mac app | Up to $0.60 a time, for a two-hour wait |
 | The Mac release's inbox, two disk images a time, kept 30 days | Under $0.05 |
 | The TestFlight review's record, written to the inbox every hour, on GitHub's runners, which a public repository doesn't pay for | Under $0.01 |

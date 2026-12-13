@@ -1,4 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
+import { assertInstalled } from './scripts/installed';
+
+// A node_modules behind package-lock.json stops the run here, saying so, rather than failing tests as if the app had.
+assertInstalled(import.meta.dirname);
 
 // Screens run against the browser build: its database is on OPFS in desktop Chromium, and in memory and IndexedDB in
 // phone WebKit, whose ephemeral contexts have no OPFS. storage.spec.ts opens a profile on disk to reach OPFS in both.
@@ -18,6 +22,8 @@ export default defineConfig({
   use: { baseURL: `http://localhost:${port}`, trace: 'retain-on-failure' },
   webServer: {
     command: `npx vite --port ${port} --strictPort`,
+    // Not watching the files, so an edit during a run can't change the pages under a test (vite.config.ts).
+    env: { E2E_DEV_SERVER: '1' },
     url: `http://localhost:${port}`,
     reuseExistingServer: true,
   },

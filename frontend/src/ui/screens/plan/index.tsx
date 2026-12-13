@@ -8,9 +8,10 @@ import { PlanPage } from './PlanPage';
 import './plan.css';
 
 export default function PlanScreen(props: ScreenProps) {
-  const { data } = useQuery((sql, clock) => loadPlan(sql, clock), []);
+  const flow = props.presentation === 'flow';
+  const { data } = useQuery((sql, clock) => loadPlan(sql, clock, flow), [flow]);
   if (!data) return null;
-  return props.presentation === 'flow' ? (
+  return flow ? (
     <PlanFlow data={data} layout={props.layout} close={props.close} />
   ) : (
     <PlanPage data={data} layout={props.layout} params={props.params} />

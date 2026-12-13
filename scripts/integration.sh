@@ -1,39 +1,28 @@
 #!/usr/bin/env bash
 # One black-box suite against one target. Local starts its own stand-ins on free ports and removes them afterwards,
 # and also runs the backend's stand-in tests and the app's sync client against them.
-#   ENV=local (default), ENV=staging, or ENV=prod with CONFIRM_PROD=yes. SMOKE=1 runs only the wiring subset.
+#   ENV=local (default), ENV=staging, or ENV=prod with CONFIRM_PROD=yes. SMOKE=1 runs only the wiring subset, and
+#   INTEGRATION_RUN=<pattern> the tests it names.
 # Local uses built-in defaults. A deployment is read from the config folder, $MULTISCALE_CONFIG_DIR or config/: its
 # <env>.yaml, the <env>.outputs.json make deploy wrote, and the test-user passwords in that account's SSM, read with the
 # profile and region the YAML names.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=scripts/lib.sh
+source "$root/scripts/lib.sh"
 env_name="${ENV:-local}"
 
-case "$env_name" in
-  local | staging) ;;
-  prod)
-    if [ "${CONFIRM_PROD:-}" != yes ]; then
-      echo "Running against prod needs CONFIRM_PROD=yes" >&2
-      exit 1
-    fi
-    ;;
-  *) echo "ENV must be local, staging or prod, not $env_name" >&2; exit 1 ;;
-esac
+check_env "$env_name" local staging
 
 if [ "$env_name" != local ]; then
   # Absolute, since the suite runs from backend/.
-  config_dir="${MULTISCALE_CONFIG_DIR:-$root/config}"
-  case "$config_dir" in /*) ;; *) config_dir="$PWD/$config_dir" ;; esac
-  export MULTISCALE_CONFIG_DIR="$config_dir"
+  use_config_dir
   if [ ! -f "$config_dir/$env_name.yaml" ]; then
     echo "Missing $config_dir/$env_name.yaml. Copy $root/config/$env_name.example.yaml there and fill it in, see docs/setup.md." >&2
     exit 1
   fi
-  if [ ! -f "$config_dir/$env_name.outputs.json" ]; then
-    echo "Missing $config_dir/$env_name.outputs.json. Run make deploy ENV=$env_name first." >&2
-    exit 1
-  fi
+  need_outputs "$env_name"
 fi
 
 work="$(mktemp -d)"
@@ -54,10 +43,7 @@ trap 'exit 143' TERM
 start_local_stack() {
   "$root/scripts/local-stack.sh" "$work/api_url" >"$work/stack.env" 2>"$work/stack.err" &
   stack_pid=$!
-  until [ -s "$work/api_url" ]; do
-    kill -0 "$stack_pid" 2>/dev/null || { cat "$work/stack.err" >&2; exit 1; }
-    sleep 0.5
-  done
+  wait_for_stack "$stack_pid" "$work/api_url" "$work/stack.err"
   stack() { sed -n "s/^$1=//p" "$work/stack.env"; }
   dynamodb="$(stack DYNAMODB_ENDPOINT)"
   moto="$(stack SSM_ENDPOINT)"
@@ -70,6 +56,8 @@ start_local_stack() {
 
 filter=()
 [ -z "${SMOKE:-}" ] || filter=(-run '^TestSmoke')
+# One test or a few by name, such as the nightly's request mix (docs/performance.md).
+[ -z "${INTEGRATION_RUN:-}" ] || filter=(-run "$INTEGRATION_RUN")
 
 status=0
 (cd "$root/backend" && INTEGRATION_ENV="$env_name" CONFIRM_PROD="${CONFIRM_PROD:-}" \
@@ -91,7 +79,7 @@ if [ "$env_name" = local ] && [ "$status" = 0 ] && [ "$(count SKIP)" != 0 ]; the
   status=1
 fi
 
-if [ "$env_name" = local ] && [ -z "${SMOKE:-}" ]; then
+if [ "$env_name" = local ] && [ -z "${SMOKE:-}${INTEGRATION_RUN:-}" ]; then
   # The store and worker tests skip under plain `go test` because they need these stand-ins.
   echo
   echo "Backend packages against the local stand-ins"
@@ -100,6 +88,6 @@ if [ "$env_name" = local ] && [ -z "${SMOKE:-}" ]; then
   # since both move the stack's clock.
   echo
   echo "TypeScript client against cmd/local"
-  (cd "$root/frontend" && npx vitest run --maxWorkers=1 --project node src/core/sync.stack.test.ts src/core/retention.stack.test.ts) || status=1
+  (cd "$root/frontend" && npx vitest run --maxWorkers=1 --project node src/core/sync.stack.test.ts src/core/retention.stack.test.ts src/core/account.stack.test.ts) || status=1
 fi
 exit "$status"

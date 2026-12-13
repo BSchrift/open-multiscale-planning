@@ -7,6 +7,7 @@ import { dayBaseAhead, dayFree, DRAWN_DAY, isOpen, isPast, TIGHT_SHARE } from '.
 import type { Slot, SlotContext, Span } from '../../../core/slots';
 import type { LocalDate, Minutes } from '../../../core/types';
 import { dayName } from '../weekgrid';
+import { Icon } from '../ds/Icon';
 import './week.css';
 
 const { from: DAY_FROM, to: DAY_TO } = DRAWN_DAY;
@@ -20,7 +21,7 @@ const packed = (date: LocalDate, ctx: SlotContext) => free(date, ctx) < dayBaseA
 /** The week's free time from now on, as the strip counts it. */
 export const weekFree = (week: LocalDate, ctx: SlotContext): Minutes => DAYS.reduce((sum, i) => sum + free(addDays(week, i), ctx), 0);
 
-/** A day in the strip, half an hour a slice: the block being placed, a suggested time, then planned, busy or closed. Open time gone by is drawn as closed. */
+/** A day in the strip, half an hour a slice: the block being placed, a suggested time, then planned, busy, free or closed. Open time gone by is drawn as closed. */
 function DayShape(props: { ctx: SlotContext; placed: readonly Span[]; date: LocalDate; draft?: Slot | null; suggested?: Slot | null }) {
   const { ctx, date } = props;
   const hit = (x: Slot | null | undefined, m: number) => !!x && x.date === date && x.start < m + 30 && m < x.end;
@@ -42,7 +43,7 @@ function DayShape(props: { ctx: SlotContext; placed: readonly Span[]; date: Loca
                   ? 'busy'
                   : isPast(date, m, ctx)
                     ? 'closed'
-                    : '';
+                    : 'free';
         return <span key={m} className={`sl ${cls}`} />;
       })}
     </span>
@@ -71,6 +72,10 @@ export function DayStrip(props: {
   hint?(date: LocalDate): DayHint;
   /** Names each day's suggested time on a line of its own, as Schedule does. */
   suggestions?: boolean;
+  /** What each day says under its shape, in place of its free time: the phone's Today says the hours planned. */
+  under?(date: LocalDate): { text: string; say: string };
+  /** How many tasks are on each day's list with no time, shown under its date. */
+  tasks?(date: LocalDate): number;
   onPick(date: LocalDate): void;
 }) {
   const { week, ctx, draft } = props;
@@ -84,7 +89,9 @@ export function DayStrip(props: {
         const freeText = date < today ? '' : formatMinutes(free(date, ctx));
         const { suggested, noFit, waiting } = props.hint?.(date) ?? {};
         const time = suggested && formatTimeOfDay(suggested.start);
-        const say = (time ? `, suggested ${time}` : noFit ? ', no slot for this task' : '') + (waiting ? `, ${waiting} to schedule` : '');
+        const under = props.under?.(date);
+        const tasks = props.tasks?.(date) ?? 0;
+        const say = (tasks ? `, ${tasks} task${tasks === 1 ? '' : 's'}` : '') + (under?.say ? `, ${under.say}` : '') + (time ? `, suggested ${time}` : noFit ? ', no slot for this task' : '') + (waiting ? `, ${waiting} to schedule` : '');
         return (
           <button
             key={date}
@@ -99,6 +106,12 @@ export function DayStrip(props: {
               <span>{LETTERS[i]} </span>
               <span className="strong">{Number(date.slice(8))}</span>
             </span>
+            {tasks > 0 && (
+              <span className="wtasks" aria-hidden="true">
+                <Icon name="list" size={16} />
+                {tasks}
+              </span>
+            )}
             {!!waiting && <span className="wwait" aria-hidden="true" />}
             {/* A suggestion at the block's own time is the block. */}
             <DayShape ctx={ctx} placed={props.placed} date={date} draft={draft} suggested={suggested && !(draft?.date === date && draft.start === suggested.start) ? suggested : null} />
@@ -108,7 +121,7 @@ export function DayStrip(props: {
                 <span className="wsug">{time || (noFit ? 'No slot' : '')}</span>
               </>
             ) : (
-              <span className="wfree">{noFit ? 'No slot' : freeText}</span>
+              <span className="wfree">{noFit ? 'No slot' : under ? under.text : freeText}</span>
             )}
           </button>
         );

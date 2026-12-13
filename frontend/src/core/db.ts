@@ -37,8 +37,30 @@ export interface Sql {
 }
 
 export interface DbChange {
-  /** Local edits start a sync soon after; remote ones came from a sync. */
-  source: 'local' | 'remote';
+  /**
+   * Local edits start a sync soon after; remote ones came from a sync. A status change is the sync's own state in meta,
+   * such as when it last synced, and no record.
+   */
+  source: 'local' | 'remote' | 'status';
+  /** The records that changed, when known. */
+  ids?: readonly string[];
+  /** A page of a pull of everything, such as a first sync, with more pages to come. */
+  landing?: boolean;
+  /**
+   * False when the change can't have changed the tags on live tasks and notes, which tagList reads: it wrote neither a
+   * task's or note's tags nor whether one is deleted. Left out, it may have.
+   */
+  tags?: boolean;
+}
+
+const tagVersions = new WeakMap<Sql, number>();
+
+/**
+ * How many changes there have been to a database that may have changed its tags, for queries.cachedTagList. Undefined
+ * for a Sql that isn't a database made by createDb.
+ */
+export function tagsVersion(sql: Sql): number | undefined {
+  return tagVersions.get(sql);
 }
 
 export interface Db extends Sql {
@@ -86,24 +108,43 @@ async function rollback(driver: SqlDriver): Promise<void> {
   await driver.exec('ROLLBACK').catch(() => undefined);
 }
 
-/** Serializes all work on one connection, and adds parameters, transactions and change events. */
+/**
+ * Serializes all work on one connection, and adds parameters, transactions and change events. Writes go in their own
+ * order, ahead of reads still waiting: every change has every mounted screen read again, and on a long history a save
+ * queued behind those reads waited seconds for them (Save and exit, on prod's shared test user). A read already under
+ * way finishes first. A read is many statements, which writes could already come between, so none relies on its order.
+ */
 export function createDb(driver: SqlDriver): Db {
   const sql = bind(driver);
   const listeners = new Set<(change: DbChange) => void>();
-  let tail: Promise<unknown> = Promise.resolve();
+  const writes: (() => Promise<void>)[] = [];
+  const reads: (() => Promise<void>)[] = [];
+  let busy = false;
 
-  const enqueue = <T>(work: () => Promise<T>): Promise<T> => {
-    const result = tail.then(work, work);
-    tail = result.catch(() => undefined);
-    return result;
+  const next = () => {
+    const job = writes.shift() ?? reads.shift();
+    if (!job) return;
+    busy = true;
+    void job().finally(() => {
+      busy = false;
+      next();
+    });
   };
+  const enqueue = <T>(lane: (() => Promise<void>)[], work: () => Promise<T>): Promise<T> =>
+    new Promise<T>((resolve, reject) => {
+      // A statement that throws before it starts, as with a missing parameter, still settles and frees the queue.
+      lane.push(() => new Promise<T>((started) => started(work())).then(resolve, reject));
+      if (!busy) next();
+    });
+  const read = <T>(work: () => Promise<T>) => enqueue(reads, work);
+  const write = <T>(work: () => Promise<T>) => enqueue(writes, work);
 
-  return {
-    all: (s, p) => enqueue(() => sql.all(s, p)),
-    get: (s, p) => enqueue(() => sql.get(s, p)),
-    run: (s, p) => enqueue(() => sql.run(s, p)),
+  const db: Db = {
+    all: (s, p) => read(() => sql.all(s, p)),
+    get: (s, p) => read(() => sql.get(s, p)),
+    run: (s, p) => write(() => sql.run(s, p)),
     transaction: (fn) =>
-      enqueue(async () => {
+      write(async () => {
         await driver.exec('BEGIN IMMEDIATE');
         try {
           const result = await fn(sql);
@@ -119,6 +160,8 @@ export function createDb(driver: SqlDriver): Db {
       return () => listeners.delete(listener);
     },
     notifyChanged(change) {
+      // Counted before any listener runs, so a screen that reads tags for this change reads them again.
+      if (change.source !== 'status' && change.tags !== false) tagVersions.set(db, (tagVersions.get(db) ?? 0) + 1);
       // The write has already committed, so a listener's bug must not make it look failed.
       for (const listener of [...listeners]) {
         try {
@@ -128,8 +171,10 @@ export function createDb(driver: SqlDriver): Db {
         }
       }
     },
-    close: () => enqueue(() => driver.close()),
+    close: () => read(() => driver.close()),
   };
+  tagVersions.set(db, 0);
+  return db;
 }
 
 /** The fields on each record type, which become its view's columns. The checks below keep this list complete. */
@@ -147,6 +192,10 @@ export const RECORD_FIELDS = {
     'order',
     'schedule',
     'next_due',
+    'time',
+    'deadline',
+    'between_from',
+    'between_to',
     'done_at',
     'cancelled_at',
     'cancelled_by',
@@ -155,6 +204,8 @@ export const RECORD_FIELDS = {
     'plans',
     'became',
     'kept_at',
+    'link_offers_answered',
+    'tags',
     'deleted_at',
   ],
   task_completion: ['task_id', 'done_at', 'previous_next', 'undo', 'deleted_at'],
@@ -173,12 +224,14 @@ export const RECORD_FIELDS = {
     'avoided_slots',
     'setup_done_at',
     'stretch_planning',
+    'tag_colours',
     'deleted_at',
   ],
   calendar: ['connected', 'calendar_id', 'events', 'synced_at', 'last_error', 'deleted_at'],
   calendar_source: ['google_id', 'name', 'mode', 'deleted_at'],
   practice: ['objective_id', 'title', 'target_min', 'per', 'days', 'preferred_times', 'sessions', 'day_times', 'state', 'deleted_at'],
-  attachment: ['task_id', 'kind', 'name', 'url', 'size', 'type', 'sha256', 'uploaded_at', 'deleted_at'],
+  attachment: ['task_id', 'memo_id', 'kind', 'name', 'url', 'size', 'type', 'sha256', 'uploaded_at', 'deleted_at'],
+  memo: ['title', 'body', 'saved_on', 'home', 'show_on', 'tags', 'deleted_at'],
 } as const satisfies { [K in RecordType]: readonly Exclude<keyof RecordMap[K], 'id'>[] };
 
 // Fails to compile if a record type gains a field that is missing from its view.
@@ -205,8 +258,11 @@ function viewSql(type: RecordType): string {
   const columns = ['id'];
   if (type === 'block_outcome') columns.push("substr(id, 9) AS block_id");
   for (const field of [...RECORD_FIELDS[type], ...(RETIRED_COLUMNS[type] ?? [])]) {
+    // Tags are read only as a list: any other value, such as an encrypted space's ciphertext, reads as NULL, so json_each
+    // in a query, and the screens, never meet a string (tags.ts).
+    if (field === 'tags') columns.push("CASE WHEN json_type(data, '$.tags') = 'array' THEN json_extract(data, '$.tags') END AS tags");
     // ORDER is a keyword, so that field is exposed as sort_order.
-    columns.push(`json_extract(data, '$.${field}') AS ${field === 'order' ? 'sort_order' : field}`);
+    else columns.push(`json_extract(data, '$.${field}') AS ${field === 'order' ? 'sort_order' : field}`);
   }
   return `CREATE VIEW ${type} AS SELECT ${columns.join(', ')} FROM records WHERE type = '${type}'`;
 }
@@ -265,12 +321,15 @@ export const MIGRATIONS: Migration[] = [
 /**
  * Indexes made at open, as the views are, rather than by a migration, which bundles up to c88b04d would refuse. A bundle
  * from before one never reads it, and SQLite keeps it up to date through that bundle's writes, so one left behind after
- * a rollback does no harm. They let Done read a day's finishes without reading every task.
+ * a rollback does no harm. They let Done read a day's finishes without reading every task, Today's queue find a task's
+ * finishes without reading every one, and Today find the notes shown on its day without reading every note.
  */
 export const INDEXES: Readonly<Record<string, string>> = {
   task_done: "CREATE INDEX task_done ON records (json_extract(data, '$.done_at')) WHERE type = 'task'",
   completion_done: "CREATE INDEX completion_done ON records (json_extract(data, '$.done_at')) WHERE type = 'task_completion'",
   milestone_met: "CREATE INDEX milestone_met ON records (json_extract(data, '$.met_at')) WHERE type = 'milestone'",
+  completion_task: "CREATE INDEX completion_task ON records (json_extract(data, '$.task_id')) WHERE type = 'task_completion'",
+  memo_show_on: "CREATE INDEX memo_show_on ON records (json_extract(data, '$.show_on')) WHERE type = 'memo'",
 };
 
 /** Keys in the meta table. */
@@ -289,6 +348,10 @@ export const META = {
   lastSyncError: 'last_sync_error',
   /** Set while a sign-in back from the browser waits for its first sync, so screens show it's under way. */
   signingIn: 'signing_in',
+  /** Set during a first sync: the server's counter when it began, so records deleted by then are left out. */
+  snapshot: 'snapshot',
+  /** Set once expiries are filled in, until a sync has sent them and they've been worked out again (expiry.ts). */
+  expiryRecheck: 'expiry_recheck',
 } as const;
 
 export async function getMeta(sql: Sql, key: string): Promise<string | null> {

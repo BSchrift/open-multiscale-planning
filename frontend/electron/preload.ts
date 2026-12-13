@@ -11,12 +11,16 @@ function subscribe<A extends unknown[]>(channel: string, listener: (...args: A) 
   return () => void ipcRenderer.off(channel, handler);
 }
 
+// This page load, named on each database call, so the main process can refuse a page once the next one has replaced it
+// (electron/pageCalls.ts). The preload runs again for every load.
+const page = crypto.randomUUID();
+
 const bridge: ElectronBridge = {
   signInRedirectUri: ipcRenderer.sendSync('app:signin-uri') as string,
   db: {
-    exec: (sql) => ipcRenderer.invoke('db:exec', sql),
-    all: (sql, values) => ipcRenderer.invoke('db:all', sql, values),
-    run: (sql, values) => ipcRenderer.invoke('db:run', sql, values),
+    exec: (sql) => ipcRenderer.invoke('db:exec', page, sql),
+    all: (sql, values) => ipcRenderer.invoke('db:all', page, sql, values),
+    run: (sql, values) => ipcRenderer.invoke('db:run', page, sql, values),
   },
   notifications: {
     requestPermission: () => ipcRenderer.invoke('notifications:permission'),
@@ -37,6 +41,7 @@ const bridge: ElectronBridge = {
   captureDone: (id, error) => ipcRenderer.send('capture:done', id, error),
   ready: () => ipcRenderer.send('app:ready'),
   setAppearance: (appearance) => ipcRenderer.invoke('appearance:set', appearance),
+  showMenu: (items) => ipcRenderer.invoke('menu:show', items),
   updates: {
     install: (release) => ipcRenderer.invoke('updates:install', release),
     staged: () => ipcRenderer.invoke('updates:staged'),
@@ -72,6 +77,7 @@ const bridge: ElectronBridge = {
     get: () => ipcRenderer.invoke('shortcut:get'),
     set: (accelerator) => ipcRenderer.invoke('shortcut:set', accelerator),
   },
+  energy: { sample: () => ipcRenderer.invoke('energy:sample') },
   attachments: true,
 };
 

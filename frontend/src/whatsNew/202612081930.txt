@@ -1,0 +1,1 @@
+Quitting the Mac app right after a change no longer loses that change.

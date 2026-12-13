@@ -4,6 +4,7 @@
 // the browser is in front.
 
 import type { Clock } from './clock';
+import { claim, rawClaim, tokenSubject } from './tokenClaims';
 import { SyncError } from './sync';
 import type { FetchFn } from './sync';
 
@@ -34,24 +35,17 @@ export interface AuthDeps {
   };
   openExternal(url: string): Promise<void>;
   fetch: FetchFn;
+  /**
+   * Asks whether the account a lapsed access token was issued to has been deleted, once the identity provider refuses
+   * its refresh. Never throws: anything but a yes is a no.
+   */
+  accountGone?(token: string): Promise<boolean>;
 }
 
 const base64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const randomString = () => base64url(crypto.getRandomValues(new Uint8Array(32)));
 
-/** A text claim from a token, or null if it can't be read. Not verified: the server checks every token. */
-function claim(token: string, name: string): string | null {
-  try {
-    const payload = token.split('.')[1] ?? '';
-    const value = (JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))) as Record<string, unknown> | null)?.[name];
-    return typeof value === 'string' && value ? value : null;
-  } catch {
-    return null;
-  }
-}
-
-/** The user an access token names, from its sub claim. This only tells one account's sign-in from another's on this device. */
-export const tokenSubject = (token: string): string | null => claim(token, 'sub');
+export { tokenSubject };
 
 export function createAuth(deps: AuthDeps) {
   const { tokens, clock } = deps;
@@ -59,7 +53,21 @@ export function createAuth(deps: AuthDeps) {
 
   const readSession = async () => {
     const stored = await tokens.get(SESSION_KEY);
-    return stored ? (JSON.parse(stored) as Session) : null;
+    let s: Partial<Record<keyof Session, unknown>> | null;
+    try {
+      s = stored ? JSON.parse(stored) : null;
+    } catch {
+      return null;
+    }
+    // Read field by field, as anything in the store could have been written by another version or cut short.
+    if (typeof s?.access_token !== 'string' || !s.access_token) return null;
+    return {
+      access_token: s.access_token,
+      refresh_token: typeof s.refresh_token === 'string' ? s.refresh_token : null,
+      // Unreadable, it's refreshed at once.
+      expires_at: typeof s.expires_at === 'number' ? s.expires_at : 0,
+      email: typeof s.email === 'string' ? s.email : null,
+    } satisfies Session;
   };
 
   const expire = () => tokens.remove(SESSION_KEY);
@@ -80,12 +88,14 @@ export function createAuth(deps: AuthDeps) {
     if (res.status === 400 || res.status === 401) throw new SyncError('sign_in_expired');
     if (!res.ok) throw new SyncError('error');
     const body = (await res.json().catch(() => null)) as { access_token?: unknown; refresh_token?: unknown; id_token?: unknown; expires_in?: unknown } | null;
-    if (typeof body?.access_token !== 'string' || !body.access_token || typeof body.expires_in !== 'number') throw new SyncError('error');
+    // An expiry past what a number holds would be stored as null, and every request would refresh.
+    const expiresAt = typeof body?.expires_in === 'number' ? clock.now() + body.expires_in * 1000 : NaN;
+    if (typeof body?.access_token !== 'string' || !body.access_token || !Number.isFinite(expiresAt)) throw new SyncError('error');
     const session: Session = {
       access_token: body.access_token,
       // The refresh grant usually leaves these out, and the existing ones stay good.
       refresh_token: typeof body.refresh_token === 'string' ? body.refresh_token : (previous?.refresh_token ?? null),
-      expires_at: clock.now() + body.expires_in * 1000,
+      expires_at: expiresAt,
       email: (typeof body.id_token === 'string' ? claim(body.id_token, 'email') : null) ?? previous?.email ?? null,
     };
     await tokens.set(SESSION_KEY, JSON.stringify(session));
@@ -101,14 +111,24 @@ export function createAuth(deps: AuthDeps) {
       return await requestTokens({ grant_type: 'refresh_token', refresh_token: session.refresh_token }, session);
     } catch (err) {
       // Only a refused token ends the session: being offline must not sign anyone out.
-      if (err instanceof SyncError && err.code === 'sign_in_expired') await expire();
+      if (err instanceof SyncError && err.code === 'sign_in_expired') {
+        await expire();
+        // Refused because the account was deleted on another device, while this one's token lapsed: it can't sync to
+        // find out, so it asks with the lapsed token.
+        if (await deps.accountGone?.(session.access_token).catch(() => false)) {
+          throw new SyncError('account_deleted', tokenSubject(session.access_token));
+        }
+      }
       throw err;
     }
   }
 
   return {
-    /** Sends the user to the browser. The result arrives later through handleRedirect. */
-    async signIn(): Promise<void> {
+    /**
+     * Sends the user to the browser. The result arrives later through handleRedirect. again asks them to sign in even
+     * when the browser is still signed in, as deleting an account needs a sign-in of the last few minutes.
+     */
+    async signIn(options: { again?: boolean } = {}): Promise<void> {
       const verifier = randomString();
       const state = randomString();
       await tokens.set(PENDING_KEY, JSON.stringify({ verifier, state }));
@@ -122,19 +142,24 @@ export function createAuth(deps: AuthDeps) {
         code_challenge: base64url(new Uint8Array(digest)),
         code_challenge_method: 'S256',
       });
+      if (options.again) query.set('prompt', 'login');
       await deps.openExternal(`${deps.authUrl}/oauth2/authorize?${query}`);
     },
 
     /** Finishes a sign-in from a deep link. False if the link is something else; throws if the sign-in failed. */
     async handleRedirect(url: string): Promise<boolean> {
-      const [target, queryString] = url.split('?', 2);
+      const i = url.indexOf('?');
+      const target = i < 0 ? url : url.slice(0, i);
+      const queryString = i < 0 ? '' : url.slice(i + 1);
       // With nothing on it, it's the browser coming back from signOut.
       if (target !== deps.redirectUri || !queryString) return false;
-      const query = new URLSearchParams(queryString?.split('#')[0]);
+      const query = new URLSearchParams(queryString.split('#')[0]);
       const stored = await tokens.get(PENDING_KEY);
-      const pending = stored ? (JSON.parse(stored) as { verifier: string; state: string }) : null;
+      const pending = stored ? (JSON.parse(stored) as { verifier?: unknown; state?: unknown } | null) : null;
       // The state proves this callback answers the sign-in started here, not one forged by another app or page.
-      if (!pending || query.get('state') !== pending.state) throw new Error('Sign-in callback does not match a sign-in in progress');
+      if (typeof pending?.state !== 'string' || typeof pending.verifier !== 'string' || query.get('state') !== pending.state) {
+        throw new Error('Sign-in callback does not match a sign-in in progress');
+      }
       await tokens.remove(PENDING_KEY);
       const code = query.get('code');
       if (!code) throw new Error('Sign-in was not completed');
@@ -155,6 +180,13 @@ export function createAuth(deps: AuthDeps) {
 
     /** The signed-in account's email, or null when signed out or the identity provider didn't say. */
     email: async () => (await readSession())?.email ?? null,
+
+    /** When the person last signed in, in epoch milliseconds, from the token's auth_time, which a refresh keeps. */
+    async signedInAt(): Promise<number | null> {
+      const session = await readSession();
+      const at = session ? rawClaim(session.access_token, 'auth_time') : null;
+      return typeof at === 'number' && at > 0 ? at * 1000 : null;
+    },
 
     /** Forgets the tokens. Local data stays. */
     expire,

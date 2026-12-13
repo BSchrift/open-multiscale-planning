@@ -1,9 +1,7 @@
 import XCTest
 
 /// Week, through the real app.
-final class WeekUITests: XCTestCase {
-    override func setUp() { continueAfterFailure = false }
-
+final class WeekUITests: ShellTestCase {
     func testWeekStepsToOtherWeeksThenABlockNextWeekMovesToAnotherDayAndIsRemovedWithUndo() {
         // Read before the launch, which shifts the app's clock to the same 10am.
         let today = appToday()
@@ -124,7 +122,7 @@ private func stripDay(_ day: String, in app: XCUIApplication) -> XCUIElement { a
 /// The seeded app's date: its clock runs from the next 10am (launchApp), so this is read just before the launch.
 private func appToday() -> Date {
     let now = Date()
-    return now.addingTimeInterval(morningShift(now: now))
+    return now.addingTimeInterval(clockShift(now: now))
 }
 
 private func shifted(_ date: Date, days: Int) -> Date { Calendar.current.date(byAdding: .day, value: days, to: date)! }

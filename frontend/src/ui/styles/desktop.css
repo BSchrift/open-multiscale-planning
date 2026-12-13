@@ -2,6 +2,8 @@
 
 :where([data-layout='desktop']) .brand{min-height:32px;padding:0 var(--space-2);border:0;border-radius:var(--radius-block);background:transparent;color:inherit;font-weight:var(--fw-strong);text-align:left;cursor:pointer}
 :where([data-layout='desktop']) .brand:hover{background:var(--wash)}
+/* Skip to content: .sr until the first Tab reaches it, then a card over the nav's corner. */
+:where([data-layout='desktop']) .skiplink:focus{position:fixed;left:var(--space-2);top:var(--space-2);width:auto;height:auto;overflow:visible;clip-path:none;z-index:var(--z-toast);padding:var(--space-2) var(--space-3);border-radius:var(--radius-control);background:var(--card);color:var(--ink);font-weight:var(--fw-strong);box-shadow:var(--shadow-2);outline:2px solid var(--focus);outline-offset:2px}
 /* Trimmed to the digits' cap height, so they sit in the middle of the circle whatever the font's line spacing. */
 :where([data-layout='desktop']) .navcount{align-self:center;min-width:20px;height:20px;padding:calc((calc(var(--space-4) + var(--space-1)) - 1cap) / 2) var(--space-1);border-radius:var(--radius-pill);background:var(--project);color:var(--on-accent);font-size:var(--fs-caption);font-weight:var(--fw-strong);line-height:1;text-align:center;text-box:trim-both cap alphabetic}
 :where([data-layout='desktop']) .nav{display:flex;flex-direction:column;gap:var(--space-1)}
@@ -61,9 +63,6 @@
 :where([data-layout='desktop']) .pxtop{display:flex;align-items:center;gap:var(--space-4)}
 :where([data-layout='desktop']) .pxmain{flex:1 1 auto;display:flex;align-items:center;min-height:120px}
 :where([data-layout='desktop']) .pxtitle{margin:0;font-size:clamp(var(--fs-title), 4vw, var(--fs-display));line-height:1.2;font-weight:var(--fw-strong);outline:none}
-:where([data-layout='desktop']) .pxweek{display:flex;align-items:center;justify-content:center;gap:var(--space-2);width:100%;min-height:56px;padding:var(--space-2) var(--space-4);border:2px solid var(--accent);border-radius:var(--radius-control);background:var(--card);color:var(--accent-text);font-size:var(--fs-heading);font-weight:var(--fw-strong)}
-:where([data-layout='desktop']) .pxweek:hover{background:var(--accent-tint)}
-:where([data-layout='desktop']) .pxweek.on,:where([data-layout='desktop']) .pxweek.on:hover{background:var(--accent);color:var(--on-accent)}
 :where([data-layout='desktop']) .pxopts{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-4);padding-top:var(--space-3);border-top:1px solid var(--hairline)}
 :where([data-layout='desktop']) .pxstart{width:100%;min-height:64px;font-size:var(--fs-heading)}
 :where([data-layout='desktop']) .mband{padding:var(--space-3);border:1px solid var(--hairline);border-left:4px solid var(--oneoff);border-radius:var(--radius-control);background:var(--oneoff-tint)}
@@ -76,14 +75,14 @@
 :where([data-layout='desktop']) .hbar.mnt .fill{background:var(--oneoff)}
 :where([data-layout='desktop']) .between.mnt{margin-top:var(--space-1);padding-top:var(--space-2);border-top:1px solid var(--hairline)}
 :where([data-layout='desktop']) .estslider{display:flex;align-items:center;gap:var(--space-3);flex:1 1 260px;max-width:440px}
-:where([data-layout='desktop']) .estslider input{flex:1 1 auto;min-width:120px;min-height:36px}
-:where([data-layout='desktop']) .estval{flex:none;min-width:76px;font-weight:var(--fw-strong)}
+:where([data-layout='desktop']) .estslider>input{flex:1 1 auto;min-width:120px;min-height:36px}
+:where([data-layout='desktop']) .estval{flex:none;min-width:calc(var(--space-16) + var(--space-8));font-weight:var(--fw-strong)}
 :where([data-layout='desktop']) .stack8>.estslider,:where([data-layout='desktop']) .stack>.estslider{flex:none}
 :where([data-layout='desktop']) .editrow{position:relative}
 :where([data-layout='desktop']) .rowbtn{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-2);width:100%;min-height:32px;padding:var(--space-1) var(--space-2);border:0;border-radius:var(--radius-block);background:transparent;color:inherit;text-align:left;font-size:var(--fs-label)}
 :where([data-layout='desktop']) .rowbtn:hover,:where([data-layout='desktop']) .rowbtn:focus-visible{background:var(--wash)}
 :where([data-layout='desktop']) .rowbtn .grow{flex:1 1 auto;min-width:0}
-:where([data-layout='desktop']) .editcue{flex:none;padding:1px var(--space-2);border:1px solid var(--line);border-radius:var(--radius-block);background:var(--card);font-size:var(--fs-meta);line-height:20px}
+:where([data-layout='desktop']) .editcue{flex:none;padding:1px var(--space-2);border:1px solid var(--line);border-radius:var(--radius-block);background:var(--card);font-size:var(--fs-meta);line-height:var(--lh-label)}
 :where([data-layout='desktop']) .rowbtn:hover .editcue,:where([data-layout='desktop']) .rowbtn:focus-visible .editcue{border-color:var(--line)}
 :where([data-layout='desktop']) .taskline{display:flex;align-items:flex-start;gap:var(--space-2);padding-left:var(--space-4)}
 :where([data-layout='desktop']) .taskline input[type=checkbox]{flex:none;width:18px;height:18px;margin-top:var(--space-2)}
@@ -94,7 +93,7 @@
 :where([data-layout='desktop']) .mform>h2,:where([data-layout='desktop']) .mform>.row{grid-column:1/-1}
 :where([data-layout='desktop']) .inboxrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-4);min-height:52px;padding:var(--space-2) 0;border-top:1px solid var(--hairline)}
 :where([data-layout='desktop']) .capoverlay{position:fixed;inset:0;display:flex;justify-content:center;align-items:flex-start;padding:18vh var(--space-4) var(--space-4);background:var(--scrim);z-index:var(--z-overlay)}
-:where([data-layout='desktop']) .capsheet{width:min(560px,100%);background:var(--card);border-radius:var(--radius-card);overflow:hidden;box-shadow:0 0 0 2px var(--project),var(--shadow-3);transition:opacity var(--dur-fast)}
+:where([data-layout='desktop']) .capsheet{width:min(560px,100%);background:var(--raised);border-radius:var(--radius-card);overflow:hidden;box-shadow:0 0 0 2px var(--project),var(--shadow-3);transition:opacity var(--dur-fast)}
 :where([data-layout='desktop']) .capsheet.fade{opacity:0}
 :where([data-layout='desktop']) .capinput{display:block;width:100%;height:56px;padding:0 var(--space-4);border:0;outline:0;font-size:var(--fs-heading);background:var(--card)}
 :where([data-layout='desktop']) .capinput:focus-visible{outline:0}
@@ -103,7 +102,7 @@
 :where([data-layout='desktop']) .capact{display:inline-flex;align-items:center;gap:var(--space-2);min-height:36px;padding:var(--space-1) var(--space-2);border:0;border-radius:var(--radius-block);background:transparent;color:var(--ink-3);font-size:var(--fs-meta)}
 :where([data-layout='desktop']) .capact:hover{background:var(--wash)}
 :where([data-layout='desktop']) .capact.ready{color:var(--project);font-weight:var(--fw-strong)}
-:where([data-layout='desktop']) kbd.keycap{min-width:22px;padding:0 var(--space-1);border:1px solid var(--line);border-bottom-width:2px;border-radius:var(--radius-block);font-family:inherit;font-size:var(--fs-caption);line-height:18px;color:var(--ink-2);text-align:center}
+:where([data-layout='desktop']) kbd.keycap{min-width:22px;padding:0 var(--space-1);border:1px solid var(--line);border-bottom-width:2px;border-radius:var(--radius-block);font-family:inherit;font-size:var(--fs-caption);line-height:var(--lh-meta);color:var(--ink-2);text-align:center}
 :where([data-layout='desktop']) .wrap{max-width:760px}
 :where([data-layout='desktop']) .wide{max-width:1120px}
 :where([data-layout='desktop']) .date{color:var(--ink-3);font-size:var(--fs-label)}
@@ -119,6 +118,9 @@
 :where([data-layout='desktop']) .between{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-4)}
 :where([data-layout='desktop']) .small{font-size:var(--fs-meta)}
 :where([data-layout='desktop']) .link{min-height:36px;padding:var(--space-1) var(--space-2);border:0;background:transparent;color:var(--accent-text);text-decoration:underline;text-underline-offset:2px}
+/* The back link above a screen opened from another: a text link like .link, set flush with the title and clear of it. */
+:where([data-layout='desktop']) .backbtn{display:flex;align-items:center;gap:var(--space-1);margin-bottom:var(--space-4);padding:var(--space-1) 0;border:0;background:transparent;color:var(--accent-text)}
+:where([data-layout='desktop']) .backbtn:hover{text-decoration:underline;text-underline-offset:2px}
 :where([data-layout='desktop']) .card{border-radius:var(--radius-card)}
 :where([data-layout='desktop']) .now{border:1px solid var(--hairline);border-radius:var(--radius-card);padding:calc(var(--space-4) + var(--space-1));background:var(--accent-tint)}
 :where([data-layout='desktop']) .attn{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center;justify-content:space-between;padding:var(--space-2) var(--space-3);border:1px solid var(--hairline);border-radius:var(--radius-control);background:var(--card)}
@@ -129,11 +131,10 @@
 :where([data-layout='desktop']) .tlbtn:hover{background:var(--wash)}
 :where([data-layout='desktop']) .tlbusy{display:grid;grid-template-columns:128px minmax(0,1fr);align-items:center;gap:var(--space-2);min-height:40px;padding:var(--space-2) var(--space-1);color:var(--ink-3)}
 :where([data-layout='desktop']) .tlcur{background:var(--accent-tint)}
-:where([data-layout='desktop']) .tldet{padding:0 var(--space-3) var(--space-4) calc(var(--space-16) + var(--space-16) + var(--space-6) + var(--space-1))}
 :where([data-layout='desktop']) .prompt{position:fixed;right:24px;bottom:24px;width:380px;max-width:calc(100vw - 32px);border:1px solid var(--line);border-radius:var(--radius-card);background:var(--card);padding:var(--space-4);box-shadow:var(--shadow-2);z-index:var(--z-nav)}
 :where([data-layout='desktop']) .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;max-width:calc(100vw - 32px);padding:var(--space-3) var(--space-4);border-radius:var(--radius-control);background:var(--ink);color:var(--on-accent);font-size:var(--fs-label);z-index:calc(var(--z-nav) + 10)}
 :where([data-layout='desktop']) .overlay{position:fixed;inset:0;overflow-y:auto;background:var(--scrim);display:flex;justify-content:center;align-items:flex-start;padding:calc(var(--space-16) + var(--space-8)) var(--space-4);z-index:var(--z-overlay)}
-:where([data-layout='desktop']) .sheet{width:100%;max-width:560px;background:var(--card);border-radius:var(--radius-card);padding:var(--space-4)}
+:where([data-layout='desktop']) .sheet{width:100%;max-width:560px;background:var(--raised);border-radius:var(--radius-card);padding:var(--space-4)}
 :where([data-layout='desktop']) .field{width:100%;min-height:44px;padding:var(--space-2) var(--space-3);border:1px solid var(--line);border-radius:var(--radius-control);background:var(--card)}
 :where([data-layout='desktop']) .panel{border:1px solid var(--hairline);border-radius:var(--radius-control);padding:var(--space-4);background:var(--card)}
 :where([data-layout='desktop']) .qrow{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--space-2) var(--space-4);align-items:center;padding:var(--space-3) 0;border-top:1px solid var(--hairline)}
@@ -183,8 +184,7 @@
 :where([data-layout='desktop']) .colhead{min-height:48px;padding:var(--space-1);font-size:var(--fs-meta)}
 :where([data-layout='desktop']) .colhead .free{display:block;color:var(--ink-3);font-size:var(--fs-caption)}
 :where([data-layout='desktop']) .colhead.tight .free{color:var(--warn);font-weight:var(--fw-strong)}
-:where([data-layout='desktop']) .colbody.tall{background:repeating-linear-gradient(to bottom,var(--card) 0,var(--card) 39px,var(--hairline) 39px,var(--hairline) 40px)}
-:where([data-layout='desktop']) .colbody{position:relative;border-radius:var(--radius-block);background:repeating-linear-gradient(to bottom,var(--card) 0,var(--card) 25px,var(--hairline) 25px,var(--hairline) 26px);border:1px solid var(--hairline);overflow:hidden}
+:where([data-layout='desktop']) .colbody{position:relative;border-radius:var(--radius-block);background:repeating-linear-gradient(to bottom,var(--card) 0,var(--card) calc(var(--hour,26px) - 1px),var(--hairline) calc(var(--hour,26px) - 1px),var(--hairline) var(--hour,26px));border:1px solid var(--hairline);overflow:hidden}
 :where([data-layout='desktop']) .hours{position:relative;margin-top:var(--space-12)}
 :where([data-layout='desktop']) .hours span{position:absolute;right:6px;font-size:var(--fs-caption);color:var(--ink-3)}
 :where([data-layout='desktop']) .ev{position:absolute;left:2px;right:2px;border-radius:var(--radius-block);padding:1px var(--space-1);font-size:var(--fs-caption);line-height:1.25;overflow:hidden;text-align:left;border:0}
@@ -200,10 +200,15 @@
 :where([data-layout='desktop']) .evdrag{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 :where([data-layout='desktop']) .evdrag:focus-visible{outline:2px solid var(--focus);outline-offset:1px;z-index:calc(var(--z-raised) + 3)}
 /* The edge that changes a block's length: at most a quarter of the block, so most of it still moves it. Blocks too short for that draw none. */
-:where([data-layout='desktop']) .evh{position:absolute;left:0;right:0;bottom:0;height:clamp(4px,25%,7px);cursor:ns-resize;opacity:.35}
+:where([data-layout='desktop']) .evh{position:absolute;left:0;right:0;bottom:0;height:clamp(4px,25%,var(--space-3));cursor:ns-resize;opacity:.35}
 :where([data-layout='desktop']) .evdrag:hover .evh{background:var(--accent)}
-:where([data-layout='desktop']) .evx{position:absolute;top:0;right:0;width:18px;height:18px;padding:0;border:0;border-radius:var(--radius-block);background:transparent;color:inherit;font-size:var(--fs-meta);line-height:1;opacity:0}
-:where([data-layout='desktop']) .evdrag:hover .evx,:where([data-layout='desktop']) .evdrag:focus-within .evx{opacity:1}
+/* × on a block while editing, in the top corner, with the title wrapping around it. Drawn 16px across, it takes a press 24px across, the extra reaching into the block. Its block clips, so its focus ring is inset, with a line of card inside it, so it shows on a block of the focus colour. */
+:where([data-layout='desktop']) .evx{position:relative;float:right;display:flex;align-items:center;justify-content:center;width:16px;height:16px;margin-right:calc(-1 * var(--space-1));margin-bottom:-1px;padding:0;border:0;border-radius:var(--radius-block);background:transparent;color:inherit;cursor:pointer}
+:where([data-layout='desktop']) .evx:hover{background:var(--pressed)}
+:where([data-layout='desktop']) .evx::after{content:'';position:absolute;top:0;right:0;left:calc(-1 * var(--space-2));bottom:calc(-1 * var(--space-2))}
+:where([data-layout='desktop']) .evx:focus-visible{outline-offset:-2px;box-shadow:inset 0 0 0 3px var(--card)}
+/* With a pointer that hovers, × and the bar wait for it on the block, where they're wanted, so a full week isn't a field of marks. The grip stays, showing that editing is on. */
+@media (hover:hover){:where([data-layout='desktop']) .evdrag:not(:hover):not(:focus-within) :is(.evx,.evbar){opacity:0}}
 :where([data-layout='desktop']) .evdraft{z-index:calc(var(--z-raised) + 2);background:var(--placing);color:var(--on-kind);font-weight:var(--fw-strong);border:2px solid var(--placing);box-shadow:inset 0 0 0 1px var(--card),var(--shadow-2)}
 :where([data-layout='desktop']) .evdraft .evh{background:var(--card)}
 :where([data-layout='desktop']) .stepsnav{display:flex;align-items:center;gap:var(--space-2)}
@@ -216,7 +221,7 @@
 :where([data-layout='desktop']) .checkcircle{flex:none;appearance:none;-webkit-appearance:none;width:28px;height:28px;margin:var(--space-2);padding:0;border:1.5px solid var(--line);border-radius:var(--radius-circle);background:var(--card) center/16px no-repeat;cursor:pointer}
 :where([data-layout='desktop']) .checkcircle:hover{border-color:var(--accent)}
 :where([data-layout='desktop']) .capnum{font-size:var(--fs-title);font-weight:var(--fw-strong)}
-:where([data-layout='desktop']) .pill{display:inline-block;justify-self:start;flex:none;padding:var(--space-1) var(--space-2);border-radius:var(--radius-pill);font-size:var(--fs-caption);line-height:16px;font-weight:var(--fw-strong);white-space:nowrap}
+:where([data-layout='desktop']) .pill{display:inline-block;justify-self:start;flex:none;padding:var(--space-1) var(--space-2);border-radius:var(--radius-pill);font-size:var(--fs-caption);line-height:var(--lh-caption);font-weight:var(--fw-strong);white-space:nowrap}
 :where([data-layout='desktop']) .short{font-weight:var(--fw-strong)}
 :where([data-layout='desktop']) .warn{display:flex;gap:var(--space-2);align-items:center;padding:var(--space-2) var(--space-3);border-radius:var(--radius-control);background:var(--warn-tint);color:var(--warn);font-size:var(--fs-label)}
 :where([data-layout='desktop']) .goalhead{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);padding:var(--space-3) var(--space-4)}
@@ -268,6 +273,5 @@
 @media (max-width:640px){
   :where([data-layout='desktop']) .tlbtn{grid-template-columns:96px minmax(0,1fr)}
   :where([data-layout='desktop']) .tlbusy{grid-template-columns:96px minmax(0,1fr)}
-  :where([data-layout='desktop']) .tldet{padding-left:var(--space-3)}
   :where([data-layout='desktop']) .hbar{grid-template-columns:96px minmax(0,1fr) 96px}
 }

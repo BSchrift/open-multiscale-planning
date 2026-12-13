@@ -1,17 +1,20 @@
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
-import { APP_VERSION, BUILD, fakeBuild, file, link, linkedMachO, makeIdentity, OUR_FUSES, signMachO, trustOf, writeApp, writeZip, zipOf } from './fake-mac-build';
+import { APP_VERSION, BUILD, DOWNLOADS, fakeBuild, file, link, linkedMachO, makeIdentity, OUR_FUSES, signMachO, trustOf, writeApp, writeZip, zipOf } from './fake-mac-build';
 import type { FakeBuild } from './fake-mac-build';
-import { appRecord, appVersion, buildConfig, liveRecord, notarizations, parsePlist, readManifest, readZip, unpackConfig, verifyInbox, writeManifest } from './mac-inbox';
+import { appRecord, appVersion, buildConfig, inboxBuildFor, liveRecord, notarizations, parsePlist, readManifest, readTree, readZip, sameMacNativeCode, stampLength, unpackConfig, verifyInbox, writeManifest, zipProblems } from './mac-inbox';
 import type { Manifest } from './mac-inbox';
 
 const TEAM = 'TEAMID0001';
 const COMMIT = 'c0ffee'.padEnd(40, '0');
 const identity = makeIdentity(TEAM);
+// A chain of the same shape that the verifier doesn't trust, made once for the file like identity.
+const stranger = makeIdentity(TEAM);
 
 const manifest: Manifest = {
   commit: COMMIT,
@@ -57,7 +60,7 @@ describe('the inbox manifest', () => {
 
 describe('verifyInbox', () => {
   const verify = (b: FakeBuild, { commit = COMMIT, ticket = true, trust = trustOf(identity) } = {}) =>
-    verifyInbox(b.inbox, { env: 'staging', commit, teamId: TEAM, identity: b.identity, ...b.build }, {
+    verifyInbox(b.inbox, { env: 'staging', commit, teamId: TEAM, identity: b.identity, downloadsUrl: DOWNLOADS, ...b.build }, {
       extract: (_dmg, into) => cpSync(b.volume, into, { recursive: true, verbatimSymlinks: true }),
       hasTicket: async () => ticket,
       trust,
@@ -122,7 +125,6 @@ describe('verifyInbox', () => {
   });
 
   it('refuses a signature from outside the trusted Developer ID chain, or for another team', async () => {
-    const stranger = makeIdentity(TEAM);
     const b = fakeBuild(stranger, TEAM, COMMIT, 'staging');
     expect(await verify(b)).toEqual([
       "The disk image: The signing certificate isn't issued by Apple's Developer ID CA",
@@ -256,6 +258,21 @@ describe('verifyInbox', () => {
       expect(problems).toContain('Contents/Frameworks/Multiscale Staging Helper (GPU).app/Contents/Info.plist has LSEnvironment "x", not as Electron has it');
     });
 
+    // electron-updater reads it before it downloads an update, for the folder it downloads into. electron-builder writes
+    // it only from a publish setting, and an app without it can never update itself.
+    it('refuses an app without the app-update.yml electron-updater reads, or with one for another host', async () => {
+      const UPDATE_CONFIG = 'Contents/Resources/app-update.yml';
+      const missing = good();
+      missing.tree.delete(UPDATE_CONFIG);
+      writeApp(missing);
+      expect(await verify(missing)).toContain(`The app lacks ${UPDATE_CONFIG}, which electron-updater reads before it downloads an update, so it couldn't update itself`);
+      const other = good();
+      change(other, UPDATE_CONFIG, (data) => Buffer.from(data.toString().replace(DOWNLOADS, 'https://elsewhere.example.test')));
+      const problems = await verify(other);
+      expect(problems).toContain(`${UPDATE_CONFIG} says {"provider":"generic","updaterCacheDirName":"multiscale-updater","url":"https://elsewhere.example.test"}, not a generic feed at ${DOWNLOADS} with a folder for its downloads`);
+      expect(problems).toContain("The app's code signature doesn't seal Resources/app-update.yml as it is");
+    });
+
     it("refuses an app whose package.json doesn't say the version 0.1.<build>", async () => {
       const b = fakeBuild(identity, TEAM, COMMIT, 'staging', (files) => {
         files['package.json'] = Buffer.from(files['package.json']!.toString().replace(APP_VERSION, '0.1.0'));
@@ -282,6 +299,139 @@ describe('verifyInbox', () => {
     const b = good();
     writeFileSync(join(b.inbox, 'manifest.json'), '{}');
     expect(await verify(b)).toEqual(["The inbox manifest's commit is not a full commit hash"]);
+  });
+
+  // The record takes the native code from the manifest, and the release's manifest then names it as the app's.
+  it("refuses a manifest naming other native code than the pipeline's build of the commit", async () => {
+    const b = good();
+    writeFileSync(join(b.inbox, 'manifest.json'), JSON.stringify({ ...JSON.parse(readFileSync(join(b.inbox, 'manifest.json'), 'utf8')), shell: 'fedcba9876543210' }));
+    expect(await verify(b)).toContain("The inbox manifest says the app's native code is fedcba9876543210, not 0123456789abcdef");
+  });
+});
+
+// A repository holding the Mac app's native code under frontend: one commit for each entry, at the time given, with the
+// files given changed. The lockfile names the packages given, each at version 1.0.0 unless given another.
+function repoOf(commits: { at: number; files?: Record<string, string>; packages?: Record<string, string> }[]) {
+  const dir = mkdtempSync(join(tmpdir(), 'mac-reuse-repo-'));
+  const packages: Record<string, string> = { electron: '45.2.1', 'electron-updater': '6.6.2', 'better-sqlite3': '12.4.1', react: '19.2.0', esbuild: '0.27.0' };
+  const first = {
+    'frontend/electron/main.ts': 'one\n',
+    'frontend/src/app.ts': 'one\n',
+    'frontend/ios/App/App/AppDelegate.swift': 'one\n',
+  };
+  // Every commit in one git fast-import rather than an add, a commit and a rev-parse apiece: on a loaded machine each git
+  // process takes long enough that a dozen of them ran a test past its timeout.
+  const data = (text: string) => `data ${Buffer.byteLength(text)}\n${text}\n`;
+  const stream = commits.map(({ at, files, packages: changed }, i) => {
+    Object.assign(packages, changed);
+    const lock = { packages: { '': {}, ...Object.fromEntries(Object.entries(packages).map(([name, version]) => [`node_modules/${name}`, { version }])) } };
+    const written = Object.entries({ ...(i === 0 ? first : {}), ...files, 'frontend/package-lock.json': JSON.stringify(lock) });
+    const who = `Tester <tester@example.com> ${at} +0000`;
+    return `commit refs/heads/main\nmark :${i + 1}\nauthor ${who}\ncommitter ${who}\n${data(`Commit ${i}`)}${written.map(([path, contents]) => `M 100644 inline ${path}\n${data(contents)}`).join('')}`;
+  });
+  const git = (args: string[], input?: string) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', input });
+  git(['init', '-q', '-b', 'main']);
+  git(['fast-import', '--quiet', '--export-marks=.git/marks'], stream.join(''));
+  const marks = new Map(readFileSync(join(dir, '.git/marks'), 'utf8').trim().split('\n').map((line) => line.split(' ') as [string, string]));
+  const hashes = commits.map((_, i) => marks.get(`:${i + 1}`)!);
+  return { dir, hashes };
+}
+// The inbox's keys once GitHub Actions has uploaded each environment's build of these commits, the manifest last.
+const uploaded = (commits: string[], envs = ['staging', 'prod']) =>
+  commits.flatMap((commit) => envs.flatMap((env) => ['Multiscale.dmg', 'Multiscale.zip', 'manifest.json'].map((name) => `inbox/${commit}/${env}/${name}`)));
+
+describe('sameMacNativeCode', () => {
+  it('tells commits apart by the Mac native code only', () => {
+    const repo = repoOf([
+      { at: 1794000000 },
+      { at: 1794000100, files: { 'frontend/src/app.ts': 'web only\n' } },
+      { at: 1794000200, files: { 'frontend/ios/App/App/AppDelegate.swift': "the iPhone's\n", 'frontend/electron/main.test.ts': 'not shipped\n' } },
+      { at: 1794000300, files: { 'frontend/electron/main.ts': 'two\n' } },
+    ]);
+    const [one, web, iphone, native] = repo.hashes as [string, string, string, string];
+    expect(sameMacNativeCode(repo.dir, one, one)).toBe(true);
+    expect(sameMacNativeCode(repo.dir, one, web)).toBe(true);
+    expect(sameMacNativeCode(repo.dir, one, iphone)).toBe(true);
+    expect(sameMacNativeCode(repo.dir, iphone, native)).toBe(false);
+    expect(sameMacNativeCode(repo.dir, native, one)).toBe(false);
+  });
+
+  it('counts the versions of the packages the Mac app is made with, and no others', () => {
+    const repo = repoOf([
+      { at: 1794000000 },
+      { at: 1794000100, packages: { react: '19.3.0', esbuild: '0.28.0' } },
+      { at: 1794000200, packages: { 'electron-updater': '6.7.0' } },
+      { at: 1794000300, packages: { electron: '46.0.0' } },
+    ]);
+    const [one, web, updater, electron] = repo.hashes as [string, string, string, string];
+    expect(sameMacNativeCode(repo.dir, one, web)).toBe(true);
+    expect(sameMacNativeCode(repo.dir, web, updater)).toBe(false);
+    expect(sameMacNativeCode(repo.dir, updater, electron)).toBe(false);
+  });
+
+  it("says they differ when git can't tell, as for a commit the clone lacks", () => {
+    const repo = repoOf([{ at: 1794000000 }]);
+    expect(sameMacNativeCode(repo.dir, repo.hashes[0]!, 'f'.repeat(40))).toBe(false);
+  });
+});
+
+describe('inboxBuildFor', () => {
+  it("takes the commit's own build once it's there", () => {
+    const repo = repoOf([{ at: 1794000000 }, { at: 1794000100, files: { 'frontend/src/app.ts': 'web only\n' } }]);
+    const [older, commit] = repo.hashes as [string, string];
+    expect(inboxBuildFor(repo.dir, commit, 'staging', uploaded([older, commit]))).toBe(commit);
+  });
+
+  it('takes the newest build of a commit before it with the same Mac native code, as for a web-only commit', () => {
+    const repo = repoOf([
+      { at: 1794000000 },
+      { at: 1794000100, files: { 'frontend/electron/main.ts': 'two\n' } },
+      { at: 1794000200, files: { 'frontend/src/app.ts': 'web\n' } },
+      { at: 1794000300, files: { 'frontend/src/app.ts': 'web again\n' } },
+    ]);
+    const [before, native, web, commit] = repo.hashes as [string, string, string, string];
+    expect(inboxBuildFor(repo.dir, commit, 'prod', uploaded([before, native, web]))).toBe(web);
+    expect(inboxBuildFor(repo.dir, commit, 'prod', uploaded([before, native]))).toBe(native);
+  });
+
+  it('takes none, so the run waits for its own, when the native code changed since the last build', () => {
+    const repo = repoOf([{ at: 1794000000 }, { at: 1794000100, files: { 'frontend/src/app.ts': 'web\n' } }, { at: 1794000200, files: { 'frontend/electron/main.ts': 'two\n' } }]);
+    const [before, web, commit] = repo.hashes as [string, string, string];
+    expect(inboxBuildFor(repo.dir, commit, 'staging', uploaded([before, web]))).toBeUndefined();
+  });
+
+  it("never takes a build of a later commit, another environment's, or one whose manifest isn't there yet", () => {
+    const repo = repoOf([{ at: 1794000000 }, { at: 1794000100, files: { 'frontend/src/app.ts': 'web\n' } }, { at: 1794000200, files: { 'frontend/src/app.ts': 'later\n' } }]);
+    const [before, commit, later] = repo.hashes as [string, string, string];
+    expect(inboxBuildFor(repo.dir, commit, 'staging', uploaded([later]))).toBeUndefined();
+    expect(inboxBuildFor(repo.dir, commit, 'staging', uploaded([before], ['prod']))).toBeUndefined();
+    expect(inboxBuildFor(repo.dir, commit, 'staging', uploaded([before]).filter((key) => !key.endsWith('manifest.json')))).toBeUndefined();
+    expect(inboxBuildFor(repo.dir, commit, 'staging', ['inbox/testflight/latest.json', 'inbox/update-check/0.1.5.json', ...uploaded([before])])).toBe(before);
+  });
+
+  // So prod takes the app staging has, which the staging update check passes before prod's desktop feed takes it.
+  it("puts first the build whose number is the one given, staging's app's, and leaves out the commits given", () => {
+    const repo = repoOf([{ at: 1794000000 }, { at: 1794000100, files: { 'frontend/src/app.ts': 'web\n' } }, { at: 1794000200, files: { 'frontend/src/app.ts': 'web again\n' } }]);
+    const [first, second, commit] = repo.hashes as [string, string, string];
+    const keys = uploaded([first, second, commit]);
+    expect(inboxBuildFor(repo.dir, commit, 'prod', keys, 1794000000)).toBe(first);
+    expect(inboxBuildFor(repo.dir, commit, 'prod', keys, 1794000050)).toBe(commit);
+    expect(inboxBuildFor(repo.dir, commit, 'prod', keys, undefined, [commit])).toBe(second);
+    expect(inboxBuildFor(repo.dir, commit, 'prod', keys, 1794000000, [first, commit])).toBe(second);
+  });
+});
+
+describe('stampLength', () => {
+  it("gives how much of the commit the build's version names, so building it again stamps it the same", () => {
+    expect(stampLength(writeManifest(manifest), COMMIT)).toBe(7);
+    expect(stampLength(writeManifest({ ...manifest, version: '0.1.0-c0ffee00' }), COMMIT)).toBe(8);
+  });
+
+  it("gives nothing for a version that doesn't name the start of the commit, or a manifest it can't read", () => {
+    expect(stampLength(writeManifest({ ...manifest, version: '0.1.0-beef000' }), COMMIT)).toBeUndefined();
+    expect(stampLength(writeManifest({ ...manifest, version: '0.1.0-dev' }), COMMIT)).toBeUndefined();
+    expect(stampLength(writeManifest({ ...manifest, version: '0.1.0-c0f' }), COMMIT)).toBeUndefined();
+    expect(stampLength('{', COMMIT)).toBeUndefined();
   });
 });
 
@@ -342,12 +492,36 @@ describe('the build config for GitHub Actions', () => {
   });
 });
 
+// GitHub Actions' signing job zips the stapled app with Info-ZIP's zip, as scripts/mac-sign.sh does, not electron-builder.
+describe("the signing job's zip", () => {
+  it('holds exactly the app, its folders, files and links, with their modes, as the check reads a zip', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mac-sign-zip-'));
+    const framework = join(dir, 'Multiscale.app/Contents/Frameworks/X.framework');
+    mkdirSync(join(framework, 'Versions/A'), { recursive: true });
+    writeFileSync(join(framework, 'Versions/A/X'), 'binary');
+    chmodSync(join(framework, 'Versions/A/X'), 0o755);
+    symlinkSync('A', join(framework, 'Versions/Current'));
+    symlinkSync('Versions/Current/X', join(framework, 'X'));
+    writeFileSync(join(dir, 'Multiscale.app/Contents/Info.plist'), 'plist');
+    execFileSync('zip', ['-qryX', 'Multiscale.zip', 'Multiscale.app'], { cwd: dir });
+    const zip = readZip(readFileSync(join(dir, 'Multiscale.zip')));
+    expect(zipProblems(zip, 'Multiscale', readTree(join(dir, 'Multiscale.app')))).toEqual([]);
+    expect(zip.get('Multiscale.app/Contents/Frameworks/X.framework/X')?.type).toBe('link');
+    expect(zip.get('Multiscale.app/Contents/Frameworks/X.framework/Versions/A/X')?.mode).toBe(0o755);
+  });
+});
+
 describe('the Mac release workflow', () => {
+  type Step = { uses?: string; run?: string; env?: Record<string, string> };
+  type Job = { environment?: string; needs?: string | string[]; permissions?: Record<string, string>; steps: Step[] };
   const workflow = parse(readFileSync(join(import.meta.dirname, '../../.github/workflows/mac-release.yml'), 'utf8')) as {
     on: Record<string, object>;
     permissions: object;
-    jobs: Record<string, { environment?: string; steps: { uses?: string }[] }>;
+    jobs: Record<string, Job>;
   };
+  const SIGNING_SECRETS = ['ASC_API_KEY', 'MAC_CERT_P12', 'MAC_CERT_PASSWORD'];
+  const secretsOf = (job: Job) => SIGNING_SECRETS.filter((name) => JSON.stringify(job).includes(`secrets.${name}`));
+  const runsNpm = (job: Job) => job.steps.some((step) => step.uses?.startsWith('actions/setup-node@') || /\b(npm|npx|node)\b/.test(step.run ?? ''));
 
   // Every push, so the app is in the inbox whenever the pipeline needs one, as when the downloads host serves none it checked.
   it('starts for every push to main, and never for pull requests', () => {
@@ -357,10 +531,30 @@ describe('the Mac release workflow', () => {
   });
 
   it('signs only in the release environment, with official actions pinned by commit', () => {
-    expect(Object.values(workflow.jobs).filter((job) => job.environment).map((job) => job.environment)).toEqual(['release']);
+    expect(Object.fromEntries(Object.entries(workflow.jobs).map(([name, job]) => [name, job.environment ?? null]))).toEqual({
+      check: null, build: 'release', sign: 'release', package: null, mac: 'release',
+    });
     for (const step of Object.values(workflow.jobs).flatMap((job) => job.steps)) {
       if (step.uses) expect(step.uses).toMatch(/^(actions|aws-actions)\/[\w-]+@[0-9a-f]{40}$/);
     }
+  });
+
+  // Each job on a runner of its own: what runs npm packages never holds a signing secret, and what holds one runs none.
+  it('builds with npm before any job holds a signing secret, and signs and uploads with nothing from npm', () => {
+    const { build, sign, package: checked, mac } = workflow.jobs as Record<string, Job>;
+    expect([build!.needs, sign!.needs, checked!.needs, mac!.needs]).toEqual(['check', ['check', 'build'], ['check', 'sign'], ['check', 'package']]);
+    expect(Object.fromEntries(Object.entries(workflow.jobs).map(([name, job]) => [name, secretsOf(job)]))).toEqual({
+      check: [], build: [], sign: SIGNING_SECRETS, package: [], mac: [],
+    });
+    expect(runsNpm(build!)).toBe(true);
+    expect(runsNpm(checked!)).toBe(true);
+    expect(runsNpm(sign!)).toBe(false);
+    expect(runsNpm(mac!)).toBe(false);
+    // Signing is scripts/mac-sign.sh, on Apple's tools alone.
+    expect(sign!.steps.some((step) => step.run?.includes('scripts/mac-sign.sh'))).toBe(true);
+    // Only the upload has a token for AWS, and it checks out nothing.
+    expect(Object.entries(workflow.jobs).filter(([, job]) => job.permissions?.['id-token']).map(([name]) => name)).toEqual(['mac']);
+    expect(mac!.steps.some((step) => step.uses?.startsWith('actions/checkout@'))).toBe(false);
   });
 });
 

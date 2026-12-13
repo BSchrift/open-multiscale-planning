@@ -13,7 +13,6 @@ const stackOutputs = JSON.stringify([
   { OutputKey: 'ReleaseBucket', OutputValue: 'bucket' },
   { OutputKey: 'WebUrl', OutputValue: 'https://web.example.net' },
   { OutputKey: 'ReleaseUrl', OutputValue: 'https://release.example.net' },
-  { OutputKey: 'ReleaseAlarms', OutputValue: 'Api5xxRate-1,LambdaErrors-2' },
 ]);
 const shell = { electron: 'e1', ios: 'i1' };
 // The MacApp step's record of an app it checked (mac-inbox.ts appRecord).
@@ -34,12 +33,17 @@ case "$*" in
   *"sts get-caller-identity"*) echo "\${ACCOUNT:-210987654321}";;
   *list-state-machines*) echo arn:aws:states:us-west-2:111111111111:stateMachine:Promotion03C22B74-abc;;
   *list-executions*) echo arn:aws:states:us-west-2:111111111111:execution:Promotion03C22B74-abc:run-1;;
-  *describe-stacks*) [ -n "$OLD_STACK" ] && echo '${stackOutputs.replace(/,\s*\{[^}]*ReleaseAlarms[^}]*\}/, '')}' || echo '${stackOutputs}';;
-  *"cloudwatch describe-alarms"*) cat "$PARAMS/alarming" 2>/dev/null || true;;
+  *describe-stacks*) echo '${stackOutputs}';;
   *"s3api head-object"*) [ -f "$PARAMS/s3/$(echo "$*" | sed -E 's|.*--bucket ([^ ]+) --key ([^ ]+).*|\\1/\\2|')" ] || exit 254;;
+  *"s3api list-objects-v2"*) (cd "$PARAMS/s3/$(echo "$*" | sed -E 's|.*--bucket ([^ ]+).*|\\1|')" 2>/dev/null && find "$(echo "$*" | sed -E 's|.*--prefix ([^ ]+).*|\\1|')" -type f 2>/dev/null) || true;;
   "s3 "*) exec node ${fakeS3} "$@";;
 esac`);
-  for (const name of ['go', 'npx', 'npm', 'sleep', 'apt-get']) s.stub(name, `echo "${name} $*" >> "$LOG"`);
+  for (const name of ['go', 'npm', 'sleep', 'apt-get']) s.stub(name, `echo "${name} $*" >> "$LOG"`);
+  // A web build of a checkout that holds a version.json, as a commit the MacApp step builds again does, carries it.
+  // It logs the git config a build is given, which the version's stamp reads.
+  s.stub('npx', `echo "npx $*\${GIT_CONFIG_COUNT:+ (git -c $GIT_CONFIG_KEY_0=$GIT_CONFIG_VALUE_0)}" >> "$LOG"
+case "$*" in "vite build"*) [ -f version.json ] && out="$(echo "$*" | sed -E 's/.*--outDir ([^ ]+).*/\\1/')" && mkdir -p "$out" && cp version.json "$out/";; esac
+exit 0`);
   s.stub('xvfb-run', 'shift; exec "$@"');
   // The hosts serve what the bucket holds: web/ on the web host and release/ on the release host, or $STALE_HOST's old copy.
   s.stub('curl', `echo "curl $*" >> "$LOG"
@@ -50,13 +54,16 @@ case "$url" in
 esac
 [ -n "$STALE_HOST" ] && case "$url" in "$STALE_HOST"*) echo '{"version":"stale"}'; exit 0;; esac
 cat "$PARAMS/s3/bucket/$key" 2>/dev/null || exit 22`);
-  s.stub('git', `echo "git $*" >> "$LOG"; case "$*" in *rev-parse*) echo abc123;; esac`);
+  // A worktree of a commit is its checkout under $PARAMS/checkouts.
+  s.stub('git', `echo "git $*" >> "$LOG"; case "$*" in *rev-parse*) echo abc123;; *"worktree add"*) for a in "$@"; do dir="$commit"; commit="$a"; done; cp -R "$PARAMS/checkouts/$commit" "$dir";; esac`);
   for (const env of ['staging', 'prod']) {
     writeFileSync(join(s.config, `${env}.release-key.pem`), generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' }));
   }
   // What the steps call beyond this script.
   mkdirSync(join(s.root, 'frontend/scripts'), { recursive: true });
   writeFileSync(join(s.root, 'frontend/scripts/sign-release.mjs'), '// the signer\n');
+  // The real one, which needs nothing installed: latest-mac.yml must come out as electron-updater reads it.
+  writeFileSync(join(s.root, 'frontend/scripts/latest-mac.mjs'), readFileSync(join(import.meta.dirname, '../../frontend/scripts/latest-mac.mjs')));
   const logArgs = (name: string) => `import { appendFileSync } from 'node:fs';\nappendFileSync(process.env.LOG, '${name} ' + process.argv.slice(2).join(' ') + ' ENV=' + process.env.ENV + ' SEVENZIP=' + process.env.SEVENZIP + ' MAC_TEAM_ID=' + process.env.MAC_TEAM_ID + '\\n');\n`;
   writeFileSync(join(s.root, 'frontend/scripts/electron-compile.mjs'), `${logArgs('electron-compile')}import { mkdirSync, writeFileSync } from 'node:fs';\nmkdirSync('dist-electron', { recursive: true });\nwriteFileSync('dist-electron/main.cjs', process.env.ENV);\n`);
   // record and live-record write the app record as mac-inbox.ts does: from the inbox, or from the live mac/manifest.json.
@@ -69,10 +76,28 @@ if (command === 'record') {
 } else if (command === 'live-record') {
   const live = existsSync(from) ? readFileSync(from, 'utf8') : '';
   if (live.includes('"record"')) write(JSON.parse(live).record);
-} else process.exit(process.env.VERIFY_FAILS ? 1 : 0);
+} else if (command === 'pick') {
+  // The commit itself once its build is in the inbox, or else the first of SAME_NATIVE, the commits before it inboxBuildFor
+  // finds with its Mac native code, newest first, whose build is.
+  const [, , commit, keys, , ...skip] = process.argv.slice(2);
+  const listed = readFileSync(keys, 'utf8');
+  const pick = [commit, ...(process.env.SAME_NATIVE ?? '').split(' ')].find((c) => c && listed.includes('inbox/' + c + '/' + env + '/manifest.json') && !skip.includes(c));
+  if (pick) console.log(pick);
+} else if (command === 'stamp-length') {
+  // As stampLength: the length of the hash the manifest's version ends in.
+  const version = JSON.parse(readFileSync(env, 'utf8')).version;
+  if (version) console.log(version.split('-').pop().length);
+} else process.exit(process.env.VERIFY_FAILS === '1' || process.env.VERIFY_FAILS === from ? 1 : 0);
 \n`);
-  writeFileSync(join(s.root, 'scripts/test-deployed.sh'), '#!/bin/sh\necho "test-deployed ENV=$ENV EXPECT_VERSION=$EXPECT_VERSION EXPECT_FEEDS=$EXPECT_FEEDS SKIP_IOS=$SKIP_IOS SKIP_HISTORY=$SKIP_HISTORY SKIP_RETENTION=$SKIP_RETENTION DEPLOYED_BEFORE_PUBLISH=$DEPLOYED_BEFORE_PUBLISH" >> "$LOG"\n');
+  // DEPLOYED_FAILS makes the suites fail, as they do when a deployment is wrong. PUBLISHED_FAILS fails only the run
+  // against what a release just published, which names the version it must serve.
+  writeFileSync(join(s.root, 'scripts/test-deployed.sh'), '#!/bin/sh\necho "test-deployed ENV=$ENV EXPECT_VERSION=$EXPECT_VERSION EXPECT_FEEDS=$EXPECT_FEEDS SKIP_IOS=$SKIP_IOS SKIP_HISTORY=$SKIP_HISTORY SKIP_RETENTION=$SKIP_RETENTION DEPLOYED_BEFORE_PUBLISH=$DEPLOYED_BEFORE_PUBLISH WEB_ONLY=$WEB_ONLY" >> "$LOG"\n[ -z "$DEPLOYED_FAILS" ] && { [ -z "$PUBLISHED_FAILS" ] || [ -z "$EXPECT_VERSION" ]; }\n');
   chmodSync(join(s.root, 'scripts/test-deployed.sh'), 0o755);
+  writeFileSync(join(s.root, 'scripts/perf-publish.sh'), '#!/bin/sh\necho "perf-publish AWS_PROFILE=$AWS_PROFILE $*" >> "$LOG"\n[ -z "$PUBLISH_FAILS" ]\n');
+  writeFileSync(join(s.root, 'scripts/integration.sh'), '#!/bin/sh\necho "integration ENV=$ENV MULTISCALE_REQUEST_MIX=$MULTISCALE_REQUEST_MIX INTEGRATION_RUN=$INTEGRATION_RUN" >> "$LOG"\n[ -z "$MIX_FAILS" ]\n');
+  writeFileSync(join(s.root, 'scripts/test-perf.sh'), '#!/bin/sh\necho "test-perf PERF_SYNC=$PERF_SYNC PERF_PLATFORMS=$PERF_PLATFORMS" >> "$LOG"\n[ -z "$PERF_FAILS" ]\n');
+  writeFileSync(join(s.root, 'scripts/test-retention.sh'), '#!/bin/sh\necho "test-retention ENV=$ENV" >> "$LOG"\n[ -z "$RETENTION_FAILS" ]\n');
+  for (const script of ['perf-publish', 'integration', 'test-perf', 'test-retention']) chmodSync(join(s.root, `scripts/${script}.sh`), 0o755);
   const params = join(s.root, 'params');
   mkdirSync(params);
   const param = (name: string, value: string) => writeFileSync(join(params, name.replaceAll('/', '_')), `${value}\n`);
@@ -367,7 +392,7 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     const r = s.run(['build'], { RUN: 'hand', EXECUTION_ID: 'exec-9' });
     assert.equal(r.status, 0, r.stderr);
     assert.doesNotMatch(s.log(), /stop-pipeline-execution/);
-    for (const name of ['api', 'calendar', 'retention', 'canary']) assert.match(s.log(), new RegExp(`go build .* \\./cmd/${name}`));
+    for (const name of ['api', 'calendar', 'retention', 'canary', 'account']) assert.match(s.log(), new RegExp(`go build .* \\./cmd/${name}`));
     assert.match(s.log(), /npx cdk synth --quiet -c deploy=staging -o cdk.out\/staging Multiscale-staging/);
     assert.match(s.log(), /npx cdk synth --quiet -c deploy=prod -o cdk.out\/prod Multiscale-prod/);
     // Each environment's web build, from its stack's outputs and its key's public half.
@@ -405,6 +430,29 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     assert.doesNotMatch(s.log(), /npx cdk/);
   });
 
+  it('tries the package downloads again when they fail, logging each retry so they can be counted', () => {
+    const s = configured();
+    s.stub('n', `echo "n $*" >> "$LOG"`);
+    // The registry fails the infrastructure's install once.
+    s.stub('npm', `echo "npm $*" >> "$LOG"; case "$*" in ci*) [ "$(grep -c '^npm ci' "$LOG")" -gt 1 ] || exit 1;; esac`);
+    const r = s.run(['install']);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(s.log().match(/^npm ci /gm)?.length, 2);
+    assert.match(r.stderr, /^Retrying: the infrastructure's packages failed \(exit 1, attempt 1 of 3\)/m);
+  });
+
+  it('fetches the Go modules, trying again when that fails, before building with them or running the suites', () => {
+    for (const [step, then] of [['build', 'go run'], ['test-prod', 'test-deployed']] as const) {
+      const s = configured();
+      s.stub('go', `echo "go $*" >> "$LOG"; case "$*" in "mod download") [ "$(grep -c '^go mod download' "$LOG")" -gt 1 ] || exit 1;; esac`);
+      const r = s.run([step], { RUN: 'hand' });
+      assert.equal(r.status, 0, r.stderr);
+      assert.match(r.stderr, /^Retrying: the Go modules in config failed/m, step);
+      const log = s.log();
+      assert.ok(log.indexOf('go mod download') < log.indexOf(then), log);
+    }
+  });
+
   it("installs the infrastructure's packages without running their install scripts, as the deploy steps do", () => {
     const s = configured();
     s.stub('n', `echo "n $*" >> "$LOG"`);
@@ -436,18 +484,18 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     return { CODEBUILD_SRC_DIR_Built: builtDir, [`CODEBUILD_SRC_DIR_Signed${env === 'staging' ? 'Staging' : 'Prod'}`]: signed };
   };
   const FEEDS = { desktop: 's3://bucket/release/desktop/release.json', iphone: 's3://bucket/release/iphone/release.json' };
-  // The feed bundles from before the apps' own feeds read, which the releases delete.
-  const SHARED = 's3://bucket/release/release.json';
+  // The feed bundles from before the apps' own feeds read, which the releases point at no native code.
+  const ROOT_FEED = 's3://bucket/release/release.json';
   // Each app's feed serving a build for this native code.
   const live = (s: ReturnType<typeof sandbox>, sh: object = shell) => {
     for (const feed of Object.values(FEEDS)) s.put(feed, feedWith(sh));
   };
   const history = (s: ReturnType<typeof sandbox>) => JSON.parse(s.get('s3://bucket/state/history.json') ?? '{}') as Record<string, { version: string; build: number; at: string }[]>;
 
-  it("uploads staging's version where no host serves it, switches the web app and every feed to it, deletes the shared feed, then tests it", () => {
+  it("uploads staging's version where no host serves it, switches the web app and every feed to it, tells old bundles they need a new app, then tests it", () => {
     const s = configured();
     live(s);
-    s.put(SHARED, feedWith(shell));
+    s.put(ROOT_FEED, feedWith(shell));
     const r = s.run(['release-staging'], artifacts(s));
     assert.equal(r.status, 0, r.stderr);
     // The version, kept: its page, and its feed as signed.
@@ -470,12 +518,52 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
       web: [[VERSION, 1]], desktop: [[VERSION, 1]], iphone: [[VERSION, 1]],
     });
     assert.match(history(s).web![0]!.at, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
-    // The shared feed, after the feeds: no bundle that reads it is left to update.
-    assert.equal(s.get(SHARED), null);
-    assert.match(s.log(), /s3:\/\/bucket\/release\/iphone\/release\.json\n(.*\n)*aws AWS_PROFILE=ms-staging s3 rm s3:\/\/bucket\/release\/release\.json\n/);
+    // Then the feed bundles from before the apps' own feeds read, at the root, after the feeds. It names no native code,
+    // so each of those bundles says it needs a new app, rather than that it couldn't check, and installs nothing.
+    assert.deepEqual(JSON.parse((JSON.parse(s.get(ROOT_FEED)!) as { manifest: string }).manifest), { version: VERSION, build: 1, shell: {}, files: [] });
+    assert.match(s.log(), /s3:\/\/bucket\/release\/iphone\/release\.json\n(.*\n)*aws AWS_PROFILE=ms-staging s3 cp - s3:\/\/bucket\/release\/release\.json --cache-control public, max-age=60 --content-type application\/json\n/);
     assert.match(s.log(), /test-deployed ENV=staging EXPECT_VERSION=0\.1\.0-abc EXPECT_FEEDS=desktop iphone SKIP_IOS=1 SKIP_HISTORY=1 SKIP_RETENTION=1/);
     // Each profile signs in as its account's release role.
     assert.match(readFileSync(join(s.root, '.aws/config'), 'utf8'), /\[profile ms-staging\]\nrole_arn = arn:aws:iam::210987654321:role\/multiscale-release\ncredential_source = EcsContainer/);
+  });
+
+  // Prod's Test step runs this commit's suites against the web app prod still serves, and publishes only once they pass.
+  // Staging runs this commit's web app suite the same way first, so a step only the new suite takes, such as clearing the
+  // checks earlier runs left, meets the web app before it on staging before prod.
+  it("runs this commit's web app suite against the web app staging still serves, as prod's Test step does, before it uploads or switches anything", () => {
+    const s = configured();
+    kept(s);
+    const r = s.run(['release-staging'], artifacts(s));
+    assert.equal(r.status, 0, r.stderr);
+    const log = s.log();
+    const first = log.indexOf('test-deployed ENV=staging EXPECT_VERSION= EXPECT_FEEDS= SKIP_IOS= SKIP_HISTORY= SKIP_RETENTION= DEPLOYED_BEFORE_PUBLISH=1 WEB_ONLY=1\n');
+    assert.notEqual(first, -1, log);
+    assert.ok(first < log.indexOf(`versions/${VERSION}`), 'before the upload');
+    // Then the suites as now, against what it published.
+    assert.ok(log.indexOf(`s3 cp s3://bucket/versions/${VERSION}/web/version.json s3://bucket/web/version.json`) < log.indexOf(`test-deployed ENV=staging EXPECT_VERSION=${VERSION} `));
+    assert.match(log, /test-deployed ENV=staging EXPECT_VERSION=0\.1\.0-abc .*DEPLOYED_BEFORE_PUBLISH= WEB_ONLY=\n/);
+  });
+
+  it('publishes nothing on staging when that suite fails, which keeps serving the release before', () => {
+    const s = configured();
+    kept(s);
+    const r = s.run(['release-staging'], { ...artifacts(s), DEPLOYED_FAILS: '1' });
+    assert.notEqual(r.status, 0);
+    assert.equal(s.get(`s3://bucket/versions/${VERSION}/web/index.html`), null);
+    for (const key of ['web/version.json', 'release/desktop/release.json', 'release/iphone/release.json']) assert.equal(served(s, key), '0.1.0-ccc', key);
+    assert.doesNotMatch(s.log(), /EXPECT_VERSION=0\.1\.0-abc/);
+  });
+
+  // Else a release left live after failing its suites would fail the next run's first suite, the fix's too.
+  it('switches every surface a staging release switched back to what it served before when its suites then fail, and fails the run', () => {
+    const s = configured();
+    kept(s);
+    const r = s.run(['release-staging'], { ...artifacts(s), PUBLISHED_FAILS: '1' });
+    assert.notEqual(r.status, 0);
+    for (const key of ['web/version.json', 'release/desktop/release.json', 'release/iphone/release.json']) assert.equal(served(s, key), '0.1.0-ccc', key);
+    assert.equal(s.get('s3://bucket/web/index.html'), '<html>0.1.0-ccc</html>');
+    for (const surface of ['web', 'desktop', 'iphone']) assert.match(r.stdout, new RegExp(`Switched staging's ${surface} back from 0\\.1\\.0-abc to 0\\.1\\.0-ccc`));
+    assert.match(r.stderr, /staging's suites failed after this release published, so each surface it switched went back to what it served before/);
   });
 
   it("tells the prod Test step's suites the web app is still the one before this release", () => {
@@ -483,6 +571,20 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     const r = s.run(['test-prod'], {});
     assert.equal(r.status, 0, r.stderr);
     assert.match(s.log(), /test-deployed ENV=prod .*DEPLOYED_BEFORE_PUBLISH=1/);
+  });
+
+  // pipeline-stack.ts runs the steps that drive browsers in Playwright's image, which sets PLAYWRIGHT_BROWSERS_PATH to
+  // where it holds them, with their system libraries and a virtual display.
+  it("installs no browsers and nothing from apt in Playwright's image", () => {
+    const image = { PLAYWRIGHT_BROWSERS_PATH: '/ms-playwright' };
+    for (const step of ['release-staging', 'test-prod', 'release-prod', 'nightly']) {
+      const s = configured();
+      live(s);
+      const r = s.run([step], { ...artifacts(s, shell, step === 'release-prod' ? 'prod' : 'staging'), COMMIT: 'abc123', ...image });
+      assert.equal(r.status, 0, `${step}: ${r.stderr}`);
+      assert.match(s.log(), /test-deployed ENV=/, step);
+      assert.doesNotMatch(s.log(), /playwright install|apt-get/, step);
+    }
   });
 
   it('tries the browser install again while a package mirror syncs, up to three times', () => {
@@ -502,6 +604,19 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     s.put('s3://bucket/state/history.json', JSON.stringify({ web: [{ version: '0.1.0-old', build: 0, at: '2026-11-01T00:00:00Z' }] }));
     assert.equal(s.run(['release-staging'], artifacts(s)).status, 0);
     assert.deepEqual(history(s).web!.map((l) => l.version), ['0.1.0-old', VERSION]);
+  });
+
+  // Read as empty, it was written back with this release alone, so a switch back after the suites failed found no version
+  // before and left the release live.
+  it("stops before switching anything when the history can't be read, and keeps the history as it was", () => {
+    const s = configured();
+    kept(s);
+    const before = s.get('s3://bucket/state/history.json');
+    const r = s.run(['release-staging'], { ...artifacts(s), S3_UNREADABLE: 's3://bucket/state/history.json' });
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /Couldn't read state\/history\.json from bucket, so nothing switches: .*Service Unavailable/);
+    assert.equal(s.get('s3://bucket/state/history.json'), before);
+    for (const key of ['web/version.json', 'release/desktop/release.json', 'release/iphone/release.json']) assert.equal(served(s, key), '0.1.0-ccc', key);
   });
 
   for (const [why, feed] of [['needs newer native code than the feeds serve', feedWith({ electron: 'e2', ios: 'i2' })], ['finds no feed yet', '']] as const) {
@@ -530,11 +645,11 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     assert.match(s.log(), /EXPECT_FEEDS=desktop SKIP_IOS/);
   });
 
-  it("reads only each app's own feed, never the shared one a bucket may still hold", () => {
+  it("reads only each app's own feed, never the root one older bundles read", () => {
     const s = configured();
     live(s);
-    // The shared feed serves a Mac app for e2, but the desktop feed doesn't, so the build waits for one.
-    s.put(SHARED, feedWith({ electron: 'e2', ios: 'i1' }));
+    // The root feed serves a Mac app for e2, but the desktop feed doesn't, so the build waits for one.
+    s.put(ROOT_FEED, feedWith({ electron: 'e2', ios: 'i1' }));
     const r = s.run(['release-staging'], artifacts(s, { electron: 'e2', ios: 'i1' }));
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /needs a newer Mac app than staging's feeds serve/);
@@ -559,7 +674,7 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     assert.notEqual(missing.status, 0);
     assert.match(missing.stderr, /staging has no version 0\.1\.0-zzz uploaded/);
     for (const surface of ['watch', 'shared']) assert.notEqual(s.run(['switch', 'staging', surface, VERSION], mac).status, 0);
-    assert.equal(s.get(SHARED), null);
+    assert.equal(s.get(ROOT_FEED), null);
     assert.deepEqual(history(s).web!.map((l) => l.version), [VERSION]);
   });
 
@@ -582,9 +697,10 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     assert.match(plain.log(), /--name \/multiscale\/pipeline\/released --type String --overwrite --value abc123\n/);
   });
 
-  // The Build output for both environments, as the MacApp step reads it, and GitHub Actions' upload in the inbox.
+  // The Build output for both environments, as the MacApp step reads it, and GitHub Actions' upload in the inbox, of this
+  // commit or of the one given.
   const COMMIT = 'c0ffee'.padEnd(40, '0');
-  const macStep = (s: ReturnType<typeof sandbox>, { built = { electron: 'e2', ios: 'i1' }, inbox = true } = {}) => {
+  const macStep = (s: ReturnType<typeof sandbox>, { built = { electron: 'e2', ios: 'i1' }, inbox = true, from = COMMIT } = {}) => {
     const builtDir = join(s.root, 'built');
     for (const env of ['staging', 'prod']) {
       mkdirSync(join(builtDir, `web/${env}`), { recursive: true });
@@ -592,10 +708,10 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     }
     if (inbox) {
       for (const env of ['staging', 'prod']) {
-        s.put(`s3://inbox-bucket/inbox/${COMMIT}/${env}/manifest.json`, JSON.stringify({ files: { 'Multiscale.dmg': { sha256: 'f'.repeat(64) } } }));
-        s.put(`s3://inbox-bucket/inbox/${COMMIT}/${env}/Multiscale.dmg`, 'disk image');
-        s.put(`s3://inbox-bucket/inbox/${COMMIT}/${env}/Multiscale.zip`, 'zip of app');
-        s.put(`s3://inbox-bucket/inbox/${COMMIT}/${env}/Multiscale.zip.blockmap`, 'blockmap');
+        s.put(`s3://inbox-bucket/inbox/${from}/${env}/manifest.json`, JSON.stringify({ version: `0.1.0-${from.slice(0, 7)}`, files: { 'Multiscale.dmg': { sha256: 'f'.repeat(64) } } }));
+        s.put(`s3://inbox-bucket/inbox/${from}/${env}/Multiscale.dmg`, 'disk image');
+        s.put(`s3://inbox-bucket/inbox/${from}/${env}/Multiscale.zip`, 'zip of app');
+        s.put(`s3://inbox-bucket/inbox/${from}/${env}/Multiscale.zip.blockmap`, 'blockmap');
       }
     }
     return { CODEBUILD_SRC_DIR_Built: builtDir, COMMIT, MAC_INBOX_BUCKET: 'inbox-bucket', MAC_TEAM_ID: 'ABCDE12345', MAC_WAIT_SECONDS: '600', SEVENZIP: '/bin/true' };
@@ -608,7 +724,7 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     const r = s.run(['mac'], macStep(s, { built: shell, inbox: false }));
     assert.equal(r.status, 0, r.stderr);
     assert.match(s.log(), /aws AWS_PROFILE=ms-staging s3api head-object --bucket bucket --key mac\/manifest\.json/);
-    assert.doesNotMatch(s.log(), /head-object --bucket inbox-bucket|mac-inbox (verify|record)/);
+    assert.doesNotMatch(s.log(), /--bucket inbox-bucket|mac-inbox (pick|verify|record)/);
     assert.equal(readFileSync(join(s.root, 'mac-checked/checked.txt'), 'utf8'), 'staging: no new Mac app needed\nprod: no new Mac app needed\n');
   });
 
@@ -618,7 +734,7 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     s.put('s3://bucket/mac/manifest.json', '{}');
     const r = s.run(['mac'], macStep(s, { inbox: false }));
     assert.equal(r.status, 0, r.stderr);
-    assert.doesNotMatch(s.log(), /head-object --bucket inbox-bucket|mac-inbox (verify|record)/);
+    assert.doesNotMatch(s.log(), /--bucket inbox-bucket|mac-inbox (pick|verify|record)/);
   });
 
   it("waits for GitHub Actions' Mac app of this commit, checks it against the Build output, and hands on what passed", () => {
@@ -628,8 +744,9 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     assert.equal(r.status, 0, r.stderr);
     for (const env of ['staging', 'prod']) {
       // As the pipeline's own role, which may only read the inbox.
-      assert.match(s.log(), new RegExp(`aws AWS_PROFILE= s3api head-object --bucket inbox-bucket --key inbox/${COMMIT}/${env}/manifest\\.json`));
-      assert.match(s.log(), new RegExp(`mac-inbox verify ${env} ${COMMIT} \\S+ ${s.root}/built/web/${env} ${s.root}/built/mac/${env}/dist-electron ENV=undefined SEVENZIP=/bin/true MAC_TEAM_ID=ABCDE12345`));
+      assert.match(s.log(), /aws AWS_PROFILE= s3api list-objects-v2 --bucket inbox-bucket --prefix inbox\/ /);
+      assert.match(s.log(), new RegExp(`mac-inbox pick ${env} ${COMMIT} \\S+ `));
+      assert.match(s.log(), new RegExp(`mac-inbox verify ${env} ${COMMIT} \\S+ ${s.root}/built/web/${env} ${s.root}/built/mac/${env}/dist-electron ${s.root}/frontend ENV=undefined SEVENZIP=/bin/true MAC_TEAM_ID=ABCDE12345`));
       // The disk image, the zip and its blockmap, then the record of the app, which signing names in the manifest.
       assert.equal(readFileSync(join(s.root, `mac-checked/${env}/Multiscale.dmg`), 'utf8'), 'disk image');
       assert.equal(readFileSync(join(s.root, `mac-checked/${env}/Multiscale.zip`), 'utf8'), 'zip of app');
@@ -637,6 +754,90 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
       assert.match(s.log(), new RegExp(`mac-inbox record ${env} \\S+ ${s.root}/mac-checked `));
       assert.deepEqual(JSON.parse(readFileSync(join(s.root, `mac-checked/app-record/${env}.json`), 'utf8')), APP_RECORD);
     }
+    assert.doesNotMatch(s.log(), /worktree add/);
+  });
+
+  // A commit before this one, which the MacApp step checks out and builds again to check its Mac app against: its
+  // checkout, whose web build names the native code given.
+  const OLDER = 'beef'.padEnd(40, '0');
+  const olderCheckout = (s: ReturnType<typeof sandbox>, builtShell: object, older = OLDER) => {
+    const frontend = join(s.params, 'checkouts', older, 'frontend');
+    mkdirSync(join(frontend, 'scripts'), { recursive: true });
+    writeFileSync(join(frontend, 'version.json'), JSON.stringify({ version: '0.1.0-beef', build: 0, shell: builtShell }));
+    writeFileSync(join(frontend, 'scripts/electron-compile.mjs'), readFileSync(join(s.root, 'frontend/scripts/electron-compile.mjs')));
+  };
+
+  it('takes the build of a commit before this one with the same Mac native code, checked against its own build again', () => {
+    const s = configured();
+    live(s);
+    olderCheckout(s, { electron: 'e2', ios: 'i0' });
+    const r = s.run(['mac'], { ...macStep(s, { from: OLDER }), SAME_NATIVE: OLDER });
+    assert.equal(r.status, 0, r.stderr);
+    // Checked out and its packages installed once, for both environments, then each one's web app and main process.
+    assert.equal(s.log().match(/worktree add/g)?.length, 1);
+    const made = new RegExp(`git -C ${s.root} worktree add --quiet --detach (\\S+)/checkout ${OLDER}`).exec(s.log())![1]!;
+    assert.match(s.log(), new RegExp(`npm ci --ignore-scripts`));
+    for (const env of ['staging', 'prod']) {
+      // Stamped with as much of the commit as GitHub Actions' build of it was, which git chose by the clone's size then.
+      assert.match(s.log(), new RegExp(`npx vite build --outDir ${made}/web/${env} --emptyOutDir \\(git -c core\\.abbrev=7\\)`));
+      assert.match(s.log(), new RegExp(`electron-compile  ENV=${env}`));
+      assert.match(s.log(), new RegExp(`mac-inbox verify ${env} ${OLDER} \\S+ ${made}/web/${env} ${made}/mac/${env}/dist-electron ${made}/checkout/frontend `));
+      assert.equal(readFileSync(join(s.root, `mac-checked/${env}/Multiscale.dmg`), 'utf8'), 'disk image');
+      assert.deepEqual(JSON.parse(readFileSync(join(s.root, `mac-checked/app-record/${env}.json`), 'utf8')), APP_RECORD);
+    }
+    // Prod first takes the build of the commit staging's app came from, the build in staging's record.
+    assert.match(s.log(), new RegExp(`mac-inbox pick staging ${COMMIT} \\S+  ENV`));
+    assert.match(s.log(), new RegExp(`mac-inbox pick prod ${COMMIT} \\S+ ${APP_RECORD.build} ENV`));
+    assert.match(r.stdout, new RegExp(`${OLDER}, a commit before this one, has this build's Mac native code, so staging takes its Mac app`));
+    assert.match(readFileSync(join(s.root, 'mac-checked/checked.txt'), 'utf8'), new RegExp(`^staging: checked f+, of ${OLDER}\nprod: checked f+, of ${OLDER}\n$`));
+  });
+
+  it("waits for this commit's own build when the builds before it have other Mac native code", () => {
+    const s = configured();
+    live(s);
+    olderCheckout(s, { electron: 'e2', ios: 'i1' });
+    const r = s.run(['mac'], { ...macStep(s, { from: OLDER }), MAC_WAIT_SECONDS: '0' });
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, new RegExp(`No Mac app for staging at ${COMMIT}, or at a commit before it with the same Mac native code, reached the inbox in time`));
+    assert.doesNotMatch(s.log(), /worktree add|mac-inbox (verify|record)/);
+  });
+
+  it("takes no build whose commit the pipeline's own build finds with other Mac native code, and waits on", () => {
+    const s = configured();
+    live(s);
+    olderCheckout(s, { electron: 'e9', ios: 'i1' });
+    const r = s.run(['mac'], { ...macStep(s, { from: OLDER }), SAME_NATIVE: OLDER, MAC_WAIT_SECONDS: '0' });
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, new RegExp(`The pipeline's build of ${OLDER} has other Mac native code than this build's, so staging doesn't take its Mac app`));
+    assert.match(r.stderr, /reached the inbox in time/);
+    assert.doesNotMatch(s.log(), /mac-inbox (verify|record)/);
+    assert.throws(() => readFileSync(join(s.root, 'mac-checked/staging/Multiscale.dmg')));
+  });
+
+  it('leaves a build before this one that fails its checks, and takes the next one that passes', () => {
+    const s = configured();
+    live(s);
+    const NEXT = 'babe'.padEnd(40, '0');
+    olderCheckout(s, { electron: 'e2', ios: 'i0' });
+    olderCheckout(s, { electron: 'e2', ios: 'i0' }, NEXT);
+    macStep(s, { from: NEXT });
+    const r = s.run(['mac'], { ...macStep(s, { from: OLDER }), SAME_NATIVE: `${OLDER} ${NEXT}`, VERIFY_FAILS: OLDER });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stderr, new RegExp(`${OLDER}'s Mac app failed its checks, so staging doesn't take it and waits on`));
+    assert.match(s.log(), new RegExp(`mac-inbox pick staging ${COMMIT} \\S+  ${OLDER} ENV`));
+    assert.match(r.stdout, new RegExp(`${NEXT}, a commit before this one, has this build's Mac native code, so staging takes its Mac app`));
+    assert.match(readFileSync(join(s.root, 'mac-checked/checked.txt'), 'utf8'), new RegExp(`^staging: checked f+, of ${NEXT}\nprod: checked f+, of ${NEXT}\n$`));
+  });
+
+  it('hands on nothing when the only build before this one fails its checks, and stops once the wait is over', () => {
+    const s = configured();
+    live(s);
+    olderCheckout(s, { electron: 'e2', ios: 'i0' });
+    const r = s.run(['mac'], { ...macStep(s, { from: OLDER }), SAME_NATIVE: OLDER, VERIFY_FAILS: OLDER, MAC_WAIT_SECONDS: '0' });
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, new RegExp(`${OLDER}'s Mac app failed its checks, so staging doesn't take it and waits on`));
+    assert.match(r.stderr, /reached the inbox in time/);
+    assert.throws(() => readFileSync(join(s.root, 'mac-checked/staging/Multiscale.dmg')));
   });
 
   it("hands on the live app's record when no new app is needed, so a release still names the app that runs it", () => {
@@ -666,9 +867,9 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     live(s);
     const r = s.run(['mac'], { ...macStep(s, { inbox: false }), MAC_WAIT_SECONDS: '0' });
     assert.notEqual(r.status, 0);
-    assert.match(r.stderr, new RegExp(`No Mac app for staging at ${COMMIT} reached the inbox in time`));
+    assert.match(r.stderr, new RegExp(`No Mac app for staging at ${COMMIT}, or at a commit before it with the same Mac native code, reached the inbox in time`));
     assert.match(r.stderr, new RegExp(`gh workflow run mac-release\\.yml -f commit=${COMMIT}`));
-    assert.doesNotMatch(s.log(), /mac-inbox/);
+    assert.doesNotMatch(s.log(), /mac-inbox (verify|record)/);
   });
 
   it("stops waiting before CodeBuild's own limit, however long the wait, and says how to retry the stage", () => {
@@ -781,6 +982,21 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     assert.match(s.log(), /EXPECT_FEEDS= iphone SKIP_IOS/);
   });
 
+  // As when prod's downloads host served no app the pipeline checked when the MacApp step looked. The build's signed
+  // manifest names the new app, so switching the feed to it would name an app the downloads host doesn't have.
+  it("holds prod's desktop feed while the staging update check hasn't passed its new Mac app, though its native code is unchanged", () => {
+    const s = configured();
+    live(s);
+    const r = s.run(['release-prod'], withProdApp(s, shell));
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /The staging update check hasn't passed Mac app 0\.1\.5 yet, so prod's desktop feed stays as it is/);
+    assert.equal(s.get(`${FOLDER}latest-mac.yml`), null);
+    assert.equal(s.get('s3://bucket/downloads/Multiscale.dmg'), null);
+    assert.equal(s.get(FEEDS.desktop), feedWith(shell));
+    assert.equal(s.get(FEEDS.iphone), release);
+    assert.match(s.log(), /EXPECT_FEEDS= iphone SKIP_IOS/);
+  });
+
   it("publishes prod's new Mac app once the staging update check passed it, and staging's never waits", () => {
     const s = configured();
     live(s);
@@ -832,7 +1048,8 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     // Nothing uploaded: the only calls to the bucket read the live feeds.
     assert.doesNotMatch(s.log(), /(cp|sync) \/\S+ s3:\/\/bucket\//);
     assert.equal(s.get(`s3://bucket/versions/${VERSION}/release.json`), null);
-    assert.doesNotMatch(s.log(), /test-deployed/);
+    // Only the suite before publishing ran, against the release before.
+    assert.doesNotMatch(s.log(), /test-deployed ENV=staging EXPECT_VERSION=0\.1\.0-abc/);
   });
 
   it('publishes the Mac app and switches the desktop feed when the build needs a new iPhone app too, which the iPhone feed waits for', () => {
@@ -912,68 +1129,33 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     assert.match(s.log(), /EXPECT_FEEDS= iphone SKIP_IOS/);
   });
 
-  // Prod as a run's surface stage leaves it: the surfaces named switched from 0.1.0-ccc to this run's version.
-  const released = (s: ReturnType<typeof sandbox>, surfaces: string[]) => {
+  // Prod's Test step runs the suites against prod before each release publishes. A release that published and then
+  // failed them, as 2ea48ea's did when its desktop feed named a Mac app the downloads host didn't have, left prod
+  // failing every later run's Test step, so no run could publish the fix.
+  it('switches every surface a prod release switched back to what it served before when its tests then fail, and fails the run', () => {
+    const s = configured();
     kept(s);
-    const env = artifacts(s, shell, 'prod');
-    s.put(`s3://bucket/versions/${VERSION}/web/version.json`, JSON.stringify({ version: VERSION, build: 5, shell }));
-    s.put(`s3://bucket/versions/${VERSION}/release.json`, release);
-    const h = JSON.parse(s.get('s3://bucket/state/history.json')!) as Record<string, object[]>;
-    for (const surface of surfaces) {
-      s.put(surface === 'web' ? 's3://bucket/web/version.json' : FEEDS[surface as keyof typeof FEEDS], surface === 'web' ? JSON.stringify({ version: VERSION, build: 5, shell }) : release);
-      h[surface]!.push({ version: VERSION, build: 5, at: '2026-11-10T10:00:00Z' });
-    }
-    s.put('s3://bucket/state/history.json', JSON.stringify(h));
-    return env;
-  };
-
-  it("passes a surface's bake when no release alarm is in ALARM, reading prod's alarms as its release role", () => {
-    const s = configured();
-    const r = s.run(['bake-check', 'web'], released(s, ['web']));
-    assert.equal(r.status, 0, r.stderr);
-    assert.match(s.log(), /aws AWS_PROFILE=ms-prod cloudwatch describe-alarms --alarm-names Api5xxRate-1 LambdaErrors-2 --state-value ALARM --query MetricAlarms\[\]\.AlarmName --output text/);
-    assert.match(r.stdout, /No release alarm is in ALARM after web's bake/);
-    assert.equal(served(s, 'web/version.json'), VERSION);
-  });
-
-  it('switches web back to the version it served before this run, then stops the run, when a release alarm is in ALARM', () => {
-    const s = configured();
-    writeFileSync(join(s.params, 'alarming'), 'Api5xxRate-1\n');
-    const r = s.run(['bake-check', 'web'], released(s, ['web']));
+    const r = s.run(['release-prod'], { ...artifacts(s, shell, 'prod'), COMMIT: 'abc123', DEPLOYED_FAILS: '1' });
     assert.notEqual(r.status, 0);
-    assert.equal(served(s, 'web/version.json'), '0.1.0-ccc');
+    assert.match(s.log(), /test-deployed ENV=prod EXPECT_VERSION=0\.1\.0-abc EXPECT_FEEDS=desktop iphone/);
+    // Back to what the Test step passed against this backend, so the next run's Test step can pass and publish.
+    for (const key of ['web/version.json', 'release/desktop/release.json', 'release/iphone/release.json']) assert.equal(served(s, key), '0.1.0-ccc', key);
     assert.equal(s.get('s3://bucket/web/index.html'), '<html>0.1.0-ccc</html>');
-    assert.match(r.stdout, /Switched prod's web back from 0\.1\.0-abc to 0\.1\.0-ccc/);
-    assert.match(r.stderr, /Api5xxRate-1 in ALARM after web's bake/);
-    assert.deepEqual((JSON.parse(s.get('s3://bucket/state/history.json')!) as Record<string, { version: string }[]>).web!.slice(-2).map((l) => l.version), [VERSION, '0.1.0-ccc']);
+    for (const surface of ['web', 'desktop', 'iphone']) assert.match(r.stdout, new RegExp(`Switched prod's ${surface} back from 0\\.1\\.0-abc to 0\\.1\\.0-ccc`));
+    assert.match(r.stderr, /prod's suites failed after this release published, so each surface it switched went back to what it served before/);
+    // Never recorded as released, so make release-tag doesn't tag it.
+    assert.doesNotMatch(s.log(), /\/released/);
   });
 
-  it('switches the desktop feed back to its version before, and only that feed', () => {
+  it("leaves a surface the release didn't switch when its tests fail", () => {
     const s = configured();
-    writeFileSync(join(s.params, 'alarming'), 'LambdaErrors-2\n');
-    const r = s.run(['bake-check', 'desktop'], released(s, ['desktop']));
+    kept(s);
+    // The iPhone feed waits for an iPhone app with the new native code, so the release switches the rest.
+    const r = s.run(['release-prod'], { ...artifacts(s, { electron: 'e1', ios: 'i2' }, 'prod'), COMMIT: 'abc123', DEPLOYED_FAILS: '1' });
     assert.notEqual(r.status, 0);
+    assert.equal(served(s, 'release/iphone/release.json'), '0.1.0-ccc');
+    assert.doesNotMatch(r.stdout, /Switched prod's iphone/);
     assert.equal(served(s, 'release/desktop/release.json'), '0.1.0-ccc');
-    assert.match(r.stdout, /Switched prod's desktop back from 0\.1\.0-abc to 0\.1\.0-ccc/);
-    assert.doesNotMatch(r.stdout, /shared/);
-    assert.doesNotMatch(s.log(), /release\/release\.json/);
-  });
-
-  it('only reports an alarm in ALARM when the run has the release alarms off', () => {
-    const s = configured();
-    writeFileSync(join(s.params, 'alarming'), 'Api5xxRate-1\n');
-    const r = s.run(['bake-check', 'web'], { ...released(s, ['web']), ALARMS: 'off' });
-    assert.equal(r.status, 0, r.stderr);
-    assert.match(r.stdout, /Api5xxRate-1 in ALARM after web's bake, but this run has the release alarms off, so it goes on/);
-    assert.equal(served(s, 'web/version.json'), VERSION);
-  });
-
-  it("fails a bake check before prod's stack names its release alarms, and one for no surface", () => {
-    const s = configured();
-    const r = s.run(['bake-check', 'web'], { ...released(s, ['web']), OLD_STACK: '1' });
-    assert.notEqual(r.status, 0);
-    assert.match(r.stderr, /no ReleaseAlarms output/);
-    assert.notEqual(configured().run(['bake-check', 'iphone']).status, 0);
   });
 
   it('runs no nightly suites when main has not moved since the last one passed', () => {
@@ -1000,8 +1182,60 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     assert.match(s.log(), /curl -fsS --max-time 20 https:\/\/release\.example\.net\/desktop\/release\.json/);
     // The iPhone has had no version before this one.
     assert.match(r.stdout, /iphone has no version before 0\.1\.0-ccc to go back to/);
-    // Then the suites, against what it serves again.
-    assert.match(s.log(), /test-deployed ENV=staging/);
+    // Then the suites, against what it serves again, but for retention, which has a nightly build of its own.
+    assert.match(s.log(), /test-deployed ENV=staging .*SKIP_IOS=1 .*SKIP_RETENTION=1 /);
+    assert.doesNotMatch(s.log(), /test-retention/);
+  });
+
+  it('runs the retention suite against staging in its own nightly build, and records the commit it passed', () => {
+    const s = configured();
+    const r = s.run(['nightly-retention']);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(s.log(), /test-retention ENV=staging\n(.*\n)*aws AWS_PROFILE=\S* ssm put-parameter --name \/multiscale\/pipeline\/nightly-retention --type String --overwrite --value abc123\n/);
+    assert.doesNotMatch(s.log(), /test-deployed|pipeline\/nightly /);
+  });
+
+  it('runs no retention suite when main has not moved since it last passed, and records nothing when it fails', () => {
+    const s = configured();
+    s.param('/multiscale/pipeline/nightly-retention', 'abc123');
+    const r = s.run(['nightly-retention']);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /Nothing new on main since the retention suite last passed at abc123/);
+    assert.doesNotMatch(s.log(), /test-retention|npm /);
+    const failing = configured();
+    assert.notEqual(failing.run(['nightly-retention'], { RETENTION_FAILS: '1' }).status, 0);
+    assert.match(failing.log(), /test-retention ENV=staging/);
+    assert.doesNotMatch(failing.log(), /put-parameter/);
+  });
+
+  it("publishes CI's performance results to staging's dashboard each night, as staging's release role, and goes on if that fails", () => {
+    for (const fails of ['', '1']) {
+      const s = configured();
+      kept(s);
+      const r = s.run(['nightly'], { PUBLISH_FAILS: fails });
+      assert.equal(r.status, 0, r.stderr);
+      assert.match(s.log(), /perf-publish AWS_PROFILE=ms-staging \n(.*\n)*test-deployed ENV=staging/);
+      if (fails) assert.match(r.stderr, /Publishing the performance results failed, above\. The suites go on\./);
+    }
+  });
+
+  it("runs the request mix and times sync against staging each night, publishing that too, and goes on if they fail", () => {
+    for (const fails of ['', '1']) {
+      const s = configured();
+      kept(s);
+      const r = s.run(['nightly'], { MIX_FAILS: fails, PERF_FAILS: fails });
+      assert.equal(r.status, 0, r.stderr);
+      assert.match(s.log(), /integration ENV=staging MULTISCALE_REQUEST_MIX=1 INTEGRATION_RUN=\^TestNightlyRequestMix\$\n/);
+      assert.match(s.log(), /test-perf PERF_SYNC=staging PERF_PLATFORMS=none\n/);
+      assert.match(s.log(), /test-deployed ENV=staging/);
+      if (fails) {
+        assert.match(r.stderr, /The request mix failed, above\. The suites go on\./);
+        assert.match(r.stderr, /Timing sync against staging failed, above\. The suites go on\./);
+        assert.doesNotMatch(s.log(), /perf-publish \S+ \S*summary/);
+      } else {
+        assert.match(s.log(), /perf-publish AWS_PROFILE=ms-staging \S*frontend\/test-results\/perf\/summary\/this\.json/);
+      }
+    }
   });
 
   it("goes back across native code each night when the desktop feed's version before names an app, and forward again", () => {

@@ -58,3 +58,15 @@ body {
   padding-block: 0;
   line-height: var(--space-4);
 }
+
+/* Room under the Tags field and each filter for the list and the picker that open below them. */
+.reftagfield,
+.reftagslot {
+  max-width: 480px;
+}
+
+/* Capture's line wraps and grows rather than scrolling, so its fills never have to follow a scroll. */
+.reftagline {
+  field-sizing: content;
+  resize: none;
+}

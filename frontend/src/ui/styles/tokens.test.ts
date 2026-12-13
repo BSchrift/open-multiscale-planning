@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { TAG_COLOURS } from '../../core/tags';
 
 const css = readFileSync(join(import.meta.dirname, 'tokens.css'), 'utf8');
 
@@ -40,7 +41,9 @@ const DERIVED: [string, string, number, string?][] = [
   ['placing-tint', 'placing', 0.16],
 ];
 const EFFECTS = ['shadow-1', 'shadow-2', 'shadow-3', 'scrim', 'check'];
-const colourNames = [...ROLES, ...DERIVED.map(([name]) => name), ...EFFECTS].map((name) => `--${name}`);
+// The eight tag colours, each an ink and the fill under it: 16 roles, drawn only inside a tag's pill.
+const TAGS = TAG_COLOURS.flatMap((colour) => [`tag-${colour}`, `tag-${colour}-fill`]);
+const colourNames = [...ROLES, ...TAGS, ...DERIVED.map(([name]) => name), ...EFFECTS].map((name) => `--${name}`);
 
 type Rgba = [number, number, number, number];
 function parse(colour: string): Rgba {
@@ -82,11 +85,13 @@ const deltaE = (a: Rgba, b: Rgba) => Math.hypot(...lab(a).map((v, i) => v - lab(
 
 const BODY = 4.5;
 const PART = 3;
+// A tag's name on its pill: well past the body bar, since pills are drawn as small as Caption.
+const TAG_NAME = 6.5;
 // [text or part, the surface it sits on, the least contrast it needs]. A derived colour is laid over the card.
 const PAIRS: [string, string, number][] = [
   ...['ground', 'card', 'raised', 'wash', 'pressed', 'accent-tint'].map((bg): [string, string, number] => ['ink', bg, BODY]),
   ...['ground', 'card', 'raised', 'wash'].map((bg): [string, string, number] => ['ink-2', bg, BODY]),
-  ...['ground', 'card', 'raised', 'wash'].map((bg): [string, string, number] => ['ink-3', bg, BODY]),
+  ...['ground', 'card', 'raised', 'wash', 'pressed', 'accent-tint', 'project-tint', 'practice-tint', 'oneoff-tint'].map((bg): [string, string, number] => ['ink-3', bg, BODY]),
   ...['ground', 'card', 'raised', 'accent-tint'].map((bg): [string, string, number] => ['accent-text', bg, BODY]),
   ['on-accent', 'accent', BODY],
   ['on-accent', 'accent-hover', BODY],
@@ -100,6 +105,9 @@ const PAIRS: [string, string, number][] = [
   ...['card', 'ground', 'danger-tint'].map((bg): [string, string, number] => ['danger', bg, BODY]),
   ...['card', 'ground', 'wash', 'warn-tint'].map((bg): [string, string, number] => ['warn', bg, BODY]),
   ...['card', 'ok-tint'].map((bg): [string, string, number] => ['ok', bg, BODY]),
+  // Done and Delete's words, on the wash a button takes on hover.
+  ['ok', 'wash', BODY],
+  ['danger', 'wash', BODY],
   // A confirming Delete is filled; the toast is the reverse of the page, with Undo in its own colour.
   ['card', 'danger', BODY],
   ['card', 'ink', BODY],
@@ -109,6 +117,10 @@ const PAIRS: [string, string, number][] = [
   ...['card', 'ground', 'raised'].map((bg): [string, string, number] => ['line', bg, PART]),
   ...['card', 'ground', 'raised'].map((bg): [string, string, number] => ['focus', bg, PART]),
   ['accent', 'card', PART],
+  // The lit row's edge in a menu or a list, beside its tint, on the raised menu.
+  ['accent', 'raised', PART],
+  ['accent', 'accent-tint', PART],
+  ['accent', 'wash', PART],
   ...['project', 'practice', 'oneoff'].flatMap((kind): [string, string, number][] => [
     [kind, 'card', PART],
     [kind, `${kind}-tint`, PART],
@@ -117,11 +129,29 @@ const PAIRS: [string, string, number][] = [
   ['placing', 'card', PART],
   ['placing', 'accent-tint', PART],
   ...['warn', 'ok', 'danger'].map((part): [string, string, number] => [part, 'wash', PART]),
+  // A tag's name on its fill, and the focus ring of a pill's remove button, or of a pill chosen to remove, on that fill.
+  ...TAG_COLOURS.flatMap((colour): [string, string, number][] => [
+    [`tag-${colour}`, `tag-${colour}-fill`, TAG_NAME],
+    ['focus', `tag-${colour}-fill`, PART],
+  ]),
+];
+
+// [text, a translucent surface, the opaque one under it, the least contrast it needs]: the pairs drawn on a raised
+// sheet, menu or popover, or straight on the ground, rather than on a card.
+const OVER: [string, string, string, number][] = [
+  // A row under the pointer or pressed, in a menu, a popover or a sheet, with its meta text.
+  ...['ink', 'ink-2', 'ink-3', 'accent-text'].map((fg): [string, string, string, number] => [fg, 'wash', 'raised', BODY]),
+  ...['ink', 'ink-2'].map((fg): [string, string, string, number] => [fg, 'pressed', 'raised', BODY]),
+  ['danger', 'danger-tint', 'raised', BODY],
+  ['ok', 'ok-tint', 'raised', BODY],
+  ['warn', 'warn-tint', 'raised', BODY],
+  ['warn', 'warn-tint', 'ground', BODY],
+  ['ink-3', 'wash', 'ground', BODY],
 ];
 
 describe('the colour tokens', () => {
-  it('are the 27 roles, the colours derived from them and the shadows, in dark under the same names', () => {
-    const colours = [...light.keys()].filter((name) => !/^--(font|fw-|fs-|lh-|space-|radius-|border-|edge|tap|icon-|z-|dur-|ease|pt)/.test(name));
+  it('are the 27 roles, the 16 tag colours, the colours derived from the roles and the shadows, in dark under the same names', () => {
+    const colours = [...light.keys()].filter((name) => !/^--(font|fw-|fs-|lh-|space-|radius-|border-|edge|tap|icon-|mark|z-|dur-|ease|pt)/.test(name));
     expect(colours.sort()).toEqual([...colourNames].sort());
     expect([...themes.dark.keys()].sort()).toEqual(colours.sort());
     expect(themes.chosenDark).toEqual(themes.dark);
@@ -150,7 +180,7 @@ describe('the colour tokens', () => {
     const card = () => parse(raw('card'));
     const colour = (name: string) => over(parse(raw(name)), card());
 
-    it.each(ROLES)('give the role %s one opaque colour', (role) => {
+    it.each([...ROLES, ...TAGS])('give the role %s one opaque colour', (role) => {
       expect(raw(role)).toMatch(/^#([0-9a-f]{3}|[0-9a-f]{6})$/);
     });
 
@@ -193,6 +223,11 @@ describe('the colour tokens', () => {
       expect(contrast(over(parse(raw(fg)), surface), surface)).toBeGreaterThanOrEqual(least);
     });
 
+    it.each(OVER)('%s on %s over %s meets %s:1', (fg, bg, under, least) => {
+      const surface = over(parse(raw(bg)), parse(raw(under)));
+      expect(contrast(over(parse(raw(fg)), surface), surface)).toBeGreaterThanOrEqual(least);
+    });
+
     it('draw the checkbox tick in the colour on the accent', () => {
       const stroke = /stroke='([^']+)'/.exec(raw('check'))?.[1]?.replace('%23', '#');
       expect(contrast(parse(stroke === 'white' ? '#fff' : stroke!), parse(raw('accent')))).toBeGreaterThanOrEqual(BODY);
@@ -214,6 +249,20 @@ describe('the colour tokens', () => {
       );
       expect(rings).toHaveLength(2);
       for (const ring of rings) expect(contrast(colour(ring), card())).toBeGreaterThanOrEqual(PART);
+    });
+
+    // The browsers' own slider tracks fall under 3:1, and in dark all but vanish, so every slider draws its own.
+    it('draw every slider’s track, and its part before the handle, at 3:1 on cards and sheets', () => {
+      const sheet = readFileSync(join(import.meta.dirname, 'shell.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+      const rule = (part: string) => new RegExp(`input\\[type='range'\\][^{,]*::${part}\\s*\\{([^}]*)\\}`).exec(sheet)?.[1] ?? '';
+      const gradient = /border-image:\s*linear-gradient\(([^;]*)\)/.exec(rule('-webkit-slider-thumb'))?.[1] ?? '';
+      const parts = [...gradient.matchAll(/var\(--([\w-]+)\)/g)].map((m) => m[1]!);
+      expect(parts).toHaveLength(2);
+      // Firefox draws the same two from its own parts.
+      expect(['-moz-range-progress', '-moz-range-track'].map((part) => /background:\s*var\(--([\w-]+)\)/.exec(rule(part))?.[1])).toEqual(parts);
+      for (const bg of ['card', 'raised']) {
+        for (const part of parts) expect(contrast(over(parse(raw(part)), parse(raw(bg))), parse(raw(bg))), `${part} on ${bg}`).toBeGreaterThanOrEqual(PART);
+      }
     });
 
     // An icon button with no fill, such as a planning row's Delete, is only its icon, so the icon is what has to show.
@@ -255,6 +304,13 @@ describe('the scales', () => {
 
   it('round by role: four radii, the pill and the circle', () => {
     expect(names('--radius-')).toEqual(['--radius-block', '--radius-control', '--radius-card', '--radius-sheet', '--radius-pill', '--radius-circle']);
+  });
+
+  it('size taps, icons and the clear check: one mark, growing with phone text to 96px', () => {
+    expect([...names('--tap'), ...names('--icon-'), ...names('--mark')]).toEqual(['--tap', '--tap-compact', '--icon-sm', '--icon-md', '--icon-lg', '--icon-stroke', '--mark']);
+    expect(light.get('--mark')).toBe('min(calc(64 * var(--pt)), 96px)');
+    // Set again where phone text sets --pt, as the text styles are, so the mark follows the text size there.
+    expect(css.slice(css.indexOf("[data-layout='phone'] {"))).toMatch(/--mark: min\(calc\(64 \* var\(--pt\)\), 96px\)/);
   });
 
   it('lift with three shadows, stack in six named layers, and move in three durations', () => {

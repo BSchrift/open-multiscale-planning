@@ -24,7 +24,13 @@ function setup(api: Partial<FilesApi> = {}) {
     get: async () => new Blob(['abc']),
     ...api,
   };
-  const files = createFiles({ db, clock, store: { get: async (id) => kept.get(id) ?? null, put: async (id, f) => void kept.set(id, f) }, api: full });
+  const store = {
+    get: async (id: string) => kept.get(id) ?? null,
+    put: async (id: string, f: Blob) => void kept.set(id, f),
+    remove: async (id: string) => void kept.delete(id),
+    ids: async () => [...kept.keys()],
+  };
+  const files = createFiles({ db, clock, store, api: full });
   return { files, kept, calls };
 }
 
@@ -109,6 +115,22 @@ describe('uploads', () => {
     expect((await getRecord(db, 'attachment', id))?.uploaded_at).toBe(NOW);
   });
 
+  it('holds a photo past the attachments a task may have until Retry, and goes on to the next', async () => {
+    let over = true;
+    const { files, kept, calls } = setup({
+      grantUpload: async (id) => (calls.push(`grant ${id}`), over ? json(400, { error: 'too_many_attachments' }) : grant(id)),
+    });
+    const ids = [await photo(kept), await photo(kept)].sort();
+    await files.run();
+    expect(calls).toEqual(ids.map((id) => `grant ${id}`));
+    for (const id of ids) expect(files.state(id)).toEqual({ kind: 'tooMany' });
+    await files.run();
+    expect(calls).toHaveLength(2);
+    over = false;
+    await files.retry(ids[0]!);
+    expect((await getRecord(db, 'attachment', ids[0]!))?.uploaded_at).toBe(NOW);
+  });
+
   it('waits out the hourly limit, then goes by itself', async () => {
     let limited = true;
     const { files, kept, calls } = setup({
@@ -150,6 +172,19 @@ describe('uploads', () => {
     expect((await getRecord(db, 'attachment', id))?.uploaded_at).toBe(NOW);
   });
 
+  it('gives up on a photo whose record changed after its upload was granted, and goes on to the next', async () => {
+    const { files, kept, calls } = setup({
+      grantUpload: async (id) => (calls.push(`grant ${id}`), calls.length === 1 ? json(409, { error: 'attachment_changed' }) : grant(id)),
+    });
+    const ids = [await photo(kept), await photo(kept)].sort();
+    await files.run();
+    expect(files.state(ids[0]!)).toEqual({ kind: 'changed' });
+    expect((await getRecord(db, 'attachment', ids[1]!))?.uploaded_at).toBe(NOW);
+    // No upload under its id can match again, so it isn't asked for again.
+    await files.run();
+    expect(calls.filter((c) => c.startsWith('grant'))).toEqual(ids.map((id) => `grant ${id}`));
+  });
+
   it('gives up on a file the API refuses for good', async () => {
     const { files, kept, calls } = setup({ grantUpload: async (id) => (calls.push(id), json(413, { error: 'file_too_large' })) });
     const id = await photo(kept);
@@ -179,6 +214,26 @@ describe('opening a file', () => {
     await expect(gone.files.open('a')).rejects.toMatchObject({ reason: 'gone' });
     const offline = setup({ grantDownloads: async () => Promise.reject(new TypeError('Failed to fetch')) });
     await expect(offline.files.open('a')).rejects.toMatchObject({ reason: 'offline' });
+  });
+});
+
+describe('files kept on this device', () => {
+  it("removes those whose attachment this device no longer holds, and keeps a removed attachment's until its record goes", async () => {
+    const { files, kept } = setup();
+    const live = await photo(kept);
+    // Removed: Undo can bring it back until its record expires.
+    const removed = await photo(kept);
+    await transact(db, clock, (w) => w.set('attachment', removed, { deleted_at: NOW }));
+    // Expired, or left out of a pull of everything.
+    const gone = await photo(kept);
+    await db.run('DELETE FROM records WHERE id = :id', { id: gone });
+    for (let i = 0; i < 150; i++) kept.set(`left-${i}`, new Blob(['x']));
+    expect(await files.sweep()).toBe(151);
+    expect([...kept.keys()].sort()).toEqual([live, removed].sort());
+
+    await db.run('DELETE FROM records WHERE id = :id', { id: removed });
+    expect(await files.sweep()).toBe(1);
+    expect([...kept.keys()]).toEqual([live]);
   });
 });
 

@@ -1,7 +1,7 @@
 // Filing into a goal's backlog from Capture and from a task's Belongs to, at desktop and phone sizes.
 
 import { expect, test } from '@playwright/test';
-import { openSeeded, readRecord } from './seed';
+import { belongsTo, openSeeded, readRecord } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -24,8 +24,8 @@ test("Capture saves straight to a goal's backlog, which it makes", async ({ page
   await capture.getByRole('combobox', { name: 'Send to' }).selectOption({ label: 'Learn to bake bread, Backlog' });
   await expect(capture.getByRole('combobox', { name: 'Milestone' })).toHaveCount(0);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/capture-backlog-${info.project.name}.png` });
-  await capture.getByRole('textbox', { name: /Capture to/ }).fill('Buy a banneton');
-  await capture.getByRole('textbox', { name: /Capture to/ }).press('Enter');
+  await capture.getByRole('combobox', { name: /Capture to/ }).fill('Buy a banneton');
+  await capture.getByRole('combobox', { name: /Capture to/ }).press('Enter');
   await expect(page.getByText('Saved to the backlog for Learn to bake bread')).toBeVisible();
   expect(await readRecord(page, 'project', 'backlog:g1')).toMatchObject({ objective_id: 'g1', state: 'active', title: 'Learn to bake bread, Backlog' });
 });
@@ -42,7 +42,7 @@ test("Belongs to moves a dated one off into a goal's backlog, saying first that 
   }
   await page.getByRole('button', { name: /Order rye flour/ }).first().click();
   const popup = page.getByRole('dialog', { name: 'Order rye flour' });
-  await popup.getByLabel('Belongs to').selectOption({ label: 'Learn to bake bread, Backlog' });
+  await belongsTo(page, popup, 'Learn to bake bread, Backlog');
   await expect(popup.getByRole('status')).toHaveText('Backlog tasks have no date, so Fri Nov 20 will be cleared.');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/belongs-to-backlog-${info.project.name}.png` });
   await popup.getByRole('button', { name: 'Save' }).click();

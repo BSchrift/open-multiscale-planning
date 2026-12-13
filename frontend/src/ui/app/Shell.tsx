@@ -1,6 +1,6 @@
 // The frame around every screen: navigation for each layout, panes that keep their state, flows and overlays.
 
-import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { inputTime, perf } from '../../core/perf';
 import type { Updater } from '../../core/updates';
 import { inboxCount } from '../../core/queries';
@@ -8,24 +8,43 @@ import { getSettings } from '../../core/records';
 import { HowToUpdate } from '../components/HowToUpdate';
 import { ToastProvider, useToast } from '../components/Toast';
 import { useNativeAppearance } from './appearance';
-import { MorePage } from './MorePage';
-import { NavProvider, PaneShown, useNav, useOverlay } from './nav';
+import { FlowFrame, NavProvider, PaneShown, useNav, useOverlay } from './nav';
 import type { Route } from './nav';
 import { AREAS, FLOW_TABS, tabLabel } from './registry';
 import { useKeyboardInset } from './keyboard';
+import { useLargeText } from './largeText';
 import { useReminders } from './reminders';
+import { useSetTimes } from './setTimes';
 import { useShareImport } from './shareImport';
 import { SwitchAccount } from './SwitchAccount';
 import type { AreaId, Presentation, RouteParams, TabId } from './registry';
-import { preloadScreens, ScreenBoundary } from './screenLoad';
+import { lazyScreen, preloadScreens, ScreenBoundary } from './screenLoad';
 import { useApp, useQuery } from './store';
 import { useCaptureShortcut } from './captureShortcut';
 import { DEFAULT_SHORTCUT, shortcutLabel } from '../../platform/shortcut';
+import type { Platform } from '../../platform/types';
 import { Icon } from '../components/ds/Icon';
 import type { IconName } from '../components/ds/Icon';
 import { Button } from '../components/ds/Button';
 
-const TAB_ICON: Partial<Record<TabId, IconName>> = { today: 'today', week: 'week', inbox: 'inbox', goals: 'goals', more: 'more' };
+// The iPhone's widgets and their links: loaded only where they exist, so the browser's first load doesn't carry them.
+const WidgetSync = lazy(() => import('./widgets'));
+
+const TAB_ICON: Partial<Record<TabId, IconName>> = { today: 'today', week: 'week', plan: 'calendar', inbox: 'inbox', goals: 'goals', more: 'more' };
+
+declare global {
+  interface Window {
+    /** Set by e2e/whats-new.spec.ts, so the browser at phone size stands in for the iPhone. Dev builds only. */
+    multiscaleWhatsNew?: boolean;
+  }
+}
+
+const WhatsNew = lazy(() => import('./WhatsNew').then((m) => ({ default: m.WhatsNew })));
+
+/** The phone's More tab, whose rows' lines read what their areas show. Loaded as Capture is, after the app draws. */
+export const MorePage = lazyScreen<object>(() => import('./MorePage').then((m) => ({ default: m.MorePage })));
+/** What's new shows in the iPhone app only, for now. */
+const showsWhatsNew = (platform: Platform) => platform.kind === 'ios' || (import.meta.env.DEV && window.multiscaleWhatsNew === true);
 
 function AreaScreen(props: { area: AreaId; params: RouteParams; presentation: Presentation; close(): void }) {
   const { layout } = useApp();
@@ -45,18 +64,39 @@ function Pane(props: { route: Route; visible: boolean; isTop: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const label = tabLabel(route.area);
 
-  // Move focus with the page, so keyboards and screen readers land on what just changed.
+  // Move focus with the page, so keyboards and screen readers land on what just changed, unless something on the page
+  // took it as it showed, such as the block a widget's link opened Today at.
   const wasVisible = useRef(visible);
   useEffect(() => {
-    if (visible && !wasVisible.current) ref.current?.focus({ preventScroll: true });
+    if (visible && !wasVisible.current && !ref.current?.contains(document.activeElement)) ref.current?.focus({ preventScroll: true });
     wasVisible.current = visible;
   }, [visible]);
 
+  // A tab tapped again goes to the top of its page, unless its screen does that itself (data-own-top), as the phone's
+  // Today does, which goes first back to where its day opens.
   const signal = useRef(nav.topSignal);
   useEffect(() => {
-    if (signal.current !== nav.topSignal && isTop && visible) ref.current?.scrollTo?.({ top: 0 });
+    if (signal.current !== nav.topSignal && isTop && visible && !ref.current?.querySelector('[data-own-top]')) ref.current?.scrollTo?.({ top: 0 });
     signal.current = nav.topSignal;
   }, [nav.topSignal, isTop, visible]);
+
+  // A hidden pane is taken out of the layout, not just out of sight. The iPhone's web view gives each pane's scrolling
+  // its own layer, and one hidden by visibility, its page drawn or changed meanwhile, now and then showed blank until a
+  // second tap on its tab scrolled it. Out of the layout, a pane is drawn afresh each time it shows. Its scroll position
+  // goes with it, so it's read as the pane hides and put back as it shows, both before the frame is painted. That's why
+  // display is set here rather than in style: by the time an effect runs, a style would already have lost the position.
+  const scrolled = useRef(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const hidden = el?.style.display === 'none';
+    if (el && visible && hidden) {
+      el.style.display = '';
+      el.scrollTop = scrolled.current;
+    } else if (el && !visible && !hidden) {
+      scrolled.current = el.scrollTop;
+      el.style.display = 'none';
+    }
+  }, [visible]);
 
   return (
     <div
@@ -66,8 +106,6 @@ function Pane(props: { route: Route; visible: boolean; isTop: boolean }) {
       tabIndex={-1}
       aria-label={label}
       aria-hidden={!visible}
-      // Hidden by visibility rather than display, so a pane's scroll position survives.
-      style={visible ? undefined : { visibility: 'hidden' }}
     >
       {nav.backLabel && visible && isTop && (
         <button className="backbtn" type="button" aria-label={`Back to ${nav.backLabel}`} onClick={nav.back}>
@@ -76,7 +114,11 @@ function Pane(props: { route: Route; visible: boolean; isTop: boolean }) {
       )}
       <PaneShown.Provider value={visible}>
         {route.area === 'more' ? (
-          <MorePage />
+          <ScreenBoundary>
+            <Suspense fallback={null}>
+              <MorePage />
+            </Suspense>
+          </ScreenBoundary>
         ) : (
           <AreaScreen area={route.area} params={route.params} presentation="page" close={nav.back} />
         )}
@@ -87,6 +129,10 @@ function Pane(props: { route: Route; visible: boolean; isTop: boolean }) {
 
 function Panes() {
   const nav = useNav();
+  const flowFrame = useRef<HTMLDivElement>(null);
+  // At the accessibility text sizes on phone, a flow's top and bottom bars would leave its step too little room, so the
+  // whole flow scrolls, bars and all, as it does on desktop.
+  const big = useLargeText();
   const visibleTab = nav.flow ? null : nav.tab;
   const tabs = Object.keys(nav.stacks) as TabId[];
   return (
@@ -103,8 +149,10 @@ function Panes() {
         ));
       })}
       {nav.flow && (
-        <div className="flowpane" role="region" tabIndex={-1} aria-label={AREAS[nav.flow.area].label}>
-          <AreaScreen area={nav.flow.area} params={nav.flow.params} presentation="flow" close={nav.closeFlow} />
+        <div ref={flowFrame} className={big ? 'flowpane big' : 'flowpane'} role="region" tabIndex={-1} aria-label={AREAS[nav.flow.area].label}>
+          <FlowFrame.Provider value={flowFrame}>
+            <AreaScreen area={nav.flow.area} params={nav.flow.params} presentation="flow" close={nav.closeFlow} />
+          </FlowFrame.Provider>
         </div>
       )}
     </>
@@ -305,6 +353,7 @@ function Frame() {
   useShareImport();
   useKeyboardInset();
   useUpdatedToast();
+  useSetTimes();
 
   useEffect(() => platform.hotkey?.onCapture(() => nav.openOverlay('capture')), [platform, nav.openOverlay]);
 
@@ -332,12 +381,35 @@ function Frame() {
 
   return (
     <>
+      {layout === 'desktop' && (
+        // Out of sight until the first Tab reaches it, then past the nav to the page (WCAG 2.4.1).
+        <a
+          className="sr skiplink"
+          href="#main"
+          onClick={(event) => {
+            event.preventDefault();
+            document.getElementById('main')?.focus();
+          }}
+        >
+          Skip to content
+        </a>
+      )}
       {layout === 'desktop' && <DesktopNav />}
-      <main className="mainarea">
+      <main id="main" className="mainarea" tabIndex={-1}>
         <Panes />
       </main>
       {layout === 'phone' && <PhoneNav />}
       <OverlayScreen />
+      {(platform.widgets || platform.onAppLink) && (
+        <Suspense fallback={null}>
+          <WidgetSync />
+        </Suspense>
+      )}
+      {showsWhatsNew(platform) && (
+        <Suspense fallback={null}>
+          <WhatsNew />
+        </Suspense>
+      )}
     </>
   );
 }
@@ -365,9 +437,20 @@ export function Shell(props: { initial?: Route }) {
   useEffect(() => {
     if (started) platform.updates?.ready();
   }, [started, platform]);
-  // The browser fetches each screen's code from the server, so fetch it all once the app has drawn: a screen first
-  // opened offline then still opens. The apps carry their code.
-  useEffect(() => (started && platform.kind === 'web' ? preloadScreens(Object.values(AREAS).map((a) => a.Screen)) : undefined), [started, platform]);
+  // Once the app has drawn, the code of what a tap opens at once, which isn't in the first load: Capture, a task's popup
+  // and the More tab. Then in the browser, which fetches each screen's code from the server, all the rest, so a screen
+  // first opened offline still opens. The apps carry their code.
+  useEffect(() => {
+    if (!started) return;
+    const first = [AREAS.capture.Screen, AREAS.task.Screen, MorePage];
+    const rest = Object.values(AREAS).map((a) => a.Screen).filter((s) => !first.includes(s));
+    return preloadScreens(platform.kind === 'web' ? [...first, ...rest] : first);
+  }, [started, platform]);
+  // A new install starts at setup, and has seen every What's new line: they're for updates.
+  const firstRun = !!settings.data && !settings.data.setup_done_at;
+  useEffect(() => {
+    if (firstRun && showsWhatsNew(platform)) void import('./WhatsNew').then((m) => m.markAllSeen());
+  }, [firstRun, platform]);
   if (!settings.data) {
     return settings.error ? <div className="boot">Couldn't open your data. Restart the app to try again.</div> : null;
   }

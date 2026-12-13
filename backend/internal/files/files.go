@@ -1,6 +1,7 @@
 // Package files grants the uploads and downloads of attachments' files, and counts what each person stores and fetches.
 // The bytes go straight between the apps and S3 or CloudFront: the API only signs links, after checking the attachment
-// record that synced, the person's hourly limits and their quota. What's in a file is never read, indexed or logged.
+// record that synced, how many attachments its task has, the person's hourly limits and their quota. What's in a file is
+// never read, indexed or logged.
 //
 // Beside each person's records, in their own partition, the API keeps:
 //   - file#<attachment id>: the file's key in the bucket, its size, type and hash, written when the upload is granted;
@@ -32,6 +33,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 
+	"github.com/BSchrift/open-multiscale-planning/backend/internal/ddb"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/obs"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/sync"
 	"github.com/BSchrift/open-multiscale-planning/config"
@@ -79,9 +81,10 @@ type DB interface {
 	UpdateItem(context.Context, *dynamodb.UpdateItemInput, ...func(*dynamodb.Options)) (*dynamodb.UpdateItemOutput, error)
 }
 
-// Records reads a synced record from its owner's partition. *sync.Store implements it.
+// Records reads synced records from their owner's partition. *sync.Store implements it.
 type Records interface {
 	Record(ctx context.Context, sub, recordType, id string) (sync.Fields, bool, error)
+	EachOf(ctx context.Context, sub, recordType string, fn func(sync.Change) error) error
 }
 
 // Presigner signs an S3 PUT of exactly size bytes with these headers. *PutSigner implements it.
@@ -92,6 +95,7 @@ type Presigner interface {
 // Limits are config/protocol.yaml's and the environment's attachment settings.
 type Limits struct {
 	MaxFileBytes         int64
+	MaxPerTask           int
 	MaxIDsPerDownload    int
 	ContentTypes         []string
 	DefaultQuotaBytes    int64
@@ -103,7 +107,7 @@ type Limits struct {
 func LimitsFor(env config.EnvConfig) Limits {
 	p, q := config.Protocol.Attachments, env.Attachments
 	return Limits{
-		MaxFileBytes: int64(p.MaxFileBytes), MaxIDsPerDownload: p.MaxIDsPerDownload, ContentTypes: p.ContentTypes,
+		MaxFileBytes: int64(p.MaxFileBytes), MaxPerTask: p.MaxPerTask, MaxIDsPerDownload: p.MaxIDsPerDownload, ContentTypes: p.ContentTypes,
 		DefaultQuotaBytes: int64(q.DefaultQuotaBytes), UploadsPerHour: int64(q.UploadsPerHour), DownloadBytesPerHour: int64(q.DownloadBytesPerHour),
 	}
 }
@@ -204,6 +208,14 @@ func (s *Service) GrantUpload(ctx context.Context, sub, id string) (Upload, erro
 			}
 			return s.upload(ctx, granted, c.usage(), now)
 		}
+		over, err := s.overCount(ctx, sub, fields)
+		if err != nil {
+			return Upload{}, err
+		}
+		if over {
+			// 400, which every released app takes as refused for good and goes on to the next upload.
+			return Upload{}, refused(http.StatusBadRequest, "too_many_attachments")
+		}
 		hour := hourOf(now)
 		if c.hour == hour.Unix() && c.uploads >= s.Limits.UploadsPerHour {
 			return Upload{}, &Refusal{Status: http.StatusTooManyRequests, Code: "upload_rate", RetryAt: hour.Add(time.Hour)}
@@ -228,11 +240,16 @@ func (s *Service) GrantUpload(ctx context.Context, sub, id string) (Upload, erro
 	}
 }
 
-// current is whether a record is an attachment's photo or file that's still there: not deleted, not expired.
+// current is whether a record is an attachment's photo or file that's still there.
 func (s *Service) current(fields sync.Fields) bool {
 	if kind := fields["kind"].V; kind != "photo" && kind != "file" {
 		return false
 	}
+	return s.live(fields)
+}
+
+// live is whether a record is still there: not deleted, not expired.
+func (s *Service) live(fields sync.Fields) bool {
 	if fields["deleted_at"].V != nil {
 		return false
 	}
@@ -241,15 +258,45 @@ func (s *Service) current(fields sync.Fields) bool {
 	return err != nil || at.After(s.Now())
 }
 
+// overCount is whether the task or note an attachment is on has more attachments than one may have, counting this one
+// and its links as the apps count them. The apps stop at the limit, but two devices adding at once can pass it, so a
+// file past it isn't stored until another is removed.
+// shortcut: reads every attachment record the person has, which their quota bounds; an index by task would read only
+// the task's, if grants get slow.
+func (s *Service) overCount(ctx context.Context, sub string, fields sync.Fields) (bool, error) {
+	field, on := "task_id", fields["task_id"].V
+	if on == nil {
+		field, on = "memo_id", fields["memo_id"].V
+	}
+	if on == nil {
+		return false, nil
+	}
+	// Sync takes any JSON in a field, and comparing two objects or lists panics, so the count compares only a string.
+	id, ok := on.(string)
+	if !ok {
+		return false, refused(http.StatusBadRequest, "invalid_attachment")
+	}
+	count := 0
+	err := s.Records.EachOf(ctx, sub, attachmentType, func(c sync.Change) error {
+		if c.Fields[field].V == id && s.live(c.Fields) {
+			count++
+		}
+		return nil
+	})
+	return count > s.Limits.MaxPerTask, err
+}
+
 // described reads a record's size, type and hash, and whether they make sense: a whole number of bytes, a type, and the
-// base64 of a SHA-256 digest, exactly as S3 takes it in x-amz-checksum-sha256.
+// base64 of a SHA-256 digest, exactly as S3 takes it in x-amz-checksum-sha256. Only the digest's one base64 form is
+// taken: the decoder alone skips line breaks and ignores the last character's spare bits, and the hash is compared as
+// text and signed into a header.
 func described(fields sync.Fields) (file, bool) {
 	number, _ := fields["size"].V.(json.Number)
 	size, err := strconv.ParseInt(string(number), 10, 64)
 	contentType, _ := fields["type"].V.(string)
 	hash, _ := fields["sha256"].V.(string)
 	digest, hashErr := base64.StdEncoding.DecodeString(hash)
-	if err != nil || size <= 0 || contentType == "" || hashErr != nil || len(digest) != 32 {
+	if err != nil || size <= 0 || contentType == "" || hashErr != nil || len(digest) != 32 || base64.StdEncoding.EncodeToString(digest) != hash {
 		return file{}, false
 	}
 	return file{contentType: contentType, sha256: hash, size: size}, true
@@ -276,8 +323,8 @@ func (s *Service) grant(ctx context.Context, sub, id string, f file, c counters,
 		{Put: &types.Put{
 			TableName: aws.String(s.Table),
 			Item: map[string]types.AttributeValue{
-				"pk": str(userKey(sub)), "sk": str(filePrefix + id),
-				"key": str(f.key), "size": num(f.size), "type": str(f.contentType), "sha256": str(f.sha256),
+				"pk": ddb.Str(ddb.UserKey(sub)), "sk": ddb.Str(filePrefix + id),
+				"key": ddb.Str(f.key), "size": num(f.size), "type": ddb.Str(f.contentType), "sha256": ddb.Str(f.sha256),
 			},
 			ConditionExpression: aws.String("attribute_not_exists(sk)"),
 		}},
@@ -399,17 +446,23 @@ func (s *Service) downloads(ctx context.Context, ids []string, granted map[strin
 			out.Missing = append(out.Missing, id)
 			continue
 		}
-		key, err := s.Key.Key(ctx)
-		if err != nil {
-			return Downloads{}, err
-		}
-		url, err := sign.NewURLSigner(s.KeyID, key).Sign(s.FilesURL+"/"+f.key, expires)
+		url, err := s.SignURL(ctx, f.key, expires)
 		if err != nil {
 			return Downloads{}, err
 		}
 		out.Files = append(out.Files, Download{ID: id, URL: url, ExpiresAt: expires})
 	}
 	return out, nil
+}
+
+// SignURL makes a download link for an object in the bucket, through the distribution, that works until expires. Only
+// the API signs, so it decides who gets one.
+func (s *Service) SignURL(ctx context.Context, object string, expires time.Time) (string, error) {
+	key, err := s.Key.Key(ctx)
+	if err != nil {
+		return "", err
+	}
+	return sign.NewURLSigner(s.KeyID, key).Sign(s.FilesURL+"/"+object, expires)
 }
 
 // Usage is what the caller stores and may store, so the app can tell storage is full before adding a file.
@@ -453,7 +506,7 @@ func (s *Service) read(ctx context.Context, sub string, ids []string) (counters,
 }
 
 func (c *counters) add(item map[string]types.AttributeValue) error {
-	sk := stringAttr(item["sk"])
+	sk := ddb.StringAttr(item["sk"])
 	var err error
 	switch {
 	case sk == storageKey:
@@ -470,7 +523,7 @@ func (c *counters) add(item map[string]types.AttributeValue) error {
 		var size int64
 		size, err = numberAttr(item["size"])
 		id := sk[len(filePrefix):]
-		c.files[id] = file{key: stringAttr(item["key"]), contentType: stringAttr(item["type"]), sha256: stringAttr(item["sha256"]), size: size}
+		c.files[id] = file{key: ddb.StringAttr(item["key"]), contentType: ddb.StringAttr(item["type"]), sha256: ddb.StringAttr(item["sha256"]), size: size}
 	}
 	if err != nil {
 		return fmt.Errorf("files: read %s: %w", sk, err)
@@ -500,24 +553,12 @@ func updateInput(u *types.Update) *dynamodb.UpdateItemInput {
 	}
 }
 
-func userKey(sub string) string { return "user#" + sub }
-
 func key(sub, sk string) map[string]types.AttributeValue {
-	return map[string]types.AttributeValue{"pk": str(userKey(sub)), "sk": str(sk)}
+	return map[string]types.AttributeValue{"pk": ddb.Str(ddb.UserKey(sub)), "sk": ddb.Str(sk)}
 }
-
-func str(s string) types.AttributeValue { return &types.AttributeValueMemberS{Value: s} }
 
 func num(n int64) types.AttributeValue {
 	return &types.AttributeValueMemberN{Value: strconv.FormatInt(n, 10)}
-}
-
-func stringAttr(value types.AttributeValue) string {
-	s, _ := value.(*types.AttributeValueMemberS)
-	if s == nil {
-		return ""
-	}
-	return s.Value
 }
 
 func numberAttr(value types.AttributeValue) (int64, error) {

@@ -6,6 +6,7 @@
 //   files.run();                 // after a sync: uploads what's waiting
 //   files.state(id);             // { kind: 'uploading', sent } and so on, for the row
 //   await files.open(id);        // the bytes, downloaded once and kept
+//   await files.sweep();         // after expiry: removes the bytes of attachments that went
 
 import type { Clock } from './clock';
 import { nowInstant } from './dates';
@@ -17,6 +18,9 @@ import type { Instant } from './types';
 export interface FileBytes {
   get(id: string): Promise<Blob | null>;
   put(id: string, file: Blob): Promise<void>;
+  remove(id: string): Promise<void>;
+  /** The ids of every file kept. */
+  ids(): Promise<string[]>;
 }
 
 /** The API's /files routes, and the plain requests to storage its links are for. Each throws when offline. */
@@ -35,10 +39,14 @@ export type UploadState =
   | { kind: 'uploading'; sent: number }
   /** The server found storage full. It waits for Retry. */
   | { kind: 'full' }
+  /** Its task or note has more attachments than one may have, as two devices adding at once can make. It waits for Retry. */
+  | { kind: 'tooMany' }
   /** Past this hour's uploads: it goes by itself from then. */
   | { kind: 'limit'; from: Instant }
   /** Refused for good, as a type or size no app sends. */
-  | { kind: 'refused' };
+  | { kind: 'refused' }
+  /** Its record changed after its upload was granted, so no upload under its id can match. Refused for good. */
+  | { kind: 'changed' };
 
 export interface Usage {
   used: number;
@@ -60,6 +68,8 @@ interface Pending {
 }
 
 const body = async (res: Response) => (await res.json().catch(() => null)) as Record<string, unknown> | null;
+
+const BATCH = 100;
 
 export function createFiles(deps: { db: Db; clock: Clock; store: FileBytes; api: FilesApi }) {
   const { db, clock, store, api } = deps;
@@ -86,18 +96,20 @@ export function createFiles(deps: { db: Db; clock: Clock; store: FileBytes; api:
 
   async function uploadOne(id: string): Promise<'next' | 'stop' | 'limit'> {
     const state = states.get(id);
-    if (state?.kind === 'full' || state?.kind === 'refused') return 'next';
+    if (state?.kind === 'full' || state?.kind === 'tooMany' || state?.kind === 'refused' || state?.kind === 'changed') return 'next';
     const bytes = await store.get(id);
     // Added on another device, which uploads it.
     if (!bytes) return 'next';
     const res = await api.grantUpload(id);
     const answer = await body(res);
     if (res.status === 403 && answer?.error === 'quota_exceeded') return set(id, { kind: 'full' }), 'next';
+    if (res.status === 400 && answer?.error === 'too_many_attachments') return set(id, { kind: 'tooMany' }), 'next';
     if (res.status === 429 && typeof answer?.retry_at === 'string') {
       limitedUntil = answer.retry_at;
       return 'limit';
     }
     if (res.status === 404) return set(id, { kind: 'waiting' }), 'next';
+    if (res.status === 409 && answer?.error === 'attachment_changed') return set(id, { kind: 'changed' }), 'next';
     if ([400, 413, 415].includes(res.status)) return set(id, { kind: 'refused' }), 'next';
     if (!res.ok || typeof answer?.url !== 'string' || !answer.headers || typeof answer.headers !== 'object') {
       set(id, { kind: 'waiting' });
@@ -159,7 +171,7 @@ export function createFiles(deps: { db: Db; clock: Clock; store: FileBytes; api:
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    /** Tries an upload storage refused again. */
+    /** Tries an upload again that was held for storage or for the attachments a task may have. */
     retry(id: string): Promise<void> {
       set(id, { kind: 'waiting' });
       return run();
@@ -193,6 +205,28 @@ export function createFiles(deps: { db: Db; clock: Clock; store: FileBytes; api:
       }
       await store.put(id, file);
       return file;
+    },
+    /**
+     * Removes the files kept here whose attachment this device no longer holds: expired, or left out of a pull of
+     * everything. A removed attachment's record stays until it expires, and its file with it, so Undo brings back both.
+     * A new attachment's record is written before its file, so a file is never removed for a record still to come.
+     * Returns how many it removed.
+     */
+    async sweep(): Promise<number> {
+      const ids = await store.ids();
+      let removed = 0;
+      for (let i = 0; i < ids.length; i += BATCH) {
+        const batch = ids.slice(i, i + BATCH);
+        const params = Object.fromEntries(batch.map((id, n) => [`id${n}`, id]));
+        const list = batch.map((_, n) => `:id${n}`).join(', ');
+        const held = new Set((await db.all<{ id: string }>(`SELECT id FROM records WHERE type = 'attachment' AND id IN (${list})`, params)).map((r) => r.id));
+        for (const id of batch) {
+          if (held.has(id)) continue;
+          await store.remove(id);
+          removed++;
+        }
+      }
+      return removed;
     },
   };
 }

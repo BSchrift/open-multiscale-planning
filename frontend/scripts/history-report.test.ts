@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BUDGETS, report } from './history-report';
+import { BUDGETS, report, traffic } from './history-report';
 
 const script = join(import.meta.dirname, 'history-report.ts');
 const within = {
@@ -12,7 +12,7 @@ const within = {
   iphone: { first_sync_ms: 15000, today_query_ms: 80, week_query_ms: 99, done_query_ms: 30 },
 };
 
-const facts = { records: 38836 };
+const facts = { records: 38836, deleted: 7747 };
 
 /** With what was seeded, unless results gives facts of its own, or none as undefined. */
 function run(results: Record<string, object | undefined>, env: Record<string, string> = {}, args: string[] = []) {
@@ -34,11 +34,45 @@ describe('history-report', () => {
       'week_query_ms web 100',
       'week_query_ms mac 100',
       'week_query_ms iphone 100',
+      'week_figures_ms web 100 report-only',
+      'week_figures_ms mac 100 report-only',
+      'week_figures_ms iphone 100 report-only',
+      'planning_query_ms web 100 report-only',
+      'planning_query_ms mac 100 report-only',
+      'planning_query_ms iphone 100 report-only',
+      'widget_data_ms iphone 100 report-only',
       'estimate_drag_ms web 50 report-only',
       'estimate_drag_ms mac 50 report-only',
       'done_query_ms web 100 report-only',
       'done_query_ms mac 100 report-only',
       'done_query_ms iphone 100 report-only',
+      'notes_list_ms web 100 report-only',
+      'notes_list_ms mac 100 report-only',
+      'notes_list_ms iphone 100 report-only',
+      'notes_search_ms web 100 report-only',
+      'notes_search_ms mac 100 report-only',
+      'notes_search_ms iphone 100 report-only',
+      'tag_list_ms web 100 report-only',
+      'tag_list_ms mac 100 report-only',
+      'tag_list_ms iphone 100 report-only',
+      'rename_tag_ms web 300 report-only',
+      'rename_tag_ms mac 300 report-only',
+      'rename_tag_ms iphone 300 report-only',
+      'rename_tag_write_ms web 300 report-only',
+      'rename_tag_write_ms mac 300 report-only',
+      'rename_tag_write_ms iphone 300 report-only',
+      'search_ready_ms web 100 report-only',
+      'search_ready_ms mac 100 report-only',
+      'search_ready_ms iphone 100 report-only',
+      'fts_ready_ms web 100 report-only',
+      'fts_ready_ms mac 100 report-only',
+      'fts_ready_ms iphone 100 report-only',
+      'search_key_ms web 16 report-only',
+      'search_key_ms mac 16 report-only',
+      'search_key_ms iphone 16 report-only',
+      'fts_key_ms web 16 report-only',
+      'fts_key_ms mac 16 report-only',
+      'fts_key_ms iphone 16 report-only',
     ]);
   });
 
@@ -58,6 +92,32 @@ describe('history-report', () => {
     expect(result.status).toBe(0);
     expect(result.stdout).toMatch(/Done query\s+web\s+140 ms\s+100 ms\s+over, report only/);
     expect(result.stdout).toMatch(/Done query\s+mac\s+not measured\s+100 ms\s+report only/);
+    expect(result.stdout).toContain('Every budget met.');
+  });
+
+  it('reports the Notes list and search against their report-only budgets, without failing on them', () => {
+    const result = run({ ...within, web: { ...within.web, notes_list_ms: 40, notes_search_ms: 130 } });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toMatch(/Notes list\s+web\s+40 ms\s+100 ms\s+ok/);
+    expect(result.stdout).toMatch(/Notes search\s+web\s+130 ms\s+100 ms\s+over, report only/);
+    expect(result.stdout).toMatch(/Notes search\s+mac\s+not measured\s+100 ms\s+report only/);
+  });
+
+  it('reports the tag list against its report-only budget, without failing on it', () => {
+    const result = run({ ...within, web: { ...within.web, tag_list_ms: 34 }, mac: { ...within.mac, tag_list_ms: 140 } });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toMatch(/Tag list\s+web\s+34 ms\s+100 ms\s+ok/);
+    expect(result.stdout).toMatch(/Tag list\s+mac\s+140 ms\s+100 ms\s+over, report only/);
+    expect(result.stdout).toMatch(/Tag list\s+iphone\s+not measured\s+100 ms\s+report only/);
+    expect(result.stdout).toContain('Every budget met.');
+  });
+
+  it("reports a tag's rename, and its batched write, against their report-only budgets, without failing on them", () => {
+    const result = run({ ...within, web: { ...within.web, rename_tag_ms: 120, rename_tag_write_ms: 40 }, iphone: { ...within.iphone, rename_tag_ms: 900 } });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toMatch(/Rename a tag on 700 records\s+web\s+120 ms\s+300 ms\s+ok/);
+    expect(result.stdout).toMatch(/Rename a tag, its batched write\s+web\s+40 ms\s+300 ms\s+ok/);
+    expect(result.stdout).toMatch(/Rename a tag on 700 records\s+iphone\s+900 ms\s+300 ms\s+over, report only/);
     expect(result.stdout).toContain('Every budget met.');
   });
 
@@ -94,11 +154,12 @@ describe('history-report', () => {
     expect(reported.stdout).toContain('Report only: 3 numbers were not measured');
   });
 
-  it('fails on a device holding fewer records than were seeded, even when only reporting', () => {
-    const short = { ...within, web: { ...within.web, records: 37000 }, mac: { ...within.mac, records: 38836 }, iphone: { ...within.iphone, records: 40000 } };
+  // A first sync leaves out what was deleted before it began, so a device is held to the live records.
+  it('fails on a device holding fewer live records than were seeded, even when only reporting', () => {
+    const short = { ...within, web: { ...within.web, records: 31088 }, mac: { ...within.mac, records: 31089 }, iphone: { ...within.iphone, records: 40000 } };
     const result = run(short, { HISTORY_REPORT_ONLY: '1' });
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain('web holds 37000 of the 38836 records seeded.');
+    expect(result.stderr).toContain('web holds 31088 of the 31089 live records seeded.');
     expect(result.stderr).not.toContain('mac holds');
     expect(result.stderr).not.toContain('iphone holds');
   });
@@ -114,6 +175,22 @@ describe('history-report', () => {
     const result = run(rest, {}, ['--skip', 'iphone']);
     expect(result.status).toBe(0);
     expect(result.stdout).not.toContain('iphone');
+  });
+
+  // So a first sync that brings deleted records, or bytes gzip should have shrunk, shows up beside its time.
+  it('prints what each first sync brought down: requests, records, deleted records and bytes on the wire', () => {
+    const counted = {
+      web: { ...within.web, sync_requests: 17, sync_records: 33384, sync_deleted: 0, sync_bytes: 2_300_000, deleted_records: 0 },
+      mac: { ...within.mac, sync_requests: 17, sync_records: 33469, sync_deleted: 85, sync_bytes: 16_100_000, deleted_records: 85 },
+      iphone: { ...within.iphone, deleted_records: 0 },
+    };
+    const lines = traffic(counted, []).join('\n');
+    expect(lines).toMatch(/^Surface\s+Requests\s+Records\s+Deleted\s+On the wire\s+Deleted held/m);
+    expect(lines).toMatch(/^web\s+17\s+33384\s+0\s+2\.3 MB\s+0$/m);
+    expect(lines).toMatch(/^mac\s+17\s+33469\s+85\s+16\.1 MB\s+85$/m);
+    // The iPhone's requests aren't watched, only what its database holds.
+    expect(lines).toMatch(/^iphone\s+not measured\s+not measured\s+not measured\s+not measured\s+0$/m);
+    expect(run(counted).stdout).toContain(lines);
   });
 
   it('formats seconds and milliseconds', () => {

@@ -2,14 +2,14 @@
 // outside the unavailable list, minus calendar events. Aims are soft, so nothing here ever blocks.
 
 import { isBacklog } from './backlog';
-import { weekAnalytics } from './analytics';
+import { weeksTime } from './analytics';
 import type { AnalyticsData } from './analytics';
 import type { Clock } from './clock';
-import { formatDate, formatMinutes, formatWeekday, thisWeek, weekDates } from './dates';
+import { formatDate, formatMinutes, formatWeekday, instantMs, thisWeek, weekDates } from './dates';
 import { dayAvail, dayBase, dayBaseAhead, dayFree, spansAhead, TIGHT_SHARE } from './slots';
 import type { SlotContext, Span, WorkKind } from './slots';
 import { ONE_OFFS_BUCKET } from './types';
-import type { AvailabilityBlock, LocalDate, Minutes, Project, WeekPlan } from './types';
+import type { AvailabilityBlock, Instant, LocalDate, Minutes, Project, Task, TaskCompletion, WeekPlan } from './types';
 
 /** Weekly hours per kind of work, from the unavailable list alone. */
 export function availableHours(availability: AvailabilityBlock[], week: LocalDate): Record<WorkKind, Minutes> {
@@ -48,12 +48,7 @@ export function pushbackLately(weekPlans: readonly WeekPlan[], data: AnalyticsDa
     .map((p) => p.week_start)
     .sort()
     .slice(-4);
-  return recentPushback(
-    finished.map((w) => {
-      const { time } = weekAnalytics(data, clock, w);
-      return { planned: time.planned_min, done: time.delivered_min };
-    }),
-  );
+  return recentPushback(weeksTime(data, clock, finished).map((t) => ({ planned: t.planned_min, done: t.delivered_min })));
 }
 
 /** `placed` is time placed that wasn't picked, from placedMinutes. Share is what the capacity ring draws. */
@@ -87,6 +82,39 @@ export interface AimRow {
   /** Bar and tick positions on a shared scale. */
   pct: number;
   tickPct: number;
+}
+
+/**
+ * The aim a task's time counts toward: its project's, else One offs for a one off, as Pick's suggestions count it.
+ * Planning and Inbox tasks have no project either, but count toward no aim.
+ */
+export const aimBucket = (t: Pick<Task, 'kind' | 'project_id'>): string | null => t.project_id ?? (t.kind === 'one_off' ? ONE_OFFS_BUCKET : null);
+
+/**
+ * The minutes ticked from a day's list with no block, by aim: a task done in the range, or each finish of a repeating
+ * one off there, with no block of its own among `blocks`, counts its time left, else its estimate. One with neither, or
+ * an Inbox item, which has no aim, adds nothing. Aims otherwise count blocks, so a task with one counts that.
+ */
+export function tickedMinutes(input: {
+  tasks: readonly Task[];
+  completions: readonly Pick<TaskCompletion, 'task_id' | 'done_at' | 'deleted_at'>[];
+  blocks: readonly { task_id?: string | null }[];
+  from: Instant;
+  to: Instant;
+}): Record<string, Minutes> {
+  const { from, to } = input;
+  const blocked = new Set(input.blocks.map((b) => b.task_id));
+  const within = (at: Instant | null | undefined) => !!at && instantMs(at) >= instantMs(from) && instantMs(at) < instantMs(to);
+  const got: Record<string, Minutes> = {};
+  const add = (t: Task | undefined) => {
+    const bucket = t && !blocked.has(t.id) ? aimBucket(t) : null;
+    const minutes = t ? (t.remaining_min ?? t.estimate_min ?? 0) : 0;
+    if (bucket && minutes) got[bucket] = (got[bucket] ?? 0) + minutes;
+  };
+  const byId = new Map(input.tasks.map((t) => [t.id, t]));
+  for (const t of input.tasks) if (within(t.done_at) && !t.deleted_at) add(t);
+  for (const c of input.completions) if (within(c.done_at) && !c.deleted_at) add(byId.get(c.task_id));
+  return got;
 }
 
 /** A row per active project with an aim this week, then One offs. `got` is minutes by bucket. */
@@ -152,7 +180,8 @@ export function weekAlerts(ctx: SlotContext, aims: AimRow[], pushback: Minutes):
   }
   const oneOffs = aims.find((r) => r.bucket === ONE_OFFS_BUCKET);
   const short = aims.filter((r) => r.bucket !== ONE_OFFS_BUCKET && r.short > 0).length;
-  if (oneOffs && oneOffs.got > oneOffs.aim && short > 0) {
+  // With no One offs aim there's nothing for them to be over, so any One off time is fine.
+  if (oneOffs && oneOffs.aim > 0 && oneOffs.got > oneOffs.aim && short > 0) {
     alerts.push({
       title: 'One offs are crowding out projects',
       text: `They're ${formatMinutes(oneOffs.got - oneOffs.aim)} over their aim while ${short} ${short === 1 ? 'project is' : 'projects are'} short.`,

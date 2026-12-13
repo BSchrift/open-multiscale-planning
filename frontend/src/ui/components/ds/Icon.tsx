@@ -20,6 +20,7 @@ const PATHS = {
   'chevron-right': <path d="M10 6l6 6-6 6" />,
   'chevron-left': <path d="M14 6l-6 6 6 6" />,
   'chevron-down': <path d="M6 9.5l6 6 6-6" />,
+  'chevron-up': <path d="M6 14.5l6-6 6 6" />,
   pen: (
     <>
       <path d="M4.5 19.5h4l10.2-10.2a2 2 0 0 0 0-2.8l-1.2-1.2a2 2 0 0 0-2.8 0L4.5 15.5z" />
@@ -107,6 +108,13 @@ const PATHS = {
       <path d="M8.5 9h7M8.5 12.5h7M8.5 16h4" />
     </>
   ),
+  // A note, as Notes keeps them: a page with a folded corner, apart from notes above, which is a task's description.
+  note: (
+    <>
+      <path d="M6 3.5h8l4 4v13H6z" />
+      <path d="M14 3.5v4h4M9 12h6M9 15.5h4" />
+    </>
+  ),
   'zoom-in': (
     <>
       <circle cx="10.5" cy="10.5" r="6" />
@@ -117,6 +125,13 @@ const PATHS = {
     <>
       <circle cx="10.5" cy="10.5" r="6" />
       <path d="M15 15l4.5 4.5M8 10.5h5" />
+    </>
+  ),
+  // A luggage tag, its corner cut and its hole open, for a tag as a detail to add.
+  tag: (
+    <>
+      <path d="M4.5 5.5a1 1 0 0 1 1-1h5.6l8.1 8.1a1 1 0 0 1 0 1.4l-5.7 5.7a1 1 0 0 1-1.4 0l-8.1-8.1z" />
+      <circle cx="8.5" cy="8.5" r="1.4" />
     </>
   ),
   star: <path d="M12 4.5l2.3 4.8 5.2.7-3.8 3.6.9 5.2-4.6-2.5-4.6 2.5.9-5.2L4.5 10l5.2-.7z" />,

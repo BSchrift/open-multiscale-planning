@@ -81,10 +81,12 @@ test('writes a description with the bar, shows it formatted, and opens its links
   await expect(editor.getByRole('textbox', { name: 'Description' })).toBeFocused();
   await editor.getByRole('button', { name: 'Cancel' }).click();
 
-  // The Now card shows its first two lines, plain.
+  // Desktop's Now card shows its first two lines, plain. The phone's raised block leaves them to its popup.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Today' }).click();
-  const now = page.getByRole('region', { name: 'Current block' });
-  await expect(now.locator('.nownotes')).toHaveText('Use the Q3 numbers first.\nCheck the totals with finance');
+  if (!phone) {
+    const now = page.getByRole('region', { name: 'Current block' });
+    await expect(now.locator('.nownotes')).toHaveText('Use the Q3 numbers first.\nCheck the totals with finance');
+  }
   expect(errors).toEqual([]);
 });
 
@@ -97,8 +99,8 @@ test('stops a description at the limit and counts the last tenth', async ({ page
   } else {
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'One offs' }).click();
   }
-  await pane(page, 'One offs').getByRole('button', { name: 'Change repeat for Return the drill' }).click();
-  const form = page.getByRole('form', { name: 'Change Return the drill' });
+  await pane(page, 'One offs').getByRole('button', { name: 'Return the drill', exact: true }).click();
+  const form = page.getByRole('dialog', { name: 'Return the drill' });
   const field = form.getByLabel('Description');
   await field.fill('x'.repeat(MAX_NOTES - 1));
   await expect(form.getByText('19,999 of 20,000')).toBeVisible();
@@ -108,4 +110,31 @@ test('stops a description at the limit and counts the last tenth', async ({ page
   await expect(form.getByText('20,000 of 20,000')).toBeVisible();
   await form.getByRole('button', { name: 'Save' }).click();
   await expect(form).toHaveCount(0);
+});
+
+test("a note's row: the dot before its tags sits level with the middle of their pills", async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, [...records, { type: 'memo', id: 'n1', fields: { title: 'Gift ideas for Mum', saved_on: '2026-10-28', tags: ['family'] } }]);
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  if (phone) {
+    await nav.getByRole('button', { name: 'More' }).click();
+    await pane(page, 'More').getByRole('button', { name: /^Notes/ }).click();
+  } else {
+    await nav.getByRole('button', { name: 'Notes' }).click();
+  }
+  const meta = pane(page, 'Notes').getByRole('button', { name: /^Gift ideas for Mum/ }).locator('.nmeta');
+  await expect(meta).toContainText('#family');
+  const [dot, pill] = await meta.evaluate((el) => {
+    const words = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.includes('·'));
+    const range = document.createRange();
+    const text = words.at(-1)!;
+    const at = text.textContent!.lastIndexOf('·');
+    range.setStart(text, at);
+    range.setEnd(text, at + 1);
+    const middle = (r: DOMRect) => r.top + r.height / 2;
+    return [middle(range.getBoundingClientRect()), middle(el.querySelector('.tagpill, .tagpills > *')!.getBoundingClientRect())];
+  });
+  expect(Math.abs(dot! - pill!)).toBeLessThanOrEqual(0.5);
+  await meta.screenshot({ path: info.outputPath(`note-meta-${info.project.name}.png`) });
 });

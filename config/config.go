@@ -48,6 +48,13 @@ type Environment struct {
 	Integration Integration `yaml:"integration"`
 	App         *App        `yaml:"app"`
 	Files       *Files      `yaml:"files"`
+	Paging      *PagingBus  `yaml:"paging"`
+}
+
+// PagingBus names the central paging bus, in another account, that the alarms config/env lists for this environment go
+// to. Optional: without it nothing pages, and the alarms only email.
+type PagingBus struct {
+	BusARN string `yaml:"busArn"`
 }
 
 type Auth struct {
@@ -116,6 +123,9 @@ func (e *Environment) check() error {
 	}
 	if e.App != nil {
 		fields = append(fields, "app.bundleId", e.App.BundleID)
+	}
+	if e.Paging != nil {
+		fields = append(fields, "paging.busArn", e.Paging.BusARN)
 	}
 	if e.Files != nil {
 		if err := e.Files.check(); err != nil {

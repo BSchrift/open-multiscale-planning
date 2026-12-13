@@ -1,0 +1,1 @@
+Take off calendar is now Remove from calendar, and Change date and Move date are now Update date.

@@ -98,6 +98,18 @@ describe('attachments in the popup', () => {
     expect(await within(section).findByRole('link', { name: 'Q3 numbers' })).toBeVisible();
   });
 
+  it('undoes a removal from the history, after its toast has gone', async () => {
+    const { t, section } = await open({
+      signedIn: false,
+      seed: (w) => w.create('attachment', { task_id: 't1', kind: 'link', name: 'Q3 numbers', url: 'https://docs.example.com/q3' }, 'a1').then(() => undefined),
+    });
+    await userEvent.click(await within(section).findByRole('button', { name: 'Remove Q3 numbers' }));
+    expect(await screen.findByText('Removed Q3 numbers.')).toBeVisible();
+    expect(t.history.next().undo).toBe('Remove');
+    expect((await t.history.undo()).kind).toBe('done');
+    expect(await within(section).findByRole('link', { name: 'Q3 numbers' })).toBeVisible();
+  });
+
   it("shows a link that doesn't go to the web as text", async () => {
     const { section } = await open({ signedIn: false, seed: (w) => w.create('attachment', { task_id: 't1', kind: 'link', name: 'Run me', url: 'javascript:alert(1)' }) });
     expect(await within(section).findByText('Run me')).toBeVisible();
@@ -176,6 +188,20 @@ describe('attachments in the popup', () => {
     expect(within(section).getByText('Not uploaded: storage full')).toHaveClass('attachalert');
     await userEvent.click(within(section).getByRole('button', { name: 'Retry uploading Gate.jpg' }));
     expect(s.files.retry).toHaveBeenCalledWith('a1');
+    // Past the ten a task may have, as two devices adding at once can make.
+    act(() => s.setState('a1', { kind: 'tooMany' }));
+    expect(within(section).getByText("Couldn't upload: too many attachments.")).toHaveClass('attachalert');
+    await userEvent.click(within(section).getByRole('button', { name: 'Retry uploading Gate.jpg' }));
+    expect(s.files.retry).toHaveBeenCalledTimes(2);
+  });
+
+  it('says when a photo changed while it uploaded, with nothing to retry', async () => {
+    const photo = async (w: Writer) => w.create('attachment', { task_id: 't1', kind: 'photo', name: 'Gate.jpg', size: 2048, type: 'image/jpeg', sha256: 'x' }, 'a1');
+    const s = server({ states: { a1: { kind: 'changed' } } });
+    const { section } = await open({ sync: s.sync, seed: photo });
+    expect(await within(section).findByText("Couldn't upload. Try adding it again.")).toHaveClass('attachalert');
+    expect(within(section).queryByRole('button', { name: 'Retry uploading Gate.jpg' })).toBeNull();
+    expect(within(section).getByRole('button', { name: 'Remove Gate.jpg' })).toBeVisible();
   });
 
   it('opens an uploaded photo from the device, and says why it cannot', async () => {
@@ -215,7 +241,7 @@ describe('attachments in the popup', () => {
 });
 
 describe('the Now card', () => {
-  it('says how many attachments the block’s task has', async () => {
+  it('lists the block’s task’s links, each opening outside the app, and says how many photos it has', async () => {
     const zone = 'America/Chicago';
     await renderScreen('today', {
       now: '2026-11-02T20:00:00Z',
@@ -231,7 +257,11 @@ describe('the Now card', () => {
       },
     });
     const now = await screen.findByRole('region', { name: 'Current block' });
-    expect(await within(now).findByText('2 attachments')).toBeVisible();
+    const link = await within(now).findByRole('link', { name: 'Brief' });
+    expect(link).toHaveAttribute('href', 'https://example.com/brief');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(within(now).queryByRole('link', { name: 'Old' })).toBeNull();
+    expect(within(now).getByText('1 photo')).toBeVisible();
   });
 });
 
@@ -246,7 +276,7 @@ describe("Capture's attachments", () => {
         seed: (w) => setMeta(w.sql, META.lastSyncAt, '2026-11-02T19:00:00Z'),
       });
       const capture = await screen.findByRole('dialog', { name: 'Capture' });
-      await userEvent.type(within(capture).getByRole('textbox', { name: /^Capture to/ }), 'Fix the gate');
+      await userEvent.type(within(capture).getByRole('combobox', { name: /^Capture to/ }), 'Fix the gate');
       await userEvent.click(within(capture).getByRole('button', { name: 'Add details' }));
       const section = within(capture).getByRole('region', { name: 'Attachments' });
       await within(section).findByRole('button', { name: 'Add photo' });

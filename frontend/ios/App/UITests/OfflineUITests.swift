@@ -23,7 +23,7 @@ extension XCUIApplication {
 
     /// Captures to the Inbox from the + button. Capture closes once the item is saved.
     func capture(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
-        let field = page.textFields["Capture to Inbox"]
+        let field = captureField
         tapWeb("Capture a task", until: field, file: file, line: line)
         self.type(title + "\n", into: field, file: file, line: line)
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open", file: file, line: line)
@@ -80,12 +80,20 @@ final class OfflineUITests: XCTestCase {
         app.tapWeb(startingWith: "Inbox")
         app.tapWeb("Process 2 items")
         exists(app.webButton(toProject))
-        app.tapWeb(anyStartingWith: "Add to a project or One offs")
-        app.tapWeb(anyStartingWith: "Bake a sourdough loaf")
+        app.tapWeb(anyStartingWith: "Where it goes", until: app.webElement("Places"))
+        app.tapWeb(anyStartingWith: "Bake a sourdough loaf", until: app.webElement(startingWith: "Change milestone"))
+        // Its next milestone is chosen; No milestone, from Change's list, puts it under the project's Done, which landed()
+        // opens.
+        app.tapWeb(anyStartingWith: "Change milestone", until: app.webElement(startingWith: "No milestone"))
+        app.tapWeb(anyStartingWith: "No milestone", until: app.webElement("Change milestone, no milestone"))
+        app.tapWeb("Add to Bake a sourdough loaf")
         exists(app.webText("Added \(toProject) to Bake a sourdough loaf."))
         exists(app.webButton(toOneOffs))
-        app.tapWeb(anyStartingWith: "Add to a project or One offs")
-        app.tapWeb(anyStartingWith: "One offs")
+        app.tapWeb(anyStartingWith: "Where it goes", until: app.webElement("Places"))
+        app.tapWeb(anyStartingWith: "One offs", until: app.webButton("Add to One offs"))
+        app.tapWeb("Add to One offs")
+        // Process ends on the Inbox clear card, its message there for VoiceOver, over the page's own "Inbox clear".
+        exists(app.webText("2 items processed"))
         exists(app.webText("Added \(toOneOffs) to One offs."))
         landed(toProject, toOneOffs, in: app)
 
@@ -94,32 +102,39 @@ final class OfflineUITests: XCTestCase {
         app.launchLoaded()
         landed(toProject, toOneOffs, in: app)
         app.tapWeb("Inbox")
-        exists(app.webText("Inbox is empty. Anything you capture lands here."))
+        exists(app.webText("Inbox clear"))
     }
 
-    /// Each where Process sent it: the project's task under its Done, which opens folded, and the one off on its screen.
+    /// Each where Process sent it: the project's task under its Project end, which opens folded, and the one off on its screen.
+    /// Each tap waits for what it brings and is made again if it brought nothing: on CI the tap on Project end's fold once
+    /// reached the button, which took its hover, and the group never opened, its chevron still shut a minute on. Each tab
+    /// is opened with `onTab`: after the restart, the tree kept Goals' region empty for the whole wait while the page had
+    /// its goals, the iOS 26 tree bug `onTab` describes.
     private func landed(_ toProject: String, _ toOneOffs: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        app.tapWeb("Goals", until: app.webButton(startingWith: "Learn to bake bread"), file: file, line: line)
-        app.tapWeb(startingWith: "Learn to bake bread", file: file, line: line)
-        app.tapWeb(startingWith: "Bake a sourdough loaf", file: file, line: line)
-        app.tapWeb(anyStartingWith: "Done tasks", file: file, line: line)
-        exists(app.webButton(startingWith: "Edit task \(toProject)"), file: file, line: line)
-        app.tapWeb("More", file: file, line: line)
-        app.tapWeb(startingWith: "One offs", file: file, line: line)
-        exists(app.webElement("\(toOneOffs) done"), file: file, line: line)
+        app.show(tab: "Goals", file: file, line: line)
+        onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app, file: file, line: line)
+        app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton(startingWith: "Bake a sourdough loaf"), file: file, line: line)
+        app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webElement(startingWith: "Project end tasks"), file: file, line: line)
+        app.tapWeb(anyStartingWith: "Project end tasks", until: app.webButton(startingWith: "Edit task \(toProject)"), file: file, line: line)
+        app.show(tab: "More", file: file, line: line)
+        onTab("More", app.webButton(startingWith: "One offs"), in: app, file: file, line: line)
+        app.tapWeb(startingWith: "One offs", until: app.webElement("\(toOneOffs) done"), file: file, line: line)
     }
 
     func testOfflineTodayAsksAboutItsBlocksAndTheAnswersOutliveARestart() {
         let app = launchApp(seed: "Seed today", offline: true)
         allowNotificationsIfAsked()
-        // The block that ended half an hour ago asks first, then the one that began six minutes ago without a Start.
-        exists(app.webText("Feed the starter"))
-        app.tapWeb("Not done", until: app.webText("Have you started Shape the dough?"))
-        app.tapWeb("Yes, started", until: app.webText("In progress, time left"))
+        // The one that began six minutes ago without a Start asks whether it has, its name a button that opens its popup.
+        // The one that ended half an hour ago asks on itself once a tap selects it.
+        exists(app.webButton("Shape the dough"))
+        app.tapWeb("Yes, started", until: app.startedNow("Shape the dough"))
+        app.tapWeb(anyStartingWith: "Feed the starter, ", until: app.webButton("Not done"))
+        // Answered, the selection goes back to the block in progress.
+        app.tapWeb("Not done", until: app.startedNow("Shape the dough"))
 
         app.terminate()
         app.launchLoaded()
-        onToday(app.webText("In progress, time left"), in: app)
+        onToday(app.startedNow("Shape the dough"), in: app)
         // A block gone by says how it went, so the answer was kept. Any kind of element, as iOS types a block by whether
         // it opens a popup.
         let answered = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Feed the starter, ' AND label ENDSWITH '. Not done.'")).firstMatch
@@ -129,13 +144,15 @@ final class OfflineUITests: XCTestCase {
     func testEveryMainScreenOpensOffline() {
         let app = launchApp(seed: "Seed plan", offline: true)
         onToday(app.webText("Today"), in: app)
-        app.tapWeb("Week", until: app.webButton("Previous week"))
-        app.tapWeb("Inbox", until: app.webText("Inbox is empty. Anything you capture lands here."))
+        // The week's strip is Today's, over its day, and the week's jobs are Plan's.
+        exists(app.webButton("Previous week"))
+        app.tapWeb("Plan", until: app.webButton("See this week's analytics"))
+        app.tapWeb("Inbox", until: app.webText("Inbox clear"))
         app.tapWeb("Goals", until: app.webButton(startingWith: "Learn to bake bread"))
         app.tapWeb("More", until: app.webText("More"))
         // More's rows, each with something only it shows, and the way back.
         let rows = [
-            ("Plan", app.webText("Plan")), ("One offs", app.webText("One offs")), ("Analytics", app.webText("Analytics")),
+            ("One offs", app.webText("One offs")), ("Analytics", app.webText("Analytics")),
             ("Done", app.webButton("Previous day")), ("Settings", app.webText("Settings")),
         ]
         for (row, shown) in rows {
@@ -164,8 +181,9 @@ extension SignedInUITests {
         for title in [kept, oneOff] { app.capture(title) }
         app.tapWeb(startingWith: "Inbox")
         app.tapWeb("Process \(oneOff)")
-        app.tapWeb(anyStartingWith: "Add to a project or One offs")
+        app.tapWeb(anyStartingWith: "Where it goes")
         app.tapWeb(anyStartingWith: "One offs")
+        app.tapWeb("Add to One offs")
         exists(app.webText("Added \(oneOff) to One offs."))
         // Process goes on to the next item, which a deployment's Inbox may hold besides this run's.
         app.tapWeb("Exit")

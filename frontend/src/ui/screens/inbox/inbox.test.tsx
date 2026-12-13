@@ -45,6 +45,9 @@ describe('Inbox on desktop', () => {
     await act(() => t.write((w) => w.create('task', { kind: 'inbox', title: 'Buy stamps' }, 'i3')));
     expect(await screen.findByRole('button', { name: 'Process 3 items' })).toHaveClass('pxstart');
     expect(rows()[2]).toBe('Buy stampsAssign');
+    // With items there's no clear check.
+    expect(screen.queryByText('Inbox clear')).toBeNull();
+    expect(document.querySelector('.doneck')).toBeNull();
   });
 
   it('opens Process over the page, from the top or on one item', async () => {
@@ -55,9 +58,15 @@ describe('Inbox on desktop', () => {
     expect(t.nav().overlay).toEqual({ area: 'process', params: { item: 'i2' } });
   });
 
-  it('says when it is empty', async () => {
+  it('shows the quiet clear check and Inbox clear when it is empty, under the intro line', async () => {
     await renderScreen('inbox');
-    expect(await screen.findByText('Inbox is empty.')).toBeInTheDocument();
+    const clear = await screen.findByText('Inbox clear');
+    expect(clear.closest('.inboxclear')).toHaveClass('centred');
+    expect(clear.closest('.inboxclear')!.querySelector('svg.doneck.quiet')).toHaveAttribute('aria-hidden', 'true');
+    // Plain text, outside any live region: what's heard as Process ends is the card's own message.
+    expect(clear.closest('[aria-live]')).toBeNull();
+    expect(screen.getByText("Things you've captured.")).toBeInTheDocument();
+    expect(screen.queryByText(/Inbox is empty/)).toBeNull();
     expect(screen.queryByRole('button', { name: /^Process/ })).toBeNull();
     // No empty card under it.
     expect(document.querySelector('.inboxlist')).toBeNull();
@@ -72,6 +81,7 @@ describe('Inbox on phone', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Process Fix the gate' }));
     expect(t.nav().overlay).toEqual({ area: 'process', params: { item: 'i2' } });
     expect(screen.getByRole('button', { name: 'Process 2 items' })).toHaveClass('tray', 'go');
+    expect(screen.queryByText('Inbox clear')).toBeNull();
   });
 
   // The owner's request: an Inbox item opens to be changed, its description included, before it has a home.
@@ -95,9 +105,10 @@ describe('Inbox on phone', () => {
     });
   }
 
-  it('says where captures land when it is empty', async () => {
+  it('shows Inbox clear when it is empty, the same before anything has ever been captured', async () => {
     await renderScreen('inbox', { layout: 'phone' });
-    expect(await screen.findByText('Inbox is empty. Anything you capture lands here.')).toBeInTheDocument();
+    expect((await screen.findByText('Inbox clear')).closest('.inboxclear')).toHaveClass('centred');
+    expect(screen.queryByText(/Inbox is empty|Anything you capture lands here/)).toBeNull();
     expect(screen.queryByRole('button', { name: /^Process/ })).toBeNull();
   });
 
@@ -105,10 +116,11 @@ describe('Inbox on phone', () => {
     await renderApp({ layout: 'phone', seed: (w) => w.create('task', { kind: 'inbox', title: 'Call the bank' }, 'i1') });
     await userEvent.click(await screen.findByRole('button', { name: 'Inbox, 1 to sort' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Process 1 item' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Add to a project or One offs' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Where it goes' }));
     await userEvent.click(await screen.findByRole('option', { name: 'One offs' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add to One offs' }));
     // Process closes itself on the last item, and focus goes to the Inbox's heading, since its button has gone.
-    expect(await screen.findByText('Inbox is empty. Anything you capture lands here.')).toBeVisible();
+    expect(await screen.findByText('Inbox clear', { selector: '.inboxclear p' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Inbox', level: 1 })).toHaveFocus());
     expect(document.querySelector('.clearveil')).toHaveTextContent('Inbox clear1 item processed');
@@ -118,14 +130,16 @@ describe('Inbox on phone', () => {
     const t = await renderApp({ seed: (w) => w.create('task', { kind: 'inbox', title: 'Call the bank' }, 'i1') });
     await userEvent.click(await screen.findByRole('button', { name: /^Inbox/ }));
     await userEvent.click(await screen.findByRole('button', { name: 'Process 1 item' }));
-    await userEvent.type(await screen.findByRole('combobox', { name: 'Add to a project or One offs' }), 'One offs{Enter}');
+    await userEvent.type(await screen.findByRole('combobox', { name: 'Where it goes' }), 'One offs{Enter}{Enter}');
     // That was the last item, so Process closes itself; Esc puts its check away, and the last toast shows.
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(document.querySelector('.toast')).not.toBeNull());
     await userEvent.click(within(document.querySelector<HTMLElement>('.toast')!).getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'i1'))?.kind).toBe('inbox'));
-    expect(await screen.findByRole('button', { name: 'Process 1 item' })).toBeVisible();
+    // The list is back and the check gone, and focus, lost with the Undo button, goes to Process.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Process 1 item' })).toHaveFocus());
+    expect(screen.queryByText('Inbox clear', { selector: '.inboxclear p' })).toBeNull();
   });
 });
 
@@ -165,6 +179,17 @@ describe('Inbox rows', () => {
       await waitFor(async () => expect((await getRecord(t.db, 'task', 'i2'))?.title).toBe('Fix the gate'));
     });
   }
+
+  it('undoes a rename from the undo history once its toast has gone', async () => {
+    const t = await renderScreen('inbox', { seed });
+    await userEvent.click(await screen.findByRole('button', { name: 'Rename Fix the gate' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), ' latch');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Renamed to Fix the gate latch.');
+    expect(t.history.next().undo).toBe('Rename');
+    expect(await t.history.undo()).toMatchObject({ kind: 'done' });
+    expect((await getRecord(t.db, 'task', 'i2'))?.title).toBe('Fix the gate');
+  });
 
   it('keeps Assign on desktop and › on phone for Process, and hides the pencil while selecting', async () => {
     let t = await renderScreen('inbox', { seed });
@@ -210,7 +235,7 @@ describe('Inbox select mode', () => {
       // While selecting, a row ticks its box rather than opening Process or the popup.
       expect(screen.queryByRole('button', { name: /Call the bank/ })).toBeNull();
       count('0 selected');
-      for (const name of ['Add', 'Make one offs', 'Delete/done']) expect(screen.getByRole('button', { name })).toBeDisabled();
+      for (const name of ['Add', 'Make one offs', 'Delete…']) expect(screen.getByRole('button', { name })).toBeDisabled();
 
       await userEvent.click(box('Renew the passport'));
       count('1 selected');
@@ -280,18 +305,18 @@ describe('Inbox select mode', () => {
     const t = await renderScreen('inbox', { seed: many });
     await userEvent.click(await screen.findByRole('button', { name: 'Select' }));
     await userEvent.click(screen.getByRole('button', { name: 'Select all' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Delete/done' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete…' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Delete 4 items?');
-    await userEvent.click(screen.getByRole('button', { name: 'Keep them' }));
+    await userEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Delete/done' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Delete…' })).toHaveFocus();
     expect(await where(t)).toEqual(['inbox', 'inbox', 'inbox', 'inbox']);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Delete/done' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete…' }));
     await userEvent.click(screen.getByRole('button', { name: 'Yes, delete' }));
     expect(await screen.findByText('Deleted 4 items.')).toBeVisible();
     expect(await where(t)).toEqual(['deleted', 'deleted', 'deleted', 'deleted']);
-    expect(await screen.findByText('Inbox is empty.')).toBeVisible();
+    expect(await screen.findByText('Inbox clear')).toBeVisible();
     // Nothing is left to focus, so Undo takes it.
     await waitFor(() => expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus());
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -307,7 +332,7 @@ describe('Inbox select mode', () => {
     count('2 selected');
     await act(() => t.write((w) => w.set('task', 'i3', { kind: 'one_off' })));
     await waitFor(() => count('1 selected'));
-    await userEvent.click(screen.getByRole('button', { name: 'Delete/done' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete…' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Delete 1 item?');
   });
 });

@@ -3,8 +3,11 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getRecord } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { renderScreen } from '../../app/testing';
+import { instantMs } from '../../../core/dates';
+import { renderInApp, renderScreen } from '../../app/testing';
 import type { Harness } from '../../app/testing';
+import { SplitAsk } from './SplitAsk';
+import type { Shortened } from './SplitAsk';
 
 afterEach(() => {
   cleanup();
@@ -15,7 +18,7 @@ afterEach(() => {
 async function paint(w: Writer) {
   await w.create('project', { title: 'Paint the fence', state: 'active', start: '2026-10-01', end: '2026-12-15' }, 'p1');
   await w.create('milestone', { project_id: 'p1', title: 'Buy the paint', due: '2026-11-20' }, 'm1');
-  // No tasks, so it offers Mark met.
+  // No tasks, so it offers Mark done.
   await w.create('milestone', { project_id: 'p1', title: 'Prime the wood', due: '2026-11-27' }, 'm2');
   await w.create('task', { kind: 'project', project_id: 'p1', milestone_id: 'm1', title: 'Pick a colour', estimate_min: 30 }, 't1');
 }
@@ -60,12 +63,12 @@ describe('editors after a failed save', () => {
     expect((await getRecord(t.db, 'milestone', 'm1'))?.title).toBe('Buy the paint');
   });
 
-  it('Edit milestone stays open when Mark met fails', async () => {
+  it('Edit milestone stays open when Mark done fails', async () => {
     const t = await project();
     await userEvent.click(await screen.findByRole('button', { name: /^Edit milestone Prime the wood/ }));
     const editor = screen.getByRole('dialog', { name: 'Edit milestone' });
     failNextSave(t);
-    await userEvent.click(within(editor).getByRole('button', { name: 'Mark met' }));
+    await userEvent.click(within(editor).getByRole('button', { name: 'Mark done' }));
     await failed();
     expect(screen.getByRole('dialog', { name: 'Edit milestone' })).toBe(editor);
     expect((await getRecord(t.db, 'milestone', 'm2'))?.met_at).toBeFalsy();
@@ -87,19 +90,27 @@ async function expectUnchanged(t: Harness) {
 }
 const unsaved = "Your changes aren't saved. Save them, or Cancel to drop them.";
 
-/** Opens Stretch's editor: its sheet on phone, its row on desktop. */
+/** Opens Stretch's popup from its row, on desktop or phone. */
 async function openStretch(layout: 'desktop' | 'phone') {
   const t = await renderScreen('goals', { layout, seed: stretch });
   await userEvent.click(await screen.findByRole('button', { name: /Practices with no goal/ }));
   const open = screen.getByRole('button', { name: /^Stretch/ });
   await userEvent.click(open);
-  const editor = () => (layout === 'phone' ? screen.getByRole('dialog', { name: 'Edit practice' }) : screen.getByRole('group', { name: 'Edit Stretch' }));
+  await screen.findByRole('dialog', { name: 'Stretch' });
+  const editor = () => screen.getByRole('dialog', { name: 'Stretch' });
   return { t, open, editor };
+}
+
+/** Its name, behind Rename in the popup's heading, as a task's is. */
+async function nameOf(editor: HTMLElement) {
+  const rename = within(editor).queryByRole('button', { name: /^Rename / });
+  if (rename) await userEvent.click(rename);
+  return within(editor).getByLabelText('Name');
 }
 
 /** Changes every field: name, goal, days, length and time. */
 async function editStretch(editor: HTMLElement) {
-  const name = within(editor).getByLabelText('Name');
+  const name = await nameOf(editor);
   await userEvent.clear(name);
   await userEvent.type(name, 'Stretch daily');
   fireEvent.change(within(editor).getByRole('slider', { name: 'Each session' }), { target: { value: '30' } });
@@ -116,12 +127,11 @@ describe.each(['phone', 'desktop'] as const)('a practice editor on %s', (layout)
     await expectUnchanged(t);
     await userEvent.click(within(editor()).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.queryByRole('group', { name: 'Edit Stretch' })).toBeNull();
     await waitFor(() => expect(open).toHaveFocus());
     await expectUnchanged(t);
 
     await userEvent.click(open);
-    expect(within(editor()).getByLabelText('Name')).toHaveValue('Stretch');
+    expect(await nameOf(await screen.findByRole('dialog', { name: 'Stretch' }))).toHaveValue('Stretch');
     expect(within(editor()).getByLabelText('Usual time')).toHaveValue('07:00');
   });
 
@@ -130,10 +140,9 @@ describe.each(['phone', 'desktop'] as const)('a practice editor on %s', (layout)
     await editStretch(editor());
     const writes = vi.spyOn(t.db, 'transaction');
     await userEvent.click(within(editor()).getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Saved Stretch daily: 30m every weekday, around 6:30pm.')).toBeVisible();
+    expect(await screen.findByText('Saved Stretch daily: 30m every weekday, around 6:30pm. Placed 5 sessions at their set times.')).toBeVisible();
     expect(writes).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('dialog', { name: 'Edit practice' })).toBeNull();
-    expect(screen.queryByRole('group', { name: /^Edit Stretch/ })).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(await getRecord(t.db, 'practice', 'pr1')).toMatchObject({ title: 'Stretch daily', target_min: 30, objective_id: 'g1', days: [0, 1, 2, 3, 4], preferred_times: [1110] });
     // The row moves under its new goal, which opens, and focus follows it there.
     await waitFor(() => expect(screen.getByRole('button', { name: /^Stretch daily/ })).toHaveFocus());
@@ -145,7 +154,6 @@ describe.each(['phone', 'desktop'] as const)('a practice editor on %s', (layout)
     const { t, open, editor } = await openStretch(layout);
     const writes = vi.spyOn(t.db, 'transaction');
     await userEvent.click(within(editor()).getByRole('button', { name: 'Save' }));
-    expect(screen.queryByRole('group', { name: 'Edit Stretch' })).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
     await waitFor(() => expect(open).toHaveFocus());
     expect(writes).not.toHaveBeenCalled();
@@ -153,7 +161,7 @@ describe.each(['phone', 'desktop'] as const)('a practice editor on %s', (layout)
 
   it('a blank name is never saved', async () => {
     const { t, editor } = await openStretch(layout);
-    await userEvent.clear(within(editor()).getByLabelText('Name'));
+    await userEvent.clear(await nameOf(editor()));
     await userEvent.click(within(editor()).getByRole('button', { name: 'Save' }));
     expect(within(editor()).getByRole('alert')).toHaveTextContent('Give it a name.');
     expect((await getRecord(t.db, 'practice', 'pr1'))?.title).toBe('Stretch');
@@ -161,36 +169,31 @@ describe.each(['phone', 'desktop'] as const)('a practice editor on %s', (layout)
 
   it('with changes, Esc keeps it open and says so; without, Esc closes it', async () => {
     const { t, open, editor } = await openStretch(layout);
-    await userEvent.type(within(editor()).getByLabelText('Name'), ' daily');
+    await userEvent.type(await nameOf(editor()), ' daily');
     await userEvent.keyboard('{Escape}');
     expect(within(editor()).getByRole('alert')).toHaveTextContent(unsaved);
     expect(within(editor()).getByRole('button', { name: 'Save' })).toHaveFocus();
-    if (layout === 'phone') {
-      // The backdrop too.
-      await userEvent.click(screen.getByRole('button', { name: 'Close' }));
-      expect(screen.getByRole('dialog', { name: 'Edit practice' })).toBeVisible();
-    } else {
-      // And the row's own toggle.
-      await userEvent.click(screen.getByRole('button', { name: /^Stretch/, expanded: true }));
-      expect(screen.getByRole('group', { name: 'Edit Stretch' })).toBeVisible();
-    }
+    // The backdrop on phone, and the close button on desktop, too.
+    await userEvent.click(layout === 'phone' ? screen.getAllByRole('button', { name: 'Close' })[0]! : within(editor()).getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('dialog', { name: 'Stretch' })).toBeVisible();
     expect(within(editor()).getByLabelText('Name')).toHaveValue('Stretch daily');
     expect((await getRecord(t.db, 'practice', 'pr1'))?.title).toBe('Stretch');
 
     await userEvent.click(within(editor()).getByRole('button', { name: 'Cancel' }));
     await userEvent.click(open);
-    within(editor()).getByLabelText('Name').focus();
+    await screen.findByRole('dialog', { name: 'Stretch' });
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.queryByRole('group', { name: 'Edit Stretch' })).toBeNull();
     await waitFor(() => expect(open).toHaveFocus());
   });
 
-  it('Pause acts at once, apart from Save and Cancel', async () => {
+  it('Pause practice acts at once, apart from Save and Cancel, with Undo', async () => {
     const { t, editor } = await openStretch(layout);
-    await userEvent.click(within(editor()).getByRole('button', { name: 'Pause' }));
+    await userEvent.click(within(editor()).getByRole('button', { name: 'Pause practice' }));
     await waitFor(async () => expect((await getRecord(t.db, 'practice', 'pr1'))?.state).toBe('paused'));
-    expect(within(editor()).getByRole('button', { name: 'Resume' })).toBeVisible();
+    expect(await within(editor()).findByRole('button', { name: 'Resume practice' })).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect((await getRecord(t.db, 'practice', 'pr1'))?.state).toBe('active'));
   });
 });
 
@@ -230,5 +233,32 @@ describe.each(['desktop', 'phone'] as const)('Edit milestone on %s', (layout) =>
     expect((await getRecord(t.db, 'milestone', 'm1'))?.title).toBe('Buy the paint and brushes');
     await userEvent.click(within(saved).getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'milestone', 'm1'))?.title).toBe('Buy the paint'));
+  });
+});
+
+describe("What about the other 30m? in the undo history", () => {
+  // Paint the fence, an hour, whose block on Monday was made 5pm to 5:30pm from 5pm to 6pm.
+  const ask: Shortened = { blockId: 'b1', taskId: 't9', title: 'Paint the fence', slot: { date: '2026-11-02', start: 17 * 60, end: 17 * 60 + 30 }, wasMin: 60, week: '2026-11-02' };
+  const seed = async (w: Writer) => {
+    await w.create('task', { kind: 'inbox', title: 'Paint the fence', estimate_min: 60 }, 't9');
+    await w.create('time_block', { task_id: 't9', start: '2026-11-02T23:00:00Z', end: '2026-11-02T23:30:00Z', tz: 'America/Chicago' }, 'b1');
+  };
+
+  it('undoes Split it from the history, giving the block its length back', async () => {
+    const t = await renderInApp(<SplitAsk ask={ask} onDone={() => undefined} />, { seed });
+    await userEvent.click(await screen.findByRole('button', { name: 'Split it' }));
+    expect(await screen.findByText('Split Paint the fence: 30m stays to schedule.')).toBeVisible();
+    expect(t.history.next().undo).toBe('Split');
+    expect((await t.history.undo()).kind).toBe('done');
+    expect(instantMs((await getRecord(t.db, 'time_block', 'b1'))!.end)).toBe(Date.parse('2026-11-03T00:00:00Z'));
+  });
+
+  it('undoes Change the estimate from the history', async () => {
+    const t = await renderInApp(<SplitAsk ask={ask} onDone={() => undefined} />, { seed });
+    await userEvent.click(await screen.findByRole('button', { name: 'Change the estimate' }));
+    expect(await screen.findByText('Paint the fence is now 30m. Its estimate was 1h.')).toBeVisible();
+    expect(t.history.next().undo).toBe('Change estimate');
+    expect((await t.history.undo()).kind).toBe('done');
+    expect((await getRecord(t.db, 'task', 't9'))?.estimate_min).toBe(60);
   });
 });

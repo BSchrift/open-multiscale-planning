@@ -20,12 +20,19 @@ function fakeSync(email: string | null = 'reader@example.com') {
     signIn: vi.fn(async () => undefined),
     signOut: vi.fn(async () => undefined),
     syncNow: vi.fn(async () => undefined),
+    settled: vi.fn(async () => undefined),
+    syncing: () => false,
+    onSyncing: () => () => {},
     connectCalendar: vi.fn(async () => undefined),
     refreshCalendar: vi.fn(async () => undefined),
     disconnectCalendar: vi.fn(async () => undefined),
     stop: vi.fn(),
     email: vi.fn(async () => email),
     eraseAndSignIn: vi.fn(async () => undefined),
+    signedInAt: vi.fn(async (): Promise<number | null> => null),
+    exportData: vi.fn(async () => 'https://files.example.test/export.zip'),
+    deletionTarget: vi.fn(async () => ({ sameAccount: true, email: 'reader@example.com' as string | null })),
+    deleteAccount: vi.fn(async (): Promise<'deleted' | 'sign_in_again' | 'wrong_account'> => 'deleted'),
     files: noFiles(),
   } satisfies AppSync;
 }
@@ -39,6 +46,10 @@ async function signedInAsAnother(t: Harness, unsynced: number) {
     t.db.notifyChanged({ source: 'remote' });
   });
 }
+
+/** A change in the undo history, which signing out or switching accounts empties. */
+const remember = (t: Harness) =>
+  t.history.push({ name: 'Rename', words: 'Renamed it.', subject: { type: 'task', id: 'x' }, reverse: { writes: [{ type: 'task', id: 'x', fields: { title: 'Old' } }] }, wrote: [] });
 
 // No planning cadence, so Today saves no planning task among the changes these tests count.
 const seed = (w: Writer) => updateSettings(w, { plan_cadence: null });
@@ -78,10 +89,12 @@ describe('switching accounts', () => {
       const sync = fakeSync();
       const t = await renderApp({ layout, sync, seed });
       await signedInAsAnother(t, 1);
+      remember(t);
       await userEvent.click(within(await ask()).getByRole('button', { name: 'Cancel' }));
       expect(sync.signOut).toHaveBeenCalledOnce();
       expect(sync.eraseAndSignIn).not.toHaveBeenCalled();
       expect(await listRecords(t.db, 'task')).toHaveLength(1);
+      expect(t.history.next().undo).toBeNull();
     });
 
     it('Escape is Cancel', async () => {
@@ -99,8 +112,10 @@ describe('switching accounts', () => {
       const t = await renderApp({ layout, sync, seed });
       localStorage.setItem('multiscale.plan.flow', JSON.stringify({ begun: true, note: 'Bake on Sundays' }));
       await signedInAsAnother(t, 1);
+      remember(t);
       await userEvent.click(within(await ask()).getByRole('button', { name: 'Erase and sign in' }));
       expect(sync.eraseAndSignIn).toHaveBeenCalledOnce();
+      await waitFor(() => expect(t.history.next().undo).toBeNull());
       expect(sync.signOut).not.toHaveBeenCalled();
       expect(localStorage.getItem('multiscale.plan.flow')).toBeNull();
     });
@@ -126,7 +141,7 @@ describe('switching accounts', () => {
       expect(localStorage.getItem('multiscale.appearance')).toBe('dark');
     });
 
-    it("keeps this device's Show completed and Process keys choices, which aren't the account's either", async () => {
+    it("keeps this device's Show done and Process keys choices, which aren't the account's either", async () => {
       const sync = fakeSync();
       const t = await renderApp({ layout, sync, seed });
       localStorage.setItem('multiscale.showCompleted', 'true');

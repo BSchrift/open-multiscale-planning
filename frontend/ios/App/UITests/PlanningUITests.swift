@@ -2,8 +2,8 @@ import XCTest
 
 /// Plan the week and stretch planning, through the real app. Weekly planning goes from its Inbox straight to Schedule by
 /// its step, past Pick tasks, which is being rebuilt.
-final class PlanningUITests: XCTestCase {
-    override func setUp() { continueAfterFailure = false }
+final class PlanningUITests: ShellTestCase {
+    override class var withTheExtensions: Bool { false }
 
     func testPlanningNextWeekSortsTheInboxIntoThePlanMovesATaskToAnotherDayAndTakesOneOutWithUndo() {
         let app = openPlanningNextWeek()
@@ -253,7 +253,7 @@ private extension PlanningUITests {
 
     /// The seeded app's today: its clock runs from the next 10am (launchApp).
     func appToday() -> Date {
-        Calendar.current.startOfDay(for: Date().addingTimeInterval(morningShift(now: Date())))
+        Calendar.current.startOfDay(for: Date().addingTimeInterval(clockShift(now: Date())))
     }
 
     func days(_ day: Date, _ count: Int) -> Date {

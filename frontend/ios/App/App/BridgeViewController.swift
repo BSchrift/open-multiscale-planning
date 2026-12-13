@@ -16,9 +16,12 @@ class BridgeViewController: CAPBridgeViewController {
 
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(ShareQueuePlugin())
+        bridge?.registerPluginInstance(WidgetsPlugin())
         bridge?.registerPluginInstance(AppearancePlugin())
         bridge?.registerPluginInstance(DiagnosticsPlugin())
+        bridge?.registerPluginInstance(EnergyPlugin())
         bridge?.registerPluginInstance(UpdatesPlugin())
+        bridge?.registerPluginInstance(DurationPickerPlugin())
         #if DEBUG
         bridge?.registerPluginInstance(ChecksPlugin())
         // XCUITest waits for this before it reads the page: reading a web view whose WebKit processes the Simulator is
@@ -28,6 +31,16 @@ class BridgeViewController: CAPBridgeViewController {
             let name = CFNotificationName("io.github.bschrift.multiscale.page-loaded" as CFString)
             CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)
         }
+        // And for each KPI the page measures (src/core/perf.ts), such as a tab drawn with its data, so XCUITest can wait
+        // for the app's word that a page is drawn before it reads it.
+        let content = webView?.configuration.userContentController
+        content?.add(MeasureRelay(), name: "measured")
+        let observe = "new PerformanceObserver((list) => { for (const entry of list.getEntries()) webkit.messageHandlers.measured.postMessage(entry.name); }).observe({ type: 'measure' });"
+        content?.addUserScript(WKUserScript(source: observe, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        // And each screen the app shows, as screen.<area> from the Shell's data-screen, so XCUITest can tell a widget's
+        // link opened its screen: a tab's KPI starts only from a tap on it, so a link never ends one.
+        let screens = "new MutationObserver(() => webkit.messageHandlers.measured.postMessage('screen.' + document.documentElement.dataset.screen)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-screen'] });"
+        content?.addUserScript(WKUserScript(source: screens, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         // XCUITest runs a seeded app on a clock of its choosing, which the Simulator's can't be: the page's Date runs
         // this far ahead of the real one, and on from there.
         if let shift = ProcessInfo.processInfo.environment["MULTISCALE_CLOCK_SHIFT_MS"].flatMap(Int.init) {
@@ -46,6 +59,11 @@ class BridgeViewController: CAPBridgeViewController {
             })();
             """
             webView?.configuration.userContentController.addUserScript(WKUserScript(source: clock, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+        // An XCUITest that taps a toast's Undo has the page's toasts stay until a tap (Toast.tsx): on CI's Simulator,
+        // finding and tapping Undo has taken longer than a toast stays by itself.
+        if ProcessInfo.processInfo.environment["MULTISCALE_TOASTS_STAY"] != nil {
+            content?.addUserScript(WKUserScript(source: "window.multiscaleToastsStay = true;", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
         // XCUITest answers a notification from its banner on the Home Screen, so it needs the notification to come after
         // the app has left the screen: the app's soonest reminder, as it scheduled it, comes two seconds after.
@@ -413,6 +431,8 @@ class ChecksPlugin: CAPPlugin, CAPBridgedPlugin {
     let jsName = "MultiscaleChecks"
     let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "openCapture", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "deliverEnergy", returnType: CAPPluginReturnPromise),
     ]
 
     /// The Control Center button's intent, which iOS runs in the app's process when the button is tapped.
@@ -425,6 +445,28 @@ class ChecksPlugin: CAPPlugin, CAPBridgedPlugin {
             } catch {
                 call.reject(String(describing: error))
             }
+        }
+    }
+
+    /// What the share extension does with text shared to it: queues it for the app.
+    @objc func share(_ call: CAPPluginCall) {
+        do {
+            try ShareQueue.add(call.getString("text") ?? "")
+            call.resolve()
+        } catch {
+            call.reject(String(describing: error))
+        }
+    }
+
+    /// A day and a CPU exception, kept as EnergyPlugin keeps what MetricKit delivers, which the Simulator never does.
+    @objc func deliverEnergy(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            let frame: [String: Any] = ["binaryName": "App", "offsetIntoBinaryTextSegment": 166460, "sampleCount": 30]
+            EnergyPlugin.store(
+                daily: [["day": "2026-11-15", "cpuSeconds": 100.5, "backgroundSeconds": 40.0, "cellularBytes": 2_000_000.0]],
+                exceptions: [["kind": "cpu", "cpuSeconds": 90.0, "callStackTree": ["callStacks": [["threadAttributed": true, "callStackRootFrames": [frame]]]]]]
+            )
+            call.resolve()
         }
     }
 }
@@ -451,3 +493,14 @@ class AppearancePlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 }
+
+#if DEBUG
+/// Posts each measure the page reports as a Darwin notification named for it, which XCUITest waits on.
+private final class MeasureRelay: NSObject, WKScriptMessageHandler {
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let name = message.body as? String else { return }
+        let note = CFNotificationName("io.github.bschrift.multiscale.measured.\(name)" as CFString)
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), note, nil, nil, true)
+    }
+}
+#endif

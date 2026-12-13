@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { backlogId } from './backlog';
 import { fixedClock } from './clock';
-import { openDb } from './db';
 import { applyPlanChange, gatherPlans, markMilestoneDone } from './plan';
 import type { PlanChange } from './plan';
 import { finishedTasks } from './queries';
@@ -14,19 +14,20 @@ import {
   makeHome,
   retickOneOff,
   scheduledWork,
+  shortenEstimate,
   tickOneOff,
   undoHome,
   undoProjectChange,
   untickOneOff,
 } from './tasks';
 import type { Home, Made } from './tasks';
-import { nodeSqliteDriver } from '../platform/node-sqlite';
+import { openTestDb } from '../platform/node-sqlite';
 
 const NOW = '2026-11-04T12:00:00Z'; // a Wednesday; its week starts 2026-11-02
 
 async function setup() {
   const clock = fixedClock(NOW);
-  const db = await openDb(nodeSqliteDriver());
+  const db = await openTestDb();
   await transact(db, clock, async (w) => {
     await w.create('task', { kind: 'project', title: 'Write the report', project_id: 'p' }, 't');
     await w.create('task', { kind: 'project', title: 'Paint the fence', project_id: 'p' }, 'other');
@@ -421,7 +422,7 @@ describe('undoProjectChange', () => {
 describe('makeHome', () => {
   async function inbox() {
     const clock = fixedClock(NOW);
-    const db = await openDb(nodeSqliteDriver());
+    const db = await openTestDb();
     await transact(db, clock, async (w) => {
       await w.create('objective', { title: 'Travel more', state: 'active' }, 'g');
       await w.create('task', { kind: 'inbox', title: 'Book flights to Osaka', estimate_min: 45 }, 'i');
@@ -433,29 +434,22 @@ describe('makeHome', () => {
   }
   const dates = { start: '2026-11-04', end: '2026-12-31' };
 
-  it('makes a project under a new goal with a milestone at its end, and leaves the item to add next, in one change that undoes exactly', async () => {
+  it('makes a project under a new goal, with no milestone, and leaves the item to add next, in one change that undoes exactly', async () => {
     const { db, make, undo, live } = await inbox();
     const before = await getRecord(db, 'task', 'i');
-    const { made, reverse } = await make({ kind: 'project', title: 'Japan trip', goal: { title: 'See Asia' }, ...dates, keep: true, milestone: 'Visas sorted' });
-    expect(made).toMatchObject({ type: 'project', milestone: expect.any(String) });
+    const { made, reverse } = await make({ kind: 'project', title: 'Japan trip', goal: { title: 'See Asia' }, ...dates, keep: true });
+    expect(made).toMatchObject({ type: 'project' });
     expect(await getRecord(db, 'project', made.id)).toMatchObject({ title: 'Japan trip', state: 'active', ...dates, objective_id: made.goal, added_on: '2026-11-04' });
     expect(await getRecord(db, 'objective', made.goal!)).toMatchObject({ title: 'See Asia', state: 'active' });
-    expect(await getRecord(db, 'milestone', made.milestone!)).toMatchObject({ project_id: made.id, title: 'Visas sorted', due: '2026-12-31', added_on: '2026-11-04' });
+    // Milestones are chosen under Process's picker, as the item is added.
+    expect(await listRecords(db, 'milestone')).toEqual([]);
     // The item waits on the card, to be added on a second Enter.
     expect(await getRecord(db, 'task', 'i')).toEqual(before);
 
     expect(await undo(made, reverse)).toBe(false);
     expect(await live('project')).toEqual([]);
     expect(await live('objective')).toEqual(['Travel more']);
-    expect((await getRecord(db, 'milestone', made.milestone!))?.deleted_at).toBeTruthy();
     expect(await getRecord(db, 'task', 'i')).toEqual(before);
-  });
-
-  it('makes a project with no milestone when none is named', async () => {
-    const { db, make } = await inbox();
-    const { made } = await make({ kind: 'project', title: 'Japan trip', goal: null, ...dates, keep: true, milestone: null });
-    expect(made.milestone).toBeNull();
-    expect(await listRecords(db, 'milestone')).toEqual([]);
   });
 
   it('makes a project from an item that is the project itself: closed with a link, listed as finished, and back on Undo', async () => {
@@ -501,13 +495,49 @@ describe('makeHome', () => {
     expect(await getRecord(db, 'task', 'i')).toEqual(before);
   });
 
+  it('makes a goal and files the item in its new backlog, in one change that undoes exactly', async () => {
+    const { db, make, undo, live } = await inbox();
+    const before = await getRecord(db, 'task', 'i');
+    const { made, reverse } = await make({ kind: 'goal', title: 'See Asia', keep: false, backlog: true });
+    expect(made).toEqual({ type: 'objective', id: expect.any(String), goal: null });
+    expect(await getRecord(db, 'project', backlogId(made.id))).toMatchObject({ objective_id: made.id, state: 'active' });
+    const filed = await getRecord(db, 'task', 'i');
+    expect(filed).toMatchObject({ kind: 'project', project_id: backlogId(made.id), milestone_id: null, estimate_min: 45 });
+    expect([filed?.done_at ?? null, filed?.became ?? null]).toEqual([null, null]);
+
+    expect(await undo(made, reverse)).toBe(false);
+    expect(await live('objective')).toEqual(['Travel more']);
+    expect(await live('project')).toEqual([]);
+    expect(await getRecord(db, 'task', 'i')).toMatchObject({ kind: 'inbox', title: before!.title, project_id: null, estimate_min: 45 });
+  });
+
   it('keeps a project another device has put tasks in since, with its new goal, and gives back only the item', async () => {
     const { db, clock, make, undo, live } = await inbox();
-    const { made, reverse } = await make({ kind: 'project', title: 'Japan trip', goal: { title: 'See Asia' }, ...dates, keep: true, milestone: null });
+    const { made, reverse } = await make({ kind: 'project', title: 'Japan trip', goal: { title: 'See Asia' }, ...dates, keep: true });
     await transact(db, clock, (w) => w.create('task', { kind: 'project', project_id: made.id, title: 'Renew the passport' }, 'other'));
     expect(await undo(made, reverse)).toBe(true);
     expect(await live('project')).toEqual(['Japan trip']);
     expect((await live('objective')).sort()).toEqual(['See Asia', 'Travel more']);
     expect((await getRecord(db, 'task', 'i'))?.kind).toBe('inbox');
+  });
+});
+
+describe('shortenEstimate', () => {
+  it("takes the minutes off a task's estimate and its plan for the week, with an exact Undo", async () => {
+    const { clock, db } = await setup();
+    await transact(db, clock, (w) => w.set('task', 't', { estimate_min: 240 }));
+    await transact(db, clock, (w) => w.set('week_pick', 'pick:2026-11-02:t', { minutes: 120 }));
+    const reverse = await transact(db, clock, (w) => shortenEstimate(w, 't', 30, '2026-11-02'));
+    expect(await getRecord(db, 'task', 't')).toMatchObject({ estimate_min: 210 });
+    expect(await getRecord(db, 'week_pick', 'pick:2026-11-02:t')).toMatchObject({ minutes: 90 });
+    // Other weeks' plans stay as they were.
+    expect(await getRecord(db, 'week_pick', 'pick:2026-11-09:t')).toMatchObject({ minutes: 30 });
+    await transact(db, clock, (w) => applyPlanChange(w, reverse));
+    expect(await getRecord(db, 'task', 't')).toMatchObject({ estimate_min: 240 });
+    expect(await getRecord(db, 'week_pick', 'pick:2026-11-02:t')).toMatchObject({ minutes: 120 });
+
+    // Not picked that week, only the estimate changes; and it never goes under a quarter hour.
+    await transact(db, clock, (w) => shortenEstimate(w, 't', 300, '2026-11-16'));
+    expect(await getRecord(db, 'task', 't')).toMatchObject({ estimate_min: 15 });
   });
 });

@@ -2,12 +2,15 @@ package api
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http/httptest"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -43,7 +46,13 @@ type fakeCalendar struct {
 	sub, state, code string
 	url              string
 	disconnected     bool
+	notified         []Notification
 	err              error
+}
+
+func (f *fakeCalendar) Notify(_ context.Context, n Notification) error {
+	f.notified = append(f.notified, n)
+	return f.err
 }
 
 func (f *fakeCalendar) Connect(_ context.Context, sub string) (string, error) {
@@ -111,6 +120,60 @@ func TestSyncPassesTheTokenSubAndReturnsTheResponse(t *testing.T) {
 	}
 	if rec.Header().Get("Content-Type") != "application/json" {
 		t.Fatalf("headers %v", rec.Header())
+	}
+}
+
+// A page of a first sync is up to 2 MB of JSON, which gzip makes about eight times smaller.
+func TestSyncGzipsAResponseOver1KBWhenAsked(t *testing.T) {
+	changes := make([]sync.Change, 50)
+	for i := range changes {
+		changes[i] = sync.Change{Type: "task", ID: fmt.Sprintf("r%02d", i), Fields: sync.Fields{"title": {V: "Paint the fence", C: "1800000000000-000000-a"}}}
+	}
+	large := sync.Response{Cursor: 50, Changes: changes}
+	small := sync.Response{Cursor: 9, Changes: []sync.Change{}}
+	for _, c := range []struct {
+		name           string
+		res            sync.Response
+		acceptEncoding string
+		gzipped        bool
+	}{
+		{"asked", large, "gzip, deflate, br", true},
+		{"asked alone, in any case", large, "GZIP", true},
+		{"not asked", large, "", false},
+		{"asked for something else", large, "br", false},
+		{"refused", large, "gzip;q=0, br", false},
+		{"too small to be worth it", small, "gzip", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s, _ := newServer(&fakeSyncer{res: c.res}, nil)
+			req := httptest.NewRequest("POST", "/sync", strings.NewReader(goodBody))
+			req = req.WithContext(WithSub(req.Context(), testSub))
+			if c.acceptEncoding != "" {
+				req.Header.Set("Accept-Encoding", c.acceptEncoding)
+			}
+			rec := httptest.NewRecorder()
+			s.Handler().ServeHTTP(rec, req)
+			if rec.Code != 200 || rec.Header().Get("Content-Type") != "application/json" || rec.Header().Get("Vary") != "Accept-Encoding" {
+				t.Fatalf("%d %v", rec.Code, rec.Header())
+			}
+			body := rec.Body.Bytes()
+			if got := rec.Header().Get("Content-Encoding") == "gzip"; got != c.gzipped {
+				t.Fatalf("gzipped %v, want %v", got, c.gzipped)
+			}
+			if c.gzipped {
+				zr, err := gzip.NewReader(bytes.NewReader(body))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if body, err = io.ReadAll(zr); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var got sync.Response
+			if err := json.Unmarshal(body, &got); err != nil || got.Cursor != c.res.Cursor || len(got.Changes) != len(c.res.Changes) {
+				t.Fatalf("%+v %v", got, err)
+			}
+		})
 	}
 }
 
@@ -361,6 +424,31 @@ func TestCalendarDisconnect(t *testing.T) {
 	}
 }
 
+func TestCalendarNotifyNeedsNoTokenAndAnswersAlikeTakenOrNot(t *testing.T) {
+	calendar := &fakeCalendar{}
+	s, logs := newServer(&fakeSyncer{}, calendar)
+	req := httptest.NewRequest("POST", "/calendar/notify", strings.NewReader("ignored"))
+	req.Header.Set("X-Goog-Channel-ID", "chan-1")
+	req.Header.Set("X-Goog-Channel-Token", "channel-token")
+	req.Header.Set("X-Goog-Resource-ID", "res-1")
+	req.Header.Set("X-Goog-Resource-State", "exists")
+	req.Header.Set("X-Goog-Message-Number", "7")
+	rec := httptest.NewRecorder()
+	s.Handler().ServeHTTP(rec, req)
+	want := Notification{ChannelID: "chan-1", Token: "channel-token", ResourceID: "res-1", State: "exists", MessageNumber: "7"}
+	if rec.Code != 200 || rec.Body.Len() != 0 || len(calendar.notified) != 1 || calendar.notified[0] != want {
+		t.Fatalf("%d %q %+v", rec.Code, rec.Body, calendar.notified)
+	}
+	if strings.Contains(logs.String(), "channel-token") {
+		t.Fatalf("leak: %s", logs)
+	}
+	// One it couldn't check or queue is a 500, which Google sends again.
+	calendar.err = errors.New("table unreachable")
+	if rec := do(s, "POST", "/calendar/notify", "", ""); rec.Code != 500 || rec.Body.Len() != 0 {
+		t.Fatalf("%d %q", rec.Code, rec.Body)
+	}
+}
+
 func TestCalendarCallbackNeedsNoTokenAndChecksItsInput(t *testing.T) {
 	calendar := &fakeCalendar{}
 	s, logs := newServer(&fakeSyncer{}, calendar)
@@ -383,8 +471,10 @@ func TestCalendarCallbackErrors(t *testing.T) {
 		err    error
 		status int
 	}{
-		"forged state": {ErrInvalidState, 400},
-		"google down":  {errors.New("upstream"), 502},
+		"forged state":          {ErrInvalidState, 400},
+		"google down":           {errors.New("upstream"), 502},
+		"account taken":         {ErrAccountTaken, 409},
+		"a permission unticked": {ErrScopesMissing, 400},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -393,6 +483,15 @@ func TestCalendarCallbackErrors(t *testing.T) {
 				t.Fatalf("%d", rec.Code)
 			}
 		})
+	}
+}
+
+// A Google account someone else connected is refused in words that say what to do.
+func TestCalendarCallbackSaysWhenTheGoogleAccountIsTaken(t *testing.T) {
+	s, _ := newServer(&fakeSyncer{}, &fakeCalendar{err: ErrAccountTaken})
+	rec := do(s, "GET", "/calendar/callback?state=s&code=c", "", "")
+	if !strings.Contains(rec.Body.String(), "This Google account is connected to another Multiscale account. Disconnect it there, or connect a different Google account.") {
+		t.Fatalf("%s", rec.Body)
 	}
 }
 
@@ -423,5 +522,168 @@ func TestUnknownRoutesAndMethods(t *testing.T) {
 	}
 	if rec := do(s, "GET", "/sync", "", testSub); rec.Code != 405 {
 		t.Errorf("wrong method: %d", rec.Code)
+	}
+}
+
+// syncCodes are the codes sync.ParseRequest refuses with.
+var syncCodes = map[string]bool{
+	"invalid_json": true, "invalid_snapshot": true, "invalid_cursor": true, "too_many_changes": true, "unknown_type": true,
+	"invalid_id": true, "invalid_field": true, "invalid_clock": true, "clock_ahead": true, "invalid_value": true,
+	"notes_too_long": true, "memo_too_long": true, "invalid_tags": true, "invalid_tag_colours": true,
+	"invalid_link_offers": true, "invalid_deadline": true, "invalid_between": true, "record_too_large": true,
+}
+
+func FuzzSyncRoute(f *testing.F) {
+	for _, header := range []string{"gzip, deflate, br", "GZIP", "", "br", "gzip;q=0, br", "gzip; Q=0", "gzip;level=1;q=0"} {
+		for outcome := range uint8(5) {
+			f.Add([]byte{}, header, outcome, uint8(50), false, "Write the report")
+		}
+		f.Add([]byte{}, header, uint8(0), uint8(1), false, "")
+	}
+	for _, body := range []string{goodBody, `null`, `{}`, `nope`, `{"changes":[{"type":"task","id":"r1","fields":{"t":{"v":1,"c":"9999999999999-000000-a"}}}]}`,
+		`{"cursor":-1}`, `{"changes":[{"type":"Task","id":"a","fields":{}}]}`} {
+		f.Add([]byte(body), "gzip", uint8(0), uint8(30), false, "")
+		f.Add([]byte(body), "gzip", uint8(4), uint8(30), true, "")
+	}
+	f.Fuzz(func(t *testing.T, body []byte, acceptEncoding string, outcome, changes uint8, noSub bool, title string) {
+		if len(body) == 0 {
+			text, _ := json.Marshal("MARKER-" + title)
+			body = []byte(strings.Replace(goodBody, `"Write the report"`, string(text), 1))
+		}
+		page := make([]sync.Change, changes%61)
+		for i := range page {
+			page[i] = sync.Change{Type: "task", ID: fmt.Sprintf("r%02d", i), Fields: sync.Fields{"title": {V: "Paint the fence", C: "1800000000000-000000-a"}}}
+		}
+		syncer := &fakeSyncer{res: sync.Response{Cursor: 7, Changes: page}}
+		syncer.err = []error{nil, sync.ErrConflict, sync.ErrAccountDeleted, &sync.Rejection{Status: 413, Code: "record_too_large"}, errors.New("boom")}[outcome%5]
+		s, logs := newServer(syncer, nil)
+		sub := testSub
+		if noSub {
+			sub = ""
+		}
+		req := httptest.NewRequest("POST", "/sync", bytes.NewReader(body))
+		if sub != "" {
+			req = req.WithContext(WithSub(req.Context(), sub))
+		}
+		req.Header.Set("Accept-Encoding", acceptEncoding)
+		rec := httptest.NewRecorder()
+		s.Handler().ServeHTTP(rec, req)
+
+		if noSub {
+			if rec.Code != 401 || rec.Body.String() != "{\"message\":\"Unauthorized\"}\n" || syncer.sub != "" {
+				t.Fatalf("%d %s, synced %q", rec.Code, rec.Body, syncer.sub)
+			}
+			return
+		}
+		_, parseErr := sync.ParseRequest(body, testNow)
+		if called := syncer.sub != ""; called != (parseErr == nil) {
+			t.Fatalf("synced %v, parse error %v", called, parseErr)
+		}
+		line := logLine(t, logs)
+		if strings.Contains(logs.String(), "MARKER-") {
+			t.Fatalf("log carries the title: %s", logs)
+		}
+		rejected := 0
+		if rec.Code == 200 {
+			if rec.Header().Get("Content-Type") != "application/json" || rec.Header().Get("Vary") != "Accept-Encoding" || line["error_type"] != nil {
+				t.Fatalf("%v %v", rec.Header(), line)
+			}
+			var want bytes.Buffer
+			json.NewEncoder(&want).Encode(syncer.res)
+			got := rec.Body.Bytes()
+			gzipped := rec.Header().Get("Content-Encoding") == "gzip"
+			if gzipped {
+				zr, err := gzip.NewReader(bytes.NewReader(got))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got, err = io.ReadAll(zr); err != nil {
+					t.Fatal(err)
+				}
+			}
+			takes := takesGzip([]string{acceptEncoding})
+			if !bytes.Equal(got, want.Bytes()) || gzipped != (want.Len() > gzipMinBytes && takes) {
+				t.Fatalf("gzipped %v for %d bytes, takes %v; body equal %v", gzipped, want.Len(), takes, bytes.Equal(got, want.Bytes()))
+			}
+		} else {
+			var answer struct{ Error string }
+			if err := json.Unmarshal(rec.Body.Bytes(), &answer); err != nil || rec.Body.String() != fmt.Sprintf("{\"error\":%q}\n", answer.Error) {
+				t.Fatalf("%d %q", rec.Code, rec.Body)
+			}
+			ok := map[int]bool{
+				400: syncCodes[answer.Error] && answer.Error != "record_too_large",
+				413: answer.Error == "record_too_large",
+				401: answer.Error == "account_deleted",
+				409: answer.Error == "conflict",
+				500: answer.Error == "internal",
+			}[rec.Code]
+			if !ok || line["error_type"] != answer.Error {
+				t.Fatalf("%d %s, logged %v", rec.Code, answer.Error, line["error_type"])
+			}
+			if strings.Contains(answer.Error, "MARKER-") {
+				t.Fatal("error carries the title")
+			}
+			if rec.Code >= 400 && rec.Code < 500 && rec.Code != 409 {
+				rejected = 1
+			}
+		}
+		if line["SyncRequestsRejected"] != float64(rejected) {
+			t.Fatalf("SyncRequestsRejected %v for %d", line["SyncRequestsRejected"], rec.Code)
+		}
+	})
+}
+
+// takesGzipRef reads Accept-Encoding as RFC 9110 §12.5.3 does, for its first gzip element: whether gzip is acceptable, and
+// whether the element is one it can judge (at most one q parameter, with a valid qvalue).
+func takesGzipRef(header string) (acceptable, judged bool) {
+	for _, element := range strings.Split(header, ",") {
+		params := strings.Split(element, ";")
+		if !strings.EqualFold(strings.TrimSpace(params[0]), "gzip") {
+			continue
+		}
+		weight, qs := "1", 0
+		for _, param := range params[1:] {
+			name, value, _ := strings.Cut(param, "=")
+			if strings.EqualFold(strings.TrimSpace(name), "q") {
+				weight, qs = strings.TrimSpace(value), qs+1
+			}
+		}
+		if qs > 1 || !qvalue.MatchString(weight) {
+			return false, false
+		}
+		return strings.Trim(weight, "0.") != "", true
+	}
+	return false, true
+}
+
+var qvalue = regexp.MustCompile(`^(0(\.[0-9]{0,3})?|1(\.0{0,3})?)$`)
+
+func FuzzTakesGzip(f *testing.F) {
+	for header := range gzipPins {
+		f.Add(header)
+	}
+	f.Fuzz(func(t *testing.T, header string) {
+		got := takesGzip([]string{header})
+		if acceptable, judged := takesGzipRef(header); judged && got && !acceptable {
+			t.Fatalf("%q: gzips a response the client refused", header)
+		}
+	})
+}
+
+// gzipPins are whether a response is gzipped for an Accept-Encoding header. x-gzip and * are left out: no client this
+// serves needs them.
+var gzipPins = map[string]bool{
+	"gzip": true, "GZIP": true, "gzip, deflate, br": true, "br": false, "": false,
+	"gzip;q=0": false, "gzip;q=0, br": false, "gzip;level=1;q=0": false, "gzip;q=0;x=1": false, "gzip; Q=0": false,
+	"gzip;q=0.000": false, "gzip;q=0.5": true, "x-gzip": false, "*": false,
+	// An invalid qvalue is ignored, as if there were none.
+	"gzip;q=NaN": true,
+}
+
+func TestTakesGzip(t *testing.T) {
+	for header, want := range gzipPins {
+		if got := takesGzip([]string{header}); got != want {
+			t.Errorf("%q: %v", header, got)
+		}
 	}
 }

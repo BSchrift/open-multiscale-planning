@@ -5,10 +5,11 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { addWeeks, formatMinutes, formatTime, formatWeekRange, formatWeekday, localDate, weekStart } from '../../../core/dates';
-import { applyPlanChange, autoPickedOneOffs, minutesLeft } from '../../../core/plan';
-import { addPlanningMinutes, finishWeek, stopPlanning } from '../../../core/planning';
+import { autoPickedOneOffs, minutesLeft } from '../../../core/plan';
+import { addPlanningMinutes, finishWeek, stopPlanning, weekPlanningId } from '../../../core/planning';
 import { getRecord, listRecords, setWeekPick, weekPickId } from '../../../core/records';
 import type { LocalDate } from '../../../core/types';
+import { recorded } from '../../../core/undo';
 import { AddMenu } from '../../components/AddMenu';
 import type { AddItem } from '../../components/AddMenu';
 import { useToast } from '../../components/Toast';
@@ -65,9 +66,20 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
   const [addItems, setAddItems] = useState<readonly AddItem[] | null>(null);
   const [menu, setMenu] = useState(false);
   const addRef = useRef<HTMLButtonElement>(null);
+  // What the phone's + does on a step that makes a new task at a time, as Schedule does.
+  const [newTask, setNewTask] = useState<(() => void) | null>(null);
   // The phone's Continue, named in full by a step that has more to say, such as Pick's "6 need you".
   const [nextName, setNextName] = useState<NextName | null>(null);
-  const fitHooks = useMemo(() => ({ preview: setPreview, show: (open: (() => void) | null) => setOnShow(() => open), add: setAddItems, next: setNextName }), []);
+  const fitHooks = useMemo(
+    () => ({
+      preview: setPreview,
+      show: (open: (() => void) | null) => setOnShow(() => open),
+      add: setAddItems,
+      newTask: (open: (() => void) | null) => setNewTask(() => open),
+      next: setNextName,
+    }),
+    [],
+  );
   // Each step starts at its top. Focus left behind, by the screen underneath or a step's own button that went away,
   // goes to the current step's tab, which names the step.
   useEffect(() => {
@@ -90,8 +102,10 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
 
   const time = usePlanningTime((w, minutes, began) => addPlanningMinutes(w, week, minutes, began));
   // Finishing the plan finishes its planning task, and frees what's left of its block, with Undo for all of it.
-  const finish = useMutation((w) => finishWeek(w, week, clock));
-  const undo = useMutation((w, reverse: Awaited<ReturnType<typeof finishWeek>>['reverse']) => applyPlanChange(w, reverse));
+  const finish = useMutation(async (w) => {
+    const done = await finishWeek(w, week, clock);
+    return { ...done, ...(await recorded(w.sql, done.reverse)) };
+  });
   const onFinish = async () => {
     await time.flush();
     const done = await finish.run();
@@ -99,7 +113,9 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
     const zone = clock.zone();
     const freed = done.freed && `${formatWeekday(localDate(done.freed, zone))} ${formatTime(done.freed, zone)}`;
     const message = freed ? `Week planned. ${freed} is free again.` : done.minutes ? `Week planned in ${formatMinutes(done.minutes)}.` : 'Week planned.';
-    toast.show(message, { undo: () => undo.run(done.reverse) });
+    toast.show(message, {
+      step: { name: 'Finish plan', subject: { type: 'task', id: weekPlanningId(week) }, ...(freed ? { words: 'Week planned.' } : {}), reverse: done.reverse, wrote: done.wrote },
+    });
     close();
   };
   // Save and exit: a planning block under way ends now. Everything else is already saved.
@@ -172,7 +188,7 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
           </div>
         )}
         {body}
-        <div className="flowbot">
+        <div className="flowbot" data-dock>
           <button className="icbtn" type="button" aria-label="Previous step" disabled={step === 0} onClick={() => go(step - 1)}>
             <Icon name="chevron-left" />
           </button>
@@ -186,14 +202,14 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
           >
             {NEXT[step]}
           </Button>
-          {/* On a step with things to add, + is Add; elsewhere it captures to the Inbox. */}
+          {/* On a step with things to add, + is Add; on one that makes a new task at a time, New task; elsewhere it captures to the Inbox. */}
           <button
             ref={addRef}
             className="flowcap"
             type="button"
             aria-haspopup={addItems ? 'dialog' : undefined}
-            aria-label={addItems ? 'Add a task, one off, milestone or project' : 'Capture a task'}
-            onClick={() => (addItems ? setMenu(true) : nav.openOverlay('capture'))}
+            aria-label={addItems ? 'Add a task, one off, milestone or project' : newTask ? 'New task' : 'Capture a task'}
+            onClick={() => (addItems ? setMenu(true) : newTask ? newTask() : nav.openOverlay('capture'))}
           >
             <Icon name="plus" />
           </button>

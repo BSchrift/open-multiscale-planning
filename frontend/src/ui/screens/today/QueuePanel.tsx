@@ -3,11 +3,12 @@
 
 import { placeBlock } from '../../../core/blocks';
 import { addWeeks, formatDate, formatTimeOfDay, formatWeekday, thisWeek, weekRange } from '../../../core/dates';
-import { applyPlanChange, gatherPlans, taskDue, taskWork } from '../../../core/plan';
+import { gatherPlans, taskDue, taskWork } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
 import { blocksInRange } from '../../../core/queries';
-import { deleteWork, keepWork } from '../../../core/queue';
+import { dropWork, keepWork } from '../../../core/queue';
 import type { QueueItem } from '../../../core/queue';
+import { recorded } from '../../../core/undo';
 import { CALENDAR_ID, getRecord, getSettings, listRecords } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { offers, slotContext, slotInstants } from '../../../core/slots';
@@ -20,7 +21,7 @@ import { TaskName } from '../../components/task/TaskName';
 import { useToast } from '../../components/Toast';
 import { Button } from '../../components/ds/Button';
 
-const INTRO = "Planned work that didn't get done. It still belongs to its project or One offs, and you choose a new time when it suits you.";
+const INTRO = "Planned work that didn't get done.";
 
 type WorkOf = (item: QueueItem, week: LocalDate) => Work;
 
@@ -38,27 +39,28 @@ function QueueRow(props: { item: QueueItem; offer: Offer | undefined }) {
   const { clock, layout } = useApp();
   const nav = useNav();
   const toast = useToast();
-  const write = useMutation((w, fn: (w: Writer) => Promise<PlanChange>) => fn(w));
+  const write = useMutation(async (w, fn: (w: Writer) => Promise<PlanChange>) => recorded(w.sql, await fn(w)));
   const phone = layout === 'phone';
+  const subject = { type: 'task' as const, id: item.id };
   const label = offer && `${formatWeekday(offer.date)} ${formatDate(offer.date)}, ${formatTimeOfDay(offer.start)}`;
 
   // As placing on Week: an estimate the time no longer fits goes up, and Undo takes both back.
   const place = async () => {
     if (!offer) return;
-    const reverse = await write.run((w) => placeBlock(w, item.id, slotInstants(offer, clock.zone()), clock));
-    if (reverse) toast.show(`Placed ${item.title}, ${label}`, { undo: () => write.run((w) => applyPlanChange(w, reverse)), focusUndo: true });
+    const done = await write.run((w) => placeBlock(w, item.id, slotInstants(offer, clock.zone()), clock));
+    if (done) toast.show(`Placed ${item.title}, ${label}`, { step: { name: 'Place', subject, ...done }, focusUndo: true });
   };
-  const remove = async () => {
-    const reverse = await write.run((w) => deleteWork(w, item, clock));
-    if (reverse) toast.show('Deleted', { undo: () => write.run((w) => applyPlanChange(w, reverse)), focusUndo: true });
+  const drop = async () => {
+    const done = await write.run((w) => dropWork(w, item, clock));
+    if (done) toast.show(`Dropped ${item.title}.`, { step: { name: 'Drop', subject, ...done }, focusUndo: true });
   };
   const keep = async () => {
-    const reverse = await write.run((w) => keepWork(w, item, clock));
-    if (reverse) toast.show(`Kept ${item.title}.`, { undo: () => write.run((w) => applyPlanChange(w, reverse)), focusUndo: true });
+    const done = await write.run((w) => keepWork(w, item, clock));
+    if (done) toast.show(`Kept ${item.title}.`, { step: { name: 'Keep', subject, ...done }, focusUndo: true });
   };
-  const deleteButton = (
-    <Button size="compact" type="button" aria-label={`Delete ${item.title}`} disabled={write.pending} onClick={() => void remove()}>
-      Delete
+  const dropButton = (
+    <Button size="compact" type="button" aria-label={`Drop ${item.title}`} disabled={write.pending} onClick={() => void drop()}>
+      Drop
     </Button>
   );
 
@@ -76,7 +78,7 @@ function QueueRow(props: { item: QueueItem; offer: Offer | undefined }) {
           <Button variant="primary" size="compact" type="button" aria-label={`Keep ${item.title}`} disabled={write.pending} onClick={() => void keep()}>
             Keep
           </Button>
-          {deleteButton}
+          {dropButton}
         </div>
       ) : (
         <div className="row">
@@ -90,16 +92,16 @@ function QueueRow(props: { item: QueueItem; offer: Offer | undefined }) {
               Place on calendar
             </Button>
           )}
-          {deleteButton}
+          {dropButton}
         </div>
       )}
     </div>
   );
 }
 
-export function QueuePanel(props: { items: readonly QueueItem[]; onClose(): void }) {
-  const { items, onClose } = props;
-  const { layout } = useApp();
+/** Each row of Needs a new time with its best open time, this week or next. */
+export function QueueRows(props: { items: readonly QueueItem[] }) {
+  const { items } = props;
   const slots = useQuery(async (sql, clock) => {
     const settings = await getSettings(sql);
     const [projects, milestones, tasks, away] = await Promise.all([
@@ -125,8 +127,7 @@ export function QueuePanel(props: { items: readonly QueueItem[]; onClose(): void
     }
     return { contexts: out, workOf };
   }, []).data;
-
-  const body = (
+  return (
     <>
       {items.length === 0 && <p className="quiet">Nothing needs a new time.</p>}
       {items.map((item) => (
@@ -134,6 +135,12 @@ export function QueuePanel(props: { items: readonly QueueItem[]; onClose(): void
       ))}
     </>
   );
+}
+
+export function QueuePanel(props: { items: readonly QueueItem[]; onClose(): void }) {
+  const { items, onClose } = props;
+  const { layout } = useApp();
+  const body = <QueueRows items={items} />;
 
   if (layout === 'phone') {
     return (

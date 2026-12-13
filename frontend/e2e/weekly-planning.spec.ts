@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { processTo } from './journeys/journey';
-import { expectTapTarget, openSeeded, readRecord, seed, startPlanningThenUndo } from './seed';
+import { expectTapTarget, openSeeded, planPrompt, readRecord, seed, startPlanningThenUndo } from './seed';
 import type { Seed } from './seed';
 
 // Weekly planning's steps around Pick tasks, which pick.spec.ts and planning.spec.ts cover: moving between the steps,
@@ -79,7 +79,7 @@ test('the step arrows and tabs move between the steps, and each main button name
   expect(errors).toEqual([]);
 });
 
-test('the Inbox step processes into the plan for the week being planned, then says the Inbox is empty with focus on it', async ({ page }, info) => {
+test('the Inbox step processes into the plan for the week being planned, then says Inbox clear with focus on it', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, [inboxItem]);
   await expect(current(page)).toHaveText(phone ? 'Inbox' : '1. Inbox');
@@ -91,11 +91,11 @@ test('the Inbox step processes into the plan for the week being planned, then sa
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-checked', 'true');
   await processTo(page, phone, 'Write the report');
-  await expect(page.locator('.toast')).toContainText('Added Rake the leaves to Write the report and to the plan.');
+  await expect(page.locator('.toast')).toContainText('Added Rake the leaves to Write the report, under Draft chapters and to the plan.');
 
   // The only item, so Process closes itself, and focus goes to the step's heading.
   await expect(card).toHaveCount(0);
-  await expect(page.getByText('Inbox is empty.', { exact: true })).toBeVisible();
+  await expect(page.locator('.inboxclear.inline')).toHaveText('Inbox clear');
   await expect(page.getByRole('heading', { name: 'Inbox', level: 2 })).toBeFocused();
   // In the week, an hour since it had no estimate, waiting for a time.
   expect(await readRecord(page, 'week_pick', `pick:${WEEK}:i1`)).toMatchObject({ week_start: WEEK, task_id: 'i1', minutes: 60 });
@@ -117,7 +117,8 @@ test('Skip a practice this week takes its sessions out of the week, and Include 
     await expect(more).toHaveAttribute('aria-expanded', 'false');
     await more.click();
   }
-  await expect(list.getByText('0 of 2 placed')).toBeAttached();
+  // Both its sessions landed at their set time on opening; skipped and included again, it waits to be placed.
+  await expect(list.getByText('1 to place · 2 at their set times')).toBeAttached();
   const skip = list.getByRole('button', { name: 'Skip this week, Morning stretch' });
   if (phone) await expectTapTarget(skip);
   await skip.click();
@@ -163,7 +164,7 @@ test('Review names each aim not reached, the weekly one offs aim among them, the
   await steps(page).getByRole('button', { name: phone ? 'Review' : '4. Review' }).click();
   await expect(page.getByRole('heading', { name: '1 aim not reached' })).toBeVisible();
   await expect(page.getByText('One offs: 0m of 1h aim')).toBeVisible();
-  await expect(page.getByText('You can still finish short of an aim.')).toBeVisible();
+  await expect(page.getByText('You can still finish short of an aim.')).toHaveCount(0);
   await expect(page.getByText(/^Write the report:/)).toHaveCount(0);
 
   // The aim taken off in Settings, on this device or another, Review follows.
@@ -177,7 +178,7 @@ test('Review names each aim not reached, the weekly one offs aim among them, the
   expect(await readRecord(page, 'week_plan', `week:${WEEK}`)).toHaveProperty('finished_at', expect.any(String));
   await toast.getByRole('button', { name: 'Undo' }).click();
   // Not planned again, so Today asks for it.
-  await expect(page.getByRole('button', { name: 'Start planning' }).first()).toBeVisible();
+  await expect(planPrompt(page)).toBeVisible();
   expect((await readRecord(page, 'week_plan', `week:${WEEK}`))?.finished_at ?? null).toBeNull();
   expect(errors).toEqual([]);
 });

@@ -6,9 +6,7 @@ import XCTest
  * the debug build brings only the soonest forward, two seconds after the app leaves the screen. Labels are matched by
  * their start, since a block that overlaps another goes on to say so.
  */
-final class RemindersUITests: XCTestCase {
-    override func setUp() { continueAfterFailure = false }
-
+final class RemindersUITests: ShellTestCase {
     func testStartNotificationsTradeThenStartPlanningAndWorkThenAnEndAnswersPartlyAndACheckInSkipsOnceStartsAreOff() {
         let app = launchApp(seed: "Seed reminders start", remindingOnLeave: true)
         allowNotificationsIfAsked()

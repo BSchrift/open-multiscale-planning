@@ -1,8 +1,8 @@
 import XCTest
 
 /// Goals, projects, milestones, practices and one offs, through the real app.
-final class GoalsUITests: XCTestCase {
-    override func setUp() { continueAfterFailure = false }
+final class GoalsUITests: ShellTestCase {
+    override class var withTheExtensions: Bool { false }
 
     func testANewGoalsProjectIsSetUpFinishedAfterAskingAndRestoredThenTheGoalIsRenamedAndDeletedWithUndo() {
         let app = launchApp(seed: "Seed plan")

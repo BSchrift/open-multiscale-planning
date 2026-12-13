@@ -72,7 +72,7 @@ jobs:
           node frontend/scripts/mac-inbox.ts unpack-config "$RUNNER_TEMP/config"
           release_url="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).ReleaseUrl)' "$RUNNER_TEMP/config/staging.outputs.json")"
           rm -rf "$RUNNER_TEMP/config"
-          version="$(curl -fsS --retry 3 "$release_url/desktop/release.json" | node -e 'let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => console.log(JSON.parse(JSON.parse(s).manifest).app?.version ?? ""));')"
+          version="$(scripts/retry.sh "staging's desktop feed" curl -fsS "$release_url/desktop/release.json" | node -e 'let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => console.log(JSON.parse(JSON.parse(s).manifest).app?.version ?? ""));')"
           if [ -z "$version" ]; then
             echo "Staging's desktop feed names no app yet, so there's nothing to check."
             echo "check=false" >>"$GITHUB_OUTPUT"

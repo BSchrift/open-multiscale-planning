@@ -9,9 +9,12 @@ import { createAuth } from './auth';
 import type { Clock } from './clock';
 import { fixedClock } from './clock';
 import type { Db } from './db';
+import { editNote, noteId, saveAsNote } from './memos';
+import { notesForDay, tagList } from './queries';
 import { getRecord, transact } from './records';
 import { createHttpSend, runSync, SyncError } from './sync';
 import type { SyncSend } from './sync';
+import { retag, setTags, tagsOf, undoRetag } from './tags';
 import type { FieldChange } from './types';
 import { openTestDb } from '../platform/node-sqlite';
 import { memoryTokens } from '../platform/memory';
@@ -90,16 +93,102 @@ describe.skipIf(!API)('sync.ts against cmd/local', () => {
     expect(await outboxSize(b.db)).toBe(0);
   });
 
+  it("a note's home and its day on Today reach the other device, and so does moving it back to its own", async () => {
+    const a = await device(clock, send);
+    const b = await device(clock, send);
+    const goal = await transact(a.db, clock, (w) => w.create('objective', { title: 'Home', state: 'active' }));
+    const project = await transact(a.db, clock, (w) => w.create('project', { objective_id: goal, title: 'Kitchen redo', state: 'active', start: '2026-11-01', end: '2026-12-31' }));
+    const item = await transact(a.db, clock, (w) => w.create('task', { kind: 'inbox', title: 'Tiles: 10x10 white' }));
+    await transact(a.db, clock, (w) => saveAsNote(w, item, clock, { type: 'project', id: project }));
+    await transact(a.db, clock, (w) => editNote(w, noteId(item), { show_on: '2026-11-20' }));
+    await a.sync(a.db);
+    await b.sync(b.db);
+    expect((await notesForDay(b.db, '2026-11-20')).map((n) => [n.id, n.home])).toEqual([[noteId(item), { type: 'project', id: project }]]);
+
+    clock.set(clock.now() + 1);
+    await transact(b.db, clock, (w) => editNote(w, noteId(item), { home: null, show_on: null }));
+    await b.sync(b.db);
+    await a.sync(a.db);
+    expect(await getRecord(a.db, 'memo', noteId(item))).toMatchObject({ home: null, show_on: null });
+    expect(await fieldsOf(a.db, noteId(item))).toEqual(await fieldsOf(b.db, noteId(item)));
+  });
+
+  it('two devices renaming one tag offline end with the later name on every record, on both', async () => {
+    const a = await device(clock, send);
+    const b = await device(clock, send);
+    const ids: string[] = [];
+    await transact(a.db, clock, async (w) => {
+      for (let i = 0; i < 3; i++) ids.push(await w.create('task', { kind: 'inbox', title: `Errand ${i}`, tags: ['town', 'errands'] }));
+      ids.push(await w.create('memo', { title: 'Market days', tags: ['town'] }));
+    });
+    await a.sync(a.db);
+    await b.sync(b.db);
+    clock.set(clock.now() + 1);
+    await transact(a.db, clock, (w) => retag(w, 'town', 'city'));
+    clock.set(clock.now() + 1);
+    await transact(b.db, clock, (w) => retag(w, 'town', 'village'));
+    await b.sync(b.db);
+    await a.sync(a.db);
+    await b.sync(b.db);
+    for (const id of ids) {
+      expect(await fieldsOf(a.db, id)).toEqual(await fieldsOf(b.db, id));
+      expect(tagsOf((await fieldsOf(a.db, id)).tags?.v)[0]).toBe('village');
+    }
+    expect(await tagList(a.db)).toEqual(await tagList(b.db));
+  });
+
+  it("a merge meets an offline device's tag edit on one record with the later edit, and a delete's Undo reaches the other device", async () => {
+    const a = await device(clock, send);
+    const b = await device(clock, send);
+    const one = await transact(a.db, clock, (w) => w.create('task', { kind: 'inbox', title: 'Post office', tags: ['town'] }));
+    const two = await transact(a.db, clock, (w) => w.create('task', { kind: 'inbox', title: 'Bank', tags: ['town', 'errands'] }));
+    await a.sync(a.db);
+    await b.sync(b.db);
+    // a merges #town into #errands; b, offline, tags one of those records #urgent a moment later.
+    clock.set(clock.now() + 1);
+    await transact(a.db, clock, (w) => retag(w, 'town', 'errands'));
+    clock.set(clock.now() + 1);
+    await transact(b.db, clock, (w) => setTags(w, 'task', one, { add: ['urgent'] }));
+    await a.sync(a.db);
+    await b.sync(b.db);
+    await a.sync(a.db);
+    // The list written later wins whole on that record, as docs/sync.md says; the merge holds on the other.
+    for (const db of [a.db, b.db]) {
+      expect((await getRecord(db, 'task', one))?.tags).toEqual(['town', 'urgent']);
+      expect((await getRecord(db, 'task', two))?.tags).toEqual(['errands']);
+    }
+
+    clock.set(clock.now() + 1);
+    const deleted = await transact(a.db, clock, (w) => retag(w, 'errands', null));
+    await a.sync(a.db);
+    await b.sync(b.db);
+    expect((await getRecord(b.db, 'task', two))?.tags).toBeNull();
+    clock.set(clock.now() + 1);
+    await transact(a.db, clock, (w) => undoRetag(w, deleted));
+    await a.sync(a.db);
+    await b.sync(b.db);
+    expect((await getRecord(b.db, 'task', two))?.tags).toEqual(['errands']);
+    expect(await outboxSize(a.db)).toBe(0);
+  });
+
   it('pushes in batches and pulls in pages', async () => {
     const a = await device(clock, send);
     const ids = [];
-    for (let i = 0; i < 600; i++) ids.push(await transact(a.db, clock, (w) => w.create('task', { kind: 'one_off', title: `Paint fence board ${i}` })));
+    // More than a page of 2,000, so the pull takes two.
+    for (let i = 0; i < 2100; i++) ids.push(await transact(a.db, clock, (w) => w.create('task', { kind: 'one_off', title: `Paint fence board ${i}` })));
     await a.sync(a.db);
     expect(await outboxSize(a.db)).toBe(0);
     const b = await device(clock, send);
-    await b.sync(b.db);
-    for (const id of [ids[0]!, ids[350]!, ids[599]!]) expect(await fieldsOf(b.db, id)).toEqual(await fieldsOf(a.db, id));
-  });
+    const events: string[] = [];
+    b.db.subscribe(() => events.push('applied'));
+    await runSync(b.db, async (request) => {
+      events.push('sent');
+      return send(request);
+    });
+    // The second page is asked for before the first is applied.
+    expect(events.slice(0, 3)).toEqual(['sent', 'sent', 'applied']);
+    for (const id of [ids[0]!, ids[1050]!, ids[2099]!]) expect(await fieldsOf(b.db, id)).toEqual(await fieldsOf(a.db, id));
+  }, 60_000);
 
   it('a record just under the limit can still be deleted, and the delete reaches the other device', async () => {
     const a = await device(clock, send);
@@ -107,12 +196,39 @@ describe.skipIf(!API)('sync.ts against cmd/local', () => {
     const empty = new TextEncoder().encode(JSON.stringify(await fieldsOf(a.db, id))).length;
     await transact(a.db, clock, (w) => w.set('task', id, { title: 'x'.repeat(protocol.sync.maxRecordBytes - empty - 10) }));
     await a.sync(a.db);
+    // The other device holds it first: a new one's first sync leaves out what was deleted before it began.
+    const b = await device(clock, send);
+    await b.sync(b.db);
     await transact(a.db, clock, (w) => w.delete('task', id));
     await a.sync(a.db);
     expect(await outboxSize(a.db)).toBe(0);
-    const b = await device(clock, send);
     await b.sync(b.db);
     expect((await getRecord(b.db, 'task', id))?.deleted_at).toBeTruthy();
+  });
+
+  it("a first sync's snapshot leaves out what was deleted by then, and nothing deleted or restored since", async () => {
+    // A user of its own, so its counter starts at 0 and the sequence numbers below are known.
+    const auth = await signIn(`ts-snapshot-${crypto.randomUUID()}`, clock);
+    const own = createHttpSend({ apiUrl: API!, auth, fetch: (url, init) => fetch(url, init) });
+    const a = await device(clock, own);
+    for (const id of ['s1', 's2', 's3']) await transact(a.db, clock, (w) => w.create('task', { kind: 'inbox', title: `Task ${id}` }, id));
+    await a.sync(a.db);
+    await transact(a.db, clock, (w) => w.delete('task', 's2'));
+    await a.sync(a.db);
+
+    const first = await own({ cursor: 0, changes: [] });
+    expect(first.snapshot).toBe(4);
+    const later = await own({ cursor: 1, changes: [], snapshot: first.snapshot });
+    expect(later.changes.map((c) => c.id)).toEqual(['s3']);
+    expect(later.cursor).toBe(4);
+    // An app from before sends no snapshot, and gets the delete.
+    expect((await own({ cursor: 1, changes: [] })).changes.map((c) => c.id)).toEqual(['s3', 's2']);
+
+    await transact(a.db, clock, (w) => w.delete('task', 's3'));
+    await a.sync(a.db);
+    const since = await own({ cursor: 1, changes: [], snapshot: first.snapshot });
+    expect(since.changes.map((c) => c.id)).toEqual(['s3']);
+    expect(since.changes[0]!.fields.deleted_at?.v).toBeTruthy();
   });
 
   it('a device clock a day ahead is refused and keeps its outbox', async () => {

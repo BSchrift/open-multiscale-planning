@@ -1,8 +1,8 @@
 import XCTest
 
 /// Inbox, Process and Capture's details, through the real app.
-final class InboxUITests: XCTestCase {
-    override func setUp() { continueAfterFailure = false }
+final class InboxUITests: ShellTestCase {
+    override class var withTheExtensions: Bool { false }
 
     /// Process's Add to opens as a button on phone, then as a sheet whose search field has the same label.
     private let addTo = "Add to a project or One offs"

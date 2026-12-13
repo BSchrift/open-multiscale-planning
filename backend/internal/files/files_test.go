@@ -14,7 +14,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -27,15 +26,15 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/fakes"
+	"github.com/BSchrift/open-multiscale-planning/backend/internal/fakes/dynamotest"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/files"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/obs"
 	msync "github.com/BSchrift/open-multiscale-planning/backend/internal/sync"
 )
 
 var (
-	tableSeq atomic.Int64
-	start    = time.Date(2030, 6, 1, 10, 20, 0, 0, time.UTC)
-	creds    = aws.Credentials{AccessKeyID: "dummy", SecretAccessKey: "dummy"}
+	start = time.Date(2030, 6, 1, 10, 20, 0, 0, time.UTC)
+	creds = aws.Credentials{AccessKeyID: "dummy", SecretAccessKey: "dummy"}
 )
 
 // env is a service on a fresh table in DynamoDB Local, the bucket stand-in serving its links, and a clock the test moves.
@@ -51,21 +50,7 @@ type env struct {
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
-	endpoint := os.Getenv("DYNAMODB_ENDPOINT")
-	if endpoint == "" {
-		t.Skip("DYNAMODB_ENDPOINT not set: start DynamoDB Local to run this test")
-	}
-	client := dynamodb.New(dynamodb.Options{
-		Region: "us-west-2", BaseEndpoint: aws.String(endpoint),
-		Credentials: credentials.NewStaticCredentialsProvider("dummy", "dummy", ""),
-	})
-	table := fmt.Sprintf("files-test-%d-%d", os.Getpid(), tableSeq.Add(1))
-	if err := fakes.CreateTable(context.Background(), client, table); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		client.DeleteTable(context.Background(), &dynamodb.DeleteTableInput{TableName: aws.String(table)})
-	})
+	client, table := dynamotest.Table(t, "files")
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		t.Fatal(err)
@@ -84,7 +69,7 @@ func newEnv(t *testing.T) *env {
 		Uploads:  &files.PutSigner{Endpoint: srv.URL + "/bucket", Region: "us-west-2", Credentials: credentials.StaticCredentialsProvider{Value: creds}},
 		FilesURL: srv.URL + "/edge", KeyID: "K1", Key: files.StaticKey{Signer: key},
 		Limits: files.Limits{
-			MaxFileBytes: 1000, MaxIDsPerDownload: 4, ContentTypes: []string{"image/jpeg", "image/png", "application/pdf"},
+			MaxFileBytes: 1000, MaxPerTask: 10, MaxIDsPerDownload: 4, ContentTypes: []string{"image/jpeg", "image/png", "application/pdf"},
 			DefaultQuotaBytes: 2500, UploadsPerHour: 4, DownloadBytesPerHour: 3000,
 		},
 		Now: clock,
@@ -277,6 +262,9 @@ func TestUploadRefusals(t *testing.T) {
 	e.attach("abc", "large", bytes.Repeat([]byte("x"), 1001))
 	e.attach("abc", "html", []byte("<script>"), "type", "text/html")
 	e.attach("abc", "svg", []byte("<svg>"), "type", "image/svg+xml")
+	// Sync takes any JSON in a field, and two objects can't be compared, so a task or note that isn't an id is refused.
+	e.attach("abc", "object-task", []byte("x"), "task_id", map[string]any{"x": json.Number("1")})
+	e.attach("abc", "list-note", []byte("x"), "task_id", nil, "memo_id", []any{"m1"})
 	e.attach("other", "theirs", []byte("x"))
 
 	for _, c := range []struct {
@@ -287,7 +275,7 @@ func TestUploadRefusals(t *testing.T) {
 		{"theirs", "not_found", 404},
 		{"no-size", "invalid_attachment", 400}, {"text-size", "invalid_attachment", 400}, {"fraction", "invalid_attachment", 400},
 		{"zero", "invalid_attachment", 400}, {"no-type", "invalid_attachment", 400}, {"short-hash", "invalid_attachment", 400},
-		{"hex-hash", "invalid_attachment", 400},
+		{"hex-hash", "invalid_attachment", 400}, {"object-task", "invalid_attachment", 400}, {"list-note", "invalid_attachment", 400},
 		{"large", "file_too_large", 413}, {"html", "type_not_allowed", 415}, {"svg", "type_not_allowed", 415},
 		{"has space", "invalid_request", 400}, {"", "invalid_request", 400},
 	} {
@@ -325,6 +313,43 @@ func TestAskingAgainSignsAFreshLinkWithoutCountingTwice(t *testing.T) {
 	e.attach("abc", "a1", []byte("other photo"))
 	_, err := e.service.GrantUpload(context.Background(), "abc", "a1")
 	refusal(t, err, http.StatusConflict, "attachment_changed")
+}
+
+// A task or a note takes as many attachments as config/protocol.yaml allows, links among them, as the apps count them.
+// One past that, as two devices adding at once can make, gets no file until another is removed, while one already
+// granted still gets a fresh link.
+func TestATaskTakesOnlySoManyAttachments(t *testing.T) {
+	e := newEnv(t)
+	e.service.Limits.MaxPerTask = 3
+	ctx := context.Background()
+	e.attach("abc", "link", nil, "kind", "link", "url", "https://example.com")
+	e.attach("abc", "a1", []byte("one"))
+	e.attach("abc", "a2", []byte("two"))
+	// Not another task's, a removed or expired one, or another person's.
+	e.attach("abc", "elsewhere", []byte("x"), "task_id", "t2")
+	e.attach("abc", "removed", []byte("x"), "deleted_at", "2030-06-01T10:00:00Z")
+	e.attach("abc", "expired", []byte("x"), "expires_at", "2030-06-01T10:00:00Z")
+	e.attach("other", "theirs", []byte("x"))
+	e.grant("abc", "a1")
+	e.grant("abc", "a2")
+
+	e.attach("abc", "a3", []byte("three"))
+	_, err := e.service.GrantUpload(ctx, "abc", "a3")
+	refusal(t, err, http.StatusBadRequest, "too_many_attachments")
+	if u := e.usage("abc"); u.UsedBytes != 6 {
+		t.Errorf("the refusal counted: %+v", u)
+	}
+	e.grant("abc", "a2")
+
+	*e.now = e.now.Add(time.Minute)
+	e.attach("abc", "link", nil, "kind", "link", "url", "https://example.com", "deleted_at", "2030-06-01T10:21:00Z")
+	e.grant("abc", "a3")
+
+	for i := range 4 {
+		e.attach("abc", fmt.Sprint("n", i), []byte(fmt.Sprint("note photo ", i)), "task_id", nil, "memo_id", "m1")
+	}
+	_, err = e.service.GrantUpload(ctx, "abc", "n3")
+	refusal(t, err, http.StatusBadRequest, "too_many_attachments")
 }
 
 func TestTheHourlyUploadLimitRollsOverOnTheHour(t *testing.T) {

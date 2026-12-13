@@ -8,12 +8,15 @@ import { formatDate, nowInstant } from '../../../core/dates';
 import { applyPlanChange } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
 import { newId } from '../../../core/records';
+import { addPractice } from '../../components/editors';
+import type { SaidChange } from '../../components/editors';
 import type { Writer } from '../../../core/records';
 import type { Fields, Objective } from '../../../core/types';
 import { useApp } from '../../app/store';
 import { Popover } from '../../components/Popover';
 import type { Act } from './model';
 import { Button } from '../../components/ds/Button';
+import { useFieldError } from '../../components/ds/Controls';
 
 /** What can be linked: the goal of a project or of a practice. */
 export interface Linked {
@@ -44,7 +47,19 @@ export function useAdd(act: Act) {
     goal: (title: string) => add('objective', { title, state: 'active' }, `Added goal ${title}.`),
     project: (fields: Fields<'project'>) =>
       add('project', fields, `Added project ${fields.title}, ${formatDate(fields.start!)} to ${formatDate(fields.end!)}.`),
-    practice: (fields: Fields<'practice'>) => add('practice', fields, `Added practice ${fields.title}.`),
+    // A practice at set times is placed as it's added, under the same Undo.
+    practice: async (fields: Fields<'practice'>) => {
+      const id = newId(clock);
+      const saved = await act(
+        `add-${id}`,
+        (done) => (done as SaidChange).said,
+        async (w): Promise<SaidChange> => {
+          const { added, said } = await addPractice(w, fields, id, clock);
+          return { ...added, said: `Added practice ${fields.title}.${said ? ` ${said}` : ''}` };
+        },
+      );
+      return saved ? id : undefined;
+    },
   };
 }
 
@@ -72,6 +87,7 @@ export function NewGoalForm(props: { label: string; submit: string; onAdd(title:
   const { layout } = useApp();
   const [title, setTitle] = useState('');
   const [error, setError] = useState('');
+  const tie = useFieldError(error);
   const btn = { size: 'compact' as const };
   const save = async (event: FormEvent) => {
     event.preventDefault();
@@ -92,6 +108,7 @@ export function NewGoalForm(props: { label: string; submit: string; onAdd(title:
     >
       <div className={layout === 'phone' ? 'row' : 'row nowrap'}>
         <input
+          {...tie.field()}
           className="field grow"
           aria-label={props.label}
           placeholder={props.label}
@@ -112,7 +129,7 @@ export function NewGoalForm(props: { label: string; submit: string; onAdd(title:
         )}
       </div>
       {error && (
-        <div className="fielderr" role="alert">
+        <div className="fielderr" {...tie.message} role="alert">
           {error}
         </div>
       )}

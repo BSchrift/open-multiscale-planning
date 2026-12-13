@@ -17,13 +17,13 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 
+	"github.com/BSchrift/open-multiscale-planning/backend/internal/ddb"
 	"github.com/BSchrift/open-multiscale-planning/config"
 )
 
 const (
 	// maxAttempts bounds tries on the counter race. Past it the device tries again later.
 	maxAttempts = 3
-	pageSize    = 500
 	// All of a user's records share one partition, which writes about 1,000 units a second, and a transactional write
 	// costs two per KB, so a transaction far above this is refused however long it waits.
 	maxTransactionBytes = 256 << 10
@@ -38,11 +38,24 @@ const (
 // DynamoDB kept throttling. Nothing was lost, and what landed stays: merging is idempotent, so the device resends.
 var ErrConflict = errors.New("sync: counter kept moving")
 
+// ErrAccountDeleted means the person deleted their account: a device that still holds a good token is refused, signs
+// out and wipes its copy, rather than writing their data back.
+var ErrAccountDeleted = errors.New("sync: account deleted")
+
 // throttleWait is how long to wait before sending a throttled transaction again for the try-th time.
 var throttleWait = func(try int) time.Duration { return min(time.Duration(try+1)*100*time.Millisecond, time.Second) }
 
 // throttleBudget is how long one push waits out throttling, to stop inside the API's 25 seconds.
 var throttleBudget = 15 * time.Second
+
+// A pull's page holds at most pageSize records, counting those it leaves out as it reads, and stops before pageBytes of
+// them, measured as a device sends a record: its fields in JSON. A record larger than that still goes, alone. Bigger
+// pages spread each request's fixed cost, so a five-year history comes down in 20 requests rather than 78. No app reads
+// either: each pulls until more is false.
+var (
+	pageSize  = 2000
+	pageBytes = 2 << 20
+)
 
 // DB is the part of DynamoDB the store uses, so tests can inject what DynamoDB Local never does.
 type DB interface {
@@ -77,6 +90,9 @@ type Response struct {
 	// Reset is ResetExpired when records the device hasn't seen were removed as expired. It answers only a request with
 	// expiry_reset, and nothing was merged.
 	Reset string `json:"reset,omitempty"`
+	// Snapshot answers a device that holds nothing yet, at cursor 0 with nothing to send: the counter this pull read. It
+	// sends it back for the rest of its first sync, which then leaves out what was deleted by then.
+	Snapshot int64 `json:"snapshot,omitempty"`
 }
 
 // ResetExpired tells a device to pull everything from 0, keep only what comes back or what it made since it last synced,
@@ -134,11 +150,14 @@ func (s *Store) Sync(ctx context.Context, sub string, req Request) (Response, St
 	if stats.ExpiryReset {
 		return reset, stats, nil
 	}
-	res, skipped, err := s.pull(ctx, sub, req.Cursor, stats.counter)
+	res, skipped, err := s.pull(ctx, sub, req.Cursor, stats.counter, req.Snapshot)
 	if err != nil {
 		return Response{}, stats, err
 	}
 	res.Generation = stats.generation
+	if !holdsRecords(req.Cursor, req.Changes) {
+		res.Snapshot = stats.counter
+	}
 	stats.Pulled, stats.Skipped = len(res.Changes), skipped
 	// The pull left out an expired record whose last write this device hasn't had, so it may hold an older copy: it pulls
 	// everything instead, which leaves the copy out. What it sent merged, and sending it again changes nothing.
@@ -170,6 +189,11 @@ func (s *Store) push(ctx context.Context, sub string, cursor int64, changes []Ch
 			return stats, err
 		}
 		stats.counter, stats.generation = state.counter, state.generation
+		// Read with the counter, so it costs nothing. The calendar worker's write in flight still lands, since a refusal
+		// would count as a failed run; the deletion's later passes remove it.
+		if state.deleted && who != server {
+			return stats, ErrAccountDeleted
+		}
 		if cursor > state.counter {
 			stats.reset = true
 			return stats, nil
@@ -232,7 +256,9 @@ type storedState struct {
 	exists     bool
 	generation string
 	// mark is the highest sequence number removed as expired, or about to be by staging's cleanup.
-	mark    int64
+	mark int64
+	// deleted is set once the person has asked to delete their account (internal/account).
+	deleted bool
 	records map[string]Fields
 	seqs    map[string]int64
 }
@@ -241,11 +267,12 @@ type storedState struct {
 // conditional on: read after a record, it could already include a commit that the record's read missed, and the write
 // would then overwrite that commit.
 func (s *Store) read(ctx context.Context, sub string, changes []Change) (storedState, error) {
-	pk := &types.AttributeValueMemberS{Value: userKey(sub)}
+	pk := &types.AttributeValueMemberS{Value: ddb.UserKey(sub)}
 	state := storedState{records: map[string]Fields{}, seqs: map[string]int64{}}
 	counter := []map[string]types.AttributeValue{
 		{"pk": pk, "sk": &types.AttributeValueMemberS{Value: counterKey}},
 		{"pk": pk, "sk": &types.AttributeValueMemberS{Value: markKey}},
+		{"pk": pk, "sk": &types.AttributeValueMemberS{Value: DeletedKey}},
 		{"pk": &types.AttributeValueMemberS{Value: generationPK}, "sk": &types.AttributeValueMemberS{Value: generationKey}},
 	}
 	if err := s.readKeys(ctx, counter, &state); err != nil {
@@ -286,6 +313,10 @@ func (s *Store) readKeys(ctx context.Context, keys []map[string]types.AttributeV
 				if state.mark, err = numberAttr(item["value"]); err != nil {
 					return err
 				}
+				continue
+			}
+			if sk.Value == DeletedKey {
+				state.deleted = true
 				continue
 			}
 			if sk.Value == generationKey {
@@ -478,7 +509,7 @@ func (s *Store) fill(ctx context.Context, sub string, f fillChange, seq int64) (
 	}
 	_, err = s.DB.UpdateItem(ctx, &dynamodb.UpdateItemInput{
 		TableName:                 aws.String(s.Table),
-		Key:                       map[string]types.AttributeValue{"pk": &types.AttributeValueMemberS{Value: userKey(sub)}, "sk": &types.AttributeValueMemberS{Value: f.sk}},
+		Key:                       map[string]types.AttributeValue{"pk": &types.AttributeValueMemberS{Value: ddb.UserKey(sub)}, "sk": &types.AttributeValueMemberS{Value: f.sk}},
 		UpdateExpression:          aws.String(update),
 		ConditionExpression:       aws.String("seq = :seq AND attribute_not_exists(#fields.#expires)"),
 		ExpressionAttributeNames:  map[string]string{"#fields": "fields", "#expires": ttlAttribute},
@@ -597,7 +628,7 @@ func recordItem(table, sub string, record mergedRecord, seq int64) (types.Transa
 		}}
 	}
 	item := map[string]types.AttributeValue{
-		"pk":     &types.AttributeValueMemberS{Value: userKey(sub)},
+		"pk":     &types.AttributeValueMemberS{Value: ddb.UserKey(sub)},
 		"sk":     &types.AttributeValueMemberS{Value: record.sk},
 		"seq":    number(seq),
 		"fields": &types.AttributeValueMemberM{Value: fields},
@@ -614,7 +645,7 @@ func counterUpdate(table, sub string, old, next int64, exists bool) types.Transa
 	update := &types.Update{
 		TableName: aws.String(table),
 		Key: map[string]types.AttributeValue{
-			"pk": &types.AttributeValueMemberS{Value: userKey(sub)},
+			"pk": &types.AttributeValueMemberS{Value: ddb.UserKey(sub)},
 			"sk": &types.AttributeValueMemberS{Value: counterKey},
 		},
 		UpdateExpression:          aws.String("SET #value = :new"),
@@ -690,60 +721,84 @@ func isConflict(err error) bool {
 // transaction the counter already includes has landed whole.
 // It leaves out records that have expired but that DynamoDB hasn't removed yet, which can take days, and returns how
 // many. The cursor still moves past them.
-func (s *Store) pull(ctx context.Context, sub string, cursor, counter int64) (Response, int, error) {
+// With a snapshot, from a first sync, it also leaves out records deleted at or below it. The device holds no copy for
+// such a delete to reach, and a delete since has a higher sequence number, so it still arrives. These aren't counted:
+// they never mean the device may hold an older copy, which is what the count resets a device for.
+func (s *Store) pull(ctx context.Context, sub string, cursor, counter, snapshot int64) (Response, int, error) {
 	if cursor >= counter {
 		return Response{Cursor: cursor, Changes: []Change{}}, 0, nil
-	}
-	out, err := s.DB.Query(ctx, &dynamodb.QueryInput{
-		TableName:              aws.String(s.Table),
-		IndexName:              aws.String("by_seq"),
-		ConsistentRead:         aws.Bool(true),
-		Limit:                  aws.Int32(pageSize),
-		KeyConditionExpression: aws.String("pk = :user AND seq BETWEEN :from AND :to"),
-		ExpressionAttributeValues: map[string]types.AttributeValue{
-			":user": &types.AttributeValueMemberS{Value: userKey(sub)},
-			":from": number(cursor + 1),
-			":to":   number(counter),
-		},
-	})
-	if err != nil {
-		return Response{}, 0, fmt.Errorf("sync: pull: %w", err)
 	}
 	var now time.Time
 	if s.Expiry != nil {
 		now = s.Expiry.Now()
 	}
-	skipped := 0
-	res := Response{Cursor: cursor, More: len(out.LastEvaluatedKey) > 0, Changes: make([]Change, 0, len(out.Items))}
-	for _, item := range out.Items {
-		sk, _ := item["sk"].(*types.AttributeValueMemberS)
-		if sk == nil {
-			return Response{}, 0, errors.New("sync: pull: item has no sort key")
-		}
-		recordType, id, ok := strings.Cut(strings.TrimPrefix(sk.Value, recordPrefix), "#")
-		if !ok {
-			return Response{}, 0, errors.New("sync: pull: malformed sort key")
-		}
-		if res.Cursor, err = numberAttr(item["seq"]); err != nil {
-			return Response{}, 0, err
-		}
-		fields, err := fieldsFromItem(item)
+	res := Response{Cursor: cursor, Changes: []Change{}}
+	read, skipped, bytes := 0, 0, 0
+	// A query stops at 1 MB of items, so a page can take several, each from the last item the one before it read.
+	var start map[string]types.AttributeValue
+	for {
+		out, err := s.DB.Query(ctx, &dynamodb.QueryInput{
+			TableName:              aws.String(s.Table),
+			IndexName:              aws.String("by_seq"),
+			ConsistentRead:         aws.Bool(true),
+			Limit:                  aws.Int32(int32(pageSize - read)),
+			ExclusiveStartKey:      start,
+			KeyConditionExpression: aws.String("pk = :user AND seq BETWEEN :from AND :to"),
+			ExpressionAttributeValues: map[string]types.AttributeValue{
+				":user": &types.AttributeValueMemberS{Value: ddb.UserKey(sub)},
+				":from": number(cursor + 1),
+				":to":   number(counter),
+			},
+		})
 		if err != nil {
-			return Response{}, 0, err
+			return Response{}, 0, fmt.Errorf("sync: pull: %w", err)
 		}
-		// By the record, not the TTL attribute, which a record deleted before expiry lacks: one that went out of its
-		// deleted period then would otherwise go to every new device, which would then fill in an expiry for it.
-		if expires, ok := s.expiry(fields); s.Expiry != nil && ok && expires.Before(now) {
-			skipped++
-			continue
+		for i, item := range out.Items {
+			sk, _ := item["sk"].(*types.AttributeValueMemberS)
+			if sk == nil {
+				return Response{}, 0, errors.New("sync: pull: item has no sort key")
+			}
+			recordType, id, ok := strings.Cut(strings.TrimPrefix(sk.Value, ddb.RecordPrefix), "#")
+			if !ok {
+				return Response{}, 0, errors.New("sync: pull: malformed sort key")
+			}
+			seq, err := numberAttr(item["seq"])
+			if err != nil {
+				return Response{}, 0, err
+			}
+			fields, err := fieldsFromItem(item)
+			if err != nil {
+				return Response{}, 0, err
+			}
+			// By the record, not the TTL attribute, which a record deleted before expiry lacks: one that went out of its
+			// deleted period then would otherwise go to every new device, which would then fill in an expiry for it.
+			if expires, ok := s.expiry(fields); s.Expiry != nil && ok && expires.Before(now) {
+				skipped++
+			} else if seq <= snapshot && fields["deleted_at"].V != nil {
+				// Left out of a first sync.
+			} else {
+				size := recordBytes(fields)
+				if len(res.Changes) > 0 && bytes+size > pageBytes {
+					res.More = true
+					return res, skipped, nil
+				}
+				bytes += size
+				res.Changes = append(res.Changes, Change{Type: recordType, ID: id, Fields: fields})
+			}
+			read, res.Cursor = read+1, seq
+			if read == pageSize {
+				res.More = i < len(out.Items)-1 || len(out.LastEvaluatedKey) > 0
+				return res, skipped, nil
+			}
 		}
-		res.Changes = append(res.Changes, Change{Type: recordType, ID: id, Fields: fields})
+		if len(out.LastEvaluatedKey) == 0 {
+			break
+		}
+		start = out.LastEvaluatedKey
 	}
 	// The last page has read everything up to the counter. A record removed as expired leaves a gap that can sit above
 	// the last one read, and a cursor left below it would be behind the mark for good.
-	if !res.More {
-		res.Cursor = counter
-	}
+	res.Cursor = counter
 	return res, skipped, nil
 }
 
@@ -751,18 +806,18 @@ const (
 	counterKey = "meta#counter"
 	// markKey holds a user's expiry mark, the highest sequence number removed as expired, and when it was last raised.
 	markKey = "meta#expired"
+	// DeletedKey marks an account whose deletion has started, until it has finished and every token issued before it
+	// has lapsed. internal/account writes and removes it.
+	DeletedKey = "meta#deleted"
 	// ttlAttribute is the table's TTL attribute: when the item expires, in epoch seconds.
 	ttlAttribute = "expires_at"
-	recordPrefix = "rec#"
 	// The table's generation is one item for every user, absent until the first restore from backup. The restore's last
 	// step writes a new one, which a counter can't stand in for: other devices may have moved it past an old cursor.
 	generationPK  = "meta"
 	generationKey = "generation"
 )
 
-func userKey(sub string) string { return "user#" + sub }
-
-func recordKey(recordType, id string) string { return recordPrefix + recordType + "#" + id }
+func recordKey(recordType, id string) string { return ddb.RecordPrefix + recordType + "#" + id }
 
 func number(n int64) types.AttributeValue {
 	return &types.AttributeValueMemberN{Value: strconv.FormatInt(n, 10)}
@@ -878,7 +933,7 @@ func fieldsFromItem(item map[string]types.AttributeValue) (Fields, error) {
 func (s *Store) Record(ctx context.Context, sub, recordType, id string) (Fields, bool, error) {
 	state := storedState{records: map[string]Fields{}, seqs: map[string]int64{}}
 	key := map[string]types.AttributeValue{
-		"pk": &types.AttributeValueMemberS{Value: userKey(sub)}, "sk": &types.AttributeValueMemberS{Value: recordKey(recordType, id)},
+		"pk": &types.AttributeValueMemberS{Value: ddb.UserKey(sub)}, "sk": &types.AttributeValueMemberS{Value: recordKey(recordType, id)},
 	}
 	if err := s.readKeys(ctx, []map[string]types.AttributeValue{key}, &state); err != nil {
 		return nil, false, err
@@ -887,27 +942,70 @@ func (s *Store) Record(ctx context.Context, sub, recordType, id string) (Fields,
 	return fields, found, nil
 }
 
+// Each calls fn with every record the user has, of every type, in type and id order, and stops at fn's first error. It
+// leaves out what has expired, as pulls do.
+func (s *Store) Each(ctx context.Context, sub string, fn func(Change) error) error {
+	return s.each(ctx, sub, ddb.RecordPrefix, fn)
+}
+
+// EachOf is Each for one type's records.
+func (s *Store) EachOf(ctx context.Context, sub, recordType string, fn func(Change) error) error {
+	return s.each(ctx, sub, recordKey(recordType, ""), fn)
+}
+
+func (s *Store) each(ctx context.Context, sub, prefix string, fn func(Change) error) error {
+	for items, err := range ddb.Pages(ctx, s.DB, &dynamodb.QueryInput{
+		TableName:              aws.String(s.Table),
+		ConsistentRead:         aws.Bool(true),
+		KeyConditionExpression: aws.String("pk = :user AND begins_with(sk, :prefix)"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":user":   &types.AttributeValueMemberS{Value: ddb.UserKey(sub)},
+			":prefix": &types.AttributeValueMemberS{Value: prefix},
+		},
+	}) {
+		if err != nil {
+			return fmt.Errorf("sync: each: %w", err)
+		}
+		for _, item := range items {
+			sk, _ := item["sk"].(*types.AttributeValueMemberS)
+			if sk == nil {
+				return errors.New("sync: each: item has no sort key")
+			}
+			recordType, id, ok := strings.Cut(strings.TrimPrefix(sk.Value, ddb.RecordPrefix), "#")
+			if !ok {
+				return errors.New("sync: each: malformed sort key")
+			}
+			fields, err := fieldsFromItem(item)
+			if err != nil {
+				return err
+			}
+			if expires, ok := s.expiry(fields); s.Expiry != nil && ok && expires.Before(s.Expiry.Now()) {
+				continue
+			}
+			if err := fn(Change{Type: recordType, ID: id, Fields: fields}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // List returns every record of one type for one user, following pages.
 func (s *Store) List(ctx context.Context, sub, recordType string) ([]Change, error) {
-	var (
-		changes []Change
-		start   map[string]types.AttributeValue
-	)
-	for {
-		out, err := s.DB.Query(ctx, &dynamodb.QueryInput{
-			TableName:              aws.String(s.Table),
-			ConsistentRead:         aws.Bool(true),
-			ExclusiveStartKey:      start,
-			KeyConditionExpression: aws.String("pk = :user AND begins_with(sk, :prefix)"),
-			ExpressionAttributeValues: map[string]types.AttributeValue{
-				":user":   &types.AttributeValueMemberS{Value: userKey(sub)},
-				":prefix": &types.AttributeValueMemberS{Value: recordKey(recordType, "")},
-			},
-		})
+	var changes []Change
+	for items, err := range ddb.Pages(ctx, s.DB, &dynamodb.QueryInput{
+		TableName:              aws.String(s.Table),
+		ConsistentRead:         aws.Bool(true),
+		KeyConditionExpression: aws.String("pk = :user AND begins_with(sk, :prefix)"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":user":   &types.AttributeValueMemberS{Value: ddb.UserKey(sub)},
+			":prefix": &types.AttributeValueMemberS{Value: recordKey(recordType, "")},
+		},
+	}) {
 		if err != nil {
 			return nil, fmt.Errorf("sync: list: %w", err)
 		}
-		for _, item := range out.Items {
+		for _, item := range items {
 			sk, _ := item["sk"].(*types.AttributeValueMemberS)
 			if sk == nil {
 				return nil, errors.New("sync: list: item has no sort key")
@@ -918,9 +1016,6 @@ func (s *Store) List(ctx context.Context, sub, recordType string) ([]Change, err
 			}
 			changes = append(changes, Change{Type: recordType, ID: strings.TrimPrefix(sk.Value, recordKey(recordType, "")), Fields: fields})
 		}
-		if len(out.LastEvaluatedKey) == 0 {
-			return changes, nil
-		}
-		start = out.LastEvaluatedKey
 	}
+	return changes, nil
 }

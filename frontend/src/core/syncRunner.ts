@@ -5,26 +5,33 @@
 // There's no paused state to manage. Once a sign-in has expired the tokens are gone, so each trigger fails at once
 // without any network traffic, and the next sync after signing in again carries on from the outbox.
 //
-// Before the first sync it fills in missing expiries and removes what has expired here, and after each sync it removes
-// what has expired again (expiry.ts).
+// Before the first sync it fills in missing expiries and removes what has expired here. After each sync it works out
+// again the expiries it filled in that the sync sent, and removes what has expired again (expiry.ts), after deleting
+// what's left on notes that are gone (attachments.ts).
 //
 // On the Mac it also syncs when the computer wakes from sleep or its screen unlocks, so a laptop opened in the morning
 // shows what changed overnight without waiting for a click on the window or the 5-minute timer.
+//
+// A sync refused because the account was deleted, on this device or another, erases this device's copy and signs it
+// out, and Settings says so until someone signs in.
 
+import { deleteAccount, exportData, isFilesLink } from './account';
 import type { AppConfig } from './appConfig';
+import { sweepOrphans } from './attachments';
 import { createAuth, tokenSubject } from './auth';
 import type { Clock } from './clock';
 import { nowInstant } from './dates';
-import { getMeta, META, setMeta } from './db';
+import { getMeta, META, refreshStatistics, setMeta } from './db';
 import type { Db } from './db';
 import { backfillExpiry, expireLocal } from './expiry';
 import { createFiles } from './files';
 import { perf } from './perf';
 import type { FileBytes, FilesApi } from './files';
 import { CALENDAR_ID, getRecord, listRecords, rebaseClocks } from './records';
-import type { Diagnostics } from './telemetry';
+import type { Diagnostics, Energy } from './telemetry';
 import { apiPost, apiRequest, createHttpSend, runSync, SyncError } from './sync';
 import type { FetchFn, SyncErrorCode, SyncSend } from './sync';
+import { pruneTagColours } from './tags';
 import type { Reminder } from './types';
 import type { Updater } from './updates';
 
@@ -33,10 +40,12 @@ const PERIOD_MS = 5 * 60_000;
 const CONNECT_POLL_MS = 5000;
 const CONNECT_POLLS = 24;
 const LEAVE_MS = 10_000;
+/** A sync that brought down this many changes, a first sync above all, makes new planner statistics, as a launch does. */
+const STATISTICS_AFTER_CHANGES = 1000;
 
 async function recordFailure(db: Db, code: SyncErrorCode): Promise<void> {
   await setMeta(db, META.lastSyncError, code);
-  db.notifyChanged({ source: 'remote' });
+  db.notifyChanged({ source: 'status' });
 }
 
 /** Binds this device's records to the first account that syncs them and refuses any other, so two accounts never mix. */
@@ -56,43 +65,90 @@ export function createSyncRunner(deps: {
   send: SyncSend;
   /** Runs after each sync that worked, such as uploading what the server now has the records for. Never stops a sync. */
   afterSync?(): Promise<void>;
+  /**
+   * Runs after each pass that removes expired records, at launch and after each sync that worked, such as removing the
+   * files of attachments that went. Never stops a sync.
+   */
+  afterExpiry?(): Promise<unknown>;
   /** Calls back when the computer wakes from sleep or its screen unlocks. Only on the Mac. */
   onWake?(listener: () => void): () => void;
+  /**
+   * Once a sync finds an account deleted, the one the token named, signs out and erases this device's copy if it's that
+   * account's. Resolves to whether it erased.
+   */
+  onAccountDeleted?(account: string | null): Promise<boolean>;
 }) {
   const { db, clock, lifecycle, send } = deps;
   let running: Promise<void> | null = null;
   let again = false;
+  const watchers = new Set<() => void>();
+  const setRunning = (sync: Promise<void> | null) => {
+    running = sync;
+    for (const watcher of watchers) watcher();
+  };
   let cleanup: (() => void) | null = null;
   let launched = false;
+  // The sync 2 seconds after the last edit. Any sync that starts sends what was edited before it, so it takes this one's
+  // place; an edit made during it sets another.
+  let editTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** Expiry never stops a sync: what it misses now, it does next time. */
   const expire = (work: () => Promise<unknown>) => work().catch((err: unknown) => console.error('Expiry failed', err));
+  // A sync's pull of everything after a reset drops what the server didn't send, so the pass after it covers that too.
+  const removeExpired = async () => {
+    await expireLocal(db, clock);
+    await deps.afterExpiry?.();
+  };
 
   async function syncOnce(): Promise<void> {
     if (!launched) {
       launched = true;
       await expire(async () => {
         await backfillExpiry(db, clock);
-        await expireLocal(db, clock);
+        await removeExpired();
       });
     }
     // sync.pull ends when a screen draws what this brought (ui/app/store.tsx), unless it brought nothing.
     perf.start('sync.pull');
     try {
       await rebaseClocks(db, clock);
-      if ((await runSync(db, send)) === 0) perf.cancel('sync.pull');
+      const pulled = await runSync(db, send);
+      if (pulled === 0) perf.cancel('sync.pull');
+      // A first sync of a long history leaves the planner with the statistics of the empty database it opened, which
+      // lead it to read whole tables until the next launch makes new ones.
+      if (pulled >= STATISTICS_AFTER_CHANGES) await refreshStatistics(db);
       await db.transaction(async (tx) => {
         await setMeta(tx, META.lastSyncAt, nowInstant(clock));
         await tx.run('DELETE FROM meta WHERE key = :key', { key: META.lastSyncError });
       });
-      db.notifyChanged({ source: 'remote' });
+      db.notifyChanged({ source: 'status' });
     } catch (err) {
       perf.cancel('sync.pull');
       if (!(err instanceof SyncError)) console.error('Sync failed', err);
-      await recordFailure(db, err instanceof SyncError ? err.code : 'error').catch((e: unknown) => console.error('Could not record sync failure', e));
+      let code = err instanceof SyncError ? err.code : 'error';
+      if (code === 'account_deleted' && deps.onAccountDeleted) {
+        const erased = await deps.onAccountDeleted((err as SyncError).account).catch((e: unknown) => (console.error('Erasing a deleted account failed', e), true));
+        // Another account's, signed in here and refused: this device's own account is still there, so it's only signed out.
+        if (!erased) code = 'sign_in_expired';
+      }
+      // Signed out with its account deleted, or after a sign-in that didn't finish, it says so until someone signs in,
+      // rather than just signed out. The sync an edit or a return from the sign-in page starts would otherwise hide why.
+      if (code === 'sign_in_expired') {
+        const last = await getMeta(db, META.lastSyncError).catch(() => null);
+        if (last === 'account_deleted' || last === 'sign_in_failed') return;
+      }
+      await recordFailure(db, code).catch((e: unknown) => console.error('Could not record sync failure', e));
       return;
     }
-    await expire(() => expireLocal(db, clock));
+    // Only once a pull has reached the end, so no note it brings can still be on its way.
+    await expire(() => sweepOrphans(db, clock));
+    // Before removing anything, so a fill the server had overtaken removes nothing here.
+    await expire(async () => {
+      if (await getMeta(db, META.expiryRecheck)) await backfillExpiry(db, clock, true);
+    });
+    await expire(removeExpired);
+    // After that pass, and only after a pull that reached the end, which could have brought an item with the tag.
+    await expire(() => pruneTagColours(db, clock));
     await deps.afterSync?.().catch((err: unknown) => console.error('After sync failed', err));
   }
 
@@ -102,21 +158,31 @@ export function createSyncRunner(deps: {
       again = true;
       return running;
     }
-    running = (async () => {
+    const sync = (async () => {
       do {
         again = false;
+        clearTimeout(editTimer);
         await syncOnce();
       } while (again);
-      running = null;
+      setRunning(null);
     })();
-    return running;
+    setRunning(sync);
+    return sync;
   }
 
   return {
     syncNow,
+    /** Whether a sync is under way, so Settings can say so rather than ask for another. */
+    syncing: (): boolean => running !== null,
+    /** Calls back when a sync starts or ends, and returns what stops it. */
+    onSyncing(listener: () => void): () => void {
+      watchers.add(listener);
+      return () => void watchers.delete(listener);
+    },
+    /** Resolves once the sync under way, if any, has finished or failed, without starting one. Never rejects. */
+    settled: (): Promise<void> => running ?? Promise.resolve(),
     start(): void {
       void syncNow();
-      let editTimer: ReturnType<typeof setTimeout> | undefined;
       const period = setInterval(() => void syncNow(), PERIOD_MS);
       const stopForeground = lifecycle.onForeground(() => void syncNow());
       const stopOnline = deps.onOnline?.(() => void syncNow()) ?? (() => {});
@@ -181,14 +247,19 @@ export function startAppSync(
     onWake?(listener: () => void): () => void;
     notifications: { replaceAll(reminders: readonly Reminder[]): Promise<void> };
     shareImport?: { peek(): Promise<{ id: string }[]>; remove(ids: string[]): Promise<void> };
+    widgets?: { clear(): Promise<void> };
     files: FileBytes & { clear(): Promise<void> };
     kind?: string;
     diagnostics?: Diagnostics;
+    energy?: Energy;
   },
   clock: Clock,
   config: AppConfig,
-  /** updates is the app's updater, whose checks telemetry reports. */
-  options: { fetch?: FetchFn; updates?: Updater } = {},
+  /**
+   * updates is the app's updater, whose checks telemetry reports. forget erases what screens keep on this device, such as
+   * a plan in progress, when the account it belongs to is deleted.
+   */
+  options: { fetch?: FetchFn; updates?: Updater; forget?: () => void } = {},
 ) {
   // WebKit refuses a request started while the page unloads, before the next page shows, and logs it as an error the
   // page can't catch ("due to access control checks"). So none starts then: each fails as offline, as one the unload
@@ -204,6 +275,18 @@ export function startAppSync(
       leaving === undefined ? request(...args) : Promise.reject(new SyncError('offline'));
   // Wrapped because the browser's fetch fails when called as a method of another object.
   const fetchFn: FetchFn = whileHere(options.fetch ?? ((url, init) => fetch(url, init)));
+  // Every request to the API names this build and this device, so the server can refuse a build too old for what the
+  // account holds, and tell devices apart. The API allows both headers (infrastructure/lib/stack.ts); sign-in's host
+  // doesn't, so auth's own requests go without. Older apps send neither, which the server reads as build 0.
+  // A failed read isn't kept: the next request reads again, rather than every request failing until the app restarts.
+  let deviceId: Promise<string | null> | undefined;
+  const named = async (): Promise<Record<string, string>> => {
+    const device = await (deviceId ??= getMeta(platform.db, META.deviceId).catch((error: unknown) => {
+      deviceId = undefined;
+      throw error;
+    }));
+    return { 'x-multiscale-build': String(config.release ?? 0), ...(device ? { 'x-multiscale-device': device } : {}) };
+  };
   const auth = createAuth({
     authUrl: config.authUrl,
     clientId: config.authClientId,
@@ -212,9 +295,22 @@ export function startAppSync(
     tokens: platform.tokens,
     openExternal: (url) => platform.openExternal(url),
     fetch: fetchFn,
+    accountGone: async (token) => {
+      const res = await fetchFn(`${config.apiUrl}/account/status`, {
+        method: 'POST',
+        headers: { ...(await named()), authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(30_000),
+      });
+      return res.ok && ((await res.json().catch(() => null)) as { deleted?: unknown } | null)?.deleted === true;
+    },
   });
-  const api = { apiUrl: config.apiUrl, auth, fetch: fetchFn };
-  const httpSend = createHttpSend(api);
+  const api = { apiUrl: config.apiUrl, auth, fetch: fetchFn, headers: named };
+  // What telemetry's app.sync.count takes each minute.
+  let synced = { count: 0, bytes: 0 };
+  const httpSend = createHttpSend(api, (bytes) => {
+    synced.count++;
+    synced.bytes += bytes;
+  });
   // Before every request, since signing out and in can change the account between syncs.
   const send: SyncSend = async (request) => {
     await checkAccount(platform.db, tokenSubject(await auth.accessToken()));
@@ -239,7 +335,64 @@ export function startAppSync(
     window.addEventListener('online', listener);
     return () => window.removeEventListener('online', listener);
   };
-  const runner = createSyncRunner({ db: platform.db, clock, lifecycle: platform.lifecycle, onOnline, send, afterSync: () => files.run(), onWake: platform.onWake });
+  /**
+   * Erases this device's copy of the account it holds: records, outbox, sync state, files, shared text, reminders, and
+   * what the widgets show and queued.
+   * reason is the sync error to show afterwards, written with the erase so an app closed part way still shows it.
+   */
+  const eraseLocal = async (account: string | null, reason?: SyncErrorCode) => {
+    const { db } = platform;
+    await db.transaction(async (tx) => {
+      await tx.run('DELETE FROM records');
+      await tx.run('DELETE FROM outbox');
+      await tx.run('DELETE FROM meta WHERE key NOT IN (:schema, :minApp, :device)', {
+        schema: META.schemaVersion,
+        minApp: META.minAppSchema,
+        device: META.deviceId,
+      });
+      if (account) await setMeta(tx, META.account, account);
+      if (reason) await setMeta(tx, META.lastSyncError, reason);
+    });
+    db.notifyChanged({ source: 'remote' });
+    await platform.files.clear();
+    const share = platform.shareImport;
+    if (share) await share.remove((await share.peek()).map((item) => item.id));
+    await platform.widgets?.clear();
+    // shortcut: notifications already showing stay in Notification Center until dismissed, and do nothing when
+    // tapped; remove delivered ones too if that matters.
+    await platform.notifications.replaceAll([]);
+  };
+  /**
+   * A deleted account: signed out, and nothing of it left here. Only the account this device's data belongs to is erased;
+   * another's, as of a sign-in here that sync refused, leaves the data alone.
+   *
+   * Signed out last: an app closed part way, as by a reload or the phone ending it, still holds the token, so its next
+   * sync is refused again and finishes the erase. Signed out first, it could never ask again, and would keep the copy.
+   */
+  const eraseDeleted = async (account: string | null): Promise<boolean> => {
+    if (!account || account !== (await getMeta(platform.db, META.account))) {
+      await auth.expire();
+      return false;
+    }
+    await eraseLocal(null, 'account_deleted');
+    options.forget?.();
+    await auth.expire();
+    return true;
+  };
+  // An export's link is only ever to the files host: https, except the local stack's stand-in.
+  const filesBase = config.filesUrl ?? `${config.apiUrl}/edge`;
+  const filesLink = (url: string) => isFilesLink(url, filesBase, config.env === 'local');
+  const runner = createSyncRunner({
+    db: platform.db,
+    clock,
+    lifecycle: platform.lifecycle,
+    onOnline,
+    send,
+    afterSync: () => files.run(),
+    afterExpiry: () => files.sweep(),
+    onWake: platform.onWake,
+    onAccountDeleted: eraseDeleted,
+  });
   const calendarPost = async (path: string) => {
     const res = await apiPost(api, path);
     if (!res.ok) throw new SyncError('error');
@@ -248,7 +401,7 @@ export function startAppSync(
   const signingIn = async (on: boolean) => {
     if (on) await setMeta(platform.db, META.signingIn, '1');
     else await platform.db.run('DELETE FROM meta WHERE key = :key', { key: META.signingIn });
-    platform.db.notifyChanged({ source: 'remote' });
+    platform.db.notifyChanged({ source: 'status' });
   };
   // One an app closed during would otherwise show as under way for good.
   void signingIn(false);
@@ -289,7 +442,7 @@ export function startAppSync(
         if (stopped) return;
         const started = await startTelemetry({
           url: `${config.apiUrl}/v1/logs`,
-          headers: async () => ({ authorization: `Bearer ${await auth.accessToken()}` }),
+          headers: async () => ({ ...(await named()), authorization: `Bearer ${await auth.accessToken()}` }),
           now: () => clock.now(),
           resource: {
             'service.name': 'multiscale-app',
@@ -301,7 +454,13 @@ export function startAppSync(
             ...(device ? { 'device.id': device } : {}),
           },
           ...(platform.diagnostics ? { diagnostics: platform.diagnostics } : {}),
+          ...(platform.energy ? { energy: platform.energy } : {}),
           ...(options.updates ? { updates: options.updates } : {}),
+          syncs: () => {
+            const taken = synced;
+            synced = { count: 0, bytes: 0 };
+            return taken;
+          },
           screen: () => document.documentElement.dataset.screen,
           target: window,
         });
@@ -313,8 +472,12 @@ export function startAppSync(
         if (leaving === undefined) console.error('Telemetry did not start', err);
       });
   }
+  const accountRequest = (method: 'GET' | 'POST', path: string, body?: unknown) => apiRequest(api, method, path, body);
   return {
-    signIn: () => auth.signIn(),
+    /** again asks the person to sign in even if the browser still is, as deleting the account needs. */
+    signIn: (options?: { again?: boolean }) => auth.signIn(options),
+    /** When the person last signed in, in epoch milliseconds, or null when signed out. */
+    signedInAt: () => auth.signedInAt(),
     /** Signs this device out, and shows the sign-in prompt. Local data and the outbox stay, and stay this account's. */
     async signOut(): Promise<void> {
       await auth.signOut();
@@ -329,36 +492,58 @@ export function startAppSync(
     async eraseAndSignIn(): Promise<void> {
       const account = tokenSubject(await auth.accessToken());
       if (!account) throw new SyncError('error');
-      const { db } = platform;
       // A sync that read the old data before the erase must not send it once the device is this account's. So none
       // starts, and any under way finishes first, refused like every sync since this sign-in.
       runner.stop();
       try {
         await runner.syncNow();
-        await db.transaction(async (tx) => {
-          await tx.run('DELETE FROM records');
-          await tx.run('DELETE FROM outbox');
-          await tx.run('DELETE FROM meta WHERE key NOT IN (:schema, :minApp, :device)', {
-            schema: META.schemaVersion,
-            minApp: META.minAppSchema,
-            device: META.deviceId,
-          });
-          await setMeta(tx, META.account, account);
-        });
-        db.notifyChanged({ source: 'remote' });
         // The other account's photos and files too.
-        await platform.files.clear();
-        const share = platform.shareImport;
-        if (share) await share.remove((await share.peek()).map((item) => item.id));
-        // shortcut: notifications already showing stay in Notification Center until dismissed, and do nothing when
-        // tapped; remove delivered ones too if that matters.
-        await platform.notifications.replaceAll([]);
+        await eraseLocal(account);
       } finally {
         // Syncs straight away, which brings the signed-in account's data.
         runner.start();
       }
     },
     syncNow: runner.syncNow,
+    syncing: runner.syncing,
+    onSyncing: runner.onSyncing,
+    /**
+     * Resolves once the sync under way has finished or failed, such as the first after opening or the one a return to the
+     * foreground starts, so what the app does on its own then works from what other devices did. Never rejects.
+     */
+    settled: runner.settled,
+    /** The link to an export of everything the account has, once the server has built it. Throws ExportError or SyncError. */
+    exportData: () => exportData({ request: accountRequest, wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)), isFilesLink: filesLink }),
+    /**
+     * The account Delete would delete: whether the sign-in is the account this device's data belongs to, and then its
+     * email. Signed in again as another, it's not, nothing may be deleted here, and the other account isn't named.
+     */
+    async deletionTarget(): Promise<{ sameAccount: boolean; email: string | null }> {
+      const account = await getMeta(platform.db, META.account);
+      const signedIn = await auth.accessToken().then(tokenSubject, () => null);
+      const sameAccount = !!account && signedIn === account;
+      return { sameAccount, email: sameAccount ? await auth.email() : null };
+    },
+    /**
+     * Deletes the account this device's data belongs to, once the person has typed DELETE, then erases this device's copy
+     * and signs it out. Resolves to 'sign_in_again' when their sign-in is too old for it, 'wrong_account' when it's
+     * another account's, and 'protected' when the server never deletes it, changing nothing in each case. Throws
+     * SyncError.
+     */
+    async deleteAccount(): Promise<'deleted' | 'sign_in_again' | 'wrong_account' | 'protected'> {
+      const account = await getMeta(platform.db, META.account);
+      if (!account || tokenSubject(await auth.accessToken()) !== account) return 'wrong_account';
+      const answer = await deleteAccount(accountRequest, account);
+      if (answer !== 'deleting') return answer;
+      // The next sync is refused as deleted, which erases this device's copy. It runs after any sync under way, so
+      // nothing that one pulls comes back after the erase.
+      await runner.syncNow();
+      if ((await getMeta(platform.db, META.lastSyncError)) !== 'account_deleted') {
+        await eraseDeleted(account);
+        await recordFailure(platform.db, 'account_deleted');
+      }
+      return 'deleted';
+    },
     /** Attachments' uploads and downloads, through the API. */
     files,
     /** Opens Google's consent page in the browser. The connection arrives in the calendar record by sync. */

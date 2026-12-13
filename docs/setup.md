@@ -102,9 +102,10 @@ Your config lives in a folder of its own, kept in a private Git repository of yo
    | `auth.signInCallbackUrls` | Leave as they are. iPhone returns to `multiscale://`, and a desktop install to `multiscale://` on prod and `multiscale-staging://` on staging. |
    | `dns.zone` | This environment's zone under your domain, such as `staging.example.com` and `app.example.com`. Without a domain, delete the `dns` section. |
    | `integration.testUser` | The email of a dedicated test user, created in step 8. No email is ever sent to it. |
-   | `integration.historyUser` | Optional, staging only: the email of the history-scale test's own user, created in step 8. Only `make test-history ENV=staging` reads it. |
-   | `integration.capabilities` | Keep `googleClient`, set up in step 9. Add `secondUser` to also prove one user can't read another's records; it needs `integration.secondTestUser`, a second test user's email. Add `testCalendar` only if the test user is connected to a dedicated Google account, and only on staging: a deployment holds one Google connection, so connecting the test user replaces yours. |
+   | `integration.historyUser` | Staging only: the email of the history-scale test's own user, created in step 8. `make test-history ENV=staging` seeds its account, and staging's deployed web suite (`make test-deployed`, and the release pipeline's staging step) signs in as it too, so the pipeline needs it. |
+   | `integration.capabilities` | Keep `googleClient`, set up in step 9. Add `secondUser` to also prove one user can't read another's records; it needs `integration.secondTestUser`, a second test user's email, and the deploy creates that user. Add `testCalendar` only if the test user is connected to a dedicated Google account, and only on staging. Each person connects their own Google account, so the test user's leaves yours alone, but a Google account connects to one person at a time: use one only the test user connects. |
    | `app.bundleId` | Optional. The Mac app's id, if you want your own, such as `com.yourname.multiscale`. Add it as `app:` with `bundleId:` below it. |
+   | `paging.busArn` | Optional, prod only: the ARN of a central pager's EventBridge bus, in another account in the same Region, which `config/env/prod.yaml`'s `paging.alarms` go to as well as emailing. Add it as `paging:` with `busArn:` below it. Without it nothing pages. [releasing.md](releasing.md#paging) covers it, and the order to turn it on in. |
    | `files` | Leave it out: `make files-key` writes it in step 7. It holds the public keys CloudFront checks attachments' download links against, and `signWith`, the one the API signs with. |
 
    No password or secret goes in these files. Test-user passwords go to SSM in step 8. The app's own settings, its limits and what differs between staging and prod for everyone, aren't copied here: they're public, in `config/protocol.yaml` and `config/env/`, as [config.md](config.md) explains.
@@ -157,7 +158,7 @@ make deploy
 
 To turn attachments on for an environment that's already deployed, run `make files-key` for it, then `make pipeline-config` if the release pipeline is set up, then deploy. The pipeline deploys from its own copy of `<env>.yaml`, and a copy without `files` takes the files host away again; the bucket stays, with what's in it.
 
-`make deploy` checks `staging.yaml`, builds the four Lambdas for arm64, deploys `Multiscale-staging`, and writes `staging.outputs.json` and `staging.deployed` to your config folder. CDK asks you to approve the new IAM roles the first time: answer `y`.
+`make deploy` checks `staging.yaml`, builds the five Lambdas for arm64, deploys `Multiscale-staging`, and writes `staging.outputs.json` and `staging.deployed` to your config folder. CDK asks you to approve the new IAM roles the first time: answer `y`.
 
 Then:
 
@@ -201,7 +202,9 @@ aws ssm put-parameter --type SecureString --name /multiscale/staging/test-user-p
 unset TEST_PASSWORD
 ```
 
-With `secondUser` in `integration.capabilities`, make the user in `integration.secondTestUser` the same way, and store its password as `/multiscale/staging/second-test-user-password`. To change a stored password later, add `--overwrite`.
+To change a stored password later, add `--overwrite`.
+
+With `secondUser` in `integration.capabilities`, the deploy creates the user in `integration.secondTestUser` itself, verified and sent no email like the test user above, with a new password it stores as `/multiscale/staging/second-test-user-password` and never prints. Each deploy leaves a user that's already there alone. If that email already belongs to a user in the pool and no password is stored for it, the deploy stops and says so, rather than reset someone's password: name another user. Taking `secondUser` out leaves the user and its password where they are.
 
 For `make test-history ENV=staging`, make one more user. The history-scale test seeds a made-up five-year account into it, about 40,000 records that stay there, so it has a user of its own rather than sharing the test user. Put its email in `integration.historyUser` in `staging.yaml`, then:
 
@@ -237,7 +240,7 @@ Staging and prod each get their own client. Use a Google account you are happy t
 
    Copy the client id and client secret.
 6. **Move it to In production.** Under **Audience**, choose **Publish app** and confirm. Don't skip this: refresh tokens on a project in Testing expire after 7 days. You don't need to submit for verification.
-7. Store the secrets. The API creates `refresh-token` itself when you connect.
+7. Store the secrets. Each person's connection is stored when they connect, in the table, encrypted with the stack's own KMS key, so there's no token to store here.
 
    ```sh
    read -r "CLIENT_ID?Client id: "
@@ -245,8 +248,13 @@ Staging and prod each get their own client. Use a Google account you are happy t
    aws ssm put-parameter --type SecureString --name /multiscale/staging/google/client-id --value "$CLIENT_ID"
    aws ssm put-parameter --type SecureString --name /multiscale/staging/google/client-secret --value "$CLIENT_SECRET"
    aws ssm put-parameter --type SecureString --name /multiscale/staging/google/state-secret --value "$(openssl rand -base64 32)"
+   aws ssm put-parameter --type SecureString --name /multiscale/staging/google/channel-key --value "$(openssl rand -base64 32)"
    unset CLIENT_SECRET
    ```
+
+   The channel key signs the token on each channel Google keeps for push notifications, so the webhook can tell
+   Google's from a forgery. Without it, the webhook rejects every notification and the worker makes no channels, so
+   `calendar.push` works as `off` ([releasing.md](releasing.md#google-calendar-push)).
 
 ## 10. Connect Google
 
@@ -263,7 +271,7 @@ unset PASSWORD TOKEN
 
 `$EMAIL` and `$PASSWORD` are your own from step 8.
 
-It prints the consent URL, decoded from the JSON response so its `&`s are intact, or the error if there's no URL. Open the URL within a few minutes. Google warns that it hasn't verified the app, which is expected for your own client: choose **Advanced**, then **Go to (app name)**, and allow the three scopes. Afterwards a **Time blocks** calendar appears in that Google account, and the worker keeps its token alive by running every 30 minutes.
+It prints the consent URL, decoded from the JSON response so its `&`s are intact, or the error if there's no URL. Open the URL within a few minutes. Google warns that it hasn't verified the app, which is expected for your own client: choose **Advanced**, then **Go to (app name)**, and allow the three scopes. Afterwards a **Time blocks** calendar appears in that Google account, and the worker keeps it matching your plan, running for each connected person every 30 minutes.
 
 ## 11. Run the integration suite against staging
 
@@ -274,11 +282,11 @@ make smoke
 
 Both read `staging.yaml` and `staging.outputs.json` from your config folder, and the test-user passwords from SSM with the file's profile and region. The suite signs in with the stack's test client, which allows password sign-in; the app's client doesn't.
 
-The suite signs in as the test user, uses unique ids per run and cleans up. Its records stay behind as deleted rows in the test user's data until the deleted period ends, minutes on staging and 30 days on prod, as [retention.md](retention.md) describes. Run one suite at a time against a deployment. Tests that need a fake clock or injected failures are listed as skipped. Google checks skip unless `testCalendar` is set. `make smoke` is the fast subset, and also confirms that a log line and the `SyncRecordsMerged` and `ItemCollectionSizeGB` metrics arrive in CloudWatch, which can take a few minutes. The second shows DynamoDB reporting each user's size, which the alarm in [sync.md](sync.md) watches. It warns if the calendar worker hasn't run yet, which is normal within 30 minutes of a first deploy.
+The suite signs in as the test user, uses unique ids per run and cleans up. Other suites, and the pipeline's nightly run, may sync as the same user meanwhile, so a test counts and orders only the records its own run wrote; locally, `TestFeedTestsHoldWhileAnotherDeviceWrites` runs those tests again with another device writing as the same user. Its records stay behind as deleted rows in the test user's data until the deleted period ends, minutes on staging and 30 days on prod, as [retention.md](retention.md) describes. Run one suite at a time against a deployment. Tests that need a fake clock or injected failures are listed as skipped. Google checks skip unless `testCalendar` is set. `make smoke` is the fast subset, and also confirms that a log line and the `SyncRecordsMerged` and `ItemCollectionSizeGB` metrics arrive in CloudWatch, which can take a few minutes. The second shows DynamoDB reporting each user's size, which the alarm in [sync.md](sync.md) watches. It warns if the calendar worker hasn't run yet, which is normal within 30 minutes of a first deploy.
 
 Check the `Multiscale-staging` dashboard under **CloudWatch > Dashboards**. Nothing should be red.
 
-Then the retention suite, which writes one record of each kind as the test user and waits out staging's periods, minutes long, while staging's cleanup removes what expires. It takes about 50 minutes, and `make test-deployed` runs it too:
+Then the retention suite, which writes one record of each kind as the test user and waits out staging's periods, minutes long, while staging's cleanup removes what expires. It takes about 35 minutes, and `make test-deployed` runs it too:
 
 ```sh
 make test-retention
@@ -319,7 +327,7 @@ make test-history ENV=staging              # integration.historyUser, from step 
 HISTORY_REPORT_ONLY=1 make test-history    # every number against its budget, failing only on missing records
 ```
 
-It fails when a budget is missed or a part fails, such as an iPhone that isn't usable within the 25 minutes it's allowed, and prints each number beside its budget either way. With `HISTORY_REPORT_ONLY=1` those are only reported: it fails only when a device holds fewer records than were seeded, or the history wasn't seeded, since those are about whether the data arrived rather than how fast. `SKIP_IOS=1` leaves out the iPhone, much the slowest part.
+It fails when a budget is missed or a part fails, such as an iPhone that isn't usable within the 25 minutes it's allowed, and prints each number beside its budget either way. With `HISTORY_REPORT_ONLY=1` those are only reported: it fails only when a device holds fewer live records than were seeded (a first sync leaves out what was deleted before it began), or the history wasn't seeded, since those are about whether the data arrived rather than how fast. `SKIP_IOS=1` leaves out the iPhone, much the slowest part.
 
 On staging it signs in through the hosted sign-in page as the history user: the browser at `http://localhost:5199`, so it needs the `http://localhost:5199/auth/callback` callback the browser tests above need, and the Mac app at `multiscale-staging://auth/callback` and the iPhone at `multiscale://auth/callback`, which the example config already has. The first run seeds the account, paced to 500 write units a second, half of what one user's partition takes, so the table's throttling alarm stays quiet; `HISTORY_WRITE_UNITS` changes the pace. Every record has a fixed id and clock, so later runs write nothing, though they still send every batch. When the made-up records change, `HISTORY.version` in `frontend/src/core/history-testing.ts` goes up, so a reseed's clocks win; records the new version no longer makes stay behind, and a fresh history user starts clean.
 
@@ -338,7 +346,7 @@ Then repeat for prod, replacing `staging` with `prod` everywhere, starting with 
 
 1. Confirm the second alarm subscription email, and commit the config folder.
 2. Step 8: create your user and the test user in the prod pool, with the password at `/multiscale/prod/test-user-password`.
-3. Step 9: a new Google project and client `multiscale-prod`, with prod's redirect URI, moved to **In production**, and the three `/multiscale/prod/google/*` parameters.
+3. Step 9: a new Google project and client `multiscale-prod`, with prod's redirect URI, moved to **In production**, and the four `/multiscale/prod/google/*` parameters.
 4. Step 10: connect your real Google account.
 5. Optionally, run the suite. It's safe, because it stays inside the test user:
 
@@ -402,7 +410,7 @@ Limits of a free team:
 
 - The install stops launching after **7 days**. Reconnect and press **Run** again. Your data stays.
 - Three apps per device at a time.
-- App Groups aren't available, so the share sheet is left out of the build. Everything else works, including notifications and the Control Center capture button, which only opens the app and so needs no App Group. On iOS 18, add it from Control Center's controls.
+- App Groups aren't available, so the share sheet and the Home Screen widgets, which read what the app writes there, are left out of the build. Everything else works, including notifications and the Control Center capture button, which only opens the app and so needs no App Group. On iOS 18, add it from Control Center's controls.
 
 ## 15. What changes with a paid membership
 
@@ -440,6 +448,7 @@ A Simulator can't prove these, so check them once on a real phone:
 - [ ] Key screens stay quick with a year or more of data.
 - [ ] The Control Center capture button opens Capture.
 - [ ] With a paid team: the share sheet saves into Inbox.
+- [ ] With a paid team: the widgets on the Home Screen, the Lock Screen and in StandBy show the day, move on at a block's start and end, and a Start or Pause on the medium Now and next applies when the app opens, with its toast. XCUITest can't place a widget, so this is the one look at them in place.
 
 ## TestFlight
 
@@ -448,7 +457,7 @@ With a paid membership, testers can install the iPhone app from TestFlight inste
 Once:
 
 1. **The App Store Connect key** from step 15, with **Admin** access. Signing for App Store Connect uses Apple's cloud-managed distribution certificates, and keys with Developer or App Manager access are refused them. If your key has less, generate an Admin one the same way and swap it for the old one, since the config folder holds only one. The issuer id stays the same.
-2. **The share sheet's App Group.** A build from the command line can't register it, so register it once in the [developer account](https://developer.apple.com/account/resources/identifiers/list/applicationGroup): add `group.<bundle id>`, where the bundle id is `MULTISCALE_BUNDLE_ID` from `frontend/ios/App/Config.xcconfig` or your `Config.local.xcconfig`. Then open the identifiers `<bundle id>` and `<bundle id>.share`, and on each, choose **Configure** beside **App Groups** and select it.
+2. **The App Group the share sheet and the widgets share.** A build from the command line can't register it, so register it once in the [developer account](https://developer.apple.com/account/resources/identifiers/list/applicationGroup): add `group.<bundle id>`, where the bundle id is `MULTISCALE_BUNDLE_ID` from `frontend/ios/App/Config.xcconfig` or your `Config.local.xcconfig`. Then open the identifiers `<bundle id>`, `<bundle id>.share` and `<bundle id>.capture` (the widget extension, with the Capture control), and on each, choose **Configure** beside **App Groups** and select it. An identifier added to the group later needs the same, before the next build.
 3. **Check the signing.** `make testflight EXPORT_ONLY=1` archives and exports the app without uploading it, and says where it put it.
 4. **The app record.** In App Store Connect, choose **Apps > + > New App**: iOS, a name, your bundle id and any SKU. Then fill in the app's **TestFlight > Test Information**.
 5. **An account for Beta App Review.** External testers get a build once Beta App Review has passed it, and the reviewer has to sign in. Make a prod account for them with an address of your own choosing. It prints the email and where the password is, never the password itself:
@@ -588,14 +597,16 @@ Releases are only as safe as the key: the apps check every bundle's signature an
 
 ### What the apps report
 
-Signed-in apps send OpenTelemetry events in OTLP/HTTP JSON to the API's `POST /v1/logs`: a start, how the last run ended, a heartbeat each minute, memory warnings and uncaught errors, with memory figures on iPhone. They also report each update check's result, with why a failed one failed, and any update the app rolled back; the dashboard's **Update checks** and **Updates rolled back** panels show them. The API keeps only listed events and attributes, and only numbers and identifier-like strings, so nothing a person wrote is logged. Each kept event is a `client_event` line in the API's log group, which Logs Insights can query:
+Signed-in apps send OpenTelemetry events in OTLP/HTTP JSON to the API's `POST /v1/logs`: a start, how the last run ended, a heartbeat and the number of syncs each minute, memory warnings and uncaught errors, with memory figures on iPhone. For battery, the Mac app adds its processes' CPU and idle wakeups each minute, and the iPhone app MetricKit's daily report ([performance.md](performance.md), "Battery"). They also report each update check's result, with why a failed one failed, and any update the app rolled back; the dashboard's **Update checks** and **Updates rolled back** panels show them. The API keeps only listed events and attributes, and only numbers and identifier-like strings, so nothing a person wrote is logged. Each kept event is a `client_event` line in the API's log group, which Logs Insights can query:
 
 ```sh
 aws logs start-query --log-group-name "$(out staging ApiLogGroup)" --start-time $(($(date +%s) - 86400)) --end-time $(date +%s) \
   --query-string 'filter msg = "client_event" | fields @timestamp, event, `app.screen.name`, `process.memory.usage`, `app.last_session.state` | sort @timestamp desc'
 ```
 
-Then `aws logs get-query-results --query-id <the id it printed>`. The app speaks plain OTLP, so an OpenTelemetry collector could receive it instead of the API.
+Then `aws logs get-query-results --query-id <the id it printed>`. The app speaks plain OTLP, so an OpenTelemetry collector could receive it instead of the API. The API keeps each listed attribute once per line, and writes at most four times a request's size to the logs, in lines of at most 4 KiB; what doesn't fit is counted in its answer's `rejectedLogRecords`.
+
+The dashboard's **Battery** section reads the same lines, report-only and split by version so a release's change shows as a step: syncs per active hour on every platform, the Mac app's idle wakeups and CPU with its window closed on battery, and the iPhone's MetricKit totals per device per day and its CPU and disk exceptions. [performance.md](performance.md) lists the events.
 
 Costs should stay under $1 a month per environment. Attachments add about $0.006 a person a month at typical use, nearly all of it S3 storage. A domain adds its yearly fee and $0.50 a month for each hosted zone, three in all. An AWS Budget emails `alarmEmail` above $5 a month. It covers the whole account, so with both environments in one account you may get two alerts for one overrun.
 

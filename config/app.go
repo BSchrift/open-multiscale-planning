@@ -38,6 +38,34 @@ var envNames = []string{"local", "staging", "prod"}
 type EnvConfig struct {
 	Stack       Stack            `yaml:"stack" json:"stack"`
 	Attachments AttachmentQuotas `yaml:"attachments" json:"attachments"`
+	Calendar    CalendarSettings `yaml:"calendar" json:"calendar"`
+	Paging      Paging           `yaml:"paging" json:"paging"`
+}
+
+// Paging is which of the stack's alarms page someone, through the central pager whose bus the private config names.
+// The rest only email.
+type Paging struct {
+	// Alarms are the alarms that page, by their ids in the stack. Empty where none do.
+	Alarms []string `yaml:"alarms" json:"alarms" empty:"allowed"`
+}
+
+// CalendarSettings is how the calendar worker learns that a Google calendar changed.
+type CalendarSettings struct {
+	// Push is off, shadow or on. Off: the worker reads every calendar on its schedule, as it always has. Shadow: Google
+	// also tells the webhook when a calendar changes, and the worker reads it then, but the schedule still reads
+	// everything and counts the changes no notification reported. On: the worker reads a calendar when Google says it
+	// changed, and the schedule only renews Google's channels. docs/releasing.md has the rollout and the resync.
+	Push string `yaml:"push" json:"push"`
+}
+
+var calendarPushModes = []string{"off", "shadow", "on"}
+
+// check is what positive can't see: a mode the worker doesn't know.
+func (c CalendarSettings) check() []string {
+	if !slices.Contains(calendarPushModes, c.Push) {
+		return []string{fmt.Sprintf("calendar.push is %q, but it is off, shadow or on", c.Push)}
+	}
+	return nil
 }
 
 // Stack is how the environment's AWS stack is deployed.
@@ -47,6 +75,9 @@ type Stack struct {
 	CanaryMinutes         int  `yaml:"canaryMinutes" json:"canaryMinutes"`
 	// ThrottleReleaseAlarm is whether DynamoDB throttling the API's requests stops and rolls back a release.
 	ThrottleReleaseAlarm bool `yaml:"throttleReleaseAlarm" json:"throttleReleaseAlarm"`
+	// PerformanceDashboard is whether the stack has the performance KPIs' dashboard, and lets the release role publish
+	// CI's results to it.
+	PerformanceDashboard bool `yaml:"performanceDashboard" json:"performanceDashboard"`
 }
 
 // check is what positive can't see: the limits CodeDeploy and CloudFormation put on a Lambda canary.
@@ -91,11 +122,17 @@ func ForEnv(name string) (EnvConfig, error) {
 }
 
 type ProtocolConfig struct {
-	Sync        Sync        `yaml:"sync" json:"sync"`
-	Records     Records     `yaml:"records" json:"records"`
-	Clock       Clock       `yaml:"clock" json:"clock"`
-	Telemetry   Telemetry   `yaml:"telemetry" json:"telemetry"`
-	Attachments Attachments `yaml:"attachments" json:"attachments"`
+	Sync        Sync         `yaml:"sync" json:"sync"`
+	Records     Records      `yaml:"records" json:"records"`
+	Clock       Clock        `yaml:"clock" json:"clock"`
+	Telemetry   Telemetry    `yaml:"telemetry" json:"telemetry"`
+	Attachments Attachments  `yaml:"attachments" json:"attachments"`
+	Account     AccountRules `yaml:"account" json:"account"`
+}
+
+// AccountRules is what the server and the apps agree on about deleting an account.
+type AccountRules struct {
+	MaxSignInAgeMinutes int `yaml:"maxSignInAgeMinutes" json:"maxSignInAgeMinutes"`
 }
 
 // Sync is the sync API's limits.
@@ -109,8 +146,15 @@ type Sync struct {
 }
 
 type Records struct {
-	IDPattern     string `yaml:"idPattern" json:"idPattern"`
-	MaxNotesChars int    `yaml:"maxNotesChars" json:"maxNotesChars"`
+	IDPattern         string `yaml:"idPattern" json:"idPattern"`
+	MaxNotesChars     int    `yaml:"maxNotesChars" json:"maxNotesChars"`
+	MaxTitleChars     int    `yaml:"maxTitleChars" json:"maxTitleChars"`
+	MaxTags           int    `yaml:"maxTags" json:"maxTags"`
+	MaxTagChars       int    `yaml:"maxTagChars" json:"maxTagChars"`
+	MaxTagColours     int    `yaml:"maxTagColours" json:"maxTagColours"`
+	MaxTagColourChars int    `yaml:"maxTagColourChars" json:"maxTagColourChars"`
+	MaxLinkOffers     int    `yaml:"maxLinkOffers" json:"maxLinkOffers"`
+	MaxLinkOfferChars int    `yaml:"maxLinkOfferChars" json:"maxLinkOfferChars"`
 }
 
 // Clock is the format of a field's clock.
@@ -142,6 +186,11 @@ const (
 	// 2026-11-09. The check before traffic and the last shift need some of those 2 hours too.
 	maxCanaryPercent = 99
 	maxCanaryMinutes = 100
+	// What a record's other fields and every field's clock take beside its longest values: several times a note's.
+	recordRoomBytes = 4 << 10
+	// A tag's or a link offer's quotes and comma in a list, and a picked colour's quotes, colon and comma in a map.
+	tagJSONBytes    = len(`"",`)
+	colourJSONBytes = len(`"":"",`)
 	// The most one S3 PUT takes, and the most keys one DynamoDB batch read takes.
 	maxPutBytes   = 5 << 30
 	batchReadKeys = 100
@@ -165,6 +214,17 @@ func (p ProtocolConfig) check() []string {
 	// A character takes up to 4 bytes in UTF-8, and the record's other fields need room beside a full description.
 	if notes := p.Records.MaxNotesChars * utf8.UTFMax; notes > s.MaxRecordBytes*4/5 {
 		problems = append(problems, fmt.Sprintf("records.maxNotesChars is %d, but at 4 bytes a character that leaves a record under a fifth of sync.maxRecordBytes, %d, for its other fields", p.Records.MaxNotesChars, s.MaxRecordBytes))
+	}
+	// A task or a note at every limit still fits a record, its other fields beside it. A title is cut at maxTitleChars,
+	// by the server for a note and by the apps for a task. Only a task has link offers, whose fingerprints are ASCII, a
+	// byte a character, so a task at its limits is the larger.
+	r := p.Records
+	if task := (r.MaxTitleChars+r.MaxNotesChars+r.MaxTags*r.MaxTagChars)*utf8.UTFMax + r.MaxTags*tagJSONBytes + r.MaxLinkOffers*(r.MaxLinkOfferChars+tagJSONBytes); task > s.MaxRecordBytes-recordRoomBytes {
+		problems = append(problems, fmt.Sprintf("a task at records.maxTitleChars, maxNotesChars, maxTags of maxTagChars and maxLinkOffers of maxLinkOfferChars takes %d bytes, leaving under %d of sync.maxRecordBytes, %d, for its other fields", task, recordRoomBytes, s.MaxRecordBytes))
+	}
+	// Every colour picked leaves a third of the settings record for its availability, reminders and plans.
+	if colours := r.MaxTagColours * ((r.MaxTagChars+r.MaxTagColourChars)*utf8.UTFMax + colourJSONBytes); colours > s.MaxRecordBytes*2/3 {
+		problems = append(problems, fmt.Sprintf("records.maxTagColours is %d, but that many picked colours take %d bytes, leaving under a third of sync.maxRecordBytes, %d, for the settings record's other fields", r.MaxTagColours, colours, s.MaxRecordBytes))
 	}
 	if _, err := regexp.Compile(p.Records.IDPattern); err != nil {
 		problems = append(problems, fmt.Sprintf("records.idPattern doesn't compile: %v", err))
@@ -232,7 +292,7 @@ func load(fsys fs.FS) (ProtocolConfig, map[string]EnvConfig, error) {
 		case err != nil:
 			problems = append(problems, err)
 		default:
-			found := append(positive(reflect.ValueOf(env), ""), env.Stack.check()...)
+			found := append(append(positive(reflect.ValueOf(env), ""), env.Stack.check()...), env.Calendar.check()...)
 			for _, problem := range append(found, env.Attachments.check(protocol.Attachments)...) {
 				problems = append(problems, fmt.Errorf("%s: %s", file, problem))
 			}
@@ -306,8 +366,8 @@ func fields(t reflect.Type, prefix string) []string {
 	return out
 }
 
-// positive names every number that isn't above zero, every empty string and every empty list. Every limit and count
-// here needs a value.
+// positive names every number that isn't above zero, every empty string and every empty list, but a list tagged
+// empty:"allowed", where none is a choice. Every limit and count here needs a value.
 func positive(v reflect.Value, prefix string) []string {
 	var problems []string
 	for i := range v.NumField() {
@@ -324,7 +384,7 @@ func positive(v reflect.Value, prefix string) []string {
 				problems = append(problems, name+" must be set")
 			}
 		case reflect.Slice:
-			if field.Len() == 0 {
+			if field.Len() == 0 && v.Type().Field(i).Tag.Get("empty") != "allowed" {
 				problems = append(problems, name+" must list at least one")
 			}
 			for j := range field.Len() {

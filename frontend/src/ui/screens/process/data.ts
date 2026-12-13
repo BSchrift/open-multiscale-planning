@@ -34,7 +34,7 @@ export interface ProcessData {
   backlogs: { id: string; title: string; open: number }[];
   /** Where a new project ends: with the stretch being planned, else the one under way, else in three months. */
   end: LocalDate;
-  /** For a milestone's date, when it has none of its own. */
+  /** For a milestone's date, when it has none of its own, and a tag's colour. */
   settings: Settings;
 }
 

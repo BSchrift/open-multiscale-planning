@@ -1,11 +1,15 @@
 // The questions a block asks as it happens: "Have you started?", the end-of-block prompt (Done, Partly with the
-// time left, Not done) and a practice's time logged. Several missed blocks share one sheet, MissedSheet. On desktop
-// these sit in the corner over the page; on phone they're sheets. Focus moves in, and back to where it was when they
-// close. One that opens while you're typing or in another dialog waits until you're done.
+// time left, Not done) and a practice's time logged (All, Partly with the time done, Skipped). Several missed blocks share one sheet, MissedSheet. On desktop
+// these sit in the corner over the page; on phone they're sheets. A sheet takes focus, and gives it back when it closes.
+// The corner prompt isn't modal: one that opens by itself is announced and leaves focus where it is, and Tab reaches it
+// after the page and goes on out of it; one the person asked for, from Review, a notification or Partly, takes focus.
+// One that opens while you're typing or in another dialog waits until you're done. The block's name opens its
+// popup, its task's or practice's, as it does anywhere a block is named.
 
 import { useEffect, useId, useState } from 'react';
 import type { ReactNode } from 'react';
-import { isPaused, partlyLeft, spentLine, timeLeftMs, workMinutes } from '../../../core/blocks';
+import { halfOfPractice, isPaused, partlyLeft, spentLine, timeLeftMs, workMinutes } from '../../../core/blocks';
+import type { BlockAnswer } from '../../../core/blocks';
 import { formatMinutes, instantMs, localDate } from '../../../core/dates';
 import type { BlockRow } from '../../../core/queries';
 import { getRecord } from '../../../core/records';
@@ -15,16 +19,27 @@ import { useApp, useQuery } from '../../app/store';
 import { EstimateSlider } from '../EstimateSlider';
 import { Sheet } from '../Sheet';
 import { useDialogFocus } from '../useDialogFocus';
+import { BlockName } from './BlockName';
 import { useBlockActions } from './useBlockActions';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
 
-function DesktopPrompt(props: { label: string; onClose(): void; children: ReactNode }) {
-  const ref = useDialogFocus<HTMLDivElement>(props.onClose);
+function DesktopPrompt(props: { label: string; said?: string; asked?: boolean; onClose(): void; children: ReactNode }) {
+  const ref = useDialogFocus<HTMLDivElement>(props.onClose, { modal: false, focus: !!props.asked });
+  // Filled once the empty region is in the page, so screen readers hear the change.
+  const [said, setSaid] = useState('');
+  useEffect(() => setSaid(props.said ?? props.label), []);
   return (
-    <div ref={ref} className="prompt stack" role="dialog" aria-label={props.label} tabIndex={-1}>
-      {props.children}
-    </div>
+    <>
+      <div ref={ref} className="prompt stack" role="dialog" aria-label={props.label} tabIndex={-1}>
+        {props.children}
+      </div>
+      {!props.asked && (
+        <div className="sr" role="status">
+          {said}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -33,18 +48,31 @@ export const busy = () =>
   !!document.querySelector('[aria-modal="true"]') ||
   !!document.activeElement?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="dialog"]');
 
+/** How often a prompt waiting while you're busy looks again. */
+const BUSY_CHECK_MS = 250;
+
 /**
  * The corner panel on desktop, a sheet on phone, or with `sheet` a sheet on both, with that class. It waits while you're
- * busy, looking again each time it re-renders.
+ * busy, looking again each time it re-renders and every BUSY_CHECK_MS while it waits. `asked` is for one the person
+ * asked for, which takes focus on desktop; one that opens by itself says `said`, or its label, instead.
  */
-export function PromptFrame(props: { label: string; onClose(): void; tall?: boolean; sheet?: string; children: ReactNode }) {
+export function PromptFrame(props: { label: string; said?: string; asked?: boolean; onClose(): void; tall?: boolean; sheet?: string; children: ReactNode }) {
   const { layout } = useApp();
   const [ready, setReady] = useState(false);
   // Read only to render again when Capture or Process closes, which renders nothing else here.
   useOverlay();
-  // After commit, so a prompt this one replaces has already gone.
+  // After commit, so a prompt this one replaces has already gone. Closing a block's popup renders nothing here, so it
+  // also looks again on a timer while it waits.
   useEffect(() => {
-    if (!ready && !busy()) setReady(true);
+    if (ready) return;
+    if (!busy()) {
+      setReady(true);
+      return;
+    }
+    const timer = setInterval(() => {
+      if (!busy()) setReady(true);
+    }, BUSY_CHECK_MS);
+    return () => clearInterval(timer);
   });
   if (!ready) return null;
   if (layout === 'phone' || props.sheet) {
@@ -61,7 +89,7 @@ function useTask(block: BlockRow) {
   return useQuery((sql) => (block.task_id ? getRecord(sql, 'task', block.task_id) : Promise.resolve(undefined)), [block.task_id]).data;
 }
 
-function Heading(props: { over: string; title: ReactNode }) {
+function Heading(props: { over: ReactNode; title: ReactNode }) {
   const { layout } = useApp();
   return (
     <div>
@@ -71,64 +99,92 @@ function Heading(props: { over: string; title: ReactNode }) {
   );
 }
 
-function PartlyStep(props: { block: BlockRow; onClose(): void }) {
-  const { block } = props;
+/**
+ * How much is left, for Partly. From Stop for now, on a block still going, it starts from the time spent when it was
+ * pressed, offers Not done too, and either answer ends the block.
+ */
+function PartlyStep(props: { block: BlockRow; onClose(): void; stop?: boolean }) {
+  const { block, stop } = props;
+  const { clock } = useApp();
   const task = useTask(block);
   const actions = useBlockActions();
   const [left, setLeft] = useState<number | null>(null);
-  const value = left ?? (task ? partlyLeft(task, block) : null);
+  const [pressed] = useState(() => clock.now());
+  const value = left ?? (task ? partlyLeft(task, block, stop ? pressed : undefined) : null);
+  const answer = (said: BlockAnswer) => void (stop ? actions.stopForNow(block, said) : actions.answer(block, said)).then(props.onClose);
   return (
-    <PromptFrame label="How much is left?" onClose={props.onClose}>
-      <Heading over={block.title ?? ''} title="How much is left?" />
+    // Asked for: from Partly, Stop for now or a notification.
+    <PromptFrame label="How much is left?" asked onClose={props.onClose}>
+      <Heading over={<BlockName block={block} className="rowname" />} title="How much is left?" />
       <EstimateSlider label="Time left" value={value} noneLabel="Choose a time" onChange={setLeft} />
       <div className="row">
-        <Button
-          variant="primary"
-          type="button"
-          disabled={!value || actions.pending}
-          onClick={() => void actions.answer(block, { result: 'partly', remaining_min: value }).then(props.onClose)}
-        >
+        <Button variant="primary" type="button" disabled={!value || actions.pending} onClick={() => answer({ result: 'partly', remaining_min: value })}>
           Save
         </Button>
+        {stop && (
+          <Button type="button" disabled={actions.pending} onClick={() => answer({ result: 'not' })}>
+            <Icon name="not-done" size={16} />
+            Not done
+          </Button>
+        )}
       </div>
     </PromptFrame>
   );
 }
 
-function PracticeLog(props: { block: BlockRow; onClose(): void }) {
+/** What a block that ended says when it asks by itself. */
+const ended = (block: BlockRow) => (block.title ? `Block ended: ${block.title}` : 'Block ended');
+
+/** A practice's three answers, as the missed blocks sheet and the notification give them; Partly then asks how much. */
+function PracticeLog(props: { block: BlockRow; asked?: boolean; onClose(): void }) {
   const { block } = props;
   const actions = useBlockActions();
   const id = useId();
   const length = Math.max(5, workMinutes(block));
-  const [minutes, setMinutes] = useState(length);
+  const [minutes, setMinutes] = useState<number | null>(null);
   const answer = (logged: number) =>
     void actions.answer(block, logged ? { result: 'done', logged_min: logged } : { result: 'not', logged_min: 0 }).then(props.onClose);
   return (
-    <PromptFrame label="Block finished" onClose={props.onClose}>
-      <Heading over="Block ended" title={block.title} />
-      <div className="stack8">
-        <div className="between">
-          <label className="small quiet" htmlFor={id}>
-            How much did you do?
-          </label>
-          <span className="strong">{formatMinutes(minutes)}</span>
+    <PromptFrame label="Block ended" said={ended(block)} asked={props.asked} onClose={props.onClose}>
+      <Heading over="Block ended" title={<BlockName block={block} />} />
+      {minutes !== null && (
+        <div className="stack8">
+          <div className="between">
+            <label className="small quiet" htmlFor={id}>
+              How much did you do?
+            </label>
+            <span className="strong">{formatMinutes(minutes)}</span>
+          </div>
+          <input
+            id={id}
+            className="logrange"
+            type="range"
+            // Partly replaces itself with this, so focus goes where the next move is.
+            autoFocus
+            min={5}
+            max={length}
+            step={5}
+            value={minutes}
+            aria-valuetext={formatMinutes(minutes)}
+            onChange={(event) => setMinutes(Number(event.target.value))}
+          />
         </div>
-        <input
-          id={id}
-          className="logrange"
-          type="range"
-          min={5}
-          max={length}
-          step={5}
-          value={minutes}
-          aria-valuetext={formatMinutes(minutes)}
-          onChange={(event) => setMinutes(Number(event.target.value))}
-        />
-      </div>
+      )}
       <div className="row">
-        <Button variant="primary" type="button" disabled={actions.pending} onClick={() => answer(minutes)}>
-          {minutes === length ? `All ${formatMinutes(length)}` : `Log ${formatMinutes(minutes)}`}
-        </Button>
+        {minutes === null ? (
+          <>
+            <Button variant="primary" type="button" disabled={actions.pending} onClick={() => answer(length)}>
+              All {formatMinutes(length)}
+            </Button>
+            <Button type="button" onClick={() => setMinutes(Math.min(length, halfOfPractice(block)))}>
+              Partly
+            </Button>
+          </>
+        ) : (
+          <Button variant="primary" type="button" disabled={actions.pending} onClick={() => answer(minutes)}>
+            Log {formatMinutes(minutes)}
+          </Button>
+        )}
         <Button type="button" disabled={actions.pending} onClick={() => answer(0)}>
           Skipped
         </Button>
@@ -140,14 +196,15 @@ function PracticeLog(props: { block: BlockRow; onClose(): void }) {
 /**
  * The end-of-block prompt. Work asks Done, Partly or Not done, each after its icon as the missed blocks sheet draws it,
  * with Partly setting the time left; a practice logs how much was done. onClose without an answer means "Answer later".
+ * With `stop`, from Stop for now, Partly's question ends the block when answered. `asked` when the person opened it.
  */
-export function EndPrompt(props: { block: BlockRow; onClose(): void; partly?: boolean }) {
+export function EndPrompt(props: { block: BlockRow; onClose(): void; partly?: boolean; stop?: boolean; asked?: boolean }) {
   const { block } = props;
   const { clock } = useApp();
   const actions = useBlockActions();
   const [partly, setPartly] = useState(!!props.partly);
-  if (block.practice_id) return <PracticeLog block={block} onClose={props.onClose} />;
-  if (partly) return <PartlyStep block={block} onClose={props.onClose} />;
+  if (block.practice_id) return <PracticeLog block={block} asked={props.asked} onClose={props.onClose} />;
+  if (partly) return <PartlyStep block={block} stop={props.stop} onClose={props.onClose} />;
   const answer = (result: 'done' | 'not') => void actions.answer(block, { result }).then(props.onClose);
   const now = clock.now();
   const spent = spentLine(block, clock.zone(), now);
@@ -155,8 +212,8 @@ export function EndPrompt(props: { block: BlockRow; onClose(): void; partly?: bo
   // Resume would stretch an earlier day's block into today, so only the day's own block offers it.
   const resumable = paused && localDate(block.start, clock.zone()) === localDate(now, clock.zone());
   return (
-    <PromptFrame label="Block finished" onClose={props.onClose}>
-      <Heading over="Block ended" title={block.title} />
+    <PromptFrame label="Block ended" said={ended(block)} asked={props.asked} onClose={props.onClose}>
+      <Heading over="Block ended" title={<BlockName block={block} />} />
       {spent && <div className="small">{spent}</div>}
       <div className="stack8">
         <div className="row">
@@ -179,7 +236,9 @@ export function EndPrompt(props: { block: BlockRow; onClose(): void; partly?: bo
               Resume, {formatMinutes(Math.round(timeLeftMs(block, now) / 60_000))} left
             </button>
           ) : (
-            !paused && (
+            // Not for one stopped when another started: it isn't still going.
+            !paused &&
+            !block.ended_at && (
               <button className="link small" type="button" disabled={actions.pending} onClick={() => void actions.stillGoing(block).then(props.onClose)}>
                 Still going, add {formatMinutes(STILL_GOING_MIN)}
               </button>
@@ -201,8 +260,8 @@ export function StartCheck(props: { block: BlockRow; next: BlockRow | undefined;
   const actions = useBlockActions();
   const ago = Math.max(1, Math.round((clock.now() - instantMs(block.start)) / 60_000));
   return (
-    <PromptFrame label="Have you started?" onClose={props.onClose}>
-      <Heading over={`Started ${ago} ${ago === 1 ? 'minute' : 'minutes'} ago`} title={`Have you started ${block.title ?? 'this block'}?`} />
+    <PromptFrame label="Have you started?" said={block.title ? `Have you started ${block.title}?` : undefined} onClose={props.onClose}>
+      <Heading over={`Started ${ago} ${ago === 1 ? 'minute' : 'minutes'} ago`} title={block.title ? <>Have you started <BlockName block={block} />?</> : 'Have you started this block?'} />
       <div className="stack8">
         <div className="row">
           <Button variant="primary" type="button" disabled={actions.pending} onClick={() => void actions.start(block).then(props.onClose)}>

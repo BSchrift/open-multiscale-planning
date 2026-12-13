@@ -240,12 +240,9 @@ export interface WeekPlanning {
 
 export async function loadWeekPlanning(sql: Sql, week: LocalDate): Promise<WeekPlanning> {
   const id = weekPlanningId(week);
-  return {
-    week,
-    plan: (await getRecord(sql, 'week_plan', weekPlanId(week))) ?? null,
-    task: (await getRecord(sql, 'task', id)) ?? null,
-    blocks: await taskBlocks(sql, { task_id: id }),
-  };
+  // At once, as Week sends all of its reads (screens/week/data.ts).
+  const [plan, task, blocks] = await Promise.all([getRecord(sql, 'week_plan', weekPlanId(week)), getRecord(sql, 'task', id), taskBlocks(sql, { task_id: id })]);
+  return { week, plan: plan ?? null, task: task ?? null, blocks };
 }
 
 /** A planning task, deleted or not, and its blocks still on the calendar. */

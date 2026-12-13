@@ -2,6 +2,8 @@
 [data-layout] .shiftlist { list-style: none; margin: 0; padding: 0; }
 [data-layout] .shiftwarn { flex-wrap: wrap; }
 [data-layout] .shiftwarn .grow100 { flex: 1 1 100%; }
+/* Dismiss sits by the title, as the planning row's bin does, however far large text wraps what's beside it. */
+[data-layout] .shiftwarn .between { align-items: flex-start; }
 [data-layout] .row.nowrap { flex-wrap: nowrap; }
 [data-layout] .tlwhat { display: block; min-width: 0; }
 [data-layout] .tlwhat > span { display: block; }
@@ -41,10 +43,6 @@
 [data-layout='phone'] .cev .time { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* The block being dragged rides above the suggested time. */
 [data-layout] .cev.lifted { z-index: calc(var(--z-raised) + 2); box-shadow: var(--shadow-2); }
-/* The stretch banner's × matches its card, and Start reads as an action, as Process does. */
-[data-layout='phone'] .stretchdue { align-items: stretch; }
-[data-layout='phone'] .stretchdue > .icbtn { height: auto; border-color: var(--hairline); border-radius: var(--radius-card); box-shadow: var(--shadow-1); color: var(--ink-3); }
-[data-layout='phone'] .attngo { color: var(--accent-text); font-weight: var(--fw-strong); }
 /* A one off's dates open on a line of their own, under Find a time and Change date. */
 [data-layout] .oorow > .oodate { flex-basis: 100%; }
 
@@ -57,14 +55,14 @@
 [data-layout] .spentring > svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
 [data-layout] .spentring circle, [data-layout] .nowkey circle { fill: none; stroke-width: 7; }
 [data-layout] .nowkey circle { stroke-width: 3; }
-[data-layout] .now .rtrack { stroke: var(--wash); }
-[data-layout] .now .rfill { stroke: var(--accent-text); transition: stroke-dasharray var(--dur-slow) ease-out, stroke var(--dur-slow); }
+[data-layout] .now .rtrack, [data-layout] .raised .rtrack { stroke: var(--wash); }
+[data-layout] .now .rfill, [data-layout] .raised .rfill { stroke: var(--accent-text); transition: stroke-dasharray var(--dur-slow) ease-out, stroke var(--dur-slow); }
 [data-layout] .spentring.paused .rfill { stroke: var(--ink-3); }
 [data-layout] .spentring.paused .rmid { color: var(--ink-3); }
 [data-layout] .rmid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-1); font-size: var(--fs-meta); font-weight: var(--fw-strong); line-height: 1; }
-[data-layout] .now .sign { flex: none; width: 10px; height: 10px; }
-[data-layout] .now .sign .bars { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; }
-[data-layout] .now .sign .play { fill: var(--accent-text); }
+[data-layout] .now .sign, [data-layout] .raised .sign { flex: none; width: 10px; height: 10px; }
+[data-layout] .now .sign .bars, [data-layout] .raised .sign .bars { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; }
+[data-layout] .now .sign .play, [data-layout] .raised .sign .play { fill: var(--accent-text); }
 [data-layout] .nowlabel { display: flex; align-items: center; gap: var(--space-1); }
 /* The ⓘ keeps the label's line height: its target overhangs it rather than pushing the countdown down. */
 [data-layout] .nowinfo { flex: none; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-1)); padding: 0; border: 0; border-radius: var(--radius-circle); background: transparent; color: var(--accent-text); }
@@ -90,3 +88,281 @@
 }
 /* Clear of the time-spent ring in the card's corner. */
 [data-layout] .now.timed > .nownotes { padding-right: calc(var(--space-16) + var(--space-2)); }
+
+/* The task's links, one to a line with the link icon. */
+[data-layout] .nowlinks { display: grid; margin: 0; padding: 0; list-style: none; }
+[data-layout] .now.timed > .nowlinks { padding-right: calc(var(--space-16) + var(--space-2)); }
+[data-layout] .nowlinks li { display: flex; align-items: center; gap: var(--space-2); min-width: 0; overflow-wrap: anywhere; }
+[data-layout] .nowlinks svg { flex: none; width: var(--icon-sm); height: var(--icon-sm); color: var(--ink-3); }
+
+/* Today on phone (Phone.tsx): the title with its menu, a few quiet rows, what's due as chips, then the day edge to edge. */
+[data-layout='phone'] .tdphone { gap: var(--space-2); }
+/* The title's words wrap at large text sizes, and Today and the menu keep together at the end, on a line of their own if
+   need be, so the menu, the way to the calendar there, stays on the screen. */
+[data-layout='phone'] .tdhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); min-height: var(--tap); }
+[data-layout='phone'] .tdhead h1 { min-width: 0; margin: 0; overflow-wrap: anywhere; hyphens: auto; }
+[data-layout='phone'] .tddate { color: var(--ink-3); font-size: var(--fs-meta); line-height: var(--lh-meta); }
+[data-layout='phone'] .tdacts { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; align-self: center; }
+[data-layout='phone'] .tdrow { font-size: var(--fs-meta); line-height: var(--lh-meta); text-align: left; }
+[data-layout='phone'] .tdrow .chev { flex: none; color: var(--ink-3); }
+[data-layout='phone'] .tdplan > .btn { flex: none; white-space: nowrap; }
+[data-layout='phone'] .tdplan { align-items: center; min-height: calc(var(--tap) + var(--space-3)); font-size: var(--fs-meta); line-height: var(--lh-meta); }
+[data-layout='phone'] .tdsh { margin: 0; color: var(--ink-2); font-size: var(--fs-label); line-height: var(--lh-label); }
+/* Due: an all-day row on the day's card, chips beside the hour labels' gutter. */
+[data-layout='phone'] .tddue { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-2) calc(-1 * var(--space-4)) calc(-1 * var(--space-2)); padding: var(--space-2) var(--space-4) var(--space-2) 0; border-top: 1px solid var(--hairline); background: var(--card); }
+[data-layout='phone'] .tdduel { flex: none; width: calc(var(--space-12) + var(--space-1)); padding-right: var(--space-2); color: var(--ink-3); font-size: var(--fs-caption); line-height: var(--lh-caption); text-align: right; }
+[data-layout='phone'] .tdchips { display: flex; flex-wrap: wrap; gap: var(--space-2); min-width: 0; }
+[data-layout='phone'] .tdchip { display: inline-flex; align-items: center; gap: var(--space-1); max-width: 100%; min-height: var(--tap); padding: 0 var(--space-3); border-radius: var(--radius-block); font: inherit; font-size: var(--fs-label); line-height: var(--lh-label); text-align: left; }
+[data-layout='phone'] .tdchip .blktitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-layout='phone'] .tdchip.notes { border: 1px solid var(--hairline); background: var(--card); color: var(--ink-2); }
+[data-layout='phone'] .tdday { margin: 0 calc(-1 * var(--space-4)); border-top: 1px solid var(--hairline); background: var(--card); }
+[data-layout='phone'] .tdday .daywrap { padding: var(--space-4) calc(var(--space-4) + var(--space-1)) var(--space-3) calc(var(--space-12) + var(--space-1)); }
+[data-layout='phone'] .tdday .tllist { padding: 0 var(--space-4) var(--space-1); }
+/* The phone's day as a list (option C): each row's time, then its block, event or free time in the calendar's looks.
+   Rows grow with their words. The selected block is its card across the row, in place; selected by Today rather than
+   a tap, it stays in its row with its one line. At the accessibility text sizes each time goes above its row, close
+   to it, with more room between rows. The times' column is sized in their text, which grows with the text size. */
+[data-layout='phone'] .tdday { --tltime: calc(4.4 * var(--fs-meta)); }
+[data-layout='phone'] .tdlist { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4) var(--space-4); }
+[data-layout='phone'] .tdlist.big { gap: var(--space-6); }
+[data-layout='phone'] .tdlist .tlrow { display: grid; grid-template-columns: var(--tltime) minmax(0, 1fr); gap: var(--space-3); align-items: start; margin: 0; }
+[data-layout='phone'] .tdlist.big .tlrow { grid-template-columns: minmax(0, 1fr); gap: 0; }
+[data-layout='phone'] .tltime { padding-top: var(--space-3); color: var(--ink-2); font-size: var(--fs-meta); line-height: var(--lh-meta); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+[data-layout='phone'] .tdlist.big .tltime { padding-top: 0; text-align: left; }
+/* Now, as the calendar draws it: the ink line with its dot, at the top of its row, and the word in bold ink. */
+[data-layout='phone'] .tlnow { position: relative; }
+[data-layout='phone'] .tlnow > .nowline { top: calc(-1 * var(--space-1) - 1px); }
+[data-layout='phone'] .tdlist.big .tlnow > .nowline { top: calc(-1 * var(--space-3) - 1px); }
+[data-layout='phone'] .tlnow .tltime { color: var(--ink); font-weight: var(--fw-strong); }
+[data-layout='phone'] .tlcard { position: relative; display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; min-height: var(--tap); padding: var(--space-2) var(--space-3); border-radius: var(--radius-block); font: inherit; text-align: left; }
+[data-layout='phone'] .tlcard .blktitle { overflow-wrap: anywhere; }
+[data-layout='phone'] .tlcard .time { color: inherit; font-size: var(--fs-meta); line-height: var(--lh-meta); white-space: normal; }
+[data-layout='phone'] .tlcard .cevt { white-space: normal; }
+[data-layout='phone'] .tlnow .tlcard { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; color: var(--ink-2); font-size: var(--fs-meta); line-height: var(--lh-meta); }
+[data-layout='phone'] .tlfree { flex-direction: row; align-items: center; justify-content: space-between; color: var(--ink-2); font-size: var(--fs-meta); line-height: var(--lh-meta); cursor: pointer; }
+[data-layout='phone'] .tlfree svg { flex: none; color: var(--ink-3); }
+[data-layout='phone'] .tdlist.big .tlfree svg { width: 1em; height: 1em; }
+/* An event that has ended recedes to the card, keeping its edge, as a block gone by does. */
+[data-layout='phone'] .tlcard.k-event.past { background: var(--card); }
+/* A block's own button is the row's face, to its edges, so all of the card takes a tap; over a selected block's card,
+   it's the card's tap, under the card's buttons. */
+[data-layout='phone'] .tdlist .tlrow:not(.tlsel) > .tlcard:has(> .tlbtn) { padding: 0; }
+[data-layout='phone'] .tdlist .tlbtn { display: flex; flex-direction: column; gap: var(--space-1); width: 100%; min-height: var(--tap); margin: 0; padding: var(--space-2) var(--space-3); border: 0; background: transparent; color: inherit; font: inherit; text-align: left; }
+[data-layout='phone'] .tdlist .tlsel .tlbtn { position: absolute; inset: 0; min-height: 0; border-radius: inherit; }
+[data-layout='phone'] .tdlist .tlsel .rcin { position: relative; pointer-events: none; }
+[data-layout='phone'] .tdlist .tlsel .rcin :is(button, a) { pointer-events: auto; }
+[data-layout='phone'] .tdlist .tlsel .cev.raised { position: relative; inset: auto; z-index: auto; min-height: var(--tap); }
+[data-layout='phone'] .tdlist .tlsel:not(.tlin) { grid-template-columns: minmax(0, 1fr); }
+[data-layout='phone'] .tdlist .tlsel:not(.tlin) .tltime { display: none; }
+[data-layout='phone'] .tdlist .cev.raised.inlane { justify-content: center; padding: var(--space-2) var(--space-3); }
+/* Rows grow with the words: the card's lines wrap rather than cut a name short, and its buttons stack at large sizes. */
+[data-layout='phone'] .tdlist :is(.rcmeta, .rctitle) { white-space: normal; }
+/* At the accessibility sizes Now and the time range don't fit on one line beside the ring, so the range goes under Now. */
+[data-layout='phone'] .tdlist.big .rcmeta { flex-wrap: wrap; row-gap: 0; }
+[data-layout='phone'] .tdlist .rcline { flex-wrap: wrap; white-space: normal; }
+[data-layout='phone'] .tdlist.big :is(.rcacts, .rcans) { display: flex; flex-direction: column; }
+[data-layout='phone'] .tdlist.big :is(.rcmini, .rcans .btn, .rcacts .btn) { flex: none; white-space: normal; }
+/* Today's blocks still to answer, out of sight above (EarlierToAnswer): a pill stuck under the slim bar, at the day's
+   end, clear of the blocks' names, which start at their left, and the hours' labels. It floats over the day and blocks
+   raised on it, under the strip opened over them, and takes no height, so the day never moves as it comes or goes. One
+   line; at the accessibility text sizes, its count alone, its name still saying it all. */
+[data-layout='phone'] .tdask { position: sticky; top: calc(var(--fold-band, 56px) + var(--day-list, 0px)); z-index: calc(var(--z-sticky) - 1); display: flex; align-items: flex-start; justify-content: flex-end; height: 0; padding-inline: var(--space-4); pointer-events: none; }
+[data-layout='phone'] .tdask > .btn { gap: var(--space-1); margin-top: var(--space-2); padding-inline: var(--space-3); border-radius: var(--radius-pill); box-shadow: var(--shadow-2); color: var(--ink-2); font-size: var(--fs-meta); line-height: var(--lh-meta); white-space: nowrap; pointer-events: auto; }
+[data-layout='phone'] .tdask > .btn svg { flex: none; width: 1em; height: 1em; }
+[data-layout='phone'] .tdbig .tdaskw { display: none; }
+/* At the accessibility text sizes the strip's slim bar grows with its words, its dots going under the day's name when
+   they don't fit beside it, so the name never spills over the day. It carries its own card, since the one behind it is
+   44pt; the date is left to the week's card, and to the bar's name for a screen reader. */
+[data-layout='phone'] .tdbig .sfslim { flex-wrap: wrap; row-gap: 0; height: auto; min-height: var(--tap); padding: var(--space-1) var(--space-3); border: 1px solid var(--hairline); background: var(--card); box-shadow: var(--shadow-1); }
+[data-layout='phone'] .tdbig .sfslim > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+[data-layout='phone'] .tdbig .sfslim .quiet { display: none; }
+[data-layout='phone'] .tdbig .sfslimbg { display: none; }
+/* With nothing under way, the next block says Next, and the now line says the time free till then. */
+[data-layout='phone'] .nexttag { margin-right: var(--space-1); font-weight: var(--fw-strong); }
+[data-layout='phone'] .nowfree { position: absolute; left: var(--space-2); margin-top: var(--space-1); color: var(--ink-3); font-size: var(--fs-caption); line-height: var(--lh-caption); pointer-events: none; }
+/* Free time on a day with nothing left to do: information only, dashed. The stretch you're in offers Start something. */
+[data-layout='phone'] .tdgap { position: absolute; left: 4px; right: 4px; display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); padding: var(--space-1) var(--space-2); border-radius: var(--radius-block); font: inherit; font-size: var(--fs-caption); line-height: var(--lh-caption); text-align: left; }
+[data-layout='phone'] .tdgap svg { flex: none; color: var(--ink-3); }
+[data-layout='phone'] .tdgap.now { z-index: var(--z-raised); align-items: center; min-height: calc(var(--tap) + var(--space-2)); padding-block: 0; color: var(--ink-2); font-size: var(--fs-meta); line-height: var(--lh-meta); }
+/* The selected block, raised out of its lane as a card over both lane edges and its own hour labels. */
+[data-layout='phone'] .cev.raised { left: calc(-1 * (var(--space-8) + var(--space-1))); right: calc(-1 * var(--space-1)); z-index: calc(var(--z-raised) + 2); display: flex; flex-direction: column; padding: var(--space-3); border-radius: var(--radius-card); box-shadow: var(--shadow-3); overflow: visible; white-space: normal; font-size: var(--fs-meta); line-height: var(--lh-meta); font-weight: var(--fw-regular); cursor: pointer; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+/* A card, so the block under it doesn't show through: a kind whose fill is a wash, as Inbox and Planning's is, has that
+   wash (ink at 7%) laid on the card. */
+[data-layout='phone'] .day .cev.raised:is(.k-inbox, .k-planning) { --kt: color-mix(in srgb, var(--ink) 7%, var(--card)); }
+[data-layout='phone'] .cev.raised.s-now { box-shadow: inset 0 0 0 var(--border-emphasis) var(--ink), var(--shadow-3); }
+[data-layout='phone'] .cev.raised.away { visibility: hidden; }
+/* A block selected by Today rather than a tap: within its own times, clear of the hour labels and ticks, a little wider
+   to the right, unless a block or an event is beside it, and still raised, so it reads as the one Today picked. Its one
+   line fits any block's height, and lets a button's 44pt target reach past its edges. */
+[data-layout='phone'] .cev.raised.inlane { left: 4px; right: calc(-1 * var(--space-1)); justify-content: center; padding: 0 var(--space-2); overflow: visible; }
+[data-layout='phone'] .cev.raised.inlane .rcin { gap: 0; }
+[data-layout='phone'] .rcline { display: flex; align-items: center; gap: var(--space-2); min-width: 0; white-space: nowrap; }
+[data-layout='phone'] .rcline .blktitle { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: var(--fw-strong); }
+[data-layout='phone'] .rcline .rcleft { flex: none; }
+/* The next block's Start early and an ended block's How did it go?, on its line: compact, and a chip in the caption's size
+   on a block too short for that. Each is pressed from 44pt around it, past the block's edges if need be. */
+[data-layout='phone'] .rcmini { position: relative; flex: none; min-height: 0; padding: var(--space-1) var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--card); color: var(--ink); font: inherit; font-size: var(--fs-meta); line-height: var(--lh-meta); font-weight: var(--fw-strong); white-space: nowrap; cursor: pointer; }
+[data-layout='phone'] .rcmini.go { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+[data-layout='phone'] .rcmini.chip { padding-block: 0; border: 0; border-radius: var(--radius-pill); font-size: var(--fs-caption); line-height: var(--lh-caption); }
+[data-layout='phone'] .rcmini::before { content: ''; position: absolute; top: 50%; left: 50%; width: max(100%, var(--tap)); height: max(100%, var(--tap)); transform: translate(-50%, -50%); }
+[data-layout='phone'] .miniring { flex: none; width: var(--icon-md); height: var(--icon-md); transform: rotate(-90deg); }
+[data-layout='phone'] .miniring circle { fill: none; stroke-width: 9; }
+[data-layout='phone'] .miniring.paused .rfill { stroke: var(--ink-3); }
+[data-layout='phone'] .cev.raised.settling { z-index: calc(var(--z-raised) + 1); pointer-events: none; }
+[data-layout='phone'] .rcin { display: flex; flex-direction: column; gap: var(--space-1); }
+[data-layout='phone'] .rcmeta { display: flex; align-items: center; gap: var(--space-1); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+[data-layout='phone'] .rctitle { overflow: hidden; color: var(--ink); font-size: var(--fs-heading); line-height: var(--lh-heading); font-weight: var(--fw-strong); white-space: nowrap; text-overflow: ellipsis; }
+[data-layout='phone'] .rcnow { display: flex; align-items: center; gap: var(--space-2); }
+[data-layout='phone'] .rcnowtxt { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--space-1); min-width: 0; }
+[data-layout='phone'] .raised .spentring { position: relative; top: auto; right: auto; flex: none; width: calc(var(--tap) + var(--space-2)); height: calc(var(--tap) + var(--space-2)); }
+[data-layout='phone'] .raised .rmid { gap: 0; font-size: var(--fs-caption); }
+[data-layout='phone'] .rcacts { display: flex; gap: var(--space-2); margin-top: var(--space-2); }
+[data-layout='phone'] .rcacts .btn { flex: 1 1 0; min-width: 0; padding-inline: var(--space-2); }
+[data-layout='phone'] .rcans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin-top: var(--space-2); }
+[data-layout='phone'] .rclink { align-self: flex-start; padding-inline: 0; }
+[data-layout='phone'] .rcans .btn { gap: var(--space-1); min-width: 0; padding-inline: var(--space-1); white-space: nowrap; }
+/* Today's sheets draw their rows as Today's cards do, though they open outside it. */
+[data-layout='phone'] .tdsheet .card > :is(.maintrow, .qrow, .rowline) { padding-inline: var(--space-4); }
+[data-layout='phone'] .tdsheet .card > :is(.maintrow, .qrow, .rowline):first-child { border-top: 0; }
+/* A card held in the waiting sheet lifts out of it, and the sheet steps aside so it can be let go on the day. */
+[data-layout='phone'] .sheet.aside, [data-layout='phone'] .scrim:has(+ .sheet.aside) { visibility: hidden; }
+
+/* The phone's Today with the week's strip over its day (week/Phone.tsx's host). The strip's three pieces meet with no
+   gap, so its day row can stick through the whole day. */
+[data-layout='phone'] .tdweek { display: flex; flex-direction: column; gap: var(--space-3); }
+[data-layout='phone'] .tdweek > .sffold,
+[data-layout='phone'] .tdweek > .sffoot { margin-top: calc(-1 * var(--space-3)); }
+[data-layout='phone'] .tdpaged { display: flex; flex-direction: column; gap: var(--space-3); }
+/* A row's place, held while its count is read, the same height as the row to come. */
+[data-layout='phone'] .tdheld { visibility: hidden; }
+/* Anything brought into view, by focus or a find, stops clear of the day row stuck at the top: on Today, of the slim
+   bar as tall as StripFold measures it (--fold-band). Not of the pill for blocks to answer as well, which would then be
+   inside that padding itself, so a tap or focus on it would scroll the page to show it, and the sticky pill with it,
+   till the day came down from under it. Today holds the time being read itself, as the page fills in (place.ts), so the
+   browser's own scroll anchoring, which web views don't all have, doesn't move it as well. */
+[data-layout='phone'] .pane:has(.sffold) { scroll-padding-top: 100px; }
+[data-layout='phone'] .pane:has(.tdphone) {
+  scroll-padding-top: calc(var(--pane-start) + var(--fold-band, 56px) + var(--space-2));
+  overflow-anchor: none;
+}
+
+/* The day's list under the strip's day row (DayListBand.tsx), stuck there while the two fit in a third of the screen,
+   which sets --day-list on the page to its height for what's placed under it. What the day brings into view stops clear
+   of it too, by a scroll margin of its height rather than the page's scroll padding, since the list's own controls are in
+   that padding: focus on one would scroll the page to show it, and the stuck list with it, till the day came down. */
+[data-layout='phone'] .tdphone .tdpaged * {
+  scroll-margin-top: var(--day-list, 0px);
+}
+/* The list's own controls, stuck a little into that padding, are in view where they are. */
+[data-layout='phone'] .dlband.pinned * {
+  scroll-margin-top: calc(-1 * var(--space-2));
+}
+[data-layout='phone'] .dlband {
+  margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-4)) 0;
+  padding: var(--space-1) var(--space-4);
+  background: var(--ground);
+}
+[data-layout='phone'] .dlband.pinned {
+  position: sticky;
+  top: var(--fold-band, 56px);
+  z-index: calc(var(--z-sticky) - 1);
+}
+[data-layout='phone'] .dlband > .card {
+  padding: 0 var(--space-3) var(--space-1);
+  box-shadow: var(--shadow-1);
+}
+.dlhead {
+  position: relative;
+}
+.dlh {
+  margin: 0;
+}
+.dlfold {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.dlfold .dlt {
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+  font-weight: var(--fw-strong);
+}
+.dlfold .dlcount {
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+  white-space: nowrap;
+}
+.dlfold .ico {
+  margin-left: auto;
+  color: var(--ink-3);
+}
+/* "3 more" sits at the end of the heading's line, before the fold's chevron. */
+.dlhead .dlmore {
+  position: absolute;
+  top: 50%;
+  right: calc(var(--icon-md) + var(--space-2));
+  transform: translateY(-50%);
+}
+.dlband .dldone {
+  align-self: flex-start;
+}
+/* At the accessibility sizes the heading wraps, and "3 more" goes on a line of its own under it. */
+.dlbig .dlfold {
+  flex-wrap: wrap;
+}
+.dlbig .dlhead .dlmore {
+  position: static;
+  transform: none;
+}
+
+/* Desktop: the day's list as a column beside the Now card and the timeline, from the Now card's top, held in view as the
+   page scrolls (DayListColumn.tsx). */
+[data-layout='desktop'] .wrap.today.dlgrid {
+  display: grid;
+  grid-template-columns: minmax(0, 760px) minmax(280px, 1fr);
+  column-gap: var(--space-6);
+  row-gap: var(--space-6);
+  max-width: none;
+  align-items: start;
+}
+[data-layout='desktop'] .wrap.today.dlgrid > * {
+  grid-column: 1;
+}
+[data-layout='desktop'] .wrap.today.dlgrid > .dlcol {
+  grid-column: 2;
+  grid-row: 2 / span 30;
+  position: sticky;
+  top: var(--space-6);
+}
+[data-layout='desktop'] .dlcol {
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+.dlchead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+}
+.dlchead .dlt {
+  margin: 0;
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+}
+.dlchead .dlcount {
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+}
+[data-layout='desktop'] .dlcol .dlrow {
+  min-height: var(--tap-compact);
+}

@@ -77,6 +77,17 @@ export interface Config {
    * one the API signs with. Without it the environment has no attachments.
    */
   files?: { keys: Record<string, string>; signWith: string };
+  /**
+   * The integration suite's test users and what the environment offers it. With secondUser in capabilities, the deploy
+   * makes the user secondTestUser names, its password the SSM SecureString /multiscale/<env>/second-test-user-password.
+   * The API never deletes either account, whatever the suite's requests say.
+   */
+  integration?: { testUser?: string; secondTestUser?: string; capabilities?: string[] };
+  /**
+   * The central paging bus, in another account, that the alarms config/env lists for this environment go to. Without
+   * it nothing pages, and the alarms only email.
+   */
+  paging?: { busArn: string };
 }
 
 // Holds the committed examples, and is the config folder unless MULTISCALE_CONFIG_DIR names another.
@@ -140,6 +151,9 @@ function filesProblems(files: any): string[] {
   return problems;
 }
 
+/** Whether the environment's deploy makes a second test user, for the integration suite's capability of that name. */
+export const secondUser = (config: Config) => Array.isArray(config.integration?.capabilities) && config.integration.capabilities.includes('secondUser');
+
 function done<T>(path: string, problems: string[], value: T): T {
   if (problems.length > 0) throw new Error(`${path}: ${problems.join('; ')}`);
   return value;
@@ -197,6 +211,12 @@ export function loadConfig(envName: EnvName, dir: string, deploying: boolean): {
     problems.push('auth.signInCallbackUrls must list https, custom scheme or localhost URLs');
   }
   if (c.files != null) problems.push(...filesProblems(c.files));
+  // A rule forwards an alarm to another account's bus, and that bus's policy takes it, only within one Region.
+  const busArn = c.paging?.busArn;
+  if (c.paging != null && !(matches(/^arn:aws:events:[a-z0-9-]+:\d{12}:event-bus\/[\w.\-/]+$/, busArn) && busArn.split(':')[3] === c.aws?.region)) {
+    problems.push('paging.busArn must be an EventBridge bus ARN in aws.region, like arn:aws:events:us-west-2:111111111111:event-bus/paging');
+  }
+  if (secondUser(c) && !matches(email, c.integration.secondTestUser)) problems.push('integration.secondTestUser must be an email address, since secondUser is in integration.capabilities');
 
   let control: ControlConfig | undefined;
   const zone = c.dns?.zone;

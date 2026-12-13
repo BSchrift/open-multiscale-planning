@@ -7,7 +7,6 @@ import {
   missedBlocks,
   practicesToLog,
   REMINDER_ACTION,
-  REMINDER_LIMIT,
   reminderRange,
   remindersToSchedule,
   snoozeUntil,
@@ -56,14 +55,17 @@ describe('which reminders a block gets', () => {
   });
 
   it('asks the right questions', () => {
-    const [start, check, end] = remindersToSchedule([a], settings, [], clock);
+    const later = block('b', day('13:00'), day('14:00'));
+    const [start, check, end] = remindersToSchedule([a, later], settings, [], clock);
     expect(start).toMatchObject({ title: 'Paint the fence' });
     expect(titles(start)).toEqual(['Start', 'Do next block instead']);
     expect(check).toMatchObject({ title: 'Have you started?', body: 'Paint the fence' });
     expect(titles(check)).toEqual(['Yes, started', 'Ask again in 10 minutes', 'Do next block instead', 'Skip, choose a new time later']);
-    expect(end).toMatchObject({ title: 'Block ended', body: 'Did you finish Paint the fence?' });
-    // Never Done: a task finishes only when someone says so in the app.
-    expect(titles(end)).toEqual(['Still going', 'Partly', 'Not done']);
+    expect(end).toMatchObject({ title: 'Block ended', body: 'Is Paint the fence done?' });
+    // Never first: on the Mac the first action is the button beside Close, where a finishing answer read as dismissing
+    // the notification. The rest sit in its menu.
+    expect(titles(end)).toEqual(['Still going', 'Mark done', 'Partly', 'Not done']);
+    expect(end!.actions[0]!.id).toBe(REMINDER_ACTION.stillGoing);
   });
 
   it('only Partly needs the app in front, to ask for the time left', () => {
@@ -83,13 +85,13 @@ describe('which reminders a block gets', () => {
   it('a started block says its time spent and pauses, and a pause running to the end offers Resume in place of Still going', () => {
     const started = { started_at: day('10:00') };
     const end = (over: Partial<BlockRow>) => remindersToSchedule([block('a', day('10:00'), day('11:00'), over)], settings, [], clock).at(-1)!;
-    expect(end(started).body).toBe('1h spent. Did you finish Paint the fence?');
+    expect(end(started).body).toBe('1h spent. Is Paint the fence done?');
     const resumed = end({ ...started, end: day('11:09'), paused_min: 9 });
-    expect(resumed).toMatchObject({ at: day('11:09'), body: '1h spent, 9 min paused. Did you finish Paint the fence?' });
-    expect(titles(resumed)).toEqual(['Still going', 'Partly', 'Not done']);
+    expect(resumed).toMatchObject({ at: day('11:09'), body: '1h spent, 9 min paused. Is Paint the fence done?' });
+    expect(titles(resumed)).toEqual(['Still going', 'Mark done', 'Partly', 'Not done']);
     const paused = end({ ...started, paused_at: day('10:22') });
-    expect(paused).toMatchObject({ at: day('11:00'), body: '22m spent. Paused at 10:22am. Did you finish Paint the fence?' });
-    expect(titles(paused)).toEqual(['Resume, 38m left', 'Partly', 'Not done']);
+    expect(paused).toMatchObject({ at: day('11:00'), body: '22m spent. Paused at 10:22am. Is Paint the fence done?' });
+    expect(titles(paused)).toEqual(['Resume, 38m left', 'Mark done', 'Partly', 'Not done']);
     expect(paused.actions[0]!.id).toBe(REMINDER_ACTION.resume);
   });
 
@@ -117,6 +119,46 @@ describe('which reminders a block gets', () => {
   });
 });
 
+// The answer trades with the first block still to start that day (ui/app/reminders.ts), so a notification offers
+// Do next block instead only when there will be one as it shows.
+describe('Do next block instead', () => {
+  const offers = (r: Reminder | undefined) => titles(r).includes('Do next block instead');
+  const forA = (others: BlockRow[]) => remindersToSchedule([a, ...others], settings, [], clock).filter((r) => r.block_id === 'a');
+
+  it("isn't offered by a block with nothing after it", () => {
+    const [start, check] = forA([]);
+    expect(titles(start)).toEqual(['Start']);
+    expect(titles(check)).toEqual(['Yes, started', 'Ask again in 10 minutes', 'Skip, choose a new time later']);
+  });
+
+  it('is offered by the start and the check-in while a later block that day is still to answer', () => {
+    const [start, check, end] = forA([block('b', day('11:00'), day('12:00'))]);
+    expect([start, check].every(offers)).toBe(true);
+    expect(offers(end)).toBe(false);
+  });
+
+  it("doesn't count a block on the next day, one already answered, or one that started before the question", () => {
+    const tomorrow = block('t', '2026-11-03T08:00:00Z', '2026-11-03T09:00:00Z');
+    const answered = block('d', day('12:00'), day('13:00'), { result: 'done' });
+    const ended = block('e', day('12:00'), day('13:00'), { ended_at: day('09:00') });
+    expect(forA([tomorrow, answered, ended]).some(offers)).toBe(false);
+    // Overlapping a, it starts after a's start but before its check-in: only the start offers to trade with it.
+    const [start, check] = forA([block('o', day('10:02'), day('10:30'))]);
+    expect(offers(start)).toBe(true);
+    expect(offers(check)).toBe(false);
+  });
+
+  it("counts the block's own day in its time zone", () => {
+    // 10pm in New York on Nov 1 is 3am UTC on Nov 2, and the block after it that night is still Nov 1 there.
+    const zone = fixedClock('2026-11-02T02:00:00Z', 'America/New_York');
+    const late = block('l', '2026-11-02T03:00:00Z', '2026-11-02T03:30:00Z');
+    const after = block('m', '2026-11-02T03:45:00Z', '2026-11-02T04:15:00Z');
+    const nextMorning = block('n', '2026-11-02T13:00:00Z', '2026-11-02T14:00:00Z');
+    expect(offers(remindersToSchedule([late, after], settings, [], zone)[0])).toBe(true);
+    expect(offers(remindersToSchedule([late, nextMorning], settings, [], zone)[0])).toBe(false);
+  });
+});
+
 describe('a planning block', () => {
   const plan = block('p', day('10:00'), day('10:30'), { task_id: 'planning:week:2026-11-09', task_kind: 'planning', title: 'Plan the week of Nov 9' });
 
@@ -124,6 +166,11 @@ describe('a planning block', () => {
     const rs = remindersToSchedule([plan], settings, [], clock, {}, 8);
     expect(kindsAt(rs)).toEqual([['block_start', day('10:00')]]);
     expect(rs[0]).toMatchObject({ title: 'Plan the week of Nov 9', body: '10am to 10:30am. 8 in your Inbox.' });
+    expect(rs[0]!.actions).toEqual([{ id: REMINDER_ACTION.startPlanning, title: 'Start', opens_app: true }]);
+  });
+
+  it('offers Do next block instead only with a block after it that day', () => {
+    const rs = remindersToSchedule([plan, block('b', day('13:00'), day('14:00'))], settings, [], clock);
     expect(rs[0]!.actions).toEqual([
       { id: REMINDER_ACTION.startPlanning, title: 'Start', opens_app: true },
       { id: REMINDER_ACTION.nextBlock, title: 'Do next block instead' },
@@ -220,30 +267,28 @@ describe('Ask again in 10 minutes', () => {
   });
 });
 
-describe('the soonest 64', () => {
+describe('the list to schedule', () => {
   const many = Array.from({ length: 40 }, (_, i) => {
     const start = Date.parse(day('10:00')) + i * 3_600_000;
     return block(`b${String(i).padStart(2, '0')}`, new Date(start).toISOString().replace('.000Z', 'Z'), new Date(start + 1_800_000).toISOString().replace('.000Z', 'Z'));
   });
 
-  it('keeps only the soonest, in time order', () => {
+  it('has every coming reminder, in time order: only the iPhone keeps just the soonest 64', () => {
     const rs = remindersToSchedule(many.toReversed(), settings, [], clock);
-    expect(rs).toHaveLength(REMINDER_LIMIT);
-    expect(REMINDER_LIMIT).toBe(64);
+    expect(rs).toHaveLength(120);
     const times = rs.map((r) => r.at);
     expect(times).toEqual(times.toSorted());
     expect(rs[0]!.block_id).toBe('b00');
-    // 21 whole blocks at three each, then the first of the 22nd.
-    expect(rs[63]).toMatchObject({ block_id: 'b21', kind: 'block_start' });
+    expect(rs.at(-1)).toMatchObject({ block_id: 'b39', kind: 'block_end' });
   });
 
-  it('muted and answered blocks use up none of the 64', () => {
+  it('has nothing for muted and answered blocks', () => {
     const rs = remindersToSchedule([{ ...many[0]!, result: 'done' }, ...many.slice(1)], settings, [], clock);
     expect(rs[0]!.block_id).toBe('b01');
-    expect(rs).toHaveLength(REMINDER_LIMIT);
+    expect(rs).toHaveLength(117);
   });
 
-  it('reads enough of the calendar to fill them, and includes a block already running', () => {
+  it('reads four weeks of the calendar, and includes a block already running', () => {
     expect(reminderRange(clock)).toEqual({ from_utc: '2026-11-01T09:00:00Z', to_utc: '2026-11-30T09:00:00Z' });
   });
 });
@@ -263,14 +308,19 @@ describe('several missed blocks', () => {
     expect(missedBlocks(answered, [], at).map((b) => b.id)).toEqual(['b', 'c']);
   });
 
-  it('leaves out blocks still running or to come, ended early, and practices, which just pass', () => {
+  it('leaves out blocks still running or to come, ended early with an answer, and practices, which just pass', () => {
     const others = [
       task('running', '21:00', '21:30'),
       task('next', '22:00', '23:00'),
-      task('ended', '16:00', '17:00', { ended_at: day('16:30') }),
+      task('ended', '16:00', '17:00', { ended_at: day('16:30'), result: 'done' }),
       task('practice', '15:00', '15:30', { task_id: null, practice_id: 'pr1' }),
     ];
     expect(missedBlocks([...three, ...others], [], at).map((b) => b.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('includes a block ended early with no answer, as starting another block leaves it, before its end', () => {
+    const stopped = task('s', '20:00', '23:00', { started_at: day('20:00'), ended_at: day('20:30') });
+    expect(missedBlocks([stopped], [], at).map((b) => b.id)).toEqual(['s']);
   });
 
   it('includes a block that was started but never answered', () => {

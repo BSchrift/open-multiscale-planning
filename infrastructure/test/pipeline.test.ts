@@ -7,7 +7,7 @@ import { describe, it } from 'node:test';
 import { parse } from 'yaml';
 import { App } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
-import { MAC_INBOX_ROLE_NAME, MAC_RELEASE_ENVIRONMENT, PipelineStack } from '../lib/pipeline-stack.ts';
+import { MAC_INBOX_ROLE_NAME, MAC_RELEASE_ENVIRONMENT, PipelineStack, PLAYWRIGHT_IMAGE } from '../lib/pipeline-stack.ts';
 import type { Config, ControlConfig, PipelineConfig } from '../lib/config.ts';
 
 const env = (account: string, name: string): Config => ({
@@ -114,13 +114,13 @@ describe('the release pipeline', () => {
     for (const s of statements) {
       assert.ok(![s.Action].flat().some((a: string) => a === '*' || a.endsWith(':*')), JSON.stringify(s.Action));
     }
-    // Its own parameters only, never the release keys under signing/, and it writes only the two commits it records.
+    // Its own parameters only, never the release keys under signing/, and it writes only the three commits it records.
     const ssm = statements.filter((s) => [s.Action].flat().some((a: string) => a.startsWith('ssm:')));
     assert.ok(ssm.every((s) => JSON.stringify(s.Resource).includes(':parameter/multiscale/pipeline/')), JSON.stringify(ssm));
     const read = ssm.filter((s) => s.Action === 'ssm:GetParameter').flatMap((s) => s.Resource).map((r: any) => JSON.stringify(r).match(/pipeline\/([\w/*.-]+)"/)![1]);
-    assert.deepEqual(read, ['config/*', 'paused', 'released', 'nightly']);
+    assert.deepEqual(read, ['config/*', 'paused', 'released', 'nightly', 'nightly-retention']);
     const writes = ssm.filter((s) => s.Action === 'ssm:PutParameter').flatMap((s) => s.Resource).map((r: any) => JSON.stringify(r));
-    assert.ok(writes.length === 2 && writes.every((r) => /pipeline\/(released|nightly)"/.test(r)), writes.join());
+    assert.ok(writes.length === 3 && writes.every((r) => /pipeline\/(released|nightly|nightly-retention)"/.test(r)), writes.join());
   });
 
   it("deploys with CDK's bootstrap roles only from the two deploy steps, which run none of the app's packages", () => {
@@ -290,28 +290,66 @@ describe('the release pipeline', () => {
     assert.ok(rules.some((p) => p.detail.state?.[0] === 'FAILED'));
   });
 
-  it("runs staging's slow suites every night, never as part of a release", () => {
-    const nightly = ofType('AWS::CodeBuild::Project').find(([, p]) => p.Properties.Source.Type === 'NO_SOURCE')!;
-    t.hasResourceProperties('AWS::Scheduler::Schedule', {
-      ScheduleExpression: 'cron(0 10 * * ? *)',
-      Target: Match.objectLike({ Arn: { 'Fn::GetAtt': [nightly[0], 'Arn'] } }),
-    });
-    const vars = nightly[1].Properties.Environment.EnvironmentVariables;
-    assert.deepEqual(vars.find((v: any) => v.Name === 'STEP').Value, 'nightly');
-    assert.match(nightly[1].Properties.Source.BuildSpec, /scripts\/pipeline\.sh nightly/);
+  // The nightly builds: the slow suites, then the retention suite in a build of its own an hour later. Retention alone
+  // takes about 35 minutes, and with the rest it passes the 45 the control account allows a build while its limit is
+  // raised: run last in one build it cut off the rest's result.
+  const nightlies = () => ofType('AWS::CodeBuild::Project').filter(([, p]) => p.Properties.Source.Type === 'NO_SOURCE');
+  const stepOf = ([, p]: [string, { Properties: any }]) => p.Properties.Environment.EnvironmentVariables.find((v: any) => v.Name === 'STEP').Value;
+
+  it("runs staging's slow suites every night, never as part of a release, and the retention suite in a build of its own an hour later", () => {
+    assert.deepEqual(nightlies().map(stepOf), ['nightly', 'nightly-retention']);
+    for (const [project, hour] of [[nightlies()[0]!, 10], [nightlies()[1]!, 11]] as const) {
+      t.hasResourceProperties('AWS::Scheduler::Schedule', {
+        ScheduleExpression: `cron(0 ${hour} * * ? *)`,
+        Target: Match.objectLike({ Arn: { 'Fn::GetAtt': [project[0], 'Arn'] } }),
+      });
+      assert.match(project[1].Properties.Source.BuildSpec, new RegExp(`scripts/pipeline\\.sh ${stepOf(project)}"`));
+    }
   });
 
-  it('runs the nightly build in the clone its install made, as CodeBuild runs every phase in one shell', () => {
-    const nightly = ofType('AWS::CodeBuild::Project').find(([, p]) => p.Properties.Source.Type === 'NO_SOURCE')!;
-    const { phases } = JSON.parse(nightly[1].Properties.Source.BuildSpec) as { phases: Record<string, { commands: string[] }> };
-    // A git that clones a repo whose pipeline.sh only names its step, and every phase's commands in order in one bash.
-    const dir = mkdtempSync(join(tmpdir(), 'nightly-'));
-    mkdirSync(join(dir, 'bin'));
-    writeFileSync(join(dir, 'bin/git'), '#!/bin/bash\nmkdir -p "${@: -1}/scripts" && printf \'#!/bin/bash\\necho "step $1"\\n\' >"${@: -1}/scripts/pipeline.sh" && chmod +x "${@: -1}/scripts/pipeline.sh"\n', { mode: 0o755 });
-    const script = ['install', 'build'].flatMap((phase) => phases[phase]!.commands).join(' || exit 1\n');
-    const run = spawnSync('bash', ['-c', script], { cwd: dir, encoding: 'utf8', env: { ...process.env, PATH: `${join(dir, 'bin')}:${process.env.PATH}` } });
-    assert.equal(run.status, 0, run.stderr);
-    assert.deepEqual(run.stdout.trim().split('\n'), ['step install', 'step nightly']);
+  it('emails when either nightly build fails', () => {
+    const rule = ofType('AWS::Events::Rule').map(([, r]) => r.Properties.EventPattern).find((p) => p.source[0] === 'aws.codebuild')!;
+    assert.deepEqual(rule.detail['project-name'], nightlies().map(([id]) => ({ Ref: id })));
+    assert.deepEqual(rule.detail['build-status'], ['FAILED']);
+  });
+
+  it('runs each nightly build in the clone its install made, as CodeBuild runs every phase in one shell', () => {
+    for (const project of nightlies()) {
+      const { phases } = JSON.parse(project[1].Properties.Source.BuildSpec) as { phases: Record<string, { commands: string[] }> };
+      // A git that clones a repo whose pipeline.sh only names its step, and every phase's commands in order in one bash.
+      const dir = mkdtempSync(join(tmpdir(), 'nightly-'));
+      mkdirSync(join(dir, 'bin'));
+      writeFileSync(join(dir, 'bin/git'), '#!/bin/bash\nmkdir -p "${@: -1}/scripts" && printf \'#!/bin/bash\\necho "step $1"\\n\' >"${@: -1}/scripts/pipeline.sh" && chmod +x "${@: -1}/scripts/pipeline.sh"\n', { mode: 0o755 });
+      const script = ['install', 'build'].flatMap((phase) => phases[phase]!.commands).join(' || exit 1\n');
+      const run = spawnSync('bash', ['-c', script], { cwd: dir, encoding: 'utf8', env: { ...process.env, PATH: `${join(dir, 'bin')}:${process.env.PATH}` } });
+      assert.equal(run.status, 0, run.stderr);
+      assert.deepEqual(run.stdout.trim().split('\n'), ['step install', `step ${stepOf(project)}`]);
+    }
+  });
+
+  // Its browsers come with their system libraries, so no step installs them from Ubuntu's package mirrors, which once
+  // held staging's ReleaseAndTest in apt until CodeBuild's 45 minutes ran out.
+  it("runs the steps that drive browsers in Playwright's image, pinned by digest, and the rest on CodeBuild's own", () => {
+    const pinned = PLAYWRIGHT_IMAGE.replace(/:[^:@/]+@/, '@');
+    assert.match(pinned, /^mcr\.microsoft\.com\/playwright@sha256:[0-9a-f]{64}$/);
+    const imageOf = (name: string) => projectOf(stages.flatMap((s) => s.Actions).find((a) => a.Name === name && a.Configuration.ProjectName)).Properties.Environment.Image;
+    for (const name of ['ReleaseAndTest', 'Test', 'Release']) assert.equal(imageOf(name), pinned, name);
+    for (const name of ['Build', 'Deploy', 'PublishAssets']) assert.equal(imageOf(name), 'aws/codebuild/standard:7.0', name);
+    assert.deepEqual(nightlies().map(([, p]) => p.Properties.Environment.Image), [pinned, 'aws/codebuild/standard:7.0']);
+  });
+
+  it('names the image of the @playwright/test the frontend installs', () => {
+    const lock = JSON.parse(readFileSync(join(import.meta.dirname, '../../frontend/package-lock.json'), 'utf8'));
+    const version: string = lock.packages['node_modules/@playwright/test'].version;
+    assert.equal(PLAYWRIGHT_IMAGE.split('@')[0]!.split(':').at(-1), `v${version}-noble`);
+  });
+
+  // scripts/retry.sh logs each retry on a line starting "Retrying:".
+  it("counts the retries in the builds' logs, so a call that keeps needing them shows", () => {
+    t.hasResourceProperties('AWS::Logs::MetricFilter', {
+      FilterPattern: '"Retrying:"',
+      MetricTransformations: [Match.objectLike({ MetricNamespace: 'Multiscale/Pipeline', MetricName: 'Retries', MetricValue: '1' })],
+    });
   });
 
   it('needs every environment in the control account\'s region', () => {
@@ -452,11 +490,10 @@ describe("the Mac release's inbox", () => {
     m.template.hasOutput('MacInboxRoleArn', { Value: { 'Fn::GetAtt': [inboxRoleId, 'Arn'] } });
   });
 
-  it("is trusted by the environment the workflow's signing job runs in", () => {
+  it("is trusted by the environment the workflow's upload job runs in", () => {
     const workflow = parse(readFileSync(join(import.meta.dirname, '../../.github/workflows/mac-release.yml'), 'utf8')) as { jobs: Record<string, { environment?: string; permissions?: Record<string, string> }> };
-    const signing = Object.values(workflow.jobs).filter((job) => job.environment);
-    assert.deepEqual(signing.map((job) => job.environment), [MAC_RELEASE_ENVIRONMENT]);
-    assert.equal(signing[0]!.permissions!['id-token'], 'write');
+    const uploading = Object.values(workflow.jobs).filter((job) => job.permissions?.['id-token']);
+    assert.deepEqual(uploading.map((job) => [job.environment, job.permissions!['id-token']]), [[MAC_RELEASE_ENVIRONMENT, 'write']]);
   });
 
   it("is reached only by the workflow jobs in that environment: the Mac release's signing, the staging update check and the TestFlight review", () => {

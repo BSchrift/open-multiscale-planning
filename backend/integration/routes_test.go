@@ -17,7 +17,7 @@ func TestUnknownRoutesAndMethodsAreNotFound(t *testing.T) {
 	for _, route := range [][2]string{
 		{"GET", "/"}, {"POST", "/"}, {"GET", "/nothing"}, {"POST", "/sync/extra"}, {"POST", "/calendar"},
 		{"GET", "/sync"}, {"PUT", "/sync"}, {"DELETE", "/sync"},
-		{"GET", "/calendar/connect"}, {"GET", "/calendar/refresh"}, {"GET", "/calendar/disconnect"}, {"POST", "/calendar/callback"}, {"GET", "/v1/logs"},
+		{"GET", "/calendar/connect"}, {"GET", "/calendar/refresh"}, {"GET", "/calendar/disconnect"}, {"POST", "/calendar/callback"}, {"GET", "/calendar/notify"}, {"GET", "/v1/logs"},
 		{"GET", "/files/upload"}, {"GET", "/files/download"}, {"POST", "/files/usage"}, {"PUT", "/files/upload"},
 	} {
 		for _, token := range []string{"", a.tokens.access} {
@@ -33,14 +33,20 @@ func TestSmokeBrowserClientsMayCall(t *testing.T) {
 	needs(t)
 	a := signIn(t)
 	for _, path := range protectedRoutes {
-		res := request(t, "OPTIONS", path, "", nil, "Origin", "capacitor://localhost", "Access-Control-Request-Method", "POST", "Access-Control-Request-Headers", "authorization,content-type")
+		res := request(t, "OPTIONS", path, "", nil, "Origin", "capacitor://localhost", "Access-Control-Request-Method", "POST", "Access-Control-Request-Headers", "authorization,content-type,x-multiscale-build,x-multiscale-device")
 		if res.status != 204 || res.header.Get("Access-Control-Allow-Origin") == "" {
 			t.Errorf("preflight %s: %d %v", path, res.status, res.header)
 		}
 		methods := strings.ToUpper(res.header.Get("Access-Control-Allow-Methods"))
 		headers := strings.ToLower(res.header.Get("Access-Control-Allow-Headers"))
-		if !strings.Contains(methods, "POST") || !strings.Contains(headers, "authorization") || !strings.Contains(headers, "content-type") {
-			t.Errorf("preflight %s allows %q and %q", path, methods, headers)
+		if !strings.Contains(methods, "POST") {
+			t.Errorf("preflight %s allows %q", path, methods)
+		}
+		// The apps name their build and device on every request, so a header missing here fails every call.
+		for _, header := range []string{"authorization", "content-type", "x-multiscale-build", "x-multiscale-device"} {
+			if !strings.Contains(headers, header) {
+				t.Errorf("preflight %s allows %q, not %s", path, headers, header)
+			}
 		}
 	}
 	res := request(t, "POST", "/sync", a.tokens.access, []byte(`{"cursor":0,"changes":[]}`), "Origin", "capacitor://localhost")
@@ -120,6 +126,16 @@ func TestSyncRefusesBadRequests(t *testing.T) {
 		{"record too large", changeBody("task", fresh("r"), titled(`"`+strings.Repeat("x", maxRecordBytes)+`"`)), 413, "record_too_large"},
 		{"notes too long", changeBody("task", fresh("r"), fmt.Sprintf(`{"notes":{"v":%q,"c":%q}}`, strings.Repeat("x", maxNotesChars+1), nowClock())), 400, "notes_too_long"},
 		{"notes not text", changeBody("task", fresh("r"), fmt.Sprintf(`{"notes":{"v":1,"c":%q}}`, nowClock())), 400, "invalid_value"},
+		{"memo title too long", changeBody("memo", fresh("r"), fmt.Sprintf(`{"title":{"v":%q,"c":%q}}`, strings.Repeat("x", maxTitleChars+1), nowClock())), 400, "memo_too_long"},
+		{"memo body too long", changeBody("memo", fresh("r"), fmt.Sprintf(`{"body":{"v":%q,"c":%q}}`, strings.Repeat("x", maxNotesChars+1), nowClock())), 400, "memo_too_long"},
+		{"tags not a list", changeBody("task", fresh("r"), fmt.Sprintf(`{"tags":{"v":"errands","c":%q}}`, nowClock())), 400, "invalid_tags"},
+		{"too many tags", changeBody("task", fresh("r"), fmt.Sprintf(`{"tags":{"v":[%s],"c":%q}}`, strings.TrimSuffix(strings.Repeat(`"x",`, maxTags+1), ","), nowClock())), 400, "invalid_tags"},
+		{"tag too long", changeBody("memo", fresh("r"), fmt.Sprintf(`{"tags":{"v":[%q],"c":%q}}`, strings.Repeat("x", maxTagChars+1), nowClock())), 400, "invalid_tags"},
+		{"tag colours not a map", changeBody("settings", fresh("r"), fmt.Sprintf(`{"tag_colours":{"v":["red"],"c":%q}}`, nowClock())), 400, "invalid_tag_colours"},
+		{"link offers not a list", changeBody("task", fresh("r"), fmt.Sprintf(`{"link_offers_answered":{"v":"3f9a0c1d22be","c":%q}}`, nowClock())), 400, "invalid_link_offers"},
+		{"too many link offers", changeBody("task", fresh("r"), fmt.Sprintf(`{"link_offers_answered":{"v":[%s],"c":%q}}`, strings.TrimSuffix(strings.Repeat(`"3f9a0c1d22be",`, maxLinkOffers+1), ","), nowClock())), 400, "invalid_link_offers"},
+		{"deadline not true or false", changeBody("task", fresh("r"), fmt.Sprintf(`{"deadline":{"v":"2026-12-11","c":%q}}`, nowClock())), 400, "invalid_deadline"},
+		{"time range past the day", changeBody("task", fresh("r"), fmt.Sprintf(`{"between_from":{"v":900,"c":%[1]q},"between_to":{"v":1500,"c":%[1]q}}`, nowClock())), 400, "invalid_between"},
 	}
 	before := a.startCursor()
 	for _, c := range cases {
@@ -137,8 +153,8 @@ func TestSyncRefusesBadRequests(t *testing.T) {
 			t.Fatalf("%d %s", res.status, truncated(res.body))
 		}
 	})
-	if after := a.startCursor(); after != before {
-		t.Fatalf("a refused request moved the counter from %d to %d", before, after)
+	if written := a.oursSince(before); len(written) != 0 {
+		t.Fatalf("a refused request wrote: %+v", written)
 	}
 }
 

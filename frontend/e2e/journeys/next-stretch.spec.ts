@@ -1,5 +1,6 @@
 import { expect, test } from '../platform';
-import { startPlanningThenUndo } from '../seed';
+import { skipPlanningOnToday, startPlanningThenUndo } from '../seed';
+import { askOnBlock } from '../today';
 import { addMilestones, addProject, addTasks, chicago, firstRun, goals, jumpTo, openProject, pane, processTo, start, tab, TZ } from './journey';
 
 // A first stretch planned from the first day, with some work done, then planning the next one in late December: Goals
@@ -15,7 +16,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   const goal = 'Learn to bake bread';
   const errors = await start(page, chicago('2026-12-07', '09:00')); // Monday, in the last quarter of 2026.
   await firstRun(page, goal);
-  await page.getByRole('button', { name: /^Skip (for now|planning this week)$/ }).click();
+  await skipPlanningOnToday(page);
 
   // The first plan is for this stretch, from today to the quarter's end.
   await tab(page, phone, 'Plan');
@@ -33,8 +34,8 @@ test('plans the next stretch from what the last one held', async ({ page }, info
     { name: 'First good loaf', due: '2027-02-12' },
     { name: 'Share a loaf', due: '2027-05-01' },
   ]);
-  await addTasks(project, 'A starter that rises', [{ title: 'Mix the starter', step: 2, estimate: '30m' }]);
-  await addTasks(project, 'First good loaf', [{ title: 'Bake a test loaf', step: 8, estimate: '2h' }]);
+  await addTasks(project, 'A starter that rises', [{ title: 'Mix the starter', step: 6, estimate: '30m' }]);
+  await addTasks(project, 'First good loaf', [{ title: 'Bake a test loaf', step: 24, estimate: '2h' }]);
 
   await goals(page, phone);
   await page.getByRole('button', { name: phone ? '+ Practice' : 'Add practice' }).first().click();
@@ -43,19 +44,26 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await add.getByRole('slider', { name: 'Each session' }).fill('15');
   await add.getByLabel('Usual time').fill('07:30');
   await add.getByRole('button', { name: 'Add practice' }).click();
-  await expect(page.getByText('Practice added. It waits in To schedule on Week until you give it a time.')).toBeVisible();
+  // Set to 7:30am every day, it lands at that time from tomorrow, today's having passed.
+  await expect(page.getByText('Practice added. Placed 6 sessions at their set times.')).toBeVisible();
 
   // Do the starter's one task now, from Today's Next up, and answer the block. Started on the hour: the clock has run on
   // since 9am while the steps above took real time, and a block starts on the minute but counts from the second it was
   // started, so starting late in a minute counted 29m rather than 30m.
   await tab(page, phone, 'Today');
   await jumpTo(page, chicago('2026-12-07', '10:00'));
+  // On phone, Next up is what Start something offers in the free time.
+  if (phone) await page.getByRole('button', { name: 'Start something' }).click();
   await page.getByRole('region', { name: 'Next up' }).getByRole('button', { name: 'Start Mix the starter' }).click();
   // Saved before the clock moves on, or the block would start at the later time.
-  await expect(page.getByRole('region', { name: 'Current block' }).getByRole('heading', { name: 'Mix the starter' })).toBeVisible();
+  await (phone
+    ? expect(page.locator('.cev.raised:not(.settling)')).toContainText('Mix the starter')
+    : expect(page.getByRole('region', { name: 'Current block' }).getByRole('heading', { name: 'Mix the starter' })).toBeVisible());
   await jumpTo(page, chicago('2026-12-07', '10:31'));
-  await page.getByRole('dialog', { name: 'Block finished' }).getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Block finished' })).toHaveCount(0);
+  // It asks how it went: in its prompt, and on phone on the block itself.
+  const asked = phone ? await askOnBlock(page, /^Mix the starter, /) : page.getByRole('dialog', { name: 'Block ended' });
+  await asked.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Block ended' })).toHaveCount(0);
 
   // The Saturday after Christmas: the stretch ends Dec 31, so it's time to plan Jan 1 to Mar 31.
   await jumpTo(page, chicago('2026-12-26', '10:00'));
@@ -66,11 +74,11 @@ test('plans the next stretch from what the last one held', async ({ page }, info
 
   // Goals: how the stretch went, and each goal on a card with what it got. A new goal is one change, with Undo.
   await expect(page.getByRole('heading', { name: 'Step 1 of 5, Goals. Are these still your goals?' })).toBeFocused();
-  await expect(page.getByText('1 of 1 milestones due in this time were met.')).toBeVisible();
+  await expect(page.getByText('1 of 1 milestones due in this time were done.')).toBeVisible();
   const bread = page.getByRole('region', { name: goal });
   await expect(bread).toContainText('30m this stretch');
   await expect(bread.getByRole('button', { name: 'Open project Bake a sourdough loaf' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Does it fit?' })).toContainText(/About \dh planned, about \dh at your recent pace\./);
+  await expect(page.getByRole('region', { name: 'Does it fit?' })).toContainText(/Planned\s+\d+h\s+Your pace\s+\d+h/);
   await page.getByRole('button', { name: '+ New goal' }).click();
   await page.getByRole('textbox', { name: 'New goal' }).fill('Keep fit');
   await page.getByRole('button', { name: 'Add goal' }).click();
@@ -95,14 +103,14 @@ test('plans the next stretch from what the last one held', async ({ page }, info
 
   // Projects: the timeline, with one milestone added by name and one dated by typing, each with Undo.
   await expect(page.getByRole('heading', { name: 'Step 3 of 5, Projects. What will you reach by Mar 31?' })).toBeFocused();
-  await expect(page.getByRole('button', { name: 'Take milestone First good loaf out of this plan' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Remove milestone First good loaf from this plan' })).toHaveAttribute('aria-pressed', 'true');
   // On the timeline, a date inside the stretch is already in the plan and a later one is not.
   await expect(page.getByRole('button', { name: /^Milestone: First good loaf, Feb 12, in this plan\./ })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Milestone: Share a loaf, May 1, not in this plan\./ })).toBeVisible();
   // The toggle acts on what the screen shows, so each change shows before the next: until the add is read back, the
   // screen still says it's out, and a click then would take it out again.
   const share = page.getByRole('button', { name: 'Add milestone Share a loaf to this plan' });
-  const shared = page.getByRole('button', { name: 'Take milestone Share a loaf out of this plan' });
+  const shared = page.getByRole('button', { name: 'Remove milestone Share a loaf from this plan' });
   await share.click();
   await expect(shared).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Undo: Added Share a loaf to this plan, by Mar 31.' }).click();
@@ -110,7 +118,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await share.click();
   await expect(shared).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: /^Milestone: Share a loaf, by Mar 31, in this plan\./ })).toBeVisible();
-  await page.getByRole('button', { name: 'Change the date of First good loaf, Feb 12' }).click();
+  await page.getByRole('button', { name: 'Update date: First good loaf, Feb 12' }).click();
   const date = page.getByRole('form', { name: 'Date for First good loaf' });
   await date.getByLabel('Date for First good loaf').fill('2027-02-19');
   await date.getByRole('button', { name: 'Set date' }).click();
@@ -135,8 +143,8 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await expect(adds.getByRole('button').first()).toHaveText('Project');
   await adds.getByRole('button', { name: 'Task to Inbox' }).click();
   const capture = page.getByRole('dialog', { name: 'Capture' });
-  await capture.getByRole('textbox', { name: 'Capture to Inbox' }).fill('Buy a banneton');
-  await capture.getByRole('textbox', { name: 'Capture to Inbox' }).press('Enter');
+  await capture.getByRole('combobox', { name: 'Capture to Inbox' }).fill('Buy a banneton');
+  await capture.getByRole('combobox', { name: 'Capture to Inbox' }).press('Enter');
   await expect(capture).toHaveCount(0);
   await expect(steps.getByRole('button', { name: /Inbox, 1 item$/ })).toBeVisible();
   // Bake rye's Done is in the plan too, at the stretch's end.
@@ -149,16 +157,17 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await processTo(page, phone, 'Bake a sourdough loaf');
   // The only item, so Process closes itself.
   await expect(cards).toHaveCount(0);
-  await expect(page.locator('.toast')).toContainText('to Bake a sourdough loaf.');
+  // Under the project's next milestone, which Process chooses unless another is picked.
+  await expect(page.locator('.toast')).toContainText(/to Bake a sourdough loaf, under [^.]+\./);
   await expect(page.getByText('1 sorted. Your Inbox is clear.')).toBeFocused();
   await next('Continue to Finish');
 
   // Finish: whether it fits, a weekly aim, what changed with an Undo on each line, then on to the week.
   await expect(page.getByRole('heading', { name: 'Step 5 of 5, Finish. Ready for Jan 1 to Mar 31' })).toBeFocused();
-  await expect(page.getByText(/2h planned, about \dh at your recent pace\.$/)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Does it fit?' })).toContainText(/Planned\s+2h\s+About \d+m a week of open tasks\s+2 planned milestones have no tasks yet\.\s+Your pace\s+\d+h/);
   await page.getByRole('button', { name: 'Set weekly aims' }).click();
   const aim = page.getByRole('slider', { name: 'Weekly aim for Bake a sourdough loaf' });
-  await aim.fill('8');
+  await aim.fill('24');
   await expect(aim).toHaveAttribute('aria-valuetext', '2h');
   await expect(page.getByRole('region', { name: 'The plan' })).toContainText('Bake a sourdough loaf: First good loaf, Feb 19; Share a loaf, by Mar 31');
   const changed = page.getByRole('region', { name: 'What changed' });
@@ -198,10 +207,11 @@ test('plans the next stretch from what the last one held', async ({ page }, info
     await page.getByRole('button', { name: /^All picked tasks/ }).click();
     await expect(page.getByRole('dialog', { name: 'All picked tasks' })).toContainText('Read about bread');
   } else {
-    // Monday's 7:30am has gone by, so today's session starts now, and Tuesday's is at the edited time.
+    // Monday's 7:30am had gone by when the app placed the week, so today's session waits and starts now, and the rest of
+    // the week is at the edited time.
     await page.getByRole('button', { name: /^Read about bread/ }).click();
     await expect(page.getByRole('group', { name: /^Read about bread, Mon Jan 4, 9am to 9:20am, Practice\./ })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Use suggested time, Tue Jan 5, 7:30am' })).toBeVisible();
+    await expect(page.getByRole('list', { name: /^At their set times/ }).getByText('Tue, Wed, Thu, Fri, Sat and Sun at 7:30am')).toBeVisible();
   }
   expect(errors).toEqual([]);
 });

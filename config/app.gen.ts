@@ -12,7 +12,14 @@ export const protocol = {
   },
   "records": {
     "idPattern": "^[\\x21-\\x7e]{1,200}$",
-    "maxNotesChars": 20000
+    "maxNotesChars": 20000,
+    "maxTitleChars": 2000,
+    "maxTags": 20,
+    "maxTagChars": 64,
+    "maxTagColours": 200,
+    "maxTagColourChars": 16,
+    "maxLinkOffers": 100,
+    "maxLinkOfferChars": 32
   },
   "clock": {
     "pattern": "^(\\d{13})-(\\d{6})-([\\x21-\\x7e]+)$",
@@ -46,6 +53,9 @@ export const protocol = {
       "application/vnd.oasis.opendocument.spreadsheet",
       "application/vnd.oasis.opendocument.presentation"
     ]
+  },
+  "account": {
+    "maxSignInAgeMinutes": 10
   }
 } as const;
 
@@ -55,12 +65,19 @@ export const envs = {
       "terminationProtection": false,
       "canaryPercent": 5,
       "canaryMinutes": 10,
-      "throttleReleaseAlarm": false
+      "throttleReleaseAlarm": false,
+      "performanceDashboard": false
     },
     "attachments": {
       "defaultQuotaBytes": 20971520,
       "uploadsPerHour": 60,
       "downloadBytesPerHour": 1073741824
+    },
+    "calendar": {
+      "push": "on"
+    },
+    "paging": {
+      "alarms": []
     }
   },
   "staging": {
@@ -68,25 +85,44 @@ export const envs = {
       "terminationProtection": false,
       "canaryPercent": 5,
       "canaryMinutes": 10,
-      "throttleReleaseAlarm": false
+      "throttleReleaseAlarm": false,
+      "performanceDashboard": true
     },
     "attachments": {
       "defaultQuotaBytes": 20971520,
       "uploadsPerHour": 60,
       "downloadBytesPerHour": 1073741824
+    },
+    "calendar": {
+      "push": "on"
+    },
+    "paging": {
+      "alarms": []
     }
   },
   "prod": {
     "stack": {
       "terminationProtection": true,
       "canaryPercent": 10,
-      "canaryMinutes": 90,
-      "throttleReleaseAlarm": true
+      "canaryMinutes": 5,
+      "throttleReleaseAlarm": true,
+      "performanceDashboard": false
     },
     "attachments": {
       "defaultQuotaBytes": 1073741824,
       "uploadsPerHour": 60,
       "downloadBytesPerHour": 1073741824
+    },
+    "calendar": {
+      "push": "off"
+    },
+    "paging": {
+      "alarms": [
+        "Api5xxRate",
+        "ApiLatency",
+        "LambdaErrorRate",
+        "CanaryFailures"
+      ]
     }
   },
 } as const;

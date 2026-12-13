@@ -67,6 +67,37 @@ function asksToSignIn(popup: Page): Promise<boolean> {
   return popup.locator('input[name=username]:visible').waitFor(NETWORK).then(() => true, () => false);
 }
 
+/**
+ * Deletes the signed-in account from Settings, as the person does: the page that says what goes, a sign-in again, and
+ * DELETE typed. Ends on first-run setup, which says the account was deleted.
+ */
+export async function deleteAccount(page: Page, options: { signInAgain?: boolean; screenshot?: string } = {}) {
+  await account(page).getByRole('button', { name: 'Delete my account and data' }).click();
+  const p = pane(page, 'Settings');
+  await expect(p.getByRole('heading', { name: 'Delete my account and data', level: 1 })).toBeVisible();
+  // It names the account it deletes: the one this device's data belongs to.
+  await expect(p.getByText(/^This deletes the account \S+ and everything in it/)).toBeVisible(NETWORK);
+  if (options.signInAgain) {
+    const field = p.getByRole('textbox', { name: 'Type DELETE to confirm' });
+    await expect(field).toBeDisabled();
+    // The sign-in page asks again, even while the browser is still signed in to it.
+    const asked = page.context().waitForEvent('request', (r) => r.url().includes('/oauth2/authorize?') && new URL(r.url()).searchParams.get('prompt') === 'login');
+    const opened = page.waitForEvent('popup');
+    await p.getByRole('button', { name: 'Sign in again' }).click();
+    await asked;
+    const popup = await opened;
+    await expect.poll(() => popup.isClosed(), NETWORK).toBe(true);
+  }
+  await expect(p.getByText(/signed in recently enough to delete/)).toBeVisible(NETWORK);
+  await p.getByRole('textbox', { name: 'Type DELETE to confirm' }).fill('DELETE');
+  if (options.screenshot) await page.screenshot({ path: options.screenshot, fullPage: true });
+  await p.getByRole('button', { name: 'Delete my account and data' }).click();
+  await expect(page.getByText(DELETED)).toBeVisible(NETWORK);
+}
+
+/** What first-run setup says on a device whose account was deleted. */
+export const DELETED = 'Your account and its data were deleted, from Multiscale and from this device.';
+
 /** Signs in, and a sync follows. */
 export async function signIn(page: Page) {
   await startSignIn(page);
@@ -76,8 +107,9 @@ export async function signIn(page: Page) {
 export async function capture(page: Page, title: string) {
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /Capture/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Capture' });
-  await dialog.getByRole('textbox', { name: 'Capture to Inbox' }).fill(title);
-  await dialog.getByRole('textbox', { name: 'Capture to Inbox' }).press('Enter');
+  // The last release's bundle, which compat runs this on, draws the field as a text field; later ones as a combobox.
+  await dialog.getByLabel('Capture to Inbox', { exact: true }).fill(title);
+  await dialog.getByLabel('Capture to Inbox', { exact: true }).press('Enter');
   await expect(dialog).toHaveCount(0);
 }
 
@@ -86,8 +118,15 @@ export async function deleteFromInbox(page: Page, title: string) {
   await pane(page, 'Inbox').getByRole('button', { name: `Assign ${title}` }).click();
   const card = page.getByRole('dialog', { name: 'Process Inbox' });
   await expect(card.getByRole('heading', { name: title, level: 1 })).toBeVisible();
-  // The last release, which the compat suite runs beside this one, calls Delete "Delete/done".
-  await card.getByRole('button', { name: /^Delete(\/done)?( |$)/ }).click();
+  // This release keeps Delete in More; the last, which the compat suite runs beside this one, has it on the card, and
+  // the one before called it "Delete/done".
+  const more = card.getByRole('button', { name: /^More for / });
+  const onCard = card.getByRole('button', { name: /^Delete(\/done)?( |$)/ });
+  await expect(more.or(onCard).first()).toBeVisible();
+  if (await more.isVisible()) {
+    await more.click();
+    await page.getByRole('menuitem', { name: 'Delete…' }).or(page.getByRole('dialog', { name: /^More for / }).getByRole('button', { name: 'Delete…' })).click();
+  } else await onCard.click();
   await card.getByRole('button', { name: 'Yes, delete' }).click();
   await expect(card.getByRole('heading', { name: title })).toHaveCount(0);
   // Process closes by itself after the last item; otherwise Exit.

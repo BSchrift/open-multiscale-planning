@@ -2,13 +2,14 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { fixedClock, formatClock } from './clock';
-import { getMeta, META, setMeta } from './db';
-import type { Db } from './db';
+import { createDb, getMeta, META, openDb, setMeta } from './db';
+import type { Db, DbChange } from './db';
+import { sweepOrphans } from './attachments';
 import { applyRemote, getRecord, transact } from './records';
 import { createHttpSend, runSync, SyncError, syncStatus } from './sync';
 import { fakeSyncServer } from './sync-testing';
 import type { FieldChange, RecordChange } from './types';
-import { openTestDb } from '../platform/node-sqlite';
+import { nodeSqliteDriver, openTestDb } from '../platform/node-sqlite';
 
 const NOW = Date.parse('2026-11-02T15:00:00Z');
 const clock = fixedClock(NOW);
@@ -78,6 +79,30 @@ describe('runSync pushing', () => {
     expect(s.record(id)!.title!.v).toBe('During');
   });
 
+  // On the web the database is in a worker, and every statement waits its turn behind every screen's reads, so a delete
+  // for each field sent kept a change made just after a push from showing for seconds (e2e/stack/history-journey.spec.ts).
+  it('clears what a push sent in one statement, however many fields it carried', async () => {
+    const inner = nodeSqliteDriver();
+    await openDb(inner);
+    const deletes: string[] = [];
+    const db = createDb({
+      ...inner,
+      run: async (sql, values) => {
+        if (sql.startsWith('DELETE FROM outbox')) deletes.push(sql);
+        await inner.run(sql, values);
+      },
+    });
+    const s = server();
+    await transact(db, clock, async (w) => {
+      for (let i = 0; i < 20; i++) await w.create('task', { kind: 'inbox', title: `Task ${i}`, order: i });
+    });
+
+    await runSync(db, s.send);
+
+    expect(await outbox(db)).toEqual([]);
+    expect(deletes).toHaveLength(1);
+  });
+
   it('sends up to 99 records per request, however many fields they have', async () => {
     const db = await openTestDb();
     const s = server();
@@ -134,6 +159,110 @@ describe('runSync pulling', () => {
     expect(await outbox(b)).toEqual([]);
   });
 
+  /** Five tasks on the server in pages of two, and a new device to pull them. */
+  async function fivePages() {
+    const a = await openTestDb();
+    const s = server({ pageSize: 2 });
+    await transact(a, clock, async (w) => {
+      for (let i = 0; i < 5; i++) await w.create('task', { kind: 'inbox', title: `Task ${i}` }, `t${i}`);
+    });
+    await runSync(a, s.send);
+    s.requests.length = 0;
+    return { s, b: await openTestDb() };
+  }
+  const titles = async (db: Db) => (await db.all<{ id: string }>("SELECT id FROM task ORDER BY id")).map((r) => r.id);
+
+  it("names each page's records, and says a first sync's pages are landing until its last", async () => {
+    const { s, b } = await fivePages();
+    const events: DbChange[] = [];
+    b.subscribe((e) => events.push(e));
+    await runSync(b, s.send);
+    expect(events).toEqual([
+      { source: 'remote', ids: ['t0', 't1'], tags: false, landing: true },
+      { source: 'remote', ids: ['t2', 't3'], tags: false, landing: true },
+      { source: 'remote', ids: ['t4'], tags: false },
+    ]);
+  });
+
+  it('asks for the next page before applying this one, when it has nothing to send', async () => {
+    const { s, b } = await fivePages();
+    const events: string[] = [];
+    b.subscribe(() => events.push('applied'));
+
+    await runSync(b, async (request) => {
+      events.push(`sent ${request.cursor}`);
+      return s.send(request);
+    });
+
+    expect(events).toEqual(['sent 0', 'sent 2', 'applied', 'sent 4', 'applied', 'applied']);
+    expect(await cursorOf(b)).toBe('5');
+    expect(await titles(b)).toEqual(['t0', 't1', 't2', 't3', 't4']);
+  });
+
+  it('asks for the next page only once what it has to send has gone', async () => {
+    const { s, b } = await fivePages();
+    await transact(b, clock, (w) => w.create('task', { kind: 'inbox', title: 'Mine' }, 'mine'));
+    const events: string[] = [];
+    b.subscribe(() => events.push('applied'));
+
+    await runSync(b, async (request) => {
+      events.push(`sent ${request.cursor} with ${request.changes.length}`);
+      return s.send(request);
+    });
+
+    // The first request carries the new task, so the second waits for it; the pull then runs ahead.
+    expect(events).toEqual(['sent 0 with 1', 'applied', 'sent 2 with 0', 'sent 4 with 0', 'applied', 'applied']);
+    expect(await outbox(b)).toEqual([]);
+  });
+
+  it('applies the page that failed again on the next sync, and loses nothing', async () => {
+    const { s, b } = await fivePages();
+    let fail = true;
+    // A disk that fails while the second page is written.
+    const flaky: Db = {
+      ...b,
+      transaction: (fn) =>
+        b.transaction((tx) =>
+          fn({
+            ...tx,
+            run: async (sql, params) => {
+              if (fail && sql.includes('INSERT INTO records') && JSON.stringify(params ?? {}).includes('t2')) {
+                fail = false;
+                throw new Error('disk full');
+              }
+              return tx.run(sql, params);
+            },
+          }),
+        ),
+    };
+    await expect(runSync(flaky, s.send)).rejects.toThrow('disk full');
+    expect(await cursorOf(b)).toBe('2');
+
+    await runSync(flaky, s.send);
+    expect(await cursorOf(b)).toBe('5');
+    expect(await titles(b)).toEqual(['t0', 't1', 't2', 't3', 't4']);
+  });
+
+  it('starts over from 0 when a page it asked for early shows a restore, applying nothing from before it', async () => {
+    const { s, b } = await fivePages();
+    s.beforeHandle = async () => {
+      // The table goes back to before the last two tasks while the second page is on its way.
+      if (s.requests.length === 2) s.restoreTo(3, 'restored');
+    };
+
+    await runSync(b, s.send);
+
+    expect(s.requests.map((r) => [r.cursor, r.changes.length])).toEqual([
+      [0, 0],
+      [2, 0],
+      // Everything it holds goes again, from 0.
+      [0, 2],
+      [2, 0],
+    ]);
+    expect(await titles(b)).toEqual(['t0', 't1', 't2']);
+    expect(await cursorOf(b)).toBe('3');
+  });
+
   it('pages and pushes together until both are done', async () => {
     const a = await openTestDb();
     const s = server({ pageSize: 10 });
@@ -184,6 +313,126 @@ describe('runSync pulling', () => {
     await expect(runSync(db, async () => response as never)).rejects.toThrow();
     expect(await outbox(db)).toHaveLength(2);
     expect(await cursorOf(db)).toBe('0');
+  });
+});
+
+describe('runSync on a first sync', () => {
+  const theirs = (fields: Record<string, unknown>, wall = NOW) =>
+    Object.fromEntries(Object.entries(fields).map(([f, v]) => [f, { v, c: formatClock({ wall, counter: 0, device: 'other' }) }]));
+  const ids = async (db: Db) => (await db.all<{ id: string }>('SELECT id FROM records ORDER BY id')).map((r) => r.id);
+  const snapshotOf = (db: Db) => getMeta(db, META.snapshot);
+  /** Six tasks in pages of two, two of them deleted since, which moves them to the end at seq 7 and 8. */
+  async function withDeletes() {
+    const s = server({ pageSize: 2 });
+    for (let i = 0; i < 6; i++) await s.send({ cursor: s.counter, changes: [{ type: 'task', id: `t${i}`, fields: theirs({ kind: 'inbox', title: `Task ${i}` }) }] });
+    for (const id of ['t2', 't4']) await s.send({ cursor: s.counter, changes: [{ type: 'task', id, fields: theirs({ deleted_at: '2026-11-02T14:00:00Z' }) }] });
+    s.requests.length = 0;
+    return s;
+  }
+
+  it('leaves out what was deleted before it began, and asks for it from the second request on', async () => {
+    const s = await withDeletes();
+    const db = await openTestDb();
+
+    await runSync(db, s.send);
+
+    expect(s.requests.map((r) => [r.cursor, r.snapshot])).toEqual([
+      [0, undefined],
+      [2, 8],
+      [6, 8],
+    ]);
+    expect(await ids(db)).toEqual(['t0', 't1', 't3', 't5']);
+    expect(await cursorOf(db)).toBe('8');
+    // Done, so the next sync asks as any other does.
+    expect(await snapshotOf(db)).toBeNull();
+    await runSync(db, s.send);
+    expect(s.requests.at(-1)).not.toHaveProperty('snapshot');
+  });
+
+  it('resumes with the same snapshot after a failure part way', async () => {
+    const s = await withDeletes();
+    const db = await openTestDb();
+    let calls = 0;
+    const failing = async (request: Parameters<typeof s.send>[0]) => {
+      if (++calls === 3) throw new SyncError('offline');
+      return s.send(request);
+    };
+    await expect(runSync(db, failing)).rejects.toMatchObject({ code: 'offline' });
+    expect(await snapshotOf(db)).toBe('8');
+    s.requests.length = 0;
+
+    await runSync(db, s.send);
+
+    expect(s.requests.map((r) => [r.cursor, r.snapshot])).toEqual([[6, 8]]);
+    expect(await ids(db)).toEqual(['t0', 't1', 't3', 't5']);
+    expect(await snapshotOf(db)).toBeNull();
+  });
+
+  it('still brings a record deleted while it runs, and one restored', async () => {
+    const s = await withDeletes();
+    const db = await openTestDb();
+    s.beforeHandle = async () => {
+      if (s.requests.length !== 2) return;
+      s.beforeHandle = undefined;
+      await s.send({ cursor: s.counter, changes: [{ type: 'task', id: 't3', fields: theirs({ deleted_at: '2026-11-02T15:00:00Z' }, NOW + 1) }] });
+      await s.send({ cursor: s.counter, changes: [{ type: 'task', id: 't2', fields: theirs({ deleted_at: null }, NOW + 1) }] });
+    };
+
+    await runSync(db, s.send);
+
+    expect(await ids(db)).toEqual(['t0', 't1', 't2', 't3', 't5']);
+    expect(await getRecord(db, 'task', 't3')).toMatchObject({ deleted_at: '2026-11-02T15:00:00Z' });
+    expect(await getRecord(db, 'task', 't2')).toMatchObject({ title: 'Task 2', deleted_at: null });
+  });
+
+  it('takes no snapshot when its first request sends something, and brings every record', async () => {
+    const s = await withDeletes();
+    const db = await openTestDb();
+    await transact(db, clock, (w) => w.create('task', { kind: 'inbox', title: 'Mine' }, 'mine'));
+
+    await runSync(db, s.send);
+
+    expect(s.requests.every((r) => r.snapshot === undefined)).toBe(true);
+    expect(await ids(db)).toEqual(['mine', 't0', 't1', 't2', 't3', 't4', 't5']);
+  });
+
+  it('drops the snapshot when the server turns out to be restored', async () => {
+    const s = await withDeletes();
+    const db = await openTestDb();
+    s.beforeHandle = async () => {
+      if (s.requests.length === 2) s.restoreTo(8, 'restored');
+    };
+
+    await runSync(db, s.send);
+
+    // Everything it holds goes again, from 0, which takes no snapshot.
+    expect(s.requests.map((r) => [r.cursor, r.changes.length, r.snapshot])).toEqual([
+      [0, 0, undefined],
+      [2, 0, 8],
+      [0, 2, undefined],
+      [2, 0, undefined],
+      [6, 0, undefined],
+    ]);
+    expect(await ids(db)).toEqual(['t0', 't1', 't2', 't3', 't4', 't5']);
+    expect(await snapshotOf(db)).toBeNull();
+  });
+
+  it("leaves a deleted note's photo deleted, not live, though the note never arrives", async () => {
+    const s = server({ pageSize: 2 });
+    const old = NOW - 2 * 86_400_000;
+    const add = (type: string, id: string, fields: Record<string, unknown>) => s.send({ cursor: s.counter, changes: [{ type, id, fields: theirs(fields, old) }] });
+    for (let i = 0; i < 2; i++) await add('task', `t${i}`, { kind: 'inbox', title: `Task ${i}` });
+    await add('memo', 'n1', { title: 'Paint colours', body: '', saved_on: '2026-10-31', home: 'notes', show_on: null });
+    // Added on another device while it was offline, after this note was deleted elsewhere.
+    await add('attachment', 'a1', { memo_id: 'n1', task_id: null, kind: 'link', name: 'example.com', url: 'https://example.com/' });
+    await add('memo', 'n1', { deleted_at: '2026-10-31T12:00:00Z' });
+    const db = await openTestDb();
+
+    await runSync(db, s.send);
+    expect(await ids(db)).toEqual(['a1', 't0', 't1']);
+    await sweepOrphans(db, clock);
+
+    expect(await getRecord(db, 'attachment', 'a1')).toMatchObject({ deleted_at: expect.any(String) });
   });
 });
 
@@ -275,6 +524,97 @@ describe('runSync failures', () => {
     const big = await transact(db, clock, (w) => w.create('task', { kind: 'inbox', title: 'x'.repeat(100 * 1024 + 200) }));
     await expect(runSync(db, sizeLimits(s))).rejects.toMatchObject({ code: 'too_large' });
     expect(s.record(big)).toBeUndefined();
+  });
+
+  // Go writes each line or paragraph separator as a 6-byte escape where JSON.stringify writes 3 bytes, so a note of them
+  // at the most characters allowed is about 60 KB here and 120 KB to the server.
+  it('measures a record as the server does, line separators included, and sets aside one too large by its measure', async () => {
+    const db = await openTestDb();
+    const s = server();
+    await transact(db, clock, (w) => w.create('task', { kind: 'inbox', title: 'Separators', notes: '\u2028'.repeat(20_000) }, 'sep'));
+    await expect(runSync(db, s.send)).rejects.toMatchObject({ code: 'too_large' });
+    expect(s.requests.flatMap((r) => r.changes)).toEqual([]);
+    expect((await outbox(db)).map((r) => r.record_id)).toEqual(['sep', 'sep', 'sep']);
+  });
+
+  // Like the server's check on a description: one task's is too long, and the whole request is refused with
+  // notes_too_long, which createHttpSend reports as too_large.
+  const notesLimit = (s: ReturnType<typeof server>) =>
+    vi.fn((req: Parameters<typeof s.send>[0]) =>
+      req.changes.some((c) => c.type === 'task' && String(c.fields.notes?.v ?? '').length > 20_000) ? Promise.reject(new SyncError('too_large')) : s.send(req),
+    );
+  const sent = (send: ReturnType<typeof notesLimit>) => send.mock.calls.map(([req]) => req.changes.map((c) => c.id));
+
+  it('holds a record the server refuses as too long: the rest push, the pull carries on, and the error says so', async () => {
+    const db = await openTestDb();
+    const s = server();
+    const send = notesLimit(s);
+    const theirs = formatClock({ wall: NOW, counter: 0, device: 'other' });
+    await s.send({ cursor: 0, changes: [{ type: 'task', id: 'theirs', fields: { kind: { v: 'inbox', c: theirs }, title: { v: 'Paint the fence', c: theirs } } }] });
+    await transact(db, clock, async (w) => {
+      await w.create('task', { kind: 'inbox', title: 'Call the bank' }, 'a');
+      await w.create('task', { kind: 'inbox', title: 'A long paste', notes: 'x'.repeat(20_001) }, 'b');
+      await w.create('task', { kind: 'inbox', title: 'Fix the gate' }, 'c');
+    });
+
+    await expect(runSync(db, send)).rejects.toMatchObject({ code: 'too_large' });
+    expect(s.record('a')!.title!.v).toBe('Call the bank');
+    expect(s.record('c')!.title!.v).toBe('Fix the gate');
+    expect(s.record('b')).toBeUndefined();
+    expect((await getRecord(db, 'task', 'theirs'))?.title).toBe('Paint the fence');
+    expect([...new Set((await outbox(db)).map((r) => r.record_id))]).toEqual(['b']);
+    // The refused batch goes again one record at a time, to find the one the server won't take.
+    expect(sent(send)).toEqual([['a', 'b', 'c'], ['a'], ['b'], ['c'], []]);
+
+    // The next sync finds it again, and holds it again.
+    send.mockClear();
+    await transact(db, clock, (w) => w.create('task', { kind: 'inbox', title: 'Buy stamps' }, 'd'));
+    await expect(runSync(db, send)).rejects.toMatchObject({ code: 'too_large' });
+    expect(s.record('d')!.title!.v).toBe('Buy stamps');
+    expect(sent(send)).toEqual([['b', 'd'], ['b'], ['d'], []]);
+
+    // Once shortened, it goes like any other.
+    await transact(db, clock, (w) => w.set('task', 'b', { notes: 'Shorter now' }));
+    await runSync(db, send);
+    expect(s.record('b')!.notes!.v).toBe('Shorter now');
+    expect(await outbox(db)).toEqual([]);
+  });
+
+  it('batches again after the refused batch, and finds a refused record in a later one too', async () => {
+    const db = await openTestDb();
+    const s = server();
+    const send = notesLimit(s);
+    await transact(db, clock, async (w) => {
+      for (let i = 0; i < 101; i++) await w.create('task', { kind: 'inbox', title: `Task ${i}`, notes: i === 100 ? 'x'.repeat(20_001) : null }, `t${String(i).padStart(3, '0')}`);
+    });
+
+    await expect(runSync(db, send)).rejects.toMatchObject({ code: 'too_large' });
+    // 99 go in one request; the last two are refused together, then go one by one.
+    expect(sent(send).map((ids) => ids.length)).toEqual([99, 2, 1, 1, 0]);
+    expect(Object.keys(s.values())).toHaveLength(100);
+    expect(s.record('t100')).toBeUndefined();
+  });
+
+  it('still sends the delete of a record the server refused, so other devices drop it, and the long text stops counting', async () => {
+    const [a, b] = [await openTestDb(), await openTestDb()];
+    const s = server();
+    const send = notesLimit(s);
+    await transact(a, clock, (w) => w.create('task', { kind: 'inbox', title: 'Write the report' }, 'r'));
+    await runSync(a, send);
+    await runSync(b, send);
+    await transact(a, fixedClock(NOW + 60_000), (w) => w.set('task', 'r', { notes: 'x'.repeat(20_001) }));
+    await expect(runSync(a, send)).rejects.toMatchObject({ code: 'too_large' });
+
+    await transact(a, fixedClock(NOW + 120_000), (w) => w.delete('task', 'r'));
+    await runSync(a, send);
+    await runSync(b, send);
+    expect((await getRecord(b, 'task', 'r'))?.deleted_at).toBe('2026-11-02T15:02:00Z');
+    expect(s.record('r')!.notes).toBeUndefined();
+    // The long text waits in case the task comes back, and then it is held again.
+    expect((await outbox(a)).map((r) => r.field)).toEqual(['notes']);
+    await runSync(a, send);
+    await transact(a, fixedClock(NOW + 180_000), (w) => w.set('task', 'r', { deleted_at: null }));
+    await expect(runSync(a, send)).rejects.toMatchObject({ code: 'too_large' });
   });
 
   it('splits a batch by size as well as count, so each request stays under the limit', async () => {
@@ -539,6 +879,21 @@ describe('createHttpSend', () => {
     expect(init.signal).toBeInstanceOf(AbortSignal);
   });
 
+  // The server reads them to refuse a build too old for the account, and to tell devices apart.
+  it('names this build and this device on every request, the retry after a refresh too', async () => {
+    const a = auth();
+    a.accessToken.mockImplementation(async (options) => (options?.refresh ? 'token-2' : 'token-1'));
+    const fetchFn = vi.fn(async (_url: string, init: RequestInit) =>
+      (init.headers as Record<string, string>).authorization === 'Bearer token-2' ? json(200, body) : json(401, {}),
+    );
+    const headers = async () => ({ 'x-multiscale-build': '512', 'x-multiscale-device': 'device-1' });
+    await createHttpSend({ apiUrl: 'https://api.example.test', auth: a, fetch: fetchFn, headers })({ cursor: 0, changes: [] });
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+    for (const [, init] of fetchFn.mock.calls) {
+      expect(init.headers).toMatchObject({ 'x-multiscale-build': '512', 'x-multiscale-device': 'device-1', 'content-type': 'application/json' });
+    }
+  });
+
   it('on a 401 refreshes once and retries', async () => {
     const a = auth();
     a.accessToken.mockImplementation(async (options) => (options?.refresh ? 'token-2' : 'token-1'));
@@ -549,6 +904,24 @@ describe('createHttpSend', () => {
     expect(await send({ cursor: 0, changes: [] })).toEqual(body);
     expect(fetchFn).toHaveBeenCalledTimes(2);
     expect(a.expire).not.toHaveBeenCalled();
+  });
+
+  it("a 401 for a deleted account says so at once: no refresh can mend it", async () => {
+    const a = auth();
+    const fetchFn = vi.fn(async () => json(401, { error: 'account_deleted' }));
+    const send = createHttpSend({ apiUrl: 'https://api.example.test', auth: a, fetch: fetchFn });
+    await expect(send({ cursor: 0, changes: [] })).rejects.toMatchObject({ code: 'account_deleted' });
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(a.accessToken).not.toHaveBeenCalledWith({ refresh: true });
+    // Found deleted after a refresh, as when the deletion started between the two.
+    const b = auth();
+    b.accessToken.mockImplementation(async (options) => (options?.refresh ? 'token-2' : 'token-1'));
+    const second = vi.fn(async (_url: string, init: RequestInit) =>
+      (init.headers as Record<string, string>).authorization === 'Bearer token-2' ? json(401, { error: 'account_deleted' }) : json(401, {}),
+    );
+    await expect(createHttpSend({ apiUrl: 'https://api.example.test', auth: b, fetch: second })({ cursor: 0, changes: [] })).rejects.toMatchObject({
+      code: 'account_deleted',
+    });
   });
 
   it('a second 401 means the sign-in has expired', async () => {
@@ -571,6 +944,20 @@ describe('createHttpSend', () => {
     await expect(send({ cursor: 0, changes: [] })).rejects.toMatchObject({ code: 'offline' });
   });
 
+  it('counts each request answered, with what it sent and received, for telemetry', async () => {
+    const counted: number[] = [];
+    const respond = (response: Response) =>
+      createHttpSend({ apiUrl: 'https://api.example.test', auth: auth(), fetch: async () => response }, (bytes) => counted.push(bytes))({ cursor: 3, changes: [] });
+    await respond(json(200, body));
+    await expect(respond(json(500, { error: 'anything' }))).rejects.toMatchObject({ code: 'error' });
+    const sent = JSON.stringify({ cursor: 3, changes: [] }).length;
+    expect(counted).toEqual([sent + JSON.stringify(body).length, sent + JSON.stringify({ error: 'anything' }).length]);
+    // One that never reached the server sent nothing.
+    const offline = createHttpSend({ apiUrl: 'https://api.example.test', auth: auth(), fetch: () => Promise.reject(new TypeError('fetch failed')) }, (bytes) => counted.push(bytes));
+    await expect(offline({ cursor: 0, changes: [] })).rejects.toMatchObject({ code: 'offline' });
+    expect(counted).toHaveLength(2);
+  });
+
   it('reports the clock refusal by its code, and any other failure as a server error', async () => {
     const respond = (response: Response) =>
       createHttpSend({ apiUrl: 'https://api.example.test', auth: auth(), fetch: async () => response })({ cursor: 0, changes: [] });
@@ -579,6 +966,56 @@ describe('createHttpSend', () => {
     // A conflict keeps the outbox for the next sync to resend.
     await expect(respond(json(409, { error: 'conflict' }))).rejects.toMatchObject({ code: 'error' });
     await expect(respond(new Response('<html>', { status: 503 }))).rejects.toMatchObject({ code: 'error' });
+  });
+
+  // Older apps map it to the generic error, keep their data and stop syncing, which is what the server means by it.
+  it('reports a build the server finds too old for the account as update_required', async () => {
+    const respond = (response: Response) =>
+      createHttpSend({ apiUrl: 'https://api.example.test', auth: auth(), fetch: async () => response })({ cursor: 0, changes: [] });
+    await expect(respond(json(426, { error: 'app_update_required' }))).rejects.toMatchObject({ code: 'update_required' });
+  });
+
+  it('reports a record refused as too long as too_large, which runSync holds while the rest syncs', async () => {
+    const respond = (response: Response) =>
+      createHttpSend({ apiUrl: 'https://api.example.test', auth: auth(), fetch: async () => response })({ cursor: 0, changes: [] });
+    await expect(respond(json(400, { error: 'notes_too_long' }))).rejects.toMatchObject({ code: 'too_large' });
+    await expect(respond(json(400, { error: 'memo_too_long' }))).rejects.toMatchObject({ code: 'too_large' });
+    // Merged with what another device sent first, which this one hasn't pulled yet, a record this device sized as fitting
+    // can pass the limit on the server. Refused whole, the batch would fail every sync and never pull what would show it.
+    await expect(respond(json(400, { error: 'record_too_large' }))).rejects.toMatchObject({ code: 'too_large' });
+    // Tags, picked colours or answered link offers the server can't take, which only a changed client sends: that one
+    // record is held, not every sync failed.
+    await expect(respond(json(400, { error: 'invalid_tags' }))).rejects.toMatchObject({ code: 'too_large' });
+    await expect(respond(json(400, { error: 'invalid_tag_colours' }))).rejects.toMatchObject({ code: 'too_large' });
+    await expect(respond(json(400, { error: 'invalid_link_offers' }))).rejects.toMatchObject({ code: 'too_large' });
+    // The same for a deadline or a time range it can't take.
+    await expect(respond(json(400, { error: 'invalid_deadline' }))).rejects.toMatchObject({ code: 'too_large' });
+    await expect(respond(json(400, { error: 'invalid_between' }))).rejects.toMatchObject({ code: 'too_large' });
+  });
+
+  // No app fills a request past what the server reads, but one the server finds too large as a whole has a record in it
+  // that fits alone, so the batch goes again one record at a time, as for a record too long, and everything syncs.
+  it('sends a request the server finds too large again one record at a time, and everything syncs', async () => {
+    const db = await openTestDb();
+    const s = server();
+    const sizes: number[] = [];
+    const send = createHttpSend({
+      apiUrl: 'https://api.example.test',
+      auth: auth(),
+      fetch: async (_url, init) => {
+        const req = JSON.parse(init.body as string) as Parameters<typeof s.send>[0];
+        sizes.push(req.changes.length);
+        return req.changes.length > 1 ? json(413, { error: 'request_too_large' }) : json(200, await s.send(req));
+      },
+    });
+    await transact(db, clock, async (w) => {
+      await w.create('task', { kind: 'inbox', title: 'Call the bank' }, 'a');
+      await w.create('task', { kind: 'inbox', title: 'Fix the gate' }, 'b');
+    });
+    await runSync(db, send);
+    expect(s.record('a')!.title!.v).toBe('Call the bank');
+    expect(s.record('b')!.title!.v).toBe('Fix the gate');
+    expect(sizes).toEqual([2, 1, 1, 0]);
   });
 });
 

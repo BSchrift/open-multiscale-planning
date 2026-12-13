@@ -3,7 +3,7 @@
 // slotContext turns records into that form, and slotInstants turns a chosen time back into instants.
 
 import type { Clock } from './clock';
-import { addDays, formatTimeOfDay, instantMs, localDate, localMinutes, localToInstant, localToMs, today, weekday, weekDates } from './dates';
+import { addDays, formatTimeOfDay, instantMs, isTime, isWeekday, localDate, localMinutes, localToInstant, localToMs, today, weekday, weekDates } from './dates';
 import { busyEvents } from './queue';
 import { sessionDay } from './records';
 import type {
@@ -56,6 +56,8 @@ export interface SlotContext {
   earliest: { date: LocalDate; minutes: TimeOfDay };
   /** The zone the week is in, which tells a practice's time from one the clocks skip. */
   zone?: string;
+  /** The week's away dates, where a practice's set days need nothing. */
+  away?: readonly LocalDate[];
 }
 
 export interface Work {
@@ -73,7 +75,8 @@ export interface Offer extends Slot {
   note: string;
 }
 
-/** Every drag and time slider moves in steps of this many minutes. */
+/** Every drag, and the suggested times, move in steps of this many minutes. It's also the shortest block. Sliders move
+ * in finer steps, SLIDER_STEP. */
 export const GRID = 15;
 const SNAP = 20;
 const LONGEST_BLOCK = 120;
@@ -269,6 +272,65 @@ export function dragResult(
   return { date: toDate, start: toStart, end: toStart + length };
 }
 
+/** How long a block a hold to create drafts: an hour, which Capture's Time can change. */
+export const DRAFT_MIN = 60;
+
+/** A hold's draft, and where it was moved from the quarter hour held: past the time gone by, or back within the day. */
+export interface HeldSlot extends Slot {
+  moved: 'next' | 'end' | 'short' | null;
+}
+
+/**
+ * Where a hold to create drafts its hour: from the quarter hour under the finger. None in a quarter hour that has gone
+ * by; in the one now falls in, from the next, the earliest a block can be dragged to. Near the end of the day it starts
+ * earlier to keep its hour, and in the day's last hour, where that would start it in time gone by, it runs to the end.
+ */
+export function holdSlot(date: LocalDate, minute: number, earliest: SlotContext['earliest'], to: TimeOfDay = DRAWN_DAY.to): HeldSlot | null {
+  const held = Math.floor(minute / GRID) * GRID;
+  const today = date === earliest.date;
+  if (date < earliest.date || (today && held + GRID <= earliest.minutes)) return null;
+  const next = today ? Math.ceil(earliest.minutes / GRID) * GRID : 0;
+  let start = Math.max(held, next);
+  let moved: HeldSlot['moved'] = start === held ? null : 'next';
+  if (start + DRAFT_MIN > to) {
+    if (to - DRAFT_MIN < next) {
+      if (to - next < GRID) return null;
+      return { date, start: next, end: to, moved: 'short' };
+    }
+    start = to - DRAFT_MIN;
+    moved = 'end';
+  }
+  return { date, start, end: start + DRAFT_MIN, moved };
+}
+
+/**
+ * Where free time drafts a block, as a row of it in the phone's list offers: from its first quarter hour, or on today
+ * the next one from now, for an hour or to the free time's end if that comes first. Never outside it, so never over what
+ * comes before or after, even at the end of the day. None with less than a quarter hour of it left.
+ */
+export function freeSlot(date: LocalDate, from: TimeOfDay, until: TimeOfDay, earliest: SlotContext['earliest']): HeldSlot | null {
+  if (date < earliest.date) return null;
+  const first = Math.ceil(from / GRID) * GRID;
+  const start = Math.max(first, date === earliest.date ? Math.ceil(earliest.minutes / GRID) * GRID : 0);
+  const end = Math.min(until, start + DRAFT_MIN);
+  return end - start >= GRID ? { date, start, end, moved: null } : null;
+}
+
+/**
+ * Where a mouse pressed on empty time and dragged draws a new block: over every quarter hour from the one pressed to the
+ * one under the pointer, up or down, so at least one, the shortest block. Within the drawn day, and as a hold, none in a
+ * quarter hour that has gone by and in the one now falls in, from the next.
+ */
+export function drawnSlot(date: LocalDate, pressed: number, pointer: number, earliest: SlotContext['earliest'], to: TimeOfDay = DRAWN_DAY.to): Slot | null {
+  const first = Math.floor(Math.min(pressed, pointer) / GRID) * GRID;
+  const last = Math.floor(Math.max(pressed, pointer) / GRID) * GRID + GRID;
+  const today = date === earliest.date;
+  if (date < earliest.date || (today && last <= earliest.minutes)) return null;
+  const start = Math.max(first, DRAWN_DAY.from, today ? Math.ceil(earliest.minutes / GRID) * GRID : 0);
+  const end = Math.min(to, Math.max(last, start + GRID));
+  return end - start >= GRID ? { date, start, end } : null;
+}
+
 /**
  * Where work dropped at a minute of a day lands: the 15-minute grid within the drawn day, snapping to a suggested time
  * within 20 minutes. Null on a day gone by, or when no time is left in it.
@@ -355,13 +417,21 @@ export interface PracticeSession extends Slot {
 const EVERY_DAY: Weekday[] = [0, 1, 2, 3, 4, 5, 6];
 /** A weekly target with no count of sessions works out to sessions of up to this long. */
 const LONGEST_SESSION = 60;
-const isTime = (t: unknown): t is TimeOfDay => Number.isInteger(t) && (t as number) >= 0 && (t as number) < 1440;
 
 /** How week_plan.skipped_sessions names one session. */
 export const skippedSessionKey = (practiceId: string, date: LocalDate) => `${practiceId}:${date}`;
 
-/** The days a practice is on, or for a weekly one the days its sessions go on first. */
-export const practiceDays = (p: Practice): Weekday[] => p.days ?? EVERY_DAY;
+/** The days a practice is on, or for a weekly one the days its sessions go on first. They arrive through sync. */
+export const practiceDays = (p: Practice): Weekday[] => (Array.isArray(p.days) ? [...new Set(p.days.filter(isWeekday))] : EVERY_DAY);
+
+/** A practice's target in minutes, or 0 for one that isn't a positive number. */
+const target = (p: Practice): Minutes => (Number.isFinite(p.target_min) && p.target_min > 0 ? p.target_min : 0);
+
+/** The usual time: the first of the preferred times that's a time of day, or null for any time. */
+export const usualTime = (p: Practice): TimeOfDay | null => (Array.isArray(p.preferred_times) ? (p.preferred_times.find(isTime) ?? null) : null);
+
+/** The times to try after the usual one, as times of day. */
+export const backupTimes = (p: Practice): TimeOfDay[] => (Array.isArray(p.preferred_times) ? p.preferred_times.slice(1).filter(isTime) : []);
 
 /** A weekly practice's stored count of sessions, or null for none, or one that isn't a whole number from 1 to 7. */
 export function storedSessions(p: Practice): number | null {
@@ -378,23 +448,23 @@ export function storedDayTimes(p: Practice): (TimeOfDay | null)[] | null {
 /** Sessions a week: one on each of a daily practice's days, or a weekly one's count, else hour-long sessions, one a day at most. */
 export function weeklySessions(p: Practice): number {
   if (p.per === 'day') return practiceDays(p).length;
-  return storedSessions(p) ?? Math.min(7, Math.max(1, Math.ceil(p.target_min / LONGEST_SESSION)));
+  return storedSessions(p) ?? Math.min(7, Math.max(1, Math.ceil(target(p) / LONGEST_SESSION)));
 }
 
 /** A session's length: a daily target, or a weekly one shared equally among its sessions, to the nearest 5 minutes. */
 export function sessionLength(p: Practice): Minutes {
-  return p.per === 'day' ? p.target_min : Math.max(5, Math.round(p.target_min / weeklySessions(p) / 5) * 5);
+  return p.per === 'day' ? target(p) : Math.max(5, Math.round(target(p) / weeklySessions(p) / 5) * 5);
 }
 
 /** The time a practice aims for on a weekday: that day's own, on one of its days, else the usual time; null for any time. */
 export function practiceTime(p: Practice, day: Weekday): TimeOfDay | null {
   const own = practiceDays(p).includes(day) ? storedDayTimes(p)?.[day] : null;
-  return own ?? p.preferred_times?.[0] ?? null;
+  return own ?? usualTime(p);
 }
 
 /** A time the clocks skip that night becomes the first that exists, 3am for 2:30am. */
-function existingTime(date: LocalDate, minute: TimeOfDay, zone: string | undefined): TimeOfDay {
-  if (!zone) return minute;
+export function existingTime(date: LocalDate, minute: TimeOfDay, zone: string | undefined): TimeOfDay {
+  if (!zone || !isTime(minute)) return minute;
   for (let m = minute; m < 1440; m++) if (localMinutes(localToMs(date, m, zone), zone) === m) return m;
   return minute;
 }
@@ -412,13 +482,25 @@ function sessionStart(p: Practice, date: LocalDate, length: Minutes, ctx: SlotCo
     return null;
   }
   const want = existingTime(date, aim, ctx.zone);
-  let start = [want, ...(p.preferred_times ?? []).slice(1)].find(works);
+  let start = [want, ...backupTimes(p)].find(works);
   for (let step = GRID; start === undefined && step < 1440; step += GRID) start = [want + step, want - step].find(works);
   if (start === undefined) return null;
   if (start === want) return { start };
-  const closed = Array.from({ length }, (_, i) => want + i).some((m) => !isOpen(ctx.availability, date, m, 'project'));
-  const why = isPast(date, want, ctx) ? 'has passed' : closed ? 'is outside your available hours' : 'is taken';
-  return { start, note: `${formatTimeOfDay(want)} ${why}, so ${formatTimeOfDay(start)}` };
+  const by = takenBy(date, want, want + length, ctx);
+  return { start, note: `${formatTimeOfDay(want)} ${whyNot(date, want, length, ctx)}${by ? ` by ${by}` : ''}, so ${formatTimeOfDay(start)}` };
+}
+
+/** Why a session can't start at `want` on a day: it 'has passed', 'is outside your available hours' or 'is taken'. */
+export function whyNot(date: LocalDate, want: TimeOfDay, length: Minutes, ctx: SlotContext): 'has passed' | 'is outside your available hours' | 'is taken' {
+  if (isPast(date, want, ctx)) return 'has passed';
+  // Past the day's end, an hour that closes the next minute also closes the last one, so the day's minutes are enough.
+  for (let m = want; m < Math.min(want + length, 1440); m++) if (!isOpen(ctx.availability, date, m, 'project')) return 'is outside your available hours';
+  return 'is taken';
+}
+
+/** What takes a time on a day, the first event or block there, by its title. */
+export function takenBy(date: LocalDate, start: TimeOfDay, end: TimeOfDay, ctx: SlotContext): string | undefined {
+  return [...ctx.busy, ...ctx.placed].find((x) => x.date === date && x.start < end && start < x.end)?.title ?? undefined;
 }
 
 export interface PracticeLeft {
@@ -434,7 +516,8 @@ export interface PracticeLeft {
   missed?: number;
 }
 
-const isLive = (p: Practice, skipped: readonly string[]) => p.state === 'active' && !p.deleted_at && p.target_min > 0 && !skipped.includes(p.id);
+/** A practice that wants sessions this week: active, with a target, and not skipped for the week. */
+export const isLive = (p: Practice, skipped: readonly string[]) => p.state === 'active' && !p.deleted_at && target(p) > 0 && !skipped.includes(p.id);
 
 /** The days a practice's sessions are on or for. The part of a late session after midnight belongs to the day it started. */
 function sessionDays(own: readonly Span[]): Set<LocalDate> {
@@ -452,7 +535,8 @@ function practiceNeed(p: Practice, ctx: SlotContext, skippedSessions: readonly s
   const free = weekDates(ctx.week).filter((d) => d >= ctx.earliest.date && !taken.has(d));
   const length = sessionLength(p);
   if (p.per === 'day') {
-    const dates = free.filter((d) => practiceDays(p).includes(weekday(d)) && !skippedSessions.includes(skippedSessionKey(p.id, d)));
+    // Nothing asks on a day away.
+    const dates = free.filter((d) => practiceDays(p).includes(weekday(d)) && !skippedSessions.includes(skippedSessionKey(p.id, d)) && !ctx.away?.includes(d));
     return { length, dates, left: dates.length, missed: 0 };
   }
   const counted = new Set(own.filter((s) => !s.skipped && (s.for ?? s.date) >= ctx.week).map((s) => s.id ?? `${s.date} ${s.start}`));
@@ -537,7 +621,17 @@ function daySpans(startAt: Instant, endAt: Instant, week: LocalDate, zone: strin
     const date = localDate(at, zone);
     const midnight = localToMs(addDays(date, 1), 0, zone);
     const stop = Math.min(end, midnight);
-    spans.push({ date, start: localMinutes(at, zone), end: stop === midnight ? 1440 : localMinutes(stop, zone) });
+    const start = localMinutes(at, zone);
+    const until = stop === midnight ? 1440 : localMinutes(stop, zone);
+    const real = (stop - at) / 60_000;
+    // Back over an hour the clocks repeat, the wall clock runs fewer minutes than the time does, or runs backwards. Each
+    // pass of the hour lasts at most the real time, so a span that long from the start and one up to the end cover it.
+    // Seconds are dropped, so on any other day the wall clock runs at least the whole minutes.
+    if (until - start < Math.floor(real)) {
+      const first = { date, start, end: Math.min(1440, start + Math.ceil(real)) };
+      const last = { date, start: Math.max(0, until - Math.ceil(real)), end: until };
+      spans.push(first, ...(first.start === last.start && first.end === last.end ? [] : [last]));
+    } else spans.push({ date, start, end: until });
     at = stop;
   }
   return spans;
@@ -564,8 +658,11 @@ export function slotContext(input: {
   calendar: CalendarState | null;
   blocks: PlacedBlock[];
   clock: Clock;
+  /** Away dates, which a practice's set days skip. */
+  away?: readonly { start: LocalDate; end: LocalDate; deleted_at?: Instant | null }[];
 }): SlotContext {
   const { week, availability, avoided, sources, calendar, blocks, clock } = input;
+  const away = weekDates(week).filter((d) => input.away?.some((a) => !a.deleted_at && a.start <= d && d <= a.end));
   const zone = clock.zone();
   const live = blocks.filter((b) => !b.cancelled && !b.deleted_at);
   const session = (b: PlacedBlock) =>
@@ -591,6 +688,7 @@ export function slotContext(input: {
     ),
     earliest: { date: today(clock), minutes: localMinutes(clock.now(), zone) },
     zone,
+    ...(away.length ? { away } : {}),
   };
 }
 

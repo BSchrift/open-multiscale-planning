@@ -1,9 +1,7 @@
 import XCTest
 
 /// Done, through the real app.
-final class DoneUITests: XCTestCase {
-    override func setUp() { continueAfterFailure = false }
-
+final class DoneUITests: ShellTestCase {
     func testFromTodaysLineToDoneABlockNotMarkedYetIsMarkedFinishedWithUndoThenWeeksDayHeadingAndMoreOpenDone() {
         // Read before the launch, which shifts the app's clock to the same 10am.
         let today = appToday()
@@ -64,8 +62,8 @@ final class DoneUITests: XCTestCase {
 }
 
 /// Analytics, through the real app.
-final class AnalyticsUITests: XCTestCase {
-    override func setUp() { continueAfterFailure = false }
+final class AnalyticsUITests: ShellTestCase {
+    override class var withTheExtensions: Bool { false }
 
     func testAnalyticsReadsAWeekMovesBetweenWeeksAndStopsSuggestingAPatternWithUndo() {
         let today = appToday()
@@ -110,7 +108,7 @@ final class AnalyticsUITests: XCTestCase {
 /// The seeded app's date: its clock runs from the next 10am (launchApp), so this is read just before the launch.
 private func appToday() -> Date {
     let now = Date()
-    return now.addingTimeInterval(morningShift(now: now))
+    return now.addingTimeInterval(clockShift(now: now))
 }
 
 /// The Monday of a date's week, where the app's weeks start.

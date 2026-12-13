@@ -215,27 +215,41 @@ export interface ProjectPlan {
   tasks: Task[];
 }
 
+/**
+ * Records not deleted, by their project, in the order given. One pass, since a long history has thousands of tasks
+ * across hundreds of projects, and Week and planning gather them on every change.
+ */
+function byProject<T extends { project_id?: string | null; deleted_at?: string | null }>(records: readonly T[]): Map<string, T[]> {
+  const out = new Map<string, T[]>();
+  for (const r of records) {
+    if (!r.project_id || r.deleted_at) continue;
+    const list = out.get(r.project_id);
+    if (list) list.push(r);
+    else out.set(r.project_id, [r]);
+  }
+  return out;
+}
+
 /** Every project's plan. Goal backlogs are left out, so nothing that reads a project's dates can receive one. */
 export function gatherPlans(projects: readonly Project[], milestones: readonly Milestone[], tasks: readonly Task[]): ProjectPlan[] {
+  const milestonesOf = byProject(milestones);
+  const tasksOf = byProject(tasks);
   return projects
     .filter((project) => !project.deleted_at && !isBacklog(project))
-    .map((project) => ({
-      project,
-      milestones: milestones.filter((m) => m.project_id === project.id && !m.deleted_at),
-      tasks: tasks.filter((t) => t.project_id === project.id && !t.deleted_at),
-    }));
+    .map((project) => ({ project, milestones: milestonesOf.get(project.id) ?? [], tasks: tasksOf.get(project.id) ?? [] }));
 }
 
 /** Each goal backlog with its tasks in arrival order. Its milestones and dates are an older app's, so it has none here. */
 export function gatherBacklogs(projects: readonly Project[], _milestones: readonly Milestone[], tasks: readonly Task[]): ProjectPlan[] {
+  const tasksOf = byProject(tasks);
   return projects
     .filter((project) => !project.deleted_at && isBacklog(project))
-    .map((project) => ({ project, milestones: [], tasks: tasks.filter((t) => t.project_id === project.id && !t.deleted_at).sort(arrivalOrder) }));
+    .map((project) => ({ project, milestones: [], tasks: (tasksOf.get(project.id) ?? []).sort(arrivalOrder) }));
 }
 
 const earlier = (a: LocalDate, b: LocalDate) => (a < b ? a : b);
 
-/** A milestone's date. With none, it means by the stretch's end, capped at the project's end so Done stays last. */
+/** A milestone's date. With none, it means by the stretch's end, capped at the project's end so Project end stays last. */
 export function effectiveDue({ project }: ProjectPlan, m: Milestone, ctx: PlanContext): LocalDate {
   if (m.due) return m.due;
   return m.stretch ? earlier(stretchEnd(m.stretch, ctx.settings, today(ctx.clock)), project.end) : project.end;
@@ -302,11 +316,11 @@ export function doneInPlan({ project }: ProjectPlan, st: Stretch): boolean {
   return project.state === 'active' && project.end >= st.start && project.end <= st.end;
 }
 
-/** Every project has an implicit Done at its end, always last. It's a view, never stored, and only Finish marks it met. */
+/** Every project has an implicit Project end at its end, always last. It's a view, never stored, and only Mark done marks it done. */
 export function doneOf({ project, tasks }: ProjectPlan) {
   return {
     id: `done:${project.id}`,
-    title: 'Done',
+    title: 'Project end',
     due: project.end,
     met: project.state === 'finished',
     tasks: tasks.filter((t) => !t.milestone_id),
@@ -463,12 +477,33 @@ export interface Candidate {
 const liveBlocks = (week: WeekInput) => week.blocks.filter((b) => !b.cancelled && !b.deleted_at);
 const livePicks = (week: WeekInput) => week.picks.filter((p) => p.week_start === week.weekStart && !p.deleted_at);
 
+/**
+ * The week's live picks and blocks by task, worked out once for each week's input rather than for each task: its picks
+ * are every week's, thousands on a long history, and every open task is a candidate.
+ */
+const byTask = new WeakMap<WeekInput, { picks: Map<string, WeekPick>; blocks: Map<string, TimeBlock[]> }>();
+function weekByTask(week: WeekInput) {
+  let found = byTask.get(week);
+  if (!found) {
+    found = { picks: new Map(), blocks: new Map() };
+    for (const p of livePicks(week)) if (!found.picks.has(p.task_id)) found.picks.set(p.task_id, p);
+    for (const b of liveBlocks(week)) {
+      if (!b.task_id) continue;
+      const list = found.blocks.get(b.task_id);
+      if (list) list.push(b);
+      else found.blocks.set(b.task_id, [b]);
+    }
+    byTask.set(week, found);
+  }
+  return found;
+}
+
 function candidate(t: Task, week: WeekInput, ctx: PlanContext): Candidate {
-  const pick = livePicks(week).find((p) => p.task_id === t.id);
+  const { picks, blocks } = weekByTask(week);
+  const pick = picks.get(t.id);
+  const own = blocks.get(t.id) ?? [];
   // Only blocks still ahead: answering a past block has already changed the time remaining.
-  const ahead = liveBlocks(week)
-    .filter((b) => b.task_id === t.id && instantMs(b.start) > ctx.clock.now())
-    .reduce((sum, b) => sum + blockMinutes(b), 0);
+  const ahead = own.filter((b) => instantMs(b.start) > ctx.clock.now()).reduce((sum, b) => sum + blockMinutes(b), 0);
   return {
     task: t,
     left: Math.max(0, minutesLeft(t) - ahead),
@@ -477,7 +512,7 @@ function candidate(t: Task, week: WeekInput, ctx: PlanContext): Candidate {
     week: pick?.minutes ?? 0,
     carried: !!week.carried?.has(t.id),
     stale: !!week.stale?.has(t.id),
-    placed: liveBlocks(week).some((b) => b.task_id === t.id),
+    placed: own.length > 0,
   };
 }
 
@@ -539,6 +574,19 @@ function oneOffDueThisWeek(c: Candidate, weekStart: LocalDate): boolean {
   return !dates || dates.from <= addDays(weekStart, 6);
 }
 
+/**
+ * What each task counts in this week, toward its aim, in Does it fit and in the week's shape: its share, or its time on
+ * this week's calendar when that's more, so a 0m share still counts what's placed. Placed time comes out of the share,
+ * as pickToPlace has it, so never both.
+ */
+export function weekMinutesByTask(week: WeekInput): Map<string, Minutes> {
+  const { picks, blocks } = weekByTask(week);
+  const out = new Map<string, Minutes>();
+  for (const [id, own] of blocks) out.set(id, own.reduce((sum, b) => sum + blockMinutes(b), 0));
+  for (const [id, p] of picks) out.set(id, Math.max(p.minutes, out.get(id) ?? 0));
+  return out;
+}
+
 export type Suggestions = Record<string, { minutes: Minutes; why: string }>;
 
 /**
@@ -573,14 +621,9 @@ export function suggestions(plans: readonly ProjectPlan[], oneOffs: readonly Tas
       if (total < aim) total += give(c, Math.ceil((aim - total) / 30) * 30, 'Suggested: reaches aim');
     }
   };
-  // As the aim meters count it: each pick in full, and blocks only for work not picked, so nothing counts twice.
-  const plannedFor = (tasks: readonly Task[]) => {
-    const ids = new Set(tasks.map((t) => t.id));
-    const picks = livePicks(week).filter((p) => ids.has(p.task_id));
-    const picked = new Set(picks.map((p) => p.task_id));
-    const placed = liveBlocks(week).filter((b) => b.task_id && ids.has(b.task_id) && !picked.has(b.task_id));
-    return picks.reduce((sum, p) => sum + p.minutes, 0) + placed.reduce((sum, b) => sum + blockMinutes(b), 0);
-  };
+  // As the aim meters count it, so nothing counts twice.
+  const counted = weekMinutesByTask(week);
+  const plannedFor = (tasks: readonly Task[]) => tasks.reduce((sum, t) => sum + (counted.get(t.id) ?? 0), 0);
   // Nothing in a backlog is due, so nothing there is suggested, whatever aim an older app gave it.
   for (const plan of plannable(plans, ctx).filter((p) => !isBacklog(p.project))) {
     const aim = week.aims?.[plan.project.id] ?? plan.project.weekly_aim ?? 0;
@@ -638,7 +681,7 @@ export function pickToPlace(c: Candidate, drawn: readonly { task_id?: string | n
 
 /** One record's new field values. */
 export interface RecordWrite {
-  type: 'objective' | 'project' | 'milestone' | 'task' | 'time_block' | 'week_pick' | 'week_plan' | 'task_completion' | 'block_outcome' | 'practice' | 'attachment';
+  type: 'objective' | 'project' | 'milestone' | 'task' | 'time_block' | 'week_pick' | 'week_plan' | 'task_completion' | 'block_outcome' | 'practice' | 'attachment' | 'memo' | 'away_period';
   id: string;
   fields: Record<string, unknown>;
 }
@@ -783,14 +826,14 @@ export function unplanMilestone(plan: ProjectPlan, id: string, st: Stretch, ctx:
     from,
     to: outside ? m.due : null,
     days: 0,
-    text: `Took ${m.title} out of this plan${m.due && !outside ? ' and cleared its date' : ''}.`,
+    text: `Removed ${m.title} from this plan${m.due && !outside ? ' and cleared its date' : ''}.`,
   });
 }
 
 const isLogWrite = (w: RecordWrite) => 'slip_log' in w.fields;
 const lastEntry = (change: PlanChange) => (change.writes.find(isLogWrite)?.fields.slip_log as SlipEntry[]).at(-1)!;
 
-/** Adds a milestone to the plan or takes it out. Bringing one in resumes a paused project and pulls a later start into the stretch, undone as one change. */
+/** Adds a milestone to the plan or takes it out. Adding one resumes a paused project and pulls a later start into the stretch, undone as one change. */
 export function toggleInPlan(plan: ProjectPlan, id: string, st: Stretch, ctx: PlanContext): PlanChange {
   if (msInPlan(plan, milestoneIn(plan, id), st)) return unplanMilestone(plan, id, st, ctx);
   const resumed = plan.project.state === 'paused' ? resumeProject(plan, ctx) : null;
@@ -891,8 +934,8 @@ export function dropMilestone(plan: ProjectPlan, id: string, options: { cancelOp
   const what = !open.length
     ? ''
     : options.cancelOpen
-      ? ` Cancelled ${plural(open.length)}.`
-      : ` Moved ${plural(open.length)} to ${target?.title ?? 'Done'}.`;
+      ? ` Dropped ${plural(open.length)}.`
+      : ` Moved ${plural(open.length)} to ${target?.title ?? 'Project end'}.`;
   return logged(plan, ctx, edits, { kind: 'drop', milestone_id: id, text: `Dropped ${m.title}.${what}` });
 }
 
@@ -915,18 +958,23 @@ export function markMilestoneNotMet(plan: ProjectPlan, id: string, ctx: PlanCont
   return logged(plan, ctx, [{ type: 'milestone', record: m, fields: { met_at: null } }], {
     kind: 'met',
     milestone_id: id,
-    text: `Marked ${m.title} not met.`,
+    text: `Marked ${m.title} not done.`,
   });
 }
 
-/** Done stays last, so its date can't go before a dated milestone or the start. Null when the date is fine. */
-export function doneDateError({ project, milestones }: ProjectPlan, end: LocalDate): string | null {
-  const floor = milestones.filter((m) => m.due && !m.dropped_at).reduce((max, m) => later(max, m.due!), project.start);
-  return end < floor ? `Done stays last. Pick ${formatDate(floor)} or later.` : null;
+/** The earliest Project end can be, since it stays last: the latest dated milestone, or the start. */
+export function doneFloor({ project, milestones }: ProjectPlan): LocalDate {
+  return milestones.filter((m) => m.due && !m.dropped_at).reduce((max, m) => later(max, m.due!), project.start);
+}
+
+/** Project end stays last, so its date can't go before a dated milestone or the start. Null when the date is fine. */
+export function doneDateError(plan: ProjectPlan, end: LocalDate): string | null {
+  const floor = doneFloor(plan);
+  return end < floor ? `Project end stays last. Pick ${formatDate(floor)} or later.` : null;
 }
 
 /**
- * Changes the project's end, which is its implicit Done. Undated milestones follow it. Only a later date is slip. A
+ * Changes the project's end, which is its implicit Project end. Undated milestones follow it. Only a later date is slip. A
  * new start saved with it is checked with it and undone with it.
  */
 export function moveDone(plan: ProjectPlan, end: LocalDate, ctx: PlanContext, start?: LocalDate): PlanChange {
@@ -938,7 +986,7 @@ export function moveDone(plan: ProjectPlan, end: LocalDate, ctx: PlanContext, st
     from: project.end,
     to: end,
     days: Math.max(0, diffDays(project.end, end)),
-    text: `Done moved to ${formatDate(end)}.`,
+    text: `Ends ${formatDate(end)}.`,
   });
 }
 

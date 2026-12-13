@@ -4,18 +4,22 @@ import { KeychainAccess, SecureStorage } from '@aparajita/capacitor-secure-stora
 import { CapacitorSQLite, SQLiteConnection } from '@capacitor-community/sqlite';
 import { App } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
-import { registerPlugin } from '@capacitor/core';
+import { openInSystemBrowser } from './openDownload';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import type { ActionPerformed, ActionType } from '@capacitor/local-notifications';
 import type { AppEnv } from '../core/appConfig';
+import { parseAppLink } from '../core/appLinks';
+import type { AppLink } from '../core/appLinks';
 import { openDb } from '../core/db';
 import type { SqlDriver } from '../core/db';
-import type { DiagnosticsSnapshot } from '../core/telemetry';
-import type { Reminder, ReminderAction } from '../core/types';
+import type { MetricReports } from '../core/metrickit';
+import type { DiagnosticsSnapshot, Power } from '../core/telemetry';
+import type { Minutes, Reminder, ReminderAction } from '../core/types';
 import { indexedDbFiles } from './attachment-files';
-import type { Appearance, Notifications, Platform, ReminderResponse, SecureTokens } from './types';
+import type { Appearance, Notifications, Platform, ReminderResponse, SecureTokens, Widgets } from './types';
 
 const CAPTURE_LINK = 'multiscale://capture';
 
@@ -26,12 +30,28 @@ const ShareQueue = registerPlugin<{
   remove(options: { ids: string[] }): Promise<void>;
 }>('MultiscaleShareQueue');
 
+/**
+ * Implemented in the app target (WidgetsPlugin.swift). Missing from an app built before widgets, which a newer web bundle
+ * can run in: status then rejects, and the page carries on without widgets.
+ */
+const NativeWidgets = registerPlugin<{
+  status(): Promise<{ enabled: boolean }>;
+  write(options: { json: string }): Promise<void>;
+  clear(): Promise<void>;
+  actions(): Promise<{ items: { id: string; text: string }[] }>;
+  remove(options: { ids: string[] }): Promise<void>;
+  refreshed(options: { ok: boolean }): Promise<void>;
+  addListener(event: 'refresh', listener: () => void): Promise<PluginListenerHandle>;
+}>('MultiscaleWidgets');
+
 /** Implemented in the app target. Sets the window's light or dark, which the status bar and keyboard follow. */
 const NativeAppearance = registerPlugin<{ set(options: { appearance: Appearance }): Promise<void> }>('MultiscaleAppearance');
 const NativeDiagnostics = registerPlugin<{
   snapshot(): Promise<DiagnosticsSnapshot>;
   addListener(event: 'memoryWarning', listener: () => void): Promise<PluginListenerHandle>;
 }>('MultiscaleDiagnostics');
+/** Implemented in the app target. The battery's state, and MetricKit's reports kept until the page takes them. */
+const NativeEnergy = registerPlugin<{ sample(): Promise<{ power: Power }>; reports(): Promise<MetricReports> }>('MultiscaleEnergy');
 /** Implemented in the app target. Checks and installs a downloaded web bundle, and picks when to switch to it. */
 const NativeUpdates = registerPlugin<{
   install(options: { manifest: string; signature: string; files: Record<string, string> }): Promise<void>;
@@ -40,6 +60,12 @@ const NativeUpdates = registerPlugin<{
   ready(): Promise<void>;
   rolledBack(): Promise<{ build: number | null }>;
 }>('MultiscaleUpdates');
+
+/** Implemented in the app target. The system's hours and minutes wheel in a popover, sending each stop as a change. */
+const NativeDurationPicker = registerPlugin<{
+  open(options: { minutes: Minutes; max: Minutes; anchor: { x: number; y: number; width: number; height: number } }): Promise<void>;
+  addListener(event: 'change', listener: (event: { minutes: Minutes }) => void): Promise<PluginListenerHandle>;
+}>('MultiscaleDurationPicker');
 
 /** The bridge carries JSON, so bytes cross it as base64. In slices, since one call can only take so many arguments. */
 function base64(bytes: Uint8Array): string {
@@ -93,6 +119,9 @@ function nativeId(reminderId: string): number {
 
 const actionTypeId = (actions: readonly ReminderAction[]) => `reminder-${nativeId(JSON.stringify(actions))}`;
 
+/** iOS keeps only the soonest 64 pending notifications per app. */
+const PENDING_LIMIT = 64;
+
 function capacitorNotifications(): Notifications {
   const responses = channel<ReminderResponse>();
   void LocalNotifications.addListener('localNotificationActionPerformed', ({ actionId, notification }: ActionPerformed) => {
@@ -106,21 +135,27 @@ function capacitorNotifications(): Notifications {
     async replaceAll(reminders) {
       // Scheduling asks for permission by itself when undecided, and the first run decides when that happens.
       if ((await LocalNotifications.checkPermissions()).display !== 'granted') return;
+      // One past date makes iOS reject the whole batch, and time passes between planning and getting here.
+      const due = reminders.filter((r) => Date.parse(r.at) > Date.now()).slice(0, PENDING_LIMIT);
+      const wanted = new Set(due.map((r) => nativeId(r.id)));
+      // Only what the new list drops is cancelled. The rest stay pending until scheduling the same id replaces them in
+      // place, so a reminder still wanted is never missing, even if the app is suspended or a call fails part way.
+      // Cancelling first also keeps the old ones from crowding new ones out of iOS's 64.
       const { notifications: pending } = await LocalNotifications.getPending();
-      if (pending.length > 0) await LocalNotifications.cancel({ notifications: pending.map(({ id }) => ({ id })) });
+      const stale = pending.filter(({ id }) => !wanted.has(id));
+      if (stale.length > 0) await LocalNotifications.cancel({ notifications: stale.map(({ id }) => ({ id })) });
+      if (due.length === 0) return;
 
+      // iOS keeps only the types registered last, so the pending ones waiting to be replaced keep their buttons too.
+      const kept = pending.flatMap((n) => (wanted.has(n.id) ? ((n.extra as { reminder?: Reminder } | null)?.reminder ?? []) : []));
       const types = new Map<string, ActionType>();
-      for (const { actions } of reminders) {
+      for (const { actions } of [...kept, ...due]) {
         types.set(actionTypeId(actions), {
           id: actionTypeId(actions),
           actions: actions.map(({ id, title, opens_app }) => ({ id, title, foreground: opens_app ?? false })),
         });
       }
       await LocalNotifications.registerActionTypes({ types: [...types.values()] });
-
-      // One past date makes iOS reject the whole batch, and time passes between planning and getting here.
-      const due = reminders.filter((r) => Date.parse(r.at) > Date.now());
-      if (due.length === 0) return;
       await LocalNotifications.schedule({
         notifications: due.map((reminder) => ({
           id: nativeId(reminder.id),
@@ -142,6 +177,40 @@ function capacitorNotifications(): Notifications {
   };
 }
 
+function capacitorWidgets(): Widgets {
+  // A refresh can wake the app before the page has mounted the listener, so it waits for one.
+  let refresh: (() => Promise<void>) | null = null;
+  let waiting = false;
+  const run = (listener: () => Promise<void>) =>
+    void listener().then(
+      () => NativeWidgets.refreshed({ ok: true }),
+      (error: unknown) => {
+        console.error('Refreshing widgets failed', error);
+        return NativeWidgets.refreshed({ ok: false });
+      },
+    );
+  void NativeWidgets.addListener('refresh', () => {
+    if (refresh) run(refresh);
+    else waiting = true;
+  });
+  return {
+    write: (json) => NativeWidgets.write({ json }),
+    clear: () => NativeWidgets.clear(),
+    actions: async () => (await NativeWidgets.actions()).items,
+    remove: (ids) => NativeWidgets.remove({ ids }),
+    onRefresh(listener) {
+      refresh = listener;
+      if (waiting) {
+        waiting = false;
+        run(listener);
+      }
+      return () => {
+        if (refresh === listener) refresh = null;
+      };
+    },
+  };
+}
+
 async function keychainTokens(): Promise<SecureTokens> {
   // After first unlock, so a notification action on a locked phone can still sync. This device only, so tokens
   // never travel in a backup.
@@ -157,10 +226,13 @@ async function keychainTokens(): Promise<SecureTokens> {
 export async function createCapacitorPlatform(env: AppEnv = 'prod'): Promise<Platform> {
   const links = channel<string>();
   const captures = channel<void>();
+  const appLinks = channel<AppLink>();
   void App.addListener('appUrlOpen', ({ url }) => {
     // The sign-in page sits in a browser sheet over the app, and has done its job once it links back.
     void Browser.close().catch(() => undefined);
+    const link = parseAppLink(url);
     if (url === CAPTURE_LINK) captures.emit();
+    else if (link) appLinks.emit(link);
     else links.emit(url);
   });
 
@@ -170,6 +242,10 @@ export async function createCapacitorPlatform(env: AppEnv = 'prod'): Promise<Pla
   void App.addListener('pause', () => background.emit());
 
   const { enabled: shareEnabled } = await ShareQueue.status();
+  const widgetsEnabled = await NativeWidgets.status().then(
+    ({ enabled }) => enabled,
+    () => false,
+  );
 
   return {
     kind: 'ios',
@@ -179,11 +255,27 @@ export async function createCapacitorPlatform(env: AppEnv = 'prod'): Promise<Pla
     lifecycle: { onForeground: foreground.on, onBackground: background.on },
     files: indexedDbFiles,
     openExternal: (url) => Browser.open({ url }),
+    // Safari, which saves the file to Files: the in-app browser sign-in uses may not download it.
+    openDownload: openInSystemBrowser,
     signInRedirectUri: 'multiscale://auth/callback',
     onDeepLink: links.on,
+    onAppLink: appLinks.on,
     setAppearance: (appearance) => NativeAppearance.set({ appearance }),
     // iPhones ignore the browser's vibrate, so this is the only way the phone taps back.
     haptic: () => Haptics.impact({ style: ImpactStyle.Light }).catch(() => undefined),
+    // An app installed before the wheel has no plugin for it, though its page may be newer, sent over the air.
+    ...(Capacitor.isPluginAvailable('MultiscaleDurationPicker')
+      ? {
+          pickDuration: async (options: Parameters<NonNullable<Platform['pickDuration']>>[0], onChange: (minutes: Minutes) => void) => {
+            const listening = await NativeDurationPicker.addListener('change', ({ minutes }) => onChange(minutes));
+            try {
+              await NativeDurationPicker.open(options);
+            } finally {
+              await listening.remove();
+            }
+          },
+        }
+      : {}),
     diagnostics: {
       snapshot: () => NativeDiagnostics.snapshot(),
       onMemoryWarning: (listener) => {
@@ -191,6 +283,7 @@ export async function createCapacitorPlatform(env: AppEnv = 'prod'): Promise<Pla
         return () => void handle.then((h) => h.remove());
       },
     },
+    energy: { sample: () => NativeEnergy.sample(), reports: () => NativeEnergy.reports() },
     updates: {
       install: ({ manifest, signature, files }) =>
         NativeUpdates.install({ manifest, signature, files: Object.fromEntries(Object.entries(files).map(([path, bytes]) => [path, base64(bytes)])) }),
@@ -201,6 +294,7 @@ export async function createCapacitorPlatform(env: AppEnv = 'prod'): Promise<Pla
     },
     // The Control Center widget is this phone's capture shortcut: it opens the capture link.
     hotkey: { onCapture: captures.on },
+    ...(widgetsEnabled ? { widgets: capacitorWidgets() } : {}),
     ...(shareEnabled
       ? { shareImport: { peek: async () => (await ShareQueue.peek()).items, remove: (ids: string[]) => ShareQueue.remove({ ids }) } }
       : {}),

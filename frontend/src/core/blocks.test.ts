@@ -3,6 +3,7 @@ import {
   answerBlock,
   answerBlocks,
   currentBlock,
+  endNow,
   extendBlock,
   isPaused,
   keepPracticeChange,
@@ -30,7 +31,6 @@ import {
   workMinutes,
 } from './blocks';
 import { fixedClock } from './clock';
-import { openDb } from './db';
 import { applyPlanChange } from './plan';
 import type { BlockRow } from './queries';
 import { blocksInRange } from './queries';
@@ -40,14 +40,14 @@ import { missedBlocks } from './reminders';
 import { runSync } from './sync';
 import { fakeSyncServer } from './sync-testing';
 import { tickOneOff } from './tasks';
-import { nodeSqliteDriver, openTestDb } from '../platform/node-sqlite';
+import { openTestDb } from '../platform/node-sqlite';
 
 const NOW = '2026-11-02T18:30:00Z';
 const at = (time: string) => `2026-11-02T${time}:00Z`;
 
 async function setup(seed: (w: Writer) => Promise<unknown> = async () => undefined) {
   const clock = fixedClock(NOW);
-  const db = await openDb(nodeSqliteDriver());
+  const db = await openTestDb();
   await transact(db, clock, async (w) => {
     await w.create('task', { kind: 'project', project_id: 'p', title: 'Write the report', estimate_min: 180, remaining_min: 180 }, 't');
     await w.create('time_block', { task_id: 't', start: at('18:00'), end: at('19:00'), tz: 'UTC' }, 'now');
@@ -307,6 +307,19 @@ describe('the time left for Partly', () => {
     expect(partlyLeft({ remaining_min: 45 }, block)).toBe(60);
     expect(partlyLeft({}, block)).toBe(60);
   });
+
+  it('stopped early, is the estimate less the time spent so far, pauses left out', () => {
+    const block = { start: at('18:00'), end: at('19:00'), started_at: at('18:00') };
+    expect(partlyLeft({ estimate_min: 180 }, block, Date.parse(at('18:30')))).toBe(150);
+    expect(partlyLeft({ estimate_min: 180 }, { ...block, paused_at: at('18:20') }, Date.parse(at('18:30')))).toBe(160);
+    // With the estimate used up, it's the block itself, as at the end.
+    expect(partlyLeft({ estimate_min: 20 }, block, Date.parse(at('18:30')))).toBe(60);
+  });
+
+  it('on a block that ended early, is the estimate less the time spent until it ended', () => {
+    const block = { start: at('18:00'), end: at('19:00'), started_at: at('18:00'), ended_at: at('18:30') };
+    expect(partlyLeft({ estimate_min: 180 }, block)).toBe(150);
+  });
 });
 
 describe('moving through the day', () => {
@@ -318,6 +331,52 @@ describe('moving through the day', () => {
     await t.run((w) => applyPlanChange(w, undo));
     expect((await t.block('now'))?.ended_at).toBeNull();
     expect(currentBlock(await t.rows(), t.clock)?.id).toBe('now');
+  });
+
+  it('Stop for now ends the block at once with its answer, counts a pause out, and undoes exactly', async () => {
+    const t = await setup(async (w) => w.set('time_block', 'now', { started_at: at('18:00'), paused_at: at('18:20') }));
+    const undo = await t.run((w) => endNow(w, 'now', { result: 'partly', remaining_min: 160 }, t.clock));
+    expect(await t.block('now')).toMatchObject({ ended_at: NOW, paused_at: null, paused_min: 10, end: at('19:10') });
+    expect(await getRecord(t.db, 'block_outcome', outcomeId('now'))).toMatchObject({ result: 'partly', remaining_min: 160 });
+    const task = await getRecord(t.db, 'task', 't');
+    expect(task?.remaining_min).toBe(160);
+    expect(task?.done_at).toBeFalsy();
+    await t.run((w) => applyPlanChange(w, undo));
+    expect(await t.block('now')).toMatchObject({ ended_at: null, paused_at: at('18:20'), end: at('19:00') });
+    expect((await getRecord(t.db, 'block_outcome', outcomeId('now')))?.deleted_at).toBe(NOW);
+    expect((await getRecord(t.db, 'task', 't'))?.remaining_min).toBe(180);
+    expect(currentBlock(await t.rows(), t.clock)?.id).toBe('now');
+  });
+
+  it("Start stops the block under way, paused or not, leaving its answer to the end-of-block prompt; Undo puts both back", async () => {
+    const t = await setup(async (w) => w.set('time_block', 'now', { started_at: at('18:00'), paused_at: at('18:20') }));
+    const started = await t.run((w) => startEarly(w, 'next', t.clock));
+    expect(started.stopped.map((b) => b.id)).toEqual(['now']);
+    expect(await t.block('now')).toMatchObject({ ended_at: NOW, paused_at: null, paused_min: 10 });
+    expect(await getRecord(t.db, 'block_outcome', outcomeId('now'))).toBeUndefined();
+    expect(await t.block('next')).toMatchObject({ start: NOW, started_at: NOW });
+    // Ended with no answer, it's asked about as a block gone by is, Partly starting from the time spent.
+    const rows = await t.rows();
+    expect(missedBlocks(rows, [], t.clock).map((b) => b.id)).toEqual(['now']);
+    expect(partlyLeft({ remaining_min: 180 }, rows.find((b) => b.id === 'now')!)).toBe(160);
+    expect(currentBlock(rows, t.clock)?.id).toBe('next');
+
+    await t.run((w) => applyPlanChange(w, started));
+    expect(await t.block('now')).toMatchObject({ ended_at: null, paused_at: at('18:20'), end: at('19:00') });
+    expect(await t.block('next')).toMatchObject({ start: at('20:00'), started_at: null });
+    expect(currentBlock(await t.rows(), t.clock)?.id).toBe('now');
+  });
+
+  it("Start logs a practice's block under way with the time spent, as Mark done now does, and leaves one not started be", async () => {
+    const t = await setup(async (w) => {
+      await w.create('time_block', { practice_id: 'pr', start: at('18:15'), end: at('18:45'), tz: 'UTC', started_at: at('18:15') }, 'pp');
+      await w.create('time_block', { task_id: 'o', start: at('18:10'), end: at('18:50'), tz: 'UTC' }, 'idle');
+    });
+    const started = await t.run((w) => startBlock(w, 'now', t.clock));
+    expect(started.stopped.map((b) => b.id)).toEqual(['pp']);
+    expect((await t.block('pp'))?.ended_at).toBe(NOW);
+    expect(await getRecord(t.db, 'block_outcome', outcomeId('pp'))).toMatchObject({ result: 'done', logged_min: null });
+    expect((await t.block('idle'))?.ended_at).toBeFalsy();
   });
 
   it('Start records the time it started', async () => {
@@ -341,12 +400,26 @@ describe('moving through the day', () => {
     expect(await t.block('now')).toMatchObject({ task_id: 't', practice_id: null });
   });
 
-  it('starting a task with nothing planned puts it on the clock now, for its time left up to 2h', async () => {
+  it('starting a task with nothing planned puts it on the clock now, for its time left up to 2h, and Undo takes it off', async () => {
     const t = await setup();
-    const id = await t.run((w) => startTaskNow(w, 'o', t.clock));
+    const started = await t.run((w) => startTaskNow(w, 'o', t.clock));
+    // The new block's id is the reverse's first write, as placing one gives it.
+    const id = started.writes[0]!.id;
     expect(await t.block(id)).toMatchObject({ task_id: 'o', start: NOW, end: at('19:00'), started_at: NOW, tz: 'UTC' });
+    await t.run((w) => applyPlanChange(w, started));
+    expect((await t.block(id))?.deleted_at).toBeTruthy();
     const long = await t.run((w) => startTaskNow(w, 't', t.clock));
-    expect((await t.block(long))?.end).toBe(at('20:30'));
+    expect((await t.block(long.writes[0]!.id))?.end).toBe(at('20:30'));
+  });
+
+  it('starting a task stops the block under way, as any start does, and Undo puts it back', async () => {
+    const t = await setup(async (w) => w.set('time_block', 'now', { started_at: at('18:00') }));
+    const started = await t.run((w) => startTaskNow(w, 'o', t.clock));
+    expect(started.stopped.map((b) => b.id)).toEqual(['now']);
+    expect((await t.block('now'))?.ended_at).toBe(NOW);
+    await t.run((w) => applyPlanChange(w, started));
+    expect((await t.block('now'))?.ended_at).toBeNull();
+    expect((await t.block(started.writes[0]!.id))?.deleted_at).toBeTruthy();
   });
 
   it('Still going adds time to the end', async () => {
@@ -475,6 +548,15 @@ describe("placing the week's practices", () => {
     expect(await sessions(t.db, 'pr')).toEqual([[at('17:00'), at('17:30')]]);
   });
 
+  it('places nothing on a day away', async () => {
+    const t = await setup(async (w) => {
+      await alone()(w);
+      await w.create('away_period', { start: '2026-11-04', end: '2026-11-04' });
+    });
+    await t.run((w) => placeWeekPractices(w, WEEK, t.clock));
+    expect(await sessions(t.db)).toEqual([['2026-11-03T07:00:00Z', '2026-11-03T08:00:00Z']]);
+  });
+
   it('a practice skipped this week gives up its sessions still to come, and included again it waits to be placed', async () => {
     const t = await setup(sketch());
     await t.run((w) => placeWeekPractices(w, WEEK, t.clock));
@@ -483,9 +565,16 @@ describe("placing the week's practices", () => {
     expect((await getRecord(t.db, 'week_plan', weekPlanId(WEEK)))?.skipped_practices).toEqual(['sk']);
     await t.run((w) => applyPlanChange(w, undo));
     expect(await sessions(t.db)).toHaveLength(2);
-    expect((await getRecord(t.db, 'week_plan', weekPlanId(WEEK)))?.deleted_at).toBeTruthy();
+    expect(await getRecord(t.db, 'week_plan', weekPlanId(WEEK))).toMatchObject({ skipped_practices: null });
+    // Undone, Place the rest treats it as included again.
+    await t.run((w) => placeWeekPractices(w, WEEK, t.clock));
+    expect(await sessions(t.db)).toHaveLength(2);
 
+    // Skipped again after the Undo, it lands on a live plan.
     await t.run((w) => skipPractice(w, WEEK, 'sk', true, t.clock));
+    const plan = await getRecord(t.db, 'week_plan', weekPlanId(WEEK));
+    expect(plan?.skipped_practices).toEqual(['sk']);
+    expect(plan?.deleted_at ?? null).toBeNull();
     await t.run((w) => skipPractice(w, WEEK, 'sk', false, t.clock));
     expect(await sessions(t.db)).toEqual([]);
     await t.run((w) => placeWeekPractices(w, WEEK, t.clock));
@@ -553,7 +642,7 @@ describe("placing the week's practices", () => {
 
   it("puts each session at its own day's time, leaving out one skipped this week", async () => {
     const t = await setup(alone({ days: [1, 2, 4], day_times: [null, null, 9 * 60, null, null, null, null] }));
-    await t.run((w) => skipSession(w, WEEK, 'sk', '2026-11-06', true, t.clock));
+    await t.run((w) => skipSession(w, WEEK, 'sk', '2026-11-06', true));
     await t.run((w) => placeWeekPractices(w, WEEK, t.clock));
     expect(await sessions(t.db)).toEqual([
       ['2026-11-03T07:00:00Z', '2026-11-03T08:00:00Z'],
@@ -576,14 +665,20 @@ describe("placing the week's practices", () => {
   it('skipping one session writes it to the week, and Undo takes it out', async () => {
     const t = await setup(sketch());
     const plan = () => getRecord(t.db, 'week_plan', weekPlanId(WEEK));
-    const undo = await t.run((w) => skipSession(w, WEEK, 'sk', '2026-11-04', true, t.clock));
+    const undo = await t.run((w) => skipSession(w, WEEK, 'sk', '2026-11-04', true));
     expect((await plan())?.skipped_sessions).toEqual(['sk:2026-11-04']);
     await t.run((w) => applyPlanChange(w, undo));
-    expect((await plan())?.deleted_at).toBeTruthy();
+    expect(await plan()).toMatchObject({ skipped_sessions: null });
+    // Undone, Place the rest puts that session back.
+    await t.run((w) => placeWeekPractices(w, WEEK, t.clock));
+    expect(await sessions(t.db)).toHaveLength(2);
 
-    await t.run((w) => skipSession(w, WEEK, 'sk', '2026-11-04', true, t.clock));
-    await t.run((w) => skipSession(w, WEEK, 'sk', '2026-11-03', true, t.clock));
-    const back = await t.run((w) => skipSession(w, WEEK, 'sk', '2026-11-04', false, t.clock));
+    // Skipped again after the Undo, it lands on a live plan.
+    await t.run((w) => skipSession(w, WEEK, 'sk', '2026-11-04', true));
+    expect((await plan())?.skipped_sessions).toEqual(['sk:2026-11-04']);
+    expect((await plan())?.deleted_at ?? null).toBeNull();
+    await t.run((w) => skipSession(w, WEEK, 'sk', '2026-11-03', true));
+    const back = await t.run((w) => skipSession(w, WEEK, 'sk', '2026-11-04', false));
     expect((await plan())?.skipped_sessions).toEqual(['sk:2026-11-03']);
     await t.run((w) => applyPlanChange(w, back));
     expect((await plan())?.skipped_sessions).toEqual(['sk:2026-11-04', 'sk:2026-11-03']);

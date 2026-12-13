@@ -1,9 +1,7 @@
 import XCTest
 
 /// Settings and away periods, through the real app.
-final class SettingsUITests: XCTestCase {
-    override func setUp() { continueAfterFailure = false }
-
+final class SettingsUITests: ShellTestCase {
     func testEachSectionOfSettingsIsEditedInPlaceAndKeptAfterARelaunchAndAChosenAppearanceHoldsUntilSystemIsChosenAgain() throws {
         let app = launchApp(seed: "Seed plan")
 
@@ -94,7 +92,7 @@ final class SettingsUITests: XCTestCase {
 
     func testAwayDatesForTodayHoldBackItsMissedBlockUntilRemovedWithUndoThenForGood() {
         // The app's day: its clock runs from the next 10am (launchApp), which can be tomorrow on the Simulator's.
-        let day = Date().addingTimeInterval(morningShift(now: Date()))
+        let day = Date().addingTimeInterval(clockShift(now: Date()))
         let app = launchApp(seed: "Seed settings missed")
 
         // The block that ended half an hour ago asks at once. Put off, it keeps a row on Today.

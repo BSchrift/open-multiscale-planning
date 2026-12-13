@@ -11,6 +11,8 @@
 // - Domain modules in core take plain record arrays and a Clock as arguments and return values, so they stay
 //   pure. Read with listRecords or queries.ts, and write only through records.ts.
 
+import type { TagColour } from './tags';
+
 export type Instant = string;
 export type LocalDate = string;
 export type Minutes = number;
@@ -124,6 +126,22 @@ export interface Task extends BaseRecord {
   order?: number;
   schedule?: TaskSchedule | null;
   next_due?: LocalDate | null;
+  /**
+   * A one off's time of day on its date, or a repeating one's next: it lands then by itself when that's free
+   * (setTimes.ts). Kept beside the dates rather than in them, so a released app that changes the dates keeps it.
+   */
+  time?: TimeOfDay | null;
+  /**
+   * Whether its one day is a deadline, a must by the end of it, rather than a plan; true or absent (dayList.ts). Like
+   * time, it sits beside the dates, so a released app that changes them keeps it.
+   */
+  deadline?: boolean | null;
+  /**
+   * A time range on its one day, in minutes after midnight as time is: a must. Either end may be missing, for "before
+   * 4pm" or "after 2pm". Written together, and never with time, which wins if both arrive (dayList.ts).
+   */
+  between_from?: TimeOfDay | null;
+  between_to?: TimeOfDay | null;
   done_at?: Instant | null;
   cancelled_at?: Instant | null;
   /**
@@ -144,6 +162,18 @@ export interface Task extends BaseRecord {
   became?: { type: 'project' | 'practice' | 'objective'; id: string } | null;
   /** When Keep was pressed on a goal backlog's untouched task, so it reads as touched again. */
   kept_at?: Instant | null;
+  /**
+   * The web addresses in its name or description whose offer to become a link was taken or dismissed, each as a
+   * fingerprint (linkOffers.ts), so no device offers them again. Apps from before it keep it and show no offers.
+   */
+  link_offers_answered?: string[] | null;
+  /**
+   * Its tags, in the order they were added: each in normalTag's form, at most MAX_TAGS of them (tags.ts). Absent or null
+   * means none, never an empty list. Apps from before tags keep it unread. A value that isn't a list, such as an
+   * encrypted space's ciphertext read by an app from before spaces, can't be read: not shown, not counted, never written
+   * over. Read it only through tagsOf, or the task and memo views' tags column, which reads NULL for anything but a list.
+   */
+  tags?: string[] | null;
 }
 
 /** One per finish of a one off. */
@@ -298,6 +328,11 @@ export interface Settings extends BaseRecord {
    * plan_stretch.
    */
   stretch_planning?: { start: LocalDate; started_at?: Instant | null; min?: Minutes | null; history?: Minutes[] } | null;
+  /**
+   * The colours picked for tags, by tag in its one form; a tag with none has the colour its name gives it (tags.colourOf).
+   * An entry goes with its tag. Apps from before tags keep it unread.
+   */
+  tag_colours?: Record<string, TagColour> | null;
 }
 
 export interface CalendarEvent {
@@ -354,14 +389,46 @@ export interface Practice extends BaseRecord {
   state: PracticeState;
 }
 
+/**
+ * A note: something to look up or remember, never something to do, so it's never ticked, timed or counted. It's `memo`
+ * in code, since a task's notes field is its description. One comes only from an Inbox item, saved as a note in Process
+ * (memos.ts), and is kept until it's deleted.
+ */
+export interface Memo extends BaseRecord {
+  /** One line, up to MAX_TITLE characters, which the server checks. */
+  title: string;
+  /** Simple Markdown, as a task's description (notes.ts), up to MAX_NOTES characters, which the server checks. */
+  body?: string | null;
+  /** The day it was saved as a note, which the notes list shows and goes by. */
+  saved_on?: LocalDate | null;
+  /**
+   * Where it lives: a goal, project or practice, whose page shows it. Absent, or naming a record that's gone or of
+   * another type, it has no home (queries.readHome). A note outlives its home.
+   */
+  home?: MemoHome | null;
+  /** A day the person chose to see it on Today, read only. Never set or changed by the app. */
+  show_on?: LocalDate | null;
+  /** Its tags, as a task's are. */
+  tags?: string[] | null;
+}
+
+export interface MemoHome {
+  type: 'objective' | 'project' | 'practice';
+  id: string;
+}
+
 export type AttachmentKind = 'link' | 'photo' | 'file';
 
 /**
- * A link, photo or file on a task, as a record of its own. A photo's or file's bytes go to private storage through the
- * API, which checks them against size, type and sha256 here; this device keeps a copy once it has them (files.ts).
+ * A link, photo or file on a task or a note, as a record of its own. A photo's or file's bytes go to private storage
+ * through the API, which checks them against size, type and sha256 here; this device keeps a copy once it has them
+ * (files.ts).
  */
 export interface Attachment extends BaseRecord {
-  task_id: string;
+  /** The task it's on. A note's attachment has memo_id instead, and apps from before notes never show it. */
+  task_id?: string | null;
+  /** The note it's on. */
+  memo_id?: string | null;
   kind: AttachmentKind;
   /** What it's called: a page's address or a file's name. */
   name: string;
@@ -393,6 +460,7 @@ export interface RecordMap {
   calendar_source: CalendarSource;
   practice: Practice;
   attachment: Attachment;
+  memo: Memo;
 }
 
 export type RecordType = keyof RecordMap;
@@ -416,6 +484,7 @@ export const RECORD_TYPES = [
   'calendar_source',
   'practice',
   'attachment',
+  'memo',
 ] as const satisfies readonly RecordType[];
 
 /** The bucket aims and meters use for all one offs together, beside project ids. */

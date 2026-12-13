@@ -1,8 +1,8 @@
 import XCTest
 
 /// A task's popup, through the real app.
-final class TaskUITests: XCTestCase {
-    override func setUp() { continueAfterFailure = false }
+final class TaskUITests: ShellTestCase {
+    override class var withTheExtensions: Bool { false }
 
     func testATasksPopupFromItsProjectShowsItsDescriptionFormattedUndoesANewNameAndEstimateAndKeepsItsLinks() throws {
         let app = launchApp(seed: "Seed to schedule")

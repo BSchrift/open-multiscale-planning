@@ -18,6 +18,12 @@ export interface AppConfig {
   version?: string;
   /** Orders builds: the commit's time in seconds. A downloaded bundle only replaces an older one. */
   build?: number;
+  /**
+   * Which code the build holds: its commit's place on main, counted as every commit behind it, or 0 from a clone too
+   * shallow to count. Every request names it, for the server's update gate, which a later commit's time alone can't serve: a fix
+   * built on an older commit would count as newer than the code it lacks.
+   */
+  release?: number;
   /** Each app's native code this bundle was built against, from scripts/shell-hash.mjs. */
   shell?: { electron: string; ios: string };
   /** Where updates come from: each app's feed and the files it lists (core/updates.ts). Only an environment with its own domain has one. */
@@ -52,7 +58,11 @@ function checkedUrl(name: string, value: unknown, env: AppEnv, file: string): st
     throw new Error(`${file}: ${name} is not a URL`);
   }
   if (url.protocol !== 'https:' && (env !== 'local' || url.protocol !== 'http:')) throw new Error(`${file}: ${name} must use https`);
-  return String(value).replace(/\/+$/, '');
+  // As the URL parser reads it, so no space, tab or newline it drops stays in what the build inlines. A loop rather
+  // than /\/+$/, which takes time quadratic in a long run of slashes.
+  let end = url.href.length;
+  while (url.href[end - 1] === '/') end--;
+  return url.href.slice(0, end);
 }
 
 /** The stack outputs make deploy wrote for a deployed environment. */

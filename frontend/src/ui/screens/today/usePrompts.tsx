@@ -1,12 +1,15 @@
-// Which question Today asks now, one at a time: a notification's Partly, then missed blocks (one prompt, or one sheet
-// for several, today's practices among them), then "Have you started?". Closing one without answering puts it away
-// for this session; missed blocks keep a Review row so there's always a way back. The sheet, once up, stays for its
-// last row. Today's pane stays mounted behind the other tabs, so the prompts show on every tab.
+// Which question Today asks now, one at a time: a notification's Partly or the Now card's Stop for now, then missed
+// blocks (one prompt, or one sheet for several, today's practices among them), then "Have you started?". Closing one
+// without answering puts it away for this session; missed blocks keep a Review row so there's always a way back. The
+// sheet, once up, stays for its last row. Today's pane stays mounted behind the other tabs, so the prompts show on
+// every tab.
+// On phone, today's blocks ask on themselves, raised on the day, so their questions don't open by themselves: a
+// notification's tap still does. Missed blocks from earlier days wait behind the Review in Today's waiting row.
 
 import { useState } from 'react';
-import type { ReactNode } from 'react';
+import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { createPortal } from 'react-dom';
-import { instantMs } from '../../../core/dates';
+import { DAY_MS, instantMs, localDate } from '../../../core/dates';
 import { nextBlock } from '../../../core/blocks';
 import { checkInDue, missedBlocks, practicesToLog } from '../../../core/reminders';
 import { PaneShown } from '../../app/nav';
@@ -17,19 +20,31 @@ import { MissedSheet } from '../../components/blocks/MissedSheet';
 import type { TodayData } from './data';
 
 /** Missed work older than this was time away, which Welcome back handles. */
-const MISSED_WINDOW_MS = 7 * 86_400_000;
+const MISSED_WINDOW_MS = 7 * DAY_MS;
 
 type Open = { kind: 'end'; id: string } | { kind: 'sheet' } | null;
 
-export function usePrompts(data: TodayData): { prompt: ReactNode; missed: { title: string; review(): void } | null } {
+/**
+ * The questions put away for this session. Today holds one for both its views, Plan your week and the day, so skipping
+ * planning, which swaps one for the other, brings back none of them.
+ */
+export type PutAway = [ReadonlySet<string>, Dispatch<SetStateAction<ReadonlySet<string>>>];
+export const usePutAway = (): PutAway => useState<ReadonlySet<string>>(() => new Set());
+
+export function usePrompts(
+  data: TodayData,
+  putAway: PutAway,
+  opts: { onItself?: boolean } = {},
+): { prompt: ReactNode; missed: { title: string; count: number; review(): void } | null } {
   const { clock } = useApp();
   const snoozed = useSnoozes();
   const request = usePromptRequest();
   const [open, setOpen] = useState<Open>(null);
-  const [later, setLater] = useState<ReadonlySet<string>>(new Set());
+  const [later, setLater] = putAway;
 
   const now = clock.now();
-  const missed = [
+  const day = localDate(now, clock.zone());
+  const all = [
     ...missedBlocks(
       data.recent.filter((b) => instantMs(b.end) > now - MISSED_WINDOW_MS),
       data.away,
@@ -37,6 +52,7 @@ export function usePrompts(data: TodayData): { prompt: ReactNode; missed: { titl
     ),
     ...practicesToLog(data.blocks, data.away, clock),
   ].sort((a, b) => instantMs(a.start) - instantMs(b.start));
+  const missed = opts.onItself ? all.filter((b) => localDate(b.start, clock.zone()) !== day) : all;
   const sheetKey = `missed:${missed.map((b) => b.id).join()}`;
   const starting = checkInDue(data.blocks, data.settings.reminders, data.away, clock, snoozed);
   const find = (id: string) => data.recent.find((b) => b.id === id && !b.result);
@@ -45,25 +61,27 @@ export function usePrompts(data: TodayData): { prompt: ReactNode; missed: { titl
     setOpen(null);
     setLater((keys) => new Set(keys).add(key));
   };
-  const end = (id: string) => {
+  const end = (id: string, asked: boolean) => {
     const block = find(id);
-    return block ? <EndPrompt key={id} block={block} onClose={close(id)} /> : null;
+    return block ? <EndPrompt key={id} block={block} asked={asked} onClose={close(id)} /> : null;
   };
 
   // The sheet opens by itself for two or more, and stays up as they're answered, until none are left.
-  if (!open && !request && missed.length > 1 && !later.has(sheetKey)) setOpen({ kind: 'sheet' });
+  if (!open && !request && !opts.onItself && missed.length > 1 && !later.has(sheetKey)) setOpen({ kind: 'sheet' });
   if (open?.kind === 'sheet' && missed.length === 0) setOpen(null);
 
   let prompt: ReactNode = null;
   let askingMissed = true;
-  if (request && find(request)) {
-    prompt = <EndPrompt key={`request:${request}`} block={find(request)!} partly onClose={() => requestPrompt(null)} />;
+  if (request && find(request.blockId)) {
+    const { blockId, stop } = request;
+    prompt = <EndPrompt key={`request:${blockId}:${stop}`} block={find(blockId)!} partly stop={stop} onClose={() => requestPrompt(null)} />;
   } else if (open?.kind === 'end') {
-    prompt = end(open.id);
+    // From Review.
+    prompt = end(open.id, true);
   } else if (open?.kind === 'sheet' && missed.length > 0) {
     prompt = <MissedSheet blocks={missed} onClose={close(sheetKey)} />;
-  } else if (missed.length === 1 && !later.has(missed[0]!.id)) {
-    prompt = end(missed[0]!.id);
+  } else if (!opts.onItself && missed.length === 1 && !later.has(missed[0]!.id)) {
+    prompt = end(missed[0]!.id, false);
   } else if (starting && !later.has(`start:${starting.id}:${snoozed[starting.id] ?? ''}`)) {
     // Keyed by its snooze too, so "Ask again" brings it back while closing it doesn't.
     const next = nextBlock(data.blocks.filter((b) => b.id !== starting.id), clock);
@@ -81,5 +99,5 @@ export function usePrompts(data: TodayData): { prompt: ReactNode; missed: { titl
   // app always opens on Today; move the prompts into the Shell if it ever opens elsewhere.
   const host = document.querySelector<HTMLElement>('[data-layout]');
   const shown = prompt && <PaneShown.Provider value>{prompt}</PaneShown.Provider>;
-  return { prompt: shown && host ? createPortal(shown, host) : shown, missed: missed.length > 0 && !askingMissed ? { title, review } : null };
+  return { prompt: shown && host ? createPortal(shown, host) : shown, missed: missed.length > 0 && !askingMissed ? { title, count: missed.length, review } : null };
 }

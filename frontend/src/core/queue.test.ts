@@ -9,7 +9,8 @@ import {
   applyShift,
   blockConflicts,
   busyEvents,
-  deleteWork,
+  conflictKey,
+  dropWork,
   isAway,
   keepWork,
   queueItems,
@@ -149,7 +150,7 @@ describe('Still want this?', () => {
   });
 });
 
-describe('Delete', () => {
+describe('Drop', () => {
   const clock = fixedClock('2026-11-10T12:00:00Z');
   const weekly = { type: 'recurring', every: 1, unit: 'week', anchor: '2026-10-05' } as const;
   const missed = async (w: Writer, blockId: string, start: string, end: string) => {
@@ -166,7 +167,7 @@ describe('Delete', () => {
     const before = { task: await getRecord(db, 'task', 'r'), block: await getRecord(db, 'time_block', 'b1'), outcome: await getRecord(db, 'block_outcome', outcomeId('b1')) };
     const item = queueItems(await needsNewTime(db), [], [], clock)[0]!;
 
-    const reverse = await transact(db, clock, (w) => deleteWork(w, item, clock));
+    const reverse = await transact(db, clock, (w) => dropWork(w, item, clock));
     expect(await needsNewTime(db)).toEqual([]);
     expect(await getRecord(db, 'task', 'r')).toEqual(before.task);
     expect(await getRecord(db, 'time_block', 'b1')).toEqual(before.block);
@@ -182,7 +183,7 @@ describe('Delete', () => {
       await w.create('task', { kind: 'one_off', title: 'Water the plants', schedule: weekly, next_due: '2026-11-16' }, 'r');
       await missed(w, 'b1', '2026-11-02T17:00:00Z', '2026-11-02T18:00:00Z');
     });
-    await transact(db, clock, async (w) => deleteWork(w, queueItems(await needsNewTime(w.sql), [], [], clock)[0]!, clock));
+    await transact(db, clock, async (w) => dropWork(w, queueItems(await needsNewTime(w.sql), [], [], clock)[0]!, clock));
     await transact(db, clock, (w) => missed(w, 'b2', '2026-11-09T17:00:00Z', '2026-11-09T18:00:00Z'));
     expect((await needsNewTime(db)).map((r) => r.block_id)).toEqual(['b2']);
   });
@@ -197,7 +198,7 @@ describe('Delete', () => {
     const item = queueItems(await needsNewTime(db), [], [], clock)[0]!;
     const nextWeek = async () => oneOffCandidates(await listRecords(db, 'task'), { weekStart: '2026-11-16', picks: [], blocks: [] }, { settings: DEFAULT_SETTINGS, clock });
 
-    const reverse = await transact(db, clock, (w) => deleteWork(w, item, clock));
+    const reverse = await transact(db, clock, (w) => dropWork(w, item, clock));
     expect((await nextWeek()).map((c) => c.left)).toEqual([60]);
 
     await transact(db, clock, (w) => applyPlanChange(w, reverse));
@@ -205,17 +206,19 @@ describe('Delete', () => {
     expect((await needsNewTime(db)).map((r) => r.block_id)).toEqual(['b1']);
   });
 
-  it('on one-time work deletes the task, with Undo', async () => {
+  it('on one-time work drops the task, which stays in history, with Undo', async () => {
     const db = await openTestDb();
     await transact(db, clock, async (w) => {
       await w.create('task', { kind: 'one_off', title: 'Paint the fence' }, 'r');
       await missed(w, 'b1', '2026-11-09T17:00:00Z', '2026-11-09T18:00:00Z');
     });
     const item = queueItems(await needsNewTime(db), [], [], clock)[0]!;
-    const reverse = await transact(db, clock, (w) => deleteWork(w, item, clock));
-    expect((await getRecord(db, 'task', 'r'))?.deleted_at).toBe('2026-11-10T12:00:00Z');
+    const reverse = await transact(db, clock, (w) => dropWork(w, item, clock));
+    expect(await getRecord(db, 'task', 'r')).toMatchObject({ cancelled_at: '2026-11-10T12:00:00Z' });
+    expect((await getRecord(db, 'task', 'r'))?.deleted_at).toBeUndefined();
+    expect(await needsNewTime(db)).toEqual([]);
     await transact(db, clock, (w) => applyPlanChange(w, reverse));
-    expect((await getRecord(db, 'task', 'r'))?.deleted_at).toBeNull();
+    expect((await getRecord(db, 'task', 'r'))?.cancelled_at).toBeNull();
   });
 });
 
@@ -418,6 +421,42 @@ describe('Shift rest of today', () => {
 
     await transact(db, clock, (w) => applyPlanChange(w, undo));
     expect(await getRecord(db, 'time_block', 'b')).toMatchObject({ start: day('11:00'), end: day('11:30') });
+  });
+
+  it("names a conflict by its blocks, event and times, so a dismissed one comes back once any of them change", () => {
+    const key = (blocks: BlockRow[], events: CalendarEvent[], now = '09:00') => conflictKey(shiftRestOfToday(blocks, events, availability, at(now))!.conflict);
+    const a = block('a', day('10:00'), day('11:00'));
+    const call = event('call', '10:00', '10:30');
+    const same = key([a, block('b', day('15:00'), day('16:00'))], [call, event('later', '18:00', '19:00')]);
+    expect(key([a], [call])).toBe(same);
+    expect(key([a], [call], '09:30')).toBe(same);
+    expect(key([a], [event('call', '10:00', '10:45')])).not.toBe(same);
+    expect(key([a], [event('other', '10:00', '10:30')])).not.toBe(same);
+    expect(key([block('a', day('10:15'), day('11:00'))], [call])).not.toBe(same);
+    expect(key([block('c', day('10:00'), day('11:00'))], [call])).not.toBe(same);
+
+    const running = block('a', day('10:00'), day('11:09'), { started_at: day('10:00') });
+    const overrun = key([running, block('b', day('11:00'), day('11:30'))], [], '10:30');
+    expect(key([{ ...running, end: day('11:20') }, block('b', day('11:00'), day('11:30'))], [], '10:30')).not.toBe(overrun);
+  });
+
+  it('passes over a dismissed conflict to the next, moving only from there, so the dismissed one keeps its time', () => {
+    const blocks = [block('a', day('10:00'), day('11:00')), block('b', day('15:00'), day('16:00')), block('c', day('16:00'), day('16:30'))];
+    const events = [event('call', '10:00', '10:30'), event('dentist', '15:30', '16:00')];
+    const first = shiftRestOfToday(blocks, events, availability, at('09:00'))!;
+    expect(first.conflict).toMatchObject({ block: { id: 'a' }, event: { id: 'call' } });
+
+    const next = shiftRestOfToday(blocks, events, availability, at('09:00'), [conflictKey(first.conflict)])!;
+    expect(next.conflict).toMatchObject({ block: { id: 'b' }, event: { id: 'dentist' } });
+    expect(shifted(next)).toEqual([
+      ['b', day('16:00'), day('17:00')],
+      ['c', day('17:00'), day('17:30')],
+    ]);
+    // What to keep when this one is dismissed too: dismissals still ahead, and not those of conflicts that have gone.
+    expect(next.dismissed).toEqual([conflictKey(first.conflict)]);
+    expect(shiftRestOfToday(blocks, events, availability, at('09:00'), ['gone'])!.dismissed).toEqual([]);
+
+    expect(shiftRestOfToday(blocks, events, availability, at('09:00'), [conflictKey(first.conflict), conflictKey(next.conflict)])).toBeNull();
   });
 });
 

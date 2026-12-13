@@ -2,7 +2,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fixedClock } from '../../../core/clock';
-import { getRecord, listRecords, removeWeekPick, setWeekPick, transact, weekPickId, weekPlanId } from '../../../core/records';
+import { getRecord, listRecords, setWeekPick, transact, weekPickId, weekPlanId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { runSync } from '../../../core/sync';
 import { fakeSyncServer } from '../../../core/sync-testing';
@@ -79,6 +79,9 @@ describe('the planning frame', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Add a task, one off, milestone or project' }));
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Add' })).getByRole('button', { name: 'Task to Inbox' }));
     expect(t.nav().overlay?.area).toBe('capture');
+    // On Schedule, + is New task at a time; back on Inbox it captures again.
+    await userEvent.click(within(steps).getByRole('button', { name: 'Schedule' }));
+    expect(await screen.findByRole('button', { name: 'New task' })).toBeInTheDocument();
     await userEvent.click(within(steps).getByRole('button', { name: 'Inbox' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Capture a task' }));
     expect(t.nav().overlay?.area).toBe('capture');
@@ -120,7 +123,7 @@ describe('the planning frame', () => {
       await seed(w);
       await setWeekPick(w, WEEK, 'o1', 90);
     });
-    await transact(other, earlier, (w) => removeWeekPick(w, WEEK, 'o1'));
+    await transact(other, earlier, (w) => w.delete('week_pick', weekPickId(WEEK, 'o1')));
     await runSync(other, server.send);
 
     const t = await openPlanning({ seed });
@@ -157,7 +160,7 @@ describe('Does it fit?', () => {
     await openPlanning({ step: 0, seed: big });
     await waitFor(() => expect(fit()).toHaveTextContent('101h 30m of 98h · 3h 30m over'));
     expect(within(fit()).getByText('101h 30m of 98h · 3h 30m over')).toHaveClass('over');
-    expect(within(fit()).getByText("What doesn't fit stays on its project or in One offs.")).toBeInTheDocument();
+    expect(within(fit()).queryByText(/stays on its project/)).toBeNull();
   });
 
   it('on phone, sits in the top bar, and on Pick shows This week', async () => {
@@ -190,9 +193,12 @@ describe('the Inbox step', () => {
     expect(await screen.findByRole('heading', { name: 'Pick tasks for the week' })).toBeInTheDocument();
   });
 
-  it('says when the Inbox is empty', async () => {
+  it('says Inbox clear beside a small quiet check, in line with the step, when the Inbox is empty', async () => {
     await openPlanning();
-    expect(await screen.findByText('Inbox is empty.')).toBeInTheDocument();
+    const clear = (await screen.findByText('Inbox clear')).closest('.inboxclear')!;
+    expect(clear).toHaveClass('inline');
+    expect(clear.querySelector('svg.doneck.quiet')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.queryByText(/Inbox is empty/)).toBeNull();
   });
 
   it('on phone lists rows as the Inbox does, each name opening its popup and each › the cards on it', async () => {
@@ -239,7 +245,7 @@ describe('the Review step', () => {
     expect(await screen.findByRole('heading', { name: '2 aims not reached' })).toBeInTheDocument();
     expect(screen.getByText('Write the report: 0m of 4h aim')).toBeInTheDocument();
     expect(screen.getByText('Learn to bake bread: 0m of 2h aim')).toBeInTheDocument();
-    expect(await screen.findByText("1h 30m of what you picked isn't scheduled. It stays on its project or in One offs.")).toBeInTheDocument();
+    expect(await screen.findByText("1h 30m of what you picked isn't scheduled.")).toBeInTheDocument();
     expect(screen.getByText('98h free')).toBeInTheDocument();
     // The same card as Week's, with each part of the bar named on hover.
     const used = screen.getByRole('region', { name: "How this week's time is used" });
@@ -262,7 +268,7 @@ describe('the Review step', () => {
         await w.create('time_block', { task_id: 't2', start: '2026-11-09T05:00:00Z', end: '2026-11-09T07:00:00Z', tz: 'America/Chicago' });
       },
     });
-    expect(await screen.findByText("3h of what you picked isn't scheduled. It stays on its project or in One offs.")).toBeInTheDocument();
+    expect(await screen.findByText("3h of what you picked isn't scheduled.")).toBeInTheDocument();
   });
 
   it('counts placed blocks toward aims, and skipped aims do not count', async () => {
@@ -319,6 +325,21 @@ describe('the Review step', () => {
       await userEvent.click(within(next).getByRole('button', { name: 'Undo' }));
       await waitFor(async () => expect(await blocks()).toEqual([]));
       expect(await screen.findByRole('button', { name: 'Schedule planning for Sunday, Nov 15 at 5pm' })).toBeVisible();
+    });
+
+    it('shows with the rest of Review, so Finish plan under it never moves down from under the pointer as it loads', async () => {
+      // Its estimate is a read of its own, which can come after the rest of Review. On 24 November it came between a
+      // test's aim at Finish plan and its click, and the click landed on the row instead.
+      const early: string[] = [];
+      const finish = () => [...document.querySelectorAll('button')].some((b) => b.textContent === 'Finish plan');
+      const row = () => !!document.querySelector('[aria-label="Next planning"]');
+      const watch = new MutationObserver(() => void (finish() && !row() && early.push('Finish plan without the row above it')));
+      watch.observe(document.body, { childList: true, subtree: true });
+      await openPlanning({ now: SUNDAY, step: 3, params: { week: '2026-11-09' } });
+      expect(await screen.findByRole('region', { name: 'Next planning' })).toBeVisible();
+      watch.disconnect();
+      expect(screen.getByRole('button', { name: 'Finish plan' })).toBeVisible();
+      expect(early).toEqual([]);
     });
 
     it('offers Choose a time for next week too', async () => {

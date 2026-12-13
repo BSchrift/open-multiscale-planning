@@ -635,8 +635,3 @@ export function setWeekPick(w: Writer, weekStart: LocalDate, taskId: string, min
     weekPickId(weekStart, taskId),
   );
 }
-
-/** Takes a task out of a week. */
-export async function removeWeekPick(w: Writer, weekStart: LocalDate, taskId: string): Promise<void> {
-  await w.delete('week_pick', weekPickId(weekStart, taskId));
-}

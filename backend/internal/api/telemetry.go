@@ -21,6 +21,14 @@ import (
 
 const maxTelemetryBytes = 64 << 10
 
+// Each line repeats its device's attributes, so what one request may write is capped: the bytes of its lines, as a
+// multiple of the request's own, and the bytes of any one line. Lines the app writes are under 1 KiB, and the app's
+// requests carry more than its lines repeat, so it never meets either.
+const (
+	telemetryLogFactor    = 4
+	maxTelemetryLineBytes = 4 << 10
+)
+
 // The most the app sends at once, from config/protocol.yaml.
 var maxTelemetryRecords = config.Protocol.Telemetry.MaxBatchEvents
 
@@ -78,13 +86,15 @@ type otlpLogs struct {
 	} `json:"resourceLogs"`
 }
 
-// allowed returns the attributes in the list whose values pass, as log attributes.
+// allowed returns the attributes in the list whose values pass, as log attributes, each key once: the first that passes.
 func allowed(list []otlpKeyValue, names map[string]bool) []any {
 	var out []any
+	seen := map[string]bool{}
 	for _, kv := range list {
-		if !names[kv.Key] {
+		if !names[kv.Key] || seen[kv.Key] {
 			continue
 		}
+		n := len(out)
 		v := kv.Value
 		switch {
 		case v.StringValue != nil && telemetryString.MatchString(*v.StringValue):
@@ -98,8 +108,25 @@ func allowed(list []otlpKeyValue, names map[string]bool) []any {
 		case v.BoolValue != nil:
 			out = append(out, kv.Key, *v.BoolValue)
 		}
+		seen[kv.Key] = len(out) > n
 	}
 	return out
+}
+
+// lineBytes is at least the length of a client_event line with these attributes: its time, level and message take
+// under 100 bytes, each attribute its key and value with 6 bytes of quotes and separators, and a number at most 24.
+// Strings need no escaping, as telemetryString allows no character that does.
+func lineBytes(attrs []any) int {
+	n := 100
+	for i := 0; i+1 < len(attrs); i += 2 {
+		n += len(attrs[i].(string)) + 6
+		if v, ok := attrs[i+1].(string); ok {
+			n += len(v)
+		} else {
+			n += 24
+		}
+	}
+	return n
 }
 
 func (s *Server) telemetry(w http.ResponseWriter, r *http.Request, sub string) outcome {
@@ -113,7 +140,7 @@ func (s *Server) telemetry(w http.ResponseWriter, r *http.Request, sub string) o
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid"})
 		return outcome{status: http.StatusBadRequest, errorType: "invalid"}
 	}
-	kept, rejected := 0, 0
+	kept, rejected, budget := 0, 0, telemetryLogFactor*len(body)
 	for _, resource := range req.ResourceLogs {
 		about := allowed(resource.Resource.Attributes, telemetryResource)
 		for _, scope := range resource.ScopeLogs {
@@ -122,13 +149,20 @@ func (s *Server) telemetry(w http.ResponseWriter, r *http.Request, sub string) o
 					rejected++
 					continue
 				}
-				kept++
 				attrs := []any{"user", obs.HashSub(sub), "event", record.EventName}
 				if ns, err := strconv.ParseInt(record.TimeUnixNano, 10, 64); err == nil {
 					attrs = append(attrs, "at", time.Unix(0, ns).UTC().Format(time.RFC3339))
 				}
-				attrs = append(attrs, about...)
-				s.Log.Info("client_event", append(attrs, allowed(record.Attributes, telemetryAttributes)...)...)
+				// The device's attributes go on every line, as the dashboard's queries group each event by them.
+				attrs = append(append(attrs, about...), allowed(record.Attributes, telemetryAttributes)...)
+				size := lineBytes(attrs)
+				if size > maxTelemetryLineBytes || size > budget {
+					rejected++
+					continue
+				}
+				kept++
+				budget -= size
+				s.Log.Info("client_event", attrs...)
 			}
 		}
 	}

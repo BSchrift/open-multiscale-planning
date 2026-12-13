@@ -37,7 +37,6 @@ import {
   newId,
   occurrenceId,
   outcomeId,
-  removeWeekPick,
   setWeekPick,
   transact,
   updateSettings,
@@ -640,7 +639,7 @@ describe('records', () => {
     const db = await openTestDb();
     await transact(db, clock, (w) => setWeekPick(w, '2026-11-02', 't1', 60));
     await transact(db, clock, (w) => setWeekPick(w, '2026-11-02', 't1', 30));
-    await transact(db, clock, (w) => removeWeekPick(w, '2026-11-02', 't1'));
+    await transact(db, clock, (w) => w.delete('week_pick', weekPickId('2026-11-02', 't1')));
     expect(await listRecords(db, 'week_pick')).toEqual([]);
     await transact(db, clock, (w) => setWeekPick(w, '2026-11-02', 't1', 45));
     const picks = await listRecords(db, 'week_pick');

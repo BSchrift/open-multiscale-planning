@@ -45,7 +45,8 @@ textarea:focus-visible,
 }
 
 .pane:focus,
-.flowpane:focus {
+.flowpane:focus,
+.mainarea:focus {
   outline: none;
 }
 

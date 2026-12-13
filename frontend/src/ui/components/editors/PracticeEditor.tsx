@@ -23,8 +23,9 @@ import { DAY_NAMES, newSchedule, practiceRule, scheduleFields, ScheduleFields, s
 import type { ScheduleDraft } from './PracticeSchedule';
 import { SheetOnPhone } from './SheetOnPhone';
 import { HomeNotes } from '../../screens/notes/NoteList';
-import { useLeave } from './useLeave';
+import { UNSAVED, useLeave } from './useLeave';
 import { Button } from '../ds/Button';
+import { useFieldError } from '../ds/Controls';
 
 export { practiceRule };
 
@@ -313,6 +314,7 @@ export function PracticeFields(props: {
   const p = props.practice;
   const { layout } = useApp();
   const { form, edit, save, leave, saveRef, error, daysError, monday } = usePracticeDraft(p, { ...(props.write ? { write: props.write } : {}), onClose: props.onClose });
+  const tie = useFieldError(error !== UNSAVED && error);
   const { pause, end } = usePracticeActions(p, props.onEnded);
   const { leaveRef } = props;
   useEffect(() => {
@@ -339,6 +341,7 @@ export function PracticeFields(props: {
       <label className="popfield">
         Name
         <input
+          {...tie.field()}
           className="field"
           value={form.title}
           onChange={(event) => edit({ title: event.target.value })}
@@ -350,7 +353,7 @@ export function PracticeFields(props: {
       )}
       <ScheduleFields value={form.schedule} onChange={(schedule) => edit({ schedule })} daysError={daysError} mondayRef={monday} />
       {error && (
-        <div className="fielderr" role="alert">
+        <div className="fielderr" {...tie.message} role="alert">
           {error}
         </div>
       )}
@@ -391,6 +394,7 @@ export function PracticeAdd(props: {
   const [goal, setGoal] = useState(props.objectiveId ?? '');
   const [schedule, setSchedule] = useState(newSchedule);
   const [error, setError] = useState('');
+  const tie = useFieldError(error);
   const [daysError, setDaysError] = useState('');
   const monday = useRef<HTMLInputElement>(null);
   const add = useMutation(async (w, fields: Fields<'practice'>) => {
@@ -431,6 +435,7 @@ export function PracticeAdd(props: {
         <label className="popfield">
           Name
           <input
+            {...tie.field()}
             className="field"
             autoFocus
             value={title}
@@ -451,7 +456,7 @@ export function PracticeAdd(props: {
           mondayRef={monday}
         />
         {error && (
-          <div className="fielderr" role="alert">
+          <div className="fielderr" {...tie.message} role="alert">
             {error}
           </div>
         )}

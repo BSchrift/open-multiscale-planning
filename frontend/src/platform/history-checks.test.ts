@@ -16,7 +16,7 @@ import type { Task } from '../core/types';
 import { loadWidgetData, widgetWeek } from '../core/widgetSnapshot';
 import { moreLine } from '../ui/screens/analytics/moreLine';
 import { findable } from '../ui/screens/capture/existing';
-import { loadDoneDay } from '../ui/screens/done/data';
+import { loadDoneScreen } from '../ui/screens/done/data';
 import { loadPlanning, weekModel as planningModel } from '../ui/screens/planning/model';
 import type { PlanningData } from '../ui/screens/planning/model';
 import { pickModel } from '../ui/screens/planning/pick/model';
@@ -235,7 +235,7 @@ describe('the history on a device', () => {
       },
       run: (query, params) => db.run(query, params),
     };
-    const done = await loadDoneDay(counted, clock, addDays(localDate(clock.now(), HISTORY.zone), -1));
+    const { done } = await loadDoneScreen(counted, clock, addDays(localDate(clock.now(), HISTORY.zone), -1));
     expect(done.total.finished).toBeGreaterThan(0);
     expect(done.total.worked_min).toBeGreaterThan(0);
     expect(rows).toBeLessThan(300);

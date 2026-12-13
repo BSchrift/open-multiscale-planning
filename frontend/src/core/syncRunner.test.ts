@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fixedClock, formatClock, parseClock } from './clock';
-import { getMeta, META, setMeta } from './db';
+import { getMeta, META, refreshStatistics, setMeta } from './db';
 import type { Db } from './db';
 import { applyRemote, CALENDAR_ID, getRecord, transact } from './records';
 import { configureRetention } from './retention';
@@ -19,13 +19,13 @@ const NOW = '2026-11-02T15:00:00Z';
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
 
-async function setup(sendImpl?: SyncSend) {
+async function setup(sendImpl?: SyncSend, more: Partial<Parameters<typeof createSyncRunner>[0]> = {}) {
   const db = await openTestDb();
   const clock = fixedClock(NOW);
   const lifecycle = memoryLifecycle();
   const server = fakeSyncServer({ now: () => clock.now() });
   const send = vi.fn<SyncSend>(sendImpl ?? ((req) => server.send(req)));
-  const runner = createSyncRunner({ db, clock, lifecycle, send });
+  const runner = createSyncRunner({ db, clock, lifecycle, send, ...more });
   return { db, clock, lifecycle, server, send, runner };
 }
 
@@ -45,6 +45,13 @@ async function statistics(db: Db): Promise<number> {
   return (await db.all("SELECT 1 FROM sqlite_stat1 WHERE tbl = 'records'")).length;
 }
 
+/** How many records the planner statistics say there are, 0 before any. */
+async function statisticsRows(db: Db): Promise<number> {
+  if (!(await statistics(db))) return 0;
+  const row = await db.get<{ stat: string }>("SELECT stat FROM sqlite_stat1 WHERE tbl = 'records' AND idx = 'records_by_type'");
+  return Number(row?.stat.split(' ')[0] ?? 0);
+}
+
 describe('the planner statistics', () => {
   const tasks = (n: number) => Array.from({ length: n }, (_, i) => ({ type: 'task', id: `task-${i}`, fields: { kind: { v: 'inbox', c: `1793541600000-000000-other` }, title: { v: `Task ${i}`, c: `1793541600000-000000-other` } } }));
 
@@ -60,6 +67,24 @@ describe('the planner statistics', () => {
     await t.runner.syncNow();
     expect(await getMeta(t.db, META.cursor)).not.toBe('0');
     expect(await statistics(t.db)).toBeGreaterThan(0);
+  });
+
+  it('are made again as a first sync lands its pages, so screens that read meanwhile use indexes', async () => {
+    // A device past first-run setup has a few records, and the launch made statistics of them. Planned by those, Today's
+    // queue on a long history read every open task again for each answer: seconds in the browser by the middle of the
+    // pull, and every page waited for it (e2e/stack/history-journey.spec.ts).
+    let asked: number | undefined;
+    const t = await setup(async (req) => {
+      asked = await statisticsRows(t.db);
+      return t.server.send(req);
+    });
+    await applyRemote(t.db, tasks(30).map((c) => ({ ...c, id: `setup-${c.id}` })));
+    await refreshStatistics(t.db);
+    expect(await statisticsRows(t.db)).toBe(30);
+    await seed(t, tasks(1200));
+    await t.runner.syncNow();
+    // Pages of 500: the last was asked for once the first had landed.
+    expect(asked).toBeGreaterThanOrEqual(530);
   });
 
   it('are left alone after an ordinary sync', async () => {
@@ -754,6 +779,34 @@ describe('startAppSync', () => {
     t.sync.stop();
   });
 
+  it("removes the files of attachments that expired, and keeps a removed one's while Undo can bring it back", async () => {
+    configureRetention({ scheduling: parsePeriod('PT10M'), closed: parsePeriod('PT20M'), deleted: parsePeriod('PT5M') });
+    try {
+      const ids: Record<string, string> = {};
+      const t = await app(async (platform) => {
+        await transact(platform.db, fixedClock(NOW), async (w) => {
+          const photo = { kind: 'photo', name: 'Gate.jpg', size: 3, type: 'image/jpeg', sha256: 'x' } as const;
+          const done = await w.create('task', { kind: 'one_off', title: 'Paint the fence', done_at: '2026-11-02T14:00:00Z' });
+          const open = await w.create('task', { kind: 'inbox', title: 'Fix the gate' });
+          ids.expired = await w.create('attachment', { task_id: done, ...photo });
+          ids.removed = await w.create('attachment', { task_id: open, ...photo, deleted_at: NOW });
+          ids.live = await w.create('attachment', { task_id: open, ...photo });
+        });
+        for (const id of Object.values(ids)) await platform.files.put(id, new Blob(['abc']));
+      });
+      // At launch, signed out and before any sync.
+      await t.sync.syncNow();
+      expect([...t.platform.files.kept.keys()].sort()).toEqual([ids.removed, ids.live].sort());
+      await t.finishSignIn();
+      t.clock.set(Date.parse(NOW) + 6 * MINUTE);
+      await t.sync.syncNow();
+      expect([...t.platform.files.kept.keys()]).toEqual([ids.live]);
+      t.sync.stop();
+    } finally {
+      configureRetention(null);
+    }
+  });
+
   it('signing out keeps local work and shows the prompt', async () => {
     const t = await app();
     await t.finishSignIn();
@@ -1352,6 +1405,22 @@ describe('expiry', () => {
     await t.runner.syncNow();
     expect(await getRecord(t.db, 'task', done)).toBeUndefined();
     t.runner.stop();
+  });
+
+  it('runs afterExpiry once what expired has gone: at launch, offline too, and after each sync', async () => {
+    let offline = true;
+    const server = fakeSyncServer({ now: () => Date.parse(NOW) });
+    const held: unknown[] = [];
+    const t = await setup((req) => (offline ? Promise.reject(new SyncError('offline')) : server.send(req)), {
+      afterExpiry: async () => void held.push(await getRecord(t.db, 'task', old)),
+    });
+    const old = await transact(t.db, t.clock, (w) => w.create('task', { kind: 'inbox', title: 'Oil the hinges', deleted_at: '2026-09-01T00:00:00Z' }));
+    configureRetention({ scheduling: parsePeriod('PT10M'), closed: parsePeriod('PT20M'), deleted: parsePeriod('PT5M') });
+    await t.runner.syncNow();
+    expect(held).toEqual([undefined]);
+    offline = false;
+    await t.runner.syncNow();
+    expect(held).toEqual([undefined, undefined]);
   });
 
   it('works the expiries it filled in out again once the sync that sends them has pulled to the end', async () => {

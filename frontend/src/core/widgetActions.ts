@@ -78,7 +78,10 @@ export function parseWidgetAction(id: string, text: string): WidgetAction | null
   const a = value as Record<string, unknown>;
   const str = (v: unknown, max = 200): v is string => typeof v === 'string' && v.length > 0 && v.length <= max;
   if (a.v !== WIDGET_ACTION_VERSION || a.id !== id || !KINDS.includes(a.kind as WidgetActionKind)) return null;
-  if (!str(a.blockId) || !str(a.rev, 32) || !str(a.at) || !INSTANT.test(a.at) || Number.isNaN(Date.parse(a.at))) return null;
+  if (!str(a.blockId) || !str(a.rev, 32) || !str(a.at) || !INSTANT.test(a.at)) return null;
+  // Date.parse rolls an impossible time over, such as Feb 30 to Mar 2, so the instant must read back as written.
+  const ms = Date.parse(a.at);
+  if (Number.isNaN(ms) || toInstant(ms) !== a.at) return null;
   const target = typeof a.target === 'string' ? a.target : a.target === null || a.target === undefined ? null : undefined;
   if (target === undefined || (a.kind === 'undo' ? !(target && ID.test(target)) : target !== null)) return null;
   return { v: WIDGET_ACTION_VERSION, id, kind: a.kind as WidgetActionKind, blockId: a.blockId, rev: a.rev, at: a.at, target };

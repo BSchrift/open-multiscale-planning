@@ -202,6 +202,26 @@ test('a page reloading mid-transaction leaves no open transaction behind', async
   expect(rows).toEqual([]);
 });
 
+test('a page that begins a transaction as it is replaced leaves none open for the next one', async () => {
+  const { page } = await launch();
+  // A page being replaced keeps running until the next one commits, after the navigation started: it can still begin
+  // one then, as its own work would, and never end it.
+  await page.evaluate(() =>
+    addEventListener('pagehide', () => {
+      const db = (window.multiscaleElectron as ElectronBridge).db;
+      void db.exec('BEGIN IMMEDIATE').then(() => db.run("INSERT INTO meta (key, value) VALUES ('late', 'begun')", []));
+    }),
+  );
+  await page.reload();
+  await page.waitForFunction(() => document.getElementById('root')?.childElementCount);
+  // Left open, it fails the new page's first sync, which then reads as signed in, so setup offers no Skip.
+  await expect(page.getByRole('button', { name: 'Skip' })).toBeVisible();
+  await begin(page);
+  await page.evaluate(() => (window.multiscaleElectron as ElectronBridge).db.exec('COMMIT'));
+  const rows = await page.evaluate(() => (window.multiscaleElectron as ElectronBridge).db.all("SELECT value FROM meta WHERE key = 'late'", []));
+  expect(rows).toEqual([]);
+});
+
 test('tokens are stored encrypted and survive a restart', async () => {
   const { app: running, page } = await launch();
   await page.evaluate(() => (window.multiscaleElectron as ElectronBridge).tokens.set('auth.session', 'e2e-secret-value'));

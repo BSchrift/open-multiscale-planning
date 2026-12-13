@@ -241,7 +241,7 @@ export function EmptyCard(props: { children?: ReactNode }) {
           type="button"
           onClick={() => {
             nav.go('goals');
-            toast.show('Your plan is kept.');
+            toast.show('Planning saved.');
           }}
         >
           Go to Goals

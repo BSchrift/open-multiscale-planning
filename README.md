@@ -73,6 +73,46 @@ make test-history ENV=staging                       # as a user of its own, hold
 
 These read your config folder, `$MULTISCALE_CONFIG_DIR` or else `config/`: `<env>.yaml`, and the `<env>.outputs.json` that `make deploy` writes. Test-user passwords come from SSM in that environment's account. [docs/setup.md](docs/setup.md) covers creating them.
 
+### Fuzz tests
+
+A property test checks a rule over many generated inputs instead of a few written ones: that a parser never throws, that
+formatting and then parsing gives back what went in, that a range starts before it ends.
+
+In TypeScript, a module's property tests go in `<module>.fuzz.test.ts` beside it. They use `fuzz`, or `fuzzAsync`, and
+the shared inputs in `frontend/src/test/fuzz.ts`: awkward text (`anyText`, `title`, `tagText`, `longText`), days and
+times (`validDay`, `dayString`, `minuteOfDay`, `validInstant`, `instant`, `zone`), sync ids and clocks
+(`printableId`, `validClock`, `clockString`), links (`urlish`), and JSON (`jsonValue`, `serverChange`). An input only
+one module needs stays in its test file, and one an area's several files share goes beside the harness, as days,
+schedules and practices do in `frontend/src/test/fuzz-time.ts`.
+
+```ts
+import { anyText, fuzz } from '../test/fuzz';
+
+it('reads any text without throwing', () => {
+  fuzz(anyText(), (text) => {
+    expect(() => parseMinutes(text)).not.toThrow();
+  });
+});
+```
+
+- Each property runs 100 times from a fixed seed, so CI gets the same inputs on every run. A slow property, such as one
+  on a database, passes `{ runs: 30 }` after its predicate. `FUZZ_RUNS` sets the default count and scales the others
+  with it, so `FUZZ_RUNS=5000 npx vitest run fuzz.test` runs every property 50 times over. `FUZZ_SEED` picks another seed.
+- A failure prints the line that replays it, such as `FUZZ_SEED=20261212 FUZZ_PATH=41:3:0`. Set those two and run the
+  same test file to get the same shrunk input. Fix the code, and keep that input as a regression example: in the
+  property's `examples` option, or in an `it` of its own beside it.
+- For long input, check one fixed string, such as `longText(100_000)`, rather than generating long strings on every run.
+  Never time a property: the test's timeout is the ceiling, and a loop that could run on gets a counted limit.
+
+In Go, fuzz targets are Go's own: `func FuzzX(f *testing.F)` in the package's `_test.go`, seeded with `f.Add` from its
+table cases, with the time and any keys fixed, and no network or DynamoDB. `make test-backend` runs the seeds and every
+input in the package's `testdata/fuzz/FuzzX/`, which is where Go writes one that fails; commit it with the fix. To search
+for new failures, run `go test ./internal/sync -run '^$' -fuzz '^FuzzX$' -fuzztime 60s` in `backend`.
+
+Each night, the Fuzz nightly workflow runs every Go target for a minute and every TypeScript property 50 times over from
+a new seed, which it prints first. It's report-only: a failure emails, and the input it found comes back as a
+regression example through a pull request.
+
 ## Deploying
 
 Each deployment is your own: AWS accounts (three under AWS Organizations, or one), a Google OAuth client and, for iPhone, an Apple ID. Your config lives in a folder of your own, one YAML file per environment copied from `config/*.example.yaml`. The app's own settings, its limits and what differs between environments, are public and in `config/`, as [docs/config.md](docs/config.md) explains. [docs/setup.md](docs/setup.md) goes from a new AWS account to the app on your phone. In short, `make deploy ENV=control` lets staging and prod add their zones under your domain if you have one, `make deploy` deploys staging and `make deploy ENV=prod` deploys prod.

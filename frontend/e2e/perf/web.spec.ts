@@ -1,14 +1,17 @@
 // The browser's performance KPIs (docs/performance.md), on the runner's build of each target: capture, the screens, the
 // heap after them, and cold and warm starts with the bytes a first load fetches. Run by scripts/test-perf.sh. A scenario
 // is its data, and the nightly's conditions after a +: one-year+offline with the browser offline once loaded, and
-// one-year+cpu6x with the phone's CPU 6 times slower, for low-end phones.
+// one-year+cpu6x with the phone's CPU 6 times slower, for low-end phones. The scenario busy is battery's busy minute
+// (battery.ts).
 
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Browser, Page } from '@playwright/test';
 import type { Platform } from '../../../config/perf';
+import { signIn } from '../api';
+import { batteryData, busyMinute, DATA_SCENARIOS, kb, launchSynced, standInApi } from './battery';
 import { capture, CPU, heapMb, interleave, LAUNCHES, openLaunched, purgeFileCache, Results, scenarioData, SCENARIOS, screens, settled, slowCpu, targets } from './harness';
 
 test.describe.configure({ timeout: 3_600_000 });
@@ -16,7 +19,7 @@ test.describe.configure({ timeout: 3_600_000 });
 /** Lighthouse's slow 4G, for the phone's cold start: 150 ms round trips, 1.6 Mbps down and 750 kbps up. */
 const SLOW_4G = { offline: false, latency: 150, downloadThroughput: (1.6 * 1024 * 1024) / 8, uploadThroughput: (750 * 1024) / 8 };
 
-for (const scenario of SCENARIOS) {
+for (const scenario of DATA_SCENARIOS) {
   test(`${scenario}: capture, screens, heap and starts`, async ({ browser, playwright }, info) => {
     const platform = info.project.name as Platform;
     const phone = platform === 'web-phone';
@@ -82,6 +85,43 @@ for (const scenario of SCENARIOS) {
     }
     for (const profile of profiles.values()) rmSync(profile, { recursive: true, force: true });
     for (const { results } of builds) results.write();
+  });
+}
+
+/** The CPU time the browser's processes other than its own have used, in seconds: the page's renderer and the GPU's. */
+async function cpuSeconds(browser: Browser): Promise<number> {
+  const cdp = await browser.newBrowserCDPSession();
+  const { processInfo } = (await cdp.send('SystemInfo.getProcessInfo')) as { processInfo: { type: string; cpuTime: number }[] };
+  await cdp.detach();
+  return processInfo.filter((p) => p.type !== 'browser').reduce((sum, p) => sum + p.cpuTime, 0);
+}
+
+// Battery's busy minute on a year of history, this checkout's build alone, signed in to the stand-in API: its CPU time,
+// the JSON its syncs carried and their number.
+if (SCENARIOS.includes('busy')) {
+  test('busy: the busy minute', async ({ browser }, info) => {
+    const platform = info.project.name as Platform;
+    const phone = platform === 'web-phone';
+    const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = info.project.use;
+    const target = targets().find((t) => t.name === 'this') ?? targets()[0]!;
+    const context = await browser.newContext({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, baseURL: target.url });
+    const api = await standInApi(context, target.url);
+    const page = await context.newPage();
+    await openLaunched(page, batteryData());
+    await signIn(page);
+    await page.reload();
+    await settled(page);
+    await launchSynced(page, api, phone);
+    // Slowed only now: the first sync's push of a year's expiries is setup, not measured.
+    if (phone) await slowCpu(page, CPU);
+    const [cpu, bytes] = [await cpuSeconds(browser), api.bytes];
+    const syncs = await busyMinute(page, api, phone);
+    const results = new Results(target.name, platform, 'busy');
+    results.add('battery.busy.cpu', [Math.round((await cpuSeconds(browser)) * 1000 - cpu * 1000)]);
+    results.add('battery.busy.bytes', [kb(api.bytes - bytes)]);
+    results.add('battery.busy.syncs', [syncs]);
+    results.write();
+    await context.close();
   });
 }
 

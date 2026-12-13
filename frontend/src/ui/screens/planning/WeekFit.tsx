@@ -158,7 +158,6 @@ export function WeekFit(props: { week: LocalDate; phone: boolean; preview: FitPr
   return (
     <section className={props.phone ? 'fitline' : 'fitbar'} aria-label="Does it fit?">
       {body}
-      {over && !props.phone && <span className="fwhy">What doesn't fit stays on its project or in One offs.</span>}
     </section>
   );
 }

@@ -10,7 +10,7 @@ import type { Clock } from './clock';
 import { instantMs } from './dates';
 import type { Sql } from './db';
 import type { PlanChange, RecordWrite } from './plan';
-import { same } from './records';
+import { parse, same } from './records';
 import type { Writer } from './records';
 import { stillAhead } from './tasks';
 import type { RecordType } from './types';
@@ -29,7 +29,7 @@ async function readData(sql: Sql, ids: readonly string[]): Promise<Map<string, R
   const rows = await sql.all<{ id: string; data: string }>('SELECT id, data FROM records WHERE id IN (SELECT value FROM json_each(:ids))', {
     ids: JSON.stringify([...new Set(ids)]),
   });
-  return new Map(rows.map((row) => [row.id, JSON.parse(row.data) as Record<string, unknown>]));
+  return new Map(rows.map((row) => [row.id, parse(row.data)]));
 }
 
 /**

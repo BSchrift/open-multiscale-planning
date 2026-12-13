@@ -11,6 +11,7 @@ import { useApp, useMutation, useQuery } from '../../app/store';
 import { useToast } from '../Toast';
 import { SheetOnPhone } from './SheetOnPhone';
 import { Button } from '../ds/Button';
+import { useFieldError } from '../ds/Controls';
 
 
 export function ProjectAdd(props: {
@@ -38,6 +39,7 @@ export function ProjectAdd(props: {
   const [picked, setEnd] = useState<string | null>(null);
   const end = picked ?? props.end ?? (settings && currentStretch(settings, on) ? planStretch(settings, on).end : addMonths(on, 3));
   const [error, setError] = useState('');
+  const tie = useFieldError(error);
   const [goal, setGoal] = useState(props.objectiveId ?? '');
   const add = useMutation((w, fields: Fields<'project'>) => w.create('project', fields));
 
@@ -72,7 +74,7 @@ export function ProjectAdd(props: {
         </div>
         <label className="popfield">
           Name
-          <input className="field" autoFocus value={title} onChange={change(setTitle)} />
+          <input className="field" autoFocus {...tie.field(!title.trim())} value={title} onChange={change(setTitle)} />
         </label>
         {props.goals && (
           <label className="popfield">
@@ -96,11 +98,11 @@ export function ProjectAdd(props: {
           </label>
           <label className="popfield grow">
             Ends
-            <input className="field datefield" type="date" value={end} onChange={change(setEnd)} />
+            <input className="field datefield" {...tie.field(!!title.trim())} type="date" value={end} onChange={change(setEnd)} />
           </label>
         </div>
         {error && (
-          <div className="fielderr" role="alert">
+          <div className="fielderr" {...tie.message} role="alert">
             {error}
           </div>
         )}

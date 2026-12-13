@@ -3,10 +3,9 @@
 
 import { describe, expect, it } from 'vitest';
 import { fixedClock } from '../../../../core/clock';
-import { openDb } from '../../../../core/db';
 import { transact, weekPickId } from '../../../../core/records';
 import type { Writer } from '../../../../core/records';
-import { nodeSqliteDriver } from '../../../../platform/node-sqlite';
+import { openTestDb } from '../../../../platform/node-sqlite';
 import { loadWeek, weekModel as weekView } from '../../week/data';
 import { loadPlanning, weekModel } from '../model';
 import { scheduleModel } from '../schedule/model';
@@ -18,7 +17,7 @@ const WEEK = '2026-11-02';
 
 async function load(seed: (w: Writer) => Promise<void>) {
   const clock = fixedClock(NOW, 'America/Chicago');
-  const db = await openDb(nodeSqliteDriver());
+  const db = await openTestDb();
   await transact(db, clock, seed);
   const data = await loadPlanning(db, clock, WEEK);
   const m = weekModel(data, clock);
@@ -78,7 +77,7 @@ describe('Pick tasks with goal backlogs', () => {
 describe('Week with a picked backlog task', () => {
   it('waits in To schedule, and Edit this week lists the backlog after the projects', async () => {
     const clock = fixedClock(NOW, 'America/Chicago');
-    const db = await openDb(nodeSqliteDriver());
+    const db = await openTestDb();
     await transact(db, clock, async (w) => {
       await backlogs(w);
       await w.create('week_pick', { week_start: WEEK, task_id: 'k1', minutes: 60 }, weekPickId(WEEK, 'k1'));

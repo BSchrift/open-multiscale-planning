@@ -3,18 +3,22 @@
 //
 //   const toast = useToast();
 //   toast.show('Task moved', { undo: () => restore() });
+//   toast.show('Moved Renew passport to Wed 10am.', { step: { name: 'Move', subject: { type: 'task', id }, ...recorded } });
 //   toast.check('Inbox clear', '12 items processed', true, INBOX_CHECK);
 
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { TOAST_UNDO_MS, undoMessage, useUndoHistory } from '../app/undoHistory';
+import type { UndoStep } from '../app/undoHistory';
 import { DoneCheck } from './ds/DoneCheck';
 
 const PLAIN_MS = 3500;
-export const WITH_UNDO_MS = 5000;
 /** The check draws in half a second and starts to go 1.2s after it shows, fading over --dur-medium, or at once with less motion. */
 const CHECK_MS = 1200;
 const FADE_MS = 200;
 
+/** A change for the undo history. Its words are the toast's message unless given. */
+export type ToastStep = Omit<UndoStep, 'words'> & { words?: string };
 declare global {
   interface Window {
     /**
@@ -26,8 +30,10 @@ declare global {
 }
 
 interface ToastOptions {
-  /** Shows an Undo button that runs this and dismisses the toast. */
+  /** Shows an Undo button that runs this and dismisses the toast. Only for an undo that changes the screen alone. */
   undo?: () => void | Promise<unknown>;
+  /** Records the change in the undo history, and shows an Undo button that undoes it from there. */
+  step?: ToastStep;
   /** Moves focus to Undo, for when the control that made the change has gone. */
   focusUndo?: boolean;
   /** Said after the message but not shown, such as what the change leaves free. */
@@ -106,14 +112,25 @@ export function ToastProvider(props: { children: ReactNode }) {
   const toastEl = useRef<HTMLDivElement>(null);
   const undoEl = useRef<HTMLButtonElement>(null);
   const cardEl = useRef<HTMLDivElement>(null);
+  const history = useUndoHistory();
 
-  const api = useMemo<ToastApi>(
-    () => ({
-      show: (message, options = {}) => setCurrent({ ...options, message, key: ++counter.current }),
+  const api = useMemo<ToastApi>(() => {
+    const show: ToastApi['show'] = (message, { step, ...options } = {}) => {
+      if (step && history) {
+        history.push({ ...step, words: step.words ?? message });
+        // Its change is the newest step, so this is the same as Cmd+Z while it shows.
+        options.undo = async () => {
+          const outcome = await history.undo({ showing: true });
+          if (outcome.kind !== 'done') show(undoMessage(outcome));
+        };
+      }
+      setCurrent({ ...options, message, key: ++counter.current });
+    };
+    return {
+      show,
       check: (title, detail, done, anchor) => setCheck({ title, detail, done, anchor, leaving: false }),
-    }),
-    [],
-  );
+    };
+  }, [history]);
 
   // The check holds, then fades. A tap on it or Esc puts it away sooner, and goes no further; it never takes focus.
   const leave = () => setCheck((c) => (c && !c.leaving ? { ...c, leaving: true } : c));
@@ -242,7 +259,7 @@ export function ToastProvider(props: { children: ReactNode }) {
   const paused = held.focus || held.hover;
   useEffect(() => {
     if (!current || paused || check || current.stay || window.multiscaleToastsStay) return;
-    const timer = setTimeout(() => setCurrent(null), current.undo ? WITH_UNDO_MS : PLAIN_MS);
+    const timer = setTimeout(() => setCurrent(null), current.undo ? TOAST_UNDO_MS : PLAIN_MS);
     return () => clearTimeout(timer);
   }, [current, paused, !!check]);
 
@@ -280,10 +297,11 @@ export function ToastProvider(props: { children: ReactNode }) {
                 className="toastact"
                 type="button"
                 ref={undoEl}
-                // Reached by Tab from a dialog's last control, Tab goes back there, either way.
+                // Reached by Tab from a dialog's last control, Tab goes back there, either way. Not for desktop's corner
+                // prompt, which doesn't keep Tab in.
                 onFocus={(e) => void (cameFrom.current = e.relatedTarget as HTMLElement | null)}
                 onKeyDown={(e) => {
-                  if (e.key !== 'Tab' || !cameFrom.current?.isConnected || !cameFrom.current.closest('[role=dialog]')) return;
+                  if (e.key !== 'Tab' || !cameFrom.current?.isConnected || !cameFrom.current.closest('[role=dialog]:not(.prompt)')) return;
                   e.preventDefault();
                   cameFrom.current.focus();
                 }}

@@ -51,7 +51,7 @@ import { dayName, slotRange } from '../../../components/weekgrid';
 import { HoldWeekGrid } from '../../../components/weekgrid/HoldWeekGrid';
 import type { GridBlock, GridGhost, PlacedBlock } from '../../../components/weekgrid';
 import { DayStrip, PackedDay, weekFree } from '../../../components/week/DayStrip';
-import { DragDay } from '../../week/Phone';
+import { DragDay } from '../../week/DragDay';
 import { loadPlanning, weekModel } from '../model';
 import { useNewTask } from '../WeekFit';
 import { pickChange } from '../pick/PickStep';

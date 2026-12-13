@@ -80,7 +80,30 @@
 :where([data-layout]) .planning .ovacts{flex:none;gap:var(--space-2)}
 :where([data-layout]) .planning .msl > .planform{flex:1 1 100%}
 :where([data-layout]) .planning .tk .tm.late{color:var(--danger)}
-:where([data-layout]) .planning .tk.ask{grid-template-columns:44px minmax(0,1fr) auto}
+/* Needs a new time, its own card above the projects: each row answered by a week pill or Drop, on the row's right on
+   desktop and under the title on phone. */
+:where([data-layout]) .planning .ntgroup .pph{border-radius:var(--radius-control) var(--radius-control) 0 0}
+:where([data-layout]) .planning .ntrow .tm .projmark{width:8px;height:8px;margin-right:var(--space-1);border-radius:var(--radius-circle)}
+:where([data-layout]) .planning .ntacts{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--space-1) var(--space-3);color:var(--ink-2)}
+:where([data-layout]) .planning .ntacts .link{min-height:var(--tap-compact);font-weight:var(--fw-strong)}
+:where([data-layout]) .planning .ntrow.done .tm{color:var(--ink-3)}
+:where([data-layout='phone']) .planning .ntrow{grid-template-columns:44px minmax(0,1fr)}
+:where([data-layout='phone']) .planning .ntrow>.ntacts{grid-column:2;justify-content:flex-start;padding-bottom:var(--space-1)}
+:where([data-layout='phone']) .planning .ntacts .link{min-height:var(--tap)}
+/* At the accessibility sizes the pills say their weeks; "Add to" isn't repeated on every row. */
+:where([data-layout]) .flowpane.big .planning .ntrow .weeklbl{display:none}
+/* Two or more overdue: one line over the list, and the sheet that moves them all. */
+:where([data-layout]) .planning .ovline{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);padding:var(--space-3) var(--space-3) var(--space-3) var(--space-4)}
+:where([data-layout]) .planning .ovline .ovw{display:flex;align-items:center;gap:var(--space-2);color:var(--danger);font-weight:var(--fw-strong)}
+:where([data-layout]) .ovhead{display:flex;align-items:flex-start;gap:var(--space-2)}
+:where([data-layout]) .ovhead h2{flex:1 1 auto;min-width:0;margin:0}
+:where([data-layout]) .ovsteps{flex-wrap:wrap;gap:var(--space-2)}
+:where([data-layout]) .ovrow{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start;padding:var(--space-2) 0;border-top:1px solid var(--hairline)}
+:where([data-layout]) .ovrow>input{justify-self:center;width:20px;height:20px;margin:var(--space-3) 0 0}
+:where([data-layout]) .ovrow .ovw{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+:where([data-layout]) .ovrow .ovname{display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--tap);color:var(--ink);font-size:var(--fs-label);text-align:left}
+:where([data-layout]) .ovrow .ovpast{display:flex;align-items:center;gap:var(--space-1);color:var(--warn)}
+:where([data-layout]) .ovrow .acts{display:flex;flex-wrap:wrap;gap:var(--space-2);padding:var(--space-1) 0}
 :where([data-layout]) .planning .link.answer{min-width:var(--tap);min-height:var(--tap);padding:0 var(--space-2);font-size:var(--fs-body)}
 /* Update date's tick and note, in its date editor: under the milestone's line on desktop, in a sheet on phone. */
 :where([data-layout]) .keepnote{margin:0;color:var(--ink-2)}

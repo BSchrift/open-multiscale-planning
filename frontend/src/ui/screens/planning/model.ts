@@ -5,13 +5,13 @@ import { loadAnalyticsData } from '../../../core/analytics';
 import type { AnalyticsData } from '../../../core/analytics';
 import { aimBucket, openTime, pushbackLately, weeklyAims, weekUse } from '../../../core/capacity';
 import type { Clock } from '../../../core/clock';
-import { blockMinutes, dayRange, nowInstant, thisWeek, today, weekRange } from '../../../core/dates';
+import { addWeeks, blockMinutes, dayRange, nowInstant, thisWeek, today, weekRange } from '../../../core/dates';
 import type { Sql } from '../../../core/db';
 import { gatherBacklogs, gatherPlans, plannable, suggestions, weekMinutesByTask } from '../../../core/plan';
 import type { PlanContext, WeekInput } from '../../../core/plan';
 import { blocksInRange, needsNewTime, placedMinutes, projectMilestones, projectTasks, pushbackBlocks, pushbackOutcomes, shownTasks, weekPicks } from '../../../core/queries';
 import type { BlockRow, QueueRow } from '../../../core/queries';
-import { queueItems } from '../../../core/queue';
+import { askedInPlanning, queueItems } from '../../../core/queue';
 import { CALENDAR_ID, getRecord, getSettings, listRecords, weekPlanId } from '../../../core/records';
 import { practicesLeft, slotContext } from '../../../core/slots';
 import type { AwayPeriod, CalendarSource, CalendarState, LocalDate, Minutes, Practice, Settings, TimeBlock, WeekPick, WeekPlan } from '../../../core/types';
@@ -22,6 +22,8 @@ export interface PlanningData {
   records: AnalyticsData;
   /** This week's picks and the last finished plan's, which the queue checks against, and every week plan. */
   picks: WeekPick[];
+  /** The week after's picks, which say where a task that needs a new time went. */
+  nextPicks: WeekPick[];
   weekPlans: WeekPlan[];
   /** This week's blocks. */
   blocks: BlockRow[];
@@ -42,7 +44,8 @@ export interface PlanningData {
 export async function loadPlanning(sql: Sql, clock: Clock, week: LocalDate): Promise<PlanningData> {
   const range = weekRange(week, clock.zone());
   const current = thisWeek(clock);
-  const [settings, records, picks, weekPlans, blocks, queue, calendar, sources, placed] = await Promise.all([
+  const next = addWeeks(week, 1);
+  const [settings, records, picks, nextPicks, weekPlans, blocks, queue, calendar, sources, placed] = await Promise.all([
     getSettings(sql),
     loadAnalyticsData(sql, {
       milestones: projectMilestones(sql),
@@ -55,6 +58,7 @@ export async function loadPlanning(sql: Sql, clock: Clock, week: LocalDate): Pro
       outcomes: pushbackOutcomes(sql, current),
     }),
     weekPicks(sql, week),
+    weekPicks(sql, next).then((all) => all.filter((p) => p.week_start === next)),
     listRecords(sql, 'week_plan'),
     blocksInRange(sql, range),
     needsNewTime(sql),
@@ -62,7 +66,7 @@ export async function loadPlanning(sql: Sql, clock: Clock, week: LocalDate): Pro
     listRecords(sql, 'calendar_source'),
     placedMinutes(sql, { ...range, week_start: week, now: nowInstant(clock) }),
   ]);
-  return { week, settings, records, picks, weekPlans, blocks, queue, calendar: calendar ?? null, sources, placed };
+  return { week, settings, records, picks, nextPicks, weekPlans, blocks, queue, calendar: calendar ?? null, sources, placed };
 }
 
 /** What the week's open time and its use are worked out from: a little of what loadPlanning reads. */
@@ -142,7 +146,8 @@ export function weekModel(d: PlanningData, clock: Clock) {
   // Goal backlogs: picked from their own band, never suggested, and scheduled like any picked task.
   const backlogs = gatherBacklogs(records.projects, records.milestones, records.tasks).filter((b) => b.project.state === 'active');
   const weekPlan = d.weekPlans.find((p) => p.week_start === week) ?? null;
-  const queue = queueItems(d.queue, d.weekPlans, d.picks, clock);
+  // Work missed 4 weeks ago or more is an ordinary task here, so the list stays short after time away.
+  const queue = queueItems(d.queue, d.weekPlans, d.picks, clock).filter((q) => askedInPlanning(q, clock));
   const picks = d.picks.filter((p) => p.week_start === week);
   const blocks: TimeBlock[] = d.blocks.map((b) => ({ ...b, tz: b.tz ?? clock.zone() }));
   const { slot, open, repeating, use } = weekFit({ ...d, picks, weekPlan, practices: records.practices, away: records.away }, clock);

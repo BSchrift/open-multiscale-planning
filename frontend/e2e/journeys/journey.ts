@@ -154,7 +154,7 @@ export async function processTo(page: Page, phone: boolean, place: string) {
   await picker.clear();
   await picker.fill(place);
   // Picked here, so never "again"; with the week on, the button says so too.
-  const add = card.getByRole('button', { name: new RegExp(`^Add to ${place.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( and (this week|the plan))?$`) });
+  const add = card.getByRole('button', { name: new RegExp(`^Add to ${place.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( and (this week|next week|the plan))?$`) });
   if (phone) {
     await page.getByRole('dialog', { name: 'Where it goes' }).getByRole('option', { name: new RegExp(`^${place}`) }).first().click();
     await add.click();

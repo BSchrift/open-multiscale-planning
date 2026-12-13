@@ -17,20 +17,21 @@ export default function Screen(props: ScreenProps) {
   const { clock } = useApp();
   const nav = useNav();
   const day = useToday();
-  const { data } = useQuery((sql, c) => loadGoals(sql, c), [day]);
+  const page = !!(props.params.project || props.params.backlog);
+  const { data } = useQuery((sql, c) => loadGoals(sql, c, page), [day, page]);
   const ctx = useMemo<PlanContext | null>(() => (data ? { settings: data.settings, clock, away: data.away } : null), [data, clock]);
   if (!data || !ctx) return null;
 
   const goalId = props.params.backlog;
   if (goalId) {
     const plan = data.backlogs.find((b) => b.project.id === backlogId(goalId));
-    return <BacklogPage goal={data.objectives.find((g) => g.id === goalId)} plan={plan} touches={data.touches} />;
+    return <BacklogPage goal={data.objectives.find((g) => g.id === goalId)} plan={plan} touches={data.touches} settings={data.settings} known={data.known} />;
   }
   const id = props.params.project;
   if (id) {
     const plan = data.plans.find((p) => p.project.id === id);
     const goal = data.objectives.find((g) => g.id === plan?.project.objective_id)?.title;
-    return <ProjectPage plan={plan} goal={goal} goals={data.objectives} ctx={ctx} onClosed={nav.back} />;
+    return <ProjectPage plan={plan} goal={goal} goals={data.objectives} ctx={ctx} settings={data.settings} known={data.known} onClosed={nav.back} />;
   }
   return <GoalsPage data={data} ctx={ctx} show={props.params.show} />;
 }

@@ -19,10 +19,17 @@ func TestTheCommittedRetentionLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Each period ends more than two cleanup runs after the one before, so the deployed suite sees every stage apart.
-	if staging.Deleted.Clock != 5*time.Minute || staging.Scheduling.Clock != 20*time.Minute || staging.Closed.Clock != 35*time.Minute ||
-		staging.Cleanup == nil || staging.Cleanup.Clock != 5*time.Minute || staging.CleanupReadUnitsPerSecond != 500 {
+	// Short enough that the deployed suite fits a 45-minute build.
+	if staging.Deleted.Clock != 5*time.Minute || staging.Scheduling.Clock != 14*time.Minute || staging.Closed.Clock != 23*time.Minute ||
+		staging.Cleanup == nil || staging.Cleanup.Clock != 4*time.Minute || staging.CleanupReadUnitsPerSecond != 500 {
 		t.Fatalf("%+v", staging)
+	}
+	// Each period ends more than two cleanup runs after the one before, so the deployed suite sees every stage apart: one
+	// run raises the mark and the next removes.
+	for _, p := range [][2]Period{{staging.Deleted, staging.Scheduling}, {staging.Scheduling, staging.Closed}} {
+		if p[1].Clock-p[0].Clock <= 2*staging.Cleanup.Clock {
+			t.Errorf("%s ends within two cleanup runs of %s after %s", p[1], staging.Cleanup, p[0])
+		}
 	}
 	if local, err := LoadRetention("local"); err != nil || local.Scheduling.String() != "P2Y" || local.Cleanup != nil {
 		t.Fatalf("%+v %v", local, err)

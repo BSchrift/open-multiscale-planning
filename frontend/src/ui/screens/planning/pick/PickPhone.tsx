@@ -31,14 +31,24 @@ export function PickPhone(props: PickProps) {
   const namesId = useId();
   const need = needOf(view);
   useNextName({ label: need.words.next, ...(need.words.n ? { describedBy: namesId } : {}) });
-  // The project in view: the first one still showing at the top of the list as it scrolls.
+  // The project in view: the first one still showing at the top of the list as it scrolls. At the accessibility text
+  // sizes the flow pane scrolls instead, with the list's top going out of view above the screen's.
   const [inView, setInView] = useState<string | undefined>(undefined);
-  const onScroll = () => {
-    const top = root.current?.getBoundingClientRect().top ?? 0;
-    const section = [...(root.current?.querySelectorAll<HTMLElement>('.pproj[data-project]') ?? [])].find((c) => c.getBoundingClientRect().bottom > top + 48);
-    setInView(section?.dataset.project);
-  };
-  usePickAddMenu(props, adder, inView ?? view.projects.find((s) => out.visible(s))?.plan.project.id, () => {
+  useEffect(() => {
+    const list = root.current;
+    const pane = list?.closest('.flowpane');
+    if (!list) return;
+    const onScroll = () => {
+      const top = Math.max(list.getBoundingClientRect().top, pane?.getBoundingClientRect().top ?? 0);
+      const section = [...list.querySelectorAll<HTMLElement>('.pproj[data-project]')].find((c) => c.getBoundingClientRect().bottom > top + 48);
+      setInView(section?.dataset.project);
+    };
+    for (const el of [list, pane]) el?.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      for (const el of [list, pane]) el?.removeEventListener('scroll', onScroll);
+    };
+  }, []);
+  usePickAddMenu(props, adder, inView ?? view.projects.find((s) => s.listed && out.visible(s))?.plan.project.id, () => {
     sel.exit();
     setTab('projects');
   });
@@ -60,11 +70,11 @@ export function PickPhone(props: PickProps) {
 
   return (
     <>
-      <div ref={root} className="scroll pkscroll" onScroll={onScroll}>
+      <div ref={root} className="scroll pkscroll">
         <div className="pkhead">
           <div className="pkt">
             <span className="small strong">{formatWeekRange(props.week)}</span>
-            <h2>Pick tasks</h2>
+            <h2 aria-describedby={props.tags.statusId}>Pick tasks</h2>
           </div>
           {view.hintMin > 0 && (
             <Button type="button" aria-haspopup="dialog" onClick={() => setSheet('suggest')}>
@@ -75,6 +85,7 @@ export function PickPhone(props: PickProps) {
             ⋯
           </button>
         </div>
+        {props.tags.slot}
         <div className="seg" role="group" aria-label="Show">
           <button type="button" aria-pressed={tab === 'projects'} onClick={() => setTab('projects')}>
             Tasks
@@ -90,6 +101,7 @@ export function PickPhone(props: PickProps) {
           </>
         ) : (
           <>
+            {props.tags.nothing && <p className="small quiet">{props.tags.nothing}</p>}
             <Lede view={view} out={out} phone descId={descId} />
             <StretchLine view={view} />
             {empty && <EmptyCard>{projectAdder}</EmptyCard>}

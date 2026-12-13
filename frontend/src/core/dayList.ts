@@ -143,7 +143,7 @@ function held(blocks: readonly DayBlock[] | undefined, task: Task, occurrence: L
 
 function byTask(blocks: readonly DayBlock[]): Map<string, DayBlock[]> {
   const map = new Map<string, DayBlock[]>();
-  for (const b of blocks) if (b.task_id) map.set(b.task_id, [...(map.get(b.task_id) ?? []), b]);
+  for (const b of blocks) if (b.task_id) (map.get(b.task_id) ?? map.set(b.task_id, []).get(b.task_id)!).push(b);
   return map;
 }
 
@@ -179,7 +179,8 @@ function latestFinish(completions: readonly TaskCompletion[], taskId: string, da
 
 /**
  * A day's list, in order, then what was ticked that day, oldest tick first. A task with a block that holds it isn't on
- * it. Pass every block of the tasks, from the past and still to come (blocksInRange's rows), and the day's finishes.
+ * it. Pass the day's finishes, and the blocks that can hold a task (held): every block of a one-time task, and of a
+ * repeat only those on or after its date as of the day, or not yet over, so a repeat's years of past blocks stay unread.
  */
 export function dayList(tasks: readonly Task[], blocks: readonly DayBlock[], completions: readonly TaskCompletion[], day: LocalDate, clock: Clock): DayListRow[] {
   const zone = clock.zone();

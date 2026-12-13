@@ -11,20 +11,13 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=scripts/lib.sh
+source "$root/scripts/lib.sh"
 env_name="${ENV:-local}"
 # Relative to where this was run, since everything below runs in frontend/.
-case "${MULTISCALE_CONFIG_DIR:-/}" in /*) ;; *) export MULTISCALE_CONFIG_DIR="$PWD/$MULTISCALE_CONFIG_DIR" ;; esac
+absolute_config_dir
 
-case "$env_name" in
-  local | staging) ;;
-  prod)
-    if [ "${CONFIRM_PROD:-}" != yes ]; then
-      echo "Running against prod needs CONFIRM_PROD=yes" >&2
-      exit 1
-    fi
-    ;;
-  *) echo "ENV must be local, staging or prod, not $env_name" >&2; exit 1 ;;
-esac
+check_env "$env_name" local staging
 cd "$root/frontend"
 
 if [ "$env_name" != local ]; then
@@ -42,7 +35,7 @@ runs() { case "$parts" in *" $1 "*) ;; *) return 1 ;; esac; }
 
 if runs browser; then
   # A free port of its own, so a run started alongside this one never reuses, and loses, this run's dev server.
-  export E2E_PORT="${E2E_PORT:-$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')}"
+  export E2E_PORT="${E2E_PORT:-$(free_port)}"
   npx playwright test
 fi
 runs stack || runs electron || runs compat || exit 0
@@ -59,10 +52,7 @@ trap 'exit 143' TERM
 
 "$root/scripts/local-stack.sh" "$work/api_url" >"$work/stack.log" 2>&1 &
 stack_pid=$!
-until [ -s "$work/api_url" ]; do
-  kill -0 "$stack_pid" 2>/dev/null || { cat "$work/stack.log" >&2; exit 1; }
-  sleep 0.5
-done
+wait_for_stack "$stack_pid" "$work/api_url" "$work/stack.log"
 export LOCAL_API_URL="$(cat "$work/api_url")"
 if runs stack; then
   npx playwright test -c e2e/stack/playwright.config.ts

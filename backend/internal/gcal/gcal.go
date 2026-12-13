@@ -7,6 +7,7 @@
 package gcal
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/binary"
@@ -838,7 +839,7 @@ func eventInstant(at *calendar.EventDateTime, zone *time.Location) (string, bool
 // fitEvents keeps the soonest events that fit in one record, and says when some were left out.
 func fitEvents(events []map[string]any) ([]any, any) {
 	slices.SortFunc(events, func(a, b map[string]any) int {
-		return strings.Compare(a["start"].(string)+a["id"].(string), b["start"].(string)+b["id"].(string))
+		return cmp.Or(strings.Compare(a["start"].(string), b["start"].(string)), strings.Compare(a["id"].(string), b["id"].(string)))
 	})
 	kept, size := []any{}, 0
 	for _, event := range events {

@@ -159,3 +159,29 @@ test('Inbox clear holds a moment and fades quickly; a tap on it puts it away at 
   await expect(toast(page)).toContainText('Added Fix the gate to One offs.');
   await page.clock.resume();
 });
+
+test('phone: at the largest text a long toast wraps its words and puts Undo under them, all on screen', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'The largest text sizes are the phone app’s.');
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, [
+    ...records,
+    { type: 'task', id: 't3', fields: { kind: 'project', project_id: 'p', title: 'Call the bank about the kitchen renovation loan', estimate_min: 30 } },
+  ]);
+  await startPlanningOnToday(page);
+  await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
+  await textSize(page, 53);
+  await page.getByRole('checkbox', { name: 'Mark done: Call the bank about the kitchen renovation loan' }).click();
+  await expect(toast(page)).toContainText('Call the bank about the kitchen renovation loan done.');
+  const undo = toast(page).getByRole('button', { name: 'Undo' });
+  await expect(undo).toBeInViewport({ ratio: 1 });
+  // Nothing runs past the toast's edges: no word is cut, and Undo sits inside it, on a line of its own under the words.
+  const box = (await toast(page).boundingBox())!;
+  const u = (await undo.boundingBox())!;
+  expect(u.x + u.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
+  const words = (await toast(page).locator('> span').boundingBox())!;
+  expect(u.y).toBeGreaterThanOrEqual(words.y + words.height - 0.5);
+  expect(await toast(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath('long-toast-53.png') });
+  await undo.click();
+  await expect(toast(page)).toHaveCount(0);
+});

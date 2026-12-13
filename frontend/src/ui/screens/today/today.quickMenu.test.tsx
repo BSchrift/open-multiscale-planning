@@ -210,7 +210,7 @@ describe("a block's quick menu", () => {
     rightClick(await report());
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Delete task…' }));
     const ask = await screen.findByRole('dialog', { name: 'Delete Write the report?' });
-    expect(within(ask).getByText('Its blocks come off the calendar. You can undo this.')).toBeVisible();
+    expect(within(ask).getByText('Its blocks come off the calendar.')).toBeVisible();
     await userEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
     expect((await getRecord(t.db, 'task', 't1'))?.deleted_at).toBeFalsy();
     rightClick(await report());

@@ -5,7 +5,9 @@
 export function rawClaim(token: string, name: string): unknown {
   try {
     const payload = token.split('.')[1] ?? '';
-    return (JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))) as Record<string, unknown> | null)?.[name];
+    // atob gives one character per byte; the payload is UTF-8, so a name or email outside ASCII needs decoding.
+    const bytes = Uint8Array.from(atob(payload.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+    return (JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown> | null)?.[name];
   } catch {
     return undefined;
   }

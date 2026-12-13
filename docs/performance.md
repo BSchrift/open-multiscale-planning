@@ -326,7 +326,10 @@ they have a baseline. Where sql.js runs, every edit rewrites the whole database 
 and some 20,000 characters long, make that file larger for every edit.
 
 **The tag list** is `tagList`: each tag on a live task or note, with how many have it, read on the type index when
-something lists tags, such as the tag filter's picker, and never as a screen changes. It's read on each device's own
+something lists tags, such as the tag filter's picker, and never as a screen changes. The screens with a tag filter ask for it on
+every change, so since 12 December 2026 they read it through `cachedTagList`, which reads it again only after a change
+that wrote a task's or note's tags or deleted one, from this device or another, and shares it between them until then.
+Before, one edit with the Inbox, One offs, Notes and Done visited read it four times. It's read on each device's own
 database after its first sync, the median of five runs, and is report only. On 8 December 2026, against the local stack
 on a busy Mac, it took 11 ms on the web and 8 ms on the Mac app. A miss on the iPhone Simulator is the signal to add an
 index for tags, with the time it takes to build at open measured first.
@@ -351,7 +354,10 @@ its own, its numbers on one line starting `SEARCH iphone`.
 **Today and Week** are `loadToday` and `loadWeek`, everything each screen reads, again on every change. **Plan your week** is `loadPlanning`, what its Pick, Schedule and Review steps read, for the account's last week, and
 **the widget snapshot** is `loadWidgetData`, what the iPhone's widgets are written from. Both are report only until
 they have a baseline; the widget's budget is the iPhone's alone, since only the iPhone has widgets. **Done** is
-`loadDoneDay` for the account's last day, which reads only that day's records, through indexes. Each is the median
+`loadDoneScreen` for the account's last day, everything Done waits for before it draws: `loadDoneDay`, which reads only
+that day's records, through indexes, and the settings. Until 12 December 2026 it timed `loadDoneDay` alone, while the
+screen also waited for the tag list, which on a phone with this history held Done's first frame back by half a second;
+the screens with a tag filter now draw first and read the tag list after (`useFilterTags`). Each is the median
 of five runs as of the account's end, in the app's own page through the app's own driver: the web app's worker, with
 SQLite on OPFS; the Mac app's bridge to SQLite in the main process; and on iPhone the Capacitor SQLite plugin, from
 the test page the app's test copy carries.

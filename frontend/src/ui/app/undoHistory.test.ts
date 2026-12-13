@@ -169,6 +169,20 @@ describe('the undo history', () => {
     expect(undoMessage(await history.undo())).toBe('Undid: Set Paint the fence to 30 min.');
   });
 
+  it('leaves no redo from an undo still waiting for its sync when a new change comes', async () => {
+    const { history, estimate, rename, clock, sync } = await setup();
+    await estimate(30);
+    clock.set(clock.now() + 60_000);
+    let synced = () => {};
+    sync.mockImplementationOnce(() => new Promise<void>((resolve) => (synced = resolve)));
+    const undone = history.undo();
+    await vi.waitFor(() => expect(sync).toHaveBeenCalledTimes(1));
+    await rename('Paint the gate');
+    synced();
+    expect((await undone).kind).toBe('done');
+    expect(history.next()).toEqual({ undo: 'Rename', redo: null });
+  });
+
   it('undoes at once from a toast still showing, however long the mouse or focus has held it', async () => {
     const { history, estimate, task, clock, sync } = await setup();
     await estimate(30);

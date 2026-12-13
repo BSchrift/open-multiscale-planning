@@ -265,12 +265,27 @@ export function useToday(): LocalDate {
 const stickyListeners = new Map<string, Set<(value: unknown) => void>>();
 
 /** useState kept on this device across restarts, for things like the current planning step. Never synced. */
+/**
+ * A sticky value as stored, or the initial one when nothing is stored or what is can't be read. Another version or a
+ * cut-short write may have stored another type, such as null where a list is kept, which would stop a screen drawing, so
+ * a value of a different type than a non-null initial reads as the initial.
+ */
+export function stickyValue<T>(stored: string | null, initial: T): T {
+  if (stored === null) return initial;
+  try {
+    const parsed: unknown = JSON.parse(stored);
+    const sameType = typeof parsed === typeof initial && parsed !== null && Array.isArray(parsed) === Array.isArray(initial);
+    return initial === null || sameType ? (parsed as T) : initial;
+  } catch {
+    return initial;
+  }
+}
+
 export function useStickyState<T>(key: string, initial: T): [T, (next: T) => void] {
   const storageKey = `multiscale.${key}`;
   const [value, setValue] = useState<T>(() => {
     try {
-      const stored = localStorage.getItem(storageKey);
-      return stored === null ? initial : (JSON.parse(stored) as T);
+      return stickyValue(localStorage.getItem(storageKey), initial);
     } catch {
       return initial;
     }

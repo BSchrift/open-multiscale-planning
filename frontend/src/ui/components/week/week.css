@@ -18,6 +18,19 @@
   background: var(--practice);
 }
 
+/* How many tasks are on a day's list with no time, under its date. */
+[data-layout] .wtasks {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  color: var(--ink-2);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  font-weight: var(--fw-strong);
+  font-variant-numeric: tabular-nums;
+}
+
 /* Swiping from day to day (DayPager): vertical scrolling stays the phone's, and a finger moving sideways is the
    swipe's. While a swipe lasts, the days either side sit beside the day, clipped to its frame, and placed by the swipe
    as it moves. */

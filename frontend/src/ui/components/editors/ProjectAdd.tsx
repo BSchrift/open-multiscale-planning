@@ -1,7 +1,8 @@
 // Adds a project under a goal. It needs a name and an end date on or after its start. Planning gives it the end of the
-// stretch it plans, and saves it its own way, so the project lands on its Undo line rather than in a toast.
+// stretch it plans, and saves it its own way, so the project lands on its Undo line rather than in a toast. Made from a
+// backlog's tasks, it says how many go in it, and keeps a typed name from being lost to Esc or a click outside.
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
 import { addMonths, formatDate, isDay, today } from '../../../core/dates';
 import { currentStretch, planStretch } from '../../../core/plan';
@@ -10,9 +11,12 @@ import type { Fields, LocalDate, Objective } from '../../../core/types';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { useToast } from '../Toast';
 import { SheetOnPhone } from './SheetOnPhone';
+import { useLeave } from './useLeave';
 import { Button } from '../ds/Button';
 import { useFieldError } from '../ds/Controls';
 
+// The one error about Ends. Leaving a form with a name typed says something else, which is not about a field.
+const ENDS_BEFORE = 'Pick an end date on or after the start.';
 
 export function ProjectAdd(props: {
   objectiveId: string | null;
@@ -27,6 +31,8 @@ export function ProjectAdd(props: {
   save?(fields: Fields<'project'> & { title: string }): Promise<boolean>;
   /** Goals to put it under, which shows a Goal field. */
   goals?: readonly Objective[];
+  /** How many backlog tasks go in it, which makes it "New project from 2 tasks". */
+  fromTasks?: number;
 }) {
   const { clock } = useApp();
   const toast = useToast();
@@ -40,14 +46,19 @@ export function ProjectAdd(props: {
   const end = picked ?? props.end ?? (settings && currentStretch(settings, on) ? planStretch(settings, on).end : addMonths(on, 3));
   const [error, setError] = useState('');
   const tie = useFieldError(error);
+  const named = tie.field(!title.trim());
   const [goal, setGoal] = useState(props.objectiveId ?? '');
   const add = useMutation((w, fields: Fields<'project'>) => w.create('project', fields));
+  const goalLine = useId();
+  const from = props.fromTasks;
+  const label = from ? `New project from ${from} task${from === 1 ? '' : 's'}` : 'Add project';
+  const { saveRef, leave } = useLeave(!!from && !!title.trim(), props.onClose, setError, "This project isn't made yet. Make it, or Cancel to drop it.");
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
     const name = title.trim();
     if (!name) return setError('Give it a name.');
-    if (!isDay(start) || !isDay(end) || end < start) return setError('Pick an end date on or after the start.');
+    if (!isDay(start) || !isDay(end) || end < start) return setError(ENDS_BEFORE);
     const fields: Fields<'project'> = { objective_id: props.goals ? goal || null : props.objectiveId, title: name, state: 'active', start, end, added_on: on };
     if (props.save) {
       if (await props.save({ ...fields, title: name })) props.onClose();
@@ -66,15 +77,26 @@ export function ProjectAdd(props: {
   };
 
   return (
-    <SheetOnPhone label="Add project" onClose={props.onClose}>
-      <form className="stack8 editor" aria-label="Add project" onSubmit={save}>
+    <SheetOnPhone label={label} onClose={leave}>
+      <form className="stack8 editor" aria-label={label} onSubmit={save}>
         <div>
-          {props.goalTitle && <div className="small quiet">{props.goalTitle}</div>}
-          <h2>Add project</h2>
+          {props.goalTitle && (
+            <div id={goalLine} className="small quiet">
+              {props.goalTitle}
+            </div>
+          )}
+          <h2>{label}</h2>
         </div>
         <label className="popfield">
           Name
-          <input className="field" autoFocus {...tie.field(!title.trim())} value={title} onChange={change(setTitle)} />
+          <input
+            className="field"
+            autoFocus
+            {...named}
+            aria-describedby={[props.goalTitle && goalLine, named['aria-describedby']].filter(Boolean).join(' ') || undefined}
+            value={title}
+            onChange={change(setTitle)}
+          />
         </label>
         {props.goals && (
           <label className="popfield">
@@ -98,7 +120,7 @@ export function ProjectAdd(props: {
           </label>
           <label className="popfield grow">
             Ends
-            <input className="field datefield" {...tie.field(!!title.trim())} type="date" value={end} onChange={change(setEnd)} />
+            <input className="field datefield" {...tie.field(error === ENDS_BEFORE)} type="date" value={end} onChange={change(setEnd)} />
           </label>
         </div>
         {error && (
@@ -107,8 +129,8 @@ export function ProjectAdd(props: {
           </div>
         )}
         <div className="row">
-          <Button variant="primary" size="compact" className="grow" type="submit">
-            Add project
+          <Button ref={saveRef} variant="primary" size="compact" className="grow" type="submit">
+            {from ? 'Make project' : 'Add project'}
           </Button>
           <Button size="compact" type="button" onClick={props.onClose}>
             Cancel

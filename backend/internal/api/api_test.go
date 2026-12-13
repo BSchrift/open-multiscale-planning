@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http/httptest"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -521,5 +522,168 @@ func TestUnknownRoutesAndMethods(t *testing.T) {
 	}
 	if rec := do(s, "GET", "/sync", "", testSub); rec.Code != 405 {
 		t.Errorf("wrong method: %d", rec.Code)
+	}
+}
+
+// syncCodes are the codes sync.ParseRequest refuses with.
+var syncCodes = map[string]bool{
+	"invalid_json": true, "invalid_snapshot": true, "invalid_cursor": true, "too_many_changes": true, "unknown_type": true,
+	"invalid_id": true, "invalid_field": true, "invalid_clock": true, "clock_ahead": true, "invalid_value": true,
+	"notes_too_long": true, "memo_too_long": true, "invalid_tags": true, "invalid_tag_colours": true,
+	"invalid_link_offers": true, "invalid_deadline": true, "invalid_between": true, "record_too_large": true,
+}
+
+func FuzzSyncRoute(f *testing.F) {
+	for _, header := range []string{"gzip, deflate, br", "GZIP", "", "br", "gzip;q=0, br", "gzip; Q=0", "gzip;level=1;q=0"} {
+		for outcome := range uint8(5) {
+			f.Add([]byte{}, header, outcome, uint8(50), false, "Write the report")
+		}
+		f.Add([]byte{}, header, uint8(0), uint8(1), false, "")
+	}
+	for _, body := range []string{goodBody, `null`, `{}`, `nope`, `{"changes":[{"type":"task","id":"r1","fields":{"t":{"v":1,"c":"9999999999999-000000-a"}}}]}`,
+		`{"cursor":-1}`, `{"changes":[{"type":"Task","id":"a","fields":{}}]}`} {
+		f.Add([]byte(body), "gzip", uint8(0), uint8(30), false, "")
+		f.Add([]byte(body), "gzip", uint8(4), uint8(30), true, "")
+	}
+	f.Fuzz(func(t *testing.T, body []byte, acceptEncoding string, outcome, changes uint8, noSub bool, title string) {
+		if len(body) == 0 {
+			text, _ := json.Marshal("MARKER-" + title)
+			body = []byte(strings.Replace(goodBody, `"Write the report"`, string(text), 1))
+		}
+		page := make([]sync.Change, changes%61)
+		for i := range page {
+			page[i] = sync.Change{Type: "task", ID: fmt.Sprintf("r%02d", i), Fields: sync.Fields{"title": {V: "Paint the fence", C: "1800000000000-000000-a"}}}
+		}
+		syncer := &fakeSyncer{res: sync.Response{Cursor: 7, Changes: page}}
+		syncer.err = []error{nil, sync.ErrConflict, sync.ErrAccountDeleted, &sync.Rejection{Status: 413, Code: "record_too_large"}, errors.New("boom")}[outcome%5]
+		s, logs := newServer(syncer, nil)
+		sub := testSub
+		if noSub {
+			sub = ""
+		}
+		req := httptest.NewRequest("POST", "/sync", bytes.NewReader(body))
+		if sub != "" {
+			req = req.WithContext(WithSub(req.Context(), sub))
+		}
+		req.Header.Set("Accept-Encoding", acceptEncoding)
+		rec := httptest.NewRecorder()
+		s.Handler().ServeHTTP(rec, req)
+
+		if noSub {
+			if rec.Code != 401 || rec.Body.String() != "{\"message\":\"Unauthorized\"}\n" || syncer.sub != "" {
+				t.Fatalf("%d %s, synced %q", rec.Code, rec.Body, syncer.sub)
+			}
+			return
+		}
+		_, parseErr := sync.ParseRequest(body, testNow)
+		if called := syncer.sub != ""; called != (parseErr == nil) {
+			t.Fatalf("synced %v, parse error %v", called, parseErr)
+		}
+		line := logLine(t, logs)
+		if strings.Contains(logs.String(), "MARKER-") {
+			t.Fatalf("log carries the title: %s", logs)
+		}
+		rejected := 0
+		if rec.Code == 200 {
+			if rec.Header().Get("Content-Type") != "application/json" || rec.Header().Get("Vary") != "Accept-Encoding" || line["error_type"] != nil {
+				t.Fatalf("%v %v", rec.Header(), line)
+			}
+			var want bytes.Buffer
+			json.NewEncoder(&want).Encode(syncer.res)
+			got := rec.Body.Bytes()
+			gzipped := rec.Header().Get("Content-Encoding") == "gzip"
+			if gzipped {
+				zr, err := gzip.NewReader(bytes.NewReader(got))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got, err = io.ReadAll(zr); err != nil {
+					t.Fatal(err)
+				}
+			}
+			takes := takesGzip([]string{acceptEncoding})
+			if !bytes.Equal(got, want.Bytes()) || gzipped != (want.Len() > gzipMinBytes && takes) {
+				t.Fatalf("gzipped %v for %d bytes, takes %v; body equal %v", gzipped, want.Len(), takes, bytes.Equal(got, want.Bytes()))
+			}
+		} else {
+			var answer struct{ Error string }
+			if err := json.Unmarshal(rec.Body.Bytes(), &answer); err != nil || rec.Body.String() != fmt.Sprintf("{\"error\":%q}\n", answer.Error) {
+				t.Fatalf("%d %q", rec.Code, rec.Body)
+			}
+			ok := map[int]bool{
+				400: syncCodes[answer.Error] && answer.Error != "record_too_large",
+				413: answer.Error == "record_too_large",
+				401: answer.Error == "account_deleted",
+				409: answer.Error == "conflict",
+				500: answer.Error == "internal",
+			}[rec.Code]
+			if !ok || line["error_type"] != answer.Error {
+				t.Fatalf("%d %s, logged %v", rec.Code, answer.Error, line["error_type"])
+			}
+			if strings.Contains(answer.Error, "MARKER-") {
+				t.Fatal("error carries the title")
+			}
+			if rec.Code >= 400 && rec.Code < 500 && rec.Code != 409 {
+				rejected = 1
+			}
+		}
+		if line["SyncRequestsRejected"] != float64(rejected) {
+			t.Fatalf("SyncRequestsRejected %v for %d", line["SyncRequestsRejected"], rec.Code)
+		}
+	})
+}
+
+// takesGzipRef reads Accept-Encoding as RFC 9110 §12.5.3 does, for its first gzip element: whether gzip is acceptable, and
+// whether the element is one it can judge (at most one q parameter, with a valid qvalue).
+func takesGzipRef(header string) (acceptable, judged bool) {
+	for _, element := range strings.Split(header, ",") {
+		params := strings.Split(element, ";")
+		if !strings.EqualFold(strings.TrimSpace(params[0]), "gzip") {
+			continue
+		}
+		weight, qs := "1", 0
+		for _, param := range params[1:] {
+			name, value, _ := strings.Cut(param, "=")
+			if strings.EqualFold(strings.TrimSpace(name), "q") {
+				weight, qs = strings.TrimSpace(value), qs+1
+			}
+		}
+		if qs > 1 || !qvalue.MatchString(weight) {
+			return false, false
+		}
+		return strings.Trim(weight, "0.") != "", true
+	}
+	return false, true
+}
+
+var qvalue = regexp.MustCompile(`^(0(\.[0-9]{0,3})?|1(\.0{0,3})?)$`)
+
+func FuzzTakesGzip(f *testing.F) {
+	for header := range gzipPins {
+		f.Add(header)
+	}
+	f.Fuzz(func(t *testing.T, header string) {
+		got := takesGzip([]string{header})
+		if acceptable, judged := takesGzipRef(header); judged && got && !acceptable {
+			t.Fatalf("%q: gzips a response the client refused", header)
+		}
+	})
+}
+
+// gzipPins are whether a response is gzipped for an Accept-Encoding header. x-gzip and * are left out: no client this
+// serves needs them.
+var gzipPins = map[string]bool{
+	"gzip": true, "GZIP": true, "gzip, deflate, br": true, "br": false, "": false,
+	"gzip;q=0": false, "gzip;q=0, br": false, "gzip;level=1;q=0": false, "gzip;q=0;x=1": false, "gzip; Q=0": false,
+	"gzip;q=0.000": false, "gzip;q=0.5": true, "x-gzip": false, "*": false,
+	// An invalid qvalue is ignored, as if there were none.
+	"gzip;q=NaN": true,
+}
+
+func TestTakesGzip(t *testing.T) {
+	for header, want := range gzipPins {
+		if got := takesGzip([]string{header}); got != want {
+			t.Errorf("%q: %v", header, got)
+		}
 	}
 }

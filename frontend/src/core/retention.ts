@@ -4,7 +4,7 @@
 // of pulls and lets DynamoDB's TTL remove them. docs/retention.md has the whole picture.
 
 import { isClock, parseClock } from './clock';
-import { isDay, toInstant } from './dates';
+import { DAY_MS, isDay, toInstant } from './dates';
 import type { Instant } from './types';
 
 /**
@@ -43,8 +43,6 @@ export function configureRetention(policy: Retention | null): void {
 export function activeRetention(): Retention | null {
   return active;
 }
-
-const DAY_MS = 86_400_000;
 
 /** ms plus the period. Years, months and days are calendar steps in UTC, as the server takes them. */
 export function addPeriod(ms: number, p: Period): number {

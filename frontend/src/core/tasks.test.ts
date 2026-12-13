@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { backlogId } from './backlog';
 import { fixedClock } from './clock';
-import { openDb } from './db';
 import { applyPlanChange, gatherPlans, markMilestoneDone } from './plan';
 import type { PlanChange } from './plan';
 import { finishedTasks } from './queries';
@@ -22,13 +21,13 @@ import {
   untickOneOff,
 } from './tasks';
 import type { Home, Made } from './tasks';
-import { nodeSqliteDriver } from '../platform/node-sqlite';
+import { openTestDb } from '../platform/node-sqlite';
 
 const NOW = '2026-11-04T12:00:00Z'; // a Wednesday; its week starts 2026-11-02
 
 async function setup() {
   const clock = fixedClock(NOW);
-  const db = await openDb(nodeSqliteDriver());
+  const db = await openTestDb();
   await transact(db, clock, async (w) => {
     await w.create('task', { kind: 'project', title: 'Write the report', project_id: 'p' }, 't');
     await w.create('task', { kind: 'project', title: 'Paint the fence', project_id: 'p' }, 'other');
@@ -423,7 +422,7 @@ describe('undoProjectChange', () => {
 describe('makeHome', () => {
   async function inbox() {
     const clock = fixedClock(NOW);
-    const db = await openDb(nodeSqliteDriver());
+    const db = await openTestDb();
     await transact(db, clock, async (w) => {
       await w.create('objective', { title: 'Travel more', state: 'active' }, 'g');
       await w.create('task', { kind: 'inbox', title: 'Book flights to Osaka', estimate_min: 45 }, 'i');

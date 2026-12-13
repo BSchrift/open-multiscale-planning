@@ -19,6 +19,9 @@ export type TaskClose = 'done' | 'cancelled' | 'deleted';
 
 const FIELD = { done: 'done_at', cancelled: 'cancelled_at', deleted: 'deleted_at' } as const;
 
+/** Neither done nor cancelled. Callers that also skip deleted tasks check deleted_at themselves. */
+export const isOpenTask = (t: Pick<Task, 'done_at' | 'cancelled_at'>) => !t.done_at && !t.cancelled_at;
+
 /**
  * Finishes, cancels or deletes a task inside a transaction. Blocks not yet started are cancelled, and picks from
  * this week on are removed; past ones stay as history. Returns the exact reverse, for Undo.

@@ -1,5 +1,5 @@
 // A made-up five-year account for the history-scale test (make test-history), and the code that seeds it through the
-// sync API. The same records on every run: about 41,700 in a heavy user's weekly mix, about 420 bytes each as sent, a
+// sync API. The same records on every run: about 41,700 in a heavy user's weekly mix, about 450 bytes each as sent, a
 // fifth of them deleted, notes among them. The app never imports this file.
 
 import { protocol } from '@multiscale/config';
@@ -19,7 +19,7 @@ export const HISTORY = {
    * Every clock's counter. Raise it when the records change, so a reseed's clocks beat those already on a server.
    * Records a new version no longer makes stay there.
    */
-  version: 2,
+  version: 3,
 } as const;
 
 const DAY_MS = 86_400_000;
@@ -77,6 +77,8 @@ const TAGS = [
   'friends', 'learning', 'spanish', 'side_project', 'taxes', 'café', 'résumé', 'año', 'photos', 'bike',
 ];
 const WORDS = ['pale', 'oat', 'eggshell', 'two', 'coats', 'from', 'the', 'garage', 'shelf', 'ask', 'about', 'next', 'time', 'felt', 'easy', 'renews', 'in', 'march', 'vegetarian', 'room'];
+/** A description's words, a few with accents, as search finds them. */
+const DESCRIBED = [...WORDS, 'Émile', 'cedar', 'posts', 'receipt', 'warranty', 'passport', 'café', 'quote', 'Friday', 'Sam'];
 
 type DraftOf<T extends RecordType> = { type: T; id: string; at: number; fields: Omit<RecordMap[T], 'id'> };
 type Draft = { [T in RecordType]: DraftOf<T> }[RecordType];
@@ -337,6 +339,17 @@ function build(weeks: number, nowMs: number): Draft[] {
     const tags = new Set<string>();
     for (const k = g.int(1, 3); tags.size < k; ) tags.add(TAGS[Math.floor(TAGS.length * g.next() ** 1.75)]!);
     d.fields.tags = [...tags];
+  }
+
+  // A description on a third of the tasks, 50 to 300 characters, from their own randomness so the records above stay as
+  // they were: what search reads beside titles.
+  const d = random(20261210);
+  for (const draft of out) {
+    if (draft.type !== 'task' || !d.chance(1 / 3)) continue;
+    const length = d.int(50, 300);
+    let notes = d.pick(DESCRIBED);
+    while (notes.length < length) notes += ` ${d.pick(DESCRIBED)}`;
+    draft.fields.notes = notes.slice(0, length);
   }
   return out;
 }

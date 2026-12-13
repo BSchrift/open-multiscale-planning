@@ -65,6 +65,11 @@ export function createSyncRunner(deps: {
   send: SyncSend;
   /** Runs after each sync that worked, such as uploading what the server now has the records for. Never stops a sync. */
   afterSync?(): Promise<void>;
+  /**
+   * Runs after each pass that removes expired records, at launch and after each sync that worked, such as removing the
+   * files of attachments that went. Never stops a sync.
+   */
+  afterExpiry?(): Promise<unknown>;
   /** Calls back when the computer wakes from sleep or its screen unlocks. Only on the Mac. */
   onWake?(listener: () => void): () => void;
   /**
@@ -89,13 +94,18 @@ export function createSyncRunner(deps: {
 
   /** Expiry never stops a sync: what it misses now, it does next time. */
   const expire = (work: () => Promise<unknown>) => work().catch((err: unknown) => console.error('Expiry failed', err));
+  // A sync's pull of everything after a reset drops what the server didn't send, so the pass after it covers that too.
+  const removeExpired = async () => {
+    await expireLocal(db, clock);
+    await deps.afterExpiry?.();
+  };
 
   async function syncOnce(): Promise<void> {
     if (!launched) {
       launched = true;
       await expire(async () => {
         await backfillExpiry(db, clock);
-        await expireLocal(db, clock);
+        await removeExpired();
       });
     }
     // sync.pull ends when a screen draws what this brought (ui/app/store.tsx), unless it brought nothing.
@@ -136,7 +146,7 @@ export function createSyncRunner(deps: {
     await expire(async () => {
       if (await getMeta(db, META.expiryRecheck)) await backfillExpiry(db, clock, true);
     });
-    await expire(() => expireLocal(db, clock));
+    await expire(removeExpired);
     // After that pass, and only after a pull that reached the end, which could have brought an item with the tag.
     await expire(() => pruneTagColours(db, clock));
     await deps.afterSync?.().catch((err: unknown) => console.error('After sync failed', err));
@@ -379,6 +389,7 @@ export function startAppSync(
     onOnline,
     send,
     afterSync: () => files.run(),
+    afterExpiry: () => files.sweep(),
     onWake: platform.onWake,
     onAccountDeleted: eraseDeleted,
   });

@@ -323,6 +323,8 @@ describe('reminders', () => {
     expect((await getRecord(t.db, 'block_outcome', outcomeId('b1')))?.result).toBe('done');
     const toast = (await screen.findByText('Marked Write the report done.')).closest('.toast') as HTMLElement;
     expect(screen.queryByRole('region', { name: 'Today' })).toBeNull();
+    // A step in the undo history, so the toast's Undo is the history's.
+    expect(t.history.next().undo).toBe('Mark done');
     await act(async () => within(toast).getByRole('button', { name: 'Undo' }).click());
     await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBeFalsy());
     expect((await getRecord(t.db, 'block_outcome', outcomeId('b1')))?.deleted_at).toBeTruthy();

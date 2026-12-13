@@ -13,6 +13,7 @@ import type { PlanChange, ProjectPlan } from '../../../core/plan';
 import { colourOf, hereCounts, matchesFilter, tagsOf, tagsShown } from '../../../core/tags';
 import type { TagColour, TagFilter as Filter } from '../../../core/tags';
 import { closeTask } from '../../../core/tasks';
+import { recorded } from '../../../core/undo';
 import type { Fields, Objective, Settings, Task } from '../../../core/types';
 import { useShowCompleted } from '../../app/showCompleted';
 import { useApp, useMutation } from '../../app/store';
@@ -79,8 +80,9 @@ export function BacklogBody(props: {
 
   const tick = useMutation(async (w, task: Task, finished: boolean) => {
     if (finished) {
-      ticked.current.set(task.id, await closeTask(w, task.id, 'done', clock));
-      return true;
+      const reverse = await closeTask(w, task.id, 'done', clock);
+      ticked.current.set(task.id, reverse);
+      return { subject: { type: 'task' as const, id: task.id }, ...(await recorded(w.sql, reverse)) };
     }
     // Unticking reverses the tick, giving back the time it freed, while that's still known.
     const reverse = ticked.current.get(task.id);
@@ -89,8 +91,11 @@ export function BacklogBody(props: {
     else await w.set('task', task.id, { done_at: null });
   });
 
-  const make = useMutation((w, ids: readonly string[], fields: Fields<'project'>) => projectFromBacklog(w, ids, fields, clock));
-  const unmake = useMutation((w, change: PlanChange) => applyPlanChange(w, change));
+  // Comes back with its reverse, for the undo history: the tasks back in their backlog places, and the project deleted.
+  const make = useMutation(async (w, ids: readonly string[], fields: Fields<'project'>) => {
+    const made = await projectFromBacklog(w, ids, fields, clock);
+    return { id: made.id, ...(await recorded(w.sql, made.reverse)) };
+  });
   // Nothing is written while selecting, so leaving only forgets the ticks.
   const stopSelecting = () => {
     setSelecting(false);
@@ -107,8 +112,9 @@ export function BacklogBody(props: {
     const ids = selected.map((t) => t.id);
     const made = await make.run(ids, fields);
     if (!made) return false;
-    toast.show(`Made ${fields.title} with ${plural(ids.length, 'task')} from the backlog.`, { undo: () => unmake.run(made.reverse) });
-    land(() => (phone ? toggleRef.current : document.querySelector<HTMLElement>(`[data-project="${CSS.escape(made.id)}"] .pmain`)));
+    const { id, ...done } = made;
+    toast.show(`Made ${fields.title} with ${plural(ids.length, 'task')} from the backlog.`, { step: { name: 'Make project', subject: { type: 'project', id }, ...done } });
+    land(() => (phone ? toggleRef.current : document.querySelector<HTMLElement>(`[data-project="${CSS.escape(id)}"] .pmain`)));
     stopSelecting();
     return true;
   };
@@ -121,6 +127,8 @@ export function BacklogBody(props: {
     land(() => handleOf(task.id));
     void apply(() => ({ writes: [{ type: 'task', id: task.id, fields: { order: orderBetween(open, task.id, index) } }] }), {
       message: `Moved ${task.title} to ${index + 1} of ${open.length}.`,
+      name: 'Move',
+      subject: { type: 'task', id: task.id },
     });
   };
   const dropOn = (taskId: string, key: string) => {
@@ -175,7 +183,7 @@ export function BacklogBody(props: {
             checked={!!t.done_at}
             onChange={(event) => {
               if (!event.target.checked || showCompleted) return void tick.run(t, event.target.checked);
-              void tickAway(event.target, t.title, () => tick.run(t, true), () => tick.run(t, false));
+              void tickAway(event.target, t.title, () => tick.run(t, true));
             }}
           />
         </label>

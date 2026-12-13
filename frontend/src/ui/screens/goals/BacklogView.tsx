@@ -12,6 +12,7 @@ import type { PlanChange, ProjectPlan } from '../../../core/plan';
 import { colourOf, hereCounts, matchesFilter, tagsOf, tagsShown } from '../../../core/tags';
 import type { TagColour, TagFilter as Filter } from '../../../core/tags';
 import { closeTask } from '../../../core/tasks';
+import { recorded } from '../../../core/undo';
 import type { Objective, Settings, Task } from '../../../core/types';
 import { useShowCompleted } from '../../app/showCompleted';
 import { useApp, useMutation } from '../../app/store';
@@ -70,8 +71,9 @@ export function BacklogBody(props: {
 
   const tick = useMutation(async (w, task: Task, finished: boolean) => {
     if (finished) {
-      ticked.current.set(task.id, await closeTask(w, task.id, 'done', clock));
-      return true;
+      const reverse = await closeTask(w, task.id, 'done', clock);
+      ticked.current.set(task.id, reverse);
+      return { subject: { type: 'task' as const, id: task.id }, ...(await recorded(w.sql, reverse)) };
     }
     // Unticking reverses the tick, giving back the time it freed, while that's still known.
     const reverse = ticked.current.get(task.id);
@@ -88,6 +90,8 @@ export function BacklogBody(props: {
     land(() => handleOf(task.id));
     void apply(() => ({ writes: [{ type: 'task', id: task.id, fields: { order: orderBetween(open, task.id, index) } }] }), {
       message: `Moved ${task.title} to ${index + 1} of ${open.length}.`,
+      name: 'Move',
+      subject: { type: 'task', id: task.id },
     });
   };
   const dropOn = (taskId: string, key: string) => {
@@ -128,7 +132,7 @@ export function BacklogBody(props: {
             checked={!!t.done_at}
             onChange={(event) => {
               if (!event.target.checked || showCompleted) return void tick.run(t, event.target.checked);
-              void tickAway(event.target, t.title, () => tick.run(t, true), () => tick.run(t, false));
+              void tickAway(event.target, t.title, () => tick.run(t, true));
             }}
           />
         </label>

@@ -593,7 +593,7 @@ How the apps update:
 - **A release that changes native code**, such as Electron's main process, a Swift plugin or a Capacitor plugin, can't reach older apps this way. Each bundle names the native code it was built for, and an app skips a bundle that doesn't match. For the Mac app that includes the API, sign-in and release addresses its main process allows the page to reach, so moving any of them also needs a new Mac app. A Mac app with the updater downloads the new app by itself and installs it when it quits or the Mac restarts, or on **Restart to update** ([docs/releasing.md](releasing.md#how-a-mac-app-updates-itself)). On an older Mac app, Settings and a notice at the foot of the sidebar say the update needs the new Mac app, and **How to update** gives the four steps with a link to the disk image, which is why the disk image goes up before the feed. **Later** hides the notice until the app next opens. On the phone, Settings says the update needs a new version of the app: run it from Xcode again. How the Mac app is signed doesn't count, since a signature changes nothing a bundle can call: apps signed ad hoc keep taking bundles released with a Developer ID.
 - **A bundle that doesn't start** within 20 seconds is rolled back to the one before it and never tried again.
 
-Releases are only as safe as the key: the apps check every bundle's signature and every file's hash before installing it, so someone who got into the bucket still couldn't change what runs.
+Releases are only as safe as the key: the apps check every bundle's signature and every file's hash before installing it, and the Mac app checks them again each time it loads it, so someone who got into the bucket still couldn't change what runs.
 
 ### What the apps report
 

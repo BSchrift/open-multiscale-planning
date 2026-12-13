@@ -16,6 +16,7 @@ import { notesLines } from '../../../core/notes';
 import { taskAttachments } from '../../../core/queries';
 import type { BlockRow } from '../../../core/queries';
 import { getRecord } from '../../../core/records';
+import { plural } from '../../../core/words';
 import type { Layout } from '../../app/registry';
 import { useProcessKeys } from '../../app/processKeys';
 import { requestPrompt } from '../../app/reminders';
@@ -45,10 +46,9 @@ function Countdown(props: { block: BlockRow; now: number }) {
 
 /** '22 minutes', '1 hour 4 minutes', for screen readers, which read '1h 4m' letter by letter. */
 export function spoken(minutes: number): string {
-  const unit = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  return [h ? unit(h, 'hour') : '', m || !h ? unit(m, 'minute') : ''].filter(Boolean).join(' ');
+  return [h ? plural(h, 'hour') : '', m || !h ? plural(m, 'minute') : ''].filter(Boolean).join(' ');
 }
 
 /** What a tap on the ring does: two bars to pause, a triangle to resume. */

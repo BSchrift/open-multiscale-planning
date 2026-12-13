@@ -117,20 +117,54 @@ jobs:
       - run: ../scripts/retry.sh "the frontend's packages" npm ci --ignore-scripts --no-audit --no-fund
         working-directory: frontend
 
-      # The prod build's config, the App Store Connect key as testflight.sh reads them from a config folder, and the team
-      # and share sheet that Config.local.xcconfig gives the iPhone app on a Mac. The key id, issuer id and team id may
-      # be secrets or variables. As secrets they stay out of this public log.
+      # The prod build's config, and the team and share sheet that Config.local.xcconfig gives the iPhone app on a Mac. The
+      # team id may be a secret or a variable. As a secret it stays out of this public log.
       - id: config
-        name: Write the build's config, the key and the team
+        name: Write the build's config and the team
         env:
           MAC_BUILD_CONFIG: ${{ secrets.MAC_BUILD_CONFIG }}
-          ASC_API_KEY: ${{ secrets.ASC_API_KEY }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID || vars.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID || vars.ASC_ISSUER_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID || vars.APPLE_TEAM_ID }}
         run: |
           missing=""
-          for name in MAC_BUILD_CONFIG ASC_API_KEY ASC_KEY_ID ASC_ISSUER_ID APPLE_TEAM_ID; do
+          for name in MAC_BUILD_CONFIG APPLE_TEAM_ID; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::The release environment lacks$missing. See docs/setup.md, TestFlight."
+            exit 1
+          fi
+          echo "::add-mask::$APPLE_TEAM_ID"
+          if ! [[ "$APPLE_TEAM_ID" =~ ^[A-Z0-9]{10}$ ]]; then
+            echo "::error::APPLE_TEAM_ID must be the team id, 10 letters and digits, as in Config.local.xcconfig's DEVELOPMENT_TEAM."
+            exit 1
+          fi
+          node frontend/scripts/mac-inbox.ts unpack-config "$RUNNER_TEMP/config"
+          printf 'DEVELOPMENT_TEAM = %s\nMULTISCALE_EXTENSIONS = YES\n' "$APPLE_TEAM_ID" >frontend/ios/App/Config.local.xcconfig
+
+      # The prod web build, into the iOS project, while the App Store Connect key is nowhere on this runner: the frontend's
+      # packages run here, and nothing after this step runs an npm script.
+      - name: Build the web app into the iOS project
+        run: ENV=prod MULTISCALE_CONFIG_DIR="$RUNNER_TEMP/config" npm run ios:sync
+        working-directory: frontend
+
+      # Capacitor's and SQLCipher's frameworks come from GitHub's release downloads, which fail now and then, so they're
+      # resolved with retries first, where the archive looks for them. Only at the versions Package.resolved records, so
+      # the checkout stays as committed for testflight.sh.
+      - name: Resolve Swift packages
+        run: ../scripts/retry.sh "the Swift packages" xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App -onlyUsePackageVersionsFromResolvedFile
+        working-directory: frontend
+
+      # The App Store Connect key as testflight.sh reads it from the config folder. The key id and issuer id may be secrets
+      # or variables. As secrets they stay out of this public log.
+      - id: key
+        name: Write the key
+        env:
+          ASC_API_KEY: ${{ secrets.ASC_API_KEY }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID || vars.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID || vars.ASC_ISSUER_ID }}
+        run: |
+          missing=""
+          for name in ASC_API_KEY ASC_KEY_ID ASC_ISSUER_ID; do
             [ -n "${!name}" ] || missing="$missing $name"
           done
           if [ -n "$missing" ]; then
@@ -139,15 +173,7 @@ jobs:
           fi
           echo "::add-mask::$ASC_KEY_ID"
           echo "::add-mask::$ASC_ISSUER_ID"
-          echo "::add-mask::$APPLE_TEAM_ID"
-          if ! [[ "$APPLE_TEAM_ID" =~ ^[A-Z0-9]{10}$ ]]; then
-            echo "::error::APPLE_TEAM_ID must be the team id, 10 letters and digits, as in Config.local.xcconfig's DEVELOPMENT_TEAM."
-            exit 1
-          fi
-          CONFIG="$RUNNER_TEMP/config"
-          node frontend/scripts/mac-inbox.ts unpack-config "$CONFIG"
-          (umask 077 && printf '%s\n' "$ASC_API_KEY" >"$CONFIG/AuthKey_$ASC_KEY_ID.p8" && printf '%s\n' "$ASC_ISSUER_ID" >"$CONFIG/asc-issuer-id")
-          printf 'DEVELOPMENT_TEAM = %s\nMULTISCALE_EXTENSIONS = YES\n' "$APPLE_TEAM_ID" >frontend/ios/App/Config.local.xcconfig
+          (umask 077 && printf '%s\n' "$ASC_API_KEY" >"$RUNNER_TEMP/config/AuthKey_$ASC_KEY_ID.p8" && printf '%s\n' "$ASC_ISSUER_ID" >"$RUNNER_TEMP/config/asc-issuer-id")
 
       # A push's run asks again, now that any upload it waited for is done.
       - id: again
@@ -157,22 +183,14 @@ jobs:
         run: |
           if [ "$EVENT" = push ]; then node frontend/scripts/testflight.ts needed "$RUNNER_TEMP/config"; else echo "upload=true" >>"$GITHUB_OUTPUT"; fi
 
-      # Capacitor's and SQLCipher's frameworks come from GitHub's release downloads, which fail now and then, so they're
-      # resolved with retries first, where the archive looks for them. Only at the versions Package.resolved records, so
-      # the checkout stays as committed for testflight.sh.
-      - name: Resolve Swift packages
-        if: steps.again.outputs.upload == 'true'
-        run: ../scripts/retry.sh "the Swift packages" xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App -onlyUsePackageVersionsFromResolvedFile
-        working-directory: frontend
-
       - name: Upload to TestFlight
         if: steps.again.outputs.upload == 'true'
-        run: MULTISCALE_CONFIG_DIR="$RUNNER_TEMP/config" scripts/testflight.sh
+        run: SYNCED=1 MULTISCALE_CONFIG_DIR="$RUNNER_TEMP/config" scripts/testflight.sh
 
       # Xcode makes a development certificate to sign the archive, its key in this runner's keychain, which goes with the
       # runner. Revoked, they don't pile up in the account a run at a time.
       - name: Revoke the certificates made here
-        if: always() && steps.config.outcome == 'success'
+        if: always() && steps.key.outcome == 'success'
         run: node scripts/testflight.ts revoke-runner "$RUNNER_TEMP/config"
         working-directory: frontend
 

@@ -128,10 +128,10 @@ function answers(open: () => Promise<Db>) {
   });
 
   it('one offs to list today, as whole records, and completions since a time', async () => {
-    const tasks = await oneOffTasks(db, { since: '2026-10-02T05:00:00Z' });
+    const tasks = await oneOffTasks(db, { since: '2026-10-02T05:00:00Z', this_week: '2026-10-19', now: '2026-10-21T15:00:00Z' });
     expect(tasks.map((t) => t.title)).toEqual(['Paint the fence', 'Clean the windows']);
     expect(tasks[0]).toMatchObject({ id: 't4', kind: 'one_off', estimate_min: 60 });
-    expect((await oneOffTasks(db, { since: '2026-09-30T05:00:00Z' })).map((t) => t.id)).toContain('t8');
+    expect((await oneOffTasks(db, { since: '2026-09-30T05:00:00Z', this_week: '2026-10-19', now: '2026-10-21T15:00:00Z' })).map((t) => t.id)).toContain('t8');
     expect((await completionsSince(db, { since: '2026-10-01T00:00:00Z' })).map((c) => c.id)).toEqual(['c1']);
     expect(await completionsSince(db, { since: '2026-10-21T00:00:00Z' })).toEqual([]);
   });

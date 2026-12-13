@@ -918,6 +918,39 @@ test.describe('one device', () => {
     expect(await readRecord(page, 'task', 'parcel')).toMatchObject(kept.parcel);
     expect(errors).toEqual([]);
   });
+
+  // A Later mark as the update stores it: two fields on a one off with no date. The bundle before shows an ordinary
+  // undated one off and keeps the mark, as any field it doesn't know, through its rename and its change of date; that
+  // date writes next_due, whose newer clock is what ends the mark in the update (core/later.ts).
+  test('one offs the update set to Later: the bundle before shows them undated and keeps the mark through a rename and a date', async ({ context }) => {
+    const errors: string[] = [];
+    await context.addCookies([bundle('new')]);
+    let page = await launch(context, 'new', errors);
+    const mark = { later_on: '2026-11-02', later_until: null };
+    const later = (id: string, title: string): Seed => ({ type: 'task', id, fields: { kind: 'one_off', title, estimate_min: 30, schedule: null, next_due: null, ...mark } });
+    await openSeeded(page, [...week, later('ramen', 'Try the ramen place'), later('gym', 'Try the climbing gym')]);
+    await everyScreen(page);
+
+    page = await relaunch(page, 'old', errors);
+    await everyScreen(page);
+    await go(page, 'One offs');
+    await pane(page, 'One offs').getByRole('button', { name: /^Edit task Try the ramen place/ }).click();
+    const popup = page.locator('.sheet.taskpop');
+    await popup.getByRole('button', { name: 'Rename Try the ramen place' }).click();
+    await popup.getByRole('textbox', { name: 'Name' }).fill('Try the new ramen place');
+    await popup.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Saved Try the new ramen place.')).toBeVisible();
+    await setDate(page, 'Try the climbing gym', '2026-11-20');
+    expect(await readRecord(page, 'task', 'ramen')).toMatchObject({ title: 'Try the new ramen place', next_due: null, ...mark });
+    expect(await readRecord(page, 'task', 'gym')).toMatchObject({ next_due: '2026-11-20', ...mark });
+
+    // Updated again, the update finds them as it left them.
+    page = await relaunch(page, 'new', errors);
+    await everyScreen(page);
+    expect(await readRecord(page, 'task', 'ramen')).toMatchObject({ title: 'Try the new ramen place', ...mark });
+    expect(await readRecord(page, 'task', 'gym')).toMatchObject({ next_due: '2026-11-20', ...mark });
+    expect(errors).toEqual([]);
+  });
 });
 
 test('an old and a new device of one user sync captures, dates, ticks and deletes both ways', async ({ browser }) => {

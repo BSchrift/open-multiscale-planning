@@ -78,6 +78,10 @@ A task's day, deadline and time range are fields of the task, kept while it is. 
 From Mon, Overdue and what waits for a new time are read from the tasks, their blocks and their finishes, so an open task
 long past its day stays until it's done or deleted, and a done one goes with its task (`src/core/dayList.ts`).
 
+A task's Later mark, `later_on` and `later_until`, is two fields of the task. A Later task is an open task, kept until it's
+done or deleted like any other, and Back is read from `later_until`, so nothing about it is kept apart
+(`src/core/later.ts`).
+
 ## The configuration
 
 [config/retention.yaml](../config/retention.yaml) holds a block per environment: `prod`, `staging` and `local`, each

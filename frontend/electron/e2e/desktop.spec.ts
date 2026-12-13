@@ -575,6 +575,38 @@ test('Edit › Undo undoes typing in a text field, and outside one the newest ch
   await expect.poll(items).toEqual([]);
 });
 
+test('Edit › Undo names the change it would undo, is greyed out with none, and is plain Undo in a text field', async () => {
+  const { app: running, page } = await launch();
+  await pastSetup(page);
+  const item = () =>
+    running.evaluate(({ Menu }) => {
+      const undo = Menu.getApplicationMenu()!.getMenuItemById('undo')!;
+      return { label: undo.label, enabled: undo.enabled };
+    });
+  await expect.poll(item).toEqual({ label: 'Undo', enabled: false });
+
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'One offs' }).click();
+  const form = page.getByRole('form', { name: 'Add a one off' });
+  await form.getByLabel('Title').fill('Return the drill');
+  await expect.poll(item).toEqual({ label: 'Undo', enabled: true });
+  await form.getByRole('button', { name: 'Add one off' }).click();
+  await page.getByRole('checkbox', { name: 'Return the drill done' }).click();
+  await expect(page.locator('.toast')).toContainText('Marked Return the drill done.');
+  await expect.poll(item).toEqual({ label: 'Undo Mark Done', enabled: true });
+  await page.screenshot({ path: test.info().outputPath('edit-undo-named.png') });
+
+  // The capture window's field has its own undo, whatever the page has.
+  await expect.poll(() => running.windows().some((w) => w.url().endsWith('capture.html'))).toBe(true);
+  await running.evaluate(({ BrowserWindow }) => void BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('capture.html'))!.emit('focus'));
+  await expect.poll(item).toEqual({ label: 'Undo', enabled: true });
+  await running.evaluate(({ BrowserWindow }) => void BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('capture.html'))!.emit('blur'));
+  await expect.poll(item).toEqual({ label: 'Undo Mark Done', enabled: true });
+
+  await running.evaluate(({ BrowserWindow, Menu }) => void Menu.getApplicationMenu()!.getMenuItemById('undo')!.click(undefined, BrowserWindow.fromId(1)));
+  await expect(page.getByRole('checkbox', { name: 'Return the drill done' })).not.toBeChecked();
+  await expect.poll(item).toEqual({ label: 'Undo', enabled: false });
+});
+
 test('a reminder clicked, not one of its buttons, brings the window back and tells the page', async () => {
   const { app: running, page } = await launch();
   await running.evaluate(({ Notification }) => {

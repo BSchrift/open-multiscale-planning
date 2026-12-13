@@ -17,6 +17,12 @@ export type Appearance = 'system' | 'light' | 'dark';
 /** A choice for macOS to draw, with the key it shows (as in aria-keyshortcuts: "Alt+D" or "D"), never registered. */
 export type NativeMenuItem = { id: string; label: string; shortcut?: string; submenu?: readonly NativeMenuItem[] } | { type: 'separator' };
 
+/** The Mac app's Edit › Undo: what it says, and whether it's on. */
+export interface UndoItem {
+  label: string;
+  enabled: boolean;
+}
+
 export interface ReminderResponse {
   reminder_id: string;
   block_id: string;
@@ -143,6 +149,11 @@ export interface Platform {
    * whose Edit › Undo is only for text.
    */
   onUndo?(listener: () => boolean): () => void;
+  /**
+   * Only in the Mac app: what Edit › Undo says, such as "Undo Mark Done", and whether it's on. Missing in a Mac app from
+   * before it, whose Edit › Undo always says Undo.
+   */
+  setUndoItem?(item: UndoItem): void;
   /** Only where native code can measure the app: memory, and memory warnings. */
   readonly diagnostics?: Diagnostics;
   /** Only where native code can read the battery, and on the Mac each process's CPU (docs/performance.md, Battery). */

@@ -46,3 +46,26 @@ test('desktop: Cmd+Z undoes a change after its toast has gone, and a change from
   await page.keyboard.press('Enter');
   await expect(box(page, 'Tidy the shed')).not.toBeChecked();
 });
+
+test('desktop: Esc puts away a toast that stays, and focus stays where it was', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'The keys need a keyboard');
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, [
+    { type: 'task', id: 'drill', fields: { kind: 'one_off', title: 'Return the drill', schedule: { type: 'once' } } },
+    { type: 'task', id: 'shed', fields: { kind: 'one_off', title: 'Tidy the shed', schedule: { type: 'once' } } },
+  ]);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'One offs' }).click();
+  const toast = page.locator('.toast');
+
+  // Ticked from the keyboard, focus goes on to the next tick, and the toast stays.
+  await box(page, 'Return the drill').focus();
+  await page.keyboard.press('Space');
+  await expect(toast).toContainText('Marked Return the drill done.');
+  await expect(box(page, 'Tidy the shed')).toBeFocused();
+  await page.clock.runFor(60_000);
+  await expect(toast).toContainText('Marked Return the drill done.');
+  await page.keyboard.press('Escape');
+  await expect(toast).toHaveCount(0);
+  await expect(box(page, 'Tidy the shed')).toBeFocused();
+  await expect(box(page, 'Return the drill')).toHaveCount(0);
+});

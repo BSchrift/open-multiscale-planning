@@ -50,6 +50,7 @@ export async function createElectronPlatform(): Promise<Platform> {
     // Missing in a Mac app from before it, where the page draws a block's menu itself.
     ...(bridge.showMenu ? { showMenu: bridge.showMenu } : {}),
     ...(bridge.onUndo ? { onUndo: bridge.onUndo } : {}),
+    ...(bridge.setUndoItem ? { setUndoItem: bridge.setUndoItem } : {}),
     updates: bridge.updates,
     captureShortcut: bridge.captureShortcut,
     // Missing in a Mac app from before it, which a downloaded web bundle can run in: that one syncs on focus as before.

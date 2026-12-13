@@ -229,6 +229,76 @@ describe('Toast', () => {
     }
   });
 
+  /** Esc, and what the page does with it, drawn. */
+  const esc = async (el: Element) => {
+    fireEvent.keyDown(el, { key: 'Escape' });
+    await act(async () => {});
+  };
+  /** Enter on the button, so its toast stays. */
+  const fromKeys = (el: Element) => {
+    fireEvent.keyDown(el, { key: 'Enter' });
+    fireEvent.click(el);
+  };
+
+  it('Esc puts away a toast that stays, without undoing, and focus stays or goes back where it was', async () => {
+    const undo = vi.fn();
+    await inApp(<Host undo={undo} />);
+    const go = screen.getByText('go');
+    act(() => go.focus());
+    fromKeys(go);
+    await esc(go);
+    expect(screen.queryByText('Moved')).toBeNull();
+    expect(go).toHaveFocus();
+
+    // From its Undo, focus goes back to the button.
+    fromKeys(go);
+    const undoButton = screen.getByRole('button', { name: 'Undo' });
+    act(() => undoButton.focus());
+    await esc(undoButton);
+    expect(screen.queryByText('Moved')).toBeNull();
+    expect(go).toHaveFocus();
+    expect(undo).not.toHaveBeenCalled();
+  });
+
+  it('Esc goes first to an open dialog, menu or list, a text field, or anything else it closes', async () => {
+    function Panel() {
+      const [open, setOpen] = useState(true);
+      return open ? (
+        <div onKeyDown={(event) => event.key === 'Escape' && setOpen(false)}>
+          <button>Keep</button>
+        </div>
+      ) : null;
+    }
+    await inApp(
+      <>
+        <Host undo={vi.fn()} />
+        <input aria-label="Title" />
+        <Panel />
+      </>,
+    );
+    fromKeys(screen.getByText('go'));
+    for (const role of ['dialog', 'menu', 'listbox']) {
+      const open = document.createElement('div');
+      open.setAttribute('role', role);
+      document.body.append(open);
+      await esc(document.body);
+      expect(screen.getByText('Moved')).toBeInTheDocument();
+      open.remove();
+    }
+    const title = screen.getByLabelText('Title');
+    act(() => title.focus());
+    await esc(title);
+    expect(screen.getByText('Moved')).toBeInTheDocument();
+    const keep = screen.getByRole('button', { name: 'Keep' });
+    act(() => keep.focus());
+    await esc(keep);
+    expect(screen.queryByRole('button', { name: 'Keep' })).toBeNull();
+    expect(screen.getByText('Moved')).toBeInTheDocument();
+    // Then nothing else has it.
+    await esc(document.body);
+    expect(screen.queryByText('Moved')).toBeNull();
+  });
+
   it('goes on its own after a change from the keyboard when it has no Undo', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {

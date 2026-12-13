@@ -1,20 +1,12 @@
 // Cmd+Z, or Ctrl+Z off the Mac, undoes the newest change on every screen, its toast gone or not: the toast's Undo while
 // it shows, else the undo history's newest step. A text field keeps the keys for its own undo, an open menu keeps them
 // from changing what it acts on, and Process, while open, has its own steps, which join the history as it closes. The
-// Mac app's Edit › Undo comes here too.
+// Mac app's Edit › Undo comes here too, and says what it would undo.
 
 import { useEffect } from 'react';
-import { useToast } from '../components/Toast';
+import { appleTitle } from '../components/Menu';
+import { typing, useToast } from '../components/Toast';
 import { useApp } from './store';
-
-/** Inputs that take no typing, so have no undo of their own. */
-const UNTYPED = new Set(['checkbox', 'radio', 'range', 'button', 'submit', 'reset', 'color', 'file', 'image']);
-
-/** Whether focus is where typing goes: a text field or area, a select, or anything editable. */
-function typing(el: Element | null): boolean {
-  if (el instanceof HTMLInputElement) return !UNTYPED.has(el.type);
-  return el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || (el instanceof HTMLElement && el.isContentEditable);
-}
 
 /** Off while Process is open. */
 export function useUndoKeys(off: boolean): void {
@@ -38,6 +30,33 @@ export function useUndoKeys(off: boolean): void {
     return () => {
       window.removeEventListener('keydown', onKey);
       stopMenu?.();
+    };
+  }, [off, toast, platform]);
+
+  // Edit › Undo names the change it would undo, "Undo Mark Done", and is greyed out with none. In a text field it's the
+  // field's own Undo, as it is while Process is open.
+  useEffect(() => {
+    const set = platform.setUndoItem;
+    if (off || !set) return;
+    let said = '';
+    const show = (focus: EventTarget | null = document.activeElement) => {
+      const name = typing(focus as Element | null) ? '' : toast.next();
+      const item = { label: name ? appleTitle(`Undo ${name}`) : 'Undo', enabled: name !== null };
+      if (JSON.stringify(item) === said) return;
+      said = JSON.stringify(item);
+      set(item);
+    };
+    // Read from the event: focus going from one field to another sends a focusout and a focusin, both naming where it goes.
+    const onFocus = (event: FocusEvent) => show(event.type === 'focusin' ? event.target : event.relatedTarget);
+    show();
+    const stopWatch = toast.watch(show);
+    document.addEventListener('focusin', onFocus);
+    document.addEventListener('focusout', onFocus);
+    return () => {
+      stopWatch();
+      document.removeEventListener('focusin', onFocus);
+      document.removeEventListener('focusout', onFocus);
+      set({ label: 'Undo', enabled: true });
     };
   }, [off, toast, platform]);
 }

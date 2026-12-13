@@ -58,6 +58,8 @@ export interface HarnessOptions {
   showMenu?: Platform['showMenu'];
   /** As in the Mac app, whose Edit › Undo asks the page first. */
   onUndo?: Platform['onUndo'];
+  /** As in the Mac app, whose Edit › Undo names what it would undo. */
+  setUndoItem?: Platform['setUndoItem'];
   /** As on an iPhone with the App Group the widgets read: usually memoryWidgets(). */
   widgets?: Widgets;
   /** When the running bundle was built, in seconds, as main.tsx passes it. */
@@ -90,6 +92,7 @@ async function prepare(options: HarnessOptions) {
     options.filesBlocked ? { filesBlocked: true as const } : {},
     options.showMenu ? { showMenu: options.showMenu } : {},
     options.onUndo ? { onUndo: options.onUndo } : {},
+    options.setUndoItem ? { setUndoItem: options.setUndoItem } : {},
     options.widgets ? { widgets: options.widgets } : {},
   );
   const write = <R,>(fn: (w: Writer) => Promise<R>) => transact(platform.db, clock, fn);

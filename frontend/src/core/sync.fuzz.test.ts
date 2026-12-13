@@ -350,12 +350,16 @@ describe('runSync against an adversarial server', () => {
         const { db, server } = await adversarySetup(mine, theirs, pageSize);
         const R = new Set(refuse);
         const queued = await outbox(db);
+        const deletedBefore = new Set((await records(db)).filter((r) => parse(r.data).deleted_at).map((r) => r.id));
         const result = await settle(runSync(db, adversary(db, server, [], R).send));
-        // As records stand after the pull, which can bring down another device's delete of one held here.
+        // A record is held while it is live with more than its delete to send. The pull can bring down another device's
+        // delete of one: held when its batch was read, it still counts in this sync's error, and no longer in the next.
         const dataOf = new Map((await records(db)).map((r) => [r.id, parse(r.data)]));
-        const held = refuse.some((id) => !dataOf.get(id)?.deleted_at && queued.some((r) => r.record_id === id && r.field !== 'deleted_at'));
-        if (held) expect((result as { error: SyncError }).error?.code).toBe('too_large');
-        else expect(result.ok).toBe(true);
+        const queuedMore = (id: string) => queued.some((r) => r.record_id === id && r.field !== 'deleted_at');
+        const tooLarge = !result.ok && (result.error as SyncError).code === 'too_large';
+        if (refuse.some((id) => !dataOf.get(id)?.deleted_at && queuedMore(id))) expect(tooLarge).toBe(true);
+        if (tooLarge) expect(refuse.some((id) => !deletedBefore.has(id) && queuedMore(id))).toBe(true);
+        if (!result.ok) expect(tooLarge).toBe(true);
 
         const left = await outbox(db);
         for (const row of left) {
@@ -372,7 +376,12 @@ describe('runSync against an adversarial server', () => {
           expect(canon(Object.fromEntries(Object.entries(fields).map(([f, e]) => [f, e.v])))).toBe(canon(local));
         }
       },
-      { runs: fuzzRuns(30), examples: [[{ mine: some(1), theirs: deletedThere, pageSize: 2, plan: [], refuse: ['r0'] }]] },
+      { runs: fuzzRuns(30), examples: [
+          [{ mine: some(1), theirs: deletedThere, pageSize: 2, plan: [], refuse: ['r0'] }],
+          // Held when its batch was read, then deleted by the next page.
+          [{ mine: some(2), theirs: [...some(4).slice(2), { ...some(1)[0]!, id: 'r1', deleted: true }], pageSize: 2, plan: [], refuse: ['r1'] }],
+        ] as [Adversarial][],
+      },
     );
   });
 

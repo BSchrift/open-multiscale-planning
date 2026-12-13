@@ -430,9 +430,21 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     assert.doesNotMatch(s.log(), /npx cdk/);
   });
 
+  // install's downloads: each URL comes back as $DOWNLOAD's text, and tar only logs, so nothing is unpacked on the
+  // machine running the tests. sha256sum logs the line it's given and passes it, unless it compares, as GNU's -c does
+  // (macOS's takes no --quiet): then a file whose hash isn't the line's fails.
+  const downloads = (s: ReturnType<typeof sandbox>, compare = false) => {
+    s.stub('curl', `echo "curl $*" >> "$LOG"; while [ $# -gt 0 ]; do [ "$1" = -o ] && printf '%s' "\${DOWNLOAD:-download}" > "$2"; shift; done`);
+    s.stub('tar', `echo "tar $*" >> "$LOG"`);
+    const check = `exec node -e 'const [sum, file] = process.argv[1].split("  "); if (require("node:crypto").createHash("sha256").update(require("node:fs").readFileSync(file)).digest("hex") !== sum) { console.log(file + ": FAILED"); process.exit(1); }' "$line"`;
+    s.stub('sha256sum', `line="$(cat)"; echo "sha256sum $* $line" >> "$LOG"${compare ? `\n${check}` : ''}`);
+  };
+  // The toolchain line of a go.mod in this repo.
+  const toolchain = (module: string) => readFileSync(join(import.meta.dirname, `../../${module}/go.mod`), 'utf8').match(/^toolchain go(\S+)$/m)?.[1];
+
   it('tries the package downloads again when they fail, logging each retry so they can be counted', () => {
     const s = configured();
-    s.stub('n', `echo "n $*" >> "$LOG"`);
+    downloads(s);
     // The registry fails the infrastructure's install once.
     s.stub('npm', `echo "npm $*" >> "$LOG"; case "$*" in ci*) [ "$(grep -c '^npm ci' "$LOG")" -gt 1 ] || exit 1;; esac`);
     const r = s.run(['install']);
@@ -455,10 +467,51 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
 
   it("installs the infrastructure's packages without running their install scripts, as the deploy steps do", () => {
     const s = configured();
-    s.stub('n', `echo "n $*" >> "$LOG"`);
+    downloads(s);
     const r = s.run(['install']);
     assert.equal(r.status, 0, r.stderr);
     assert.match(s.log(), /^npm ci --ignore-scripts /m);
+  });
+
+  it("installs a pinned Node release over the image's own, unpacked only after its hash checks out", () => {
+    const s = configured();
+    downloads(s);
+    const r = s.run(['install']);
+    assert.equal(r.status, 0, r.stderr);
+    const log = s.log();
+    assert.match(log, /^curl -fsSL -o \S+ https:\/\/nodejs\.org\/dist\/v24\.\d+\.\d+\/node-v24\.\d+\.\d+-linux-(x64|arm64)\.tar\.gz$/m);
+    const file = log.match(/^curl -fsSL -o (\S+\/node\.tar\.gz) /m)?.[1];
+    assert.ok(file, log);
+    const check = log.indexOf(`sha256sum -c --quiet `);
+    assert.match(log, new RegExp(`^sha256sum -c --quiet [0-9a-f]{64}  ${file}$`, 'm'));
+    assert.ok(check >= 0 && check < log.indexOf(`tar -xzf ${file} -C /usr/local --strip-components=1 `), log);
+    // No version manager: n fetched Node unchecked.
+    assert.doesNotMatch(log, /^n |npm install --global/m);
+  });
+
+  it('refuses a download whose hash differs from the one recorded, before unpacking or running it', () => {
+    const go = toolchain('backend');
+    assert.ok(go);
+    assert.equal(toolchain('config'), go);
+    // Go and the AWS CLI where the image lacks them, and Node always. A stand-in that fails is a tool the image lacks.
+    const cases = [
+      { missing: ['go'], url: `https://go.dev/dl/go${go}.linux-` },
+      { missing: ['aws'], url: 'https://awscli.amazonaws.com/awscli-exe-linux-' },
+      { missing: [], url: 'https://nodejs.org/dist/v24.' },
+    ];
+    for (const { missing, url } of cases) {
+      const s = configured();
+      downloads(s, true);
+      for (const name of missing) s.stub(name, 'exit 127');
+      const r = s.run(['install'], { DOWNLOAD: 'not the release' });
+      assert.notEqual(r.status, 0, url);
+      const log = s.log();
+      assert.ok(log.includes(`curl -fsSL -o `) && log.includes(url), log);
+      // The AWS CLI's zip is the version recorded, not whichever is latest.
+      if (missing[0] === 'aws') assert.match(log, /awscli-exe-linux-(x86_64|aarch64)-2\.\d+\.\d+\.zip$/m);
+      assert.match(r.stderr, /FAILED/, url);
+      assert.doesNotMatch(log, /^tar |^npm ci/m, url);
+    }
   });
 
   it("synthesizes prod with all traffic at once when the run skips the canary, and staging keeps its own", () => {

@@ -4,9 +4,10 @@
   margin-bottom: var(--space-2);
 }
 
-/* Room for the docked Process button, so it never covers the last row. */
+/* Room for the docked Process button, so it never covers the last row: the button's height as drawn (--tray, from the
+   page), which grows with the text, and 20px under the row. */
 [data-layout='phone'] .inboxdocked {
-  padding-bottom: calc(var(--space-16) + var(--space-2));
+  padding-bottom: calc(var(--tray, 52px) + var(--space-4) + var(--space-1));
 }
 
 /* While selecting, the list's own actions are the ones to use, so Process steps aside. */

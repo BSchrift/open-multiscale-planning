@@ -390,14 +390,10 @@ func (g *Google) retry(ctx context.Context, sub, requestID string) error {
 	return g.Run(ctx, sub, TriggerRetry, requestID)
 }
 
-// errConnectionGone stops a run whose connection ended while it ran.
+// errConnectionGone stops a run whose connection ended while it ran. A disconnect can end it while a run is under way,
+// and has already shown them unconnected, which the run's own writes would undo. Connections.Has reads no token, so the
+// checks for it cost no decrypt.
 var errConnectionGone = errors.New("gcal: the connection ended during the run")
-
-// stillConnected reports whether conn's person is still connected. A disconnect can end it while a run is under way, and
-// has already shown them unconnected, which the run's own writes would undo. It reads no token, so it costs no decrypt.
-func (g *Google) stillConnected(ctx context.Context, conn connection) (bool, error) {
-	return g.Connections.Has(ctx, conn.Sub)
-}
 
 func (g *Google) pass(ctx context.Context, conn connection, opts passOptions) (runCounts, error) {
 	counts := runCounts{pass: passFull}
@@ -452,7 +448,7 @@ func (g *Google) pass(ctx context.Context, conn connection, opts passOptions) (r
 	if err != nil {
 		return counts, err
 	}
-	still, err := g.stillConnected(ctx, conn)
+	still, err := g.Connections.Has(ctx, conn.Sub)
 	if err != nil {
 		return counts, err
 	}
@@ -927,7 +923,7 @@ func (g *Google) change(recordType, id string, stored sync.Fields, values map[st
 // person connected again meanwhile, so their runs stop until they connect again or disconnect; the sealed token stays
 // for a disconnect to revoke.
 func (g *Google) recordFailure(ctx context.Context, conn connection, code string, revoked bool) error {
-	if still, err := g.stillConnected(ctx, conn); err != nil || !still {
+	if still, err := g.Connections.Has(ctx, conn.Sub); err != nil || !still {
 		return err
 	}
 	stored, err := g.calendarRecord(ctx, conn.Sub)

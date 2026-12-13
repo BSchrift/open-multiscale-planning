@@ -143,11 +143,6 @@ func (g *Google) legacyConnection(ctx context.Context) (connection, error) {
 	return conn, nil
 }
 
-// connected reports whether sub has a connection to run, without opening a token.
-func (g *Google) connected(ctx context.Context, sub string) (bool, error) {
-	return g.Connections.Has(ctx, sub)
-}
-
 // awsError names an AWS failure by its code, such as AccessDeniedException, for a log line: never its message.
 func awsError(err error) []any {
 	var apiErr smithy.APIError
@@ -336,9 +331,9 @@ func (g *Google) Callback(ctx context.Context, state, code string) error {
 	return nil
 }
 
-// Refresh starts a run for this person, if they are connected.
+// Refresh starts a run for this person, if they are connected. Has opens no token.
 func (g *Google) Refresh(ctx context.Context, sub string) error {
-	connected, err := g.connected(ctx, sub)
+	connected, err := g.Connections.Has(ctx, sub)
 	if err != nil || !connected {
 		return err
 	}

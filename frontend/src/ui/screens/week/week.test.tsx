@@ -75,6 +75,7 @@ const midweek = (options: Parameters<typeof open>[0] = {}) =>
     seed: async (w) => {
       await w.create('time_block', { task_id: 't2', start: at('17:00'), end: at('22:00'), tz: ZONE }, 'b4');
       await w.create('time_block', { task_id: 't1', start: at('17:00', WED), end: at('21:30', WED), tz: ZONE }, 'b5');
+      await options.seed?.(w);
     },
   });
 
@@ -1027,6 +1028,14 @@ describe('To schedule on Week', () => {
     expect((await getRecord(t.db, 'week_plan', weekPlanId(MON)))?.skipped_practices).toEqual(['pr']);
     // Wednesday's session was still to come, so it went with it.
     expect((await block('b2')(t))?.deleted_at).toBeTruthy();
+
+    // Each is a step in the undo history, newest first, as Cmd+Z will take them after their toasts have gone.
+    expect(t.history.next().undo).toBe('Remove from this week');
+    expect((await t.history.undo()).kind).toBe('done');
+    expect((await getRecord(t.db, 'week_plan', weekPlanId(MON)))?.skipped_practices ?? []).toEqual([]);
+    expect((await block('b2')(t))?.deleted_at).toBeFalsy();
+    expect((await t.history.undo()).kind).toBe('done');
+    expect((await getRecord(t.db, 'week_pick', weekPickId(MON, 't1')))?.deleted_at).toBeFalsy();
   });
 
   it("Choose a time on a practice's card puts its session on the calendar to place by hand", async () => {

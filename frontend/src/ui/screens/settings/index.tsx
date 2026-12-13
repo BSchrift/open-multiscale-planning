@@ -5,7 +5,7 @@ import type { Clock } from '../../../core/clock';
 import { addWeeks, formatDate, formatMinutes, formatTime, localDate, nowInstant, thisWeek, today } from '../../../core/dates';
 import type { Sql } from '../../../core/db';
 import { applyPlanChange, cadenceLabel } from '../../../core/plan';
-import { addAwayDates, awayMessage } from '../../../core/setTimes';
+import { addAwayDates, awayError, awayMessage } from '../../../core/setTimes';
 import { CALENDAR_ID, getRecord, getSettings, listRecords, updateSettings } from '../../../core/records';
 import { PAUSE_REMINDER_MIN } from '../../../core/reminders';
 import { slotContext } from '../../../core/slots';
@@ -323,8 +323,9 @@ function Away(props: { layout: Layout }) {
   };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!from || !to || to < from) {
-      toast.show('Choose a start and an end date');
+    const error = awayError(from, to);
+    if (error) {
+      toast.show(error);
       return;
     }
     const added = await add.run(from, to);

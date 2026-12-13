@@ -157,7 +157,7 @@ test('processes the Inbox offline: a home for each item, Undo, and Delete', asyn
 
   await reloadOnline(page, offline);
   await tab(page, phone, 'Inbox');
-  await expect(pane(page, 'Inbox').getByText(phone ? 'Inbox is empty. Anything you capture lands here.' : 'Inbox is empty.')).toBeVisible();
+  await expect(pane(page, 'Inbox').locator('.inboxclear')).toHaveText('Inbox clear');
   await tab(page, phone, 'One offs');
   await expect(pane(page, 'One offs').getByRole('checkbox', { name: 'Fix the gate done' })).toBeVisible();
   expectOffline(offline);

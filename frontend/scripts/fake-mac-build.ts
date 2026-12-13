@@ -172,8 +172,7 @@ function signatureBlob(cd: Buffer, identity: Identity | undefined): Buffer {
 const RESERVED = 16384;
 
 /** A thin arm64 Mach-O executable signed as codesign signs one: Info.plist and CodeResources in slots 1 and 3. */
-export function signedMachO(identity: Identity | undefined, teamId: string, external: { info?: Buffer; resources?: Buffer } = {}): Buffer {
-  const body = randomBytes(10000);
+export function signedMachO(identity: Identity | undefined, teamId: string, external: { info?: Buffer; resources?: Buffer } = {}, body = randomBytes(10000)): Buffer {
   const dataOffset = Math.ceil((48 + body.length) / 16) * 16;
   const header = Buffer.alloc(48);
   header.writeUInt32LE(0xfeedfacf, 0);
@@ -252,8 +251,7 @@ export function signMachO(file: Buffer, identity: Identity | undefined, teamId: 
 }
 
 /** A disk image's bytes with a UDIF trailer and a signature, as codesign signs one. */
-export function signedDmg(identity: Identity | undefined, teamId: string): Buffer {
-  const data = randomBytes(20000);
+export function signedDmg(identity: Identity | undefined, teamId: string, data = randomBytes(20000)): Buffer {
   const trailer = Buffer.alloc(512);
   trailer.write('koly', 0, 'latin1');
   trailer.writeUInt32BE(4, 4);

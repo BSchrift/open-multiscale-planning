@@ -39,6 +39,7 @@ import { closeTask, makeHome, undoHome } from '../../../core/tasks';
 import type { Home, Made } from '../../../core/tasks';
 import type { Fields, LocalDate, Minutes, Task } from '../../../core/types';
 import { recorded } from '../../../core/undo';
+import { useLargeText } from '../../app/largeText';
 import { useProcessKeys } from '../../app/processKeys';
 import type { ScreenProps } from '../../app/registry';
 import { useCutShares } from '../../app/shareImport';
@@ -48,6 +49,7 @@ import type { UndoStep } from '../../app/undoHistory';
 import { HomeForm } from '../../components/editors';
 import type { HomeKind } from '../../components/editors';
 import { EstimateSlider } from '../../components/EstimateSlider';
+import { INBOX_CHECK } from '../../components/inbox/InboxClear';
 import { LateWarning, lateText } from '../../components/LateWarning';
 import { Menu, nativeMenu } from '../../components/Menu';
 import type { MenuEntry } from '../../components/Menu';
@@ -533,7 +535,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     const left = queue.length - done;
     const items = `${done} ${done === 1 ? 'item' : 'items'} processed`;
     if (left > 0) toast.check(items, `${left} still in your Inbox`, false);
-    else toast.check('Inbox clear', items, true);
+    else toast.check('Inbox clear', items, true, INBOX_CHECK);
     close();
   };
   // The Inbox's items outside this run's walks, once tags are chosen: what's left after the last with them.
@@ -791,8 +793,10 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   };
 
   // On phone the decision is pinned in a thumb bar under the card: whole when it fits, else only the filled button and
-  // the bottom row, with the place, its line and the week flowing after the card.
+  // the bottom row, with the place, its line and the week flowing after the card. At the accessibility text sizes even
+  // that bar would leave the card too little room, so the whole of Process scrolls, the bar after the card.
   const full = useFullBar(phone, ref);
+  const big = useLargeText();
 
   // Single keys need the device setting, since speech input can type them; with Option or Alt they always work, in Add
   // to as well, where letters only search. Never while a form or the delete question is open, and never on a phone.
@@ -1128,7 +1132,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       </div>
     );
     return (
-      <div ref={ref} className="pxflow" role="dialog" aria-modal="true" aria-label="Process Inbox" aria-describedby={slotted ? statusId : undefined} tabIndex={-1} onKeyDown={onKeyDown}>
+      <div ref={ref} className={big ? 'pxflow big' : 'pxflow'} role="dialog" aria-modal="true" aria-label="Process Inbox" aria-describedby={slotted ? statusId : undefined} tabIndex={-1} onKeyDown={onKeyDown}>
         <div className="pxtop">
           {exit}
           {slot}

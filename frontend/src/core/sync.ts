@@ -11,7 +11,7 @@ import { protocol } from '@multiscale/config';
 import { getMeta, META, setMeta } from './db';
 import { perf } from './perf';
 import type { Db, Sql } from './db';
-import { applyRemote } from './records';
+import { applyRemote, parse } from './records';
 import { tokenSubject } from './tokenClaims';
 import type { Instant, RecordChange } from './types';
 
@@ -80,7 +80,14 @@ interface OutboxRow {
   clock: string;
 }
 
-const byteLength = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
+/**
+ * A value's size in JSON as the server measures it: Go writes U+2028 and U+2029 as 6-byte escapes, where they are 3 bytes
+ * in UTF-8.
+ */
+const byteLength = (value: unknown) => {
+  const json = JSON.stringify(value);
+  return new TextEncoder().encode(json).length + 3 * (json.match(/[\u2028\u2029]/g)?.length ?? 0);
+};
 
 /**
  * The next records to send, in id order, up to 99 or BATCH_BYTES. A record too large for the server, or one it has
@@ -105,8 +112,8 @@ function readBatch(db: Db, refused: ReadonlySet<string>, oneByOne: string) {
         after = record_id;
         let own = await tx.all<OutboxRow>('SELECT record_id, type, field, clock FROM outbox WHERE record_id = :id', { id: record_id });
         const record = await tx.get<{ data: string; clocks: string }>('SELECT data, clocks FROM records WHERE id = :id', { id: record_id });
-        const data = record ? (JSON.parse(record.data) as Record<string, unknown>) : {};
-        const clocks = record ? (JSON.parse(record.clocks) as Record<string, unknown>) : {};
+        const data = record ? parse(record.data) : {};
+        const clocks = record ? parse(record.clocks) : {};
         // The latest value, so a field edited twice goes once.
         const change: RecordChange = { type: own[0]!.type, id: record_id, fields: Object.fromEntries(own.map((r) => [r.field, { v: data[r.field] ?? null, c: r.clock }])) };
         // Its expiry goes with every change, as it stands, so the server can tell a change to a record that has expired
@@ -224,6 +231,7 @@ export async function runSync(db: Db, send: SyncSend): Promise<number> {
   // Set while pulling everything after a reset: the ids that came back.
   let pulled: Set<string> | null = null;
   let resets = 0;
+  let restores = 0;
   let applied = 0;
   // A pull already asked for, from cursor, sent before the page before it was applied.
   let ahead: Promise<SyncResponse> | null = null;
@@ -254,6 +262,9 @@ export async function runSync(db: Db, send: SyncSend): Promise<number> {
     // only until other devices move the counter past this cursor.
     const generation = res.generation ?? '';
     if ((res.cursor < cursor && !res.reset) || generation !== seen) {
+      // One real restore can show twice, as a cursor going back before its generation is written and then as the new
+      // generation. More than that in one sync is a server answering wrongly, which would otherwise loop forever.
+      if (restores++ > 1) throw new SyncError('error');
       await resetForRestoredServer(db, generation);
       cursor = snapshot = 0;
       seen = generation;
@@ -414,7 +425,14 @@ export function createHttpSend(deps: ApiDeps, counted?: (bytes: number) => void)
     const res = await apiPost(deps, '/sync', request);
     const text = await res.text().catch(() => '');
     counted?.(JSON.stringify(request).length + text.length);
-    if (res.ok) return JSON.parse(text) as SyncResponse;
+    if (res.ok) {
+      try {
+        return JSON.parse(text) as SyncResponse;
+      } catch {
+        // Not JSON, such as a captive portal's sign-in page.
+        throw new SyncError('error');
+      }
+    }
     let error: unknown;
     try {
       error = (JSON.parse(text) as { error?: unknown } | null)?.error;

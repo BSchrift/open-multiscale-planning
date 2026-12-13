@@ -14,6 +14,7 @@ import type { ProjectPlan, Stretch } from '../../../core/plan';
 import { goalChanges, inboxTasks, oneOffTasks, projectTasks, tagList } from '../../../core/queries';
 import type { InboxRow } from '../../../core/queries';
 import { getSettings, listRecords } from '../../../core/records';
+import { isOpenTask } from '../../../core/tasks';
 import type { AwayPeriod, Objective, Practice, Settings, Task } from '../../../core/types';
 
 export interface PlanData {
@@ -57,7 +58,7 @@ export async function loadPlan(sql: Sql, clock: Clock, flow = false): Promise<Pl
     plans: gatherPlans(projects, milestones, tasks),
     backlogs: gatherBacklogs(projects, milestones, tasks),
     touches,
-    oneOffs: oneOffs.filter((t) => !t.done_at && !t.cancelled_at),
+    oneOffs: oneOffs.filter(isOpenTask),
     practices,
     away,
     changed,

@@ -6,13 +6,13 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { PlanChange } from '../../../core/plan';
 import { hasReset, weekReset } from '../../../core/weekReset';
 import type { WeekReset } from '../../../core/weekReset';
+import { plural } from '../../../core/words';
 import { useApp, useStickyState } from '../../app/store';
 import { Sheet } from '../../components/Sheet';
 import { Button } from '../../components/ds/Button';
 import type { WeekData } from './data';
 import { useWeekActions } from './useWeekActions';
 
-const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** What the confirm lists, each line a sentence fragment. */
@@ -21,12 +21,12 @@ function resetLines(r: WeekReset, name: string): { goes: string[]; stays: string
   const all = n === r.blocks.length;
   const sessions = !n ? '' : all ? (n === 1 ? ', a practice session' : ', all practice sessions') : n === 1 ? ', 1 of them a practice session' : `, ${n} of them practice sessions`;
   const goes = [
-    ...(r.picks.length ? [`${count(r.picks.length, 'task')} picked for ${name}`] : []),
-    ...(r.blocks.length ? [`${count(r.blocks.length, 'block')} still to come${sessions}`] : []),
+    ...(r.picks.length ? [`${plural(r.picks.length, 'task')} picked for ${name}`] : []),
+    ...(r.blocks.length ? [`${plural(r.blocks.length, 'block')} still to come${sessions}`] : []),
     ...(r.aims ? [`Aims and skips set for ${name}, back to your usual`] : []),
   ];
   const stays = [
-    ...(r.kept ? [`${count(r.kept, 'block')} already started, answered or gone by`] : []),
+    ...(r.kept ? [`${plural(r.kept, 'block')} already started, answered or gone by`] : []),
     ...(r.picks.length || r.blocks.length ? ['Your tasks and practices themselves'] : []),
   ];
   return { goes, stays };
@@ -35,7 +35,7 @@ function resetLines(r: WeekReset, name: string): { goes: string[]; stays: string
 /** "Reset this week's plan: 4 tasks and 6 blocks removed." The reverse has one write for each record taken out. */
 function resetMessage(name: string, reverse: PlanChange): string {
   const of = (type: string) => reverse.writes.filter((w) => w.type === type).length;
-  const parts = [of('week_pick') ? count(of('week_pick'), 'task') : '', of('time_block') ? count(of('time_block'), 'block') : ''].filter(Boolean);
+  const parts = [of('week_pick') ? plural(of('week_pick'), 'task') : '', of('time_block') ? plural(of('time_block'), 'block') : ''].filter(Boolean);
   return `Reset ${name}'s plan${parts.length ? `: ${parts.join(' and ')} removed` : ''}.`;
 }
 

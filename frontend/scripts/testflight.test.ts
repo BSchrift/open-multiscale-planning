@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 import { shellHashes } from './shell-hash';
 import {
   ageWarning, ascDelete, ascGet, ascKey, ascSend, ascToken, availableBuilds, builtFrom, bundleIdFrom, commitsBuiltAs, identityHashes, iosShellAt, newestRecord, publishToTesters,
@@ -484,5 +485,24 @@ describe('newestRecord', () => {
   it("records no native code when the newest build's commit can't be told, and no build when testers have none", () => {
     expect(newestRecord([1794000400, 1794000300], (build) => from[build])).toEqual({ build: 1794000400, commit: null, shell: null });
     expect(newestRecord([], (build) => from[build])).toEqual({ build: null, commit: null, shell: null });
+  });
+});
+
+describe('the TestFlight workflow', () => {
+  type Step = { id?: string; name?: string; run?: string; env?: Record<string, string> };
+  const workflow = parse(readFileSync(join(import.meta.dirname, '../../.github/workflows/testflight.yml'), 'utf8')) as { jobs: Record<string, { steps: Step[] }> };
+  const steps = workflow.jobs.testflight!.steps;
+
+  // The frontend's packages run in the web build. The App Store Connect key reaches this runner only after it, and
+  // nothing after it runs an npm script.
+  it('builds the web app into the iOS project before the key is written, and runs no npm script after', () => {
+    const key = steps.findIndex((step) => JSON.stringify(step.env ?? {}).includes('secrets.ASC_API_KEY'));
+    const sync = steps.findIndex((step) => step.run?.includes('npm run ios:sync'));
+    expect(sync).toBeGreaterThan(-1);
+    expect(key).toBeGreaterThan(sync);
+    expect(steps.filter((step) => JSON.stringify(step.env ?? {}).includes('secrets.ASC_API_KEY'))).toHaveLength(1);
+    for (const step of steps.slice(key)) expect(step.run ?? '').not.toMatch(/\bnpm\b|\bnpx\b/);
+    // testflight.sh then takes the project as synced.
+    expect(steps.find((step) => step.run?.includes('scripts/testflight.sh'))!.run).toMatch(/^SYNCED=1 /);
   });
 });

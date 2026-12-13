@@ -21,8 +21,8 @@ test('picks a backlog task for the week from its closed group, and takes it off 
   const phone = info.project.name === 'phone';
   await page.clock.install({ time: NOW });
   await openSeeded(page, records);
-  // Nothing in the Inbox, so planning opens on Pick tasks.
   await startPlanningOnToday(page);
+  await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
   await expect(page.getByRole('heading', { name: /^Pick tasks/ })).toBeVisible();
 
   const band = page.getByRole('region', { name: 'Backlogs', exact: true });

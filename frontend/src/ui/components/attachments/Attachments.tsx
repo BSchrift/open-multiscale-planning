@@ -15,6 +15,7 @@ import type { RecordWrite } from '../../../core/plan';
 import { memoAttachments, taskAttachments } from '../../../core/queries';
 import { isSignedIn, syncStatus } from '../../../core/sync';
 import type { Attachment } from '../../../core/types';
+import { recorded } from '../../../core/undo';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { Sheet } from '../Sheet';
 import { useToast } from '../Toast';
@@ -23,6 +24,7 @@ import { photoName, sha256Base64, shrinkPhoto } from './photo';
 import './attachments.css';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
+import { useFieldError } from '../ds/Controls';
 
 const MAX_FILE = protocol.attachments.maxFileBytes;
 const MAX_PER_TASK = protocol.attachments.maxPerTask;
@@ -67,6 +69,7 @@ function AddAttachment(props: { count: number; onAdd(a: NewAttachment): Promise<
   const photos = usePhotos();
   const [linking, setLinking] = useState(props.start === 'link');
   const [problem, setProblem] = useState('');
+  const problemId = useId();
   const library = useRef<HTMLInputElement>(null);
   const linkButton = useRef<HTMLButtonElement>(null);
   const photoButton = useRef<HTMLButtonElement>(null);
@@ -105,7 +108,7 @@ function AddAttachment(props: { count: number; onAdd(a: NewAttachment): Promise<
   return (
     <>
       {problem && (
-        <p className="fielderr" role="alert">
+        <p className="fielderr" id={problemId} role="alert">
           {problem}
         </p>
       )}
@@ -122,7 +125,7 @@ function AddAttachment(props: { count: number; onAdd(a: NewAttachment): Promise<
             </Button>
             {photos.offered && (
               <>
-                <Button ref={photoButton} {...btn} type="button" disabled={full} onClick={() => library.current?.click()}>
+                <Button ref={photoButton} {...btn} type="button" disabled={full} aria-describedby={problem ? problemId : undefined} onClick={() => library.current?.click()}>
                   <Icon name="photo" />
                   Add photo
                 </Button>
@@ -176,8 +179,10 @@ export function Attachments(props: {
   const create = useMutation((w, fields: Omit<Attachment, 'id' | 'task_id' | 'memo_id'>) =>
     w.create('attachment', memoId ? { memo_id: memoId, ...fields } : { task_id: taskId ?? null, ...fields }),
   );
-  const remove = useMutation(async (w, id: string) => (await w.delete('attachment', id), true));
-  const restore = useMutation((w, id: string) => w.set('attachment', id, { deleted_at: null }));
+  // Its reverse, for the undo history, is the value it replaced.
+  const remove = useMutation(async (w, id: string) =>
+    recorded(w.sql, { writes: [{ type: 'attachment', id, fields: await w.set('attachment', id, { deleted_at: nowInstant(clock) }) }] }),
+  );
   const found = useLinkOffer(offer?.title ?? '', offer?.notes, rows, offer?.answered);
   const take = useMutation(async (w, link: FoundLink, answered: string[]) => {
     const id = await w.create('attachment', { task_id: taskId ?? null, kind: 'link', name: link.name, url: link.url });
@@ -226,9 +231,12 @@ export function Attachments(props: {
               attachment={a}
               focus={a.id === taken}
               onRemove={async () => {
-                if (!(await remove.run(a.id))) return;
+                const done = await remove.run(a.id);
+                if (!done) return;
                 onWrite?.({ type: 'attachment', id: a.id, fields: { deleted_at: null } });
-                toast.show(`Removed ${a.name}.`, { undo: () => restore.run(a.id), focusUndo: true });
+                // Named by what it's on, since an attachment has no title.
+                const subject = memoId ? { type: 'memo' as const, id: memoId } : { type: 'task' as const, id: taskId ?? '' };
+                toast.show(`Removed ${a.name}.`, { step: { name: 'Remove', subject, ...done }, focusUndo: true });
               }}
             />
           ))}
@@ -284,6 +292,7 @@ function LinkForm(props: { onAdd(link: NewAttachment): unknown; onCancel(): void
   const [url, setUrl] = useState('');
   const [name, setName] = useState('');
   const [error, setError] = useState('');
+  const tie = useFieldError(error);
   const ids = { url: useId(), name: useId() };
   const btn = { size: 'compact' as const };
   const submit = (event: FormEvent) => {
@@ -306,13 +315,13 @@ function LinkForm(props: { onAdd(link: NewAttachment): unknown; onCancel(): void
       <label className="popfield" htmlFor={ids.url}>
         Address
       </label>
-      <input id={ids.url} className="field" type="url" inputMode="url" autoFocus maxLength={MAX_LINK} value={url} onChange={(e) => (setUrl(e.target.value), setError(''))} />
+      <input id={ids.url} className="field" {...tie.field()} type="url" inputMode="url" autoFocus maxLength={MAX_LINK} value={url} onChange={(e) => (setUrl(e.target.value), setError(''))} />
       <label className="popfield" htmlFor={ids.name}>
         Name (optional)
       </label>
       <input id={ids.name} className="field" maxLength={300} value={name} onChange={(e) => setName(e.target.value)} />
       {error && (
-        <p className="fielderr" role="alert">
+        <p className="fielderr" {...tie.message} role="alert">
           {error}
         </p>
       )}

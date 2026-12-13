@@ -7,6 +7,7 @@ import type { LocalDate } from '../../../core/types';
 import { Sheet } from '../Sheet';
 import { DATE_UNSET, useLeave } from './useLeave';
 import { Button } from '../ds/Button';
+import { useFieldError } from '../ds/Controls';
 
 /** The non-drag path for every diamond: in place on desktop, a sheet on phone. Returns an error to show, or null. */
 export function DateForm(props: {
@@ -23,6 +24,7 @@ export function DateForm(props: {
   const [date, setDate] = useState(props.initial);
   const [error, setError] = useState('');
   const { saveRef, leave } = useLeave(date !== props.initial, props.onClose, setError, DATE_UNSET);
+  const tie = useFieldError(error !== DATE_UNSET && error);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setError(props.onSet(date) ?? '');
@@ -40,6 +42,7 @@ export function DateForm(props: {
           {props.label}
           <input
             className="field datefield"
+            {...tie.field()}
             type="date"
             autoFocus
             min={props.min}
@@ -67,7 +70,7 @@ export function DateForm(props: {
       {props.extra?.(date)}
       {props.hint && <div className="small quiet">{props.hint}</div>}
       {error && (
-        <div className="fielderr" role="alert">
+        <div className="fielderr" {...tie.message} role="alert">
           {error}
         </div>
       )}

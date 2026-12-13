@@ -146,7 +146,7 @@ public struct TodayView: View {
         return VStack(alignment: .leading, spacing: 0) {
             head.padding(.bottom, 4).accessibilityElement(children: .ignore).accessibilityLabel(state.todayHeadSaid)
             if fold, let earlier = day.earlier {
-                AppLinkView(url: WidgetLink.today) {
+                AppLinkView(url: WidgetLink.today, said: "Earlier: \(earlier.earlierSaid)") {
                     // At the accessibility sizes the word goes above, as a row's time does.
                     let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 8))
                     layout {
@@ -159,13 +159,9 @@ public struct TodayView: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
                 }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Earlier: \(earlier.earlierSaid)")
             }
             ForEach(day.rows) { row in
-                AppLinkView(url: row.link) { DayRowView(row: row, compact: false) }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(row.said)
+                AppLinkView(url: row.link, said: row.said) { DayRowView(row: row, compact: false) }
             }
             Spacer(minLength: 0)
             footer
@@ -213,9 +209,7 @@ public struct TodayView: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(state.day(limit: n).rows) { row in
                 if linked {
-                    AppLinkView(url: row.link) { DayRowView(row: row, compact: size == .medium, time: times) }
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(row.said)
+                    AppLinkView(url: row.link, said: row.said) { DayRowView(row: row, compact: size == .medium, time: times) }
                 } else {
                     DayRowView(row: row, compact: size == .medium, time: times)
                 }
@@ -228,13 +222,11 @@ public struct TodayView: View {
     private var footer: some View {
         if state.mode == .finished, let t = state.tomorrow, let said = state.tomorrowSaid {
             let name = BlockName(t).shown
-            AppLinkView(url: WidgetLink.today) {
+            AppLinkView(url: WidgetLink.today, said: said) {
                 LinkRow(icon: .today) {
                     (Text("Tomorrow, \(time(t.start)): ") + Text(name.text)).privacySensitive(name.sensitive)
                 }
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(said)
         } else {
             inboxRow
         }
@@ -245,9 +237,7 @@ public struct TodayView: View {
     private var inboxRow: some View {
         let row = LinkRow(icon: .inbox) { Text(state.inboxLine) }
         if size == .large {
-            AppLinkView(url: WidgetLink.inbox) { row }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(state.inboxLine)
+            AppLinkView(url: WidgetLink.inbox, said: state.inboxLine) { row }
         } else {
             row
         }

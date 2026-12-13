@@ -9,14 +9,14 @@ import { answerBlock, answerBlocks, extendBlock, resumeBlock, startBlock, swapBl
 import type { Clock } from '../../core/clock';
 import { addWeeks, dayRange, instantMs, localDate, thisWeek, today, weekStart } from '../../core/dates';
 import { perf } from '../../core/perf';
-import { applyPlanChange } from '../../core/plan';
-import type { PlanChange } from '../../core/plan';
 import { loadWeekPlanning, planningReminder, planningWeekOf } from '../../core/planning';
 import { blockRow, blocksInRange, inboxCount } from '../../core/queries';
 import type { BlockRow } from '../../core/queries';
 import { CALENDAR_ID, getRecord, getSettings, listRecords, outcomeId } from '../../core/records';
 import { blockToTrade, REMINDER_ACTION, reminderRange, remindersToSchedule, snoozeUntil } from '../../core/reminders';
 import type { Instant, Reminder, TimeBlock } from '../../core/types';
+import { recorded } from '../../core/undo';
+import type { Recorded } from '../../core/undo';
 import type { ReminderResponse } from '../../platform/types';
 import { requestPlanningTimes } from '../components/planning/usePlanning';
 import { useToast } from '../components/Toast';
@@ -93,7 +93,7 @@ function changedSince(reminderId: string, block: Pick<TimeBlock, 'start' | 'end'
 
 const STALE = 'stale';
 /** Mark done from a notification: what the toast says, and what its Undo puts back. */
-type Finished = { finished: string; reverse: PlanChange };
+type Finished = { finished: string; task: string; done: Recorded };
 /** How long an answer waits for a sync, which a weak network can stretch past the time iOS gives a background action. */
 const SYNC_WAIT_MS = 2000;
 
@@ -209,7 +209,8 @@ export function useReminders(): void {
         const later = answered.freed.length;
         const finished: Finished = {
           finished: `Marked ${title} done.${later ? ` ${later} later ${later === 1 ? 'block' : 'blocks'} came off the calendar.` : ''}`,
-          reverse: answered,
+          task: block.task_id,
+          done: await recorded(w.sql, answered),
         };
         return finished;
       }
@@ -234,8 +235,6 @@ export function useReminders(): void {
     }
     return undefined;
   });
-  const undo = useMutation((w, reverse: PlanChange) => applyPlanChange(w, reverse));
-
   const respond = async (response: ReminderResponse) => {
     // notify.action (docs/performance.md): from the answer reaching the app to its commit, the sync wait included.
     const heard = performance.now();
@@ -266,8 +265,7 @@ export function useReminders(): void {
       else nav.openFlow('planning', { week: result.planning });
     } else if (result && 'finished' in result) {
       // Made out of sight, as a widget's change is, so it stays until the next tap rather than going while unread.
-      const { reverse } = result;
-      toast.show(result.finished, { stay: true, undo: () => undo.run(reverse) });
+      toast.show(result.finished, { stay: true, step: { name: 'Mark done', subject: { type: 'task', id: result.task }, ...result.done } });
     }
   };
   const latest = useRef(respond);

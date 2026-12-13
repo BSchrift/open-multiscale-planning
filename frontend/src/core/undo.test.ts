@@ -128,6 +128,20 @@ describe('the checks before an undo', () => {
     expect(await check(step)).toEqual(step.reverse);
   });
 
+  it('undoes making a record whose child the same undo moves back elsewhere, as a note made an Inbox item with its photo', async () => {
+    const { change, check, db, clock } = await setup();
+    await transact(db, clock, async (w) => {
+      await w.create('memo', { title: 'Bike lock' }, 'm');
+      await w.create('attachment', { memo_id: 'm', kind: 'link', name: 'Shop', url: 'https://shop.example.test' }, 'a');
+    });
+    const step = await change(async (w) => {
+      await w.create('task', { kind: 'inbox', title: 'Bike lock' }, 'k');
+      const moved = await applyPlanChange(w, { writes: [{ type: 'attachment', id: 'a', fields: { task_id: 'k', memo_id: null } }] });
+      return { writes: [...moved.writes, { type: 'task', id: 'k', fields: { deleted_at: NOW } }] };
+    });
+    expect(await check(step)).toEqual(step.reverse);
+  });
+
   it('refuses to put a block back into time that has gone by', async () => {
     const { change, check, clock } = await setup();
     const step = await change([{ type: 'time_block', id: 'soon', fields: { start: '2026-11-07T09:00:00Z', end: '2026-11-07T10:00:00Z' } }]);

@@ -9,13 +9,13 @@ import { answerBlock } from '../../../core/blocks';
 import { captureTitle, MAX_TITLE } from '../../../core/captureTitle';
 import type { Clock } from '../../../core/clock';
 import { dayRange, formatDayLong, instantMs, localToInstant, nowInstant, toInstant, today } from '../../../core/dates';
-import { applyPlanChange } from '../../../core/plan';
 import type { PlanChange, RecordWrite } from '../../../core/plan';
 import type { Writer } from '../../../core/records';
 import { setTags } from '../../../core/tags';
 import type { TagColour } from '../../../core/tags';
 import { tickOneOff } from '../../../core/tasks';
 import type { LocalDate, Minutes } from '../../../core/types';
+import { recorded } from '../../../core/undo';
 import { useApp, useMutation } from '../../app/store';
 import { Button } from '../../components/ds/Button';
 import { TagPill } from '../../components/ds/TagPill';
@@ -55,8 +55,7 @@ export function AddDone(props: { day: LocalDate; tags: readonly string[]; colour
   const [text, setText] = useState('');
   const [minutes, setMinutes] = useState<Minutes>(0);
   const [chosen, setChosen] = useState<readonly string[]>(props.tags);
-  const add = useMutation((w, title: string, minutes: Minutes) => addDone(w, day, title, minutes, clock, chosen));
-  const undo = useMutation((w, change: PlanChange) => applyPlanChange(w, change));
+  const add = useMutation(async (w, title: string, minutes: Minutes) => recorded(w.sql, await addDone(w, day, title, minutes, clock, chosen)));
   const root = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
   // Put away, the line gives focus back to the row that opens it, ready for the next one.
@@ -77,9 +76,11 @@ export function AddDone(props: { day: LocalDate; tags: readonly string[]; colour
     event.preventDefault();
     const title = captureTitle(text);
     if (!title || add.pending) return;
-    const change = await add.run(title, minutes);
-    if (change === undefined) return;
-    toast.show(`Added ${title} to Done on ${formatDayLong(day)}.`, { undo: () => undo.run(change) });
+    const done = await add.run(title, minutes);
+    if (done === undefined) return;
+    // The task it made, which its reverse deletes.
+    const task = done.reverse.writes.find((x) => x.type === 'task')!.id;
+    toast.show(`Added ${title} to Done on ${formatDayLong(day)}.`, { step: { name: 'Add', subject: { type: 'task', id: task }, ...done } });
     close();
   };
   const escape = (event: KeyboardEvent) => {

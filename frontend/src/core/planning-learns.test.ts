@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fixedClock } from './clock';
-import { addDays, localToInstant } from './dates';
+import { addDays } from './dates';
 import {
   addPlanningMinutes,
   loadWeekPlanning,
@@ -14,6 +14,7 @@ import {
 } from './planning';
 import { DEFAULT_SETTINGS, getRecord, transact, weekPlanId } from './records';
 import type { Writer } from './records';
+import { instantAt } from './time-testing';
 import type { WeekPlan } from './types';
 import { openTestDb } from '../platform/node-sqlite';
 
@@ -21,10 +22,7 @@ import { openTestDb } from '../platform/node-sqlite';
 const ZONE = 'America/Chicago';
 const WEEK = '2026-11-16';
 const ID = weekPlanningId(WEEK);
-const at = (date: string, time: string) => {
-  const [h, m] = time.split(':').map(Number);
-  return localToInstant(date, h! * 60 + (m ?? 0), ZONE);
-};
+const at = (date: string, time: string) => instantAt(date, time, ZONE);
 const FRIDAY = at('2026-11-13', '10:00');
 
 /** A finished week, planned for some minutes, starting on a day and time. */

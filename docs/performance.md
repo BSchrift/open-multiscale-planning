@@ -14,6 +14,8 @@ reports, as `make test-deployed` does on staging.
 | Today query | Web, Mac, iPhone Simulator | 100 ms |
 | Week query | Web, Mac, iPhone Simulator | 100 ms |
 | Week figures (report only) | Web, Mac, iPhone Simulator | 100 ms |
+| Plan your week query (report only) | Web, Mac, iPhone Simulator | 100 ms |
+| Widget snapshot query (report only) | iPhone Simulator | 100 ms |
 | Pick estimate drag, slowest step (report only) | Web, Mac | 50 ms |
 | Done query (report only) | Web, Mac, iPhone Simulator | 100 ms |
 | Notes list (report only) | Web, Mac, iPhone Simulator | 100 ms |
@@ -69,7 +71,12 @@ What the runs showed beside the numbers:
   (`src/platform/history-checks.test.ts` checks they work out the same as from every record). Week sends all of its
   statements at once: every open screen's reads share one queue to the database, and read in rounds, as it first was,
   Week waited behind the others once for each round, which on prod's shared test user outlasted the deployed journey's
-  15 seconds, so it was reverted on 26 November and came back in one round. Every query on a screen still mounted reads again on every change;
+  15 seconds, so it was reverted on 26 November and came back in one round. Three readers were left reading whole tables
+  until 12 December 2026: Plan your week's Pick, Schedule and Review steps (`loadPlanning`), the iPhone's widget snapshot
+  (`loadWidgetData`), which is written on every change while the app is open, and the More page's line. They now read
+  the same way, which on this account took Plan your week from 29,202 rows to 4,340 for each change, each stop of Pick's
+  estimate slider too, the widget from 9,939 to 2,191 and the More line from 24,584 to 2,084, and
+  `src/platform/history-checks.test.ts` checks each works out the same as from every record. Every query on a screen still mounted reads again on every change;
   since 19 November 2026 a read that finds what the last one did draws nothing (`useQuery` in
   `frontend/src/ui/app/store.tsx`), where before each one drew its screen again, which on a long history took a
   slowed-down browser seconds for one change.
@@ -203,7 +210,9 @@ timed beside the same commit built again (an A/A run), with the OS file cache em
 - on the good network, capture and the screens while 5,000 records from a third device come down, against the same
   device idle (p95 within 1.5 times, and no main-thread task over 200 ms), and two devices capturing every second for
   a minute, which must end up with the same Inbox and push within 12 seconds at p95 (`sync.push`), since steady
-  editing waits at most 10 seconds from its first edit.
+  editing waits at most 10 seconds from its first edit;
+- battery's busy minute on the browser at both sizes and in the Mac app on Linux, and the Mac app's idle soak on a
+  macOS runner, this commit alone (Battery, below).
 
 What the A/A run calls slower or faster is a false alarm. Each night's go to `perf-data` with the results, and their
 rate over two weeks decides in phase 3 whether a KPI may ever block. A KPI more than 10% and its floor over main's
@@ -340,7 +349,9 @@ history gives a third of its tasks a description for these, which took the mean 
 timed on every CI run, by `NativeUITests.testSearchTimingsOnTheFiveYearHistory`, on the history landed in a database of
 its own, its numbers on one line starting `SEARCH iphone`.
 
-**Today and Week** are `loadToday` and `loadWeek`, everything each screen reads, again on every change. **Done** is
+**Today and Week** are `loadToday` and `loadWeek`, everything each screen reads, again on every change. **Plan your week** is `loadPlanning`, what its Pick, Schedule and Review steps read, for the account's last week, and
+**the widget snapshot** is `loadWidgetData`, what the iPhone's widgets are written from. Both are report only until
+they have a baseline; the widget's budget is the iPhone's alone, since only the iPhone has widgets. **Done** is
 `loadDoneDay` for the account's last day, which reads only that day's records, through indexes. Each is the median
 of five runs as of the account's end, in the app's own page through the app's own driver: the web app's worker, with
 SQLite on OPFS; the Mac app's bridge to SQLite in the main process; and on iPhone the Capacitor SQLite plugin, from
@@ -360,8 +371,8 @@ same run measured 14 ms and 8 ms.
 
 What drains a phone's or a laptop's battery, measured on real devices and reported with the apps' other telemetry
 ([setup.md](setup.md), "What the apps report"). Every value is a number or a fixed word, never what a person wrote, and
-the API keeps only the events and attributes it lists. Nothing has a budget yet: after two weeks of data, each gets one
-at the 90th percentile of a good week plus a margin, reported and never failing a release.
+the API keeps only the events and attributes it lists. CI's battery runs have budgets (below), reported and never
+failing a release; real devices' numbers don't have budgets yet (Budgets, below).
 
 | Event | From | When | Attributes |
 | --- | --- | --- | --- |
@@ -386,3 +397,51 @@ with Xcode's Debug menu, Simulate MetricKit Payloads, then the event in the API'
 
 Each sync wakes the radio, so a sync loop is the battery bug most likely to slip in, and `app.sync.count` is the web
 app's only battery signal: browsers don't say how much power a page uses.
+
+### In CI
+
+Real battery drain can't be measured in CI, but what causes it can, when each run does the same work. Both runs below
+are scenarios of the performance runner (`frontend/e2e/perf/battery.ts`), run each night main moved, this commit
+alone, signed in to the stand-in API in `e2e/api.ts`, which counts the sync requests it answers and the JSON they
+carry both ways. Their numbers go to `perf-data` and the performance dashboard's Battery section, one a run.
+
+- **The idle soak** (`PERF_SCENARIOS=idle`, Mac app): a year of history, signed in, with everything the first launch
+  wrote pushed, then the window closed, as its close button leaves it, for 10 of the app's own heartbeats
+  (`PERF_SOAK_MINUTES`). It counts the CPU time all the app's processes used (`getAppMetrics()`'s cumulative CPU),
+  the idle wakeups a second its own telemetry reported, summed over its processes and averaged over the minutes, and
+  the syncs: the 5-minute timer's two. On a macOS runner, since idle wakeups are macOS's measure.
+- **The busy minute** (`PERF_SCENARIOS=busy`, browser at both sizes and the Mac app, on Linux): capture, process three
+  Inbox items with Mark done, move a block 15 minutes with the keyboard, then Sync now, each change pushed before the
+  next, as when someone pauses between them. It counts the CPU time (the browser's page and GPU processes, or all the
+  Mac app's), the sync bytes and the syncs: six.
+
+A history from before retention fills in every record's expiry at its first launch and pushes them a few hundred
+records a request, about 60 requests for a year; both runs press Sync now until a sync pushes nothing before they
+measure, so that setup isn't counted. `gh workflow run perf-nightly.yml --ref <branch> -f battery=true` runs just these
+two on a branch, recording nothing.
+
+### Budgets
+
+Each budget is the 90th percentile of CI's runs plus a quarter, rounded up; the counts are exact, since one sync more
+is the regression they're for. All from `perf-nightly.yml` battery-only runs of this change on 12 December 2026:
+the soak on `macos-15`, the busy minute on `ubuntu-latest`.
+
+| KPI | Platform | Runs | Budget |
+| --- | --- | --- | --- |
+| `battery.idle.cpu` | Mac app | 7 soaks: 8,945 to 14,972 ms, p90 14,972 | 19,000 ms |
+| `battery.idle.wakeups` | Mac app | the same 7: 67.0 to 67.3 a second | 85 a second |
+| `battery.idle.syncs` | Mac app | the same 7: 2 each | 2 |
+| `battery.busy.cpu` | Web desktop | 7 runs: 1,860 to 3,050 ms, p90 3,050 | 4,000 ms |
+| `battery.busy.cpu` | Web phone | none finished in CI yet | none yet |
+| `battery.busy.cpu` | Mac app | 1 run: 2,940 ms | none yet |
+| `battery.busy.bytes` | All three | every run: 1.7 KB | 2 KB |
+| `battery.busy.syncs` | All three | every run: 6 | 6 |
+
+The soaks are runs 49002880696, 49004999622, 49005005405, 49005011533, 49009189671, 49009196110 and 49009202492; the
+busy minutes are the same runs' battery jobs, whose phone runs stopped at a fault in the test, since fixed, before the
+Mac app's turn. The phone's and the Mac app's busy-minute CPU get budgets from their first week of nightly runs. The idle soak's wakeups are steady at about 67 a second with
+the window closed: what a macOS runner's virtual machine shows, not yet compared with a real Mac's.
+
+Real devices' numbers (the environments' dashboards, Battery) get budgets the same way once someone reads two weeks of
+them: they're in staging's and prod's own CloudWatch logs, which this was set without.
+

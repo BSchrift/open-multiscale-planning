@@ -83,8 +83,6 @@ func handle(ctx context.Context, w worker, payload json.RawMessage, requestID st
 			}
 		}
 		return nil, w.Wake(ctx, subs, requestID)
-	case e.Trigger == "refresh" && e.Sub != "":
-		return nil, w.Run(ctx, e.Sub, "refresh", requestID)
 	case e.Trigger == gcal.TriggerResync && e.Sub != "":
 		return nil, w.Run(ctx, e.Sub, gcal.TriggerResync, requestID)
 	case e.Trigger == gcal.TriggerResync:

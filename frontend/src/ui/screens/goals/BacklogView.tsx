@@ -1,25 +1,28 @@
 // A goal's backlog: the goal's tasks that aren't part of a project, in the order they arrived, each ticked done from its
 // row and opened by its title. A task can be dragged to a new place: by its handle on desktop, by holding the row on
 // phone, and with the arrow keys on its handle. It opens in place on Goals on desktop, and as its own page on phone.
-// Each task shows its tags; the page, as phone and planning open it, has the tag filter's slot after its title.
+// Each task shows its tags; the page, as phone and planning open it, has the tag filter's slot after its title. Select
+// ticks tasks to make a project from, under the same goal.
 
 import { useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import { orderBetween, untouchedSince } from '../../../core/backlog';
+import { orderBetween, projectFromBacklog, untouchedSince } from '../../../core/backlog';
 import { formatDate, formatMinutes, today } from '../../../core/dates';
 import { applyPlanChange, minutesLeft } from '../../../core/plan';
 import type { PlanChange, ProjectPlan } from '../../../core/plan';
 import { colourOf, hereCounts, matchesFilter, tagsOf, tagsShown } from '../../../core/tags';
 import type { TagColour, TagFilter as Filter } from '../../../core/tags';
 import { closeTask } from '../../../core/tasks';
-import type { Objective, Settings, Task } from '../../../core/types';
+import { recorded } from '../../../core/undo';
+import type { Fields, Objective, Settings, Task } from '../../../core/types';
 import { useShowCompleted } from '../../app/showCompleted';
 import { useApp, useMutation } from '../../app/store';
-import { TaskEditor, usePlanChange } from '../../components/editors';
+import { ProjectAdd, TaskEditor, usePlanChange } from '../../components/editors';
 import { NoteMark } from '../../components/notes/NoteMark';
 import { ShowCompleted, useTickAway } from '../../components/ShowCompleted';
 import { useOpenTask } from '../../components/task/TaskName';
 import { useFocusLanding } from '../../components/useFocusLanding';
+import { useToast } from '../../components/Toast';
 import { useHoldToMove } from './ProjectView';
 import { Button, nothingTagged, TagFilter, useTagFilter } from '../../components/ds';
 import { TagPills } from '../../components/ds/TagPill';
@@ -60,18 +63,26 @@ export function BacklogBody(props: {
   const land = useFocusLanding();
   const [adding, setAdding] = useState(false);
   const addRef = useRef<HTMLButtonElement>(null);
+  const toast = useToast();
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [making, setMaking] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const ticked = useRef(new Map<string, PlanChange>());
   const tasks = (plan?.tasks ?? []).filter((t) => matchesFilter(tagsOf(t.tags), filter));
   const open = tasks.filter(isOpen);
   const done = tasks.filter((t) => t.done_at);
-  const shown = tasks.filter((t) => isOpen(t) || (showCompleted && t.done_at));
+  const shown = tasks.filter((t) => isOpen(t) || (!selecting && showCompleted && t.done_at));
+  // Only tasks still open here count, so one moved or finished elsewhere meanwhile drops out.
+  const selected = open.filter((t) => picked.has(t.id));
   const on = today(clock);
   const list = backlogFor(goal);
 
   const tick = useMutation(async (w, task: Task, finished: boolean) => {
     if (finished) {
-      ticked.current.set(task.id, await closeTask(w, task.id, 'done', clock));
-      return true;
+      const reverse = await closeTask(w, task.id, 'done', clock);
+      ticked.current.set(task.id, reverse);
+      return { subject: { type: 'task' as const, id: task.id }, ...(await recorded(w.sql, reverse)) };
     }
     // Unticking reverses the tick, giving back the time it freed, while that's still known.
     const reverse = ticked.current.get(task.id);
@@ -79,6 +90,34 @@ export function BacklogBody(props: {
     if (reverse) await applyPlanChange(w, reverse);
     else await w.set('task', task.id, { done_at: null });
   });
+
+  // Comes back with its reverse, for the undo history: the tasks back in their backlog places, and the project deleted.
+  const make = useMutation(async (w, ids: readonly string[], fields: Fields<'project'>) => {
+    const made = await projectFromBacklog(w, ids, fields, clock);
+    return { id: made.id, ...(await recorded(w.sql, made.reverse)) };
+  });
+  // Nothing is written while selecting, so leaving only forgets the ticks.
+  const stopSelecting = () => {
+    setSelecting(false);
+    setPicked(new Set());
+  };
+  const pick = (id: string) =>
+    setPicked((now) => {
+      const next = new Set(now);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  /** Makes the project with the selected tasks in it, in one change with one Undo. Focus goes to its row, or on phone to Select. */
+  const makeProject = async (fields: Fields<'project'> & { title: string }) => {
+    const ids = selected.map((t) => t.id);
+    const made = await make.run(ids, fields);
+    if (!made) return false;
+    const { id, ...done } = made;
+    toast.show(`Made ${fields.title} with ${plural(ids.length, 'task')} from the backlog.`, { step: { name: 'Make project', subject: { type: 'project', id }, ...done } });
+    land(() => (phone ? toggleRef.current : document.querySelector<HTMLElement>(`[data-project="${CSS.escape(id)}"] .pmain`)));
+    stopSelecting();
+    return true;
+  };
 
   const handleOf = (id: string) => document.querySelector<HTMLElement>(`[data-handle="${CSS.escape(id)}"]`);
   /** Moves a task to an index among the open ones, saying where it went, with Undo. Focus stays on its handle. */
@@ -88,6 +127,8 @@ export function BacklogBody(props: {
     land(() => handleOf(task.id));
     void apply(() => ({ writes: [{ type: 'task', id: task.id, fields: { order: orderBetween(open, task.id, index) } }] }), {
       message: `Moved ${task.title} to ${index + 1} of ${open.length}.`,
+      name: 'Move',
+      subject: { type: 'task', id: task.id },
     });
   };
   const dropOn = (taskId: string, key: string) => {
@@ -119,6 +160,20 @@ export function BacklogBody(props: {
       </span>
     );
     const dropOn = drag && drag.over === t.id && drag.id !== t.id ? ' dropon' : '';
+    // While selecting, its box picks it for a project, and nothing else on the row acts.
+    if (selecting) {
+      return (
+        <label key={t.id} className="taskline editrow backlogline">
+          <span className="taskcheck">
+            <input type="checkbox" aria-label={`Select ${t.title}`} checked={picked.has(t.id)} onChange={() => pick(t.id)} />
+          </span>
+          <span className="rowstatic taskstatic grow">
+            <span className="grow">{t.title}</span>
+            {line}
+          </span>
+        </label>
+      );
+    }
     return (
       <div key={t.id} className={`taskline editrow backlogline${drag?.id === t.id ? ' lifted' : ''}${dropOn}`} data-drop={isOpen(t) ? t.id : undefined}>
         <label className="taskcheck">
@@ -128,7 +183,7 @@ export function BacklogBody(props: {
             checked={!!t.done_at}
             onChange={(event) => {
               if (!event.target.checked || showCompleted) return void tick.run(t, event.target.checked);
-              void tickAway(event.target, t.title, () => tick.run(t, true), () => tick.run(t, false));
+              void tickAway(event.target, t.title, () => tick.run(t, true));
             }}
           />
         </label>
@@ -179,6 +234,42 @@ export function BacklogBody(props: {
       <span id={`${goal.id}-reorder`} className="sr" hidden>
         Up and down arrows move it.
       </span>
+      {open.length > 0 && (
+        <div className="inboxbar">
+          {selecting && (
+            <>
+              <button className="link" type="button" onClick={() => setPicked(new Set(open.map((t) => t.id)))}>
+                Select all
+              </button>
+              <span className="inboxcount" role="status">
+                {selected.length} selected
+              </span>
+            </>
+          )}
+          {/* One button that changes its words, so focus stays on it either way. */}
+          <button
+            ref={toggleRef}
+            className="link inboxtoggle"
+            type="button"
+            aria-label={selecting ? undefined : `Select tasks in ${list}`}
+            onClick={() => {
+              land(() => toggleRef.current);
+              if (selecting) stopSelecting();
+              else setSelecting(true);
+            }}
+          >
+            {selecting ? 'Cancel' : 'Select'}
+          </button>
+        </div>
+      )}
+      {selecting && (
+        <div className="editrow">
+          <Button variant="primary" size="compact" type="button" disabled={!selected.length} onClick={() => setMaking(true)}>
+            Make a project
+          </Button>
+          {making && <ProjectAdd objectiveId={goal.id} goalTitle={goal.title} fromTasks={selected.length} save={makeProject} onClose={() => setMaking(false)} />}
+        </div>
+      )}
       {open.length === 0 && !showCompleted && !filter && (
         <p className="small quiet">No tasks yet. Add tasks for this goal that don't belong to a project, or move Inbox items here from Process.</p>
       )}

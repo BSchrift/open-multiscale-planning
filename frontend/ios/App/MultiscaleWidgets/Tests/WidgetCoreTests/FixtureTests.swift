@@ -20,6 +20,11 @@ final class FixtureTests: XCTestCase {
         XCTAssertEqual(now.days.map(\.weekPlanned), [true, true])
     }
 
+    /// A title the app wrote from text with half of a pair in it decodes, with the replacement character in its place.
+    func testATitleWithHalfAPairDecodes() {
+        XCTAssertEqual(Fixtures.snapshot("titles").block("dentist")?.title, "Call the dentist \u{FFFD}")
+    }
+
     /// This week's part, field for field as the app wrote it, with names in an encrypted space left out.
     func testTheWeekTheAppWritesDecodes() throws {
         let week = try XCTUnwrap(Fixtures.snapshot("now").week)

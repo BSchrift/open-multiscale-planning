@@ -6,7 +6,7 @@
 
 import { pauseBlock, resumeBlock, startBlock, startEarly } from './blocks';
 import type { Clock } from './clock';
-import { formatTime, instantMs, toInstant } from './dates';
+import { DAY_MS, formatTime, instantMs, toInstant } from './dates';
 import { applyPlanChange } from './plan';
 import type { PlanChange } from './plan';
 import { blocksInRange } from './queries';
@@ -78,7 +78,10 @@ export function parseWidgetAction(id: string, text: string): WidgetAction | null
   const a = value as Record<string, unknown>;
   const str = (v: unknown, max = 200): v is string => typeof v === 'string' && v.length > 0 && v.length <= max;
   if (a.v !== WIDGET_ACTION_VERSION || a.id !== id || !KINDS.includes(a.kind as WidgetActionKind)) return null;
-  if (!str(a.blockId) || !str(a.rev, 32) || !str(a.at) || !INSTANT.test(a.at) || Number.isNaN(Date.parse(a.at))) return null;
+  if (!str(a.blockId) || !str(a.rev, 32) || !str(a.at) || !INSTANT.test(a.at)) return null;
+  // Date.parse rolls an impossible time over, such as Feb 30 to Mar 2, so the instant must read back as written.
+  const ms = Date.parse(a.at);
+  if (Number.isNaN(ms) || toInstant(ms) !== a.at) return null;
   const target = typeof a.target === 'string' ? a.target : a.target === null || a.target === undefined ? null : undefined;
   if (target === undefined || (a.kind === 'undo' ? !(target && ID.test(target)) : target !== null)) return null;
   return { v: WIDGET_ACTION_VERSION, id, kind: a.kind as WidgetActionKind, blockId: a.blockId, rev: a.rev, at: a.at, target };
@@ -168,7 +171,7 @@ async function applied(
 
 /** The history a new outcome leaves: the action added, its target marked undone, and anything over a day old gone. */
 export function recordOutcome(history: readonly AppliedWidgetAction[], outcome: WidgetActionOutcome, now: number): AppliedWidgetAction[] {
-  const kept = history.filter((h) => instantMs(h.at) > now - 86_400_000);
+  const kept = history.filter((h) => instantMs(h.at) > now - DAY_MS);
   if (outcome.kind !== 'applied') return kept;
   const undone = outcome.action.kind === 'undo' ? outcome.action.target : null;
   return [...kept.map((h) => (h.id === undone ? { ...h, undone: true as const } : h)), outcome.applied];

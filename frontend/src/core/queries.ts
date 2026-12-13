@@ -4,7 +4,7 @@
 // A reworded query can silently fall back to a scan. queries.test.ts runs EXPLAIN QUERY PLAN on each one in
 // QUERY_INDEX and fails if an index it lists is no longer used, or if it scans a whole table.
 
-import { parseClock } from './clock';
+import { tagsVersion } from './db';
 import type { Sql } from './db';
 import { tagsOf } from './tags';
 import type { TagFilter } from './tags';
@@ -31,6 +31,12 @@ const PUSHBACK_FROM = `date(COALESCE(
   (SELECT week_start ${PUSHBACK_PLANS} ORDER BY week_start DESC LIMIT 1 OFFSET 3),
   (SELECT MIN(week_start) ${PUSHBACK_PLANS})), '-1 day')`;
 const PUSHBACK_TO = `date((SELECT MAX(week_start) ${PUSHBACK_PLANS}), '+8 days')`;
+
+// What the search list keeps of a record (core/search.ts): only the fields it finds and orders by, so a long history's
+// read crosses the bridge as small as it can, all in one json_extract, which parses each record once.
+const SEARCH_ROW = `
+    SELECT id, type, json_extract(data, '$.title', '$.notes', '$.body', '$.tags', '$.kind', '$.project_id', '$.home.id', '$.task_id',
+      '$.done_at', '$.cancelled_at', '$.next_due', '$.schedule.from', '$.saved_on', '$.deleted_at') AS fields`;
 
 /**
  * Finished's tag filter: with :tags a JSON list of names, a task with any of them, or every one when :match is 'all'.
@@ -162,6 +168,17 @@ export const SQL = {
     GROUP BY j.value
     ORDER BY j.value`,
 
+  // Settings › Tags: each tag on a live task or note, with how many tasks and how many notes have it, A to Z.
+  tagCounts: `
+    SELECT j.value AS tag,
+      COUNT(DISTINCT CASE WHEN r.type = 'task' THEN r.id END) AS tasks,
+      COUNT(DISTINCT CASE WHEN r.type = 'memo' THEN r.id END) AS notes
+    FROM records r, json_each(r.data, '$.tags') j
+    WHERE r.type IN ('task', 'memo') AND json_type(r.data, '$.tags') = 'array'
+      AND json_extract(r.data, '$.deleted_at') IS NULL AND j.type = 'text'
+    GROUP BY j.value
+    ORDER BY j.value`,
+
   // Every task and note, deleted ones included, whose tags hold any of :tags, a JSON list: what a rename, merge or delete
   // of a tag rewrites. A value that isn't a list is never one of them.
   taggedWith: `
@@ -266,6 +283,13 @@ export const SQL = {
       AND json_extract(data, '$.project_id') IN (SELECT id FROM project WHERE state = 'active' AND deleted_at IS NULL)
     ORDER BY id`,
 
+  // The milestones of active and paused projects, which Plan your week's project cards and their status draw.
+  projectMilestones: `
+    SELECT id, data FROM records
+    WHERE type = 'milestone' AND json_extract(data, '$.deleted_at') IS NULL
+      AND json_extract(data, '$.project_id') IN (SELECT id FROM project WHERE state IN ('active', 'paused') AND deleted_at IS NULL)
+    ORDER BY id`,
+
   // Today's week plan and the one finished last, which the queue checks against.
   todayPlans: `
     SELECT id, data FROM records
@@ -298,6 +322,19 @@ export const SQL = {
       AND id IN (SELECT 'outcome:' || id FROM time_block WHERE start >= ${PUSHBACK_FROM} AND start < ${PUSHBACK_TO})
     ORDER BY id`,
 
+  // The blocks starting in a range and their answers, cancelled blocks too, for analytics of a week: the More page's line.
+  rangeBlocks: `
+    SELECT id, data FROM records
+    WHERE type = 'time_block' AND json_extract(data, '$.start') >= :from_utc AND json_extract(data, '$.start') < :to_utc
+      AND json_extract(data, '$.deleted_at') IS NULL
+    ORDER BY id`,
+
+  rangeOutcomes: `
+    SELECT id, data FROM records
+    WHERE type = 'block_outcome' AND json_extract(data, '$.deleted_at') IS NULL
+      AND id IN (SELECT 'outcome:' || id FROM time_block WHERE start >= :from_utc AND start < :to_utc)
+    ORDER BY id`,
+
   futureBlocks: `
     SELECT id, task_id, practice_id, start, end, tz, started_at, ended_at, cancelled, deleted_at
     FROM time_block
@@ -321,9 +358,15 @@ export const SQL = {
     WHERE start >= :from_utc AND start < :to_utc
       AND practice_id IS NOT NULL AND deleted_at IS NULL`,
 
-  // Each goal with every record under it, deleted ones too: the goal, its projects with their milestones, tasks and
-  // completions, its practices, and the blocks of those tasks and practices with their answers.
-  goalClocks: `
+  // When each goal last changed: the newest wall time among the field clocks of every record under it, deleted ones
+  // too. That is the goal, its projects with their milestones, tasks and completions, its practices, and the blocks of
+  // those tasks and practices with their answers. Answering Still a goal? (or undoing that) writes only the goal's own
+  // state and its expiry, which follows the state, so those fields don't count. A clock starts with its wall time,
+  // zero-padded to 13 digits (formatClock), so the newest sorts last as text. Worked out here, so a row a goal crosses
+  // to the page, not every record's clocks; and each record's newest first, so the grouping sorts a row a record.
+  goalChanges: `
+    SELECT goal, substr(MAX((SELECT MAX(value) FROM json_each(g.clocks) WHERE NOT (g.own AND key IN ('state', 'not_now_until', 'expires_at')))), 1, 13) AS wall
+    FROM (
     SELECT id AS goal, 1 AS own, clocks FROM records WHERE type = 'objective'
     UNION ALL SELECT json_extract(data, '$.objective_id'), 0, clocks FROM records WHERE type IN ('project', 'practice')
     UNION ALL SELECT p.objective_id, 0, r.clocks FROM records r JOIN project p ON p.id = json_extract(r.data, '$.project_id')
@@ -335,7 +378,22 @@ export const SQL = {
       LEFT JOIN practice pr ON pr.id = json_extract(r.data, '$.practice_id') WHERE r.type = 'time_block'
     UNION ALL SELECT COALESCE(p.objective_id, pr.objective_id), 0, r.clocks FROM records r JOIN time_block b ON b.id = substr(r.id, 9)
       LEFT JOIN task t ON t.id = b.task_id LEFT JOIN project p ON p.id = t.project_id
-      LEFT JOIN practice pr ON pr.id = b.practice_id WHERE r.type = 'block_outcome'`,
+      LEFT JOIN practice pr ON pr.id = b.practice_id WHERE r.type = 'block_outcome'
+    ) g
+    WHERE goal IS NOT NULL
+    GROUP BY goal HAVING wall IS NOT NULL`,
+
+  // Everything Search finds, and the names of the places they live in, live ones only.
+  // Tasks are most of these, so the planner can judge a scan as quick, which it isn't once blocks outnumber them.
+  searchList: `${SEARCH_ROW}
+    FROM records INDEXED BY records_by_type
+    WHERE type IN ('task', 'memo', 'task_completion', 'project', 'objective', 'practice')
+      AND json_extract(data, '$.deleted_at') IS NULL`,
+
+  // The records a change named, deleted ones too, so the list lets them go.
+  searchChanged: `${SEARCH_ROW}
+    FROM records
+    WHERE id IN (SELECT value FROM json_each(:ids))`,
 } as const;
 
 /**
@@ -358,6 +416,7 @@ export const QUERY_INDEX = {
   notesForDay: ['memo_show_on'],
   deletedNotes: [],
   tagList: ['records_by_type'],
+  tagCounts: ['records_by_type'],
   taggedWith: ['records_by_type'],
   heldTags: ['records_by_type'],
   noteAttachments: [],
@@ -371,15 +430,20 @@ export const QUERY_INDEX = {
   projectTasks: ['task_project'],
   shownTasks: ['task_done', 'task_project', 'block_start', 'pick_week'],
   activeMilestones: [],
+  projectMilestones: [],
   todayPlans: [],
   weekPicks: ['pick_week'],
   pushbackBlocks: ['block_start'],
   pushbackOutcomes: ['block_start'],
+  rangeBlocks: ['block_start'],
+  rangeOutcomes: ['block_start'],
   futureBlocks: ['block_task'],
   taskBlocks: ['block_task'],
   futurePicks: ['pick_week'],
   weekPractices: ['block_start'],
-  goalClocks: [],
+  goalChanges: [],
+  searchList: ['records_by_type'],
+  searchChanged: [],
 } as const satisfies Record<keyof typeof SQL, readonly string[]>;
 
 export interface InboxRow {
@@ -478,6 +542,87 @@ export async function inboxTasks(sql: Sql): Promise<InboxRow[]> {
 /** Each tag on a live task or note, with how many have it, by name. Read when something lists tags, never as a screen changes. */
 export function tagList(sql: Sql): Promise<{ tag: string; n: number }[]> {
   return sql.all(SQL.tagList);
+}
+
+export function tagCounts(sql: Sql): Promise<{ tag: string; tasks: number; notes: number }[]> {
+  return sql.all(SQL.tagCounts);
+}
+
+const tagLists = new WeakMap<Sql, { version: number; list: Promise<{ tag: string; n: number }[]>; read?: { tag: string; n: number }[] }>();
+
+/**
+ * tagList for the screens that list tags, which read again on every change: it's read again only after a change that
+ * may have changed the tags (tagsVersion in core/db.ts), from this device or another, and shared by every screen until
+ * then, since it reads every task and note. A Sql that isn't a database made by createDb reads it each time.
+ */
+export function cachedTagList(sql: Sql): Promise<{ tag: string; n: number }[]> {
+  const version = tagsVersion(sql);
+  if (version === undefined) return tagList(sql);
+  const held = tagLists.get(sql);
+  if (held?.version === version) return held.list;
+  const list = tagList(sql);
+  const entry: { version: number; list: typeof list; read?: Awaited<typeof list> } = { version, list };
+  tagLists.set(sql, entry);
+  list.then(
+    (read) => {
+      entry.read = read;
+    },
+    // A read that failed is read again next time.
+    () => {
+      if (tagLists.get(sql) === entry) tagLists.delete(sql);
+    },
+  );
+  return list;
+}
+
+/** What cachedTagList last read, while still current, so a screen opened again has its tags from its first frame. */
+export function heldTagList(sql: Sql): { tag: string; n: number }[] | undefined {
+  const held = tagLists.get(sql);
+  return held && held.version === tagsVersion(sql) ? held.read : undefined;
+}
+
+/** A record as the search list reads it (core/search.ts). */
+export interface SearchRow {
+  id: string;
+  type: string;
+  title: string | null;
+  /** A task's description or a note's body. */
+  text: string | null;
+  /** Only a list is tags (tagsOf). */
+  tags: unknown;
+  kind: string | null;
+  /** A task's project, or a note's goal, project or practice. */
+  home: string | null;
+  /** A repeat finish's task. */
+  task_id: string | null;
+  done_at: Instant | null;
+  cancelled_at: Instant | null;
+  /** An open task's next date, or a note's saved day. */
+  day: LocalDate | null;
+  deleted: boolean;
+}
+
+/** Every live record the search list holds, or, given ids, those records as they now are, deleted ones too. */
+export async function searchRows(sql: Sql, ids?: readonly string[]): Promise<SearchRow[]> {
+  const rows = await sql.all<{ id: string; type: string; fields: string }>(ids ? SQL.searchChanged : SQL.searchList, ids ? { ids: JSON.stringify(ids) } : {});
+  return rows.map(({ id, type, fields }) => {
+    const [title, notes, body, tags, kind, project, home, task, done, cancelled, due, from, saved, deleted] = JSON.parse(fields) as unknown[];
+    const text = (x: unknown) => (typeof x === 'string' ? x : null);
+    return {
+      id,
+      type,
+      title: text(title),
+      text: text(notes) ?? text(body),
+      tags,
+      kind: text(kind),
+      home: text(project) ?? text(home),
+      task_id: text(task),
+      done_at: text(done),
+      cancelled_at: text(cancelled),
+      day: text(due) ?? text(from) ?? text(saved),
+      deleted: deleted != null,
+    };
+  });
 }
 
 export async function inboxCount(sql: Sql): Promise<number> {
@@ -636,6 +781,11 @@ export async function activeMilestones(sql: Sql): Promise<Milestone[]> {
   return wholeRecords<Milestone>(await sql.all(SQL.activeMilestones));
 }
 
+/** The milestones of active and paused projects, as whole records for plan.gatherPlans. */
+export async function projectMilestones(sql: Sql): Promise<Milestone[]> {
+  return wholeRecords<Milestone>(await sql.all(SQL.projectMilestones));
+}
+
 /** This week's plan and the one finished last, as whole records. */
 export async function todayPlans(sql: Sql, week: LocalDate): Promise<WeekPlan[]> {
   return wholeRecords<WeekPlan>(await sql.all(SQL.todayPlans, { week }));
@@ -654,6 +804,16 @@ export async function pushbackBlocks(sql: Sql, thisWeek: LocalDate): Promise<Tim
 /** The answers to the blocks of the weeks pushbackLately counts before thisWeek, as whole records for analytics. */
 export async function pushbackOutcomes(sql: Sql, thisWeek: LocalDate): Promise<BlockOutcome[]> {
   return wholeRecords<BlockOutcome>(await sql.all(SQL.pushbackOutcomes, { this_week: thisWeek }));
+}
+
+/** The blocks starting in a range, cancelled ones too, as whole records for analytics. */
+export async function rangeBlocks(sql: Sql, range: UtcRange): Promise<TimeBlock[]> {
+  return wholeRecords<TimeBlock>(await sql.all(SQL.rangeBlocks, { from_utc: range.from_utc, to_utc: range.to_utc }));
+}
+
+/** The answers to the blocks starting in a range, as whole records for analytics. */
+export async function rangeOutcomes(sql: Sql, range: UtcRange): Promise<BlockOutcome[]> {
+  return wholeRecords<BlockOutcome>(await sql.all(SQL.rangeOutcomes, { from_utc: range.from_utc, to_utc: range.to_utc }));
 }
 
 /** A task's blocks not yet started. A closed task gives these up. */
@@ -676,19 +836,8 @@ export function weekPractices(sql: Sql, range: UtcRange): Promise<TimeBlock[]> {
   return sql.all<TimeBlock>(SQL.weekPractices, { from_utc: range.from_utc, to_utc: range.to_utc });
 }
 
-/**
- * When each goal last changed, in epoch ms: its newest field write, from any device, to it or anything under it.
- * Answering Still a goal? (or undoing that) only writes the goal's own state and expiry, so those fields don't count.
- */
+/** When each goal last changed, in epoch ms: its newest field write, from any device, to it or anything under it. */
 export async function goalChanges(sql: Sql): Promise<Record<string, number>> {
-  const changed: Record<string, number> = {};
-  for (const { goal, own, clocks } of await sql.all<{ goal: string | null; own: number; clocks: string }>(SQL.goalClocks)) {
-    if (!goal) continue;
-    for (const [field, clock] of Object.entries(JSON.parse(clocks) as Record<string, string>)) {
-      // A goal's expiry follows its state, so archiving it, or undoing that, writes both.
-      if (own && (field === 'state' || field === 'not_now_until' || field === 'expires_at')) continue;
-      changed[goal] = Math.max(changed[goal] ?? 0, parseClock(clock).wall);
-    }
-  }
-  return changed;
+  const rows = await sql.all<{ goal: string; wall: string }>(SQL.goalChanges);
+  return Object.fromEntries(rows.map((r) => [r.goal, Number(r.wall)]));
 }

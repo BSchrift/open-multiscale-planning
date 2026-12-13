@@ -90,6 +90,7 @@ const PLAN_PARAMS: Params = {
   week: '2026-11-02',
   tags: null,
   match: 'any',
+  ids: '["task-3-45", "note:inbox-3"]',
 };
 
 /**
@@ -122,8 +123,13 @@ export async function planProblems(db: Db): Promise<string[]> {
     for (const index of indexes) {
       if (!details.some((d) => new RegExp(`USING (COVERING )?INDEX ${index}\\b`).test(d))) problems.push(`${name} misses ${index}: ${details.join(' | ')}`);
     }
-    // json_each reads one record's list, which shows as a scan of a virtual table rather than of a table.
-    for (const d of details) if (/^SCAN\b(?! \S+ VIRTUAL TABLE)|AUTOMATIC/.test(d)) problems.push(`${name} scans: ${d}`);
+    // json_each reads one record's list, which shows as a scan of a virtual table rather than of a table. A subquery's
+    // rows, made by the statement itself through indexes (a co-routine or materialized), are read through as a scan too.
+    const made = new Set(details.flatMap((d) => /^(?:CO-ROUTINE|MATERIALIZE) (\S+)$/.exec(d)?.[1] ?? []));
+    for (const d of details) {
+      if (made.has(/^SCAN (\S+)$/.exec(d)?.[1] ?? '')) continue;
+      if (/^SCAN\b(?! \S+ VIRTUAL TABLE)|AUTOMATIC/.test(d)) problems.push(`${name} scans: ${d}`);
+    }
   }
   return [...problems, ...(await queryFailures(db))];
 }

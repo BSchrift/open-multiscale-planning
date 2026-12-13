@@ -143,6 +143,14 @@
   line-height: var(--lh-caption);
 }
 
+/* With tags, their pills sit on the middle of the line, level with the dot before them, rather than on its baseline. */
+[data-layout] .nmeta:has(.tagpills) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-1);
+}
+
 [data-layout='phone'] .nmeta {
   font-size: var(--fs-meta);
   line-height: var(--lh-meta);

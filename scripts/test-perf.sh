@@ -16,6 +16,8 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=scripts/lib.sh
+source "$root/scripts/lib.sh"
 # The Mac app loads dist, which other runs build too, so a run started alongside waits.
 [ -n "${MULTISCALE_BUILD_LOCK:-}" ] || exec "$root/frontend/scripts/build-lock.sh" "$0" "$@"
 
@@ -50,7 +52,6 @@ fi
 checkouts=("this=$root")
 [ -z "${BASE:-}" ] || checkouts=("base=$work/base" "${checkouts[@]}")
 
-free_port() { python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
 if [ "${PERF_SYNC:-}" = staging ]; then
   # Built for staging, served where its sign-in returns to (e2e/stack/target.ts), and signed in as its test user.
   export ENV=staging

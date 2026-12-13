@@ -6,13 +6,11 @@
 import { useId, useState } from 'react';
 import { isRepeating } from '../../../core/schedule';
 import type { OneOffRow as Row } from '../../../core/schedule';
-import { applyPlanChange } from '../../../core/plan';
-import { tagList } from '../../../core/queries';
 import { getSettings } from '../../../core/records';
 import { colourOf, hereCounts, matchesFilter, tagsOf, tagsShown } from '../../../core/tags';
-import type { PlanChange } from '../../../core/plan';
 import { placedMessage, placeSetTimes } from '../../../core/setTimes';
 import type { Fields, Task } from '../../../core/types';
+import { recorded } from '../../../core/undo';
 import type { ScreenProps } from '../../app/registry';
 import { useShowCompleted } from '../../app/showCompleted';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
@@ -23,21 +21,22 @@ import { ShowCompleted } from '../../components/ShowCompleted';
 import { FinishedTasks } from './FinishedTasks';
 import { oneOffList } from './rows';
 import './oneoffs.css';
-import { Button, nothingTagged, TagFilter, useTagFilter } from '../../components/ds';
+import { Button, nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
 import { TagPills } from '../../components/ds/TagPill';
 
 export default function OneOffsScreen({ layout }: ScreenProps) {
   const day = useToday();
   const data = useQuery(
     async (sql, clock) => {
-      const [rows, tags, settings] = await Promise.all([oneOffList(sql, clock), tagList(sql), getSettings(sql)]);
-      return { rows, known: tags.map((t) => t.tag), settings };
+      const [rows, settings] = await Promise.all([oneOffList(sql, clock), getSettings(sql)]);
+      return { rows, settings };
     },
     [day],
   ).data;
   const all = data?.rows ?? [];
-  const known = data?.known ?? [];
-  const { filter, setFilter, notice } = useTagFilter(data?.known);
+  const tags = useFilterTags(!!data)?.known;
+  const known = tags ?? [];
+  const { filter, setFilter, notice } = useTagFilter(tags);
   const statusId = useId();
   const ticks = useOneOffTick();
   const showCompleted = useShowCompleted();
@@ -46,9 +45,9 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
   // A one off at a time of day lands then as it's added, which its toast says, with Undo.
   const create = useMutation(async (w, fields: Fields<'task'>) => {
     const id = await w.create('task', fields);
-    return placeSetTimes(w, clock, { ...fields, id } as Task);
+    const { placed, writes } = await placeSetTimes(w, clock, { ...fields, id } as Task);
+    return { id, placed, rec: await recorded(w.sql, { writes }) };
   });
-  const undo = useMutation((w, reverse: PlanChange) => applyPlanChange(w, reverse));
   const [adding, setAdding] = useState(false);
   const repeatingId = useId();
   const phone = layout === 'phone';
@@ -56,7 +55,7 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
   const save = async (fields: Fields<'task'>) => {
     const done = await create.run(fields);
     if (done === undefined) return false;
-    if (done.placed.length) toast.show(placedMessage(done.placed, clock), { undo: () => undo.run(done) });
+    if (done.placed.length) toast.show(placedMessage(done.placed, clock), { step: { name: 'Place', subject: { type: 'task', id: done.id }, ...done.rec } });
     setAdding(false);
     return true;
   };
@@ -104,13 +103,7 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
             {slot}
           </div>
         )}
-        {phone ? (
-          <p className="small quiet">Not part of a project or goal.</p>
-        ) : (
-          <p className="quiet">
-            Things to do that don't belong to a project. Give one a date or a date range and it shows up in that plan and week, or on that day.
-          </p>
-        )}
+        <p className={phone ? 'small quiet' : 'quiet'}>Not part of a project or goal.</p>
         {phone ? (
           <div>
             <Button type="button" onClick={() => setAdding(true)}>

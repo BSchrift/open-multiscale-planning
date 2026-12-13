@@ -202,6 +202,17 @@ export async function changeTagColours(w: Writer, edit: (colours: Record<string,
 }
 
 /**
+ * Picks a tag's colour, from Settings › Tags. Its name's own colour needs nothing stored, so picking that drops the
+ * entry, and only colours that differ from the name's are kept.
+ */
+export function pickTagColour(w: Writer, tag: string, colour: TagColour): Promise<Retagged['colours']> {
+  return changeTagColours(w, (colours) => {
+    if (colour === tagColour(tag)) delete colours[tag];
+    else colours[tag] = colour;
+  });
+}
+
+/**
  * Drops the picked colour of each tag no task or note has any more. Run after a sync that pulled to the end and the
  * expiry pass after it, so no colour outlives every item with its tag. Not at launch, part way through a pull.
  */

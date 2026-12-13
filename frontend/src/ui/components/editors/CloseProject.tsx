@@ -11,10 +11,12 @@ import type { PlanContext, ProjectPlan } from '../../../core/plan';
 import { status } from '../../../core/status';
 import { getRecord } from '../../../core/records';
 import { closeProject } from '../../../core/tasks';
+import { recorded } from '../../../core/undo';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { useToast } from '../Toast';
 import { usePlanChange } from './usePlanChange';
 import { Button } from '../ds/Button';
+import { useFieldError } from '../ds/Controls';
 
 
 /** A new end date, with 2 weeks, 1 month and 3 months as shortcuts from the end, or from today once it has passed. */
@@ -26,6 +28,7 @@ function ChangeEndDate(props: { plan: ProjectPlan; ctx: PlanContext; onDone?(): 
   const base = status(plan, ctx).ended ? on : plan.project.end;
   const [date, setDate] = useState(() => addMonths(base, 1));
   const error = !isDay(date) ? 'Pick a date.' : date <= on ? `Pick a date after ${formatDate(on)}.` : doneDateError(plan, date);
+  const tie = useFieldError(error && isDay(date));
 
   const save = async () => {
     if (error) return;
@@ -37,7 +40,7 @@ function ChangeEndDate(props: { plan: ProjectPlan; ctx: PlanContext; onDone?(): 
       <label className="small quiet" htmlFor={id}>
         New end date
       </label>
-      <input id={id} className="field datefield" type="date" min={addDays(on, 1)} value={date} onChange={(event) => setDate(event.target.value)} />
+      <input id={id} className="field datefield" {...tie.field()} type="date" min={addDays(on, 1)} value={date} onChange={(event) => setDate(event.target.value)} />
       <div className="row">
         <button className="dchip" type="button" onClick={() => setDate(addDays(base, 14))}>
           2 weeks
@@ -50,7 +53,7 @@ function ChangeEndDate(props: { plan: ProjectPlan; ctx: PlanContext; onDone?(): 
         </button>
       </div>
       {error && isDay(date) && (
-        <div className="fielderr" role="alert">
+        <div className="fielderr" {...tie.message} role="alert">
           {error}
         </div>
       )}
@@ -132,13 +135,14 @@ export function CloseProject(props: { plan: ProjectPlan; ctx: PlanContext; onClo
   const name = plan.project.title;
   const { clock } = useApp();
   const toast = useToast();
-  const apply = usePlanChange();
   const finishRef = useRef<HTMLButtonElement>(null);
   const dropRef = useRef<HTMLButtonElement>(null);
   const [asking, setAsking] = useState<'finished' | 'dropped' | null>(null);
   const [changing, setChanging] = useState(false);
   const [moving, setMoving] = useState(false);
-  const close = useMutation((w, state: 'finished' | 'dropped', moveToBacklog: boolean) => closeProject(w, plan.project.id, state, clock, { moveToBacklog }));
+  const close = useMutation(async (w, state: 'finished' | 'dropped', moveToBacklog: boolean) =>
+    recorded(w.sql, await closeProject(w, plan.project.id, state, clock, { moveToBacklog })),
+  );
   const left = status(plan, ctx).leftMin;
   const goalId = plan.project.objective_id ?? '';
   const goal = useQuery((sql) => (goalId ? getRecord(sql, 'objective', goalId) : Promise.resolve(undefined)), [goalId]).data;
@@ -153,13 +157,13 @@ export function CloseProject(props: { plan: ProjectPlan; ctx: PlanContext; onClo
   const confirm = async () => {
     if (!asking) return;
     const moved = !!move && moving;
-    const reverse = await close.run(asking, moved);
+    const done = await close.run(asking, moved);
     setAsking(null);
     setMoving(false);
-    if (!reverse) return;
+    if (!done) return;
     const word = asking === 'finished' ? `Marked ${name} done.` : `Dropped ${name}.`;
     const said = moved ? `${word} ${open.length} open ${open.length === 1 ? 'task' : 'tasks'} moved to the backlog for ${goal!.title}.` : asking === 'finished' && open.length ? `${word} Open tasks dropped.` : word;
-    toast.show(said, { undo: () => apply(() => reverse) });
+    toast.show(said, { step: { name: asking === 'finished' ? (props.named ? 'Mark project done' : 'Mark done') : props.named ? 'Drop project' : 'Drop', words: word, subject: { type: 'project', id: plan.project.id }, ...done } });
     props.onClosed?.();
   };
 

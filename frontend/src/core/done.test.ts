@@ -1,24 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { answerBlocks } from './blocks';
 import { fixedClock } from './clock';
-import { toInstant } from './dates';
 import { doneOn, doneShown, loadDone } from './done';
 import type { DoneDay, DoneRecords } from './done';
-import { openDb } from './db';
 import type { BlockRow } from './queries';
 import { outcomeId, transact } from './records';
 import { tickOneOff } from './tasks';
+import { instantAt } from './time-testing';
 import type { Milestone, Project, Task, TaskCompletion } from './types';
-import { nodeSqliteDriver } from '../platform/node-sqlite';
+import { openTestDb } from '../platform/node-sqlite';
 
 const ZONE = 'America/Chicago';
 // Thursday, Nov 12, at 5:40pm in Chicago, as the mockups have it.
 const clock = fixedClock('2026-11-12T23:40:00Z', ZONE);
 /** A Chicago wall time in November, six hours behind UTC, as an instant. */
-const at = (day: number, time: string) => {
-  const [h, m] = time.split(':').map(Number);
-  return toInstant(Date.UTC(2026, 10, day, h! + 6, m!));
-};
+const at = (day: number, time: string) => instantAt(`2026-11-${String(day).padStart(2, '0')}`, time, ZONE);
 
 const project = (id: string, title: string): Project => ({ id, title, state: 'active', start: '2026-10-01', end: '2026-12-31' });
 const task = (id: string, title: string, fields: Partial<Task> = {}): Task => ({ id, kind: 'project', title, ...fields });
@@ -250,7 +246,7 @@ describe('a day’s done list', () => {
 
 describe('loading what a day’s list reads', () => {
   async function seeded() {
-    const db = await openDb(nodeSqliteDriver());
+    const db = await openTestDb();
     await transact(db, clock, async (w) => {
       await w.create('project', { title: 'Write the report', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'p1');
       await w.create('milestone', { project_id: 'p1', title: 'Draft chapters' }, 'm1');
@@ -300,7 +296,7 @@ describe('loading what a day’s list reads', () => {
   });
 
   it('puts a repeating one off finished from a block in a zone it was travelling in on that zone’s day', async () => {
-    const db = await openDb(nodeSqliteDriver());
+    const db = await openTestDb();
     const weekly = { type: 'recurring', every: 1, unit: 'week', anchor: '2026-10-05' } as const;
     await transact(db, clock, async (w) => {
       await w.create('task', { kind: 'one_off', title: 'Water the plants', schedule: weekly, next_due: '2026-11-12' }, 'plants');

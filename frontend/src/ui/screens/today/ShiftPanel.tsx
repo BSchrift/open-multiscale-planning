@@ -4,10 +4,9 @@
 import { useRef } from 'react';
 import type { RefObject } from 'react';
 import { formatTimeOfDay } from '../../../core/dates';
-import { applyPlanChange } from '../../../core/plan';
-import type { PlanChange } from '../../../core/plan';
 import { applyShift, conflictKey, shiftRestOfToday } from '../../../core/queue';
 import type { ShiftPlan } from '../../../core/queue';
+import { recorded } from '../../../core/undo';
 import { useNav } from '../../app/nav';
 import { useApp, useMutation, useStickyState } from '../../app/store';
 import { formatRange } from '../../components/blocks/describe';
@@ -48,17 +47,17 @@ export function ShiftPanel(props: { plan: ShiftPlan; connected: boolean; onClose
   const { clock, layout } = useApp();
   const nav = useNav();
   const toast = useToast();
-  // Applies the shift, or with a change given, its Undo.
-  const write = useMutation((w, undo: PlanChange | null) => (undo ? applyPlanChange(w, undo) : applyShift(w, plan.moves)));
+  const write = useMutation(async (w) => recorded(w.sql, await applyShift(w, plan.moves)));
   const zone = clock.zone();
   const phone = layout === 'phone';
 
   const apply = async () => {
-    const reverse = await write.run(null);
-    if (!reverse) return;
+    const done = await write.run();
+    const first = plan.moves[0];
+    if (!done || !first) return;
     onClose();
     toast.show(props.connected ? 'Rest of today shifted. Time blocks calendar will update.' : 'Rest of today shifted.', {
-      undo: () => write.run(reverse),
+      step: { name: 'Shift rest of today', words: 'Rest of today shifted.', subject: { type: 'time_block', id: first.block.id }, ...done },
     });
   };
 

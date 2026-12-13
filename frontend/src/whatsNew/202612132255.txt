@@ -1,1 +1,1 @@
-With a keyboard, Cmd+Z undoes your latest change, even once its Undo has gone.
+Cmd+Z undoes your latest change, even once its Undo has gone.

@@ -228,3 +228,102 @@
   font-weight: var(--fw-strong);
   cursor: pointer;
 }
+
+/* A time range on a timeline (RangeRail): a rail along the lane's trailing edge across its hours, in the kind's colour
+   and edge style, and its row at the top with no box. Gone by, the rail takes the line colour. */
+.rngrail {
+  position: absolute;
+  right: var(--space-1);
+  width: 0;
+  border-right: var(--edge) solid var(--kc);
+  z-index: var(--z-raised);
+  pointer-events: none;
+}
+
+.rngrail.k-oneoff {
+  border-right-style: dotted;
+}
+
+.rngrail.k-inbox {
+  border-right-style: dashed;
+}
+
+.rngrail.goneby {
+  border-right-color: var(--line);
+}
+
+.rngrow {
+  position: absolute;
+  left: var(--space-1);
+  right: calc(var(--space-1) + var(--edge) + var(--space-1));
+  z-index: calc(var(--z-raised) + 1);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--ink);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+}
+
+/* Where a block shares the row's time, the row keeps to the rail's side of the lane, as an event beside a block does. */
+.rngrow.beside {
+  left: 62%;
+}
+
+/* On the phone the circle keeps its 44pt target; on desktop the row is a meta line's height. */
+[data-layout='desktop'] .rngrow .checktarget {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+}
+
+[data-layout='desktop'] .rngrow .checkcircle {
+  width: var(--icon-md);
+  height: var(--icon-md);
+  margin: 0;
+  background-size: var(--icon-sm);
+}
+
+.rngt {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.rngrow .dlname {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.rngrow .dlmeta {
+  margin-left: 0;
+  white-space: nowrap;
+}
+
+.rngrow.s-done .blktitle {
+  text-decoration: line-through;
+  color: var(--ink-2);
+}
+
+/* Week's narrow columns: the circle and the name, smaller. */
+.rngrow.narrow {
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+}
+
+.rngrow.narrow .checkcircle {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  background-size: 75%;
+}
+
+/* Blocks across a range keep clear of its rail. */
+.railclear {
+  margin-right: calc(var(--space-1) + var(--edge));
+}

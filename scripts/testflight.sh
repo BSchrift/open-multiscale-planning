@@ -14,12 +14,12 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=scripts/lib.sh
+source "$root/scripts/lib.sh"
 # The build rewrites dist and the iOS project's copy of it, so a run started alongside waits.
 [ -n "${MULTISCALE_BUILD_LOCK:-}" ] || exec "$root/frontend/scripts/build-lock.sh" "$0" "$@"
 
-config_dir="${MULTISCALE_CONFIG_DIR:-$root/config}"
-case "$config_dir" in /*) ;; *) config_dir="$PWD/$config_dir" ;; esac
-export MULTISCALE_CONFIG_DIR="$config_dir"
+use_config_dir
 
 # With SYNCED=1, the sync already ran on a clean checkout, and may have written the files it generates again.
 if [ "${SYNCED:-}" != 1 ] && [ -n "$(git -C "$root" status --porcelain --untracked-files=no)" ]; then

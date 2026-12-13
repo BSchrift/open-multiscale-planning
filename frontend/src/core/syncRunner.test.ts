@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fixedClock, formatClock, parseClock } from './clock';
-import { getMeta, META, setMeta } from './db';
+import { getMeta, META, refreshStatistics, setMeta } from './db';
 import type { Db } from './db';
 import { applyRemote, CALENDAR_ID, getRecord, transact } from './records';
 import { configureRetention } from './retention';
@@ -44,6 +44,13 @@ async function statistics(db: Db): Promise<number> {
   return (await db.all("SELECT 1 FROM sqlite_stat1 WHERE tbl = 'records'")).length;
 }
 
+/** How many records the planner statistics say there are, 0 before any. */
+async function statisticsRows(db: Db): Promise<number> {
+  if (!(await statistics(db))) return 0;
+  const row = await db.get<{ stat: string }>("SELECT stat FROM sqlite_stat1 WHERE tbl = 'records' AND idx = 'records_by_type'");
+  return Number(row?.stat.split(' ')[0] ?? 0);
+}
+
 describe('the planner statistics', () => {
   const tasks = (n: number) => Array.from({ length: n }, (_, i) => ({ type: 'task', id: `task-${i}`, fields: { kind: { v: 'inbox', c: `1793541600000-000000-other` }, title: { v: `Task ${i}`, c: `1793541600000-000000-other` } } }));
 
@@ -59,6 +66,24 @@ describe('the planner statistics', () => {
     await t.runner.syncNow();
     expect(await getMeta(t.db, META.cursor)).not.toBe('0');
     expect(await statistics(t.db)).toBeGreaterThan(0);
+  });
+
+  it('are made again as a first sync lands its pages, so screens that read meanwhile use indexes', async () => {
+    // A device past first-run setup has a few records, and the launch made statistics of them. Planned by those, Today's
+    // queue on a long history read every open task again for each answer: seconds in the browser by the middle of the
+    // pull, and every page waited for it (e2e/stack/history-journey.spec.ts).
+    let asked: number | undefined;
+    const t = await setup(async (req) => {
+      asked = await statisticsRows(t.db);
+      return t.server.send(req);
+    });
+    await applyRemote(t.db, tasks(30).map((c) => ({ ...c, id: `setup-${c.id}` })));
+    await refreshStatistics(t.db);
+    expect(await statisticsRows(t.db)).toBe(30);
+    await seed(t, tasks(1200));
+    await t.runner.syncNow();
+    // Pages of 500: the last was asked for once the first had landed.
+    expect(asked).toBeGreaterThanOrEqual(530);
   });
 
   it('are left alone after an ordinary sync', async () => {

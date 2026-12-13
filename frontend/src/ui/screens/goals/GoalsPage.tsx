@@ -283,7 +283,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
     const key = `project:${project.id}`;
     const count = plan.milestones.filter((m) => !m.dropped_at).length;
     return (
-      <div key={project.id} className="prow">
+      <div key={project.id} className="prow" data-project={project.id}>
         <div className="prowhead">
           <button ref={headRef(key)} className="pmain" type="button" aria-expanded={!!open[key]} onClick={() => toggle(key)}>
             <span className="qcaret" aria-hidden="true">

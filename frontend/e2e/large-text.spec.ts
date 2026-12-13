@@ -8,7 +8,7 @@
 
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, settled, startPlanningOnToday, textSize } from './seed';
+import { expectTapTarget, openSeeded, pane, settled, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
 import { openStrip, todayRead } from './today';
 
@@ -244,6 +244,18 @@ test('at the largest text, each step of stretch planning keeps at least half the
     await page.screenshot({ path: info.outputPath(`stretch-${step}-53.png`) });
     for (const button of await page.locator('.flowbot').getByRole('button').all()) await inReach(button);
   }
+});
+
+test("at the largest text, a status pill's words stay inside its tint", async ({ page }, info) => {
+  await open(page);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'More' }).click();
+  await pane(page, 'More').getByRole('button', { name: /^Settings/ }).click();
+  const pills = pane(page, 'Settings').locator('.pill');
+  await expect(pills.first()).toBeVisible();
+  await textSize(page, 53);
+  await pills.first().scrollIntoViewIfNeeded();
+  expect(await spills(pills)).toEqual([]);
+  await page.screenshot({ path: info.outputPath('settings-pill-53.png') });
 });
 
 /** The popup's bottom bar, the task popup's and the note popup's: each button whole, over none of the others. */

@@ -549,6 +549,12 @@ func hasStatus(err error, statuses ...int) bool {
 	return errors.As(err, &apiErr) && slices.Contains(statuses, apiErr.Code)
 }
 
+// unreadable reports a calendar Google won't let the person read any more, though it's still in their list: one shared
+// with them and then unshared, or deleted by its owner. Not a 403 for their quota, rate or permissions, which is theirs.
+func unreadable(err error) bool {
+	return hasStatus(err, http.StatusNotFound, http.StatusGone) || hasStatus(err, http.StatusForbidden) && errorCode(err) == ErrorFailed
+}
+
 func fieldString(fields sync.Fields, name string) string {
 	value, _ := fields[name].V.(string)
 	return value
@@ -765,6 +771,13 @@ func (g *Google) readSources(ctx context.Context, svc *calendar.Service, sub, ow
 			}
 			watch(ctx, cal.Id, cal.TimeZone)
 			read, err := readCalendar(ctx, svc, cal, from, to)
+			if unreadable(err) {
+				// Unshared or deleted, but still listed: skipped, so the calendars after it are still read and watched.
+				var apiErr *googleapi.Error
+				errors.As(err, &apiErr)
+				g.Log.Info("calendar_source_unreadable", "user", obs.HashSub(sub), "status", apiErr.Code)
+				continue
+			}
 			if err != nil {
 				return err
 			}

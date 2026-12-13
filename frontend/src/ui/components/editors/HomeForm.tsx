@@ -14,6 +14,7 @@ import { Sheet } from '../Sheet';
 import { GoalSelect, TargetSlider, targetMax } from './PracticeEditor';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
+import { useFieldError } from '../ds/Controls';
 
 export type HomeKind = Home['kind'];
 
@@ -59,7 +60,12 @@ export function HomeForm(props: {
   const [timing, setTiming] = useState(false);
   const [firstTask, setFirstTask] = useState(true);
   const [onCard, setOnCard] = useState(props.keep ?? false);
+  // A new goal is usually for the item, so it goes in the goal's backlog unless unticked.
+  const [backlog, setBacklog] = useState(true);
+  const filing = kind === 'goal' && backlog;
   const [error, setError] = useState('');
+  // Each message is about one field: the name, the new goal's name, the goal or the end date.
+  const tie = useFieldError(error);
   const nameRef = useRef<HTMLInputElement>(null);
   const goalRef = useRef<HTMLInputElement>(null);
   const goalSelectRef = useRef<HTMLSelectElement>(null);
@@ -113,7 +119,7 @@ export function HomeForm(props: {
     } else if (kind === 'practice') {
       home = { kind, title: name, goal: pick, target_min: target, per, keep: onCard };
     } else {
-      home = { kind, title: name, keep: onCard };
+      home = backlog ? { kind, title: name, keep: false, backlog } : { kind, title: name, keep: onCard };
     }
     await props.onSave(home);
   };
@@ -121,7 +127,7 @@ export function HomeForm(props: {
   const btn = { size: 'compact' as const };
   const label = `New ${kind}`;
   // Adding the item is the next step, so a project's button only makes it.
-  const submit = kind === 'project' ? 'Add project' : onCard ? `Add ${kind}` : `Make it a ${kind}`;
+  const submit = kind === 'project' ? 'Add project' : onCard || filing ? `Add ${kind}` : `Make it a ${kind}`;
   const cap = (k: string) =>
     !phone && (
       <kbd className="keycap" aria-hidden="true">
@@ -153,7 +159,7 @@ export function HomeForm(props: {
       <div className="popfield">
         <label htmlFor={nameId}>Name</label>
         <div className="row nowrap">
-          <input id={nameId} ref={nameRef} className="field grow" value={title} onChange={(event) => change(setTitle)(event.target.value)} />
+          <input id={nameId} ref={nameRef} className="field grow" {...tie.field(!title.trim())} value={title} onChange={(event) => change(setTitle)(event.target.value)} />
           <Button
             {...btn} className="iconbtn"
             type="button"
@@ -171,7 +177,7 @@ export function HomeForm(props: {
         (newGoal === null ? (
           kind === 'project' ? (
             <div className="stack8">
-              <GoalSelect goals={props.goals} value={goal} onChange={change(setGoal)} onNew={() => setNewGoal('')} required selectRef={goalSelectRef} describedBy={goalHelp} />
+              <GoalSelect goals={props.goals} value={goal} onChange={change(setGoal)} onNew={() => setNewGoal('')} required selectRef={goalSelectRef} describedBy={error.startsWith('Choose a goal') ? `${goalHelp} ${tie.message.id}` : goalHelp} />
               <span id={goalHelp} className="small quiet">
                 Every project sits under a goal.
               </span>
@@ -183,7 +189,7 @@ export function HomeForm(props: {
           <div className="popfield">
             <label htmlFor={goalId}>New goal name</label>
             <div className="row nowrap">
-              <input id={goalId} ref={goalRef} className="field grow" autoFocus value={newGoal} onChange={(event) => change(setNewGoal)(event.target.value)} />
+              <input id={goalId} ref={goalRef} className="field grow" {...tie.field(!!title.trim() && !newGoal.trim())} autoFocus value={newGoal} onChange={(event) => change(setNewGoal)(event.target.value)} />
               <Button {...btn} className="iconbtn" type="button" aria-label="Cancel new goal" onClick={() => setNewGoal(null)}>
                 <Icon name="close" />
               </Button>
@@ -199,7 +205,7 @@ export function HomeForm(props: {
             </label>
             <label className="popfield grow">
               Ends
-              <input className="field datefield" type="date" value={end} onChange={(event) => change(setEnd)(event.target.value)} />
+              <input className="field datefield" {...tie.field(error.startsWith('Pick an end'))} type="date" value={end} onChange={(event) => change(setEnd)(event.target.value)} />
             </label>
           </div>
         ) : (
@@ -241,16 +247,24 @@ export function HomeForm(props: {
             </button>
           </div>
         ))}
-      <label className="taskrow">
-        {kind === 'project' ? (
-          <input type="checkbox" checked={firstTask} onChange={() => setFirstTask(!firstTask)} />
-        ) : (
-          <input type="checkbox" checked={onCard} onChange={() => setOnCard(!onCard)} />
-        )}
-        <span>{kind === 'project' ? `Keep "${props.item}" as its first task` : 'Keep it on this card to file next'}</span>
-      </label>
+      {kind === 'goal' && (
+        <label className="taskrow">
+          <input type="checkbox" checked={backlog} onChange={() => setBacklog(!backlog)} />
+          <span>{`Put "${props.item}" in its backlog`}</span>
+        </label>
+      )}
+      {!filing && (
+        <label className="taskrow">
+          {kind === 'project' ? (
+            <input type="checkbox" checked={firstTask} onChange={() => setFirstTask(!firstTask)} />
+          ) : (
+            <input type="checkbox" checked={onCard} onChange={() => setOnCard(!onCard)} />
+          )}
+          <span>{kind === 'project' ? `Keep "${props.item}" as its first task` : 'Keep it on this card to file next'}</span>
+        </label>
+      )}
       {error && (
-        <div className="fielderr" role="alert">
+        <div className="fielderr" {...tie.message} role="alert">
           {error}
         </div>
       )}

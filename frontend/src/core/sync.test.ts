@@ -178,9 +178,9 @@ describe('runSync pulling', () => {
     b.subscribe((e) => events.push(e));
     await runSync(b, s.send);
     expect(events).toEqual([
-      { source: 'remote', ids: ['t0', 't1'], landing: true },
-      { source: 'remote', ids: ['t2', 't3'], landing: true },
-      { source: 'remote', ids: ['t4'] },
+      { source: 'remote', ids: ['t0', 't1'], tags: false, landing: true },
+      { source: 'remote', ids: ['t2', 't3'], tags: false, landing: true },
+      { source: 'remote', ids: ['t4'], tags: false },
     ]);
   });
 

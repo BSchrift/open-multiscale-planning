@@ -18,7 +18,7 @@ import type { Memo, Settings } from '../../../core/types';
 import { recorded } from '../../../core/undo';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import { Attachments } from '../../components/attachments/Attachments';
-import { useLeave } from '../../components/editors/useLeave';
+import { UNSAVED, useLeave } from '../../components/editors/useLeave';
 import { NotesField } from '../../components/notes/NotesField';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
@@ -26,6 +26,7 @@ import { Button, Icon, TagField, useTagList } from '../../components/ds';
 import '../task/task.css';
 import { HomeList, homeKey, useHomes } from './HomePicker';
 import type { HomeOption } from './HomePicker';
+import { useFieldError } from '../../components/ds/Controls';
 
 const ON_ITS_OWN: HomeOption = { key: 'own', label: 'Notes', type: 'On its own', home: null };
 const INBOX: HomeOption = { key: 'inbox', label: 'Inbox', type: 'Make it a task', home: null, inbox: true };
@@ -66,6 +67,7 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
   const tagsReadable = memo.tags == null || Array.isArray(memo.tags);
   const known = useTagList();
   const [error, setError] = useState('');
+  const tie = useFieldError(error !== UNSAVED && error);
   const head = useRef<HTMLHeadingElement>(null);
   const belongsRef = useRef<HTMLButtonElement>(null);
   const ids = { belongs: useId(), value: useId() };
@@ -167,6 +169,7 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
             {renaming ? (
               <input
                 className="field taskpopnamefield"
+                {...tie.field()}
                 aria-label="Name"
                 autoFocus
                 maxLength={MAX_TITLE}
@@ -246,7 +249,7 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
             for passwords and codes.
           </p>
           {error && (
-            <div className="fielderr" role="alert">
+            <div className="fielderr" {...tie.message} role="alert">
               {error}
             </div>
           )}

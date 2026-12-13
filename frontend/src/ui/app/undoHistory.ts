@@ -81,6 +81,8 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
   const tell = () => listeners.forEach((listener) => listener());
   // One undo or redo at a time, so two quick presses take two steps.
   let queue: Promise<unknown> = Promise.resolve();
+  // Counts new changes and clears, so an undo that waited through one leaves no redo behind it.
+  let changes = 0;
 
   /**
    * Undoes the newest step, or redoes the newest undone. A step that fails its checks leaves the history. showing: from
@@ -89,6 +91,7 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
   async function take(redo: boolean, showing = false): Promise<UndoOutcome> {
     const step = (redo ? redos : undos).pop();
     if (!step) return { kind: 'empty', redo };
+    const before = changes;
     // So a change another device has already sent is checked against. Offline, the check goes ahead without it.
     if (!showing && clock.now() - step.at > TOAST_UNDO_MS) await deps.sync().catch(() => undefined);
     const result = await transact(db, clock, async (w) => {
@@ -102,7 +105,7 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
       return { kind: 'refused', redo, reason: result.refused, title: result.title };
     }
     // The other way is the reverse this returned, applied as it is: a step's own code runs only for its first undo.
-    if (result.reverse?.writes.length) {
+    if (result.reverse?.writes.length && (redo || changes === before)) {
       const { name, words, subject, control } = step;
       (redo ? undos : redos).push({ name, words, subject, reverse: result.reverse, wrote: result.wrote, at: clock.now(), ...(control ? { control } : {}) });
     }
@@ -137,6 +140,7 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
         if (undos.length > UNDO_STEPS) undos.shift();
       }
       redos = [];
+      changes++;
       tell();
     },
     undo: (options: { showing?: boolean } = {}) => inTurn(false, options.showing),
@@ -152,6 +156,7 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
     clear(): void {
       undos.length = 0;
       redos = [];
+      changes++;
       tell();
     },
   };

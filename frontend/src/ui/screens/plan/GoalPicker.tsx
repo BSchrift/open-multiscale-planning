@@ -17,6 +17,7 @@ import { Popover } from '../../components/Popover';
 import type { Act } from './model';
 import { Button } from '../../components/ds/Button';
 import { MAX_TITLE } from '../../../core/captureTitle';
+import { useFieldError } from '../../components/ds/Controls';
 
 /** What can be linked: the goal of a project or of a practice. */
 export interface Linked {
@@ -87,6 +88,7 @@ export function NewGoalForm(props: { label: string; submit: string; onAdd(title:
   const { layout } = useApp();
   const [title, setTitle] = useState('');
   const [error, setError] = useState('');
+  const tie = useFieldError(error);
   const btn = { size: 'compact' as const };
   const save = async (event: FormEvent) => {
     event.preventDefault();
@@ -108,6 +110,7 @@ export function NewGoalForm(props: { label: string; submit: string; onAdd(title:
       <div className={layout === 'phone' ? 'row' : 'row nowrap'}>
         <input
           maxLength={MAX_TITLE}
+          {...tie.field()}
           className="field grow"
           aria-label={props.label}
           placeholder={props.label}
@@ -128,7 +131,7 @@ export function NewGoalForm(props: { label: string; submit: string; onAdd(title:
         )}
       </div>
       {error && (
-        <div className="fielderr" role="alert">
+        <div className="fielderr" {...tie.message} role="alert">
           {error}
         </div>
       )}

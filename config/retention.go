@@ -5,8 +5,10 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
+	"math"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	"go.yaml.in/yaml/v3"
@@ -85,7 +87,8 @@ type retentionBlock struct {
 	Deleted    string  `yaml:"deleted"`
 	Cleanup    *string `yaml:"cleanup"`
 	// The read units a second the cleanup's scan may use.
-	CleanupReadUnitsPerSecond *int `yaml:"cleanupReadUnitsPerSecond"`
+	// A float, so that 1.5 is refused as retention.ts refuses it, rather than read as 1.
+	CleanupReadUnitsPerSecond *float64 `yaml:"cleanupReadUnitsPerSecond"`
 }
 
 func (b retentionBlock) parse() (Retention, error) {
@@ -114,17 +117,19 @@ func (b retentionBlock) parse() (Retention, error) {
 		return r, nil
 	}
 	cleanup, err := ParsePeriod(*b.Cleanup)
-	// EventBridge Scheduler runs a rate in whole minutes, hours or days.
-	if err != nil || cleanup.Years != 0 || cleanup.Months != 0 || cleanup.Clock%time.Minute != 0 {
+	// EventBridge Scheduler runs a rate in whole minutes, hours or days. Any seconds are refused, even PT60S, as
+	// retention.ts refuses them.
+	if err != nil || cleanup.Years != 0 || cleanup.Months != 0 || strings.Trim(periodPattern.FindStringSubmatch(*b.Cleanup)[7], "0") != "" {
 		return r, errors.New("cleanup must be whole minutes, hours or days, such as PT1M or P1D")
 	}
 	if b.CleanupReadUnitsPerSecond == nil {
 		return r, errors.New("cleanupReadUnitsPerSecond is required with cleanup, since it reads the whole table")
 	}
-	if units := *b.CleanupReadUnitsPerSecond; units < 1 || units > partitionReadUnitsPerSecond {
-		return r, fmt.Errorf("cleanupReadUnitsPerSecond must be 1 to %d, what a partition serves", partitionReadUnitsPerSecond)
+	units := *b.CleanupReadUnitsPerSecond
+	if units < 1 || units > partitionReadUnitsPerSecond || units != math.Trunc(units) {
+		return r, fmt.Errorf("cleanupReadUnitsPerSecond must be a whole number from 1 to %d, what a partition serves", partitionReadUnitsPerSecond)
 	}
-	r.CleanupReadUnitsPerSecond = *b.CleanupReadUnitsPerSecond
+	r.CleanupReadUnitsPerSecond = int(units)
 	r.Cleanup = &cleanup
 	return r, nil
 }

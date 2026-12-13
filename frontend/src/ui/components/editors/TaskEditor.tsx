@@ -22,12 +22,16 @@ import { WeekPills } from '../ds/WeekPills';
 import type { WeekChoice } from '../ds/WeekPills';
 import { useLeave } from './useLeave';
 import { MAX_TITLE } from '../../../core/captureTitle';
+import { useFieldError } from '../ds/Controls';
 
 /** A goal's backlog to add to, in place of a project. */
 export interface BacklogOf {
   goalId: string;
   goalTitle: string;
 }
+
+/** What leaving a backlog task typed but not added says. */
+const NOT_ADDED = "This task isn't added yet. Add it, or Cancel to drop it.";
 
 export function TaskEditor(props: {
   /** The project to add to, or with backlog none. */
@@ -58,6 +62,7 @@ export function TaskEditor(props: {
   // The key starts the field afresh after each add, so it opens empty for the next task.
   const [added, setAdded] = useState(0);
   const [error, setError] = useState('');
+  const tie = useFieldError(error !== NOT_ADDED && error);
   const [last, setLast] = useState('');
   const titleRef = useRef<HTMLInputElement>(null);
   const options = plan && ctx ? sortedMilestones(plan, ctx).filter((m) => !m.dropped_at) : [];
@@ -77,7 +82,7 @@ export function TaskEditor(props: {
     // Its reverse takes the new task back, for the undo history.
     return { id, step: await recorded(w.sql, { writes: [{ type: 'task', id, fields: { deleted_at: nowInstant(clock) } }] }) };
   });
-  const { saveRef, leave } = useLeave(!!backlog && !!title.trim(), onClose, setError, "This task isn't added yet. Add it, or Cancel to drop it.");
+  const { saveRef, leave } = useLeave(!!backlog && !!title.trim(), onClose, setError, NOT_ADDED);
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
@@ -113,6 +118,7 @@ export function TaskEditor(props: {
         <input
           maxLength={MAX_TITLE}
           ref={titleRef}
+          {...tie.field()}
           className="field"
           autoFocus
           value={title}
@@ -140,7 +146,7 @@ export function TaskEditor(props: {
       <NotesField key={added} value={notes} onChange={setNotes} />
       {props.week && <WeekPills className="stacked" names={props.week} value={week} onChange={setWeek} />}
       {error && (
-        <div className="fielderr" role="alert">
+        <div className="fielderr" {...tie.message} role="alert">
           {error}
         </div>
       )}

@@ -82,7 +82,8 @@ In TypeScript, a module's property tests go in `<module>.fuzz.test.ts` beside it
 the shared inputs in `frontend/src/test/fuzz.ts`: awkward text (`anyText`, `title`, `tagText`, `longText`), days and
 times (`validDay`, `dayString`, `minuteOfDay`, `validInstant`, `instant`, `zone`), sync ids and clocks
 (`printableId`, `validClock`, `clockString`), links (`urlish`), and JSON (`jsonValue`, `serverChange`). An input only
-one module needs stays in its test file.
+one module needs stays in its test file, and one an area's several files share goes beside the harness, as days,
+schedules and practices do in `frontend/src/test/fuzz-time.ts`.
 
 ```ts
 import { anyText, fuzz } from '../test/fuzz';

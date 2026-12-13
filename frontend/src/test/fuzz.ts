@@ -362,7 +362,21 @@ export const urlish = fc.oneof(
 
 // JSON. Keys lean on names an object's prototype has, so code that copies parsed JSON into an object shows whether it
 // can be made to change Object.prototype.
-const PROTOTYPE_KEYS = ['__proto__', 'constructor', 'prototype', 'toString', 'valueOf', 'hasOwnProperty'] as const;
+export const PROTOTYPE_KEYS = [
+  '__proto__',
+  'constructor',
+  'prototype',
+  'toString',
+  'valueOf',
+  'hasOwnProperty',
+  'isPrototypeOf',
+  'propertyIsEnumerable',
+  'toLocaleString',
+  '__defineGetter__',
+  '__defineSetter__',
+  '__lookupGetter__',
+  '__lookupSetter__',
+] as const;
 
 const jsonTree = (key: fc.Arbitrary<string>, leaf: fc.Arbitrary<unknown>, maxDepth: number): fc.Arbitrary<unknown> =>
   fc.letrec<{ value: unknown }>((tie) => ({

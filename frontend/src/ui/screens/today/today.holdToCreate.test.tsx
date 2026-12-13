@@ -144,6 +144,26 @@ describe('hold to create on the timeline', () => {
     expect(within(await screen.findByRole('dialog', { name: 'Capture' })).getByText('Today, 5:45pm to 6:45pm')).toBeVisible();
   });
 
+  it('on phone, the draft goes up the page above Capture, at once with Reduce Motion and smoothly without', async () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    try {
+      for (const reduce of [true, false]) {
+        vi.stubGlobal('matchMedia', (query: string) => ({ matches: reduce && query === '(prefers-reduced-motion: reduce)', addEventListener() {}, removeEventListener() {} }));
+        scrolled.mockClear();
+        await open(day, { layout: 'phone' });
+        await hold('17:46', 'phone');
+        letGo('17:46', 'phone');
+        await screen.findByRole('dialog', { name: 'Capture' });
+        await waitFor(() => expect(scrolled).toHaveBeenCalledWith({ block: 'start', behavior: reduce ? 'auto' : 'smooth' }));
+        cleanup();
+      }
+    } finally {
+      vi.unstubAllGlobals();
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    }
+  });
+
   it('on phone, the draft follows the finger in quarter hours after the tap, and keeps its hour', async () => {
     await open(day, { layout: 'phone' });
     await hold('17:46', 'phone');

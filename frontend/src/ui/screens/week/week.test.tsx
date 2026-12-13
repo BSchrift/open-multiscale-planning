@@ -75,6 +75,7 @@ const midweek = (options: Parameters<typeof open>[0] = {}) =>
     seed: async (w) => {
       await w.create('time_block', { task_id: 't2', start: at('17:00'), end: at('22:00'), tz: ZONE }, 'b4');
       await w.create('time_block', { task_id: 't1', start: at('17:00', WED), end: at('21:30', WED), tz: ZONE }, 'b5');
+      await options.seed?.(w);
     },
   });
 

@@ -46,22 +46,25 @@ final class RemindersUITests: ShellTestCase {
         app.tapWeb("Save")
         seen(app.labeled(startingWith: "Shape the dough, 10:50am to 11:20am, Project. Partly."), in: app)
 
-        // Bake the loaf's check-in. Skip takes its block off the day, and the task waits in To schedule for a new time. It
-        // also offers Do next block instead, with no block after it, which does nothing: not asserted either way.
-        answer("Skip, choose a new time later", alsoOffering: ["Yes, started", "Ask again in 10 minutes"], notOffering: ["Start"], in: app)
+        // Bake the loaf's check-in, with no block after it that day to trade with. Skip takes its block off the day, and
+        // the task waits in To schedule for a new time: the sheet behind the count at the foot of the week's strip.
+        answer("Skip, choose a new time later", alsoOffering: ["Yes, started", "Ask again in 10 minutes"], notOffering: ["Start", "Do next block instead"], in: app)
         app.activate()
-        seen(app.page.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Bake the loaf, ' AND label ENDSWITH ', to schedule'")).firstMatch, in: app)
         goneFromToday(app.labeled(startingWith: "Bake the loaf, 11:30am to 12pm, Project."), in: app)
+        scrollTodayToTop(app)
+        let waiting = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Bake the loaf, ' AND label ENDSWITH ', to schedule'")).firstMatch
+        app.tapWeb(anyStartingWith: "1 to schedule", until: waiting)
     }
 
     func testTheCheckInDelayDecidesWhenItsNotificationComesThenAskAgainNextBlockYesStartedAndStillGoingTakeEffect() {
         let app = launchApp(seed: "Seed reminders check-in", remindingOnLeave: true)
         allowNotificationsIfAsked()
 
-        // Shape the dough began at 9:54 unstarted, so after the usual 5 minutes the app asks in place. Closed unanswered,
-        // by the backdrop above it, it isn't asked again this session.
-        let asked = app.labeled("Have you started Shape the dough?")
+        // Shape the dough began at 9:54 unstarted, so after the usual 5 minutes the app asks in place, in a sheet. Closed
+        // unanswered, by the backdrop above it, it isn't asked again this session.
+        let asked = app.labeled("Have you started?")
         exists(asked)
+        exists(app.webButton("Yes, started"))
         let backdrop = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
         backdrop.tap()
         // A tap after a launch can be lost; the backdrop is only tapped again while the question is still over it.
@@ -101,10 +104,10 @@ final class RemindersUITests: ShellTestCase {
         // the app would now find out of date and not act on.
         settle(app)
 
-        // The block's snoozed check-in, now about Bake the loaf. Yes, started puts it under way.
+        // The block's snoozed check-in, now about Bake the loaf. Yes, started puts it under way, its time left said.
         answer("Yes, started", alsoOffering: ["Ask again in 10 minutes", "Skip, choose a new time later"], in: app)
         app.activate()
-        seen(app.webText("In progress, time left"), in: app)
+        seen(app.startedNow("Bake the loaf"), in: app)
 
         // Started, so its end comes next, with no Done: a task is finished only in the app. Still going adds half an hour.
         answer("Still going", alsoOffering: ["Partly", "Not done"], notOffering: ["Done"], in: app)
@@ -115,12 +118,15 @@ final class RemindersUITests: ShellTestCase {
     func testAPausedBlocksResumeThenAPracticesAllAndSkipThenResumeFromItsEndOnceCheckInsAreOff() {
         let app = launchApp(seed: "Seed reminders paused", remindingOnLeave: true)
         allowNotificationsIfAsked()
-        seen(app.labeled(startingWith: "Paused for"), in: app)
+        // The block under way, paused: its card, which a tap on the block grows it into, has the ring, whose name says a
+        // tap resumes it.
+        seen(app.startedNow("Proof the loaf"), in: app)
+        ring("Resume", of: "Proof the loaf", in: app)
 
         // Paused at 9:50, Proof the loaf's one reminder comes at 10:20, before anything else, and offers only Resume.
         answer("Resume", alsoOffering: [], notOffering: ["Partly", "Not done"], in: app)
         app.activate()
-        seen(app.webText("In progress, time left"), in: app)
+        ring("Pause", of: "Proof the loaf", in: app)
 
         // Starts and check-ins off, so the practices' ends come next, and a pause gets no reminder of its own.
         app.open("Settings")
@@ -137,15 +143,15 @@ final class RemindersUITests: ShellTestCase {
         // Skip, answered before the session is over, takes it off the day.
         answer("Skip", alsoOffering: ["All 10m"], in: app)
         app.activate()
-        goneFromToday(app.labeled(startingWith: "Walk, 10:50am to 11:00am, Practice."), in: app)
+        goneFromToday(app.labeled(startingWith: "Walk, 10:50am to 11am, Practice."), in: app)
 
         // Paused again from its ring. With check-ins off, its end is what comes, offering Resume with the time left in place
         // of Still going. Until the app has set its reminders again, the end still waiting is the one from before the pause.
-        app.tapLabeled(startingWith: "Pause, ", until: app.labeled(startingWith: "Resume, "))
+        app.tap(ring("Pause", of: "Proof the loaf", in: app), until: ring("Resume", of: "Proof the loaf", in: app, growing: false))
         settle(app)
         answer("Resume, ", startingWith: true, alsoOffering: ["Partly", "Not done"], notOffering: ["Still going"], in: app)
         app.activate()
-        seen(app.webText("In progress, time left"), in: app)
+        ring("Pause", of: "Proof the loaf", in: app)
     }
 
     // MARK: - Helpers
@@ -177,13 +183,39 @@ final class RemindersUITests: ShellTestCase {
     }
 
     /**
-     * Goes to Week and back to Today, the time the app takes to set its reminders again after a change, before the app
+     * Goes to Goals and back to Today, the time the app takes to set its reminders again after a change, before the app
      * leaves the screen. Nothing on screen shows that it has, and leaving first brings forward a reminder from the list
      * as it was.
      */
     private func settle(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        app.tapWeb("Week", until: app.webButton("Previous week"), file: file, line: line)
-        app.tapWeb("Today", file: file, line: line)
+        app.show(tab: "Goals", file: file, line: line)
+        app.show(tab: "Today", file: file, line: line)
+    }
+
+    /**
+     * The ring of the block under way, named for what a tap does: "Pause, 20 minutes spent, 25% of the block", or
+     * Resume. It's on the block's card, which a tap on the block grows it into. Only when no ring shows is the block
+     * tapped, since a tap on a block already grown opens its popup. With `growing` false, it's only found.
+     */
+    @discardableResult
+    private func ring(_ action: String, of title: String, in app: XCUIApplication, growing: Bool = true,
+                      file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let ring = app.page.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS ' spent, '", "\(action), ")).firstMatch
+        guard growing else { return ring }
+        let either = app.page.buttons.matching(NSPredicate(format: "label CONTAINS ' spent, ' AND label CONTAINS '% of the block'")).firstMatch
+        if !either.waitForExistence(timeout: 4) { app.tapWeb(anyStartingWith: "\(title), ", until: ring, file: file, line: line) }
+        seen(ring, in: app, file: file, line: line)
+        return ring
+    }
+
+    /// Scrolls Today's day down to its top, where the week's strip is open with its footer, as TodayUITests does.
+    private func scrollTodayToTop(_ app: XCUIApplication) {
+        let strip = app.webElement("Choose a day")
+        let margin = app.page.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.3))
+        for _ in 0..<5 where !strip.exists {
+            margin.press(forDuration: 0.05, thenDragTo: margin.withOffset(CGVector(dx: 0, dy: 420)), withVelocity: .fast, thenHoldForDuration: 0)
+        }
+        exists(strip)
     }
 
     /**

@@ -42,16 +42,21 @@ extension XCUIApplication {
         tap(labeled(startingWith: prefix), until: effect, file: file, line: line)
     }
 
-    /// Opens a tab of the phone's bar (Today, Week, Inbox, Goals, More), or a row under More (Plan, One offs, Analytics,
+    /// Opens a tab of the phone's bar (Today, Plan, Inbox, Goals, More), or a row under More (One offs, Notes, Analytics,
     /// Done, Settings).
     /// Buttons by type here, as the tests before these found them on every iOS they ran on: a page can hold text with a
-    /// tab's name, such as Today's heading. Each waits for the page it opens, its region named for the area, since the
-    /// first tap after a launch is now and then lost on CI's Simulator and a lost one is tapped again.
+    /// tab's name, such as Today's heading. Each waits for the page it opens, since the first tap after a launch is now
+    /// and then lost on CI's Simulator and a lost one is tapped again. A tab is opened from another tab: show(tab:) waits
+    /// for the screen to change.
     func open(_ area: String, file: StaticString = #filePath, line: UInt = #line) {
         switch area {
-        case "Today", "Week", "Goals", "More": tapWeb(area, until: labeled("\(area), region"), file: file, line: line)
+        case "Today", "Plan", "Goals": show(tab: area, file: file, line: line)
+        case "More": tapWeb(area, until: labeled("More, region"), file: file, line: line)
         // The tab carries its count: "Inbox, 3 to sort".
-        case "Inbox": tap(webButton(startingWith: "Inbox"), until: labeled("Inbox, region"), file: file, line: line)
+        case "Inbox":
+            let tab = webButton(startingWith: "Inbox")
+            MultiscaleUITests.exists(tab, file: file, line: line)
+            show(tab: "Inbox", label: tab.label, file: file, line: line)
         default:
             // A row reads its name, then a line of what's there. More can still show a page of its own from before, so the
             // wait is for the row, which a second tap on More, back to its top, brings.

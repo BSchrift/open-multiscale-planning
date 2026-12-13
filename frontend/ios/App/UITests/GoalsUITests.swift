@@ -4,10 +4,11 @@ import XCTest
 final class GoalsUITests: ShellTestCase {
     override class var withTheExtensions: Bool { false }
 
-    func testANewGoalsProjectIsSetUpFinishedAfterAskingAndRestoredThenTheGoalIsRenamedAndDeletedWithUndo() {
-        let app = launchApp(seed: "Seed plan")
+    func testANewGoalsProjectIsSetUpMarkedDoneAfterAskingAndRestoredThenTheGoalIsRenamedAndDeletedWithUndo() {
+        // Its toasts stay for Undo, which on CI's Simulator has taken longer to reach than a toast stays by itself.
+        let app = launchApp(seed: "Seed plan", toastsStay: true)
         let newGoal = app.page.textFields["New goal"]
-        app.tapWeb("Goals")
+        app.show(tab: "Goals")
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb("+ New goal", until: newGoal)
         app.type("Write a book\n", into: newGoal)
@@ -18,28 +19,37 @@ final class GoalsUITests: ShellTestCase {
         app.type("Draft chapters\n", into: name)
         // It ends where the stretch it was added in ends.
         exists(app.labeled(startingWith: "Project added, "))
-        app.tapWeb(startingWith: "Draft chapters")
+        // Project settings, at the foot of the project's page, opens a dialog, so iOS calls it a pop-up button: matched
+        // by its label alone.
+        let settings = app.labeled("Project settings")
+        app.tap(app.webButton(startingWith: "Draft chapters"), until: settings)
 
         // Project settings change nothing on Cancel: the goal picked here stays unsaved, as the warning before the goal
         // is deleted shows. A new name saves from the keyboard.
-        app.tapLabeled("Project settings", until: name)
+        app.tap(settings, until: name)
         app.pickOption("Learn to bake bread", in: "Goal", showing: "Write a book")
         app.tapWeb("Cancel")
         gone(name)
-        app.tapLabeled("Project settings", until: name)
+        app.tap(settings, until: name)
         app.replaceText(in: name, with: "Draft ten chapters\n")
-        exists(app.webText("Saved Draft ten chapters."))
+        app.tapAway(app.webText("Saved Draft ten chapters."))
 
-        // Drop and Finish each ask first.
-        app.tapLabeled("Project settings", until: name)
-        app.tapWeb("Drop")
-        app.tapWeb("Cancel dropping")
-        app.tapWeb("Finish")
-        app.tapWeb("Yes, finish", until: app.webText("Finished. Open tasks cancelled."))
-        // Finished, it leaves its page for Goals, where it waits under Archived.
+        // Drop and Mark done each ask first, in place of their buttons. The question's Cancel comes after the dialog's
+        // own.
+        app.tap(settings, until: name)
+        let drop = app.webButton("Yes, drop")
+        app.tapWeb("Drop", until: drop)
+        app.tapLast("Cancel")
+        gone(drop)
+        app.tapWeb("Mark done", until: app.webButton("Yes, mark done"))
+        // Done, it leaves its page for Goals, where it waits under Archived, at the foot of the page, where the toast
+        // could sit over it.
+        let marked = app.webText("Marked Draft ten chapters done.")
+        app.tapWeb("Yes, mark done", until: marked)
+        app.tapAway(marked)
         let restore = app.webButton("Restore Draft ten chapters")
         app.tapWeb("Archived (1)", until: restore)
-        app.tap(restore, until: app.webText("Draft ten chapters restored."))
+        app.tap(restore, until: app.webText("Restored Draft ten chapters."))
 
         // Back on Goals as it was left, the goal still open.
         let goalName = app.page.textFields["Goal name"]
@@ -57,37 +67,38 @@ final class GoalsUITests: ShellTestCase {
     }
 
     func testAnOverdueMilestoneIsAnsweredWithUndoThenItsProjectTakesATaskAndAMilestoneAndTheTaskMovesThereWithUndo() {
-        let app = launchApp(seed: "Seed goals overdue")
+        let app = launchApp(seed: "Seed goals overdue", toastsStay: true)
         // Closed, the goal shows the project that needs it.
         let goal = app.page.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Learn to bake bread' AND label CONTAINS 'Overdue'")).firstMatch
-        app.tapWeb("Goals")
+        app.show(tab: "Goals")
         onTab("Goals", goal, in: app)
         app.tap(goal, until: app.webButton(startingWith: "Bake a sourdough loaf"))
-        app.tapWeb(startingWith: "Bake a sourdough loaf")
 
         // A week past its date with a task still open, the milestone asks what to do. Marking it done is undone from the
         // project's line of changes.
         let question = app.labeled(startingWith: "Make a starter was due ")
-        exists(question)
+        app.tap(app.webButton(startingWith: "Bake a sourdough loaf"), until: question)
         exists(app.webText("1 of 2 tasks done, 2h left."))
         app.tapWeb("Mark 1 task done")
         exists(app.labeled(containing: "Marked Make a starter done, and ticked 1 task."))
         gone(question)
         app.tapWeb("Undo")
         exists(question)
-        // Ticking its last open task answers it too. The toast's Undo is tapped at once, before the toast times out.
-        app.tapLabeled("Feed the starter done", until: app.webText("Completed Feed the starter."))
+        // Ticking its last open task answers it too, and the toast's Undo asks again.
+        app.tapLabeled("Feed the starter done", until: app.webText("Marked Feed the starter done."))
+        gone(question)
         app.tapWeb("Undo")
         exists(question)
 
         // Return adds the task and keeps the sheet open for the next, its title focused, so the keyboard goes before
-        // Done, which it covers.
+        // Close, which it covers.
         let title = app.page.textFields["Title"]
         app.tapLabeled("Add task to Make a starter", until: title)
         app.type("Proof the dough\n", into: title)
         exists(app.webText("Added Proof the dough."))
         app.hideKeyboard()
-        app.tapWeb("Done")
+        app.tapLast("Close")
+        gone(title)
         let task = app.labeled("Edit task Proof the dough, 1h")
         exists(task)
 
@@ -100,24 +111,33 @@ final class GoalsUITests: ShellTestCase {
         app.tapWeb("Add")
         exists(app.webText("Added First loaf."))
         app.hideKeyboard()
-        app.tapWeb("Done")
+        app.tapLast("Close")
         exists(app.labeled("Edit milestone First loaf, due \(appDate(nextFifteenth))"))
 
         // The task's popup moves it there, into a milestone that stays folded, so the task shows again only with Undo.
+        // Belongs to opens a search of places in a sheet of its own; the keyboard goes before the place found is tapped,
+        // so nothing slides under the taps that follow.
         app.tap(task, until: app.webButton("Rename Proof the dough"))
-        app.pickOption("Bake a sourdough loaf, First loaf", in: "Belongs to", showing: "Bake a sourdough loaf, Make a starter")
+        let search = app.control(labeled: "Search places")
+        app.tap(app.labeled("Belongs to: Bake a sourdough loaf, Make a starter"), until: search)
+        app.type("First loaf", into: search)
+        app.putTheKeyboardAway()
+        app.tapLabeled("Bake a sourdough loaf, First loaf")
+        exists(app.labeled("Belongs to: Bake a sourdough loaf, First loaf"))
         app.tapWeb("Save")
         exists(app.webText("Moved Proof the dough to Bake a sourdough loaf, First loaf."))
+        gone(task)
         app.tapWeb("Undo")
         exists(task)
     }
 
     func testAPracticeWithNoGoalKeepsFridayAtItsOwnTimeWhenReopenedThenLinksToAGoalWithUndo() {
-        let app = launchApp(seed: "Seed goals practice")
+        let app = launchApp(seed: "Seed goals practice", toastsStay: true)
         let noGoal = app.webButton("Practices with no goal")
         let weekdays = app.webButton("Weekdays")
-        app.tapWeb("Goals")
+        app.show(tab: "Goals")
         onTab("Goals", noGoal, in: app)
+        // The practice's row opens its popup, so iOS gives it the pop-up button type: matched by label alone.
         app.tap(noGoal, until: app.labeled(startingWith: "Stretch"))
         app.tapLabeled(startingWith: "Stretch", until: weekdays)
 
@@ -131,14 +151,15 @@ final class GoalsUITests: ShellTestCase {
         let summary = app.webText("Summary: 15 minutes on Monday and Tuesday around 7 AM, Friday around 9:30 AM")
         exists(summary)
         app.tapWeb("Save")
-        exists(app.webText("Saved Stretch: 15m on Mon and Tue around 7am, Fri around 9:30am."))
+        // Its sessions placed at 7am on the days now left out come off, which the same toast goes on to say.
+        exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Saved Stretch: 15m on Mon and Tue around 7am, Fri around 9:30am.")).firstMatch)
 
         app.tapLabeled(startingWith: "Stretch", until: weekdays)
         exists(summary)
         exists(app.labeled("Use the usual time, 7 AM, on Friday"))
 
-        // Linked to a goal, it moves under it, so the place for practices with no goal goes. The toast's Undo is tapped
-        // at once, before it times out, and keeps that place; linked again, the place goes.
+        // Linked to a goal, it moves under it, so the place for practices with no goal goes. The toast's Undo keeps that
+        // place; linked again, the place goes.
         app.pickOption("Run a 10k", in: "Goal", showing: "No goal")
         app.tapWeb("Save")
         exists(app.webText("Saved Stretch."))
@@ -151,7 +172,7 @@ final class GoalsUITests: ShellTestCase {
     }
 
     func testOneOffsAreAddedThreeWaysAWeeklyOneKeepsItsDaysWhenChangedAndOneIsDatedInPlaceThenTickedDoneWithUndo() {
-        let app = launchApp(seed: "Seed plan")
+        let app = launchApp(seed: "Seed plan", toastsStay: true)
         app.tapWeb("More", until: app.webButton(startingWith: "One offs"))
         app.tapLabeled(startingWith: "One offs", until: app.webButton("Add one off"))
 
@@ -172,14 +193,15 @@ final class GoalsUITests: ShellTestCase {
         }
         exists(app.labeled(startingWith: "Weekly on Mon and Thu, next "))
 
-        // Its form opens on its days, ticked, and a change saved from it keeps them. The form opens in the list, where
-        // its days sit low enough for the tab bar to cover them, so the change is to its title, near the top, and Return
-        // saves it.
+        // Its popup opens on its days, ticked, and a change saved from it keeps them: here a new name, which Return
+        // saves.
         let monday = app.labeled("Monday")
-        app.tapLabeled("Change repeat for Put the bins out", until: monday)
+        app.tapWeb("Put the bins out", until: monday)
         reads(monday, "1")
         reads(app.labeled("Thursday"), "1")
-        app.replaceText(in: title, with: "Put the recycling out\n")
+        let name = app.page.textFields["Name"]
+        app.tapWeb("Rename Put the bins out", until: name)
+        app.replaceText(in: name, with: "Put the recycling out\n")
         exists(app.webButton("Put the recycling out"))
         exists(app.labeled(startingWith: "Weekly on Mon and Thu, next "))
 
@@ -189,12 +211,12 @@ final class GoalsUITests: ShellTestCase {
         app.pickFifteenthOfNextMonth(for: app.control(labeled: "Date"), focusedOnOpen: true)
         app.tapWeb("Set date")
         exists(app.webText("Tidy the shed, \(day)."))
-        exists(app.labeled("Change date for Tidy the shed"))
+        exists(app.labeled("Update date for Tidy the shed"))
         exists(app.webText("\(day), 30m"))
 
-        // Ticked, it goes until the toast's Undo, tapped at once, brings it back.
+        // Ticked, it goes until the toast's Undo brings it back.
         let tick = app.labeled("Tidy the shed done")
-        app.tap(tick, until: app.webText("Completed Tidy the shed."))
+        app.tap(tick, until: app.webText("Marked Tidy the shed done."))
         app.tapWeb("Undo")
         exists(tick)
     }
@@ -236,6 +258,25 @@ private extension XCUIApplication {
         tap(descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType IN %@", option, types)).firstMatch, file: file, line: line)
         // The select shows what its screen holds, which takes the new option a moment after the tap.
         MultiscaleUITests.exists(select(label, showing: option), file: file, line: line)
+    }
+
+    /**
+     * Taps the last button of a name, once there is one. A sheet's own Close comes after the backdrop's, which has the
+     * same name, and a question asked in place, such as Drop's, has a Cancel after its dialog's own.
+     */
+    func tapLast(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
+        let named = page.buttons.matching(NSPredicate(format: "label == %@", label))
+        MultiscaleUITests.exists(named.firstMatch, file: file, line: line)
+        named.element(boundBy: named.count - 1).tap()
+    }
+
+    /**
+     * Taps a toast away. With toastsStay each stays until a tap, and one at the foot of the screen sits over what's
+     * there, where a tap lands on the toast instead.
+     */
+    func tapAway(_ toast: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        tap(toast, file: file, line: line)
+        gone(toast, file: file, line: line)
     }
 
     /**
@@ -291,14 +332,12 @@ private extension XCUIApplication {
     }
 
     /**
-     * Puts the keyboard away by the Done in the bar above it. On the Simulator the keyboard covers the foot of a sheet
-     * rather than lifting it, and a tap on a button under it lands on a key instead, typing into the field.
+     * Puts the keyboard away, if it's up, by the Done in the bar above it. On the Simulator the keyboard covers the foot
+     * of a sheet rather than lifting it, and a tap on a button under it lands on a key instead, typing into the field.
      */
     func hideKeyboard(file: StaticString = #filePath, line: UInt = #line) {
-        let keyboard = keyboards.element
-        guard keyboard.exists else { return }
-        tap(toolbars.buttons["Done"], file: file, line: line)
-        gone(keyboard, file: file, line: line)
+        guard keyboards.element.exists else { return }
+        putTheKeyboardAway(file: file, line: line)
     }
 
     /// Adds a one off from its sheet: the title, which takes focus, how it repeats, then whatever else `fill` sets.

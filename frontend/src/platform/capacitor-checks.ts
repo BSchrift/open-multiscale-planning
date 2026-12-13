@@ -437,9 +437,8 @@ button('Seed goals practice', () =>
     },
   }),
 );
-// A block that began a minute ago, not yet started, so the Now card offers Start before "Have you started?" is due, and
-// one later in the day for Mark done now to free the time until, and for the timeline to open and drag
-// (TodayUITests.swift).
+// A block that began a minute ago, not yet started, so its card on Today offers Start before "Have you started?" is due,
+// and one later in the day for Mark done now to free the time until, and for the day's list (TodayBlocksUITests.swift).
 button('Seed today now', () =>
   seed(platform.db, [
     { title: 'Mix the dough', from: -1, to: 59 },
@@ -447,7 +446,7 @@ button('Seed today now', () =>
   ]),
 );
 // A block paused 22 minutes in that ran to its end ten minutes ago, as Today's browser test has it, and the next block
-// starting before the 28 minutes a Resume gives back would end, so Resume brings the shift (TodayUITests.swift).
+// starting before the 28 minutes a Resume gives back would end, so Resume brings the shift (TodayBlocksUITests.swift).
 button('Seed today paused', () =>
   seed(platform.db, [{ title: 'Bake the loaf', from: 15, to: 45 }], [], [], {
     more: async (w, s) => {
@@ -457,19 +456,23 @@ button('Seed today paused', () =>
     },
   }),
 );
-// Five blocks that ended this morning unanswered, so the missed blocks sheet opens by itself and keeps two rows for a
-// swipe down and Review after a row's answer and a selection's (TodayUITests.swift).
-button('Seed today missed', () =>
-  seed(platform.db, [
-    { title: 'Feed the starter', from: -200, to: -180 },
-    { title: 'Mix the dough', from: -170, to: -150 },
-    { title: 'Fold the dough', from: -140, to: -120 },
-    { title: 'Shape the dough', from: -110, to: -90 },
-    { title: 'Proof the loaf', from: -80, to: -60 },
-  ]),
+// Five blocks that ended unanswered yesterday morning. On phone a day's own blocks ask on themselves, so the missed
+// blocks sheet is for earlier days', behind the strip footer's row and its Review, and keeps two rows for a swipe down
+// and Review after a row's answer and a selection's (TodayBlocksUITests.swift).
+button('Seed missed yesterday', () =>
+  seed(
+    platform.db,
+    [
+      { title: 'Feed the starter', from: -200, to: -180 },
+      { title: 'Mix the dough', from: -170, to: -150 },
+      { title: 'Fold the dough', from: -140, to: -120 },
+      { title: 'Shape the dough', from: -110, to: -90 },
+      { title: 'Proof the loaf', from: -80, to: -60 },
+    ].map((b) => ({ ...b, from: b.from - 24 * 60, to: b.to - 24 * 60 })),
+  ),
 );
-// This week unplanned with one off to start from Next up. Next week is planned, so its row never takes the place of the
-// banner a skip leaves, as it would in the last days of the week (TodayUITests.swift).
+// This week unplanned with one off to start from Next up. Next week is planned, so its planning never takes the place of
+// this week's in the strip's footer after a skip, as it would in the last days of the week (TodayBlocksUITests.swift).
 button('Seed today unplanned', () =>
   seed(platform.db, [], [], [], {
     unplanned: true,
@@ -495,8 +498,8 @@ button('Seed week', () =>
   }),
 );
 // Feed the starter finished in a block this morning, and Shape the dough's block ended half an hour ago with no answer,
-// so Today asks about it and Done lists it under Not marked yet. Neither is under the milestone, so finishing both
-// reaches nothing more (ReviewUITests.swift).
+// so it asks on itself on Today's day and Done lists it under Not marked yet. Nothing is left on the day, so Today leads
+// with its Done line. Neither is under the milestone, so finishing both reaches nothing more (ReviewUITests.swift).
 button('Seed done', () =>
   seed(platform.db, [], [], [], {
     more: async (w, s) => {

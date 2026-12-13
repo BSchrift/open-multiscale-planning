@@ -3,7 +3,7 @@ import XCTest
 /// Settings and away periods, through the real app.
 final class SettingsUITests: ShellTestCase {
     func testEachSectionOfSettingsIsEditedInPlaceAndKeptAfterARelaunchAndAChosenAppearanceHoldsUntilSystemIsChosenAgain() throws {
-        let app = launchApp(seed: "Seed plan")
+        let app = launchApp(seed: "Seed plan", toastsStay: true)
 
         // More's row reads the hours as they stand: a new install's 10pm to 7am every day leaves 105h, and no aim.
         app.open("More")
@@ -48,7 +48,7 @@ final class SettingsUITests: ShellTestCase {
         gone(pauses)
 
         // Keyboard shortcuts are the desktop's: the phone has none to set.
-        XCTAssertFalse(app.labeled("Single-key shortcuts in Process").exists, "the phone offers Process's keyboard shortcuts")
+        XCTAssertFalse(app.labeled("Single-key shortcuts").exists, "the phone offers the keyboard's single-key shortcuts")
 
         // Appearance: System, the default, shows the Simulator's light, and Dark overrides it at once. Switching the
         // Simulator itself to dark, through XCUIDevice, never reached the web view on CI's iOS 26.2 Simulator: the page
@@ -81,8 +81,7 @@ final class SettingsUITests: ShellTestCase {
         app.tapLabeled("System")
         looks(dark: false)
 
-        // The unavailable time removed, and put back by Undo. Undo is tapped straight after reading its toast, which
-        // lasts five seconds.
+        // The unavailable time removed, and put back by its toast's Undo.
         app.tapLabeled("Remove 12pm to 1pm")
         exists(app.labeled("Removed unavailable time 12pm to 1pm."))
         app.tapLabeled("Undo")
@@ -93,12 +92,10 @@ final class SettingsUITests: ShellTestCase {
     func testAwayDatesForTodayHoldBackItsMissedBlockUntilRemovedWithUndoThenForGood() {
         // The app's day: its clock runs from the next 10am (launchApp), which can be tomorrow on the Simulator's.
         let day = Date().addingTimeInterval(clockShift(now: Date()))
-        let app = launchApp(seed: "Seed settings missed")
+        let app = launchApp(seed: "Seed settings missed", toastsStay: true)
 
-        // The block that ended half an hour ago asks at once. Put off, it keeps a row on Today.
-        exists(app.labeled("Feed the starter"))
-        app.tapWeb("Answer later")
-        let missed = app.labeled(startingWith: "Check in on 1 missed block")
+        // The block that ended half an hour ago with no answer asks on itself, on Today's day, and says so.
+        let missed = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Feed the starter, ' AND label CONTAINS 'Ended, to answer'")).firstMatch
         onToday(missed, in: app)
 
         // Nothing is added without both dates.
@@ -113,18 +110,17 @@ final class SettingsUITests: ShellTestCase {
         let remove = app.labeled("Remove \(dates)")
         exists(remove)
 
-        // Away today, its missed block isn't asked about.
+        // Away today, its block isn't asked about.
         app.open("Today")
         goneFromToday(missed, in: app)
 
-        // Removed, then put back by Undo, tapped straight after reading its toast, which lasts five seconds. More still
-        // holds Settings, so its tab goes straight there.
-        app.tapWeb("More")
+        // Removed, then put back by its toast's Undo. More still holds Settings, so its tab goes straight there.
+        app.tapWeb("More", until: remove)
         app.tap(remove)
         exists(app.labeled("Removed away dates \(dates)."))
         app.tapLabeled("Undo", until: remove)
 
-        // Removed for good, and the missed block asks again.
+        // Removed for good, and the block asks again.
         app.tap(remove)
         gone(remove)
         app.open("Today")
@@ -238,8 +234,8 @@ final class SettingsUITests: ShellTestCase {
     /// and shown again.
     private func goneFromToday(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         if element.waitForNonExistence(timeout: 10) { return }
-        app.tapWeb("Week", until: app.webButton("Previous week"), file: file, line: line)
-        app.tapWeb("Today", file: file, line: line)
+        app.show(tab: "Goals", file: file, line: line)
+        app.show(tab: "Today", file: file, line: line)
         gone(element, file: file, line: line)
     }
 }

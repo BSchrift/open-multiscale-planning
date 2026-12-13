@@ -246,6 +246,44 @@ test('at the largest text, each step of stretch planning keeps at least half the
   }
 });
 
+/** The words of each task name in Pick broken across two lines, as "chap-ter", each with the name it's in. */
+const brokenWords = (page: Page) =>
+  page.locator('.planning .tk .tt').evaluateAll((names) =>
+    names.flatMap((name) => {
+      const text = [...name.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)!;
+      return [...text.textContent!.matchAll(/\S+/g)].flatMap((word) => {
+        const range = document.createRange();
+        range.setStart(text, word.index);
+        range.setEnd(text, word.index + word[0].length);
+        const lines = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)));
+        return lines.size > 1 ? [`${word[0]} in ${text.textContent}`] : [];
+      });
+    }),
+  );
+
+for (const size of [0, 53]) {
+  test(`${size ? 'at the largest text' : 'at the usual text'}, Pick's time button sits ${size ? 'under' : 'beside'} the task name, and no word of a name breaks`, async ({ page }, info) => {
+    await page.clock.install({ time: new Date(at(2, '14:10')) });
+    await openSeeded(page, toPlan);
+    await startPlanningOnToday(page);
+    await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: 'Pick', exact: true }).click();
+    if (size) await textSize(page, size);
+    const row = page.locator('.planning .tk.editrow').filter({ has: page.getByRole('button', { name: 'Edit task Write chapter two', exact: true }) });
+    await expect(row).toBeVisible();
+    const name = (await row.locator('.tt').boundingBox())!;
+    const time = (await row.locator('.tp').boundingBox())!;
+    if (size) {
+      expect(time.y, 'the time button starts below the name').toBeGreaterThanOrEqual(name.y + name.height - 0.5);
+      expect(time.x, 'the time button lines up with the name').toBeCloseTo(name.x, 0);
+    } else {
+      expect(time.x, 'the time button is right of the name').toBeGreaterThanOrEqual(name.x + name.width);
+      expect(time.y, "the time button is on the name's first line").toBeLessThan(name.y + name.height);
+    }
+    expect(await brokenWords(page), 'a word of a name broken across lines').toEqual([]);
+    await page.screenshot({ path: info.outputPath(`pick-${size || 'usual'}.png`) });
+  });
+}
+
 /** The popup's bottom bar, the task popup's and the note popup's: each button whole, over none of the others. */
 async function expectBarApart(popup: Locator, what: string) {
   const buttons = popup.locator('.taskpopbar').getByRole('button');

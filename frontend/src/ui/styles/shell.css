@@ -711,3 +711,11 @@ input[type='range']:not(.hourtrack input)::-moz-range-track {
     scroll-behavior: auto !important;
   }
 }
+
+/* The phone's icon button centres its icon: as an inline svg on the text's baseline it sat low in its 44pt box, and at
+   the larger text sizes fell to the bottom of it. */
+[data-layout='phone'] .icbtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}

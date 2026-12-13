@@ -7,6 +7,7 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { addDays, formatTimeOfDay, instantMs, localDate, thisWeek } from '../../../core/dates';
 import { taskBlocks } from '../../../core/queries';
+import { isOpenTask } from '../../../core/tasks';
 import type { Task } from '../../../core/types';
 import { useNav } from '../../app/nav';
 import { useApp, useQuery } from '../../app/store';
@@ -39,7 +40,7 @@ export function TaskActions(props: { task: Task }) {
   const ref = useRef<HTMLElement>(null);
   const scheduleButton = useRef<HTMLButtonElement>(null);
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
-  const open = !task.done_at && !task.cancelled_at;
+  const open = isOpenTask(task);
   const timed = open && task.kind !== 'inbox';
   // A block of its own already counting needs no other.
   const counting = useQuery(

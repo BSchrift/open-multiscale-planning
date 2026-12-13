@@ -62,8 +62,10 @@ describe('which reminders a block gets', () => {
     expect(check).toMatchObject({ title: 'Have you started?', body: 'Paint the fence' });
     expect(titles(check)).toEqual(['Yes, started', 'Ask again in 10 minutes', 'Do next block instead', 'Skip, choose a new time later']);
     expect(end).toMatchObject({ title: 'Block ended', body: 'Is Paint the fence done?' });
-    // Never Done: a task finishes only when someone says so in the app.
-    expect(titles(end)).toEqual(['Still going', 'Partly', 'Not done']);
+    // Never first: on the Mac the first action is the button beside Close, where a finishing answer read as dismissing
+    // the notification. The rest sit in its menu.
+    expect(titles(end)).toEqual(['Still going', 'Mark done', 'Partly', 'Not done']);
+    expect(end!.actions[0]!.id).toBe(REMINDER_ACTION.stillGoing);
   });
 
   it('only Partly needs the app in front, to ask for the time left', () => {
@@ -86,10 +88,10 @@ describe('which reminders a block gets', () => {
     expect(end(started).body).toBe('1h spent. Is Paint the fence done?');
     const resumed = end({ ...started, end: day('11:09'), paused_min: 9 });
     expect(resumed).toMatchObject({ at: day('11:09'), body: '1h spent, 9 min paused. Is Paint the fence done?' });
-    expect(titles(resumed)).toEqual(['Still going', 'Partly', 'Not done']);
+    expect(titles(resumed)).toEqual(['Still going', 'Mark done', 'Partly', 'Not done']);
     const paused = end({ ...started, paused_at: day('10:22') });
     expect(paused).toMatchObject({ at: day('11:00'), body: '22m spent. Paused at 10:22am. Is Paint the fence done?' });
-    expect(titles(paused)).toEqual(['Resume, 38m left', 'Partly', 'Not done']);
+    expect(titles(paused)).toEqual(['Resume, 38m left', 'Mark done', 'Partly', 'Not done']);
     expect(paused.actions[0]!.id).toBe(REMINDER_ACTION.resume);
   });
 

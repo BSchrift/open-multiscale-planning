@@ -1,6 +1,7 @@
 // The item on Process's card, and everything the task popup can change about it, changed where it shows: the title in
 // place behind its pencil, Time's slider under it, always in view so estimates get set, then a row of detail chips, one
-// look whether empty or set. A set date and links and photos each show as a chip that opens its editor; Add details
+// look whether empty or set. A web address in the title or description is offered as a link under the title, one at a
+// time. A set date and links and photos each show as a chip that opens its editor; Add details
 // offers the rest (the app's Menu on desktop, a sheet of plain buttons on phone). The description shows as its own
 // text, links working, cut at two lines with Show all, and a pencil opens its editor. Its tags show in the Tags field,
 // which Add details offers while it has none. Each saves when it's finished, through the card, which keeps the reverse
@@ -9,6 +10,9 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode, RefObject } from 'react';
 import { MAX_TITLE } from '../../../core/captureTitle';
+import { nowInstant } from '../../../core/dates';
+import { answerOffer, tidyTitle } from '../../../core/linkOffers';
+import type { FoundLink } from '../../../core/linkOffers';
 import { MAX_NOTES } from '../../../core/notes';
 import { onceWhen, setOnceDates } from '../../../core/schedule';
 import type { RecordWrite } from '../../../core/plan';
@@ -16,8 +20,9 @@ import { taskAttachments } from '../../../core/queries';
 import { tagsOf } from '../../../core/tags';
 import type { TagColour } from '../../../core/tags';
 import type { Fields, Task } from '../../../core/types';
-import { useApp, useQuery } from '../../app/store';
+import { useApp, useMutation, useQuery } from '../../app/store';
 import { Attachments, usePhotos } from '../../components/attachments/Attachments';
+import { LinkOffer, useLinkOffer } from '../../components/attachments/LinkOffer';
 import { Menu, nativeMenu } from '../../components/Menu';
 import type { MenuChoice } from '../../components/Menu';
 import { Notes } from '../../components/notes/Notes';
@@ -25,6 +30,7 @@ import { NotesField } from '../../components/notes/NotesField';
 import { OneOffDateForm } from '../../components/oneoff';
 import { Popover } from '../../components/Popover';
 import { Sheet } from '../../components/Sheet';
+import { useToast } from '../../components/Toast';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { TagField } from '../../components/ds/TagField';
@@ -59,6 +65,8 @@ export function Item(props: {
   pending: { current: (() => Promise<boolean>) | null };
   /** An attachment added or removed, by its exact reverse. */
   onAttachment(reverse: RecordWrite): void;
+  /** Process's Undo, which puts the item back as it arrived before it steps back. */
+  undo(): void;
   /** A key as aria-keyshortcuts names it, for the control it works. */
   shortcut(key: string): string;
   /** Time's slider, shown under the title. */
@@ -72,8 +80,21 @@ export function Item(props: {
   onTags(tags: string[]): void;
 }) {
   const { task, phone, editing, setEditing } = props;
-  const { platform } = useApp();
+  const { platform, clock } = useApp();
+  const toast = useToast();
   const rows = useQuery((sql) => taskAttachments(sql, task.id), [task.id]).data ?? [];
+  const offer = useLinkOffer(task.title, task.notes, rows, task.link_offers_answered);
+  const addLink = useMutation((w, found: FoundLink) => w.create('attachment', { task_id: task.id, kind: 'link', name: found.name, url: found.url }));
+  const root = useRef<HTMLDivElement>(null);
+  const linksRef = useRef<HTMLButtonElement>(null);
+  // Set when a link is taken, for its chip to take focus once it shows.
+  const toLinks = useRef(false);
+  useLayoutEffect(() => {
+    if (toLinks.current && linksRef.current) {
+      toLinks.current = false;
+      linksRef.current.focus();
+    }
+  });
   const photos = usePhotos();
   const [notes, setNotes] = useState('');
   // A popover or sheet open from a chip: Add details, or Links and photos, opened to add a link or a photo. Kept
@@ -155,6 +176,24 @@ export function Item(props: {
     setOpen(null);
   };
 
+  // Taking an address adds the link, puts the site's name in the title in its place, and answers it, each on the card's
+  // Undo. Dismissing it only answers it, and focus goes on to Time.
+  const takeLink = async (found: FoundLink) => {
+    const answered = await answerOffer(task.link_offers_answered, found);
+    const id = await addLink.run(found);
+    if (!id) return;
+    props.onAttachment({ type: 'attachment', id, fields: { deleted_at: nowInstant(clock) } });
+    const tidied = tidyTitle(task.title, found);
+    if (!(await props.save({ link_offers_answered: answered, ...(tidied !== task.title ? { title: tidied } : {}) }))) return;
+    toLinks.current = true;
+    toast.show('Link added.', { undo: props.undo, ...(tidied !== task.title ? { spoken: `Name: ${tidied}.` } : {}) });
+  };
+  const dismissLink = async (found: FoundLink) => {
+    root.current?.querySelector<HTMLElement>('input[type="range"]')?.focus();
+    await props.save({ link_offers_answered: await answerOffer(task.link_offers_answered, found) });
+  };
+  const offerLine = offer && editing !== 'title' && <LinkOffer found={offer} onTake={() => void takeLink(offer)} onDismiss={() => void dismissLink(offer)} />;
+
   const chip = { size: 'compact' as const, className: 'pxchip', type: 'button' as const };
   const dateChip = once && (
     <Button
@@ -171,6 +210,7 @@ export function Item(props: {
   );
   const linksChip = rows.length > 0 && (
     <Button
+      ref={linksRef}
       {...chip}
       icon={links ? 'link' : 'photo'}
       aria-label={`Links and photos, ${linksSaid}`}
@@ -305,8 +345,9 @@ export function Item(props: {
   );
 
   return (
-    <div className={phone ? 'card stack pxitem' : 'pxitem'}>
+    <div ref={root} className={phone ? 'card stack pxitem' : 'pxitem'}>
       {title}
+      {offerLine}
       {props.slider}
       {onCalendar}
       {chips}

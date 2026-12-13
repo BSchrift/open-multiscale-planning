@@ -5,7 +5,7 @@
 import { RRule } from 'rrule';
 import type { Options } from 'rrule';
 import type { Clock } from './clock';
-import { addDays, addMonths, diffDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, instantMs, isDay, localDate, nowInstant, today, toInstant, weekStart } from './dates';
+import { addDays, addMonths, diffDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, instantMs, isDay, localDate, monthStart, nowInstant, today, toInstant, weekStart } from './dates';
 import { occurrenceId } from './records';
 import type { Fields, Instant, LocalDate, RepeatUnit, Task, TaskCompletion, TaskSchedule, TimeBlock } from './types';
 
@@ -125,6 +125,29 @@ export function nextDue(s: TaskSchedule, occurrence: LocalDate | null | undefine
     case 'seasonal':
       return seasonAfter(s.months, later(occurrence, doneOn));
   }
+}
+
+/**
+ * The date a task is on as of a day. Nothing moves a missed repeat's next_due, so a calendar repeat that has come round
+ * again since is on its latest date by then: a missed Monday is Monday's until the next Monday, and its next tick uses up
+ * both. A repeat counted from its last finish waits on its date.
+ */
+export function dueAsOf(task: Pick<Task, 'schedule' | 'next_due'>, day: LocalDate): LocalDate | null {
+  const s = task.schedule;
+  const due = task.next_due ?? null;
+  if (!s || !due || due >= day || validateSchedule(s)) return due;
+  if (s.type === 'recurring' || s.type === 'rule') {
+    const last = toRRule(s).before(new Date(`${day}T23:59:59Z`), true)?.toISOString().slice(0, 10);
+    return last && last > due ? last : due;
+  }
+  if (s.type === 'seasonal') {
+    // The latest first of a listed month by the day, within the year before it.
+    for (let back = 0; back < 12; back++) {
+      const first = monthStart(addMonths(day, -back));
+      if (s.months.includes(Number(first.slice(5, 7)))) return first > due ? first : due;
+    }
+  }
+  return due;
 }
 
 /** The last day of a flexible window that opens on due. */

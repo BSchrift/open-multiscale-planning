@@ -124,4 +124,3 @@ export async function restore(w: Writer, id: string): Promise<PlanChange> {
 
 /** Text as search compares it, ignoring case and accents: decomposed, marks dropped and lower-cased. */
 export const folded = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-

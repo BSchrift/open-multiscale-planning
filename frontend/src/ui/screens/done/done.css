@@ -46,3 +46,5 @@
 [data-layout] .doneaddform { display: flex; flex: 1; flex-direction: column; gap: var(--space-3); padding: var(--space-4); }
 [data-layout='desktop'] .doneaddfoot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 [data-layout='phone'] .doneaddfoot { display: flex; flex-direction: column; gap: var(--space-3); }
+/* The tags Add something you did starts with, from the tag filter. */
+[data-layout] .doneaddtags { display: flex; flex-wrap: wrap; gap: var(--space-2); }

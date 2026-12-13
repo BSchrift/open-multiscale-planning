@@ -137,6 +137,12 @@ export interface Platform {
    * null when it closes without a choice. Missing in a Mac app from before it, where the page draws its own.
    */
   showMenu?(items: readonly NativeMenuItem[]): Promise<string | null>;
+  /**
+   * Only in the Mac app: Edit › Undo, chosen, or pressed where the page left Cmd+Z alone. The listener returns false to
+   * leave it to the focused text field's own undo. Returns an unsubscribe function. Missing in a Mac app from before it,
+   * whose Edit › Undo is only for text.
+   */
+  onUndo?(listener: () => boolean): () => void;
   /** Only where native code can measure the app: memory, and memory warnings. */
   readonly diagnostics?: Diagnostics;
   /** Only where native code can read the battery, and on the Mac each process's CPU (docs/performance.md, Battery). */

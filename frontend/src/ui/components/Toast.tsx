@@ -5,6 +5,7 @@
 //   toast.show('Task moved', { undo: () => restore() });
 //   toast.show('Moved Renew passport to Wed 10am.', { step: { name: 'Move', subject: { type: 'task', id }, ...recorded } });
 //   toast.check('Inbox clear', '12 items processed', true, INBOX_CHECK);
+//   toast.undo(); // Cmd+Z
 
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -38,7 +39,10 @@ interface ToastOptions {
   focusUndo?: boolean;
   /** Said after the message but not shown, such as what the change leaves free. */
   spoken?: string;
-  /** Stays until the next action, such as a tap, rather than going after a few seconds: for a change made out of sight. */
+  /**
+   * Stays until the next action, such as a tap, rather than going after a few seconds: for a change made out of sight. A
+   * toast with Undo for a change made from the keyboard always does.
+   */
   stay?: boolean;
 }
 
@@ -49,6 +53,8 @@ interface ToastApi {
    * an anchor, a selector for the page's own check, it's placed so its check lands on that one, when the page has it.
    */
   check(title: string, detail: string, done: boolean, anchor?: string): void;
+  /** Cmd+Z: the toast's Undo while it shows one, else the newest change in the undo history, saying what it undid. */
+  undo(): void;
 }
 
 const ToastContext = createContext<ToastApi | null>(null);
@@ -113,6 +119,32 @@ export function ToastProvider(props: { children: ReactNode }) {
   const undoEl = useRef<HTMLButtonElement>(null);
   const cardEl = useRef<HTMLDivElement>(null);
   const history = useUndoHistory();
+  // The toast showing, for Cmd+Z: not one waiting for the check.
+  const shown = useRef<Current | null>(null);
+  shown.current = check ? null : current;
+  // Whether the last action came from the keyboard: a key, or a click with no press, as Enter, a screen reader or a switch
+  // makes one. A toast's Undo then stays until the next action, since 5 seconds is too short to reach it (WCAG 2.2.1).
+  const fromKeys = useRef(false);
+  useEffect(() => {
+    let pressed = false;
+    const key = () => void (fromKeys.current = true);
+    const down = () => {
+      pressed = true;
+      fromKeys.current = false;
+    };
+    const click = () => {
+      if (!pressed) fromKeys.current = true;
+      pressed = false;
+    };
+    document.addEventListener('keydown', key, true);
+    document.addEventListener('pointerdown', down, true);
+    document.addEventListener('click', click, true);
+    return () => {
+      document.removeEventListener('keydown', key, true);
+      document.removeEventListener('pointerdown', down, true);
+      document.removeEventListener('click', click, true);
+    };
+  }, []);
 
   const api = useMemo<ToastApi>(() => {
     const show: ToastApi['show'] = (message, { step, ...options } = {}) => {
@@ -124,11 +156,19 @@ export function ToastProvider(props: { children: ReactNode }) {
           if (outcome.kind !== 'done') show(undoMessage(outcome));
         };
       }
+      if (options.undo && fromKeys.current) options.stay = true;
       setCurrent({ ...options, message, key: ++counter.current });
     };
     return {
       show,
       check: (title, detail, done, anchor) => setCheck({ title, detail, done, anchor, leaving: false }),
+      undo: () => {
+        const undo = shown.current?.undo;
+        if (undo) {
+          void undo();
+          setCurrent(null);
+        } else if (history) void history.undo().then((outcome) => show(undoMessage(outcome)));
+      },
     };
   }, [history]);
 

@@ -140,7 +140,7 @@ export function CadenceEditor(props: { settings: Settings; cur: Stretch | null; 
         <input type="checkbox" checked={scheduled} onChange={() => setScheduled(!scheduled)} />
         <span>Remind me to plan on a schedule</span>
       </label>
-      {!scheduled && <p className="small quiet">No stretches or reminders. You can still plan whenever you like.</p>}
+      {!scheduled && <p className="small quiet">No stretches or reminders.</p>}
       {scheduled && (
         <>
           <CadenceFields value={draft} showAnchor={!cur} onChange={setDraft} />

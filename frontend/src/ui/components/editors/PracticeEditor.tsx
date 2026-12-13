@@ -14,6 +14,7 @@ import { weekPractices } from '../../../core/queries';
 import { newId, sessionDay } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { atSetTime, followMessage, followSetTimes, pausedMessage, pausePractice, placeSetTimes, resumedMessage, resumePractice } from '../../../core/setTimes';
+import { backupTimes } from '../../../core/slots';
 import { endPractice } from '../../../core/tasks';
 import { recorded } from '../../../core/undo';
 import type { Fields, LocalDate, Objective, Practice } from '../../../core/types';
@@ -23,8 +24,9 @@ import { DAY_NAMES, newSchedule, practiceRule, scheduleFields, ScheduleFields, s
 import type { ScheduleDraft } from './PracticeSchedule';
 import { SheetOnPhone } from './SheetOnPhone';
 import { HomeNotes } from '../../screens/notes/NoteList';
-import { useLeave } from './useLeave';
+import { UNSAVED, useLeave } from './useLeave';
 import { Button } from '../ds/Button';
+import { useFieldError } from '../ds/Controls';
 
 export { practiceRule };
 
@@ -165,7 +167,7 @@ const TARGET: readonly string[] = ['per', 'target_min', 'sessions'];
  * and saving rewrites nothing it didn't change.
  */
 function scheduleChanges(p: Practice, before: ScheduleDraft, after: ScheduleDraft): Fields<'practice'> {
-  const backups = (p.preferred_times ?? []).slice(1);
+  const backups = backupTimes(p);
   const was = scheduleFields(before, backups);
   const now = scheduleFields(after, backups);
   const keys = SCHEDULE_KEYS.filter((k) => JSON.stringify(was[k] ?? null) !== JSON.stringify(now[k] ?? null));
@@ -313,6 +315,7 @@ export function PracticeFields(props: {
   const p = props.practice;
   const { layout } = useApp();
   const { form, edit, save, leave, saveRef, error, daysError, monday } = usePracticeDraft(p, { ...(props.write ? { write: props.write } : {}), onClose: props.onClose });
+  const tie = useFieldError(error !== UNSAVED && error);
   const { pause, end } = usePracticeActions(p, props.onEnded);
   const { leaveRef } = props;
   useEffect(() => {
@@ -339,6 +342,7 @@ export function PracticeFields(props: {
       <label className="popfield">
         Name
         <input
+          {...tie.field()}
           className="field"
           value={form.title}
           onChange={(event) => edit({ title: event.target.value })}
@@ -350,7 +354,7 @@ export function PracticeFields(props: {
       )}
       <ScheduleFields value={form.schedule} onChange={(schedule) => edit({ schedule })} daysError={daysError} mondayRef={monday} />
       {error && (
-        <div className="fielderr" role="alert">
+        <div className="fielderr" {...tie.message} role="alert">
           {error}
         </div>
       )}
@@ -391,6 +395,7 @@ export function PracticeAdd(props: {
   const [goal, setGoal] = useState(props.objectiveId ?? '');
   const [schedule, setSchedule] = useState(newSchedule);
   const [error, setError] = useState('');
+  const tie = useFieldError(error);
   const [daysError, setDaysError] = useState('');
   const monday = useRef<HTMLInputElement>(null);
   const add = useMutation(async (w, fields: Fields<'practice'>) => {
@@ -431,6 +436,7 @@ export function PracticeAdd(props: {
         <label className="popfield">
           Name
           <input
+            {...tie.field()}
             className="field"
             autoFocus
             value={title}
@@ -451,7 +457,7 @@ export function PracticeAdd(props: {
           mondayRef={monday}
         />
         {error && (
-          <div className="fielderr" role="alert">
+          <div className="fielderr" {...tie.message} role="alert">
             {error}
           </div>
         )}

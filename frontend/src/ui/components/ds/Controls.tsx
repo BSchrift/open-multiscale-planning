@@ -51,6 +51,17 @@ export function Segmented<T extends string>(props: { label: string; options: rea
   );
 }
 
+/**
+ * Ties an error shown by a form to the field it's about, for screen readers: `field()` goes on the field and `message`
+ * on the error. The field then says it's invalid and reads the error with its name, coming back to it later too. A form
+ * whose error can be about one of several fields says which with `field(on)`.
+ */
+export function useFieldError(error: unknown) {
+  const id = useId();
+  const field = (on = true) => (error && on ? { 'aria-invalid': true as const, 'aria-describedby': id } : {});
+  return { field, message: { id } };
+}
+
 /** A text field with its label above, and help and error text tied to it for screen readers. */
 export function TextField(props: Omit<ComponentPropsWithRef<'input'>, 'onChange'> & { label: string; onChange(value: string): void; help?: string; error?: string }) {
   const { label, onChange, help, error, className, ...rest } = props;

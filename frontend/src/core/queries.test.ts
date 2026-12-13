@@ -25,6 +25,7 @@ import {
   oneOffTasks,
   placedMinutes,
   projectTasks,
+  tagCounts,
   tagList,
   tasksOfProject,
 } from './queries';
@@ -287,6 +288,17 @@ function tagged(open: () => Promise<Db>) {
       { tag: 'errands', n: 1 },
       { tag: 'gifts', n: 1 },
     ]);
+  });
+
+  it("counts each tag's live tasks and notes apart, for Settings, past a value that is not a list", async () => {
+    await db.transaction((tx) => add(tx, 'o2', 'task', { kind: 'one_off', title: 'Done and tagged', done_at: '2026-11-03T10:00:00Z', tags: ['errands', 'gifts'] }));
+    expect(await tagCounts(db)).toEqual([
+      { tag: 'bikes', tasks: 1, notes: 0 },
+      { tag: 'café', tasks: 0, notes: 1 },
+      { tag: 'errands', tasks: 2, notes: 0 },
+      { tag: 'gifts', tasks: 1, notes: 1 },
+    ]);
+    await db.transaction((tx) => tx.run("DELETE FROM records WHERE id = 'o2'"));
   });
 
   it('runs every query without failing on a record whose tags are ciphertext', async () => {

@@ -5,6 +5,7 @@
 // QUERY_INDEX and fails if an index it lists is no longer used, or if it scans a whole table.
 
 import { parseClock } from './clock';
+import { tagsVersion } from './db';
 import type { Sql } from './db';
 import { tagsOf } from './tags';
 import type { TagFilter } from './tags';
@@ -168,6 +169,17 @@ export const SQL = {
     GROUP BY j.value
     ORDER BY j.value`,
 
+  // Settings › Tags: each tag on a live task or note, with how many tasks and how many notes have it, A to Z.
+  tagCounts: `
+    SELECT j.value AS tag,
+      COUNT(DISTINCT CASE WHEN r.type = 'task' THEN r.id END) AS tasks,
+      COUNT(DISTINCT CASE WHEN r.type = 'memo' THEN r.id END) AS notes
+    FROM records r, json_each(r.data, '$.tags') j
+    WHERE r.type IN ('task', 'memo') AND json_type(r.data, '$.tags') = 'array'
+      AND json_extract(r.data, '$.deleted_at') IS NULL AND j.type = 'text'
+    GROUP BY j.value
+    ORDER BY j.value`,
+
   // Every task and note, deleted ones included, whose tags hold any of :tags, a JSON list: what a rename, merge or delete
   // of a tag rewrites. A value that isn't a list is never one of them.
   taggedWith: `
@@ -272,6 +284,13 @@ export const SQL = {
       AND json_extract(data, '$.project_id') IN (SELECT id FROM project WHERE state = 'active' AND deleted_at IS NULL)
     ORDER BY id`,
 
+  // The milestones of active and paused projects, which Plan your week's project cards and their status draw.
+  projectMilestones: `
+    SELECT id, data FROM records
+    WHERE type = 'milestone' AND json_extract(data, '$.deleted_at') IS NULL
+      AND json_extract(data, '$.project_id') IN (SELECT id FROM project WHERE state IN ('active', 'paused') AND deleted_at IS NULL)
+    ORDER BY id`,
+
   // Today's week plan and the one finished last, which the queue checks against.
   todayPlans: `
     SELECT id, data FROM records
@@ -302,6 +321,19 @@ export const SQL = {
     SELECT id, data FROM records
     WHERE type = 'block_outcome' AND json_extract(data, '$.deleted_at') IS NULL
       AND id IN (SELECT 'outcome:' || id FROM time_block WHERE start >= ${PUSHBACK_FROM} AND start < ${PUSHBACK_TO})
+    ORDER BY id`,
+
+  // The blocks starting in a range and their answers, cancelled blocks too, for analytics of a week: the More page's line.
+  rangeBlocks: `
+    SELECT id, data FROM records
+    WHERE type = 'time_block' AND json_extract(data, '$.start') >= :from_utc AND json_extract(data, '$.start') < :to_utc
+      AND json_extract(data, '$.deleted_at') IS NULL
+    ORDER BY id`,
+
+  rangeOutcomes: `
+    SELECT id, data FROM records
+    WHERE type = 'block_outcome' AND json_extract(data, '$.deleted_at') IS NULL
+      AND id IN (SELECT 'outcome:' || id FROM time_block WHERE start >= :from_utc AND start < :to_utc)
     ORDER BY id`,
 
   futureBlocks: `
@@ -376,6 +408,7 @@ export const QUERY_INDEX = {
   notesForDay: ['memo_show_on'],
   deletedNotes: [],
   tagList: ['records_by_type'],
+  tagCounts: ['records_by_type'],
   taggedWith: ['records_by_type'],
   heldTags: ['records_by_type'],
   noteAttachments: [],
@@ -389,10 +422,13 @@ export const QUERY_INDEX = {
   projectTasks: ['task_project'],
   shownTasks: ['task_done', 'task_project', 'block_start', 'pick_week'],
   activeMilestones: [],
+  projectMilestones: [],
   todayPlans: [],
   weekPicks: ['pick_week'],
   pushbackBlocks: ['block_start'],
   pushbackOutcomes: ['block_start'],
+  rangeBlocks: ['block_start'],
+  rangeOutcomes: ['block_start'],
   futureBlocks: ['block_task'],
   taskBlocks: ['block_task'],
   futurePicks: ['pick_week'],
@@ -498,6 +534,43 @@ export async function inboxTasks(sql: Sql): Promise<InboxRow[]> {
 /** Each tag on a live task or note, with how many have it, by name. Read when something lists tags, never as a screen changes. */
 export function tagList(sql: Sql): Promise<{ tag: string; n: number }[]> {
   return sql.all(SQL.tagList);
+}
+
+export function tagCounts(sql: Sql): Promise<{ tag: string; tasks: number; notes: number }[]> {
+  return sql.all(SQL.tagCounts);
+}
+
+const tagLists = new WeakMap<Sql, { version: number; list: Promise<{ tag: string; n: number }[]>; read?: { tag: string; n: number }[] }>();
+
+/**
+ * tagList for the screens that list tags, which read again on every change: it's read again only after a change that
+ * may have changed the tags (tagsVersion in core/db.ts), from this device or another, and shared by every screen until
+ * then, since it reads every task and note. A Sql that isn't a database made by createDb reads it each time.
+ */
+export function cachedTagList(sql: Sql): Promise<{ tag: string; n: number }[]> {
+  const version = tagsVersion(sql);
+  if (version === undefined) return tagList(sql);
+  const held = tagLists.get(sql);
+  if (held?.version === version) return held.list;
+  const list = tagList(sql);
+  const entry: { version: number; list: typeof list; read?: Awaited<typeof list> } = { version, list };
+  tagLists.set(sql, entry);
+  list.then(
+    (read) => {
+      entry.read = read;
+    },
+    // A read that failed is read again next time.
+    () => {
+      if (tagLists.get(sql) === entry) tagLists.delete(sql);
+    },
+  );
+  return list;
+}
+
+/** What cachedTagList last read, while still current, so a screen opened again has its tags from its first frame. */
+export function heldTagList(sql: Sql): { tag: string; n: number }[] | undefined {
+  const held = tagLists.get(sql);
+  return held && held.version === tagsVersion(sql) ? held.read : undefined;
 }
 
 /** A record as the search list reads it (core/search.ts). */
@@ -700,6 +773,11 @@ export async function activeMilestones(sql: Sql): Promise<Milestone[]> {
   return wholeRecords<Milestone>(await sql.all(SQL.activeMilestones));
 }
 
+/** The milestones of active and paused projects, as whole records for plan.gatherPlans. */
+export async function projectMilestones(sql: Sql): Promise<Milestone[]> {
+  return wholeRecords<Milestone>(await sql.all(SQL.projectMilestones));
+}
+
 /** This week's plan and the one finished last, as whole records. */
 export async function todayPlans(sql: Sql, week: LocalDate): Promise<WeekPlan[]> {
   return wholeRecords<WeekPlan>(await sql.all(SQL.todayPlans, { week }));
@@ -718,6 +796,16 @@ export async function pushbackBlocks(sql: Sql, thisWeek: LocalDate): Promise<Tim
 /** The answers to the blocks of the weeks pushbackLately counts before thisWeek, as whole records for analytics. */
 export async function pushbackOutcomes(sql: Sql, thisWeek: LocalDate): Promise<BlockOutcome[]> {
   return wholeRecords<BlockOutcome>(await sql.all(SQL.pushbackOutcomes, { this_week: thisWeek }));
+}
+
+/** The blocks starting in a range, cancelled ones too, as whole records for analytics. */
+export async function rangeBlocks(sql: Sql, range: UtcRange): Promise<TimeBlock[]> {
+  return wholeRecords<TimeBlock>(await sql.all(SQL.rangeBlocks, { from_utc: range.from_utc, to_utc: range.to_utc }));
+}
+
+/** The answers to the blocks starting in a range, as whole records for analytics. */
+export async function rangeOutcomes(sql: Sql, range: UtcRange): Promise<BlockOutcome[]> {
+  return wholeRecords<BlockOutcome>(await sql.all(SQL.rangeOutcomes, { from_utc: range.from_utc, to_utc: range.to_utc }));
 }
 
 /** A task's blocks not yet started. A closed task gives these up. */

@@ -22,6 +22,9 @@ export type AccountRequest = (method: 'GET' | 'POST', path: string, body?: unkno
 
 const answer = async (res: Response) => (await res.json().catch(() => null)) as Record<string, unknown> | null;
 
+/** Whether a link is on the files host, over https unless the stack runs locally. */
+export const isFilesLink = (url: string, filesBase: string, local: boolean) => url.startsWith(`${filesBase}/`) && (url.startsWith('https://') || local);
+
 /** The link to the account's export, once the server has built it. It works for a few minutes, and only once. */
 export async function exportData(deps: {
   request: AccountRequest;

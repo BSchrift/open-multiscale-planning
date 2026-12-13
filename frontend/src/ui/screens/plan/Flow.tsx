@@ -62,6 +62,7 @@ import { StepHead } from './StepHead';
 import type { Head } from './StepHead';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { useFieldError } from '../../components/ds/Controls';
 
 const STEPS: StepKey[] = ['goals', 'practices', 'projects', 'inbox', 'finish'];
 const NAMES: Record<StepKey, string> = { start: 'Start', goals: 'Goals', practices: 'Practices', projects: 'Projects', inbox: 'Inbox', finish: 'Finish' };
@@ -109,6 +110,9 @@ function StartStep(props: { data: PlanData; st: Stretch; phone: boolean; head: H
   );
 }
 
+/** What leaving with dates changed but not set says. */
+const DATES_UNSET = "These dates aren't set yet. Set them, or Cancel to drop them.";
+
 function NextDates(props: {
   data: PlanData;
   st: Stretch;
@@ -122,7 +126,9 @@ function NextDates(props: {
   const [start, setStart] = useState(props.st.start);
   const [end, setEnd] = useState(props.st.end);
   const [error, setError] = useState('');
-  const { saveRef, leave } = useLeave(start !== props.st.start || end !== props.st.end, props.onClose, setError, "These dates aren't set yet. Set them, or Cancel to drop them.");
+  const { saveRef, leave } = useLeave(start !== props.st.start || end !== props.st.end, props.onClose, setError, DATES_UNSET);
+  // stretchError's message says which date it's about, or both.
+  const tie = useFieldError(error !== DATES_UNSET && error);
   const { leaveRef } = props;
   useEffect(() => {
     leaveRef.current = leave;
@@ -147,11 +153,11 @@ function NextDates(props: {
     <form className="row small nextdates" aria-label={props.first ? 'First stretch dates' : 'Next stretch dates'} onSubmit={submit}>
       <label className="popfield">
         Starts
-        <input className="field datefield" type="date" value={start} onChange={(event) => (setStart(event.target.value), setError(''))} />
+        <input className="field datefield" {...tie.field(!error.startsWith('End'))} type="date" value={start} onChange={(event) => (setStart(event.target.value), setError(''))} />
       </label>
       <label className="popfield">
         Ends
-        <input className="field datefield" type="date" min={start} value={end} onChange={(event) => (setEnd(event.target.value), setError(''))} />
+        <input className="field datefield" {...tie.field(!error.startsWith('Start'))} type="date" min={start} value={end} onChange={(event) => (setEnd(event.target.value), setError(''))} />
       </label>
       <div className="row">
         <Button ref={saveRef} variant="primary" size="compact" type="submit">
@@ -162,7 +168,7 @@ function NextDates(props: {
         </Button>
       </div>
       {error && (
-        <div className="fielderr" role="alert">
+        <div className="fielderr" {...tie.message} role="alert">
           {error}
         </div>
       )}
@@ -509,7 +515,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
       .then(() => {
         close();
         nav.go('goals', { show: id });
-        toast.show('Planning is saved, so you can continue it later.');
+        toast.show('Planning saved.');
       });
   const openProject = (id: string) =>
     void time
@@ -518,7 +524,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
       .then(() => {
         close();
         nav.go('goals', { project: id });
-        toast.show('Planning is saved, so you can continue it later.');
+        toast.show('Planning saved.');
       });
   // Finishing saves the plan and finishes its planning task, freeing what's left of its block; Undo puts both back.
   const save = useMutation(async (w, fields: Fields<'settings'>, andWeek: boolean) => {

@@ -13,8 +13,10 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=scripts/lib.sh
+source "$root/scripts/lib.sh"
 # Relative to where this was run, since everything below runs in frontend/.
-case "${MULTISCALE_CONFIG_DIR:-/}" in /*) ;; *) export MULTISCALE_CONFIG_DIR="$PWD/$MULTISCALE_CONFIG_DIR" ;; esac
+absolute_config_dir
 # The browser and the Mac app load the build in dist, and the iPhone's build replaces it, so a run started alongside waits.
 [ -n "${MULTISCALE_BUILD_LOCK:-}" ] || exec "$root/frontend/scripts/build-lock.sh" "$0" "$@"
 export ENV="${ENV:-local}"
@@ -39,14 +41,11 @@ if [ "$ENV" = local ]; then
   if [ -z "${LOCAL_API_URL:-}" ]; then
     "$root/scripts/local-stack.sh" "$work/api_url" >"$work/stack.log" 2>&1 &
     stack=$!
-    until [ -s "$work/api_url" ]; do
-      kill -0 "$stack" 2>/dev/null || { cat "$work/stack.log" >&2; exit 1; }
-      sleep 0.5
-    done
+    wait_for_stack "$stack" "$work/api_url" "$work/stack.log"
     export LOCAL_API_URL="$(cat "$work/api_url")"
   fi
   # A free port of its own. A deployment's sign-in returns only to 5199, the Playwright config's default.
-  export HISTORY_WEB_PORT="${HISTORY_WEB_PORT:-$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')}"
+  export HISTORY_WEB_PORT="${HISTORY_WEB_PORT:-$(free_port)}"
 fi
 # Its own user, never the test user that scripts/test-deployed.sh may have put in MULTISCALE_TARGET.
 if ! MULTISCALE_TARGET="$(MULTISCALE_TEST_USER=history node scripts/test-target.mjs)"; then

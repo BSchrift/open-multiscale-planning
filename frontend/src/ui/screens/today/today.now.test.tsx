@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getRecord, outcomeId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { renderApp } from '../../app/testing';
@@ -198,7 +198,22 @@ describe('the Now card', () => {
       expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ paused_at: null, paused_min: 9, end: at('15:09') });
     });
 
-    describe('the P key', () => {
+    it('P alone does nothing until Settings turns single keys on, and Option or Alt with P pauses either way (WCAG 2.1.4)', async () => {
+      const t = await open(running);
+      const now = await screen.findByRole('region', { name: 'Current block' });
+      const ring = await within(now).findByRole('button', { name: /^Pause, / });
+      expect(ring).toHaveAttribute('aria-keyshortcuts', 'Alt+P');
+      await userEvent.keyboard('p');
+      await settle();
+      expect((await getRecord(t.db, 'time_block', 'b1'))?.paused_at ?? null).toBeNull();
+      // Option with P types π on a Mac, so its code says which key it was.
+      fireEvent.keyDown(window, { key: 'π', code: 'KeyP', altKey: true });
+      expect(await within(now).findByRole('button', { name: /^Resume, / })).toBeVisible();
+      expect((await getRecord(t.db, 'time_block', 'b1'))?.paused_at).toBe(NOW);
+    });
+
+    describe('the P key, with single keys on', () => {
+      beforeEach(() => localStorage.setItem('multiscale.processKeys', 'true'));
 
       it('on desktop, pauses and resumes as the ring does, with the same toast and take-back', async () => {
         const t = await open(running);
@@ -215,7 +230,7 @@ describe('the Now card', () => {
         expect(await screen.findByText('Resumed. It now ends at 3:09pm.')).toBeVisible();
         expect(screen.queryByText('Paused Write the report')).toBeNull();
         // The ring says it's there, for screen readers.
-        expect(within(now).getByRole('button', { name: /^Pause, / })).toHaveAttribute('aria-keyshortcuts', 'P');
+        expect(within(now).getByRole('button', { name: /^Pause, / })).toHaveAttribute('aria-keyshortcuts', 'P Alt+P');
         // P straight after takes the Resume back, and Pause's toast takes the place of Resume's.
         await userEvent.keyboard('p');
         await waitFor(async () => expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ paused_at: NOW, end: at('15:00') }));
@@ -247,7 +262,7 @@ describe('the Now card', () => {
           await userEvent.keyboard('p');
           holder.remove();
         }
-        for (const held of ['Meta', 'Control', 'Alt', 'Shift']) await userEvent.keyboard(`{${held}>}p{/${held}}`);
+        for (const held of ['Meta', 'Control', 'Shift']) await userEvent.keyboard(`{${held}>}p{/${held}}`);
         await settle();
         expect(screen.queryByText('Paused Write the report')).toBeNull();
         expect((await getRecord(t.db, 'time_block', 'b1'))?.paused_at ?? null).toBeNull();
@@ -330,7 +345,7 @@ describe('the Now card', () => {
       const key = within(now).getByRole('group', { name: 'Key' });
       expect(within(key).getByText('Time spent, filling toward the end')).toBeVisible();
       // On desktop it names the key that does the same.
-      expect(within(key).getByText('Tap the ring or press P to pause the countdown')).toBeVisible();
+      expect(within(key).getByText('Tap the ring or press Alt+P to pause the countdown')).toBeVisible();
       expect(within(key).getByText('Resume, and the end moves later')).toBeVisible();
       await userEvent.click(info);
       expect(within(now).queryByRole('group', { name: 'Key' })).toBeNull();

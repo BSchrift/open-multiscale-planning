@@ -8,7 +8,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { addDays, formatDate, localDate, today } from '../../../core/dates';
 import { readSearch, restore, searchNotes } from '../../../core/memos';
-import { deletedNotes, notesList, tagList } from '../../../core/queries';
+import { deletedNotes, notesList } from '../../../core/queries';
 import type { NoteRow } from '../../../core/queries';
 import { getSettings } from '../../../core/records';
 import { colourOf, hereCounts, matchesFilter, tagsShown } from '../../../core/tags';
@@ -16,7 +16,7 @@ import { recorded } from '../../../core/undo';
 import type { ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { useToast } from '../../components/Toast';
-import { Button, Icon, nothingTagged, TagFills, TagFilter, useTagFilter } from '../../components/ds';
+import { Button, Icon, nothingTagged, TagFills, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
 import { useHomeNames } from './HomePicker';
 import { NoteRowButton } from './NoteList';
 import { NotePopup } from './NotePopup';
@@ -40,12 +40,13 @@ export default function Screen(props: ScreenProps) {
   const toast = useToast();
   const ids = { search: useId(), help: useId(), all: useId(), deleted: useId(), status: useId() };
   const data = useQuery(async (sql) => {
-    const [notes, tags, settings] = await Promise.all([notesList(sql), tagList(sql), getSettings(sql)]);
-    return { notes, known: tags.map((t) => t.tag), settings };
+    const [notes, settings] = await Promise.all([notesList(sql), getSettings(sql)]);
+    return { notes, settings };
   }, []).data;
   const notes = data?.notes;
-  const known = data?.known ?? [];
-  const { filter, setFilter, notice } = useTagFilter(data?.known);
+  const tags = useFilterTags(!!data)?.known;
+  const known = tags ?? [];
+  const { filter, setFilter, notice } = useTagFilter(tags);
   const names = useHomeNames();
   const deleted = useQuery((sql) => deletedNotes(sql), []).data ?? [];
   const [query, setQuery] = useState('');
@@ -182,12 +183,12 @@ export default function Screen(props: ScreenProps) {
           Finds words and #tags in titles, descriptions and tags, ignoring case and accents.
         </p>
       </div>
-      <p className={`quiet${phone ? ' small' : ''}`}>Things to look up or remember. Nothing here is due or ticked.</p>
+      <p className={`quiet${phone ? ' small' : ''}`}>Things to look up or remember.</p>
       <div className="sr" role="status" aria-live="polite">
         {said}
       </div>
       {notes && notes.length === 0 && (
-        <p className={text}>No notes yet. In Process, Save as note keeps an Inbox item here, with what you wrote and attached.</p>
+        <p className={text}>No notes yet.</p>
       )}
       {term ? (
         <section className="stack8" aria-label="Search results">

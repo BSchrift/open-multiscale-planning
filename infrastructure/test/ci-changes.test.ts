@@ -22,9 +22,13 @@ function changes(event: string, paths: string[]) {
     env: { PATH: process.env.PATH, GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: summary },
   });
   assert.equal(r.status, 0, r.stderr);
-  return { ios: readFileSync(output, 'utf8'), summary: readFileSync(summary, 'utf8'), stdout: r.stdout };
+  const out = readFileSync(output, 'utf8');
+  assert.match(out, /^ios=(true|false)\nwidgets=(true|false)\n$/);
+  const [ios, widgets] = out.split('\n');
+  return { ios: `${ios}\n`, widgets: `${widgets}\n`, summary: readFileSync(summary, 'utf8'), stdout: r.stdout };
 }
 const runsIos = (event: string, paths: string[]) => changes(event, paths).ios === 'ios=true\n';
+const runsWidgets = (event: string, paths: string[]) => changes(event, paths).widgets === 'widgets=true\n';
 
 describe('scripts/ci-changes.sh', () => {
   it('runs the iPhone job for a pull request that changes what the app is built from', () => {
@@ -104,6 +108,54 @@ describe('scripts/ci-changes.sh', () => {
     assert.equal(r.stdout, r.summary);
   });
 
+  // The widgets' Swift package builds from its own folder, so the web app and the rest of the iPhone project don't
+  // reach it. Its fixtures and tokens are files in it, which the frontend job checks against the app.
+  it('runs the widgets job only for what the widgets, the extensions and their shared code are built from', () => {
+    for (const path of [
+      'frontend/ios/App/MultiscaleWidgets/Package.swift',
+      'frontend/ios/App/MultiscaleWidgets/Sources/WidgetUI/Tokens.swift',
+      'frontend/ios/App/MultiscaleWidgets/Sources/WidgetTestSupport/Fixtures/states.json',
+      'frontend/ios/App/MultiscaleWidgets/Tests/WidgetUITests/Render.swift',
+      'frontend/ios/App/CaptureWidget/CaptureControl.swift',
+      'frontend/ios/App/Shared/ShareQueue.swift',
+      'scripts/test-widget-renders.sh',
+      'Makefile',
+      '.github/workflows/ci.yml',
+    ]) {
+      assert.ok(runsWidgets('pull_request', [path]), path);
+    }
+    for (const path of [
+      'frontend/src/ui/screens/today/Today.tsx',
+      'frontend/src/core/widgetSnapshot.ts',
+      'frontend/src/core/widgetFixtures.test.ts',
+      'frontend/src/ui/styles/tokens.css',
+      'frontend/ios/App/App/AppDelegate.swift',
+      'frontend/ios/App/UITests/MultiscaleUITests.swift',
+      'frontend/ios/App/MultiscaleWidgets/README.md',
+      'frontend/package.json',
+      'scripts/test-ios.sh',
+      'backend/main.go',
+    ]) {
+      assert.ok(!runsWidgets('pull_request', [path]), path);
+    }
+    const r = changes('pull_request', ['frontend/src/App.tsx']);
+    assert.match(r.summary, /widgets' tests are skipped: none of the 1 changed files/);
+    assert.ok(runsWidgets('merge_group', ['frontend/ios/App/Shared/x.swift']));
+    for (const event of ['push', 'schedule', 'workflow_dispatch']) {
+      assert.ok(runsWidgets(event, ['docs/releasing.md']), event);
+    }
+  });
+
+  it('counts every tracked file in the widgets package, and what make test-widgets runs', () => {
+    const tracked = execFileSync('git', ['ls-files', 'frontend/ios/App/MultiscaleWidgets'], { cwd: repo, encoding: 'utf8' })
+      .split('\n')
+      .filter((path) => path && !path.endsWith('.md'));
+    assert.ok(tracked.length > 10);
+    assert.deepEqual(tracked.filter((path) => !runsWidgets('pull_request', [path])), []);
+    const makefile = readFileSync(join(repo, 'Makefile'), 'utf8');
+    assert.match(makefile, /^test-widgets:\n\tcd frontend\/ios\/App\/MultiscaleWidgets && swift test$/m);
+  });
+
   it('says in the summary why it skipped, with what changed', () => {
     const r = changes('pull_request', ['docs/releasing.md', 'backend/main.go']);
     assert.equal(r.ios, 'ios=false\n');
@@ -179,6 +231,7 @@ describe('the iPhone job in .github/workflows/ci.yml', () => {
     assert.equal(job['runs-on'], 'ubuntu-latest');
     assert.ok(job.steps.some((step) => step.run?.includes('scripts/ci-changes.sh "$GITHUB_EVENT_NAME"')));
     assert.match(job.outputs?.ios ?? '', /steps\.\w+\.outputs\.ios/);
+    assert.match(job.outputs?.widgets ?? '', /steps\.\w+\.outputs\.widgets/);
     assert.ok(simulator?.needs?.includes('changes'));
     assert.equal(simulator?.if, "needs.changes.outputs.ios == 'true'");
   });
@@ -262,7 +315,7 @@ describe('the iPhone job in .github/workflows/ci.yml', () => {
       const o = origin();
       o.git('checkout', '-q', '-b', 'merge', o.main);
       o.git('merge', '-q', '--no-ff', '-m', 'merge app', 'app');
-      assert.equal(runStep(o, 'pull_request', 'pull/1/merge'), 'ios=true\n');
+      assert.equal(runStep(o, 'pull_request', 'pull/1/merge'), 'ios=true\nwidgets=false\n');
     });
 
     it("reads a merge group's changes against the main it was made from, PRs ahead of it included", () => {
@@ -271,13 +324,13 @@ describe('the iPhone job in .github/workflows/ci.yml', () => {
       o.git('checkout', '-q', '-b', 'group', o.main);
       o.git('merge', '-q', '--no-ff', '-m', 'merge app', 'app');
       o.git('merge', '-q', '--no-ff', '-m', 'merge docs', 'docs');
-      assert.equal(runStep(o, 'merge_group', 'gh-readonly-queue/main/pr-2', { MERGE_GROUP_BASE: o.main }), 'ios=true\n');
+      assert.equal(runStep(o, 'merge_group', 'gh-readonly-queue/main/pr-2', { MERGE_GROUP_BASE: o.main }), 'ios=true\nwidgets=false\n');
     });
 
     it('runs on a push to main without reading a diff', () => {
       const o = origin();
       o.git('checkout', '-q', 'docs');
-      assert.equal(runStep(o, 'push', 'main-copy'), 'ios=true\n');
+      assert.equal(runStep(o, 'push', 'main-copy'), 'ios=true\nwidgets=true\n');
     });
   });
 
@@ -285,11 +338,11 @@ describe('the iPhone job in .github/workflows/ci.yml', () => {
     assert.ok('workflow_dispatch' in ci.on);
   });
 
-  // The iPhone widgets' job holds a macOS runner too, and tests only what the iPhone app is built from, so it runs when
-  // the iPhone job does.
+  // The iPhone widgets' job holds a macOS runner too, so it runs only when the changes job finds something of its own.
   it('leaves every other job to run whatever changed', () => {
     const conditional = Object.entries(ci.jobs).filter(([, job]) => job.if).map(([name]) => name);
     assert.deepEqual(conditional, ['ios-simulator', 'ios', 'widgets']);
-    assert.equal(ci.jobs.widgets!.if, ci.jobs['ios-simulator']!.if);
+    assert.deepEqual(ci.jobs.widgets!.needs, ['changes']);
+    assert.equal(ci.jobs.widgets!.if, "needs.changes.outputs.widgets == 'true'");
   });
 });

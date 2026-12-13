@@ -15,7 +15,7 @@
 // A sync refused because the account was deleted, on this device or another, erases this device's copy and signs it
 // out, and Settings says so until someone signs in.
 
-import { deleteAccount, exportData } from './account';
+import { deleteAccount, exportData, isFilesLink } from './account';
 import type { AppConfig } from './appConfig';
 import { sweepOrphans } from './attachments';
 import { createAuth, tokenSubject } from './auth';
@@ -65,6 +65,11 @@ export function createSyncRunner(deps: {
   send: SyncSend;
   /** Runs after each sync that worked, such as uploading what the server now has the records for. Never stops a sync. */
   afterSync?(): Promise<void>;
+  /**
+   * Runs after each pass that removes expired records, at launch and after each sync that worked, such as removing the
+   * files of attachments that went. Never stops a sync.
+   */
+  afterExpiry?(): Promise<unknown>;
   /** Calls back when the computer wakes from sleep or its screen unlocks. Only on the Mac. */
   onWake?(listener: () => void): () => void;
   /**
@@ -89,13 +94,18 @@ export function createSyncRunner(deps: {
 
   /** Expiry never stops a sync: what it misses now, it does next time. */
   const expire = (work: () => Promise<unknown>) => work().catch((err: unknown) => console.error('Expiry failed', err));
+  // A sync's pull of everything after a reset drops what the server didn't send, so the pass after it covers that too.
+  const removeExpired = async () => {
+    await expireLocal(db, clock);
+    await deps.afterExpiry?.();
+  };
 
   async function syncOnce(): Promise<void> {
     if (!launched) {
       launched = true;
       await expire(async () => {
         await backfillExpiry(db, clock);
-        await expireLocal(db, clock);
+        await removeExpired();
       });
     }
     // sync.pull ends when a screen draws what this brought (ui/app/store.tsx), unless it brought nothing.
@@ -136,7 +146,7 @@ export function createSyncRunner(deps: {
     await expire(async () => {
       if (await getMeta(db, META.expiryRecheck)) await backfillExpiry(db, clock, true);
     });
-    await expire(() => expireLocal(db, clock));
+    await expire(removeExpired);
     // After that pass, and only after a pull that reached the end, which could have brought an item with the tag.
     await expire(() => pruneTagColours(db, clock));
     await deps.afterSync?.().catch((err: unknown) => console.error('After sync failed', err));
@@ -371,7 +381,7 @@ export function startAppSync(
   };
   // An export's link is only ever to the files host: https, except the local stack's stand-in.
   const filesBase = config.filesUrl ?? `${config.apiUrl}/edge`;
-  const isFilesLink = (url: string) => url.startsWith(`${filesBase}/`) && (url.startsWith('https://') || config.env === 'local');
+  const filesLink = (url: string) => isFilesLink(url, filesBase, config.env === 'local');
   const runner = createSyncRunner({
     db: platform.db,
     clock,
@@ -379,6 +389,7 @@ export function startAppSync(
     onOnline,
     send,
     afterSync: () => files.run(),
+    afterExpiry: () => files.sweep(),
     onWake: platform.onWake,
     onAccountDeleted: eraseDeleted,
   });
@@ -502,7 +513,7 @@ export function startAppSync(
      */
     settled: runner.settled,
     /** The link to an export of everything the account has, once the server has built it. Throws ExportError or SyncError. */
-    exportData: () => exportData({ request: accountRequest, wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)), isFilesLink }),
+    exportData: () => exportData({ request: accountRequest, wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)), isFilesLink: filesLink }),
     /**
      * The account Delete would delete: whether the sign-in is the account this device's data belongs to, and then its
      * email. Signed in again as another, it's not, nothing may be deleted here, and the other account isn't named.

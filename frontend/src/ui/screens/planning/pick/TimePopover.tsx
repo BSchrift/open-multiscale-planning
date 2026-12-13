@@ -106,12 +106,13 @@ export function TimePopover(props: {
           planned turned off takes it out, as Remove does, each with Undo. */}
       {row.c.picked && <WeekPills className="stacked" names={props.names} value="this" letterKeys onChange={(week) => (week === 'next' ? props.onMove() : props.onRemove())} />}
       {said && (
-        <div className="fielderr" role="alert">
+        <div className="fielderr" id={`${id}-said`} role="alert">
           {said}
         </div>
       )}
       <div className="row">
-        <Button ref={saveRef} {...btn} variant="primary" type="button" onClick={save}>
+        {/* Leaving unsaved focuses Save, which then reads why. */}
+        <Button ref={saveRef} {...btn} variant="primary" type="button" aria-describedby={said ? `${id}-said` : undefined} onClick={save}>
           Save
         </Button>
         <Button {...btn} type="button" onClick={props.onClose}>

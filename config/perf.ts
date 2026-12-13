@@ -6,7 +6,7 @@
 export type Platform = 'web-desktop' | 'web-phone' | 'mac' | 'iphone';
 export const PLATFORMS: readonly Platform[] = ['web-desktop', 'web-phone', 'mac', 'iphone'];
 
-export type Unit = 'ms' | 'MB' | 'KB' | 'count';
+export type Unit = 'ms' | 'MB' | 'KB' | 'count' | 'per s';
 
 /** One row of a KPI's targets: the platforms and the scenario it holds for. Without a scenario, the default one. */
 export interface Target {
@@ -165,13 +165,29 @@ export const KPIS: readonly Kpi[] = [
   { name: 'mem.heap', label: 'Web heap', section: 'other', unit: 'MB', kind: 'run', targets: [{ platforms: DESKTOP, p50: 60 }, { platforms: DESKTOP, scenario: 'five-year', p50: 120 }] },
   { name: 'web.initial', label: 'Page scripts and styles', section: 'other', unit: 'KB', kind: 'build', targets: [{ platforms: ['web-desktop'], p50: 200 }] },
   { name: 'web.firstload', label: 'First-load bytes', section: 'other', unit: 'KB', kind: 'build', targets: [{ platforms: ['web-desktop'], p50: 800 }] },
-  // Battery (docs/performance.md, Battery): the idle soak and the busy minute, each a scenario of its own.
-  { name: 'battery.idle.cpu', label: 'CPU time in a 10-minute idle soak', section: 'battery', unit: 'ms', kind: 'run', targets: [] },
-  { name: 'battery.idle.syncs', label: 'Syncs in a 10-minute idle soak', section: 'battery', unit: 'count', kind: 'run', targets: [] },
+  // Battery (docs/performance.md, Battery): the idle soak and the busy minute, each a scenario of its own and one number
+  // a run, so a budget is its p50. Each is the 90th percentile of CI's runs on 12 December 2026 plus a quarter, rounded
+  // up; the counts are exact, since one sync more is the regression they're for. docs/performance.md lists the runs.
+  {
+    name: 'battery.idle.cpu', label: 'CPU time in a 10-minute idle soak', section: 'battery', unit: 'ms', kind: 'run',
+    targets: [{ platforms: ['mac'], scenario: 'idle', p50: 19_000 }],
+  },
+  { name: 'battery.idle.wakeups', label: 'Idle wakeups in an idle soak', section: 'battery', unit: 'per s', kind: 'run', targets: [{ platforms: ['mac'], scenario: 'idle', p50: 85 }] },
+  { name: 'battery.idle.syncs', label: 'Syncs in a 10-minute idle soak', section: 'battery', unit: 'count', kind: 'run', targets: [{ platforms: ['mac'], scenario: 'idle', p50: 2 }] },
   { name: 'battery.idle.timers', label: 'Timer fires in a 10-minute idle soak', section: 'battery', unit: 'count', kind: 'run', targets: [] },
-  { name: 'battery.busy.cpu', label: 'CPU time in the busy minute', section: 'battery', unit: 'ms', kind: 'run', targets: [] },
-  { name: 'battery.busy.bytes', label: "The busy minute's sync bytes", section: 'battery', unit: 'KB', kind: 'run', targets: [] },
-  { name: 'battery.busy.syncs', label: 'Syncs in the busy minute', section: 'battery', unit: 'count', kind: 'run', targets: [] },
+  {
+    name: 'battery.busy.cpu', label: 'CPU time in the busy minute', section: 'battery', unit: 'ms', kind: 'run',
+    // shortcut: the phone's and the Mac app's have no budget until their first nightly runs, which can set them.
+    targets: [{ platforms: ['web-desktop'], scenario: 'busy', p50: 4_000 }],
+  },
+  {
+    name: 'battery.busy.bytes', label: "The busy minute's sync bytes", section: 'battery', unit: 'KB', kind: 'run',
+    targets: [{ platforms: ['web-desktop', 'web-phone', 'mac'], scenario: 'busy', p50: 2 }],
+  },
+  {
+    name: 'battery.busy.syncs', label: 'Syncs in the busy minute', section: 'battery', unit: 'count', kind: 'run',
+    targets: [{ platforms: ['web-desktop', 'web-phone', 'mac'], scenario: 'busy', p50: 6 }],
+  },
 ];
 
 /** API Gateway's responseLatency per route, from staging's access logs under the nightly request mix. Milliseconds. */

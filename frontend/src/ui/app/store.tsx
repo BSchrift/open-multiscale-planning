@@ -22,6 +22,8 @@ import type { Updater } from '../../core/updates';
 import type { Platform } from '../../platform/types';
 import { useToast } from '../components/Toast';
 import type { Layout } from './registry';
+import { createUndoHistory, UndoHistoryContext } from './undoHistory';
+import type { UndoHistory } from './undoHistory';
 
 export interface App {
   platform: Platform;
@@ -34,6 +36,8 @@ export interface App {
   updates?: Updater;
   /** When the running bundle was built: its commit's time in seconds. What's new dates an update by it. */
   build?: number;
+  /** The changes made in this window, for Undo after their toasts have gone. */
+  history: UndoHistory;
 }
 
 const AppContext = createContext<App | null>(null);
@@ -67,11 +71,27 @@ function useLayout(platform: Platform, forced?: Layout): Layout {
   return narrow ? 'phone' : 'desktop';
 }
 
-export function AppProvider(props: { platform: Platform; clock: Clock; layout?: Layout; sync?: AppSync; updates?: Updater; build?: number; children: ReactNode }) {
+export function AppProvider(props: {
+  platform: Platform;
+  clock: Clock;
+  layout?: Layout;
+  sync?: AppSync;
+  updates?: Updater;
+  build?: number;
+  /** A test's own history, to undo from after a toast has gone. */
+  history?: UndoHistory;
+  children: ReactNode;
+}) {
   const { platform, clock, sync, updates, build, children } = props;
   const layout = useLayout(platform, props.layout);
-  const app = useMemo(() => ({ platform, db: platform.db, clock, layout, sync, updates, build }), [platform, clock, layout, sync, updates, build]);
-  return <AppContext.Provider value={app}>{children}</AppContext.Provider>;
+  const made = useMemo(() => createUndoHistory({ db: platform.db, clock, sync: async () => sync?.syncNow() }), [platform, clock, sync]);
+  const history = props.history ?? made;
+  const app = useMemo(() => ({ platform, db: platform.db, clock, layout, sync, updates, build, history }), [platform, clock, layout, sync, updates, build, history]);
+  return (
+    <AppContext.Provider value={app}>
+      <UndoHistoryContext.Provider value={history}>{children}</UndoHistoryContext.Provider>
+    </AppContext.Provider>
+  );
 }
 
 interface QueryResult<T> {
@@ -245,12 +265,27 @@ export function useToday(): LocalDate {
 const stickyListeners = new Map<string, Set<(value: unknown) => void>>();
 
 /** useState kept on this device across restarts, for things like the current planning step. Never synced. */
+/**
+ * A sticky value as stored, or the initial one when nothing is stored or what is can't be read. Another version or a
+ * cut-short write may have stored another type, such as null where a list is kept, which would stop a screen drawing, so
+ * a value of a different type than a non-null initial reads as the initial.
+ */
+export function stickyValue<T>(stored: string | null, initial: T): T {
+  if (stored === null) return initial;
+  try {
+    const parsed: unknown = JSON.parse(stored);
+    const sameType = typeof parsed === typeof initial && parsed !== null && Array.isArray(parsed) === Array.isArray(initial);
+    return initial === null || sameType ? (parsed as T) : initial;
+  } catch {
+    return initial;
+  }
+}
+
 export function useStickyState<T>(key: string, initial: T): [T, (next: T) => void] {
   const storageKey = `multiscale.${key}`;
   const [value, setValue] = useState<T>(() => {
     try {
-      const stored = localStorage.getItem(storageKey);
-      return stored === null ? initial : (JSON.parse(stored) as T);
+      return stickyValue(localStorage.getItem(storageKey), initial);
     } catch {
       return initial;
     }

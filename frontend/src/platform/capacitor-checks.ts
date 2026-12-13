@@ -18,7 +18,7 @@ import { applyRemote, getSettings, setWeekPick, transact, updateSettings, weekPl
 import type { Reminder } from '../core/types';
 import { writeEverySeen } from '../core/whatsNew';
 import { capacitorSqlDriver, createCapacitorPlatform } from './capacitor';
-import { timeHistoryQueries } from './history-checks';
+import { timeHistoryQueries, timeSearch } from './history-checks';
 import type { Platform } from './types';
 
 /** The debug build's hooks for this page (ChecksPlugin in BridgeViewController.swift). */
@@ -367,6 +367,15 @@ button('Seed under way then later', () =>
 );
 // A block half an hour out, still to come with free time after it, for Week's day to move.
 button('Seed later', () => seed(platform.db, [{ title: 'Shape the loaf', from: 30, to: 90 }]));
+// Four one offs for today with no time, and a block later, for Today's list of them pinned under the day row.
+button('Seed day list', () =>
+  seed(
+    platform.db,
+    [{ title: 'Shape the loaf', from: 30, to: 90 }],
+    [],
+    ['Buy flour', 'Clean the proofing basket', 'Order a baking stone', 'Sharpen the lame'].map((title) => ({ title, inDays: 0 })),
+  ),
+);
 // A one off dated two weeks out, so its popup has a date field with a date in it, which iOS draws its own way.
 button('Seed dated one off', () => seed(platform.db, [], [], [{ title: 'Return the drill', inDays: 14 }]));
 // The performance runner's data and numbers (PerfUITests, scripts/test-perf-ios.sh): a year of history ending now, as a
@@ -401,6 +410,20 @@ button('Seed battery', async () => {
 button('Battery', async () => `battery:${JSON.stringify(await Checks.batteryMarks())}`);
 // Today and Week on what the app synced, for the history-scale test (scripts/test-history.sh).
 button('History', async () => `history:${JSON.stringify(await timeHistoryQueries(platform.db))}`);
+// Search's list and an FTS5 index timed on the five-year history in a database of its own, landed in pages as a first
+// sync lands it, so CI's iPhone measures them on every run (NativeUITests), not only the history-scale test.
+button('Search', async () => {
+  const db = await openDb(await capacitorSqlDriver('search-check'));
+  try {
+    await db.run('DELETE FROM records');
+    const changes = historyChanges();
+    for (let i = 0; i < changes.length; i += 5000) await applyRemote(db, changes.slice(i, i + 5000));
+    await refreshStatistics(db);
+    return `search:${JSON.stringify(await timeSearch(db))}`;
+  } finally {
+    await db.close();
+  }
+});
 log('ready');
 // On the app's console too, where scripts/test-ios.sh waits for it as it warms up a new Simulator.
 console.info('native-checks ready');

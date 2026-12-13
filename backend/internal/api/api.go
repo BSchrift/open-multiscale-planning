@@ -631,8 +631,13 @@ func takesGzip(values []string) bool {
 			if !strings.EqualFold(strings.TrimSpace(name), "gzip") {
 				continue
 			}
-			if q, ok := strings.CutPrefix(strings.ReplaceAll(params, " ", ""), "q="); ok {
-				if weight, err := strconv.ParseFloat(q, 64); err == nil && weight == 0 {
+			// Any parameter may be the q, in any case: gzip;level=1;q=0 and gzip; Q=0 refuse gzip too.
+			for _, param := range strings.Split(params, ";") {
+				name, q, _ := strings.Cut(param, "=")
+				if !strings.EqualFold(strings.TrimSpace(name), "q") {
+					continue
+				}
+				if weight, err := strconv.ParseFloat(strings.TrimSpace(q), 64); err == nil && weight == 0 {
 					return false
 				}
 			}

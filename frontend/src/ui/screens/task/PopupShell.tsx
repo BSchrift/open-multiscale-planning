@@ -11,6 +11,7 @@ import { useApp } from '../../app/store';
 import { LeavePopup } from '../../components/blocks/BlockSection';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { useFieldError } from '../../components/ds/Controls';
 import { Sheet } from '../../components/Sheet';
 
 export function PopupShell(props: {
@@ -35,6 +36,8 @@ export function PopupShell(props: {
   const { layout } = useApp();
   const phone = layout === 'phone';
   const [renaming, setRenaming] = useState(false);
+  // A blank name is the one error about the name; the others are about the dates.
+  const tie = useFieldError(props.error);
   const head = useRef<HTMLHeadingElement>(null);
 
   // After the dialog takes focus, which its own effect does first.
@@ -48,7 +51,7 @@ export function PopupShell(props: {
           {phone && <div className="taskpopgrab" aria-hidden="true" />}
           <div className="taskpophead">
             {renaming && props.rename ? (
-              <input className="field taskpopnamefield" aria-label="Name" autoFocus maxLength={MAX_TITLE} value={props.name} onChange={(event) => props.rename!(event.target.value)} />
+              <input className="field taskpopnamefield" {...tie.field(!props.name.trim())} aria-label="Name" autoFocus maxLength={MAX_TITLE} value={props.name} onChange={(event) => props.rename!(event.target.value)} />
             ) : (
               <h2 ref={head} tabIndex={-1}>
                 {props.rename ? (
@@ -74,7 +77,7 @@ export function PopupShell(props: {
         <div className="taskpopbody">
           <LeavePopup.Provider value={props.leave}>{props.children}</LeavePopup.Provider>
           {props.error && (
-            <div className="fielderr" role="alert">
+            <div className="fielderr" {...tie.message} role="alert">
               {props.error}
             </div>
           )}

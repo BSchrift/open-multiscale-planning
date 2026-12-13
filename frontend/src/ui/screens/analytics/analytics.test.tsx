@@ -177,6 +177,31 @@ describe('analytics, stretch view', () => {
     await waitFor(async () => expect((await getRecord(t.db, 'project', 'p1'))?.estimates_raised_at ?? null).toBeNull());
     expect(await screen.findByRole('button', { name: 'Raise estimates' })).toBeVisible();
   });
+
+  it('undoes Stop suggesting them and Raise estimates from the history, after their toasts have gone', async () => {
+    const t = await open('desktop', async (w) => {
+      await base(w);
+      for (const day of ['2026-10-06', '2026-10-13', '2026-10-20', '2026-10-27', '2026-11-03']) await block(w, { task: 't1' }, day, 1080, 60, 'not');
+      for (let i = 0; i < 5; i++) {
+        const id = await w.create('task', { kind: 'project', project_id: 'p1', title: `Step ${i}`, estimate_min: 60, done_at: '2026-10-21T15:00:00Z' });
+        await block(w, { task: id }, '2026-10-21', 540 + i * 100, 90, 'done');
+      }
+      await w.create('task', { kind: 'project', project_id: 'p1', title: 'Shape the loaf', estimate_min: 60 }, 'open');
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'This stretch' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Stop suggesting them' }));
+    expect(await screen.findByText('Stopped suggesting those times.')).toBeVisible();
+    expect(t.history.next().undo).toBe('Stop suggesting them');
+    expect((await t.history.undo()).kind).toBe('done');
+    expect((await getSettings(t.db)).avoided_slots).toEqual([]);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Raise estimates' }));
+    expect(await screen.findByText('Sourdough tasks now start with longer estimates.')).toBeVisible();
+    expect(t.history.next().undo).toBe('Raise estimates');
+    expect((await t.history.undo()).kind).toBe('done');
+    expect((await getRecord(t.db, 'task', 'open'))?.estimate_min).toBe(60);
+    expect(await screen.findByRole('button', { name: 'Raise estimates' })).toBeVisible();
+  });
 });
 
 describe('analytics on phone', () => {

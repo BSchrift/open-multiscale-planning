@@ -29,7 +29,7 @@ const NOTES: Record<Section, string> = {
   sync: 'sync.send is the push alone and the one to watch; sync.push includes the 2-second wait before a push, so it is for trends only.',
   other: 'Notification actions, memory and web bytes from CI, then the server, from staging’s own logs.',
   battery:
-    "Battery's CI runs, report-only: the iPhone Simulator's busy minute (capture, process three items, move a block, Sync now) and 10-minute idle soak in the background, signed in to a stand-in API, each night. The lines across are the budgets, each run's p50 being its one number. Real devices' battery numbers are on each environment's own dashboard, under Battery.",
+    "Battery's CI runs, report-only: the Mac app's 10-minute idle soak with its window closed, on macOS, and the iPhone Simulator's in the background; and the busy minute (capture, process three items, move a block, Sync now) on the browser, the Mac app and the iPhone Simulator, signed in to a stand-in API. The lines across are the budgets, each run's p50 being its one number. Real devices' battery numbers are on each environment's own dashboard, under Battery.",
 };
 
 const LATER =

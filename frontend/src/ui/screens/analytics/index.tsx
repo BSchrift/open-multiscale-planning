@@ -6,10 +6,11 @@ import { loadAnalyticsData, raisedEstimates, stretchAnalytics, toggleAvoidedSlot
 import type { Pattern, ReliabilityCount, StretchAnalytics, TrendRow, WeekAnalytics } from '../../../core/analytics';
 import { addDays, formatDate, formatMinutes as hm, nowInstant, thisWeek, today, weekStart } from '../../../core/dates';
 import { applyPlanChange, currentStretch } from '../../../core/plan';
-import type { PlanChange, RecordWrite } from '../../../core/plan';
-import { getSettings, listRecords, updateSettings } from '../../../core/records';
+import type { RecordWrite } from '../../../core/plan';
+import { getSettings, listRecords, SETTINGS_ID, updateSettings } from '../../../core/records';
 import type { AvoidedSlot, LocalDate } from '../../../core/types';
 import { ONE_OFFS_BUCKET } from '../../../core/types';
+import { recorded } from '../../../core/undo';
 import { useDrawn } from '../../app/drawn';
 import type { Layout, ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
@@ -192,33 +193,28 @@ function Patterns(props: { layout: Layout; patterns: Pattern[]; projects: { id: 
     await updateSettings(w, { avoided_slots: change(was) });
     return was;
   });
-  // The project remembers the raise, so the work that led to it isn't offered again.
+  // The project remembers the raise, so the work that led to it isn't offered again. It comes back with its reverse.
   const raise = useMutation(async (w, projectId: string, overPct: number) => {
     const tasks = raisedEstimates(await listRecords(w.sql, 'task'), projectId, overPct).map(({ id, ...fields }): RecordWrite => ({ type: 'task', id, fields }));
-    return applyPlanChange(w, { writes: [...tasks, { type: 'project', id: projectId, fields: { estimates_raised_at: nowInstant(clock) } }] });
-  });
-  const restore = useMutation(async (w, before: PlanChange) => {
-    await applyPlanChange(w, before);
-    return true;
+    return recorded(w.sql, await applyPlanChange(w, { writes: [...tasks, { type: 'project', id: projectId, fields: { estimates_raised_at: nowInstant(clock) } }] }));
   });
 
   const onToggle = async (p: Extract<Pattern, { kind: 'avoid' | 'avoided' }>) => {
     const was = await setAvoided.run((slots) => toggleAvoidedSlot(slots, p.slot));
     if (!was) return;
     toast.show(p.kind === 'avoid' ? 'Stopped suggesting those times.' : 'Suggesting those times again.', {
-      undo: () => setAvoided.run(() => was),
+      // A plan change can't hold settings, so the undo puts them back with its own code, unchecked, and has no redo.
+      step: { name: p.label, subject: { type: 'settings', id: SETTINGS_ID }, reverse: { writes: [] }, wrote: [], apply: (w) => updateSettings(w, { avoided_slots: was }).then(() => null) },
       focusUndo: true,
     });
   };
 
   const onRaise = async (p: Extract<Pattern, { kind: 'estimate' }>) => {
-    const before = await raise.run(p.project_id, p.over_pct);
-    if (!before) return;
+    const done = await raise.run(p.project_id, p.over_pct);
+    if (!done) return;
     setRaised((r) => [...r, p.project_id]);
     toast.show('Estimates raised', {
-      undo: async () => {
-        if (await restore.run(before)) setRaised((r) => r.filter((id) => id !== p.project_id));
-      },
+      step: { name: p.label, subject: { type: 'project', id: p.project_id }, ...done, after: () => setRaised((r) => r.filter((id) => id !== p.project_id)) },
     });
   };
 

@@ -2,7 +2,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fixedClock } from '../../../core/clock';
-import { getRecord, listRecords, removeWeekPick, setWeekPick, transact, weekPickId, weekPlanId } from '../../../core/records';
+import { getRecord, listRecords, setWeekPick, transact, weekPickId, weekPlanId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { runSync } from '../../../core/sync';
 import { fakeSyncServer } from '../../../core/sync-testing';
@@ -123,7 +123,7 @@ describe('the planning frame', () => {
       await seed(w);
       await setWeekPick(w, WEEK, 'o1', 90);
     });
-    await transact(other, earlier, (w) => removeWeekPick(w, WEEK, 'o1'));
+    await transact(other, earlier, (w) => w.delete('week_pick', weekPickId(WEEK, 'o1')));
     await runSync(other, server.send);
 
     const t = await openPlanning({ seed });

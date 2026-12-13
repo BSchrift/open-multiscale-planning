@@ -17,7 +17,6 @@ import { backlogGoal, backlogTitle, fileToBacklog, isBacklog } from '../../../co
 import { formatDate, formatWeekday, localDate } from '../../../core/dates';
 import type { Sql } from '../../../core/db';
 import { applyPlanChange } from '../../../core/plan';
-import type { PlanChange } from '../../../core/plan';
 import { tidyTitle } from '../../../core/linkOffers';
 import { taskAttachments } from '../../../core/queries';
 import { getRecord, getSettings, listRecords } from '../../../core/records';
@@ -26,6 +25,7 @@ import { isRepeating, onceWhen } from '../../../core/schedule';
 import { colourOf, setTags, tagsOf } from '../../../core/tags';
 import type { TagChange } from '../../../core/tags';
 import { closeTask } from '../../../core/tasks';
+import { recorded } from '../../../core/undo';
 import type { Fields, LocalDate, Settings, Task, TaskCompletion } from '../../../core/types';
 import type { ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
@@ -154,16 +154,15 @@ export function TaskPopupFor(props: { id: string; note?: string | undefined; clo
 export function useDeleteTask() {
   const { clock } = useApp();
   const toast = useToast();
-  const remove = useMutation((w, id: string) => closeTask(w, id, 'deleted', clock));
-  const undo = useMutation((w, reverse: PlanChange) => applyPlanChange(w, reverse));
+  const remove = useMutation(async (w, id: string) => recorded(w.sql, await closeTask(w, id, 'deleted', clock)));
   return {
     pending: remove.pending,
     run: async (task: Pick<Task, 'id' | 'title'>, then?: () => void) => {
-      const reverse = await remove.run(task.id);
-      if (!reverse) return false;
+      const done = await remove.run(task.id);
+      if (!done) return false;
       then?.();
       // The rows it was in lose it, so focus moves to Undo rather than the page.
-      toast.show(`Deleted ${task.title}.`, { undo: () => undo.run(reverse), focusUndo: true });
+      toast.show(`Deleted ${task.title}.`, { step: { name: 'Delete task', subject: { type: 'task', id: task.id }, ...done }, focusUndo: true });
       return true;
     },
   };
@@ -213,22 +212,21 @@ function TaskPopup(props: {
   // A one off at a time of day takes its block along with a new date, time or estimate, in the same Undo.
   const write = useMutation(async (w, fields: Fields<'task'>, change: TagChange | null) => {
     const tagged = await retag(w, change);
-    if (!Object.keys(fields).length) return { writes: tagged, said: '' };
+    if (!Object.keys(fields).length) return { said: '', ...(await recorded(w.sql, { writes: tagged })) };
     const back = await applyPlanChange(w, { writes: [{ type: 'task', id: task.id, fields }] });
     // Loaded as it saves, since the popup is part of the first load and this isn't.
     const { followOneOff } = await import('../../../core/setTimes');
     const follow = await followOneOff(w, task, { ...task, ...fields } as Task, clock);
-    return { writes: [...follow.writes, ...back.writes, ...tagged], said: follow.said };
+    return { said: follow.said, ...(await recorded(w.sql, { writes: [...follow.writes, ...back.writes, ...tagged] })) };
   });
   // Into a backlog, made if it's new, with any other edits in the same change.
   const file = useMutation(async (w, goalId: string, edits: Fields<'task'>, change: TagChange | null) => {
     const tagged = await retag(w, change);
     const edited = Object.keys(edits).length ? await applyPlanChange(w, { writes: [{ type: 'task', id: task.id, fields: edits }] }) : { writes: [] };
     const moved = await fileToBacklog(w, goalId, [task.id], clock);
-    return { writes: [...moved.writes, ...edited.writes, ...tagged] };
+    return recorded(w.sql, { writes: [...moved.writes, ...edited.writes, ...tagged] });
   });
   const noteId = useId();
-  const undo = useMutation((w, reverse: PlanChange) => applyPlanChange(w, reverse));
   const [title, setTitle] = useState(task.title);
   const [estimate, setEstimate] = useState(task.estimate_min ?? 0);
   const [place, setPlace] = useState(placeOf(task));
@@ -277,17 +275,19 @@ function TaskPopup(props: {
     if (wrong) return setError(wrong);
     if (Object.keys(fields).length === 0 && !tagChange) return close();
     if (moved?.goalId) {
-      const reverse = await file.run(moved.goalId, edits, tagChange);
-      if (!reverse) return;
+      const done = await file.run(moved.goalId, edits, tagChange);
+      if (!done) return;
       close();
-      toast.show(`Moved ${name} to the backlog for ${moved.goalTitle}.`, { undo: () => undo.run(reverse) });
+      toast.show(`Moved ${name} to the backlog for ${moved.goalTitle}.`, { step: { name: 'Move', subject: { type: 'task', id: task.id }, ...done } });
       return;
     }
     // A failed save keeps the popup open as it was, and has said so.
     const saved = await write.run(fields, tagChange);
     if (!saved) return;
-    const message = moved ? `Moved ${name} to ${moved.label}.${moved.projectId && repeats ? " Repeats stay with One offs, so it won't repeat." : ''}` : `Saved ${name}.`;
-    toast.show([message, saved.said].filter(Boolean).join(' '), { undo: () => undo.run(saved) });
+    const first = moved ? `Moved ${name} to ${moved.label}.` : `Saved ${name}.`;
+    const message = `${first}${moved?.projectId && repeats ? " Repeats stay with One offs, so it won't repeat." : ''}`;
+    const { said, ...done } = saved;
+    toast.show([message, said].filter(Boolean).join(' '), { step: { name: moved ? 'Move' : 'Save', words: first, subject: { type: 'task', id: task.id }, ...done } });
     close();
   };
 

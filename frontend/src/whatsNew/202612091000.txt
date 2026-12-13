@@ -1,0 +1,1 @@
+A web address in a task's name or description can become one of its links.

@@ -291,8 +291,8 @@ describe('the release pipeline', () => {
   });
 
   // The nightly builds: the slow suites, then the retention suite in a build of its own an hour later. Retention alone
-  // takes about 50 minutes, longer than the 45 the control account allows a build while its limit is raised, and run
-  // last in one build it cut off the rest's result.
+  // takes about 35 minutes, and with the rest it passes the 45 the control account allows a build while its limit is
+  // raised: run last in one build it cut off the rest's result.
   const nightlies = () => ofType('AWS::CodeBuild::Project').filter(([, p]) => p.Properties.Source.Type === 'NO_SOURCE');
   const stepOf = ([, p]: [string, { Properties: any }]) => p.Properties.Environment.EnvironmentVariables.find((v: any) => v.Name === 'STEP').Value;
 
@@ -490,11 +490,10 @@ describe("the Mac release's inbox", () => {
     m.template.hasOutput('MacInboxRoleArn', { Value: { 'Fn::GetAtt': [inboxRoleId, 'Arn'] } });
   });
 
-  it("is trusted by the environment the workflow's signing job runs in", () => {
+  it("is trusted by the environment the workflow's upload job runs in", () => {
     const workflow = parse(readFileSync(join(import.meta.dirname, '../../.github/workflows/mac-release.yml'), 'utf8')) as { jobs: Record<string, { environment?: string; permissions?: Record<string, string> }> };
-    const signing = Object.values(workflow.jobs).filter((job) => job.environment);
-    assert.deepEqual(signing.map((job) => job.environment), [MAC_RELEASE_ENVIRONMENT]);
-    assert.equal(signing[0]!.permissions!['id-token'], 'write');
+    const uploading = Object.values(workflow.jobs).filter((job) => job.permissions?.['id-token']);
+    assert.deepEqual(uploading.map((job) => [job.environment, job.permissions!['id-token']]), [[MAC_RELEASE_ENVIRONMENT, 'write']]);
   });
 
   it("is reached only by the workflow jobs in that environment: the Mac release's signing, the staging update check and the TestFlight review", () => {

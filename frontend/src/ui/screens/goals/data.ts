@@ -1,5 +1,6 @@
 // Everything the Goals area shows, read in one query: goals, projects with their milestones and tasks, practices
-// with this week's time, and what statuses need (settings and away dates).
+// with this week's time, and what statuses need (settings and away dates). A project's page and a backlog's also read
+// the tag list's names, for the tag filter; the list of goals has none.
 
 import { weekAnalytics } from '../../../core/analytics';
 import type { PracticeRow } from '../../../core/analytics';
@@ -9,7 +10,7 @@ import type { Sql } from '../../../core/db';
 import { backlogTouches } from '../../../core/backlog';
 import { gatherBacklogs, gatherPlans } from '../../../core/plan';
 import type { ProjectPlan } from '../../../core/plan';
-import { blocksInRange, goalChanges, projectTasks } from '../../../core/queries';
+import { blocksInRange, goalChanges, projectTasks, tagList } from '../../../core/queries';
 import { getRecord, getSettings, listRecords, outcomeId } from '../../../core/records';
 import type { AwayPeriod, BlockOutcome, Objective, Practice, Settings, TimeBlock } from '../../../core/types';
 
@@ -28,10 +29,12 @@ export interface GoalsData {
   away: AwayPeriod[];
   /** When each goal or anything under it last changed, in epoch ms, by goal id. */
   changed: Record<string, number>;
+  /** Every tag's name, read only for a project's page or a backlog's. */
+  known: string[];
 }
 
-export async function loadGoals(sql: Sql, clock: Clock): Promise<GoalsData> {
-  const [objectives, projects, milestones, tasks, practices, settings, away, changed, touches] = await Promise.all([
+export async function loadGoals(sql: Sql, clock: Clock, page = false): Promise<GoalsData> {
+  const [objectives, projects, milestones, tasks, practices, settings, away, changed, touches, tags] = await Promise.all([
     listRecords(sql, 'objective'),
     listRecords(sql, 'project'),
     listRecords(sql, 'milestone'),
@@ -41,6 +44,7 @@ export async function loadGoals(sql: Sql, clock: Clock): Promise<GoalsData> {
     listRecords(sql, 'away_period'),
     goalChanges(sql),
     backlogTouches(sql),
+    page ? tagList(sql) : [],
   ]);
   const week = thisWeek(clock);
   const blocks: TimeBlock[] = (await blocksInRange(sql, weekRange(week, clock.zone())))
@@ -64,5 +68,6 @@ export async function loadGoals(sql: Sql, clock: Clock): Promise<GoalsData> {
     settings,
     away,
     changed,
+    known: tags.map((t) => t.tag),
   };
 }

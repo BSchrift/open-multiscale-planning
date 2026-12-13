@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { fixedClock } from './clock';
-import { localToInstant, weekRange } from './dates';
+import { weekRange } from './dates';
 import { applyPlanChange } from './plan';
 import { isPlanned, loadWeekPlanning, weekGate, weekPlanningId } from './planning';
 import { blocksInRange } from './queries';
 import { getRecord, listRecords, outcomeId, practiceSessionId, transact, weekPickId, weekPlanId } from './records';
 import type { Writer } from './records';
+import { instantAt } from './time-testing';
 import { hasReset, resetWeek, weekReset } from './weekReset';
 import { openTestDb } from '../platform/node-sqlite';
 
@@ -13,10 +14,7 @@ import { openTestDb } from '../platform/node-sqlite';
 const ZONE = 'America/Chicago';
 const WEEK = '2026-11-16';
 const NEXT = '2026-11-23';
-const at = (date: string, time: string) => {
-  const [h, m] = time.split(':').map(Number);
-  return localToInstant(date, h! * 60 + (m ?? 0), ZONE);
-};
+const at = (date: string, time: string) => instantAt(date, time, ZONE);
 const WEDNESDAY = at('2026-11-18', '10:00');
 const SUNDAY_BEFORE = at('2026-11-15', '17:00');
 

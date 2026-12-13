@@ -105,13 +105,17 @@ final class OfflineUITests: XCTestCase {
 
     /// Each where Process sent it: the project's task under its Project end, which opens folded, and the one off on its screen.
     /// Each tap waits for what it brings and is made again if it brought nothing: on CI the tap on Project end's fold once
-    /// reached the button, which took its hover, and the group never opened, its chevron still shut a minute on.
+    /// reached the button, which took its hover, and the group never opened, its chevron still shut a minute on. Each tab
+    /// is opened with `onTab`: after the restart, the tree kept Goals' region empty for the whole wait while the page had
+    /// its goals, the iOS 26 tree bug `onTab` describes.
     private func landed(_ toProject: String, _ toOneOffs: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        app.tapWeb("Goals", until: app.webButton(startingWith: "Learn to bake bread"), file: file, line: line)
+        app.show(tab: "Goals", file: file, line: line)
+        onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app, file: file, line: line)
         app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton(startingWith: "Bake a sourdough loaf"), file: file, line: line)
         app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webElement(startingWith: "Project end tasks"), file: file, line: line)
         app.tapWeb(anyStartingWith: "Project end tasks", until: app.webButton(startingWith: "Edit task \(toProject)"), file: file, line: line)
-        app.tapWeb("More", until: app.webButton(startingWith: "One offs"), file: file, line: line)
+        app.show(tab: "More", file: file, line: line)
+        onTab("More", app.webButton(startingWith: "One offs"), in: app, file: file, line: line)
         app.tapWeb(startingWith: "One offs", until: app.webElement("\(toOneOffs) done"), file: file, line: line)
     }
 

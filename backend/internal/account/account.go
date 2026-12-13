@@ -27,6 +27,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 
+	"github.com/BSchrift/open-multiscale-planning/backend/internal/ddb"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/obs"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/sync"
 )
@@ -161,7 +162,7 @@ func (s *Service) Delete(ctx context.Context, sub string) error {
 	if err := s.setStarted(ctx, pendingPK, sub, now); err != nil {
 		return err
 	}
-	if err := s.setStarted(ctx, userKey(sub), sync.DeletedKey, now); err != nil {
+	if err := s.setStarted(ctx, ddb.UserKey(sub), sync.DeletedKey, now); err != nil {
 		return err
 	}
 	s.start(ctx, Job{Kind: JobDelete, Sub: sub})
@@ -185,7 +186,7 @@ func (s *Service) setStarted(ctx context.Context, pk, sk string, now time.Time) 
 		TableName:                 aws.String(s.Table),
 		Key:                       key(pk, sk),
 		UpdateExpression:          aws.String("SET started_at = if_not_exists(started_at, :now)"),
-		ExpressionAttributeValues: map[string]types.AttributeValue{":now": str(now.UTC().Format(time.RFC3339))},
+		ExpressionAttributeValues: map[string]types.AttributeValue{":now": ddb.Str(now.UTC().Format(time.RFC3339))},
 	})
 	if err != nil {
 		return fmt.Errorf("account: start: %w", err)
@@ -196,7 +197,7 @@ func (s *Service) setStarted(ctx context.Context, pk, sk string, now time.Time) 
 // Deleted reports whether the person's account is being deleted, which refuses every route but the one that asks again.
 func (s *Service) Deleted(ctx context.Context, sub string) (bool, error) {
 	out, err := s.DB.GetItem(ctx, &dynamodb.GetItemInput{
-		TableName: aws.String(s.Table), Key: key(userKey(sub), sync.DeletedKey), ConsistentRead: aws.Bool(true),
+		TableName: aws.String(s.Table), Key: key(ddb.UserKey(sub), sync.DeletedKey), ConsistentRead: aws.Bool(true),
 	})
 	if err != nil {
 		return false, fmt.Errorf("account: read: %w", err)
@@ -218,29 +219,23 @@ func (s *Service) Gone(ctx context.Context, sub string) (bool, error) {
 // Resume carries on every deletion under way, as the schedule asks every few minutes. One person's failure doesn't stop
 // the rest, and their next run tries again.
 func (s *Service) Resume(ctx context.Context) error {
-	var start map[string]types.AttributeValue
 	var failed error
-	for {
-		out, err := s.DB.Query(ctx, &dynamodb.QueryInput{
-			TableName:                 aws.String(s.Table),
-			ConsistentRead:            aws.Bool(true),
-			ExclusiveStartKey:         start,
-			KeyConditionExpression:    aws.String("pk = :pending"),
-			ExpressionAttributeValues: map[string]types.AttributeValue{":pending": str(pendingPK)},
-		})
+	for items, err := range ddb.Pages(ctx, s.DB, &dynamodb.QueryInput{
+		TableName:                 aws.String(s.Table),
+		ConsistentRead:            aws.Bool(true),
+		KeyConditionExpression:    aws.String("pk = :pending"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{":pending": ddb.Str(pendingPK)},
+	}) {
 		if err != nil {
 			return s.deleteFailed("read", err)
 		}
-		for _, item := range out.Items {
-			if err := s.Continue(ctx, stringAttr(item["sk"])); err != nil {
+		for _, item := range items {
+			if err := s.Continue(ctx, ddb.StringAttr(item["sk"])); err != nil {
 				failed = errors.Join(failed, err)
 			}
 		}
-		if len(out.LastEvaluatedKey) == 0 {
-			return failed
-		}
-		start = out.LastEvaluatedKey
 	}
+	return failed
 }
 
 // Continue runs one person's deletion as far as it can go. Every step is safe to run again.
@@ -258,12 +253,12 @@ func (s *Service) Continue(ctx context.Context, sub string) error {
 	if out.Item == nil {
 		return nil
 	}
-	started, err := time.Parse(time.RFC3339, stringAttr(out.Item["started_at"]))
+	started, err := time.Parse(time.RFC3339, ddb.StringAttr(out.Item["started_at"]))
 	if err != nil {
 		return s.deleteFailed("read", errors.New("entry has no start"))
 	}
 	// Zero until a run has found the sign-in gone.
-	gone, _ := time.Parse(time.RFC3339, stringAttr(out.Item["signin_deleted_at"]))
+	gone, _ := time.Parse(time.RFC3339, ddb.StringAttr(out.Item["signin_deleted_at"]))
 	step, err := s.deleteAll(ctx, sub, started, gone)
 	if err != nil {
 		return s.deleteFailed(step, err)
@@ -291,7 +286,7 @@ func (s *Service) deleteAll(ctx context.Context, sub string, started, gone time.
 	// The mark again, in case the request that wrote the entry stopped before it. Never once the deletion is finishing,
 	// when the mark may already have gone and only the entry is left to remove.
 	if !finishing {
-		if err := s.setStarted(ctx, userKey(sub), sync.DeletedKey, started); err != nil {
+		if err := s.setStarted(ctx, ddb.UserKey(sub), sync.DeletedKey, started); err != nil {
 			return "mark", err
 		}
 	}
@@ -315,7 +310,7 @@ func (s *Service) deleteAll(ctx context.Context, sub string, started, gone time.
 			Key:                       key(pendingPK, sub),
 			UpdateExpression:          aws.String("SET signin_deleted_at = if_not_exists(signin_deleted_at, :now)"),
 			ConditionExpression:       aws.String("attribute_exists(pk)"),
-			ExpressionAttributeValues: map[string]types.AttributeValue{":now": str(gone.UTC().Format(time.RFC3339))},
+			ExpressionAttributeValues: map[string]types.AttributeValue{":now": ddb.Str(gone.UTC().Format(time.RFC3339))},
 		})
 		// Another run finished the deletion meanwhile, entry and all: there's nothing left to do, nor to bring back.
 		var finished *types.ConditionalCheckFailedException
@@ -345,7 +340,7 @@ func (s *Service) deleteAll(ctx context.Context, sub string, started, gone time.
 	}
 	// Nothing is left and no token can reach the API as them, so the mark goes, then the entry: a failure between them
 	// leaves the entry, and the next run finds nothing to do but remove it.
-	for _, k := range []map[string]types.AttributeValue{key(userKey(sub), sync.DeletedKey), key(pendingPK, sub)} {
+	for _, k := range []map[string]types.AttributeValue{key(ddb.UserKey(sub), sync.DeletedKey), key(pendingPK, sub)} {
 		if _, err := s.DB.DeleteItem(ctx, &dynamodb.DeleteItemInput{TableName: aws.String(s.Table), Key: k}); err != nil {
 			return "finish", err
 		}
@@ -363,23 +358,20 @@ func Prefixes(sub string) []string {
 
 // purge deletes every item in the person's partition but the mark, a page at a time.
 func (s *Service) purge(ctx context.Context, sub string) error {
-	var start map[string]types.AttributeValue
-	for {
-		out, err := s.DB.Query(ctx, &dynamodb.QueryInput{
-			TableName:                 aws.String(s.Table),
-			ConsistentRead:            aws.Bool(true),
-			ExclusiveStartKey:         start,
-			KeyConditionExpression:    aws.String("pk = :user"),
-			ProjectionExpression:      aws.String("pk, sk"),
-			ExpressionAttributeValues: map[string]types.AttributeValue{":user": str(userKey(sub))},
-		})
+	for items, err := range ddb.Pages(ctx, s.DB, &dynamodb.QueryInput{
+		TableName:                 aws.String(s.Table),
+		ConsistentRead:            aws.Bool(true),
+		KeyConditionExpression:    aws.String("pk = :user"),
+		ProjectionExpression:      aws.String("pk, sk"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{":user": ddb.Str(ddb.UserKey(sub))},
+	}) {
 		if err != nil {
 			return err
 		}
 		var keys []map[string]types.AttributeValue
-		for _, item := range out.Items {
-			if stringAttr(item["sk"]) != sync.DeletedKey {
-				keys = append(keys, key(userKey(sub), stringAttr(item["sk"])))
+		for _, item := range items {
+			if ddb.StringAttr(item["sk"]) != sync.DeletedKey {
+				keys = append(keys, key(ddb.UserKey(sub), ddb.StringAttr(item["sk"])))
 			}
 		}
 		for i := 0; i < len(keys); i += batchSize {
@@ -387,11 +379,8 @@ func (s *Service) purge(ctx context.Context, sub string) error {
 				return err
 			}
 		}
-		if len(out.LastEvaluatedKey) == 0 {
-			return nil
-		}
-		start = out.LastEvaluatedKey
 	}
+	return nil
 }
 
 // deleteBatch deletes up to 25 items, sending again what DynamoDB left unprocessed, as it does past a partition's write
@@ -421,17 +410,6 @@ func (s *Service) deleteBatch(ctx context.Context, keys []map[string]types.Attri
 	}
 }
 
-func userKey(sub string) string { return "user#" + sub }
-
 func key(pk, sk string) map[string]types.AttributeValue {
-	return map[string]types.AttributeValue{"pk": str(pk), "sk": str(sk)}
-}
-
-func str(s string) types.AttributeValue { return &types.AttributeValueMemberS{Value: s} }
-
-func stringAttr(value types.AttributeValue) string {
-	if s, ok := value.(*types.AttributeValueMemberS); ok {
-		return s.Value
-	}
-	return ""
+	return map[string]types.AttributeValue{"pk": ddb.Str(pk), "sk": ddb.Str(sk)}
 }

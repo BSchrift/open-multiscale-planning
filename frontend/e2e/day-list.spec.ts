@@ -112,7 +112,10 @@ test.describe('phone', () => {
     await list(page).getByRole('button', { name: 'Buy stamps, One off, 15 minutes' }).click();
     const popup = page.getByRole('dialog', { name: 'Buy stamps' });
     await popup.getByRole('button', { name: 'Schedule…' }).click();
-    await page.getByRole('menu', { name: 'Schedule' }).getByRole('menuitem').first().click();
+    // Chosen from the keys, where focus starts: a click would first scroll the item into view, and the menu goes when
+    // the page under it scrolls, as it should for a person's scroll.
+    await expect(page.getByRole('menu', { name: 'Schedule' }).getByRole('menuitem').first()).toBeFocused();
+    await page.keyboard.press('Enter');
     await expect(page.getByText(/^Placed Buy stamps, /)).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(list(page).getByRole('checkbox', { name: 'Buy stamps done' })).toHaveCount(0);
@@ -218,7 +221,10 @@ test.describe('desktop', () => {
     await open(page);
     await list(page).getByRole('button', { name: 'Buy stamps, One off, 15 minutes' }).click();
     await page.getByRole('dialog', { name: 'Buy stamps' }).getByRole('button', { name: 'Schedule…' }).click();
-    await page.getByRole('menu', { name: 'Schedule' }).getByRole('menuitem').first().click();
+    // Chosen from the keys, where focus starts: a click would first scroll the item into view, and the menu goes when
+    // the page under it scrolls, as it should for a person's scroll.
+    await expect(page.getByRole('menu', { name: 'Schedule' }).getByRole('menuitem').first()).toBeFocused();
+    await page.keyboard.press('Enter');
     await expect(page.getByText(/^Placed Buy stamps, /)).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(list(page).getByRole('checkbox', { name: 'Buy stamps done' })).toHaveCount(0);

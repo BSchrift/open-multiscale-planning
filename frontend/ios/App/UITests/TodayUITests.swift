@@ -375,6 +375,9 @@ final class TodayUITests: ShellTestCase {
         app.webElement("Buy flour done").tap()
         exists(app.webElement(startingWith: "Marked Buy flour done"))
         exists(app.webButton("Undo"))
+        // The week strip counts the day's list under its date, without the row just ticked.
+        slim.tap()
+        exists(app.page.descendants(matching: .button).matching(NSPredicate(format: "label CONTAINS ', 3 tasks'")).firstMatch)
     }
 
     /// At the largest text the list scrolls with the page and opens folded, its count said in its heading's name.

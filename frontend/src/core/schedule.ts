@@ -68,6 +68,21 @@ function ruleAfter(s: RuleSchedule, after: LocalDate): LocalDate | null {
   return next ? next.toISOString().slice(0, 10) : null;
 }
 
+// A rule's last date by a day, kept by rule and day. rrule counts it from the anchor every time, and Week's bands ask it
+// for each of the week's days, for every repeat, again after every change: on a five-year history that was most of
+// Week's work after one. It depends on nothing else, so a kept answer is always right.
+const rulesBefore = new Map<string, LocalDate | undefined>();
+const RULES_KEPT = 5000;
+
+function ruleBefore(s: RuleSchedule, day: LocalDate): LocalDate | undefined {
+  const key = `${JSON.stringify(s)} ${day}`;
+  if (!rulesBefore.has(key)) {
+    if (rulesBefore.size >= RULES_KEPT) rulesBefore.clear();
+    rulesBefore.set(key, toRRule(s).before(new Date(`${day}T23:59:59Z`), true)?.toISOString().slice(0, 10));
+  }
+  return rulesBefore.get(key);
+}
+
 function seasonAfter(months: number[], after: LocalDate): LocalDate {
   const year = Number(after.slice(0, 4));
   const month = Number(after.slice(5, 7));
@@ -164,7 +179,7 @@ export function dueAsOf(task: Pick<Task, 'schedule' | 'next_due'>, day: LocalDat
   const due = task.next_due ?? null;
   if (!s || !due || due >= day || validateSchedule(s)) return due;
   if (s.type === 'recurring' || s.type === 'rule') {
-    const last = toRRule(s).before(new Date(`${day}T23:59:59Z`), true)?.toISOString().slice(0, 10);
+    const last = ruleBefore(s, day);
     return last && last > due ? last : due;
   }
   if (s.type === 'seasonal') {

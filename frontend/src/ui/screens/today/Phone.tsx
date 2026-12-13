@@ -101,6 +101,8 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
   // At the accessibility text sizes the day is a list, where a row grows with its words and a calendar's fixed hours
   // can't; the calendar is still a choice from the menu, kept for those sizes on its own.
   const big = useLargeText();
+  // Each day's list of tasks with no time, under the day row and counted in the strip.
+  const listOf = (date: LocalDate) => dayList(data.tasks, [...data.recent, ...data.ahead], data.completions, date, clock);
   const [usual, setUsual] = useStickyState<'calendar' | 'list'>('today.view', 'calendar');
   const [large, setLarge] = useStickyState<'calendar' | 'list'>('today.largeView', 'list');
   const [view, setView] = big ? [large, setLarge] : [usual, setUsual];
@@ -337,8 +339,8 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
         ),
         above: evening && <DoneLine />,
         // Today's and the days after: a day gone by has Done on it instead.
-        band: (date) =>
-          date >= data.date && <DayListBand key={date} rows={dayList(data.tasks, [...data.recent, ...data.ahead], data.completions, date, clock)} day={date} today={data.date} big={big} />,
+        band: (date) => date >= data.date && <DayListBand key={date} rows={listOf(date)} day={date} today={data.date} big={big} />,
+        count: (date) => (date >= data.date ? listOf(date).filter((r) => !r.done).length : 0),
         rows: (
           <>
             {!shift && gap > 0 && <div aria-hidden="true" style={{ height: gap }} />}

@@ -1,3 +1,4 @@
+import { RRule } from 'rrule';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadAnalyticsData, weekAnalytics } from '../core/analytics';
 import { fixedClock } from '../core/clock';
@@ -121,9 +122,10 @@ describe('the history on a device', () => {
       expect(data.records.blocks.length).toBeLessThan(records.blocks.length / 10);
       expect(counted.rows).toBeLessThan(6000);
 
-      const { itemFor, canChoose, ...model } = weekModel(data, clock);
-      const { itemFor: wholeItemFor, canChoose: wholeCanChoose, ...wholeModel } = weekModel(whole, clock);
+      const { itemFor, canChoose, addList, ...model } = weekModel(data, clock);
+      const { itemFor: wholeItemFor, canChoose: wholeCanChoose, addList: wholeAddList, ...wholeModel } = weekModel(whole, clock);
       expect(model).toEqual(wholeModel);
+      expect(addList()).toEqual(wholeAddList());
       const open = records.tasks.filter((t: Task) => !t.done_at && !t.cancelled_at);
       for (const t of open) {
         expect(canChoose(t.id)).toBe(wholeCanChoose(t.id));
@@ -261,6 +263,21 @@ describe('the history on a device', () => {
       expect(toLocal.mock.calls.length).toBeLessThan(blocks);
     } finally {
       toLocal.mockRestore();
+    }
+  }, 60_000);
+
+  it("works out Week again after a change without counting each repeat's dates from its first again, for each day", async () => {
+    const week = weekStart(localDate(clock.now(), HISTORY.zone));
+    weekModel(await loadWeek(db, clock, week), clock);
+    // Each day's band asks where a missed repeat is as of that day, and rrule counts that from the repeat's first date.
+    // Seven days of it for every repeat, on every change, was most of Week's work after one, and with Week's other new
+    // reads took the slowed-down page in the history journey (e2e/stack) past 15 seconds to take a block off.
+    const counted = vi.spyOn(RRule.prototype, 'before');
+    try {
+      weekModel(await loadWeek(db, clock, week), clock);
+      expect(counted).not.toHaveBeenCalled();
+    } finally {
+      counted.mockRestore();
     }
   }, 60_000);
 

@@ -187,7 +187,8 @@ export function createUpdater(deps: {
   let moved: Promise<boolean> | undefined;
   const refused = (): { build: number; failure: string } | null => {
     try {
-      return JSON.parse(store?.getItem(REFUSED_KEY) ?? 'null') as { build: number; failure: string } | null;
+      const v = JSON.parse(store?.getItem(REFUSED_KEY) ?? 'null') as { build?: unknown; failure?: unknown } | null;
+      return typeof v?.build === 'number' && typeof v.failure === 'string' ? { build: v.build, failure: v.failure } : null;
     } catch {
       return null;
     }
@@ -234,6 +235,8 @@ export function createUpdater(deps: {
     try {
       const release = (await (await fetchOk(`${deps.url}/${FEEDS[deps.platform]}/release.json`, { cache: 'no-store' })).json()) as { manifest: string; signature: string };
       const manifest = JSON.parse(release.manifest) as Manifest;
+      // Read before native code checks the signature, so only what's well formed is acted on: builds are whole numbers.
+      if (!Number.isSafeInteger(manifest?.build) || typeof manifest.version !== 'string') throw new Error('Bad manifest');
       if (manifest.build <= deps.build) return set({ state: 'current' });
       build = manifest.build;
       if (manifest.shell[deps.platform] !== deps.shell) {
@@ -244,6 +247,10 @@ export function createUpdater(deps: {
       failure = 'install';
       if ((await deps.native.staged()) !== build) {
         failure = 'download';
+        // Each file is fetched by its hash, so nothing else on the host is.
+        if (!Array.isArray(manifest.files) || !manifest.files.every((f) => typeof f?.sha256 === 'string' && /^[0-9a-f]{64}$/.test(f.sha256))) {
+          throw new Error('Bad file list');
+        }
         const files = await Promise.all(
           manifest.files.map(async (f) => [f.path, new Uint8Array(await (await fetchOk(`${deps.url}/files/${f.sha256}`)).arrayBuffer())] as const),
         );

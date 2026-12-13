@@ -15,7 +15,7 @@
 // A sync refused because the account was deleted, on this device or another, erases this device's copy and signs it
 // out, and Settings says so until someone signs in.
 
-import { deleteAccount, exportData } from './account';
+import { deleteAccount, exportData, isFilesLink } from './account';
 import type { AppConfig } from './appConfig';
 import { sweepOrphans } from './attachments';
 import { createAuth, tokenSubject } from './auth';
@@ -381,7 +381,7 @@ export function startAppSync(
   };
   // An export's link is only ever to the files host: https, except the local stack's stand-in.
   const filesBase = config.filesUrl ?? `${config.apiUrl}/edge`;
-  const isFilesLink = (url: string) => url.startsWith(`${filesBase}/`) && (url.startsWith('https://') || config.env === 'local');
+  const filesLink = (url: string) => isFilesLink(url, filesBase, config.env === 'local');
   const runner = createSyncRunner({
     db: platform.db,
     clock,
@@ -513,7 +513,7 @@ export function startAppSync(
      */
     settled: runner.settled,
     /** The link to an export of everything the account has, once the server has built it. Throws ExportError or SyncError. */
-    exportData: () => exportData({ request: accountRequest, wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)), isFilesLink }),
+    exportData: () => exportData({ request: accountRequest, wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)), isFilesLink: filesLink }),
     /**
      * The account Delete would delete: whether the sign-in is the account this device's data belongs to, and then its
      * email. Signed in again as another, it's not, nothing may be deleted here, and the other account isn't named.

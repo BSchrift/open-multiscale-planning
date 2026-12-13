@@ -6,7 +6,8 @@
 # merge group, runs each only when a path in its diff is something that job builds or runs, or something that decides
 # how CI runs it. The iPhone build is npm run ios:sync (vite build, then cap sync), then XCUITest:
 #   - frontend/, except the Mac app (electron/), the browser tests (e2e/), unit tests, their configs, and the scripts
-#     the iPhone build doesn't run. vite.config.ts imports electron/identity.ts only for the Mac app's shell hash.
+#     the iPhone build doesn't run. vite.config.ts imports electron/identity.ts only for the Mac app's shell hash, and
+#     electron/security.ts for the content security policy it writes into the iPhone app's page.
 #   - config/'s files the build reads: app.gen.ts, retention, and each environment's YAML. Not the Go that checks them.
 #   - make test-ios: the Makefile and scripts/test-ios.sh, with the local stack it starts where Docker runs, and the
 #     widgets' renders, scripts/test-widget-renders.sh, which run beside it. CI's macOS
@@ -30,6 +31,7 @@ ios_input() {
     # The native project, its UI tests and the test page test-ios.sh copies in.
     frontend/ios/*) return 0 ;;
     frontend/*.test.ts | frontend/*.test.tsx) return 1 ;;
+    frontend/electron/security.ts) return 0 ;;
     frontend/e2e/* | frontend/electron/* | frontend/playwright.config.ts | frontend/vitest.config.ts) return 1 ;;
     frontend/scripts/ios-sync.mjs | frontend/scripts/build-lock.sh | frontend/scripts/test-target.mjs) return 0 ;;
     # vite.config.ts imports these: the iPhone's shell hash and the release key go into the bundle's version.json.

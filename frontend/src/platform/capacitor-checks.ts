@@ -243,6 +243,20 @@ button('Browser', async () => {
   await platform.openExternal('https://localhost/');
   return 'browser:opened';
 });
+// The page the app loads for /, as its router serves it: ios.html, the page with its content security policy.
+button('Page policy', async () => {
+  const page = await (await fetch('/')).text();
+  return page.includes(`<meta http-equiv="Content-Security-Policy" content="default-src 'none';`) ? 'policy:ok' : 'policy:missing';
+});
+// Links the page hands iOS: a maps: link and a maps: window, then a web link. All three go in the tap itself, which
+// window.open needs.
+button('Links', async () => {
+  const follow = (href: string) => Object.assign(document.createElement('a'), { href, target: '_blank', rel: 'noopener' }).click();
+  follow('maps://?q=Multiscale');
+  window.open('maps://?q=Multiscale');
+  follow('https://localhost/');
+  return 'links:sent';
+});
 // Whether the web view lets a request out, for the UI test of the debug build's offline launch: it types the address
 // scripts/test-ios.sh serves on the Mac. Opaque, since that server sends no CORS headers, so only reaching it counts.
 const address = document.createElement('input');

@@ -139,6 +139,27 @@ final class NativeUITests: XCTestCase {
         return XCTWaiter.wait(for: [expectation], timeout: patience) == .completed
     }
 
+    /// Nothing on the phone sends the page a header, so the page the app loads carries its content security policy itself.
+    func testTheAppsPageCarriesItsContentSecurityPolicy() {
+        run("Page policy", expect: "policy:ok")
+    }
+
+    /// Only web and mail links leave the app: a maps: link and a maps: window open nothing, and the web link the page sends
+    /// after them still reaches Safari, by which time iOS has had all three.
+    func testOnlyWebAndMailLinksLeaveTheApp() {
+        let maps = XCUIApplication(bundleIdentifier: "com.apple.Maps")
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        let links = app.webButton("Links")
+        // Tapped here: Safari covers the page, so tap(_:) couldn't see that it heard. A tap the page never heard leaves the
+        // app in front with nothing logged, so it's tapped again.
+        links.tap()
+        if !safari.wait(for: .runningForeground, timeout: 5), app.state == .runningForeground, !app.webText("tapped:Links").exists {
+            links.tap()
+        }
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: patience), "the web link never reached Safari")
+        XCTAssertEqual(maps.state, .notRunning, "a maps: link opened Maps")
+    }
+
     func testCaptureLinkIsNotTreatedAsSignIn() {
         let captured = app.webText("capture")
         openLink("multiscale://capture") { captured.exists }

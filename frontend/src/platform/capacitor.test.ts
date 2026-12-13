@@ -59,6 +59,7 @@ vi.mock('@capacitor/local-notifications', () => ({
       native.timeline.push(pendingIds());
     }),
     removeDeliveredNotificationsById: vi.fn(async () => undefined),
+    removeAllDeliveredNotifications: vi.fn(async () => undefined),
     getPending: vi.fn(async () => {
       native.timeline.push(pendingIds());
       return { notifications: native.pending };
@@ -350,6 +351,14 @@ describe('notifications', () => {
     await notifications.cancel(['b1:end']);
     expect(LocalNotifications.cancel).toHaveBeenCalledWith({ notifications: [{ id }] });
     expect(LocalNotifications.removeDeliveredNotificationsById).toHaveBeenCalledWith({ ids: [id] });
+  });
+
+  it('clear cancels everything pending and removes every delivered one', async () => {
+    const { notifications } = await createCapacitorPlatform();
+    await notifications.replaceAll([reminder()]);
+    await notifications.clear();
+    expect(native.pending).toEqual([]);
+    expect(LocalNotifications.removeAllDeliveredNotifications).toHaveBeenCalled();
   });
 
   it('reads back what is pending', async () => {

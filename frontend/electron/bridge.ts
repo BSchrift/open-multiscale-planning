@@ -18,6 +18,8 @@ export interface ElectronBridge {
     requestPermission(): Promise<boolean>;
     replaceAll(reminders: readonly Reminder[]): Promise<void>;
     cancel(ids: readonly string[]): Promise<void>;
+    /** Apps from before it lack it. */
+    clear?(): Promise<void>;
     scheduled(): Promise<Reminder[]>;
     onResponse(listener: (response: ReminderResponse) => void): () => void;
   };

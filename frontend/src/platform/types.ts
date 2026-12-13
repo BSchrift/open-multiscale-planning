@@ -31,6 +31,8 @@ export interface Notifications {
   replaceAll(reminders: readonly Reminder[]): Promise<void>;
   /** Removes these reminders, including any already showing. */
   cancel(ids: readonly string[]): Promise<void>;
+  /** Removes every reminder, scheduled or already showing. */
+  clear(): Promise<void>;
   scheduled(): Promise<Reminder[]>;
   /** Called when the user responds to a notification. Returns an unsubscribe function. */
   onResponse(listener: (response: ReminderResponse) => void): () => void;

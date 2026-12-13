@@ -32,7 +32,6 @@ import type { Diagnostics, Energy } from './telemetry';
 import { apiPost, apiRequest, createHttpSend, runSync, SyncError } from './sync';
 import type { FetchFn, SyncErrorCode, SyncSend } from './sync';
 import { pruneTagColours } from './tags';
-import type { Reminder } from './types';
 import type { Updater } from './updates';
 
 const EDIT_DELAY_MS = 2000;
@@ -245,7 +244,7 @@ export function startAppSync(
     signInRedirectUri: string;
     onDeepLink(listener: (url: string) => void): () => void;
     onWake?(listener: () => void): () => void;
-    notifications: { replaceAll(reminders: readonly Reminder[]): Promise<void> };
+    notifications: { clear(): Promise<void> };
     shareImport?: { peek(): Promise<{ id: string }[]>; remove(ids: string[]): Promise<void> };
     widgets?: { clear(): Promise<void> };
     files: FileBytes & { clear(): Promise<void> };
@@ -358,9 +357,8 @@ export function startAppSync(
     const share = platform.shareImport;
     if (share) await share.remove((await share.peek()).map((item) => item.id));
     await platform.widgets?.clear();
-    // shortcut: notifications already showing stay in Notification Center until dismissed, and do nothing when
-    // tapped; remove delivered ones too if that matters.
-    await platform.notifications.replaceAll([]);
+    // Those already showing too: they name tasks.
+    await platform.notifications.clear();
   };
   /**
    * A deleted account: signed out, and nothing of it left here. Only the account this device's data belongs to is erased;

@@ -287,9 +287,10 @@ reserving here.
 
 - A device that still holds a good token gets `401 {"error": "account_deleted"}` from its next sync, at launch or later.
   If the account deleted is the one its data belongs to, it signs out and erases its copy: its records, outbox and sync
-  state, its photos and files, text shared to it, its reminders, and what screens keep in local storage, keeping only
-  the device's own choices such as its appearance. It then starts over as a new device, whose first screen says the
-  account was deleted, and so does Settings. A device holding another account's data only signs out.
+  state, its photos and files, text shared to it, its reminders and the notifications already showing, and what screens
+  keep in local storage, keeping only the device's own choices such as its appearance. It then starts over as a new
+  device, whose first screen says the account was deleted, and so does Settings. A device holding another account's data
+  only signs out.
 - A device whose token has lapsed gets its refresh refused, since the sign-in is gone. It then asks
   `POST /account/status` with the lapsed token, which the gateway can't check, so the API checks its signature itself
   against the user pool's keys, and its issuer, client and use, but not its expiry. The account is gone if its mark is

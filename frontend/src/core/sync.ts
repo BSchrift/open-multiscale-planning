@@ -84,7 +84,7 @@ interface OutboxRow {
  * A value's size in JSON as the server measures it: Go writes U+2028 and U+2029 as 6-byte escapes, where they are 3 bytes
  * in UTF-8.
  */
-const byteLength = (value: unknown) => {
+export const byteLength = (value: unknown) => {
   const json = JSON.stringify(value);
   return new TextEncoder().encode(json).length + 3 * (json.match(/[\u2028\u2029]/g)?.length ?? 0);
 };

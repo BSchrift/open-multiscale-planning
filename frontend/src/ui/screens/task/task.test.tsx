@@ -1,8 +1,11 @@
+import { protocol } from '@multiscale/config';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SQL } from '../../../core/queries';
+import { MAX_NOTES } from '../../../core/notes';
 import { getRecord, listRecords } from '../../../core/records';
+import { byteLength } from '../../../core/sync';
 import type { Writer } from '../../../core/records';
 import type { Fields } from '../../../core/types';
 import type { Layout } from '../../app/registry';
@@ -172,6 +175,22 @@ describe('the task popup', () => {
     await waitFor(async () =>
       expect(await record(t, 't1')).toMatchObject({ title: 'Draft the summary', estimate_min: 120, notes: 'Use the **Q3 numbers** first.' }),
     );
+  });
+
+  // The server stores a control, U+2028 and U+2029 as six bytes each, so a pasted description of MAX_NOTES of them
+  // would make a record too large to sync.
+  it.each([
+    ['controls', '\x01', ''],
+    ['line separators', '\u2028', '\n'],
+    ['paragraph separators', '\u2029', '\n'],
+  ])('saves a description of %s as a record the server takes', async (_, char, saved) => {
+    const { t } = await open('t1');
+    const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Edit description' }));
+    fireEvent.change(within(popup).getByRole('textbox', { name: 'Description' }), { target: { value: `a${char.repeat(MAX_NOTES - 2)}b` } });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect((await record(t, 't1'))!.notes).toBe(`a${saved.repeat(MAX_NOTES - 2)}b`));
+    expect(byteLength(await record(t, 't1'))).toBeLessThanOrEqual(protocol.sync.maxRecordBytes);
   });
 
   it('takes a typed estimate, where Esc and Enter stop at the field, and saves it with Save', async () => {

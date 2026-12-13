@@ -17,7 +17,7 @@ enum Token {
         "ok": 0x1E6B3EFF, "ok-tint": 0x1E6B3E24, "warn": 0x8A5300FF, "warn-tint": 0x8A530024, "danger": 0xB3261EFF, "danger-tint": 0xB3261E24,
     ]
     static let dark: [String: UInt32] = [
-        "card": 0x1D1F22FF, "ink": 0xE4E5E1FF, "ink-2": 0xC3C6C9FF, "ink-3": 0x9A9FA6FF, "line": 0x787D84FF,
+        "card": 0x1D1F22FF, "ink": 0xE4E5E1FF, "ink-2": 0xC3C6C9FF, "ink-3": 0x9EA3AAFF, "line": 0x787D84FF,
         "accent": 0x72B3E3FF, "on-accent": 0x1D1F22FF,
         "project": 0x72B3E3FF, "project-tint": 0x213A4EFF, "project-ink": 0xB5D7F2FF,
         "practice": 0x5CC4BEFF, "practice-tint": 0x163331FF, "practice-ink": 0x98DDD8FF,

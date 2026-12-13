@@ -7,11 +7,12 @@ import type { ReactNode } from 'react';
 import { colourOf, TAG_COLOURS } from '../core/tags';
 import type { TagColour, TagFilter as Filter } from '../core/tags';
 import { BlockTags } from '../ui/components/blocks/BlockTags';
-import { AnswerBadge, blockClass, BlockMarks, Button, Card, Chip, Icon, ICON_NAMES, ListRow, Pill, Segmented, Switch, TagField, TagFills, TagFilter, TagPill, TagPills, TextField } from '../ui/components/ds';
+import { AnswerBadge, blockClass, BlockMarks, Button, Card, Chip, DoneCheck, Icon, ICON_NAMES, ListRow, Pill, Segmented, Switch, TagField, TagFills, TagFilter, TagPill, TagPills, TextField } from '../ui/components/ds';
 import type { BlockLook, BlockState } from '../ui/components/ds';
 import { OutcomeTag } from '../ui/components/blocks/Outcome';
 import { EstimateSlider } from '../ui/components/EstimateSlider';
 import { WeekPills } from '../ui/components/ds/WeekPills';
+import { InboxClear } from '../ui/components/inbox/InboxClear';
 
 const ROLES = ['ground', 'card', 'raised', 'ink', 'ink-2', 'ink-3', 'line', 'accent', 'on-accent', 'accent-text', 'accent-tint', 'focus',
   'project', 'project-tint', 'project-ink', 'practice', 'practice-tint', 'practice-ink', 'oneoff', 'oneoff-tint', 'oneoff-ink', 'on-kind', 'placing',
@@ -218,6 +219,15 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
             <AnswerBadge key={`s${a}`} answer={a} small />
           ))}
         </div>
+      </Part>
+
+      <Part title="Clear check">
+        <div className="refgrid">
+          <DoneCheck />
+          <DoneCheck quiet />
+        </div>
+        <InboxClear />
+        <InboxClear inline />
       </Part>
 
       <Part title="Controls">

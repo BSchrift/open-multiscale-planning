@@ -516,7 +516,7 @@ describe('Goals', () => {
     const fix = await screen.findByRole('group', { name: 'Make a starter was due Oct 25' });
     await userEvent.click(within(fix).getByRole('button', { name: 'Drop milestone' }));
     expect(within(fix).getByText('Drop Make a starter?')).toBeVisible();
-    expect(within(fix).getByText('Its 1 done task stays on record.')).toBeVisible();
+    expect(within(fix).queryByText(/stays on record/)).toBeNull();
     expect(within(fix).getByRole('radio', { name: 'Move to First loaf, due Nov 20' })).toBeChecked();
     await userEvent.click(within(fix).getByRole('button', { name: 'Drop milestone' }));
 

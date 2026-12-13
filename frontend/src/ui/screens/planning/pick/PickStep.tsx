@@ -9,7 +9,6 @@ import type { Clock } from '../../../../core/clock';
 import { addWeeks, formatDate, formatMinutes, formatWeekRange, nowInstant, today } from '../../../../core/dates';
 import { applyPlanChange, dropMilestone, markMilestoneDone, minutesLeft, moveMilestone } from '../../../../core/plan';
 import type { PlanChange, ProjectPlan, RecordWrite } from '../../../../core/plan';
-import { tagList } from '../../../../core/queries';
 import { getRecord, newId, setWeekPick, weekPickId, weekPlanId } from '../../../../core/records';
 import type { Writer } from '../../../../core/records';
 import { withStatusLine } from '../../../../core/status';
@@ -26,7 +25,7 @@ import type { Layout } from '../../../app/registry';
 import { useApp, useMutation, useQuery } from '../../../app/store';
 import { useToast } from '../../../components/Toast';
 import type { ToastStep } from '../../../components/Toast';
-import { nothingTagged, TagFilter, useTagFilter } from '../../../components/ds';
+import { nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../../components/ds';
 import { loadPlanning, weekModel } from '../model';
 import type { WeekModel } from '../model';
 import { aimWords, holdOrder, pickModel } from './model';
@@ -120,12 +119,9 @@ export interface PickProps {
 export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): void; onInbox(): void }) {
   const { week } = props;
   const { clock } = useApp();
-  const read = useQuery(async (sql) => {
-    const [data, tags] = await Promise.all([loadPlanning(sql, clock, week), tagList(sql)]);
-    return { data, known: tags.map((t) => t.tag) };
-  }, [week]).data;
-  const data = read?.data;
-  const { filter, setFilter, notice } = useTagFilter(read?.known);
+  const data = useQuery((sql) => loadPlanning(sql, clock, week), [week]).data;
+  const known = useFilterTags(!!data)?.known;
+  const { filter, setFilter, notice } = useTagFilter(known);
   const statusId = useId();
   const toast = useToast();
   const [said, setSaid] = useState('');
@@ -157,7 +153,7 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
     entered.current ??= live;
     return holdOrder(live, entered.current);
   }, [data, model, clock, filter]);
-  if (!read || !data || !model || !view) return null;
+  if (!data || !model || !view) return null;
   const { open, use, weekPlan } = model;
 
   // The week's time once a change is made, ending with how far over it goes: '7h 5m of 30h', '25h 20m of 24h, 1h 20m over'.
@@ -395,7 +391,7 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
         <TagFilter
           filter={filter}
           onChange={setFilter}
-          known={read.known}
+          known={known ?? []}
           here={view.tagged.here}
           shown={view.tagged.shown}
           total={view.tagged.total}
@@ -405,7 +401,7 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
           notice={notice}
         />
       ),
-      statusId: read.known.length > 0 || filter ? statusId : undefined,
+      statusId: (known?.length ?? 0) > 0 || filter ? statusId : undefined,
       nothing: filter && view.tagged.total > 0 && !view.tagged.shown ? nothingTagged('your projects or One offs', filter) : null,
       colourOf: tagColour,
     },

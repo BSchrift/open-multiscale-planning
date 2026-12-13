@@ -5,6 +5,7 @@
 // QUERY_INDEX and fails if an index it lists is no longer used, or if it scans a whole table.
 
 import { parseClock } from './clock';
+import { tagsVersion } from './db';
 import type { Sql } from './db';
 import { tagsOf } from './tags';
 import type { TagFilter } from './tags';
@@ -521,6 +522,39 @@ export async function inboxTasks(sql: Sql): Promise<InboxRow[]> {
 /** Each tag on a live task or note, with how many have it, by name. Read when something lists tags, never as a screen changes. */
 export function tagList(sql: Sql): Promise<{ tag: string; n: number }[]> {
   return sql.all(SQL.tagList);
+}
+
+const tagLists = new WeakMap<Sql, { version: number; list: Promise<{ tag: string; n: number }[]>; read?: { tag: string; n: number }[] }>();
+
+/**
+ * tagList for the screens that list tags, which read again on every change: it's read again only after a change that
+ * may have changed the tags (tagsVersion in core/db.ts), from this device or another, and shared by every screen until
+ * then, since it reads every task and note. A Sql that isn't a database made by createDb reads it each time.
+ */
+export function cachedTagList(sql: Sql): Promise<{ tag: string; n: number }[]> {
+  const version = tagsVersion(sql);
+  if (version === undefined) return tagList(sql);
+  const held = tagLists.get(sql);
+  if (held?.version === version) return held.list;
+  const list = tagList(sql);
+  const entry: { version: number; list: typeof list; read?: Awaited<typeof list> } = { version, list };
+  tagLists.set(sql, entry);
+  list.then(
+    (read) => {
+      entry.read = read;
+    },
+    // A read that failed is read again next time.
+    () => {
+      if (tagLists.get(sql) === entry) tagLists.delete(sql);
+    },
+  );
+  return list;
+}
+
+/** What cachedTagList last read, while still current, so a screen opened again has its tags from its first frame. */
+export function heldTagList(sql: Sql): { tag: string; n: number }[] | undefined {
+  const held = tagLists.get(sql);
+  return held && held.version === tagsVersion(sql) ? held.read : undefined;
 }
 
 /** A record as the search list reads it (core/search.ts). */

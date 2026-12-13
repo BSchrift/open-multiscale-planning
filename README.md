@@ -113,6 +113,10 @@ Each night, the Fuzz nightly workflow runs every Go target for a minute and ever
 a new seed, which it prints first. It's report-only: a failure emails, and the input it found comes back as a
 regression example through a pull request.
 
+The Go advisories workflow runs govulncheck over both Go modules on each PR that changes Go code or its modules, and
+every night, with the toolchain `go.mod` names. A failure names the module or the Go release with the fix: update it
+through a pull request. Locally, run `go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...` in `config` and `backend`.
+
 ## Deploying
 
 Each deployment is your own: AWS accounts (three under AWS Organizations, or one), a Google OAuth client and, for iPhone, an Apple ID. Your config lives in a folder of your own, one YAML file per environment copied from `config/*.example.yaml`. The app's own settings, its limits and what differs between environments, are public and in `config/`, as [docs/config.md](docs/config.md) explains. [docs/setup.md](docs/setup.md) goes from a new AWS account to the app on your phone. In short, `make deploy ENV=control` lets staging and prod add their zones under your domain if you have one, `make deploy` deploys staging and `make deploy ENV=prod` deploys prod.

@@ -7,13 +7,13 @@ import { useId } from 'react';
 import type { ReactNode } from 'react';
 import type { Pace } from '../../../core/analytics';
 import { formatMinutes } from '../../../core/dates';
+import { plural } from '../../../core/words';
 import { Icon } from '../../components/ds/Icon';
 import { useLargeText } from '../../app/largeText';
 import { total } from './model';
 import type { Fit } from './model';
 
 const pct = (share: number) => `${(share * 100).toFixed(1)}%`;
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** '1h 15m a week of project time marked done, last week', as Finish and Look back both say it. */
 export const paceLine = (pace: Pace) =>

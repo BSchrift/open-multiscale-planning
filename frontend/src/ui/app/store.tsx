@@ -22,6 +22,8 @@ import type { Updater } from '../../core/updates';
 import type { Platform } from '../../platform/types';
 import { useToast } from '../components/Toast';
 import type { Layout } from './registry';
+import { createUndoHistory, UndoHistoryContext } from './undoHistory';
+import type { UndoHistory } from './undoHistory';
 
 export interface App {
   platform: Platform;
@@ -34,6 +36,8 @@ export interface App {
   updates?: Updater;
   /** When the running bundle was built: its commit's time in seconds. What's new dates an update by it. */
   build?: number;
+  /** The changes made in this window, for Undo after their toasts have gone. */
+  history: UndoHistory;
 }
 
 const AppContext = createContext<App | null>(null);
@@ -67,11 +71,27 @@ function useLayout(platform: Platform, forced?: Layout): Layout {
   return narrow ? 'phone' : 'desktop';
 }
 
-export function AppProvider(props: { platform: Platform; clock: Clock; layout?: Layout; sync?: AppSync; updates?: Updater; build?: number; children: ReactNode }) {
+export function AppProvider(props: {
+  platform: Platform;
+  clock: Clock;
+  layout?: Layout;
+  sync?: AppSync;
+  updates?: Updater;
+  build?: number;
+  /** A test's own history, to undo from after a toast has gone. */
+  history?: UndoHistory;
+  children: ReactNode;
+}) {
   const { platform, clock, sync, updates, build, children } = props;
   const layout = useLayout(platform, props.layout);
-  const app = useMemo(() => ({ platform, db: platform.db, clock, layout, sync, updates, build }), [platform, clock, layout, sync, updates, build]);
-  return <AppContext.Provider value={app}>{children}</AppContext.Provider>;
+  const made = useMemo(() => createUndoHistory({ db: platform.db, clock, sync: async () => sync?.syncNow() }), [platform, clock, sync]);
+  const history = props.history ?? made;
+  const app = useMemo(() => ({ platform, db: platform.db, clock, layout, sync, updates, build, history }), [platform, clock, layout, sync, updates, build, history]);
+  return (
+    <AppContext.Provider value={app}>
+      <UndoHistoryContext.Provider value={history}>{children}</UndoHistoryContext.Provider>
+    </AppContext.Provider>
+  );
 }
 
 interface QueryResult<T> {

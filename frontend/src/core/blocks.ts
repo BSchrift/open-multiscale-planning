@@ -428,6 +428,7 @@ export async function placeWeekPractices(w: Writer, week: LocalDate, clock: Cloc
     blocks: await blocksInRange(w.sql, range),
     clock,
     away: await listRecords(w.sql, 'away_period'),
+    keptFree: plan?.kept_free_days,
   });
   const sessions = placePractices(await listRecords(w.sql, 'practice'), ctx, { skipped: plan?.skipped_practices ?? [], skippedSessions: plan?.skipped_sessions ?? [] });
   // Newest first, since a session dropped here can come back on the same record below.

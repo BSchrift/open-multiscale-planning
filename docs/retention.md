@@ -9,7 +9,7 @@ retention** tells people the same in plain words, from the periods the app was b
 | What | Counted from | Prod | Staging |
 | --- | --- | --- | --- |
 | Time blocks (`time_block`) and their answers (`block_outcome`) | The block's end | 2 years | 14 minutes |
-| Week picks and week plans | The end of that week | 2 years | 14 minutes |
+| Week picks and week plans, with the days Shift days keeps free (`kept_free_days`) | The end of that week | 2 years | 14 minutes |
 | Finishes of repeating tasks (`task_completion`) | `done_at` | 2 years | 14 minutes |
 | Away dates | Their end | 2 years | 14 minutes |
 | Stretches pinned in `settings.plan_stretch.one_offs` | The stretch's end | 2 years | 14 minutes |

@@ -530,7 +530,8 @@ var syncCodes = map[string]bool{
 	"invalid_json": true, "invalid_snapshot": true, "invalid_cursor": true, "too_many_changes": true, "unknown_type": true,
 	"invalid_id": true, "invalid_field": true, "invalid_clock": true, "clock_ahead": true, "invalid_value": true,
 	"notes_too_long": true, "memo_too_long": true, "invalid_tags": true, "invalid_tag_colours": true,
-	"invalid_link_offers": true, "invalid_deadline": true, "invalid_between": true, "record_too_large": true,
+	"invalid_link_offers": true, "invalid_deadline": true, "invalid_between": true, "invalid_kept_free_days": true,
+	"record_too_large": true,
 }
 
 func FuzzSyncRoute(f *testing.F) {

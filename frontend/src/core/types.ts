@@ -226,6 +226,8 @@ export interface WeekPlan extends BaseRecord {
   /** Single practice sessions skipped this week, as `${practiceId}:${date}` (skippedSessionKey). */
   skipped_sessions?: string[];
   skipped_past_end?: string[];
+  /** Days Shift days keeps free for the rest of this week, so no suggestion puts work there. Written whole. */
+  kept_free_days?: LocalDate[] | null;
   /** Skip for now on this week's prompt to plan, on every device. */
   planning_skipped_at?: Instant | null;
   /** Minutes active in planning this week, added each time the flow closes. Written whole. */

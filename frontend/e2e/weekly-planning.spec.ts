@@ -79,7 +79,7 @@ test('the step arrows and tabs move between the steps, and each main button name
   expect(errors).toEqual([]);
 });
 
-test('the Inbox step processes into the plan for the week being planned, then says the Inbox is empty with focus on it', async ({ page }, info) => {
+test('the Inbox step processes into the plan for the week being planned, then says Inbox clear with focus on it', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, [inboxItem]);
   await expect(current(page)).toHaveText(phone ? 'Inbox' : '1. Inbox');
@@ -95,7 +95,7 @@ test('the Inbox step processes into the plan for the week being planned, then sa
 
   // The only item, so Process closes itself, and focus goes to the step's heading.
   await expect(card).toHaveCount(0);
-  await expect(page.getByText('Inbox is empty.', { exact: true })).toBeVisible();
+  await expect(page.locator('.inboxclear.inline')).toHaveText('Inbox clear');
   await expect(page.getByRole('heading', { name: 'Inbox', level: 2 })).toBeFocused();
   // In the week, an hour since it had no estimate, waiting for a time.
   expect(await readRecord(page, 'week_pick', `pick:${WEEK}:i1`)).toMatchObject({ week_start: WEEK, task_id: 'i1', minutes: 60 });

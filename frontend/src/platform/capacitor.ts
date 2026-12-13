@@ -4,7 +4,6 @@ import { KeychainAccess, SecureStorage } from '@aparajita/capacitor-secure-stora
 import { CapacitorSQLite, SQLiteConnection } from '@capacitor-community/sqlite';
 import { App } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
-import { openInSystemBrowser } from './openDownload';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
@@ -220,6 +219,11 @@ async function keychainTokens(): Promise<SecureTokens> {
     set: (key, value) => SecureStorage.setItem(key, value),
     remove: (key) => SecureStorage.removeItem(key),
   };
+}
+
+/** Opens a link in the system browser: in the iPhone app's web view, a new window's link goes to Safari. */
+async function openInSystemBrowser(url: string): Promise<void> {
+  Object.assign(document.createElement('a'), { href: url, target: '_blank', rel: 'noopener' }).click();
 }
 
 /** env names the database: builds for each environment share one bundle id, so they must not share a file. */

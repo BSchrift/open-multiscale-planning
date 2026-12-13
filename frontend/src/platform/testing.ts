@@ -15,7 +15,7 @@ export interface TestPlatform extends Platform {
   openDeepLink(url: string): void;
   /** Acts as a widget opening one of the app's links. */
   openAppLink(link: AppLink): void;
-  /** Every URL passed to openExternal. */
+  /** Every URL passed to openExternal or openDownload. */
   readonly opened: string[];
   /** Every appearance passed to setAppearance. */
   readonly appearances: Appearance[];
@@ -37,6 +37,7 @@ export async function createTestPlatform(db?: Db): Promise<TestPlatform> {
     lifecycle: memoryLifecycle(),
     files: memoryFiles(),
     openExternal: async (url) => void opened.push(url),
+    openDownload: async (url) => void opened.push(url),
     signInRedirectUri: 'multiscale://auth/callback',
     onDeepLink: links.onDeepLink,
     openDeepLink: links.open,

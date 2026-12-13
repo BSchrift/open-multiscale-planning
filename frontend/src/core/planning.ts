@@ -303,9 +303,27 @@ export function weekWaiting(
   week: LocalDate,
   input: { queue: readonly QueueItem[]; picks: readonly WeekPick[]; blocks: readonly BlockRow[]; away: readonly AwayPeriod[]; clock: Clock },
 ): { need: number; missed: number } {
-  const picked = new Set(input.picks.filter((k) => k.week_start === week && !k.deleted_at).map((k) => k.task_id));
-  const need = new Set(input.queue.filter((q) => !q.stale && !picked.has(q.id)).map((q) => q.id)).size;
-  return { need, missed: recentMissed(input.blocks, input.away, input.clock).length };
+  return { need: needNewTime(week, input.queue, input.picks), missed: recentMissed(input.blocks, input.away, input.clock).length };
+}
+
+/** weekWaiting's need alone, for what has no recent blocks to hand. */
+export function needNewTime(week: LocalDate, queue: readonly QueueItem[], picks: readonly WeekPick[]): number {
+  const picked = new Set(picks.filter((k) => k.week_start === week && !k.deleted_at).map((k) => k.task_id));
+  return new Set(queue.filter((q) => !q.stale && !picked.has(q.id)).map((q) => q.id)).size;
+}
+
+/**
+ * The week Today's week-end line is about, once that week is planned: next week on Sunday, the week's last day, and
+ * this week on Monday, its first. Null on other days, on away dates, and while the week isn't planned, since its own
+ * planning carries the count then. Null too when it was planned that same day: that plan saw what was missed before
+ * it, and Today's usual alerts carry what comes after.
+ */
+export function weekEndWeek(planning: { this: WeekPlanning; next: WeekPlanning }, away: readonly AwayPeriod[], clock: Clock): LocalDate | null {
+  const on = today(clock);
+  const day = weekday(on);
+  const p = day === 6 ? planning.next : day === 0 ? planning.this : null;
+  const plannedOn = p?.plan?.finished_at && localDate(p.plan.finished_at, clock.zone());
+  return p && plannedOn && plannedOn < on && !isAway(on, away) ? p.week : null;
 }
 
 /** '4 tasks need a new time', or '1 task needs a new time'. */

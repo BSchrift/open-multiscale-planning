@@ -15,8 +15,9 @@ import { Icon } from '../../components/ds/Icon';
 /** How many open rows show before "N more". */
 export const SHOWN_ROWS = 3;
 
-export function DayListBand(props: { rows: DayListRow[]; day: LocalDate; today: LocalDate; big: boolean }) {
-  const { rows, day, today, big } = props;
+/** under: the week-end line is pinned above it, which counts in the third of the screen. */
+export function DayListBand(props: { rows: DayListRow[]; day: LocalDate; today: LocalDate; big: boolean; under?: boolean }) {
+  const { rows, day, today, big, under = false } = props;
   const titleId = useId();
   const listId = useId();
   const band = useRef<HTMLElement>(null);
@@ -37,7 +38,8 @@ export function DayListBand(props: { rows: DayListRow[]; day: LocalDate; today: 
     if (!el || !pane) return;
     const measure = () => {
       const fold = parseFloat(getComputedStyle(pane).getPropertyValue('--fold-band')) || 0;
-      const fits = !big && fold + el.offsetHeight <= window.innerHeight / 3;
+      const lead = parseFloat(pane.style.getPropertyValue('--week-end')) || 0;
+      const fits = !big && fold + lead + el.offsetHeight <= window.innerHeight / 3;
       setPinned(fits);
       pane.style.setProperty('--day-list', `${fits ? el.offsetHeight : 0}px`);
     };
@@ -50,7 +52,7 @@ export function DayListBand(props: { rows: DayListRow[]; day: LocalDate; today: 
       window.removeEventListener('resize', measure);
       pane.style.removeProperty('--day-list');
     };
-  }, [big]);
+  }, [big, under]);
 
   const { listed, fading, done, focus, draw } = useDayRows(rows, today, band, head);
   const shown = all ? listed : listed.slice(0, SHOWN_ROWS + fading);

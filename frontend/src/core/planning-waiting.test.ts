@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fixedClock } from './clock';
-import { weekWaiting } from './planning';
+import { weekEndWeek, weekWaiting } from './planning';
+import type { WeekPlanning } from './planning';
 import type { BlockRow, QueueRow } from './queries';
 import { queueItems } from './queue';
 import type { AwayPeriod, WeekPick, WeekPlan } from './types';
@@ -89,5 +90,57 @@ describe('what waits for a week', () => {
   it('leaves out blocks on away dates', () => {
     const blocks = [block('m1', '2026-12-12T17:00:00Z', '2026-12-12T18:00:00Z'), block('m2', '2026-12-10T17:00:00Z', '2026-12-10T18:00:00Z')];
     expect(waiting({ blocks, away: [{ id: 'a1', start: '2026-12-12', end: '2026-12-12' }] }).missed).toBe(1);
+  });
+});
+
+describe("the week Today's week-end line is about", () => {
+  const planning = (week: string, plan: Partial<WeekPlan> | null): WeekPlanning => ({
+    week,
+    plan: plan && { id: `week:${week}`, week_start: week, finished_at: null, ...plan },
+    task: null,
+    blocks: [],
+  });
+  const weeks = (thisPlan: Partial<WeekPlan> | null, nextPlan: Partial<WeekPlan> | null, thisWeek = '2026-12-07') => ({
+    this: planning(thisWeek, thisPlan),
+    next: planning(addWeek(thisWeek), nextPlan),
+  });
+  const addWeek = (week: string) => new Date(Date.parse(`${week}T00:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10);
+  const planned = { finished_at: '2026-12-11T10:00:00Z' };
+  const zone = 'America/Los_Angeles';
+  const on = (instant: string) => fixedClock(instant, zone);
+
+  it('is next week on Sunday and this week on Monday, once it is planned', () => {
+    // Sunday, Dec 13 at 10am in Los Angeles.
+    expect(weekEndWeek(weeks(planned, planned), [], on('2026-12-13T18:00:00Z'))).toBe('2026-12-14');
+    // Monday, Dec 14 at 9am, in the week that started that day.
+    expect(weekEndWeek(weeks(planned, null, '2026-12-14'), [], on('2026-12-14T17:00:00Z'))).toBe('2026-12-14');
+  });
+
+  it('is judged in the local zone', () => {
+    // Monday 1am UTC is still Sunday evening in Los Angeles.
+    expect(weekEndWeek(weeks(planned, planned), [], on('2026-12-14T01:00:00Z'))).toBe('2026-12-14');
+  });
+
+  it('is none on the other days of the week', () => {
+    for (const instant of ['2026-12-12T18:00:00Z', '2026-12-15T18:00:00Z', '2026-12-11T18:00:00Z']) {
+      expect(weekEndWeek(weeks(planned, planned), [], on(instant))).toBeNull();
+    }
+  });
+
+  it('is none until that week is planned: unplanned, skipped and scheduled weeks have planning of their own', () => {
+    expect(weekEndWeek(weeks(planned, null), [], on('2026-12-13T18:00:00Z'))).toBeNull();
+    expect(weekEndWeek(weeks(planned, { planning_started_at: '2026-12-12T10:00:00Z' }), [], on('2026-12-13T18:00:00Z'))).toBeNull();
+    expect(weekEndWeek(weeks({ planning_skipped_at: '2026-12-14T16:00:00Z' }, null, '2026-12-14'), [], on('2026-12-14T17:00:00Z'))).toBeNull();
+  });
+
+  it('is none when the week was planned that same day, a plan that saw what was missed before it', () => {
+    expect(weekEndWeek(weeks(planned, { finished_at: '2026-12-13T16:00:00Z' }), [], on('2026-12-13T18:00:00Z'))).toBeNull();
+    expect(weekEndWeek(weeks({ finished_at: '2026-12-14T16:30:00Z' }, null, '2026-12-14'), [], on('2026-12-14T17:00:00Z'))).toBeNull();
+    // Planned late on Saturday in Los Angeles, though Sunday in UTC.
+    expect(weekEndWeek(weeks(planned, { finished_at: '2026-12-13T06:00:00Z' }), [], on('2026-12-13T18:00:00Z'))).toBe('2026-12-14');
+  });
+
+  it('is none on away dates', () => {
+    expect(weekEndWeek(weeks(planned, planned), [{ id: 'a1', start: '2026-12-12', end: '2026-12-13' }], on('2026-12-13T18:00:00Z'))).toBeNull();
   });
 });

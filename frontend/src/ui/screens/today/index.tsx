@@ -30,6 +30,7 @@ import { ShiftPanel, useConflict } from './ShiftPanel';
 import { usePrompts, usePutAway } from './usePrompts';
 import type { PutAway } from './usePrompts';
 import { Banner, Gate, NextUp, PickOne, Welcome } from './Views';
+import { useWeekEnd, WeekEndLine } from './WeekEnd';
 import { firstControl, PhoneToday } from './Phone';
 import './today.css';
 import { Button } from '../../components/ds/Button';
@@ -100,7 +101,11 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
   const { data, unplanned } = props;
   const { clock, layout, sync } = useApp();
   const land = useFocusLanding();
-  const { prompt, missed } = usePrompts(data, props.putAway);
+  // On Sunday and Monday the week-end line offers the check-in, so its sheet doesn't open by itself, nor once the line is
+  // put away, which would answer × with the sheet.
+  const end = useWeekEnd(data);
+  const { prompt, missed, checkIn } = usePrompts(data, props.putAway, { quiet: end.lineDay });
+  const weekEnd = !!end.week && (end.need > 0 || !!checkIn);
   const { call } = useCalendarCall();
   const [panel, setPanel] = useState<'shift' | 'queue' | null>(null);
   const [skippedCalendar, setSkippedCalendar] = useStickyState<string | null>('today.skippedCalendar', null);
@@ -117,8 +122,9 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
     };
     alerts.push({ key: 'shift', title: 'Scheduling conflict', text: clash!, warn: true, label: 'Shift rest of today', act: () => setPanel('shift'), dismiss, dismissRef });
   }
-  if (missed) alerts.push({ key: 'missed', title: missed.title, label: 'Review', act: missed.review });
-  if (queued) {
+  // The week-end line says both.
+  if (missed && !weekEnd) alerts.push({ key: 'missed', title: missed.title, label: 'Review', act: missed.review });
+  if (queued && !weekEnd) {
     alerts.push({ key: 'queue', title: 'Needs a new time', text: `${queued} ${queued === 1 ? 'task' : 'tasks'} that didn't get done.`, label: 'Review', act: () => setPanel('queue') });
   }
   // Connecting needs a sign-in. Skipped, it asks again the next week.
@@ -163,6 +169,17 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
       ) : (
         <NowCard blocks={data.blocks} layout={layout} />
       )}
+      {weekEnd && end.week && (
+        <WeekEndLine
+          week={end.week}
+          need={end.need}
+          checkIn={checkIn}
+          onDismiss={(after) => {
+            end.dismiss();
+            land(() => firstControl(after));
+          }}
+        />
+      )}
       {set && <PlanningSet week={data.planning.this.week} block={set} />}
       {/* A first plan, due until it's made, waits behind the week's rather than joining it. */}
       {nextRow && stretchPlan && !stretchPlan.first && stretchRow(stretchPlan, clock) ? (
@@ -171,7 +188,8 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
         nextRow && <PlanningRow planning={data.planning.next} onGone={(after) => land(() => firstControl(after))} />
       )}
       {stretchShown && <StretchRow stretch={stretch.stretch} first={stretch.first} onGone={(after) => land(() => firstControl(after))} />}
-      <ToSchedule date={data.date} />
+      {/* Empty, it would read as the opposite of the week-end line. */}
+      <ToSchedule date={data.date} hideEmpty={weekEnd} />
       <NotesToday />
       {(work || !unplanned) && <DayTimeline data={data} events={data.events} />}
       <DoneLine />

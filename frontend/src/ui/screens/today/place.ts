@@ -13,9 +13,16 @@ import { foldedBand } from '../../components/week/StripFold';
 /** The day the strip shows, and Today's page around it. */
 const shownDay = () => document.querySelector<HTMLElement>('.tdphone .tdpager .dppane:not(.dpside)');
 const root = () => document.querySelector<HTMLElement>('.tdphone');
-/** The screen y under the folded slim bar, where the day shows from, and under the day's list while that's pinned there. */
+/**
+ * The screen y under the folded slim bar, where the day shows from, and under the week-end line and the day's list while
+ * they're pinned there.
+ */
 const lineOf = (page: HTMLElement) =>
-  page.getBoundingClientRect().top + parseFloat(getComputedStyle(page).paddingTop) + foldedBand(page) + (root()?.querySelector<HTMLElement>('.dlband.pinned')?.offsetHeight ?? 0);
+  page.getBoundingClientRect().top +
+  parseFloat(getComputedStyle(page).paddingTop) +
+  foldedBand(page) +
+  (root()?.querySelector<HTMLElement>('.wkend.pinned')?.offsetHeight ?? 0) +
+  (root()?.querySelector<HTMLElement>('.dlband.pinned')?.offsetHeight ?? 0);
 
 /** Made once for Today's page: `watch` after each render, `land` where the day opens, `stop` as Today goes. */
 export function todayPlace() {

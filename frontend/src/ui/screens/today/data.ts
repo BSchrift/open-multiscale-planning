@@ -1,7 +1,7 @@
 // Everything Today reads, in one query that re-runs on every change.
 
 import type { Clock } from '../../../core/clock';
-import { addWeeks, dayRange, instantMs, thisWeek, toInstant, today } from '../../../core/dates';
+import { addDays, addWeeks, dayRange, instantMs, thisWeek, toInstant, today, weekStart } from '../../../core/dates';
 import { loadTaskPlanning, loadWeekPlanning, planningId, stretchPlanningDue } from '../../../core/planning';
 import type { Sql } from '../../../core/db';
 import { activeMilestones, blocksInRange, completionsSince, inboxCount, needsNewTime, shownTasks, todayPlans, weekPicks } from '../../../core/queries';
@@ -24,9 +24,10 @@ export async function loadToday(sql: Sql, clock: Clock) {
   const recent = await blocksInRange(sql, { from_utc: toInstant(clock.now() - RECENT_DAYS * DAY_MS), to_utc: day.to_utc });
   const calendar = await getRecord(sql, 'calendar', CALENDAR_ID);
   const sources = await listRecords(sql, 'calendar_source');
-  // The weeks of plans and picks the queue and the prompt to plan look at, not every week's.
+  // The weeks of plans and picks the queue and the prompt to plan look at, not every week's: the last plan's picks, and
+  // those of the week tomorrow is in, which the week-end line counts on Sunday and Monday.
   const plans = await todayPlans(sql, thisWeek(clock));
-  const picks = await weekPicks(sql, null);
+  const picks = await weekPicks(sql, weekStart(addDays(date, 1)));
   const [from, to] = [instantMs(day.from_utc), instantMs(day.to_utc)];
   const tasks = await shownTasks(sql, { doneFrom: day.from_utc, blocks: day });
   const taskOf = new Map(tasks.map((t) => [t.id, t]));
@@ -56,6 +57,7 @@ export async function loadToday(sql: Sql, clock: Clock) {
     signedIn: isSignedIn(await syncStatus(sql)),
     // A missed block of a task on a day's list brings it back there, not to Needs a new time (core/dayList.ts).
     queue: queueItems(await needsNewTime(sql), plans, picks, clock).filter((q) => !(taskOf.has(q.id) && backOnList(taskOf.get(q.id)!, q.block_start, clock))),
+    picks,
     inbox: await inboxCount(sql),
     // This week's planning, for the prompt to plan it, and next week's, for its row.
     planning: {

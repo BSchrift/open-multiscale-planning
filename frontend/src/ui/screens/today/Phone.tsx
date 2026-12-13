@@ -58,6 +58,7 @@ import { useWeekActions } from '../week/useWeekActions';
 import { usePrompts } from './usePrompts';
 import type { PutAway } from './usePrompts';
 import { NextUp } from './Views';
+import { useWeekEnd, WeekEndLine } from './WeekEnd';
 import { todayPlace } from './place';
 
 /** Away from Today this long, behind another tab or with the app in the background, it opens again where the day opens. */
@@ -93,7 +94,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
   const land = useFocusLanding();
   const day = useToday();
   const shown = useContext(PaneShown);
-  const { prompt, missed } = usePrompts(data, props.putAway, { onItself: true });
+  const { prompt, missed, checkIn } = usePrompts(data, props.putAway, { onItself: true });
   const { call } = useCalendarCall();
   const [panel, setPanel] = useState<{ kind: 'shift' | 'start' | 'plan' } | { kind: 'waiting'; day: LocalDate; add(): void } | null>(null);
   const [startUntil, setStartUntil] = useState<string | null>(null);
@@ -223,6 +224,21 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
     if (request && request === data.planning.next.week && plan === 'next') setPanel({ kind: 'plan' });
   }, [request, data.planning.next.week, plan]);
 
+  // On Sunday and Monday, once the week is planned, the week-end line, pinned under the strip's day row.
+  const end = useWeekEnd(data);
+  const weekEnd = !!end.week && (end.need > 0 || !!checkIn) && (
+    <WeekEndLine
+      week={end.week}
+      need={end.need}
+      checkIn={checkIn}
+      big={big}
+      onDismiss={(after) => {
+        end.dismiss();
+        onGone(after);
+      }}
+    />
+  );
+
   // Connecting needs a sign-in. Skipped, it asks again the next week.
   const week = thisWeek(clock);
   const connect = !!sync && data.signedIn && !data.connected && skippedCalendar !== week;
@@ -339,7 +355,13 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
         ),
         above: evening && <DoneLine />,
         // Today's and the days after: a day gone by has Done on it instead.
-        band: (date) => date >= data.date && <DayListBand key={date} rows={listOf(date)} day={date} today={data.date} big={big} />,
+        band: (date) =>
+          date >= data.date && (
+            <>
+              {date === data.date && weekEnd}
+              <DayListBand key={date} rows={listOf(date)} day={date} today={data.date} big={big} under={date === data.date && !!weekEnd} />
+            </>
+          ),
         count: (date) => (date >= data.date ? listOf(date).filter((r) => !r.done).length : 0),
         rows: (
           <>
@@ -381,7 +403,8 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
               data={data}
               day={w.day}
               plan={w.offset === 0 && plan ? (plan === 'this' ? 'Plan this week' : nextTitle) : null}
-              missed={missed}
+              // The week-end line says it.
+              missed={weekEnd ? null : missed}
               connect={connect}
               onPlan={() => setPanel({ kind: 'plan' })}
               onWaiting={() => setPanel({ kind: 'waiting', day: w.day, add: w.add })}

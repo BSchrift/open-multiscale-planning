@@ -10,7 +10,7 @@ import type { Clock } from '../../core/clock';
 import { addWeeks, dayRange, instantMs, localDate, thisWeek, today, weekStart } from '../../core/dates';
 import { perf } from '../../core/perf';
 import { backOnList } from '../../core/dayList';
-import { loadWeekPlanning, planningReminder, planningWeekOf, weekWaiting } from '../../core/planning';
+import { loadWeekPlanning, needNewTime, planningReminder, planningWeekOf } from '../../core/planning';
 import { blockRow, blocksInRange, inboxCount, needsNewTime, weekPicks } from '../../core/queries';
 import { queueItems } from '../../core/queue';
 import type { BlockRow } from '../../core/queries';
@@ -152,7 +152,7 @@ export function useReminders(): void {
         settings: await getSettings(sql),
         away,
         inbox: await inboxCount(sql),
-        need: weekWaiting(week, { queue, picks, blocks: [], away, clock: c }).need,
+        need: needNewTime(week, queue, picks),
         plans,
         calendar: (await getRecord(sql, 'calendar', CALENDAR_ID)) ?? null,
         sources: await listRecords(sql, 'calendar_source'),

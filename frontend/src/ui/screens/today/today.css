@@ -166,7 +166,7 @@
    end, clear of the blocks' names, which start at their left, and the hours' labels. It floats over the day and blocks
    raised on it, under the strip opened over them, and takes no height, so the day never moves as it comes or goes. One
    line; at the accessibility text sizes, its count alone, its name still saying it all. */
-[data-layout='phone'] .tdask { position: sticky; top: calc(var(--fold-band, 56px) + var(--day-list, 0px)); z-index: calc(var(--z-sticky) - 1); display: flex; align-items: flex-start; justify-content: flex-end; height: 0; padding-inline: var(--space-4); pointer-events: none; }
+[data-layout='phone'] .tdask { position: sticky; top: calc(var(--fold-band, 56px) + var(--week-end, 0px) + var(--day-list, 0px)); z-index: calc(var(--z-sticky) - 1); display: flex; align-items: flex-start; justify-content: flex-end; height: 0; padding-inline: var(--space-4); pointer-events: none; }
 [data-layout='phone'] .tdask > .btn { gap: var(--space-1); margin-top: var(--space-2); padding-inline: var(--space-3); border-radius: var(--radius-pill); box-shadow: var(--shadow-2); color: var(--ink-2); font-size: var(--fs-meta); line-height: var(--lh-meta); white-space: nowrap; pointer-events: auto; }
 [data-layout='phone'] .tdask > .btn svg { flex: none; width: 1em; height: 1em; }
 [data-layout='phone'] .tdbig .tdaskw { display: none; }
@@ -251,10 +251,11 @@
    of it too, by a scroll margin of its height rather than the page's scroll padding, since the list's own controls are in
    that padding: focus on one would scroll the page to show it, and the stuck list with it, till the day came down. */
 [data-layout='phone'] .tdphone .tdpaged * {
-  scroll-margin-top: var(--day-list, 0px);
+  scroll-margin-top: calc(var(--week-end, 0px) + var(--day-list, 0px));
 }
 /* The list's own controls, stuck a little into that padding, are in view where they are. */
-[data-layout='phone'] .dlband.pinned * {
+[data-layout='phone'] .dlband.pinned *,
+[data-layout='phone'] .wkend.pinned * {
   scroll-margin-top: calc(-1 * var(--space-2));
 }
 [data-layout='phone'] .dlband {
@@ -264,8 +265,44 @@
 }
 [data-layout='phone'] .dlband.pinned {
   position: sticky;
+  top: calc(var(--fold-band, 56px) + var(--week-end, 0px));
+  z-index: calc(var(--z-sticky) - 1);
+}
+/* The week-end line (WeekEnd.tsx), pinned under the strip's day row as the day's list is, and over it (--week-end). At
+   the accessibility sizes it heads the day, its buttons stacked full width. */
+[data-layout='phone'] .wkend {
+  margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-4)) 0;
+  padding: var(--space-2) var(--space-4) var(--space-1);
+  background: var(--ground);
+}
+[data-layout='phone'] .wkend.pinned {
+  position: sticky;
   top: var(--fold-band, 56px);
   z-index: calc(var(--z-sticky) - 1);
+}
+[data-layout='phone'] .wkend > .card {
+  padding: var(--space-3) var(--space-4);
+  box-shadow: var(--shadow-1);
+}
+.wkend .between {
+  align-items: flex-start;
+}
+.wkend .wkbtns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+[data-layout='phone'] .wkend .wkbtns .btn {
+  flex: 1 1 0;
+  min-width: min(100%, max-content);
+  white-space: normal;
+}
+[data-layout='phone'] .wkend:not(.pinned) .wkbtns {
+  flex-direction: column;
+}
+[data-layout='phone'] .wkend:not(.pinned) .wkbtns .btn {
+  flex: none;
+  width: 100%;
 }
 [data-layout='phone'] .dlband > .card {
   padding: 0 var(--space-3) var(--space-1);

@@ -6,7 +6,7 @@
 
 import { pauseBlock, resumeBlock, startBlock, startEarly } from './blocks';
 import type { Clock } from './clock';
-import { formatTime, instantMs, toInstant } from './dates';
+import { DAY_MS, formatTime, instantMs, toInstant } from './dates';
 import { applyPlanChange } from './plan';
 import type { PlanChange } from './plan';
 import { blocksInRange } from './queries';
@@ -168,7 +168,7 @@ async function applied(
 
 /** The history a new outcome leaves: the action added, its target marked undone, and anything over a day old gone. */
 export function recordOutcome(history: readonly AppliedWidgetAction[], outcome: WidgetActionOutcome, now: number): AppliedWidgetAction[] {
-  const kept = history.filter((h) => instantMs(h.at) > now - 86_400_000);
+  const kept = history.filter((h) => instantMs(h.at) > now - DAY_MS);
   if (outcome.kind !== 'applied') return kept;
   const undone = outcome.action.kind === 'undo' ? outcome.action.target : null;
   return [...kept.map((h) => (h.id === undone ? { ...h, undone: true as const } : h)), outcome.applied];

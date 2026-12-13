@@ -9,6 +9,7 @@ import type { Sql } from './db';
 import { msTasks } from './plan';
 import { isAway } from './queue';
 import { getSettings, listRecords, outcomeId } from './records';
+import { isOpenTask } from './tasks';
 import { ONE_OFFS_BUCKET } from './types';
 import type {
   AvoidedSlot,
@@ -579,7 +580,7 @@ const raised = (minutes: Minutes, overPct: number) => Math.ceil((minutes * (100 
 /** New estimates for a project's open tasks, to write in one transact with the project's estimates_raised_at. */
 export function raisedEstimates(tasks: readonly Task[], projectId: string, overPct: number): (Fields<'task'> & { id: string })[] {
   return tasks
-    .filter((t) => t.project_id === projectId && t.estimate_min && !t.done_at && !t.cancelled_at)
+    .filter((t) => t.project_id === projectId && t.estimate_min && isOpenTask(t))
     .map((t) => ({
       id: t.id,
       estimate_min: raised(t.estimate_min!, overPct),

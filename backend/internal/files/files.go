@@ -33,6 +33,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 
+	"github.com/BSchrift/open-multiscale-planning/backend/internal/ddb"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/obs"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/sync"
 	"github.com/BSchrift/open-multiscale-planning/config"
@@ -320,8 +321,8 @@ func (s *Service) grant(ctx context.Context, sub, id string, f file, c counters,
 		{Put: &types.Put{
 			TableName: aws.String(s.Table),
 			Item: map[string]types.AttributeValue{
-				"pk": str(userKey(sub)), "sk": str(filePrefix + id),
-				"key": str(f.key), "size": num(f.size), "type": str(f.contentType), "sha256": str(f.sha256),
+				"pk": ddb.Str(ddb.UserKey(sub)), "sk": ddb.Str(filePrefix + id),
+				"key": ddb.Str(f.key), "size": num(f.size), "type": ddb.Str(f.contentType), "sha256": ddb.Str(f.sha256),
 			},
 			ConditionExpression: aws.String("attribute_not_exists(sk)"),
 		}},
@@ -503,7 +504,7 @@ func (s *Service) read(ctx context.Context, sub string, ids []string) (counters,
 }
 
 func (c *counters) add(item map[string]types.AttributeValue) error {
-	sk := stringAttr(item["sk"])
+	sk := ddb.StringAttr(item["sk"])
 	var err error
 	switch {
 	case sk == storageKey:
@@ -520,7 +521,7 @@ func (c *counters) add(item map[string]types.AttributeValue) error {
 		var size int64
 		size, err = numberAttr(item["size"])
 		id := sk[len(filePrefix):]
-		c.files[id] = file{key: stringAttr(item["key"]), contentType: stringAttr(item["type"]), sha256: stringAttr(item["sha256"]), size: size}
+		c.files[id] = file{key: ddb.StringAttr(item["key"]), contentType: ddb.StringAttr(item["type"]), sha256: ddb.StringAttr(item["sha256"]), size: size}
 	}
 	if err != nil {
 		return fmt.Errorf("files: read %s: %w", sk, err)
@@ -550,24 +551,12 @@ func updateInput(u *types.Update) *dynamodb.UpdateItemInput {
 	}
 }
 
-func userKey(sub string) string { return "user#" + sub }
-
 func key(sub, sk string) map[string]types.AttributeValue {
-	return map[string]types.AttributeValue{"pk": str(userKey(sub)), "sk": str(sk)}
+	return map[string]types.AttributeValue{"pk": ddb.Str(ddb.UserKey(sub)), "sk": ddb.Str(sk)}
 }
-
-func str(s string) types.AttributeValue { return &types.AttributeValueMemberS{Value: s} }
 
 func num(n int64) types.AttributeValue {
 	return &types.AttributeValueMemberN{Value: strconv.FormatInt(n, 10)}
-}
-
-func stringAttr(value types.AttributeValue) string {
-	s, _ := value.(*types.AttributeValueMemberS)
-	if s == nil {
-		return ""
-	}
-	return s.Value
 }
 
 func numberAttr(value types.AttributeValue) (int64, error) {

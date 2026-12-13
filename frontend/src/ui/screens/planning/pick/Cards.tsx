@@ -21,6 +21,7 @@ import { PickRow } from './PickRow';
 import type { PickProps } from './PickStep';
 import type { Selection } from './Select';
 import { Icon } from '../../../components/ds/Icon';
+import { plural } from '../../../../core/words';
 
 export interface ListProps extends PickProps {
   phone: boolean;
@@ -28,8 +29,6 @@ export interface ListProps extends PickProps {
   adder: AddingState;
   out: Outside;
 }
-
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** Needs a new time and not yet in the week: its row asks, rather than offering its time. */
 export const asking = (r: PickTask, done: boolean) => r.c.carried && !r.c.picked && !done;

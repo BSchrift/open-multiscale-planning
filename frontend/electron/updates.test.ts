@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { packRelease } from '../scripts/release-files';
 import type { DownloadedRelease } from '../src/core/updates';
-import { servable, webBundles } from './updates';
+import { checkFile, webBundles } from './updates';
 
 const pair = () => generateKeyPairSync('ed25519');
 const publicOf = (key: ReturnType<typeof pair>) => key.publicKey.export({ format: 'der', type: 'spki' }).subarray(-32).toString('base64');
@@ -73,18 +73,20 @@ describe('webBundles', () => {
     expect(bundles.newest().build).toBe(200);
   });
 
-  it("serves a downloaded bundle's file only as its signed release lists it", () => {
+  it("serves a downloaded bundle's file only as its signed release lists it, and tells a changed file from an unlisted one", () => {
     const { embedded, bundles } = setup();
     const bytes = (text: string) => new TextEncoder().encode(text);
     // The bundle inside the app is signed with the app.
-    expect(servable(bundles.newest(), 'assets/app.js', bytes('anything'))).toBe(true);
+    expect(checkFile(bundles.newest(), 'assets/app.js', bytes('anything'))).toBe('ok');
     bundles.install(release(200), embedded);
     const web = bundles.newest();
-    expect(servable(web, 'assets/app.js', bytes('dist-200'))).toBe(true);
-    expect(servable(web, 'index.html', readFileSync(join(web.root, 'index.html')))).toBe(true);
-    expect(servable(web, 'assets/app.js', bytes('changed'))).toBe(false);
-    expect(servable(web, 'release.json', readFileSync(join(web.root, 'release.json')))).toBe(false);
-    expect(servable(web, 'added.js', bytes('x'))).toBe(false);
+    expect(checkFile(web, 'assets/app.js', bytes('dist-200'))).toBe('ok');
+    expect(checkFile(web, 'index.html', readFileSync(join(web.root, 'index.html')))).toBe('ok');
+    // A listed file whose bytes differ, which rolls the bundle back (main.ts).
+    expect(checkFile(web, 'assets/app.js', bytes('changed'))).toBe('changed');
+    // Not in the release, which is only refused.
+    expect(checkFile(web, 'release.json', readFileSync(join(web.root, 'release.json')))).toBe('unlisted');
+    expect(checkFile(web, 'added.js', bytes('x'))).toBe('unlisted');
   });
 
   it('refuses a release signed with another key, or changed after signing', () => {

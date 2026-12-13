@@ -20,7 +20,7 @@ import { createReminderTimers } from './reminder-timers';
 import { appFilePath, cleanCapture, contentSecurityPolicy, isDeepLink, isExternalUrl, isOwnDbSql, isSqlValues, isWebUrl, menuItems } from './security';
 import { betterSqliteDriver } from './sqlite-driver';
 import { fileTokens } from './tokens';
-import { servable, webBundles } from './updates';
+import { checkFile, webBundles } from './updates';
 
 declare const __BUILD__: { name: string; scheme: string; backendOrigins: string[]; downloadsOrigin: string | null; devUrl: string | null };
 /** Only an e2e build, which runs unpackaged, stands in for where the app is and for electron-updater (e2e/desktop.spec.ts). */
@@ -120,8 +120,10 @@ function registerAppScheme() {
     const file = await net.fetch(pathToFileURL(path).href);
     const body = new Uint8Array(await file.arrayBuffer());
     // A downloaded bundle's file is served only if the bytes read here match its signed release, so one changed after
-    // launch isn't either.
-    if (host !== 'capture' && !servable(bundle, relative(root, path), body)) return new Response('Not found', { status: 404 });
+    // launch isn't either. A changed file rolls the bundle back, so the page loads again from the newest that checks out.
+    const check = host === 'capture' ? 'ok' : checkFile(bundle, relative(root, path), body);
+    if (check === 'changed' && bundle === web) rollBack('has a file that changed since it was installed');
+    if (check !== 'ok') return new Response('Not found', { status: 404 });
     const headers = new Headers(file.headers);
     headers.set('Content-Security-Policy', csp);
     return new Response(body, { status: file.status, headers });
@@ -139,8 +141,8 @@ function loadPage() {
   void mainWindow.loadURL(__BUILD__.devUrl ?? `${APP_SCHEME}://app/`);
 }
 
-function rollBack() {
-  console.error(`Web bundle ${web.build} didn't start, so it's rolled back`);
+function rollBack(why = "didn't start") {
+  console.error(`Web bundle ${web.build} ${why}, so it's rolled back`);
   rolledBack = web.build;
   bundles?.reject(web.build);
   loadPage();

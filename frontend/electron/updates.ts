@@ -29,9 +29,16 @@ interface Bundle {
 /** The release as downloaded, kept in an installed bundle's folder. */
 const RELEASE_FILE = 'release.json';
 
-/** Whether the app's scheme may serve data as the bundle's file at path: a downloaded bundle's only as its release lists it. */
-export const servable = (bundle: Bundle, path: string, data: Uint8Array) =>
-  !bundle.files || bundle.files.get(path) === createHash('sha256').update(data).digest('hex');
+/**
+ * Whether the app's scheme may serve data as the bundle's file at path: a downloaded bundle's only as its release lists
+ * it. 'changed' is a listed file whose bytes differ; 'unlisted', a path the release doesn't name.
+ */
+export function checkFile(bundle: Bundle, path: string, data: Uint8Array): 'ok' | 'changed' | 'unlisted' {
+  if (!bundle.files) return 'ok';
+  const sha256 = bundle.files.get(path);
+  if (sha256 === undefined) return 'unlisted';
+  return createHash('sha256').update(data).digest('hex') === sha256 ? 'ok' : 'changed';
+}
 
 /** Refused, with why as a code in brackets, which the page reports: see failure in src/core/updates.ts. */
 const refused = (code: string, message: string) => new Error(`[${code}] ${message}`);

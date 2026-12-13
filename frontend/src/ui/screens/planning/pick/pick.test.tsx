@@ -937,7 +937,7 @@ describe('Pick tasks: rows hold still while you stay on the step', () => {
       expect(screen.getByRole('checkbox', { name: 'Mark done: Write chapter one' })).toBeChecked();
       expect(rows()).toEqual(before);
       const steps = screen.getByRole('navigation', { name: 'Planning steps' });
-      await userEvent.click(within(steps).getByRole('button', { name: /Schedule$/ }));
+      await userEvent.click(within(steps).getByRole('button', { name: /^(3\. )?Schedule/ }));
       await userEvent.click(within(steps).getByRole('button', { name: /^(2\. )?Pick/ }));
       await waitFor(() => expect(rows()).toEqual(['b1', 't1', 't2', 'o1', 'o2']));
     });

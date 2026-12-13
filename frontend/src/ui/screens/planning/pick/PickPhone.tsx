@@ -29,7 +29,7 @@ export function PickPhone(props: PickProps) {
   const out = useOutside(view, props.week);
   const descId = useId();
   const namesId = useId();
-  const need = needOf(view);
+  const need = needOf(view, props.next);
   useNextName({ label: need.words.next, ...(need.words.n ? { describedBy: namesId } : {}) });
   // The project in view: the first one still showing at the top of the list as it scrolls. At the accessibility text
   // sizes the flow pane scrolls instead, with the list's top going out of view above the screen's.
@@ -74,7 +74,7 @@ export function PickPhone(props: PickProps) {
         <div className="pkhead">
           <div className="pkt">
             <span className="small strong">{formatWeekRange(props.week)}</span>
-            <h2 aria-describedby={props.tags.statusId}>Pick tasks</h2>
+            <h2 tabIndex={-1} aria-describedby={props.tags.statusId}>Pick tasks</h2>
           </div>
           {view.hintMin > 0 && (
             <Button type="button" aria-haspopup="dialog" onClick={() => setSheet('suggest')}>

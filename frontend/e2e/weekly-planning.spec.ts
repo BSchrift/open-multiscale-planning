@@ -35,54 +35,55 @@ async function open(page: Page, extra: readonly Seed[] = []) {
 
 test('the step arrows and tabs move between the steps, and each main button names what comes next', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
-  const errors = await open(page);
+  // The Inbox's item and Schedule's pick to place are counted on their tabs.
+  const errors = await open(page, [inboxItem]);
   if (phone) {
     const bar = page.locator('.flowbot');
     const back = bar.getByRole('button', { name: 'Previous step' });
     const next = bar.locator('[data-continue]');
-    await expect(current(page)).toHaveText('Inbox');
+    await expect(current(page)).toHaveText('Inbox1');
     await expect(back).toBeDisabled();
     await expect(next).toHaveText('Continue to picking tasks');
     for (const target of [back, next, ...(await steps(page).getByRole('button').all())]) await expectTapTarget(target);
     await next.click();
     await expect(current(page)).toHaveText('Pick');
     await back.click();
-    await expect(current(page)).toHaveText('Inbox');
+    await expect(current(page)).toHaveText('Inbox1');
     await steps(page).getByRole('button', { name: 'Schedule' }).click();
-    await expect(current(page)).toHaveText('Schedule');
+    await expect(current(page)).toHaveText(/^Schedule\d$/);
     await expect(next).toHaveText('Continue to review');
     await next.click();
     await expect(current(page)).toHaveText('Review');
     await expect(next).toHaveText('Finish plan');
     await back.click();
-    await expect(current(page)).toHaveText('Schedule');
+    await expect(current(page)).toHaveText(/^Schedule\d$/);
   } else {
     const nav = page.locator('.stepsnav');
     const back = nav.getByRole('button', { name: 'Previous step' });
     const next = nav.getByRole('button', { name: 'Next step' });
-    await expect(current(page)).toHaveText('1. Inbox');
+    await expect(current(page)).toHaveText('1. Inbox1');
     await expect(back).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Continue to picking tasks' })).toBeVisible();
     await next.click();
     await expect(current(page)).toHaveText('2. Pick tasks');
     await next.click();
-    await expect(current(page)).toHaveText('3. Schedule');
+    await expect(current(page)).toHaveText(/^3\. Schedule\d$/);
     await next.click();
     await expect(current(page)).toHaveText('4. Review');
     await expect(next).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Finish plan' })).toBeVisible();
     await back.click();
-    await expect(current(page)).toHaveText('3. Schedule');
+    await expect(current(page)).toHaveText(/^3\. Schedule\d$/);
     await steps(page).getByRole('button', { name: '1. Inbox' }).click();
-    await expect(current(page)).toHaveText('1. Inbox');
+    await expect(current(page)).toHaveText('1. Inbox1');
   }
   expect(errors).toEqual([]);
 });
 
-test('the Inbox step processes into the plan for the week being planned, then says Inbox clear with focus on it', async ({ page }, info) => {
+test('the Inbox step processes into the plan for the week being planned, then moves on to Pick tasks with focus on it', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, [inboxItem]);
-  await expect(current(page)).toHaveText(phone ? 'Inbox' : '1. Inbox');
+  await expect(current(page)).toHaveText(phone ? 'Inbox1' : '1. Inbox1');
   await page.getByRole('button', { name: 'Process 1 item' }).click();
   const card = page.getByRole('dialog', { name: 'Process Inbox' });
   await expect(card.getByRole('heading', { name: 'Rake the leaves', level: 1 })).toBeVisible();
@@ -93,10 +94,11 @@ test('the Inbox step processes into the plan for the week being planned, then sa
   await processTo(page, phone, 'Write the report');
   await expect(page.locator('.toast')).toContainText('Added Rake the leaves to Write the report, under Draft chapters and to the plan.');
 
-  // The only item, so Process closes itself, and focus goes to the step's heading.
+  // The only item, so Process closes itself, and planning moves on to Pick tasks, with focus on its heading. The Inbox's
+  // tab is muted with no number.
   await expect(card).toHaveCount(0);
-  await expect(page.locator('.inboxclear.inline')).toHaveText('Inbox clear');
-  await expect(page.getByRole('heading', { name: 'Inbox', level: 2 })).toBeFocused();
+  await expect(page.getByRole('heading', { name: /^Pick tasks/, level: 2 })).toBeFocused();
+  await expect(steps(page).getByRole('button', { name: phone ? 'Inbox, nothing to decide' : '1. Inbox, nothing to decide' })).toHaveText(phone ? 'Inbox' : '1. Inbox');
   // In the week, an hour since it had no estimate, waiting for a time.
   expect(await readRecord(page, 'week_pick', `pick:${WEEK}:i1`)).toMatchObject({ week_start: WEEK, task_id: 'i1', minutes: 60 });
   expect(await readRecord(page, 'task', 'i1')).toMatchObject({ kind: 'project', project_id: 'report' });

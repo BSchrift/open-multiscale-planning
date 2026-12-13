@@ -31,3 +31,7 @@
 :where([data-layout='phone']) .planning .fitline .mmeter{flex:0 1 72px;min-width:28px}
 :where([data-layout='phone']) .planning .fitline .fend{margin-left:auto;color:var(--ink-3);font-size:var(--fs-meta)}
 @media (max-width:359px){:where([data-layout='phone']) .planning .fitline .fitname{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+/* The steps: a step's count of what waits on it beside its name, and a step with nothing to decide muted. */
+:where([data-layout]) .planning :is(.steptab,.flowstep):not(.on){color:var(--ink-2)}
+:where([data-layout]) .planning :is(.steptab,.flowstep).none:not(.on){color:var(--ink-3)}
+:where([data-layout]) .planning .stepcount{display:inline-block;min-width:20px;margin-left:var(--space-1);padding:0 var(--space-1);border-radius:var(--radius-pill);background:var(--wash);color:var(--ink-2);font-size:var(--fs-caption);font-weight:var(--fw-regular);font-variant-numeric:tabular-nums;line-height:20px;text-align:center}

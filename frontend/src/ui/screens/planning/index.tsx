@@ -2,11 +2,16 @@
 // week, the Monday to plan; with none, this week until it's planned, then next week. step: 'schedule', to open that
 // week on Schedule, or 'pick', to open on Pick tasks, as stretch planning does when nothing new has reached the Inbox
 // since its own Inbox step. The step is kept on this device per week, so leaving part way resumes there.
+// A step with nothing to decide passes: the Inbox's and Schedule's tabs count what waits, and with nothing they're
+// muted with no number. An empty Inbox opens on Pick tasks instead, Process filing the last item moves on to Pick tasks,
+// and with every pick on the calendar Pick tasks continues to Review. Each is worked out as planning shows, never
+// stored, so an item captured later, on any device, brings its step back.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { addWeeks, formatMinutes, formatTime, formatWeekRange, formatWeekday, localDate, weekStart } from '../../../core/dates';
 import { autoPickedOneOffs, minutesLeft } from '../../../core/plan';
 import { addPlanningMinutes, finishWeek, stopPlanning, weekPlanningId } from '../../../core/planning';
+import { inboxCount } from '../../../core/queries';
 import { getRecord, listRecords, setWeekPick, weekPickId } from '../../../core/records';
 import type { LocalDate } from '../../../core/types';
 import { recorded } from '../../../core/undo';
@@ -21,6 +26,8 @@ import { InboxStep } from './inbox/InboxStep';
 import { PickStep } from './pick/PickStep';
 import { ReviewStep } from './review/ReviewStep';
 import { ScheduleStep } from './schedule';
+import { scheduleModel } from './schedule/model';
+import { loadPlanning, weekModel } from './model';
 import { usePlanningTime } from './usePlanningTime';
 import { FitContext, WeekFit } from './WeekFit';
 import type { FitPreview, NextName } from './WeekFit';
@@ -54,10 +61,27 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
   const toast = useToast();
   const [stored, setStep] = useStickyState<number>(`planning.step.${week}`, 0);
   const step = Math.max(0, Math.min(STEPS.length - 1, Math.trunc(Number(stored)) || 0));
+  // The week every step but the Inbox reads, read once here for all of them, and what's left to decide on each step.
+  const data = useQuery((sql) => loadPlanning(sql, clock, week), [week]).data;
+  // Both read the whole history, so they're worked out only when the data changes. On a five-year account each took
+  // about 200 ms.
+  const model = useMemo(() => data && weekModel(data, clock), [data, clock]);
+  const toPlace = useMemo(() => data && model && scheduleModel(data, model, [], clock).rows.filter((r) => r.toPlace > 0).length, [data, model, clock]);
+  const inbox = useQuery((sql) => inboxCount(sql), []).data;
+  const counts = [inbox, undefined, toPlace, undefined];
+  // Schedule passes with every pick on the calendar, so Pick tasks goes on to Review. Until it's known, to Schedule.
+  const toSchedule = toPlace !== 0;
+  // The step opens once the Inbox is counted: an empty one passes to Pick tasks, unless the step was asked for.
+  const [opened, setOpened] = useState(false);
   useEffect(() => {
+    if (opened || inbox === undefined) return;
     if (props.start !== undefined) setStep(props.start);
+    else if (step === 0 && inbox === 0) setStep(1);
+    setOpened(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [inbox]);
+  // Set when Process has filed the last item, so the step moved to takes focus at its heading, which names it.
+  const arrived = useRef(false);
   const root = useRef<HTMLDivElement>(null);
   // What the current step previews on Does it fit, and what the phone's fit line opens there.
   const [preview, setPreview] = useState<FitPreview | null>(null);
@@ -84,8 +108,11 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
   // goes to the current step's tab, which names the step.
   useEffect(() => {
     root.current?.closest('.flowpane')?.scrollTo?.({ top: 0 });
-    if (!root.current?.contains(document.activeElement)) root.current?.querySelector<HTMLElement>('[aria-current="step"]')?.focus({ preventScroll: true });
-  }, [step]);
+    const heading = arrived.current ? root.current?.querySelector<HTMLElement>('h2[tabindex="-1"]') : null;
+    arrived.current = false;
+    if (heading) heading.focus({ preventScroll: true });
+    else if (!root.current?.contains(document.activeElement)) root.current?.querySelector<HTMLElement>('[aria-current="step"]')?.focus({ preventScroll: true });
+  }, [step, opened]);
 
   // A one off dated inside the week starts picked. One taken out keeps its removed pick, so it stays out. Nothing is
   // placed for you: practices wait in Schedule with the rest. Written as automatic, since this runs on opening, maybe
@@ -123,14 +150,23 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
   const exit = () => void time.flush().then(() => stop.run()).then(close);
 
   const go = (n: number) => setStep(Math.max(0, Math.min(STEPS.length - 1, n)));
+  const pickNext = toSchedule ? NEXT[1] : 'Continue to review';
+  const next = (n: number) => (n === 1 ? pickNext : NEXT[n]);
+  const onNext = (n: number) => go(n === 1 && !toSchedule ? 3 : n + 1);
+  const emptied = () => {
+    arrived.current = true;
+    go(1);
+  };
+  if (!opened) return null;
+  const shared = { week, data, model };
   const body = (
     <FitContext.Provider value={fitHooks}>
       {
         [
-          <InboxStep key="inbox" week={week} layout={layout} onNext={() => go(1)} />,
-          <PickStep key="pick" week={week} layout={layout} onNext={() => go(2)} onInbox={() => go(0)} />,
-          <ScheduleStep key="schedule" week={week} layout={layout} onContinue={() => go(3)} />,
-          <ReviewStep key="review" week={week} began={time.began} layout={layout} onFinish={onFinish} />,
+          <InboxStep key="inbox" week={week} layout={layout} onNext={() => go(1)} onEmptied={emptied} />,
+          <PickStep key="pick" {...shared} layout={layout} next={pickNext} onNext={() => onNext(1)} onInbox={() => go(0)} />,
+          <ScheduleStep key="schedule" {...shared} layout={layout} onContinue={() => go(3)} />,
+          <ReviewStep key="review" {...shared} began={time.began} layout={layout} onFinish={onFinish} />,
         ][step]
       }
     </FitContext.Provider>
@@ -153,19 +189,31 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
       }}
     />
   );
+  // The Inbox counts its items and Schedule what's left to place; at 0 the tab is muted, with no number, so 0 never
+  // reads as a score.
   const tabs = (labels: readonly string[], className: string) => (
     <nav className={className} aria-label="Planning steps">
-      {labels.map((label, i) => (
-        <button
-          key={label}
-          type="button"
-          className={`${className === 'steps' ? 'steptab' : 'flowstep'}${i === step ? ' on' : ''}`}
-          aria-current={i === step ? 'step' : undefined}
-          onClick={() => go(i)}
-        >
-          {label}
-        </button>
-      ))}
+      {labels.map((label, i) => {
+        const n = counts[i];
+        const left = i === 0 ? `${n} ${n === 1 ? 'item' : 'items'}` : `${n} to place`;
+        return (
+          <button
+            key={label}
+            type="button"
+            className={`${className === 'steps' ? 'steptab' : 'flowstep'}${i === step ? ' on' : ''}${n === 0 ? ' none' : ''}`}
+            aria-current={i === step ? 'step' : undefined}
+            aria-label={n === undefined ? undefined : `${label}, ${n ? left : 'nothing to decide'}`}
+            onClick={() => go(i)}
+          >
+            {label}
+            {!!n && (
+              <span className="stepcount" aria-hidden="true">
+                {n}
+              </span>
+            )}
+          </button>
+        );
+      })}
     </nav>
   );
 
@@ -198,9 +246,9 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
             data-continue
             aria-label={nextName?.label}
             aria-describedby={nextName?.describedBy}
-            onClick={step === STEPS.length - 1 ? onFinish : () => go(step + 1)}
+            onClick={step === STEPS.length - 1 ? onFinish : () => onNext(step)}
           >
-            {NEXT[step]}
+            {next(step)}
           </Button>
           {/* On a step with things to add, + is Add; on one that makes a new task at a time, New task; elsewhere it captures to the Inbox. */}
           <button

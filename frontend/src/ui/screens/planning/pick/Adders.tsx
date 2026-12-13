@@ -22,6 +22,7 @@ import type { FoundChip } from '../../capture/TaskSearch';
 import { Button } from '../../../components/ds/Button';
 import { WeekPills } from '../../../components/ds/WeekPills';
 import type { WeekChoice } from '../../../components/ds/WeekPills';
+import { useFieldError } from '../../../components/ds/Controls';
 
 /**
  * Beside a task found in an add form's search, its row's time button as a chip, when one tap adds it to the week, or
@@ -149,6 +150,7 @@ function MilestoneForm(props: PickProps & { plan: ProjectPlan; phone: boolean; o
   const [title, setTitle] = useState('');
   const [due, setDue] = useState('');
   const [error, setError] = useState('');
+  const tie = useFieldError(error);
   const btn = { size: 'compact' as const };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -167,6 +169,7 @@ function MilestoneForm(props: PickProps & { plan: ProjectPlan; phone: boolean; o
             className="field grow"
             autoFocus
             aria-label="Milestone name"
+            {...tie.field(!title.trim())}
             placeholder="Milestone name"
             value={title}
             onChange={(event) => {
@@ -176,11 +179,11 @@ function MilestoneForm(props: PickProps & { plan: ProjectPlan; phone: boolean; o
           />
           <label className={props.phone ? 'popfield' : 'row small'}>
             Date (optional)
-            <input className="field datefield" type="date" value={due} onChange={(event) => setDue(event.target.value)} />
+            <input className="field datefield" {...tie.field(!!title.trim())} type="date" value={due} onChange={(event) => setDue(event.target.value)} />
           </label>
         </div>
         {error && (
-          <div className="fielderr" role="alert">
+          <div className="fielderr" {...tie.message} role="alert">
             {error}
           </div>
         )}

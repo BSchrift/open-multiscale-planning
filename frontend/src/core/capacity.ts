@@ -153,7 +153,8 @@ export function weekAlerts(ctx: SlotContext, aims: AimRow[], pushback: Minutes):
   }
   const oneOffs = aims.find((r) => r.bucket === ONE_OFFS_BUCKET);
   const short = aims.filter((r) => r.bucket !== ONE_OFFS_BUCKET && r.short > 0).length;
-  if (oneOffs && oneOffs.got > oneOffs.aim && short > 0) {
+  // With no One offs aim there's nothing for them to be over, so any One off time is fine.
+  if (oneOffs && oneOffs.aim > 0 && oneOffs.got > oneOffs.aim && short > 0) {
     alerts.push({
       title: 'One offs are crowding out projects',
       text: `They're ${formatMinutes(oneOffs.got - oneOffs.aim)} over their aim while ${short} ${short === 1 ? 'project is' : 'projects are'} short.`,

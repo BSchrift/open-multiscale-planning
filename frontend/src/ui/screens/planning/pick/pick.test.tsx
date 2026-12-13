@@ -1441,6 +1441,8 @@ describe('Pick tasks: adding while you pick', () => {
     expect(within(menu).getAllByRole('button').map((b) => b.textContent)).toEqual(['Task in Write the report', 'One off', 'Milestone in Write the report', 'Project', 'Task to Inbox']);
     await userEvent.click(within(menu).getByRole('button', { name: 'One off' }));
     const form = screen.getByRole('form', { name: 'Add a one off' });
+    await userEvent.click(within(form).getByRole('button', { name: 'Add one off' }));
+    expect(within(form).getByRole('combobox', { name: 'Title' })).toHaveAccessibleDescription('Give it a title.');
     await userEvent.type(within(form).getByRole('combobox', { name: 'Title' }), 'Buy stamps');
     expect(within(form).getByRole('button', { name: 'Add to Nov 2 to 8' })).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(within(form).getByRole('button', { name: 'Add one off' }));

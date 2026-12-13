@@ -220,10 +220,13 @@ p {
   bottom: calc(60px + max(8px, env(safe-area-inset-bottom)) + 16px);
 }
 
+/* The page scrolls behind the bar, so the ground fills its margins, beside it and down to the foot of the screen, and
+   the page shows only above it: two solid shadows, 16px wider each way, one down past the home indicator. */
 [data-layout='phone'] .tabs {
   position: absolute;
   inset: auto 0 0;
   z-index: calc(var(--z-raised) + 3);
+  box-shadow: var(--shadow-1), 0 var(--space-4) 0 var(--space-4) var(--ground), 0 var(--space-12) 0 var(--space-4) var(--ground);
 }
 
 [data-layout='phone'] .toast {
@@ -285,8 +288,8 @@ p {
 [data-layout='phone'] .sheet form > .row:last-child:has(> .btn.pri) {
   position: sticky;
   bottom: 0;
-  background: var(--card);
-  box-shadow: 0 var(--space-3) 0 var(--space-3) var(--card);
+  background: var(--raised);
+  box-shadow: 0 var(--space-3) 0 var(--space-3) var(--raised);
 }
 
 /* iOS draws a date field as its own control, which kept its width past the field's width: 100%, so a popup holding one
@@ -487,7 +490,7 @@ p {
 /* "Schedule both at the same time?", fixed under the block let go or the button pressed (BothAsk.tsx). */
 .bothask {
   width: 320px;
-  background: var(--card);
+  background: var(--raised);
   box-shadow: var(--shadow-2);
 }
 

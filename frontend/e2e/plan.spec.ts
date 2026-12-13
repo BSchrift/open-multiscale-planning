@@ -210,7 +210,7 @@ test('a goal’s projects are blocks that open a preview over Goals, and the pro
   await block.click();
   await open.click();
   await expect(page.getByRole('heading', { level: 1, name: 'Bake a sourdough loaf' })).toBeVisible();
-  await expect(page.getByText('Planning is saved, so you can continue it later.')).toBeVisible();
+  await expect(page.getByText('Planning saved.', { exact: true })).toBeVisible();
   // The Plan tab keeps its page as it was left.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
   await page.getByRole('button', { name: 'Continue planning' }).click();

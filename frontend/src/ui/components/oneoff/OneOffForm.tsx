@@ -16,6 +16,7 @@ import './oneoff.css';
 import { FindTitle } from '../../screens/capture/TaskSearch';
 import type { FoundChip } from '../../screens/capture/TaskSearch';
 import { Button } from '../ds/Button';
+import { useFieldError } from '../ds/Controls';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const UNITS: readonly [RepeatUnit, string][] = [['day', 'Daily'], ['week', 'Weekly'], ['month', 'Monthly'], ['year', 'Yearly']];
@@ -220,6 +221,7 @@ export function OneOffForm(props: {
   const today = useToday();
   const [draft, setDraft] = useState(() => emptyDraft(today));
   const [error, setError] = useState<string | null>(null);
+  const tie = useFieldError(error);
   // The key starts the description afresh after each add.
   const [added, setAdded] = useState(0);
   const titleId = useId();
@@ -253,6 +255,7 @@ export function OneOffForm(props: {
           place="oneoffs"
           newWords="New one off"
           chip={props.chip}
+          tie={tie.field(!draft.title.trim())}
         />
       ) : (
         <div className="stack8">
@@ -260,7 +263,7 @@ export function OneOffForm(props: {
             Title
           </label>
           {/* In a sheet the title takes focus, so typing can start at once. */}
-          <input id={titleId} className="field" autoFocus={!!props.onCancel} value={draft.title} onChange={(e) => put({ title: e.target.value })} />
+          <input id={titleId} className="field" {...tie.field(!draft.title.trim())} autoFocus={!!props.onCancel} value={draft.title} onChange={(e) => put({ title: e.target.value })} />
         </div>
       )}
       <RepeatFields draft={draft} put={put} />
@@ -271,7 +274,7 @@ export function OneOffForm(props: {
         <NotesField key={added} value={draft.notes ?? ''} onChange={(notes) => put({ notes })} />
       </div>
       {error && (
-        <div className="fielderr oospan" role="alert">
+        <div className="fielderr oospan" {...tie.message} role="alert">
           {error}
         </div>
       )}

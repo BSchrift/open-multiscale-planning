@@ -39,6 +39,7 @@ import { closeTask, makeHome, undoHome } from '../../../core/tasks';
 import type { Home, Made } from '../../../core/tasks';
 import type { Fields, LocalDate, Minutes, Task } from '../../../core/types';
 import { recorded } from '../../../core/undo';
+import { useLargeText } from '../../app/largeText';
 import { useProcessKeys } from '../../app/processKeys';
 import type { ScreenProps } from '../../app/registry';
 import { useCutShares } from '../../app/shareImport';
@@ -72,7 +73,7 @@ import { Button } from '../../components/ds/Button';
 import { Switch } from '../../components/ds/Controls';
 import { WeekPills } from '../../components/ds/WeekPills';
 import type { WeekChoice } from '../../components/ds/WeekPills';
-import { nothingTagged, tagsNamed, TagFilter, useTagFilter } from '../../components/ds';
+import { nothingTagged, tagsNamed, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
 import { Sheet } from '../../components/Sheet';
 import { HomeList, useHomes } from '../notes/HomePicker';
 import type { HomeOption } from '../notes/HomePicker';
@@ -185,7 +186,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const [runs, setRuns] = useStickyState(RUNS_KEY, lastKey ? FIRST_RUNS : 0);
   const [firstRun] = useState(() => runs < FIRST_RUNS);
   const counted = useRef(false);
-  const known = useMemo(() => data.tags.map((t) => t.tag), [data.tags]);
+  const tags = useFilterTags(true);
+  const known = tags?.known;
   const tagged = useTagFilter(known);
   const { filter } = tagged;
   const statusId = useId();
@@ -639,18 +641,25 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
 
   /**
    * Makes a new home for the item, in one change with one Undo. Kept on the card, the item waits to be added: to the
-   * project just made, which the picker then holds, or anywhere after a practice or goal. Otherwise the item becomes it.
+   * project just made, which the picker then holds, or anywhere after a practice or goal. A new goal can take it into
+   * its backlog, as Goal backlog files it. Otherwise the item becomes it.
    */
   const addHome = async (home: Home) => {
     if (!item) return false;
     let made: Made | undefined;
     const pick = home.kind === 'goal' ? null : home.goal;
     const goal = pick ? ('title' in pick ? pick.title : (data.goals.find((g) => g.id === pick.id)?.title ?? null)) : null;
+    const filing = home.kind === 'goal' && !!home.backlog;
+    const once = filing && current?.schedule?.type === 'once' && current.schedule.from;
     const run = closing(async (w: Writer): Promise<PlanChange> => {
-      const result = await makeHome(w, item.id, home, clock);
+      const result = await makeHome(w, item.id, home, clock, filing ? { estimate_min: est || null } : {});
       made = result.made;
-      return result.reverse;
+      return filing && s.week ? addToWeek(w, est || 60, result.reverse) : result.reverse;
     });
+    const says = () =>
+      filing
+        ? `Added ${name} to the backlog for ${home.title}${s.week ? ` ${weekWords}` : ''}.${once ? ' Backlog tasks have no date, so its date was cleared.' : ''}${stays}`
+        : `${homeLine(home, name, goal)}${cameOff()}`;
     const done = await commit(
       run,
       () =>
@@ -662,7 +671,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
               made: made!.type === 'project' ? { id: made!.id } : null,
             }
           : { sorted: s.sorted + 1 },
-      () => `${homeLine(home, name, goal)}${cameOff()}`,
+      says,
       {
         // Named as HomeForm's button is, and done to what it made.
         change: {
@@ -671,10 +680,11 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
           subject: () => ({ type: made!.type, id: made!.id }),
         },
         home: () => ({ made: made!, itemId: item.id, item: name, title: home.title, goal: made!.goal ? goal : null, left: !home.keep }),
-        look: () => ({ look: home.keep ? 'kept' : 'home', text: home.title, kind: home.kind }),
+        look: () => (filing ? { look: 'backlog', text: `Backlog for ${home.title}` } : { look: home.keep ? 'kept' : 'home', text: home.title, kind: home.kind }),
       },
     );
     if (!done || !made) return false;
+    if (filing) setLastBacklog(made.id);
     // The picker holds a project just made, over a place picked before it.
     if (home.keep && made.type === 'project') setPick(null);
     if (home.kind !== 'goal') setLastGoal(made.goal ?? (home.goal && 'id' in home.goal ? home.goal.id : ''));
@@ -782,8 +792,10 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   };
 
   // On phone the decision is pinned in a thumb bar under the card: whole when it fits, else only the filled button and
-  // the bottom row, with the place, its line and the week flowing after the card.
+  // the bottom row, with the place, its line and the week flowing after the card. At the accessibility text sizes even
+  // that bar would leave the card too little room, so the whole of Process scrolls, the bar after the card.
   const full = useFullBar(phone, ref);
+  const big = useLargeText();
 
   // Single keys need the device setting, since speech input can type them; with Option or Alt they always work, in Add
   // to as well, where letters only search. Never while a form or the delete question is open, and never on a phone.
@@ -1026,7 +1038,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         shortcut={(k) => keyshortcuts(k, keysOn)}
         slider={slider}
         when={onCalendar}
-        known={data.tags}
+        known={tags?.tags ?? []}
         colourOf={tagColour}
         onTags={(next) => void saveTags(next)}
       />
@@ -1081,12 +1093,12 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   );
   // The tag filter's slot, as on the Inbox, its count where the card is in the walk.
   const tagColour = (tag: string) => colourOf(tag, data.settings);
-  const slotted = known.length > 0 || !!filter;
+  const slotted = (known?.length ?? 0) > 0 || !!filter;
   const slot = slotted && (
     <TagFilter
       filter={filter}
       onChange={retarget}
-      known={known}
+      known={known ?? []}
       here={hereCounts(data.inbox.map((i) => i.tags))}
       shown={at}
       total={total}
@@ -1119,7 +1131,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       </div>
     );
     return (
-      <div ref={ref} className="pxflow" role="dialog" aria-modal="true" aria-label="Process Inbox" aria-describedby={slotted ? statusId : undefined} tabIndex={-1} onKeyDown={onKeyDown}>
+      <div ref={ref} className={big ? 'pxflow big' : 'pxflow'} role="dialog" aria-modal="true" aria-label="Process Inbox" aria-describedby={slotted ? statusId : undefined} tabIndex={-1} onKeyDown={onKeyDown}>
         <div className="pxtop">
           {exit}
           {slot}

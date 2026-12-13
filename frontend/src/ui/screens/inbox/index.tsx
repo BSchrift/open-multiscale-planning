@@ -3,7 +3,7 @@
 // with the chosen tags, and Process then walks only those.
 
 import { useId, useRef } from 'react';
-import { inboxTasks, tagList } from '../../../core/queries';
+import { inboxTasks } from '../../../core/queries';
 import { getSettings } from '../../../core/records';
 import { colourOf, hereCounts, matchesFilter } from '../../../core/tags';
 import { useNav } from '../../app/nav';
@@ -11,22 +11,24 @@ import type { ScreenProps } from '../../app/registry';
 import { useQuery } from '../../app/store';
 import { InboxList, processWords } from '../../components/inbox/InboxList';
 import { useHeadingAfterProcess } from '../../components/inbox/useHeadingAfterProcess';
-import { Button, nothingTagged, TagFilter, useTagFilter } from '../../components/ds';
+import { Button, nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
 import './inbox.css';
 
 export default function Screen(props: ScreenProps) {
   const nav = useNav();
   const data = useQuery(async (sql) => {
-    const [rows, tags, settings] = await Promise.all([inboxTasks(sql), tagList(sql), getSettings(sql)]);
-    return { rows, known: tags.map((t) => t.tag), settings };
+    const [rows, settings] = await Promise.all([inboxTasks(sql), getSettings(sql)]);
+    return { rows, settings };
   }, []).data;
-  const { filter, setFilter, notice } = useTagFilter(data?.known);
+  const tags = useFilterTags(!!data)?.known;
+  const { filter, setFilter, notice } = useTagFilter(tags);
   const statusId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const shown = data?.rows.filter((r) => matchesFilter(r.tags, filter));
   useHeadingAfterProcess(heading, shown?.length === 0);
   if (!data || !shown) return null;
-  const { rows, known, settings } = data;
+  const { rows, settings } = data;
+  const known = tags ?? [];
   const phone = props.layout === 'phone';
   const process = (item?: string) => nav.openOverlay('process', item ? { item } : {});
   const tagColour = (tag: string) => colourOf(tag, settings);
@@ -78,7 +80,7 @@ export default function Screen(props: ScreenProps) {
         {title}
         {slot}
       </div>
-      <p className="quiet inboxintro">Things you've captured. Give each one a home, now or when you plan.</p>
+      <p className="quiet inboxintro">Things you've captured.</p>
       {rows.length === 0 ? (
         <p className="quiet">Inbox is empty.</p>
       ) : (

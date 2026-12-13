@@ -29,12 +29,10 @@ function Card(props: { children: ReactNode }) {
 }
 
 export function Welcome(props: { blocks: readonly BlockRow[]; onReturned(): void }) {
-  const { layout } = useApp();
   const send = useMutation((w) => returnMissedBlocks(w, props.blocks).then(() => true));
   return (
     <Card>
-      <p>Your plan from before the break has passed. You don't need to go through it.</p>
-      <p className={layout === 'phone' ? 'small quiet' : 'quiet'}>Missed blocks go back to their projects and aren't counted in your analytics.</p>
+      <p>Your plan from before the break has passed.</p>
       <div className="row">
         <Button variant="primary" type="button" disabled={send.pending} onClick={() => void send.run().then((ok) => ok && props.onReturned())}>
           Return them and continue

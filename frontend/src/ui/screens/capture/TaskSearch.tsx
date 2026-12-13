@@ -230,6 +230,8 @@ export interface FindTitleProps {
   newWords: string;
   chip?: ((key: string) => FoundChip | undefined) | undefined;
   inputRef?: MutableRefObject<HTMLInputElement | null>;
+  /** Ties the form's error to Title, from useFieldError's field(). */
+  tie?: { 'aria-invalid'?: true; 'aria-describedby'?: string };
 }
 
 /** An add form's Title, a search of the tasks you have, with its list under it. Choosing the new task adds it. */
@@ -258,6 +260,7 @@ export function FindTitle(props: FindTitleProps) {
         className="field"
         autoFocus={props.autoFocus}
         value={props.value}
+        {...props.tie}
         {...field}
         onChange={(event) => {
           props.onChange(event.target.value);

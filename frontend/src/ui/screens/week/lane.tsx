@@ -13,6 +13,7 @@ import { TaskName } from '../../components/task/TaskName';
 import { useOpenPractice } from '../../components/blocks/BlockName';
 import { dayName } from '../../components/weekgrid';
 import type { LaneItem } from './data';
+import type { LocalDate } from '../../../core/types';
 // The card styles, for Today too.
 import './week.css';
 import { Button } from '../../components/ds/Button';
@@ -64,6 +65,8 @@ export function LaneCard(props: {
   onPut?(): void;
   /** Its task's tags as pills after its line, less those the tag filter chose; named in full. */
   tags?: CalendarTags;
+  /** Let go over a day's band on Week, which gives it that day with no time. */
+  onBand?(date: LocalDate): void;
 }) {
   const { item } = props;
   const { platform } = useApp();
@@ -75,7 +78,7 @@ export function LaneCard(props: {
       className={`lanecard ${KIND_CLASS[item.kind]}${props.open ? ' on' : ''}`}
       aria-expanded={props.open}
       aria-label={`${item.title}, ${KIND_WORD[item.kind]}, ${laneWords(item)}, to schedule${all.length ? `, tags: ${all.join(', ')}` : ''}`}
-      onPointerDown={props.draggable ? (e) => dragCard(e, item, props.ctx, { preview: props.onPreview, drop: props.onDrop, haptic: platform.haptic, lift: props.onLift, put: props.onPut }) : undefined}
+      onPointerDown={props.draggable ? (e) => dragCard(e, item, props.ctx, { preview: props.onPreview, drop: props.onDrop, haptic: platform.haptic, lift: props.onLift, put: props.onPut, ...(props.onBand ? { band: props.onBand } : {}) }) : undefined}
       onClick={props.onToggle}
     >
       <span className="strong lanet">{item.title}</span>

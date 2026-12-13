@@ -215,12 +215,16 @@ func (g *Google) writeIfConnected(ctx context.Context, conn connection, stored s
 	return g.writeCalendar(ctx, conn.Sub, stored, values)
 }
 
-// storedEvents is the calendar record's events, as the worker wrote them.
+// storedEvents is the calendar record's events, as the worker wrote them. Any device can write the record, so an
+// event without the text start and id the worker gives every event is left out.
 func storedEvents(stored sync.Fields) []map[string]any {
 	list, _ := stored["events"].V.([]any)
 	events := make([]map[string]any, 0, len(list))
 	for _, item := range list {
-		if event, ok := item.(map[string]any); ok {
+		event, _ := item.(map[string]any)
+		_, hasStart := event["start"].(string)
+		_, hasID := event["id"].(string)
+		if hasStart && hasID {
 			events = append(events, event)
 		}
 	}

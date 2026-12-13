@@ -22,7 +22,8 @@ import type { TodayData } from './data';
 import { DayTimeline } from './DayTimeline';
 import { NowCard } from './NowCard';
 import { NotesToday } from '../notes/NoteList';
-import { OneOffsToday } from './OneOffsToday';
+import { DayListColumn } from './DayListColumn';
+import { dayList } from '../../../core/dayList';
 import { QueuePanel } from './QueuePanel';
 import { ToSchedule } from './ToSchedule';
 import { ShiftPanel, useConflict } from './ShiftPanel';
@@ -35,7 +36,7 @@ import { Button } from '../../components/ds/Button';
 import { TagFilter } from '../../components/ds/TagFilter';
 import { calendarCounts } from '../../components/blocks/BlockTags';
 import { useCalendarTags } from '../../components/blocks/useCalendarTags';
-import { tagsOf } from '../../../core/tags';
+import { matchesFilter, tagsOf } from '../../../core/tags';
 
 interface Alert {
   key: string;
@@ -186,9 +187,12 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
     />
   );
 
+  // The day's tasks with no time, in a column beside the day, with the filter's tags.
+  const listRows = dayList(data.tasks, [...data.recent, ...data.ahead], data.completions, data.date, clock).filter((r) => matchesFilter(tagsOf(r.task.tags), tagUi.filter));
   return (
-    <div className="wrap stack24 today">
+    <div className={`wrap stack24 today${listRows.length ? ' dlgrid' : ''}`}>
       <Head date={data.date} title="Today" slot={slot} statusId={slotted ? tagUi.statusId : undefined} />
+      <DayListColumn rows={listRows} today={data.date} tags={cal} />
       {skipped && !nextRow && <Banner />}
       <Alerts alerts={alerts} />
       {panel === 'shift' && shift && <ShiftPanel plan={shift} connected={data.connected} onClose={() => setPanel(null)} />}
@@ -206,7 +210,6 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
         nextRow && <PlanningRow planning={data.planning.next} onGone={(after) => land(() => firstControl(after))} />
       )}
       {stretchShown && <StretchRow stretch={stretch.stretch} first={stretch.first} onGone={(after) => land(() => firstControl(after))} />}
-      <OneOffsToday data={data} tags={cal} />
       <ToSchedule date={data.date} tags={cal} />
       <NotesToday />
       {(work || !unplanned) && <DayTimeline data={data} events={data.events} tags={cal} />}

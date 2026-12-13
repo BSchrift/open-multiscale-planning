@@ -9,6 +9,7 @@ import {
   pushbackLately,
   recentPushback,
   ringColor,
+  tickedMinutes,
   weekAlerts,
   weeklyAims,
   weekUse,
@@ -226,6 +227,45 @@ describe('weeklyAims', () => {
       ['c', 60, 0, true],
       ['one_offs', 0, 0, true],
     ]);
+  });
+});
+
+// Decision 8 of the day tasks proposal: a task ticked from a day's list with no block counts its estimate.
+describe('tickedMinutes', () => {
+  const range = { from: '2026-12-07T00:00:00Z', to: '2026-12-14T00:00:00Z' };
+  const done = '2026-12-09T10:00:00Z';
+
+  it("adds a task's time left, else its estimate, to its aim when it was ticked in the week with no block; nothing without one", () => {
+    const got = tickedMinutes({
+      ...range,
+      tasks: [
+        { id: 'stamps', kind: 'one_off', title: 'Buy stamps', estimate_min: 15, done_at: done },
+        { id: 'email', kind: 'project', project_id: 'p1', title: 'Email Sam', estimate_min: 30, remaining_min: 10, done_at: done },
+        { id: 'blocked', kind: 'project', project_id: 'p1', title: 'Draft', estimate_min: 60, done_at: done },
+        { id: 'none', kind: 'one_off', title: 'No estimate', done_at: done },
+        { id: 'inbox', kind: 'inbox', title: 'Parcel', estimate_min: 20, done_at: done },
+        { id: 'before', kind: 'one_off', title: 'Last week', estimate_min: 45, done_at: '2026-12-06T23:00:00Z' },
+        { id: 'open', kind: 'one_off', title: 'Open', estimate_min: 45 },
+      ],
+      completions: [],
+      blocks: [{ task_id: 'blocked' }],
+    });
+    expect(got).toEqual({ [ONE_OFFS_BUCKET]: 15, p1: 10 });
+  });
+
+  it("counts each tick of a repeating one off in the week, and not a deleted one's", () => {
+    const got = tickedMinutes({
+      ...range,
+      tasks: [{ id: 'plants', kind: 'one_off', title: 'Water the plants', estimate_min: 10, schedule: { type: 'float', every: 1, unit: 'day' } }],
+      completions: [
+        { task_id: 'plants', done_at: '2026-12-08T09:00:00Z' },
+        { task_id: 'plants', done_at: done },
+        { task_id: 'plants', done_at: done, deleted_at: done },
+        { task_id: 'plants', done_at: '2026-12-14T09:00:00Z' },
+      ],
+      blocks: [],
+    });
+    expect(got).toEqual({ [ONE_OFFS_BUCKET]: 20 });
   });
 });
 

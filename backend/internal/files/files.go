@@ -287,14 +287,16 @@ func (s *Service) overCount(ctx context.Context, sub string, fields sync.Fields)
 }
 
 // described reads a record's size, type and hash, and whether they make sense: a whole number of bytes, a type, and the
-// base64 of a SHA-256 digest, exactly as S3 takes it in x-amz-checksum-sha256.
+// base64 of a SHA-256 digest, exactly as S3 takes it in x-amz-checksum-sha256. Only the digest's one base64 form is
+// taken: the decoder alone skips line breaks and ignores the last character's spare bits, and the hash is compared as
+// text and signed into a header.
 func described(fields sync.Fields) (file, bool) {
 	number, _ := fields["size"].V.(json.Number)
 	size, err := strconv.ParseInt(string(number), 10, 64)
 	contentType, _ := fields["type"].V.(string)
 	hash, _ := fields["sha256"].V.(string)
 	digest, hashErr := base64.StdEncoding.DecodeString(hash)
-	if err != nil || size <= 0 || contentType == "" || hashErr != nil || len(digest) != 32 {
+	if err != nil || size <= 0 || contentType == "" || hashErr != nil || len(digest) != 32 || base64.StdEncoding.EncodeToString(digest) != hash {
 		return file{}, false
 	}
 	return file{contentType: contentType, sha256: hash, size: size}, true

@@ -1,5 +1,5 @@
 // Tags on desktop Week: each block's tags as pills on a line under its title, named in full, and the tag filter's slot
-// after the title, which veils the blocks and events without the chosen tags, and keeps To schedule to the one offs with them.
+// after the title, which veils the blocks and events without the chosen tags, and keeps the band above the days to the one offs with them.
 
 import { cleanup, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -48,7 +48,7 @@ describe('tags on Week, on desktop', () => {
     expect(document.querySelector('.veiled')).toBeNull();
   });
 
-  it('puts the slot after the title; with a tag chosen it veils the rest, says the count and keeps To schedule to its cards', async () => {
+  it('puts the slot after the title; with a tag chosen it veils the rest, says the count and keeps the band to its tasks', async () => {
     filtered({ tags: ['work'], match: 'any' });
     await renderScreen('week', { zone: ZONE, seed: week });
     const heading = await screen.findByRole('heading', { name: 'This week', level: 1 });
@@ -61,8 +61,8 @@ describe('tags on Week, on desktop', () => {
     expect(draft).toHaveClass('veiled', 'blk', 'k-project');
     expect(screen.getByText('Quiz night').closest('.ev')).toHaveClass('veiled');
     await waitFor(() => expect(document.getElementById(heading.getAttribute('aria-describedby')!)).toHaveTextContent('Showing only tag work, 1 of 3 blocks'));
-    // To schedule keeps the one offs with the tag above their days, and leaves the others out.
-    expect(screen.getByRole('button', { name: /^One off: Send the forecast, Nov 4/ })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^One off: Mend the gate/ })).toBeNull();
+    // The band above the days keeps the one offs with the tag on their days, and leaves the others out.
+    expect(await screen.findByRole('button', { name: /^Send the forecast, One off/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Mend the gate/ })).toBeNull();
   });
 });

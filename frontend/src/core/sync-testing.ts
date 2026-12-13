@@ -96,7 +96,8 @@ export function fakeSyncServer(options: { pageSize?: number; now?: () => number 
 
   function merge(change: RecordChange) {
     const current = records.get(change.id);
-    const fields = { ...current?.fields };
+    // No prototype, so a field named __proto__ is stored like any other.
+    const fields: Record<string, FieldChange> = Object.assign(Object.create(null), current?.fields);
     let changed = false;
     for (const [field, entry] of Object.entries(change.fields)) {
       if (clockWins(entry.c, fields[field]?.c)) {

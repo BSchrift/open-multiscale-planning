@@ -354,7 +354,9 @@ export async function availableBuilds(get: Get, bundleId: string): Promise<numbe
   const states = new Map((builds.included ?? []).filter((i) => i.type === 'buildBetaDetails').map((i) => [i.id, i.attributes.externalBuildState]));
   return builds.data
     .filter((b) => !b.attributes.expired && states.get(b.relationships?.buildBetaDetail?.data?.id ?? '') === 'IN_BETA_TESTING')
-    .map((b) => Number(b.attributes.version));
+    .map((b) => Number(b.attributes.version))
+    // Builds are numbered by their commit's time. Any other version would make newestRecord's maximum NaN.
+    .filter((n) => Number.isSafeInteger(n) && n > 0);
 }
 
 /**

@@ -377,7 +377,8 @@ test("desktop: what waits above the week shares rows across days, so the strip i
     { type: 'task', id: 't3', fields: { kind: 'one_off', title: 'Do some cleaning', estimate_min: 30, schedule: { type: 'once', from: '2026-11-05' } } },
   ]);
   const lane = page.locator('.collane');
-  const tops = (title: RegExp) => lane.locator('.oochip', { hasText: title }).evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
+  // The one off with a day is a chip of the day's list (DayChip), on the same rows.
+  const tops = (title: RegExp) => lane.locator('.oochip, .dlchip', { hasText: title }).evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
   await expect(lane.locator('.oochip', { hasText: /^Gym$/ })).toHaveCount(7);
   // Each practice keeps one row across the week, and the one off goes under them on its day.
   const [gym, piano, cleaning] = [await tops(/^Gym$/), await tops(/^Piano practice$/), await tops(/^Do some cleaning$/)];

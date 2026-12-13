@@ -54,7 +54,7 @@ function ThisWeek(props: { data: WeekData; model: WeekModel }) {
   const waiting = model.toSchedule.count;
   // Scheduling one at a time places the week's practices and picks, as Today's sheet offers it: not planning, which has
   // its own row, nor work needing a new time.
-  const cards = model.unscheduled.some((x) => x.kind !== 'planning');
+  const cards = model.cards.some((x) => x.kind !== 'planning');
   return (
     <section className="card stack8 planweek" aria-label="This week">
       <Head title="This week" week={data.week} />

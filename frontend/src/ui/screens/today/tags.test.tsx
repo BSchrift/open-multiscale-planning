@@ -115,7 +115,7 @@ describe.each(['desktop', 'phone'] as const)('tags on Today, on %s', (layout) =>
 });
 
 describe('tags on desktop Today’s lists', () => {
-  it('One offs today and Next up keep only the items with the chosen tag, with their other tags', async () => {
+  it('For today and Next up keep only the items with the chosen tag, with their other tags', async () => {
     filtered({ tags: ['home'], match: 'any' });
     await open(
       async (w) => {
@@ -123,7 +123,7 @@ describe('tags on desktop Today’s lists', () => {
         await w.create('task', { kind: 'one_off', title: 'Return the drill', schedule: { type: 'once', from: DAY }, next_due: DAY, tags: ['errands'] }, 'o2');
       },
     );
-    const list = await screen.findByRole('region', { name: 'One offs today' });
+    const list = await screen.findByRole('region', { name: 'For today' });
     expect(within(list).getByText('Mend the gate')).toBeInTheDocument();
     expect(within(list).queryByText('Return the drill')).toBeNull();
     expect([...list.querySelectorAll('.tagpill')].map((p) => p.textContent)).toEqual(['#weekend']);

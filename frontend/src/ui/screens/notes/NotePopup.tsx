@@ -10,13 +10,12 @@ import { MAX_TITLE } from '../../../core/captureTitle';
 import { formatDate } from '../../../core/dates';
 import { deleteNote, editNote, toTask } from '../../../core/memos';
 import type { NoteEdit } from '../../../core/memos';
-import { applyPlanChange } from '../../../core/plan';
-import type { PlanChange } from '../../../core/plan';
 import { getRecord, getSettings } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { colourOf, setTags, tagsOf } from '../../../core/tags';
 import type { TagChange } from '../../../core/tags';
 import type { Memo, Settings } from '../../../core/types';
+import { recorded } from '../../../core/undo';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import { Attachments } from '../../components/attachments/Attachments';
 import { useLeave } from '../../components/editors/useLeave';
@@ -72,19 +71,20 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
   const ids = { belongs: useId(), value: useId() };
   // Tags go on and off by name, so a tag changed on another device while the popup was open stays as that left it.
   const retag = async (w: Writer, change: TagChange | null) => (change ? (await setTags(w, 'memo', memo.id, change)).writes : []);
+  // Each comes back with what it wrote, for the undo history.
   const save = useMutation(async (w, fields: NoteEdit, change: TagChange | null) => {
     const tagged = await retag(w, change);
     const edited = Object.keys(fields).length ? await editNote(w, memo.id, fields) : { writes: [] };
-    return { writes: [...edited.writes, ...tagged] };
+    return recorded(w.sql, { writes: [...edited.writes, ...tagged] });
   });
   // The tags as edited go with it, since toTask carries the note's.
   const makeTask = useMutation(async (w, fields: { title: string; body: string | null }, change: TagChange | null) => {
     const tagged = await retag(w, change);
     const made = await toTask(w, memo.id, fields, clock);
-    return { ...made, reverse: { writes: [...made.reverse.writes, ...tagged] } };
+    return recorded(w.sql, { writes: [...made.reverse.writes, ...tagged] });
   });
-  const remove = useMutation((w) => deleteNote(w, memo.id, clock));
-  const undo = useMutation((w, reverse: PlanChange) => applyPlanChange(w, reverse));
+  const remove = useMutation(async (w) => recorded(w.sql, await deleteNote(w, memo.id, clock)));
+  const subject = { type: 'memo' as const, id: memo.id };
 
   // After the dialog takes focus, which its own effect does first.
   useEffect(() => head.current?.focus(), []);
@@ -123,21 +123,21 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
       if (!made) return;
       close(false);
       // The note leaves the list it was in, so focus moves to Undo rather than the page.
-      toast.show(`Moved ${name} to your Inbox.`, { undo: () => undo.run(made.reverse), focusUndo: true });
+      toast.show(`Moved ${name} to your Inbox.`, { step: { name: 'Save', subject, ...made }, focusUndo: true });
       return;
     }
     if (!changed) return close();
-    const reverse = await save.run(edits, tagChange);
-    if (!reverse) return;
+    const saved = await save.run(edits, tagChange);
+    if (!saved) return;
     close();
-    toast.show(`Saved ${name}.`, { undo: () => undo.run(reverse) });
+    toast.show(`Saved ${name}.`, { step: { name: 'Save', subject, ...saved } });
   };
 
   const deleteIt = async () => {
-    const reverse = await remove.run();
-    if (!reverse) return;
+    const removed = await remove.run();
+    if (!removed) return;
     close(false);
-    toast.show(`Deleted ${memo.title}.`, { undo: () => undo.run(reverse), focusUndo: true });
+    toast.show(`Deleted ${memo.title}.`, { step: { name: 'Delete', subject, ...removed }, focusUndo: true });
   };
 
   const share = typeof navigator.share === 'function' && (

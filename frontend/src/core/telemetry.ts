@@ -10,7 +10,7 @@ import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-http';
 import { resourceFromAttributes } from '@opentelemetry/resources';
 import { BatchLogRecordProcessor, LoggerProvider } from '@opentelemetry/sdk-logs';
 import type { LogRecordExporter } from '@opentelemetry/sdk-logs';
-import { dailyAttributes, exceptionAttributes } from './metrickit';
+import { dailyAttributes, exceptionAttributes, round } from './metrickit';
 import type { MetricReports } from './metrickit';
 import type { Updater } from './updates';
 
@@ -61,7 +61,6 @@ export interface Energy {
 }
 
 const FLUSH_MS = 60_000;
-const round = (value: number) => Math.round(value * 100) / 100;
 /** The most the server keeps from one send, from config/protocol.yaml. */
 const MAX_QUEUED = protocol.telemetry.maxBatchEvents;
 

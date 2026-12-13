@@ -38,11 +38,16 @@ const SPACE = /\s/;
 
 /** A bare address without the punctuation that ends the sentence around it, keeping a bracket it opened. */
 function trimBare(url: string): string {
+  // Brackets counted once and kept up to date, so an address ending in a long run of them is read in linear time.
+  const open = url.split('(').length - 1;
+  let close = url.split(')').length - 1;
+  let end = url.length;
   for (;;) {
-    const last = url.at(-1)!;
-    const unopened = last === ')' && url.split('(').length < url.split(')').length;
-    if (!'.,;:!?\'"'.includes(last) && !unopened) return url;
-    url = url.slice(0, -1);
+    const last = url[end - 1]!;
+    const unopened = last === ')' && open < close;
+    if (!'.,;:!?\'"'.includes(last) && !unopened) return url.slice(0, end);
+    if (last === ')') close--;
+    end--;
   }
 }
 

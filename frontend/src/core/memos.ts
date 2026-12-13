@@ -7,7 +7,7 @@
 
 import type { Clock } from './clock';
 import { nowInstant, today } from './dates';
-import { MAX_TITLE } from './captureTitle';
+import { clampText, MAX_TITLE } from './captureTitle';
 import { MAX_NOTES } from './notes';
 import { applyPlanChange } from './plan';
 import type { PlanChange, RecordWrite } from './plan';
@@ -17,17 +17,7 @@ import { tagsOf, tagWords } from './tags';
 import { closeTask } from './tasks';
 import type { Fields, Memo, MemoHome } from './types';
 
-export { noteId };
-
-/** The text cut to max UTF-16 units, at the last space or line break that fits, else at max, never between a pair. */
-export function clampText(text: string, max: number): string {
-  if (text.length <= max) return text;
-  // From the character just past the limit, so a space there still ends the last word that fits.
-  const space = Math.max(text.lastIndexOf(' ', max), text.lastIndexOf('\n', max));
-  if (space > 0) return text.slice(0, space);
-  const high = text.charCodeAt(max - 1);
-  return text.slice(0, high >= 0xd800 && high <= 0xdbff ? max - 1 : max);
-}
+export { clampText, noteId };
 
 const clampBody = (body: string | null | undefined) => (body ? clampText(body, MAX_NOTES) : null);
 

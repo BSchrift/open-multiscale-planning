@@ -3,11 +3,10 @@
 
 import { describe, expect, it } from 'vitest';
 import { fixedClock } from '../../../../core/clock';
-import { openDb } from '../../../../core/db';
 import { outcomeId, transact, updateSettings, weekPickId } from '../../../../core/records';
 import { closeTask, tickOneOff } from '../../../../core/tasks';
 import type { Writer } from '../../../../core/records';
-import { nodeSqliteDriver } from '../../../../platform/node-sqlite';
+import { openTestDb } from '../../../../platform/node-sqlite';
 import { loadFit, loadPlanning, weekFit, weekModel } from '../model';
 import { holdOrder, needWords, pickModel } from './model';
 import type { PickView } from './model';
@@ -19,7 +18,7 @@ const WEEK = '2026-11-16';
 
 async function viewOf(seed: (w: Writer) => Promise<void>, now = NOW, week = WEEK, tags: TagFilter | null = null): Promise<PickView> {
   const clock = fixedClock(now, 'America/Chicago');
-  const db = await openDb(nodeSqliteDriver());
+  const db = await openTestDb();
   await transact(db, clock, seed);
   const data = await loadPlanning(db, clock, week);
   return pickModel(data, weekModel(data, clock), clock, tags);
@@ -326,7 +325,7 @@ describe("Pick: Does it fit and the week's shape", () => {
   // A project task with a share and an hour on Tuesday's calendar, and a one off with a 0m share and 30m on Wednesday's.
   async function figures(share: number) {
     const clock = fixedClock(NOW, 'America/Chicago');
-    const db = await openDb(nodeSqliteDriver());
+    const db = await openTestDb();
     await transact(db, clock, async (w) => {
       await w.create('project', { title: 'Fix up the bike', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'bike');
       await task(w, 'b1', 'bike', null, 'Replace the chain', 120);
@@ -354,7 +353,7 @@ describe("Pick: Does it fit and the week's shape", () => {
 
   it('counts no practice sessions on days away', async () => {
     const clock = fixedClock(NOW, 'America/Chicago');
-    const db = await openDb(nodeSqliteDriver());
+    const db = await openTestDb();
     // Wednesday to Friday, away Thursday and Friday: only Wednesday's half hour is still to place.
     await transact(db, clock, async (w) => {
       await w.create('practice', { title: 'Morning run', target_min: 30, per: 'day', days: [2, 3, 4], preferred_times: [7 * 60], state: 'active' }, 'run');
@@ -433,7 +432,7 @@ describe('Pick: rows hold still while you stay on the step', () => {
   /** Pick as the step was entered, and again after a change, from one database. */
   async function enterThen(change: (w: Writer, clock: ReturnType<typeof fixedClock>) => Promise<unknown>) {
     const clock = fixedClock(NOW, 'America/Chicago');
-    const db = await openDb(nodeSqliteDriver());
+    const db = await openTestDb();
     await transact(db, clock, moving);
     const view = async () => {
       const data = await loadPlanning(db, clock, WEEK);

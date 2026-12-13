@@ -157,14 +157,9 @@
   animation: taskpop-in var(--dur-medium) var(--ease);
 }
 
-/* Its toasts, with Undo, sit over the dimmed page rather than under it. */
-[data-layout='desktop']:has(.sheet.taskpop) .toast {
-  z-index: calc(var(--z-overlay) + 1);
-}
-
 /* On phone, above the keyboard and above any sheet it opened from, such as a block's. */
 [data-layout='phone'] .sheet.taskpop {
-  z-index: calc(var(--z-sticky) + 2);
+  z-index: calc(var(--z-overlay) + 3);
   max-height: min(70vh, var(--sheet-room));
   max-height: min(70dvh, var(--sheet-room));
   padding-bottom: 0;
@@ -172,7 +167,7 @@
 }
 
 [data-layout='phone'] .scrim:has(+ .sheet.taskpop) {
-  z-index: calc(var(--z-sticky) + 1);
+  z-index: calc(var(--z-overlay) + 2);
 }
 
 [data-layout='phone'] .taskpoptop {

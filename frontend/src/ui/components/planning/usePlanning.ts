@@ -5,7 +5,6 @@ import { useSyncExternalStore } from 'react';
 import type { Clock } from '../../../core/clock';
 import { formatDate, formatDayLong, formatTime, formatTimeOfDay, formatWeekday, thisWeek, weekRange, weekStart } from '../../../core/dates';
 import type { Sql } from '../../../core/db';
-import type { PlanChange } from '../../../core/plan';
 import {
   deleteBoth,
   deletePlanning,
@@ -29,17 +28,14 @@ import type { Stretch } from '../../../core/plan';
 type Both = { stretch: Stretch; first: boolean };
 import { blocksInRange, inboxCount } from '../../../core/queries';
 import { CALENDAR_ID, getRecord, getSettings, listRecords } from '../../../core/records';
-import type { Writer } from '../../../core/records';
 import { slotInstants } from '../../../core/slots';
 import type { Slot } from '../../../core/slots';
 import type { LocalDate, Minutes } from '../../../core/types';
-import { recorded } from '../../../core/undo';
-import type { Recorded } from '../../../core/undo';
 import { useNav } from '../../app/nav';
 import type { RouteParams } from '../../app/registry';
-import { useApp, useMutation, useQuery } from '../../app/store';
+import { useApp, useQuery } from '../../app/store';
 import { useToast } from '../Toast';
-import type { ToastStep } from '../Toast';
+import { useUndoable } from '../useUndoable';
 
 // The weekly reminder's Choose a time asks Today's row to open its times, as a notification's Partly asks for its
 // prompt.
@@ -138,19 +134,14 @@ export function usePlanningActions() {
   const nav = useNav();
   const toast = useToast();
   // Each change comes back with what it wrote, for the undo history.
-  const { run, pending } = useMutation(async (w, fn: (w: Writer) => Promise<PlanChange>) => recorded(w.sql, await fn(w)));
+  const { run, pending, withUndo } = useUndoable();
   const zone = clock.zone();
   /** The undo history names each change by the planning task it was done to. */
   const of = (p: PlanningFor) => ({ type: 'task' as const, id: planningId(p) });
-  const undoable = async (fn: (w: Writer) => Promise<PlanChange>, message: string, step: Omit<ToastStep, keyof Recorded>) => {
-    const done = await run(fn);
-    if (done) toast.show(message, { step: { ...step, ...done } });
-    return done?.reverse;
-  };
   const schedule = (p: PlanningFor, slot: Slot) =>
-    undoable((w) => schedulePlanning(w, p, slotInstants(slot, zone), clock), `Planning scheduled for ${shortTime(slot)}.`, { name: 'Schedule', subject: of(p) });
+    withUndo((w) => schedulePlanning(w, p, slotInstants(slot, zone), clock), `Planning scheduled for ${shortTime(slot)}.`, { name: 'Schedule', subject: of(p) });
   const both = (s: Both, week: LocalDate, slot: Slot) =>
-    undoable((w) => scheduleBoth(w, s, week, slotInstants(slot, zone), clock), `Planning scheduled for ${shortTime(slot)}.`, { name: 'Schedule', subject: of(s) });
+    withUndo((w) => scheduleBoth(w, s, week, slotInstants(slot, zone), clock), `Planning scheduled for ${shortTime(slot)}.`, { name: 'Schedule', subject: of(s) });
 
   return {
     pending,
@@ -158,16 +149,16 @@ export function usePlanningActions() {
     /** Choose another time's block, placed on Week as the times sheet would schedule it. */
     place: (p: PlanningPlace, slot: Slot) => (p.both && !isWeek(p.for) ? both(p.for, p.both, slot) : schedule(p.for, slot)),
     remove: (p: PlanningFor) =>
-      undoable(
+      withUndo(
         (w) => deletePlanning(w, p, clock),
         `Planning for ${isWeek(p) ? `the week of ${formatDate(p)}` : `${formatDate(p.stretch.start)} to ${formatDate(p.stretch.end)}`} deleted.`,
         { name: 'Delete', subject: of(p) },
       ),
-    skip: (week: LocalDate) => undoable((w) => skipWeek(w, week, clock), 'Skipped planning this week.', { name: 'Skip for now', subject: of(week) }),
+    skip: (week: LocalDate) => withUndo((w) => skipWeek(w, week, clock), 'Skipped planning this week.', { name: 'Skip for now', subject: of(week) }),
     /** Both plans in one block, the stretch's, covering the week. */
     scheduleBoth: both,
     removeBoth: (s: Both, week: LocalDate) =>
-      undoable((w) => deleteBoth(w, s, week, clock), `Planning for ${formatDate(s.stretch.start)} to ${formatDate(s.stretch.end)} and the week of ${formatDate(week)} deleted.`, {
+      withUndo((w) => deleteBoth(w, s, week, clock), `Planning for ${formatDate(s.stretch.start)} to ${formatDate(s.stretch.end)} and the week of ${formatDate(week)} deleted.`, {
         name: 'Delete',
         subject: of(s),
       }),

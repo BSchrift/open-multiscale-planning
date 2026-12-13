@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fixedClock } from './clock';
-import { beforeThisWeek, betweenOf, dayFields, dayList, validateBetween } from './dayList';
+import { backOnList, bandRows, beforeThisWeek, betweenOf, dayFields, dayList, onDayList, validateBetween } from './dayList';
 import type { DayBlock } from './dayList';
 import type { Task, TaskCompletion, TaskSchedule } from './types';
 
@@ -211,6 +211,18 @@ describe('dayList', () => {
       expect(brief([bins], { day: FRI, blocks: [block('bins', WED, null, '13:30')], clock: clockAt('13:45') })).toEqual([]);
       expect(brief([bins], { day: FRI, blocks: [block('bins', WED, null, '09:00')], clock: clockAt('13:45') })).toEqual([['bins', 'own', FRI]]);
     });
+
+    it('reads a long history of blocks quickly', () => {
+      const daily = task('water', repeat({ type: 'recurring', every: 1, unit: 'day', anchor: MON }, WED));
+      const day = Date.parse(at(WED, '10:00'));
+      const blocks = Array.from({ length: 50_000 }, (_, i): DayBlock => {
+        const start = new Date(day - (i + 1) * 86_400_000);
+        return { task_id: 'water', start: start.toISOString().replace(/\.\d+Z$/, 'Z'), end: new Date(start.getTime() + 3_600_000).toISOString().replace(/\.\d+Z$/, 'Z'), result: 'not' };
+      });
+      const started = performance.now();
+      expect(brief([daily], { blocks })).toEqual([['water', 'own', WED]]);
+      expect(performance.now() - started).toBeLessThan(1000);
+    });
   });
 
   describe('ticked rows', () => {
@@ -289,6 +301,66 @@ describe('dayList', () => {
     const fallBack = (utc: string) => brief([range], { day: '2026-11-01', clock: fixedClock(utc, 'America/Chicago') });
     expect(fallBack('2026-11-01T06:15:00Z')).toEqual([['r', 'range', '2026-11-01']]);
     expect(fallBack('2026-11-01T06:45:00Z')).toEqual([['r', 'overdue', '2026-11-01']]);
+  });
+});
+
+// Week's band shows each task on its own days only, so a leftover or a deadline's lead isn't drawn twice.
+describe('bandRows', () => {
+  const band = (tasks: Task[], day: string, blocks: DayBlock[] = []) => bandRows(tasks, blocks, day, clockAt()).map((r) => [r.task.id, r.reason, r.day]);
+
+  it("keeps each task to its own days: no leftovers on Today, no deadline's lead days, no ticked rows", () => {
+    const tasks = [
+      task('stamps', on(MON)),
+      task('notes', on(TUE, THU)),
+      task('gas', { ...on(FRI), deadline: true }),
+      task('bill', { ...on(MON), deadline: true }),
+      task('card', { ...on(WED), done_at: at(WED, '09:00') }),
+      task('parcel', { kind: 'inbox', ...on(WED), between_from: 900, between_to: 1020 }),
+    ];
+    expect(band(tasks, WED)).toEqual([
+      ['parcel', 'range', WED],
+      ['notes', 'run', THU],
+    ]);
+    // A missed plan on its own day stays a plan there; a missed must is Overdue on its day.
+    expect(band(tasks, MON)).toEqual([
+      ['bill', 'overdue', MON],
+      ['stamps', 'own', MON],
+    ]);
+    expect(band(tasks, THU)).toEqual([['notes', 'run', THU]]);
+    expect(band(tasks, FRI)).toEqual([['gas', 'deadline', FRI]]);
+  });
+
+  it('leaves out a task with a block that holds it', () => {
+    const blocks: DayBlock[] = [{ task_id: 'stamps', start: at(THU, '10:00'), end: at(THU, '10:30'), result: null }];
+    expect(band([task('stamps', on(FRI))], FRI, blocks)).toEqual([]);
+  });
+});
+
+// What a day's list shows somewhere this week or later, To schedule and Needs a new time leave out.
+describe('onDayList', () => {
+  it("is an open task with a day, a run, a deadline or a range from this week on, a day before it counting as none", () => {
+    const clock = clockAt();
+    expect(onDayList(task('a', on(FRI)), clock)).toBe(true);
+    expect(onDayList(task('b', on(MON)), clock)).toBe(true);
+    expect(onDayList(task('c', on(LAST_FRI, MON)), clock)).toBe(true);
+    expect(onDayList(task('d', { ...on('2026-12-21'), deadline: true }), clock)).toBe(true);
+    expect(onDayList(task('e', { kind: 'project', ...on(WED) }), clock)).toBe(true);
+    expect(onDayList(task('f', on(LAST_FRI)), clock)).toBe(false);
+    expect(onDayList(task('g', { schedule: { type: 'once' } }), clock)).toBe(false);
+    expect(onDayList(task('h', { ...on(WED), done_at: at(WED, '09:00') }), clock)).toBe(false);
+    expect(onDayList(task('i', { kind: 'planning', ...on(WED) }), clock)).toBe(false);
+    expect(onDayList(task('j', repeat({ type: 'recurring', every: 1, unit: 'week', anchor: MON }, '2026-11-30')), clock)).toBe(true);
+  });
+});
+
+describe('backOnList', () => {
+  it("brings a missed block's task back to the list, but a repeat's only for its date now or later", () => {
+    const clock = clockAt();
+    expect(backOnList(task('a', on(MON)), at(MON, '10:00'), clock)).toBe(true);
+    expect(backOnList(task('b', on(LAST_FRI)), at(LAST_FRI, '10:00'), clock)).toBe(false);
+    const weekly = task('c', repeat({ type: 'recurring', every: 1, unit: 'week', anchor: WED }, '2026-12-16'));
+    expect(backOnList(weekly, at(TUE, '10:00'), clock)).toBe(false);
+    expect(backOnList({ ...weekly, next_due: WED }, at(WED, '10:00'), clock)).toBe(true);
   });
 });
 

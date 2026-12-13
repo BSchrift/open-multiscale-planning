@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { fixedClock } from './clock';
-import { localToInstant } from './dates';
 import { applyPlanChange } from './plan';
 import {
   addStretchMinutes,
@@ -16,15 +15,13 @@ import {
 } from './planning';
 import { DEFAULT_SETTINGS, getRecord, getSettings, listRecords, SETTINGS_ID, transact, weekPlanId } from './records';
 import type { Writer } from './records';
+import { instantAt } from './time-testing';
 import type { Settings } from './types';
 import { openTestDb } from '../platform/node-sqlite';
 
 // Quarters, the last one planned: Jan 1 to Mar 31 is next, and its planning opens on Thursday, Dec 24, in Chicago.
 const ZONE = 'America/Chicago';
-const at = (date: string, time: string) => {
-  const [h, m] = time.split(':').map(Number);
-  return localToInstant(date, h! * 60 + (m ?? 0), ZONE);
-};
+const at = (date: string, time: string) => instantAt(date, time, ZONE);
 const NEXT = { start: '2027-01-01', end: '2027-03-31' };
 const ID = stretchPlanningId(NEXT.start);
 const QUARTERS: Partial<Settings> = { plan_cadence: { every: 1, unit: 'quarters', anchor: '2026-10-01' }, plan_stretch: { last_planned: '2026-10-01' } };

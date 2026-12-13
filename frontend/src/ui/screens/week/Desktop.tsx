@@ -6,7 +6,7 @@
 // Zoom out and Zoom in above the grid step its hours as Today's calendar does.
 
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
-import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react';
+import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { addDays, addWeeks, diffDays, formatMinutes, formatTimeOfDay, localMinutes, today, weekStart } from '../../../core/dates';
 import { FIRST_BLOCK_MIN } from '../../../core/plan';
 import { defaultSlot, DRAWN_DAY, GRID, otherOffers, slotNotes } from '../../../core/slots';
@@ -43,6 +43,13 @@ import { BlockPopup } from '../practice';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { ZoomButtons } from '../../components/CalendarZoom';
+import { DayChip } from '../../components/day/DayRow';
+import { DaySheet } from '../../components/day/DaySheet';
+import { useDayTick } from '../../components/day/useDayTick';
+import { useFocusLanding } from '../../components/useFocusLanding';
+import type { DayListRow } from '../../../core/dayList';
+import { rowWords } from '../../../core/dayWords';
+import type { LocalDate } from '../../../core/types';
 
 /** The grid's id for the planning block being placed. */
 const PLANNING = 'planning';
@@ -65,6 +72,10 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
     el.focus();
   });
   const [openItem, setOpenItem] = useState<string | null>(null);
+  /** The day whose whole list "3 more" opened. */
+  const [moreDay, setMoreDay] = useState<LocalDate | null>(null);
+  const ticks = useDayTick();
+  const land = useFocusLanding();
   const [planningFor, setPlanningFor] = useState<string | null>(null);
   /** A card being dragged over a day, and where it would land. */
   const [dropAt, setDropAt] = useState<{ item: LaneItem; slot: Slot } | null>(null);
@@ -194,6 +205,17 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
     choose(null);
     setOpenItem(openItem === id ? null : id);
   };
+  // A chip dragged onto a day's hours is placed there as To schedule's cards are; onto another day's band, it's given that day.
+  const dragChip = (e: ReactPointerEvent<HTMLElement>, row: DayListRow) => {
+    if ((e.target as HTMLElement).closest('input')) return;
+    const item = model.itemFor(row.task);
+    dragCard(e, item, model.ctx, {
+      ...dragItem(item),
+      band: (date) => {
+        if (date !== row.day) void act.giveDay(row.task, date);
+      },
+    });
+  };
   const dragItem = (item: LaneItem) => ({ preview: (slot: Slot | null) => setDropAt(slot && { item, slot }), drop: (slot: Slot) => placeItem(item, slot), haptic: platform.haptic });
 
   const gridBlocks: GridBlock[] = plan ? model.blocks.map((b) => ({ ...b, fixed: true })) : model.blocks.map((b) => ({ ...b, popup: true }));
@@ -239,7 +261,23 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
         }
       : {};
   const lastMoved = moved ? model.blocks.find((b) => b.id === moved) : undefined;
-  const anyDay = model.unscheduled.filter((x) => !x.dates);
+  const anyDay = model.cards.filter((x) => !x.dates);
+  const on = today(clock);
+  // Ticked, a chip goes, and focus goes to the next circle on its day's band, else the band's first.
+  const tick = (row: DayListRow, box: HTMLInputElement) => {
+    const band = box.closest('.collane');
+    const circles = [...(band?.querySelectorAll<HTMLInputElement>('.dlchip input') ?? [])];
+    const next = circles[circles.indexOf(box) + 1] ?? circles[circles.indexOf(box) - 1];
+    const title = next?.getAttribute('aria-label');
+    const date = band?.getAttribute('data-band-date');
+    land(() => (title ? right.current?.querySelector<HTMLElement>(`[data-band-date="${date}"] input[aria-label="${CSS.escape(title)}"]`) : right.current?.querySelector<HTMLElement>('.collane .dlchip input')));
+    void ticks.tick(row);
+  };
+  // Each task given a day once, across a run's days, after planning's and practices' cards.
+  const seen = new Set<string>();
+  const chips = Object.values(model.days)
+    .flat()
+    .filter((r) => !seen.has(r.task.id) && !!seen.add(r.task.id));
 
   return (
     <div className="wide stack24 week">
@@ -324,7 +362,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
             )}
             <div className="card stack">
               <div className="small quiet">Add a task to this week</div>
-              {model.addGroups.map((g) => (
+              {model.addList(cur?.task.id).map((g) => (
                 <div key={g.name} className="stack8">
                   <h3>{g.name}</h3>
                   <ol className="schedlist">
@@ -417,9 +455,9 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
                 <div className="between">
                   <div className="small">
                     <span className="strong">To schedule</span>{' '}
-                    <span className="quiet">{model.unscheduled.length ? laneCount(model.unscheduled) : 'Everything this week is on the calendar.'}</span>
+                    <span className="quiet">{model.cards.length ? laneCount(model.cards) : 'Everything this week is on the calendar.'}</span>
                   </div>
-                  {model.unscheduled.length > 0 && (
+                  {model.cards.length > 0 && (
                     <Button size="compact" type="button" onClick={() => nav.openFlow('planning', { week: data.week, step: 'schedule' })}>
                       Schedule one at a time
                     </Button>
@@ -428,7 +466,17 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
                 {anyDay.length > 0 && (
                   <div className="lanerow">
                     {anyDay.map((x) => (
-                      <LaneCard key={x.id} item={x} ctx={model.ctx} open={openItem === x.id} draggable={isThis} onToggle={() => toggleItem(x.id)} onPreview={(slot) => setDropAt(slot && { item: x, slot })} onDrop={(slot) => placeItem(x, slot)} />
+                      <LaneCard
+                        key={x.id}
+                        item={x}
+                        ctx={model.ctx}
+                        open={openItem === x.id}
+                        draggable={isThis}
+                        onToggle={() => toggleItem(x.id)}
+                        onPreview={(slot) => setDropAt(slot && { item: x, slot })}
+                        onDrop={(slot) => placeItem(x, slot)}
+                        {...(x.task ? { onBand: (date: LocalDate) => void act.giveDay(x.task!, date) } : {})}
+                      />
                     ))}
                   </div>
                 )}
@@ -457,7 +505,8 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
               lockPast={editing || !!plan}
               // Hold to create: never while a block is open or being placed, or a card's suggested times are showing.
               holdOff={!!plan || !!drafted || !!pop || !!openItem}
-              lane={model.unscheduled.flatMap((x) =>
+              lane={[
+                ...model.cards.flatMap((x) =>
                 // The planning being placed is the block, not a card waiting above its days.
                 x.dates && x.id !== props.place
                   ? [
@@ -476,11 +525,32 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
                       },
                     ]
                   : [],
-              )}
+                ),
+                ...chips.map((r) => ({
+                  id: r.task.id,
+                  title: r.task.title,
+                  from: r.from ?? r.day,
+                  to: r.day,
+                  alt: `${r.task.title}, ${rowWords(r, on).said}`,
+                  draw: (style: CSSProperties) => (
+                    <DayChip
+                      row={r}
+                      today={on}
+                      style={style}
+                      onToggle={tick}
+                      {...(isThis ? { onPointerDown: (e: ReactPointerEvent<HTMLElement>) => dragChip(e, r) } : {})}
+                    />
+                  ),
+                })),
+              ]}
+              onMore={setMoreDay}
               onChange={onChange}
-              onUnschedule={(id) => {
+              onUnschedule={(id, date) => {
                 const b = model.blocks.find((x) => x.id === id);
-                if (b) void act.unschedule(id, b.title, data.week);
+                const task = b?.task_id ? data.records.tasks.find((t) => t.id === b.task_id) : undefined;
+                // Let go over a day's band, a task keeps that day with no time.
+                if (b && date && task && task.kind !== 'planning') void act.giveDay(task, date, id);
+                else if (b) void act.unschedule(id, b.title, data.week);
               }}
               onRemove={(id) => {
                 const b = model.blocks.find((x) => x.id === id);
@@ -495,6 +565,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
               }}
             />
             {asking}
+            {moreDay && <DaySheet day={moreDay} rows={model.days[moreDay] ?? []} today={on} onClose={() => setMoreDay(null)} />}
             {pop && <BlockPopup pop={pop} close={() => setPop(null)} section={popRow && <BlockSection block={popRow} {...popActions} />} />}
             {!editing && (
               <div className="legend wklegend">
@@ -521,6 +592,10 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
                 <span>
                   <i className="keyclosed" />
                   Unavailable
+                </span>
+                <span>
+                  <i className="blk k-inbox" />
+                  Inbox
                 </span>
               </div>
             )}

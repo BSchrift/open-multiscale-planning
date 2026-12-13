@@ -1,7 +1,7 @@
 // What the one off form holds while it's being filled in, and the task it becomes. The rules for dates live in
 // core/schedule.ts; this only turns the form's choices into a schedule.
 
-import { weekday } from '../../../core/dates';
+import { isTime, weekday } from '../../../core/dates';
 import { firstDue, hasOneDate, setOnceDates, validateSchedule } from '../../../core/schedule';
 import type { Fields, LocalDate, Minutes, RepeatUnit, Task, TaskSchedule, Weekday } from '../../../core/types';
 
@@ -82,12 +82,15 @@ export const draftDays = (d: OneOffDraft): Weekday[] => d.days ?? [weekday(d.sta
  * The form filled in from a saved one off, to change it.
  * shortcut: the form shows only what it can make (every 1 day, week on chosen days, month or year; floats in weeks;
  * windows in months), so a schedule with more, such as every 2 weeks, is replaced by the nearest one the form offers when
- * saved; add those controls to the form if such schedules start coming from somewhere.
+ * saved; add those controls to the form if such schedules start coming from somewhere. A rule's list, such as the 1st
+ * and 15th, reads as its first value.
  */
 export function draftOf(task: Task, today: LocalDate): OneOffDraft {
-  const time = task.time != null ? `${String(Math.floor(task.time / 60)).padStart(2, '0')}:${String(task.time % 60).padStart(2, '0')}` : '';
+  const time = isTime(task.time) ? `${String(Math.floor(task.time / 60)).padStart(2, '0')}:${String(task.time % 60).padStart(2, '0')}` : '';
   const d: OneOffDraft = { ...emptyDraft(today), title: task.title, estimate: task.estimate_min ?? 0, time, notes: task.notes ?? '' };
   const s = task.schedule ?? { type: 'once' };
+  // One that synced in broken, or from a newer app, reads as no date, as an empty form; nothing changes until Save.
+  if (validateSchedule(s)) return d;
   switch (s.type) {
     case 'once':
       return { ...d, from: s.from ?? '', to: s.to ?? '', ranged: !!s.to };
@@ -105,10 +108,11 @@ export function draftOf(task: Task, today: LocalDate): OneOffDraft {
       const ruleOf: RuleOf = !months ? 'month' : months.includes(',') ? 'quarter' : 'year';
       const nth = /^([+-]?\d)(\w\w)$/.exec(part('BYDAY') ?? '');
       const [rulePos, ruleDay] = part('BYMONTHDAY')
-        ? [Number(part('BYMONTHDAY')), 'day']
+        ? [parseInt(part('BYMONTHDAY')!, 10), 'day']
         : part('BYSETPOS')
-          ? [Number(part('BYSETPOS')), 'weekday']
-          : [Number(nth?.[1] ?? 1), nth?.[2] ?? 'MO'];
+          ? [parseInt(part('BYSETPOS')!, 10), 'weekday']
+          : // A month has at most 5 of a weekday; a yearly or weekly rule may count further.
+            [Math.max(-5, Math.min(5, Number(nth?.[1] ?? 1))), nth?.[2] ?? 'MO'];
       return { ...d, type: s.type, starts: s.anchor, rulePos: rulePos as RulePos, ruleDay: ruleDay as RuleDay, ruleOf };
     }
   }
@@ -166,7 +170,7 @@ export function scheduleError(d: OneOffDraft): string | null {
  */
 export function oneOffFields(d: OneOffDraft, today: LocalDate): Fields<'task'> {
   const schedule = draftSchedule(d);
-  const [h, m] = d.time.split(':').map(Number);
+  const clock = /^([01]\d|2[0-3]):([0-5]\d)/.exec(d.time);
   return {
     kind: 'one_off',
     project_id: null,
@@ -176,7 +180,7 @@ export function oneOffFields(d: OneOffDraft, today: LocalDate): Fields<'task'> {
     next_due: firstDue(schedule, today),
     estimate_min: d.estimate || null,
     // Only on one day at a time: a range, a window or months have no one day to put it on.
-    time: d.time && hasOneDate(schedule) ? h! * 60 + m! : null,
+    time: clock && hasOneDate(schedule) ? Number(clock[1]) * 60 + Number(clock[2]) : null,
     ...(d.notes === undefined ? {} : { notes: d.notes.trim() ? d.notes : null }),
   };
 }

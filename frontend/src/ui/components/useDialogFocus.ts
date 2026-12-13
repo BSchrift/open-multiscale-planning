@@ -5,8 +5,14 @@ let pressed: HTMLElement | null = null;
 document.addEventListener('pointerdown', (event) => void (pressed = (event.target as Element).closest?.<HTMLElement>('button,a[href]') ?? null), true);
 document.addEventListener('keydown', () => void (pressed = null), true);
 
-/** Traps Tab inside a dialog, but for a toast's Undo, closes on Esc, and returns focus to where it was on close. */
-export function useDialogFocus<E extends HTMLElement>(onClose: () => void) {
+/**
+ * Traps Tab inside a dialog, but for a toast's Undo, closes on Esc, and returns focus to where it was on close. A
+ * dialog that isn't modal, such as desktop's corner prompt, passes `modal: false`: Tab goes in and out of it as the
+ * page's order has it, and it takes focus only with `focus`, when the person asked for it.
+ */
+export function useDialogFocus<E extends HTMLElement>(onClose: () => void, opts: { modal?: boolean; focus?: boolean } = {}) {
+  const modal = opts.modal ?? true;
+  const focus = opts.focus ?? modal;
   const ref = useRef<E>(null);
   const close = useRef(onClose);
   close.current = onClose;
@@ -21,12 +27,12 @@ export function useDialogFocus<E extends HTMLElement>(onClose: () => void) {
         element.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'),
       );
     // The dialog itself takes focus unless something inside asked for it with autoFocus, so Enter can't fire a button.
-    if (!element.contains(document.activeElement)) element.focus();
+    if (focus && !element.contains(document.activeElement)) element.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.stopPropagation();
         close.current();
-      } else if (event.key === 'Tab') {
+      } else if (event.key === 'Tab' && modal) {
         const items = focusables();
         const first = items[0];
         const last = items[items.length - 1];

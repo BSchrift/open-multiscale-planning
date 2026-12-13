@@ -147,6 +147,9 @@ describe('Goals', () => {
       await userEvent.clear(screen.getByRole('textbox', { name: 'Goal name' }));
       await userEvent.click(screen.getByRole('button', { name: 'Save' }));
       expect(screen.getByRole('alert')).toHaveTextContent('Give it a name.');
+      // Tied to the field, so it's read with it, coming back to it too.
+      expect(screen.getByRole('textbox', { name: 'Goal name' })).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByRole('textbox', { name: 'Goal name' })).toHaveAccessibleDescription('Give it a name.');
       expect(await title()).toBe('Learn to bake bread');
       await userEvent.type(screen.getByRole('textbox', { name: 'Goal name' }), 'Bake good bread{Enter}');
       await waitFor(async () => expect(await title()).toBe('Bake good bread'));
@@ -327,6 +330,8 @@ describe('Goals', () => {
       fireEvent.change(within(dialog).getByLabelText('Starts'), { target: { value: '2026-11-20' } });
       await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
       expect(within(dialog).getByRole('alert')).toHaveTextContent('Pick an end date on or after the start.');
+      expect(within(dialog).getByLabelText('Ends')).toHaveAccessibleDescription('Pick an end date on or after the start.');
+      expect(within(dialog).getByLabelText('Name')).not.toHaveAttribute('aria-invalid');
       expect(await record(t, 'project', 'p1')).toMatchObject({ start: '2026-10-01', end: '2026-11-10' });
       await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
 
@@ -445,6 +450,8 @@ describe('Goals', () => {
       expect(within(form).getByLabelText('Ends')).toHaveValue('2026-12-31');
       await userEvent.click(within(form).getByRole('button', { name: 'Add project' }));
       expect(within(form).getByRole('alert')).toHaveTextContent('Give it a name.');
+      expect(within(form).getByLabelText('Name')).toHaveAccessibleDescription('Give it a name.');
+      expect(within(form).getByLabelText('Ends')).not.toHaveAttribute('aria-invalid');
       await userEvent.type(within(form).getByLabelText('Name'), 'Draft chapters');
       fireEvent.change(within(form).getByLabelText('Ends'), { target: { value: '' } });
       await userEvent.click(within(form).getByRole('button', { name: 'Add project' }));
@@ -509,7 +516,7 @@ describe('Goals', () => {
     const fix = await screen.findByRole('group', { name: 'Make a starter was due Oct 25' });
     await userEvent.click(within(fix).getByRole('button', { name: 'Drop milestone' }));
     expect(within(fix).getByText('Drop Make a starter?')).toBeVisible();
-    expect(within(fix).getByText('Its 1 done task stays on record.')).toBeVisible();
+    expect(within(fix).queryByText(/stays on record/)).toBeNull();
     expect(within(fix).getByRole('radio', { name: 'Move to First loaf, due Nov 20' })).toBeChecked();
     await userEvent.click(within(fix).getByRole('button', { name: 'Drop milestone' }));
 
@@ -1208,5 +1215,56 @@ describe('Goals', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Learn to bake bread/ }));
     await userEvent.click(screen.getByRole('button', { name: /^Bake a sourdough loaf/ }));
     expect(t.nav().route.params).toEqual({ project: 'p1' });
+  });
+});
+
+describe("Goals' changes in the undo history", () => {
+  it('undoes a goal put off, renamed, deleted and added from the history, after their toasts have gone', async () => {
+    const t = await renderScreen('goals', { seed: quietRun });
+    await userEvent.click(await screen.findByRole('button', { name: /Run a 10k/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, not now' }));
+    await waitFor(async () => expect((await record(t, 'objective', 'g2'))?.state).toBe('not_now'));
+    expect(t.history.next().undo).toBe('Not now');
+    expect((await t.history.undo()).kind).toBe('done');
+    expect((await record(t, 'objective', 'g2'))?.state).toBe('active');
+
+    await userEvent.click(screen.getByRole('button', { name: /^Learn to bake bread/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Rename Learn to bake bread' }));
+    await userEvent.clear(screen.getByRole('textbox', { name: 'Goal name' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Goal name' }), 'Bake good bread{Enter}');
+    await waitFor(async () => expect((await record(t, 'objective', 'g1'))?.title).toBe('Bake good bread'));
+    expect(t.history.next().undo).toBe('Rename');
+    expect((await t.history.undo()).kind).toBe('done');
+    expect((await record(t, 'objective', 'g1'))?.title).toBe('Learn to bake bread');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Rename Learn to bake bread' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete goal' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Yes, delete' }));
+    expect(await screen.findByText('Deleted Learn to bake bread.')).toBeVisible();
+    expect(t.history.next().undo).toBe('Delete goal');
+    expect((await t.history.undo()).kind).toBe('done');
+    expect((await record(t, 'objective', 'g1'))?.deleted_at).toBeNull();
+    expect((await record(t, 'project', 'p1'))?.deleted_at).toBeNull();
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'New goal' }), 'Read more{Enter}');
+    expect(await screen.findByText('Added Read more.')).toBeVisible();
+    expect(t.history.next().undo).toBe('Add');
+    expect((await t.history.undo()).kind).toBe('done');
+    expect((await t.db.all('SELECT id FROM objective WHERE deleted_at IS NULL')).length).toBe(2);
+  });
+
+  it('undoes a goal restored from Archived from the history', async () => {
+    const t = await renderScreen('goals', {
+      seed: async (w) => {
+        await bread(w);
+        await w.create('objective', { title: 'Learn to knit', state: 'archived' }, 'g3');
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Archived (1)' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Restore Learn to knit' }));
+    expect(await screen.findByText('Restored Learn to knit.')).toBeVisible();
+    expect(t.history.next().undo).toBe('Restore');
+    expect((await t.history.undo()).kind).toBe('done');
+    expect((await record(t, 'objective', 'g3'))?.state).toBe('archived');
   });
 });

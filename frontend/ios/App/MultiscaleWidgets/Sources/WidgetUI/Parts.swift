@@ -258,14 +258,21 @@ struct ActionButton: View {
 }
 
 @available(iOS 17.0, macOS 14.0, *)
-/// A link to the app in a widget. Drawn as a picture, only its label: a Link draws only inside WidgetKit.
+/// A link to the app in a widget. Drawn as a picture, only its label: a Link draws only inside WidgetKit. With `said`,
+/// VoiceOver reads the label as one element saying that, inside the Link, so the Link stays the element: it's still
+/// said as a link, and a double-tap opens its own place rather than the widget's.
 struct AppLinkView<Label: View>: View {
     let url: URL
+    var said: String? = nil
     @ViewBuilder let label: Label
     @Environment(\.drawnStill) private var still
 
     var body: some View {
-        if still { label } else { Link(destination: url) { label } }
+        if still { spoken } else { Link(destination: url) { spoken }.accessibilityAddTraits(.isLink) }
+    }
+
+    @ViewBuilder private var spoken: some View {
+        if let said { label.accessibilityElement(children: .combine).accessibilityLabel(said) } else { label }
     }
 }
 

@@ -115,7 +115,9 @@ export async function capture(page: Page, title: string) {
 
 export async function deleteFromInbox(page: Page, title: string) {
   await go(page, 'Inbox');
-  await pane(page, 'Inbox').getByRole('button', { name: `Process ${title}`, exact: true }).click();
+  // "Process" now; "Assign" on the release before, which compat runs this on.
+  const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  await pane(page, 'Inbox').getByRole('button', { name: new RegExp(`^(Assign|Process) ${escaped}$`) }).click();
   const card = page.getByRole('dialog', { name: 'Process Inbox' });
   await expect(card.getByRole('heading', { name: title, level: 1 })).toBeVisible();
   // This release keeps Delete in More; the last, which the compat suite runs beside this one, has it on the card, and

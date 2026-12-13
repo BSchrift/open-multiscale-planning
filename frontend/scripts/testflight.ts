@@ -20,10 +20,11 @@
 
 import { execFileSync } from 'node:child_process';
 import { createHash, sign } from 'node:crypto';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { notarizeEnv } from './mac-signing.ts';
 
 const API = 'https://api.appstoreconnect.apple.com';
 const DAY_MS = 86_400_000;
@@ -43,27 +44,13 @@ export interface AscKey {
 
 /**
  * The App Store Connect key in the config folder: AuthKey_<key id>.p8, as App Store Connect names it on download, and
- * its issuer id in asc-issuer-id beside it. Errors name what's wrong, never what the files hold.
+ * its issuer id in asc-issuer-id beside it, read by the same rules as the key that notarizes the Mac app. Errors name
+ * what's wrong, never what the files hold.
  */
-// shortcut: the same rules as notarizeEnv in mac-signing.ts, copied since a script Node runs directly can only import it
-// as mac-signing.ts, which this tsconfig refuses; share one once it sets allowImportingTsExtensions.
 export function ascKey(dir: string): AscKey {
-  const keys = existsSync(dir) ? readdirSync(dir).filter((name) => /^AuthKey_.*\.p8$/.test(name)) : [];
-  const issuerFile = join(dir, 'asc-issuer-id');
-  if (keys.length === 0 && !existsSync(issuerFile)) {
-    throw new Error(`${dir} has no App Store Connect key: AuthKey_<key id>.p8 and asc-issuer-id. See docs/setup.md, TestFlight.`);
-  }
-  const problems: string[] = [];
-  const keyId = keys.length === 1 ? /^AuthKey_([A-Z0-9]{10})\.p8$/.exec(keys[0]!)?.[1] : undefined;
-  if (keys.length === 0) problems.push('asc-issuer-id needs its key, AuthKey_<key id>.p8, beside it');
-  else if (keys.length > 1) problems.push(`holds ${keys.length} AuthKey_*.p8 files, so keep only the one to use`);
-  else if (!keyId) problems.push('the key must be named AuthKey_<key id>.p8, as App Store Connect names it');
-  const issuerId = existsSync(issuerFile) ? readFileSync(issuerFile, 'utf8').trim() : '';
-  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(issuerId)) {
-    problems.push('asc-issuer-id must hold the issuer id from App Store Connect > Users and Access > Integrations');
-  }
-  if (problems.length > 0 || !keyId) throw new Error(`${dir}: ${problems.join('; ')}`);
-  return { path: join(dir, keys[0]!), keyId, issuerId };
+  const env = notarizeEnv(dir);
+  if (!env) throw new Error(`${dir} has no App Store Connect key: AuthKey_<key id>.p8 and asc-issuer-id. See docs/setup.md, TestFlight.`);
+  return { path: env.APPLE_API_KEY, keyId: env.APPLE_API_KEY_ID, issuerId: env.APPLE_API_ISSUER };
 }
 
 /** The app's bundle id from its xcconfig files, in the order Xcode reads them, so the last setting wins. */

@@ -143,6 +143,14 @@
   vertical-align: middle;
 }
 
+/* A row's meta line ending with its tags (TaskRow's, Done's): its words, then the pills, which wrap under them. */
+[data-layout] .rowmeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
 /* Fills can vanish with forced colours or Increase Contrast, so every pill gets a hairline in its text colour. */
 @media (forced-colors: active), (prefers-contrast: more) {
   .tagpill {
@@ -269,6 +277,15 @@
   margin-left: auto;
   color: var(--ink-3);
   font-size: var(--fs-meta);
+}
+
+/* Desktop: a screen's title with the tag filter's slot after it, on its line. */
+[data-layout='desktop'] .tagtitle {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
 }
 
 /* The tag filter's slot: the button, Show all, then the count. It takes the rest of the line it's on, such as the
@@ -465,6 +482,15 @@
 
 [data-layout='desktop'] .tagpicker > .tagpickfoot {
   padding-inline: var(--space-4);
+}
+
+/* On phone the Tags field's sheet sits above the popup it opened from, as a note's or a task's. */
+[data-layout='phone'] .sheet.tagsheet {
+  z-index: calc(var(--z-sticky) + 4);
+}
+
+[data-layout='phone'] .scrim:has(+ .sheet.tagsheet) {
+  z-index: calc(var(--z-sticky) + 3);
 }
 
 .tagsheethead {

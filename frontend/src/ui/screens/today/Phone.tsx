@@ -53,7 +53,7 @@ import { minutesWords } from './Raised';
 import { defaultSelection, openMinute, raiseOf } from './selection';
 import { ShiftPanel, useConflict } from './ShiftPanel';
 import { ToScheduleActions, useToSchedule } from './ToSchedule';
-import { useLargeText } from './list';
+import { useLargeText } from '../../app/largeText';
 import { useLanding } from '../week/landing';
 import { useWeekActions } from '../week/useWeekActions';
 import { usePrompts } from './usePrompts';

@@ -1,22 +1,29 @@
 #!/usr/bin/env bash
 # Builds the Mac app for one environment and checks it as a release needs, leaving the disk image, the zip of the same
-# app and the app in frontend/release/<env>. scripts/release.sh runs it on the Mac, and .github/workflows/mac-release.yml in GitHub Actions.
+# app and the app in frontend/release/<env>. scripts/release.sh runs it on the Mac.
 #   ENV=staging|prod MULTISCALE_CONFIG_DIR=<config folder> scripts/mac-app.sh
 # The app is signed with the keychain's Developer ID, and notarized with the App Store Connect key in the config folder,
 # AuthKey_<key id>.p8 and asc-issuer-id, when it has them (docs/setup.md, step 15).
+#   ENV=staging|prod scripts/mac-app.sh check
+# Only checks what frontend/release/<env> holds, as notarized: GitHub Actions builds, signs and checks the app in jobs
+# of their own (.github/workflows/mac-release.yml).
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 env_name="${ENV:?ENV must be staging or prod}"
-config_dir="${MULTISCALE_CONFIG_DIR:?MULTISCALE_CONFIG_DIR must name the config folder}"
 
 cd "$root/frontend"
-# The App Store Connect key that notarizes the Mac app, from the config folder, for the build alone. It names the key's
-# file, so the key itself is never printed.
-notarize="$(node scripts/mac-signing.ts env "$config_dir")"
-[ -n "$notarize" ] || echo "Not notarizing the Mac app: $config_dir has no App Store Connect key. See docs/setup.md, step 15."
-# Notarizing and stapling reach Apple, so a passing error there tries the build again; a rejection fails it at once.
-(eval "$notarize" && ENV="$env_name" "$root/scripts/retry.sh" --apple "the Mac app's build, signing and notarizing" npm run electron:build)
+if [ "${1:-}" = check ]; then
+  notarize=checked
+else
+  config_dir="${MULTISCALE_CONFIG_DIR:?MULTISCALE_CONFIG_DIR must name the config folder}"
+  # The App Store Connect key that notarizes the Mac app, from the config folder, for the build alone. It names the key's
+  # file, so the key itself is never printed.
+  notarize="$(node scripts/mac-signing.ts env "$config_dir")"
+  [ -n "$notarize" ] || echo "Not notarizing the Mac app: $config_dir has no App Store Connect key. See docs/setup.md, step 15."
+  # Notarizing and stapling reach Apple, so a passing error there tries the build again; a rejection fails it at once.
+  (eval "$notarize" && ENV="$env_name" "$root/scripts/retry.sh" --apple "the Mac app's build, signing and notarizing" npm run electron:build)
+fi
 dmg="$(ls -t "release/$env_name"/*.dmg | head -n 1)"
 zip="$(ls -t "release/$env_name"/*.zip | head -n 1)"
 built="$(ls -td "release/$env_name"/mac*/*.app | head -n 1)"

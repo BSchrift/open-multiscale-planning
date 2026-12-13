@@ -286,7 +286,7 @@ The suite signs in as the test user, uses unique ids per run and cleans up. Othe
 
 Check the `Multiscale-staging` dashboard under **CloudWatch > Dashboards**. Nothing should be red.
 
-Then the retention suite, which writes one record of each kind as the test user and waits out staging's periods, minutes long, while staging's cleanup removes what expires. It takes about 50 minutes, and `make test-deployed` runs it too:
+Then the retention suite, which writes one record of each kind as the test user and waits out staging's periods, minutes long, while staging's cleanup removes what expires. It takes about 35 minutes, and `make test-deployed` runs it too:
 
 ```sh
 make test-retention
@@ -604,7 +604,7 @@ aws logs start-query --log-group-name "$(out staging ApiLogGroup)" --start-time 
   --query-string 'filter msg = "client_event" | fields @timestamp, event, `app.screen.name`, `process.memory.usage`, `app.last_session.state` | sort @timestamp desc'
 ```
 
-Then `aws logs get-query-results --query-id <the id it printed>`. The app speaks plain OTLP, so an OpenTelemetry collector could receive it instead of the API.
+Then `aws logs get-query-results --query-id <the id it printed>`. The app speaks plain OTLP, so an OpenTelemetry collector could receive it instead of the API. The API keeps each listed attribute once per line, and writes at most four times a request's size to the logs, in lines of at most 4 KiB; what doesn't fit is counted in its answer's `rejectedLogRecords`.
 
 The dashboard's **Battery** section reads the same lines, report-only and split by version so a release's change shows as a step: syncs per active hour on every platform, the Mac app's idle wakeups and CPU with its window closed on battery, and the iPhone's MetricKit totals per device per day and its CPU and disk exceptions. [performance.md](performance.md) lists the events.
 

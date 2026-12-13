@@ -1,24 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { answerBlocks } from './blocks';
 import { fixedClock } from './clock';
-import { toInstant } from './dates';
-import { doneOn, loadDone } from './done';
+import { doneOn, doneShown, loadDone } from './done';
 import type { DoneDay, DoneRecords } from './done';
-import { openDb } from './db';
 import type { BlockRow } from './queries';
 import { outcomeId, transact } from './records';
 import { tickOneOff } from './tasks';
+import { instantAt } from './time-testing';
 import type { Milestone, Project, Task, TaskCompletion } from './types';
-import { nodeSqliteDriver } from '../platform/node-sqlite';
+import { openTestDb } from '../platform/node-sqlite';
 
 const ZONE = 'America/Chicago';
 // Thursday, Nov 12, at 5:40pm in Chicago, as the mockups have it.
 const clock = fixedClock('2026-11-12T23:40:00Z', ZONE);
 /** A Chicago wall time in November, six hours behind UTC, as an instant. */
-const at = (day: number, time: string) => {
-  const [h, m] = time.split(':').map(Number);
-  return toInstant(Date.UTC(2026, 10, day, h! + 6, m!));
-};
+const at = (day: number, time: string) => instantAt(`2026-11-${String(day).padStart(2, '0')}`, time, ZONE);
 
 const project = (id: string, title: string): Project => ({ id, title, state: 'active', start: '2026-10-01', end: '2026-12-31' });
 const task = (id: string, title: string, fields: Partial<Task> = {}): Task => ({ id, kind: 'project', title, ...fields });
@@ -250,7 +246,7 @@ describe('a day’s done list', () => {
 
 describe('loading what a day’s list reads', () => {
   async function seeded() {
-    const db = await openDb(nodeSqliteDriver());
+    const db = await openTestDb();
     await transact(db, clock, async (w) => {
       await w.create('project', { title: 'Write the report', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'p1');
       await w.create('milestone', { project_id: 'p1', title: 'Draft chapters' }, 'm1');
@@ -300,7 +296,7 @@ describe('loading what a day’s list reads', () => {
   });
 
   it('puts a repeating one off finished from a block in a zone it was travelling in on that zone’s day', async () => {
-    const db = await openDb(nodeSqliteDriver());
+    const db = await openTestDb();
     const weekly = { type: 'recurring', every: 1, unit: 'week', anchor: '2026-10-05' } as const;
     await transact(db, clock, async (w) => {
       await w.create('task', { kind: 'one_off', title: 'Water the plants', schedule: weekly, next_due: '2026-11-12' }, 'plants');
@@ -315,5 +311,45 @@ describe('loading what a day’s list reads', () => {
     await transact(db, clock, (w) => tickOneOff(w, 'plants', clock, at(12, '17:00')));
     expect(doneOn('2026-11-12', await loadDone(db, clock, '2026-11-12'), clock).finished.map((f) => [f.title, f.zone])).toEqual([['Water the plants', ZONE]]);
     expect(await db.get('SELECT result FROM block_outcome WHERE id = :id', { id: outcomeId('b') })).toEqual({ result: 'done' });
+  });
+});
+
+describe('a day’s done list with the tag filter', () => {
+  const tagged = (): DoneRecords => {
+    const records = sample();
+    const tags: Record<string, unknown> = { summary: ['writing'], outline: ['writing', 'deep'], plants: ['home'], water: 'e1.c2VhbGVk' };
+    return { ...records, tasks: records.tasks.map((t) => (t.id in tags ? { ...t, tags: tags[t.id] as string[] } : t)) };
+  };
+
+  it("gives each finish and each block its task's tags, a completion its task's, and none for tags it can't read", () => {
+    const day = doneOn('2026-11-12', tagged(), clock);
+    expect(day.finished.map((f) => [f.title, f.tags])).toEqual([
+      ['Draft the summary', ['writing']],
+      ['Draft chapters', []],
+      ['Pay the water bill', []],
+      ['Water the plants', ['home']],
+    ]);
+    expect(day.worked.map((w) => [w.block.title, w.tags])).toEqual([
+      ['Piano practice', []],
+      ['Outline chapter 3', ['writing', 'deep']],
+      ['Plan next week', []],
+    ]);
+  });
+
+  it('keeps only what has the chosen tags, its time under it, and totals add up what shows', () => {
+    const day = doneShown(doneOn('2026-11-12', tagged(), clock), { tags: ['writing'], match: 'any' });
+    expect(finished(day)).toEqual(['Draft the summary']);
+    expect(day.finished[0]!.work.map((w) => w.block.id)).toEqual(['b-summary']);
+    expect(worked(day)).toEqual(['Outline chapter 3']);
+    expect(day.total).toEqual({ finished: 1, worked_min: 180, by_kind: { project: 180, practice: 0, one_off: 0, planning: 0 } });
+    // Blocks waiting for an answer aren't in the filter's lists.
+    expect(day.unmarked.map((u) => u.block.title)).toEqual(['Fix the login redirect']);
+    expect(finished(doneShown(doneOn('2026-11-12', tagged(), clock), { tags: ['writing', 'home'], match: 'any' }))).toEqual(['Draft the summary', 'Water the plants']);
+    expect(worked(doneShown(doneOn('2026-11-12', tagged(), clock), { tags: ['writing', 'deep'], match: 'all' }))).toEqual(['Outline chapter 3']);
+  });
+
+  it('leaves the day as it is with no tag chosen', () => {
+    const day = doneOn('2026-11-12', tagged(), clock);
+    expect(doneShown(day, null)).toBe(day);
   });
 });

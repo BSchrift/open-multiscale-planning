@@ -833,7 +833,7 @@ export function unplanMilestone(plan: ProjectPlan, id: string, st: Stretch, ctx:
 const isLogWrite = (w: RecordWrite) => 'slip_log' in w.fields;
 const lastEntry = (change: PlanChange) => (change.writes.find(isLogWrite)?.fields.slip_log as SlipEntry[]).at(-1)!;
 
-/** Adds a milestone to the plan or takes it out. Bringing one in resumes a paused project and pulls a later start into the stretch, undone as one change. */
+/** Adds a milestone to the plan or takes it out. Adding one resumes a paused project and pulls a later start into the stretch, undone as one change. */
 export function toggleInPlan(plan: ProjectPlan, id: string, st: Stretch, ctx: PlanContext): PlanChange {
   if (msInPlan(plan, milestoneIn(plan, id), st)) return unplanMilestone(plan, id, st, ctx);
   const resumed = plan.project.state === 'paused' ? resumeProject(plan, ctx) : null;
@@ -962,9 +962,14 @@ export function markMilestoneNotMet(plan: ProjectPlan, id: string, ctx: PlanCont
   });
 }
 
+/** The earliest Project end can be, since it stays last: the latest dated milestone, or the start. */
+export function doneFloor({ project, milestones }: ProjectPlan): LocalDate {
+  return milestones.filter((m) => m.due && !m.dropped_at).reduce((max, m) => later(max, m.due!), project.start);
+}
+
 /** Project end stays last, so its date can't go before a dated milestone or the start. Null when the date is fine. */
-export function doneDateError({ project, milestones }: ProjectPlan, end: LocalDate): string | null {
-  const floor = milestones.filter((m) => m.due && !m.dropped_at).reduce((max, m) => later(max, m.due!), project.start);
+export function doneDateError(plan: ProjectPlan, end: LocalDate): string | null {
+  const floor = doneFloor(plan);
   return end < floor ? `Project end stays last. Pick ${formatDate(floor)} or later.` : null;
 }
 

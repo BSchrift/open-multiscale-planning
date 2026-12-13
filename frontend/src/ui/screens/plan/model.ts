@@ -22,6 +22,7 @@ import {
 import type { CadenceSettings, PlanChange, PlanContext, ProjectPlan, Stretch } from '../../../core/plan';
 import type { Writer } from '../../../core/records';
 import { onceOverlaps, onceWhen } from '../../../core/schedule';
+import { isOpenTask } from '../../../core/tasks';
 import type { LocalDate, Milestone, Minutes, Task } from '../../../core/types';
 import type { DiamondState } from '../../components/MilestoneDiamond';
 import type { PlanData } from './data';
@@ -133,8 +134,8 @@ export interface Fit {
 export function noTasksIn(plans: readonly ProjectPlan[], st: Stretch): number {
   return plans.reduce((n, plan) => {
     const ids = plannedIds(plan, st);
-    const openUnder = (id: string | null) => plan.tasks.some((t) => (t.milestone_id ?? null) === id && !t.done_at && !t.cancelled_at);
-    const anyOpen = plan.tasks.some((t) => !t.done_at && !t.cancelled_at);
+    const openUnder = (id: string | null) => plan.tasks.some((t) => (t.milestone_id ?? null) === id && isOpenTask(t));
+    const anyOpen = plan.tasks.some(isOpenTask);
     return n + ids.filter((id) => (id.startsWith('done:') ? !anyOpen : !openUnder(id))).length;
   }, 0);
 }

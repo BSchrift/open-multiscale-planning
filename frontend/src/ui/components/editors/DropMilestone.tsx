@@ -5,6 +5,7 @@ import { formatMinutes } from '../../../core/dates';
 import { dropMilestone, minutesLeft } from '../../../core/plan';
 import type { PlanContext, ProjectPlan } from '../../../core/plan';
 import { fixSummary, withStatusLine } from '../../../core/status';
+import { isOpenTask } from '../../../core/tasks';
 import { usePlanChange } from './usePlanChange';
 import { Button } from '../ds/Button';
 
@@ -16,7 +17,7 @@ export function DropMilestone(props: { plan: ProjectPlan; ctx: PlanContext; mile
   const m = plan.milestones.find((x) => x.id === milestoneId);
   if (!m) return null;
   const f = fixSummary(plan, milestoneId, ctx);
-  const open = plan.tasks.filter((t) => t.milestone_id === milestoneId && !t.done_at && !t.cancelled_at);
+  const open = plan.tasks.filter((t) => t.milestone_id === milestoneId && isOpenTask(t));
   const openWhat = open.length === 1 ? open[0]!.title : `${open.length} open tasks`;
 
   const drop = async () => {

@@ -73,20 +73,32 @@ async function dialog(page: Page, name: string, open: () => Promise<unknown>, sc
 
 const visiblePane = (page: Page): Locator => page.locator('.pane:visible');
 
-for (const scheme of ['light', 'dark'] as const) {
-  test(`every main screen and dialog passes axe's WCAG A and AA rules, ${scheme}`, async ({ page }, info) => {
-    const phone = info.project.name === 'phone';
-    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
-    const errors: string[] = [];
-    page.on('pageerror', (error) => errors.push(error.message));
-    await page.clock.install({ time: NOW });
-    await openSeeded(page, WEEK);
-    await page.clock.setFixedTime(NOW);
-    await settled(page);
-    const nav = page.getByRole('navigation', { name: 'Main' });
-    const today = nav.getByRole('button', { name: 'Today', exact: true });
-    await expect(today).toHaveAttribute('aria-current', 'page');
+/** Opens the seeded week in the scheme given and waits until Today is up. Yesterday's missed blocks open their sheet by
+ *  themselves on desktop: `keepMissed` leaves it up, otherwise it's put away so the screen under it is what's checked. */
+async function start(page: Page, scheme: 'light' | 'dark', phone: boolean, keepMissed = false) {
+  await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, WEEK);
+  await page.clock.setFixedTime(NOW);
+  await settled(page);
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  await expect(nav.getByRole('button', { name: 'Today', exact: true })).toHaveAttribute('aria-current', 'page');
+  if (!phone && !keepMissed) {
+    await expect(page.getByRole('dialog', { name: '2 missed blocks' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  }
+  return { nav, errors };
+}
 
+// One test per part of the app rather than one tour of it all: each axe run takes a second or two on CI's runners, and
+// twenty of them in one test ran past the 30-second test timeout on phone.
+for (const scheme of ['light', 'dark'] as const) {
+  test(`Today and yesterday's missed blocks pass axe's WCAG A and AA rules, ${scheme}`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    const { errors } = await start(page, scheme, phone, true);
     // Yesterday's two missed blocks: the sheet opens by itself on desktop; on phone they wait behind Today's row of
     // what's waiting.
     if (phone) {
@@ -99,8 +111,12 @@ for (const scheme of ['light', 'dark'] as const) {
       await dialog(page, '2 missed blocks', () => Promise.resolve());
     }
     await check(page, 'Today');
+    expect(errors).toEqual([]);
+  });
 
-    // Each tab, and on phone each of More's rows.
+  test(`every main tab passes axe's WCAG A and AA rules, ${scheme}`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    const { nav, errors } = await start(page, scheme, phone);
     const tabs = phone ? nav.getByRole('button') : nav.locator('.nav button');
     const count = await tabs.count();
     expect(count).toBeGreaterThan(4);
@@ -111,20 +127,32 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(tab).toHaveAttribute('aria-current', 'page');
       await expect(visiblePane(page)).toHaveCount(1);
       await check(page, name);
-      if (phone && name === 'More') {
-        const rows = page.locator('.morerow:visible');
-        const names = (await rows.allInnerTexts()).map((r) => r.split('\n')[0]!.trim());
-        expect(names.length).toBeGreaterThan(2);
-        for (const row of names) {
-          await page.locator('.morerow:visible', { hasText: row }).first().click();
-          await expect(page.getByRole('button', { name: 'Back to More' })).toBeVisible();
-          await check(page, `More, ${row}`);
-          await tab.click();
-          await expect(rows.first()).toBeVisible();
-        }
-      }
     }
+    expect(errors).toEqual([]);
+  });
 
+  test(`each of More's screens on phone passes axe's WCAG A and AA rules, ${scheme}`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'phone', 'More is the phone tab bar\'s; on desktop its screens are tabs of their own.');
+    const { nav, errors } = await start(page, scheme, true);
+    const more = nav.getByRole('button', { name: 'More', exact: true });
+    await more.click();
+    const rows = page.locator('.morerow:visible');
+    await expect(rows.first()).toBeVisible();
+    const names = (await rows.allInnerTexts()).map((r) => r.split('\n')[0]!.trim());
+    expect(names.length).toBeGreaterThan(2);
+    for (const row of names) {
+      await page.locator('.morerow:visible', { hasText: row }).first().click();
+      await expect(page.getByRole('button', { name: 'Back to More' })).toBeVisible();
+      await check(page, `More, ${row}`);
+      await more.click();
+      await expect(rows.first()).toBeVisible();
+    }
+    expect(errors).toEqual([]);
+  });
+
+  test(`Capture and the Inbox's dialogs pass axe's WCAG A and AA rules, ${scheme}`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    const { nav, errors } = await start(page, scheme, phone);
     await dialog(page, 'Capture', () => (phone ? page.getByRole('button', { name: 'Capture a task' }) : nav.getByRole('button', { name: /^Capture/ })).click());
 
     const inbox = nav.getByRole('button', { name: /^Inbox/ });
@@ -137,7 +165,6 @@ for (const scheme of ['light', 'dark'] as const) {
     await pane.getByRole('button', { name: /^Process/ }).first().click();
     await expect(page.getByRole('dialog').first()).toBeVisible();
     await check(page, 'Process');
-
     expect(errors).toEqual([]);
   });
 }

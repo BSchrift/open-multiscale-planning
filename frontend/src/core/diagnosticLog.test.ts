@@ -125,6 +125,31 @@ describe('the log', () => {
     expect(saved.at(-1)!.message).toBe('failure 499: Error: boom');
   });
 
+  it('keeps a very long message quickly, cut to its length with no part of a token left', () => {
+    const t = setup();
+    const started = performance.now();
+    t.log.add('error', 'console', 'a'.repeat(120_000));
+    t.log.add('error', 'console', '', Object.assign(new Error('x'), { stack: 'b'.repeat(120_000) }));
+    // About 3 seconds when the whole text was scrubbed; a few milliseconds cut first.
+    expect(performance.now() - started).toBeLessThan(500);
+    const [long] = t.log.entries();
+    expect(long!.message).toHaveLength(1000);
+    t.log.add('error', 'console', `${'c'.repeat(995)}${JWT}`);
+    expect(t.log.entries().at(-1)!.message).toBe(`${'c'.repeat(995)}[toke`);
+  });
+
+  it('forgets every entry on clear, kept and in memory', () => {
+    const t = setup();
+    t.log.add('error', 'sync', 'record r1 failed');
+    t.log.save();
+    t.log.add('error', 'sync', 'record r2 failed');
+    t.log.clear();
+    t.log.add('info', 'app', 'Shown');
+    t.log.save();
+    expect(t.log.entries().map((e) => e.message)).toEqual(['Shown']);
+    expect(setup(t.store).log.entries().map((e) => e.message)).toEqual(['Shown']);
+  });
+
   it('works with nowhere to keep it, as in a private window', () => {
     const t = setup(null);
     t.log.add('info', 'app', 'here');
@@ -146,6 +171,13 @@ describe('scrub', () => {
     const clean = scrub(text);
     for (const secret of SECRETS) expect(clean).not.toContain(secret);
     expect(clean).toContain('fetch failed for /oauth2/token?code=');
+  });
+
+  it('takes out the signature, key pair and policy of a signed download link', () => {
+    const clean = scrub('GET https://files.example/u/1/a.jpg?Expires=1765000000&Signature=cfsig0~12-ab_&Key-Pair-Id=KPIDEXAMPLE failed');
+    expect(clean).not.toContain('cfsig0');
+    expect(clean).not.toContain('KPIDEXAMPLE');
+    expect(scrub('https://files.example/a.jpg?Policy=cG9saWN5dmFsdWU_&Signature=x')).not.toContain('cG9saWN5dmFsdWU');
   });
 
   it('leaves stacks readable', () => {

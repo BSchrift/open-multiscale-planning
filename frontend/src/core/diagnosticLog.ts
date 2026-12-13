@@ -17,6 +17,8 @@ export const MAX_LOG_AGE_DAYS = 7;
 const MAX_SAVED_CHARS = 1_000_000;
 const MAX_MESSAGE_CHARS = 1000;
 const MAX_STACK_CHARS = 4000;
+/** Longer than any token or signed link, so text cut this far past its limit before scrubbing keeps none in part. */
+const SCRUB_MARGIN = 4000;
 /** Entries come in bursts, so they're saved together a moment after, and at once as the page hides. */
 const SAVE_DELAY_MS = 1000;
 const KEY = 'multiscale.diagnostic-log';
@@ -59,8 +61,9 @@ const SECRETS: [RegExp, string][] = [
   [/\b(Bearer|Basic)\s+[\w.~+/=-]+/gi, '$1 [token]'],
   // A header quoted in a message, to the end of its line.
   [/\b(authorization|cookie|set-cookie|x-amz-security-token)(["']?\s*[:=]\s*)[^\n]*/gi, '$1$2[removed]'],
-  // A link's sign-in code and tokens, and the signature and key of a signed link to attachments' storage.
-  [/([?&#]|\b)((?:access_|refresh_|id_)?token|code|state|client_secret|password|x-amz-(?:credential|signature|security-token))=[^&#\s"']+/gi, '$1$2=[removed]'],
+  // A link's sign-in code and tokens, and the signature, key and policy of a signed link to attachments' storage or to
+  // a download.
+  [/([?&#]|\b)((?:access_|refresh_|id_)?token|code|state|client_secret|password|x-amz-(?:credential|signature|security-token)|signature|key-pair-id|policy)=[^&#\s"']+/gi, '$1$2=[removed]'],
   [/"((?:access_|refresh_|id_)?token|client_secret|password)"\s*:\s*"[^"]*"/gi, '"$1":"[removed]"'],
   // Not a WebKit stack frame, such as onClick@index.js:1:2, which has a line number after it.
   [/[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b(?!:\d)/gi, '[email]'],
@@ -73,6 +76,14 @@ const SECRETS: [RegExp, string][] = [
 /** The text with anything secret or personal taken out. */
 export function scrub(text: string): string {
   return SECRETS.reduce((clean, [pattern, replacement]) => clean.replace(pattern, replacement), text);
+}
+
+/**
+ * The text scrubbed and cut to max. Scrubbed before the last cut, so no part of a token is left at the end, and cut to
+ * max plus a margin first, since some patterns take time that grows faster than the text and this runs as code prints.
+ */
+function scrubbedTo(text: string, max: number): string {
+  return scrub(text.slice(0, max + SCRUB_MARGIN)).slice(0, max);
 }
 
 const isError = (value: unknown): value is { name?: unknown; message: unknown; stack?: unknown } =>
@@ -132,9 +143,8 @@ export function createDiagnosticLog(deps: { store: KeptText | null; now(): numbe
     add(level: LogLevel, source: string, message: string, error?: unknown): void {
       const at = new Date(now()).toISOString();
       const said = error === undefined ? message : message ? `${message}: ${describe(error)}` : describe(error);
-      // Scrubbed before it's cut, so no part of a token is left at the end.
-      const text = scrub(said).slice(0, MAX_MESSAGE_CHARS);
-      const stack = isError(error) && typeof error.stack === 'string' ? scrub(error.stack).slice(0, MAX_STACK_CHARS) : undefined;
+      const text = scrubbedTo(said, MAX_MESSAGE_CHARS);
+      const stack = isError(error) && typeof error.stack === 'string' ? scrubbedTo(error.stack, MAX_STACK_CHARS) : undefined;
       const previous = entries.at(-1);
       if (previous && previous.level === level && previous.source === source && previous.message === text && previous.stack === stack) {
         previous.count = (previous.count ?? 1) + 1;
@@ -150,6 +160,11 @@ export function createDiagnosticLog(deps: { store: KeptText | null; now(): numbe
       return entries.map((e) => ({ ...e }));
     },
     save,
+    /** Forgets every entry, kept and in memory, as when another account signs in here: they name its records. */
+    clear(): void {
+      entries = [];
+      save();
+    },
     describe(next: LogAbout): void {
       about = next;
     },

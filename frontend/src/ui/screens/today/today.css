@@ -157,6 +157,8 @@
 [data-layout='phone'] .tdlist .cev.raised.inlane { justify-content: center; padding: var(--space-2) var(--space-3); }
 /* Rows grow with the words: the card's lines wrap rather than cut a name short, and its buttons stack at large sizes. */
 [data-layout='phone'] .tdlist :is(.rcmeta, .rctitle) { white-space: normal; }
+/* At the accessibility sizes Now and the time range don't fit on one line beside the ring, so the range goes under Now. */
+[data-layout='phone'] .tdlist.big .rcmeta { flex-wrap: wrap; row-gap: 0; }
 [data-layout='phone'] .tdlist .rcline { flex-wrap: wrap; white-space: normal; }
 [data-layout='phone'] .tdlist.big :is(.rcacts, .rcans) { display: flex; flex-direction: column; }
 [data-layout='phone'] .tdlist.big :is(.rcmini, .rcans .btn, .rcacts .btn) { flex: none; white-space: normal; }

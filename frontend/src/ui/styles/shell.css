@@ -447,17 +447,26 @@ p {
   }
 }
 
-/* Toast with an action. */
+/* Toast with an action. The words take at least 12em beside Undo, so at the accessibility text sizes, where that's
+   wider than the screen, Undo wraps under them rather than being pushed off the edge. */
 .toast.withaction {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: 0 var(--space-3);
   padding-right: var(--space-1);
+}
+
+.toast.withaction > span:first-child {
+  flex: 1 1 12em;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .toastact {
   flex: none;
+  margin-left: auto;
   min-height: var(--tap);
   padding: var(--space-1) var(--space-3);
   border: 0;

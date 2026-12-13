@@ -11,8 +11,6 @@ import type { ReactNode } from 'react';
 import { addDays, formatDayLong, formatMinutes, formatTime } from '../../../core/dates';
 import { doneShown } from '../../../core/done';
 import type { DoneBlock, DoneDay, DoneFinish, DoneKind, DoneWork } from '../../../core/done';
-import { tagList } from '../../../core/queries';
-import { getSettings } from '../../../core/records';
 import { colourOf, hereCounts, tagsShown } from '../../../core/tags';
 import type { TagColour } from '../../../core/tags';
 import type { LocalDate } from '../../../core/types';
@@ -28,10 +26,10 @@ import { TaskName } from '../../components/task/TaskName';
 import { useFocusLanding } from '../../components/useFocusLanding';
 import { DayArrows } from '../../components/WeekArrows';
 import { AddDone } from './AddDone';
-import { loadDoneDay } from './data';
+import { loadDoneScreen } from './data';
 import '../week/week.css';
 import './done.css';
-import { Button, nothingTagged, TagFilter, useTagFilter } from '../../components/ds';
+import { Button, nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
 import { Icon } from '../../components/ds/Icon';
 import { TagPills } from '../../components/ds/TagPill';
 
@@ -143,15 +141,10 @@ export default function DoneScreen(props: ScreenProps) {
     signal.current = nav.topSignal;
   }, [nav.topSignal, nav.tab, today]);
 
-  const read = useQuery(
-    async (sql, clock) => {
-      const [done, tags, settings] = await Promise.all([loadDoneDay(sql, clock, day), tagList(sql), getSettings(sql)]);
-      return { done, known: tags.map((t) => t.tag), settings };
-    },
-    [day],
-  ).data;
+  const read = useQuery((sql, clock) => loadDoneScreen(sql, clock, day), [day]).data;
+  const known = useFilterTags(!!read)?.known;
   const all = read?.done;
-  const { filter, setFilter, notice } = useTagFilter(read?.known);
+  const { filter, setFilter, notice } = useTagFilter(known);
   const statusId = useId();
   const done = useMemo(() => all && doneShown(all, filter), [all, filter]);
   const [marking, setMarking] = useState<string | null>(null);
@@ -178,12 +171,12 @@ export default function DoneScreen(props: ScreenProps) {
   // What the filter acts on: the finishes and the time worked.
   const listed = [...all.finished, ...all.worked];
   const shown = done.finished.length + done.worked.length;
-  const describedBy = read.known.length > 0 || filter ? statusId : undefined;
+  const describedBy = (known?.length ?? 0) > 0 || filter ? statusId : undefined;
   const slot = (
     <TagFilter
       filter={filter}
       onChange={setFilter}
-      known={read.known}
+      known={known ?? []}
       here={hereCounts(listed.map((x) => x.tags))}
       shown={shown}
       total={listed.length}

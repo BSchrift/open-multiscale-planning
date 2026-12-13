@@ -3,7 +3,11 @@ package api
 import (
 	"context"
 	"errors"
+	"math"
+	"math/big"
 	"net/http/httptest"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -276,6 +280,43 @@ func TestADeletedAccountsTelemetryIsRefused(t *testing.T) {
 	a := &fakeAccount{deleted: map[string]bool{testSub: true}}
 	s := accountServer(a)
 	if rec := do(s, "POST", "/v1/logs", `{"resourceLogs":[]}`, testSub); rec.Code != 401 || !strings.Contains(rec.Body.String(), "account_deleted") {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+}
+
+// wrapsAt is the last auth_time time.Unix takes without its seconds since year 1 passing an int64.
+const wrapsAt = math.MaxInt64 - 62135596800
+
+func FuzzAuthTimeClaim(f *testing.F) {
+	for _, claim := range []string{"1800000000", "", "soon", "-5", "0", "+1700000000", "+0005", " 5", "5 ", "1_000", "1e9",
+		"9223372036854775807", "9223372036854775808", strconv.FormatInt(wrapsAt, 10), strconv.FormatInt(wrapsAt+1, 10),
+		strconv.FormatInt(testNow.Unix()-int64(maxSignInAge/time.Second), 10), "1799999399", "1800086400", "0x10", "+-1"} {
+		f.Add(claim)
+	}
+	digits := regexp.MustCompile(`^\+?[0-9]+$`)
+	f.Fuzz(func(t *testing.T, claim string) {
+		at, ok := AuthTimeClaim(claim)
+		value, isInt := new(big.Int).SetString(strings.TrimPrefix(claim, "+"), 10)
+		want := digits.MatchString(claim) && isInt && value.Sign() > 0 && value.IsInt64()
+		if ok != want {
+			t.Fatalf("%q: ok %v", claim, ok)
+		}
+		if !ok {
+			at = time.Time{}
+		}
+		rec := signedInAt(accountServer(&fakeAccount{}), "POST", "/account/delete", `{"confirm":"DELETE","sub":"user-sub-1"}`, at)
+		fresh := ok && value.Int64() >= testNow.Unix()-int64(maxSignInAge/time.Second) && value.Int64() <= wrapsAt
+		if fresh && rec.Code != 202 || !fresh && (rec.Code != 403 || !strings.Contains(rec.Body.String(), "sign_in_again")) {
+			t.Fatalf("%q: %d %s, fresh %v", claim, rec.Code, rec.Body, fresh)
+		}
+	})
+}
+
+// A sign-in time in the future passes, since it's no time ago. The gateway checks the token's signature first, so only
+// the sign-in service could send one.
+func TestAFutureSignInTimePassesTheFreshnessCheck(t *testing.T) {
+	at, _ := AuthTimeClaim(strconv.FormatInt(testNow.Add(24*time.Hour).Unix(), 10))
+	if rec := signedInAt(accountServer(&fakeAccount{}), "POST", "/account/delete", `{"confirm":"DELETE","sub":"user-sub-1"}`, at); rec.Code != 202 {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 }

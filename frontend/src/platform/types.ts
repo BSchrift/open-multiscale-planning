@@ -79,6 +79,8 @@ export interface FileStore {
   get(id: string): Promise<Blob | null>;
   put(id: string, file: Blob): Promise<void>;
   remove(id: string): Promise<void>;
+  /** The ids of every file kept. */
+  ids(): Promise<string[]>;
   /** Everything, as when another account signs in here. */
   clear(): Promise<void>;
 }

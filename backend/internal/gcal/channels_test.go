@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"google.golang.org/api/calendar/v3"
+	"google.golang.org/api/googleapi"
 
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/fakes"
 )
@@ -272,5 +273,54 @@ func TestDeletingAnAccountForgetsChannelsLeftWithNoConnection(t *testing.T) {
 	}
 	if chans, _ := w.channels.Of(context.Background(), testSub); len(chans) != 0 {
 		t.Fatalf("%+v", chans)
+	}
+}
+
+// A calendar shared with the person and then unshared, or deleted by its owner, can stay in their list and answer 403,
+// 404 or 410. The pass skips it and carries on, so the calendars after it are still read and watched.
+func TestAnUnreadableCalendarIsSkippedAndTheRestAreReadAndWatched(t *testing.T) {
+	for _, status := range []int{http.StatusForbidden, http.StatusNotFound, http.StatusGone} {
+		w := watchingWorld(t)
+		// Listed first: calendars come in id order.
+		w.fake.AddCalendar("gone@example.test", "Gone")
+		w.fake.Unreadable("gone@example.test", status)
+		for _, cal := range []string{"home@example.test", "work@example.test"} {
+			w.fake.AddEvent(cal, &calendar.Event{
+				Summary: "Busy", Start: &calendar.EventDateTime{DateTime: at(1).Format(time.RFC3339)}, End: &calendar.EventDateTime{DateTime: at(2).Format(time.RFC3339)},
+			})
+		}
+		w.run()
+		lines := w.runLines()
+		if last := lines[len(lines)-1]; last["outcome"] != "ok" {
+			t.Fatalf("%d: %+v", status, last)
+		}
+		if len(w.storedEvents()) != 2 {
+			t.Fatalf("%d: %+v", status, w.storedEvents())
+		}
+		live := w.live()
+		for _, cal := range []string{"", "home@example.test", "work@example.test"} {
+			if _, watched := live[cal]; !watched {
+				t.Fatalf("%d: %q not watched: %+v", status, cal, live)
+			}
+		}
+		if strings.Contains(w.logs.String(), "gone@example.test") || strings.Contains(w.logs.String(), "Gone") {
+			t.Fatalf("%d: the log names the calendar: %s", status, w.logs)
+		}
+	}
+}
+
+// A 403 for the person's quota, rate or permissions is about them, not the calendar, so the pass still stops on it and
+// the run reports it as such, rather than dropping that calendar's events.
+func TestOnlyACalendarsOwn403IsUnreadable(t *testing.T) {
+	refused := func(status int, reason string) error {
+		return &googleapi.Error{Code: status, Errors: []googleapi.ErrorItem{{Reason: reason}}}
+	}
+	for _, reason := range []string{"rateLimitExceeded", "userRateLimitExceeded", "quotaExceeded", "insufficientPermissions"} {
+		if unreadable(refused(http.StatusForbidden, reason)) {
+			t.Fatal(reason)
+		}
+	}
+	if !unreadable(refused(http.StatusForbidden, "forbidden")) || !unreadable(refused(http.StatusNotFound, "notFound")) || unreadable(refused(http.StatusInternalServerError, "backendError")) || unreadable(nil) {
+		t.Fatal("unreadable")
 	}
 }

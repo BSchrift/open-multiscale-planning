@@ -66,6 +66,8 @@ describe('Done', () => {
   it('opens on today: its totals, what was finished with its blocks under it, time worked, and what is not marked yet', async () => {
     await open();
     expect(await screen.findByRole('heading', { name: 'Thursday, Nov 12', level: 1 })).toBeVisible();
+    // Each group one level under the page's heading, skipping none.
+    for (const name of ['Done', 'Time worked', 'Not marked yet']) expect(screen.getByRole('heading', { name, level: 2 })).toBeVisible();
     expect(screen.getByText('4 done')).toBeVisible();
     expect(screen.getByRole('region', { name: 'Totals' })).toHaveTextContent('4 done · 4h 30m worked');
     expect(screen.getByRole('img', { name: '3h projects, 30m practices, 30m one offs, 30m planning' })).toBeVisible();
@@ -90,6 +92,7 @@ describe('Done', () => {
   it('on phone, keeps its lines short, as the mockups draw them', async () => {
     await open('phone');
     expect(await screen.findByRole('heading', { name: 'Thursday, Nov 12', level: 2 })).toBeVisible();
+    for (const name of ['Done', 'Time worked', 'Not marked yet']) expect(screen.getByRole('heading', { name, level: 3 })).toBeVisible();
     expect(rows('Time worked')[0]).toBe('8:30amPiano practicePractice30m');
     expect(rows('Not marked yet')).toEqual(['3:30pmFix the login redirectWebsite refresh, until 4:30pmMark how it went']);
   });

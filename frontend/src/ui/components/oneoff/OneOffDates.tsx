@@ -13,6 +13,7 @@ import { DATE_UNSET, useLeave } from '../editors/useLeave';
 import { useToast } from '../Toast';
 import './oneoff.css';
 import { Button } from '../ds/Button';
+import { useFieldError } from '../ds/Controls';
 
 interface Editing {
   from: string;
@@ -57,6 +58,8 @@ export function OneOffDateForm(props: {
   const put = (patch: Partial<Editing>) => setEd((e) => ({ ...e, error: null, ...patch }));
   const changed = ed.from !== (s?.from ?? '') || (ed.ranged ? ed.to : '') !== (s?.to ?? '');
   const { saveRef, leave } = useLeave(changed, onClose, (error) => put({ error }), DATE_UNSET);
+  // Without a start it's the start's error; with one, the end's.
+  const tie = useFieldError(ed.error !== DATE_UNSET && ed.error);
   // A save that fails stays open, with the toast saying so, so nothing typed is lost.
   const apply = async (from: LocalDate | null, to: LocalDate | null) => {
     props.onSave?.();
@@ -87,12 +90,12 @@ export function OneOffDateForm(props: {
       <div className={phone ? 'stack8' : 'row small'}>
         <label className={phone ? 'stack8 small quiet' : 'popfield'}>
           Date
-          <input className="field oodatefield" type="date" autoFocus value={ed.from} onChange={(e) => put({ from: e.target.value })} />
+          <input className="field oodatefield" {...tie.field(!ed.from)} type="date" autoFocus value={ed.from} onChange={(e) => put({ from: e.target.value })} />
         </label>
         {ed.ranged ? (
           <label className={phone ? 'stack8 small quiet' : 'popfield'}>
             End date
-            <input className="field oodatefield" type="date" min={ed.from || undefined} value={ed.to} onChange={(e) => put({ to: e.target.value })} />
+            <input className="field oodatefield" {...tie.field(!!ed.from)} type="date" min={ed.from || undefined} value={ed.to} onChange={(e) => put({ to: e.target.value })} />
           </label>
         ) : (
           <div>
@@ -103,7 +106,7 @@ export function OneOffDateForm(props: {
         )}
       </div>
       {ed.error && (
-        <div className="fielderr" role="alert">
+        <div className="fielderr" {...tie.message} role="alert">
           {ed.error}
         </div>
       )}

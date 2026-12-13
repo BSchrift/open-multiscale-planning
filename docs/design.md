@@ -32,7 +32,7 @@ never by how it looks, and never add a colour for one screen.
 | `--raised` | `#fff` | `#2a2c30` | Dialogs, sheets, popovers and the tab bar. In dark, a step above the card. |
 | `--ink` | `#1e2126` | `#e4e5e1` | Main text, and the toast's surface. |
 | `--ink-2` | `#3d424a` | `#c3c6c9` | Secondary text and icons. |
-| `--ink-3` | `#5e646e` | `#9a9fa6` | Meta text, hour labels and chevrons. |
+| `--ink-3` | `#5e646e` | `#9ea3aa` | Meta text, hour labels and chevrons. |
 | `--line` | `#85877f` | `#787d84` | Control boundaries at 3:1: fields, checkboxes, outlined buttons, the slider's track. |
 | `--accent` | `#1f5f8b` | `#72b3e3` | The one filled button. |
 | `--on-accent` | `#fff` | `#1d1f22` | Text and icons on the accent. |

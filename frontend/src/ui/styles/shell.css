@@ -321,8 +321,8 @@ p {
 [data-layout='phone'] .sheet form > .row:last-child:has(> .btn.pri) {
   position: sticky;
   bottom: 0;
-  background: var(--card);
-  box-shadow: 0 var(--space-3) 0 var(--space-3) var(--card);
+  background: var(--raised);
+  box-shadow: 0 var(--space-3) 0 var(--space-3) var(--raised);
 }
 
 /* iOS draws a date field as its own control, which kept its width past the field's width: 100%, so a popup holding one
@@ -523,7 +523,7 @@ p {
 /* "Schedule both at the same time?", fixed under the block let go or the button pressed (BothAsk.tsx). */
 .bothask {
   width: 320px;
-  background: var(--card);
+  background: var(--raised);
   box-shadow: var(--shadow-2);
 }
 

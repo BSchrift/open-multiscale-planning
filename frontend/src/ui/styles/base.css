@@ -16,7 +16,8 @@
 .pxbar{flex:1 1 auto;height:4px;border-radius:var(--radius-block);background:var(--wash)}
 .pxbar span{display:block;height:100%;border-radius:var(--radius-block);background:var(--project)}
 .fielderr{color:var(--danger);font-size:var(--fs-meta)}
-h3{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(--ink-3)}
+/* .subhead draws a heading of another level as an h3. */
+h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(--ink-3)}
 .stack8{display:flex;flex-direction:column;gap:var(--space-2)}
 /* A screen's section, raised off --ground; layouts set the radius. Rows inside bring their own padding; a .stack of content gets 16px. */
 .card{background:var(--card);border:1px solid var(--hairline);box-shadow:var(--shadow-1)}

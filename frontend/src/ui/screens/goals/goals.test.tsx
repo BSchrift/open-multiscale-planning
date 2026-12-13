@@ -147,6 +147,9 @@ describe('Goals', () => {
       await userEvent.clear(screen.getByRole('textbox', { name: 'Goal name' }));
       await userEvent.click(screen.getByRole('button', { name: 'Save' }));
       expect(screen.getByRole('alert')).toHaveTextContent('Give it a name.');
+      // Tied to the field, so it's read with it, coming back to it too.
+      expect(screen.getByRole('textbox', { name: 'Goal name' })).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByRole('textbox', { name: 'Goal name' })).toHaveAccessibleDescription('Give it a name.');
       expect(await title()).toBe('Learn to bake bread');
       await userEvent.type(screen.getByRole('textbox', { name: 'Goal name' }), 'Bake good bread{Enter}');
       await waitFor(async () => expect(await title()).toBe('Bake good bread'));
@@ -327,6 +330,8 @@ describe('Goals', () => {
       fireEvent.change(within(dialog).getByLabelText('Starts'), { target: { value: '2026-11-20' } });
       await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
       expect(within(dialog).getByRole('alert')).toHaveTextContent('Pick an end date on or after the start.');
+      expect(within(dialog).getByLabelText('Ends')).toHaveAccessibleDescription('Pick an end date on or after the start.');
+      expect(within(dialog).getByLabelText('Name')).not.toHaveAttribute('aria-invalid');
       expect(await record(t, 'project', 'p1')).toMatchObject({ start: '2026-10-01', end: '2026-11-10' });
       await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
 
@@ -445,6 +450,8 @@ describe('Goals', () => {
       expect(within(form).getByLabelText('Ends')).toHaveValue('2026-12-31');
       await userEvent.click(within(form).getByRole('button', { name: 'Add project' }));
       expect(within(form).getByRole('alert')).toHaveTextContent('Give it a name.');
+      expect(within(form).getByLabelText('Name')).toHaveAccessibleDescription('Write a book Give it a name.');
+      expect(within(form).getByLabelText('Ends')).not.toHaveAttribute('aria-invalid');
       await userEvent.type(within(form).getByLabelText('Name'), 'Draft chapters');
       fireEvent.change(within(form).getByLabelText('Ends'), { target: { value: '' } });
       await userEvent.click(within(form).getByRole('button', { name: 'Add project' }));

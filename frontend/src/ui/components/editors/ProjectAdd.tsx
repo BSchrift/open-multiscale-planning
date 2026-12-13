@@ -13,6 +13,10 @@ import { useToast } from '../Toast';
 import { SheetOnPhone } from './SheetOnPhone';
 import { useLeave } from './useLeave';
 import { Button } from '../ds/Button';
+import { useFieldError } from '../ds/Controls';
+
+// The one error about Ends. Leaving a form with a name typed says something else, which is not about a field.
+const ENDS_BEFORE = 'Pick an end date on or after the start.';
 
 export function ProjectAdd(props: {
   objectiveId: string | null;
@@ -41,6 +45,8 @@ export function ProjectAdd(props: {
   const [picked, setEnd] = useState<string | null>(null);
   const end = picked ?? props.end ?? (settings && currentStretch(settings, on) ? planStretch(settings, on).end : addMonths(on, 3));
   const [error, setError] = useState('');
+  const tie = useFieldError(error);
+  const named = tie.field(!title.trim());
   const [goal, setGoal] = useState(props.objectiveId ?? '');
   const add = useMutation((w, fields: Fields<'project'>) => w.create('project', fields));
   const goalLine = useId();
@@ -52,7 +58,7 @@ export function ProjectAdd(props: {
     event.preventDefault();
     const name = title.trim();
     if (!name) return setError('Give it a name.');
-    if (!isDay(start) || !isDay(end) || end < start) return setError('Pick an end date on or after the start.');
+    if (!isDay(start) || !isDay(end) || end < start) return setError(ENDS_BEFORE);
     const fields: Fields<'project'> = { objective_id: props.goals ? goal || null : props.objectiveId, title: name, state: 'active', start, end, added_on: on };
     if (props.save) {
       if (await props.save({ ...fields, title: name })) props.onClose();
@@ -83,7 +89,14 @@ export function ProjectAdd(props: {
         </div>
         <label className="popfield">
           Name
-          <input className="field" autoFocus value={title} onChange={change(setTitle)} aria-describedby={props.goalTitle ? goalLine : undefined} />
+          <input
+            className="field"
+            autoFocus
+            {...named}
+            aria-describedby={[props.goalTitle && goalLine, named['aria-describedby']].filter(Boolean).join(' ') || undefined}
+            value={title}
+            onChange={change(setTitle)}
+          />
         </label>
         {props.goals && (
           <label className="popfield">
@@ -107,11 +120,11 @@ export function ProjectAdd(props: {
           </label>
           <label className="popfield grow">
             Ends
-            <input className="field datefield" type="date" value={end} onChange={change(setEnd)} />
+            <input className="field datefield" {...tie.field(error === ENDS_BEFORE)} type="date" value={end} onChange={change(setEnd)} />
           </label>
         </div>
         {error && (
-          <div className="fielderr" role="alert">
+          <div className="fielderr" {...tie.message} role="alert">
             {error}
           </div>
         )}

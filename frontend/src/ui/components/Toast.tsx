@@ -257,10 +257,11 @@ export function ToastProvider(props: { children: ReactNode }) {
                 className="toastact"
                 type="button"
                 ref={undoEl}
-                // Reached by Tab from a dialog's last control, Tab goes back there, either way.
+                // Reached by Tab from a dialog's last control, Tab goes back there, either way. Not for desktop's corner
+                // prompt, which doesn't keep Tab in.
                 onFocus={(e) => void (cameFrom.current = e.relatedTarget as HTMLElement | null)}
                 onKeyDown={(e) => {
-                  if (e.key !== 'Tab' || !cameFrom.current?.isConnected || !cameFrom.current.closest('[role=dialog]')) return;
+                  if (e.key !== 'Tab' || !cameFrom.current?.isConnected || !cameFrom.current.closest('[role=dialog]:not(.prompt)')) return;
                   e.preventDefault();
                   cameFrom.current.focus();
                 }}

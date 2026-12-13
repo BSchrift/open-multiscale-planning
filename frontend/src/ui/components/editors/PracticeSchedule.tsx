@@ -7,7 +7,7 @@ import { useId, useRef, useState } from 'react';
 import type { Ref } from 'react';
 import { formatMinutes, formatTimeOfDay } from '../../../core/dates';
 import type { PracticeKeep } from '../../../core/blocks';
-import { practiceDays, practiceTime, sessionLength, storedDayTimes, weeklySessions } from '../../../core/slots';
+import { practiceDays, practiceTime, sessionLength, storedDayTimes, usualTime, weeklySessions } from '../../../core/slots';
 import type { Fields, LocalDate, Minutes, Practice, TimeOfDay, Weekday } from '../../../core/types';
 import { DayChips } from '../DayChips';
 import { Button } from '../ds/Button';
@@ -25,7 +25,7 @@ const sorted = (days: readonly Weekday[]) => [...new Set(days)].sort((a, b) => a
 export function sayMinutes(m: Minutes): string {
   const h = Math.floor(m / 60);
   const r = m % 60;
-  return [h ? `${h} ${h === 1 ? 'hour' : 'hours'}` : '', r ? `${r} ${r === 1 ? 'minute' : 'minutes'}` : ''].filter(Boolean).join(' ');
+  return [h ? `${h} ${h === 1 ? 'hour' : 'hours'}` : '', r ? `${r} ${r === 1 ? 'minute' : 'minutes'}` : ''].filter(Boolean).join(' ') || '0 minutes';
 }
 
 /** '7 AM', '9:30 PM': what a screen reader says for formatTimeOfDay. */
@@ -56,7 +56,8 @@ export function practiceRule(p: Rule, spoken = false): string {
   const n = weeklySessions(p as Practice);
   const first = days.length && !isAll(days) ? `, preferably ${isWeekdays(days) ? 'on weekdays' : onDays(days, spoken)}` : '';
   const head = p.per === 'week' ? `${n} ${n === 1 ? 'time' : 'times'} a week, ${M(length)} each${first}` : `${M(length)} ${onDays(days, spoken)}`;
-  if (p.preferred_times?.[0] == null) return `${head}, any time`;
+  const usual = usualTime(p as Practice);
+  if (usual === null) return `${head}, any time`;
   const groups: { t: TimeOfDay; days: Weekday[] }[] = [];
   for (const d of days) {
     const t = practiceTime(p as Practice, d)!;
@@ -64,7 +65,7 @@ export function practiceRule(p: Rule, spoken = false): string {
     if (g) g.days.push(d);
     else groups.push({ t, days: [d] });
   }
-  if (groups.length <= 1) return `${head}, around ${T(groups[0]?.t ?? p.preferred_times[0])}`;
+  if (groups.length <= 1) return `${head}, around ${T(groups[0]?.t ?? usual)}`;
   const parts = groups.map((g) => `${groupWords(g.days, spoken)} around ${T(g.t)}`).join(', ');
   if (p.per === 'week' || isAll(days) || isWeekdays(days)) return `${head}: ${parts}`;
   return `${M(length)} on ${parts}`;
@@ -101,8 +102,8 @@ export function scheduleOf(p: Practice): ScheduleDraft {
     days,
     count: p.per === 'week' ? weeklySessions(p) : Math.min(7, Math.max(1, days.length)),
     length: sessionLength(p),
-    timed: p.preferred_times?.[0] != null,
-    time: p.preferred_times?.[0] ?? 7 * 60,
+    timed: usualTime(p) !== null,
+    time: usualTime(p) ?? 7 * 60,
     perDay: dayTimes.some((t, d) => t !== null && days.includes(d as Weekday)),
     dayTimes,
   };

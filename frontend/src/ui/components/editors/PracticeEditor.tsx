@@ -14,6 +14,7 @@ import { weekPractices } from '../../../core/queries';
 import { newId, sessionDay } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { atSetTime, followMessage, followSetTimes, pausedMessage, pausePractice, placeSetTimes, resumedMessage, resumePractice } from '../../../core/setTimes';
+import { backupTimes } from '../../../core/slots';
 import { endPractice } from '../../../core/tasks';
 import { recorded } from '../../../core/undo';
 import type { Fields, LocalDate, Objective, Practice } from '../../../core/types';
@@ -165,7 +166,7 @@ const TARGET: readonly string[] = ['per', 'target_min', 'sessions'];
  * and saving rewrites nothing it didn't change.
  */
 function scheduleChanges(p: Practice, before: ScheduleDraft, after: ScheduleDraft): Fields<'practice'> {
-  const backups = (p.preferred_times ?? []).slice(1);
+  const backups = backupTimes(p);
   const was = scheduleFields(before, backups);
   const now = scheduleFields(after, backups);
   const keys = SCHEDULE_KEYS.filter((k) => JSON.stringify(was[k] ?? null) !== JSON.stringify(now[k] ?? null));

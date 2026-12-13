@@ -186,6 +186,16 @@ describe('when each goal last changed', () => {
     await db.run('UPDATE records SET clocks = json_set(clocks, \'$.state\', :c, \'$.expires_at\', :c) WHERE id = \'g1\'', { c: at(25) });
     expect(await goalChanges(db)).toEqual({ g1: Date.parse('2026-10-03T12:00:00Z') });
   });
+
+  it('leaves out a goal with no change but its answer to Still a goal?', async () => {
+    const db = await openDb(nodeSqliteDriver());
+    const at = (day: number) => `${String(Date.parse(`2026-10-${String(day).padStart(2, '0')}T12:00:00Z`))}-000000-dev`;
+    await db.transaction(async (tx) => {
+      await add(tx, 'g1', 'objective', { title: 'Learn Spanish', state: 'active' }, at(3));
+    });
+    await db.run('UPDATE records SET clocks = json_object(\'state\', :c, \'expires_at\', :c) WHERE id = \'g1\'', { c: at(25) });
+    expect(await goalChanges(db)).toEqual({});
+  });
 });
 
 describe('query answers on node:sqlite', () => {

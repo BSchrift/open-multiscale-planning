@@ -144,26 +144,67 @@ describe('a one off at a time of day', () => {
   it('asks for a time only with one date, and one added with a time lands then, said with Undo', async () => {
     const t = await renderScreen('oneoffs', { seed: seedList });
     const form = await screen.findByRole('form', { name: 'Add a one off' });
-    const tod = () => within(form).queryByLabelText('Time of day');
+    const addTime = () => within(form).queryByRole('button', { name: 'Add time' });
     const time = () => within(form).queryByLabelText('Set time');
-    expect(tod()).toBeNull();
+    // It starts with no day and no time, and a time waits for a day.
+    expect(within(form).queryByLabelText('Day')).toBeNull();
+    expect(addTime()).toBeNull();
     await userEvent.type(within(form).getByLabelText('Title'), 'Renew passport');
-    fireEvent.change(within(form).getByLabelText('Day (optional)'), { target: { value: '2026-11-04' } });
-    expect(tod()).toHaveValue('none');
-    await userEvent.selectOptions(tod()!, 'at');
+    await userEvent.click(within(form).getByRole('button', { name: 'Add day' }));
+    expect(within(form).getByRole('switch', { name: 'Deadline' })).toBeInTheDocument();
+    fireEvent.change(within(form).getByLabelText('Day'), { target: { value: '2026-11-04' } });
+    await userEvent.click(addTime()!);
+    await userEvent.click(within(form).getByRole('button', { name: 'Set time' }));
     expect(time()).toHaveAccessibleDescription("With a time, it's placed then by itself when that time is free.");
     await userEvent.click(within(form).getByRole('button', { name: '+ End date' }));
     fireEvent.change(within(form).getByLabelText('End date'), { target: { value: '2026-11-05' } });
-    expect(tod()).toBeNull();
+    expect(time()).toBeNull();
     fireEvent.change(within(form).getByLabelText('End date'), { target: { value: '' } });
     fireEvent.change(time()!, { target: { value: '09:00' } });
     await userEvent.click(within(form).getByRole('button', { name: 'Add one off' }));
     expect(await screen.findByText('Placed Renew passport at its set time, Wed 9am.')).toBeVisible();
     await waitFor(() => expect(lineOf('Renew passport')).toBe('Nov 4, 9am, 30m'));
+    // The form starts again with no day and no time.
+    expect(within(form).queryByLabelText('Day')).toBeNull();
+    expect(time()).toBeNull();
+    expect(within(form).getByRole('button', { name: 'Add day' })).toBeInTheDocument();
     const blocks = async () => (await listRecords(t.db, 'time_block')).filter((b) => b.id.startsWith('due:') && !b.cancelled);
     expect((await blocks()).map((b) => b.start)).toEqual(['2026-11-04T15:00:00Z']);
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect(await blocks()).toEqual([]));
+  });
+
+  it('adds one with a day and a time range, and Clear day and Clear time take them off before it is added', async () => {
+    const t = await renderScreen('oneoffs', { seed: seedList });
+    const form = await screen.findByRole('form', { name: 'Add a one off' });
+    await userEvent.type(within(form).getByLabelText('Title'), 'Book the vet');
+    await userEvent.click(within(form).getByRole('button', { name: 'Add day' }));
+    fireEvent.change(within(form).getByLabelText('Day'), { target: { value: '2026-11-05' } });
+    await userEvent.click(within(form).getByRole('button', { name: 'Add time' }));
+    fireEvent.change(within(form).getByLabelText('Start time'), { target: { value: '10:00' } });
+    await userEvent.click(within(form).getByRole('button', { name: 'Clear time' }));
+    expect(within(form).queryByLabelText('Start time')).toBeNull();
+    await userEvent.click(within(form).getByRole('button', { name: 'Add time' }));
+    expect(within(form).getByLabelText('Start time')).toHaveValue('');
+    fireEvent.change(within(form).getByLabelText('Start time'), { target: { value: '14:00' } });
+    fireEvent.change(within(form).getByLabelText('End time'), { target: { value: '16:00' } });
+    await userEvent.click(within(form).getByRole('button', { name: 'Add one off' }));
+    await waitFor(async () => {
+      const added = (await listRecords(t.db, 'task')).find((r) => r.title === 'Book the vet');
+      expect(added).toMatchObject({ schedule: { type: 'once', from: '2026-11-05' }, between_from: 840, between_to: 960, time: null });
+    });
+
+    await userEvent.type(within(form).getByLabelText('Title'), 'Sort the post');
+    await userEvent.click(within(form).getByRole('button', { name: 'Add day' }));
+    fireEvent.change(within(form).getByLabelText('Day'), { target: { value: '2026-11-06' } });
+    await userEvent.click(within(form).getByRole('button', { name: 'Clear day' }));
+    expect(within(form).getByRole('button', { name: 'Add day' })).toHaveFocus();
+    await userEvent.click(within(form).getByRole('button', { name: 'Add one off' }));
+    await waitFor(async () => {
+      const added = (await listRecords(t.db, 'task')).find((r) => r.title === 'Sort the post');
+      expect(added?.schedule ?? null).toMatchObject({ type: 'once' });
+      expect((added?.schedule as { from?: string } | null)?.from ?? null).toBeNull();
+    });
   });
 
   it('moves its block when its popup gives it a new time, with Undo', async () => {

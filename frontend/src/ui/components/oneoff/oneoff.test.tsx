@@ -106,7 +106,8 @@ describe('OneOffForm', () => {
     const onSave = vi.fn();
     await inApp(<OneOffForm onSave={onSave} />);
     await userEvent.type(field('Title'), 'Collect the parcel');
-    fireEvent.change(field('Day (optional)'), { target: { value: '2026-11-04' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Add day' }));
+    fireEvent.change(field('Day'), { target: { value: '2026-11-04' } });
     await userEvent.click(screen.getByRole('button', { name: '+ End date' }));
     fireEvent.change(field('End date'), { target: { value: '2026-11-01' } });
     await userEvent.click(screen.getByRole('button', { name: 'Add one off' }));

@@ -36,13 +36,24 @@
   width: auto;
 }
 
-/* A time range's start and end, side by side. */
+/* A time range's start and end, side by side, or one under the other once the text is too large for a time to fit. */
 .oobetween {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }
 .oobetween .field {
-  flex: 1 1 0;
+  flex: 1 1 7em;
+  min-width: 0;
+}
+
+/* A field with its Clear button, kept on one line. */
+[data-layout] .oonowrap {
+  flex-wrap: nowrap;
+}
+[data-layout] .oonowrap > .field,
+[data-layout] .oonowrap > .grow {
+  flex: 1 1 auto;
   min-width: 0;
 }

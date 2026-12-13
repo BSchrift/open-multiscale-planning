@@ -74,6 +74,11 @@ export function useNav(): Nav {
   return nav;
 }
 
+/** The navigation, or null outside a NavProvider, as for a component drawn on its own on the reference page. */
+export function useOptionalNav(): Nav | null {
+  return useContext(NavContext);
+}
+
 /** The overlay that's open, such as Capture or Process. */
 export function useOverlay(): Overlay | null {
   return useContext(OverlayContext);

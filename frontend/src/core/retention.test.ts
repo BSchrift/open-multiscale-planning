@@ -43,6 +43,28 @@ describe('the committed policy', () => {
     expect(() => loadRetention('prod', file(`${good}\n  cleanup: PT1M`))).toThrow(/cleanupReadUnitsPerSecond is required/);
     expect(() => loadRetention('prod', file(`${good}\n  cleanupReadUnitsPerSecond: 200`))).toThrow(/only with cleanup/);
     expect(() => loadRetention('prod', file(`${good}\n  cleanup: PT1M\n  cleanupReadUnitsPerSecond: 3001`))).toThrow(/1 to 3000/);
+    // retention.go refuses these too, rather than reading 60 seconds as a minute and 1.5 as 1.
+    expect(() => loadRetention('prod', file(`${good}\n  cleanup: PT60S\n  cleanupReadUnitsPerSecond: 200`))).toThrow(/cleanup must be whole minutes/);
+    expect(() => loadRetention('prod', file(`${good}\n  cleanup: PT1M\n  cleanupReadUnitsPerSecond: 1.5`))).toThrow(/1 to 3000/);
+    for (const [spelling, units] of [['1e3', 1000], ['0x10', 16], ['500.0', 500]] as const) {
+      expect(loadRetention('staging', file(`${good}\n  cleanup: PT1M\n  cleanupReadUnitsPerSecond: ${spelling}`)).cleanupReadUnitsPerSecond).toBe(units);
+    }
+  });
+
+  // config/testdata/periods.json is shared with retention_test.go, so the two readers agree on every row.
+  it('reads every period in the shared corpus as retention.go does', () => {
+    type Row = { text: string; ok: boolean; years: number; months: number; days: number; hours: number; minutes: number; seconds: number; cleanup: boolean; after?: { from: string; to: string }[] };
+    const rows = JSON.parse(readFileSync(new URL('../../../config/testdata/periods.json', import.meta.url), 'utf8')) as Row[];
+    const good = { scheduling: 'P2Y', closed: 'P5Y', deleted: 'P30D' };
+    for (const { text, ok, cleanup, after = [], ...parts } of rows) {
+      if (ok) expect(parsePeriod(text), text).toEqual({ iso: text, ...parts });
+      else expect(() => parsePeriod(text), text).toThrow();
+      const doc = { prod: good, staging: { ...good, cleanup: text, cleanupReadUnitsPerSecond: 500 }, local: good };
+      const asCleanup = () => loadRetention('staging', { read: () => '', parse: () => doc });
+      if (cleanup) expect(asCleanup, text).not.toThrow();
+      else expect(asCleanup, text).toThrow();
+      for (const { from, to } of after) expect(addPeriod(Date.parse(from), parsePeriod(text)), `${text} after ${from}`).toBe(Date.parse(to));
+    }
   });
 
   it('reads ISO 8601 durations of whole numbers only', () => {

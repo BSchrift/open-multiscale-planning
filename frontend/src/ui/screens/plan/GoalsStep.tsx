@@ -14,8 +14,9 @@ import type { PlanContext, ProjectPlan, Stretch } from '../../../core/plan';
 import { shortWord, status } from '../../../core/status';
 import { colourOf, tagsOf } from '../../../core/tags';
 import type { TagColour } from '../../../core/tags';
-import { closeTask } from '../../../core/tasks';
+import { closeTask, isOpenTask } from '../../../core/tasks';
 import type { Fields, Objective, Task } from '../../../core/types';
+import { plural } from '../../../core/words';
 import { PracticeAdd, ProjectAdd } from '../../components/editors';
 import { Pill } from '../../components/Pill';
 import { Popover } from '../../components/Popover';
@@ -25,6 +26,7 @@ import { ProjectProgress } from '../goals/ProjectTimeline';
 // The project timeline's finer points live with the Goals screen, which may not have loaded yet.
 import '../goals/goals.css';
 import type { LookBack, PlanData } from './data';
+import { paceLine } from './FitBlock';
 import { GoalPicker, NewGoalForm, useAdd } from './GoalPicker';
 import type { Linked } from './GoalPicker';
 import type { Act } from './model';
@@ -33,8 +35,8 @@ import type { Head } from './StepHead';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { TagPills } from '../../components/ds/TagPill';
+import { useFieldError } from '../../components/ds/Controls';
 
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const resting = (g: Objective, on: string) => g.state === 'not_now' && !!g.not_now_until && g.not_now_until > on;
 const kept = (objectives: readonly Objective[]) =>
   objectives
@@ -55,6 +57,7 @@ export function metLine({ met, total, early }: LookBack['met']): string {
 function Rename(props: { goal: Objective; phone: boolean; onSave(title: string): Promise<boolean>; onDone(): void }) {
   const [name, setName] = useState(props.goal.title);
   const [error, setError] = useState('');
+  const tie = useFieldError(error);
   const btn = { size: 'compact' as const };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -65,7 +68,7 @@ function Rename(props: { goal: Objective; phone: boolean; onSave(title: string):
   return (
     <form className="stack8 grow" aria-label={`Rename ${props.goal.title}`} onSubmit={submit} onKeyDown={(event) => event.key === 'Escape' && props.onDone()}>
       <div className="row">
-        <input className="field grow" aria-label="Goal name" autoFocus value={name} onChange={(event) => (setName(event.target.value), setError(''))} />
+        <input className="field grow" aria-label="Goal name" {...tie.field()} autoFocus value={name} onChange={(event) => (setName(event.target.value), setError(''))} />
         <Button {...btn} variant="primary" type="submit">
           Save
         </Button>
@@ -74,7 +77,7 @@ function Rename(props: { goal: Objective; phone: boolean; onSave(title: string):
         </Button>
       </div>
       {error && (
-        <div className="fielderr" role="alert">
+        <div className="fielderr" {...tie.message} role="alert">
           {error}
         </div>
       )}
@@ -134,7 +137,7 @@ function BacklogPreview(props: {
   const root = useRef<HTMLDivElement>(null);
   const noteId = useId();
   const btn = { size: 'compact' as const };
-  const open = plan.tasks.filter((t) => !t.done_at && !t.cancelled_at);
+  const open = plan.tasks.filter(isOpenTask);
   const since = (t: Task) => untouchedSince(props.touches[t.id], props.on);
   const untouched = open.filter(since);
   const rest = open.filter((t) => !since(t));
@@ -296,7 +299,7 @@ export function GoalsStep(props: {
   // A goal's backlog, after its projects, in blue with a thin edge and no stripe. With nothing open it isn't shown.
   const backlogBlock = (g: Objective, asks: boolean) => {
     const plan = backlogOf(g);
-    const open = plan?.tasks.filter((t) => !t.done_at && !t.cancelled_at) ?? [];
+    const open = plan?.tasks.filter(isOpenTask) ?? [];
     if (!plan || !open.length) return null;
     const minutes = open.reduce((sum, t) => sum + minutesLeft(t), 0);
     const untouched = open.map((t) => untouchedSince(data.touches[t.id], on)).filter((d): d is string => !!d).sort();
@@ -439,7 +442,7 @@ export function GoalsStep(props: {
         {behind && look && (
           <div className="stack8">
             <div className={phone ? 'small' : undefined}>{metLine(look.met)}</div>
-            {look.pace != null && <div className="small quiet">About {formatMinutes(look.pace)} a week went to your goals.</div>}
+            {look.pace != null && <div className="small quiet">{paceLine(look.pace)}.</div>}
           </div>
         )}
       </div>

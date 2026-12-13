@@ -4,6 +4,7 @@
 
 import type { ReactNode, Ref } from 'react';
 import type { InboxRow } from '../../../core/queries';
+import { InboxClear } from '../../components/inbox/InboxClear';
 import type { TagColour, TagFilter } from '../../../core/tags';
 import { InboxList, processWords } from '../../components/inbox/InboxList';
 import { StepHead } from './StepHead';
@@ -51,13 +52,13 @@ export function InboxStep(props: {
             {tags.slot}
           </div>
         )}
-        <p className={phone ? 'small quiet' : 'quiet'}>
-          {n
-            ? `${itemCount(n)}. If one needs a new project, practice or goal, make it from its card.`
-            : tags.filter && total
-              ? nothingTagged('the Inbox', tags.filter)
-              : 'Your Inbox is empty. Anything you capture lands here.'}
-        </p>
+        {n ? (
+          <p className={phone ? 'small quiet' : 'quiet'}>{itemCount(n)}. If one needs a new project, practice or goal, make it from its card.</p>
+        ) : tags.filter && total ? (
+          <p className={phone ? 'small quiet' : 'quiet'}>{nothingTagged('the Inbox', tags.filter)}</p>
+        ) : (
+          <InboxClear inline />
+        )}
         {summary && (
           <p ref={props.summaryRef} className={phone ? 'small' : undefined} tabIndex={-1}>
             {summary}

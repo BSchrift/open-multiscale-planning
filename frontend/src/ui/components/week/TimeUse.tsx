@@ -43,7 +43,6 @@ export function TimeUse(props: {
             Free {free}
           </span>
         </div>
-        <p className="small quiet">Available is the time outside sleep, work and your other blocked times, minus calendar events, so it changes every week.</p>
       </div>
       {props.alerts.map((a) => (
         <div key={a.title} className="warn" role="status">

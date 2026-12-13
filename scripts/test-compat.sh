@@ -9,10 +9,12 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=scripts/lib.sh
+source "$root/scripts/lib.sh"
 env_name="${ENV:-local}"
 case "$env_name" in local | staging) ;; *) echo "ENV must be local or staging, not $env_name" >&2; exit 1 ;; esac
 # Relative to where this was run, since the builds run elsewhere.
-case "${MULTISCALE_CONFIG_DIR:-/}" in /*) ;; *) export MULTISCALE_CONFIG_DIR="$PWD/$MULTISCALE_CONFIG_DIR" ;; esac
+absolute_config_dir
 
 outputs="${MULTISCALE_CONFIG_DIR:-$root/config}/prod.outputs.json"
 if [ -z "${BASE:-}" ] && [ -f "$outputs" ]; then

@@ -3,11 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatClock } from '../../../core/clock';
 import { doneOn, loadDone } from '../../../core/done';
+import { useState } from 'react';
 import { applyRemote, getRecord, listRecords, weekPickId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { renderScreen, typeTime } from '../../app/testing';
+import { renderInApp, renderScreen, typeTime } from '../../app/testing';
 import type { HarnessOptions } from '../../app/testing';
+import { undoMessage } from '../../app/undoHistory';
 import { EST_STEPS } from '../../components/EstimateSlider';
+import Process from '.';
 
 // Past a person's first three runs, as most of these tests are: a place carries within a run, and the list has no labels.
 // The tests of the first runs take this away.
@@ -58,6 +61,8 @@ const addDetail = async (name: 'Date' | 'Description' | 'Link' | 'Photo') => {
 const key = (k: string, target: Element = title()) => fireEvent.keyDown(target, { key: k });
 /** Option or Alt with a key, which types another character on a Mac. */
 const altKey = (code: string, target: Element = title()) => fireEvent.keyDown(target, { key: '∂', code, altKey: true });
+/** What a week key said, for a screen reader whose focus is elsewhere. */
+const heardWeek = () => card().querySelector('.pxweeksaid')!;
 /** Single-key shortcuts, the device setting. */
 const keysOn = () => localStorage.setItem('multiscale.processKeys', 'true');
 const form = () => within(card()).getByRole('form');
@@ -181,7 +186,8 @@ describe('Process on desktop', () => {
     // No button shows its key; each names it for screen readers, and the legend shows them.
     expect(card().querySelectorAll('.btn .keycap, .switch .keycap')).toHaveLength(0);
     for (const [name, k] of [['Undo and go back', 'Z'], ['Skip', 'S'], ['Mark done', 'F']]) expect(btn(name!)).toHaveAttribute('aria-keyshortcuts', `Alt+${k}`);
-    expect(screen.getByRole('switch', { name: 'Add to this week' })).toHaveAttribute('aria-keyshortcuts', 'Alt+W');
+    expect(screen.getByRole('button', { name: 'Add to this week' })).toHaveAttribute('aria-keyshortcuts', 'Alt+W');
+    expect(screen.getByRole('button', { name: 'Add to next week' })).toHaveAttribute('aria-keyshortcuts', 'Alt+N');
     // Undo says its word, and its name in full.
     expect(btn('Undo and go back')).toHaveTextContent(/^Undo$/);
     expect(btn('Undo and go back')).toBeDisabled();
@@ -201,8 +207,10 @@ describe('Process on desktop', () => {
     expect(btn('Add to Learn to bake bread')).toHaveClass('pri');
     expect(legend()[0]).toBe('↩Add');
     // The week joins the button's words.
-    await userEvent.click(screen.getByRole('switch', { name: 'Add to this week' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add to this week' }));
     expect(card().querySelector('.btn.pri')).toHaveAccessibleName('Add to Learn to bake bread and this week');
+    await userEvent.click(screen.getByRole('button', { name: 'Add to next week' }));
+    expect(card().querySelector('.btn.pri')).toHaveAccessibleName('Add to Learn to bake bread and next week');
   });
 
   it('opens a list with One offs, every active or paused project under its goal, then every other home at its foot, nothing lit', async () => {
@@ -578,10 +586,10 @@ describe('Process on desktop', () => {
 
   it('adds to this week as a pick, not on the calendar, says so on the lit row and in the toast, then resets the toggle', async () => {
     const t = await open();
-    const toggle = await screen.findByRole('switch', { name: 'Add to this week' });
-    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    const toggle = await screen.findByRole('button', { name: 'Add to this week' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
     await userEvent.click(toggle);
-    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(picker());
     // Nothing is lit as the list opens; the arrow lights One offs.
     await userEvent.keyboard('{ArrowDown}');
@@ -593,11 +601,34 @@ describe('Process on desktop', () => {
     expect(toast()).toHaveTextContent('Added Call the bank to One offs and to this week.');
     expect(await getRecord(t.db, 'week_pick', weekPickId('2026-11-02', 'i1'))).toMatchObject({ minutes: 30, deleted_at: null });
     expect(await listRecords(t.db, 'time_block')).toHaveLength(0);
-    expect(screen.getByRole('switch', { name: 'Add to this week' })).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('button', { name: 'Add to this week' })).toHaveAttribute('aria-pressed', 'false');
 
     await userEvent.click(btn('Undo and go back'));
     await screen.findByRole('heading', { name: 'Call the bank' });
     expect((await getRecord(t.db, 'week_pick', weekPickId('2026-11-02', 'i1')))?.deleted_at).toBeTruthy();
+  });
+
+  it('adds to next week as the same pick dated a week later, says so, resets to neither, and Undo takes it from that week', async () => {
+    const t = await open();
+    await userEvent.click(await screen.findByRole('button', { name: 'Add to next week' }));
+    expect(screen.getByRole('button', { name: 'Add to next week' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Add to this week' })).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(picker());
+    await userEvent.keyboard('{ArrowDown}');
+    expect(lit()).toHaveTextContent('+ next week');
+    expect(lit()).toHaveAccessibleName('One offs, and to next week');
+    await userEvent.keyboard('{Enter}');
+    expect(card().querySelector('.btn.pri')).toHaveAccessibleName('Add to One offs and next week');
+    await userEvent.keyboard('{Enter}');
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    expect(toast()).toHaveTextContent('Added Call the bank to One offs and to next week.');
+    expect(await getRecord(t.db, 'week_pick', weekPickId('2026-11-09', 'i1'))).toMatchObject({ minutes: 30, deleted_at: null });
+    expect(await getRecord(t.db, 'week_pick', weekPickId('2026-11-02', 'i1'))).toBeUndefined();
+    expect(screen.getByRole('button', { name: 'Add to next week' })).toHaveAttribute('aria-pressed', 'false');
+
+    await userEvent.click(btn('Undo and go back'));
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    expect((await getRecord(t.db, 'week_pick', weekPickId('2026-11-09', 'i1')))?.deleted_at).toBeTruthy();
   });
 
   it('adds to the plan being made, as a pick rather than a block', async () => {
@@ -690,7 +721,8 @@ describe('Process on desktop', () => {
       '⌥TAdd tags',
       // ↩ and esc are said by name.
       '↩ReturnChoose a place, then add it',
-      '⌥WAdd to this week',
+      '⌥WThis week',
+      '⌥NNext week',
       '⌥UChange the milestone',
       '⌥MNew milestone',
       "⌥BA goal's backlog",
@@ -790,9 +822,19 @@ describe('Process on desktop', () => {
     key('z');
     await screen.findByRole('heading', { name: 'Fix the gate' });
     altKey('KeyW', picker());
-    expect(screen.getByRole('switch', { name: 'Add to this week' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('button', { name: 'Add to this week' })).toHaveAttribute('aria-pressed', 'true');
+    expect(heardWeek()).toHaveTextContent('This week');
+    // Option and N types a dead key on a Mac, so the key is read by its code.
+    altKey('KeyN', picker());
+    expect(screen.getByRole('button', { name: 'Add to next week' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Add to this week' })).toHaveAttribute('aria-pressed', 'false');
+    expect(heardWeek()).toHaveTextContent('Next week');
+    key('n');
+    expect(screen.getByRole('button', { name: 'Add to next week' })).toHaveAttribute('aria-pressed', 'false');
+    expect(heardWeek()).toHaveTextContent('No week');
     key('w');
-    expect(screen.getByRole('switch', { name: 'Add to this week' })).toHaveAttribute('aria-checked', 'false');
+    key('w');
+    expect(screen.getByRole('button', { name: 'Add to this week' })).toHaveAttribute('aria-pressed', 'false');
     altKey('KeyD', picker());
     expect(within(card()).getByRole('alert')).toHaveTextContent('Delete this item?');
     key('Escape', within(card()).getByRole('alert'));
@@ -983,6 +1025,7 @@ describe('Process on desktop', () => {
       const copies = m.animated.length;
       altKey('KeyG', picker());
       await userEvent.type(within(form()).getByRole('textbox', { name: 'Name' }), '{Control>}a{/Control}Tidy home');
+      await userEvent.click(within(form()).getByRole('checkbox', { name: /in its backlog$/ }));
       await userEvent.click(within(form()).getByRole('checkbox', { name: 'Keep it on this card to file next' }));
       await userEvent.click(within(form()).getByRole('button', { name: 'Add goal' }));
       await waitFor(() => expect(m.mark()).toHaveTextContent('Tidy home'));
@@ -1087,6 +1130,108 @@ describe('When the last item is handled', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('Once Process closes', () => {
+  /** Process as the app shows it: gone once it closes, with the toast and the undo history staying. */
+  function Closable() {
+    const [on, setOn] = useState(true);
+    return on ? <Process params={{}} layout="desktop" presentation="overlay" close={() => setOn(false)} /> : null;
+  }
+  const remoteTask = (project: string) => ({
+    type: 'task' as const,
+    id: 'remote',
+    fields: Object.fromEntries(
+      Object.entries({ kind: 'project', project_id: project, title: 'Renew the passport' }).map(([f, v]) => [f, { v, c: formatClock({ wall: Date.now(), counter: 0, device: 'other' }) }]),
+    ),
+  });
+
+  it('puts each change it made and did not undo in the undo history, which takes back the last first', async () => {
+    const t = await renderInApp(<Closable />, { seed });
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await addTo('One offs');
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    await userEvent.click(btn('Mark done'));
+    await screen.findByRole('heading', { name: 'Read the article' });
+    await addTo('Paint the fence');
+    await screen.findByRole('heading', { name: 'Buy stamps' });
+    // Undone here, it never reaches the history.
+    await userEvent.click(btn('Undo and go back'));
+    await screen.findByRole('heading', { name: 'Read the article' });
+    // Quick changes from Time are one step.
+    await slide(30);
+    await waitFor(async () => expect((await task(t.db, 'i3'))?.estimate_min).toBe(30));
+    await slide(45);
+    await waitFor(async () => expect((await task(t.db, 'i3'))?.estimate_min).toBe(45));
+    expect(t.history.next().undo).toBeNull();
+
+    await userEvent.click(btn('Exit'));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Process Inbox' })).toBeNull());
+    expect(await t.history.undo()).toMatchObject({ kind: 'done', step: { name: 'Save', words: 'Saved Read the article.' } });
+    expect((await task(t.db, 'i3'))?.estimate_min).toBeFalsy();
+    expect(await t.history.undo()).toMatchObject({ kind: 'done', step: { name: 'Mark done', words: 'Marked Fix the gate done.' } });
+    expect((await task(t.db, 'i2'))?.done_at).toBeNull();
+    expect(await t.history.undo()).toMatchObject({ kind: 'done', step: { name: 'Add', words: 'Added Call the bank to One offs.' } });
+    expect((await task(t.db, 'i1'))?.kind).toBe('inbox');
+    expect((await task(t.db, 'i3'))?.project_id).toBeFalsy();
+    expect(t.history.next().undo).toBeNull();
+  });
+
+  it('puts a link added on the card in the undo history, and a title saved there', async () => {
+    const t = await renderInApp(<Closable />, { seed });
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.click(within(title()).getByRole('button'));
+    await userEvent.type(within(card()).getByRole('textbox', { name: 'Title' }), ' about the loan{Enter}');
+    await waitFor(async () => expect((await task(t.db, 'i1'))?.title).toBe('Call the bank about the loan'));
+    await addDetail('Link');
+    const links = () => within(card()).getByRole('dialog', { name: 'Links and photos' });
+    await userEvent.type(within(links()).getByRole('textbox', { name: 'Address' }), 'https://bank.example.com/loans{Enter}');
+    await within(links()).findByRole('link', { name: 'bank.example.com' });
+    await userEvent.click(within(links()).getByRole('button', { name: 'Close' }));
+    await userEvent.click(btn('Exit'));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Process Inbox' })).toBeNull());
+    expect(await t.history.undo()).toMatchObject({ kind: 'done', step: { name: 'Save' } });
+    expect(await listRecords(t.db, 'attachment')).toEqual([]);
+    expect(await t.history.undo()).toMatchObject({ kind: 'done', step: { words: 'Saved Call the bank about the loan.' } });
+    expect((await task(t.db, 'i1'))?.title).toBe('Call the bank');
+  });
+
+  it('undoes an item added to a project made from the card, then the project, which stays once another device has put a task in it', async () => {
+    const t = await renderInApp(<Closable />, { seed });
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await newProject('Japan trip');
+    await userEvent.click(await within(card()).findByRole('button', { name: 'Add to Japan trip' }));
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    await userEvent.click(btn('Exit'));
+    const [project] = await t.db.all<{ id: string }>("SELECT id FROM project WHERE title = 'Japan trip'");
+    await applyRemote(t.db, [remoteTask(project!.id)]);
+    expect(await t.history.undo()).toMatchObject({ kind: 'done', step: { name: 'Add' } });
+    expect((await task(t.db, 'i1'))?.kind).toBe('inbox');
+    expect(t.history.next().undo).toBe('Add project');
+    expect(undoMessage(await t.history.undo())).toBe("Can't undo: Japan trip changed since.");
+    expect((await getRecord(t.db, 'project', project!.id))?.deleted_at).toBeFalsy();
+  });
+
+  it('closed by its last item, that toast’s Undo takes back all it reports from the undo history', async () => {
+    const t = await renderInApp(<Closable />, {
+      seed: async (w) => {
+        await w.create('objective', { title: 'Keep the house', state: 'active' }, 'g1');
+        await w.create('task', { kind: 'inbox', title: 'Call the bank' }, 'i1');
+      },
+    });
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await newProject('Japan trip');
+    await userEvent.click(await within(card()).findByRole('button', { name: 'Add to Japan trip' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Process Inbox' })).toBeNull());
+    fireEvent.pointerDown(document.querySelector('.clearveil')!);
+    fireEvent.click(document.querySelector('.clearveil')!, { detail: 1 });
+    await waitFor(() => expect(toast()).toHaveTextContent('Added Call the bank to Japan trip.'));
+    const [project] = await t.db.all<{ id: string }>("SELECT id FROM project WHERE title = 'Japan trip'");
+    await userEvent.click(toastUndo());
+    await waitFor(async () => expect((await getRecord(t.db, 'project', project!.id))?.deleted_at).toBeTruthy());
+    expect((await task(t.db, 'i1'))?.kind).toBe('inbox');
+    expect(t.history.next()).toEqual({ undo: null, redo: 'Add project' });
   });
 });
 
@@ -1344,6 +1489,8 @@ describe('Making a home from the card', () => {
     await userEvent.type(picker(), 'Money in order');
     await userEvent.click(screen.getByRole('option', { name: 'New goal “Money in order”' }));
     expect(within(form()).getByRole('textbox', { name: 'Name' })).toHaveValue('Money in order');
+    expect(within(form()).getByRole('checkbox', { name: 'Put "Call the bank" in its backlog' })).toBeChecked();
+    await userEvent.click(within(form()).getByRole('checkbox', { name: 'Put "Call the bank" in its backlog' }));
     expect(within(form()).getByRole('checkbox', { name: 'Keep it on this card to file next' })).toBeChecked();
     await userEvent.keyboard('{Escape}');
     // Option P and G go by the same rule.
@@ -1439,6 +1586,8 @@ describe('Making a home from the card', () => {
     await userEvent.click(screen.getByRole('option', { name: 'New goal' }));
     await userEvent.clear(within(form()).getByRole('textbox', { name: 'Name' }));
     await userEvent.type(within(form()).getByRole('textbox', { name: 'Name' }), 'Money in order');
+    await userEvent.click(within(form()).getByRole('checkbox', { name: 'Put "Call the bank" in its backlog' }));
+    expect(within(form()).getByRole('button', { name: 'Make it a goal' })).toBeInTheDocument();
     await userEvent.click(within(form()).getByRole('checkbox', { name: 'Keep it on this card to file next' }));
     await userEvent.click(within(form()).getByRole('button', { name: 'Add goal' }));
     await waitFor(() => expect(toast()).toHaveTextContent('Created Money in order.'));
@@ -1456,6 +1605,28 @@ describe('Making a home from the card', () => {
     expect(title()).toHaveTextContent('Call the bank');
     expect(await t.db.all("SELECT id FROM objective WHERE title = 'Money in order' AND deleted_at IS NULL")).toEqual([]);
     expect((await task(t.db, 'i1'))?.kind).toBe('inbox');
+  });
+
+  it('makes a goal and files the item in its backlog by default, in one change with one Undo', async () => {
+    const t = await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.click(picker());
+    await userEvent.click(screen.getByRole('option', { name: 'New goal' }));
+    await userEvent.keyboard('Money in order');
+    expect(within(form()).getByRole('checkbox', { name: 'Put "Call the bank" in its backlog' })).toBeChecked();
+    // The item leaves the card, so keeping it there isn't asked.
+    expect(within(form()).queryByRole('checkbox', { name: 'Keep it on this card to file next' })).toBeNull();
+    await userEvent.click(within(form()).getByRole('button', { name: 'Add goal' }));
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    expect(toast()).toHaveTextContent('Added Call the bank to the backlog for Money in order.');
+    const [goal] = await t.db.all<{ id: string }>("SELECT id FROM objective WHERE title = 'Money in order' AND deleted_at IS NULL");
+    expect(await task(t.db, 'i1')).toMatchObject({ kind: 'project', project_id: `backlog:${goal!.id}`, milestone_id: null });
+
+    await userEvent.click(toastUndo());
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await waitFor(() => expect(toast()).toHaveTextContent('Undone: Money in order removed. Call the bank is back.'));
+    expect(await t.db.all("SELECT id FROM objective WHERE title = 'Money in order' AND deleted_at IS NULL")).toEqual([]);
+    expect(await task(t.db, 'i1')).toMatchObject({ kind: 'inbox', project_id: null });
   });
 });
 
@@ -1860,6 +2031,7 @@ describe('Editing the item on the card', () => {
       'Add details',
       'Where it goes',
       'Add to this week',
+      'Add to next week',
       'Choose where it goes',
       'Skip',
       'Mark done',
@@ -2323,6 +2495,7 @@ describe('Process for planning a stretch', () => {
     await screen.findByRole('heading', { name: 'Call the bank' });
     expect(btn('Back to planning')).toBeInTheDocument();
     expect(within(card()).queryByRole('switch', { name: 'Add to this week' })).toBeNull();
+    expect(within(card()).queryByRole('group', { name: 'Add to a week' })).toBeNull();
   });
 });
 
@@ -2352,6 +2525,7 @@ describe('Process on phone', () => {
       'Add details',
       'Where it goes',
       'Add to this week',
+      'Add to next week',
       'Choose where it goes',
       'Undo and go back',
       'Skip',
@@ -2359,7 +2533,7 @@ describe('Process on phone', () => {
       'More for Call the bank',
     ]);
     expect(within(thumb()).getByRole('button', { name: 'Where it goes' })).toBeInTheDocument();
-    expect(within(thumb()).getByRole('switch', { name: 'Add to this week' })).toBeInTheDocument();
+    expect(within(thumb()).getByRole('group', { name: 'Add to a week' })).toBeInTheDocument();
     // Four buttons with icons don't fit a phone's width, so Undo keeps its icon and drops its word, named in full.
     expect(btn('Undo and go back')).toHaveTextContent('');
     expect(btn('Undo and go back').querySelector('[data-icon="undo"]')).not.toBeNull();

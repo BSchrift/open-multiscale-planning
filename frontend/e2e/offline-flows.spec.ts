@@ -136,7 +136,7 @@ test('processes the Inbox offline: a home for each item, Undo, and Delete', asyn
 
   await addTo('paint', 'Paint the fence');
   await expect(toast(page)).toContainText('Added Call the bank to Paint the fence.');
-  await card.getByRole('switch', { name: 'Add to this week' }).click();
+  await card.getByRole('button', { name: 'Add to this week' }).click();
   await addTo('one', 'One offs, and to this week');
   await expect(toast(page)).toContainText('Added Fix the gate to One offs and to this week.');
   await toast(page).getByRole('button', { name: 'Undo' }).click();
@@ -157,7 +157,7 @@ test('processes the Inbox offline: a home for each item, Undo, and Delete', asyn
 
   await reloadOnline(page, offline);
   await tab(page, phone, 'Inbox');
-  await expect(pane(page, 'Inbox').getByText(phone ? 'Inbox is empty. Anything you capture lands here.' : 'Inbox is empty.')).toBeVisible();
+  await expect(pane(page, 'Inbox').locator('.inboxclear')).toHaveText('Inbox clear');
   await tab(page, phone, 'One offs');
   await expect(pane(page, 'One offs').getByRole('checkbox', { name: 'Fix the gate done' })).toBeVisible();
   expectOffline(offline);

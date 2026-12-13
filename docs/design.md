@@ -32,7 +32,7 @@ never by how it looks, and never add a colour for one screen.
 | `--raised` | `#fff` | `#2a2c30` | Dialogs, sheets, popovers and the tab bar. In dark, a step above the card. |
 | `--ink` | `#1e2126` | `#e4e5e1` | Main text, and the toast's surface. |
 | `--ink-2` | `#3d424a` | `#c3c6c9` | Secondary text and icons. |
-| `--ink-3` | `#5e646e` | `#9a9fa6` | Meta text, hour labels and chevrons. |
+| `--ink-3` | `#5e646e` | `#9ea3aa` | Meta text, hour labels and chevrons. |
 | `--line` | `#85877f` | `#787d84` | Control boundaries at 3:1: fields, checkboxes, outlined buttons, the slider's track. |
 | `--accent` | `#1f5f8b` | `#72b3e3` | The one filled button. |
 | `--on-accent` | `#fff` | `#1d1f22` | Text and icons on the accent. |
@@ -46,7 +46,7 @@ never by how it looks, and never add a colour for one screen.
 | `--placing` | `#c2410c` | `#f5944d` | The block being placed, whatever its kind. |
 | `--danger` | `#b3261e` | `#f08a80` | Overdue, Past end date, Delete. |
 | `--warn` | `#8a5300` | `#e0a040` | Behind, No tasks. Never Not done. |
-| `--ok` | `#1e6b3e` | `#6fcf97` | On track. |
+| `--ok` | `#1e6b3e` | `#6fcf97` | On track; the tick of the clear check. |
 | `--ink-action` | `#bfe0f5` | `#1f5f8b` | Undo, and the focus ring, on the toast. |
 
 **Tag colours** are eight more pairs of roles, an ink and the fill under it, for TagPill and nothing else: a tag's
@@ -116,7 +116,8 @@ controls' names says its words in full.
   `--shadow-3` for dialogs and sheets, and `--scrim` behind them. A ring drawn as a shadow (`0 0 0 2px var(--focus)`)
   or an inset edge (`inset 3px 0 0 var(--oneoff)`) is a border, not a shadow, and takes a colour token.
 - **Sizes:** `--tap` (44px, every phone target and desktop primary), `--tap-compact` (36px, desktop only), icons at
-  `--icon-sm` (16px), `--icon-md` (20px) and `--icon-lg` (24px) on one stroke, `--icon-stroke` (1.75).
+  `--icon-sm` (16px), `--icon-md` (20px) and `--icon-lg` (24px) on one stroke, `--icon-stroke` (1.75), and `--mark`
+  (64pt, growing with the text up to 96px: the clear check).
 - **Layers, lowest first:** `--z-raised` (a lift within a component), `--z-sticky`, `--z-nav`, `--z-overlay` (scrims
   and sheets), `--z-dialog`, `--z-toast`.
 - **Motion:** `--dur-fast` (120ms: hover and press), `--dur-medium` (200ms: things that appear), `--dur-slow` (250ms:
@@ -154,6 +155,7 @@ word. Answer badges are round, in ink rather than the kind's colour: 16px on Tod
 | Suggested | No fill, a dashed outline in the kind's colour. |
 | Planning | A wash with an ink-3 edge. |
 | Inbox, not yet sorted | Planning's wash with a dashed ink-3 edge, the inbox icon and the word Inbox. Once Process files it, it takes its kind's look. |
+| Time range (`RangeRail`) | Not a block, since it holds no time: a rail along the lane's trailing edge across its hours, in the kind's colour and edge style (solid, dotted or dashed), and at its top, with no box, the check circle, the name, the clock and the hours. Blocks across it keep clear of the rail; where a block shares the row's time, the row keeps to the rail's side. Missed, the rail takes the line colour and the row shows the dashed-ring badge and the red Overdue pill. On Week's narrow columns the row is the circle and as much of the name as fits, the full name on hover and focus. |
 | Another calendar's event | Grey stripes with a line-coloured edge. |
 | Another calendar's event that has ended, in the phone's list | The card, keeping its line-coloured edge, since no current-time line passes it there. |
 | Information only | No fill, a dashed line-coloured outline. |
@@ -195,9 +197,23 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   calendar keeps its own element and geometry. Wrap the title in `.blktitle`, which is what Done strikes through.
 - **`AnswerBadge`**: `<AnswerBadge answer="done" small />`, the round badge on its own, for anywhere else an answer
   shows.
+- **`DoneCheck`**: the clear check, a ring and a tick at `--mark`, larger than the icon sizes. Green on the Inbox clear
+  card; `<DoneCheck quiet />`, with the ring in `--ink-3`, where it stays on the page, as on the empty Inbox, which the
+  card lands on and fades onto. Hidden from screen readers; the words beside it say it.
 - **`Chip`**: a toggle, such as a day or a filter: `<Chip pressed={on} onClick={...}>Mon</Chip>`.
 - **`Switch`**: an on-off setting, such as Add to this week: `<Switch checked={on} onChange={setOn} label="Add to this
   week" />`. Its name stays the same; on or off says the rest.
+- **`WeekPills`**: Add to a week: "Add to", then two toggle pills, This week and Next week. `<WeekPills value={week}
+  onChange={setWeek} keys={{ this: 'Alt+W', next: 'Alt+N' }} />`, with `value` `'this'`, `'next'` or `null`. In the tag
+  pill's geometry, sides at 0.9 of the text size and 0.15 above and below, with the 3:1 control line for an edge; the
+  one on takes Chip's chosen look, the accent's tint, an accent edge and strong text, and each keeps the width of its
+  strong text, so choosing one moves nothing. At most one is on, and tapping the one on turns it off. Each is named in
+  full, "Add to next week", since iPhone's VoiceOver doesn't read a group's name; the "Add to" shown isn't read. Its tap
+  area reaches past its edge, 36px tall on desktop and 44pt on phone, and the pills wrap under the words at large text.
+  Inside planning the weeks go by their dates, `names={['Nov 16 to 22', 'Nov 23 to 29']}`, named "Add to Nov 23 to 29";
+  in a form whose labels sit above their fields, `className="stacked"` puts "Add to" above the pills in the label style.
+  It's the one way to choose a week: where nothing around it handles keys, as in planning, `letterKeys` lets W and N
+  toggle the pills while one has focus.
 - **`Segmented`**: two or three views of one thing, such as Calendar and List.
 - **`TextField`**: a field with its label above, and help and error text tied to it.
 - **Sliders**: `EstimateSlider` sets a time estimate or an aim. Every `<input type="range">` takes one look from
@@ -236,13 +252,20 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   the device until Show all or the day changes, drops one no item has any more, and says so when none is left. Screens
   match rows with `matchesFilter`, leave the chosen tags out of rows with `tagsShown`, count "here" with
   `hereCounts`, and say an empty result with `nothingTagged("the Inbox", filter)`.
+- **The plain day row** (`DayRow`, in `components/day`): a task on a day's list with no time, plain as To schedule's cards
+  are: its kind's edge (solid for a project, dotted for a one off, dashed for an Inbox item), the check circle, the name,
+  and a short meta line (an estimate, From Mon, Due Fri, a time range's hours by the clock, or the red Overdue pill with
+  the warning icon). No tint, since a tint is for what holds time. Ticked, it keeps Done's look for a moment and fades.
+  On Week's band it's a chip (`DayChip`): one line above its day, or across a run's days, with the edge, a 24px circle
+  and the name, and Due on a deadline's day. Gone by, it takes a dashed outline as a missed block does. A band shows
+  three rows at most, the third "N more", which opens the day's whole list.
 - **`Pill`**, **`Sheet`** (a dialog on desktop, a bottom sheet on phone) and **`useToast`** were built before the folder
   and are exported from it.
 - **`EstimateSlider`** (`components/EstimateSlider.tsx`), also built before the folder: every time estimate and aim,
   in 5-minute steps to 2h and coarser to 16h, all the way left for none. The value after it is a button named for the
   value and the slider, "5h, edit time estimate", in one column of fixed width: on desktop it looks like text, with a
   wash and a text cursor on hover; on phone it sits in a quiet capsule. It opens a field in its place, the same size,
-  that takes "5h 20m", "5:20", "320m" or "1.5h"; a number on its own is hours up to 9 and minutes from 10, or always
+  that takes "5h 20m", "5:20", "320m" or "1.5h"; a number on its own is hours under 10 and minutes from 10, or always
   hours with `kind="aim"`. Enter, Tab or a click away sets it, rounded to 5 minutes and up to 99h 55m (`max`), with the
   thumb at the end past 16h; Esc puts the old value back. Esc and Enter stop at the field, and focus goes back to the
   slider. Text that isn't a time gets a red edge and "Not a time" laid over the space below, so nothing moves. In the

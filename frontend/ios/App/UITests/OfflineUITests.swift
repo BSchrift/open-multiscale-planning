@@ -94,6 +94,8 @@ final class OfflineUITests: XCTestCase {
         app.tapWeb(anyStartingWith: "Where it goes", until: app.webElement("Places"))
         app.tapWeb(anyStartingWith: "One offs", until: app.webButton("Add to One offs"))
         app.tapWeb("Add to One offs")
+        // Process ends on the Inbox clear card, its message there for VoiceOver, over the page's own "Inbox clear".
+        exists(app.webText("2 items processed"))
         exists(app.webText("Added \(toOneOffs) to One offs."))
         landed(toProject, toOneOffs, in: app)
 
@@ -102,7 +104,7 @@ final class OfflineUITests: XCTestCase {
         app.launchLoaded()
         landed(toProject, toOneOffs, in: app)
         app.show(tab: "Inbox")
-        onTab("Inbox", app.webText("Inbox is empty. Anything you capture lands here."), in: app)
+        onTab("Inbox", app.webText("Inbox clear"), in: app)
     }
 
     /// Each where Process sent it: the project's task under its Project end, which opens folded, and the one off on its screen.
@@ -149,7 +151,7 @@ final class OfflineUITests: XCTestCase {
         // Each tab is opened with `onTab`, as the iOS 26 tree can keep a page's region empty after its tab opens.
         let tabs = [
             ("Plan", app.webButton("See this week's analytics")),
-            ("Inbox", app.webText("Inbox is empty. Anything you capture lands here.")),
+            ("Inbox", app.webText("Inbox clear")),
             ("Goals", app.webButton(startingWith: "Learn to bake bread")), ("More", app.webText("More")),
         ]
         for (tab, shown) in tabs {

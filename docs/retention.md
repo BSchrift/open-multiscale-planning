@@ -52,7 +52,9 @@ goal's close time is when their `state` was last written, from that field's cloc
 its own.
 
 The two lists, pinned stretches and a project's slip log, lose old entries rather than expiring: each write to the record
-drops the entries older than the scheduling period.
+drops the entries older than the scheduling period, and so does the pass after each sync that pulled to the end
+(`trimLists` in `src/core/expiry.ts`), so a record no one writes again loses them too. Never the pass at launch: a trim
+writes the list as the device holds it, which a pull still under way could be about to change.
 
 Done, a day's list of what was finished and the time worked, stores nothing. It reads the records above as they stand,
 so a day's list shrinks as they go: its time worked and repeat finishes after 2 years, its finished tasks after 5, and a
@@ -111,7 +113,7 @@ across a change that then expires is reset when it next syncs, which on staging 
   as its `expires_at` field, so every writer is covered. It clears `expires_at` when what it counts from clears, as when
   a task opens again or a project is restored. A project's write passes its expiry on to its milestones, a block's
   to its answer, and a task's to its attachments, so done, cancelled and dropped tasks keep their attachments for their 5
-  years. Lists are trimmed in the same write.
+  years. Lists are trimmed in the same write, and after each sync that pulled to the end.
 - **Filling in at launch.** Before its first sync, the app gives `expires_at` to records that lack it, and to any whose
   source an app from before changed since. It writes through the automatic writer, so a field filled for the first time
   gets the lowest clock and any real edit from any device wins. That clock can't be ordered against later edits, so a

@@ -30,6 +30,8 @@ function ruleFor(prop: string, value: string): string | null {
   // A size between two styles that follows the window, such as the clock's, is still made of the styles.
   if (prop === 'font-size') return /^(var\(--fs-[\w-]+\)|inherit|1em|100%)$/.test(v) || /^clamp\(var\(--fs-[\w-]+\), [\d.]+vw, var\(--fs-[\w-]+\)\)$/.test(v) ? null : 'type';
   if (prop === 'font-weight') return /^(var\(--fw-[\w-]+\)|inherit)$/.test(v) ? null : 'type';
+  // A line height in px stays put while the phone's text grows: a token, which grows with it, or a multiple of the size.
+  if (prop === 'line-height') return /\dpx\b/.test(v) ? 'type' : null;
   // A hairline (1px) nudges a box over its neighbour's border; anything bigger is a step on the spacing scale.
   if (SPACING.test(prop)) return [...v.matchAll(PX)].some((m) => !/^-?(0|1)px$/.test(m[0])) ? 'spacing' : null;
   if (/^border(-(top|bottom)-(left|right))?-radius$/.test(prop)) return /^((var\(--radius-[\w-]+\)|0)\s*)+$|^inherit$/.test(v) ? null : 'radius';

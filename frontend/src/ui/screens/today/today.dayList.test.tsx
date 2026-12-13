@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getRecord, outcomeId, setWeekPick } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { DAY, at, block, dayPx, dialog, open, task } from './today-testing';
@@ -63,6 +63,24 @@ describe("Today's list on phone", () => {
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'a1'))?.done_at).toBeNull());
     await waitFor(() => expect(names(list)[0]).toBe('Pay the electricity bill done'));
+  });
+
+  it("clears a ticked row's fade timer when the list goes, so it never fires after", async () => {
+    const t = await open(day, { layout: 'phone' });
+    const list = await band();
+    const set = vi.spyOn(window, 'setTimeout');
+    const clear = vi.spyOn(window, 'clearTimeout');
+    try {
+      await userEvent.click(within(list).getByRole('checkbox', { name: 'Pay the electricity bill done' }));
+      await waitFor(async () => expect((await getRecord(t.db, 'task', 'a1'))?.done_at).toBeTruthy());
+      const fadeTimer = set.mock.results[set.mock.calls.findIndex(([, ms]) => ms === 1000)]?.value;
+      expect(fadeTimer).toBeDefined();
+      cleanup();
+      expect(clear).toHaveBeenCalledWith(fadeTimer);
+    } finally {
+      set.mockRestore();
+      clear.mockRestore();
+    }
   });
 
   it('ticks a project task and an Inbox item done, folds what is done under "N done", and unticks there', async () => {

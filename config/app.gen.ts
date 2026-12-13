@@ -120,7 +120,7 @@ export const envs = {
       "alarms": [
         "Api5xxRate",
         "ApiLatency",
-        "LambdaErrors",
+        "LambdaErrorRate",
         "CanaryFailures"
       ]
     }

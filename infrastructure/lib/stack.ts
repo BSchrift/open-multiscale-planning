@@ -646,6 +646,20 @@ export class MultiscaleStack extends Stack {
         namespace: 'AWS/Lambda', metricName: 'Errors', dimensionsMap: { FunctionName: canaryName }, statistic: 'Sum', period: fiveMinutes,
       })),
     ];
+    // What pages for Lambda errors (config/env/prod.yaml), rather than the count above: at least 3 errors that are also
+    // at least 1% of the functions' invocations, in 5 minutes. One heavy account's timeout, or one passing SQS or DynamoDB
+    // error, still emails and can roll a canary back through LambdaErrors, but wakes no one.
+    const fns = { api: apiFunction, calendar: calendarFunction, retention: retentionFunction };
+    const sum = (prefix: string) => Object.keys(fns).map((id) => `FILL(${prefix}${id}, 0)`).join(' + ');
+    anyFailure('LambdaErrorRate', 'At least 3 Lambda crashes or timeouts that were also 1% of invocations, in 5 minutes', new MathExpression({
+      label: 'Lambda errors over the floor and rate',
+      expression: 'IF(errors >= 3 AND 100 * errors / invocations >= 1, 1, 0)',
+      usingMetrics: {
+        errors: new MathExpression({ expression: sum('e'), usingMetrics: Object.fromEntries(Object.entries(fns).map(([id, fn]) => [`e${id}`, fn.metricErrors({ period: fiveMinutes })])), period: fiveMinutes }),
+        invocations: new MathExpression({ expression: sum('i'), usingMetrics: Object.fromEntries(Object.entries(fns).map(([id, fn]) => [`i${id}`, fn.metricInvocations({ period: fiveMinutes })])), period: fiveMinutes }),
+      },
+      period: fiveMinutes,
+    }));
     // On a message arriving, not on one being there, which it is for 14 days.
     anyFailure('CalendarDeadLetterAlarm', "A person's calendar run failed three times without recording why", new MathExpression({
       label: 'Dead letters arrived',
@@ -1184,8 +1198,6 @@ export class MultiscaleStack extends Stack {
       // Smoke: that logs and metrics arrive. GetMetricStatistics has no resource to scope it to.
       release.addToPolicy(new PolicyStatement({ actions: ['logs:FilterLogEvents'], resources: [apiLogs.logGroupArn, calendarLogs.logGroupArn] }));
       release.addToPolicy(new PolicyStatement({ actions: ['cloudwatch:GetMetricStatistics'], resources: ['*'] }));
-      // The bake check after each surface's release (scripts/pipeline.sh bake-check): whether a release alarm is in ALARM.
-      release.addToPolicy(new PolicyStatement({ actions: ['cloudwatch:DescribeAlarms'], resources: ['*'] }));
       // The nightly publishes CI's performance results to the dashboard (scripts/perf-publish.sh): that namespace alone.
       if (settings.performanceDashboard) {
         release.addToPolicy(new PolicyStatement({ actions: ['cloudwatch:PutMetricData'], resources: ['*'], conditions: { StringEquals: { 'cloudwatch:namespace': PERF_NAMESPACE } } }));
@@ -1214,9 +1226,6 @@ export class MultiscaleStack extends Stack {
       MetricNamespace: namespace,
       GoogleRedirectUri: `${apiUrl}/calendar/callback`,
       AlarmTopicArn: topic.topicArn,
-      // For the pipeline's bake check, which reads their state as the release role. Named whether a release turns them
-      // off or not: they still alarm.
-      ReleaseAlarms: releaseAlarms.map((alarm) => alarm.alarmName).join(','),
       TableName: table.tableName,
       ...(releaseBucket ? { ReleaseBucket: releaseBucket.bucketName, ReleaseUrl: `https://${releaseHost}`, DownloadsUrl: `https://${downloadsHost}`, WebUrl: webUrl! } : {}),
       // Where the app fetches and uploads files, which its content policy names.

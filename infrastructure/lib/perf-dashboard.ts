@@ -28,6 +28,8 @@ const NOTES: Record<Section, string> = {
   drag: "Each frame of a drag on Today's timeline or Week, and from the drop to the block drawn, committed and its toast drawn.",
   sync: 'sync.send is the push alone and the one to watch; sync.push includes the 2-second wait before a push, so it is for trends only.',
   other: 'Notification actions, memory and web bytes from CI, then the server, from staging’s own logs.',
+  battery:
+    "Battery's CI runs, report-only: the Mac app's 10-minute idle soak with its window closed, on macOS, and the busy minute (capture, process three items, move a block, Sync now) on the browser and the Mac app, signed in to a stand-in API. The lines across are the budgets, each run's p50 being its one number. Real devices' battery numbers are on each environment's own dashboard, under Battery.",
 };
 
 const LATER =

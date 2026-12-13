@@ -54,6 +54,9 @@ async function keyboardUp(page: Page): Promise<number> {
 
 /** The sheet sits on the keyboard with its top on the screen, and a tap on each control, clear above it, reaches it. */
 async function inReach(sheet: Locator, top: number, controls: Locator[]): Promise<void> {
+  // A popup rises as it opens (task.css), and on a busy runner it was still rising when its buttons were measured, so
+  // Save read as under the keyboard. Measure where it comes to rest.
+  await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
   await expect.poll(async () => Math.round(await sheet.evaluate((el) => el.getBoundingClientRect().bottom))).toBe(top);
   expect(await sheet.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(0);
   for (const control of controls) {

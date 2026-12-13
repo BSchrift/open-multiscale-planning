@@ -14,6 +14,8 @@ reports, as `make test-deployed` does on staging.
 | Today query | Web, Mac, iPhone Simulator | 100 ms |
 | Week query | Web, Mac, iPhone Simulator | 100 ms |
 | Week figures (report only) | Web, Mac, iPhone Simulator | 100 ms |
+| Plan your week query (report only) | Web, Mac, iPhone Simulator | 100 ms |
+| Widget snapshot query (report only) | iPhone Simulator | 100 ms |
 | Pick estimate drag, slowest step (report only) | Web, Mac | 50 ms |
 | Done query (report only) | Web, Mac, iPhone Simulator | 100 ms |
 | Notes list (report only) | Web, Mac, iPhone Simulator | 100 ms |
@@ -69,7 +71,12 @@ What the runs showed beside the numbers:
   (`src/platform/history-checks.test.ts` checks they work out the same as from every record). Week sends all of its
   statements at once: every open screen's reads share one queue to the database, and read in rounds, as it first was,
   Week waited behind the others once for each round, which on prod's shared test user outlasted the deployed journey's
-  15 seconds, so it was reverted on 26 November and came back in one round. Every query on a screen still mounted reads again on every change;
+  15 seconds, so it was reverted on 26 November and came back in one round. Three readers were left reading whole tables
+  until 12 December 2026: Plan your week's Pick, Schedule and Review steps (`loadPlanning`), the iPhone's widget snapshot
+  (`loadWidgetData`), which is written on every change while the app is open, and the More page's line. They now read
+  the same way, which on this account took Plan your week from 29,202 rows to 4,340 for each change, each stop of Pick's
+  estimate slider too, the widget from 9,939 to 2,191 and the More line from 24,584 to 2,084, and
+  `src/platform/history-checks.test.ts` checks each works out the same as from every record. Every query on a screen still mounted reads again on every change;
   since 19 November 2026 a read that finds what the last one did draws nothing (`useQuery` in
   `frontend/src/ui/app/store.tsx`), where before each one drew its screen again, which on a long history took a
   slowed-down browser seconds for one change.
@@ -340,7 +347,9 @@ timed on every CI run, by `NativeUITests.testSearchTimingsOnTheFiveYearHistory`,
 its own, its numbers on one line starting `SEARCH iphone`, with `search_text_mb`, the folded text the list holds, as its
 memory, since WebKit tells a page no heap size.
 
-**Today and Week** are `loadToday` and `loadWeek`, everything each screen reads, again on every change. **Done** is
+**Today and Week** are `loadToday` and `loadWeek`, everything each screen reads, again on every change. **Plan your week** is `loadPlanning`, what its Pick, Schedule and Review steps read, for the account's last week, and
+**the widget snapshot** is `loadWidgetData`, what the iPhone's widgets are written from. Both are report only until
+they have a baseline; the widget's budget is the iPhone's alone, since only the iPhone has widgets. **Done** is
 `loadDoneDay` for the account's last day, which reads only that day's records, through indexes. Each is the median
 of five runs as of the account's end, in the app's own page through the app's own driver: the web app's worker, with
 SQLite on OPFS; the Mac app's bridge to SQLite in the main process; and on iPhone the Capacitor SQLite plugin, from

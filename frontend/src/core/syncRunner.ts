@@ -45,7 +45,7 @@ const STATISTICS_AFTER_CHANGES = 1000;
 
 async function recordFailure(db: Db, code: SyncErrorCode): Promise<void> {
   await setMeta(db, META.lastSyncError, code);
-  db.notifyChanged({ source: 'remote', ids: [] });
+  db.notifyChanged({ source: 'status' });
 }
 
 /** Binds this device's records to the first account that syncs them and refuses any other, so two accounts never mix. */
@@ -111,7 +111,7 @@ export function createSyncRunner(deps: {
         await setMeta(tx, META.lastSyncAt, nowInstant(clock));
         await tx.run('DELETE FROM meta WHERE key = :key', { key: META.lastSyncError });
       });
-      db.notifyChanged({ source: 'remote', ids: [] });
+      db.notifyChanged({ source: 'status' });
     } catch (err) {
       perf.cancel('sync.pull');
       if (!(err instanceof SyncError)) console.error('Sync failed', err);
@@ -390,7 +390,7 @@ export function startAppSync(
   const signingIn = async (on: boolean) => {
     if (on) await setMeta(platform.db, META.signingIn, '1');
     else await platform.db.run('DELETE FROM meta WHERE key = :key', { key: META.signingIn });
-    platform.db.notifyChanged({ source: 'remote', ids: [] });
+    platform.db.notifyChanged({ source: 'status' });
   };
   // One an app closed during would otherwise show as under way for good.
   void signingIn(false);

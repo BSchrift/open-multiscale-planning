@@ -17,7 +17,9 @@ export const protocol = {
     "maxTags": 20,
     "maxTagChars": 64,
     "maxTagColours": 200,
-    "maxTagColourChars": 16
+    "maxTagColourChars": 16,
+    "maxLinkOffers": 100,
+    "maxLinkOfferChars": 32
   },
   "clock": {
     "pattern": "^(\\d{13})-(\\d{6})-([\\x21-\\x7e]+)$",

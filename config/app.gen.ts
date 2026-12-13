@@ -73,6 +73,10 @@ export const envs = {
       "uploadsPerHour": 60,
       "downloadBytesPerHour": 1073741824
     },
+    "api": {
+      "requestsPerHour": 36000,
+      "syncBytesPerDay": 2147483648
+    },
     "calendar": {
       "push": "on"
     },
@@ -93,6 +97,10 @@ export const envs = {
       "uploadsPerHour": 60,
       "downloadBytesPerHour": 1073741824
     },
+    "api": {
+      "requestsPerHour": 36000,
+      "syncBytesPerDay": 2147483648
+    },
     "calendar": {
       "push": "on"
     },
@@ -112,6 +120,10 @@ export const envs = {
       "defaultQuotaBytes": 1073741824,
       "uploadsPerHour": 60,
       "downloadBytesPerHour": 1073741824
+    },
+    "api": {
+      "requestsPerHour": 36000,
+      "syncBytesPerDay": 2147483648
     },
     "calendar": {
       "push": "off"

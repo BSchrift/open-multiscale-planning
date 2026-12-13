@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -685,5 +686,120 @@ func TestTakesGzip(t *testing.T) {
 		if got := takesGzip([]string{header}); got != want {
 			t.Errorf("%q: %v", header, got)
 		}
+	}
+}
+
+// fakeLimits lets requests through until it runs out, and records what it was asked to count.
+type fakeLimits struct {
+	requests, syncBytes []string
+	requestsLeft        int
+	bytesLeft           int64
+	err                 error
+}
+
+var nextHour = time.Date(2027, 1, 15, 9, 0, 0, 0, time.UTC)
+
+func (f *fakeLimits) Request(_ context.Context, sub string) (time.Time, error) {
+	f.requests = append(f.requests, sub)
+	if f.err != nil || f.requestsLeft > 0 {
+		f.requestsLeft--
+		return time.Time{}, f.err
+	}
+	return nextHour, nil
+}
+
+func (f *fakeLimits) SyncBytes(_ context.Context, sub string, bytes int64) (time.Time, error) {
+	f.syncBytes = append(f.syncBytes, fmt.Sprintf("%s:%d", sub, bytes))
+	if f.err != nil || f.bytesLeft >= bytes {
+		f.bytesLeft -= bytes
+		return time.Time{}, f.err
+	}
+	return nextHour.Add(15 * time.Hour), nil
+}
+
+// Every signed-in route counts against its person's hour before it does anything, and past the limit answers 429 with
+// when the next hour starts. Routes with no person aren't counted.
+func TestSignedInRoutesCountAgainstThePersonsHour(t *testing.T) {
+	syncer := &fakeSyncer{res: sync.Response{Changes: []sync.Change{}}}
+	calendar := &fakeCalendar{}
+	s, logs := newServer(syncer, calendar)
+	limits := &fakeLimits{requestsLeft: 1, bytesLeft: 1 << 20}
+	s.Limits = limits
+	if rec := do(s, "POST", "/sync", goodBody, testSub); rec.Code != 200 {
+		t.Fatalf("within the limit: %d %s", rec.Code, rec.Body)
+	}
+	syncer.sub = ""
+	logs.Reset()
+	rec := do(s, "POST", "/sync", goodBody, testSub)
+	if rec.Code != 429 || strings.TrimSpace(rec.Body.String()) != `{"error":"request_rate","retry_at":"2027-01-15T09:00:00Z"}` {
+		t.Fatalf("past the limit: %d %s", rec.Code, rec.Body)
+	}
+	if syncer.sub != "" {
+		t.Fatal("a refused request reached the store")
+	}
+	if line := logLine(t, logs); line["status"] != float64(429) || line["error_type"] != "request_rate" {
+		t.Fatalf("log %v", line)
+	}
+	for _, target := range []string{"/calendar/connect", "/calendar/refresh", "/calendar/disconnect", "/v1/logs", "/files/upload", "/account/delete"} {
+		if rec := do(s, "POST", target, "{}", testSub); rec.Code != 429 {
+			t.Errorf("%s: %d %s", target, rec.Code, rec.Body)
+		}
+	}
+	if calendar.sub != "" {
+		t.Errorf("a refused request reached the calendar: %+v", calendar)
+	}
+	if len(limits.requests) != 8 || slices.ContainsFunc(limits.requests, func(sub string) bool { return sub != testSub }) {
+		t.Errorf("counted %v", limits.requests)
+	}
+	// Nobody's to count: no sign-in, and the public routes.
+	do(s, "POST", "/sync", goodBody, "")
+	do(s, "POST", "/calendar/notify", "", "")
+	do(s, "POST", "/account/status", "{}", "")
+	if len(limits.requests) != 8 {
+		t.Errorf("counted a request with no person: %v", limits.requests)
+	}
+}
+
+// The bytes of each /sync request that carries changes count against the person's day; a pull's don't.
+func TestSyncBytesCountAgainstThePersonsDay(t *testing.T) {
+	syncer := &fakeSyncer{res: sync.Response{Changes: []sync.Change{}}}
+	s, logs := newServer(syncer, nil)
+	limits := &fakeLimits{requestsLeft: 10, bytesLeft: int64(len(goodBody))}
+	s.Limits = limits
+	if rec := do(s, "POST", "/sync", `{"cursor":3,"changes":[]}`, testSub); rec.Code != 200 {
+		t.Fatalf("pull: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(s, "POST", "/sync", goodBody, testSub); rec.Code != 200 {
+		t.Fatalf("within the day: %d %s", rec.Code, rec.Body)
+	}
+	if want := fmt.Sprintf("%s:%d", testSub, len(goodBody)); !slices.Equal(limits.syncBytes, []string{want}) {
+		t.Fatalf("counted %v, want only %s", limits.syncBytes, want)
+	}
+	syncer.sub = ""
+	logs.Reset()
+	rec := do(s, "POST", "/sync", goodBody, testSub)
+	if rec.Code != 429 || strings.TrimSpace(rec.Body.String()) != `{"error":"sync_rate","retry_at":"2027-01-16T00:00:00Z"}` {
+		t.Fatalf("past the day: %d %s", rec.Code, rec.Body)
+	}
+	if syncer.sub != "" {
+		t.Fatal("a refused push reached the store")
+	}
+	if line := logLine(t, logs); line["error_type"] != "sync_rate" || line["SyncRequestsRejected"] != float64(1) {
+		t.Fatalf("log %v", line)
+	}
+	// A pull still goes once the day's bytes are spent.
+	if rec := do(s, "POST", "/sync", `{"cursor":3,"changes":[]}`, testSub); rec.Code != 200 {
+		t.Fatalf("pull after: %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestACountThatFailsIsAnInternalError(t *testing.T) {
+	s, logs := newServer(&fakeSyncer{}, nil)
+	s.Limits = &fakeLimits{err: errors.New("throttled")}
+	if rec := do(s, "POST", "/calendar/connect", "{}", testSub); rec.Code != 500 || strings.TrimSpace(rec.Body.String()) != `{"error":"internal"}` {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if line := logLine(t, logs); line["error_type"] != "internal" {
+		t.Fatalf("log %v", line)
 	}
 }

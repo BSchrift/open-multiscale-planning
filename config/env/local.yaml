@@ -29,6 +29,18 @@ attachments:
   # What one person may download in an hour, counted as the API hands out links: 1 GiB.
   downloadBytesPerHour: 1073741824
 
+api:
+  # Requests one person's devices may make to the signed-in routes in an hour, all of them together, counted before a
+  # route does anything. The gateway's throttle is shared by everyone; this is each person's own. Far above any
+  # person's use, and above a deployment's test user, which takes every request of the integration suite, about 3,000
+  # a run, and of the browser suites, through up to four runs an hour.
+  requestsPerHour: 36000
+  # What one person's devices may send to /sync in a UTC day, all of them together, counted as the bodies of the
+  # requests that carry changes: 2 GiB. Far above any person's use, and above a deployment's test users: the
+  # integration suite sends about 17 MB a run, up to 50 runs a day, and each reseed of staging's history user sends its
+  # whole five-year history again, about 17 MB.
+  syncBytesPerDay: 2147483648
+
 calendar:
   # How the calendar worker learns that a Google calendar changed: off reads every calendar on the schedule, shadow
   # adds Google's notifications but keeps the schedule's reads and counts what they missed, and on reads a calendar

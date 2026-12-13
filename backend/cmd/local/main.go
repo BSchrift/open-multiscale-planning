@@ -27,6 +27,7 @@ import (
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/api"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/fakes"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/files"
+	"github.com/BSchrift/open-multiscale-planning/backend/internal/limits"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/obs"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/sync"
 	appconfig "github.com/BSchrift/open-multiscale-planning/config"
@@ -107,7 +108,10 @@ func build(cfg config, logs io.Writer) (http.Handler, error) {
 	}
 	faults := &fakes.ConflictDB{DB: client}
 	store := &sync.Store{DB: faults, Table: cfg.Table, Expiry: &sync.Expiry{Now: clock.Now, Deleted: retention.Deleted}}
-	apiServer := &api.Server{Sync: store, Log: obs.NewLogger(logs), Env: cfg.Env, Now: clock.Now}
+	// On the clock tests move, as the files' hourly limits are.
+	counter := limits.ForEnv(client, cfg.Table, env)
+	counter.Now = clock.Now
+	apiServer := &api.Server{Sync: store, Limits: counter, Log: obs.NewLogger(logs), Env: cfg.Env, Now: clock.Now}
 	// DynamoDB Local has no TTL, and tests move the clock, so the local stack removes expired records when asked, as
 	// staging's cleanup does every few minutes. Unpaced: DynamoDB Local has no partitions to throttle.
 	cleanup := &sync.Cleanup{DB: client, Table: cfg.Table, Now: clock.Now, Log: obs.NewLogger(logs), Env: cfg.Env}

@@ -64,6 +64,13 @@ type Account interface {
 	Gone(ctx context.Context, sub string) (bool, error)
 }
 
+// Limits counts each person's requests and the bytes they send to /sync. *limits.Counter implements it. Each returns
+// zero once it has counted, or, past the limit, when the next window starts.
+type Limits interface {
+	Request(ctx context.Context, sub string) (time.Time, error)
+	SyncBytes(ctx context.Context, sub string, bytes int64) (time.Time, error)
+}
+
 // Tokens reads who a sign-in token was issued to, whether or not it has lapsed. *account.Tokens implements it.
 type Tokens interface {
 	Subject(ctx context.Context, token string) (string, bool)
@@ -78,12 +85,14 @@ var ErrAccountTaken = errors.New("api: Google account connected to someone else"
 // ErrScopesMissing is what Calendar.Callback returns for a consent with a permission unticked.
 var ErrScopesMissing = errors.New("api: consent left out a permission")
 
-// Server is every route of the API. A nil Calendar, Files or Account answers its routes with 501.
+// Server is every route of the API. A nil Calendar, Files or Account answers its routes with 501, and a nil Limits
+// counts nothing.
 type Server struct {
 	Sync     Syncer
 	Calendar Calendar
 	Files    Files
 	Account  Account
+	Limits   Limits
 	Tokens   Tokens
 	Log      *slog.Logger
 	Env      string
@@ -160,6 +169,9 @@ const (
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	route := func(pattern string, who access, h handler) {
+		if who != public {
+			h = s.counted(h)
+		}
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
 			start := s.Now()
 			sub := SubFrom(r.Context())
@@ -194,6 +206,31 @@ func (s *Server) Handler() http.Handler {
 	// A device whose token has lapsed asks whether its account was deleted: the token's signature says who's asking.
 	route("POST /account/status", public, s.accountStatus)
 	return mux
+}
+
+// counted lets a person's request through while their devices, all together, have room left this hour. Past it, the
+// answer is a 429 with when the next hour starts, in the shape the attachments' hourly limits answer with. The apps
+// already take a 429 from the gateway's throttle on any route, and try again later.
+func (s *Server) counted(h handler) handler {
+	return func(w http.ResponseWriter, r *http.Request, sub string) outcome {
+		if s.Limits == nil {
+			return h(w, r, sub)
+		}
+		retry, err := s.Limits.Request(r.Context(), sub)
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
+			return outcome{status: http.StatusInternalServerError, errorType: "internal", attrs: sync.ErrorAttrs(err)}
+		}
+		if !retry.IsZero() {
+			return limited(w, "request_rate", retry)
+		}
+		return h(w, r, sub)
+	}
+}
+
+func limited(w http.ResponseWriter, code string, retry time.Time) outcome {
+	writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": code, "retry_at": retry.UTC().Format(time.RFC3339)})
+	return outcome{status: http.StatusTooManyRequests, errorType: code}
 }
 
 // live refuses an account being deleted, so a device that still holds a good token can't write anything back, such as
@@ -283,6 +320,16 @@ func (s *Server) sync(w http.ResponseWriter, r *http.Request, sub string) outcom
 		return fail(err)
 	}
 	changes = len(req.Changes)
+	// Only what a request writes counts against the day: a pull carries no changes.
+	if changes > 0 && s.Limits != nil {
+		retry, err := s.Limits.SyncBytes(r.Context(), sub, int64(len(body)))
+		if err != nil {
+			return fail(err)
+		}
+		if !retry.IsZero() {
+			return finish(limited(w, "sync_rate", retry).status, "sync_rate")
+		}
+	}
 	var res sync.Response
 	res, stats, err = s.Sync.Sync(r.Context(), sub, req)
 	if err != nil {

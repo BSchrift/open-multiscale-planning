@@ -210,6 +210,8 @@ func TestRules(t *testing.T) {
 		{"downloads past one batch read", []string{"maxIdsPerDownload: 20", "maxIdsPerDownload: 100"}, []string{"attachments.maxIdsPerDownload is 100"}},
 		{"a quota under one file", []string{"defaultQuotaBytes: 1073741824", "defaultQuotaBytes: 1048576"}, []string{"env/prod.yaml: attachments.defaultQuotaBytes is 1048576"}},
 		{"downloads under one file", []string{"downloadBytesPerHour: 1073741824", "downloadBytesPerHour: 1048576"}, []string{"attachments.downloadBytesPerHour is 1048576"}},
+		{"a day's sync under one request", []string{"syncBytesPerDay: 2147483648", "syncBytesPerDay: 1048576"}, []string{"api.syncBytesPerDay is 1048576, under the 5242880 bytes"}},
+		{"no requests", []string{"requestsPerHour: 36000", "requestsPerHour: 0"}, []string{"api.requestsPerHour must be positive"}},
 		{
 			"every problem at once",
 			[]string{"maxChanges: 99", "maxChanges: 0", "maxRecordBytes: 102400", "maxRecordBytes: 2097152"},

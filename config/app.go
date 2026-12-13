@@ -38,6 +38,7 @@ var envNames = []string{"local", "staging", "prod"}
 type EnvConfig struct {
 	Stack       Stack            `yaml:"stack" json:"stack"`
 	Attachments AttachmentQuotas `yaml:"attachments" json:"attachments"`
+	API         APILimits        `yaml:"api" json:"api"`
 	Calendar    CalendarSettings `yaml:"calendar" json:"calendar"`
 	Paging      Paging           `yaml:"paging" json:"paging"`
 }
@@ -90,6 +91,22 @@ func (s Stack) check() []string {
 		problems = append(problems, fmt.Sprintf("stack.canaryMinutes is %d, but CloudFormation stops waiting for the alias after about 2 hours, so it can be at most %d", s.CanaryMinutes, maxCanaryMinutes))
 	}
 	return problems
+}
+
+// APILimits is how much each person's devices may ask of the API, all of them together.
+type APILimits struct {
+	// RequestsPerHour counts every request to a signed-in route.
+	RequestsPerHour int `yaml:"requestsPerHour" json:"requestsPerHour"`
+	// SyncBytesPerDay counts the bodies of the /sync requests that carry changes, by the UTC day.
+	SyncBytesPerDay int `yaml:"syncBytesPerDay" json:"syncBytesPerDay"`
+}
+
+// check is what positive can't see: a day that no full /sync request fits in.
+func (a APILimits) check(sync Sync) []string {
+	if a.SyncBytesPerDay < sync.MaxBodyBytes {
+		return []string{fmt.Sprintf("api.syncBytesPerDay is %d, under the %d bytes one /sync request may take", a.SyncBytesPerDay, sync.MaxBodyBytes)}
+	}
+	return nil
 }
 
 // AttachmentQuotas is how much each person may store and move, in bytes and counts.
@@ -293,6 +310,7 @@ func load(fsys fs.FS) (ProtocolConfig, map[string]EnvConfig, error) {
 			problems = append(problems, err)
 		default:
 			found := append(append(positive(reflect.ValueOf(env), ""), env.Stack.check()...), env.Calendar.check()...)
+			found = append(found, env.API.check(protocol.Sync)...)
 			for _, problem := range append(found, env.Attachments.check(protocol.Attachments)...) {
 				problems = append(problems, fmt.Errorf("%s: %s", file, problem))
 			}

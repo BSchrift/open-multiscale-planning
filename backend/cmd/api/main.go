@@ -24,6 +24,7 @@ import (
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/api"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/files"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/gcal"
+	"github.com/BSchrift/open-multiscale-planning/backend/internal/limits"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/obs"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/sync"
 	appconfig "github.com/BSchrift/open-multiscale-planning/config"
@@ -50,6 +51,7 @@ func main() {
 	server := &api.Server{
 		Sync:     store,
 		Calendar: gcal.FromEnvironment(cfg, store.Expiry),
+		Limits:   limits.ForEnv(db, store.Table, env),
 		Tokens:   account.TokensFromEnvironment(cfg),
 		Log:      logger,
 		Env:      os.Getenv("ENV_NAME"),

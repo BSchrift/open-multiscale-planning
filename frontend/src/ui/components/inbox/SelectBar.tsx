@@ -3,11 +3,11 @@
 
 import { useRef, useState } from 'react';
 import { deleteInboxItems, sendInboxItems } from '../../../core/inbox';
-import { applyPlanChange } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
 import type { InboxRow } from '../../../core/queries';
 import { listRecords } from '../../../core/records';
 import type { Writer } from '../../../core/records';
+import { recorded } from '../../../core/undo';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { useToast } from '../Toast';
 import { useFocusLanding } from '../useFocusLanding';
@@ -19,7 +19,8 @@ export function SelectBar(props: { selected: readonly InboxRow[]; total: number;
   const { clock } = useApp();
   const toast = useToast();
   const land = useFocusLanding();
-  const { run, pending } = useMutation((w, fn: (w: Writer) => Promise<PlanChange>) => fn(w));
+  // Each action comes back with what it wrote, for the undo history.
+  const { run, pending } = useMutation(async (w, fn: (w: Writer) => Promise<PlanChange>) => recorded(w.sql, await fn(w)));
   // The projects Process can add to: every one still going, paused included.
   const projects = useQuery((sql) => listRecords(sql, 'project'), []).data?.filter((p) => p.state === 'active' || p.state === 'paused') ?? [];
   const [to, setTo] = useState('');
@@ -30,18 +31,20 @@ export function SelectBar(props: { selected: readonly InboxRow[]; total: number;
   const project = projects.find((p) => p.id === to);
   const size = phone ? 'btn' : 'btn sm';
 
-  const apply = async (fn: (w: Writer, ids: readonly string[]) => Promise<PlanChange>, message: string) => {
+  const apply = async (fn: (w: Writer, ids: readonly string[]) => Promise<PlanChange>, message: string, name: string) => {
     if (pending || n === 0) return;
     const ids = selected.map((i) => i.id);
-    const reverse = await run((w) => fn(w, ids));
-    if (!reverse) return;
+    const done = await run((w) => fn(w, ids));
+    if (!done) return;
+    // Named by the first item, as a refusal names one.
+    const subject = { type: 'task' as const, id: ids[0]! };
     // With nothing left in the list, Undo is the one place left for focus.
-    toast.show(message, { undo: () => run((w) => applyPlanChange(w, reverse)), focusUndo: ids.length === props.total });
+    toast.show(message, { step: { name, subject, ...done }, focusUndo: ids.length === props.total });
     props.onDone(ids);
   };
-  const add = () => project && void apply((w, ids) => sendInboxItems(w, ids, project.id), `Added ${items(n)} to ${project.title}.`);
-  const oneOffs = () => void apply((w, ids) => sendInboxItems(w, ids, null), `Made ${n} ${n === 1 ? 'one off' : 'one offs'}.`);
-  const remove = () => void apply((w, ids) => deleteInboxItems(w, ids, clock), `Deleted ${items(n)}.`);
+  const add = () => project && void apply((w, ids) => sendInboxItems(w, ids, project.id), `Added ${items(n)} to ${project.title}.`, 'Add');
+  const oneOffs = () => void apply((w, ids) => sendInboxItems(w, ids, null), `Made ${n} ${n === 1 ? 'one off' : 'one offs'}.`, 'Make one offs');
+  const remove = () => void apply((w, ids) => deleteInboxItems(w, ids, clock), `Deleted ${items(n)}.`, 'Delete');
   // The question takes the button's place, so focus moves to its safe answer, and back again.
   const ask = (on: boolean) => {
     setAsking(on);

@@ -7,7 +7,9 @@ import { formatDate, formatMinutes, formatTime, thisWeek } from '../../../core/d
 import { gatherPlans, minutesLeft, oneOffCandidates, plannable, projectCandidates, taskDue } from '../../../core/plan';
 import type { BlockRow } from '../../../core/queries';
 import { returnMissedBlocks, welcomeOptions } from '../../../core/queue';
+import { isOpenTask } from '../../../core/tasks';
 import type { Task } from '../../../core/types';
+import { plural } from '../../../core/words';
 import { useApp, useMutation } from '../../app/store';
 import { PlanPrompt } from '../../components/PlanPrompt';
 import { usePlanningActions } from '../../components/planning/usePlanning';
@@ -18,8 +20,6 @@ import { TagPills } from '../../components/ds/TagPill';
 import { nothingTagged } from '../../components/ds/TagFilter';
 import type { CalendarTags } from '../../components/blocks/BlockTags';
 import { matchesFilter, tagsOf, tagsShown } from '../../../core/tags';
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** 'a, b, and c.' */
 function sentence(parts: readonly string[]): string {
@@ -116,7 +116,7 @@ export function NextUp(props: { data: TodayData; pick: string | null; onStarted?
   const tasks = new Map(data.tasks.map((t) => [t.id, t]));
   const projects = new Map(data.projects.map((p) => [p.id, p]));
   const picked = pick ? tasks.get(pick) : undefined;
-  const open = picked && !picked.done_at && !picked.cancelled_at ? [picked] : [];
+  const open = picked && isOpenTask(picked) ? [picked] : [];
   const filter = props.tags?.filter ?? null;
   const rows = [...open, ...welcomeOptions(data.tasks, data.milestones, data.projects, clock).filter((t) => t.id !== pick)].filter((t) => matchesFilter(tagsOf(t.tags), filter));
   const pills = (t: Task) => {

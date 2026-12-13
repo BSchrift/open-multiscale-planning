@@ -15,6 +15,7 @@ import { blockConflicts, busyEvents, queueItems } from '../../../core/queue';
 import type { QueueItem } from '../../../core/queue';
 import { CALENDAR_ID, getRecord, getSettings, listRecords } from '../../../core/records';
 import { onceOverlaps } from '../../../core/schedule';
+import { backOnList, onDayList } from '../../../core/dayList';
 import { oneOffWhy, setTimeFit } from '../../../core/setTimes';
 import type { SetTimeWhy } from '../../../core/setTimes';
 import { closestFit, fits, infoSpans, offers, practicesLeft, practiceSlots, practiceTime, sessionOffers, skippedSessionKey, slotContext, spansAhead } from '../../../core/slots';
@@ -159,7 +160,12 @@ export function weekModel(d: WeekData, clock: Clock) {
   // Goal backlogs come after every project, so a picked backlog task waits in To schedule like any other.
   const plans = [...gatherPlans(records.projects, records.milestones, records.tasks), ...gatherBacklogs(records.projects, records.milestones, records.tasks)];
   const ranked = plannable(plans, planCtx);
-  const queue = queueItems(d.queue, d.weekPlans, d.picks, clock);
+  // What a day's list shows waits there, not in To schedule, and a missed block of it brings it back there, not to Needs
+  // a new time (core/dayList.ts).
+  const taskOf = new Map(records.tasks.map((t) => [t.id, t]));
+  const listed = (t: Task | undefined) => !!t && onDayList(t, clock);
+  const back = (q: QueueItem) => !!taskOf.get(q.id) && backOnList(taskOf.get(q.id)!, q.block_start, clock);
+  const queue = queueItems(d.queue, d.weekPlans, d.picks, clock).filter((q) => !back(q));
   const carried = new Set(queue.filter((q) => !q.stale).map((q) => q.id));
   const input: WeekInput = {
     weekStart: week,
@@ -293,7 +299,12 @@ export function weekModel(d: WeekData, clock: Clock) {
     alerts: week >= current ? weekAlerts(ctx, aims, pushback) : [],
     addGroups,
     unscheduled: [...planning, ...unscheduled],
-    toSchedule: toSchedule(unscheduled, queue),
+    /** To schedule's cards on Today: the week's cards but planning's and what's on a day's list. */
+    waiting: unscheduled.filter((x) => !listed(x.task)),
+    toSchedule: toSchedule(
+      unscheduled.filter((x) => !listed(x.task)),
+      queue,
+    ),
     /** A task as To schedule shows it, with its suggested times: its own card there, or one for all its time left. */
     itemFor: (t: Task): LaneItem => unscheduled.find((x) => x.id === t.id) ?? taskItem(t, minutesLeft(t) || NO_ESTIMATE_MIN, null),
     /** Whether Week's Choose a time can place it: it's a task to add, or waiting in To schedule. */

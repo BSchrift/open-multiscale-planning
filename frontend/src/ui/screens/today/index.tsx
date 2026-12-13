@@ -22,7 +22,8 @@ import type { TodayData } from './data';
 import { DayTimeline } from './DayTimeline';
 import { NowCard } from './NowCard';
 import { NotesToday } from '../notes/NoteList';
-import { OneOffsToday } from './OneOffsToday';
+import { DayListColumn } from './DayListColumn';
+import { dayList } from '../../../core/dayList';
 import { QueuePanel } from './QueuePanel';
 import { ToSchedule } from './ToSchedule';
 import { ShiftPanel, useConflict } from './ShiftPanel';
@@ -147,9 +148,12 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
   const work = data.blocks.some((b) => b.task_kind !== 'planning' || (!b.ended_at && instantMs(b.end) > clock.now()));
   const skipped = unplanned && !!data.planning.this.plan?.planning_skipped_at;
 
+  // The day's tasks with no time, in a column beside the day.
+  const listRows = dayList(data.tasks, [...data.recent, ...data.ahead], data.completions, data.date, clock);
   return (
-    <div className="wrap stack24 today">
+    <div className={`wrap stack24 today${listRows.length ? ' dlgrid' : ''}`}>
       <Head date={data.date} title="Today" />
+      <DayListColumn rows={listRows} today={data.date} />
       {skipped && !nextRow && <Banner />}
       <Alerts alerts={alerts} />
       {panel === 'shift' && shift && <ShiftPanel plan={shift} connected={data.connected} onClose={() => setPanel(null)} />}
@@ -167,7 +171,6 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
         nextRow && <PlanningRow planning={data.planning.next} onGone={(after) => land(() => firstControl(after))} />
       )}
       {stretchShown && <StretchRow stretch={stretch.stretch} first={stretch.first} onGone={(after) => land(() => firstControl(after))} />}
-      <OneOffsToday data={data} />
       <ToSchedule date={data.date} />
       <NotesToday />
       {(work || !unplanned) && <DayTimeline data={data} events={data.events} />}

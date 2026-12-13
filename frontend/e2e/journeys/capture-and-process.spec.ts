@@ -129,17 +129,12 @@ test('capture, process each item to its place, then one offs across the week', a
   // Friday: the dated one is on Today with its tick, and ticking it there counts.
   await jumpTo(page, chicago('2026-11-06', '09:00'));
   await tab(page, phone, 'Today');
-  if (phone) {
-    // A row of the day's list under the day row, ticked in place, which folds it away with the rest that are done.
-    const list = page.getByRole('region', { name: 'For today' });
-    await list.getByRole('checkbox', { name: 'Return the library books done' }).click();
-    await expect(page.getByText('Marked Return the library books done.')).toBeVisible();
-    await expect(list.getByRole('checkbox', { name: 'Return the library books done', checked: false })).toHaveCount(0);
-  } else {
-    const today = page.getByRole('region', { name: 'One offs today' });
-    await today.getByRole('checkbox', { name: 'Return the library books done' }).click();
-    await expect(today.getByRole('button', { name: 'Show 1 done in One offs today' })).toBeVisible();
-  }
+  // A row of the day's list, under the day row on phone and beside the day on desktop, ticked in place, which folds it
+  // away with the rest that are done.
+  const list = page.getByRole('region', { name: 'For today' });
+  await list.getByRole('checkbox', { name: 'Return the library books done' }).click();
+  await expect(page.getByText('Marked Return the library books done.')).toBeVisible();
+  await expect(list.getByRole('checkbox', { name: 'Return the library books done', checked: false })).toHaveCount(0);
 
   await tab(page, phone, 'One offs');
   // Wednesday's ticks have cleared from the list, and today's waits behind Show done; the repeating one waits for

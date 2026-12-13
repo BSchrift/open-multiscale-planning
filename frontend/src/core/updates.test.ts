@@ -3,20 +3,23 @@ import { createUpdater } from './updates';
 import type { DownloadedRelease, Manifest, NativeAppUpdates, NativeUpdates, Updater } from './updates';
 
 const URL = 'https://release.example.test';
+// Files are named by their SHA-256.
+const AAA = 'a'.repeat(64);
+const BBB = 'b'.repeat(64);
 const manifest = (over: Partial<Manifest> = {}): Manifest => ({
   version: '0.2.0-bbbbbbb',
   build: 200,
   shell: { electron: 'shell-e', ios: 'shell-i' },
   files: [
-    { path: 'index.html', sha256: 'aaa', size: 3 },
-    { path: 'assets/app.js', sha256: 'bbb', size: 2 },
+    { path: 'index.html', sha256: AAA, size: 3 },
+    { path: 'assets/app.js', sha256: BBB, size: 2 },
   ],
   ...over,
 });
 
 // The release host: each app's feed, which hold the same signed manifest, and the files they share.
 function server(m: Manifest | null) {
-  const bodies: Record<string, string> = { [`${URL}/files/aaa`]: '<p>', [`${URL}/files/bbb`]: 'js' };
+  const bodies: Record<string, string> = { [`${URL}/files/${AAA}`]: '<p>', [`${URL}/files/${BBB}`]: 'js' };
   if (m) for (const feed of ['desktop', 'iphone']) bodies[`${URL}/${feed}/release.json`] = JSON.stringify({ manifest: JSON.stringify(m), signature: 'sig' });
   return vi.fn(async (url: string | URL | Request) => {
     const body = bodies[String(url)];
@@ -64,7 +67,7 @@ describe('createUpdater', () => {
     for (const [platform, feed] of [['electron', 'desktop'], ['ios', 'iphone']] as const) {
       const fetch = server(manifest({ shell: { electron: 'shell-e', ios: 'shell-e' } }));
       expect(await start(fetch, native(), { platform }).check()).toMatchObject({ state: 'ready' });
-      expect(fetch.mock.calls.map(([url]) => String(url))).toEqual([`${URL}/${feed}/release.json`, `${URL}/files/aaa`, `${URL}/files/bbb`]);
+      expect(fetch.mock.calls.map(([url]) => String(url))).toEqual([`${URL}/${feed}/release.json`, `${URL}/files/${AAA}`, `${URL}/files/${BBB}`]);
       updater?.stop();
     }
   });

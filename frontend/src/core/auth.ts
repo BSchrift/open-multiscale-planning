@@ -53,7 +53,21 @@ export function createAuth(deps: AuthDeps) {
 
   const readSession = async () => {
     const stored = await tokens.get(SESSION_KEY);
-    return stored ? (JSON.parse(stored) as Session) : null;
+    let s: Partial<Record<keyof Session, unknown>> | null;
+    try {
+      s = stored ? JSON.parse(stored) : null;
+    } catch {
+      return null;
+    }
+    // Read field by field, as anything in the store could have been written by another version or cut short.
+    if (typeof s?.access_token !== 'string' || !s.access_token) return null;
+    return {
+      access_token: s.access_token,
+      refresh_token: typeof s.refresh_token === 'string' ? s.refresh_token : null,
+      // Unreadable, it's refreshed at once.
+      expires_at: typeof s.expires_at === 'number' ? s.expires_at : 0,
+      email: typeof s.email === 'string' ? s.email : null,
+    } satisfies Session;
   };
 
   const expire = () => tokens.remove(SESSION_KEY);
@@ -74,12 +88,14 @@ export function createAuth(deps: AuthDeps) {
     if (res.status === 400 || res.status === 401) throw new SyncError('sign_in_expired');
     if (!res.ok) throw new SyncError('error');
     const body = (await res.json().catch(() => null)) as { access_token?: unknown; refresh_token?: unknown; id_token?: unknown; expires_in?: unknown } | null;
-    if (typeof body?.access_token !== 'string' || !body.access_token || typeof body.expires_in !== 'number') throw new SyncError('error');
+    // An expiry past what a number holds would be stored as null, and every request would refresh.
+    const expiresAt = typeof body?.expires_in === 'number' ? clock.now() + body.expires_in * 1000 : NaN;
+    if (typeof body?.access_token !== 'string' || !body.access_token || !Number.isFinite(expiresAt)) throw new SyncError('error');
     const session: Session = {
       access_token: body.access_token,
       // The refresh grant usually leaves these out, and the existing ones stay good.
       refresh_token: typeof body.refresh_token === 'string' ? body.refresh_token : (previous?.refresh_token ?? null),
-      expires_at: clock.now() + body.expires_in * 1000,
+      expires_at: expiresAt,
       email: (typeof body.id_token === 'string' ? claim(body.id_token, 'email') : null) ?? previous?.email ?? null,
     };
     await tokens.set(SESSION_KEY, JSON.stringify(session));
@@ -132,14 +148,18 @@ export function createAuth(deps: AuthDeps) {
 
     /** Finishes a sign-in from a deep link. False if the link is something else; throws if the sign-in failed. */
     async handleRedirect(url: string): Promise<boolean> {
-      const [target, queryString] = url.split('?', 2);
+      const i = url.indexOf('?');
+      const target = i < 0 ? url : url.slice(0, i);
+      const queryString = i < 0 ? '' : url.slice(i + 1);
       // With nothing on it, it's the browser coming back from signOut.
       if (target !== deps.redirectUri || !queryString) return false;
-      const query = new URLSearchParams(queryString?.split('#')[0]);
+      const query = new URLSearchParams(queryString.split('#')[0]);
       const stored = await tokens.get(PENDING_KEY);
-      const pending = stored ? (JSON.parse(stored) as { verifier: string; state: string }) : null;
+      const pending = stored ? (JSON.parse(stored) as { verifier?: unknown; state?: unknown } | null) : null;
       // The state proves this callback answers the sign-in started here, not one forged by another app or page.
-      if (!pending || query.get('state') !== pending.state) throw new Error('Sign-in callback does not match a sign-in in progress');
+      if (typeof pending?.state !== 'string' || typeof pending.verifier !== 'string' || query.get('state') !== pending.state) {
+        throw new Error('Sign-in callback does not match a sign-in in progress');
+      }
       await tokens.remove(PENDING_KEY);
       const code = query.get('code');
       if (!code) throw new Error('Sign-in was not completed');

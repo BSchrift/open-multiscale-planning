@@ -24,6 +24,7 @@ import { photoName, sha256Base64, shrinkPhoto } from './photo';
 import './attachments.css';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
+import { useFieldError } from '../ds/Controls';
 
 const MAX_FILE = protocol.attachments.maxFileBytes;
 const MAX_PER_TASK = protocol.attachments.maxPerTask;
@@ -68,6 +69,7 @@ function AddAttachment(props: { count: number; onAdd(a: NewAttachment): Promise<
   const photos = usePhotos();
   const [linking, setLinking] = useState(props.start === 'link');
   const [problem, setProblem] = useState('');
+  const problemId = useId();
   const library = useRef<HTMLInputElement>(null);
   const linkButton = useRef<HTMLButtonElement>(null);
   const photoButton = useRef<HTMLButtonElement>(null);
@@ -106,7 +108,7 @@ function AddAttachment(props: { count: number; onAdd(a: NewAttachment): Promise<
   return (
     <>
       {problem && (
-        <p className="fielderr" role="alert">
+        <p className="fielderr" id={problemId} role="alert">
           {problem}
         </p>
       )}
@@ -123,7 +125,7 @@ function AddAttachment(props: { count: number; onAdd(a: NewAttachment): Promise<
             </Button>
             {photos.offered && (
               <>
-                <Button ref={photoButton} {...btn} type="button" disabled={full} onClick={() => library.current?.click()}>
+                <Button ref={photoButton} {...btn} type="button" disabled={full} aria-describedby={problem ? problemId : undefined} onClick={() => library.current?.click()}>
                   <Icon name="photo" />
                   Add photo
                 </Button>
@@ -290,6 +292,7 @@ function LinkForm(props: { onAdd(link: NewAttachment): unknown; onCancel(): void
   const [url, setUrl] = useState('');
   const [name, setName] = useState('');
   const [error, setError] = useState('');
+  const tie = useFieldError(error);
   const ids = { url: useId(), name: useId() };
   const btn = { size: 'compact' as const };
   const submit = (event: FormEvent) => {
@@ -312,13 +315,13 @@ function LinkForm(props: { onAdd(link: NewAttachment): unknown; onCancel(): void
       <label className="popfield" htmlFor={ids.url}>
         Address
       </label>
-      <input id={ids.url} className="field" type="url" inputMode="url" autoFocus maxLength={MAX_LINK} value={url} onChange={(e) => (setUrl(e.target.value), setError(''))} />
+      <input id={ids.url} className="field" {...tie.field()} type="url" inputMode="url" autoFocus maxLength={MAX_LINK} value={url} onChange={(e) => (setUrl(e.target.value), setError(''))} />
       <label className="popfield" htmlFor={ids.name}>
         Name (optional)
       </label>
       <input id={ids.name} className="field" maxLength={300} value={name} onChange={(e) => setName(e.target.value)} />
       {error && (
-        <p className="fielderr" role="alert">
+        <p className="fielderr" {...tie.message} role="alert">
           {error}
         </p>
       )}

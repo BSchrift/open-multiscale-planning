@@ -135,6 +135,8 @@
 :where([data-layout='phone']) .planning .pph .pn{overflow:hidden;text-overflow:ellipsis}
 :where([data-layout='phone']) .planning .pph .rtag{flex:none}
 @media (max-height:37.5em){:where([data-layout='phone']) .planning .pph{position:static;flex-wrap:wrap;max-height:none;white-space:normal}}
+/* At the accessibility text sizes the whole flow scrolls (shell.css) and a name takes more than 44px, so it stays put, wrapping, rather than spill over the tasks under it. */
+:where([data-layout='phone']) .flowpane.big .planning .pph{position:static;flex-wrap:wrap;max-height:none;white-space:normal}
 :where([data-layout='phone']) .planning .pkt{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
 :where([data-layout='phone']) .planning .pkt .small{color:var(--ink-2)}
 :where([data-layout='phone']) .planning .plede{padding:var(--space-1) var(--space-2) var(--space-1) var(--space-3)}

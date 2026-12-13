@@ -45,6 +45,7 @@
     "sql.js": "^1.15.2"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@capacitor/cli": "^8.6.0",
     "@electron/fuses": "^1.8.0",
     "@electron/notarize": "^2.5.0",

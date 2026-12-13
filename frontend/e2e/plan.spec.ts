@@ -210,7 +210,7 @@ test('a goal’s projects are blocks that open a preview over Goals, and the pro
   await block.click();
   await open.click();
   await expect(page.getByRole('heading', { level: 1, name: 'Bake a sourdough loaf' })).toBeVisible();
-  await expect(page.getByText('Planning is saved, so you can continue it later.')).toBeVisible();
+  await expect(page.getByText('Planning saved.', { exact: true })).toBeVisible();
   // The Plan tab keeps its page as it was left.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
   await page.getByRole('button', { name: 'Continue planning' }).click();
@@ -257,7 +257,7 @@ test('an empty Inbox says so, and goes on to Finish', async ({ page }, info) => 
   await page.getByRole('button', { name: 'Plan now' }).click();
   const steps = page.getByRole('navigation', { name: 'Planning steps' });
   await steps.getByRole('button', { name: /Inbox/ }).click();
-  await expect(page.getByText('Your Inbox is empty. Anything you capture lands here.')).toBeVisible();
+  await expect(page.locator('.inboxclear.inline')).toHaveText('Inbox clear');
   await expect(page.getByRole('button', { name: /^Process/ })).toHaveCount(0);
   await main(page, phone, 'Continue to Finish').click();
   await expect(page.getByRole('heading', { name: /Ready for Jan 1 to Mar 31$/ })).toBeFocused();

@@ -160,6 +160,60 @@ describe('A goal backlog on Goals, desktop', () => {
     expect((await backlogTasks(t)).length).toBe(2);
   });
 
+  it('makes a project from selected tasks, under the goal, with one Undo, and focus on the new project', async () => {
+    const t = await open();
+    await userEvent.click(screen.getByRole('button', { name: 'Backlog, 2 tasks, 1h 20m' }));
+    const toggle = screen.getByRole('button', { name: 'Select tasks in the backlog for Learn to bake bread' });
+    await userEvent.click(toggle);
+    // One button whose words change, so focus stays on it.
+    expect(toggle).toHaveTextContent('Cancel');
+    await waitFor(() => expect(toggle).toHaveFocus());
+    expect(screen.getByText('0 selected')).toHaveAttribute('role', 'status');
+    const make = screen.getByRole('button', { name: 'Make a project' });
+    expect(make).toBeDisabled();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select Ask Sam for his focaccia recipe' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select Watch a shaping video' }));
+    expect(screen.getByText('2 selected')).toBeVisible();
+    await userEvent.click(make);
+    const form = screen.getByRole('form', { name: 'New project from 2 tasks' });
+    const name = within(form).getByRole('textbox', { name: 'Name' });
+    expect(name).toHaveFocus();
+    expect(name).toHaveAccessibleDescription('Learn to bake bread');
+    expect(within(form).getByLabelText('Starts')).toHaveValue('2026-11-02');
+    await userEvent.type(name, 'Focaccia{Enter}');
+    expect(await screen.findByText('Made Focaccia with 2 tasks from the backlog.')).toBeVisible();
+    const [project] = (await listRecords(t.db, 'project')).filter((p) => p.title === 'Focaccia');
+    expect(project).toMatchObject({ objective_id: 'g1', state: 'active', start: '2026-11-02' });
+    expect(await backlogTasks(t)).toEqual([]);
+    expect((await listRecords(t.db, 'task')).filter((x) => x.project_id === project!.id).map((x) => x.title).sort()).toEqual([
+      'Ask Sam for his focaccia recipe',
+      'Watch a shaping video',
+    ]);
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Focaccia/ })).toHaveFocus());
+
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect(await backlogTasks(t)).toHaveLength(2));
+    expect((await getRecord(t.db, 'project', project!.id))?.deleted_at).toBeTruthy();
+  });
+
+  it('keeps Make a project open when left with a name typed, and says so', async () => {
+    await open();
+    await userEvent.click(screen.getByRole('button', { name: 'Backlog, 2 tasks, 1h 20m' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Select tasks in the backlog for Learn to bake bread' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Select all' }));
+    expect(screen.getByText('2 selected')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Make a project' }));
+    const form = screen.getByRole('form', { name: 'New project from 2 tasks' });
+    await userEvent.type(within(form).getByRole('textbox', { name: 'Name' }), 'Focaccia');
+    await userEvent.keyboard('{Escape}');
+    expect(await within(form).findByText("This project isn't made yet. Make it, or Cancel to drop it.")).toBeVisible();
+    expect(within(form).getByRole('button', { name: 'Make project' })).toHaveFocus();
+    await userEvent.click(within(form).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('form', { name: /New project/ })).toBeNull();
+    // Still selecting, with nothing made.
+    expect(screen.getByText('2 selected')).toBeVisible();
+  });
+
   it("never makes a goal active: one with only a backlog that has gone quiet is still asked about", async () => {
     await renderScreen('goals', {
       seed: async (w) => {
@@ -198,5 +252,18 @@ describe('A goal backlog on Goals, phone', () => {
     expect(await screen.findByText('Added Order rye flour to the backlog for Learn to bake bread.')).toBeVisible();
     expect((await backlogTasks(t)).map((x) => x.title)).toContain('Order rye flour');
     expect(screen.getByRole('button', { name: 'Backlog, 3 tasks, 2h 20m' })).toBeVisible();
+  });
+  it('makes a project from selected tasks on its page, in a sheet, with focus back on Select', async () => {
+    const t = await renderScreen('goals', { layout: 'phone', seed: bread, params: { backlog: 'g1' } });
+    await screen.findByRole('heading', { level: 1, name: 'Learn to bake bread Backlog' });
+    await userEvent.click(screen.getByRole('button', { name: 'Select tasks in the backlog for Learn to bake bread' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select Watch a shaping video' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Make a project' }));
+    const sheet = await screen.findByRole('dialog', { name: 'New project from 1 task' });
+    await userEvent.type(within(sheet).getByRole('textbox', { name: 'Name' }), 'Shaping');
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Make project' }));
+    expect(await screen.findByText('Made Shaping with 1 task from the backlog.')).toBeVisible();
+    expect((await backlogTasks(t)).map((x) => x.title)).toEqual(['Ask Sam for his focaccia recipe']);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Select tasks in the backlog for Learn to bake bread' })).toHaveFocus());
   });
 });

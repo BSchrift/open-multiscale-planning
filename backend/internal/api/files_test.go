@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -151,4 +152,83 @@ func TestFilesRoutesWithoutStorage(t *testing.T) {
 			t.Errorf("%s: %d %s", c.target, rec.Code, rec.Body)
 		}
 	}
+}
+
+// The nine refusals a grant gives, as files returns them.
+var fileRefusals = []files.Refusal{
+	{Status: 400, Code: "invalid_request"}, {Status: 404, Code: "not_found"}, {Status: 400, Code: "invalid_attachment"},
+	{Status: 413, Code: "file_too_large"}, {Status: 415, Code: "type_not_allowed"}, {Status: 409, Code: "attachment_changed"},
+	{Status: 400, Code: "too_many_attachments"}, {Status: 429, Code: "upload_rate"}, {Status: 403, Code: "quota_exceeded"},
+}
+
+// The /files bodies come from any signed-in client.
+func FuzzFilesBodies(f *testing.F) {
+	for _, body := range []string{`{"id":"a"}`, `{"ids":["a","a"]}`, `{"ID":"a"}`, `null`, `{"id":5}`, `{"ids":"a"}`, `[]`, `""`, `{"id":"a"} trailing`} {
+		f.Add([]byte(body), false, uint8(0), false, false)
+		f.Add([]byte(body), true, uint8(0), false, false)
+	}
+	padded := func(n int) []byte {
+		body := `{"ids":["a"]}`
+		return []byte(body + strings.Repeat(" ", n-len(body)))
+	}
+	f.Add(padded(maxFilesBodyBytes), true, uint8(0), false, false)
+	f.Add(padded(maxFilesBodyBytes+1), true, uint8(0), false, false)
+	f.Add([]byte(`{"id":"a"}`), false, uint8(8), true, false)
+	f.Add([]byte(`{"id":"a"}`), false, uint8(9), false, true)
+
+	f.Fuzz(func(t *testing.T, body []byte, download bool, refuse uint8, retry, usage bool) {
+		fake := &fakeFiles{}
+		var refusal *files.Refusal
+		if refuse%10 != 0 {
+			r := fileRefusals[refuse%10-1]
+			if retry {
+				r.RetryAt = testNow.Add(time.Hour)
+			}
+			if usage {
+				r.Usage = &files.Usage{UsedBytes: 10, QuotaBytes: 20}
+			}
+			refusal, fake.err = &r, &r
+		}
+		path := "/files/upload"
+		// The route's own body: an upload names one id, a download a list.
+		var upload struct {
+			ID string `json:"id"`
+		}
+		var downloads struct {
+			IDs []string `json:"ids"`
+		}
+		var into any = &upload
+		if download {
+			path, into = "/files/download", &downloads
+		}
+		rec := do(filesServer(fake), "POST", path, string(body), testSub)
+
+		if len(body) > maxFilesBodyBytes || json.Unmarshal(body, into) != nil {
+			if rec.Code != 400 || strings.TrimSpace(rec.Body.String()) != `{"error":"invalid_request"}` || fake.sub != "" {
+				t.Fatalf("%d %s, called %v", rec.Code, rec.Body, fake.sub != "")
+			}
+			return
+		}
+		if fake.sub != testSub || fake.id != upload.ID || !slices.Equal(fake.ids, downloads.IDs) {
+			t.Fatalf("asked %+v for %q %q", fake, upload.ID, downloads.IDs)
+		}
+		if refusal == nil {
+			if rec.Code != 200 {
+				t.Fatalf("%d %s", rec.Code, rec.Body)
+			}
+			return
+		}
+		var answer map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &answer); err != nil || rec.Code != refusal.Status || answer["error"] != refusal.Code {
+			t.Fatalf("%d %s", rec.Code, rec.Body)
+		}
+		for key := range answer {
+			if !slices.Contains([]string{"error", "retry_at", "used_bytes", "quota_bytes"}, key) {
+				t.Fatalf("answered %s", key)
+			}
+		}
+		if _, has := answer["retry_at"]; has != retry {
+			t.Fatalf("retry_at %v, set %v", answer["retry_at"], retry)
+		}
+	})
 }

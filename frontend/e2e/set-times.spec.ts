@@ -79,8 +79,8 @@ test('Week shows them as planned, and the day whose time is taken waits above it
   const week = pane(page, phone ? 'Today' : 'Week');
   if (phone) {
     await (await openStrip(page)).getByRole('button', { name: /^Thu/ }).tap();
-    await page.getByRole('button', { name: /^\d+ to schedule/ }).tap();
-    const card = page.getByRole('dialog', { name: 'To schedule' }).getByRole('button', { name: 'Morning run, Practice, 30 minutes on Thursday, 7 AM is taken, to schedule' });
+    await page.getByRole('button', { name: /^Next week: \d+ to schedule/ }).tap();
+    const card = page.getByRole('dialog', { name: 'To schedule' }).getByRole('button', { name: 'Morning run, Thu, 7am is taken, Practice, 30m, to schedule' });
     await expect(card).toBeVisible();
     await expect(card.getByText('Thu · 7am is taken')).toBeVisible();
   } else {
@@ -148,7 +148,7 @@ test('Today shows the session at its set time, and Remove from calendar puts it 
   await expect(popup).toHaveCount(0);
   // On phone, To schedule is in the sheet behind the count in Today's strip footer.
   const lane = info.project.name === 'phone' ? await waitingSheet(page) : today.getByRole('region', { name: 'To schedule' });
-  const card = lane.getByRole('button', { name: /^Morning run, Practice, 30 minutes on Tuesday around 7 AM/ });
+  const card = lane.getByRole('button', { name: /^Morning run, 30m, usually 7am, Practice on Tuesday/ });
   await expect(card.getByText('30m · usually 7am')).toBeVisible();
   await card.click();
   // Its set time first: in the card on desktop, in a sheet on phone.

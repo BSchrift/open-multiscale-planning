@@ -151,7 +151,7 @@ test('processes the Inbox one card at a time: one picker for where it goes, and 
   await expect(field).toBeFocused();
   await page.screenshot({ path: info.outputPath('process.png') });
   if (phone) {
-    for (const name of ['Where it goes', 'Choose where it goes', 'Undo and go back', 'Skip', 'Mark done', 'More for Call the bank']) {
+    for (const name of ['Where it goes: Search projects or One offs', 'Choose where it goes', 'Undo and go back', 'Skip', 'Mark done', 'More for Call the bank']) {
       await expectTapTarget(card(page).getByRole('button', { name, exact: true }));
     }
     for (const name of ['Add to this week', 'Add to next week']) await expectTapTarget(card(page).getByRole('button', { name }));
@@ -283,7 +283,7 @@ for (const [how, body, reduced] of [['', 0, false], [', with Reduce motion', 0, 
     const add = card(page).getByRole('button', { name: 'Add to One offs', exact: true });
     const picker = page.getByRole('combobox', { name: 'Where it goes' });
     if (phone) {
-      await card(page).getByRole('button', { name: 'Where it goes', exact: true }).click();
+      await card(page).getByRole('button', { name: 'Where it goes: Search projects or One offs', exact: true }).click();
       await page.getByRole('dialog', { name: 'Where it goes' }).getByRole('option', { name: 'One offs' }).click();
     } else {
       await picker.fill('One offs');
@@ -335,7 +335,7 @@ test('a new project from the picker: the form, a Created toast, then a second En
   await open(page, phone);
   await inboxPane(page).getByRole('button', { name: 'Process 3 items' }).click();
   await expect(card(page).getByRole('heading', { name: 'Call the bank', level: 1 })).toBeVisible();
-  if (phone) await card(page).getByRole('button', { name: 'Where it goes', exact: true }).click();
+  if (phone) await card(page).getByRole('button', { name: 'Where it goes: Search projects or One offs', exact: true }).click();
   const picker = page.getByRole('combobox', { name: 'Where it goes' });
   await picker.fill('Fix up the shed');
   if (phone) await page.getByRole('option', { name: 'New project “Fix up the shed”' }).click();
@@ -422,7 +422,7 @@ test("a date set on the card goes with the item to a project, warned in the pick
   await card(page).getByRole('button', { name: 'Set date' }).click();
   await expect(card(page).getByRole('button', { name: 'Update date, Feb 10' })).toBeVisible();
 
-  if (phone) await card(page).getByRole('button', { name: 'Where it goes', exact: true }).click();
+  if (phone) await card(page).getByRole('button', { name: 'Where it goes: Search projects or One offs', exact: true }).click();
   await page.getByRole('combobox', { name: 'Where it goes' }).fill('paint');
   const option = page.getByRole('option', { name: 'Paint the fence, Keep the house, due after the project ends (Jan 31)' });
   await expect(option.locator('.latewarn')).toHaveText('Due after the project ends (Jan 31)');
@@ -640,7 +640,7 @@ test('makes a project under a new goal, a practice and a goal from cards, each o
 
   // Call the bank: a project under a new goal, named as typed in the picker, then the item added to it.
   await expect(card(page).getByRole('heading', { name: 'Call the bank', level: 1 })).toBeVisible();
-  if (phone) await card(page).getByRole('button', { name: 'Where it goes', exact: true }).click();
+  if (phone) await card(page).getByRole('button', { name: 'Where it goes: Search projects or One offs', exact: true }).click();
   await page.getByRole('combobox', { name: 'Where it goes' }).fill('Sort out the bank');
   await page.getByRole('option', { name: 'New project “Sort out the bank”' }).click();
   const project = form('New project');
@@ -695,7 +695,7 @@ test('phone: the form for a new home rises above the keyboard with its button in
   test.skip(info.project.name !== 'phone', 'The keyboard is a phone matter');
   await open(page, true);
   await inboxPane(page).getByRole('button', { name: 'Process 3 items' }).click();
-  await card(page).getByRole('button', { name: 'Where it goes', exact: true }).click();
+  await card(page).getByRole('button', { name: 'Where it goes: Search projects or One offs', exact: true }).click();
   await page.getByRole('option', { name: 'New project' }).click();
   const sheet = page.getByRole('dialog', { name: 'New project' });
   const height = page.viewportSize()!.height;

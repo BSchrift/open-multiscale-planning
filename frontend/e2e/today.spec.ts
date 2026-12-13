@@ -299,11 +299,11 @@ test('a block gone by is struck through only when done; Not done and Partly carr
       half: getComputedStyle(e).backgroundImage.includes('gradient'),
     }));
   expect(await look('Write the report, 9am to 10am, Project. Done.')).toEqual({ strike: 'line-through', badge: 'done', half: false });
-  expect(await look('Paint the fence, 10am to 11am, One off. Not done.')).toEqual({ strike: 'none', badge: 'not-done', half: false });
-  expect(await look('Read the notes, 11am to 12pm, Project. Partly.')).toEqual({ strike: 'none', badge: 'partly', half: true });
+  expect(await look('Not done, Paint the fence, 10am to 11am, One off.')).toEqual({ strike: 'none', badge: 'not-done', half: false });
+  expect(await look('Partly, Read the notes, 11am to 12pm, Project.')).toEqual({ strike: 'none', badge: 'partly', half: true });
   // Said in words on the block, so colour is never the only sign.
-  await expect(timeline.getByRole('button', { name: /Not done\.$/ })).toContainText(/^\s*Not done Paint the fence/);
-  await expect(timeline.getByRole('button', { name: /Partly\.$/ })).toContainText(/^Partly Read the notes/);
+  await expect(timeline.getByRole('button', { name: /^Not done, / })).toContainText(/^\s*Not done Paint the fence/);
+  await expect(timeline.getByRole('button', { name: /^Partly, / })).toContainText(/^Partly Read the notes/);
   expect(errors).toEqual([]);
 });
 
@@ -350,7 +350,7 @@ test('the current-time line passes behind the block under way, its dot in front,
   await zoom.getByRole('button', { name: 'Zoom in' }).click();
   await zoom.getByRole('button', { name: 'Zoom in' }).click();
 
-  const b = timeline.getByRole('button', { name: /^Write the report, 1pm to 3pm/ });
+  const b = timeline.getByRole('button', { name: /^Now, Write the report, 1pm to 3pm/ });
   const line = timeline.getByRole('img', { name: 'Current time' });
   await line.scrollIntoViewIfNeeded();
   await expect(line).toHaveCSS('pointer-events', 'none');
@@ -523,7 +523,7 @@ test("Mark done in a block's popup: one later today finishes its task and frees 
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   // Under way: Pause, Resume, then Mark done ends it now and says how long it took.
-  const now = page.getByRole('button', { name: /^Write the report, 1:30pm to 3pm/ });
+  const now = page.getByRole('button', { name: /^Now, Write the report, 1:30pm to 3pm/ });
   await openBlock(page, now, phone);
   const own = section('Write the report');
   for (const name of ['Mark done', 'Pause']) if (phone) await expectTapTarget(own.getByRole('button', { name }));
@@ -732,7 +732,7 @@ test("to schedule sits just above the day, or on phone in the waiting row's shee
     await expect(page.getByRole('region', { name: 'Plan your first stretch' })).toBeVisible();
     await settled(page);
     const day = page.locator('[data-drop-date="2026-11-02"]');
-    const card = (await waitingSheet(page)).getByRole('button', { name: /^Paint the fence, One off, 30m/ });
+    const card = (await waitingSheet(page)).getByRole('button', { name: /^Paint the fence, 30m, One off/ });
     await expectTapTarget(card);
     await page.screenshot({ path: info.outputPath(`today-to-schedule-${info.project.name}.png`) });
     // 3pm brought up to the middle of the screen, above the sheet and away from the bottom edge, where a held card
@@ -756,7 +756,7 @@ test("to schedule sits just above the day, or on phone in the waiting row's shee
     return;
   }
   const lane = page.getByRole('region', { name: 'To schedule' });
-  const card = lane.getByRole('button', { name: /^Paint the fence, One off, 30m/ });
+  const card = lane.getByRole('button', { name: /^Paint the fence, 30m, One off/ });
   await expect(card).toBeVisible();
   // The day is measured once nothing above it is still to come, since the drop goes where 3pm was then. The prompt for
   // the planning task Today makes once it has drawn lands above To schedule, and the other screens' code, loaded once
@@ -812,7 +812,7 @@ test("a practice on set days, taken off its set time, waits in To schedule on it
   // Friday at 8am: there, at 9:30.
   await page.clock.setFixedTime(new Date('2026-11-06T14:00:00Z'));
   await page.reload();
-  const card = (phone ? await waitingSheet(page) : page.getByRole('region', { name: 'To schedule' })).getByRole('button', { name: 'Morning run, Practice, 30 minutes on Friday around 9:30 AM, to schedule' });
+  const card = (phone ? await waitingSheet(page) : page.getByRole('region', { name: 'To schedule' })).getByRole('button', { name: 'Morning run, 30m, usually 9:30am, Practice on Friday, to schedule' });
   await card.click();
   await expect(page.getByRole('group', { name: 'Suggested times for Morning run' }).getByRole('button').first()).toHaveText('Fri 9:30am to 10am');
   await page.screenshot({ path: info.outputPath(`today-practice-${info.project.name}.png`) });

@@ -153,7 +153,7 @@ describe("Today's day as a list, on phone", () => {
       '5pmFree until 10pm, 5h',
     ]);
     // A tap grows it into its card, across the list, with what it can do.
-    await userEvent.click(screen.getByRole('button', { name: /^Paint the fence, 1:30pm to 3pm/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Now, Paint the fence, 1:30pm to 3pm/ }));
     await waitFor(() => expect(document.querySelector('.tdlist .cev.raised')).not.toHaveClass('inlane'));
     expect(within(await card()).getByRole('button', { name: 'Mark done now' })).toBeVisible();
     expect(within(await card()).getByRole('button', { name: 'Stop for now' })).toBeVisible();
@@ -175,7 +175,7 @@ describe("Today's day as a list, on phone", () => {
     const selected = await waitFor(() => screen.getByRole('button', { name: /^Rake the leaves, 4:30pm to 5pm, Project\. Selected\.$/ }));
     expect(within(await card()).getByRole('button', { name: 'Move' })).toBeVisible();
     // The block in progress goes back to a plain row.
-    expect(screen.getByRole('button', { name: /^Paint the fence, 1:30pm to 3pm/ }).closest('.tlrow')).toHaveTextContent(/^1:30pmNowPaint the fence1h 30m$/);
+    expect(screen.getByRole('button', { name: /^Now, Paint the fence, 1:30pm to 3pm/ }).closest('.tlrow')).toHaveTextContent(/^1:30pmNow Paint the fence1h 30m$/);
     await userEvent.click(selected);
     expect(await screen.findByRole('dialog', { name: 'Rake the leaves' })).toBeVisible();
   });

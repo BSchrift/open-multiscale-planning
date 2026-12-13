@@ -9,7 +9,7 @@ import { slotInstants } from '../../../core/slots';
 import { useApp } from '../../app/store';
 import { About } from './About';
 import { PlanningTimes } from './PlanningTimes';
-import { longTime, shortTime, usePlanningActions, usePlanningTimes } from './usePlanning';
+import { shortTime, usePlanningActions, usePlanningTimes } from './usePlanning';
 import './planning.css';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
@@ -66,7 +66,7 @@ export function StretchRow(props: { stretch: Stretch; first: boolean; onGone(aft
             <Button
               variant="primary" className={btn}
               type="button"
-              aria-label={`Schedule for ${longTime(best)}: planning`}
+              aria-label={`Schedule for ${shortTime(best)}: planning`}
               disabled={act.pending}
               onClick={() => void act.schedule(p, best).then(gone())}
             >

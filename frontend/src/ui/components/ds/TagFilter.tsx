@@ -239,7 +239,7 @@ function Picker(props: {
         </div>
       )}
       <button type="button" className="tagall" aria-label={`Show all, ${props.total} here`} onClick={props.onShowAll}>
-        Show all
+        Show all{' '}
         <span className="tagcount">{props.total} here</span>
       </button>
     </TagChooser>

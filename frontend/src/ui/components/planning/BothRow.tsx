@@ -13,7 +13,7 @@ import { About } from './About';
 import { PlanningRow } from './PlanningRow';
 import { PlanningTimes } from './PlanningTimes';
 import { StretchRow } from './StretchRow';
-import { longTime, shortTime, usePlanningActions, usePlanningTimes } from './usePlanning';
+import { shortTime, usePlanningActions, usePlanningTimes } from './usePlanning';
 import './planning.css';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
@@ -76,7 +76,7 @@ export function BothRows(props: { week: WeekPlanning; stretch: Stretch; first: b
             <Button
               variant="primary" className={btn}
               type="button"
-              aria-label={`Schedule for ${longTime(best)}: planning`}
+              aria-label={`Schedule for ${shortTime(best)}: planning`}
               disabled={act.pending}
               onClick={() => void act.scheduleBoth(s, week.week, best).then(gone())}
             >

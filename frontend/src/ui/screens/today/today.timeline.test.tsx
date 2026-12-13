@@ -272,7 +272,7 @@ describe('the timeline', () => {
     await userEvent.keyboard('{Escape}');
     await close('Read the brief');
     // Started, or gone by, it stays where it is.
-    expect(within(await sectionOf(/^Plan the talk, 1pm to 3pm/, 'Plan the talk')).queryByRole('button', { name: 'Move…' })).toBeNull();
+    expect(within(await sectionOf(/^Now, Plan the talk, 1pm to 3pm/, 'Plan the talk')).queryByRole('button', { name: 'Move…' })).toBeNull();
     await close('Plan the talk');
     expect(within(await sectionOf(/^Plan the talk, 11am to 12pm/, 'Plan the talk')).queryByRole('button', { name: 'Move…' })).toBeNull();
   });
@@ -318,7 +318,7 @@ describe('the timeline', () => {
       await block(w, 'b5', 't3', '11:00', '12:00');
       await w.create('block_outcome', { result: 'partly', answered_at: at('12:00') }, outcomeId('b5'));
     });
-    await userEvent.click(await screen.findByRole('button', { name: /^Read the brief, 11am to 12pm/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Partly, Read the brief, 11am to 12pm/ }));
     const section = within(await taskPopup('Read the brief')).getByRole('region', { name: 'Time block' });
     expect(within(section).getAllByRole('button').map((b) => b.textContent)).toEqual(['Mark done']);
     await userEvent.click(within(section).getByRole('button', { name: 'Mark done' }));
@@ -337,7 +337,7 @@ describe('the timeline', () => {
       await task(w, 't3', 'Read the brief');
       await block(w, 'b0', 't3', '13:30', '15:00', { started_at: at('13:30') });
     });
-    await userEvent.click(await screen.findByRole('button', { name: /^Read the brief, 1:30pm to 3pm/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Now, Read the brief, 1:30pm to 3pm/ }));
     const section = within(await taskPopup('Read the brief')).getByRole('region', { name: 'Time block' });
     expect(within(section).getAllByRole('button').map((b) => b.textContent)).toEqual(['Mark done', 'Pause']);
     await userEvent.click(within(section).getByRole('button', { name: 'Pause' }));
@@ -363,7 +363,7 @@ describe('the timeline', () => {
       await task(w, 't3', 'Read the brief');
       await block(w, 'b0', 't3', '13:30', '15:00');
     });
-    await userEvent.click(await screen.findByRole('button', { name: /^Read the brief, 1:30pm to 3pm/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Now, Read the brief, 1:30pm to 3pm/ }));
     const section = within(await taskPopup('Read the brief')).getByRole('region', { name: 'Time block' });
     expect(within(section).getAllByRole('button').map((b) => b.textContent)).toEqual(['Start', 'Mark done', 'Move…', 'Remove from calendar']);
   });
@@ -635,7 +635,7 @@ describe.each(['desktop', 'phone'] as const)('blocks gone by on the timeline, on
     expect([await badge('Write the report'), await badge('Read the notes'), await badge('Email the editor'), await badge('File the receipts')]).toEqual(['done', 'not-done', 'partly', 'no-answer']);
     expect(await drawn('File the receipts')).not.toHaveClass('s-done');
     expect(await drawn('File the receipts')).toHaveTextContent(/^File the receipts/);
-    expect(await drawn('Read the notes')).toHaveAccessibleName('Read the notes, 9am to 10am, Project. Not done.');
+    expect(await drawn('Read the notes')).toHaveAccessibleName('Not done, Read the notes, 9am to 10am, Project.');
   });
 
   it('in the list, strikes through only what was done; Partly and Not done say so in words instead', async () => {
@@ -664,7 +664,7 @@ describe.each(['desktop', 'phone'] as const)('an Inbox item’s block on the tim
       },
       { layout },
     );
-    const el = await screen.findByRole(layout === 'phone' ? 'slider' : 'button', { name: 'Book dentist, 5:45pm to 6:45pm, Inbox.' });
+    const el = await screen.findByRole(layout === 'phone' ? 'slider' : 'button', { name: 'Book dentist, Inbox, 5:45pm to 6:45pm.' });
     expect(el).toHaveClass('blk', 'k-inbox', 's-planned');
     expect(el.querySelector('svg[data-icon="inbox"]')).not.toBeNull();
     // The word goes on a second line, beside the title on desktop and under it on phone, whose day opens zoomed in to
@@ -726,7 +726,7 @@ describe("a task's block made shorter on the timeline", () => {
     expect(await screen.findByText('Write the report is now 2h 45m. Its estimate was 3h.')).toBeVisible();
     await waitFor(async () => expect(await getRecord(t.db, 'task', 't1')).toMatchObject({ estimate_min: 165 }));
 
-    const now = await screen.findByRole('button', { name: /^Paint the fence, 1:30pm to 3pm/ });
+    const now = await screen.findByRole('button', { name: /^Now, Paint the fence, 1:30pm to 3pm/ });
     now.focus();
     await userEvent.keyboard('{Shift>}{ArrowUp}{/Shift}');
     expect(await screen.findByText(/^Paint the fence is now 1:30pm to 2:45pm/)).toBeVisible();

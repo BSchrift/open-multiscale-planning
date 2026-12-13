@@ -218,7 +218,7 @@ test("the Now card, or on phone a selected block's Details, a To schedule card a
 
   // On phone, To schedule is behind the waiting row.
   if (phone) await waitingSheet(page);
-  await page.getByRole('button', { name: /^Check the totals, Project, .*to schedule$/ }).click();
+  await page.getByRole('button', { name: /^Check the totals, .*, Project(, .*)?, to schedule$/ }).click();
   const actions = phone ? page.getByRole('dialog', { name: 'Check the totals' }) : page.getByRole('group', { name: 'Check the totals' });
   await actions.getByRole('button', { name: 'Check the totals', exact: true }).click();
   await expect(popupOf(page, 'Check the totals')).toBeVisible();

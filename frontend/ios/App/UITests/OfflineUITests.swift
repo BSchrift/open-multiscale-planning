@@ -137,7 +137,7 @@ final class OfflineUITests: XCTestCase {
         onToday(app.startedNow("Shape the dough"), in: app)
         // A block gone by says how it went, so the answer was kept. Any kind of element, as iOS types a block by whether
         // it opens a popup.
-        let answered = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Feed the starter, ' AND label ENDSWITH '. Not done.'")).firstMatch
+        let answered = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Not done, Feed the starter, '")).firstMatch
         onToday(answered, in: app)
     }
 

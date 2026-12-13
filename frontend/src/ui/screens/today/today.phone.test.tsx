@@ -224,7 +224,7 @@ describe("Today on phone, with the week's strip over the day", () => {
     };
     await open(stretch, { layout: 'phone' });
     // Its scope said to screen readers, as the strip above it shows it.
-    const count = await screen.findByRole('button', { name: '7 to schedule this week' });
+    const count = await screen.findByRole('button', { name: 'This week: 7 to schedule' });
     expect(count).toHaveTextContent(/^7 to schedule/);
     await userEvent.click(count);
     // The sheet's own count, the same one, with the time it all takes: Needs a new time's hour too.
@@ -260,7 +260,7 @@ describe("Today on phone, with the week's strip over the day", () => {
     await open(waiting, { layout: 'phone' });
     await userEvent.click(within(await strip()).getByRole('button', { name: /^Wed Nov 4/ }));
     await heading('Wednesday');
-    await userEvent.click(await screen.findByRole('button', { name: '4 to schedule this week' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'This week: 4 to schedule' }));
     const sheet = await dialog('To schedule');
     expect(within(sheet).getByText('4 · 3h')).toBeVisible();
     const sections = within(sheet).getAllByRole('region');
@@ -289,7 +289,7 @@ describe("Today on phone, with the week's strip over the day", () => {
     );
     await userEvent.click(await screen.findByRole('button', { name: 'Next week' }));
     await heading('Monday');
-    await userEvent.click(await screen.findByRole('button', { name: '1 to schedule next week' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Next week: 1 to schedule' }));
     const sheet = await dialog('To schedule next week');
     expect(within(sheet).getByText('Next week, Nov 9 to Nov 15')).toBeVisible();
     expect(within(sheet).getByText('Nothing is waiting for Monday.')).toBeVisible();
@@ -318,7 +318,7 @@ describe("Today on phone, with the week's strip over the day", () => {
       },
       { layout: 'phone' },
     );
-    await userEvent.click(await screen.findByRole('button', { name: '1 to schedule this week' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'This week: 1 to schedule' }));
     const sheet = await dialog('To schedule');
     expect(within(within(sheet).getByRole('region', { name: 'Waiting for today, Nov 2' })).getByRole('button', { name: /^Read the notes/ })).toBeVisible();
     await userEvent.click(within(sheet).getByRole('button', { name: 'Add a task' }));

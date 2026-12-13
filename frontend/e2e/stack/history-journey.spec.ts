@@ -94,7 +94,7 @@ test("the deployed suite's journey, from Capture to the calendar and back, works
   // each behind the other screens' reads, its read-back took 12 seconds here, was thrown away, and the card was still
   // in To schedule after 15, as on prod. Slowed from the start, every screen's reads starve, whichever build it is.
   const title = `Deployed check ${new Date().toISOString().slice(11, 19)}`;
-  const toSchedule = d.page.getByRole('region', { name: 'To schedule' }).getByRole('button', { name: `${title}, One off, 30m, to schedule` });
+  const toSchedule = d.page.getByRole('region', { name: 'To schedule' }).getByRole('button', { name: `${title}, 30m, One off, to schedule` });
   const slowed = toSchedule.waitFor({ timeout: 5 * 60_000 }).then(() => d.page.evaluate(() => (window as unknown as { slowDatabase(ms: number): void }).slowDatabase(80)));
   // Awaited after the journey; handled here too, so a journey that fails first leaves no rejection unhandled.
   slowed.catch(() => undefined);

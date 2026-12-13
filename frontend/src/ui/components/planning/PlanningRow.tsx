@@ -12,7 +12,7 @@ import type { LocalDate, TimeBlock } from '../../../core/types';
 import { useApp, useStickyState } from '../../app/store';
 import { About } from './About';
 import { PlanningTimes } from './PlanningTimes';
-import { longTime, requestPlanningTimes, shortTime, usePlanningActions, usePlanningRequest, usePlanningTimes } from './usePlanning';
+import { requestPlanningTimes, shortTime, usePlanningActions, usePlanningRequest, usePlanningTimes } from './usePlanning';
 import './planning.css';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
@@ -95,7 +95,7 @@ export function PlanningRow(props: { planning: WeekPlanning; onGone(after: Eleme
             <Button
               variant="primary" className={phone ? ' planbtn' : ''}
               type="button"
-              aria-label={`Schedule for ${longTime(best!)}: planning`}
+              aria-label={`Schedule for ${shortTime(best!)}: planning`}
               disabled={act.pending}
               onClick={() => void act.schedule(week, best!).then(gone())}
             >

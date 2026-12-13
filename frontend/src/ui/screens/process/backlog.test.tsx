@@ -28,7 +28,7 @@ const title = () => screen.getByRole('heading', { level: 1 });
 const keysOn = () => localStorage.setItem('multiscale.processKeys', 'true');
 /** A goal's backlog, from the foot of the place list: under the field on desktop, in its sheet on phone. */
 const fromList = async (layout: 'desktop' | 'phone' = 'desktop') => {
-  if (layout === 'phone') await userEvent.click(within(card()).getByRole('button', { name: 'Where it goes' }));
+  if (layout === 'phone') await userEvent.click(within(card()).getByRole('button', { name: 'Where it goes: Search projects or One offs' }));
   else await userEvent.click(screen.getByRole('combobox', { name: 'Where it goes' }));
   await userEvent.click(screen.getByRole('option', { name: "A goal's backlog…" }));
 };

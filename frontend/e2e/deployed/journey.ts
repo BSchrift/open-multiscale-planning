@@ -101,7 +101,9 @@ export async function workJourney(page: Page, title: string): Promise<void> {
   // Week: it waits in To schedule; a suggestion places it, and Undo brings it back.
   await nav.getByRole('button', { name: 'Week' }).click();
   const lane = page.getByRole('region', { name: 'To schedule' });
-  const card = lane.getByRole('button', { name: `${title}, One off, 30m, to schedule` });
+  // The card's name as this release says it, its line before its kind, or as the release before does, after it: prod's
+  // Test step takes the journey on the web app prod still serves.
+  const card = lane.getByRole('button', { name: new RegExp(`^${title}, (30m, One off|One off, 30m), to schedule$`) });
   await expect(card).toBeVisible();
   await card.click();
   await page.getByRole('group', { name: title }).getByRole('group', { name: 'Suggested times' }).getByRole('button').first().click();
@@ -212,10 +214,10 @@ export async function clearLeftChecks(page: Page): Promise<void> {
   }
   await page.getByRole('button', { name: 'Done editing' }).click();
   const lane = page.getByRole('region', { name: 'To schedule' });
-  for (let left = lane.getByRole('button', { name: /^(Deployed|Staging|Compat) check [^,]*, One off, .*, to schedule$/ }); await left.count(); ) {
+  for (let left = lane.getByRole('button', { name: /^(Deployed|Staging|Compat) check [^,]*, (.*, One off(, .*)?|One off, .*), to schedule$/ }); await left.count(); ) {
     const name = (await left.first().getAttribute('aria-label'))!;
     await left.first().click();
-    await page.getByRole('group', { name: name.replace(/, One off, .*$/, '') }).getByRole('button', { name: 'Mark done' }).click();
+    await page.getByRole('group', { name: name.split(', ')[0] }).getByRole('button', { name: 'Mark done' }).click();
     await expect(lane.getByRole('button', { name, exact: true })).toHaveCount(0);
   }
 }

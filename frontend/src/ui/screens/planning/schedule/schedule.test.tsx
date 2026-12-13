@@ -734,8 +734,8 @@ describe('Schedule on phone', () => {
   it('compares days in the strip, shows the current task in the dock, and places it', async () => {
     const t = await phone();
     const strip = await screen.findByRole('group', { name: 'Compare days' });
-    expect(within(strip).getByRole('button', { name: /^Mon Nov 2, .* free, suggested 2pm$/ })).toHaveAttribute('aria-pressed', 'true');
-    expect(within(strip).getByRole('button', { name: /^Tue Nov 3, .* free, suggested 7am$/ })).toHaveTextContent('7am');
+    expect(within(strip).getByRole('button', { name: /^Mon Nov 2, M 2, .*, 2pm suggested, .* free$/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(strip).getByRole('button', { name: /^Tue Nov 3, T 3, .*, 7am suggested, .* free$/ })).toHaveTextContent('7am');
     expect(screen.getByRole('button', { name: 'All picked tasks, 0 of 3 placed' })).toBeInTheDocument();
     expect(screen.getByText('Collect the sources', { selector: '.strong, .strong .taskname' })).toBeInTheDocument();
     expect(screen.getByText('Mon Nov 2, 2pm to 4pm (2h)')).toBeInTheDocument();
@@ -806,7 +806,7 @@ describe('Schedule on phone', () => {
       },
     });
     const days = within(await screen.findByRole('group', { name: 'Compare days' })).getAllByRole('button');
-    expect(days[0]).toHaveAccessibleName(/^Mon Nov 2, 30m free, packed/);
+    expect(days[0]).toHaveAccessibleName(/^Mon Nov 2, M 2, .*, 30m free, packed/);
     expect(days[0]).toHaveClass('tight');
     await userEvent.click(days[0]!);
     expect(await screen.findByText('Mon Nov 2 is packed')).toBeVisible();

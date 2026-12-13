@@ -519,6 +519,7 @@ function TodayFoot(props: {
   const count = waiting ? `${waiting} to schedule` : '';
   const rest = missed ? `${missed.count} missed ${missed.count === 1 ? 'block' : 'blocks'} to check in on` : '';
   const label = [count, rest].filter(Boolean).join(', ') || (props.connect ? 'Connect Google Calendar' : '');
+  const week = weekSaid(weekStart(props.day), thisWeek(clock));
   return (
     <>
       {props.plan && (
@@ -531,8 +532,9 @@ function TodayFoot(props: {
           className="link sfwait"
           type="button"
           aria-haspopup="dialog"
-          // The strip shows which week the count is; heard after the day's heading, the count says so.
-          aria-label={count ? [`${count} ${weekSaid(weekStart(props.day), thisWeek(clock))}`, rest].filter(Boolean).join(', ') : undefined}
+          // The strip shows which week the count is; heard after the day's heading, the count says so first, so the words
+          // shown follow in order (WCAG 2.5.3 Label in Name).
+          aria-label={count ? `${week[0]!.toUpperCase()}${week.slice(1)}: ${label}` : undefined}
           onClick={props.onWaiting}
         >
           {label}

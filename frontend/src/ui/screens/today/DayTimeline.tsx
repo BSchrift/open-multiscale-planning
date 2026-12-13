@@ -31,7 +31,7 @@ import { stageOf, useBlockCommands } from '../../components/blocks/useBlockComma
 import { describeBlock, formatRange, isTaskBlock, KIND_WORD, OUTCOME_WORD } from '../../components/blocks/describe';
 import type { BlockKind } from '../../components/blocks/describe';
 import { OutcomeTag } from '../../components/blocks/Outcome';
-import { blockClass, BlockMarks, blockState, LOOK } from '../../components/ds/Block';
+import { blockClass, blockLead, BlockMarks, blockState, LOOK } from '../../components/ds/Block';
 import { shortened, SplitAsk } from '../../components/editors/SplitAsk';
 import type { Shortened } from '../../components/editors/SplitAsk';
 import { Menu, nativeMenu } from '../../components/Menu';
@@ -264,7 +264,13 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   const hours: number[] = [];
   for (let h = from / 60; h < to / 60; h += hourLabelStep(ph)) hours.push(h);
   const others = (i: Item) => laneOf.get(i.id)?.with ?? [];
-  const alt = (i: Item) => `${i.title}, ${i.time}, ${KIND_WORD[i.kind!]}.${i.note ? ` ${i.note}.` : ''}${overlapNote(others(i))}`;
+  // A block's name holds the words on it in the order they're shown (WCAG 2.5.3 Label in Name): Now, Partly or Not done,
+  // its title, then its time, which an Inbox item's block shows after the word Inbox.
+  const alt = (i: Item) => {
+    const lead = i.block ? blockLead(blockState({ result: i.block.result, ended: ended(i.block), now: i.cur }), i.block.result) : '';
+    const shown = i.kind === 'inbox' ? `${i.title}, Inbox, ${i.time}.` : `${i.title}, ${i.time}, ${KIND_WORD[i.kind!]}.`;
+    return `${lead ? `${lead}, ` : ''}${shown}${i.note && i.note !== lead ? ` ${i.note}.` : ''}${overlapNote(others(i))}`;
+  };
   const overlaps = (i: Item) => items.some((o) => o !== i && !o.block !== !i.block && o.from < i.to && i.from < o.to);
   // The day's time ranges, as rails across their hours with a row at the top; blocks across one keep clear of its rail,
   // and a row whose time a block shares keeps to the rail's side.
@@ -727,7 +733,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
                 <OutcomeTag result={i.block.result} />
                 {nextTagged === i.id && pd?.selected !== i.id && <span className="nexttag">Next</span>}
                 <span className="blktitle">{phone && lifted ? `${i.time}, ${i.title}` : i.title}</span>
-              </span>
+              </span>{' '}
               {said}
               {resize && !phone && !compact && <span className="evh" aria-hidden="true" onPointerDown={press(i, 'resize')} />}
               {resize && phone && !compact && (

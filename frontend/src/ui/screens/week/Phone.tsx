@@ -556,6 +556,8 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
   const host = props.host;
   if (host) {
     const words = dayHeading(selDay, day0);
+    // The folded strip's date beside the day's name, which its name holds as shown (WCAG 2.5.3 Label in Name).
+    const slimDate = words.name === longDay(selDay) ? words.date : `${formatWeekday(selDay)} ${Number(selDay.slice(8))}`;
     const w: HostWeek = {
       day: selDay,
       offset,
@@ -647,8 +649,8 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
           }
           slim={{
             name: words.name,
-            date: words.name === longDay(selDay) ? words.date : `${formatWeekday(selDay)} ${Number(selDay.slice(8))}`,
-            label: `${words.name === longDay(selDay) ? '' : `${words.name}, `}${longDay(selDay)} ${Number(selDay.slice(8))}. Show the week`,
+            date: slimDate,
+            label: `${words.name}, ${slimDate}. Show the week`,
             dots,
             slide: slid,
           }}

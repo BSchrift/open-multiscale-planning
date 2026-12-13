@@ -68,7 +68,7 @@ describe("next week's planning row", () => {
   it.each(['desktop', 'phone'] as Layout[])('on %s, one tap schedules the best time, with Undo, and the row goes', async (layout) => {
     const t = await open({ layout });
     const r = await row(layout);
-    await userEvent.click(within(r).getByRole('button', { name: 'Schedule for Friday, Nov 6 at 5pm: planning' }));
+    await userEvent.click(within(r).getByRole('button', { name: 'Schedule for Fri 5pm: planning' }));
     expect(await screen.findByText('Planning scheduled for Fri 5pm.')).toBeVisible();
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Plan next week' })).toBeNull());
     expect(await blocksOf(t, NEXT_ID)).toMatchObject([{ start: at('2026-11-06', '17:00'), end: at('2026-11-06', '17:30') }]);
@@ -292,7 +292,7 @@ describe('the row learns', () => {
     await open({ seed: history });
     const r = await row();
     expect(within(r).getByText(/About 45m · 1 in your Inbox/)).toBeVisible();
-    expect(within(r).getByRole('button', { name: 'Schedule for Sunday, Nov 8 at 5pm: planning' })).toBeVisible();
+    expect(within(r).getByRole('button', { name: 'Schedule for Sun 5pm: planning' })).toBeVisible();
     await userEvent.click(within(r).getByRole('button', { name: 'Choose a time to plan next week' }));
     const sheet = await screen.findByRole('dialog', { name: 'When will you plan next week?' });
     expect(within(sheet).getByText('About 45m, from your last 4 plans.')).toBeVisible();

@@ -176,7 +176,7 @@ test('phone: compare days, move the task to another day, place it, and place the
   await popup.getByRole('button', { name: 'Cancel' }).click();
   await expect(popup).toHaveCount(0);
 
-  await strip.getByRole('button', { name: /^Tue Nov 3, .*suggested 7:30am$/ }).click();
+  await strip.getByRole('button', { name: /^Tue Nov 3, .*, 7:30am suggested(,|$)/ }).click();
   await expect(page.getByRole('heading', { name: 'Tue Nov 3' })).toBeVisible();
   const moveHere = page.getByRole('button', { name: 'Move to Tue Nov 3' });
   await expectTapTarget(moveHere);

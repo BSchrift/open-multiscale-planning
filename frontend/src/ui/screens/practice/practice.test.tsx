@@ -180,7 +180,7 @@ describe("a practice's popup", () => {
 
   it('opens from its name in To schedule with no block, where its actions are Pause practice, with Undo', async () => {
     const t = await open('today', piano);
-    await userEvent.click(await screen.findByRole('button', { name: /^Piano practice, Practice, .*to schedule$/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Piano practice, .*, Practice.*, to schedule$/ }));
     await userEvent.click(within(screen.getByRole('group', { name: 'Piano practice' })).getByRole('button', { name: 'Piano practice' }));
     const popup = await popupOf('Piano practice');
     expect(sections(popup)).toEqual(['Actions', ...FIELDS]);
@@ -275,7 +275,7 @@ describe("a practice's popup", () => {
     await userEvent.click(await screen.findByRole('button', { name: /^Piano practice, 4pm to 4:30pm/ }));
     await userEvent.click(within(await popupOf('Piano practice')).getByRole('button', { name: 'Drop practice' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Piano practice' })).toBeNull());
-    await userEvent.click(await screen.findByRole('button', { name: /^Piano practice, 1:45pm to 2:30pm/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Now, Piano practice, 1:45pm to 2:30pm/ }));
     const popup = await popupOf('Piano practice');
     expect(within(popup).getByText('Piano practice was dropped. No sessions are planned, and its history stays.')).toBeVisible();
     expect(within(popup).queryByRole('button', { name: 'Drop practice' })).toBeNull();

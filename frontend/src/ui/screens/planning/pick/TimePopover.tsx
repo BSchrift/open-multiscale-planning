@@ -18,7 +18,6 @@ import { Popover } from '../../../components/Popover';
 import { stopIndex, weekStops } from './model';
 import type { PickTask } from './model';
 import { Button } from '../../../components/ds/Button';
-import { Chip } from '../../../components/ds/Controls';
 import { WeekPills } from '../../../components/ds/WeekPills';
 
 /** The day a task has, or '' for none: a run's first day, which a choice here makes its only one. */
@@ -52,7 +51,7 @@ export function TimePopover(props: {
   const { row } = props;
   const had = dayOf(row);
   const [day, setDay] = useState<LocalDate | ''>(had);
-  // Add day shows the days before one is chosen.
+  // Add day shows the day picker before one is chosen.
   const [dayOpen, setDayOpen] = useState(false);
   const hadBetween = betweenOf(row.c.task);
   // null until Add time, then each end as typed.
@@ -143,9 +142,9 @@ export function TimePopover(props: {
         (day || dayOpen ? (
           <div className="pickwhen">
             <div className="pickwhenhead">
-              <span className="small" id={`${id}-day`}>
+              <label className="small" htmlFor={`${id}-days`}>
                 Day
-              </span>
+              </label>
               {day && (
                 <Button
                   variant="icon"
@@ -163,21 +162,25 @@ export function TimePopover(props: {
                 />
               )}
             </div>
-            <div className="pickdays" role="group" aria-labelledby={`${id}-day`}>
-              {days.map((d, i) => (
-                <Chip
-                  key={d}
-                  pressed={d === day}
-                  autoFocus={dayOpen && !day && i === 0}
-                  onClick={() => {
-                    setDay(d);
-                    edit();
-                  }}
-                >
-                  {`${formatWeekday(d)} ${formatDate(d)}`}
-                </Chip>
+            <select
+              id={`${id}-days`}
+              className="field"
+              autoFocus={dayOpen && !day}
+              value={day}
+              onChange={(e) => {
+                setDay(e.target.value);
+                edit();
+              }}
+            >
+              {!day && (
+                <option value="" disabled>
+                  No day
+                </option>
+              )}
+              {days.map((d) => (
+                <option key={d} value={d}>{`${formatWeekday(d)} ${formatDate(d)}`}</option>
               ))}
-            </div>
+            </select>
           </div>
         ) : (
           <Button variant="quiet" size="compact" icon="plus" className="pickadd" type="button" autoFocus={cleared === 'day'} onClick={() => setDayOpen(true)}>

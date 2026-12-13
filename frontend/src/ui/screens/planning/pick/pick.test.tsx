@@ -848,11 +848,15 @@ describe('Pick tasks: a day for a task', () => {
     // A time is on its day, so it waits for one.
     expect(within(pop).queryByRole('button', { name: 'Add time' })).toBeNull();
     await userEvent.click(within(pop).getByRole('button', { name: 'Add day' }));
-    const days = within(pop).getByRole('group', { name: 'Day' });
-    expect(within(days).getAllByRole('button').map((b) => b.textContent)).toEqual(['Mon Nov 2', 'Tue Nov 3', 'Wed Nov 4', 'Thu Nov 5', 'Fri Nov 6', 'Sat Nov 7', 'Sun Nov 8']);
-    expect(within(days).queryByRole('button', { pressed: true })).toBeNull();
-    await userEvent.click(within(days).getByRole('button', { name: 'Wed Nov 4' }));
-    expect(within(days).getByRole('button', { name: 'Wed Nov 4' })).toHaveAttribute('aria-pressed', 'true');
+    // One picker of the week's days, not a button for each, and none chosen yet.
+    expect(within(pop).queryByRole('group', { name: 'Day' })).toBeNull();
+    const day = within(pop).getByRole('combobox', { name: 'Day' });
+    expect(day).toHaveFocus();
+    expect(within(day).getAllByRole('option').map((o) => o.textContent)).toEqual(['No day', 'Mon Nov 2', 'Tue Nov 3', 'Wed Nov 4', 'Thu Nov 5', 'Fri Nov 6', 'Sat Nov 7', 'Sun Nov 8']);
+    expect(day).toHaveDisplayValue('No day');
+    expect(within(pop).queryByRole('button', { name: 'Add time' })).toBeNull();
+    await userEvent.selectOptions(day, 'Wed Nov 4');
+    expect(day).toHaveDisplayValue('Wed Nov 4');
     expect(within(pop).getByRole('button', { name: 'Clear day' })).toBeInTheDocument();
     expect(within(pop).getByRole('button', { name: 'Add time' })).toBeInTheDocument();
     await userEvent.click(within(pop).getByRole('button', { name: 'Save' }));
@@ -869,7 +873,7 @@ describe('Pick tasks: a day for a task', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Add to this week: Outline chapter two' }));
     const pop = screen.getByRole('dialog', { name: 'Outline chapter two' });
     await userEvent.click(within(pop).getByRole('button', { name: 'Add day' }));
-    await userEvent.click(within(pop).getByRole('button', { name: 'Thu Nov 5' }));
+    await userEvent.selectOptions(within(pop).getByRole('combobox', { name: 'Day' }), 'Thu Nov 5');
     await userEvent.click(within(pop).getByRole('button', { name: 'Save' }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 't3'))?.schedule).toEqual({ type: 'once', from: '2026-11-05', to: null }));
     await waitFor(async () => expect(await pick(t, 't3')).toBeTruthy());
@@ -901,16 +905,16 @@ describe('Pick tasks: a day for a task', () => {
     await openReport();
     await userEvent.click(await screen.findByRole('button', { name: /this week: Collect the sources$/ }));
     let pop = screen.getByRole('dialog', { name: 'Collect the sources' });
-    expect(within(pop).getByRole('button', { name: 'Wed Nov 4' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(pop).getByRole('combobox', { name: 'Day' })).toHaveDisplayValue('Wed Nov 4');
     expect(within(pop).queryByRole('button', { name: 'Add day' })).toBeNull();
-    await userEvent.click(within(pop).getByRole('button', { name: 'Fri Nov 6' }));
+    await userEvent.selectOptions(within(pop).getByRole('combobox', { name: 'Day' }), 'Fri Nov 6');
     await userEvent.click(within(pop).getByRole('button', { name: 'Save' }));
     await waitFor(async () => expect(await getRecord(t.db, 'task', 't1')).toMatchObject({ schedule: { type: 'once', from: '2026-11-06' }, deadline: true }));
 
     await userEvent.click(await screen.findByRole('button', { name: /this week: Collect the sources$/ }));
     pop = screen.getByRole('dialog', { name: 'Collect the sources' });
     await userEvent.click(within(pop).getByRole('button', { name: 'Clear day' }));
-    expect(within(pop).queryByRole('group', { name: 'Day' })).toBeNull();
+    expect(within(pop).queryByRole('combobox', { name: 'Day' })).toBeNull();
     expect(within(pop).getByRole('button', { name: 'Add day' })).toHaveFocus();
     await userEvent.click(within(pop).getByRole('button', { name: 'Save' }));
     await waitFor(async () => expect(await getRecord(t.db, 'task', 't1')).toMatchObject({ schedule: { type: 'once', from: null }, deadline: null }));

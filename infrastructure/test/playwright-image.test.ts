@@ -110,7 +110,9 @@ describe("CI's browser jobs", () => {
       // The Mac app's rows drive Electron, which brings its own Chromium, on the runner.
       assert.deepEqual(parse(read(name)).jobs.time.container, { image: `\${{ matrix.platform != 'mac' && '${image}' || '' }}`, options: '--ipc=host' }, name);
     }
-    assert.ok(parse(read('perf-nightly.yml')).jobs.sync.steps.some((step: { run?: string }) => step.run?.includes('scripts/playwright-image.sh serve')));
+    for (const job of ['sync', 'battery']) {
+      assert.ok(parse(read('perf-nightly.yml')).jobs[job].steps.some((step: { run?: string }) => step.run?.includes('scripts/playwright-image.sh serve')), job);
+    }
   });
 
   it('check that the image matches @playwright/test', () => {

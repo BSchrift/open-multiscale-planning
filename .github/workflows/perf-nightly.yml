@@ -167,17 +167,11 @@ jobs:
       - run: npm ci --ignore-scripts
         working-directory: frontend
       - id: versions
-        run: |
-          echo "playwright=$(node -p "require('playwright-core/package.json').version")" >>"$GITHUB_OUTPUT"
-          echo "electron=$(node -p "require('electron/package.json').version")" >>"$GITHUB_OUTPUT"
-          . /etc/os-release && echo "os=$ID-$VERSION_ID" >>"$GITHUB_OUTPUT"
+        run: echo "electron=$(node -p "require('electron/package.json').version")" >>"$GITHUB_OUTPUT"
         working-directory: frontend
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ steps.versions.outputs.os }}-${{ steps.versions.outputs.playwright }}-chromium
-      - run: npx playwright install --with-deps chromium
-        working-directory: frontend
+      # The Mac app runs here on the runner under xvfb, so only the browsers run in Playwright's image, sharing the
+      # runner's network (scripts/playwright-image.sh serve).
+      - run: scripts/playwright-image.sh serve >>"$GITHUB_ENV"
       - uses: actions/cache@v4
         with:
           path: ~/.cache/electron

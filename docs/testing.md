@@ -119,7 +119,8 @@ them from Ubuntu's package mirrors, which stalled and failed runs when a mirror 
   WebKit tests took about half as long again as on the runner (Dec 2, 2026), and with it the same time.
 - e2e-stack, e2e-compat, e2e-staging-retention and the nightly sync timing run the local stack with Docker and Go on the
   runner, so only their browsers run in the image: `scripts/playwright-image.sh serve` starts them as a Playwright
-  server on the runner's network, and `PW_TEST_CONNECT_WS_ENDPOINT` points the tests at it.
+  server on the runner's network, and `PW_TEST_CONNECT_WS_ENDPOINT` points the tests at it. The nightly battery job
+  does the same, since its Mac app row runs on the runner in the same job as the browser's.
 - The Mac app's rows run on the runner, since Electron brings its own Chromium.
 - `scripts/reference-shots.sh` redraws the reference screenshots in it, as e2e-browser compares them.
 

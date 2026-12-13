@@ -6,6 +6,7 @@
 //   files.run();                 // after a sync: uploads what's waiting
 //   files.state(id);             // { kind: 'uploading', sent } and so on, for the row
 //   await files.open(id);        // the bytes, downloaded once and kept
+//   await files.sweep();         // after expiry: removes the bytes of attachments that went
 
 import type { Clock } from './clock';
 import { nowInstant } from './dates';
@@ -17,6 +18,9 @@ import type { Instant } from './types';
 export interface FileBytes {
   get(id: string): Promise<Blob | null>;
   put(id: string, file: Blob): Promise<void>;
+  remove(id: string): Promise<void>;
+  /** The ids of every file kept. */
+  ids(): Promise<string[]>;
 }
 
 /** The API's /files routes, and the plain requests to storage its links are for. Each throws when offline. */
@@ -64,6 +68,8 @@ interface Pending {
 }
 
 const body = async (res: Response) => (await res.json().catch(() => null)) as Record<string, unknown> | null;
+
+const BATCH = 100;
 
 export function createFiles(deps: { db: Db; clock: Clock; store: FileBytes; api: FilesApi }) {
   const { db, clock, store, api } = deps;
@@ -199,6 +205,28 @@ export function createFiles(deps: { db: Db; clock: Clock; store: FileBytes; api:
       }
       await store.put(id, file);
       return file;
+    },
+    /**
+     * Removes the files kept here whose attachment this device no longer holds: expired, or left out of a pull of
+     * everything. A removed attachment's record stays until it expires, and its file with it, so Undo brings back both.
+     * A new attachment's record is written before its file, so a file is never removed for a record still to come.
+     * Returns how many it removed.
+     */
+    async sweep(): Promise<number> {
+      const ids = await store.ids();
+      let removed = 0;
+      for (let i = 0; i < ids.length; i += BATCH) {
+        const batch = ids.slice(i, i + BATCH);
+        const params = Object.fromEntries(batch.map((id, n) => [`id${n}`, id]));
+        const list = batch.map((_, n) => `:id${n}`).join(', ');
+        const held = new Set((await db.all<{ id: string }>(`SELECT id FROM records WHERE type = 'attachment' AND id IN (${list})`, params)).map((r) => r.id));
+        for (const id of batch) {
+          if (held.has(id)) continue;
+          await store.remove(id);
+          removed++;
+        }
+      }
+      return removed;
     },
   };
 }

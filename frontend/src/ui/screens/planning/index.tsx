@@ -5,10 +5,11 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { addWeeks, formatMinutes, formatTime, formatWeekRange, formatWeekday, localDate, weekStart } from '../../../core/dates';
-import { applyPlanChange, autoPickedOneOffs, minutesLeft } from '../../../core/plan';
-import { addPlanningMinutes, finishWeek, stopPlanning } from '../../../core/planning';
+import { autoPickedOneOffs, minutesLeft } from '../../../core/plan';
+import { addPlanningMinutes, finishWeek, stopPlanning, weekPlanningId } from '../../../core/planning';
 import { getRecord, listRecords, setWeekPick, weekPickId } from '../../../core/records';
 import type { LocalDate } from '../../../core/types';
+import { recorded } from '../../../core/undo';
 import { AddMenu } from '../../components/AddMenu';
 import type { AddItem } from '../../components/AddMenu';
 import { useToast } from '../../components/Toast';
@@ -101,8 +102,10 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
 
   const time = usePlanningTime((w, minutes, began) => addPlanningMinutes(w, week, minutes, began));
   // Finishing the plan finishes its planning task, and frees what's left of its block, with Undo for all of it.
-  const finish = useMutation((w) => finishWeek(w, week, clock));
-  const undo = useMutation((w, reverse: Awaited<ReturnType<typeof finishWeek>>['reverse']) => applyPlanChange(w, reverse));
+  const finish = useMutation(async (w) => {
+    const done = await finishWeek(w, week, clock);
+    return { ...done, ...(await recorded(w.sql, done.reverse)) };
+  });
   const onFinish = async () => {
     await time.flush();
     const done = await finish.run();
@@ -110,7 +113,9 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
     const zone = clock.zone();
     const freed = done.freed && `${formatWeekday(localDate(done.freed, zone))} ${formatTime(done.freed, zone)}`;
     const message = freed ? `Week planned. ${freed} is free again.` : done.minutes ? `Week planned in ${formatMinutes(done.minutes)}.` : 'Week planned.';
-    toast.show(message, { undo: () => undo.run(done.reverse) });
+    toast.show(message, {
+      step: { name: 'Finish plan', subject: { type: 'task', id: weekPlanningId(week) }, ...(freed ? { words: 'Week planned.' } : {}), reverse: done.reverse, wrote: done.wrote },
+    });
     close();
   };
   // Save and exit: a planning block under way ends now. Everything else is already saved.

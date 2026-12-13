@@ -5,9 +5,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
 import { tagCounts } from '../../../core/queries';
-import { getSettings } from '../../../core/records';
+import { getSettings, SETTINGS_ID } from '../../../core/records';
+import type { Writer } from '../../../core/records';
 import { colourOf, normalTag, pickTagColour, retag, TAG_COLOURS, undoRetag } from '../../../core/tags';
-import type { Retagged, TagColour, TagFilter } from '../../../core/tags';
+import type { TagColour, TagFilter } from '../../../core/tags';
 import type { Layout } from '../../app/registry';
 import { useNav } from '../../app/nav';
 import { useMutation, useQuery } from '../../app/store';
@@ -102,10 +103,6 @@ function TagList(props: { phone: boolean }) {
   latestFilter.current = filter;
 
   const doRetag = useMutation((w, from: string, to: string | null) => retag(w, from, to));
-  const doUndo = useMutation(async (w, done: Retagged) => {
-    await undoRetag(w, done);
-    return true;
-  });
   const pick = useMutation((w, tag: string, colour: TagColour) => pickTagColour(w, tag, colour));
 
   useEffect(() => {
@@ -133,15 +130,22 @@ function TagList(props: { phone: boolean }) {
     const before = latestFilter.current;
     const after = to === null ? null : carried(before, from, to);
     if (after) setFilter(after);
-    const undo = async () => {
-      if (!(await doUndo.run(done))) return;
-      if (after && JSON.stringify(latestFilter.current) === JSON.stringify(after)) setFilter(before);
-      setFocusPen(from);
-    };
-    if (to === null) toast.show(`Deleted #${from} from ${counted(done.tasks, done.notes, ' and ')}.`, { undo, focusUndo: true });
-    else if (merge) toast.show(`Merged #${from} into #${to}.`, { undo, focusUndo: true });
+    // A plan change can't hold a retag, so its undo runs undoRetag, which leaves anything changed since, and has no redo.
+    const step = (name: string) => ({
+      name,
+      subject: { type: 'settings' as const, id: SETTINGS_ID },
+      reverse: { writes: [] },
+      wrote: [],
+      apply: (w: Writer) => undoRetag(w, done).then(() => null),
+      after: () => {
+        if (after && JSON.stringify(latestFilter.current) === JSON.stringify(after)) setFilter(before);
+        setFocusPen(from);
+      },
+    });
+    if (to === null) toast.show(`Deleted #${from} from ${counted(done.tasks, done.notes, ' and ')}.`, { step: step('Delete tag'), focusUndo: true });
+    else if (merge) toast.show(`Merged #${from} into #${to}.`, { step: step('Merge tags'), focusUndo: true });
     else {
-      toast.show(`Renamed #${from} to #${to}.`, { undo });
+      toast.show(`Renamed #${from} to #${to}.`, { step: step('Rename tag') });
       setFocusPen(to);
     }
   };

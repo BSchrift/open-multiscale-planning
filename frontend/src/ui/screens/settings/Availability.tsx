@@ -1,7 +1,7 @@
 // The unavailable list: times closed to projects, one offs or both. Settings and first-run setup both edit it here.
 
 import { formatTimeOfDay } from '../../../core/dates';
-import { getSettings, updateSettings } from '../../../core/records';
+import { getSettings, SETTINGS_ID, updateSettings } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import type { AvailabilityBlock, TimeOfDay } from '../../../core/types';
 import type { Layout } from '../../app/registry';
@@ -129,8 +129,11 @@ export function UnavailableList(props: { layout: Layout }) {
   const remove = async (i: number) => {
     const block = (await edit.run((list) => list.filter((_, j) => j !== i)))?.[i];
     if (!block) return;
-    const undo = () => edit.run((list) => [...list.slice(0, i), block, ...list.slice(i)]);
-    toast.show(`Removed unavailable time ${blockName(block)}.`, { undo, focusUndo: true });
+    // shortcut: its own code, with nothing for the history to check and no redo, since a plan change can't write settings;
+    // make it a plain reverse once RecordWrite takes them.
+    const apply = async (w: Writer) => (await editList(w, (list) => [...list.slice(0, i), block, ...list.slice(i)]), null);
+    const step = { name: 'Remove', subject: { type: 'settings' as const, id: SETTINGS_ID }, reverse: { writes: [] }, wrote: [], apply };
+    toast.show(`Removed unavailable time ${blockName(block)}.`, { step, focusUndo: true });
   };
   if (!settings) return null;
   return (

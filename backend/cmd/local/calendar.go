@@ -22,6 +22,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/kms"
 	"github.com/aws/aws-sdk-go-v2/service/ssm"
 
+	"github.com/BSchrift/open-multiscale-planning/backend/internal/ddb"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/fakes"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/gcal"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/obs"
@@ -345,7 +346,7 @@ func wakesWorker(record streamtypes.Record) (string, bool) {
 	if pk == nil || !ok || !slices.ContainsFunc(wakePrefixes, func(prefix string) bool { return strings.HasPrefix(sk.Value, prefix) }) {
 		return "", false
 	}
-	return strings.CutPrefix(pk.Value, "user#")
+	return ddb.CutUser(pk.Value)
 }
 
 // poll reads all new stream records and returns whose should wake the worker.

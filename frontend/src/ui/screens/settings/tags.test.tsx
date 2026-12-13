@@ -73,6 +73,25 @@ describe.each(['desktop', 'phone'] as const)('Settings › Tags, on %s', (layout
     expect(await tagsOf(t, 'task', 'i3')).toEqual(['town']);
   });
 
+  it('undoes a rename and a delete from the history, after their toasts have gone', async () => {
+    const t = await open(layout);
+    await userEvent.click(await screen.findByRole('button', { name: 'Rename tag town' }));
+    const field = screen.getByRole('textbox', { name: 'Rename tag town' });
+    await userEvent.clear(field);
+    await userEvent.type(field, 'city{Enter}');
+    await screen.findByText('Renamed #town to #city.');
+    expect(t.history.next().undo).toBe('Rename tag');
+    expect((await t.history.undo()).kind).toBe('done');
+    expect(await tagsOf(t, 'task', 'i3')).toEqual(['town']);
+    await screen.findByRole('button', { name: 'Rename tag town' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete tag calls' }));
+    await screen.findByText('Deleted #calls from 1 task.');
+    expect(t.history.next().undo).toBe('Delete tag');
+    expect((await t.history.undo()).kind).toBe('done');
+    expect(await tagsOf(t, 'task', 'i1')).toEqual(['errands', 'calls']);
+  });
+
   it('keeps the colour a tag had through a rename', async () => {
     const t = await open(layout);
     await userEvent.click(await screen.findByRole('button', { name: 'Rename tag town' }));

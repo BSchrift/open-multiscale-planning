@@ -170,6 +170,37 @@ for (const width of [390, 375]) {
   });
 }
 
+test("at the largest text, an icon button's icon sits in the middle of its box", async ({ page }, info) => {
+  await open(page);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'More' }).click();
+  await pane(page, 'More').getByRole('button', { name: /^Done/ }).click();
+  const buttons = pane(page, 'Done').getByRole('button', { name: /^(Previous|Next) day$/ });
+  await expect(buttons).toHaveCount(2);
+  await textSize(page, 53);
+  for (const button of await buttons.all()) {
+    const [box, icon] = await button.evaluate((el) => [el.getBoundingClientRect().toJSON(), el.querySelector('svg')!.getBoundingClientRect().toJSON()] as DOMRect[]);
+    expect(Math.abs(icon!.y + icon!.height / 2 - (box!.y + box!.height / 2)), `${await button.getAttribute('aria-label')}: its icon's distance from the middle`).toBeLessThanOrEqual(1);
+    expect(Math.abs(icon!.x + icon!.width / 2 - (box!.x + box!.width / 2))).toBeLessThanOrEqual(1);
+  }
+  await page.screenshot({ path: info.outputPath('done-chevrons-53.png') });
+});
+
+test("at the largest text, a Plan card's dates drop under its heading rather than squeeze beside it", async ({ page }, info) => {
+  await open(page);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
+  const card = pane(page, 'Plan').getByRole('region', { name: 'This week' });
+  await expect(card).toBeVisible();
+  await textSize(page, 53);
+  const heading = (await card.getByRole('heading', { name: 'This week' }).boundingBox())!;
+  const dates = card.getByText('Nov 2 to Nov 8');
+  const box = (await dates.boundingBox())!;
+  expect(box.y, 'the dates start under the heading').toBeGreaterThanOrEqual(heading.y + heading.height - 0.5);
+  // Its own line, at most two: squeezed beside the heading the dates took three.
+  const lines = await dates.evaluate((el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight));
+  expect(lines).toBeLessThanOrEqual(2.1);
+  await page.screenshot({ path: info.outputPath('plan-card-53.png') });
+});
+
 /**
  * The share of the screen's height that shows what scrolls, sampled down its middle. The rest is pinned: a bar outside
  * what scrolls, or one stuck inside it.

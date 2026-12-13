@@ -21,7 +21,7 @@ import { TaskName } from '../../components/task/TaskName';
 import { useToast } from '../../components/Toast';
 import { Button } from '../../components/ds/Button';
 
-const INTRO = "Planned work that didn't get done. It still belongs to its project or One offs, and you choose a new time when it suits you.";
+const INTRO = "Planned work that didn't get done.";
 
 type WorkOf = (item: QueueItem, week: LocalDate) => Work;
 

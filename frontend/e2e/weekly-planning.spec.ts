@@ -164,7 +164,7 @@ test('Review names each aim not reached, the weekly one offs aim among them, the
   await steps(page).getByRole('button', { name: phone ? 'Review' : '4. Review' }).click();
   await expect(page.getByRole('heading', { name: '1 aim not reached' })).toBeVisible();
   await expect(page.getByText('One offs: 0m of 1h aim')).toBeVisible();
-  await expect(page.getByText('You can still finish short of an aim.')).toBeVisible();
+  await expect(page.getByText('You can still finish short of an aim.')).toHaveCount(0);
   await expect(page.getByText(/^Write the report:/)).toHaveCount(0);
 
   // The aim taken off in Settings, on this device or another, Review follows.

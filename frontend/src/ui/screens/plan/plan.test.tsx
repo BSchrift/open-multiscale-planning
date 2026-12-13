@@ -92,7 +92,7 @@ describe('Plan page', () => {
       await page(layout);
       expect(await screen.findByRole('heading', { level: 1, name: 'Plan' })).toBeVisible();
       expect(screen.getByRole('heading', { name: 'Calendar quarters' })).toBeVisible();
-      expect(screen.getByText('Plan the next stretch. Projects keep their own dates.')).toBeVisible();
+      expect(screen.getByText('Plan the next stretch.')).toBeVisible();
       expect(screen.getByText('This stretch: Oct 1 to Dec 31. Next planning: Dec 24.')).toBeVisible();
       expect(screen.getByRole('button', { name: 'Plan now' })).toBeVisible();
       const current = await screen.findByRole('region', { name: 'Current plan, Oct 1 to Dec 31' });
@@ -149,7 +149,7 @@ describe('Plan page', () => {
     it('turns the schedule off', async () => {
       const t = await page(layout, { params: { cadence: 'edit' } });
       await userEvent.click(await screen.findByRole('checkbox', { name: 'Remind me to plan on a schedule' }));
-      expect(screen.getByText('No stretches or reminders. You can still plan whenever you like.')).toBeVisible();
+      expect(screen.getByText('No stretches or reminders.')).toBeVisible();
       await userEvent.click(screen.getByRole('button', { name: 'Save' }));
       expect(await screen.findByRole('heading', { name: 'Set your planning cadence' })).toBeVisible();
       expect((await getSettings(t.db)).plan_cadence).toBeNull();
@@ -164,7 +164,7 @@ describe('Plan page', () => {
     it('never planned, asks at once for a first plan of this stretch from today', async () => {
       const t = await page(layout, { seed: unplanned });
       expect(await screen.findByText('This stretch: Nov 2 to Dec 31. Time to plan your first stretch.')).toBeVisible();
-      expect(screen.getByText('Plan your first stretch. Projects keep their own dates.')).toBeVisible();
+      expect(screen.getByText('Plan your first stretch.')).toBeVisible();
       await userEvent.click(screen.getByRole('button', { name: 'Plan your first stretch' }));
       expect(t.nav().flow?.area).toBe('plan');
     });
@@ -400,7 +400,7 @@ describe('Planning ahead', () => {
       await userEvent.click(open);
       expect(await screen.findByRole('heading', { level: 1, name: 'Bake a sourdough loaf' })).toBeVisible();
       expect(screen.queryByRole('navigation', { name: 'Planning steps' })).toBeNull();
-      expect(await screen.findByText('Planning is saved, so you can continue it later.')).toBeVisible();
+      expect(await screen.findByText('Planning saved.')).toBeVisible();
       await waitFor(async () => expect((await getSettings(t.db)).stretch_planning).toMatchObject({ start: '2027-01-01', min: 4 }));
 
       // Plan is a tab on both, and it's kept as it was left.

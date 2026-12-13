@@ -326,7 +326,6 @@ export function ScheduleFields(props: { value: ScheduleDraft; onChange(s: Schedu
         </span>
         <span className="sr">{`Summary: ${scheduleRule(s, true)}`}</span>
       </p>
-      <p className="small quiet">Sessions you've placed stay put. Sessions still to place follow this schedule.</p>
       <div className="sr" aria-live="polite">
         {said}
       </div>

@@ -50,7 +50,7 @@ import { minutesWords } from './Raised';
 import { defaultSelection, openMinute, raiseOf } from './selection';
 import { ShiftPanel, useConflict } from './ShiftPanel';
 import { ToScheduleActions, useToSchedule } from './ToSchedule';
-import { useLargeText } from './list';
+import { useLargeText } from '../../app/largeText';
 import { dayList } from '../../../core/dayList';
 import { DayListBand } from './DayListBand';
 import { useLanding } from '../week/landing';

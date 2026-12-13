@@ -120,10 +120,14 @@ controls' names says its words in full.
 - **Layers, lowest first:** `--z-raised` (a lift within a component), `--z-sticky`, `--z-nav`, `--z-overlay` (scrims
   and sheets), `--z-dialog`, `--z-toast`.
 - **Motion:** `--dur-fast` (120ms: hover and press), `--dur-medium` (200ms: things that appear), `--dur-slow` (250ms:
-  sheets), on one curve, `--ease`. With `prefers-reduced-motion`, fades only. The one exception follows a finger:
+  sheets), on one curve, `--ease`. With `prefers-reduced-motion`, fades only. The exceptions follow a finger:
   swiping from day to day settles by a spring from the finger's speed, with the values in `swipePhysics.ts`, and with
   `prefers-reduced-motion` the day changes as the finger lifts. A swipe that carries the day into the week beside slides
-  the phone's week strip there in `--dur-slow` as the day passes halfway; with `prefers-reduced-motion` it switches.
+  the phone's week strip there in `--dur-slow` as the day passes halfway; with `prefers-reduced-motion` it switches. A
+  phone sheet dragged down by its grabber follows the finger too, and the scrim lightens as it goes, each on a layer of
+  its own so a move paints nothing. Let go past 80px, or flicked down from 16px, it carries on out of sight and closes;
+  let go short of that, or while pushing it back up, it springs back. Both go on the day swipe's spring from the
+  finger's speed. With `prefers-reduced-motion` it closes or settles as the finger lifts (`dragToClose.ts`).
 
 ## Focus
 
@@ -194,8 +198,22 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **`Chip`**: a toggle, such as a day or a filter: `<Chip pressed={on} onClick={...}>Mon</Chip>`.
 - **`Switch`**: an on-off setting, such as Add to this week: `<Switch checked={on} onChange={setOn} label="Add to this
   week" />`. Its name stays the same; on or off says the rest.
+- **`WeekPills`**: Add to a week: "Add to", then two toggle pills, This week and Next week. `<WeekPills value={week}
+  onChange={setWeek} keys={{ this: 'Alt+W', next: 'Alt+N' }} />`, with `value` `'this'`, `'next'` or `null`. In the tag
+  pill's geometry, sides at 0.9 of the text size and 0.15 above and below, with the 3:1 control line for an edge; the
+  one on takes Chip's chosen look, the accent's tint, an accent edge and strong text, and each keeps the width of its
+  strong text, so choosing one moves nothing. At most one is on, and tapping the one on turns it off. Each is named in
+  full, "Add to next week", since iPhone's VoiceOver doesn't read a group's name; the "Add to" shown isn't read. Its tap
+  area reaches past its edge, 36px tall on desktop and 44pt on phone, and the pills wrap under the words at large text.
+  Inside planning the weeks go by their dates, `names={['Nov 16 to 22', 'Nov 23 to 29']}`, named "Add to Nov 23 to 29";
+  in a form whose labels sit above their fields, `className="stacked"` puts "Add to" above the pills in the label style.
+  It's the one way to choose a week: where nothing around it handles keys, as in planning, `letterKeys` lets W and N
+  toggle the pills while one has focus.
 - **`Segmented`**: two or three views of one thing, such as Calendar and List.
 - **`TextField`**: a field with its label above, and help and error text tied to it.
+- **Sliders**: `EstimateSlider` sets a time estimate or an aim. Every `<input type="range">` takes one look from
+  `shell.css`: a 6px `--line` track, filled with `--accent` up to a 24px handle. The browsers' own tracks fall under
+  3:1. The hour slider in Settings draws its own two handles.
 - **`Card`**: a section card named by its heading, with the section's actions beside it.
 - **`ListRow`**: a row's title and meta line, then its trailing icons in one fixed column, so a pencil and a chevron
   line up from row to row.

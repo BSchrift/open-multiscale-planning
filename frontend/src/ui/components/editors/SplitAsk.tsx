@@ -5,15 +5,14 @@
 // appears rather than taking focus, and from inside it, Escape is Split it. A task with no estimate never asks.
 
 import { useEffect, useId, useState } from 'react';
-import { moveBlock } from '../../../core/blocks';
 import { formatMinutes } from '../../../core/dates';
-import { applyPlanChange } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
 import { getRecord } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { GRID, slotInstants } from '../../../core/slots';
 import type { Slot } from '../../../core/slots';
 import { shortenEstimate } from '../../../core/tasks';
+import { recorded } from '../../../core/undo';
 import type { LocalDate, Minutes } from '../../../core/types';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { useToast } from '../Toast';
@@ -53,7 +52,8 @@ export function SplitAsk(props: { ask: Shortened; sheet?: boolean; onDone(): voi
   const { layout, clock } = useApp();
   const toast = useToast();
   const id = useId();
-  const { run } = useMutation((w: Writer, fn: (w: Writer) => Promise<PlanChange>) => fn(w));
+  // Each comes back with what it wrote, for the undo history.
+  const { run } = useMutation(async (w: Writer, fn: (w: Writer) => Promise<PlanChange>) => recorded(w.sql, await fn(w)));
   const estimate = useQuery((sql) => getRecord(sql, 'task', ask.taskId), [ask.taskId]).data?.estimate_min;
   const by = ask.wasMin - (ask.slot.end - ask.slot.start);
   const rest = formatMinutes(by);
@@ -64,20 +64,23 @@ export function SplitAsk(props: { ask: Shortened; sheet?: boolean; onDone(): voi
   useEffect(() => setSaid(`${what} ${question}`), [what, question]);
   if (!estimate) return null;
 
-  const split = () => {
+  const split = async () => {
     props.onDone();
-    // Undo puts the block back to its length before the shortening.
+    // Nothing is written: Undo puts the block back to its length before the shortening.
     const back = { ...ask.slot, end: ask.slot.start + ask.wasMin };
-    toast.show(`Split ${ask.title}: ${rest} stays to schedule.`, { undo: () => run((w) => moveBlock(w, ask.blockId, slotInstants(back, clock.zone()))) });
+    const reverse: PlanChange = { writes: [{ type: 'time_block', id: ask.blockId, fields: slotInstants(back, clock.zone()) }] };
+    const done = await run(async () => reverse);
+    if (done) toast.show(`Split ${ask.title}: ${rest} stays to schedule.`, { step: { name: 'Split', subject: { type: 'time_block', id: ask.blockId }, ...done } });
   };
   const change = async () => {
     props.onDone();
-    const reverse = await run((w) => shortenEstimate(w, ask.taskId, by, ask.week));
-    if (!reverse) return;
+    const done = await run((w) => shortenEstimate(w, ask.taskId, by, ask.week));
+    if (!done) return;
     // The reverse holds the estimate it replaced.
-    const was = reverse.writes.find((x) => x.type === 'task')?.fields.estimate_min as Minutes;
-    toast.show(`${ask.title} is now ${formatMinutes(Math.max(GRID, was - by))}. Its estimate was ${formatMinutes(was)}.`, {
-      undo: () => run((w) => applyPlanChange(w, reverse)),
+    const was = done.reverse.writes.find((x) => x.type === 'task')?.fields.estimate_min as Minutes;
+    const now = `${ask.title} is now ${formatMinutes(Math.max(GRID, was - by))}.`;
+    toast.show(`${now} Its estimate was ${formatMinutes(was)}.`, {
+      step: { name: 'Change estimate', words: now, subject: { type: 'task', id: ask.taskId }, ...done },
     });
   };
   const btn = { size: 'compact' as const, className: layout === 'phone' ? 'grow' : undefined };
@@ -90,7 +93,7 @@ export function SplitAsk(props: { ask: Shortened; sheet?: boolean; onDone(): voi
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
         event.stopPropagation();
-        split();
+        void split();
       }}
     >
       <div id={`${id}-what`}>{what}</div>
@@ -98,7 +101,7 @@ export function SplitAsk(props: { ask: Shortened; sheet?: boolean; onDone(): voi
         {question}
       </div>
       <div className={layout === 'phone' ? 'stack8' : 'row'}>
-        <Button {...btn} variant="primary" type="button" onClick={split}>
+        <Button {...btn} variant="primary" type="button" onClick={() => void split()}>
           Split it
         </Button>
         <Button {...btn} type="button" onClick={() => void change()}>

@@ -9,7 +9,7 @@
 import { useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { createPortal } from 'react-dom';
-import { instantMs, localDate } from '../../../core/dates';
+import { DAY_MS, instantMs, localDate } from '../../../core/dates';
 import { nextBlock } from '../../../core/blocks';
 import { checkInDue, missedBlocks, practicesToLog } from '../../../core/reminders';
 import { PaneShown } from '../../app/nav';
@@ -20,7 +20,7 @@ import { MissedSheet } from '../../components/blocks/MissedSheet';
 import type { TodayData } from './data';
 
 /** Missed work older than this was time away, which Welcome back handles. */
-const MISSED_WINDOW_MS = 7 * 86_400_000;
+const MISSED_WINDOW_MS = 7 * DAY_MS;
 
 type Open = { kind: 'end'; id: string } | { kind: 'sheet' } | null;
 

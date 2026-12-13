@@ -60,8 +60,19 @@ export function makeIdentity(teamId: string, { application = true, days = 2 } = 
 /** The trust that makes an identity's CAs stand in for Apple's. */
 export const trustOf = (identity: Identity) => ({ roots: [identity.root.fingerprint256], intermediates: [identity.intermediate.fingerprint256] });
 
+// Each fake build signs the same binaries again. One OpenSSL process per signature made a dozen per build, which on a
+// loaded machine ran a test past its timeout, so a signature over the same bytes by the same key is made once.
+const signatures = new Map<string, Buffer>();
+
 /** A detached CMS signature over data, carrying the chain, as codesign makes over a code directory. */
 function cmsSign(data: Buffer, identity: Identity): Buffer {
+  const key = `${identity.key}\0${sha256(data).toString('hex')}`;
+  const made = signatures.get(key) ?? cmsSignOnce(data, identity);
+  signatures.set(key, made);
+  return made;
+}
+
+function cmsSignOnce(data: Buffer, identity: Identity): Buffer {
   const dir = mkdtempSync(join(tmpdir(), 'cms-'));
   writeFileSync(join(dir, 'in'), data);
   execFileSync('openssl', ['cms', '-sign', '-binary', '-in', join(dir, 'in'), '-signer', identity.cert, '-inkey', identity.key, '-certfile', identity.chain, '-md', 'sha256', '-outform', 'DER', '-out', join(dir, 'out'), '-nosmimecap'], { stdio: 'pipe' });

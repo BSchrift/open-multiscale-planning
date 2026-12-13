@@ -39,7 +39,7 @@ describe('Belongs to, with goal backlogs', () => {
       'Learn to bake bread, Backlog',
       'Stay fit, Backlog',
       'Rye bread, First loaf',
-      'Rye bread, Done',
+      'Rye bread, Project end',
     ]);
   });
 

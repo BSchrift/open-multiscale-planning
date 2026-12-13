@@ -10,6 +10,7 @@ import type { ElectronBridge } from '../bridge';
 
 declare global {
   var firedNotifications: Electron.Notification[];
+  var closedNotifications: string[];
   var browserUrls: string[];
   var trayMenu: Electron.Menu;
   var poppedMenu: unknown;
@@ -24,11 +25,11 @@ const KEYCHAIN = process.platform === 'linux' ? ['-r', join(import.meta.dirname,
 let dataDir: string;
 let app: ElectronApplication | undefined;
 
-async function launch(): Promise<{ app: ElectronApplication; page: Page }> {
+async function launch(env: Record<string, string> = {}): Promise<{ app: ElectronApplication; page: Page }> {
   app = await electron.launch({
     // The mock keychain keeps an unattended run from stopping at a keychain prompt. Linux has none, see linux-keychain.cjs.
     args: [...KEYCHAIN, ROOT, `--user-data-dir=${dataDir}`, '--use-mock-keychain'],
-    env: { ...process.env, ELECTRON_RUN_AS_NODE: '' },
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: '', ...env },
   });
   const page = await app.firstWindow();
   await page.waitForFunction(() => document.getElementById('root')?.childElementCount);
@@ -201,6 +202,26 @@ test('a page reloading mid-transaction leaves no open transaction behind', async
   expect(rows).toEqual([]);
 });
 
+test('a page that begins a transaction as it is replaced leaves none open for the next one', async () => {
+  const { page } = await launch();
+  // A page being replaced keeps running until the next one commits, after the navigation started: it can still begin
+  // one then, as its own work would, and never end it.
+  await page.evaluate(() =>
+    addEventListener('pagehide', () => {
+      const db = (window.multiscaleElectron as ElectronBridge).db;
+      void db.exec('BEGIN IMMEDIATE').then(() => db.run("INSERT INTO meta (key, value) VALUES ('late', 'begun')", []));
+    }),
+  );
+  await page.reload();
+  await page.waitForFunction(() => document.getElementById('root')?.childElementCount);
+  // Left open, it fails the new page's first sync, which then reads as signed in, so setup offers no Skip.
+  await expect(page.getByRole('button', { name: 'Skip' })).toBeVisible();
+  await begin(page);
+  await page.evaluate(() => (window.multiscaleElectron as ElectronBridge).db.exec('COMMIT'));
+  const rows = await page.evaluate(() => (window.multiscaleElectron as ElectronBridge).db.all("SELECT value FROM meta WHERE key = 'late'", []));
+  expect(rows).toEqual([]);
+});
+
 test('tokens are stored encrypted and survive a restart', async () => {
   const { app: running, page } = await launch();
   await page.evaluate(() => (window.multiscaleElectron as ElectronBridge).tokens.set('auth.session', 'e2e-secret-value'));
@@ -210,16 +231,22 @@ test('tokens are stored encrypted and survive a restart', async () => {
   expect(await again.page.evaluate(() => (window.multiscaleElectron as ElectronBridge).tokens.get('auth.session'))).toBe('e2e-secret-value');
 });
 
-test('a reminder fires from the main process, and its action reaches the page', async () => {
+test('a reminder fires from the main process, its action reaches the page, and the page can close it', async () => {
   const { app: running, page } = await launch();
   await running.evaluate(({ Notification }) => {
     globalThis.firedNotifications = [];
+    globalThis.closedNotifications = [];
     // Shared by every notification, so the main process's own instances are recorded too.
     const shared = (new Notification({ title: '' }) as unknown as { __proto__: Electron.Notification }).__proto__;
     const show = shared.show;
     shared.show = function (this: Electron.Notification) {
       globalThis.firedNotifications.push(this);
       show.call(this);
+    };
+    const close = shared.close;
+    shared.close = function (this: Electron.Notification) {
+      globalThis.closedNotifications.push(this.title);
+      close.call(this);
     };
   });
   const at = new Date(Date.now() + 500).toISOString();
@@ -243,6 +270,61 @@ test('a reminder fires from the main process, and its action reaches the page', 
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { responses: unknown[] }).responses))
     .toEqual([{ reminder_id: 'r1', block_id: 'b1', action_id: 'start' }]);
+
+  // As the page does once the reminder's block is answered, moved or deleted.
+  expect(await running.evaluate(() => globalThis.closedNotifications)).toEqual([]);
+  await page.evaluate(() => (window.multiscaleElectron as ElectronBridge).notifications.cancel(['r1']));
+  expect(await running.evaluate(() => globalThis.closedNotifications)).toEqual(['Paint the fence']);
+});
+
+test("a block's end reminder keeps Mark done off the button beside Close, and answering it leaves the window shut", async () => {
+  const { app: running, page } = await launch();
+  await running.evaluate(({ Notification }) => {
+    globalThis.firedNotifications = [];
+    const shared = (new Notification({ title: '' }) as unknown as { __proto__: Electron.Notification }).__proto__;
+    const show = shared.show;
+    shared.show = function (this: Electron.Notification) {
+      globalThis.firedNotifications.push(this);
+      show.call(this);
+    };
+  });
+  await running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.close());
+  await expect.poll(() => running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.isVisible())).toBe(false);
+  // The end-of-block reminder as the page hands it over (core/reminders.ts: END_ACTIONS, whose order its unit test holds).
+  // The core module can't load here, as it reads rrule, which Node can't import by name.
+  await page.evaluate(
+    (reminderAt) => {
+      const api = window.multiscaleElectron as ElectronBridge;
+      (window as unknown as { responses: unknown[] }).responses = [];
+      api.notifications.onResponse((r) => (window as unknown as { responses: unknown[] }).responses.push(r));
+      return api.notifications.replaceAll([
+        {
+          id: 'r1',
+          kind: 'block_end',
+          block_id: 'b1',
+          at: reminderAt,
+          title: 'Block ended',
+          body: '1h spent. Is Paint the fence done?',
+          actions: [
+            { id: 'still_going', title: 'Still going' },
+            { id: 'task_finished', title: 'Mark done' },
+            { id: 'partly', title: 'Partly', opens_app: true },
+            { id: 'not_done', title: 'Not done' },
+          ],
+        },
+      ]);
+    },
+    new Date(Date.now() + 500).toISOString(),
+  );
+  await expect.poll(() => running.evaluate(() => globalThis.firedNotifications.length)).toBe(1);
+
+  // macOS shows the first action as the button beside Close, and the rest in its menu.
+  expect(await running.evaluate(() => globalThis.firedNotifications[0]!.actions.map((a) => a.text))).toEqual(['Still going', 'Mark done', 'Partly', 'Not done']);
+  await running.evaluate(() => void globalThis.firedNotifications[0]!.emit('action', {}, 1));
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { responses: unknown[] }).responses))
+    .toEqual([{ reminder_id: 'r1', block_id: 'b1', action_id: 'task_finished' }]);
+  expect(await running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.isVisible())).toBe(false);
 });
 
 test('the page syncs when the computer wakes from sleep or its screen unlocks', async () => {
@@ -431,15 +513,7 @@ test('a new capture shortcut from Settings replaces the old one, shows in the tr
 
 test('closing the window keeps the edits not yet saved in an open task, for when it comes back', async () => {
   const { app: running, page } = await launch();
-  await pastSetup(page);
-  const nav = page.getByRole('navigation', { name: 'Main' });
-  await nav.getByRole('button', { name: /Capture/ }).click();
-  await page.getByRole('dialog', { name: 'Capture' }).getByRole('combobox', { name: 'Capture to Inbox' }).fill('Return the books');
-  await page.keyboard.press('Enter');
-  await nav.getByRole('button', { name: /^Inbox/ }).click();
-  await page.locator('.pane:visible .inboxrow').getByRole('button', { name: 'Return the books', exact: true }).click();
-  const popup = page.getByRole('dialog', { name: 'Return the books' });
-  await popup.getByLabel('Description').fill('Two are overdue');
+  const popup = await unsavedEdit(page);
 
   // Close hides the window, as its red button does; the page and its popup stay as they were.
   await running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.close());
@@ -512,11 +586,67 @@ test('a reminder clicked, not one of its buttons, brings the window back and tel
   await expect.poll(() => running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.isVisible())).toBe(true);
 });
 
+/** Opens a new Inbox task's popup and types a description into it, without saving. */
+async function unsavedEdit(page: Page) {
+  await pastSetup(page);
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  await nav.getByRole('button', { name: /Capture/ }).click();
+  await page.getByRole('dialog', { name: 'Capture' }).getByRole('combobox', { name: 'Capture to Inbox' }).fill('Return the books');
+  await page.keyboard.press('Enter');
+  await nav.getByRole('button', { name: /^Inbox/ }).click();
+  await page.locator('.pane:visible .inboxrow').getByRole('button', { name: 'Return the books', exact: true }).click();
+  const popup = page.getByRole('dialog', { name: 'Return the books' });
+  await popup.getByLabel('Description').fill('Two are overdue');
+  return popup;
+}
+
+const dialogsSaid = (electronApp: ElectronApplication) =>
+  electronApp.evaluate(() => (globalThis as unknown as { multiscaleE2eDialogs?: string[] }).multiscaleE2eDialogs ?? []);
+const UNSAVED_ON_QUIT = "Your changes aren't saved";
+
+test('quitting with edits not yet saved in an open task asks first, and Cancel keeps the app and the edits', async () => {
+  // The test answers macOS's dialog: Cancel.
+  const { app: running, page } = await launch({ MULTISCALE_E2E_ANSWER: '0' });
+  const popup = await unsavedEdit(page);
+  // Quit from the tray, with the window closed: it comes back, to show what isn't saved.
+  await running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.close());
+  await expect.poll(() => running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.isVisible())).toBe(false);
+  await running.evaluate(({ app: a }) => a.quit());
+  await expect.poll(() => dialogsSaid(running)).toEqual([UNSAVED_ON_QUIT]);
+  expect(await running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.isVisible())).toBe(true);
+  await expect(popup.getByLabel('Description')).toHaveValue('Two are overdue');
+  // Not left half quit: closing the window hides it again, and capture still opens.
+  await running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.close());
+  await expect.poll(() => running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.isVisible())).toBe(false);
+  await running.evaluate(({ app: a }) => void a.emit('activate'));
+  await running.evaluate(({ app: a }) => void a.emit('capture-shortcut'));
+  await expect.poll(() => running.windows().some((w) => w.url().endsWith('capture.html'))).toBe(true);
+  const capture = running.windows().find((w) => w.url().endsWith('capture.html'))!;
+  await expect(capture.getByRole('textbox', { name: 'Capture' })).toBeFocused();
+
+  await popup.getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('.toast')).toContainText('Saved Return the books.');
+  // Saved, it quits without asking: asked, the test's Cancel would keep it open.
+  const closed = running.waitForEvent('close');
+  await running.evaluate(({ app: a }) => a.quit());
+  await closed;
+  app = undefined;
+});
+
+test('quitting with edits not yet saved, Quit Anyway quits', async () => {
+  const { app: running, page } = await launch({ MULTISCALE_E2E_ANSWER: '1' });
+  await unsavedEdit(page);
+  const closed = running.waitForEvent('close');
+  await running.evaluate(({ app: a }) => a.quit());
+  await closed;
+  app = undefined;
+});
+
 // A temporary copy macOS made of the app, which can't replace itself: an e2e build stands in for the path, and answers
 // macOS's dialogs as the test says, printing what they'd have said.
 const TRANSLOCATED = '/private/var/folders/xx/AppTranslocation/0A1B/d/Multiscale.app';
 
-test('started from a temporary copy, it offers to move to Applications, and Not now opens it where it is, with no login item', async () => {
+test('started from a temporary copy, it offers to move to Applications, and Not Now opens it where it is, with no login item', async () => {
   app = await electron.launch({
     args: [...KEYCHAIN, ROOT, `--user-data-dir=${dataDir}`, '--use-mock-keychain'],
     env: { ...process.env, ELECTRON_RUN_AS_NODE: '', MULTISCALE_E2E_APP_PATH: TRANSLOCATED, MULTISCALE_E2E_ANSWER: '1' },

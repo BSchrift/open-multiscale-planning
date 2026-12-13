@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	stdsync "sync"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/api"
+	"github.com/BSchrift/open-multiscale-planning/backend/internal/obs"
 )
 
 // memChannels keeps channels in memory, as DynamoChannels does in the table, each change as one conditional write.
@@ -322,4 +324,138 @@ func TestNotificationsAtOnceQueueOneRun(t *testing.T) {
 	if len(w.queued) != 1 {
 		t.Fatalf("%d runs queued", len(w.queued))
 	}
+}
+
+// countedChannels counts the claims and notified marks a notification makes, beside memChannels' finds.
+type countedChannels struct {
+	*memChannels
+	claims, notified int
+}
+
+func (c *countedChannels) Claim(ctx context.Context, ch channel, at time.Time) (bool, error) {
+	c.claims++
+	return c.memChannels.Claim(ctx, ch, at)
+}
+
+func (c *countedChannels) Notified(ctx context.Context, ch channel, number int64) error {
+	c.notified++
+	return c.memChannels.Notified(ctx, ch, number)
+}
+
+// The webhook is open to anyone, so every field of a notification is outside input.
+func FuzzNotify(f *testing.F) {
+	const (
+		useID = 1 << iota
+		useToken
+		useResource
+		expired
+	)
+	genuine := uint8(useID | useToken | useResource)
+	f.Add("", "", "", "exists", "1", genuine)
+	f.Add("", "", "", "not_exists", "7", genuine)
+	f.Add("", "", "", "sync", "1", genuine)
+	f.Add("bad id!", "", "res-work", "exists", "1", uint8(useToken))
+	f.Add("", "not-the-token", "", "exists", "1", uint8(useID|useResource))
+	f.Add("", "", "", "Exists", "1", genuine)
+	for _, number := range []string{"0", "-1", " 1", "9223372036854775808", ""} {
+		f.Add("", "", "", "exists", number, genuine)
+	}
+	f.Add("chan-2", "", "res-work", "exists", "1", uint8(useToken|useResource))
+	f.Add("", "", "res-home", "exists", "1", uint8(useID|useToken))
+	f.Add("", "", "", "exists", "1", uint8(genuine|expired))
+	f.Add(strings.Repeat("a", 65), "", "res-work", "exists", "1", uint8(useToken|useResource))
+	f.Add("ab+/=cd", "", "res-work", "exists", "1", uint8(useToken|useResource))
+
+	states := []string{"sync", "exists", "not_exists", "other"}
+	outcomes := []string{"push_off", "rejected", "failed", "sync", "debounced", "accepted"}
+	reasons := []string{"malformed", "no_key", "token", "state", "message_number", "unknown", "resource", "expired"}
+	f.Fuzz(func(t *testing.T, channelID, token, resourceID, state, number string, flags uint8) {
+		w := newPushWorld(t)
+		counted := &countedChannels{memChannels: w.channels}
+		w.g.Channels = counted
+		if flags&useID != 0 {
+			channelID = w.ch.ID
+		}
+		if flags&useToken != 0 {
+			token = channelToken(channelKey, channelID)
+		}
+		if flags&useResource != 0 {
+			resourceID = w.ch.ResourceID
+		}
+		if flags&expired != 0 {
+			ch := w.ch
+			ch.Expires = w.now.Add(-time.Second)
+			w.channels.Put(context.Background(), ch)
+		}
+		n := api.Notification{ChannelID: channelID, Token: token, ResourceID: resourceID, State: state, MessageNumber: number}
+		w.notify(n)
+
+		checked := googleChannelID.MatchString(channelID) && token == channelToken(channelKey, channelID)
+		if !checked && counted.finds+counted.claims+counted.notified > 0 {
+			t.Fatalf("read the table for an unchecked notification: %d finds, %d claims", counted.finds, counted.claims)
+		}
+		parsed, err := strconv.ParseInt(number, 10, 64)
+		queues := channelID == w.ch.ID && checked && (state == "exists" || state == "not_exists") && err == nil && parsed > 0 &&
+			resourceID == w.ch.ResourceID && flags&expired == 0
+		if (len(w.queued) == 1) != queues || len(w.queued) > 1 {
+			t.Fatalf("queued %+v, expected %v", w.queued, queues)
+		}
+		for _, job := range w.queued {
+			if job.Sub != w.ch.Sub || job.Calendar != w.ch.Calendar || job.Trigger != TriggerNotify {
+				t.Fatalf("%+v", job)
+			}
+		}
+		w.notify(n)
+		if len(w.queued) > 1 {
+			t.Fatalf("the same notification queued twice: %+v", w.queued)
+		}
+
+		constants := append(append(append([]string{
+			"INFO", "calendar_notify", w.g.Env, "Multiscale/" + w.g.Env, "Count", "CalendarNotifications",
+			"CalendarNotificationsRejected", obs.HashSub(w.ch.Sub),
+		}, states...), outcomes...), reasons...)
+		inputs := []string{channelID, token, resourceID, state, number}
+		for _, line := range w.notifyLines() {
+			if !slices.Contains(states, line["state"].(string)) || !slices.Contains(outcomes, line["outcome"].(string)) {
+				t.Fatalf("%+v", line)
+			}
+			if reason, ok := line["reason"]; ok && !slices.Contains(reasons, reason.(string)) {
+				t.Fatalf("%+v", line)
+			}
+			if ch, ok := line["channel"]; ok && ch != obs.HashSub(channelID) {
+				t.Fatalf("%+v", line)
+			}
+			for key, value := range line {
+				if key == "time" {
+					continue
+				}
+				for _, s := range logStrings(value) {
+					if len(s) >= 4 && slices.Contains(inputs, s) && !slices.Contains(constants, s) {
+						t.Fatalf("%s echoes %q", key, s)
+					}
+				}
+			}
+		}
+	})
+}
+
+// logStrings is every string in a decoded log value.
+func logStrings(v any) []string {
+	switch v := v.(type) {
+	case string:
+		return []string{v}
+	case []any:
+		var out []string
+		for _, item := range v {
+			out = append(out, logStrings(item)...)
+		}
+		return out
+	case map[string]any:
+		var out []string
+		for _, item := range v {
+			out = append(out, logStrings(item)...)
+		}
+		return out
+	}
+	return nil
 }

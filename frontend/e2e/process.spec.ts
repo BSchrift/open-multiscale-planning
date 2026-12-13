@@ -168,21 +168,59 @@ test('picking a place in Add to only chooses it: the item stays until Add to add
   expect(errors).toEqual([]);
 });
 
-test('Add to this week is off again on each new card, and the item it adds waits in the week to be scheduled', async ({ page }, info) => {
+test('in a short window with many projects, the whole place list fits on screen and its last row can be reached and picked', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.clock.install({ time: NOW });
+  const many: Seed[] = Array.from({ length: 24 }, (_, i) => ({
+    type: 'project',
+    id: `m${i}`,
+    fields: { objective_id: 'g1', title: `Project ${i + 1}`, state: 'active', start: '2026-10-01', end: '2027-01-31' },
+  }));
+  await page.setViewportSize(phone ? { width: 375, height: 667 } : { width: 1360, height: 700 });
+  await openSeeded(page, [{ type: 'objective', id: 'g1', fields: { title: 'Keep the house', state: 'active' } }, ...records, ...many]);
+  await nav(page).getByRole('button', { name: phone ? 'Inbox, 3 to sort' : 'Inbox' }).click();
+  await pane(page, 'Inbox').getByRole('button', { name: 'Process 3 items' }).click();
+  if (phone) await card(page).getByRole('button', { name: /^Where it goes/ }).click();
+  const picker = page.getByRole('combobox', { name: 'Where it goes' });
+  await picker.click();
+  const list = page.getByRole('listbox', { name: 'Places' });
+  const last = list.getByRole('option', { name: 'New goal' });
+  if (!phone) {
+    // Open, every part of the list is inside the window, though not every row shows at once.
+    const box = (await list.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(700);
+  }
+  // Arrowing down to the last row brings it into view.
+  for (let i = 0; i < 40 && (await last.getAttribute('aria-selected')) !== 'true'; i++) await picker.press('ArrowDown');
+  await expect(last).toHaveAttribute('aria-selected', 'true');
+  // Nearly whole: the phone's sheet can leave a fraction of a pixel past the window's edge.
+  await expect(last).toBeInViewport({ ratio: 0.95 });
+  await page.screenshot({ path: info.outputPath('process-place-list-short-window.png') });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.screenshot({ path: info.outputPath('process-place-list-short-window-dark.png') });
+  await last.click();
+  await expect(phone ? page.getByRole('dialog', { name: 'New goal' }) : card(page).getByRole('form', { name: 'New goal' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('This week is off again on each new card, and the item it adds waits in the week to be scheduled', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, phone);
   await pane(page, 'Inbox').getByRole('button', { name: 'Process 3 items' }).click();
-  const week = card(page).getByRole('switch', { name: 'Add to this week' });
+  const week = card(page).getByRole('button', { name: 'Add to this week' });
   if (phone) await expectTapTarget(week);
-  await expect(week).toHaveAttribute('aria-checked', 'false');
+  await expect(week).toHaveAttribute('aria-pressed', 'false');
   await week.click();
-  await expect(week).toHaveAttribute('aria-checked', 'true');
+  await expect(week).toHaveAttribute('aria-pressed', 'true');
   await processTo(page, phone, 'Paint the fence');
   await expect(toast(page)).toContainText('Added Call the bank to Paint the fence and to this week.');
 
   // The next card starts with it off, so this one goes to the project alone.
   await expect(title(page, 'Fix the gate')).toBeVisible();
-  await expect(week).toHaveAttribute('aria-checked', 'false');
+  await expect(week).toHaveAttribute('aria-pressed', 'false');
   await processTo(page, phone, 'Paint the fence');
   await expect(toast(page)).toContainText('Added Fix the gate to Paint the fence.');
   await exit(page, phone);
@@ -199,16 +237,15 @@ test('Add to this week is off again on each new card, and the item it adds waits
   expect(errors).toEqual([]);
 });
 
-test('Time opens from its chip, saves the estimate as it moves, even for an item skipped, and each card starts from its own', async ({ page }, info) => {
+test('Time shows on the card with no tap, saves the estimate as it moves, even for an item skipped, and each card starts from its own', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, phone);
   await pane(page, 'Inbox').getByRole('button', { name: 'Process 3 items' }).click();
-  // In a popover on desktop, a sheet on phone; the chip says what it holds.
-  const chip = card(page).getByRole('button', { name: /^Time, / });
-  const slider = page.getByRole('dialog', { name: 'Time' }).getByRole('slider', { name: 'Time' });
-  await expect(chip).toHaveAccessibleName('Time, no estimate');
-  if (phone) await expectTapTarget(chip);
-  await chip.click();
+  // On the card under the title, with no Time chip beside it.
+  const slider = card(page).getByRole('slider', { name: 'Time' });
+  await expect(slider).toBeVisible();
+  await expect(card(page).getByRole('button', { name: /^Time/ })).toHaveCount(0);
+  if (phone) await expectTapTarget(slider);
   await expect(slider).toHaveAttribute('aria-valuetext', 'No estimate');
   await slider.focus();
   // Five minutes a step, each checked before the next, as each one saves.
@@ -216,24 +253,18 @@ test('Time opens from its chip, saves the estimate as it moves, even for an item
     await page.keyboard.press('ArrowRight');
     await expect(slider).toHaveAttribute('aria-valuetext', text);
   }
-  await page.keyboard.press('Escape');
-  await expect(slider).toHaveCount(0);
-  await expect(chip).toHaveAccessibleName('Time, 30 minutes');
-  await expect(chip).toHaveText('30m');
   await processTo(page, phone, 'One offs');
   await expect(toast(page)).toContainText('Added Call the bank to One offs.');
 
   // Not the 30m just set: Fix the gate came with 2h.
   await expect(title(page, 'Fix the gate')).toBeVisible();
-  await expect(chip).toHaveAccessibleName('Time, 2 hours');
-  await chip.click();
+  await expect(slider).toHaveAttribute('aria-valuetext', '2h');
   await slider.focus();
   await page.keyboard.press('ArrowRight');
   await expect(slider).toHaveAttribute('aria-valuetext', '2h 30m');
-  await page.getByRole('dialog', { name: 'Time' }).getByRole('button', { name: 'Close' }).click();
   await card(page).getByRole('button', { name: 'Skip' }).click();
   await expect(title(page, 'Buy stamps')).toBeVisible();
-  await expect(chip).toHaveAccessibleName('Time, no estimate');
+  await expect(slider).toHaveAttribute('aria-valuetext', 'No estimate');
   await exit(page, phone);
 
   await expect(rows(page).filter({ hasText: 'Fix the gate' })).toContainText('2h 30m estimate');
@@ -282,9 +313,9 @@ test('desktop: W, E and G do what their buttons do, D asks and Enter or a second
   await expect(title(page, 'Call the bank')).toBeVisible();
 
   await page.keyboard.press('Alt+KeyW');
-  await expect(card(page).getByRole('switch', { name: 'Add to this week' })).toHaveAttribute('aria-checked', 'true');
+  await expect(card(page).getByRole('button', { name: 'Add to this week' })).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Alt+KeyW');
-  await expect(card(page).getByRole('switch', { name: 'Add to this week' })).toHaveAttribute('aria-checked', 'false');
+  await expect(card(page).getByRole('button', { name: 'Add to this week' })).toHaveAttribute('aria-pressed', 'false');
 
   await page.keyboard.press('Alt+KeyE');
   await expect(card(page).getByRole('textbox', { name: 'Title' })).toBeFocused();
@@ -301,7 +332,7 @@ test('desktop: W, E and G do what their buttons do, D asks and Enter or a second
   // Option H lists every key; Esc puts it away and leaves the card open.
   await page.keyboard.press('Alt+KeyH');
   const keys = page.getByRole('dialog', { name: 'All keys' });
-  await expect(keys.getByRole('region', { name: 'Finishing it' })).toContainText('Mark done');
+  await expect(keys.getByRole('region', { name: 'Done with it' })).toContainText('Mark done');
   await page.screenshot({ path: info.outputPath('process-all-keys.png') });
   await page.keyboard.press('Escape');
   await expect(keys).toHaveCount(0);
@@ -374,7 +405,7 @@ test('Mark done is plain with a tick, Delete waits in More, red with a bin, and 
   expect(errors).toEqual([]);
 });
 
-test('desktop: Enter adds the item from Time and from the title field, with the title as typed, as Add to does', async ({ page }, info) => {
+test('desktop: Enter adds the item from Time and the place field, and in the title field only keeps the new name', async ({ page }, info) => {
   test.skip(info.project.name === 'phone', 'Keys are for the desktop card.');
   const errors = await open(page, false);
   await pane(page, 'Inbox').getByRole('button', { name: 'Process 3 items' }).click();
@@ -384,18 +415,22 @@ test('desktop: Enter adds the item from Time and from the title field, with the 
   // On Time, Enter adds the item to the place Add to shows. A first run carries nothing, so it's chosen first.
   await expect(title(page, 'Fix the gate')).toBeVisible();
   await fromPlaceList(page, false, 'One offs');
-  await card(page).getByRole('button', { name: 'Time, 2 hours' }).click();
-  const slider = card(page).getByRole('dialog', { name: 'Time' }).getByRole('slider', { name: 'Time' });
+  const slider = card(page).getByRole('slider', { name: 'Time' });
   await slider.focus();
   await page.keyboard.press('ArrowRight');
   await expect(slider).toHaveAttribute('aria-valuetext', '2h 30m');
   await page.keyboard.press('Enter');
   await expect(toast(page)).toContainText('Added Fix the gate to One offs.');
 
-  // In the title field, Enter saves what's typed, then adds the item.
+  // In the title field, Enter only keeps the new name, with focus back on the title; Enter in the place field adds it.
   await fromPlaceList(page, false, 'One offs');
   await title(page, 'Buy stamps').getByRole('button').click();
-  await card(page).getByRole('textbox', { name: 'Title' }).fill('Buy stamps for the cards');
+  const field = card(page).getByRole('textbox', { name: 'Title' });
+  await field.fill('Buy stamps for the cards');
+  await page.keyboard.press('Enter');
+  await expect(field).toHaveCount(0);
+  await expect(title(page, 'Buy stamps for the cards').getByRole('button')).toBeFocused();
+  await card(page).getByRole('combobox', { name: 'Where it goes' }).focus();
   await page.keyboard.press('Enter');
   await expect(card(page)).toHaveCount(0);
   await expect(page.locator('.clearveil')).toHaveCount(0, { timeout: 4000 });
@@ -500,13 +535,11 @@ test('desktop: a click outside the card closes Process, as Exit does, and what w
   test.skip(info.project.name === 'phone', 'On phone Process fills the screen, so there is no outside to click.');
   const errors = await open(page, false);
   await pane(page, 'Inbox').getByRole('button', { name: 'Process 3 items' }).click();
-  await card(page).getByRole('button', { name: 'Time, no estimate' }).click();
-  const slider = card(page).getByRole('dialog', { name: 'Time' }).getByRole('slider', { name: 'Time' });
+  const slider = card(page).getByRole('slider', { name: 'Time' });
   await slider.focus();
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await expect(slider).toHaveAttribute('aria-valuetext', '10m');
-  await page.keyboard.press('Escape');
   // A click on the card itself leaves it open.
   await card(page).getByText('1 of 3').click();
   await expect(card(page)).toBeVisible();
@@ -607,18 +640,15 @@ test('a shared description that was cut to fit says so under it', async ({ page 
   expect(errors).toEqual([]);
 });
 
-test('phone: the decision is pinned in a thumb bar, whole on a tall phone and only the button and the bottom row on a short one or at larger text', async ({ page }, info) => {
+test('phone: the decision is pinned in a thumb bar, whole on a tall phone and only the button and the bottom row on a short one, and follows the card at the accessibility text sizes', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', "The thumb bar is the phone's.");
   const errors = await open(page, true);
   const thumb = card(page).locator('.pxthumb');
   const field = card(page).getByRole('button', { name: 'Where it goes', exact: true });
   const go = card(page).getByRole('button', { name: 'Choose where it goes' });
   const bottom = ['Undo and go back', 'Skip', 'Mark done', 'More for Call the bank'].map((name) => card(page).getByRole('button', { name, exact: true }));
-  /**
-   * Everything pinned is in view and in reach, and the bar doesn't cover the card's title. At the largest text size the
-   * title alone is taller than the room the bar leaves, so it starts in view, above the bar.
-   */
-  const pinnedInView = async (whole = true) => {
+  /** Everything pinned is in view and in reach, and the bar doesn't cover the card's title. */
+  const pinnedInView = async () => {
     for (const button of [go, ...bottom]) {
       await expect(button).toBeInViewport({ ratio: 1 });
       await expectTapTarget(button);
@@ -627,14 +657,30 @@ test('phone: the decision is pinned in a thumb bar, whole on a tall phone and on
     const heading = (await title(page, 'Call the bank').boundingBox())!;
     // The card opens at its top, the title in view, though focus is on the place field below it.
     expect(heading.y).toBeGreaterThanOrEqual(0);
-    expect(whole ? heading.y + heading.height : heading.y).toBeLessThanOrEqual(bar.y);
+    expect(heading.y + heading.height).toBeLessThanOrEqual(bar.y);
+  };
+  /**
+   * At the accessibility text sizes a pinned bar would leave the card too little room (about a quarter of the screen at
+   * the largest), so the bar follows the card: the card opens at its title, and each button is in reach further down.
+   */
+  const followsCard = async () => {
+    const heading = (await title(page, 'Call the bank').boundingBox())!;
+    expect(heading.y).toBeGreaterThanOrEqual(0);
+    expect(heading.y).toBeLessThan(844 / 2);
+    for (const button of [go, ...bottom]) {
+      await button.scrollIntoViewIfNeeded();
+      await expect(button).toBeInViewport({ ratio: 1 });
+      await expectTapTarget(button);
+    }
+    const bar = (await thumb.boundingBox())!;
+    expect(bar.y, 'the bar after the card').toBeGreaterThan((await title(page, 'Call the bank').boundingBox())!.y);
   };
 
   await page.setViewportSize({ width: 390, height: 844 });
   await pane(page, 'Inbox').getByRole('button', { name: 'Process 3 items' }).click();
   await expect(title(page, 'Call the bank')).toBeVisible();
   await expect(thumb.getByRole('button', { name: 'Where it goes', exact: true })).toBeVisible();
-  await expect(thumb.getByRole('switch', { name: 'Add to this week' })).toBeVisible();
+  await expect(thumb.getByRole('group', { name: 'Add to a week' })).toBeVisible();
   await pinnedInView();
   await page.screenshot({ path: info.outputPath('process-phone-full.png') });
   await field.click();
@@ -648,8 +694,9 @@ test('phone: the decision is pinned in a thumb bar, whole on a tall phone and on
   await expect(thumb).toBeVisible();
   await card(page).getByRole('button', { name: 'Exit' }).click();
 
-  // The iPhone SE and larger text pin only the filled button and the bottom row; the field follows the card. Landscape is
-  // the unit tests': this wide, the browser draws the desktop card.
+  // The iPhone SE and the larger of the usual text sizes pin only the filled button and the bottom row; the field follows
+  // the card. At the accessibility sizes the bar follows it too. Landscape is the unit tests': this wide, the browser
+  // draws the desktop card.
   for (const [size, body] of [[{ width: 375, height: 667 }, 17], [{ width: 390, height: 844 }, 28], [{ width: 390, height: 844 }, 53]] as const) {
     await page.setViewportSize(size);
     if (body !== 17) await textSize(page, body);
@@ -657,7 +704,8 @@ test('phone: the decision is pinned in a thumb bar, whole on a tall phone and on
     await expect(title(page, 'Call the bank')).toBeVisible();
     await expect(thumb.getByRole('button', { name: 'Where it goes', exact: true })).toHaveCount(0);
     await expect(card(page).locator('.pxscroll').getByRole('button', { name: 'Where it goes', exact: true })).toBeAttached();
-    await pinnedInView(body !== 53);
+    if (body !== 17) await followsCard();
+    else await pinnedInView();
     await page.screenshot({ path: info.outputPath(`process-phone-compact-${size.width}x${size.height}-${body}.png`) });
     await card(page).getByRole('button', { name: 'Exit' }).click();
   }

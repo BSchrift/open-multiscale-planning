@@ -178,7 +178,7 @@ describe('the practice editor', () => {
   });
 
   it.each([
-    ['at its set time comes off with its day', '13:00', "Saved Morning run: 30m on Mon and Fri, around 7am. Took 1 session off the calendar.", true],
+    ['at its set time comes off with its day', '13:00', "Saved Morning run: 30m on Mon and Fri, around 7am. Removed 1 session from the calendar.", true],
     ['moved by hand stays, and says so', '15:00', "Saved Morning run: 30m on Mon and Fri, around 7am. Thursday's placed session stays.", undefined],
   ])('a placed session on a day no longer in it %s', async (_, time, said, cancelled) => {
     const t = await renderScreen('goals', {
@@ -228,12 +228,12 @@ describe('the practice editor', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Morning run/ }));
     const popup = await screen.findByRole('dialog', { name: 'Morning run' });
     await userEvent.click(within(popup).getByRole('button', { name: 'Pause practice' }));
-    expect(await screen.findByText('Paused Morning run. Took 2 sessions off the calendar.')).toBeVisible();
+    expect(await screen.findByText('Paused Morning run. Removed 2 sessions from the calendar.')).toBeVisible();
     expect(await live()).toBe(0);
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect(await live()).toBe(2));
     await userEvent.click(within(popup).getByRole('button', { name: 'Pause practice' }));
-    await screen.findByText('Paused Morning run. Took 2 sessions off the calendar.');
+    await screen.findByText('Paused Morning run. Removed 2 sessions from the calendar.');
     await userEvent.click(await within(popup).findByRole('button', { name: 'Resume practice' }));
     expect(await screen.findByText('Resumed Morning run. 2 sessions are back on the calendar.')).toBeVisible();
     expect(await live()).toBe(2);

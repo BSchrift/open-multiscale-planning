@@ -1,10 +1,10 @@
 // Test fixtures for code-signature.ts and mac-inbox.ts, made at test time: a certificate chain shaped like Apple's
 // Developer ID chain, Mach-O binaries and disk images signed with it in codesign's format, and a Mac app with its
-// app.asar beside the build it should match. OpenSSL makes the keys and the CMS signatures. Nothing here is a real key
-// or certificate, and none of it is committed.
+// app.asar beside the build it should match. OpenSSL makes the keys and certificates; the CMS signatures are made here.
+// Nothing here is a real key or certificate, and none of it is committed.
 
 import { execFileSync } from 'node:child_process';
-import { createHash, randomBytes, X509Certificate } from 'node:crypto';
+import { createHash, randomBytes, sign, X509Certificate } from 'node:crypto';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -60,12 +60,70 @@ export function makeIdentity(teamId: string, { application = true, days = 2 } = 
 /** The trust that makes an identity's CAs stand in for Apple's. */
 export const trustOf = (identity: Identity) => ({ roots: [identity.root.fingerprint256], intermediates: [identity.intermediate.fingerprint256] });
 
+// Each fake build signs the same binaries again, so a signature over the same bytes by the same key is made once, and
+// every build of them carries the same bytes.
+const signatures = new Map<string, Buffer>();
+
 /** A detached CMS signature over data, carrying the chain, as codesign makes over a code directory. */
 function cmsSign(data: Buffer, identity: Identity): Buffer {
-  const dir = mkdtempSync(join(tmpdir(), 'cms-'));
-  writeFileSync(join(dir, 'in'), data);
-  execFileSync('openssl', ['cms', '-sign', '-binary', '-in', join(dir, 'in'), '-signer', identity.cert, '-inkey', identity.key, '-certfile', identity.chain, '-md', 'sha256', '-outform', 'DER', '-out', join(dir, 'out'), '-nosmimecap'], { stdio: 'pipe' });
-  return readFileSync(join(dir, 'out'));
+  const key = `${identity.key}\0${sha256(data).toString('hex')}`;
+  const made = signatures.get(key) ?? cmsSignOnce(data, identity);
+  signatures.set(key, made);
+  return made;
+}
+
+// DER, just enough of it to write CMS SignedData and read a certificate's issuer and serial number.
+const der = (tag: number, ...content: Buffer[]) => {
+  const body = Buffer.concat(content);
+  const n = body.length;
+  const length = n < 0x80 ? [n] : n < 0x100 ? [0x81, n] : n < 0x10000 ? [0x82, n >> 8, n & 0xff] : [0x83, n >> 16, (n >> 8) & 0xff, n & 0xff];
+  return Buffer.concat([Buffer.from([tag, ...length]), body]);
+};
+const oid = (dotted: string) => {
+  const [a, b, ...rest] = dotted.split('.').map(Number);
+  const bytes = [a! * 40 + b!];
+  for (const n of rest) {
+    const sevens = [n & 0x7f];
+    for (let v = n >>> 7; v; v >>>= 7) sevens.unshift((v & 0x7f) | 0x80);
+    bytes.push(...sevens);
+  }
+  return der(0x06, Buffer.from(bytes));
+};
+/** The elements of the DER constructed value at the start of data, each with its tag and length. */
+function derElements(data: Buffer): Buffer[] {
+  const element = (at: number) => {
+    const first = data[at + 1]!;
+    const size = first < 0x80 ? 1 : 1 + (first & 0x7f);
+    const length = first < 0x80 ? first : data.readUIntBE(at + 2, first & 0x7f);
+    return { header: 1 + size, end: at + 1 + size + length };
+  };
+  const outer = element(0);
+  const elements: Buffer[] = [];
+  for (let at = outer.header; at < outer.end; at = element(at).end) elements.push(data.subarray(at, element(at).end));
+  return elements;
+}
+
+const SHA256 = der(0x30, oid('2.16.840.1.101.3.4.2.1'));
+const DATA = oid('1.2.840.113549.1.7.1');
+
+/**
+ * Signs in this process, as `openssl cms -sign -binary -md sha256 -nosmimecap` does: SignedData with the content
+ * detached, the signer named by issuer and serial number, and the content type and digest as signed attributes. A
+ * process per signature, with dozens in a test, ran tests past their timeout on a loaded machine.
+ */
+function cmsSignOnce(data: Buffer, identity: Identity): Buffer {
+  const pems = (file: string) => (readFileSync(file, 'utf8').match(/-----BEGIN CERTIFICATE-----[^-]+-----END CERTIFICATE-----/g) ?? []).map((pem) => new X509Certificate(pem).raw);
+  const [leaf] = pems(identity.cert);
+  const [, serial, , issuer] = derElements(derElements(leaf!)[0]!);
+  const attributes = [
+    der(0x30, oid('1.2.840.113549.1.9.3'), der(0x31, DATA)),
+    der(0x30, oid('1.2.840.113549.1.9.4'), der(0x31, der(0x04, sha256(data)))),
+  ];
+  const signed = der(0x31, ...attributes);
+  const signature = sign('sha256', signed, readFileSync(identity.key));
+  const signerInfo = der(0x30, der(0x02, Buffer.from([1])), der(0x30, issuer!, serial!), SHA256, der(0xa0, ...attributes), der(0x30, oid('1.2.840.10045.4.3.2')), der(0x04, signature));
+  const signedData = der(0x30, der(0x02, Buffer.from([1])), der(0x31, SHA256), der(0x30, DATA), der(0xa0, leaf!, ...pems(identity.chain)), der(0x31, signerInfo));
+  return der(0x30, oid('1.2.840.113549.1.7.2'), der(0xa0, signedData));
 }
 
 function superblob(blobs: [number, Buffer][]): Buffer {
@@ -114,8 +172,7 @@ function signatureBlob(cd: Buffer, identity: Identity | undefined): Buffer {
 const RESERVED = 16384;
 
 /** A thin arm64 Mach-O executable signed as codesign signs one: Info.plist and CodeResources in slots 1 and 3. */
-export function signedMachO(identity: Identity | undefined, teamId: string, external: { info?: Buffer; resources?: Buffer } = {}): Buffer {
-  const body = randomBytes(10000);
+export function signedMachO(identity: Identity | undefined, teamId: string, external: { info?: Buffer; resources?: Buffer } = {}, body = randomBytes(10000)): Buffer {
   const dataOffset = Math.ceil((48 + body.length) / 16) * 16;
   const header = Buffer.alloc(48);
   header.writeUInt32LE(0xfeedfacf, 0);
@@ -194,8 +251,7 @@ export function signMachO(file: Buffer, identity: Identity | undefined, teamId: 
 }
 
 /** A disk image's bytes with a UDIF trailer and a signature, as codesign signs one. */
-export function signedDmg(identity: Identity | undefined, teamId: string): Buffer {
-  const data = randomBytes(20000);
+export function signedDmg(identity: Identity | undefined, teamId: string, data = randomBytes(20000)): Buffer {
   const trailer = Buffer.alloc(512);
   trailer.write('koly', 0, 'latin1');
   trailer.writeUInt32BE(4, 4);

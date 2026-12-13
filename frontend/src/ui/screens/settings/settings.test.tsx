@@ -6,7 +6,7 @@ import { CALENDAR_ID, getSettings, listRecords, updateSettings } from '../../../
 import type { Writer } from '../../../core/records';
 import type { AppSync } from '../../../core/syncRunner';
 import { configureRetention } from '../../../core/retention';
-import { fakeUpdater, renderApp, renderScreen } from '../../app/testing';
+import { fakeUpdater, renderApp, renderScreen, typeTime } from '../../app/testing';
 import type { UpdateStatus } from '../../../core/updates';
 import type { Harness } from '../../app/testing';
 import { moreLine } from './moreLine';
@@ -99,10 +99,10 @@ describe('Settings', () => {
 
   it("offers single-key shortcuts in Process on desktop, off until switched on, and keeps the choice on this device's storage", async () => {
     await renderScreen('settings');
-    const keys = await screen.findByRole('checkbox', { name: 'Single-key shortcuts in Process' });
+    const keys = await screen.findByRole('checkbox', { name: 'Single-key shortcuts' });
     expect(keys).not.toBeChecked();
     // Process has no number keys now: letters typed in its Add to field search.
-    expect(screen.getByText(/^Keys such as S to skip and W for this week work on their own, away from a field\./)).toBeInTheDocument();
+    expect(screen.getByText(/^Keys such as S to skip in Process and P to pause on Today work on their own, away from a field\./)).toBeInTheDocument();
     await userEvent.click(keys);
     expect(keys).toBeChecked();
     expect(localStorage.getItem('multiscale.processKeys')).toBe('true');
@@ -113,7 +113,7 @@ describe('Settings', () => {
   it("has no keyboard setting on phone, which has no keyboard", async () => {
     await renderScreen('settings', { layout: 'phone' });
     await screen.findByRole('heading', { level: 1, name: 'Settings' });
-    expect(screen.queryByRole('checkbox', { name: 'Single-key shortcuts in Process' })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: 'Single-key shortcuts' })).toBeNull();
   });
 
   describe('your data and your account', () => {
@@ -266,8 +266,11 @@ describe('Settings', () => {
       expect(within(account).getByText('Last synced 1:30pm')).toBeVisible();
       await userEvent.click(within(account).getByRole('button', { name: 'Sync now' }));
       expect(sync.syncNow).toHaveBeenCalledOnce();
+      // Signing out empties the undo history.
+      t.history.push({ name: 'Rename', words: 'Renamed it.', subject: { type: 'task', id: 'x' }, reverse: { writes: [{ type: 'task', id: 'x', fields: { title: 'Old' } }] }, wrote: [] });
       await userEvent.click(within(account).getByRole('button', { name: 'Sign out' }));
       expect(sync.signOut).toHaveBeenCalledOnce();
+      expect(t.history.next().undo).toBeNull();
     });
 
     it('while a sync is under way, says so in place of Sync now, so pressing it starts no second one', async () => {
@@ -428,6 +431,25 @@ describe('Settings', () => {
       expect((await stored(t)).availability).toEqual(before);
     });
 
+    it('undoes a remove from the undo history once its toast has gone', async () => {
+      const t = await renderScreen('settings', {
+        seed: (w) =>
+          updateSettings(w, {
+            availability: [
+              { days: 'all', from: 1320, to: 420, projects: true, one_offs: true },
+              { days: 'weekends', from: 720, to: 780, projects: true, one_offs: false },
+            ],
+          }),
+      });
+      await waitFor(() => expect(rows()).toHaveLength(2));
+      const before = (await stored(t)).availability;
+      await userEvent.click(within(rows()[0]!).getByRole('button', { name: 'Remove 10pm to 7am' }));
+      await waitFor(() => expect(rows()).toHaveLength(1));
+      expect(t.history.next().undo).toBe('Remove');
+      expect(await t.history.undo()).toMatchObject({ kind: 'done' });
+      expect((await stored(t)).availability).toEqual(before);
+    });
+
     it('the one offs aim is a slider, all the way left is no aim', async () => {
       const t = await renderScreen('settings');
       const aim = await screen.findByRole('slider', { name: 'Weekly one offs aim' });
@@ -435,6 +457,15 @@ describe('Settings', () => {
       fireEvent.change(aim, { target: { value: String(EST_STEPS.indexOf(300)) } });
       await waitFor(async () => expect((await stored(t)).one_offs_weekly_aim).toBe(300));
       expect(aim).toHaveAttribute('aria-valuetext', '5h');
+    });
+
+    it('takes a typed one offs aim, a number on its own being hours, and saves it at once', async () => {
+      const t = await renderScreen('settings');
+      await screen.findByRole('slider', { name: 'Weekly one offs aim' });
+      await typeTime(document.body, 'Weekly one offs aim', '3', () => {
+        expect(screen.getByRole('slider', { name: 'Weekly one offs aim' })).toBeInTheDocument();
+      });
+      await waitFor(async () => expect((await stored(t)).one_offs_weekly_aim).toBe(180));
     });
   });
 
@@ -597,12 +628,36 @@ describe('Settings', () => {
       fireEvent.change(within(away).getByLabelText('From'), { target: { value: '2026-11-04' } });
       fireEvent.change(within(away).getByLabelText(/^to$/i), { target: { value: '2026-11-05' } });
       await userEvent.click(within(away).getByRole('button', { name: 'Add' }));
-      expect(await screen.findByText('Added away dates Nov 4 to Nov 5. Took 2 practice sessions off the calendar.')).toBeVisible();
+      expect(await screen.findByText('Added away dates Nov 4 to Nov 5. Removed 2 practice sessions from the calendar.')).toBeVisible();
       const off = async () => (await listRecords(t.db, 'time_block')).filter((b) => b.cancelled).map((b) => b.id);
       expect(await off()).toEqual(['session:run:2026-11-04', 'session:run:2026-11-05']);
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
       await waitFor(async () => expect(await off()).toEqual([]));
       expect(await listRecords(t.db, 'away_period')).toEqual([]);
+    });
+
+    it('undo from the undo history once their toast has gone, added and removed', async () => {
+      const t = await renderScreen('settings', {
+        seed: async (w) => {
+          await w.create('practice', { title: 'Morning run', target_min: 30, per: 'day', preferred_times: [7 * 60], state: 'active' }, 'run');
+          await w.create('time_block', { practice_id: 'run', start: '2026-11-04T13:00:00Z', end: '2026-11-04T13:30:00Z', tz: 'America/Chicago' }, 'session:run:2026-11-04');
+          await w.create('away_period', { start: '2026-12-20', end: '2026-12-28' }, 'xmas');
+        },
+      });
+      const away = await screen.findByRole('region', { name: 'Away dates' });
+      await userEvent.click(await within(away).findByRole('button', { name: 'Remove Dec 20 to Dec 28' }));
+      await waitFor(async () => expect(await listRecords(t.db, 'away_period')).toHaveLength(0));
+      expect(t.history.next().undo).toBe('Remove');
+      expect(await t.history.undo()).toMatchObject({ kind: 'done' });
+      expect(await listRecords(t.db, 'away_period')).toMatchObject([{ id: 'xmas' }]);
+
+      fireEvent.change(within(away).getByLabelText('From'), { target: { value: '2026-11-04' } });
+      fireEvent.change(within(away).getByLabelText(/^to$/i), { target: { value: '2026-11-05' } });
+      await userEvent.click(within(away).getByRole('button', { name: 'Add' }));
+      await screen.findByText('Added away dates Nov 4 to Nov 5. Removed 1 practice session from the calendar.');
+      expect(await t.history.undo()).toMatchObject({ kind: 'done', step: { name: 'Add', words: 'Added away dates Nov 4 to Nov 5.' } });
+      expect((await listRecords(t.db, 'time_block')).filter((b) => b.cancelled)).toEqual([]);
+      expect(await listRecords(t.db, 'away_period')).toMatchObject([{ id: 'xmas' }]);
     });
 
     it('leaves out away dates that have passed', async () => {
@@ -871,7 +926,7 @@ describe('Data retention', () => {
     expect(page.getByText('5 years after they\'re closed')).toBeVisible();
     expect(page.getByText('30 days after you delete them')).toBeVisible();
     expect(page.getByRole('heading', { level: 2, name: 'Kept until you delete it' })).toBeVisible();
-    expect(page.getByText('Notes: kept until you delete them, even once what they belong to is finished or gone.')).toBeVisible();
+    expect(page.getByText('Notes: kept until you delete them, even once what they belong to is done or gone.')).toBeVisible();
     expect(page.getByText('Photos and files on notes: kept with the note, and counted in your storage while kept.')).toBeVisible();
     expect(page.queryAllByRole('button').filter((b) => !/^Back/.test(b.getAttribute('aria-label') ?? ''))).toEqual([]);
     expect(page.queryAllByRole('textbox')).toEqual([]);

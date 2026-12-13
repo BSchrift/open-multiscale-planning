@@ -44,7 +44,7 @@ export function status(plan: ProjectPlan, ctx: PlanContext): ProjectStatus {
   const pace = `${pct}% done, ${expected}% expected by now`;
 
   if (project.state === 'finished' || project.state === 'dropped') {
-    return { ...base, tone: 'grey', pill: project.state === 'finished' ? 'Finished' : 'Dropped', word: `${done} logged`, rank: 0 };
+    return { ...base, tone: 'grey', pill: project.state === 'finished' ? 'Done' : 'Dropped', word: `${done} logged`, rank: 0 };
   }
   if (project.state === 'paused') return { ...base, tone: 'grey', pill: 'Paused', word: `${done} done, ${left} left`, rank: 0 };
   if (elapsed < 0) return { ...base, tone: 'grey', pill: 'Not started', word: `Starts ${formatDate(project.start)}`, rank: 0 };
@@ -103,8 +103,8 @@ export function fixSummary(plan: ProjectPlan, id: string, ctx: PlanContext) {
     doneCount: own.length - open.length,
     target,
     markLabel: open.length ? `Mark ${taskWord(open.length)} done` : 'Mark done',
-    keepLabel: `Move to ${target ? `${target.title}, ${targetDue}` : `Done, ${formatDate(plan.project.end)}`}`,
-    cancelLabel: `Cancel ${open.length === 1 ? 'it' : 'them'}, ${formatMinutes(openMin)} off the project`,
+    keepLabel: `Move to ${target ? `${target.title}, ${targetDue}` : `Project end, ${formatDate(plan.project.end)}`}`,
+    cancelLabel: `Drop ${open.length === 1 ? 'it' : 'them'}, ${formatMinutes(openMin)} off the project`,
   };
 }
 
@@ -112,7 +112,7 @@ export function fixSummary(plan: ProjectPlan, id: string, ctx: PlanContext) {
 export function previewMove(plan: ProjectPlan, id: string, date: string, ctx: PlanContext) {
   const on = today(ctx.clock);
   if (!isDay(date) || date <= on) {
-    return { valid: false, moveLabel: 'Move date', preview: `Pick a date after ${formatDate(on)}.`, warnings: [] as string[] };
+    return { valid: false, moveLabel: 'Update date', preview: `Pick a date after ${formatDate(on)}.`, warnings: [] as string[] };
   }
   const before = status(plan, ctx).pill;
   const after = status(withChange(plan, moveMilestone(plan, id, date, ctx)), ctx).pill;

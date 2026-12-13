@@ -1,21 +1,28 @@
 // The item on Process's card, and everything the task popup can change about it, changed where it shows: the title in
-// place behind its pencil, then a row of detail chips, one look whether empty or set. A set date, Time and links and
-// photos each show as a chip that opens its editor; Add details offers the rest (the app's Menu on desktop, a sheet of
-// plain buttons on phone); Time stays out while it's empty, so estimates still get set. The description shows as its
-// own text, links working, cut at two lines with Show all, and a pencil opens its editor. Each saves when it's
-// finished, through the card, which keeps the reverse so one Undo puts the item back as it arrived.
+// place behind its pencil, Time's slider under it, always in view so estimates get set, then a row of detail chips, one
+// look whether empty or set. A web address in the title or description is offered as a link under the title, one at a
+// time. A set date and links and photos each show as a chip that opens its editor; Add details
+// offers the rest (the app's Menu on desktop, a sheet of plain buttons on phone). The description shows as its own
+// text, links working, cut at two lines with Show all, and a pencil opens its editor. Its tags show in the Tags field,
+// which Add details offers while it has none. Each saves when it's finished, through the card, which keeps the reverse
+// so one Undo puts the item back as it arrived.
 
-import { Fragment, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode, RefObject } from 'react';
 import { MAX_TITLE } from '../../../core/captureTitle';
-import { formatMinutes } from '../../../core/dates';
+import { nowInstant } from '../../../core/dates';
+import { answerOffer, tidyTitle } from '../../../core/linkOffers';
+import type { FoundLink } from '../../../core/linkOffers';
 import { MAX_NOTES } from '../../../core/notes';
 import { onceWhen, setOnceDates } from '../../../core/schedule';
 import type { RecordWrite } from '../../../core/plan';
 import { taskAttachments } from '../../../core/queries';
-import type { Fields, Minutes, Task } from '../../../core/types';
-import { useApp, useQuery } from '../../app/store';
+import { tagsOf } from '../../../core/tags';
+import type { TagColour } from '../../../core/tags';
+import type { Fields, Task } from '../../../core/types';
+import { useApp, useMutation, useQuery } from '../../app/store';
 import { Attachments, usePhotos } from '../../components/attachments/Attachments';
+import { LinkOffer, useLinkOffer } from '../../components/attachments/LinkOffer';
 import { Menu, nativeMenu } from '../../components/Menu';
 import type { MenuChoice } from '../../components/Menu';
 import { Notes } from '../../components/notes/Notes';
@@ -23,27 +30,22 @@ import { NotesField } from '../../components/notes/NotesField';
 import { OneOffDateForm } from '../../components/oneoff';
 import { Popover } from '../../components/Popover';
 import { Sheet } from '../../components/Sheet';
+import { useToast } from '../../components/Toast';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { TagField } from '../../components/ds/TagField';
+import { useFieldError } from '../../components/ds/Controls';
 
-/** What on the card is open to change. */
-export type Editing = 'title' | 'date' | 'notes' | null;
+/** What on the card is open to change: the Tags field opened from Add details or its key shows until the card moves on. */
+export type Editing = 'title' | 'date' | 'notes' | 'tags' | null;
 
 const number = new Intl.NumberFormat('en-US');
 /** The key that saves a description, as its field takes it. */
 const saveNotesKey = () => (/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘↩' : 'Ctrl ↩');
 
-/** A time as it's read out: "2 hours", "1 hour 30 minutes", "45 minutes". */
-function spoken(minutes: Minutes): string {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  const part = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
-  return [h ? part(h, 'hour') : '', m ? part(m, 'minute') : ''].filter(Boolean).join(' ');
-}
-
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-type Detail = 'date' | 'notes' | 'link' | 'photo';
+type Detail = 'date' | 'notes' | 'tags' | 'link' | 'photo';
 
 export function Item(props: {
   task: Task;
@@ -64,25 +66,44 @@ export function Item(props: {
   pending: { current: (() => Promise<boolean>) | null };
   /** An attachment added or removed, by its exact reverse. */
   onAttachment(reverse: RecordWrite): void;
+  /** Process's Undo, which puts the item back as it arrived before it steps back. */
+  undo(): void;
   /** A key as aria-keyshortcuts names it, for the control it works. */
   shortcut(key: string): string;
-  /** Time's slider, which its chip opens, and the estimate it holds. */
+  /** Time's slider, shown under the title. */
   slider: ReactNode;
-  est: Minutes;
   /** When its block is on the calendar, as hold to create leaves one, and that filing keeps it. */
   when?: string | null;
+  /** Every tag on this device, with how many items have it, for the Tags field. */
+  known: readonly { tag: string; n: number }[];
+  colourOf(tag: string): TagColour;
+  /** Its tags changed in the Tags field, to save at once. */
+  onTags(tags: string[]): void;
 }) {
   const { task, phone, editing, setEditing } = props;
-  const { platform } = useApp();
+  const { platform, clock } = useApp();
+  const toast = useToast();
   const rows = useQuery((sql) => taskAttachments(sql, task.id), [task.id]).data ?? [];
+  const offer = useLinkOffer(task.title, task.notes, rows, task.link_offers_answered);
+  const addLink = useMutation((w, found: FoundLink) => w.create('attachment', { task_id: task.id, kind: 'link', name: found.name, url: found.url }));
+  const root = useRef<HTMLDivElement>(null);
+  const linksRef = useRef<HTMLButtonElement>(null);
+  // Set when a link is taken, for its chip to take focus once it shows.
+  const toLinks = useRef(false);
+  useLayoutEffect(() => {
+    if (toLinks.current && linksRef.current) {
+      toLinks.current = false;
+      linksRef.current.focus();
+    }
+  });
   const photos = usePhotos();
   const [notes, setNotes] = useState('');
-  // A popover or sheet open from a chip: Add details, Time, or Links and photos, opened to add a link or a photo. Kept
+  // A popover or sheet open from a chip: Add details, or Links and photos, opened to add a link or a photo. Kept
   // by item, so the next card opens with none, while focus on the card stays where it was.
-  const [pop, setPop] = useState<{ id: string; which: 'details' | 'time' | 'links'; adding?: 'link' | 'photo' | undefined } | null>(null);
+  const [pop, setPop] = useState<{ id: string; which: 'details' | 'links'; adding?: 'link' | 'photo' | undefined } | null>(null);
   const open = pop?.id === task.id ? pop.which : null;
   const adding = pop?.id === task.id ? pop.adding : undefined;
-  const setOpen = (which: 'details' | 'time' | 'links' | null, add?: 'link' | 'photo') => setPop(which ? { id: task.id, which, adding: add } : null);
+  const setOpen = (which: 'details' | 'links' | null, add?: 'link' | 'photo') => setPop(which ? { id: task.id, which, adding: add } : null);
   const detailsAt = useRef({ x: 0, y: 0 });
   const { detailsRef } = props;
   const ids = { hint: useId(), came: useId(), desc: useId(), links: useId() };
@@ -112,6 +133,9 @@ export function Item(props: {
     if (hadDate.current && !once && lost) detailsRef.current?.focus({ preventScroll: true });
     hadDate.current = !!once;
   });
+  // Tags this app can't read, such as an encrypted space's, show nothing and are never written over.
+  const readable = task.tags == null || Array.isArray(task.tags);
+  const tags = tagsOf(task.tags);
   const links = rows.filter((a) => a.kind === 'link').length;
   const pics = rows.length - links;
   const linksSaid = [links ? plural(links, 'link') : '', pics ? plural(pics, 'photo') : ''].filter(Boolean).join(', ');
@@ -120,6 +144,7 @@ export function Item(props: {
   const details: (MenuChoice & { id: Detail })[] = [
     ...(once ? [] : [{ id: 'date' as const, label: 'Date', icon: 'calendar' as const }]),
     ...(task.notes ? [] : [{ id: 'notes' as const, label: 'Description', icon: 'notes' as const }]),
+    ...(readable && !tags.length ? [{ id: 'tags' as const, label: 'Tags', icon: 'tag' as const }] : []),
     { id: 'link', label: 'Link', icon: 'link' },
     ...(photos.offered ? [{ id: 'photo' as const, label: 'Photo', icon: 'photo' as const }] : []),
   ];
@@ -127,6 +152,11 @@ export function Item(props: {
     setOpen(null);
     if (id === 'date') setEditing('date');
     else if (id === 'notes') openNotes();
+    else if (id === 'tags') {
+      // As for a link: focus on Add details first, so the Tags sheet on phone gives it back there.
+      detailsRef.current?.focus({ preventScroll: true });
+      setEditing('tags');
+    }
     else if (id === 'link' || id === 'photo') {
       // Focus on Add details first, which the menu or sheet that's closing had, so Links and photos gives it back there.
       detailsRef.current?.focus({ preventScroll: true });
@@ -147,13 +177,31 @@ export function Item(props: {
     setOpen(null);
   };
 
+  // Taking an address adds the link, puts the site's name in the title in its place, and answers it, each on the card's
+  // Undo. Dismissing it only answers it, and focus goes on to Time.
+  const takeLink = async (found: FoundLink) => {
+    const answered = await answerOffer(task.link_offers_answered, found);
+    const id = await addLink.run(found);
+    if (!id) return;
+    props.onAttachment({ type: 'attachment', id, fields: { deleted_at: nowInstant(clock) } });
+    const tidied = tidyTitle(task.title, found);
+    if (!(await props.save({ link_offers_answered: answered, ...(tidied !== task.title ? { title: tidied } : {}) }))) return;
+    toLinks.current = true;
+    toast.show('Link added.', { undo: props.undo, ...(tidied !== task.title ? { spoken: `Name: ${tidied}.` } : {}) });
+  };
+  const dismissLink = async (found: FoundLink) => {
+    root.current?.querySelector<HTMLElement>('input[type="range"]')?.focus();
+    await props.save({ link_offers_answered: await answerOffer(task.link_offers_answered, found) });
+  };
+  const offerLine = offer && editing !== 'title' && <LinkOffer found={offer} onTake={() => void takeLink(offer)} onDismiss={() => void dismissLink(offer)} />;
+
   const chip = { size: 'compact' as const, className: 'pxchip', type: 'button' as const };
   const dateChip = once && (
     <Button
       ref={props.dateRef}
       {...chip}
       icon="calendar"
-      aria-label={`Change date, ${when}`}
+      aria-label={`Update date, ${when}`}
       aria-describedby={props.dated ? ids.came : undefined}
       aria-expanded={editing === 'date'}
       onClick={() => setEditing(editing === 'date' ? null : 'date')}
@@ -161,13 +209,9 @@ export function Item(props: {
       {when}
     </Button>
   );
-  const timeChip = (
-    <Button {...chip} icon="clock" aria-label={`Time, ${props.est ? spoken(props.est) : 'no estimate'}`} aria-haspopup="dialog" aria-expanded={open === 'time'} onClick={() => setOpen(open === 'time' ? null : 'time')}>
-      {props.est ? formatMinutes(props.est) : 'Time'}
-    </Button>
-  );
   const linksChip = rows.length > 0 && (
     <Button
+      ref={linksRef}
       {...chip}
       icon={links ? 'link' : 'photo'}
       aria-label={`Links and photos, ${linksSaid}`}
@@ -197,12 +241,6 @@ export function Item(props: {
   );
   const popovers = (
     <>
-      {open === 'time' && (
-        <Popover label="Time" onClose={() => setOpen(null)}>
-          {props.slider}
-          <div className="row pxpopend">{close}</div>
-        </Popover>
-      )}
       {open === 'links' && (
         <Popover label="Links and photos" onClose={() => setOpen(null)}>
           <div className="between">
@@ -232,20 +270,12 @@ export function Item(props: {
         ))}
     </>
   );
-  // Set details first, then Add details, then Time while it's empty. Keyed, so Time keeps its button, and its focus, as
-  // setting it moves it ahead.
-  const order: [string, ReactNode][] = [
-    ['date', dateChip],
-    ...(props.est > 0 ? [['time', timeChip] as [string, ReactNode]] : []),
-    ['links', linksChip],
-    ['details', detailsChip],
-    ...(props.est > 0 ? [] : [['time', timeChip] as [string, ReactNode]]),
-  ];
+  // Set details first, then Add details.
   const chips = (
     <div className="pxfacts editrow">
-      {order.map(([k, chip]) => (
-        <Fragment key={k}>{chip}</Fragment>
-      ))}
+      {dateChip}
+      {linksChip}
+      {detailsChip}
       {popovers}
     </div>
   );
@@ -254,6 +284,10 @@ export function Item(props: {
       <OneOffDateForm task={task} commit={(from, to) => props.save(setOnceDates(from, to))} pending={props.pending} onClose={() => setEditing(null)} />
       {once && props.dated && <span className="pxdatenote">It came with this date.</span>}
     </div>
+  );
+
+  const tagField = readable && (tags.length > 0 || editing === 'tags') && (
+    <TagField key={task.id} tags={tags} known={props.known} colourOf={props.colourOf} phone={phone} open={editing === 'tags'} onChange={props.onTags} />
   );
 
   const heading = (
@@ -312,11 +346,14 @@ export function Item(props: {
   );
 
   return (
-    <div className={phone ? 'card stack pxitem' : 'pxitem'}>
+    <div ref={root} className={phone ? 'card stack pxitem' : 'pxitem'}>
       {title}
+      {offerLine}
+      {props.slider}
       {onCalendar}
       {chips}
       {dateForm}
+      {tagField}
       {description}
     </div>
   );
@@ -375,6 +412,7 @@ function TitleForm(props: {
   const { phone } = props;
   const [title, setTitle] = useState(props.title);
   const [error, setError] = useState('');
+  const tie = useFieldError(error);
   const typed = title.trim();
   props.pending.current = typed && typed !== props.title ? () => props.onSave(typed) : null;
   const save = async (event: FormEvent) => {
@@ -387,6 +425,7 @@ function TitleForm(props: {
     <form className="stack8 pxtitleform" aria-label="Edit title" onSubmit={save} noValidate>
       <input
         className="pxtitlefield"
+        {...tie.field()}
         aria-label="Title"
         maxLength={MAX_TITLE}
         autoFocus
@@ -399,7 +438,7 @@ function TitleForm(props: {
         }}
       />
       {error && (
-        <div className="fielderr" role="alert">
+        <div className="fielderr" {...tie.message} role="alert">
           {error}
         </div>
       )}

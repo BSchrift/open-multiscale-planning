@@ -74,6 +74,16 @@
   padding-inline: 0 var(--space-3);
 }
 
+/* Quiet, holding tag pills, as the tag filter's is when a tag is chosen: outlined at 3:1 in ink-2, to show they're
+   chosen. The look only: it says nothing to a screen reader. */
+.btn.plain.pills {
+  border-color: var(--line);
+  background: var(--card);
+  color: var(--ink-2);
+  font-weight: var(--fw-regular);
+  padding-inline: var(--space-2);
+}
+
 /* Only an icon: square, named in full by its label. */
 .btn.btn-icon {
   min-width: var(--tap);
@@ -274,4 +284,32 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+}
+
+/* DoneCheck: the clear check, a ring and a tick drawn in --ok, or with the ring quiet. */
+.doneck {
+  display: block;
+  flex: none;
+  width: var(--mark);
+  height: var(--mark);
+}
+
+.doneck circle,
+.doneck path {
+  fill: none;
+  stroke: var(--ok);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.doneck circle {
+  stroke-width: 3;
+}
+
+.doneck path {
+  stroke-width: 3.5;
+}
+
+.doneck.quiet circle {
+  stroke: var(--ink-3);
 }

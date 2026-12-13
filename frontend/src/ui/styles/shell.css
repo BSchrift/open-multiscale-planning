@@ -45,7 +45,8 @@ textarea:focus-visible,
 }
 
 .pane:focus,
-.flowpane:focus {
+.flowpane:focus,
+.mainarea:focus {
   outline: none;
 }
 
@@ -203,6 +204,14 @@ p {
   background: var(--ground);
 }
 
+/* At the accessibility text sizes the top and bottom bars would leave the step too little room, so the whole flow
+   scrolls, bars and all, as on desktop. It starts below the status bar, as a page does. Each flow lets its frame grow. */
+[data-layout='phone'] .flowpane.big {
+  top: env(safe-area-inset-top);
+  padding-top: 0;
+  overflow-y: auto;
+}
+
 [data-layout='phone'] .fab {
   bottom: calc(60px + max(8px, env(safe-area-inset-bottom)) + 12px);
 }
@@ -212,10 +221,13 @@ p {
   bottom: calc(60px + max(8px, env(safe-area-inset-bottom)) + 16px);
 }
 
+/* The page scrolls behind the bar, so the ground fills its margins, beside it and down to the foot of the screen, and
+   the page shows only above it: two solid shadows, 16px wider each way, one down past the home indicator. */
 [data-layout='phone'] .tabs {
   position: absolute;
   inset: auto 0 0;
   z-index: calc(var(--z-raised) + 3);
+  box-shadow: var(--shadow-1), 0 var(--space-4) 0 var(--space-4) var(--ground), 0 var(--space-12) 0 var(--space-4) var(--ground);
 }
 
 [data-layout='phone'] .toast {
@@ -226,6 +238,18 @@ p {
 [data-layout='phone']:has(.sheet, .pxflow) .toast {
   top: calc(env(safe-area-inset-top) + var(--space-2));
   bottom: auto;
+}
+
+/* Above a bar docked at the foot, such as Process's buttons or a flow's Continue, by its height as Toast.tsx measures it.
+   Over a sheet it still drops from the top. */
+[data-layout]:not(:has(.sheet)) .toast[data-docked] {
+  top: auto;
+  bottom: calc(var(--dock) + var(--space-2));
+  /* At the largest text sizes it scrolls rather than run off the top of the screen. */
+  max-height: calc(100vh - var(--dock) - var(--space-4) - env(safe-area-inset-top));
+  max-height: calc(100dvh - var(--dock) - var(--space-4) - env(safe-area-inset-top));
+  overflow-y: auto;
+  align-items: safe center;
 }
 
 /* A container or heading focused from code shows no ring; a field shows its own border instead of a ring outside it. */
@@ -247,12 +271,26 @@ p {
   box-shadow: 0 0 0 1px var(--accent);
 }
 
-/* Above the keyboard when it's open: it covers the page rather than shrinking it (app/keyboard.ts). */
+/* Above the keyboard when it's open: it covers the page rather than shrinking it (app/keyboard.ts). A sheet is never
+   taller than the page above the keyboard less the status bar, so its top stays on the screen. */
+[data-layout='phone'] {
+  --sheet-room: calc(var(--viewport, 100vh) - env(safe-area-inset-top) - var(--space-2));
+}
+
 [data-layout='phone'] .sheet {
-  max-height: calc(86vh - var(--keyboard, 0px));
-  max-height: calc(86dvh - var(--keyboard, 0px));
+  max-height: min(86vh, var(--sheet-room));
+  max-height: min(86dvh, var(--sheet-room));
   overflow-y: auto;
   padding-bottom: max(var(--space-8), env(safe-area-inset-bottom));
+}
+
+/* A form's buttons stay at the foot of its sheet, in reach while the form scrolls under them, as Capture's Save does
+   (capture.css): with the keyboard up, a sheet has room for only a few fields. */
+[data-layout='phone'] .sheet form > .row:last-child:has(> .btn.pri) {
+  position: sticky;
+  bottom: 0;
+  background: var(--raised);
+  box-shadow: 0 var(--space-3) 0 var(--space-3) var(--raised);
 }
 
 /* iOS draws a date field as its own control, which kept its width past the field's width: 100%, so a popup holding one
@@ -276,7 +314,7 @@ p {
   background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23777' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 14px center / 12px 8px;
 }
 
-/* Inbox clear: a green check over a light, see-through veil, which pops up, holds, then fades. */
+/* Inbox clear: a green check over a light, see-through veil, which pops up, holds, then quickly fades (Toast.tsx). */
 .clearveil {
   position: fixed;
   inset: 0;
@@ -287,13 +325,12 @@ p {
   padding: var(--space-6);
   background: color-mix(in srgb, var(--ground) 40%, transparent);
   animation: ck-veil var(--dur-medium) ease-out both;
-  /* It never stands between you and the page: a tap goes through, and puts it away. */
-  pointer-events: none;
 }
 
+/* Fading, the page under it can be pressed again. */
 .clearveil.leaving {
-  opacity: 0;
-  transition: opacity var(--dur-slow) ease-in;
+  animation: ck-out var(--dur-medium) ease-in both;
+  pointer-events: none;
 }
 
 .clearcard {
@@ -309,33 +346,23 @@ p {
   box-shadow: var(--shadow-3);
   text-align: center;
   animation: ck-in var(--dur-slow) ease-out both;
+  /* Moved so its check lands on the page's, where Toast.tsx found one. */
+  translate: var(--land, none);
 }
 
-.doneck {
-  display: block;
-  flex: none;
+/* The card's DoneCheck: the ring draws, then the tick. */
+.clearcard .doneck {
   margin-bottom: var(--space-2);
 }
 
-.doneck circle,
-.doneck path {
-  fill: none;
-  stroke: var(--ok);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-/* The ring draws, then the tick. */
-.doneck circle {
-  stroke-width: 3;
+.clearcard .doneck circle {
   stroke-dasharray: 151;
   transform: rotate(-90deg);
   transform-origin: 50% 50%;
   animation: ck-ring var(--dur-slow) ease-out both;
 }
 
-.doneck path {
-  stroke-width: 3.5;
+.clearcard .doneck path {
   stroke-dasharray: 32;
   animation: ck-tick var(--dur-slow) var(--dur-slow) ease-out both;
 }
@@ -399,10 +426,16 @@ p {
   }
 }
 
-/* With less motion: no pop or draw, the check already drawn, a short fade in and out. */
+@keyframes ck-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* With less motion: no pop or draw, the check already drawn, a short fade in, and it simply goes. */
 @media (prefers-reduced-motion: reduce) {
-  .doneck circle,
-  .doneck path {
+  .clearcard .doneck circle,
+  .clearcard .doneck path {
     animation: none;
   }
 
@@ -411,21 +444,30 @@ p {
   }
 
   .clearveil.leaving {
-    transition-duration: var(--dur-fast);
+    animation: none;
   }
 }
 
-/* Toast with an action. */
+/* Toast with an action. The words take at least 12em beside Undo, so at the accessibility text sizes, where that's
+   wider than the screen, Undo wraps under them rather than being pushed off the edge. */
 .toast.withaction {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: 0 var(--space-3);
   padding-right: var(--space-1);
+}
+
+.toast.withaction > span:first-child {
+  flex: 1 1 12em;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .toastact {
   flex: none;
+  margin-left: auto;
   min-height: var(--tap);
   padding: var(--space-1) var(--space-3);
   border: 0;
@@ -448,7 +490,7 @@ p {
 /* "Schedule both at the same time?", fixed under the block let go or the button pressed (BothAsk.tsx). */
 .bothask {
   width: 320px;
-  background: var(--card);
+  background: var(--raised);
   box-shadow: var(--shadow-2);
 }
 
@@ -476,17 +518,67 @@ p {
   min-height: var(--tap);
 }
 
-.estslider input[type='range'] {
-  accent-color: var(--accent);
+/* Every slider but the hour slider, which draws its own: a 6px track in --line, filled with --accent up to a handle
+   drawn like the hour slider's. The browsers' own tracks fall under 3:1, and in dark all but vanish. In WebKit and
+   Chromium the handle's border-image paints the track out to either side, 9px in from its top and bottom, and the
+   input clips it: the one way to fill up to the handle without script. */
+input[type='range']:not(.hourtrack input) {
+  overflow: hidden;
+  background: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+/* The handle's height, so the input centres it when it's taller, as a tap target. */
+input[type='range']:not(.hourtrack input)::-webkit-slider-runnable-track {
+  height: 24px;
+}
+input[type='range']:not(.hourtrack input)::-webkit-slider-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-circle);
+  background: radial-gradient(circle, var(--card) 0 9px, var(--accent) 9.5px);
+  border-image: linear-gradient(90deg, var(--accent) 50%, var(--line) 0) 0 1 / 9px 100vw / 0 100vw;
+  -webkit-appearance: none;
+  appearance: none;
+}
+input[type='range']:not(.hourtrack input)::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: var(--radius-circle);
+  background: radial-gradient(circle, var(--card) 0 9px, var(--accent) 9.5px);
+}
+input[type='range']:not(.hourtrack input)::-moz-range-progress {
+  height: 6px;
+  border-radius: var(--radius-block);
+  background: var(--accent);
+}
+input[type='range']:not(.hourtrack input)::-moz-range-track {
+  height: 6px;
+  border-radius: var(--radius-block);
+  background: var(--line);
 }
 
+/* The label takes the room its words need first, as it would at its natural size, but counts only its longest word
+   when the line is laid out, so only at the larger text sizes, when even that, the slider and the value don't fit, does
+   the value wrap under the slider's end rather than run off the sheet's edge. */
 [data-layout='phone'] .estslider {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
 }
 
-[data-layout='phone'] .estslider input {
+[data-layout='phone'] .estslider > label {
+  flex: 100 1 0;
+  max-width: max-content;
+}
+
+[data-layout='phone'] .estslider > .estval {
+  margin-left: auto;
+}
+
+[data-layout='phone'] .estslider > input {
   flex: 1 1 auto;
   min-width: 120px;
   min-height: var(--tap);
@@ -502,6 +594,86 @@ p {
   min-width: 76px;
   font-weight: var(--fw-strong);
   text-align: right;
+}
+
+/* The slider's value is a button that opens a field for an exact time. The field lies over the button, which keeps its
+   place, so the column keeps its width and opening it moves nothing. */
+.estval {
+  position: relative;
+  display: inline-flex;
+  justify-content: flex-end;
+}
+
+.estbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--tap-compact);
+  margin: 0;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink);
+  font-weight: var(--fw-strong);
+  white-space: nowrap;
+  cursor: text;
+}
+
+.estbtn:hover {
+  background: var(--wash);
+}
+
+.estbtn.under {
+  visibility: hidden;
+}
+
+.estfield {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 0 var(--space-2);
+  border: var(--border-hairline) solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--ink);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: var(--fw-regular);
+  text-align: right;
+}
+
+.estfield.bad {
+  border-color: var(--danger);
+}
+
+/* Laid over the space below, so nothing moves. */
+.esterr {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  z-index: var(--z-raised);
+  white-space: nowrap;
+}
+
+/* On phone, a quiet capsule, as the system draws a value that opens a picker; the whole row height is the target. */
+[data-layout='phone'] .estbtn {
+  min-height: var(--tap);
+  padding: 0;
+}
+
+[data-layout='phone'] .estbtn:hover {
+  background: transparent;
+}
+
+[data-layout='phone'] .estbtn > span {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--wash);
 }
 
 [data-layout='phone'] .maintrow {
@@ -539,4 +711,12 @@ p {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* The phone's icon button centres its icon: as an inline svg on the text's baseline it sat low in its 44pt box, and at
+   the larger text sizes fell to the bottom of it. */
+[data-layout='phone'] .icbtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }

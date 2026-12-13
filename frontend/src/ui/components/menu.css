@@ -15,6 +15,7 @@
   position: fixed;
   z-index: var(--z-dialog);
   min-width: 240px;
+  max-width: calc(100vw - 2 * var(--space-4));
   padding: var(--space-1);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-control);
@@ -37,7 +38,6 @@
   color: var(--ink);
   font: inherit;
   text-align: left;
-  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -45,16 +45,20 @@
   color: var(--ink-3);
 }
 
-/* The item under the pointer or the keys, and the one whose submenu is open. */
+/* The item under the pointer or the keys, and the one whose submenu is open. The tint is all but the menu's own colour
+   in dark, so an accent edge at its start says which it is, as the search list's lit row does (searchlist.css). */
 .cmenu .mi:hover,
 .cmenu .mi:focus,
 .cmenu .mi[aria-expanded='true'] {
   background: var(--accent-tint);
+  box-shadow: inset 4px 0 0 var(--accent);
   outline: none;
 }
 
 .cmenu .mkey {
+  flex-shrink: 0;
   margin-left: auto;
+  white-space: nowrap;
 }
 
 .cmenu .sep {
@@ -97,9 +101,11 @@
   color: var(--ink-2);
 }
 
+/* The wash alone is about 1.2:1 on the menu, so the item pressed or focused takes the accent edge as well. */
 .imenu .mi:active,
 .imenu .mi:focus {
   background: var(--wash);
+  box-shadow: inset 4px 0 0 var(--accent);
   outline: none;
 }
 
@@ -123,4 +129,12 @@
 .imenu .mi.mdanger,
 .imenu .mi.mdanger .ico {
   color: var(--danger);
+}
+
+/* The item the keys are on is ringed over its tint, inset since the menu clips, at 3:1 against the menu (design.md,
+   Focus). */
+.cmenu .mi:focus-visible,
+.imenu .mi:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
 }

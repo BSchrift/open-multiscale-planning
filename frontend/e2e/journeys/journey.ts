@@ -119,7 +119,7 @@ export async function addMilestones(page: Page | Locator, milestones: readonly {
     await editor.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(editor.getByRole('status')).toHaveText(`Added ${m.name}.`);
   }
-  await editor.getByRole('button', { name: 'Done' }).click();
+  await editor.getByRole('button', { name: 'Close' }).click();
   await expect(editor).toHaveCount(0);
   // The next open milestone starts open, ready for its tasks.
   await expect(page.getByRole('button', { name: `${milestones[0]!.name} tasks` })).toHaveAttribute('aria-expanded', 'true');
@@ -137,7 +137,7 @@ export async function addTasks(page: Page | Locator, milestone: string, tasks: r
     await editor.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(editor.getByRole('status')).toHaveText(`Added ${t.title}.`);
   }
-  await editor.getByRole('button', { name: 'Done' }).click();
+  await editor.getByRole('button', { name: 'Close' }).click();
   await expect(editor).toHaveCount(0);
   for (const t of tasks) await expect(page.getByRole('button', { name: `Edit task ${t.title}, ${t.estimate}` })).toBeVisible();
 }
@@ -154,7 +154,7 @@ export async function processTo(page: Page, phone: boolean, place: string) {
   await picker.clear();
   await picker.fill(place);
   // Picked here, so never "again"; with the week on, the button says so too.
-  const add = card.getByRole('button', { name: new RegExp(`^Add to ${place.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( and (this week|the plan))?$`) });
+  const add = card.getByRole('button', { name: new RegExp(`^Add to ${place.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( and (this week|next week|the plan))?$`) });
   if (phone) {
     await page.getByRole('dialog', { name: 'Where it goes' }).getByRole('option', { name: new RegExp(`^${place}`) }).first().click();
     await add.click();
@@ -187,11 +187,8 @@ export async function addDetail(page: Page, name: 'Date' | 'Description' | 'Link
   await page.getByRole('menuitem', { name }).or(page.getByRole('dialog', { name: 'Add details' }).getByRole('button', { name })).click();
 }
 
-/** Sets Process's Time from its chip, in a popover on desktop and a sheet on phone, then closes it. */
+/** Sets Process's Time with its slider on the card. */
 export async function processTime(page: Page, steps: number) {
-  await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: /^Time, / }).click();
-  const pop = page.getByRole('dialog', { name: 'Time' });
-  await pop.getByRole('slider', { name: 'Time' }).focus();
+  await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('slider', { name: 'Time' }).focus();
   for (let i = 0; i < steps; i++) await page.keyboard.press('ArrowRight');
-  await pop.getByRole('button', { name: 'Close' }).click();
 }

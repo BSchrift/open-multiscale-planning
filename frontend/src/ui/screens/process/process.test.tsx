@@ -3,11 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatClock } from '../../../core/clock';
 import { doneOn, loadDone } from '../../../core/done';
+import { useState } from 'react';
 import { applyRemote, getRecord, listRecords, weekPickId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { renderScreen } from '../../app/testing';
+import { renderInApp, renderScreen, typeTime } from '../../app/testing';
 import type { HarnessOptions } from '../../app/testing';
+import { undoMessage } from '../../app/undoHistory';
 import { EST_STEPS } from '../../components/EstimateSlider';
+import Process from '.';
 
 // Past a person's first three runs, as most of these tests are: a place carries within a run, and the list has no labels.
 // The tests of the first runs take this away.
@@ -45,13 +48,9 @@ const title = () => screen.getByRole('heading', { level: 1 });
 const card = () => screen.getByRole('dialog', { name: 'Process Inbox' });
 const btn = (name: string | RegExp) => within(card()).getByRole('button', { name });
 const task = (db: Parameters<typeof getRecord>[0], id: string) => getRecord(db, 'task', id);
-/** Sets Time from its chip's popover, then closes it, with focus back where it was. */
+/** Sets Time with its slider on the card. */
 const slide = async (minutes: number) => {
-  const was = document.activeElement as HTMLElement | null;
-  await userEvent.click(within(card()).getByRole('button', { name: /^Time, / }));
-  fireEvent.change(screen.getByRole('slider', { name: 'Time' }), { target: { value: String(EST_STEPS.indexOf(minutes)) } });
-  await userEvent.click(within(screen.getByRole('dialog', { name: 'Time' })).getByRole('button', { name: 'Close' }));
-  was?.focus();
+  fireEvent.change(within(card()).getByRole('slider', { name: 'Time' }), { target: { value: String(EST_STEPS.indexOf(minutes)) } });
 };
 /** Opens one of Add details' choices: the app's Menu on desktop, a sheet on phone. */
 const addDetail = async (name: 'Date' | 'Description' | 'Link' | 'Photo') => {
@@ -62,6 +61,8 @@ const addDetail = async (name: 'Date' | 'Description' | 'Link' | 'Photo') => {
 const key = (k: string, target: Element = title()) => fireEvent.keyDown(target, { key: k });
 /** Option or Alt with a key, which types another character on a Mac. */
 const altKey = (code: string, target: Element = title()) => fireEvent.keyDown(target, { key: '∂', code, altKey: true });
+/** What a week key said, for a screen reader whose focus is elsewhere. */
+const heardWeek = () => card().querySelector('.pxweeksaid')!;
 /** Single-key shortcuts, the device setting. */
 const keysOn = () => localStorage.setItem('multiscale.processKeys', 'true');
 const form = () => within(card()).getByRole('form');
@@ -185,7 +186,8 @@ describe('Process on desktop', () => {
     // No button shows its key; each names it for screen readers, and the legend shows them.
     expect(card().querySelectorAll('.btn .keycap, .switch .keycap')).toHaveLength(0);
     for (const [name, k] of [['Undo and go back', 'Z'], ['Skip', 'S'], ['Mark done', 'F']]) expect(btn(name!)).toHaveAttribute('aria-keyshortcuts', `Alt+${k}`);
-    expect(screen.getByRole('switch', { name: 'Add to this week' })).toHaveAttribute('aria-keyshortcuts', 'Alt+W');
+    expect(screen.getByRole('button', { name: 'Add to this week' })).toHaveAttribute('aria-keyshortcuts', 'Alt+W');
+    expect(screen.getByRole('button', { name: 'Add to next week' })).toHaveAttribute('aria-keyshortcuts', 'Alt+N');
     // Undo says its word, and its name in full.
     expect(btn('Undo and go back')).toHaveTextContent(/^Undo$/);
     expect(btn('Undo and go back')).toBeDisabled();
@@ -205,8 +207,10 @@ describe('Process on desktop', () => {
     expect(btn('Add to Learn to bake bread')).toHaveClass('pri');
     expect(legend()[0]).toBe('↩Add');
     // The week joins the button's words.
-    await userEvent.click(screen.getByRole('switch', { name: 'Add to this week' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add to this week' }));
     expect(card().querySelector('.btn.pri')).toHaveAccessibleName('Add to Learn to bake bread and this week');
+    await userEvent.click(screen.getByRole('button', { name: 'Add to next week' }));
+    expect(card().querySelector('.btn.pri')).toHaveAccessibleName('Add to Learn to bake bread and next week');
   });
 
   it('opens a list with One offs, every active or paused project under its goal, then every other home at its foot, nothing lit', async () => {
@@ -310,6 +314,30 @@ describe('Process on desktop', () => {
     await screen.findByRole('heading', { name: 'Call the bank' });
     await userEvent.click(picker());
     expect(within(list()).getByRole('option', { name: 'One offs' })).not.toHaveAttribute('aria-describedby');
+  });
+
+  it('fits the open list in the window: below the field, or above it when there is more room there, scrolling as one when it still does not fit', async () => {
+    // A list 500px tall, under a field 40px tall, in a window 768px tall.
+    let field = { top: 100, bottom: 140 };
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(500);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return (this.classList.contains('pkwrap') ? { ...field, left: 0, right: 600, width: 600, height: 40 } : { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 }) as DOMRect;
+    });
+    const box = () => list().closest<HTMLElement>('.pklist')!;
+    await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.click(picker());
+    // Room below: 768 - 140, less the list's 6px gap and 16px from the window's edge.
+    expect(box().style.getPropertyValue('--room')).toBe('606px');
+    expect(box()).not.toHaveAttribute('data-up');
+    expect(box()).not.toHaveAttribute('data-short');
+    await userEvent.keyboard('{Escape}');
+    // Low in the window, more room above: it opens there, and with too little room even there it scrolls as one.
+    field = { top: 420, bottom: 460 };
+    await userEvent.click(picker());
+    expect(box().style.getPropertyValue('--room')).toBe('398px');
+    expect(box()).toHaveAttribute('data-up');
+    expect(box()).toHaveAttribute('data-short');
   });
 
   it('picks a place from the list without adding the item, and Add to or Enter adds it there', async () => {
@@ -425,7 +453,7 @@ describe('Process on desktop', () => {
     expect(field).toHaveAttribute('data-carried');
     // Said on the field that has focus, not only on its tag, so a reflex Enter is never a silent one.
     expect(field).toHaveAccessibleDescription('Same as last');
-    expect(btn('Clear Write the report, same as last')).toHaveTextContent('Same as last');
+    expect(btn('Same as last: clear Write the report')).toHaveTextContent('Same as last');
     expect(btn('Add to Write the report again')).toHaveClass('pri');
     expect(localStorage.getItem('multiscale.processLast')).toBe('"p3"');
     await slide(90);
@@ -434,7 +462,7 @@ describe('Process on desktop', () => {
     expect(await task(t.db, 'i2')).toMatchObject({ kind: 'project', project_id: 'p3', estimate_min: 90 });
 
     // The tag clears it, back to choosing, with focus in the field.
-    await userEvent.click(btn('Clear Write the report, same as last'));
+    await userEvent.click(btn('Same as last: clear Write the report'));
     expect(picker()).toHaveValue('');
     expect(picker()).toHaveFocus();
     expect(picker()).not.toHaveAttribute('aria-describedby');
@@ -558,10 +586,10 @@ describe('Process on desktop', () => {
 
   it('adds to this week as a pick, not on the calendar, says so on the lit row and in the toast, then resets the toggle', async () => {
     const t = await open();
-    const toggle = await screen.findByRole('switch', { name: 'Add to this week' });
-    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    const toggle = await screen.findByRole('button', { name: 'Add to this week' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
     await userEvent.click(toggle);
-    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(picker());
     // Nothing is lit as the list opens; the arrow lights One offs.
     await userEvent.keyboard('{ArrowDown}');
@@ -573,11 +601,34 @@ describe('Process on desktop', () => {
     expect(toast()).toHaveTextContent('Added Call the bank to One offs and to this week.');
     expect(await getRecord(t.db, 'week_pick', weekPickId('2026-11-02', 'i1'))).toMatchObject({ minutes: 30, deleted_at: null });
     expect(await listRecords(t.db, 'time_block')).toHaveLength(0);
-    expect(screen.getByRole('switch', { name: 'Add to this week' })).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('button', { name: 'Add to this week' })).toHaveAttribute('aria-pressed', 'false');
 
     await userEvent.click(btn('Undo and go back'));
     await screen.findByRole('heading', { name: 'Call the bank' });
     expect((await getRecord(t.db, 'week_pick', weekPickId('2026-11-02', 'i1')))?.deleted_at).toBeTruthy();
+  });
+
+  it('adds to next week as the same pick dated a week later, says so, resets to neither, and Undo takes it from that week', async () => {
+    const t = await open();
+    await userEvent.click(await screen.findByRole('button', { name: 'Add to next week' }));
+    expect(screen.getByRole('button', { name: 'Add to next week' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Add to this week' })).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(picker());
+    await userEvent.keyboard('{ArrowDown}');
+    expect(lit()).toHaveTextContent('+ next week');
+    expect(lit()).toHaveAccessibleName('One offs, and to next week');
+    await userEvent.keyboard('{Enter}');
+    expect(card().querySelector('.btn.pri')).toHaveAccessibleName('Add to One offs and next week');
+    await userEvent.keyboard('{Enter}');
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    expect(toast()).toHaveTextContent('Added Call the bank to One offs and to next week.');
+    expect(await getRecord(t.db, 'week_pick', weekPickId('2026-11-09', 'i1'))).toMatchObject({ minutes: 30, deleted_at: null });
+    expect(await getRecord(t.db, 'week_pick', weekPickId('2026-11-02', 'i1'))).toBeUndefined();
+    expect(screen.getByRole('button', { name: 'Add to next week' })).toHaveAttribute('aria-pressed', 'false');
+
+    await userEvent.click(btn('Undo and go back'));
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    expect((await getRecord(t.db, 'week_pick', weekPickId('2026-11-09', 'i1')))?.deleted_at).toBeTruthy();
   });
 
   it('adds to the plan being made, as a pick rather than a block', async () => {
@@ -664,12 +715,14 @@ describe('Process on desktop', () => {
     await screen.findByRole('heading', { name: 'Call the bank' });
     altKey('KeyH', picker());
     const sheet = screen.getByRole('dialog', { name: 'All keys' });
-    expect(within(sheet).getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['The item', 'Where it goes', 'Finishing it', 'Around the card']);
+    expect(within(sheet).getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['The item', 'Where it goes', 'Done with it', 'Around the card']);
     expect([...sheet.querySelectorAll('.pxkeys > div')].map((r) => r.textContent)).toEqual([
       '⌥EEdit the title',
+      '⌥TAdd tags',
       // ↩ and esc are said by name.
       '↩ReturnChoose a place, then add it',
-      '⌥WAdd to this week',
+      '⌥WThis week',
+      '⌥NNext week',
       '⌥UChange the milestone',
       '⌥MNew milestone',
       "⌥BA goal's backlog",
@@ -769,9 +822,19 @@ describe('Process on desktop', () => {
     key('z');
     await screen.findByRole('heading', { name: 'Fix the gate' });
     altKey('KeyW', picker());
-    expect(screen.getByRole('switch', { name: 'Add to this week' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('button', { name: 'Add to this week' })).toHaveAttribute('aria-pressed', 'true');
+    expect(heardWeek()).toHaveTextContent('This week');
+    // Option and N types a dead key on a Mac, so the key is read by its code.
+    altKey('KeyN', picker());
+    expect(screen.getByRole('button', { name: 'Add to next week' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Add to this week' })).toHaveAttribute('aria-pressed', 'false');
+    expect(heardWeek()).toHaveTextContent('Next week');
+    key('n');
+    expect(screen.getByRole('button', { name: 'Add to next week' })).toHaveAttribute('aria-pressed', 'false');
+    expect(heardWeek()).toHaveTextContent('No week');
     key('w');
-    expect(screen.getByRole('switch', { name: 'Add to this week' })).toHaveAttribute('aria-checked', 'false');
+    key('w');
+    expect(screen.getByRole('button', { name: 'Add to this week' })).toHaveAttribute('aria-pressed', 'false');
     altKey('KeyD', picker());
     expect(within(card()).getByRole('alert')).toHaveTextContent('Delete this item?');
     key('Escape', within(card()).getByRole('alert'));
@@ -830,7 +893,7 @@ describe('Process on desktop', () => {
     await screen.findByRole('heading', { name: 'Call the bank' });
     await addTo('One offs');
     await screen.findByRole('heading', { name: 'Fix the gate' });
-    fireEvent.keyDown(btn(/^Time, /), { key: 'z', metaKey: true });
+    fireEvent.keyDown(within(card()).getByRole('slider', { name: 'Time' }), { key: 'z', metaKey: true });
     await screen.findByRole('heading', { name: 'Call the bank' });
     await addTo('One offs');
     await screen.findByRole('heading', { name: 'Fix the gate' });
@@ -939,6 +1002,7 @@ describe('Process on desktop', () => {
       // A note on its own: the note icon and "In Notes".
       altKey('KeyK', picker());
       await userEvent.click(within(card()).getByRole('option', { name: 'On its own, In Notes, no home' }));
+      await userEvent.click(btn('Save as a note'));
       await screen.findByRole('heading', { name: 'Read the article' });
       expect(m.mark()).toHaveTextContent('In Notes');
       expect(m.mark()!.querySelector('svg[data-icon="note"]')).not.toBeNull();
@@ -961,6 +1025,7 @@ describe('Process on desktop', () => {
       const copies = m.animated.length;
       altKey('KeyG', picker());
       await userEvent.type(within(form()).getByRole('textbox', { name: 'Name' }), '{Control>}a{/Control}Tidy home');
+      await userEvent.click(within(form()).getByRole('checkbox', { name: /in its backlog$/ }));
       await userEvent.click(within(form()).getByRole('checkbox', { name: 'Keep it on this card to file next' }));
       await userEvent.click(within(form()).getByRole('button', { name: 'Add goal' }));
       await waitFor(() => expect(m.mark()).toHaveTextContent('Tidy home'));
@@ -1046,7 +1111,7 @@ describe('When the last item is handled', () => {
     await waitFor(() => expect(check()).toBeNull());
   });
 
-  it('holds the check about a second and a half once drawn, then fades it by itself', async () => {
+  it('holds the check 1.2 seconds, then quickly fades it by itself', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       const close = vi.fn();
@@ -1056,15 +1121,117 @@ describe('When the last item is handled', () => {
       fireEvent.keyDown(picker(), { key: 'Enter' });
       fireEvent.keyDown(picker(), { key: 'Enter' });
       await waitFor(() => expect(check()).not.toBeNull());
-      await act(() => vi.advanceTimersByTimeAsync(2000));
+      await act(() => vi.advanceTimersByTimeAsync(1000));
       expect(check()).not.toHaveClass('leaving');
-      await act(() => vi.advanceTimersByTimeAsync(400));
+      await act(() => vi.advanceTimersByTimeAsync(200));
       expect(check()).toHaveClass('leaving');
-      await act(() => vi.advanceTimersByTimeAsync(600));
+      await act(() => vi.advanceTimersByTimeAsync(200));
       expect(check()).toBeNull();
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('Once Process closes', () => {
+  /** Process as the app shows it: gone once it closes, with the toast and the undo history staying. */
+  function Closable() {
+    const [on, setOn] = useState(true);
+    return on ? <Process params={{}} layout="desktop" presentation="overlay" close={() => setOn(false)} /> : null;
+  }
+  const remoteTask = (project: string) => ({
+    type: 'task' as const,
+    id: 'remote',
+    fields: Object.fromEntries(
+      Object.entries({ kind: 'project', project_id: project, title: 'Renew the passport' }).map(([f, v]) => [f, { v, c: formatClock({ wall: Date.now(), counter: 0, device: 'other' }) }]),
+    ),
+  });
+
+  it('puts each change it made and did not undo in the undo history, which takes back the last first', async () => {
+    const t = await renderInApp(<Closable />, { seed });
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await addTo('One offs');
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    await userEvent.click(btn('Mark done'));
+    await screen.findByRole('heading', { name: 'Read the article' });
+    await addTo('Paint the fence');
+    await screen.findByRole('heading', { name: 'Buy stamps' });
+    // Undone here, it never reaches the history.
+    await userEvent.click(btn('Undo and go back'));
+    await screen.findByRole('heading', { name: 'Read the article' });
+    // Quick changes from Time are one step.
+    await slide(30);
+    await waitFor(async () => expect((await task(t.db, 'i3'))?.estimate_min).toBe(30));
+    await slide(45);
+    await waitFor(async () => expect((await task(t.db, 'i3'))?.estimate_min).toBe(45));
+    expect(t.history.next().undo).toBeNull();
+
+    await userEvent.click(btn('Exit'));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Process Inbox' })).toBeNull());
+    expect(await t.history.undo()).toMatchObject({ kind: 'done', step: { name: 'Save', words: 'Saved Read the article.' } });
+    expect((await task(t.db, 'i3'))?.estimate_min).toBeFalsy();
+    expect(await t.history.undo()).toMatchObject({ kind: 'done', step: { name: 'Mark done', words: 'Marked Fix the gate done.' } });
+    expect((await task(t.db, 'i2'))?.done_at).toBeNull();
+    expect(await t.history.undo()).toMatchObject({ kind: 'done', step: { name: 'Add', words: 'Added Call the bank to One offs.' } });
+    expect((await task(t.db, 'i1'))?.kind).toBe('inbox');
+    expect((await task(t.db, 'i3'))?.project_id).toBeFalsy();
+    expect(t.history.next().undo).toBeNull();
+  });
+
+  it('puts a link added on the card in the undo history, and a title saved there', async () => {
+    const t = await renderInApp(<Closable />, { seed });
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.click(within(title()).getByRole('button'));
+    await userEvent.type(within(card()).getByRole('textbox', { name: 'Title' }), ' about the loan{Enter}');
+    await waitFor(async () => expect((await task(t.db, 'i1'))?.title).toBe('Call the bank about the loan'));
+    await addDetail('Link');
+    const links = () => within(card()).getByRole('dialog', { name: 'Links and photos' });
+    await userEvent.type(within(links()).getByRole('textbox', { name: 'Address' }), 'https://bank.example.com/loans{Enter}');
+    await within(links()).findByRole('link', { name: 'bank.example.com' });
+    await userEvent.click(within(links()).getByRole('button', { name: 'Close' }));
+    await userEvent.click(btn('Exit'));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Process Inbox' })).toBeNull());
+    expect(await t.history.undo()).toMatchObject({ kind: 'done', step: { name: 'Save' } });
+    expect(await listRecords(t.db, 'attachment')).toEqual([]);
+    expect(await t.history.undo()).toMatchObject({ kind: 'done', step: { words: 'Saved Call the bank about the loan.' } });
+    expect((await task(t.db, 'i1'))?.title).toBe('Call the bank');
+  });
+
+  it('undoes an item added to a project made from the card, then the project, which stays once another device has put a task in it', async () => {
+    const t = await renderInApp(<Closable />, { seed });
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await newProject('Japan trip');
+    await userEvent.click(await within(card()).findByRole('button', { name: 'Add to Japan trip' }));
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    await userEvent.click(btn('Exit'));
+    const [project] = await t.db.all<{ id: string }>("SELECT id FROM project WHERE title = 'Japan trip'");
+    await applyRemote(t.db, [remoteTask(project!.id)]);
+    expect(await t.history.undo()).toMatchObject({ kind: 'done', step: { name: 'Add' } });
+    expect((await task(t.db, 'i1'))?.kind).toBe('inbox');
+    expect(t.history.next().undo).toBe('Add project');
+    expect(undoMessage(await t.history.undo())).toBe("Can't undo: Japan trip changed since.");
+    expect((await getRecord(t.db, 'project', project!.id))?.deleted_at).toBeFalsy();
+  });
+
+  it('closed by its last item, that toast’s Undo takes back all it reports from the undo history', async () => {
+    const t = await renderInApp(<Closable />, {
+      seed: async (w) => {
+        await w.create('objective', { title: 'Keep the house', state: 'active' }, 'g1');
+        await w.create('task', { kind: 'inbox', title: 'Call the bank' }, 'i1');
+      },
+    });
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await newProject('Japan trip');
+    await userEvent.click(await within(card()).findByRole('button', { name: 'Add to Japan trip' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Process Inbox' })).toBeNull());
+    fireEvent.pointerDown(document.querySelector('.clearveil')!);
+    fireEvent.click(document.querySelector('.clearveil')!, { detail: 1 });
+    await waitFor(() => expect(toast()).toHaveTextContent('Added Call the bank to Japan trip.'));
+    const [project] = await t.db.all<{ id: string }>("SELECT id FROM project WHERE title = 'Japan trip'");
+    await userEvent.click(toastUndo());
+    await waitFor(async () => expect((await getRecord(t.db, 'project', project!.id))?.deleted_at).toBeTruthy());
+    expect((await task(t.db, 'i1'))?.kind).toBe('inbox');
+    expect(t.history.next()).toEqual({ undo: null, redo: 'Add project' });
   });
 });
 
@@ -1322,6 +1489,8 @@ describe('Making a home from the card', () => {
     await userEvent.type(picker(), 'Money in order');
     await userEvent.click(screen.getByRole('option', { name: 'New goal “Money in order”' }));
     expect(within(form()).getByRole('textbox', { name: 'Name' })).toHaveValue('Money in order');
+    expect(within(form()).getByRole('checkbox', { name: 'Put "Call the bank" in its backlog' })).toBeChecked();
+    await userEvent.click(within(form()).getByRole('checkbox', { name: 'Put "Call the bank" in its backlog' }));
     expect(within(form()).getByRole('checkbox', { name: 'Keep it on this card to file next' })).toBeChecked();
     await userEvent.keyboard('{Escape}');
     // Option P and G go by the same rule.
@@ -1417,6 +1586,8 @@ describe('Making a home from the card', () => {
     await userEvent.click(screen.getByRole('option', { name: 'New goal' }));
     await userEvent.clear(within(form()).getByRole('textbox', { name: 'Name' }));
     await userEvent.type(within(form()).getByRole('textbox', { name: 'Name' }), 'Money in order');
+    await userEvent.click(within(form()).getByRole('checkbox', { name: 'Put "Call the bank" in its backlog' }));
+    expect(within(form()).getByRole('button', { name: 'Make it a goal' })).toBeInTheDocument();
     await userEvent.click(within(form()).getByRole('checkbox', { name: 'Keep it on this card to file next' }));
     await userEvent.click(within(form()).getByRole('button', { name: 'Add goal' }));
     await waitFor(() => expect(toast()).toHaveTextContent('Created Money in order.'));
@@ -1434,6 +1605,28 @@ describe('Making a home from the card', () => {
     expect(title()).toHaveTextContent('Call the bank');
     expect(await t.db.all("SELECT id FROM objective WHERE title = 'Money in order' AND deleted_at IS NULL")).toEqual([]);
     expect((await task(t.db, 'i1'))?.kind).toBe('inbox');
+  });
+
+  it('makes a goal and files the item in its backlog by default, in one change with one Undo', async () => {
+    const t = await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.click(picker());
+    await userEvent.click(screen.getByRole('option', { name: 'New goal' }));
+    await userEvent.keyboard('Money in order');
+    expect(within(form()).getByRole('checkbox', { name: 'Put "Call the bank" in its backlog' })).toBeChecked();
+    // The item leaves the card, so keeping it there isn't asked.
+    expect(within(form()).queryByRole('checkbox', { name: 'Keep it on this card to file next' })).toBeNull();
+    await userEvent.click(within(form()).getByRole('button', { name: 'Add goal' }));
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    expect(toast()).toHaveTextContent('Added Call the bank to the backlog for Money in order.');
+    const [goal] = await t.db.all<{ id: string }>("SELECT id FROM objective WHERE title = 'Money in order' AND deleted_at IS NULL");
+    expect(await task(t.db, 'i1')).toMatchObject({ kind: 'project', project_id: `backlog:${goal!.id}`, milestone_id: null });
+
+    await userEvent.click(toastUndo());
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await waitFor(() => expect(toast()).toHaveTextContent('Undone: Money in order removed. Call the bank is back.'));
+    expect(await t.db.all("SELECT id FROM objective WHERE title = 'Money in order' AND deleted_at IS NULL")).toEqual([]);
+    expect(await task(t.db, 'i1')).toMatchObject({ kind: 'inbox', project_id: null });
   });
 });
 
@@ -1501,7 +1694,7 @@ describe('Editing the item on the card', () => {
     expect(btn('Edit description')).toHaveAttribute('aria-describedby', text.id);
     expect(text).toHaveTextContent('Ask about rates');
     await userEvent.click(btn('Add details'));
-    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Date', 'Link']);
+    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Date', 'Tags', 'Link']);
     await userEvent.keyboard('{Escape}');
     await userEvent.click(btn('Edit description'));
     await userEvent.type(box(), ' today');
@@ -1536,7 +1729,7 @@ describe('Editing the item on the card', () => {
     await screen.findByRole('heading', { name: 'Call the bank' });
     // Not signed in here, so there's nowhere to keep a photo, and Add details doesn't offer one.
     await userEvent.click(btn('Add details'));
-    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Date', 'Description', 'Link']);
+    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Date', 'Description', 'Tags', 'Link']);
     await userEvent.keyboard('{Escape}');
     expect(btn('Add details')).toHaveFocus();
     await addDetail('Link');
@@ -1572,24 +1765,66 @@ describe('Editing the item on the card', () => {
     expect((await task(t.db, 'i1'))?.estimate_min).toBe(90);
   });
 
-  it('opens Time from its chip in a popover, saves as it moves, and the chip says the time it holds, ahead of Add details', async () => {
+  it('counts every arrow key on Time while saves read back between them, and Undo puts the item back as it arrived', async () => {
     const t = await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
-    const chips = () => Array.from(card().querySelectorAll<HTMLElement>('.pxfacts > .pxchip')).map((b) => b.textContent);
-    expect(chips()).toEqual(['Add details', 'Time']);
-    expect(btn('Time, no estimate').querySelector('svg[data-icon="clock"]')).not.toBeNull();
-    await userEvent.click(btn('Time, no estimate'));
-    const pop = within(card()).getByRole('dialog', { name: 'Time' });
-    fireEvent.change(within(pop).getByRole('slider', { name: 'Time' }), { target: { value: String(EST_STEPS.indexOf(90)) } });
+    const time = within(card()).getByRole('slider', { name: 'Time' });
+    // Each save waits until it's let go, in turn, as on a slow device.
+    const transaction = t.db.transaction.bind(t.db);
+    const held: (() => void)[] = [];
+    const saving = vi.spyOn(t.db, 'transaction').mockImplementation(async (fn) => {
+      await new Promise<void>((resolve) => held.push(resolve));
+      return transaction(fn);
+    });
+    const release = async (minutes: number) => {
+      held.shift()!();
+      await waitFor(async () => expect((await task(t.db, 'i1'))?.estimate_min).toBe(minutes));
+    };
+    // One arrow key, as a browser sends it: a step on from where the thumb is.
+    const press = () => {
+      fireEvent.input(time, { target: { value: String(Number((time as HTMLInputElement).value) + 1) } });
+      fireEvent.change(time);
+    };
+    press();
+    press();
+    await release(5);
+    press();
+    await release(10);
+    press();
+    await release(15);
+    await release(20);
+    saving.mockRestore();
+    expect(time).toHaveAttribute('aria-valuetext', '20m');
+    await userEvent.click(btn('Undo and go back'));
+    expect(await screen.findByText('Call the bank is back as it arrived.')).toBeVisible();
+    expect((await task(t.db, 'i1'))?.estimate_min).toBeNull();
+    expect(time).toHaveAttribute('aria-valuetext', 'No estimate');
+  });
+
+  it('takes a typed time and saves it at once, where Esc and Enter stop at the field rather than leaving or adding', async () => {
+    const t = await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await typeTime(card(), 'Time', '5h 20m', () => {
+      expect(screen.getByRole('heading', { name: 'Call the bank' })).toBeInTheDocument();
+      expect(screen.queryByRole('listbox')).toBeNull();
+    });
+    await waitFor(async () => expect((await task(t.db, 'i1'))?.estimate_min).toBe(320));
+    expect(within(card()).getByRole('slider', { name: 'Time' })).toHaveAttribute('aria-valuetext', '5h 20m');
+  });
+
+  it("shows Time's slider on a fresh card under the title, with no tap, and saves as it moves", async () => {
+    const t = await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    const time = within(card()).getByRole('slider', { name: 'Time' });
+    expect(card().querySelector('.pxhead')!.compareDocumentPosition(time) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // No Time chip beside it saying the same thing.
+    expect(within(card()).queryByRole('button', { name: /^Time/ })).toBeNull();
+    expect(Array.from(card().querySelectorAll<HTMLElement>('.pxfacts > .pxchip')).map((b) => b.textContent)).toEqual(['Add details']);
+    fireEvent.change(time, { target: { value: String(EST_STEPS.indexOf(90)) } });
     await waitFor(async () => expect((await task(t.db, 'i1'))?.estimate_min).toBe(90));
-    await userEvent.keyboard('{Escape}');
-    expect(within(card()).queryByRole('dialog', { name: 'Time' })).toBeNull();
-    expect(btn('Time, 1 hour 30 minutes')).toHaveFocus();
-    expect(chips()).toEqual(['1h 30m', 'Add details']);
-    // A set item shows its date, time and links first, then Add details.
     await userEvent.click(btn('Skip'));
     await screen.findByRole('heading', { name: 'Fix the gate' });
-    expect(chips()).toEqual(['2h', 'Add details']);
+    expect(within(card()).getByRole('slider', { name: 'Time' })).toHaveValue(String(EST_STEPS.indexOf(120)));
   });
 
   it('cuts a long description at two lines with Show all, and a pencil named for it opens its editor', async () => {
@@ -1630,7 +1865,7 @@ describe('Editing the item on the card', () => {
     await screen.findByRole('heading', { name: 'Fix the gate' });
     await waitFor(async () => expect((await task(t.db, 'i1'))?.estimate_min).toBe(90));
     expect((await task(t.db, 'i2'))?.estimate_min).toBe(120);
-    expect(btn('Time, 2 hours')).toHaveTextContent('2h');
+    expect(within(card()).getByRole('slider', { name: 'Time' })).toHaveValue(String(EST_STEPS.indexOf(120)));
 
     // The first Undo steps back to it, and the second puts it back as it arrived.
     await userEvent.click(btn('Undo and go back'));
@@ -1707,13 +1942,12 @@ describe('Editing the item on the card', () => {
     await screen.findByRole('heading', { name: 'Call the bank' });
   });
 
-  it('adds the item with Enter from Time, the card, and the title or date field with what was typed, and with Cmd or Ctrl Enter from the description', async () => {
+  it('adds the item with Enter from Time and the card, and a button keeps its own Enter', async () => {
     const close = vi.fn();
     const t = await open({ close });
     await screen.findByRole('heading', { name: 'Call the bank' });
     await userEvent.type(picker(), 'One offs{Enter}');
-    // Time's slider, in its popover, takes Enter to add the item.
-    await userEvent.click(btn('Time, no estimate'));
+    // Time's slider takes Enter to add the item.
     fireEvent.change(screen.getByRole('slider', { name: 'Time' }), { target: { value: String(EST_STEPS.indexOf(90)) } });
     await userEvent.click(screen.getByRole('slider', { name: 'Time' }));
     await userEvent.keyboard('{Enter}');
@@ -1721,32 +1955,52 @@ describe('Editing the item on the card', () => {
     expect(await task(t.db, 'i1')).toMatchObject({ kind: 'one_off', estimate_min: 90 });
     expect(toast()).toHaveTextContent('Added Call the bank to One offs.');
 
-    // The title as typed is saved, then the item added.
-    await userEvent.click(pen());
-    await userEvent.type(within(card()).getByRole('textbox', { name: 'Title' }), ' latch{Enter}');
+    card().focus();
+    await userEvent.keyboard('{Enter}');
     await screen.findByRole('heading', { name: 'Read the article' });
-    expect(await task(t.db, 'i2')).toMatchObject({ kind: 'one_off', title: 'Fix the gate latch' });
+    expect((await task(t.db, 'i2'))?.kind).toBe('one_off');
+
+    // A button keeps Enter for itself: on Skip, Enter skips the item.
+    btn('Skip').focus();
+    await userEvent.keyboard('{Enter}');
+    await screen.findByRole('heading', { name: 'Buy stamps' });
+    expect((await task(t.db, 'i3'))?.kind).toBe('inbox');
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it('saves only the field with Enter in the title or date and Cmd or Ctrl Enter in the description, with a place shown, on the same item', async () => {
+    const t = await open();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.type(picker(), 'One offs{Enter}');
+
+    // The new name is kept and focus goes back to the title; nothing is added.
+    await userEvent.click(pen());
+    await userEvent.type(within(card()).getByRole('textbox', { name: 'Title' }), ' now{Enter}');
+    await waitFor(() => expect(title()).toHaveTextContent(/^Call the bank now$/));
+    await waitFor(() => expect(pen()).toHaveFocus());
+    expect(await task(t.db, 'i1')).toMatchObject({ kind: 'inbox', title: 'Call the bank now' });
+    expect(within(card()).queryByRole('textbox', { name: 'Title' })).toBeNull();
 
     await addDetail('Date');
     fireEvent.change(within(card()).getByLabelText('Date'), { target: { value: '2026-11-13' } });
     await userEvent.type(within(card()).getByLabelText('Date'), '{Enter}');
-    await screen.findByRole('heading', { name: 'Buy stamps' });
-    expect(await task(t.db, 'i3')).toMatchObject({ kind: 'one_off', schedule: { type: 'once', from: '2026-11-13', to: null } });
+    await waitFor(async () => expect(await task(t.db, 'i1')).toMatchObject({ kind: 'inbox', schedule: { type: 'once', from: '2026-11-13', to: null } }));
+    expect(within(card()).queryByLabelText('Date')).toBeNull();
 
-    // In the description Enter makes a new line, and Cmd or Ctrl Enter adds.
+    // In the description Enter makes a new line, and Cmd or Ctrl Enter keeps it.
     await addDetail('Description');
     const box = within(card()).getByRole('textbox', { name: 'Description' });
     await userEvent.type(box, 'Second class{Enter}A book of ten');
-    expect(title()).toHaveTextContent('Buy stamps');
     fireEvent.keyDown(box, { key: 'Enter', ctrlKey: true });
-    await screen.findByRole('heading', { name: 'Return the books' });
-    expect(await task(t.db, 'i4')).toMatchObject({ kind: 'one_off', notes: 'Second class\nA book of ten' });
+    await waitFor(async () => expect(await task(t.db, 'i1')).toMatchObject({ kind: 'inbox', notes: 'Second class\nA book of ten' }));
+    expect(within(card()).queryByRole('textbox', { name: 'Description' })).toBeNull();
+    expect(title()).toHaveTextContent(/^Call the bank now$/);
 
-    // A button keeps Enter for itself: on Skip, Enter skips the last item, and Process closes.
-    btn('Skip').focus();
+    // Then Enter on the card adds it, as it was edited.
+    card().focus();
     await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(close).toHaveBeenCalled());
-    expect((await task(t.db, 'i5'))?.kind).toBe('inbox');
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    expect(await task(t.db, 'i1')).toMatchObject({ kind: 'one_off', title: 'Call the bank now', notes: 'Second class\nA book of ten' });
   });
 
   it('takes Enter on the card itself to the place list while no place is shown, and leaves a field its own Enter', async () => {
@@ -1764,7 +2018,7 @@ describe('Editing the item on the card', () => {
     expect((await task(t.db, 'i1'))?.kind).toBe('inbox');
   });
 
-  it('keeps focus in order: the title, Add details and Time, the place, the week, the filled button, Skip, Mark done, More', async () => {
+  it('keeps focus in order: the title, Time and its value, Add details, the place, the week, the filled button, Skip, Mark done, More', async () => {
     await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
     const stops = Array.from(card().querySelectorAll<HTMLElement>('button, input, textarea, select'))
@@ -1772,10 +2026,12 @@ describe('Editing the item on the card', () => {
       .map((e) => (e.tagName === 'INPUT' && (e as HTMLInputElement).type === 'range' ? 'Time' : (e.getAttribute('aria-label') ?? e.textContent)));
     expect(stops.slice(stops.indexOf('Call the bank'))).toEqual([
       'Call the bank',
+      'Time',
+      'No estimate, edit time',
       'Add details',
-      'Time, no estimate',
       'Where it goes',
       'Add to this week',
+      'Add to next week',
       'Choose where it goes',
       'Skip',
       'Mark done',
@@ -1786,10 +2042,10 @@ describe('Editing the item on the card', () => {
   it('on phone: the title edits with Save and Cancel under it, and Add details opens a sheet of plain buttons', async () => {
     const t = await open({ layout: 'phone' });
     await screen.findByRole('heading', { name: 'Call the bank' });
-    expect(within(card().querySelector<HTMLElement>('.pxfacts')!).getAllByRole('button').map((b) => b.textContent)).toEqual(['Add details', 'Time']);
+    expect(within(card().querySelector<HTMLElement>('.pxfacts')!).getAllByRole('button').map((b) => b.textContent)).toEqual(['Add details']);
     await userEvent.click(btn('Add details'));
     const sheet = screen.getByRole('dialog', { name: 'Add details' });
-    expect(within(sheet).getAllByRole('button').map((b) => b.textContent)).toEqual(['Date', 'Description', 'Link', 'Cancel']);
+    expect(within(sheet).getAllByRole('button').map((b) => b.textContent)).toEqual(['Date', 'Description', 'Tags', 'Link', 'Cancel']);
     await userEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog', { name: 'Add details' })).toBeNull();
     await userEvent.click(pen());
@@ -1798,6 +2054,75 @@ describe('Editing the item on the card', () => {
     expect(btn('Cancel')).toBeInTheDocument();
     await userEvent.click(btn('Save'));
     await waitFor(async () => expect((await task(t.db, 'i1'))?.title).toBe('Call the bank today'));
+  });
+});
+
+describe('A web address on the card', () => {
+  const SLEEP = 'https://www.sleepfoundation.org/sleep-hygiene';
+  const withAddresses = async (w: Writer) => {
+    await seed(w);
+    await w.set('task', 'i1', { title: `Read ${SLEEP} before bed`, notes: 'Also [Sleep facts](https://cdc.example/sleep).' });
+  };
+  const offer = (site: string) => within(card()).findByRole('button', { name: `Add this link: ${site}` });
+
+  for (const layout of ['desktop', 'phone'] as const) {
+    it(`offers one address at a time under the title; taking it adds the link and the site's name, and Undo takes both back (${layout})`, async () => {
+      const t = await open({ seed: withAddresses, layout });
+      await screen.findByRole('heading', { name: `Read ${SLEEP} before bed` });
+      const add = await offer('sleepfoundation.org');
+      // Under the title, above Time, and the description's address waits its turn.
+      const line = add.closest('.linkoffer')!;
+      expect(line).toHaveTextContent('sleepfoundation.org? Add this link');
+      expect(card().querySelector('.pxhead')!.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(line.compareDocumentPosition(within(card()).getByRole('slider', { name: 'Time' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(within(card()).queryByRole('button', { name: 'Add this link: cdc.example' })).toBeNull();
+
+      await userEvent.click(add);
+      expect(await screen.findByRole('heading', { name: 'Read sleepfoundation.org before bed' })).toBeVisible();
+      expect(await screen.findByText('Link added.')).toBeVisible();
+      expect(toast()).toHaveTextContent('Name: Read sleepfoundation.org before bed.');
+      await waitFor(() => expect(btn('Links and photos, 1 link')).toHaveFocus());
+      const [link] = await listRecords(t.db, 'attachment');
+      expect(link).toMatchObject({ task_id: 'i1', kind: 'link', name: 'sleepfoundation.org', url: SLEEP });
+      expect((await task(t.db, 'i1'))?.link_offers_answered).toEqual([expect.stringMatching(/^[0-9a-f]{12}$/)]);
+      // Then the description's, named by its words once taken.
+      await offer('cdc.example');
+
+      await userEvent.click(toastUndo());
+      expect(await screen.findByRole('heading', { name: `Read ${SLEEP} before bed` })).toBeVisible();
+      await waitFor(async () => expect(await listRecords(t.db, 'attachment')).toEqual([]));
+      expect((await task(t.db, 'i1'))?.link_offers_answered ?? null).toBeNull();
+      await offer('sleepfoundation.org');
+    });
+  }
+
+  it('dismisses an address for good, focus going on to Time, and offers the next', async () => {
+    const t = await open({ seed: withAddresses });
+    await screen.findByRole('heading', { name: `Read ${SLEEP} before bed` });
+    await offer('sleepfoundation.org');
+    await userEvent.click(btn("Don't offer sleepfoundation.org again"));
+    expect(within(card()).getByRole('slider', { name: 'Time' })).toHaveFocus();
+    await waitFor(() => expect(within(card()).queryByRole('button', { name: 'Add this link: sleepfoundation.org' })).toBeNull());
+    expect((await task(t.db, 'i1'))?.link_offers_answered).toHaveLength(1);
+    // No toast and no link: the address stays in the title.
+    expect(toast()).toBeNull();
+    expect(await listRecords(t.db, 'attachment')).toEqual([]);
+    expect(title()).toHaveTextContent(`Read ${SLEEP} before bed`);
+    await userEvent.click(await offer('cdc.example'));
+    await waitFor(async () => expect((await listRecords(t.db, 'attachment'))[0]).toMatchObject({ name: 'Sleep facts', url: 'https://cdc.example/sleep' }));
+    await waitFor(async () => expect((await task(t.db, 'i1'))?.link_offers_answered).toHaveLength(2));
+    expect(within(card()).queryByRole('button', { name: /^Add this link/ })).toBeNull();
+  });
+
+  it('hides the line while the title is being edited', async () => {
+    await open({ seed: withAddresses });
+    await screen.findByRole('heading', { name: `Read ${SLEEP} before bed` });
+    await offer('sleepfoundation.org');
+    await userEvent.click(within(title()).getByRole('button'));
+    expect(within(card()).getByRole('textbox', { name: 'Title' })).toBeVisible();
+    expect(within(card()).queryByRole('button', { name: /^Add this link/ })).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await offer('sleepfoundation.org');
   });
 });
 
@@ -1813,20 +2138,20 @@ describe('Dates on the card', () => {
     fireEvent.change(dateField(), { target: { value: '2026-11-13' } });
     await userEvent.click(btn('Set date'));
     await waitFor(async () => expect((await task(t.db, 'i1'))?.schedule).toEqual({ type: 'once', from: '2026-11-13', to: null }));
-    expect(await within(card()).findByRole('button', { name: 'Change date, Nov 13' })).toHaveFocus();
+    expect(await within(card()).findByRole('button', { name: 'Update date, Nov 13' })).toHaveFocus();
     // A chip like the others, with its calendar icon; Add details no longer offers a date.
-    expect(btn('Change date, Nov 13')).toHaveTextContent(/^Nov 13$/);
-    expect(btn('Change date, Nov 13').querySelector('svg[data-icon="calendar"]')).not.toBeNull();
+    expect(btn('Update date, Nov 13')).toHaveTextContent(/^Nov 13$/);
+    expect(btn('Update date, Nov 13').querySelector('svg[data-icon="calendar"]')).not.toBeNull();
     await userEvent.click(btn('Add details'));
-    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Description', 'Link']);
+    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Description', 'Tags', 'Link']);
     await userEvent.keyboard('{Escape}');
     // Set here, it isn't one the item came with.
     expect(within(card()).queryByText('It came with this date.')).toBeNull();
 
-    await userEvent.click(btn('Change date, Nov 13'));
+    await userEvent.click(btn('Update date, Nov 13'));
     await userEvent.keyboard('{Escape}');
     expect(within(card()).queryByRole('form', { name: /^Dates for/ })).toBeNull();
-    expect(btn('Change date, Nov 13')).toHaveFocus();
+    expect(btn('Update date, Nov 13')).toHaveFocus();
   });
 
   it('puts focus on Add details when the date form closes with no date chip to go back to', async () => {
@@ -1840,15 +2165,15 @@ describe('Dates on the card', () => {
     await addDetail('Date');
     fireEvent.change(dateField(), { target: { value: '2026-11-13' } });
     await userEvent.click(btn('Set date'));
-    await userEvent.click(await within(card()).findByRole('button', { name: 'Change date, Nov 13' }));
+    await userEvent.click(await within(card()).findByRole('button', { name: 'Update date, Nov 13' }));
     await userEvent.click(btn('Clear date'));
-    await waitFor(() => expect(within(card()).queryByRole('button', { name: /^Change date/ })).toBeNull());
+    await waitFor(() => expect(within(card()).queryByRole('button', { name: /^Update date/ })).toBeNull());
     await waitFor(() => expect(btn('Add details')).toHaveFocus());
     // Nothing waits to take focus later: the next date set goes back to its own chip, as ever.
     await addDetail('Date');
     fireEvent.change(dateField(), { target: { value: '2026-11-14' } });
     await userEvent.click(btn('Set date'));
-    expect(await within(card()).findByRole('button', { name: 'Change date, Nov 14' })).toHaveFocus();
+    expect(await within(card()).findByRole('button', { name: 'Update date, Nov 14' })).toHaveFocus();
   });
 
   it('leaves focus where it was put while the date saves, as in Add to', async () => {
@@ -1866,7 +2191,7 @@ describe('Dates on the card', () => {
     await userEvent.click(btn('Set date'));
     picker().focus();
     release();
-    await within(card()).findByRole('button', { name: 'Change date, Nov 13' });
+    await within(card()).findByRole('button', { name: 'Update date, Nov 13' });
     expect(picker()).toHaveFocus();
   });
 
@@ -1876,7 +2201,7 @@ describe('Dates on the card', () => {
     await addDetail('Date');
     fireEvent.change(dateField(), { target: { value: '2026-11-13' } });
     await userEvent.click(btn('Set date'));
-    await within(card()).findByRole('button', { name: 'Change date, Nov 13' });
+    await within(card()).findByRole('button', { name: 'Update date, Nov 13' });
     await addTo('Paint the fence');
     await screen.findByRole('heading', { name: 'Fix the gate' });
     expect(await task(t.db, 'i1')).toMatchObject({ kind: 'project', project_id: 'p1', schedule: { type: 'once', from: '2026-11-13', to: null }, next_due: '2026-11-13' });
@@ -1887,7 +2212,7 @@ describe('Dates on the card', () => {
     await userEvent.click(btn('+ End date'));
     fireEvent.change(within(card()).getByLabelText('End date'), { target: { value: '2026-11-20' } });
     await userEvent.click(btn('Set date'));
-    await within(card()).findByRole('button', { name: 'Change date, Nov 16 to Nov 20' });
+    await within(card()).findByRole('button', { name: 'Update date, Nov 16 to Nov 20' });
     await addTo('One offs');
     await screen.findByRole('heading', { name: 'Read the article' });
     expect(await task(t.db, 'i2')).toMatchObject({ kind: 'one_off', schedule: { type: 'once', from: '2026-11-16', to: '2026-11-20' }, next_due: '2026-11-16' });
@@ -1919,8 +2244,8 @@ describe('Dates on the card', () => {
       },
     });
     await screen.findByRole('heading', { name: 'Call the bank' });
-    expect(btn('Change date, Nov 16 to Nov 20')).toHaveAccessibleDescription('It came with this date.');
-    await userEvent.click(btn('Change date, Nov 16 to Nov 20'));
+    expect(btn('Update date, Nov 16 to Nov 20')).toHaveAccessibleDescription('It came with this date.');
+    await userEvent.click(btn('Update date, Nov 16 to Nov 20'));
     expect(within(card().querySelector<HTMLElement>('.pxdateform')!).getByText('It came with this date.')).toBeInTheDocument();
   });
 
@@ -1930,7 +2255,7 @@ describe('Dates on the card', () => {
     await addDetail('Date');
     fireEvent.change(dateField(), { target: { value: '2027-02-10' } });
     await userEvent.click(btn('Set date'));
-    await within(card()).findByRole('button', { name: 'Change date, Feb 10' });
+    await within(card()).findByRole('button', { name: 'Update date, Feb 10' });
     await userEvent.type(picker(), 'bread');
     expect(lit()).toHaveAccessibleName('Learn to bake bread, due after the project ends (Jan 31)');
     expect(within(lit()).getByText('Due after the project ends (Jan 31)').closest('.latewarn')!.querySelector('svg')).not.toBeNull();
@@ -2170,6 +2495,7 @@ describe('Process for planning a stretch', () => {
     await screen.findByRole('heading', { name: 'Call the bank' });
     expect(btn('Back to planning')).toBeInTheDocument();
     expect(within(card()).queryByRole('switch', { name: 'Add to this week' })).toBeNull();
+    expect(within(card()).queryByRole('group', { name: 'Add to a week' })).toBeNull();
   });
 });
 
@@ -2194,10 +2520,12 @@ describe('Process on phone', () => {
       'Exit',
       'title',
       'Call the bank',
+      'Time',
+      'No estimate, edit time',
       'Add details',
-      'Time, no estimate',
       'Where it goes',
       'Add to this week',
+      'Add to next week',
       'Choose where it goes',
       'Undo and go back',
       'Skip',
@@ -2205,7 +2533,7 @@ describe('Process on phone', () => {
       'More for Call the bank',
     ]);
     expect(within(thumb()).getByRole('button', { name: 'Where it goes' })).toBeInTheDocument();
-    expect(within(thumb()).getByRole('switch', { name: 'Add to this week' })).toBeInTheDocument();
+    expect(within(thumb()).getByRole('group', { name: 'Add to a week' })).toBeInTheDocument();
     // Four buttons with icons don't fit a phone's width, so Undo keeps its icon and drops its word, named in full.
     expect(btn('Undo and go back')).toHaveTextContent('');
     expect(btn('Undo and go back').querySelector('[data-icon="undo"]')).not.toBeNull();
@@ -2294,6 +2622,24 @@ describe('Process on phone', () => {
     await userEvent.click(btn(/^Where it goes/));
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Where it goes' })).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog', { name: 'Where it goes' })).toBeNull();
+  });
+
+  it('finds the other ways to save by their words: "note" or "notes" shows Save as a note, at the foot, and a tap opens it', async () => {
+    await open({ layout: 'phone' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Where it goes' }));
+    await userEvent.type(picker(), 'note');
+    expect(options()).toEqual(['Save as a note…', 'New project “note”', 'New practice “note”', 'New goal “note”']);
+    expect(within(screen.getByRole('group', { name: 'Somewhere else' })).getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual(['Save as a note…']);
+    await userEvent.type(picker(), 's');
+    expect(options()).toEqual(['Save as a note…', 'New project “notes”', 'New practice “notes”', 'New goal “notes”']);
+    await userEvent.clear(picker());
+    await userEvent.type(picker(), 'backlog');
+    expect(options()).toEqual(["A goal's backlog…", 'New project “backlog”', 'New practice “backlog”', 'New goal “backlog”']);
+    await userEvent.clear(picker());
+    await userEvent.type(picker(), 'note');
+    await userEvent.click(screen.getByRole('option', { name: 'Save as a note…' }));
+    expect(screen.queryByRole('dialog', { name: 'Where it goes' })).toBeNull();
+    expect(await screen.findByRole('dialog', { name: 'Attach note to' })).toBeInTheDocument();
   });
 
   it('makes a new project from the sheet in a sheet of its own, then adds the item with Add to it', async () => {

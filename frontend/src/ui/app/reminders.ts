@@ -5,18 +5,21 @@
 // block is still the one the notification was about.
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { answerBlock, extendBlock, resumeBlock, startBlock, swapBlocks, unscheduleBlock, workMinutes } from '../../core/blocks';
+import { answerBlock, answerBlocks, extendBlock, resumeBlock, startBlock, swapBlocks, unscheduleBlock, workMinutes } from '../../core/blocks';
 import type { Clock } from '../../core/clock';
 import { addWeeks, dayRange, instantMs, localDate, thisWeek, today, weekStart } from '../../core/dates';
 import { perf } from '../../core/perf';
 import { loadWeekPlanning, planningReminder, planningWeekOf } from '../../core/planning';
-import { blocksInRange, inboxCount } from '../../core/queries';
+import { blockRow, blocksInRange, inboxCount } from '../../core/queries';
 import type { BlockRow } from '../../core/queries';
 import { CALENDAR_ID, getRecord, getSettings, listRecords, outcomeId } from '../../core/records';
-import { blockToTrade, REMINDER_ACTION, REMINDER_LIMIT, reminderRange, remindersToSchedule, snoozeUntil } from '../../core/reminders';
+import { blockToTrade, REMINDER_ACTION, reminderRange, remindersToSchedule, snoozeUntil } from '../../core/reminders';
 import type { Instant, Reminder, TimeBlock } from '../../core/types';
+import { recorded } from '../../core/undo';
+import type { Recorded } from '../../core/undo';
 import type { ReminderResponse } from '../../platform/types';
 import { requestPlanningTimes } from '../components/planning/usePlanning';
+import { useToast } from '../components/Toast';
 import { useNav } from './nav';
 import { useApp, useMutation, useQuery } from './store';
 
@@ -35,14 +38,19 @@ function readSnoozes(): Readonly<Record<string, Instant>> {
   } catch {
     // Storage can be blocked; nothing is snoozed then.
   }
-  if (raw !== snoozeCache.raw) {
-    try {
-      snoozeCache = { raw, value: JSON.parse(raw) as Record<string, Instant> };
-    } catch {
-      snoozeCache = { raw, value: {} };
-    }
-  }
+  if (raw !== snoozeCache.raw) snoozeCache = { raw, value: snoozesOf(raw) };
   return snoozeCache.value;
+}
+
+/** The snoozes as stored: an object of instants, or none. A value of another type would stop the reminders drawing. */
+export function snoozesOf(raw: string): Readonly<Record<string, Instant>> {
+  try {
+    const v: unknown = JSON.parse(raw);
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+    return Object.fromEntries(Object.entries(v).filter((entry): entry is [string, Instant] => typeof entry[1] === 'string'));
+  } catch {
+    return {};
+  }
 }
 
 export function snoozeBlock(blockId: string, until: Instant): void {
@@ -81,7 +89,7 @@ const withBlock = (reminder: Reminder, block: BlockRow): Reminder => ({
  * work, for a start or check-in, started, and for a pause, resumed. One scheduled before ids carried the block can't
  * tell, so it has.
  */
-function changedSince(reminderId: string, block: TimeBlock): boolean {
+function changedSince(reminderId: string, block: Pick<TimeBlock, 'start' | 'end' | 'task_id' | 'practice_id' | 'started_at' | 'paused_at'>): boolean {
   const [, kind, start, end, work] = reminderId.split(' ');
   if (work === undefined) return true;
   const moved = start !== block.start || end !== block.end || work !== workOf(block);
@@ -89,6 +97,8 @@ function changedSince(reminderId: string, block: TimeBlock): boolean {
 }
 
 const STALE = 'stale';
+/** Mark done from a notification: what the toast says, and what its Undo puts back. */
+type Finished = { finished: string; task: string; done: Recorded };
 /** How long an answer waits for a sync, which a weak network can stretch past the time iOS gives a background action. */
 const SYNC_WAIT_MS = 2000;
 
@@ -117,6 +127,7 @@ export function usePromptRequest(): PromptRequest | null {
 export function useReminders(): void {
   const { platform, clock, sync } = useApp();
   const nav = useNav();
+  const toast = useToast();
   const snoozed = useSnoozes();
   const [wake, setWake] = useState(0);
   useEffect(() => platform.lifecycle.onForeground(() => setWake((n) => n + 1)), [platform]);
@@ -139,6 +150,8 @@ export function useReminders(): void {
   // One at a time and in order, so an older list can never land after a newer one.
   const chain = useRef<Promise<unknown>>(Promise.resolve());
   const asked = useRef(false);
+  // What replaceAll was given, while it can still be showing.
+  const sent = useRef<Reminder[]>([]);
   useEffect(() => {
     if (!data) return;
     const blocks = new Map(data.blocks.map((b) => [b.id, b]));
@@ -146,12 +159,20 @@ export function useReminders(): void {
     const planned = new Set(data.plans.filter((p) => p.finished_at).map((p) => p.week_start));
     const asking = data.blocks.filter((b) => !planned.has(planningWeekOf(b.task_id) ?? ''));
     const weekly = planningReminder(data.next, { ...data, clock, on: data.settings.reminders.planning !== false });
+    // Once its time comes a notification shows until it's answered or closed, so one that answering would find stale,
+    // its block answered, moved or deleted since, is closed.
+    const weeklyId = weekly && `${weekly.id} ${weekly.kind}`;
+    const stale = (r: Reminder) => {
+      if (planningWeekOf(r.block_id)) return r.id !== weeklyId;
+      const block = blocks.get(r.block_id);
+      return !block || !!block.result || changedSince(r.id, block);
+    };
+    const due = sent.current.filter((r) => instantMs(r.at) <= clock.now());
+    const closing = due.filter(stale).map((r) => r.id);
     const list = [
       ...remindersToSchedule(asking, data.settings.reminders, data.away, clock, snoozed, data.inbox).map((r) => withBlock(r, blocks.get(r.block_id)!)),
       ...(weekly && instantMs(weekly.at) > clock.now() ? [{ ...weekly, id: `${weekly.id} ${weekly.kind}` }] : []),
-    ]
-      .sort((a, b) => instantMs(a.at) - instantMs(b.at))
-      .slice(0, REMINDER_LIMIT);
+    ].sort((a, b) => instantMs(a.at) - instantMs(b.at));
     chain.current = chain.current
       .then(async () => {
         // Asked once there's something to remind about, rather than at first launch with an empty plan.
@@ -160,8 +181,10 @@ export function useReminders(): void {
           await platform.notifications.requestPermission();
         }
         await platform.notifications.replaceAll(list);
+        if (closing.length > 0) await platform.notifications.cancel(closing);
       })
       .catch((error: unknown) => console.error('Scheduling reminders failed', error));
+    sent.current = [...due.filter((r) => !closing.includes(r.id)), ...list];
   }, [data, snoozed, platform, clock]);
 
   // tap is the clock as of the answer, which a sync came between.
@@ -182,6 +205,20 @@ export function useReminders(): void {
         return { planning: planningWeekOf(block.task_id) ?? 'stretch' };
       case A.notDone:
         return answerBlock(w, id, { result: 'not' }, tap);
+      case A.taskFinished: {
+        // Only a task's notification offers it. As the missed blocks sheet's Done: the task finishes as of the block's
+        // end, and its later missed blocks go with it.
+        if (!block.task_id) return STALE;
+        const title = (await blockRow(w.sql, id))?.title ?? 'Time block';
+        const answered = await answerBlocks(w, [{ blockId: id, answer: { result: 'done' } }], tap);
+        const later = answered.freed.length;
+        const finished: Finished = {
+          finished: `Marked ${title} done.${later ? ` ${later} later ${later === 1 ? 'block' : 'blocks'} came off the calendar.` : ''}`,
+          task: block.task_id,
+          done: await recorded(w.sql, answered),
+        };
+        return finished;
+      }
       case A.skip:
         // Before it's over, Skip takes it off the calendar into To schedule; a practice's Skip at its end logs nothing.
         if (instantMs(block.end) > tap.now()) return unscheduleBlock(w, id, weekStart(localDate(block.start, tap.zone())), tap);
@@ -203,7 +240,6 @@ export function useReminders(): void {
     }
     return undefined;
   });
-
   const respond = async (response: ReminderResponse) => {
     // notify.action (docs/performance.md): from the answer reaching the app to its commit, the sync wait included.
     const heard = performance.now();
@@ -232,6 +268,9 @@ export function useReminders(): void {
     else if (result && 'planning' in result) {
       if (result.planning === 'stretch') nav.openFlow('plan');
       else nav.openFlow('planning', { week: result.planning });
+    } else if (result && 'finished' in result) {
+      // Made out of sight, as a widget's change is, so it stays until the next tap rather than going while unread.
+      toast.show(result.finished, { stay: true, step: { name: 'Mark done', subject: { type: 'task', id: result.task }, ...result.done } });
     }
   };
   const latest = useRef(respond);

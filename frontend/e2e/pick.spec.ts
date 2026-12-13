@@ -54,7 +54,7 @@ test('walks every way a task could go unseen, and the toggle shows the rest in p
     await answer.click();
     await expect(answer).toHaveAttribute('aria-expanded', 'true');
   }
-  await expect(measure.getByRole('button', { name: 'Keep Measure the walls in the plan' })).toBeVisible();
+  await expect(measure.getByRole('button', { name: 'Add to this week: Measure the walls' })).toBeVisible();
 
   // 6. A fold names its milestone, date and count; opened, it stays as Hide and focus moves to the task it showed.
   const kitchen = project(page, 'Kitchen renovation');
@@ -154,8 +154,12 @@ test('walk case 3: a milestone added here is tagged to this stretch, reads "by D
   await form.getByRole('button', { name: 'Add' }).click();
   const tasks = page.getByRole('form', { name: /^New task in / });
   await tasks.getByRole('textbox', { name: 'Title' }).fill('Get a print quote');
-  await tasks.getByRole('checkbox', { name: 'This week' }).uncheck();
-  await tasks.getByRole('button', { name: 'Add' }).click();
+  // The week planned, named by its dates, is on to start: off, the task isn't added to it.
+  const planned = tasks.getByRole('group', { name: 'Add to a week' }).getByRole('button').first();
+  await expect(planned).toHaveAttribute('aria-pressed', 'true');
+  await planned.click();
+  await expect(planned).toHaveAttribute('aria-pressed', 'false');
+  await tasks.getByRole('button', { name: 'Add', exact: true }).click();
   await tasks.getByRole('button', { name: 'Close' }).click();
   // By the stretch's end, or the project's when that's sooner.
   await expect(page.getByRole('heading', { name: phone ? 'Milestone: Print and bind, by Dec 31' : 'Milestone: Print and bind, by Dec 15' })).toBeVisible();

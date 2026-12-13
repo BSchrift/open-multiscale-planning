@@ -1,0 +1,1 @@
+In Process, focus stays on the card after each add or Undo, so Esc and the keys keep working.

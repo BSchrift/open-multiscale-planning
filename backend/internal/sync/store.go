@@ -17,6 +17,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 
+	"github.com/BSchrift/open-multiscale-planning/backend/internal/ddb"
 	"github.com/BSchrift/open-multiscale-planning/config"
 )
 
@@ -266,7 +267,7 @@ type storedState struct {
 // conditional on: read after a record, it could already include a commit that the record's read missed, and the write
 // would then overwrite that commit.
 func (s *Store) read(ctx context.Context, sub string, changes []Change) (storedState, error) {
-	pk := &types.AttributeValueMemberS{Value: userKey(sub)}
+	pk := &types.AttributeValueMemberS{Value: ddb.UserKey(sub)}
 	state := storedState{records: map[string]Fields{}, seqs: map[string]int64{}}
 	counter := []map[string]types.AttributeValue{
 		{"pk": pk, "sk": &types.AttributeValueMemberS{Value: counterKey}},
@@ -508,7 +509,7 @@ func (s *Store) fill(ctx context.Context, sub string, f fillChange, seq int64) (
 	}
 	_, err = s.DB.UpdateItem(ctx, &dynamodb.UpdateItemInput{
 		TableName:                 aws.String(s.Table),
-		Key:                       map[string]types.AttributeValue{"pk": &types.AttributeValueMemberS{Value: userKey(sub)}, "sk": &types.AttributeValueMemberS{Value: f.sk}},
+		Key:                       map[string]types.AttributeValue{"pk": &types.AttributeValueMemberS{Value: ddb.UserKey(sub)}, "sk": &types.AttributeValueMemberS{Value: f.sk}},
 		UpdateExpression:          aws.String(update),
 		ConditionExpression:       aws.String("seq = :seq AND attribute_not_exists(#fields.#expires)"),
 		ExpressionAttributeNames:  map[string]string{"#fields": "fields", "#expires": ttlAttribute},
@@ -627,7 +628,7 @@ func recordItem(table, sub string, record mergedRecord, seq int64) (types.Transa
 		}}
 	}
 	item := map[string]types.AttributeValue{
-		"pk":     &types.AttributeValueMemberS{Value: userKey(sub)},
+		"pk":     &types.AttributeValueMemberS{Value: ddb.UserKey(sub)},
 		"sk":     &types.AttributeValueMemberS{Value: record.sk},
 		"seq":    number(seq),
 		"fields": &types.AttributeValueMemberM{Value: fields},
@@ -644,7 +645,7 @@ func counterUpdate(table, sub string, old, next int64, exists bool) types.Transa
 	update := &types.Update{
 		TableName: aws.String(table),
 		Key: map[string]types.AttributeValue{
-			"pk": &types.AttributeValueMemberS{Value: userKey(sub)},
+			"pk": &types.AttributeValueMemberS{Value: ddb.UserKey(sub)},
 			"sk": &types.AttributeValueMemberS{Value: counterKey},
 		},
 		UpdateExpression:          aws.String("SET #value = :new"),
@@ -744,7 +745,7 @@ func (s *Store) pull(ctx context.Context, sub string, cursor, counter, snapshot 
 			ExclusiveStartKey:      start,
 			KeyConditionExpression: aws.String("pk = :user AND seq BETWEEN :from AND :to"),
 			ExpressionAttributeValues: map[string]types.AttributeValue{
-				":user": &types.AttributeValueMemberS{Value: userKey(sub)},
+				":user": &types.AttributeValueMemberS{Value: ddb.UserKey(sub)},
 				":from": number(cursor + 1),
 				":to":   number(counter),
 			},
@@ -757,7 +758,7 @@ func (s *Store) pull(ctx context.Context, sub string, cursor, counter, snapshot 
 			if sk == nil {
 				return Response{}, 0, errors.New("sync: pull: item has no sort key")
 			}
-			recordType, id, ok := strings.Cut(strings.TrimPrefix(sk.Value, recordPrefix), "#")
+			recordType, id, ok := strings.Cut(strings.TrimPrefix(sk.Value, ddb.RecordPrefix), "#")
 			if !ok {
 				return Response{}, 0, errors.New("sync: pull: malformed sort key")
 			}
@@ -810,16 +811,13 @@ const (
 	DeletedKey = "meta#deleted"
 	// ttlAttribute is the table's TTL attribute: when the item expires, in epoch seconds.
 	ttlAttribute = "expires_at"
-	recordPrefix = "rec#"
 	// The table's generation is one item for every user, absent until the first restore from backup. The restore's last
 	// step writes a new one, which a counter can't stand in for: other devices may have moved it past an old cursor.
 	generationPK  = "meta"
 	generationKey = "generation"
 )
 
-func userKey(sub string) string { return "user#" + sub }
-
-func recordKey(recordType, id string) string { return recordPrefix + recordType + "#" + id }
+func recordKey(recordType, id string) string { return ddb.RecordPrefix + recordType + "#" + id }
 
 func number(n int64) types.AttributeValue {
 	return &types.AttributeValueMemberN{Value: strconv.FormatInt(n, 10)}
@@ -935,7 +933,7 @@ func fieldsFromItem(item map[string]types.AttributeValue) (Fields, error) {
 func (s *Store) Record(ctx context.Context, sub, recordType, id string) (Fields, bool, error) {
 	state := storedState{records: map[string]Fields{}, seqs: map[string]int64{}}
 	key := map[string]types.AttributeValue{
-		"pk": &types.AttributeValueMemberS{Value: userKey(sub)}, "sk": &types.AttributeValueMemberS{Value: recordKey(recordType, id)},
+		"pk": &types.AttributeValueMemberS{Value: ddb.UserKey(sub)}, "sk": &types.AttributeValueMemberS{Value: recordKey(recordType, id)},
 	}
 	if err := s.readKeys(ctx, []map[string]types.AttributeValue{key}, &state); err != nil {
 		return nil, false, err
@@ -947,7 +945,7 @@ func (s *Store) Record(ctx context.Context, sub, recordType, id string) (Fields,
 // Each calls fn with every record the user has, of every type, in type and id order, and stops at fn's first error. It
 // leaves out what has expired, as pulls do.
 func (s *Store) Each(ctx context.Context, sub string, fn func(Change) error) error {
-	return s.each(ctx, sub, recordPrefix, fn)
+	return s.each(ctx, sub, ddb.RecordPrefix, fn)
 }
 
 // EachOf is Each for one type's records.
@@ -956,27 +954,24 @@ func (s *Store) EachOf(ctx context.Context, sub, recordType string, fn func(Chan
 }
 
 func (s *Store) each(ctx context.Context, sub, prefix string, fn func(Change) error) error {
-	var start map[string]types.AttributeValue
-	for {
-		out, err := s.DB.Query(ctx, &dynamodb.QueryInput{
-			TableName:              aws.String(s.Table),
-			ConsistentRead:         aws.Bool(true),
-			ExclusiveStartKey:      start,
-			KeyConditionExpression: aws.String("pk = :user AND begins_with(sk, :prefix)"),
-			ExpressionAttributeValues: map[string]types.AttributeValue{
-				":user":   &types.AttributeValueMemberS{Value: userKey(sub)},
-				":prefix": &types.AttributeValueMemberS{Value: prefix},
-			},
-		})
+	for items, err := range ddb.Pages(ctx, s.DB, &dynamodb.QueryInput{
+		TableName:              aws.String(s.Table),
+		ConsistentRead:         aws.Bool(true),
+		KeyConditionExpression: aws.String("pk = :user AND begins_with(sk, :prefix)"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":user":   &types.AttributeValueMemberS{Value: ddb.UserKey(sub)},
+			":prefix": &types.AttributeValueMemberS{Value: prefix},
+		},
+	}) {
 		if err != nil {
 			return fmt.Errorf("sync: each: %w", err)
 		}
-		for _, item := range out.Items {
+		for _, item := range items {
 			sk, _ := item["sk"].(*types.AttributeValueMemberS)
 			if sk == nil {
 				return errors.New("sync: each: item has no sort key")
 			}
-			recordType, id, ok := strings.Cut(strings.TrimPrefix(sk.Value, recordPrefix), "#")
+			recordType, id, ok := strings.Cut(strings.TrimPrefix(sk.Value, ddb.RecordPrefix), "#")
 			if !ok {
 				return errors.New("sync: each: malformed sort key")
 			}
@@ -991,34 +986,26 @@ func (s *Store) each(ctx context.Context, sub, prefix string, fn func(Change) er
 				return err
 			}
 		}
-		if len(out.LastEvaluatedKey) == 0 {
-			return nil
-		}
-		start = out.LastEvaluatedKey
 	}
+	return nil
 }
 
 // List returns every record of one type for one user, following pages.
 func (s *Store) List(ctx context.Context, sub, recordType string) ([]Change, error) {
-	var (
-		changes []Change
-		start   map[string]types.AttributeValue
-	)
-	for {
-		out, err := s.DB.Query(ctx, &dynamodb.QueryInput{
-			TableName:              aws.String(s.Table),
-			ConsistentRead:         aws.Bool(true),
-			ExclusiveStartKey:      start,
-			KeyConditionExpression: aws.String("pk = :user AND begins_with(sk, :prefix)"),
-			ExpressionAttributeValues: map[string]types.AttributeValue{
-				":user":   &types.AttributeValueMemberS{Value: userKey(sub)},
-				":prefix": &types.AttributeValueMemberS{Value: recordKey(recordType, "")},
-			},
-		})
+	var changes []Change
+	for items, err := range ddb.Pages(ctx, s.DB, &dynamodb.QueryInput{
+		TableName:              aws.String(s.Table),
+		ConsistentRead:         aws.Bool(true),
+		KeyConditionExpression: aws.String("pk = :user AND begins_with(sk, :prefix)"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":user":   &types.AttributeValueMemberS{Value: ddb.UserKey(sub)},
+			":prefix": &types.AttributeValueMemberS{Value: recordKey(recordType, "")},
+		},
+	}) {
 		if err != nil {
 			return nil, fmt.Errorf("sync: list: %w", err)
 		}
-		for _, item := range out.Items {
+		for _, item := range items {
 			sk, _ := item["sk"].(*types.AttributeValueMemberS)
 			if sk == nil {
 				return nil, errors.New("sync: list: item has no sort key")
@@ -1029,9 +1016,6 @@ func (s *Store) List(ctx context.Context, sub, recordType string) ([]Change, err
 			}
 			changes = append(changes, Change{Type: recordType, ID: strings.TrimPrefix(sk.Value, recordKey(recordType, "")), Fields: fields})
 		}
-		if len(out.LastEvaluatedKey) == 0 {
-			return changes, nil
-		}
-		start = out.LastEvaluatedKey
 	}
+	return changes, nil
 }

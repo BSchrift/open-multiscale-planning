@@ -1,5 +1,13 @@
 /* Notes: the search that leads the page, then rows marked by a folded page in ink. Notes add no colour. */
 
+/* Desktop: the tag filter's slot after the title, on its line. */
+[data-layout='desktop'] .notestitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
 [data-layout] .notesearchwrap {
   display: flex;
   flex-direction: column;
@@ -32,8 +40,13 @@
   color: var(--ink-3);
 }
 
-[data-layout] .notesearch input {
+/* The field and, under it, the layer that draws typed tags' fills (TagFills) share one box and one type. */
+[data-layout] .notesearch > .tagfills {
   flex: 1 1 auto;
+  min-width: 0;
+}
+
+[data-layout] .notesearch .notesearchfield {
   min-width: 0;
   padding: 0;
   border: 0;
@@ -44,8 +57,10 @@
   outline: none;
 }
 
+/* The placeholder isn't drawn in the layer, so it keeps the type's own word spacing. */
 [data-layout] .notesearch input::placeholder {
   color: var(--ink-3);
+  word-spacing: normal;
 }
 
 [data-layout] .nlist {
@@ -128,6 +143,14 @@
   line-height: var(--lh-caption);
 }
 
+/* With tags, their pills sit on the middle of the line, level with the dot before them, rather than on its baseline. */
+[data-layout] .nmeta:has(.tagpills) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-1);
+}
+
 [data-layout='phone'] .nmeta {
   font-size: var(--fs-meta);
   line-height: var(--lh-meta);
@@ -190,15 +213,15 @@
    no padding of its own, so the view keeps the gutter Attach note to's sheet has, and the sheet rises to the view's
    full height rather than cutting off the end of the list. */
 [data-layout='phone'] .sheet.notepop:has(.nbelongsview) {
-  max-height: calc(86vh - var(--keyboard, 0px));
-  max-height: calc(86dvh - var(--keyboard, 0px));
+  max-height: min(86vh, var(--sheet-room));
+  max-height: min(86dvh, var(--sheet-room));
 }
 
 [data-layout='phone'] .nbelongsview {
   display: flex;
   flex-direction: column;
-  height: calc(86vh - var(--keyboard, 0px));
-  height: calc(86dvh - var(--keyboard, 0px));
+  height: min(86vh, var(--sheet-room));
+  height: min(86dvh, var(--sheet-room));
   min-height: 0;
   padding: var(--space-4) var(--space-4) 0;
 }

@@ -177,7 +177,7 @@ test('Start now on another block stops the one counting, Undo puts both back, an
   await popup.getByRole('button', { name: 'Cancel' }).click();
   // Once the popup closes, the stopped block asks how it went, as the end of a block does: in its prompt on desktop,
   // and on phone on the block itself.
-  const prompt = phone ? await askOnBlock(page, /^Write the report, 1:38pm/) : page.getByRole('dialog', { name: 'Block finished' });
+  const prompt = phone ? await askOnBlock(page, /^Write the report, 1:38pm/) : page.getByRole('dialog', { name: 'Block ended' });
   await expect(prompt.getByText('Write the report')).toBeVisible();
   if (!phone) await expect(prompt.getByText('22m spent.')).toBeVisible();
   await prompt.getByRole('button', { name: 'Partly' }).click();
@@ -216,13 +216,45 @@ test('a block not started a few minutes in asks whether it has; Do next block in
   expect(errors).toEqual([]);
 });
 
+test('a corner prompt that opens by itself leaves focus where it was, lets Tab reach the page and back out, and is announced', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'The corner prompt is the desktop layout; the phone asks in a sheet.');
+  const errors = await open(page, [planned, report, fence, block('b1', 't1', '13:50', '15:00'), block('b2', 't2', '16:00', '17:00')]);
+  const check = page.getByRole('dialog', { name: 'Have you started?' });
+  await expect(check.getByText('Have you started Write the report?')).toBeVisible();
+  // Said once, politely, rather than by taking focus.
+  await expect(page.getByRole('status').filter({ hasText: 'Have you started Write the report?' })).toHaveCount(1);
+  await expect(check).not.toBeFocused();
+  expect(await check.evaluate((el) => el.contains(document.activeElement))).toBe(false);
+
+  // Tab from the start of the page reaches the nav, not the prompt; past Skip to content first, where it's there.
+  await page.keyboard.press('Tab');
+  if (await page.evaluate(() => !!document.activeElement?.classList.contains('skiplink'))) await page.keyboard.press('Tab');
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  await expect.poll(() => nav.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+
+  // The prompt is still reached by Tab, after the page, and Tab goes on out of it rather than round.
+  await check.getByRole('button', { name: 'Skip, choose a new time later' }).focus();
+  await page.keyboard.press('Tab');
+  expect(await check.evaluate((el) => el.contains(document.activeElement))).toBe(false);
+  // Its first control is the block's name, which opens its popup.
+  await check.getByRole('button').first().focus();
+  await page.keyboard.press('Shift+Tab');
+  expect(await check.evaluate((el) => el.contains(document.activeElement))).toBe(false);
+
+  // Esc from inside still puts it away.
+  await check.getByRole('button', { name: 'Yes, started' }).focus();
+  await page.keyboard.press('Escape');
+  await expect(check).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('Skip, choose a new time later takes the block off the calendar into To schedule, and Undo puts it back', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, [planned, project, report, fence, block('b1', 't1', '13:50', '15:00'), block('b2', 't2', '16:00', '17:00')]);
   const check = page.getByRole('dialog', { name: 'Have you started?' });
   await check.getByRole('button', { name: 'Skip, choose a new time later' }).click();
   await expect(check).toHaveCount(0);
-  await expect(page.getByText(`Took Write the report off the calendar. It's in ${phone ? 'To schedule' : 'To schedule on Week'}.`)).toBeVisible();
+  await expect(page.getByText(`Removed Write the report from the calendar. It's in ${phone ? 'To schedule' : 'To schedule on Week'}.`)).toBeVisible();
 
   const now = nowCard(page, phone);
   await expect((phone ? page : now).getByText('Free until 4pm', { exact: true })).toBeVisible();
@@ -260,7 +292,7 @@ test('a finished block put off with Answer later waits under Review, and Not don
     expect(errors).toEqual([]);
     return;
   }
-  const prompt = page.getByRole('dialog', { name: 'Block finished' });
+  const prompt = page.getByRole('dialog', { name: 'Block ended' });
   await expect(prompt.getByText('Write the report')).toBeVisible();
   await prompt.getByRole('button', { name: 'Answer later' }).click();
   await expect(prompt).toHaveCount(0);
@@ -284,7 +316,7 @@ test('Still going adds half an hour to a block just ended, which carries on in t
   const phone = info.project.name === 'phone';
   const errors = await open(page, [planned, report, block('b1', 't1', '13:00', '13:58', { started_at: at('13:00') })]);
   // On phone the block asks on itself, raised on the day, with Still going under its answers.
-  const prompt = phone ? await askOnBlock(page, /^Write the report, 1pm to 1:58pm/) : page.getByRole('dialog', { name: 'Block finished' });
+  const prompt = phone ? await askOnBlock(page, /^Write the report, 1pm to 1:58pm/) : page.getByRole('dialog', { name: 'Block ended' });
   await expect(prompt.getByText('Write the report')).toBeVisible();
   const going = prompt.getByRole('button', { name: 'Still going, add 30m' });
   if (phone) await expectTapTarget(going);
@@ -295,7 +327,7 @@ test('Still going adds half an hour to a block just ended, which carries on in t
   const now = await showNow(page, phone);
   await expect(times(now, phone, '1pm to 2:28pm')).toBeVisible();
   await (phone ? expect(now.getByText('28 min left')).toBeVisible() : expect(now.getByRole('timer')).toHaveText('28:00'));
-  await expect(page.getByRole('dialog', { name: 'Block finished' })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Block ended' })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -310,7 +342,7 @@ test('a practice session that ended offers All, Partly or Skipped, logs less whe
     for (const name of ['Did it', 'Some', 'Skipped']) await expectTapTarget(card.getByRole('button', { name, exact: true }));
     await card.getByRole('button', { name: 'Some' }).click();
   }
-  const prompt = page.getByRole('dialog', { name: 'Block finished' });
+  const prompt = page.getByRole('dialog', { name: 'Block ended' });
   await expect(prompt.getByText('Piano practice')).toBeVisible();
   // All, Partly or Skipped first; Partly asks how much, from half the session.
   await expect(prompt.getByRole('button', { name: 'All 30m' })).toBeVisible();

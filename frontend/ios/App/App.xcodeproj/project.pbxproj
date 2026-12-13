@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
+		A1B2C3D4E5F6000000000741 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000740 /* PrivacyInfo.xcprivacy */; };
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
 		504EC3081FED79650016851F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3071FED79650016851F /* AppDelegate.swift */; };
@@ -19,6 +20,7 @@
 		A1B2C3D4E5F6000000000040 /* BridgeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000003 /* BridgeViewController.swift */; };
 		A1B2C3D4E5F6000000000041 /* ShareQueuePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000004 /* ShareQueuePlugin.swift */; };
 		A1B2C3D4E5F6000000000047 /* EnergyPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F600000000000E /* EnergyPlugin.swift */; };
+		A1B2C3D4E5F6000000000731 /* DurationPickerPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000730 /* DurationPickerPlugin.swift */; };
 		A1B2C3D4E5F6000000000042 /* ShareQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000005 /* ShareQueue.swift */; };
 		A1B2C3D4E5F6000000000043 /* ShareQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000005 /* ShareQueue.swift */; };
 		A1B2C3D4E5F6000000000044 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000006 /* ShareViewController.swift */; };
@@ -72,6 +74,7 @@
 
 /* Begin PBXFileReference section */
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000740 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		504EC3071FED79650016851F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -87,6 +90,7 @@
 		A1B2C3D4E5F6000000000003 /* BridgeViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BridgeViewController.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000004 /* ShareQueuePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareQueuePlugin.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F600000000000E /* EnergyPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnergyPlugin.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000730 /* DurationPickerPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DurationPickerPlugin.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000005 /* ShareQueue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareQueue.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000006 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000007 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -168,6 +172,7 @@
 				A1B2C3D4E5F6000000000003 /* BridgeViewController.swift */,
 				A1B2C3D4E5F6000000000004 /* ShareQueuePlugin.swift */,
 				A1B2C3D4E5F600000000000E /* EnergyPlugin.swift */,
+				A1B2C3D4E5F6000000000730 /* DurationPickerPlugin.swift */,
 				A1B2C3D4E5F6000000000501 /* WidgetsPlugin.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
@@ -175,6 +180,7 @@
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
 				504EC3131FED79650016851F /* Info.plist */,
+				A1B2C3D4E5F6000000000740 /* PrivacyInfo.xcprivacy */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
 			);
@@ -364,6 +370,7 @@
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
 				504EC30D1FED79650016851F /* Main.storyboard in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
+				A1B2C3D4E5F6000000000741 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -397,6 +404,7 @@
 				A1B2C3D4E5F6000000000040 /* BridgeViewController.swift in Sources */,
 				A1B2C3D4E5F6000000000041 /* ShareQueuePlugin.swift in Sources */,
 				A1B2C3D4E5F6000000000047 /* EnergyPlugin.swift in Sources */,
+				A1B2C3D4E5F6000000000731 /* DurationPickerPlugin.swift in Sources */,
 				A1B2C3D4E5F6000000000502 /* WidgetsPlugin.swift in Sources */,
 				A1B2C3D4E5F6000000000042 /* ShareQueue.swift in Sources */,
 				A1B2C3D4E5F6000000000202 /* OpenCapture.swift in Sources */,

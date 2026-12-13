@@ -7,6 +7,7 @@ import { dayBaseAhead, dayFree, DRAWN_DAY, isOpen, isPast, TIGHT_SHARE } from '.
 import type { Slot, SlotContext, Span } from '../../../core/slots';
 import type { LocalDate, Minutes } from '../../../core/types';
 import { dayName } from '../weekgrid';
+import { Icon } from '../ds/Icon';
 import './week.css';
 
 const { from: DAY_FROM, to: DAY_TO } = DRAWN_DAY;
@@ -73,6 +74,8 @@ export function DayStrip(props: {
   suggestions?: boolean;
   /** What each day says under its shape, in place of its free time: the phone's Today says the hours planned. */
   under?(date: LocalDate): { text: string; say: string };
+  /** How many tasks are on each day's list with no time, shown under its date. */
+  tasks?(date: LocalDate): number;
   onPick(date: LocalDate): void;
 }) {
   const { week, ctx, draft } = props;
@@ -87,7 +90,8 @@ export function DayStrip(props: {
         const { suggested, noFit, waiting } = props.hint?.(date) ?? {};
         const time = suggested && formatTimeOfDay(suggested.start);
         const under = props.under?.(date);
-        const say = (under?.say ? `, ${under.say}` : '') + (time ? `, suggested ${time}` : noFit ? ', no slot for this task' : '') + (waiting ? `, ${waiting} to schedule` : '');
+        const tasks = props.tasks?.(date) ?? 0;
+        const say = (tasks ? `, ${tasks} task${tasks === 1 ? '' : 's'}` : '') + (under?.say ? `, ${under.say}` : '') + (time ? `, suggested ${time}` : noFit ? ', no slot for this task' : '') + (waiting ? `, ${waiting} to schedule` : '');
         return (
           <button
             key={date}
@@ -102,6 +106,12 @@ export function DayStrip(props: {
               <span>{LETTERS[i]} </span>
               <span className="strong">{Number(date.slice(8))}</span>
             </span>
+            {tasks > 0 && (
+              <span className="wtasks" aria-hidden="true">
+                <Icon name="list" size={16} />
+                {tasks}
+              </span>
+            )}
             {!!waiting && <span className="wwait" aria-hidden="true" />}
             {/* A suggestion at the block's own time is the block. */}
             <DayShape ctx={ctx} placed={props.placed} date={date} draft={draft} suggested={suggested && !(draft?.date === date && draft.start === suggested.start) ? suggested : null} />

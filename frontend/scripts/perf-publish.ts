@@ -21,7 +21,7 @@ export interface MetricDatum {
   Unit: string;
 }
 
-const UNITS: Record<Unit, string> = { ms: 'Milliseconds', MB: 'Megabytes', KB: 'Kilobytes', count: 'Count' };
+const UNITS: Record<Unit, string> = { ms: 'Milliseconds', MB: 'Megabytes', KB: 'Kilobytes', count: 'Count', 'per s': 'Count/Second' };
 /** PutMetricData's limit per request. */
 const PER_REQUEST = 1000;
 const WINDOW_DAYS = 13;

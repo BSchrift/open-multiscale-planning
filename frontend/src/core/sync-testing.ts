@@ -1,13 +1,12 @@
 // An in-memory stand-in for the sync API, for tests. Tests import this file; the app never does.
 
 import { clockWins, parseClock } from './clock';
+import { DAY_MS } from './dates';
 import { OpenError } from './files';
 import type { Files } from './files';
 import { SyncError } from './sync';
 import type { SyncRequest, SyncResponse } from './sync';
 import type { FieldChange, RecordChange } from './types';
-
-const DAY_MS = 86_400_000;
 
 interface Stored {
   type: string;
@@ -97,7 +96,8 @@ export function fakeSyncServer(options: { pageSize?: number; now?: () => number 
 
   function merge(change: RecordChange) {
     const current = records.get(change.id);
-    const fields = { ...current?.fields };
+    // No prototype, so a field named __proto__ is stored like any other.
+    const fields: Record<string, FieldChange> = Object.assign(Object.create(null), current?.fields);
     let changed = false;
     for (const [field, entry] of Object.entries(change.fields)) {
       if (clockWins(entry.c, fields[field]?.c)) {
@@ -121,5 +121,6 @@ export function noFiles(): Files {
     retry: async () => undefined,
     usage: async () => null,
     open: async () => Promise.reject(new OpenError('offline')),
+    sweep: async () => 0,
   };
 }

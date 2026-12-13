@@ -22,6 +22,7 @@ import { CfnDeploymentGroup, LambdaApplication, LambdaDeploymentConfig, LambdaDe
 import { CfnUserPoolClient, FeaturePlan, OAuthScope, UserPool, UserPoolClientIdentityProvider } from 'aws-cdk-lib/aws-cognito';
 import { AttributeType, BillingMode, ContributorInsightsMode, ProjectionType, StreamViewType, Table } from 'aws-cdk-lib/aws-dynamodb';
 import { AccountPrincipal, AccountRootPrincipal, PolicyDocument, PolicyStatement, Role } from 'aws-cdk-lib/aws-iam';
+import type { Rule } from 'aws-cdk-lib/aws-events';
 import { Key } from 'aws-cdk-lib/aws-kms';
 import { Alias, Architecture, CfnEventSourceMapping, Code, EventSourceMapping, FilterCriteria, FilterRule, Function as LambdaFunction, Runtime, StartingPosition } from 'aws-cdk-lib/aws-lambda';
 import type { EventSourceMappingOptions } from 'aws-cdk-lib/aws-lambda';
@@ -39,6 +40,7 @@ import { loadRetention } from '../../config/retention.ts';
 import { secondUser } from './config.ts';
 import type { Config, ControlConfig, EnvName } from './config.ts';
 import { DELEGATION_ROLE_NAME } from './control-stack.ts';
+import { PagingLink } from './paging-link.ts';
 import { PERF_NAMESPACE, perfDashboard, serverWidgets } from './perf-dashboard.ts';
 import { PIPELINE_ROLE_NAME, RELEASE_ROLE_NAME } from './pipeline-stack.ts';
 
@@ -644,6 +646,20 @@ export class MultiscaleStack extends Stack {
         namespace: 'AWS/Lambda', metricName: 'Errors', dimensionsMap: { FunctionName: canaryName }, statistic: 'Sum', period: fiveMinutes,
       })),
     ];
+    // What pages for Lambda errors (config/env/prod.yaml), rather than the count above: at least 3 errors that are also
+    // at least 1% of the functions' invocations, in 5 minutes. One heavy account's timeout, or one passing SQS or DynamoDB
+    // error, still emails and can roll a canary back through LambdaErrors, but wakes no one.
+    const fns = { api: apiFunction, calendar: calendarFunction, retention: retentionFunction };
+    const sum = (prefix: string) => Object.keys(fns).map((id) => `FILL(${prefix}${id}, 0)`).join(' + ');
+    anyFailure('LambdaErrorRate', 'At least 3 Lambda crashes or timeouts that were also 1% of invocations, in 5 minutes', new MathExpression({
+      label: 'Lambda errors over the floor and rate',
+      expression: 'IF(errors >= 3 AND 100 * errors / invocations >= 1, 1, 0)',
+      usingMetrics: {
+        errors: new MathExpression({ expression: sum('e'), usingMetrics: Object.fromEntries(Object.entries(fns).map(([id, fn]) => [`e${id}`, fn.metricErrors({ period: fiveMinutes })])), period: fiveMinutes }),
+        invocations: new MathExpression({ expression: sum('i'), usingMetrics: Object.fromEntries(Object.entries(fns).map(([id, fn]) => [`i${id}`, fn.metricInvocations({ period: fiveMinutes })])), period: fiveMinutes }),
+      },
+      period: fiveMinutes,
+    }));
     // On a message arriving, not on one being there, which it is for 14 days.
     anyFailure('CalendarDeadLetterAlarm', "A person's calendar run failed three times without recording why", new MathExpression({
       label: 'Dead letters arrived',
@@ -1150,6 +1166,20 @@ export class MultiscaleStack extends Stack {
       }));
     }
 
+    // Paging: the alarms config/env lists go to the central paging bus, in another account, whose pager pages someone
+    // for a prod account. Only where the private config names that bus and config/env lists alarms: prod's, so staging
+    // sends nothing. The rest of the alarms only email.
+    const pagingIds: readonly string[] = forEnv(envName).paging.alarms;
+    const paging = config.paging && pagingIds.length > 0 ? new PagingLink(this, 'PagingLink', {
+      busArn: config.paging.busArn,
+      alarms: pagingIds.map((id) => {
+        const alarm = this.node.tryFindChild(id);
+        if (!(alarm instanceof Alarm)) throw new Error(`config/env/${envName}.yaml's paging.alarms names ${id}, which is no alarm in the stack`);
+        return alarm;
+      }),
+      alarmAction,
+    }) : undefined;
+
     // What the release pipeline (lib/pipeline-stack.ts) signs in as to test this environment and publish to it: the
     // deployed suites' reads, and the release bucket. It deploys through CDK's bootstrap roles instead.
     if (pipelineAccount && releaseBucket) {
@@ -1168,12 +1198,13 @@ export class MultiscaleStack extends Stack {
       // Smoke: that logs and metrics arrive. GetMetricStatistics has no resource to scope it to.
       release.addToPolicy(new PolicyStatement({ actions: ['logs:FilterLogEvents'], resources: [apiLogs.logGroupArn, calendarLogs.logGroupArn] }));
       release.addToPolicy(new PolicyStatement({ actions: ['cloudwatch:GetMetricStatistics'], resources: ['*'] }));
-      // The bake check after each surface's release (scripts/pipeline.sh bake-check): whether a release alarm is in ALARM.
-      release.addToPolicy(new PolicyStatement({ actions: ['cloudwatch:DescribeAlarms'], resources: ['*'] }));
       // The nightly publishes CI's performance results to the dashboard (scripts/perf-publish.sh): that namespace alone.
       if (settings.performanceDashboard) {
         release.addToPolicy(new PolicyStatement({ actions: ['cloudwatch:PutMetricData'], resources: ['*'], conditions: { StringEquals: { 'cloudwatch:namespace': PERF_NAMESPACE } } }));
       }
+      // Smoke: PagingSmoke to ALARM and back, a test page down the paging path. No other alarm: set to OK, one could
+      // hide an incident, and set to ALARM it would page and roll a canary back.
+      if (paging) release.addToPolicy(new PolicyStatement({ actions: ['cloudwatch:SetAlarmState'], resources: [paging.smoke.alarmArn] }));
       // The outputs the app builds and suites read.
       release.addToPolicy(new PolicyStatement({ actions: ['cloudformation:DescribeStacks'], resources: [this.stackId] }));
       releaseBucket.grantReadWrite(release);
@@ -1195,13 +1226,12 @@ export class MultiscaleStack extends Stack {
       MetricNamespace: namespace,
       GoogleRedirectUri: `${apiUrl}/calendar/callback`,
       AlarmTopicArn: topic.topicArn,
-      // For the pipeline's bake check, which reads their state as the release role. Named whether a release turns them
-      // off or not: they still alarm.
-      ReleaseAlarms: releaseAlarms.map((alarm) => alarm.alarmName).join(','),
       TableName: table.tableName,
       ...(releaseBucket ? { ReleaseBucket: releaseBucket.bucketName, ReleaseUrl: `https://${releaseHost}`, DownloadsUrl: `https://${downloadsHost}`, WebUrl: webUrl! } : {}),
       // Where the app fetches and uploads files, which its content policy names.
       ...(filesUrl ? { FilesUrl: filesUrl, FilesUploadUrl: filesUploadUrl! } : {}),
+      // For the smoke check's test page, which it watches the link's rule deliver.
+      ...(paging ? { PagingSmokeAlarm: paging.smoke.alarmName, PagingRule: (paging.node.findChild('Rule') as Rule).ruleName } : {}),
     };
     for (const [name, value] of Object.entries(outputs)) new CfnOutput(this, name, { value });
   }

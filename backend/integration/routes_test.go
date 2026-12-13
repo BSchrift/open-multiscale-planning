@@ -128,6 +128,14 @@ func TestSyncRefusesBadRequests(t *testing.T) {
 		{"notes not text", changeBody("task", fresh("r"), fmt.Sprintf(`{"notes":{"v":1,"c":%q}}`, nowClock())), 400, "invalid_value"},
 		{"memo title too long", changeBody("memo", fresh("r"), fmt.Sprintf(`{"title":{"v":%q,"c":%q}}`, strings.Repeat("x", maxTitleChars+1), nowClock())), 400, "memo_too_long"},
 		{"memo body too long", changeBody("memo", fresh("r"), fmt.Sprintf(`{"body":{"v":%q,"c":%q}}`, strings.Repeat("x", maxNotesChars+1), nowClock())), 400, "memo_too_long"},
+		{"tags not a list", changeBody("task", fresh("r"), fmt.Sprintf(`{"tags":{"v":"errands","c":%q}}`, nowClock())), 400, "invalid_tags"},
+		{"too many tags", changeBody("task", fresh("r"), fmt.Sprintf(`{"tags":{"v":[%s],"c":%q}}`, strings.TrimSuffix(strings.Repeat(`"x",`, maxTags+1), ","), nowClock())), 400, "invalid_tags"},
+		{"tag too long", changeBody("memo", fresh("r"), fmt.Sprintf(`{"tags":{"v":[%q],"c":%q}}`, strings.Repeat("x", maxTagChars+1), nowClock())), 400, "invalid_tags"},
+		{"tag colours not a map", changeBody("settings", fresh("r"), fmt.Sprintf(`{"tag_colours":{"v":["red"],"c":%q}}`, nowClock())), 400, "invalid_tag_colours"},
+		{"link offers not a list", changeBody("task", fresh("r"), fmt.Sprintf(`{"link_offers_answered":{"v":"3f9a0c1d22be","c":%q}}`, nowClock())), 400, "invalid_link_offers"},
+		{"too many link offers", changeBody("task", fresh("r"), fmt.Sprintf(`{"link_offers_answered":{"v":[%s],"c":%q}}`, strings.TrimSuffix(strings.Repeat(`"3f9a0c1d22be",`, maxLinkOffers+1), ","), nowClock())), 400, "invalid_link_offers"},
+		{"deadline not true or false", changeBody("task", fresh("r"), fmt.Sprintf(`{"deadline":{"v":"2026-12-11","c":%q}}`, nowClock())), 400, "invalid_deadline"},
+		{"time range past the day", changeBody("task", fresh("r"), fmt.Sprintf(`{"between_from":{"v":900,"c":%[1]q},"between_to":{"v":1500,"c":%[1]q}}`, nowClock())), 400, "invalid_between"},
 	}
 	before := a.startCursor()
 	for _, c := range cases {
@@ -145,8 +153,8 @@ func TestSyncRefusesBadRequests(t *testing.T) {
 			t.Fatalf("%d %s", res.status, truncated(res.body))
 		}
 	})
-	if after := a.startCursor(); after != before {
-		t.Fatalf("a refused request moved the counter from %d to %d", before, after)
+	if written := a.oursSince(before); len(written) != 0 {
+		t.Fatalf("a refused request wrote: %+v", written)
 	}
 }
 

@@ -52,7 +52,7 @@ describe('a block action pressed twice runs once', () => {
 
   it("in the end-of-block prompt's Still going", async () => {
     const t = await open((w) => block(w, 'b1', 't1', 12, 13));
-    const prompt = await screen.findByRole('dialog', { name: 'Block finished' });
+    const prompt = await screen.findByRole('dialog', { name: 'Block ended' });
     doubleClick(within(prompt).getByRole('button', { name: 'Still going, add 30m' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect((await getRecord(t.db, 'time_block', 'b1'))?.end).toBe(at(13, 30));

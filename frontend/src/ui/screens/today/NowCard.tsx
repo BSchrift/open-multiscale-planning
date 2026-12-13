@@ -1,26 +1,31 @@
 // The block in progress with its countdown and time-spent ring, or the next one with Start early. The ring is also
 // Pause and Resume: a tap stops the countdown and the ring together, and the sign inside says which a tap will do. On
 // desktop, P does the same.
-// During a task's block the card also shows the first lines of its description and how many attachments it has. The
-// block's name opens its popup: a task's, or a practice's with the block's section at its top.
+// During a task's block the card also shows the first lines of its description, its links, which open in the browser,
+// and how many photos it has. The block's name opens its popup: a task's, or a practice's with the block's section at
+// its top.
 // Once a task's block is started, it can end early either way: Mark done now, or Stop for now, which asks how much is
 // left, as Partly at the end does. A practice's block has only Mark done now, which already logs just the time spent,
 // and a practice has no time left to place.
 
 import { useEffect, useId, useRef, useState } from 'react';
+import { webAddress } from '../../../core/attachments';
 import { currentBlock, isPaused, nextBlock, pauseWords, ringFill, timeLeftMs, timeSpentMs } from '../../../core/blocks';
 import { formatTime, instantMs } from '../../../core/dates';
 import { notesLines } from '../../../core/notes';
 import { taskAttachments } from '../../../core/queries';
 import type { BlockRow } from '../../../core/queries';
 import { getRecord } from '../../../core/records';
+import { plural } from '../../../core/words';
 import type { Layout } from '../../app/registry';
+import { useProcessKeys } from '../../app/processKeys';
 import { requestPrompt } from '../../app/reminders';
 import { useApp, useNow, useQuery } from '../../app/store';
 import { busy } from '../../components/blocks/BlockPrompts';
 import { formatRange } from '../../components/blocks/describe';
 import { useBlockActions } from '../../components/blocks/useBlockActions';
 import { BlockName } from '../../components/blocks/BlockName';
+import { capText, keyshortcuts } from '../process/Keys';
 import { PlanningNow } from './PlanningNow';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
@@ -41,10 +46,9 @@ function Countdown(props: { block: BlockRow; now: number }) {
 
 /** '22 minutes', '1 hour 4 minutes', for screen readers, which read '1h 4m' letter by letter. */
 export function spoken(minutes: number): string {
-  const unit = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  return [h ? unit(h, 'hour') : '', m || !h ? unit(m, 'minute') : ''].filter(Boolean).join(' ');
+  return [h ? plural(h, 'hour') : '', m || !h ? plural(m, 'minute') : ''].filter(Boolean).join(' ');
 }
 
 /** What a tap on the ring does: two bars to pause, a triangle to resume. */
@@ -79,6 +83,7 @@ export function MiniRing(props: { block: BlockRow; now: number }) {
 }
 
 export function SpentRing(props: { block: BlockRow; now: number; phone: boolean; onToggle(): void }) {
+  const [keysOn] = useProcessKeys();
   const { block, now } = props;
   const paused = isPaused(block);
   const spent = Math.floor(timeSpentMs(block, now) / MINUTE_MS);
@@ -91,7 +96,7 @@ export function SpentRing(props: { block: BlockRow; now: number; phone: boolean;
       type="button"
       className={`spentring${paused ? ' paused' : ''}`}
       aria-label={label}
-      aria-keyshortcuts={props.phone ? undefined : 'P'}
+      aria-keyshortcuts={props.phone ? undefined : keyshortcuts('P', keysOn)}
       onClick={props.onToggle}
     >
       <svg viewBox="0 0 64 64" aria-hidden="true">
@@ -110,6 +115,7 @@ export function SpentRing(props: { block: BlockRow; now: number; phone: boolean;
 function ClockLabel(props: { block: BlockRow; now: number; phone: boolean }) {
   const { block, now } = props;
   const [open, setOpen] = useState(false);
+  const [keysOn] = useProcessKeys();
   const keyId = useId();
   const paused = isPaused(block);
   const pausedFor = paused ? Math.floor((now - instantMs(block.paused_at!)) / MINUTE_MS) : 0;
@@ -139,7 +145,7 @@ function ClockLabel(props: { block: BlockRow; now: number; phone: boolean }) {
           </div>
           <div className="nowkeyrow">
             <Sign paused={false} />
-            {props.phone ? 'Tap the ring to pause the countdown' : 'Tap the ring or press P to pause the countdown'}
+            {props.phone ? 'Tap the ring to pause the countdown' : `Tap the ring or press ${capText('P', keysOn)} to pause the countdown`}
           </div>
           <div className="nowkeyrow">
             <Sign paused />
@@ -165,21 +171,28 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
   const phone = layout === 'phone';
   const taskId = cur?.task_id ?? null;
   const details = useQuery(
-    async (sql) => (taskId ? { task: await getRecord(sql, 'task', taskId), attached: (await taskAttachments(sql, taskId)).length } : null),
+    async (sql) => (taskId ? { task: await getRecord(sql, 'task', taskId), attached: await taskAttachments(sql, taskId) } : null),
     [taskId],
   ).data;
   const glance = details?.task?.notes ? notesLines(details.task.notes, 2) : [];
-  const attached = details?.attached ?? 0;
-  // The ring's tap, and P on desktop: the same action, so the same toast and take-back.
+  const links = details?.attached.filter((a) => a.kind === 'link') ?? [];
+  const photos = (details?.attached.length ?? 0) - links.length;
+  // The ring's tap, and P on desktop: the same action, so the same toast and take-back. P alone only once Settings turns
+  // single keys on, as Process's, since speech input can type it (WCAG 2.1.4); Option or Alt with P either way.
+  const [keysOn] = useProcessKeys();
+  const keysAlone = useRef(keysOn);
+  keysAlone.current = keysOn;
   const toggle = cur?.started_at ? () => void (isPaused(cur) ? actions.resume(cur) : actions.pause(cur)) : null;
   const latest = useRef(toggle);
   latest.current = toggle;
   useEffect(() => {
     if (phone) return;
-    // Not while someone types or works in a dialog, nor with a modifier held, leaving the browser's and the Mac's keys be.
-    // Nor while another tab or a flow is in front: Today's pane stays mounted behind them, hidden.
+    // Not while someone types or works in a dialog, nor with another modifier held, leaving the browser's and the Mac's
+    // keys be. Nor while another tab or a flow is in front: Today's pane stays mounted behind them, hidden. Option with
+    // P types another character on a Mac, so its code says which key it was.
     const onKey = (event: KeyboardEvent) => {
-      if ((event.key !== 'p' && event.key !== 'P') || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      const p = event.altKey ? event.code === 'KeyP' : (event.key === 'p' || event.key === 'P') && keysAlone.current;
+      if (!p || event.metaKey || event.ctrlKey || event.shiftKey) return;
       if (event.repeat || event.defaultPrevented || busy() || !latest.current) return;
       if (head.current?.closest('[aria-hidden="true"]')) return;
       event.preventDefault();
@@ -211,7 +224,26 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
           <BlockName block={cur} />
         </h2>
         {glance.length > 0 && <p className="nownotes">{glance.join('\n')}</p>}
-        {attached > 0 && <div className="small quiet">{attached === 1 ? '1 attachment' : `${attached} attachments`}</div>}
+        {links.length > 0 && (
+          <ul className="nowlinks">
+            {links.map((a) => {
+              const href = webAddress(a.url);
+              return (
+                <li key={a.id}>
+                  <Icon name="link" />
+                  {href ? (
+                    <a href={href} target="_blank" rel="noreferrer">
+                      {a.name}
+                    </a>
+                  ) : (
+                    a.name
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {photos > 0 && <div className="small quiet">{photos === 1 ? '1 photo' : `${photos} photos`}</div>}
         {toggle && <SpentRing block={cur} now={now} phone={phone} onToggle={toggle} />}
         {started && (
           <div>

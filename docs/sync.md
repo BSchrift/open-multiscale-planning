@@ -28,6 +28,32 @@ still the newest, and the milestone count includes the tasks a close entry lists
 when it's later than `paused_on`, as it is after an older app resumed and paused again. A close entry's Undo clears
 the marks as well, so an older app's Restore leaves none behind.
 
+## Tags
+
+A task's or a note's tags are another such list: one field, `tags`, written whole. When two devices change the same
+item's tags before either syncs, the list written later wins, and the other device's change to that item is lost.
+Which wins goes by when each edit was made, not by which device syncs first. Changes to different items never meet.
+
+For example, the phone, offline on a flight, tags five tasks #home, while the Mac merges #errand into #errands, and two
+of those five had #errand. After both sync, on each of those two the later edit wins: either #home is gone, or the task
+keeps #errand. The other three keep #home, and every other item is as the Mac left it. Renaming again fixes the second
+case; the first needs tagging again.
+
+Keeping both changes would take a record per tag, which would outlive the items that have it
+([retention.md](retention.md)). The tags spec chose the later change instead, and `src/core/tags.test.ts` pins it
+("keeps the list written later when two devices change one item's tags…").
+
+A rename, merge or delete of a tag (`retag` in `src/core/tags.ts`) rewrites `tags` on every task and note that has it,
+deleted ones included, with one clock for all of them, through `setMany`, which writes them in a few statements rather
+than three each. With a clock per record, two devices renaming one tag at once would split it for good, each record
+going its own way; with one clock, the later rename wins on every record. A device that edited one of those items'
+tags offline meets the rule above on that item. `src/core/tags.test.ts` and `src/core/sync.stack.test.ts` pin both.
+Its Undo puts back only the records still as the rename left them.
+
+The colours picked for tags, `tag_colours` on the settings record, are one field too: two devices picking colours
+before either syncs end with the map written later. Picks are rare. A rename moves its tag's colour in the same
+transaction, and a merge or delete drops the colour that goes.
+
 ## The 10 GB cap per user
 
 Each user's records share one partition of the table, and pull reads them in order through `by_seq`, a local secondary index. On a table with a local index, DynamoDB caps each partition's item collection at 10 GB: the items themselves plus their copies in the index. `by_seq` copies every attribute, so a record counts about twice. Sync never removes a row, deletes included, so a user's collection only grows.

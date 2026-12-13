@@ -159,5 +159,5 @@ export async function askOnBlock(page: Page, name: RegExp): Promise<Locator> {
 export async function answerLater(page: Page): Promise<void> {
   await expect(page.locator('[data-layout]')).toHaveCount(1);
   if ((await page.locator('[data-layout="phone"]').count()) > 0) return todayRead(page, true);
-  await page.getByRole('dialog', { name: 'Block finished' }).getByRole('button', { name: 'Answer later' }).click();
+  await page.getByRole('dialog', { name: 'Block ended' }).getByRole('button', { name: 'Answer later' }).click();
 }

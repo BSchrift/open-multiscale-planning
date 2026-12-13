@@ -2,7 +2,7 @@
 
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, readRecord, touchDrag } from './seed';
+import { expectTapTarget, openSeeded, readRecord, textSize, touchDrag } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -60,7 +60,7 @@ test('a goal backlog on Goals: add a task, tick one done and drag one to a new p
   // Tick one done, with Undo.
   // Clicked, not checked: the row leaves as it's ticked, so a check would find the next one.
   await page.getByRole('checkbox', { name: 'Ask Sam for his focaccia recipe done' }).click();
-  await expect(page.getByText('Completed Ask Sam for his focaccia recipe.')).toBeVisible();
+  await expect(page.getByText('Marked Ask Sam for his focaccia recipe done.')).toBeVisible();
   await expect(ticks(page)).toHaveCount(1);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(ticks(page)).toHaveCount(2);
@@ -104,4 +104,56 @@ test('a goal backlog moves with the keyboard alone', async ({ page }, info) => {
   await page.keyboard.press('ArrowUp');
   await expect(page.getByText('Moved Watch a shaping video to 1 of 2.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Reorder Watch a shaping video, 1 of 2' })).toBeFocused();
+});
+
+/** Review screens of what's on screen, light and dark, and on phone at the largest text size too. */
+async function shots(page: Page, name: string, phone: boolean) {
+  if (!SHOTS) return;
+  for (const body of phone ? [17, 53] : [17]) {
+    if (body !== 17) await textSize(page, body);
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.screenshot({ path: `${SHOTS}/${name}-${phone ? 'phone' : 'desktop'}-${scheme}${body === 17 ? '' : '-largest-text'}.png` });
+    }
+  }
+  if (phone) await textSize(page, 17);
+  await page.emulateMedia({ colorScheme: 'light' });
+}
+
+test('make a project from backlog tasks: select them, name it, and Undo puts them back', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await openBacklog(page, phone);
+  const toggle = page.getByRole('button', { name: 'Select tasks in the backlog for Learn to bake bread' });
+  if (phone) await expectTapTarget(toggle);
+  await toggle.click();
+  const ask = page.getByRole('checkbox', { name: 'Select Ask Sam for his focaccia recipe' });
+  const watch = page.getByRole('checkbox', { name: 'Select Watch a shaping video' });
+  await ask.check();
+  await watch.check();
+  await expect(page.getByText('2 selected')).toBeVisible();
+  const make = page.getByRole('button', { name: 'Make a project' });
+  if (phone) for (const target of [make, page.getByRole('button', { name: 'Select all' }), page.getByRole('button', { name: 'Cancel', exact: true })]) await expectTapTarget(target);
+  if (phone) {
+    // At the largest text size the bar wraps, so Cancel stays on screen.
+    await textSize(page, 53);
+    const cancel = await page.getByRole('button', { name: 'Cancel', exact: true }).boundingBox();
+    expect(cancel!.x + cancel!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+    await textSize(page, 17);
+  }
+  await shots(page, 'select', phone);
+  await make.click();
+  const form = page.getByRole('form', { name: 'New project from 2 tasks' });
+  await form.getByRole('textbox', { name: 'Name' }).fill('Focaccia');
+  await shots(page, 'make-project', phone);
+  await form.getByRole('button', { name: 'Make project' }).click();
+  await expect(page.locator('.toast')).toContainText('Made Focaccia with 2 tasks from the backlog.');
+  await shots(page, 'made', phone);
+  const moved = await readRecord(page, 'task', 'b1');
+  expect(moved?.project_id).not.toBe('backlog:g1');
+  expect(await readRecord(page, 'project', String(moved!.project_id))).toMatchObject({ title: 'Focaccia', objective_id: 'g1', state: 'active' });
+  expect((await readRecord(page, 'task', 'b2'))?.project_id).toBe(moved!.project_id);
+
+  await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(async () => (await readRecord(page, 'task', 'b1'))?.project_id).toBe('backlog:g1');
+  await expect(ticks(page)).toHaveCount(2);
 });

@@ -66,6 +66,9 @@ export default defineConfig({
   worker: { format: 'es' },
   // As SQLite's WebAssembly build asks. Only the worker imports it, so prebundling would find it late and reload the page.
   optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },
+  // The dev server the browser tests start doesn't watch the files: an edit saved while a run goes on would reach the
+  // pages of the tests in flight as a hot update, leaving them on two copies of a module, such as the navigation's.
+  ...(process.env.E2E_DEV_SERVER ? { server: { watch: null } } : {}),
   // Dependencies prebundled for the dev server stay in this checkout rather than node_modules/.vite. Checkouts that link
   // to another's node_modules, as agents' do, would otherwise rewrite one shared copy, and each rewrite reloads the other
   // dev servers' pages, mid-test.

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { formatClock } from '../src/core/clock';
-import { expectTapTarget, holdMouse, openSeeded, overNowLine, saved, settled, skipPlanningOnToday, touchDrag } from './seed';
+import { expectTapTarget, grabMouse, openSeeded, overNowLine, saved, settled, skipPlanningOnToday, touchDrag, wobblyClick } from './seed';
 import type { Seed } from './seed';
 import { askOnBlock, nowCard, openBlock, phoneView, showNow, todayRead, waitingSheet } from './today';
 
@@ -84,7 +84,7 @@ test('the time-spent ring pauses and resumes the block under way, each with a to
     await expect(now.getByRole('timer')).toHaveText('38:00');
     const key = now.getByRole('button', { name: 'What the ring means' });
     await key.click();
-    await expect(now.getByRole('group', { name: 'Key' })).toContainText('Tap the ring or press P to pause the countdown');
+    await expect(now.getByRole('group', { name: 'Key' })).toContainText('Tap the ring or press Alt+P to pause the countdown');
     await shot('ring-key');
     await key.click();
     await expect(now.getByRole('group', { name: 'Key' })).toHaveCount(0);
@@ -124,10 +124,12 @@ test('the time-spent ring pauses and resumes the block under way, each with a to
 
 test("on desktop, P pauses and resumes the block under way, and each toast's Undo takes back what it did", async ({ page }, info) => {
   test.skip(info.project.name === 'phone', 'P is a desktop key');
+  // P alone needs Settings' single keys on (WCAG 2.1.4); Alt+P works without.
+  await page.addInitScript(() => localStorage.setItem('multiscale.processKeys', 'true'));
   const errors = await open(page, [planned, report, block('b1', 't1', '13:38', '14:38', { started_at: at('13:38') })]);
   await page.clock.setFixedTime(NOW);
   const now = page.getByRole('region', { name: 'Current block' });
-  await expect(now.getByRole('button', { name: /^Pause, / })).toHaveAttribute('aria-keyshortcuts', 'P');
+  await expect(now.getByRole('button', { name: /^Pause, / })).toHaveAttribute('aria-keyshortcuts', 'P Alt+P');
 
   await page.keyboard.press('p');
   await expect(now.getByRole('button', { name: /^Resume, / })).toBeVisible();
@@ -177,7 +179,7 @@ test('a pause running to the end asks the end question, whose Resume runs into t
   const errors = await open(page, [planned, report, fence, paused, block('b2', 't2', '14:15', '14:45')]);
   await page.clock.setFixedTime(NOW);
   // On phone the block asks on itself, raised on the day.
-  const prompt = phone ? await askOnBlock(page, /^Write the report, 1pm to 1:50pm/) : page.getByRole('dialog', { name: 'Block finished' });
+  const prompt = phone ? await askOnBlock(page, /^Write the report, 1pm to 1:50pm/) : page.getByRole('dialog', { name: 'Block ended' });
   if (!phone) await expect(prompt.getByText('22m spent. Paused at 1:22pm.')).toBeVisible();
   await expect(prompt.getByRole('button', { name: /Still going/ })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath(`end-paused-${info.project.name}.png`) });
@@ -203,7 +205,7 @@ test('a finished block asks how it went; Partly sets the time left and it waits 
   const phone = info.project.name === 'phone';
   const errors = await open(page, [planned, report, block('b1', 't1', '12:00', '13:00')]);
   // On phone the block asks on itself, raised on the day.
-  const prompt = phone ? await askOnBlock(page, /^Write the report, 12pm to 1pm/) : page.getByRole('dialog', { name: 'Block finished' });
+  const prompt = phone ? await askOnBlock(page, /^Write the report, 12pm to 1pm/) : page.getByRole('dialog', { name: 'Block ended' });
   await expect(prompt.getByText('Write the report')).toBeVisible();
   // Each answer is its word after its icon, a whole tap target on phone.
   for (const name of ['Done', 'Partly', 'Not done']) {
@@ -214,7 +216,18 @@ test('a finished block asks how it went; Partly sets the time left and it waits 
   await page.screenshot({ path: info.outputPath('today-prompt.png') });
   await prompt.getByRole('button', { name: 'Partly' }).click();
 
-  const left = page.getByRole('dialog', { name: 'How much is left?' }).getByRole('slider', { name: 'Time left' });
+  const question = page.getByRole('dialog', { name: 'How much is left?' });
+  const left = question.getByRole('slider', { name: 'Time left' });
+  await expect(left).toHaveAttribute('aria-valuetext', '2h');
+  // The block's name opens its task's popup, as in the other steps. Closed, the question is still there, unanswered.
+  const named = question.getByRole('button', { name: 'Write the report', exact: true });
+  if (phone) await expectTapTarget(named);
+  await page.screenshot({ path: info.outputPath(`partly-name-${info.project.name}.png`) });
+  await named.click();
+  const popup = page.getByRole('dialog', { name: 'Write the report' });
+  await expect(popup.getByRole('button', { name: 'Delete task' })).toBeVisible();
+  await popup.getByRole('button', { name: 'Cancel' }).click();
+  await expect(popup).toBeHidden();
   await expect(left).toHaveAttribute('aria-valuetext', '2h');
   await left.focus();
   // Five minutes a step, each checked before the next.
@@ -402,7 +415,7 @@ test('a block still to come drags to a new time, held first on phone; arrow keys
   await b.scrollIntoViewIfNeeded();
   const box = (await b.boundingBox())!;
   const x = box.x + box.width / 3;
-  await holdMouse(page, { x, y: box.y + 4 });
+  await grabMouse(page, { x, y: box.y + 4 });
   // Half an hour later: desktop's first zoom draws 30px an hour, and the phone's day 72pt.
   const half = phone ? 36 : 15;
   await page.mouse.move(x, box.y + 4 + half / 2, { steps: 3 });
@@ -433,20 +446,25 @@ test("a click on a block opens its task, on phone a tap selects it and a second 
   const phone = info.project.name === 'phone';
   const errors = await open(page, [planned, report, block('b1', 't1', '16:00', '17:00')]);
   const role = phone ? 'slider' : 'button';
-  // Measured once what's above the day has settled its height, as in the drag test above.
+  // Measured once what's above the day has settled its height, and the other screens' styles have loaded, as in the
+  // drag test above. Measured before those styles, the day moved under the desktop click, which then missed the block,
+  // only 30px tall, and opened nothing.
   await todayRead(page, phone);
+  await settled(page);
   const b = page.getByRole(role, { name: /^Write the report, 4pm to 5pm/ });
   await b.scrollIntoViewIfNeeded();
-  const box = (await b.boundingBox())!;
-  const mid = { x: box.x + box.width / 3, y: box.y + box.height / 2 };
+  // The point is where the block rests: measured alike twice running, with the block what the browser hits there.
+  let mid = { x: NaN, y: NaN };
+  await expect.poll(async () => {
+    const box = (await b.boundingBox())!;
+    const at = { x: box.x + box.width / 3, y: box.y + box.height / 2 };
+    const still = at.x === mid.x && at.y === mid.y;
+    mid = at;
+    return still && (await b.evaluate((el, p) => el.contains(document.elementFromPoint(p.x, p.y)), at));
+  }).toBe(true);
   if (phone) await openBlock(page, b, true);
-  else {
-    // 3px is six minutes at this zoom, under the few pixels a drag needs.
-    await page.mouse.move(mid.x, mid.y);
-    await page.mouse.down();
-    await page.mouse.move(mid.x + 2, mid.y + 3, { steps: 2 });
-    await page.mouse.up();
-  }
+  // 3px is six minutes at this zoom, under the few pixels a drag needs.
+  else await wobblyClick(page, mid, [{ x: 1, y: 1.5 }, { x: 2, y: 3 }]);
   const popup = page.getByRole('dialog', { name: 'Write the report' });
   await expect(popup.getByRole('button', { name: 'Delete task' })).toBeVisible();
   await expect(popup.getByRole('heading', { name: 'Write the report' })).toBeFocused();
@@ -534,7 +552,7 @@ test('on desktop, a 15-minute block moves from wherever it is pressed, even righ
   // 2px from its bottom, where a handle to change its length used to take most of a block this short.
   const x = box.x + box.width / 3;
   const y = box.y + box.height - 2;
-  await holdMouse(page, { x, y });
+  await grabMouse(page, { x, y });
   // 15px is half an hour: start and end both move.
   await page.mouse.move(x, y + 8, { steps: 3 });
   await page.mouse.move(x, y + 15, { steps: 3 });
@@ -754,7 +772,7 @@ test("to schedule sits just above the day, or on phone in the waiting row's shee
   // The first zoom draws 30px an hour from 7am, so 3pm is 240px down.
   const to = { x: d.x + d.width / 2, y: d.y + 240 + 2 };
   const c = (await card.boundingBox())!;
-  await holdMouse(page, { x: c.x + 20, y: c.y + 10 });
+  await grabMouse(page, { x: c.x + 20, y: c.y + 10 });
   await page.mouse.move(to.x, to.y, { steps: 8 });
   await page.mouse.up();
   await expect(page.getByRole('button', { name: /^Paint the fence, 3pm to 3:30pm/ })).toBeVisible();

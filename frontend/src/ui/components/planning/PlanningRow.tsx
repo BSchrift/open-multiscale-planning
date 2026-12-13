@@ -86,7 +86,7 @@ export function PlanningRow(props: { planning: WeekPlanning; onGone(after: Eleme
             <Button
               variant="primary" className={phone ? ' planbtn' : ''}
               type="button"
-              aria-label={stopped ? 'Keep going' : 'Start planning now'}
+              aria-label={stopped ? 'Keep going' : 'Start now: planning'}
               onClick={() => void act.start(week, minutes)}
             >
               {stopped ? 'Keep going' : 'Start now'}
@@ -95,7 +95,7 @@ export function PlanningRow(props: { planning: WeekPlanning; onGone(after: Eleme
             <Button
               variant="primary" className={phone ? ' planbtn' : ''}
               type="button"
-              aria-label={`Schedule planning for ${longTime(best!)}`}
+              aria-label={`Schedule for ${longTime(best!)}: planning`}
               disabled={act.pending}
               onClick={() => void act.schedule(week, best!).then(gone())}
             >

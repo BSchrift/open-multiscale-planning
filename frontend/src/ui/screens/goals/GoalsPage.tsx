@@ -1,6 +1,6 @@
 // Goals as a quiet hierarchy: each goal opens to its practices and projects, with a pen in its title to rename or
 // delete it. A closed goal shows its worst project when one needs you, and asks "Still a goal?" when nothing is
-// active and nothing under it has changed for a cadence. Finished and dropped projects and archived goals wait under Archived, each with Restore.
+// active and nothing under it has changed for a cadence. Done and dropped projects and archived goals wait under Archived, each with Restore.
 // A practice's row opens the practice's popup, the one its sessions open everywhere, with no block.
 
 import { useEffect, useId, useRef, useState } from 'react';
@@ -10,7 +10,9 @@ import { backlogId } from '../../../core/backlog';
 import { cadenceBefore, nextStretch, restoreProject } from '../../../core/plan';
 import type { PlanContext, ProjectPlan } from '../../../core/plan';
 import { shortWord, status } from '../../../core/status';
+import { colourOf } from '../../../core/tags';
 import { deleteGoal, goalContents } from '../../../core/tasks';
+import { recorded } from '../../../core/undo';
 import type { Fields, Objective, Practice } from '../../../core/types';
 import { useNav } from '../../app/nav';
 import { useApp, useMutation, useQuery } from '../../app/store';
@@ -27,6 +29,7 @@ import { useStretchPlanning } from '../../components/planning/useStretchPlanning
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { GoalNotes } from '../notes/NoteList';
+import { useFieldError } from '../../components/ds/Controls';
 
 const NO_GOAL = 'nogoal';
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -38,6 +41,7 @@ type Adding = { kind: 'project' | 'practice'; goal: string | null };
 function RenameGoal(props: { goal: Objective; save(title: string): Promise<unknown>; onDone(): void; onDelete(): void }) {
   const [name, setName] = useState(props.goal.title);
   const [error, setError] = useState('');
+  const tie = useFieldError(error);
   const btn = { size: 'compact' as const };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -49,6 +53,7 @@ function RenameGoal(props: { goal: Objective; save(title: string): Promise<unkno
     <form className="stack8 grow goalname" onSubmit={submit} onKeyDown={(event) => event.key === 'Escape' && props.onDone()}>
       <div className="row">
         <input
+          {...tie.field()}
           className="field grow"
           aria-label="Goal name"
           autoFocus
@@ -69,7 +74,7 @@ function RenameGoal(props: { goal: Objective; save(title: string): Promise<unkno
         </Button>
       </div>
       {error && (
-        <div className="fielderr" role="alert">
+        <div className="fielderr" {...tie.message} role="alert">
           {error}
         </div>
       )}
@@ -82,21 +87,20 @@ function DeleteGoal(props: { goal: Objective; onClose(): void; onDeleted(): void
   const { goal } = props;
   const { clock, layout } = useApp();
   const toast = useToast();
-  const apply = usePlanChange();
   const id = useId();
   const { data } = useQuery((sql) => goalContents(sql, goal.id), [goal.id]);
-  const remove = useMutation((w) => deleteGoal(w, goal.id, clock));
+  const remove = useMutation(async (w) => recorded(w.sql, await deleteGoal(w, goal.id, clock)));
   const projects = data?.projects ?? [];
   const practices = data?.practices ?? [];
   const total = (key: 'milestones' | 'tasks') => projects.reduce((sum, p) => sum + p[key].length, 0);
   const btn = { className: layout === 'phone' ? 'grow' : undefined };
 
   const confirm = async () => {
-    const reverse = await remove.run();
-    if (!reverse) return;
+    const done = await remove.run();
+    if (!done) return;
     props.onDeleted();
     props.onClose();
-    toast.show(`Deleted ${goal.title}.`, { undo: () => apply(() => reverse), focusUndo: true });
+    toast.show(`Deleted ${goal.title}.`, { step: { name: 'Delete goal', subject: { type: 'objective', id: goal.id }, ...done }, focusUndo: true });
   };
 
   return (
@@ -161,8 +165,15 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
   const headRef = (key: string) => (el: HTMLElement | null) => void (el ? heads.current.set(key, el) : heads.current.delete(key));
   const archivedRef = useRef<HTMLButtonElement>(null);
 
-  const setGoal = useMutation((w, id: string, fields: Fields<'objective'>) => w.set('objective', id, fields));
-  const addGoal = useMutation((w, title: string) => w.create('objective', { title, state: 'active' }));
+  // Each comes back with its reverse, for the undo history: the values it replaced, or the new goal deleted.
+  const setGoal = useMutation(async (w, id: string, fields: Fields<'objective'>) =>
+    recorded(w.sql, { writes: [{ type: 'objective', id, fields: await w.set('objective', id, fields) }] }),
+  );
+  const addGoal = useMutation(async (w, title: string) => {
+    const id = await w.create('objective', { title, state: 'active' });
+    return { id, ...(await recorded(w.sql, { writes: [{ type: 'objective', id, fields: { deleted_at: nowInstant(clock) } }] })) };
+  });
+  const of = (id: string) => ({ type: 'objective' as const, id });
 
   const goals = data.objectives.filter((g) => g.state !== 'archived');
   goals.sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || (a.id < b.id ? -1 : 1));
@@ -198,21 +209,22 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
     setOpen((o) => ({ ...o, [section]: true }));
     if (practice) setPracticeOpen(practice.id);
   }, [props.show]);
-  const change = (goal: Objective, fields: Fields<'objective'>, message: string, then: () => HTMLElement | null | undefined) => async () => {
+  const change = (goal: Objective, fields: Fields<'objective'>, name: string, message: string, then: () => HTMLElement | null | undefined) => async () => {
     land(then);
-    const previous = await setGoal.run(goal.id, fields);
-    if (previous) toast.show(message, { undo: () => setGoal.run(goal.id, previous) });
+    const done = await setGoal.run(goal.id, fields);
+    if (done) toast.show(message, { step: { name, subject: of(goal.id), ...done } });
   };
 
   const submitGoal = async (event: FormEvent) => {
     event.preventDefault();
     const title = newGoal.trim();
     if (!title) return;
-    const id = await addGoal.run(title);
-    if (id) {
+    const added = await addGoal.run(title);
+    if (added) {
       setNewGoal('');
       setNewGoalOpen(false);
-      toast.show(`Added ${title}.`, { undo: () => setGoal.run(id, { deleted_at: nowInstant(clock) }) });
+      const { id, ...done } = added;
+      toast.show(`Added ${title}.`, { step: { name: 'Add', subject: of(id), ...done } });
     }
   };
 
@@ -269,7 +281,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
     const key = `project:${project.id}`;
     const count = plan.milestones.filter((m) => !m.dropped_at).length;
     return (
-      <div key={project.id} className="prow">
+      <div key={project.id} className="prow" data-project={project.id}>
         <div className="prowhead">
           <button ref={headRef(key)} className="pmain" type="button" aria-expanded={!!open[key]} onClick={() => toggle(key)}>
             <span className="qcaret" aria-hidden="true">
@@ -287,6 +299,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
             <ProjectBody
               plan={plan}
               ctx={ctx}
+              colourOf={(tag) => colourOf(tag, data.settings)}
               goals={data.objectives}
               onMoved={(goal) => {
                 // The row moves under its new goal, so that opens and focus follows the row there.
@@ -360,7 +373,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
         </div>
         {open[key] && (
           <div className="detail">
-            <BacklogBody goal={goal} plan={plan} touches={data.touches} />
+            <BacklogBody goal={goal} plan={plan} touches={data.touches} colourOf={(tag) => colourOf(tag, data.settings)} />
           </div>
         )}
       </div>
@@ -398,9 +411,9 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
             <RenameGoal
               goal={goal}
               save={async (title) => {
-                const previous = await setGoal.run(goal.id, { title });
-                if (previous && title !== goal.title) toast.show(`Renamed to ${title}.`, { undo: () => setGoal.run(goal.id, previous) });
-                return previous;
+                const done = await setGoal.run(goal.id, { title });
+                if (done && title !== goal.title) toast.show(`Renamed to ${title}.`, { step: { name: 'Rename', subject: of(goal.id), ...done } });
+                return done;
               }}
               onDone={() => {
                 land(() => heads.current.get(pen));
@@ -454,12 +467,12 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
                 <Button
                   variant={phone ? 'quiet' : 'secondary'} size="compact"
                   type="button"
-                  onClick={change(goal, { state: 'not_now', not_now_until: nextStretch(ctx.settings, on).start }, `${goal.title}: not now.`, () => heads.current.get(goal.id))}
+                  onClick={change(goal, { state: 'not_now', not_now_until: nextStretch(ctx.settings, on).start }, 'Not now', `${goal.title}: not now.`, () => heads.current.get(goal.id))}
                 >
                   Yes, not now
                 </Button>
-                <Button variant={phone ? 'quiet' : 'secondary'} size="compact" type="button" onClick={change(goal, { state: 'archived' }, `Archived ${goal.title}.`, () => archivedRef.current)}>
-                  No, archive it
+                <Button variant={phone ? 'quiet' : 'secondary'} size="compact" type="button" onClick={change(goal, { state: 'archived' }, 'Drop', `Dropped ${goal.title}.`, () => archivedRef.current)}>
+                  No, drop it
                 </Button>
               </div>
             )}
@@ -578,8 +591,8 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
                       type="button"
                       aria-label={`Restore ${g.title}`}
                       onClick={async () => {
-                        const previous = await setGoal.run(g.id, { state: 'active', not_now_until: null });
-                        if (previous) toast.show(`${g.title} restored.`, { undo: () => setGoal.run(g.id, previous), focusUndo: true });
+                        const done = await setGoal.run(g.id, { state: 'active', not_now_until: null });
+                        if (done) toast.show(`Restored ${g.title}.`, { step: { name: 'Restore', subject: of(g.id), ...done }, focusUndo: true });
                       }}
                     >
                       Restore
@@ -594,13 +607,13 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
                 <div key={plan.project.id} className="between archrow">
                   <span className="row">
                     <span>{plan.project.title}</span>
-                    <Pill tone="grey">{plan.project.state === 'finished' ? 'Finished' : 'Dropped'}</Pill>
+                    <Pill tone="grey">{plan.project.state === 'finished' ? 'Done' : 'Dropped'}</Pill>
                   </span>
                   <Button
                     size="compact"
                     type="button"
                     aria-label={`Restore ${plan.project.title}`}
-                    onClick={() => apply(() => restoreProject(plan), { message: `${plan.project.title} restored.` })}
+                    onClick={() => apply(() => restoreProject(plan), { message: `Restored ${plan.project.title}.`, name: 'Restore', subject: { type: 'project', id: plan.project.id } })}
                   >
                     Restore
                   </Button>

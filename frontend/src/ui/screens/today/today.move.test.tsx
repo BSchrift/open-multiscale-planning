@@ -137,6 +137,22 @@ describe('moving a block on the timeline', () => {
         await waitFor(async () => expect(await saved(t)).toMatchObject({ start: at('16:00'), end: at('17:00') }));
       });
 
+      it('arrow steps in a row are one step in the undo history, and a nudge after focus left is another', async () => {
+        const t = await open(day, { layout });
+        const el = await movable();
+        el.focus();
+        await userEvent.keyboard('{ArrowDown}{ArrowDown}');
+        expect(await screen.findByText('Write the report is now 4:30pm to 5:30pm.')).toBeVisible();
+        act(() => el.blur());
+        el.focus();
+        await userEvent.keyboard('{ArrowDown}');
+        expect(await screen.findByText('Write the report is now 4:45pm to 5:45pm.')).toBeVisible();
+        expect((await t.history.undo()).kind).toBe('done');
+        expect(await saved(t)).toMatchObject({ start: at('16:30'), end: at('17:30') });
+        expect((await t.history.undo()).kind).toBe('done');
+        expect(await saved(t)).toMatchObject({ start: at('16:00'), end: at('17:00') });
+      });
+
       it('a step pressed while the one before is still saving counts on from it, and Undo takes them all back', async () => {
         const t = await open(day, { layout });
         const el = await movable();
@@ -202,7 +218,7 @@ describe('moving a block on the timeline', () => {
           { layout },
         );
         const el = await report(/^Write the report, 1pm to 3pm/);
-        expect(el).toHaveAccessibleDescription(layout === 'phone' ? 'Hold its handle and drag to change its length.' : 'Hold its bottom edge and drag, or use Shift and the up and down arrow keys, to change its length.');
+        expect(el).toHaveAccessibleDescription(layout === 'phone' ? 'Hold its handle and drag to change its length.' : 'Drag its bottom edge, or use Shift and the up and down arrow keys, to change its length.');
         await drag(el, 60, layout);
         el.focus();
         await userEvent.keyboard('{ArrowDown}');
@@ -333,7 +349,7 @@ describe('moving a block on the timeline', () => {
       const el = await report();
       expect(el).toHaveClass('compact');
       expect(el.querySelector('.evh')).toBeNull();
-      expect(el).toHaveAccessibleDescription('Hold it, then drag to move it. Up and down arrow keys move it, and Shift and arrows change its length.');
+      expect(el).toHaveAccessibleDescription('Drag it to move it. Up and down arrow keys move it, and Shift and arrows change its length.');
       // Half an hour: start and end both move.
       await drag(el, 30, 'desktop');
       expect(await screen.findByText('Write the report is now 4:30pm to 4:45pm.')).toBeVisible();

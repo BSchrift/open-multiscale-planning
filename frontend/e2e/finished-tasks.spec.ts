@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { expectTapTarget, oneOffRow, openSeeded, pane } from './seed';
 import type { Seed } from './seed';
 
-// Finished tasks under the One offs list: every finish, newest first in month groups, ten at a time with more on
+// Done tasks under the One offs list: every finish, newest first in month groups, ten at a time with more on
 // request, and searchable. Unticking there reopens a one off, gives a repeating one back its date when it was the latest
 // finish, or else removes just that finish.
 
@@ -50,22 +50,22 @@ async function openFinished(page: Page, phone: boolean) {
   } else {
     await nav.getByRole('button', { name: 'One offs' }).click();
   }
-  const toggle = pane(page, 'One offs').getByRole('button', { name: 'Finished tasks' });
+  const toggle = pane(page, 'One offs').getByRole('button', { name: 'Done tasks' });
   if (phone) await expectTapTarget(toggle);
   await toggle.click();
-  return { errors, list: pane(page, 'One offs').getByRole('region', { name: 'Finished tasks' }), toggle };
+  return { errors, list: pane(page, 'One offs').getByRole('region', { name: 'Done tasks' }), toggle };
 }
 
 const titles = (page: Page) =>
   pane(page, 'One offs')
-    .getByRole('region', { name: 'Finished tasks' })
+    .getByRole('region', { name: 'Done tasks' })
     .getByRole('checkbox')
     .evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')!.replace(/ done$/, '')));
 
 test('lists the newest ten finishes in month groups, more on request, and finds them by search', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const { errors, list } = await openFinished(page, phone);
-  await expect(list.getByRole('status')).toHaveText('13 finished');
+  await expect(list.getByRole('status')).toHaveText('13 done');
   await expect(list.getByRole('heading')).toHaveText(['November', 'October', 'September']);
   expect(await titles(page)).toEqual([
     'Return the drill',
@@ -89,13 +89,13 @@ test('lists the newest ten finishes in month groups, more on request, and finds 
   await expect(list.getByRole('checkbox')).toHaveCount(13);
   await expect(list.getByRole('button', { name: /^Show \d+ more/ })).toHaveCount(0);
 
-  const search = list.getByRole('searchbox', { name: 'Search finished tasks' });
+  const search = list.getByRole('searchbox', { name: 'Search done tasks' });
   await search.fill('fish');
   await expect(list.getByRole('status')).toHaveText('2 matching');
   expect(await titles(page)).toEqual(['Feed the fish', 'Feed the fish']);
   await search.fill('piano');
   await expect(list.getByRole('status')).toHaveText('0 matching');
-  await expect(list.getByText('No finished tasks match.')).toBeVisible();
+  await expect(list.getByText('No done tasks match.')).toBeVisible();
   await page.screenshot({ path: info.outputPath(`finished-search-${info.project.name}.png`) });
   expect(errors).toEqual([]);
 });
@@ -136,7 +136,7 @@ test('unticking a finish reopens a one off, gives a repeating one back its date 
   await expect(drill).not.toBeChecked();
   await toggle.click();
   await toggle.click();
-  await expect(list.getByRole('status')).toHaveText('11 finished');
+  await expect(list.getByRole('status')).toHaveText('11 done');
   await expect(list.getByRole('checkbox', { name: 'Return the drill done' })).toHaveCount(0);
   await expect(list.getByRole('checkbox', { name: 'Feed the fish done' })).toHaveCount(1);
   expect(errors).toEqual([]);

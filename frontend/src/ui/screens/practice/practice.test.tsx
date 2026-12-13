@@ -80,15 +80,15 @@ describe("a practice's popup", () => {
       expect(popup).toHaveAttribute('aria-modal', 'true');
       await waitFor(() => expect(within(popup).getByRole('heading', { name: 'Piano practice' })).toHaveFocus());
       expect(sections(popup)).toEqual(['Time block', ...FIELDS]);
-      expect(buttonsIn(sectionOf(popup))).toEqual(['Start now', 'Mark done', 'Move…', 'Take off calendar', 'Change its set times']);
+      expect(buttonsIn(sectionOf(popup))).toEqual(['Start now', 'Mark done', 'Move…', 'Remove from calendar', 'Change its set times']);
       expect(within(sectionOf(popup)).getByText('Mon Nov 2, 4pm to 4:30pm')).toBeVisible();
       expect(within(popup).getByLabelText('Goal')).toHaveDisplayValue('Play music');
-      expect(bar(popup)).toEqual(['Discontinue practice', 'Cancel', 'Save']);
+      expect(bar(popup)).toEqual(['Drop practice', 'Cancel', 'Save']);
       expect(within(popup).queryByRole('button', { name: 'Close' }) === null).toBe(layout === 'phone');
     });
   }
 
-  it('Take off calendar says first what it does and for how long, and Change its set times goes to the schedule', async () => {
+  it('Remove from calendar says first what it does and for how long, and Change its set times goes to the schedule', async () => {
     const t = await open('today', later);
     await userEvent.click(await screen.findByRole('button', { name: /^Piano practice, 4pm to 4:30pm/ }));
     const popup = await popupOf('Piano practice');
@@ -96,8 +96,8 @@ describe("a practice's popup", () => {
     expect(within(section).getByText("Taken off, it waits in To schedule for another time today. Next Monday it's back at 4pm.")).toBeVisible();
     await userEvent.click(within(section).getByRole('button', { name: 'Change its set times' }));
     expect(popup.querySelector('.schedfields')).toContainElement(document.activeElement as HTMLElement);
-    await userEvent.click(within(section).getByRole('button', { name: 'Take off calendar' }));
-    expect(await screen.findByText("Took Piano practice off Mon 4pm. It's in To schedule.")).toBeVisible();
+    await userEvent.click(within(section).getByRole('button', { name: 'Remove from calendar' }));
+    expect(await screen.findByText("Removed Piano practice from Mon 4pm. It's in To schedule.")).toBeVisible();
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'bp'))?.cancelled).toBe(true));
   });
 
@@ -119,7 +119,7 @@ describe("a practice's popup", () => {
     await userEvent.click(await screen.findByRole('button', { name: /^Piano practice, Wed Nov 4, 7am to 7:30am/ }));
     let popup = await popupOf('Piano practice');
     expect(sections(popup)).toEqual(['Time block', ...FIELDS]);
-    expect(buttonsIn(sectionOf(popup))).toEqual(['Move…', 'Take off calendar', 'Change its set times']);
+    expect(buttonsIn(sectionOf(popup))).toEqual(['Move…', 'Remove from calendar', 'Change its set times']);
     await userEvent.click(within(popup).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
@@ -147,7 +147,7 @@ describe("a practice's popup", () => {
     const popup = await popupOf('Piano practice');
     expect(sections(popup)).toEqual(['Time block', ...FIELDS]);
     expect(within(sectionOf(popup)).getByRole('slider', { name: 'Length' })).toHaveAttribute('aria-valuetext', '30m');
-    expect(buttonsIn(sectionOf(popup))).toEqual(['Move…', 'Take off calendar', 'Change its set times']);
+    expect(buttonsIn(sectionOf(popup))).toEqual(['Move…', 'Remove from calendar', 'Change its set times']);
   });
 
   it('opens from its name on the Now card, with the session under way', async () => {
@@ -204,7 +204,7 @@ describe("a practice's popup", () => {
     // Selected as Today opens, within its own times until a tap grows it with its three answers; a second tap on it
     // opens its popup.
     const ended = await screen.findByRole('button', { name: /^Piano practice, 1pm to 1:30pm, Practice\./ });
-    expect(screen.queryByRole('dialog', { name: 'Block finished' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Block ended' })).toBeNull();
     await userEvent.click(ended);
     await waitFor(() => expect(ended).toHaveAccessibleName(/ Selected\.$/));
     await userEvent.click(ended);
@@ -256,29 +256,29 @@ describe("a practice's popup", () => {
     expect(screen.getByRole('dialog', { name: 'Piano practice' })).toBeVisible();
   });
 
-  it('Discontinue practice discontinues it, closing the popup, with Undo', async () => {
+  it('Drop practice drops it, closing the popup, with Undo', async () => {
     const t: Harness = await open('today', later);
     await userEvent.click(await screen.findByRole('button', { name: /^Piano practice, 4pm to 4:30pm/ }));
-    await userEvent.click(within(await popupOf('Piano practice')).getByRole('button', { name: 'Discontinue practice' }));
+    await userEvent.click(within(await popupOf('Piano practice')).getByRole('button', { name: 'Drop practice' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(await screen.findByText('Discontinued Piano practice. Its history stays.')).toBeVisible();
+    expect(await screen.findByText('Dropped Piano practice.')).toBeVisible();
     expect((await getRecord(t.db, 'practice', 'pr'))?.state).toBe('ended');
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'practice', 'pr'))?.state).toBe('active'));
   });
 
-  it('once discontinued, its session under way opens a popup that says so', async () => {
+  it('once dropped, its session under way opens a popup that says so', async () => {
     await open('today', async (w) => {
       await later(w);
       await session(w, 'bn', '13:45', '14:30');
     });
     await userEvent.click(await screen.findByRole('button', { name: /^Piano practice, 4pm to 4:30pm/ }));
-    await userEvent.click(within(await popupOf('Piano practice')).getByRole('button', { name: 'Discontinue practice' }));
+    await userEvent.click(within(await popupOf('Piano practice')).getByRole('button', { name: 'Drop practice' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Piano practice' })).toBeNull());
     await userEvent.click(await screen.findByRole('button', { name: /^Piano practice, 1:45pm to 2:30pm/ }));
     const popup = await popupOf('Piano practice');
-    expect(within(popup).getByText('Piano practice is discontinued. No sessions are planned, and its history stays.')).toBeVisible();
-    expect(within(popup).queryByRole('button', { name: 'Discontinue practice' })).toBeNull();
+    expect(within(popup).getByText('Piano practice was dropped. No sessions are planned, and its history stays.')).toBeVisible();
+    expect(within(popup).queryByRole('button', { name: 'Drop practice' })).toBeNull();
   });
 });
 

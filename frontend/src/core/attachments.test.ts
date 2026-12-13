@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatBytes, linkName, storageFull, tooLarge, usageLine } from './attachments';
+import { formatBytes, linkName, storageFull, tooLarge, usageLine, webAddress } from './attachments';
 
 describe('attachment words', () => {
   it('sizes files the way people read them', () => {
@@ -30,5 +30,14 @@ describe('attachment words', () => {
     expect(linkName('https://docs.example.com/q3/numbers')).toBe('docs.example.com');
     expect(linkName('https://www.example.com/')).toBe('example.com');
     expect(linkName('not a link')).toBe('not a link');
+  });
+
+  it('opens only a web address in the browser', () => {
+    expect(webAddress('https://docs.example.com/q3')).toBe('https://docs.example.com/q3');
+    expect(webAddress('http://example.com')).toBe('http://example.com');
+    expect(webAddress('mailto:someone@example.com')).toBeNull();
+    expect(webAddress('notes://open/1234')).toBeNull();
+    expect(webAddress('not a link')).toBeNull();
+    expect(webAddress(null)).toBeNull();
   });
 });

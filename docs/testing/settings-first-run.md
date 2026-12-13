@@ -9,14 +9,15 @@ change as the tests: a new feature gets a row, and a test that covers a cell get
 | First run's Calendar step | missing (needs a sign-in) | missing | missing | missing |
 | The sections, in order; Source code link | covered (settings-sections: "the browser's Settings has each section in order…") | covered (same) | missing | missing |
 | Account | partly (signed out, in settings: "edits settings in place"; signed in is "Sign-in and sync" below) | partly (same) | covered (sync: sign-in and restart) | covered (testSignInFromSettingsThenWorkMadeHereReachesTheServer) |
-| Available hours and the weekly one offs aim | covered (settings: "edits settings in place"; settings-sections: "the weekly one offs aim moves up from No aim…") | covered (same) | missing | missing |
+| Available hours and the weekly one offs aim | covered (settings: "edits settings in place"; settings-sections: "the weekly one offs aim moves up from No aim…", by arrow keys; slider unit: "counts every arrow key while earlier saves read back between them", for the aim and the estimate) | covered (same) | missing | missing |
 | Planning cadence | covered (settings: "edits settings in place"; plan; stretch) | covered (same) | missing | missing |
 | Google Calendar | see "Google Calendar" below | | | |
 | Away dates: add, remove with Undo, a bad range refused | covered (settings: "edits settings in place"; settings-sections: "Away dates: an end before the start is refused…") | covered (same) | missing | missing |
 | Away dates' effect: reminders muted, pace and reliability exclude them | missing (component tests only: settings.test.tsx, today.prompts.test.tsx) | missing (same) | missing | missing |
 | Reminders: each toggle and the check-in delay | covered (settings: "edits settings in place"; settings-sections: "Reminders: Notify at block start, Ask at block end and the planning reminder…") | covered (same) | missing | missing |
 | Appearance | covered (settings: "appearance follows the system live until chosen…") | covered (same) | covered (desktop: "Appearance in Settings sets the native theme and the window background…") | missing |
-| Keyboard: single-key shortcuts in Process | covered (settings-sections: "desktop: Keyboard turns single-key shortcuts on…"; inbox: "keyboard shortcuts on the desktop card…") | n/a | missing | n/a |
+| Every slider's track and its fill at 3:1 on cards and sheets, light and dark (the hour slider draws its own) | covered (reference: "draws every component and block state…"; colours: tokens.test.ts "draw every slider’s track…") | covered (same) | partly (the same style, in Chromium as the browser draws it; colours: tokens.test.ts) | partly (the same style, in WebKit as phone runs it; colours: tokens.test.ts; not on a device) |
+| Keyboard: single-key shortcuts in Process and Today's P | covered (settings-sections: "desktop: Keyboard turns single-key shortcuts on…"; inbox: "keyboard shortcuts on the desktop card…"; today: "on desktop, P pauses…"; today.now.test: "P alone does nothing until…") | n/a | missing | n/a |
 | Capture shortcut | n/a (apps only) | n/a | covered (desktop: "a new capture shortcut from Settings replaces the old one…") | n/a |
 | Updates | n/a (apps only) | n/a | partly (unit tests only; the section shows only in builds with a release feed) | partly (unit tests only) |
 | Data retention | covered (settings: "Data retention says what's kept and for how long…") | covered (same) | missing | missing |

@@ -123,7 +123,7 @@ test('Belongs to searches the places a task can go: typing narrows them, and the
     await page.screenshot({ path: info.outputPath(`belongs-search-open-${info.project.name}-${scheme}.png`) });
   }
   await page.keyboard.type('gar');
-  await expect(list.getByRole('option')).toHaveText(['Garden, Beds built', 'Garden, Spring planting', 'Garden, Done']);
+  await expect(list.getByRole('option')).toHaveText(['Garden, Beds built', 'Garden, Spring planting', 'Garden, Project end']);
   const option = list.getByRole('option', { name: 'Garden, Beds built' });
   await expect(option).toHaveAttribute('aria-selected', 'true');
   for (const scheme of ['light', 'dark'] as const) {

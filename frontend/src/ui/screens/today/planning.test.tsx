@@ -68,7 +68,7 @@ describe("next week's planning row", () => {
   it.each(['desktop', 'phone'] as Layout[])('on %s, one tap schedules the best time, with Undo, and the row goes', async (layout) => {
     const t = await open({ layout });
     const r = await row(layout);
-    await userEvent.click(within(r).getByRole('button', { name: 'Schedule planning for Friday, Nov 6 at 5pm' }));
+    await userEvent.click(within(r).getByRole('button', { name: 'Schedule for Friday, Nov 6 at 5pm: planning' }));
     expect(await screen.findByText('Planning scheduled for Fri 5pm.')).toBeVisible();
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Plan next week' })).toBeNull());
     expect(await blocksOf(t, NEXT_ID)).toMatchObject([{ start: at('2026-11-06', '17:00'), end: at('2026-11-06', '17:30') }]);
@@ -95,7 +95,7 @@ describe("next week's planning row", () => {
 
   it('becomes Start now when the best time is within 15 minutes', async () => {
     await open({ now: at('2026-11-06', '16:50') });
-    expect(within(await row()).getByRole('button', { name: 'Start planning now' })).toHaveTextContent('Start now');
+    expect(within(await row()).getByRole('button', { name: 'Start now: planning' })).toHaveTextContent('Start now');
   });
 
   it('Choose a time lists Now and the next free times, says where the estimate comes from, and Now starts planning', async () => {
@@ -292,7 +292,7 @@ describe('the row learns', () => {
     await open({ seed: history });
     const r = await row();
     expect(within(r).getByText(/About 45m · 1 in your Inbox/)).toBeVisible();
-    expect(within(r).getByRole('button', { name: 'Schedule planning for Sunday, Nov 8 at 5pm' })).toBeVisible();
+    expect(within(r).getByRole('button', { name: 'Schedule for Sunday, Nov 8 at 5pm: planning' })).toBeVisible();
     await userEvent.click(within(r).getByRole('button', { name: 'Choose a time to plan next week' }));
     const sheet = await screen.findByRole('dialog', { name: 'When will you plan next week?' });
     expect(within(sheet).getByText('About 45m, from your last 4 plans.')).toBeVisible();
@@ -326,7 +326,7 @@ describe('the row learns', () => {
     });
     const r = await row();
     expect(within(r).getByText('Your planning time passed. About 30m.')).toBeVisible();
-    expect(within(r).getByRole('button', { name: /^Schedule planning for / })).toBeVisible();
+    expect(within(r).getByRole('button', { name: /^Schedule for .*: planning$/ })).toBeVisible();
   });
 });
 

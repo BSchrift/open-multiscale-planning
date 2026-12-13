@@ -39,10 +39,10 @@ import type { BlockKind } from '../../components/blocks/describe';
 export async function loadWeek(sql: Sql, clock: Clock, week: LocalDate) {
   const range = weekRange(week, clock.zone());
   const current = thisWeek(clock);
-  const [blocks, ahead, done, completions, settings, calendar, sources, weekPlans, picks, queue, records, planning, nextPlanning, inbox] = await Promise.all([
-    blocksInRange(sql, range),
-    // Blocks after the week, which keep a task off its day's band (core/dayList.ts).
-    blocksInRange(sql, { from_utc: range.to_utc, to_utc: FAR_AHEAD }),
+  const [held, done, completions, settings, calendar, sources, weekPlans, picks, queue, records, planning, nextPlanning, inbox] = await Promise.all([
+    // The week's blocks and those after it, which keep a task off its day's band (core/dayList.ts), in one statement:
+    // each statement waits its turn behind the other screens' after every change.
+    blocksInRange(sql, { from_utc: range.from_utc, to_utc: FAR_AHEAD }),
     // What was ticked in the week, which counts toward aims when it had no block.
     doneTasks(sql, range),
     completionsSince(sql, { since: range.from_utc }),
@@ -62,6 +62,10 @@ export async function loadWeek(sql: Sql, clock: Clock, week: LocalDate) {
     loadWeekPlanning(sql, addWeeks(week, 1)),
     inboxCount(sql),
   ]);
+  // In order of start, as blocksInRange gives them, compared as its SQL compares them.
+  const after = held.findIndex((b) => b.start >= range.to_utc);
+  const blocks = after < 0 ? held : held.slice(0, after);
+  const ahead = after < 0 ? [] : held.slice(after);
   return { week, range, blocks, ahead, done, completions, settings, calendar: calendar ?? null, sources, weekPlans, picks, queue, records, planning, nextPlanning, inbox };
 }
 

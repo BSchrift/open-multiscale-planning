@@ -65,7 +65,7 @@ describe('Inbox on desktop', () => {
     expect(clear.closest('.inboxclear')!.querySelector('svg.doneck.quiet')).toHaveAttribute('aria-hidden', 'true');
     // Plain text, outside any live region: what's heard as Process ends is the card's own message.
     expect(clear.closest('[aria-live]')).toBeNull();
-    expect(screen.getByText("Things you've captured. Give each one a home, now or when you plan.")).toBeInTheDocument();
+    expect(screen.getByText("Things you've captured.")).toBeInTheDocument();
     expect(screen.queryByText(/Inbox is empty/)).toBeNull();
     expect(screen.queryByRole('button', { name: /^Process/ })).toBeNull();
     // No empty card under it.

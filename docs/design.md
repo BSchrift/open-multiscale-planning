@@ -261,7 +261,7 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   in 5-minute steps to 2h and coarser to 16h, all the way left for none. The value after it is a button named for the
   value and the slider, "5h, edit time estimate", in one column of fixed width: on desktop it looks like text, with a
   wash and a text cursor on hover; on phone it sits in a quiet capsule. It opens a field in its place, the same size,
-  that takes "5h 20m", "5:20", "320m" or "1.5h"; a number on its own is hours up to 9 and minutes from 10, or always
+  that takes "5h 20m", "5:20", "320m" or "1.5h"; a number on its own is hours under 10 and minutes from 10, or always
   hours with `kind="aim"`. Enter, Tab or a click away sets it, rounded to 5 minutes and up to 99h 55m (`max`), with the
   thumb at the end past 16h; Esc puts the old value back. Esc and Enter stop at the field, and focus goes back to the
   slider. Text that isn't a time gets a red edge and "Not a time" laid over the space below, so nothing moves. In the

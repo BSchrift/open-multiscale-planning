@@ -5,6 +5,7 @@ import { listRecords, setWeekPick } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import type { Layout } from '../../app/registry';
 import { holdTimers, pass } from '../../app/testing';
+import { GRAB_PX } from '../../components/weekgrid';
 import { DAY, at, task, block, open, taskPopup, dayPx } from './today-testing';
 
 afterEach(cleanup);
@@ -294,18 +295,28 @@ describe('hold to create on the timeline', () => {
     expect(t.platform.haptics).toEqual(['light']);
   });
 
-  it('on desktop, a mouse held on a block lifts it to drag, as a hold now does, and drafts nothing; a click on it still opens it', async () => {
+  it('on desktop, a mouse held still on a block lifts nothing and drafts nothing, so letting go opens it, and moved it lifts at once', async () => {
     await open(day);
     const el = await ready('desktop');
-    fireEvent.pointerDown(el, { clientX: 100, clientY: y('16:30', 'desktop'), button: 0, pointerType: 'mouse', pointerId: 1 });
+    const at = { clientY: y('16:30', 'desktop'), pointerType: 'mouse', pointerId: 1 };
+    fireEvent.pointerDown(el, { ...at, clientX: 100, button: 0 });
     await pass(450);
-    expect(el).toHaveClass('lifted');
+    expect(el).not.toHaveClass('lifted');
     expect(draft()).toBeNull();
-    fireEvent.pointerUp(window, { clientX: 100, clientY: y('16:30', 'desktop'), pointerType: 'mouse', pointerId: 1 });
+    fireEvent.pointerUp(window, { ...at, clientX: 100 });
+    fireEvent.click(el);
+    await taskPopup('Write the report');
+    expect(draft()).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    fireEvent.pointerDown(el, { ...at, clientX: 100, button: 0 });
+    fireEvent.pointerMove(window, { ...at, clientX: 100 + GRAB_PX });
+    await waitFor(() => expect(el).toHaveClass('lifted'));
+    fireEvent.pointerUp(window, { ...at, clientX: 100 + GRAB_PX });
+    // Sideways, so it moved nothing.
     await waitFor(() => expect(el).not.toHaveClass('lifted'));
     expect(screen.queryByRole('dialog', { name: 'Capture' })).toBeNull();
-    await userEvent.click(el);
-    await taskPopup('Write the report');
     expect(draft()).toBeNull();
   });
 

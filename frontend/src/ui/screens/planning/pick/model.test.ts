@@ -11,17 +11,18 @@ import { nodeSqliteDriver } from '../../../../platform/node-sqlite';
 import { loadFit, loadPlanning, weekFit, weekModel } from '../model';
 import { holdOrder, needWords, pickModel } from './model';
 import type { PickView } from './model';
+import type { TagFilter } from '../../../../core/tags';
 
 // Monday Nov 16, 2pm in Chicago. This stretch is Oct 1 to Dec 31, planned.
 const NOW = '2026-11-16T20:00:00Z';
 const WEEK = '2026-11-16';
 
-async function viewOf(seed: (w: Writer) => Promise<void>, now = NOW, week = WEEK): Promise<PickView> {
+async function viewOf(seed: (w: Writer) => Promise<void>, now = NOW, week = WEEK, tags: TagFilter | null = null): Promise<PickView> {
   const clock = fixedClock(now, 'America/Chicago');
   const db = await openDb(nodeSqliteDriver());
   await transact(db, clock, seed);
   const data = await loadPlanning(db, clock, week);
-  return pickModel(data, weekModel(data, clock), clock);
+  return pickModel(data, weekModel(data, clock), clock, tags);
 }
 
 const pick = (w: Writer, week: string, task: string, minutes: number) => w.create('week_pick', { week_start: week, task_id: task, minutes }, weekPickId(week, task));
@@ -361,6 +362,48 @@ describe("Pick: Does it fit and the week's shape", () => {
     });
     expect(weekFit(await loadFit(db, clock, WEEK), clock).repeating).toBe(30);
     expect(weekModel(await loadPlanning(db, clock, WEEK), clock).repeating).toBe(30);
+  });
+});
+
+describe("Pick's lists with the tag filter", () => {
+  async function tagged(w: Writer) {
+    await sample(w);
+    await w.set('task', 'r3', { tags: ['writing'] });
+    await w.set('task', 'k2', { tags: ['calls', 'kitchen'] });
+    await w.set('task', 'k3', { tags: ['kitchen'] });
+    await w.set('task', 's2', { tags: ['calls'] });
+    await w.set('task', 'o3', { tags: ['calls', 'weekend'] });
+  }
+  const rowsOf = (v: PickView) => [...v.projects.flatMap((p) => p.groups.flatMap((g) => g.rows)), ...v.backlogs.flatMap((b) => b.rows), ...v.oneOffs.rows];
+  const calls: TagFilter = { tags: ['calls'], match: 'any' };
+
+  it("keeps only the tasks with the chosen tags in its lists, and leaves out projects with none of them", async () => {
+    const all = await viewOf(tagged);
+    const v = await viewOf(tagged, NOW, WEEK, calls);
+    expect(titles(rowsOf(v)).sort()).toEqual(['Get three quotes', 'Order the timber', 'Paint the fence']);
+    expect(v.projects.filter((p) => p.listed).map((p) => p.plan.project.title).sort()).toEqual(['Build the garden shed', 'Kitchen renovation']);
+    expect(all.projects.every((p) => p.listed)).toBe(true);
+    // Headline counts follow what shows: nothing picked has the tag, and what needs you is among what shows.
+    expect(v.planned).toEqual([]);
+    expect(titles(v.needYou.newTime)).toEqual([]);
+    expect(all.needYou.questions.length).toBeGreaterThan(0);
+    expect(v.needYou.questions).toEqual([]);
+    // The picker's counts come from every task Pick lists.
+    expect(v.tagged).toEqual({ total: rowsOf(all).length, shown: 3, here: new Map([['writing', 1], ['calls', 3], ['kitchen', 2], ['weekend', 1]]) });
+  });
+
+  it("leaves the week's time as it was: what's planned for each project and for One offs", async () => {
+    const all = await viewOf(tagged);
+    const v = await viewOf(tagged, NOW, WEEK, calls);
+    expect(v.projects.map((p) => p.planned)).toEqual(all.projects.map((p) => p.planned));
+    expect(v.oneOffs.planned).toBe(all.oneOffs.planned);
+    expect(all.oneOffs.planned).toBeGreaterThan(0);
+  });
+
+  it('shows the tasks with every chosen tag under All', async () => {
+    const v = await viewOf(tagged, NOW, WEEK, { tags: ['calls', 'kitchen'], match: 'all' });
+    expect(titles(rowsOf(v))).toEqual(['Get three quotes']);
+    expect(v.tagged.shown).toBe(1);
   });
 });
 

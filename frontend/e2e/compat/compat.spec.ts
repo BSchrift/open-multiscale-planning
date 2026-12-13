@@ -68,15 +68,7 @@ const oldSavesNotes = () => {
   const assets = join(process.env.COMPAT_OLD ?? '', 'assets');
   return readdirSync(assets).some((f) => f.endsWith('.js') && readFileSync(join(assets, f), 'utf8').includes('Save as a note'));
 };
-const noOlderThanNotes = 'The bundle before saves no notes, so it has no Save as note to drop tags.';
-// Whether the bundle before already keeps tags, as every bundle since tags core does: on CI, origin/main once that's
-// merged, whose Save as note carries the tags over. Its settings column tag_colours is the sign; bundles before it name
-// only the server's invalid_tag_colours.
-const oldKeepsTags = () => {
-  const assets = join(process.env.COMPAT_OLD ?? '', 'assets');
-  return readdirSync(assets).some((f) => f.endsWith('.js') && /[`'"]tag_colours[`'"]/.test(readFileSync(join(assets, f), 'utf8')));
-};
-const noOlderThanTags = 'The bundle before already keeps tags, so there is no older one to drop them.';
+const noOlderThanNotes = 'The bundle before saves no notes, so it has no Save as note to test.';
 
 /** Notes what the page logs as an error, such as a query the database refused. */
 function consoleErrors(page: Page, errors: string[], name: Bundle) {
@@ -451,7 +443,7 @@ test.describe('one device', () => {
     await card.getByRole('button', { name: 'Save as a note' }).click();
     await expect(page.locator('.toast')).toContainText('Saved Order more coffee beans in Notes.');
     // A one off finished now, so the bundle before has a finished task to list beside the notes' items. The week's
-    // ladder, finished the day before, won't do: built for staging, both bundles keep a closed task 35 minutes
+    // ladder, finished the day before, won't do: built for staging, both bundles keep a closed task 23 minutes
     // (config/retention.yaml), so the relaunch's expiry pass removes it, and One offs then hides Finished tasks.
     await tick(page, 'Renew the library card', errors);
     await go(page, 'Notes');
@@ -826,11 +818,11 @@ test.describe('one device', () => {
     expect(errors).toEqual([]);
   });
 
-  // The one case that loses tags, which the spec accepts until that release ages out: the note is made from the fields
-  // the bundle before knows. The item it deletes keeps them, and they go with it.
-  test("the bundle before's Save as note makes a note without the item's tags, which go with the deleted item", async ({ context }) => {
+  // Whatever the bundle before is, its Save as note loses no tags. One that keeps tags gives the note the item's. One
+  // from before tags makes the note from the fields it knows, which the spec accepts until that release ages out, and
+  // the item it deletes keeps them, so they go with it. Either way the note never holds tags the item didn't.
+  test("the bundle before's Save as note loses no tags: the note takes the item's tags or none, and the deleted item keeps them", async ({ context }) => {
     test.skip(!oldSavesNotes(), noOlderThanNotes);
-    test.skip(oldKeepsTags(), noOlderThanTags);
     const errors: string[] = [];
     await context.addCookies([bundle('new')]);
     let page = await launch(context, 'new', errors);
@@ -841,14 +833,89 @@ test.describe('one device', () => {
     await pane(page, 'Inbox').getByRole('button', { name: 'Assign Buy a bike lock' }).click();
     const card = page.getByRole('dialog', { name: 'Process Inbox' });
     await page.getByRole('combobox', { name: 'Where it goes' }).click();
-    await card.getByRole('option', { name: /^Save as a note…/ }).click();
-    await card.getByRole('option', { name: 'On its own, In Notes, no home' }).click();
+    await card.getByRole('option', { name: /^Save as a note/ }).click();
+    await card.getByRole('option', { name: /^On its own/ }).click();
     await card.getByRole('button', { name: 'Save as a note' }).click();
-    await expect(page.locator('.toast')).toContainText('Saved Buy a bike lock in Notes.');
-    const note = await readRecord(page, 'memo', 'note:ti1');
-    expect(note).toMatchObject({ title: 'Buy a bike lock' });
-    expect(note).not.toHaveProperty('tags');
-    expect(await readRecord(page, 'task', 'ti1')).toMatchObject({ deleted_at: expect.any(String), tags: ['errands', 'bikes'] });
+    // Read from the database once the note is there, rather than from the bundle's own words for it.
+    await expect.poll(() => readRecord(page, 'memo', 'note:ti1')).toMatchObject({ title: 'Buy a bike lock' });
+    const note = (await readRecord(page, 'memo', 'note:ti1'))!;
+    const kept = tagged[0]!.fields.tags;
+    if (note.tags !== undefined) expect(note.tags).toEqual(kept);
+    expect(await readRecord(page, 'task', 'ti1')).toMatchObject({ deleted_at: expect.any(String), tags: kept });
+    expect(errors).toEqual([]);
+  });
+
+  // Answered link offers as the update stores them: fingerprints on a task. The bundle before offers no links and keeps
+  // them, as any field it doesn't know, since a write merges into the stored record.
+  test('answered link offers the update stored: the bundle before keeps them through a date and Process', async ({ context }) => {
+    const answered = ['3f9a0c1d22be', '0a1b2c3d4e5f'];
+    const offered: Seed[] = [
+      { type: 'task', id: 'li1', fields: { kind: 'inbox', title: 'Read https://www.sleepfoundation.org/sleep-hygiene', link_offers_answered: answered } },
+      { type: 'task', id: 'lo1', fields: { kind: 'one_off', title: 'Renew the passport', notes: 'https://travel.example/passport', estimate_min: 30, schedule: { type: 'once' }, link_offers_answered: answered } },
+    ];
+    const errors: string[] = [];
+    await context.addCookies([bundle('new')]);
+    let page = await launch(context, 'new', errors);
+    await openSeeded(page, [...week, ...offered]);
+
+    page = await relaunch(page, 'old', errors);
+    await setDate(page, 'Renew the passport', '2026-11-20');
+    await go(page, 'Inbox');
+    await pane(page, 'Inbox').getByRole('button', { name: 'Assign Read https://www.sleepfoundation.org/sleep-hygiene' }).click();
+    await processTo(page, false, 'One offs');
+    await expect(page.locator('.toast')).toContainText('to One offs.');
+    await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: 'Exit' }).click();
+    // Each change landed, and the answered offers are still there.
+    expect(await readRecord(page, 'task', 'li1')).toMatchObject({ kind: 'one_off', link_offers_answered: answered });
+    expect(await readRecord(page, 'task', 'lo1')).toMatchObject({ next_due: '2026-11-20', link_offers_answered: answered });
+
+    page = await relaunch(page, 'new', errors);
+    expect((await readRecord(page, 'task', 'li1'))?.link_offers_answered).toEqual(answered);
+    expect((await readRecord(page, 'task', 'lo1'))?.link_offers_answered).toEqual(answered);
+    expect(errors).toEqual([]);
+  });
+
+  // A deadline and a time range as the update stores them, beside a task's dates as a time of day is. The bundle before
+  // shows neither and keeps both, as any field it doesn't know, through its own change of date and its Process. It shows
+  // an Inbox item given a day only in the Inbox, and its Process keeps the day.
+  test("deadlines and time ranges the update stored: the bundle before keeps them through a date and Process, and an Inbox item's day", async ({ context }) => {
+    const errors: string[] = [];
+    await context.addCookies([bundle('new')]);
+    let page = await launch(context, 'new', errors);
+    const gas: Seed = {
+      type: 'task',
+      id: 'gas',
+      fields: { kind: 'one_off', title: 'Pay the gas bill', estimate_min: 15, schedule: { type: 'once', from: '2026-11-06', to: null }, next_due: '2026-11-06', deadline: true },
+    };
+    const parcel: Seed = {
+      type: 'task',
+      id: 'parcel',
+      fields: { kind: 'inbox', title: 'Pick up the parcel', schedule: { type: 'once', from: '2026-11-04', to: null }, next_due: '2026-11-04', between_from: 900, between_to: 1020 },
+    };
+    await openSeeded(page, [...week, gas, parcel]);
+    await everyScreen(page);
+
+    page = await relaunch(page, 'old', errors);
+    await everyScreen(page);
+    await go(page, 'One offs');
+    await pane(page, 'One offs').getByRole('button', { name: /^(Change|Update) date for Pay the gas bill$/ }).click();
+    await pane(page, 'One offs').getByLabel('Date', { exact: true }).fill('2026-11-13');
+    await pane(page, 'One offs').getByRole('button', { name: 'Set date' }).click();
+    await expect.poll(async () => ((await readRecord(page, 'task', 'gas'))?.schedule as { from?: string })?.from).toBe('2026-11-13');
+    await go(page, 'Inbox');
+    await pane(page, 'Inbox').getByRole('button', { name: 'Assign Pick up the parcel' }).click();
+    await processTo(page, false, 'One offs');
+    await expect(page.locator('.toast')).toContainText('Added Pick up the parcel to One offs');
+    await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: 'Exit' }).click();
+    const kept = { gas: { deadline: true }, parcel: { schedule: { type: 'once', from: '2026-11-04' }, next_due: '2026-11-04', between_from: 900, between_to: 1020 } };
+    expect(await readRecord(page, 'task', 'gas')).toMatchObject(kept.gas);
+    expect(await readRecord(page, 'task', 'parcel')).toMatchObject({ kind: 'one_off', ...kept.parcel });
+
+    // Updated again, the update finds them as it left them.
+    page = await relaunch(page, 'new', errors);
+    await everyScreen(page);
+    expect(await readRecord(page, 'task', 'gas')).toMatchObject({ schedule: { type: 'once', from: '2026-11-13' }, ...kept.gas });
+    expect(await readRecord(page, 'task', 'parcel')).toMatchObject(kept.parcel);
     expect(errors).toEqual([]);
   });
 });
@@ -1110,6 +1177,88 @@ test('an old device changing a task keeps the tags and picked tag colours a new 
     { type: 'task', id, fields: { deleted_at: new Date().toISOString() } },
     { type: 'settings', id: 'settings', fields: { tag_colours: null } },
   ]);
+  await syncNow(oldDevice.page);
+  await expect(account(oldDevice.page).getByText('Synced', { exact: true })).toBeVisible();
+
+  expect(oldDevice.errors).toEqual([]);
+  expect(newDevice.errors).toEqual([]);
+});
+
+// Answered link offers as the update stores them reach the server, which checks them, and a device on the last release,
+// which offers no links, and keeps them through its own change and its sync.
+test('an old device changing a task keeps the link offers a new device answered', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const run = randomUUID().slice(0, 8);
+  const id = `e2e-${run}-offers`;
+  const title = `Renew the passport ${run}`;
+  const answered = ['3f9a0c1d22be'];
+  const oldDevice = await device(browser, `e2e-${run}`, on('old'));
+  const newDevice = await device(browser, `e2e-${run}`, on('new'));
+  consoleErrors(oldDevice.page, oldDevice.errors, 'old');
+  consoleErrors(newDevice.page, newDevice.errors, 'new');
+  const task = oneOff(id, title);
+  await seed(newDevice.page, [{ ...task, fields: { ...task.fields, notes: 'https://travel.example/passport', link_offers_answered: answered } }]);
+  await signIn(oldDevice.page);
+  await signIn(newDevice.page);
+  await syncNow(newDevice.page);
+  await expect(account(newDevice.page).getByText('Synced', { exact: true })).toBeVisible();
+  await syncNow(oldDevice.page);
+  expect((await readRecord(oldDevice.page, 'task', id))?.link_offers_answered).toEqual(answered);
+
+  const date = daysAhead(10);
+  await setDate(oldDevice.page, title, date);
+  await syncNow(oldDevice.page);
+  await syncNow(newDevice.page);
+  await go(newDevice.page, 'One offs');
+  await expect(dated(newDevice.page, title, date)).toBeVisible();
+  expect((await readRecord(newDevice.page, 'task', id))?.link_offers_answered).toEqual(answered);
+
+  // A deployment's test user keeps nothing live.
+  await seed(oldDevice.page, [{ type: 'task', id, fields: { deleted_at: new Date().toISOString() } }]);
+  await syncNow(oldDevice.page);
+  await expect(account(oldDevice.page).getByText('Synced', { exact: true })).toBeVisible();
+
+  expect(oldDevice.errors).toEqual([]);
+  expect(newDevice.errors).toEqual([]);
+});
+
+// A deadline and a time range as the update stores them reach the server, which checks them, and a device on the last
+// release, which shows neither and keeps both through its own change of date and its sync. The update never writes a
+// deadline and a range together; one record carries both here so that every new field goes through.
+test('an old device changing a task keeps the deadline and time range a new device wrote', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const run = randomUUID().slice(0, 8);
+  const id = `e2e-${run}-gas`;
+  const title = `Pay the gas bill ${run}`;
+  const oldDevice = await device(browser, `e2e-${run}`, on('old'));
+  const newDevice = await device(browser, `e2e-${run}`, on('new'));
+  consoleErrors(oldDevice.page, oldDevice.errors, 'old');
+  consoleErrors(newDevice.page, newDevice.errors, 'new');
+  const task = oneOff(id, title);
+  const day = daysAhead(5);
+  const when = { deadline: true, between_from: 900, between_to: 1020 };
+  await seed(newDevice.page, [{ ...task, fields: { ...task.fields, schedule: { type: 'once', from: day, to: null }, next_due: day, ...when } }]);
+  await signIn(oldDevice.page);
+  await signIn(newDevice.page);
+  await syncNow(newDevice.page);
+  await expect(account(newDevice.page).getByText('Synced', { exact: true })).toBeVisible();
+  await syncNow(oldDevice.page);
+  expect(await readRecord(oldDevice.page, 'task', id)).toMatchObject(when);
+
+  const later = daysAhead(10);
+  await go(oldDevice.page, 'One offs');
+  await pane(oldDevice.page, 'One offs').getByRole('button', { name: new RegExp(`^(Change|Update) date for ${title}$`) }).click();
+  await pane(oldDevice.page, 'One offs').getByLabel('Date', { exact: true }).fill(later);
+  await pane(oldDevice.page, 'One offs').getByRole('button', { name: 'Set date' }).click();
+  await expect(dated(oldDevice.page, title, later)).toBeVisible();
+  await syncNow(oldDevice.page);
+  await syncNow(newDevice.page);
+  await go(newDevice.page, 'One offs');
+  await expect(dated(newDevice.page, title, later)).toBeVisible();
+  expect(await readRecord(newDevice.page, 'task', id)).toMatchObject(when);
+
+  // A deployment's test user keeps nothing live.
+  await seed(oldDevice.page, [{ type: 'task', id, fields: { deleted_at: new Date().toISOString() } }]);
   await syncNow(oldDevice.page);
   await expect(account(oldDevice.page).getByText('Synced', { exact: true })).toBeVisible();
 

@@ -7,12 +7,12 @@ import type { PointerEvent as ReactPointerEvent } from 'react';
 import { formatTimeOfDay } from '../../../core/dates';
 import { dropSlot, DRAWN_DAY } from '../../../core/slots';
 import type { Slot, SlotContext } from '../../../core/slots';
-import { HOLD_MS } from './holdMs';
+import { GRAB_PX, HOLD_MS } from './holdMs';
 
-export { HOLD_MS };
+export { GRAB_PX, HOLD_MS };
 /** How far a finger can drift during a hold before it counts as a swipe instead. */
 export const SLOP_PX = 8;
-/** How far a mouse moves from its press before what it lifted follows, so a hand that shifts during a slow click still clicks. */
+/** How far a mouse pressed on empty time moves before it draws a draft there instead of waiting for the hold. */
 export const DRAG_PX = 6;
 /**
  * The pointers whose hold has lifted something, a block, a card or a draft, until they let go. A swipe from day to day
@@ -107,12 +107,12 @@ export function swallowClick(el: Element) {
 }
 
 /**
- * A press on a block or card that moves. A click or tap opens it, and only a hold (HOLD_MS) lifts it to drag, with a
- * mouse as with a finger, so a click whose hand shifts a few pixels is still a click. Before the hold, a finger that
- * moves is scrolling, so the press lets go; a mouse that moves waits for the hold. Once lifted, the page holds still,
- * and moving past a click's wobble drags it: `drag` gets the pointer's distance from the press. Let go after dragging,
- * it drops; let go in place, it's held, which opens nothing unless `held` does. Either way the click that follows is
- * swallowed.
+ * A press on a block or card that moves. A click or tap opens it. A mouse drags it as soon as it has moved past a
+ * click's wobble (GRAB_PX), with no hold, so a click whose hand shifts a few pixels is still a click. A finger or a pen
+ * lifts it only after a hold (HOLD_MS): before that, one that moves is scrolling, so the press lets go. Once lifted, the
+ * page holds still, and moving past a tap's wobble drags it: `drag` gets the pointer's distance from the press. Let go
+ * after dragging, it drops; a finger let go in place is held, which opens nothing unless `held` does. Either way the
+ * click that follows is swallowed.
  */
 export function holdToDrag(
   event: ReactPointerEvent,
@@ -120,7 +120,7 @@ export function holdToDrag(
     lift(): void;
     drag(dx: number, dy: number, e: PointerEvent): void;
     drop(e: PointerEvent): void;
-    /** Let go before the hold. An element with a click of its own leaves this out, since its click still comes. */
+    /** Let go before it lifted. An element with a click of its own leaves this out, since its click still comes. */
     tap?(): void;
     /** Lifted, then let go without dragging, or the browser took the press back. */
     cancel?(): void;
@@ -132,6 +132,7 @@ export function holdToDrag(
 ): void {
   if (event.button !== 0) return;
   const touch = event.pointerType === 'touch' || event.pointerType === 'pen';
+  const mouse = event.pointerType === 'mouse';
   // A press on a block's length handle drags the block it's in, whose click comes with letting go.
   const target = (event.currentTarget as Element).closest('.cev, .ev') ?? (event.currentTarget as Element);
   const [x0, y0] = [event.clientX, event.clientY];
@@ -153,10 +154,14 @@ export function holdToDrag(
   const move = (e: PointerEvent) => {
     if (!own(e)) return;
     const [dx, dy] = [e.clientX - x0, e.clientY - y0];
-    const far = Math.hypot(dx, dy) >= (touch ? SLOP_PX : DRAG_PX);
+    const far = Math.hypot(dx, dy) >= (touch ? SLOP_PX : GRAB_PX);
     if (!lifted) {
+      if (mouse) {
+        if (!far) return;
+        lift();
+      }
       // Held long enough, though a busy page ran the timer late: it lifts rather than reading as a swipe.
-      if (performance.now() - pressed >= HOLD_MS) lift();
+      else if (performance.now() - pressed >= HOLD_MS) lift();
       else {
         if (touch && far) end();
         return;
@@ -207,12 +212,14 @@ export function holdToDrag(
   window.addEventListener('pointerdown', second);
   window.addEventListener('touchmove', still, { passive: false });
   window.addEventListener('contextmenu', still);
-  const timer = setTimeout(lift, HOLD_MS);
+  // A mouse has no hold, so one held still and let go is a click however long it was held.
+  const timer = mouse ? undefined : setTimeout(lift, HOLD_MS);
 }
 
 /**
  * A copy of the card follows the pointer, saying the time it would land at; let go over a day, the item is placed
- * there. It lifts after a hold, as holdToDrag has it, so a click or tap opens it and a swipe scrolls.
+ * there. It lifts as holdToDrag has it, at once with a mouse and after a hold with a finger, so a click or tap opens it
+ * and a swipe scrolls.
  */
 export function dragCard(
   event: ReactPointerEvent<HTMLElement>,

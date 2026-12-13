@@ -3,8 +3,8 @@
 // blocks at the same time sit side by side.
 // The phone's list (list.ts) is the day by time, with free time between as rows that add a task there and a Now row on
 // today; the selected block is its card in its row, as on the calendar, and only a tap grows it.
-// On the calendar, blocks still to start drag and resize as on Week, once held, so a click stays a click and a swipe
-// still scrolls, and the one under way changes its end. A click or tap on a block, on the calendar or the list, opens
+// On the calendar, blocks still to start drag and resize as on Week, at once with a mouse and once held with a finger,
+// so a click stays a click and a swipe still scrolls, and the one under way changes its end. A click or tap on a block, on the calendar or the list, opens
 // its popup with the block's own section at its top: its task's, or its practice's or planning's (BlockPopup). A press
 // held on empty time drafts an hour there and opens Capture on it.
 // A task's block or a practice's session also has a quick menu of what can be done to it now, the popup's own actions:
@@ -15,17 +15,14 @@ import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'r
 import type { HTMLAttributes, KeyboardEvent, ReactNode, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, TouchEvent } from 'react';
 import { currentBlock, isPaused, nextBlock } from '../../../core/blocks';
 import { formatTime, formatTimeOfDay, instantMs, localDate, localMinutes, today, weekStart } from '../../../core/dates';
-import { applyPlanChange } from '../../../core/plan';
-import type { PlanChange } from '../../../core/plan';
 import type { BlockRow } from '../../../core/queries';
-import type { Writer } from '../../../core/records';
 import { dayOffer, dragResult, DRAWN_DAY, freeSlot, GRID, slotContext, slotNotes } from '../../../core/slots';
 import type { Slot } from '../../../core/slots';
 import type { CalendarEvent } from '../../../core/types';
 import { useNav } from '../../app/nav';
 import { requestPrompt } from '../../app/reminders';
 import { requestShowBlock, useShowBlockRequest } from '../../app/showBlock';
-import { useApp, useMutation, useStickyState } from '../../app/store';
+import { useApp, useStickyState } from '../../app/store';
 import { popFor } from '../../components/blocks/BlockName';
 import type { PopFor } from '../../components/blocks/BlockName';
 import { BlockSection } from '../../components/blocks/BlockSection';
@@ -157,12 +154,13 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   const [deleting, setDeleting] = useState<{ id: string; title: string } | null>(null);
   // A task's block made shorter asks what about the rest, under the timeline, until answered.
   const [split, setSplit] = useState<Shortened | null>(null);
-  const { run } = useMutation((w, fn: (w: Writer) => Promise<PlanChange>) => fn(w));
   const helpId = useId();
   // Where a block being dragged, or just dropped, is drawn, and the suggested time it snaps to.
   // held: still under the pointer, drawn lifted; one let go is put down where it landed while it saves.
   const [drag, setDrag] = useState<{ id: string; slot: Slot; ghost: Slot | null; held?: boolean } | null>(null);
-  const steps = useRef<{ id: string; at: Slot; reverse: PlanChange } | null>(null);
+  // Each run of arrow steps is one control to the undo history, so a run after focus left is a change of its own.
+  const steps = useRef<{ id: string; at: Slot; run: number } | null>(null);
+  const runs = useRef(0);
   // Arrow steps save one after another, each from where the last one put the block, since the day can redraw from a
   // step's save while the next is still saving and show the block a step behind.
   const stepping = useRef(Promise.resolve());
@@ -183,7 +181,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   // or just dropped. Its day and minutes come from the drawn day, which grows to fit the draft.
   const holdNew = useHoldToCreate({
     at: (_x, py) => ({ date: data.date, minute: from + (py / ph) * 60 }),
-    move: (s, _dx, dy) => dragResult(s, 'move', 0, (dy * 60) / ph, [], { from: floor, to: DRAWN_DAY.to }),
+    move: (s, _dx, dy, _el, mode = 'move') => dragResult(s, mode, 0, (dy * 60) / ph, [], { from: floor, to: DRAWN_DAY.to }),
     earliest: { date: today(clock), minutes: localMinutes(clock.now(), zone) },
     off: !!drag || !!pop,
     draws: true,
@@ -304,19 +302,26 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
       steps.current = null;
       return setDrag(null);
     }
-    const reverse = await actions.moveOver(i.id, to, off);
-    if (!reverse) return setDrag(null);
+    const done = await actions.moveOver(i.id, to, off);
+    if (!done) return setDrag(null);
     // Arrow steps in a row are one change, so Undo takes the block back to before the first.
     const prev = steps.current;
-    const first = key && prev?.id === i.id && same(prev.at, from) ? prev.reverse : reverse;
-    steps.current = key ? { id: i.id, at: to, reverse: first } : null;
+    const continues = key && prev?.id === i.id && same(prev.at, from);
+    const run = continues && prev ? prev.run : ++runs.current;
+    steps.current = key ? { id: i.id, at: to, run } : null;
     const notes = slotNotes({ ...to, id: i.id }, workOf(i), ctx);
-    // Undo can put the block back where the day last drew it, before it drew the steps, which wouldn't redraw it.
-    const undo = () => {
-      setDrag(null);
-      return run((w) => applyPlanChange(w, first));
-    };
-    toast.show([`${i.title} is now ${range(to)}.`, ...actions.tookOff(off), ...notes].join(' '), { undo });
+    const moved = `${i.title} is now ${range(to)}.`;
+    toast.show([moved, ...actions.tookOff(off), ...notes].join(' '), {
+      step: {
+        name: 'Move',
+        words: moved,
+        subject: { type: 'time_block', id: i.id },
+        ...(key ? { control: `timeline:${run}`, continues } : {}),
+        ...done,
+        // Undo can put the block back where the day last drew it, before it drew the steps, which wouldn't redraw it.
+        after: () => setDrag(null),
+      },
+    });
     const b = { id: i.id, task_id: i.block?.task_id ?? null, start: from.start, end: from.end };
     setSplit(shortened(b, to, { task: !!i.kind && isTaskBlock(i.kind), underWay: !!i.cur, week: weekStart(data.date), title: i.title, open: split }));
   };
@@ -501,9 +506,9 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         end: 'Hold its handle and drag to change its length.',
       }
     : {
-        move: 'Hold it, then drag to move it, or hold its bottom edge and drag to change its length. Up and down arrow keys move it, and Shift and arrows change its length.',
-        'move-short': 'Hold it, then drag to move it. Up and down arrow keys move it, and Shift and arrows change its length.',
-        end: 'Hold its bottom edge and drag, or use Shift and the up and down arrow keys, to change its length.',
+        move: 'Drag it to move it, or drag its bottom edge to change its length. Up and down arrow keys move it, and Shift and arrows change its length.',
+        'move-short': 'Drag it to move it. Up and down arrow keys move it, and Shift and arrows change its length.',
+        end: 'Drag its bottom edge, or use Shift and the up and down arrow keys, to change its length.',
         'end-short': 'Use Shift and the up and down arrow keys to change its length.',
       };
   const helpOf = (move: boolean, resize: boolean, short: boolean) => {

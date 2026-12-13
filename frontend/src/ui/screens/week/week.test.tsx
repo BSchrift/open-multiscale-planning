@@ -7,6 +7,7 @@ import type { Writer } from '../../../core/records';
 import { holdDown, holdTimers, pass, renderScreen, watchView } from '../../app/testing';
 import type { HarnessOptions } from '../../app/testing';
 import { placePlanningParams } from '../../components/planning/usePlanning';
+import { GRAB_PX } from '../../components/weekgrid';
 import { NUDGE_KEY } from '../../components/weekgrid/nudge';
 import type { PlanningPlace } from '../../components/planning/usePlanning';
 
@@ -74,6 +75,7 @@ const midweek = (options: Parameters<typeof open>[0] = {}) =>
     seed: async (w) => {
       await w.create('time_block', { task_id: 't2', start: at('17:00'), end: at('22:00'), tz: ZONE }, 'b4');
       await w.create('time_block', { task_id: 't1', start: at('17:00', WED), end: at('21:30', WED), tz: ZONE }, 'b5');
+      await options.seed?.(w);
     },
   });
 
@@ -674,16 +676,18 @@ describe('Week on desktop', () => {
       expect(screen.getByRole('group', { name: /^Draft the summary/ })).not.toHaveClass('nudge');
     });
 
-    it('never again once a block has been held to move it', async () => {
-      holdTimers();
+    it('never again once a block has been lifted to move it', async () => {
       await open({ seed: planned });
       const summary = await edit();
       expect(summary).toHaveClass('nudge');
-      // Held, it lets go of the nudge at once, so the two motions don't fight.
-      holdDown(summary, { clientX: 10, clientY: 10, pointerId: 1, pointerType: 'mouse' });
-      await pass(400);
-      expect(summary).toHaveClass('lifted');
+      // Lifted, it lets go of the nudge at once, so the two motions don't fight.
+      fireEvent.pointerDown(summary, { clientX: 10, clientY: 10, pointerId: 1, pointerType: 'mouse', button: 0 });
+      // Down, which keeps it in its day's column.
+      fireEvent.pointerMove(window, { clientX: 10, clientY: 10 + GRAB_PX, pointerId: 1, pointerType: 'mouse' });
+      await waitFor(() => expect(summary).toHaveClass('lifted'));
       expect(summary).not.toHaveClass('nudge');
+      // Back where it was pressed, so letting go moves nothing.
+      fireEvent.pointerMove(window, { clientX: 10, clientY: 10, pointerId: 1, pointerType: 'mouse' });
       fireEvent.pointerUp(window, { clientX: 10, clientY: 10, pointerId: 1, pointerType: 'mouse' });
 
       await stop();
@@ -1024,6 +1028,14 @@ describe('To schedule on Week', () => {
     expect((await getRecord(t.db, 'week_plan', weekPlanId(MON)))?.skipped_practices).toEqual(['pr']);
     // Wednesday's session was still to come, so it went with it.
     expect((await block('b2')(t))?.deleted_at).toBeTruthy();
+
+    // Each is a step in the undo history, newest first, as Cmd+Z will take them after their toasts have gone.
+    expect(t.history.next().undo).toBe('Remove from this week');
+    expect((await t.history.undo()).kind).toBe('done');
+    expect((await getRecord(t.db, 'week_plan', weekPlanId(MON)))?.skipped_practices ?? []).toEqual([]);
+    expect((await block('b2')(t))?.deleted_at).toBeFalsy();
+    expect((await t.history.undo()).kind).toBe('done');
+    expect((await getRecord(t.db, 'week_pick', weekPickId(MON, 't1')))?.deleted_at).toBeFalsy();
   });
 
   it("Choose a time on a practice's card puts its session on the calendar to place by hand", async () => {
@@ -1297,14 +1309,20 @@ describe('hold to create on Week', () => {
       expect(t.platform.haptics).toEqual([]);
     });
 
-    it('while editing, a block held still lifts to move and drafts nothing, and a hold on empty time still drafts', async () => {
+    it('while editing, a mouse held still on a block drafts nothing, and moved it lifts the block, while a hold on empty time still drafts', async () => {
       await open({ seed: planned });
       await userEvent.click(await screen.findByRole('button', { name: "Edit this week's plan" }));
       const b1 = await screen.findByRole('group', { name: /^Draft the summary, Tue Nov 3, 6pm to 7pm/ });
       fireEvent.pointerDown(b1, { clientX: 20, clientY: gridY(18 * 60 + 30, 40), button: 0, pointerType: 'mouse', pointerId: 1 });
       await pass(450);
-      expect(b1).toHaveClass('lifted');
+      expect(b1).not.toHaveClass('lifted');
       expect(draft()).toBeNull();
+      // Down, which keeps it in its day's column.
+      fireEvent.pointerMove(window, { clientX: 20, clientY: gridY(18 * 60 + 30, 40) + GRAB_PX, pointerType: 'mouse', pointerId: 1 });
+      await waitFor(() => expect(b1).toHaveClass('lifted'));
+      expect(draft()).toBeNull();
+      // Back where it was pressed, so letting go moves nothing.
+      fireEvent.pointerMove(window, { clientX: 20, clientY: gridY(18 * 60 + 30, 40), pointerType: 'mouse', pointerId: 1 });
       letGo(gridY(18 * 60 + 30, 40), 'desktop');
       await waitFor(() => expect(b1).not.toHaveClass('lifted'));
 

@@ -3,7 +3,7 @@ import type { BrowserContext, Page } from '@playwright/test';
 import { deleteFromProcess, goals, tab } from './journeys/journey';
 import { everyScreenLoaded, expectSaved, goOffline, reloadOnline, SCREEN_URLS } from './offline';
 import type { Offline } from './offline';
-import { holdMouse, openSeeded, pane, planPrompt, readRecord, settled, startPlanningOnToday, startPlanningThenUndo } from './seed';
+import { grabMouse, openSeeded, pane, planPrompt, readRecord, settled, startPlanningOnToday, startPlanningThenUndo } from './seed';
 import type { Seed } from './seed';
 import { askOnBlock, openStrip, showNow } from './today';
 
@@ -136,7 +136,7 @@ test('processes the Inbox offline: a home for each item, Undo, and Delete', asyn
 
   await addTo('paint', 'Paint the fence');
   await expect(toast(page)).toContainText('Added Call the bank to Paint the fence.');
-  await card.getByRole('switch', { name: 'Add to this week' }).click();
+  await card.getByRole('button', { name: 'Add to this week' }).click();
   await addTo('one', 'One offs, and to this week');
   await expect(toast(page)).toContainText('Added Fix the gate to One offs and to this week.');
   await toast(page).getByRole('button', { name: 'Undo' }).click();
@@ -270,7 +270,7 @@ test('schedules the week offline: one task by hand, then the rest, with Undo', a
     const draft = page.getByRole('group', { name: /^Collect the sources, Mon Nov 2, 2pm to 4pm, Project\./ });
     const box = (await draft.boundingBox())!;
     const column = (await page.locator('.colbody').first().boundingBox())!;
-    await holdMouse(page, { x: box.x + box.width / 2, y: box.y + 8 });
+    await grabMouse(page, { x: box.x + box.width / 2, y: box.y + 8 });
     await page.mouse.move(box.x + box.width / 2 + column.width / 2, box.y + 30, { steps: 4 });
     await page.mouse.move(box.x + box.width / 2 + column.width + 2, box.y + 48, { steps: 4 });
     await page.mouse.up();

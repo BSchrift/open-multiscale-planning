@@ -1,5 +1,6 @@
 // The one way to set a time estimate or an aim: 5-minute steps to 2h, coarser to 16h. All the way left is none. The
-// value beside it is a button that opens a field for an exact time, such as 5h 20m, up to 99h 55m.
+// value beside it is a button that opens a field for an exact time, such as 5h 20m, up to 99h 55m, or in the iPhone app
+// the system's hours and minutes wheel in a popover.
 //
 // The thumb follows a drag step by step, but the value is passed on only once it's let go, and on each arrow key. Many
 // callers save it, and every save re-reads each screen's data, so saving each step made a drag lag behind the mouse.
@@ -7,17 +8,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { formatMinutes, MAX_TYPED_MIN, parseMinutes } from '../../core/dates';
 import type { Minutes } from '../../core/types';
+import { useAppIfAny } from '../app/store';
+import { EST_STEPS } from './estimateSteps';
 
-/**
- * Every time and length slider moves in steps of this many minutes, finer than a drag's GRID. Here rather than in
- * core/slots, so what imports the slider's steps, such as an e2e spec run in Node, doesn't load the whole of core.
- */
-export const SLIDER_STEP = 5;
-
-export const EST_STEPS: readonly Minutes[] = [
-  ...Array.from({ length: 120 / SLIDER_STEP + 1 }, (_, i) => i * SLIDER_STEP),
-  ...[150, 180, 210, 240, 300, 360, 420, 480, 600, 720, 960],
-];
+export { EST_STEPS, SLIDER_STEP } from './estimateSteps';
 
 /** The nearest step to a value that may have come from elsewhere, such as a block's length. */
 export function estIndex(minutes: Minutes): number {
@@ -154,6 +148,14 @@ export function EstimateSlider(props: {
     return () => el.removeEventListener('keydown', onKey);
   }, [isOpen]);
 
+  // In the iPhone app the value opens the system's wheel, which sets the time at each stop, as a slider change does.
+  const wheel = useAppIfAny()?.platform.pickDuration;
+  const turn = async (button: HTMLButtonElement) => {
+    const { x, y, width, height } = button.getBoundingClientRect();
+    await wheel!({ minutes: resting, max, anchor: { x, y, width, height } }, (minutes) => send(Math.min(minutes, max)));
+    button.focus();
+  };
+
   const name = props.label.charAt(0).toLowerCase() + props.label.slice(1);
   return (
     <div className="estslider">
@@ -196,7 +198,7 @@ export function EstimateSlider(props: {
           type="button"
           className={isOpen ? 'estbtn under' : 'estbtn'}
           aria-label={`${read(resting)}, edit ${name}`}
-          onClick={() => open(resting ? formatMinutes(resting) : '', true)}
+          onClick={(event) => (wheel ? void turn(event.currentTarget) : open(resting ? formatMinutes(resting) : '', true))}
         >
           {/* While the field is open this keeps the time it opened on, so the column keeps its width as you type. */}
           <span>{read(resting)}</span>

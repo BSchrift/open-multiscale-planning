@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { formatClock } from '../src/core/clock';
-import { expectTapTarget, holdMouse, openSeeded, overNowLine, saved, settled, skipPlanningOnToday, touchDrag, wobblyClick } from './seed';
+import { expectTapTarget, grabMouse, openSeeded, overNowLine, saved, settled, skipPlanningOnToday, touchDrag, wobblyClick } from './seed';
 import type { Seed } from './seed';
 import { askOnBlock, nowCard, openBlock, phoneView, showNow, todayRead, waitingSheet } from './today';
 
@@ -413,7 +413,7 @@ test('a block still to come drags to a new time, held first on phone; arrow keys
   await b.scrollIntoViewIfNeeded();
   const box = (await b.boundingBox())!;
   const x = box.x + box.width / 3;
-  await holdMouse(page, { x, y: box.y + 4 });
+  await grabMouse(page, { x, y: box.y + 4 });
   // Half an hour later: desktop's first zoom draws 30px an hour, and the phone's day 72pt.
   const half = phone ? 36 : 15;
   await page.mouse.move(x, box.y + 4 + half / 2, { steps: 3 });
@@ -444,12 +444,22 @@ test("a click on a block opens its task, on phone a tap selects it and a second 
   const phone = info.project.name === 'phone';
   const errors = await open(page, [planned, report, block('b1', 't1', '16:00', '17:00')]);
   const role = phone ? 'slider' : 'button';
-  // Measured once what's above the day has settled its height, as in the drag test above.
+  // Measured once what's above the day has settled its height, and the other screens' styles have loaded, as in the
+  // drag test above. Measured before those styles, the day moved under the desktop click, which then missed the block,
+  // only 30px tall, and opened nothing.
   await todayRead(page, phone);
+  await settled(page);
   const b = page.getByRole(role, { name: /^Write the report, 4pm to 5pm/ });
   await b.scrollIntoViewIfNeeded();
-  const box = (await b.boundingBox())!;
-  const mid = { x: box.x + box.width / 3, y: box.y + box.height / 2 };
+  // The point is where the block rests: measured alike twice running, with the block what the browser hits there.
+  let mid = { x: NaN, y: NaN };
+  await expect.poll(async () => {
+    const box = (await b.boundingBox())!;
+    const at = { x: box.x + box.width / 3, y: box.y + box.height / 2 };
+    const still = at.x === mid.x && at.y === mid.y;
+    mid = at;
+    return still && (await b.evaluate((el, p) => el.contains(document.elementFromPoint(p.x, p.y)), at));
+  }).toBe(true);
   if (phone) await openBlock(page, b, true);
   // 3px is six minutes at this zoom, under the few pixels a drag needs.
   else await wobblyClick(page, mid, [{ x: 1, y: 1.5 }, { x: 2, y: 3 }]);
@@ -540,7 +550,7 @@ test('on desktop, a 15-minute block moves from wherever it is pressed, even righ
   // 2px from its bottom, where a handle to change its length used to take most of a block this short.
   const x = box.x + box.width / 3;
   const y = box.y + box.height - 2;
-  await holdMouse(page, { x, y });
+  await grabMouse(page, { x, y });
   // 15px is half an hour: start and end both move.
   await page.mouse.move(x, y + 8, { steps: 3 });
   await page.mouse.move(x, y + 15, { steps: 3 });
@@ -760,7 +770,7 @@ test("to schedule sits just above the day, or on phone in the waiting row's shee
   // The first zoom draws 30px an hour from 7am, so 3pm is 240px down.
   const to = { x: d.x + d.width / 2, y: d.y + 240 + 2 };
   const c = (await card.boundingBox())!;
-  await holdMouse(page, { x: c.x + 20, y: c.y + 10 });
+  await grabMouse(page, { x: c.x + 20, y: c.y + 10 });
   await page.mouse.move(to.x, to.y, { steps: 8 });
   await page.mouse.up();
   await expect(page.getByRole('button', { name: /^Paint the fence, 3pm to 3:30pm/ })).toBeVisible();

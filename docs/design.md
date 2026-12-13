@@ -12,9 +12,9 @@ Tokens and components change here first, in the same pull request as the code.
 2. **One loud thing per view.** A surface has at most one filled button. Secondary actions are outlined at 3:1 so they
    still read as buttons; tertiary actions are text. Two filled buttons never compete in one card or sheet.
 3. **Colour says what kind; shape, icon and word say what state.** Hue is kept for the kind of work: blue projects,
-   teal practices, purple one offs, and orange for the block being placed. Done, Partly, Not done, gone by and in
-   progress are carried by fill, outline, strike, icon and a word, so they survive colour blindness, dark mode and
-   greyscale.
+   teal practices, purple one offs, and orange for the block being placed; and for tags, inside their pills. Done,
+   Partly, Not done, gone by and in progress are carried by fill, outline, strike, icon and a word, so they survive
+   colour blindness, dark mode and greyscale.
 4. **The same thing looks the same everywhere.** A component has one design, changed per layout only where the
    platform needs it: a bottom sheet on phone and a dialog on desktop, 44pt targets on phone, hover on desktop.
 5. **Calm by subtraction.** Few greys, few sizes, few lines. Hairlines and space separate things before boxes do, and
@@ -48,6 +48,23 @@ never by how it looks, and never add a colour for one screen.
 | `--warn` | `#8a5300` | `#e0a040` | Behind, No tasks. Never Not done. |
 | `--ok` | `#1e6b3e` | `#6fcf97` | On track. |
 | `--ink-action` | `#bfe0f5` | `#1f5f8b` | Undo, and the focus ring, on the toast. |
+
+**Tag colours** are eight more pairs of roles, an ink and the fill under it, for TagPill and nothing else: a tag's
+colour is only ever inside its pill, so it never stands in for a kind or a state. A tag takes one from its name
+(`tagColour`), or the one picked in Settings › Tags (`colourOf`). The pill's edge is its ink at 30%, mixed in
+`tags.css`, which is the only stylesheet that reads these (`designRules.test.ts` checks). Every name passes 6.5:1 on
+its fill, and the focus ring 3:1.
+
+| Colour | `--tag-<colour>` light | `-fill` light | Dark | `-fill` dark |
+| --- | --- | --- | --- | --- |
+| Red | `#862726` | `#feddda` | `#ffc8c3` | `#572f2c` |
+| Orange | `#803100` | `#ffded0` | `#fecab3` | `#563120` |
+| Yellow | `#614900` | `#f3e5c5` | `#efd596` | `#493a11` |
+| Green | `#005d28` | `#d2efd7` | `#b0e8ba` | `#23452b` |
+| Teal | `#005959` | `#c5f0ef` | `#91eae9` | `#014545` |
+| Blue | `#004f8b` | `#d4e9ff` | `#badbff` | `#223e5a` |
+| Purple | `#593888` | `#eae1fe` | `#deceff` | `#413457` |
+| Pink | `#7e2757` | `#ffdbea` | `#ffc4de` | `#532e40` |
 
 **Derived colours** are made from the roles and never chosen on their own; `tokens.test.ts` checks each against its
 recipe. Most are a colour at a strength, written as eight hex digits, so they read the same on any surface.
@@ -103,10 +120,14 @@ controls' names says its words in full.
 - **Layers, lowest first:** `--z-raised` (a lift within a component), `--z-sticky`, `--z-nav`, `--z-overlay` (scrims
   and sheets), `--z-dialog`, `--z-toast`.
 - **Motion:** `--dur-fast` (120ms: hover and press), `--dur-medium` (200ms: things that appear), `--dur-slow` (250ms:
-  sheets), on one curve, `--ease`. With `prefers-reduced-motion`, fades only. The one exception follows a finger:
+  sheets), on one curve, `--ease`. With `prefers-reduced-motion`, fades only. The exceptions follow a finger:
   swiping from day to day settles by a spring from the finger's speed, with the values in `swipePhysics.ts`, and with
   `prefers-reduced-motion` the day changes as the finger lifts. A swipe that carries the day into the week beside slides
-  the phone's week strip there in `--dur-slow` as the day passes halfway; with `prefers-reduced-motion` it switches.
+  the phone's week strip there in `--dur-slow` as the day passes halfway; with `prefers-reduced-motion` it switches. A
+  phone sheet dragged down by its grabber follows the finger too, and the scrim lightens as it goes, each on a layer of
+  its own so a move paints nothing. Let go past 80px, or flicked down from 16px, it carries on out of sight and closes;
+  let go short of that, or while pushing it back up, it springs back. Both go on the day swipe's spring from the
+  finger's speed. With `prefers-reduced-motion` it closes or settles as the finger lifts (`dragToClose.ts`).
 
 ## Focus
 
@@ -158,8 +179,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 
 - **`Icon`**: `<Icon name="chevron-right" size={16} />`, at 16, 20 (the default) or 24. The set: the answers (`done`,
   `partly`, `not-done`, `no-answer`), `chevron-left`, `chevron-right`, `chevron-down`, `chevron-up`, `pen`, `plus`,
-  `minus`, `close`, `bin`, `link`, `photo`, `calendar`, `warning`, `search`, `info`, `notes`, `zoom-in`, `zoom-out`,
-  `star`, `clock`, `undo`, `drag`, `return`, `bold`, `italic`, `list`, the tabs (`today`, `week`, `inbox`, `goals`,
+  `minus`, `close`, `bin`, `link`, `photo`, `calendar`, `warning`, `search`, `info`, `notes`, `tag`, `zoom-in`,
+  `zoom-out`, `star`, `clock`, `undo`, `drag`, `return`, `bold`, `italic`, `list`, the tabs (`today`, `week`, `inbox`, `goals`,
   `more`) and `live`.
   Hidden from screen readers; the control around it carries the name.
 - **`Button`**: `<Button variant="primary">Save</Button>`. Variants: `primary` (the one filled button in a view),
@@ -167,7 +188,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   confirming choice), `icon` (only an icon, named in full by `label`) and `link` (an underlined action inside a line
   of text). `size="compact"` is 36px on desktop and changes nothing on phone, where every button is 44pt. `icon` and
   `iconEnd` put an icon before or after the label. Without a `type` it behaves as a plain `<button>`, so one in a form
-  submits it.
+  submits it. `pills` is a quiet button that holds pills, outlined at 3:1 to show they're chosen, as the tag filter's
+  is when on: the look only, so it says nothing to a screen reader.
 - **The calendar block**: `blockClass(kind, state, { short })` gives a block its look and `<BlockMarks state short look />`
   draws its answer badge, or the live dot and Now, after the inbox icon on an Inbox item's block; `blockState()` reads the state from a block's answer and time. Each
   calendar keeps its own element and geometry. Wrap the title in `.blktitle`, which is what Done strikes through.
@@ -176,11 +198,55 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **`Chip`**: a toggle, such as a day or a filter: `<Chip pressed={on} onClick={...}>Mon</Chip>`.
 - **`Switch`**: an on-off setting, such as Add to this week: `<Switch checked={on} onChange={setOn} label="Add to this
   week" />`. Its name stays the same; on or off says the rest.
+- **`WeekPills`**: Add to a week: "Add to", then two toggle pills, This week and Next week. `<WeekPills value={week}
+  onChange={setWeek} keys={{ this: 'Alt+W', next: 'Alt+N' }} />`, with `value` `'this'`, `'next'` or `null`. In the tag
+  pill's geometry, sides at 0.9 of the text size and 0.15 above and below, with the 3:1 control line for an edge; the
+  one on takes Chip's chosen look, the accent's tint, an accent edge and strong text, and each keeps the width of its
+  strong text, so choosing one moves nothing. At most one is on, and tapping the one on turns it off. Each is named in
+  full, "Add to next week", since iPhone's VoiceOver doesn't read a group's name; the "Add to" shown isn't read. Its tap
+  area reaches past its edge, 36px tall on desktop and 44pt on phone, and the pills wrap under the words at large text.
+  Inside planning the weeks go by their dates, `names={['Nov 16 to 22', 'Nov 23 to 29']}`, named "Add to Nov 23 to 29";
+  in a form whose labels sit above their fields, `className="stacked"` puts "Add to" above the pills in the label style.
+  It's the one way to choose a week: where nothing around it handles keys, as in planning, `letterKeys` lets W and N
+  toggle the pills while one has focus.
 - **`Segmented`**: two or three views of one thing, such as Calendar and List.
 - **`TextField`**: a field with its label above, and help and error text tied to it.
+- **Sliders**: `EstimateSlider` sets a time estimate or an aim. Every `<input type="range">` takes one look from
+  `shell.css`: a 6px `--line` track, filled with `--accent` up to a 24px handle. The browsers' own tracks fall under
+  3:1. The hour slider in Settings draws its own two handles.
 - **`Card`**: a section card named by its heading, with the section's actions beside it.
 - **`ListRow`**: a row's title and meta line, then its trailing icons in one fixed column, so a pencil and a chevron
   line up from row to row.
+- **`TagPill`**: a tag, its name in a pill of its colour; the one way a tag is drawn. `<TagPill tag="errands"
+  colour={colourOf(tag, settings)} size="meta" />`, at `meta` (rows, Next up, the Now card, Capture's Saves as line),
+  `caption` (calendar blocks) or `label` (the default: fields, buttons, lists, Settings). One geometry at every size,
+  in em: sides at 0.9 of the text size, 0.15 above and below, so about 22px tall at Meta, 20px at Caption and 24px at
+  Label, growing with the text. A long name is cut with an ellipsis, or with `whole` wraps inside the pill. With
+  `onRemove` it's always Label size and draws Icon close inside its end, in its ink, named "Remove tag errands": a 24px
+  target on desktop and 44pt on phone, out of the Tab order. `selected` gives it the focus ring, as the Tags field does
+  for a pill chosen with Backspace. It's not a button, and its colour comes from a class, never an inline style. With
+  forced colours or more contrast it gains a hairline in its text colour. **`TagPills`** draws a row's or a block's
+  tags: two pills, then "+3", with screen readers hearing one string, "tags: errands, calls".
+- **`TagFills`**: the fill behind tag words in a text field, such as Capture's line and the searches. The field keeps
+  its own letters, caret, selection, autocorrect and undo; a layer under it holds the same text, see-through, with each
+  tag word's fill 2px past its letters. Both set word spacing to `--space-1`. Nothing is drawn while text is being
+  composed. The caller says which words get a fill.
+- **`TagField`**: an item's tags in the popups, Process and Capture's Add details, as removable `TagPill`s at Label
+  size. With none, one Add tag line. On desktop, a combobox built like `SearchSelect`: matching tags with their counts,
+  then New tag, the first lit; Enter adds the lit one, a comma or a space adds the word as typed, never the lit one;
+  in the empty field Backspace or ← chooses the last pill and a second Backspace removes it. On phone, Add tag opens
+  the Tags sheet, where a tap toggles a tag. It refuses an 11th tag, saying "10 tags is the most", and says each change
+  politely, as "Added tag home, 3 tags".
+- **`TagFilter`**: the one slot for the tag filter, after a screen's title on desktop and on its own row under it on
+  phone. At rest a quiet Tags button, shown once there's a tag; with tags chosen the button holds their pills (two joined
+  by or or and on desktop, then "or 2 more"; on phone the first, then "or 1 more"), then × Show all and the count, "3 of
+  7" or "5 of 22 blocks". The button is one menu button, named "Tags, showing only #errands", with Alt+T. Its picker, a
+  popover on desktop and the Tags sheet on phone, lists Search tags, Match (Any or All, once two are ticked), Show all,
+  the tags here by count and then Elsewhere A to Z; a tick changes the screen at once. The count is also polite status
+  text, which the screen's title points at with `aria-describedby`. `useTagFilter(tagList)` keeps the chosen tags on
+  the device until Show all or the day changes, drops one no item has any more, and says so when none is left. Screens
+  match rows with `matchesFilter`, leave the chosen tags out of rows with `tagsShown`, count "here" with
+  `hereCounts`, and say an empty result with `nothingTagged("the Inbox", filter)`.
 - **`Pill`**, **`Sheet`** (a dialog on desktop, a bottom sheet on phone) and **`useToast`** were built before the folder
   and are exported from it.
 - **`EstimateSlider`** (`components/EstimateSlider.tsx`), also built before the folder: every time estimate and aim,
@@ -190,7 +256,11 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   that takes "5h 20m", "5:20", "320m" or "1.5h"; a number on its own is hours up to 9 and minutes from 10, or always
   hours with `kind="aim"`. Enter, Tab or a click away sets it, rounded to 5 minutes and up to 99h 55m (`max`), with the
   thumb at the end past 16h; Esc puts the old value back. Esc and Enter stop at the field, and focus goes back to the
-  slider. Text that isn't a time gets a red edge and "Not a time" laid over the space below, so nothing moves.
+  slider. Text that isn't a time gets a red edge and "Not a time" laid over the space below, so nothing moves. In the
+  iPhone app the value opens the system's hours and minutes wheel instead, in a popover at the value
+  (`DurationPickerPlugin.swift`, in the raised colour and accent): hours to 99 and minutes in fives, each stop setting
+  the time as the slider does; a tap outside, VoiceOver's escape or Esc closes it and focus comes back to the value. An
+  app installed before the wheel keeps the field.
 - **`Menu`** (`components/Menu.tsx`), also built before the folder: what can be done to one thing, as a right-click
   opens. On desktop it hangs at a point in the popover look; the Mac app draws the same items as macOS's own menu
   (`nativeMenu`). A choice's `shortcut`, such as `"Alt+D"`, shows as a keycap at the item's end and in macOS's menu,
@@ -263,10 +333,12 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 
 `npm test` in `frontend` runs them, and CI fails a pull request that breaks one:
 
-- `styles/tokens.test.ts`: the 27 roles and their derived colours in both themes, every contrast pair, the budget
+- `styles/tokens.test.ts`: the 27 roles, the 16 tag colours and the derived colours in both themes, every contrast
+  pair (a tag's name at 6.5:1 on its fill), the budget
   (seven text styles at two weights, eight spacing steps, four radii plus the pill and circle, three shadows, six
   layers and three durations), and that nothing uses a custom property tokens.css doesn't define.
 - `styles/designRules.test.ts`: no raw colour, size, spacing, radius, shadow, layer or duration outside `tokens.css`;
+  no tag colour read outside `components/ds/tags.css`;
   no text glyph used as an icon; no button built by hand from the `btn` class outside `components/ds`. A failure names
   the file, the line and the declaration. What it allows, and why:
   - a 1px nudge in spacing, which overlaps a neighbour's border rather than spacing anything;

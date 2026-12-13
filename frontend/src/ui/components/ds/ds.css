@@ -74,6 +74,16 @@
   padding-inline: 0 var(--space-3);
 }
 
+/* Quiet, holding tag pills, as the tag filter's is when a tag is chosen: outlined at 3:1 in ink-2, to show they're
+   chosen. The look only: it says nothing to a screen reader. */
+.btn.plain.pills {
+  border-color: var(--line);
+  background: var(--card);
+  color: var(--ink-2);
+  font-weight: var(--fw-regular);
+  padding-inline: var(--space-2);
+}
+
 /* Only an icon: square, named in full by its label. */
 .btn.btn-icon {
   min-width: var(--tap);

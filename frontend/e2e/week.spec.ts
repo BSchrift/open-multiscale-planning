@@ -3,7 +3,7 @@
 
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, holdMouse, openSeeded, overNowLine, textSize, touchDrag } from './seed';
+import { expectTapTarget, grabMouse, openSeeded, overNowLine, textSize, touchDrag } from './seed';
 import type { Seed } from './seed';
 import { isPhone, nowCard, openBlock, openStrip, phoneView, todayRead, waitingSheet } from './today';
 
@@ -129,7 +129,7 @@ test('desktop: drag a block to another day and time, then remove it with Undo', 
   // One column right and 40px down: a day later and an hour later, at 40px an hour. Held by its left side, where the
   // grip is: beside Quiz night the block is half a column wide, and × takes its top right corner.
   const grab = box.x + box.width / 4;
-  await holdMouse(page, { x: grab, y: box.y + 8 });
+  await grabMouse(page, { x: grab, y: box.y + 8 });
   await page.mouse.move(grab + column.width / 2, box.y + 30, { steps: 4 });
   await page.mouse.move(grab + column.width + 2, box.y + 48, { steps: 4 });
   await page.mouse.up();
@@ -138,7 +138,7 @@ test('desktop: drag a block to another day and time, then remove it with Undo', 
   // The bottom edge makes it longer.
   const moved = page.getByRole('group', { name: /^Draft the summary/ });
   const edge = (await moved.locator('.evh').boundingBox())!;
-  await holdMouse(page, { x: edge.x + edge.width / 2, y: edge.y + edge.height / 2 });
+  await grabMouse(page, { x: edge.x + edge.width / 2, y: edge.y + edge.height / 2 });
   await page.mouse.move(edge.x + edge.width / 2, edge.y + 20, { steps: 4 });
   await page.mouse.up();
   await expect(page.getByRole('group', { name: /^Draft the summary, Wed Nov 4, 7pm to 8:30pm, Project\./ })).toBeVisible();
@@ -168,12 +168,14 @@ test('while editing, a block from now on shows its grip and its bottom edge, and
   const edit = () => (phone ? phoneView(page, "Edit this week's plan") : page.getByRole('button', { name: "Edit this week's plan" }).click());
   const caption = page.getByText('Hold and drag', { exact: true });
 
-  // With reduced motion nothing moves by itself, so three words say that a block is held first.
+  // With reduced motion nothing moves by itself, so on phone three words say that a block is held first. A mouse drags
+  // a block at once, with no hold to say.
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await edit();
   await expect(weekTitled(page, phone, 'Editing this week')).toBeVisible();
   await expect(page.getByText(/^Hold anything/)).toHaveCount(0);
-  await expect(caption).toBeVisible();
+  if (phone) await expect(caption).toBeVisible();
+  else await expect(caption).toBeHidden();
   if (phone) {
     const fence = page.getByRole('slider', { name: /^Paint the fence\./ });
     await expect(fence.locator('[data-icon="drag"]')).toBeVisible();
@@ -309,7 +311,7 @@ test("desktop: zoom draws the week's hours taller and back, as Today's does, blo
   const column = (await tuesday.boundingBox())!;
   // Held by its left side, clear of × in its top right corner.
   const grab = box.x + box.width / 4;
-  await holdMouse(page, { x: grab, y: box.y + 8 });
+  await grabMouse(page, { x: grab, y: box.y + 8 });
   await page.mouse.move(grab + column.width / 2, box.y + 50, { steps: 4 });
   await page.mouse.move(grab + column.width + 2, box.y + 8 + 96, { steps: 4 });
   await page.mouse.up();
@@ -698,7 +700,7 @@ test('to schedule: picked work waits above the week, a suggestion places it, Und
     // Dragged by the mouse onto Thursday, 26px an hour from 6am: 8am.
     const thu = (await page.locator('[data-drop-date="2026-11-05"]').boundingBox())!;
     const from = (await card.boundingBox())!;
-    await holdMouse(page, { x: from.x + 20, y: from.y + 10 });
+    await grabMouse(page, { x: from.x + 20, y: from.y + 10 });
     await page.mouse.move(thu.x + thu.width / 2, thu.y + 26 * 2 + 1, { steps: 8 });
     await page.mouse.up();
     await expect(page.getByRole('button', { name: /^Draft the summary, Thu Nov 5, 8am to 10am, Project\./ })).toBeVisible();
@@ -709,7 +711,7 @@ test('to schedule: picked work waits above the week, a suggestion places it, Und
     const placed = page.getByRole('group', { name: /^Draft the summary, Thu Nov 5/ });
     const box = (await placed.boundingBox())!;
     const target = (await lane.boundingBox())!;
-    await holdMouse(page, { x: box.x + box.width / 2, y: box.y + 8 });
+    await grabMouse(page, { x: box.x + box.width / 2, y: box.y + 8 });
     await page.mouse.move(target.x + target.width / 2, target.y + 10, { steps: 8 });
     await page.mouse.up();
     await expect(placed).toHaveCount(0);

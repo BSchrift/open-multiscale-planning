@@ -206,21 +206,21 @@ test('in a short window with many projects, the whole place list fits on screen 
   expect(errors).toEqual([]);
 });
 
-test('Add to this week is off again on each new card, and the item it adds waits in the week to be scheduled', async ({ page }, info) => {
+test('This week is off again on each new card, and the item it adds waits in the week to be scheduled', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, phone);
   await pane(page, 'Inbox').getByRole('button', { name: 'Process 3 items' }).click();
-  const week = card(page).getByRole('switch', { name: 'Add to this week' });
+  const week = card(page).getByRole('button', { name: 'Add to this week' });
   if (phone) await expectTapTarget(week);
-  await expect(week).toHaveAttribute('aria-checked', 'false');
+  await expect(week).toHaveAttribute('aria-pressed', 'false');
   await week.click();
-  await expect(week).toHaveAttribute('aria-checked', 'true');
+  await expect(week).toHaveAttribute('aria-pressed', 'true');
   await processTo(page, phone, 'Paint the fence');
   await expect(toast(page)).toContainText('Added Call the bank to Paint the fence and to this week.');
 
   // The next card starts with it off, so this one goes to the project alone.
   await expect(title(page, 'Fix the gate')).toBeVisible();
-  await expect(week).toHaveAttribute('aria-checked', 'false');
+  await expect(week).toHaveAttribute('aria-pressed', 'false');
   await processTo(page, phone, 'Paint the fence');
   await expect(toast(page)).toContainText('Added Fix the gate to Paint the fence.');
   await exit(page, phone);
@@ -313,9 +313,9 @@ test('desktop: W, E and G do what their buttons do, D asks and Enter or a second
   await expect(title(page, 'Call the bank')).toBeVisible();
 
   await page.keyboard.press('Alt+KeyW');
-  await expect(card(page).getByRole('switch', { name: 'Add to this week' })).toHaveAttribute('aria-checked', 'true');
+  await expect(card(page).getByRole('button', { name: 'Add to this week' })).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Alt+KeyW');
-  await expect(card(page).getByRole('switch', { name: 'Add to this week' })).toHaveAttribute('aria-checked', 'false');
+  await expect(card(page).getByRole('button', { name: 'Add to this week' })).toHaveAttribute('aria-pressed', 'false');
 
   await page.keyboard.press('Alt+KeyE');
   await expect(card(page).getByRole('textbox', { name: 'Title' })).toBeFocused();
@@ -667,7 +667,7 @@ test('phone: the decision is pinned in a thumb bar, whole on a tall phone and on
   await pane(page, 'Inbox').getByRole('button', { name: 'Process 3 items' }).click();
   await expect(title(page, 'Call the bank')).toBeVisible();
   await expect(thumb.getByRole('button', { name: 'Where it goes', exact: true })).toBeVisible();
-  await expect(thumb.getByRole('switch', { name: 'Add to this week' })).toBeVisible();
+  await expect(thumb.getByRole('group', { name: 'Add to a week' })).toBeVisible();
   await pinnedInView();
   await page.screenshot({ path: info.outputPath('process-phone-full.png') });
   await field.click();

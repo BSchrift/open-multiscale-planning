@@ -1,4 +1,5 @@
-// The design system's rules, as checks over the source: stylesheets take every raw value from tokens.css, and
+// The design system's rules, as checks over the source: stylesheets take every raw value from tokens.css, a tag's
+// colour is read only by the pill's own stylesheet, and
 // components draw icons with the SVG set and buttons with the shared Button. docs/design.md explains the rules;
 // designRules.test.ts runs them over the app. Test-only: nothing in the app imports this.
 
@@ -56,7 +57,9 @@ export function cssViolations(file: string, css: string): Violation[] {
     // A selector such as a:hover isn't a declaration: declarations follow { or ; on their own.
     const before = text.slice(0, m.index).replace(/\s+$/, '').at(-1);
     if (before !== '{' && before !== ';') continue;
-    const rule = ruleFor(m[1]!.toLowerCase(), m[2]!);
+    // A tag's colour is only ever inside its pill, so only the pill's stylesheet reads the tag colours.
+    const tagColour = /var\(--tag-/.test(m[2]!) && !/(^|\/)components\/ds\/tags\.css$/.test(file);
+    const rule = tagColour ? 'tag' : ruleFor(m[1]!.toLowerCase(), m[2]!);
     if (rule) found.push({ file, line: text.slice(0, m.index).split('\n').length, rule, text: `${m[1]}: ${m[2]!.trim()}` });
   }
   return found;

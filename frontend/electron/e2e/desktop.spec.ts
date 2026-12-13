@@ -10,6 +10,7 @@ import type { ElectronBridge } from '../bridge';
 
 declare global {
   var firedNotifications: Electron.Notification[];
+  var closedNotifications: string[];
   var browserUrls: string[];
   var trayMenu: Electron.Menu;
   var poppedMenu: unknown;
@@ -210,16 +211,22 @@ test('tokens are stored encrypted and survive a restart', async () => {
   expect(await again.page.evaluate(() => (window.multiscaleElectron as ElectronBridge).tokens.get('auth.session'))).toBe('e2e-secret-value');
 });
 
-test('a reminder fires from the main process, and its action reaches the page', async () => {
+test('a reminder fires from the main process, its action reaches the page, and the page can close it', async () => {
   const { app: running, page } = await launch();
   await running.evaluate(({ Notification }) => {
     globalThis.firedNotifications = [];
+    globalThis.closedNotifications = [];
     // Shared by every notification, so the main process's own instances are recorded too.
     const shared = (new Notification({ title: '' }) as unknown as { __proto__: Electron.Notification }).__proto__;
     const show = shared.show;
     shared.show = function (this: Electron.Notification) {
       globalThis.firedNotifications.push(this);
       show.call(this);
+    };
+    const close = shared.close;
+    shared.close = function (this: Electron.Notification) {
+      globalThis.closedNotifications.push(this.title);
+      close.call(this);
     };
   });
   const at = new Date(Date.now() + 500).toISOString();
@@ -243,6 +250,61 @@ test('a reminder fires from the main process, and its action reaches the page', 
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { responses: unknown[] }).responses))
     .toEqual([{ reminder_id: 'r1', block_id: 'b1', action_id: 'start' }]);
+
+  // As the page does once the reminder's block is answered, moved or deleted.
+  expect(await running.evaluate(() => globalThis.closedNotifications)).toEqual([]);
+  await page.evaluate(() => (window.multiscaleElectron as ElectronBridge).notifications.cancel(['r1']));
+  expect(await running.evaluate(() => globalThis.closedNotifications)).toEqual(['Paint the fence']);
+});
+
+test("a block's end reminder keeps Mark done off the button beside Close, and answering it leaves the window shut", async () => {
+  const { app: running, page } = await launch();
+  await running.evaluate(({ Notification }) => {
+    globalThis.firedNotifications = [];
+    const shared = (new Notification({ title: '' }) as unknown as { __proto__: Electron.Notification }).__proto__;
+    const show = shared.show;
+    shared.show = function (this: Electron.Notification) {
+      globalThis.firedNotifications.push(this);
+      show.call(this);
+    };
+  });
+  await running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.close());
+  await expect.poll(() => running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.isVisible())).toBe(false);
+  // The end-of-block reminder as the page hands it over (core/reminders.ts: END_ACTIONS, whose order its unit test holds).
+  // The core module can't load here, as it reads rrule, which Node can't import by name.
+  await page.evaluate(
+    (reminderAt) => {
+      const api = window.multiscaleElectron as ElectronBridge;
+      (window as unknown as { responses: unknown[] }).responses = [];
+      api.notifications.onResponse((r) => (window as unknown as { responses: unknown[] }).responses.push(r));
+      return api.notifications.replaceAll([
+        {
+          id: 'r1',
+          kind: 'block_end',
+          block_id: 'b1',
+          at: reminderAt,
+          title: 'Block ended',
+          body: '1h spent. Is Paint the fence done?',
+          actions: [
+            { id: 'still_going', title: 'Still going' },
+            { id: 'task_finished', title: 'Mark done' },
+            { id: 'partly', title: 'Partly', opens_app: true },
+            { id: 'not_done', title: 'Not done' },
+          ],
+        },
+      ]);
+    },
+    new Date(Date.now() + 500).toISOString(),
+  );
+  await expect.poll(() => running.evaluate(() => globalThis.firedNotifications.length)).toBe(1);
+
+  // macOS shows the first action as the button beside Close, and the rest in its menu.
+  expect(await running.evaluate(() => globalThis.firedNotifications[0]!.actions.map((a) => a.text))).toEqual(['Still going', 'Mark done', 'Partly', 'Not done']);
+  await running.evaluate(() => void globalThis.firedNotifications[0]!.emit('action', {}, 1));
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { responses: unknown[] }).responses))
+    .toEqual([{ reminder_id: 'r1', block_id: 'b1', action_id: 'task_finished' }]);
+  expect(await running.evaluate(({ BrowserWindow }) => BrowserWindow.fromId(1)!.isVisible())).toBe(false);
 });
 
 test('the page syncs when the computer wakes from sleep or its screen unlocks', async () => {

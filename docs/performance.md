@@ -180,16 +180,44 @@ fails if one is back in those files: moving them out took it from 199.0 KB to 16
 everything a cold first load fetches until Today is interactive, is counted by the runner's cold starts in a browser:
 291 KB on that day, gzipped.
 
+### Targets
+
+The targets in `config/perf.ts` are report-only: a run prints "over" beside a number past its target, the dashboard
+draws them across, and nothing fails on them. On 13 December 2026 the ones CI measures were moved from the starting
+points to what the app did from 29 November to 13 December, plus some headroom
+([#203](https://github.com/BSchrift/open-multiscale-planning/issues/203)): for each platform and data scenario, each of
+p50, p95 and p99 is the 90th percentile of that number over the period's runs, plus a quarter, rounded up to two
+significant figures, as the battery budgets were. That's 115 main runs on Linux for the browser at both sizes and the
+Mac app on a new account, a year and five years; the 8 nightly runs for sync on each network; and the 6 iPhone nightly
+runs on a year. The memory counts stay exact. The first two weeks of runs weren't used: the large-history work made
+capture, the screens and the starts several times faster during them, so they no longer describe the app. Main's runs
+from 12 December to the morning of 13 December were left out too: Done on the phone with five years took 550 to 990 ms
+from #503 until #573 fixed it.
+
+Left as they were: the iPhone's cold and warm starts, whose runs timed the test's launches rather than the app's until
+#578, so they wait for two weeks of its runs; what nothing measures yet, such as the iPhone with five years, Week on a
+phone, the task popup, Process, drag and drop, Plan the week and notifications; `sync.first`, which stays the
+history-scale budget; `web.initial`'s 200 KB, which blocks; the battery budgets, set on 12 December; and the server's
+per-route targets, which come from staging's logs.
+
+Moving them loosened the targets the app missed by most: cold starts on the phone over slow 4G (3.5 s to 8.8 s at p95),
+Analytics on the phone with five years (800 ms to 1.8 s), and capture and the screens on the iPhone Simulator
+(`capture.key` 33 ms to 780 ms). Those targets now show those KPIs getting worse, not missed every night.
+
 ## In CI
 
-Report-only until phase 3: nothing on a timing blocks a merge, and only the bundle bytes above do.
+A timing blocks a merge only on the PR check, and only for the KPIs in `BLOCKING` in `config/perf.ts`: each one once
+its A/A false alarms stayed under 2% for two weeks, with a maintainer's OK for it. None is in it yet. The bundle bytes
+above block from the first day.
 
 **Each PR** (`.github/workflows/perf.yml`, the `perf` check): desktop Chromium and the 4× slower phone, each in its own
 Linux job, time the PR's merge with its base beside the base commit on the same runner, 100 samples per KPI after 20
 thrown away, on a year of data. When the first round finds a KPI slower, a second round of fresh samples decides. One
 comment on the PR, updated on each push, says what's slower, faster and unchanged, with the bundle note; the raw
 samples are the run's artifacts. A fork's PR can't comment, so its numbers are in the run's summary. The perf check
-fails only when the timing couldn't run. No iPhone or Mac app run on a PR: the macOS runners are few and shared.
+fails when the timing couldn't run, or when a KPI in `BLOCKING` is confirmed slower and the slowdown isn't accepted
+(below). Any label change times it again, so a label never cancels a timing and leaves a skipped check. No iPhone or
+Mac app run on a PR: the macOS runners are few and shared.
 
 **Each merge to main** (`.github/workflows/perf-main.yml`): the fuller set on Linux, timed beside the previous main
 commit, in nine jobs at once, a platform and a scenario each: desktop, phone and the Mac app under xvfb, on a year of
@@ -213,10 +241,12 @@ timed beside the same commit built again (an A/A run), with the OS file cache em
 - battery's busy minute on the browser at both sizes and in the Mac app on Linux, and the Mac app's idle soak on a
   macOS runner, this commit alone (Battery, below).
 
-What the A/A run calls slower or faster is a false alarm. Each night's go to `perf-data` with the results, and their
-rate over two weeks decides in phase 3 whether a KPI may ever block. A KPI more than 10% and its floor over main's
-baseline fails the run, which GitHub emails. Phase 3, calibrating the targets and gating the reliable KPIs, is tracked
-in [#203](https://github.com/BSchrift/open-multiscale-planning/issues/203).
+What the A/A run calls slower or faster is a false alarm, and each night's go to `perf-data` with the results. In the
+16 nights from 18 November to 13 December 2026, 2 of 2,119 comparisons were false alarms, both in November and both in
+scenarios the PR check doesn't run: `capture.key` offline on the phone and `nav.analytics` on the 6× phone. None of the
+seven KPIs the PR check compares had one on its platforms, and on the PR check itself, the 38 PRs that changed nothing
+in `frontend/` or `config/`, so timed the same app twice, found nothing slower. A KPI more than 10% and its floor over
+main's baseline fails the run, which GitHub emails.
 
 **The iPhone** (`.github/workflows/perf-ios.yml`, `scripts/test-perf-ios.sh`): nightly at 05:00 UTC when `frontend/`
 changed since the last run, and on a PR when someone adds the `perf-ios` label, never on every PR. `PerfUITests`
@@ -248,9 +278,10 @@ one file per run under `runs/<day>/`, with each KPI's sample count, p50, p95 and
 targets stay here, in `config/perf.ts` and this file.
 
 **Accepting a slowdown on purpose:** the `perf-accepted` label, which only maintainers can add, and a "Performance"
-section in the PR description naming the KPI, the cost and why it's worth it. The comment then says it's accepted.
-While everything is report-only that's all it does; once a KPI blocks, it lets that KPI's check pass. If an absolute
-target changes, the PR changes `config/perf.ts` and this file in the same diff.
+heading in the PR description, with the KPI, the cost and why it's worth it under it. The comment then says it's
+accepted, and a KPI that blocks lets the check pass. Write the heading first: adding the label times the PR again and
+reads the description then. If an absolute target changes, the PR changes `config/perf.ts` and this file in the same
+diff.
 
 ## The dashboard
 

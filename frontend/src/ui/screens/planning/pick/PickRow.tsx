@@ -147,7 +147,7 @@ export function PickRow(props: PickProps & { row: PickTask; phone: boolean; sele
           row={r}
           week={props.week}
           phone={phone}
-          onSave={(week, estimate, day) => props.saveTime(r, week, estimate, day)}
+          onSave={(week, estimate, when) => props.saveTime(r, week, estimate, when)}
           onDone={() => {
             setOpen(false);
             props.markDone(r, true);

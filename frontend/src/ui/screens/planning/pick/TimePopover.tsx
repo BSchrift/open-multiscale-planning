@@ -1,11 +1,14 @@
 // A task's time, from its row's time button: how much of it is in this week, and its estimate, or its time left when
 // it has some recorded. Both wait for Save, which writes them as one change with Undo; Cancel drops them, and Esc or a
 // click outside does when nothing has changed. Mark done and Remove from this week act at once. Once all of it is on
-// this week's calendar, that's said in place of the This week slider, until a bigger estimate leaves some to add. Its Day
-// gives it one of the week's days, with no time, for that day's list; it waits for Save too. A repeat has no Day here.
+// this week's calendar, that's said in place of the This week slider, until a bigger estimate leaves some to add. It
+// starts with no day unless it has one: Add day gives it one of the week's days, for that day's list, and once it has a
+// day Add time gives it a time range on it. Each has its Clear, and both wait for Save too. A repeat has neither here.
 
 import { useId, useState } from 'react';
 import { addDays, formatDate, formatMinutes, formatWeekday } from '../../../../core/dates';
+import { betweenOf, validateBetween } from '../../../../core/dayList';
+import type { Between } from '../../../../core/dayList';
 import { minutesLeft } from '../../../../core/plan';
 import { isRepeating } from '../../../../core/schedule';
 import type { LocalDate, Minutes } from '../../../../core/types';
@@ -15,16 +18,29 @@ import { Popover } from '../../../components/Popover';
 import { stopIndex, weekStops } from './model';
 import type { PickTask } from './model';
 import { Button } from '../../../components/ds/Button';
+import { Chip } from '../../../components/ds/Controls';
 
 /** The day a task has, or '' for none: a run's first day, which a choice here makes its only one. */
 const dayOf = (row: PickTask): LocalDate | '' => (row.c.task.schedule?.type === 'once' ? (row.c.task.schedule.from ?? '') : '');
+
+/** A time range's ends as <input type="time"> values, '' for an open end, and back. */
+const hhmm = (t: number | null) => (t === null ? '' : `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`);
+const minutesOf = (text: string) => (text ? Number(text.slice(0, 2)) * 60 + Number(text.slice(3, 5)) : null);
+
+/** What Save changes about its day: a key is there only when it changed. A time range goes only on a day. */
+export interface DayChange {
+  /** The day chosen, or '' for none. */
+  day?: LocalDate | '';
+  /** The time range chosen, or null for none. */
+  between?: Between | null;
+}
 
 export function TimePopover(props: {
   row: PickTask;
   week: LocalDate;
   phone: boolean;
-  /** day is the one chosen, '' for none, or undefined when it's as it was. */
-  onSave(week: Minutes, estimate: Minutes, day?: LocalDate | ''): void;
+  /** when is undefined when its day and time are as they were. */
+  onSave(week: Minutes, estimate: Minutes, when?: DayChange): void;
   onDone(): void;
   onRemove(): void;
   onClose(): void;
@@ -32,6 +48,14 @@ export function TimePopover(props: {
   const { row } = props;
   const had = dayOf(row);
   const [day, setDay] = useState<LocalDate | ''>(had);
+  // Add day shows the days before one is chosen.
+  const [dayOpen, setDayOpen] = useState(false);
+  const hadBetween = betweenOf(row.c.task);
+  // null until Add time, then each end as typed.
+  const [range, setRange] = useState<{ from: string; to: string } | null>(hadBetween && { from: hhmm(hadBetween.from), to: hhmm(hadBetween.to) });
+  // Which Clear was pressed last, so focus lands on the Add it brings back.
+  const [cleared, setCleared] = useState<'day' | 'time' | null>(null);
+  const [error, setError] = useState('');
   const days = Array.from({ length: 7 }, (_, i) => addDays(props.week, i));
   // A day outside the week stays a choice, so opening this never changes it.
   if (had && !days.includes(had)) days.unshift(had);
@@ -45,15 +69,26 @@ export function TimePopover(props: {
   // All on the calendar, the week isn't asked, so Save leaves its share as it was.
   const shown = full ? (row.c.picked ? row.c.week : 0) : week === null ? left : Math.min(week, left);
   const stops = weekStops(left);
-  const changed = estimate !== now || (row.c.picked ? shown !== row.c.week : week !== null) || day !== had;
+  const from = range && minutesOf(range.from);
+  const to = range && minutesOf(range.to);
+  const between: Between | null = day && (from != null || to != null) ? { from: from ?? null, to: to ?? null } : null;
+  const betweenChanged = !!day && ((between?.from ?? null) !== (hadBetween?.from ?? null) || (between?.to ?? null) !== (hadBetween?.to ?? null));
+  const changed = estimate !== now || (row.c.picked ? shown !== row.c.week : week !== null) || day !== had || betweenChanged;
   const [said, setSaid] = useState('');
   const { saveRef, leave } = useLeave(changed, props.onClose, setSaid);
   const id = useId();
   const btn = { size: 'compact' as const, className: props.phone ? 'grow' : undefined };
   const save = () => {
+    const wrong = between && validateBetween(between);
+    if (wrong) return setError(wrong);
+    const when: DayChange = { ...(day !== had ? { day } : {}), ...(day && betweenChanged ? { between } : {}) };
     // Not yet in the week, Save is what adds it.
-    if (changed || !row.c.picked) props.onSave(shown, estimate, day !== had ? day : undefined);
+    if (changed || !row.c.picked) props.onSave(shown, estimate, Object.keys(when).length ? when : undefined);
     props.onClose();
+  };
+  const edit = () => {
+    setSaid('');
+    setError('');
   };
   const text = `${formatMinutes(shown)} of ${formatMinutes(left)}`;
   const ahead = formatMinutes(row.c.ahead);
@@ -100,29 +135,111 @@ export function TimePopover(props: {
           setSaid('');
         }}
       />
-      {!isRepeating(row.c.task) && (
-        <div className="estslider">
-          <label className="small" htmlFor={`${id}-day`}>
-            Day
-          </label>
-          <select
-            id={`${id}-day`}
-            className="field"
-            value={day}
-            onChange={(event) => {
-              setDay(event.target.value);
-              setSaid('');
-            }}
-          >
-            <option value="">No day</option>
-            {days.map((d) => (
-              <option key={d} value={d}>
-                {`${formatWeekday(d)} ${formatDate(d)}`}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
+      {!isRepeating(row.c.task) &&
+        (day || dayOpen ? (
+          <div className="pickwhen">
+            <div className="pickwhenhead">
+              <span className="small" id={`${id}-day`}>
+                Day
+              </span>
+              {day && (
+                <Button
+                  variant="icon"
+                  size="compact"
+                  icon="close"
+                  label="Clear day"
+                  type="button"
+                  onClick={() => {
+                    setDay('');
+                    setDayOpen(false);
+                    setRange(null);
+                    setCleared('day');
+                    edit();
+                  }}
+                />
+              )}
+            </div>
+            <div className="pickdays" role="group" aria-labelledby={`${id}-day`}>
+              {days.map((d, i) => (
+                <Chip
+                  key={d}
+                  pressed={d === day}
+                  autoFocus={dayOpen && !day && i === 0}
+                  onClick={() => {
+                    setDay(d);
+                    edit();
+                  }}
+                >
+                  {`${formatWeekday(d)} ${formatDate(d)}`}
+                </Chip>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <Button variant="quiet" size="compact" icon="plus" className="pickadd" type="button" autoFocus={cleared === 'day'} onClick={() => setDayOpen(true)}>
+            Add day
+          </Button>
+        ))}
+      {day &&
+        (range ? (
+          <div className="pickwhen">
+            <div className="pickwhenhead">
+              <span className="small" id={`${id}-time`}>
+                Time
+              </span>
+              <Button
+                variant="icon"
+                size="compact"
+                icon="close"
+                label="Clear time"
+                type="button"
+                onClick={() => {
+                  setRange(null);
+                  setCleared('time');
+                  edit();
+                }}
+              />
+            </div>
+            <div className="picktimes" role="group" aria-labelledby={`${id}-time`}>
+              <label className="sr" htmlFor={`${id}-from`}>
+                Start time
+              </label>
+              <input
+                id={`${id}-from`}
+                className="field"
+                type="time"
+                step={900}
+                autoFocus={!range.from && !range.to}
+                value={range.from}
+                onChange={(e) => {
+                  setRange({ ...range, from: e.target.value });
+                  edit();
+                }}
+              />
+              <span className="small quiet" aria-hidden="true">
+                to
+              </span>
+              <label className="sr" htmlFor={`${id}-to`}>
+                End time
+              </label>
+              <input
+                id={`${id}-to`}
+                className="field"
+                type="time"
+                step={900}
+                value={range.to}
+                onChange={(e) => {
+                  setRange({ ...range, to: e.target.value });
+                  edit();
+                }}
+              />
+            </div>
+          </div>
+        ) : (
+          <Button variant="quiet" size="compact" icon="plus" className="pickadd" type="button" autoFocus={cleared === 'time'} onClick={() => setRange({ from: '', to: '' })}>
+            Add time
+          </Button>
+        ))}
       <div className="row timeacts">
         <button className="link small" type="button" onClick={props.onDone}>
           Mark done
@@ -133,9 +250,9 @@ export function TimePopover(props: {
           </button>
         )}
       </div>
-      {said && (
+      {(error || said) && (
         <div className="fielderr" role="alert">
-          {said}
+          {error || said}
         </div>
       )}
       <div className="row">

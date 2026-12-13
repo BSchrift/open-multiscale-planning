@@ -6,6 +6,7 @@ import { useMemo, useRef, useState } from 'react';
 import type { Clock } from '../../../../core/clock';
 import { addDays, formatDate, formatMinutes, formatWeekday, nowInstant, today } from '../../../../core/dates';
 import { betweenOf, dayFields } from '../../../../core/dayList';
+import { hours } from '../../../../core/dayWords';
 import { applyPlanChange, dropMilestone, markMilestoneDone, minutesLeft, moveMilestone } from '../../../../core/plan';
 import type { PlanChange, ProjectPlan, RecordWrite } from '../../../../core/plan';
 import { getRecord, newId, setWeekPick, weekPickId, weekPlanId } from '../../../../core/records';
@@ -24,6 +25,7 @@ import { aimWords, holdOrder, pickModel } from './model';
 import type { PickTask, PickView } from './model';
 import { PickDesktop } from './PickDesktop';
 import { PickPhone } from './PickPhone';
+import type { DayChange } from './TimePopover';
 import './pick.css';
 
 interface AimSetting {
@@ -59,8 +61,8 @@ export interface PickProps {
   /** Adds the suggested part, or all that's left, at once. */
   add(row: PickTask): void;
   /** The time popover's Save: this week's share and the time the task takes, its time left when it has some recorded,
-   * else its estimate, and its day when that changed ('' for none), as one change with Undo. */
-  saveTime(row: PickTask, week: Minutes, estimate: Minutes, day?: LocalDate | ''): void;
+   * else its estimate, and its day and time range where they changed, as one change with Undo. */
+  saveTime(row: PickTask, week: Minutes, estimate: Minutes, when?: DayChange): void;
   /** Takes it out of the week, and its day in the week with it, with Undo; focusUndo when what was pressed has gone. */
   dropFromWeek(row: PickTask, focusUndo?: boolean): void;
   /** Finished here, so the row stays, struck through. */
@@ -264,7 +266,7 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
       const minutes = fields.estimate_min ?? 0;
       return create('task', fields, inWeek ? minutes : null, `Added ${fields.title} to One offs${inThisWeek(minutes, inWeek)}.`);
     },
-    saveTime: async (row, minutes, estimate, day) => {
+    saveTime: async (row, minutes, estimate, when) => {
       const t = row.c.task;
       const left = t.remaining_min != null;
       const estChanged = estimate !== minutesLeft(t);
@@ -274,14 +276,16 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
         const back = estChanged
           ? await applyPlanChange(w, { writes: [{ type: 'task', id: t.id, fields: left ? { remaining_min: estimate || null } : { estimate_min: estimate || null } }] })
           : { writes: [] };
-        // A new day keeps its deadline or time range; no day takes them with it.
-        const dated =
-          day === undefined ? { writes: [] } : await applyPlanChange(w, { writes: [{ type: 'task', id: t.id, fields: dayFields(day || null, null, { deadline: t.deadline === true, between: betweenOf(t) }) }] });
+        // A new day keeps its deadline or time range, unless a time range was chosen too; no day takes them with it.
+        const dated = when
+          ? await applyPlanChange(w, { writes: [{ type: 'task', id: t.id, fields: dayFields((when.day ?? (t.schedule?.type === 'once' ? t.schedule.from : null)) || null, null, { deadline: t.deadline === true, between: when.between !== undefined ? when.between : betweenOf(t) }) }] })
+          : { writes: [] };
         const picked = weekChanged ? await pickChange(w, week, t.id, minutes, clock) : { writes: [] };
         return { writes: [...picked.writes, ...dated.writes, ...back.writes] };
       });
       const parts = [
-        day !== undefined && (day ? formatWeekday(day) : 'no day'),
+        when?.day !== undefined && (when.day ? formatWeekday(when.day) : 'no day'),
+        when?.between !== undefined && (when.between ? hours(when.between).shown : 'no time'),
         weekChanged && `${formatMinutes(minutes)} this week`,
         estChanged && (estimate ? `${formatMinutes(estimate)} ${left ? 'left' : 'estimate'}` : 'no estimate'),
       ].filter(Boolean);

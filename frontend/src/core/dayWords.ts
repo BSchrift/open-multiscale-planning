@@ -21,7 +21,7 @@ export function minutesSaid(minutes: Minutes): string {
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** A time range's hours: '3pm to 5pm', 'before 4pm' or 'after 2pm', and said as 'between 3pm and 5pm'. */
-function hours(between: NonNullable<DayListRow['between']>): { shown: string; said: string } {
+export function hours(between: NonNullable<DayListRow['between']>): { shown: string; said: string } {
   const { from, to } = between;
   if (from !== null && to !== null) return { shown: `${formatTimeOfDay(from)} to ${formatTimeOfDay(to)}`, said: `between ${formatTimeOfDay(from)} and ${formatTimeOfDay(to)}` };
   const one = from !== null ? `after ${formatTimeOfDay(from)}` : `before ${formatTimeOfDay(to!)}`;

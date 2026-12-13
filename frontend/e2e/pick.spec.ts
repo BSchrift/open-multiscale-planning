@@ -232,24 +232,46 @@ test('until this stretch is planned, every project shows and one line says why',
   await expect(page.getByRole('button', { name: /outside this stretch$/ })).toHaveCount(0);
 });
 
-test("a task's time popover gives it one of the week's days, with Undo", async ({ page }, info) => {
+test("a task's time popover starts with no day, and Add day and Add time give it one, each with its Clear", async ({ page }, info) => {
   await openPick(page);
   const shots = `${process.env.SHOTS_DIR ?? info.outputDir}/${info.project.name}`;
-  await project(page, 'Write the quarterly report').getByRole('button', { name: '2h this week: Collect the sources' }).click();
+  const open = () => project(page, 'Write the quarterly report').getByRole('button', { name: '2h this week: Collect the sources' }).click();
+  await open();
   const pop = page.getByRole('dialog', { name: 'Collect the sources' });
-  const day = pop.getByRole('combobox', { name: 'Day' });
-  await expect(day).toHaveValue('');
-  await day.selectOption({ label: 'Wed Nov 18' });
-  if (info.project.name === 'phone') await expectTapTarget(day);
-  await page.screenshot({ path: `${shots}-pick-day-light.png` });
+  const addDay = pop.getByRole('button', { name: 'Add day' });
+  await expect(addDay).toBeVisible();
+  await expect(pop.getByRole('button', { name: 'Add time' })).toHaveCount(0);
+  if (info.project.name === 'phone') await expectTapTarget(addDay);
+  await page.screenshot({ path: `${shots}-pick-day-1-none-light.png` });
+  await addDay.click();
+  const days = pop.getByRole('group', { name: 'Day' });
+  await expect(days.getByRole('button')).toHaveCount(7);
+  await expect(days.getByRole('button', { name: 'Mon Nov 16' })).toBeFocused();
+  await pop.getByRole('button', { name: 'Save' }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${shots}-pick-day-2-days-light.png` });
+  await days.getByRole('button', { name: 'Wed Nov 18' }).click();
+  await pop.getByRole('button', { name: 'Add time' }).click();
+  await pop.getByLabel('Start time').fill('14:00');
+  await pop.getByLabel('End time').fill('16:00');
+  if (info.project.name === 'phone') {
+    await expectTapTarget(days.getByRole('button', { name: 'Wed Nov 18' }));
+    await expectTapTarget(pop.getByRole('button', { name: 'Clear day' }));
+    await expectTapTarget(pop.getByRole('button', { name: 'Clear time' }));
+  }
+  await page.screenshot({ path: `${shots}-pick-day-3-set-light.png` });
+  if (info.project.name === 'phone') {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.screenshot({ path: `${shots}-pick-day-3-set-dark.png` });
+    await page.emulateMedia({ colorScheme: 'light' });
+  }
   await pop.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Collect the sources, Wed.')).toBeVisible();
+  await expect(page.getByText('Collect the sources, Wed, 2pm to 4pm.')).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
-  await project(page, 'Write the quarterly report').getByRole('button', { name: '2h this week: Collect the sources' }).click();
-  await expect(page.getByRole('dialog', { name: 'Collect the sources' }).getByRole('combobox', { name: 'Day' })).toHaveValue('');
+  await open();
+  await expect(page.getByRole('dialog', { name: 'Collect the sources' }).getByRole('button', { name: 'Add day' })).toBeVisible();
 });
 
-test('at the largest text the Day choice fits the popover', async ({ page }, info) => {
+test('at the largest text the days and times fit the popover', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'the iPhone text sizes');
   await page.addInitScript(() =>
     addEventListener('DOMContentLoaded', () => {
@@ -265,11 +287,22 @@ test('at the largest text the Day choice fits the popover', async ({ page }, inf
   await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
   await project(page, 'Write the quarterly report').getByRole('button', { name: '2h this week: Collect the sources' }).click();
   const pop = page.getByRole('dialog', { name: 'Collect the sources' });
-  const day = pop.getByRole('combobox', { name: 'Day' });
-  await day.scrollIntoViewIfNeeded();
-  await expectTapTarget(day);
-  const [box, popBox] = [(await day.boundingBox())!, (await pop.boundingBox())!];
-  expect(box.x).toBeGreaterThanOrEqual(popBox.x);
-  expect(box.x + box.width).toBeLessThanOrEqual(popBox.x + popBox.width + 1);
+  await pop.getByRole('button', { name: 'Add day' }).click();
+  await pop.getByRole('group', { name: 'Day' }).getByRole('button', { name: 'Sun Nov 22' }).click();
+  await pop.getByRole('button', { name: 'Add time' }).click();
+  for (const control of [
+    ...(await pop.getByRole('group', { name: 'Day' }).getByRole('button').all()),
+    pop.getByRole('button', { name: 'Clear day' }),
+    pop.getByRole('button', { name: 'Clear time' }),
+    pop.getByLabel('Start time'),
+    pop.getByLabel('End time'),
+  ]) {
+    await control.scrollIntoViewIfNeeded();
+    await expectTapTarget(control);
+    const [box, popBox] = [(await control.boundingBox())!, (await pop.boundingBox())!];
+    expect(box.x).toBeGreaterThanOrEqual(popBox.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(popBox.x + popBox.width + 1);
+  }
+  await pop.getByLabel('Start time').scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${process.env.SHOTS_DIR ?? info.outputDir}/phone-pick-day-largest-text-light.png` });
 });

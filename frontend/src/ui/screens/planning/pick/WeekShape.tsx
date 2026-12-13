@@ -166,7 +166,7 @@ export function WeekList(props: PickProps) {
           row={timeFor}
           week={props.week}
           phone
-          onSave={(week, estimate, day) => props.saveTime(timeFor, week, estimate, day)}
+          onSave={(week, estimate, when) => props.saveTime(timeFor, week, estimate, when)}
           onDone={() => {
             setTimeFor(null);
             props.markDone(timeFor, true);

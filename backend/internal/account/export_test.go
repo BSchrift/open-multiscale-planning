@@ -10,13 +10,17 @@ import (
 	"io"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/account"
+	"github.com/BSchrift/open-multiscale-planning/backend/internal/files"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/obs"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/sync"
 )
@@ -182,6 +186,59 @@ func TestAnExportLinkIsHandedOutOnce(t *testing.T) {
 	if err != nil || state.State != account.ExportNone || state.URL != "" {
 		t.Fatalf("asked again: %+v, %v", state, err)
 	}
+}
+
+// downloaded is what the person has downloaded this hour, as the files' hourly limit counts it.
+func (w *world) downloaded(sub string) int64 {
+	w.t.Helper()
+	out, err := w.client.GetItem(context.Background(), &dynamodb.GetItemInput{
+		TableName: aws.String(w.table), ConsistentRead: aws.Bool(true),
+		Key: map[string]types.AttributeValue{"pk": &types.AttributeValueMemberS{Value: "user#" + sub}, "sk": &types.AttributeValueMemberS{Value: "meta#rate"}},
+	})
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	n, _ := out.Item["download_bytes"].(*types.AttributeValueMemberN)
+	if n == nil {
+		return 0
+	}
+	bytes, _ := strconv.ParseInt(n.Value, 10, 64)
+	return bytes
+}
+
+// An export's zip counts against the person's hourly downloads as its link is handed out, as an attachment's file does.
+// One bigger than the room left still goes; then the next export, and the next attachment, wait for the next hour.
+func TestAnExportCountsAgainstTheHoursDownloads(t *testing.T) {
+	w := newWorld(t)
+	downloads := &files.Service{DB: w.client, Table: w.table, Limits: files.Limits{MaxIDsPerDownload: 20, DownloadBytesPerHour: 1 << 20}, Now: func() time.Time { return w.now }}
+	w.svc.Downloads = downloads
+	w.seed("alice", 1)
+	ctx := context.Background()
+	w.exportOf("alice")
+	first := w.downloaded("alice")
+	if first == 0 {
+		t.Fatal("the export's link counted nothing")
+	}
+	w.exportOf("alice")
+	if w.downloaded("alice") <= first {
+		t.Fatalf("the second export counted nothing more: %d", w.downloaded("alice"))
+	}
+	// One byte of room left: the next export still goes, whole.
+	downloads.Limits.DownloadBytesPerHour = w.downloaded("alice") + 1
+	w.exportOf("alice")
+	_, err := w.svc.StartExport(ctx, "alice")
+	var refusal *files.Refusal
+	if !errors.As(err, &refusal) || refusal.Status != 429 || refusal.Code != "download_rate" || !refusal.RetryAt.Equal(time.Date(2026, 11, 17, 13, 0, 0, 0, time.UTC)) {
+		t.Fatalf("past the hour's downloads: %v", err)
+	}
+	if len(w.started) != 3 {
+		t.Fatalf("started %d exports", len(w.started))
+	}
+	if _, err := downloads.GrantDownloads(ctx, "alice", []string{"alice-a1"}); !errors.As(err, &refusal) || refusal.Code != "download_rate" {
+		t.Fatalf("an attachment's download after it: %v", err)
+	}
+	w.now = w.now.Add(time.Hour)
+	w.exportOf("alice")
 }
 
 func TestAnExportThatNeverFinishesCountsAsFailed(t *testing.T) {

@@ -1,5 +1,5 @@
 import { expect, test } from '../platform';
-import { skipPlanningOnToday, startPlanningOnToday } from '../seed';
+import { planCard, startPlanningOnToday } from '../seed';
 import { askOnBlock, showNow } from '../today';
 import { addMilestones, addProject, addTasks, chicago, firstRun, jumpTo, openProject, pane, processTo, slide, start, tab, TZ } from './journey';
 
@@ -13,9 +13,9 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
   const errors = await start(page, chicago('2026-11-02', '07:30')); // Monday morning.
 
   await firstRun(page, 'Write a novel');
-  // A new install with nothing planned opens on the prompt to plan the week: on phone, the strip's footer over today.
-  await expect(phone ? page.getByText('Not planned yet') : page.getByRole('heading', { name: 'Plan your week' })).toBeVisible();
-  await skipPlanningOnToday(page);
+  // A new install with nothing to plan yet has no card to plan.
+  await expect(page.getByRole('heading', { name: 'Today', level: 1 }).first()).toBeVisible();
+  await expect(planCard(page)).toHaveCount(0);
 
   await tab(page, phone, 'Goals');
   await addProject(page, phone, 'Write a novel', 'Finish the first draft', '2026-12-18');

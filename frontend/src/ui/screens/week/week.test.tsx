@@ -83,11 +83,12 @@ const midweek = (options: Parameters<typeof open>[0] = {}) =>
 describe('this week before it is planned, on desktop', () => {
   afterEach(() => localStorage.clear());
 
-  it('asks to plan instead of offering to edit, as Today does, and Start planning opens planning', async () => {
+  it('has the card to plan over the grid, as Today does, in place of Edit, and Start planning opens planning', async () => {
     const t = await open();
-    expect(await screen.findByText("This week isn't planned yet. About 30m.")).toBeVisible();
+    const card = await screen.findByRole('region', { name: 'Plan Nov 2 to 8' });
     expect(screen.queryByRole('button', { name: "Edit this week's plan" })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Start planning' }));
+    expect(screen.getAllByRole('button', { name: 'Start planning' })).toHaveLength(1);
+    await userEvent.click(within(card).getByRole('button', { name: 'Start planning' }));
     expect(t.nav().flow).toMatchObject({ area: 'planning' });
   });
 
@@ -96,18 +97,26 @@ describe('this week before it is planned, on desktop', () => {
     // To schedule, and the question it brought moved a card from under the mouse.
     estimate.read = false;
     await open();
-    expect(await screen.findByText("This week isn't planned yet.")).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Start planning' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Choose a time to plan this week' })).toBeVisible();
+    const card = await screen.findByRole('region', { name: 'Plan Nov 2 to 8' });
+    expect(within(card).getByRole('button', { name: 'Start planning' })).toBeDisabled();
+    expect(within(card).getByRole('button', { name: 'Skip for now' })).toBeEnabled();
   });
 
   it('Skip for now puts it away for the week on every device, and offers Edit again', async () => {
     const t = await open();
-    // Option D on desktop: × is Skip for now.
-    await userEvent.click(await screen.findByRole('button', { name: 'Skip planning this week' }));
+    await userEvent.click(within(await screen.findByRole('region', { name: 'Plan Nov 2 to 8' })).getByRole('button', { name: 'Skip for now' }));
     expect(await screen.findByRole('button', { name: "Edit this week's plan" })).toBeVisible();
-    expect(screen.queryByText(/This week isn't planned yet/)).toBeNull();
+    expect(screen.getByRole('region', { name: 'Nov 2 to 8 not planned' })).toBeVisible();
     expect((await getRecord(t.db, 'week_plan', weekPlanId('2026-11-02')))?.planning_skipped_at).toBeTruthy();
+  });
+
+  it('from Friday the card plans next week, over this week and next', async () => {
+    await open({ now: at('10:00', '2026-11-06'), seed: planned });
+    expect(await screen.findByRole('region', { name: 'Plan Nov 9 to 15' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Plan next week' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Next week' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Next week' })).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Plan Nov 9 to 15' })).toBeVisible();
   });
 
   it('says when planning is set for later, in place of the prompt, with Start now', async () => {

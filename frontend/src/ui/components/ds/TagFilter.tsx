@@ -284,6 +284,12 @@ interface Stored extends Filter {
   day: LocalDate;
 }
 
+/** The stored filter while it's today's and names tags, or null. Each tag is text, as a chip draws it. */
+export function liveOf(stored: unknown, today: string): Stored | null {
+  const s = stored as Partial<Stored> | null;
+  return s && s.day === today && Array.isArray(s.tags) && s.tags.length > 0 && s.tags.every((t) => typeof t === 'string') ? (s as Stored) : null;
+}
+
 /**
  * The tag filter, kept on this device and never synced: every screen showing the slot shares it, until Show all or the
  * day changes. Given the tag list, a chosen tag no item has any more leaves it; with none left the filter turns off,
@@ -294,7 +300,7 @@ export function useTagFilter(known?: readonly string[]): { filter: Filter | null
   const today = useToday();
   const [stored, setStored] = useStickyState<Stored | null>('tagFilter', null);
   const [notice, setNotice] = useState<string | null>(null);
-  const live = stored && stored.day === today && Array.isArray(stored.tags) && stored.tags.length > 0 ? stored : null;
+  const live = liveOf(stored, today);
 
   useEffect(() => {
     if (!known || !live) return;

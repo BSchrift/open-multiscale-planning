@@ -8,6 +8,7 @@ import (
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 	gosync "sync"
 	"time"
 
@@ -713,5 +714,7 @@ func FromEnvironment(cfg aws.Config, expiry *sync.Expiry) *Google {
 		Retry: func(ctx context.Context, sub string, after time.Duration) error {
 			return start(TriggerRetry, after)(ctx, sub)
 		},
+		// The addresses sign-in returns to, comma-separated.
+		ReturnURLs: strings.FieldsFunc(os.Getenv("APP_RETURN_URLS"), func(r rune) bool { return r == ',' }),
 	}
 }

@@ -152,7 +152,7 @@ func TestSyncThroughTokens(t *testing.T) {
 
 func TestRoutesFollowTheGatewayRules(t *testing.T) {
 	s := startStack(t)
-	for _, path := range []string{"/sync", "/calendar/connect", "/calendar/refresh"} {
+	for _, path := range []string{"/sync", "/calendar/connect", "/calendar/finish", "/calendar/refresh"} {
 		if status, res := s.post(t, path, "", `{}`); status != 401 || res["message"] != "Unauthorized" {
 			t.Errorf("%s: %d %v", path, status, res)
 		}

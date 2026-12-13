@@ -335,6 +335,8 @@ export class MultiscaleStack extends Stack {
       USER_POOL_CLIENT_IDS: [appClient.userPoolClientId, testClient.userPoolClientId].join(','),
       // The integration suite's users, which no request deletes.
       ...(protectedEmails.length ? { PROTECTED_EMAILS: protectedEmails.join(',') } : {}),
+      // Where a Google consent goes back to, for the app to finish it signed in: the addresses sign-in returns to.
+      APP_RETURN_URLS: signInCallbackUrls.join(','),
       ...google,
     }, undefined, apiMemoryMb);
     const apiAlias = live(apiFunction);
@@ -342,6 +344,7 @@ export class MultiscaleStack extends Stack {
     const integration = new HttpLambdaIntegration('ApiIntegration', apiAlias);
     httpApi.addRoutes({ path: '/sync', methods: [HttpMethod.POST], integration });
     httpApi.addRoutes({ path: '/calendar/connect', methods: [HttpMethod.POST], integration });
+    httpApi.addRoutes({ path: '/calendar/finish', methods: [HttpMethod.POST], integration });
     httpApi.addRoutes({ path: '/calendar/refresh', methods: [HttpMethod.POST], integration });
     httpApi.addRoutes({ path: '/calendar/disconnect', methods: [HttpMethod.POST], integration });
     // OpenTelemetry events from the app, in OTLP/HTTP JSON at OTLP's own path.
@@ -354,7 +357,7 @@ export class MultiscaleStack extends Stack {
     // Export my data, and Delete my account and data.
     httpApi.addRoutes({ path: '/account/export', methods: [HttpMethod.GET, HttpMethod.POST], integration });
     httpApi.addRoutes({ path: '/account/delete', methods: [HttpMethod.POST], integration });
-    // Its signed state proves who it is for: Google's redirect can't carry a token.
+    // Google's redirect can't carry a token, so it only sends the browser back to the app, which finishes signed in.
     httpApi.addRoutes({ path: '/calendar/callback', methods: [HttpMethod.GET], integration, authorizer: new HttpNoneAuthorizer() });
     // Google's push notifications, when a watched calendar changes. Google can't send a token of ours, so the API checks
     // each against the channel the worker stored (internal/gcal/push.go), and turns a forgery away before reading

@@ -188,6 +188,22 @@ type stateClaims struct {
 	Sub     string `json:"sub"`
 	Nonce   string `json:"nonce"`
 	Expires int64  `json:"exp"`
+	// Return is the app's address the consent goes back to, one of ReturnURLs.
+	Return string `json:"ret"`
+}
+
+// returnAllowed reports whether to is one of ReturnURLs, or, for a loopback one listed without a port, the same at any
+// port.
+func (g *Google) returnAllowed(to string) bool {
+	if to != "" && slices.Contains(g.ReturnURLs, to) {
+		return true
+	}
+	u, err := url.Parse(to)
+	if err != nil || u.Scheme != "http" || u.Port() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return false
+	}
+	host := u.Hostname()
+	return (host == "localhost" || host == "127.0.0.1") && slices.Contains(g.ReturnURLs, "http://"+host+u.EscapedPath())
 }
 
 func signState(key, payload string) string {
@@ -196,8 +212,12 @@ func signState(key, payload string) string {
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 
-// Connect returns the consent URL. Starting a new consent cancels any earlier one.
-func (g *Google) Connect(ctx context.Context, sub string) (string, error) {
+// Connect returns the consent URL, whose callback sends the browser back to the app at returnTo to finish it. Starting a
+// new consent cancels any earlier one. A returnTo that isn't one of ReturnURLs is refused with api.ErrInvalidReturn.
+func (g *Google) Connect(ctx context.Context, sub, returnTo string) (string, error) {
+	if !g.returnAllowed(returnTo) {
+		return "", api.ErrInvalidReturn
+	}
 	cfg, err := g.oauthConfig(ctx)
 	if err != nil {
 		return "", err
@@ -214,7 +234,7 @@ func (g *Google) Connect(ctx context.Context, sub string) (string, error) {
 	if err := g.States.Put(ctx, sub, nonce); err != nil {
 		return "", err
 	}
-	claims, err := json.Marshal(stateClaims{sub, nonce, g.Now().Add(StateTTL).Unix()})
+	claims, err := json.Marshal(stateClaims{sub, nonce, g.Now().Add(StateTTL).Unix(), returnTo})
 	if err != nil {
 		return "", err
 	}
@@ -223,26 +243,35 @@ func (g *Google) Connect(ctx context.Context, sub string) (string, error) {
 	return cfg.AuthCodeURL(payload+"."+signState(key, payload), oauth2.AccessTypeOffline, oauth2.ApprovalForce), nil
 }
 
-// verifyState checks the signature and age and uses the state up, in that order so a forged state can't cancel a real one.
-func (g *Google) verifyState(ctx context.Context, state string) (string, error) {
+// readState checks the signature and age, and uses nothing up.
+func (g *Google) readState(ctx context.Context, state string) (stateClaims, error) {
+	var claims stateClaims
 	key, err := g.Secrets.Get(ctx, SecretState)
 	if err != nil {
-		return "", fmt.Errorf("gcal: state key: %w", err)
+		return claims, fmt.Errorf("gcal: state key: %w", err)
 	}
 	payload, signature, ok := strings.Cut(state, ".")
 	if !ok || !hmac.Equal([]byte(signature), []byte(signState(key, payload))) {
-		return "", api.ErrInvalidState
+		return claims, api.ErrInvalidState
 	}
 	decoded, err := base64.RawURLEncoding.DecodeString(payload)
 	if err != nil {
-		return "", api.ErrInvalidState
+		return claims, api.ErrInvalidState
 	}
-	var claims stateClaims
 	if err := json.Unmarshal(decoded, &claims); err != nil || claims.Sub == "" {
-		return "", api.ErrInvalidState
+		return stateClaims{}, api.ErrInvalidState
 	}
 	if g.Now().Unix() > claims.Expires {
-		return "", api.ErrInvalidState
+		return stateClaims{}, api.ErrInvalidState
+	}
+	return claims, nil
+}
+
+// verifyState checks the signature and age and uses the state up, in that order so a forged state can't cancel a real one.
+func (g *Google) verifyState(ctx context.Context, state string) (string, error) {
+	claims, err := g.readState(ctx, state)
+	if err != nil {
+		return "", err
 	}
 	fresh, err := g.States.Consume(ctx, claims.Sub, claims.Nonce)
 	if err != nil {
@@ -254,14 +283,37 @@ func (g *Google) verifyState(ctx context.Context, state string) (string, error) 
 	return claims.Sub, nil
 }
 
-// Callback finishes a consent: it stores the token as this person's connection, makes sure Time blocks exists, and starts
-// a run. A Google account already connected to someone else is refused with api.ErrAccountTaken, before anything is made
-// in it: revoking access, by either person, would end both connections, and each would make its own Time blocks there.
-// The refused token is dropped, not revoked, since revoking it would end the other person's connection too.
-func (g *Google) Callback(ctx context.Context, state, code string) error {
-	sub, err := g.verifyState(ctx, state)
+// Callback takes Google's redirect after a consent and returns where to send the browser: the app's address the consent
+// started from, carrying Google's code and the state for the app to finish it with. It stores nothing and uses nothing
+// up. A state that is forged, expired, or from before consents returned to the app is refused with api.ErrInvalidState.
+func (g *Google) Callback(ctx context.Context, state, code string) (string, error) {
+	claims, err := g.readState(ctx, state)
+	if err != nil {
+		return "", err
+	}
+	back, err := url.Parse(claims.Return)
+	if err != nil || claims.Return == "" {
+		return "", api.ErrInvalidState
+	}
+	// Named apart from sign-in's code and state, which come back to the same address.
+	back.RawQuery = url.Values{"calendar_code": {code}, "calendar_state": {state}}.Encode()
+	return back.String(), nil
+}
+
+// Finish finishes a consent for sub, the person signed in to the app that the callback sent it back to: it stores the
+// token as their connection, makes sure Time blocks exists, and starts a run. A consent someone else started is refused
+// with api.ErrInvalidState, and used up. A Google account already connected to someone else is refused with
+// api.ErrAccountTaken, before anything is made in it: revoking access, by either person, would end both connections, and
+// each would make its own Time blocks there. The refused token is dropped, not revoked, since revoking it would end the
+// other person's connection too.
+func (g *Google) Finish(ctx context.Context, sub, state, code string) error {
+	owner, err := g.verifyState(ctx, state)
 	if err != nil {
 		return err
+	}
+	if owner != sub {
+		g.Log.Info("calendar_connect_refused", "user", obs.HashSub(sub), "reason", "started_by_another")
+		return api.ErrInvalidState
 	}
 	cfg, err := g.oauthConfig(ctx)
 	if err != nil {

@@ -20,7 +20,7 @@ import (
 
 func TestConsentURLAsksForOfflineAccessAndTheThreeScopes(t *testing.T) {
 	w := newWorld(t)
-	raw, err := w.g.Connect(context.Background(), testSub)
+	raw, err := w.g.Connect(context.Background(), testSub, testReturn)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,12 +47,92 @@ func TestConsentURLAsksForOfflineAccessAndTheThreeScopes(t *testing.T) {
 func TestConnectFailsWithoutClientSecrets(t *testing.T) {
 	w := newWorld(t)
 	delete(w.secrets.values, SecretClientID)
-	if _, err := w.g.Connect(context.Background(), testSub); err == nil {
+	if _, err := w.g.Connect(context.Background(), testSub, testReturn); err == nil {
 		t.Fatal("no error")
 	}
 }
 
-func TestCallbackStoresTheTokenAndCreatesTheCalendar(t *testing.T) {
+// A consent comes back only to the app's own addresses, and a local web app's at any port when it is listed without one.
+func TestConnectReturnsOnlyToTheAppsAddresses(t *testing.T) {
+	w := newWorld(t)
+	ctx := context.Background()
+	w.g.ReturnURLs = []string{testReturn, "https://app.example.test/auth/callback", "http://localhost/auth/callback", "http://127.0.0.1:5199/auth/callback"}
+	for _, to := range []string{testReturn, "https://app.example.test/auth/callback", "http://localhost:5173/auth/callback", "http://127.0.0.1:5199/auth/callback"} {
+		if _, err := w.g.Connect(ctx, testSub, to); err != nil {
+			t.Errorf("%s: %v", to, err)
+		}
+	}
+	for _, to := range []string{
+		"", "https://elsewhere.example.test/auth/callback", "https://app.example.test/auth/callback?next=x", "https://app.example.test/other",
+		"multiscale://other", "http://localhost/other", "http://localhost:5173/other", "http://localhost:5173/auth/callback?next=x",
+		"http://someone@localhost:5173/auth/callback", "https://localhost:5173/auth/callback", "http://127.0.0.1:5173/auth/callback",
+		"http://localhost.example.test:5173/auth/callback",
+	} {
+		if _, err := w.g.Connect(ctx, testSub, to); !errors.Is(err, api.ErrInvalidReturn) {
+			t.Errorf("%q: %v", to, err)
+		}
+	}
+}
+
+// The callback sends the browser back to the app's address the consent started from, with Google's code and the state
+// under names of their own. It stores nothing and uses nothing up: the app finishes it, signed in.
+func TestCallbackStoresNothingAndSendsTheBrowserBackToTheApp(t *testing.T) {
+	w := newWorld(t)
+	ctx := context.Background()
+	state, code := w.consent(testSub)
+	back, err := w.g.Callback(ctx, state, code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, err := url.Parse(back)
+	if err != nil || u.Scheme+"://"+u.Host+u.Path != testReturn || len(u.Query()) != 2 || u.Query().Get("calendar_code") != code || u.Query().Get("calendar_state") != state {
+		t.Fatalf("%q %v", back, err)
+	}
+	if w.storedToken(testSub) != "" || w.calendarRecord(testSub)["connected"].V == true || w.fake.Writes() != 0 || w.triggers != 0 {
+		t.Fatal("the callback connected")
+	}
+	if err := w.g.Finish(ctx, testSub, state, code); err != nil {
+		t.Fatalf("finished after the callback: %v", err)
+	}
+
+	// A forged or expired state, or one from before consents came back to the app, sends the browser nowhere.
+	claims, _ := json.Marshal(stateClaims{Sub: testSub, Nonce: "n1", Expires: w.now.Add(time.Minute).Unix()})
+	payload := base64.RawURLEncoding.EncodeToString(claims)
+	older := payload + "." + signState("state-key", payload)
+	later, _ := w.consent(testSub)
+	w.now = w.now.Add(StateTTL + time.Second)
+	for name, bad := range map[string]string{"junk": "junk", "expired": later, "from before": older} {
+		if back, err := w.g.Callback(ctx, bad, code); !errors.Is(err, api.ErrInvalidState) || back != "" {
+			t.Errorf("%s: %q %v", name, back, err)
+		}
+	}
+}
+
+// Only the person who started a consent can finish it. Finished by anyone else, it is refused before anything is
+// stored or made, and used up.
+func TestFinishRefusesAConsentSomeoneElseStarted(t *testing.T) {
+	w := newWorld(t)
+	ctx := context.Background()
+	const other = "someone-else"
+	state, code := w.consent(testSub)
+	if err := w.g.Finish(ctx, other, state, code); !errors.Is(err, api.ErrInvalidState) {
+		t.Fatalf("%v", err)
+	}
+	if w.storedToken(testSub) != "" || w.storedToken(other) != "" || w.fake.Writes() != 0 || w.triggers != 0 {
+		t.Fatal("connected")
+	}
+	if w.calendarRecord(testSub)["connected"].V == true || w.calendarRecord(other)["connected"].V == true {
+		t.Fatal("shown connected")
+	}
+	if err := w.g.Finish(ctx, testSub, state, code); !errors.Is(err, api.ErrInvalidState) {
+		t.Fatalf("not used up: %v", err)
+	}
+	if lines := w.logLines("calendar_connect_refused"); len(lines) != 1 || lines[0]["reason"] != "started_by_another" {
+		t.Fatalf("%s", w.logs)
+	}
+}
+
+func TestFinishStoresTheTokenAndCreatesTheCalendar(t *testing.T) {
 	w := newWorld(t)
 	w.connect(testSub)
 
@@ -134,7 +214,7 @@ func TestASecondPersonCannotConnectAGoogleAccountSomeoneElseHas(t *testing.T) {
 	w.connect(testSub)
 	writes := w.fake.Writes()
 	state, code := w.consentAs(other, googleAccount(testSub))
-	if err := w.g.Callback(context.Background(), state, code); !errors.Is(err, api.ErrAccountTaken) {
+	if err := w.g.Finish(context.Background(), other, state, code); !errors.Is(err, api.ErrAccountTaken) {
 		t.Fatalf("%v", err)
 	}
 	if w.fake.Writes() != writes {
@@ -179,7 +259,7 @@ func TestALostRaceForAGoogleAccountTakesBackItsCalendar(t *testing.T) {
 	w.g.Connections = racingConnections{w.conns, func() {
 		w.conns.holders[accountID(googleAccount(testSub))] = "someone-else"
 	}}
-	if err := w.g.Callback(context.Background(), state, code); !errors.Is(err, api.ErrAccountTaken) {
+	if err := w.g.Finish(context.Background(), testSub, state, code); !errors.Is(err, api.ErrAccountTaken) {
 		t.Fatalf("%v", err)
 	}
 	if w.timeBlocks() != "" {
@@ -197,7 +277,7 @@ func (r racingConnections) Put(ctx context.Context, conn connection, previous co
 	return r.memConnections.Put(ctx, conn, previous)
 }
 
-func TestCallbackRefusesBadStates(t *testing.T) {
+func TestFinishRefusesBadStates(t *testing.T) {
 	w := newWorld(t)
 	ctx := context.Background()
 	state, code := w.consent(testSub)
@@ -212,7 +292,7 @@ func TestCallbackRefusesBadStates(t *testing.T) {
 		return base64.RawURLEncoding.EncodeToString(forged) + "." + sig
 	}()
 	for name, bad := range map[string]string{"empty": "", "junk": "junk", "no signature": strings.SplitN(state, ".", 2)[0] + ".", "forged": tampered, "not base64": "%%%.%%%"} {
-		if err := w.g.Callback(ctx, bad, code); !errors.Is(err, api.ErrInvalidState) {
+		if err := w.g.Finish(ctx, testSub, bad, code); !errors.Is(err, api.ErrInvalidState) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
@@ -224,22 +304,22 @@ func TestCallbackRefusesBadStates(t *testing.T) {
 	other := newWorld(t)
 	other.secrets.values[SecretState] = "another-key"
 	foreign, _ := other.consent(testSub)
-	if err := w.g.Callback(ctx, foreign, code); !errors.Is(err, api.ErrInvalidState) {
+	if err := w.g.Finish(ctx, testSub, foreign, code); !errors.Is(err, api.ErrInvalidState) {
 		t.Errorf("other key: %v", err)
 	}
 
 	// Short-lived.
 	w.now = w.now.Add(StateTTL + time.Second)
-	if err := w.g.Callback(ctx, state, code); !errors.Is(err, api.ErrInvalidState) {
+	if err := w.g.Finish(ctx, testSub, state, code); !errors.Is(err, api.ErrInvalidState) {
 		t.Errorf("expired: %v", err)
 	}
 	w.now = testNow
 
 	// Single-use, and the failed tries above did not use it up.
-	if err := w.g.Callback(ctx, state, code); err != nil {
+	if err := w.g.Finish(ctx, testSub, state, code); err != nil {
 		t.Fatalf("good state refused: %v", err)
 	}
-	if err := w.g.Callback(ctx, state, code); !errors.Is(err, api.ErrInvalidState) {
+	if err := w.g.Finish(ctx, testSub, state, code); !errors.Is(err, api.ErrInvalidState) {
 		t.Errorf("replayed: %v", err)
 	}
 }
@@ -248,18 +328,18 @@ func TestOnlyTheLatestConsentCounts(t *testing.T) {
 	w := newWorld(t)
 	first, code := w.consent(testSub)
 	second, _ := w.consent(testSub)
-	if err := w.g.Callback(context.Background(), first, code); !errors.Is(err, api.ErrInvalidState) {
+	if err := w.g.Finish(context.Background(), testSub, first, code); !errors.Is(err, api.ErrInvalidState) {
 		t.Fatalf("older state: %v", err)
 	}
-	if err := w.g.Callback(context.Background(), second, code); err != nil {
+	if err := w.g.Finish(context.Background(), testSub, second, code); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func TestCallbackReportsAFailedExchangeWithoutStoringAnything(t *testing.T) {
+func TestFinishReportsAFailedExchangeWithoutStoringAnything(t *testing.T) {
 	w := newWorld(t)
 	state, _ := w.consent(testSub)
-	err := w.g.Callback(context.Background(), state, "not-a-code")
+	err := w.g.Finish(context.Background(), testSub, state, "not-a-code")
 	if err == nil || errors.Is(err, api.ErrInvalidState) {
 		t.Fatalf("%v", err)
 	}
@@ -268,9 +348,9 @@ func TestCallbackReportsAFailedExchangeWithoutStoringAnything(t *testing.T) {
 	}
 }
 
-func TestCallbackRefusesAGrantWithNoRefreshToken(t *testing.T) {
+func TestFinishRefusesAGrantWithNoRefreshToken(t *testing.T) {
 	w := newWorld(t)
-	consentURL, err := w.g.Connect(context.Background(), testSub)
+	consentURL, err := w.g.Connect(context.Background(), testSub, testReturn)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -290,7 +370,7 @@ func TestCallbackRefusesAGrantWithNoRefreshToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := w.g.Callback(context.Background(), state, loc.Query().Get("code")); err == nil {
+	if err := w.g.Finish(context.Background(), testSub, state, loc.Query().Get("code")); err == nil {
 		t.Fatal("no error")
 	}
 	if _, stored := w.conns.conns[testSub]; stored {
@@ -298,7 +378,7 @@ func TestCallbackRefusesAGrantWithNoRefreshToken(t *testing.T) {
 	}
 }
 
-func TestACallbackStillSucceedsWhenTheFirstRunCannotStart(t *testing.T) {
+func TestAFinishStillSucceedsWhenTheFirstRunCannotStart(t *testing.T) {
 	w := newWorld(t)
 	w.trigger = errors.New("invoke failed")
 	w.connect(testSub)
@@ -527,7 +607,7 @@ func FuzzVerifyState(f *testing.F) {
 		g := &Google{Secrets: &memSecrets{values: map[string]string{SecretState: "state-key"}}, States: states, Now: func() time.Time { return now }}
 		exp := now.Unix() + expShift // may wrap, as the code compares it
 		states.Put(ctx, sub, nonce)
-		claims, _ := json.Marshal(stateClaims{sub, nonce, exp})
+		claims, _ := json.Marshal(stateClaims{sub, nonce, exp, testReturn})
 		payload := base64.RawURLEncoding.EncodeToString(claims)
 		genuine := payload + "." + signState("state-key", payload)
 		acceptable := sub != "" && nonce != "" && utf8.ValidString(sub) && utf8.ValidString(nonce) && exp >= now.Unix()

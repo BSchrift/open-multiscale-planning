@@ -29,11 +29,15 @@ type Syncer interface {
 
 // Calendar is the Google connection behind the /calendar routes.
 type Calendar interface {
-	// Connect returns the Google consent URL for this user.
-	Connect(ctx context.Context, sub string) (string, error)
-	// Callback finishes a consent from Google's redirect. It returns ErrInvalidState for a state that is forged, expired
-	// or used. The state, not a token, says who it is for.
-	Callback(ctx context.Context, state, code string) error
+	// Connect returns the Google consent URL for this user, whose consent comes back to the app at returnTo, one of the
+	// app's own addresses. It returns ErrInvalidReturn for any other.
+	Connect(ctx context.Context, sub, returnTo string) (string, error)
+	// Callback takes Google's redirect after a consent and returns the app's address to send the browser to, with what
+	// the app needs to finish it. It stores nothing, and returns ErrInvalidState for a state that is forged or expired.
+	Callback(ctx context.Context, state, code string) (string, error)
+	// Finish stores a consent's connection for this user, the one signed in to the app it came back to. It returns
+	// ErrInvalidState for a state that is forged, expired, used, or another user's.
+	Finish(ctx context.Context, sub, state, code string) error
 	// Refresh runs the calendar worker for this user.
 	Refresh(ctx context.Context, sub string) error
 	// Disconnect ends this user's connection to Google.
@@ -69,13 +73,16 @@ type Tokens interface {
 	Subject(ctx context.Context, token string) (string, bool)
 }
 
-// ErrInvalidState is what Calendar.Callback returns for a state it won't honour.
+// ErrInvalidState is what Calendar.Callback and Calendar.Finish return for a state they won't honour.
 var ErrInvalidState = errors.New("api: invalid state")
 
-// ErrAccountTaken is what Calendar.Callback returns for a Google account another person has connected.
+// ErrInvalidReturn is what Calendar.Connect returns for a return address that isn't the app's.
+var ErrInvalidReturn = errors.New("api: not the app's address")
+
+// ErrAccountTaken is what Calendar.Finish returns for a Google account another person has connected.
 var ErrAccountTaken = errors.New("api: Google account connected to someone else")
 
-// ErrScopesMissing is what Calendar.Callback returns for a consent with a permission unticked.
+// ErrScopesMissing is what Calendar.Finish returns for a consent with a permission unticked.
 var ErrScopesMissing = errors.New("api: consent left out a permission")
 
 // Server is every route of the API. A nil Calendar, Files or Account answers its routes with 501.
@@ -180,6 +187,7 @@ func (s *Server) Handler() http.Handler {
 	route("POST /sync", signedIn, s.sync)
 	route("POST /calendar/connect", signedIn, s.live(s.calendarConnect))
 	route("GET /calendar/callback", public, s.calendarCallback)
+	route("POST /calendar/finish", signedIn, s.live(s.calendarFinish))
 	route("POST /calendar/refresh", signedIn, s.live(s.calendarRefresh))
 	route("POST /calendar/disconnect", signedIn, s.live(s.calendarDisconnect))
 	// Google's push notifications: its headers name a channel, and the token only we can make proves it's genuine.
@@ -296,7 +304,16 @@ func (s *Server) calendarConnect(w http.ResponseWriter, r *http.Request, sub str
 	if s.Calendar == nil {
 		return notImplemented(w)
 	}
-	url, err := s.Calendar.Connect(r.Context(), sub)
+	// The app's address the consent comes back to. An app from before sends none, and is refused.
+	var body struct {
+		Return string `json:"return"`
+	}
+	readBody(w, r, &body)
+	url, err := s.Calendar.Connect(r.Context(), sub, body.Return)
+	if errors.Is(err, ErrInvalidReturn) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_return"})
+		return outcome{status: http.StatusBadRequest, errorType: "invalid_return"}
+	}
 	if err != nil {
 		return calendarFailed(w)
 	}
@@ -304,6 +321,7 @@ func (s *Server) calendarConnect(w http.ResponseWriter, r *http.Request, sub str
 	return outcome{status: http.StatusOK}
 }
 
+// calendarCallback sends the browser back to the app, which finishes the consent signed in, through calendarFinish.
 func (s *Server) calendarCallback(w http.ResponseWriter, r *http.Request, _ string) outcome {
 	if s.Calendar == nil {
 		return notImplemented(w)
@@ -313,20 +331,48 @@ func (s *Server) calendarCallback(w http.ResponseWriter, r *http.Request, _ stri
 	if state == "" || code == "" {
 		return callbackPage(w, http.StatusBadRequest, "invalid_callback", "Calendar not connected.")
 	}
-	err := s.Calendar.Callback(r.Context(), state, code)
+	back, err := s.Calendar.Callback(r.Context(), state, code)
 	switch {
 	case errors.Is(err, ErrInvalidState):
 		return callbackPage(w, http.StatusBadRequest, "invalid_state", "Calendar not connected.")
-	case errors.Is(err, ErrScopesMissing):
-		return callbackPage(w, http.StatusBadRequest, "google_scopes_missing",
-			"Calendar not connected. Leave every permission Google asks for ticked, then connect again.")
-	case errors.Is(err, ErrAccountTaken):
-		return callbackPage(w, http.StatusConflict, "google_account_taken",
-			"Calendar not connected. This Google account is connected to another Multiscale account. Disconnect it there, or connect a different Google account.")
 	case err != nil:
 		return callbackPage(w, http.StatusBadGateway, "calendar_failed", "Calendar not connected.")
 	}
-	return callbackPage(w, http.StatusOK, "", "Calendar connected. You can close this window.")
+	w.Header().Set("Location", back)
+	w.WriteHeader(http.StatusFound)
+	return outcome{status: http.StatusFound}
+}
+
+// calendarFinish stores the consent the callback sent back to the app, for the person signed in there if it is theirs.
+func (s *Server) calendarFinish(w http.ResponseWriter, r *http.Request, sub string) outcome {
+	if s.Calendar == nil {
+		return notImplemented(w)
+	}
+	var body struct {
+		State string `json:"state"`
+		Code  string `json:"code"`
+	}
+	if !readBody(w, r, &body) || body.State == "" || body.Code == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_callback"})
+		return outcome{status: http.StatusBadRequest, errorType: "invalid_callback"}
+	}
+	status, code := http.StatusNoContent, ""
+	switch err := s.Calendar.Finish(r.Context(), sub, body.State, body.Code); {
+	case errors.Is(err, ErrInvalidState):
+		status, code = http.StatusBadRequest, "invalid_state"
+	case errors.Is(err, ErrScopesMissing):
+		status, code = http.StatusBadRequest, "google_scopes_missing"
+	case errors.Is(err, ErrAccountTaken):
+		status, code = http.StatusConflict, "google_account_taken"
+	case err != nil:
+		return calendarFailed(w)
+	}
+	if code == "" {
+		w.WriteHeader(status)
+		return outcome{status: status}
+	}
+	writeJSON(w, status, map[string]string{"error": code})
+	return outcome{status: status, errorType: code}
 }
 
 func (s *Server) calendarRefresh(w http.ResponseWriter, r *http.Request, sub string) outcome {
@@ -351,7 +397,8 @@ func (s *Server) calendarDisconnect(w http.ResponseWriter, r *http.Request, sub 
 	return outcome{status: http.StatusNoContent}
 }
 
-// maxFilesBodyBytes bounds a /files request, which holds at most a few ids.
+// maxFilesBodyBytes bounds a /files or /calendar request, which holds at most a few ids, an address, or a consent's code
+// and state.
 const maxFilesBodyBytes = 16 << 10
 
 // filesUpload grants an upload for an attachment the caller synced. The body names only the attachment: its size, type
@@ -363,7 +410,7 @@ func (s *Server) filesUpload(w http.ResponseWriter, r *http.Request, sub string)
 	var body struct {
 		ID string `json:"id"`
 	}
-	if !readFilesBody(w, r, &body) {
+	if !readBody(w, r, &body) {
 		return filesFailed(w, files.ErrInvalidRequest)
 	}
 	upload, err := s.Files.GrantUpload(r.Context(), sub, body.ID)
@@ -381,7 +428,7 @@ func (s *Server) filesDownload(w http.ResponseWriter, r *http.Request, sub strin
 	var body struct {
 		IDs []string `json:"ids"`
 	}
-	if !readFilesBody(w, r, &body) {
+	if !readBody(w, r, &body) {
 		return filesFailed(w, files.ErrInvalidRequest)
 	}
 	downloads, err := s.Files.GrantDownloads(r.Context(), sub, body.IDs)
@@ -404,7 +451,7 @@ func (s *Server) filesUsage(w http.ResponseWriter, r *http.Request, sub string) 
 	return outcome{status: http.StatusOK}
 }
 
-func readFilesBody(w http.ResponseWriter, r *http.Request, into any) bool {
+func readBody(w http.ResponseWriter, r *http.Request, into any) bool {
 	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxFilesBodyBytes))
 	return err == nil && json.Unmarshal(raw, into) == nil
 }

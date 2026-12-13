@@ -30,6 +30,9 @@ import (
 
 const testSub = "user-sub-1"
 
+// testReturn is the app's address consents come back to.
+const testReturn = "multiscale://auth/callback"
+
 var testNow = time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
 
 // memRecords is the store's behaviour with no DynamoDB: real field merging, per user, and nothing done once a call's
@@ -310,6 +313,7 @@ func newWorld(t *testing.T) *world {
 			w.queued = append(w.queued, jobs...)
 			return nil
 		}),
+		ReturnURLs: []string{testReturn},
 	}
 	return w
 }
@@ -323,7 +327,7 @@ func googleAccount(sub string) string {
 	return sub + "@example.test"
 }
 
-// connect goes through consent and the callback as the given user, signing in to their own Google account.
+// connect goes through consent and finishes it as the given user, signing in to their own Google account.
 func (w *world) connect(sub string) {
 	w.t.Helper()
 	w.connectAs(sub, googleAccount(sub))
@@ -333,7 +337,7 @@ func (w *world) connect(sub string) {
 func (w *world) connectAs(sub, account string) {
 	w.t.Helper()
 	state, code := w.consentAs(sub, account)
-	if err := w.g.Callback(context.Background(), state, code); err != nil {
+	if err := w.g.Finish(context.Background(), sub, state, code); err != nil {
 		w.t.Fatal(err)
 	}
 }
@@ -345,7 +349,7 @@ func (w *world) consent(sub string) (state, code string) {
 
 func (w *world) consentAs(sub, account string) (state, code string) {
 	w.t.Helper()
-	consentURL, err := w.g.Connect(context.Background(), sub)
+	consentURL, err := w.g.Connect(context.Background(), sub, testReturn)
 	if err != nil {
 		w.t.Fatal(err)
 	}
@@ -1049,7 +1053,7 @@ func TestALostAnswerWhenConnectingMakesNoSecondCalendar(t *testing.T) {
 		w := newWorld(t)
 		state, code := w.consent(testSub)
 		w.fake.Outage(fakes.GoogleOutage{After: after, Calls: -1, Applied: true})
-		err := w.g.Callback(context.Background(), state, code)
+		err := w.g.Finish(context.Background(), testSub, state, code)
 		w.fake.Outage(fakes.GoogleOutage{})
 		if err != nil {
 			w.connect(testSub)

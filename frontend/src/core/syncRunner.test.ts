@@ -507,7 +507,7 @@ describe('startAppSync', () => {
       const authorized = (init.headers as Record<string, string>).authorization === `Bearer ${accessToken}`;
       if (!authorized) return new Response('{}', { status: 401 });
       if (url === `${API}/calendar/connect`) return new Response(JSON.stringify({ url: 'https://consent.example.test/?state=s' }));
-      if (url === `${API}/calendar/refresh` || url === `${API}/calendar/disconnect`) return new Response(null, { status: 204 });
+      if (url === `${API}/calendar/refresh` || url === `${API}/calendar/disconnect` || url === `${API}/calendar/finish`) return new Response(null, { status: 204 });
       try {
         return new Response(JSON.stringify(await server.send(JSON.parse(init.body as string))));
       } catch (err) {
@@ -792,11 +792,55 @@ describe('startAppSync', () => {
     t.sync.stop();
   });
 
-  it('connecting a calendar opens its consent page in the browser', async () => {
+  it('connecting a calendar opens its consent page in the browser, to come back to the app where sign-in does', async () => {
     const t = await app();
     await t.finishSignIn();
     await t.sync.connectCalendar();
     expect(t.platform.opened.at(-1)).toBe('https://consent.example.test/?state=s');
+    const [, init] = t.fetchFn.mock.calls.find(([url]) => url === `${API}/calendar/connect`)!;
+    expect(JSON.parse(init.body as string)).toEqual({ return: t.platform.signInRedirectUri });
+    t.sync.stop();
+  });
+
+  it('finishes a consent the callback sends back, signed in, then syncs and tells the screens it connected', async () => {
+    const t = await app();
+    await t.finishSignIn();
+    const told: string[] = [];
+    t.sync.onCalendarConnect((outcome) => told.push(outcome));
+    await t.sync.connectCalendar();
+    const before = t.server.requests.length;
+    t.platform.openDeepLink(`${t.platform.signInRedirectUri}?calendar_code=google-code&calendar_state=signed-state`);
+    await vi.waitFor(() => expect(told).toEqual(['connected']));
+    const [, init] = t.fetchFn.mock.calls.find(([url]) => url === `${API}/calendar/finish`)!;
+    expect(JSON.parse(init.body as string)).toEqual({ code: 'google-code', state: 'signed-state' });
+    expect((init.headers as Record<string, string>).authorization).toBe('Bearer access-1');
+    await vi.waitFor(() => expect(t.server.requests.length).toBeGreaterThan(before));
+    // Not taken for a sign-in.
+    expect(await syncStatus(t.platform.db)).toEqual({ lastSyncAt: NOW, lastError: null });
+    expect(await getMeta(t.platform.db, META.signingIn)).toBeNull();
+    t.sync.stop();
+  });
+
+  it("tells the screens why a consent wasn't finished, and stops looking for the connection", async () => {
+    const t = await app();
+    await t.finishSignIn();
+    const told: string[] = [];
+    t.sync.onCalendarConnect((outcome) => told.push(outcome));
+    const answers: [Response, string][] = [
+      [new Response(JSON.stringify({ error: 'google_account_taken' }), { status: 409 }), 'google_account_taken'],
+      [new Response(JSON.stringify({ error: 'invalid_state' }), { status: 400 }), 'invalid_state'],
+      [new Response('Bad gateway', { status: 502 }), 'calendar_failed'],
+    ];
+    for (const [answer, outcome] of answers) {
+      await t.sync.connectCalendar();
+      t.fetchFn.mockImplementationOnce(async () => answer);
+      t.platform.openDeepLink(`${t.platform.signInRedirectUri}?calendar_code=c&calendar_state=s`);
+      await vi.waitFor(() => expect(told.at(-1)).toBe(outcome));
+      const before = t.server.requests.length;
+      await vi.advanceTimersByTimeAsync(MINUTE);
+      expect(t.server.requests.length).toBe(before);
+    }
+    expect((await syncStatus(t.platform.db)).lastError).toBeNull();
     t.sync.stop();
   });
 

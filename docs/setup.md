@@ -264,14 +264,18 @@ You can do this from **Settings > Google Calendar > Connect** in the app once it
 TOKEN=$(aws cognito-idp initiate-auth --client-id "$(out staging TestClientId)" --auth-flow USER_PASSWORD_AUTH \
   --auth-parameters "{\"USERNAME\":\"$EMAIL\",\"PASSWORD\":\"$PASSWORD\"}" \
   --query AuthenticationResult.AccessToken --output text)
-curl -s -X POST -H "Authorization: Bearer $TOKEN" "$(out staging ApiUrl)/calendar/connect" |
+curl -s -X POST -H "Authorization: Bearer $TOKEN" -d '{"return":"multiscale://auth/callback"}' "$(out staging ApiUrl)/calendar/connect" |
   node -p 'const b = require("fs").readFileSync(0, "utf8"); try { JSON.parse(b).url ?? b } catch { b }'
-unset PASSWORD TOKEN
+# Paste the multiscale:// address the browser was sent to after Google.
+read -r BACK
+node -p 'const q = new URL(process.argv[1]).searchParams; JSON.stringify({ code: q.get("calendar_code"), state: q.get("calendar_state") })' "$BACK" |
+  curl -s -X POST -H "Authorization: Bearer $TOKEN" -d @- "$(out staging ApiUrl)/calendar/finish"
+unset PASSWORD TOKEN BACK
 ```
 
 `$EMAIL` and `$PASSWORD` are your own from step 8.
 
-It prints the consent URL, decoded from the JSON response so its `&`s are intact, or the error if there's no URL. Open the URL within a few minutes. Google warns that it hasn't verified the app, which is expected for your own client: choose **Advanced**, then **Go to (app name)**, and allow the three scopes. Afterwards a **Time blocks** calendar appears in that Google account, and the worker keeps it matching your plan, running for each connected person every 30 minutes.
+It prints the consent URL, decoded from the JSON response so its `&`s are intact, or the error if there's no URL. Open the URL within a few minutes. Google warns that it hasn't verified the app, which is expected for your own client: choose **Advanced**, then **Go to (app name)**, and allow the three scopes. Google then sends the browser back to the app's address, `multiscale://auth/callback?calendar_code=…&calendar_state=…`, where the app would finish it signed in. With no app installed the browser can't open it: copy it from the address bar, or from the network panel of the browser's developer tools, and paste it for the second request, which finishes it as you. It answers nothing when it worked, or the error. Afterwards a **Time blocks** calendar appears in that Google account, and the worker keeps it matching your plan, running for each connected person every 30 minutes.
 
 ## 11. Run the integration suite against staging
 

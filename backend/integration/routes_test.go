@@ -1,8 +1,8 @@
 package integration
 
 import (
-	"encoding/json"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strings"
 	"testing"
@@ -17,7 +17,7 @@ func TestUnknownRoutesAndMethodsAreNotFound(t *testing.T) {
 	for _, route := range [][2]string{
 		{"GET", "/"}, {"POST", "/"}, {"GET", "/nothing"}, {"POST", "/sync/extra"}, {"POST", "/calendar"},
 		{"GET", "/sync"}, {"PUT", "/sync"}, {"DELETE", "/sync"},
-		{"GET", "/calendar/connect"}, {"GET", "/calendar/refresh"}, {"GET", "/calendar/disconnect"}, {"POST", "/calendar/callback"}, {"GET", "/calendar/notify"}, {"GET", "/v1/logs"},
+		{"GET", "/calendar/connect"}, {"GET", "/calendar/finish"}, {"GET", "/calendar/refresh"}, {"GET", "/calendar/disconnect"}, {"POST", "/calendar/callback"}, {"GET", "/calendar/notify"}, {"GET", "/v1/logs"},
 		{"GET", "/files/upload"}, {"GET", "/files/download"}, {"POST", "/files/usage"}, {"PUT", "/files/upload"},
 	} {
 		for _, token := range []string{"", a.tokens.access} {
@@ -181,23 +181,13 @@ func TestSmokeCalendarRefreshReachable(t *testing.T) {
 func TestConnectReturnsAConsentURL(t *testing.T) {
 	needs(t, googleClient)
 	a := signIn(t)
-	res := request(t, "POST", "/calendar/connect", a.tokens.access, nil)
-	if res.status != 200 {
-		t.Fatalf("%d %s", res.status, truncated(res.body))
-	}
-	var body struct {
-		URL string `json:"url"`
-	}
-	if err := json.Unmarshal(res.body, &body); err != nil {
-		t.Fatal(err)
-	}
-	consent, err := url.Parse(body.URL)
+	consent, err := url.Parse(consentURL(t, a))
 	if err != nil {
 		t.Fatal(err)
 	}
 	q := consent.Query()
 	if q.Get("state") == "" || q.Get("access_type") != "offline" || q.Get("prompt") != "consent" || q.Get("response_type") != "code" {
-		t.Fatalf("%s", body.URL)
+		t.Fatalf("%s", consent)
 	}
 	if !strings.HasSuffix(q.Get("redirect_uri"), "/calendar/callback") {
 		t.Fatalf("redirect %s", q.Get("redirect_uri"))
@@ -210,17 +200,19 @@ func TestConnectReturnsAConsentURL(t *testing.T) {
 	if strings.Contains(q.Get("scope"), "auth/calendar ") || strings.HasSuffix(q.Get("scope"), "auth/calendar") {
 		t.Errorf("asks for the whole calendar: %s", q.Get("scope"))
 	}
+
+	// A consent comes back only to the app. An app from before, which names no address, is refused.
+	for _, ask := range []string{``, `{}`, `{"return":"https://elsewhere.example.test/auth/callback"}`} {
+		if res := request(t, "POST", "/calendar/connect", a.tokens.access, []byte(ask)); res.status != 400 || !strings.Contains(string(res.body), `"invalid_return"`) {
+			t.Errorf("%s: %d %s", ask, res.status, truncated(res.body))
+		}
+	}
 }
 
 func TestCallbackRefusesWhatItCantTrust(t *testing.T) {
 	needs(t, googleClient)
 	a := signIn(t)
-	res := request(t, "POST", "/calendar/connect", a.tokens.access, nil)
-	var body struct {
-		URL string `json:"url"`
-	}
-	json.Unmarshal(res.body, &body)
-	consent, err := url.Parse(body.URL)
+	consent, err := url.Parse(consentURL(t, a))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -244,5 +236,17 @@ func TestCallbackRefusesWhatItCantTrust(t *testing.T) {
 				t.Fatalf("%d %s", res.status, res.body)
 			}
 		})
+	}
+
+	// A genuine one is only sent back to the app, which finishes it signed in; nothing is exchanged or stored here.
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	res, err := client.Get(target.APIURL + "/calendar/callback?" + url.Values{"state": {state}, "code": {"abc"}}.Encode())
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	back, err := res.Location()
+	if res.StatusCode != 302 || err != nil || back.Scheme+"://"+back.Host+back.Path != appReturn || back.Query().Get("calendar_state") != state || back.Query().Get("calendar_code") != "abc" {
+		t.Fatalf("%d %v", res.StatusCode, back)
 	}
 }

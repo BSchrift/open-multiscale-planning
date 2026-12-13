@@ -231,7 +231,7 @@ type attachment struct {
 	deleted                                  bool
 }
 
-// writeArchive writes the zip: README.md; records/<type>.json for each type in the person's partition; notes/<title>.md
+// writeArchive writes the zip: README.md, with the sign-in's email; records/<type>.json for each type in the person's partition; notes/<title>.md
 // for each note, with its photos and files in notes/<title>/ beside it; and files/<attachment id>/<name> for every other
 // attachment's file in the bucket. Every path is relative, so the whole can nest in a folder of its own. It holds no
 // more than the attachments' names in memory: records and notes go straight into the zip as they're read.
@@ -241,6 +241,15 @@ func (s *Service) writeArchive(ctx context.Context, sub string, w io.Writer, at 
 	if err != nil {
 		return counts, err
 	}
+	// The sign-in's email is theirs too, and lives in the user pool rather than the partition.
+	email, err := s.Identity.Email(ctx, sub)
+	if err != nil {
+		return counts, err
+	}
+	account := ""
+	if email != "" {
+		account = "\nAccount: " + email + "\n"
+	}
 	archive := zip.NewWriter(w)
 	create := func(name string, method uint16) (io.Writer, error) {
 		return archive.CreateHeader(&zip.FileHeader{Name: name, Method: method, Modified: at})
@@ -249,7 +258,7 @@ func (s *Service) writeArchive(ctx context.Context, sub string, w io.Writer, at 
 	if err != nil {
 		return counts, err
 	}
-	if _, err := io.WriteString(readme, strings.ReplaceAll(readmeText, "{at}", at.UTC().Format(time.RFC3339))); err != nil {
+	if _, err := strings.NewReplacer("{at}", at.UTC().Format(time.RFC3339), "{account}", account).WriteString(readme, readmeText); err != nil {
 		return counts, err
 	}
 	// Records come in type order, so each type's file is written whole before the next opens.
@@ -587,7 +596,7 @@ func bidi(r rune) bool {
 const readmeText = `# Your Multiscale data
 
 Exported {at}. This is everything Multiscale's server held for your account at that time.
-
+{account}
 ## What's here
 
 - ` + "`records/`" + `: one JSON file per kind of record, such as ` + "`task.json`" + `, ` + "`project.json`" + ` and ` + "`time_block.json`" + `. Each

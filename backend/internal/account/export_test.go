@@ -85,6 +85,7 @@ func TestAnExportHoldsEveryRecordOfEveryTypeItsFilesAndAReadme(t *testing.T) {
 	w := newWorld(t)
 	w.seed("alice", 3)
 	w.seed("bob", 3)
+	w.identity.emails = map[string]string{"alice": "alice@example.com", "bob": "bob@example.com"}
 	files := w.exportOf("alice")
 
 	want := []string{
@@ -111,7 +112,9 @@ func TestAnExportHoldsEveryRecordOfEveryTypeItsFilesAndAReadme(t *testing.T) {
 	if memo := records(t, files, "records/memo.json"); len(memo) != 1 || memo[0]["title"] != "A note of alice" {
 		t.Fatalf("memo %+v", memo)
 	}
-	if !strings.Contains(files["README.md"], "records/") || !strings.Contains(files["README.md"], "2026-11-17") {
+	// The sign-in's email is the person's data too, and lives in the user pool, not the partition.
+	if !strings.Contains(files["README.md"], "records/") || !strings.Contains(files["README.md"], "2026-11-17") ||
+		!strings.Contains(files["README.md"], "Account: alice@example.com") {
 		t.Fatalf("README %q", files["README.md"])
 	}
 	for name, body := range files {

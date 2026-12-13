@@ -167,6 +167,17 @@ describe('Inbox rows', () => {
     });
   }
 
+  it('undoes a rename from the undo history once its toast has gone', async () => {
+    const t = await renderScreen('inbox', { seed });
+    await userEvent.click(await screen.findByRole('button', { name: 'Rename Fix the gate' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Title' }), ' latch');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Renamed to Fix the gate latch.');
+    expect(t.history.next().undo).toBe('Rename');
+    expect(await t.history.undo()).toMatchObject({ kind: 'done' });
+    expect((await getRecord(t.db, 'task', 'i2'))?.title).toBe('Fix the gate');
+  });
+
   it('keeps Assign on desktop and › on phone for Process, and hides the pencil while selecting', async () => {
     let t = await renderScreen('inbox', { seed });
     await userEvent.click(await screen.findByRole('button', { name: 'Assign Fix the gate' }));

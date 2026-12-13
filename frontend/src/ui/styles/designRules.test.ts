@@ -82,13 +82,19 @@ describe('the component rules', () => {
     expect(tsxViolations('components/ds/Button.tsx', tsx)).toEqual([]);
   });
 
+  it("report a field's error with no id for its field to name", () => {
+    const tsx = `export const A = () => <><div className="fielderr" role="alert">No</div><p className="fielderr" id={id}>Ok</p><p className="fielderr" {...err.message}>Ok</p></>;`;
+    expect(rules(tsxViolations('screens/a.tsx', tsx))).toEqual(['fielderr: className="fielderr"']);
+  });
+
   it('pass text and buttons that use the shared components', () => {
     const tsx = `export const A = () => <Button variant="primary">Save <Icon name="chevron-right" /></Button>;`;
     expect(tsxViolations('screens/a.tsx', tsx)).toEqual([]);
   });
 });
 
-// Nothing in the app breaks them: a raw value, a glyph icon or a hand-built button fails here, saying where it is.
+// Nothing in the app breaks them: a raw value, a glyph icon, a hand-built button or an untied field error fails here,
+// saying where it is.
 describe('the app', () => {
   const ui = join(import.meta.dirname, '..');
   const files = readdirSync(ui, { recursive: true, encoding: 'utf8' }).filter((file) => !/\.test\.tsx?$/.test(file));

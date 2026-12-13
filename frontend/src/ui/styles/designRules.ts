@@ -1,6 +1,7 @@
 // The design system's rules, as checks over the source: stylesheets take every raw value from tokens.css, a tag's
 // colour is read only by the pill's own stylesheet, and
-// components draw icons with the SVG set and buttons with the shared Button. docs/design.md explains the rules;
+// components draw icons with the SVG set and buttons with the shared Button, and a field's error has an id for its field
+// to name. docs/design.md explains the rules;
 // designRules.test.ts runs them over the app. Test-only: nothing in the app imports this.
 
 import { parseAst } from 'vite';
@@ -103,6 +104,16 @@ export function tsxViolations(file: string, source: string): Violation[] {
       if (cls && strings(cls.value).some((s) => /(^|\s)btn(\s|$)/.test(s))) {
         const end = (cls as { end?: number }).end ?? cls.start;
         found.push({ file, line: at(node.start), rule: 'button', text: `<button ${source.slice(cls.start, end)}`, start: node.start });
+      }
+    }
+    // A field's error has an id, or takes one from useFieldError, for its field's aria-describedby (WCAG 1.3.1).
+    if (node.type === 'JSXOpeningElement') {
+      const attrs = node.attributes as Node[];
+      const cls = attrs.find((a) => a.type === 'JSXAttribute' && (a.name as { name?: string }).name === 'className');
+      const tied = attrs.some((a) => a.type === 'JSXSpreadAttribute' || (a.type === 'JSXAttribute' && (a.name as { name?: string }).name === 'id'));
+      if (cls && !tied && strings(cls.value).some((s) => /(^|\s)fielderr(\s|$)/.test(s))) {
+        const end = (cls as { end?: number }).end ?? cls.start;
+        found.push({ file, line: at(node.start), rule: 'fielderr', text: source.slice(cls.start, end), start: node.start });
       }
     }
     for (const [key, value] of Object.entries(node)) if (key !== 'type') visit(value);

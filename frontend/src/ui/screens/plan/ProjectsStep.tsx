@@ -35,7 +35,7 @@ import { status, withStatusLine } from '../../../core/status';
 import { closeProject, isOpenTask, scheduledWork } from '../../../core/tasks';
 import type { Fields, LocalDate, Milestone, Objective, Task } from '../../../core/types';
 import { useApp } from '../../app/store';
-import { CloseQuestion, DateForm, ProjectAdd, useLeave } from '../../components/editors';
+import { CloseQuestion, DateForm, ProjectAdd, UNSAVED, useLeave } from '../../components/editors';
 import { OneOffDateForm } from '../../components/oneoff';
 import { Pill } from '../../components/Pill';
 import { Popover } from '../../components/Popover';
@@ -54,6 +54,7 @@ import { StepHead } from './StepHead';
 import type { Head } from './StepHead';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { useFieldError } from '../../components/ds/Controls';
 
 /** Within this many days of the band's end, a dropped diamond means "by the end" rather than a date. */
 const EDGE_DAYS = 3;
@@ -227,6 +228,7 @@ function ProjectRow(props: RowProps) {
   // The menu's start date waits for Save, as a dragged one doesn't.
   const [startDraft, setStartDraft] = useState<LocalDate | null>(null);
   const [menuError, setMenuError] = useState('');
+  const tie = useFieldError(menuError !== UNSAVED && menuError);
   const closeMenu = () => {
     setMenu(false);
     setAsking(null);
@@ -430,6 +432,7 @@ function ProjectRow(props: RowProps) {
               Start date
               <input
                 className="field datefield"
+                {...tie.field()}
                 type="date"
                 value={startDraft ?? project.start}
                 onChange={(event) => {
@@ -439,7 +442,7 @@ function ProjectRow(props: RowProps) {
               />
             </label>
             {menuError && (
-              <div className="fielderr" role="alert">
+              <div className="fielderr" {...tie.message} role="alert">
                 {menuError}
               </div>
             )}

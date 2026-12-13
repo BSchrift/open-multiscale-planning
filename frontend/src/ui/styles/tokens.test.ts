@@ -117,6 +117,10 @@ const PAIRS: [string, string, number][] = [
   ...['card', 'ground', 'raised'].map((bg): [string, string, number] => ['line', bg, PART]),
   ...['card', 'ground', 'raised'].map((bg): [string, string, number] => ['focus', bg, PART]),
   ['accent', 'card', PART],
+  // The lit row's edge in a menu or a list, beside its tint, on the raised menu.
+  ['accent', 'raised', PART],
+  ['accent', 'accent-tint', PART],
+  ['accent', 'wash', PART],
   ...['project', 'practice', 'oneoff'].flatMap((kind): [string, string, number][] => [
     [kind, 'card', PART],
     [kind, `${kind}-tint`, PART],

@@ -10,10 +10,12 @@ import { MAX_TITLE } from '../../../core/captureTitle';
 import { formatMinutes, localDate } from '../../../core/dates';
 import { whenWords } from '../../../core/dayWords';
 import { datedFirst } from '../../../core/queries';
+import { applyPlanChange } from '../../../core/plan';
 import type { InboxRow } from '../../../core/queries';
 import { tagsShown } from '../../../core/tags';
 import type { TagColour, TagFilter } from '../../../core/tags';
 import type { Fields } from '../../../core/types';
+import { recorded } from '../../../core/undo';
 import { useApp, useMutation, useToday } from '../../app/store';
 import { dayWord, formatRange } from '../blocks/describe';
 import { TaskName, useOpenTask } from '../task/TaskName';
@@ -24,6 +26,12 @@ import './inbox.css';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
 import { TagPills } from '../ds/TagPill';
+
+/** What the Process button says; with tags chosen it counts what shows, and its name says which tags, as the slot above does. */
+export function processWords(n: number, filter: TagFilter | null): { text: string; name: string | undefined } {
+  const text = filter ? `Process ${n === 1 ? 'this' : 'these'} ${n}` : `Process ${n} ${n === 1 ? 'item' : 'items'}`;
+  return { text, name: filter ? `${text}, tagged ${filter.tags.join(filter.match === 'all' ? ' and ' : ' or ')}` : undefined };
+}
 
 export function InboxList(props: {
   rows: readonly InboxRow[];
@@ -42,7 +50,8 @@ export function InboxList(props: {
   const list = useRef<HTMLDivElement>(null);
   const openTask = useOpenTask();
   const toast = useToast();
-  const rename = useMutation((w, id: string, fields: Fields<'task'>) => w.set('task', id, fields));
+  // With what it wrote, for the undo history.
+  const rename = useMutation(async (w, id: string, fields: Fields<'task'>) => recorded(w.sql, await applyPlanChange(w, { writes: [{ type: 'task', id, fields }] })));
   const zone = useApp().clock.zone();
   const today = useToday();
   if (rows.length === 0) return null;
@@ -58,10 +67,10 @@ export function InboxList(props: {
     setRenaming(null);
   };
   const saveName = async (i: InboxRow, title: string) => {
-    const previous = await rename.run(i.id, { title });
-    if (!previous) return;
+    const done = await rename.run(i.id, { title });
+    if (!done) return;
     stopRenaming(i.id);
-    toast.show(`Renamed to ${title}.`, { undo: () => rename.run(i.id, previous) });
+    toast.show(`Renamed to ${title}.`, { step: { name: 'Rename', subject: { type: 'task', id: i.id }, ...done } });
   };
 
   // Only items still in the Inbox count, so one given a home elsewhere meanwhile drops out.

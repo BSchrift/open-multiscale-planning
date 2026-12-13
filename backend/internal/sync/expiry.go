@@ -23,6 +23,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 
+	"github.com/BSchrift/open-multiscale-planning/backend/internal/ddb"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/obs"
 )
 
@@ -186,7 +187,7 @@ func (c *Cleanup) scan(ctx context.Context, now time.Time) (map[string]*expiring
 			ExpressionAttributeNames: map[string]string{"#expires": ttlAttribute, "#value": "value"},
 			ExpressionAttributeValues: map[string]types.AttributeValue{
 				":mark": &types.AttributeValueMemberS{Value: markKey},
-				":rec":  &types.AttributeValueMemberS{Value: recordPrefix},
+				":rec":  &types.AttributeValueMemberS{Value: ddb.RecordPrefix},
 				":now":  number(now.Unix()),
 			},
 		})
@@ -196,7 +197,7 @@ func (c *Cleanup) scan(ctx context.Context, now time.Time) (map[string]*expiring
 		for _, item := range out.Items {
 			pk, _ := item["pk"].(*types.AttributeValueMemberS)
 			sk, _ := item["sk"].(*types.AttributeValueMemberS)
-			if pk == nil || sk == nil || !strings.HasPrefix(pk.Value, "user#") {
+			if pk == nil || sk == nil || !strings.HasPrefix(pk.Value, ddb.UserPrefix) {
 				continue
 			}
 			if sk.Value == markKey {

@@ -45,6 +45,13 @@ final class WidgetUITests: XCTestCase {
         }
     }
 
+    /// Without the extensions there's no App Group, so the share queue is off too: nothing shared can reach the app. With
+    /// them, NativeUITests shares into it.
+    func testShareImportIsOffWithoutTheExtensions() throws {
+        try XCTSkipIf(extensionsEnabled, "with the extensions on, NativeUITests shares into the app")
+        XCTAssertEqual(run("Shared", on: checksPage(shifted: false), expect: "shared:"), "shared:off")
+    }
+
     /// Without the extensions there's no App Group, so no widgets and nothing written for them: a free personal team's
     /// build. With them, the app writes the snapshot as it opens and again after a change, here an item captured.
     func testTheAppWritesTheWidgetSnapshotAfterAPlanChange() {

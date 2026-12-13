@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { fixedClock } from './clock';
-import { localToInstant } from './dates';
 import { applyPlanChange } from './plan';
 import {
   blockAhead,
@@ -23,16 +22,14 @@ import { DEFAULT_SETTINGS, getRecord, listRecords, transact, weekPlanId } from '
 import type { Writer } from './records';
 import { runSync } from './sync';
 import { fakeSyncServer } from './sync-testing';
+import { instantAt } from './time-testing';
 import { openTestDb } from '../platform/node-sqlite';
 
 // The week of Nov 16 is planned from Friday, Nov 13, in Chicago.
 const ZONE = 'America/Chicago';
 const WEEK = '2026-11-16';
 const ID = weekPlanningId(WEEK);
-const at = (date: string, time: string) => {
-  const [h, m] = time.split(':').map(Number);
-  return localToInstant(date, h! * 60 + (m ?? 0), ZONE);
-};
+const at = (date: string, time: string) => instantAt(date, time, ZONE);
 const FRIDAY = at('2026-11-13', '10:00');
 
 async function setup(now = FRIDAY, seed: (w: Writer) => Promise<unknown> = async () => undefined) {

@@ -5,11 +5,11 @@ import { loadAnalyticsData } from '../../../core/analytics';
 import type { AnalyticsData } from '../../../core/analytics';
 import { aimBucket, openTime, pushbackLately, weeklyAims, weekUse } from '../../../core/capacity';
 import type { Clock } from '../../../core/clock';
-import { blockMinutes, nowInstant, weekRange } from '../../../core/dates';
+import { blockMinutes, dayRange, nowInstant, thisWeek, today, weekRange } from '../../../core/dates';
 import type { Sql } from '../../../core/db';
 import { gatherBacklogs, gatherPlans, plannable, suggestions, weekMinutesByTask } from '../../../core/plan';
 import type { PlanContext, WeekInput } from '../../../core/plan';
-import { blocksInRange, needsNewTime, placedMinutes } from '../../../core/queries';
+import { blocksInRange, needsNewTime, placedMinutes, projectMilestones, projectTasks, pushbackBlocks, pushbackOutcomes, shownTasks, weekPicks } from '../../../core/queries';
 import type { BlockRow, QueueRow } from '../../../core/queries';
 import { queueItems } from '../../../core/queue';
 import { beforeThisWeek } from '../../../core/dayList';
@@ -21,7 +21,7 @@ export interface PlanningData {
   week: LocalDate;
   settings: Settings;
   records: AnalyticsData;
-  /** Every pick and week plan, which the queue needs to tell fresh work from work passed over. */
+  /** This week's picks and the last finished plan's, which the queue checks against, and every week plan. */
   picks: WeekPick[];
   weekPlans: WeekPlan[];
   /** This week's blocks. */
@@ -33,13 +33,29 @@ export interface PlanningData {
   placed: Minutes;
 }
 
-// shortcut: reads every record on each change, which is fine for one person's data; add narrower queries if it slows.
+/**
+ * Reads the week it plans, not the whole history, as Week does (screens/week/data.ts): its blocks and picks, and the last
+ * finished plan's picks for the queue; open tasks, those finished today, which Pick keeps struck through, every task and
+ * milestone of an active or paused project, and the tasks the blocks and picks name; and the blocks and answers of the
+ * weeks pushbackLately counts. Every goal, project, practice, time away and week plan, which are few. Each stop of Pick's
+ * estimate slider is a write, and every write has this read again.
+ */
 export async function loadPlanning(sql: Sql, clock: Clock, week: LocalDate): Promise<PlanningData> {
   const range = weekRange(week, clock.zone());
+  const current = thisWeek(clock);
   const [settings, records, picks, weekPlans, blocks, queue, calendar, sources, placed] = await Promise.all([
     getSettings(sql),
-    loadAnalyticsData(sql),
-    listRecords(sql, 'week_pick'),
+    loadAnalyticsData(sql, {
+      milestones: projectMilestones(sql),
+      // A paused project's tasks too, which shownTasks leaves out, each once, by id as every reader returns them.
+      tasks: Promise.all([
+        shownTasks(sql, { doneFrom: dayRange(today(clock), clock.zone()).from_utc, blocks: range, pushbackBefore: current, week }),
+        projectTasks(sql),
+      ]).then(([shown, ofProjects]) => [...new Map([...shown, ...ofProjects].map((t) => [t.id, t])).values()].sort((a, b) => (a.id < b.id ? -1 : 1))),
+      blocks: pushbackBlocks(sql, current),
+      outcomes: pushbackOutcomes(sql, current),
+    }),
+    weekPicks(sql, week),
     listRecords(sql, 'week_plan'),
     blocksInRange(sql, range),
     needsNewTime(sql),

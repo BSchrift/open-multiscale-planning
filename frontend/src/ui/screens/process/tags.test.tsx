@@ -136,14 +136,17 @@ describe.each(['desktop', 'phone'] as const)('the tag filter in Process, on %s',
     await waitFor(() => expect(close).toHaveBeenCalled());
   });
 
-  it('opened from planning, walks the whole Inbox, with no slot', async () => {
+  it.each([
+    ['weekly planning', { planning: '2026-11-02' }],
+    ['stretch planning', { stretchStart: '2026-11-02', stretchEnd: '2026-12-27' }],
+  ])('opened from %s, follows the filter as from the Inbox', async (_, params) => {
     filtered({ tags: ['errands'], match: 'any' });
-    await open({ layout, params: { planning: '2026-11-02' } });
+    await open({ layout, params });
     await screen.findByRole('heading', { level: 1, name: /Book the car service/ });
-    expect(within(top()).queryByRole('button', { name: /^Tags/ })).toBeNull();
-    expect(within(top()).getByText('1 of 5')).toBeInTheDocument();
+    expect(within(top()).getByRole('button', { name: 'Tags, showing only #errands' })).toBeInTheDocument();
+    expect(within(top()).getByText('1 of 3')).toBeInTheDocument();
     await skip();
-    expect(title()).toHaveTextContent('Read the article');
+    expect(title()).toHaveTextContent('Pick up the dry cleaning');
   });
 });
 

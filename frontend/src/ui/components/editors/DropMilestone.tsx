@@ -30,9 +30,6 @@ export function DropMilestone(props: { plan: ProjectPlan; ctx: PlanContext; mile
   return (
     <div className="stack8">
       <div className="strong">Drop {m.title}?</div>
-      {f.doneCount > 0 && (
-        <div className="small">{f.doneCount === 1 ? 'Its 1 done task stays on record.' : `Its ${f.doneCount} done tasks stay on record.`}</div>
-      )}
       {open.length > 0 && (
         <fieldset className="stack8 plainset">
           <legend className="small">

@@ -50,9 +50,8 @@ export function ReviewStep(props: { week: LocalDate; began: Instant; layout: Lay
               {name(r.bucket)}: {formatMinutes(r.got)} of {formatMinutes(r.aim)} aim
             </div>
           ))}
-          {left > 0 && <p className="quiet">{formatMinutes(left)} of what you picked isn't scheduled. It stays on its project or in One offs.</p>}
+          {left > 0 && <p className="quiet">{formatMinutes(left)} of what you picked isn't scheduled.</p>}
           {data.calendar?.connected && <p className="quiet">Finishing pushes these blocks to the Time blocks calendar.</p>}
-          {unmet.length > 0 && <p className="quiet">You can still finish short of an aim.</p>}
         </div>
       </div>
       <TimeUse open={m.open} planned={used} free={free} alerts={weekAlerts(m.slot, aims, m.pushback)} />

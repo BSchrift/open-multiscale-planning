@@ -34,6 +34,7 @@ import { useToast } from '../../components/Toast';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { TagField } from '../../components/ds/TagField';
+import { useFieldError } from '../../components/ds/Controls';
 
 /** What on the card is open to change: the Tags field opened from Add details or its key shows until the card moves on. */
 export type Editing = 'title' | 'date' | 'notes' | 'tags' | null;
@@ -411,6 +412,7 @@ function TitleForm(props: {
   const { phone } = props;
   const [title, setTitle] = useState(props.title);
   const [error, setError] = useState('');
+  const tie = useFieldError(error);
   const typed = title.trim();
   props.pending.current = typed && typed !== props.title ? () => props.onSave(typed) : null;
   const save = async (event: FormEvent) => {
@@ -423,6 +425,7 @@ function TitleForm(props: {
     <form className="stack8 pxtitleform" aria-label="Edit title" onSubmit={save} noValidate>
       <input
         className="pxtitlefield"
+        {...tie.field()}
         aria-label="Title"
         maxLength={MAX_TITLE}
         autoFocus
@@ -435,7 +438,7 @@ function TitleForm(props: {
         }}
       />
       {error && (
-        <div className="fielderr" role="alert">
+        <div className="fielderr" {...tie.message} role="alert">
           {error}
         </div>
       )}

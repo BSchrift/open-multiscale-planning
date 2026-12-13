@@ -32,6 +32,7 @@ import type { Slot } from '../../../core/slots';
 import type { Fields, LocalDate, Minutes } from '../../../core/types';
 import { recorded } from '../../../core/undo';
 import type { Layout, ScreenProps } from '../../app/registry';
+import { useLargeText } from '../../app/largeText';
 import { useNav } from '../../app/nav';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import type { BlockKind } from '../../components/blocks/describe';
@@ -266,6 +267,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   // Where it saves, with the week once one is chosen, since that's all that shows once the details are hidden.
   const savesTo = `${place}${chosenWeek ? `, ${chosenWeek} week` : ''}`;
   const phone = layout === 'phone';
+  const big = useLargeText();
 
   useEffect(() => {
     if (!saved) return;
@@ -508,7 +510,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     return (
       // Listing on its own, it may rise higher above the keyboard; a draft's sheet keeps clear of the draft above it.
       <Sheet label="Capture" onClose={close} {...(listShown && !slot ? { className: 'caplisting' } : {})}>
-        <form ref={form} className={`stack capform${listShown ? ' listing' : ''}`} onSubmit={submit}>
+        <form ref={form} className={`stack capform${listShown ? ' listing' : ''}${big ? ' big' : ''}`} onSubmit={submit}>
           {/* Its top, the grabber and the heading, drags the sheet down to close it. */}
           <div className="capgrab" onPointerDown={(e) => dragToClose(e, close)}>
             <div className="capgrabber" aria-hidden="true" />

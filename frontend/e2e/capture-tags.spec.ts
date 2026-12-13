@@ -121,3 +121,28 @@ test('at the largest text on phone, the line, its fill and Saves as with its pil
   await expectTapTarget(capture.getByRole('button', { name: 'Tag', exact: true }));
   await page.screenshot({ path: info.outputPath('capture-tags-largest.png') });
 });
+
+test("at the largest text on phone, the tags' list holds its last row whole, down to its count", async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', "the phone's text sizes");
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, records);
+  await textSize(page, 53);
+  await nav(page).getByRole('button', { name: /^Inbox/ }).click();
+  const { field } = await openCapture(page, true);
+  // A tag already typed puts its pill on Saves as, so the sheet is full and the list is as short as it gets.
+  await field.pressSequentially('Return the library books #errands #home');
+  const list = page.getByRole('listbox', { name: 'Tags' });
+  const last = list.getByRole('option').last();
+  await expect(last).toHaveAccessibleName('#home, 1 item');
+  await last.scrollIntoViewIfNeeded();
+  const count = last.locator('.tagcount');
+  await expect(count).toBeInViewport({ ratio: 1 });
+  const inside = await list.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const row = el.querySelector('[role="option"]:last-child')!.getBoundingClientRect();
+    return { top: row.top - (box.top + el.clientTop), bottom: box.top + el.clientTop + el.clientHeight - row.bottom };
+  });
+  expect(inside.top).toBeGreaterThanOrEqual(-0.5);
+  expect(inside.bottom).toBeGreaterThanOrEqual(-0.5);
+  await page.screenshot({ path: info.outputPath('capture-tag-list-largest.png') });
+});

@@ -40,6 +40,12 @@
   max-height: min(30dvh, 232px);
 }
 
+/* At the accessibility sizes a row, its pill over its count, is taller than the list gives way to, so there the list
+   keeps its height and the sheet scrolls, as the popups and Process scroll whole at these sizes. */
+[data-layout='phone'] .capform.big > .pkopts:has(> .tagopt) {
+  flex: none;
+}
+
 /* On phone, + Tag beside Add details. */
 .caplinkrow {
   display: inline-flex;

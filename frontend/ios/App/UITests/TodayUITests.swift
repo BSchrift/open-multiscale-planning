@@ -350,6 +350,45 @@ final class TodayUITests: ShellTestCase {
         }
     }
 
+    /// The day's tasks with no time are a list pinned under the day row, three rows then "1 more": it stays there as the
+    /// day scrolls, VoiceOver reads each row by its task and kind, its controls are 44pt, and a tick says so with Undo.
+    func testTodaysListIsPinnedUnderTheDayRowAndTicksInPlace() throws {
+        let app = launchApp(seed: "Seed day list")
+        allowNotificationsIfAsked()
+        let slim = app.page.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH '. Show the week'")).firstMatch
+        let heading = app.webButton(startingWith: "For today, 4 tasks")
+        onToday(heading, in: app)
+        exists(slim)
+        let more = app.webButton("1 more")
+        exists(more)
+        exists(app.webButton("Buy flour, One off"))
+        for target in [heading, more] {
+            XCTAssertGreaterThanOrEqual(target.frame.height, 44, "\(target.label) is under 44pt")
+        }
+        // It stays just under the day row as the day scrolls on to the evening.
+        let top = heading.frame.minY
+        XCTAssertGreaterThanOrEqual(top, slim.frame.maxY - 1, "the list is over the day row")
+        let margin = app.page.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.8))
+        margin.press(forDuration: 0.05, thenDragTo: margin.withOffset(CGVector(dx: 0, dy: -300)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertEqual(heading.frame.minY, top, accuracy: 2, "the list scrolled away with the day")
+        // A tick in place says so, with Undo.
+        app.webElement("Buy flour done").tap()
+        exists(app.webElement(startingWith: "Marked Buy flour done"))
+        exists(app.webButton("Undo"))
+    }
+
+    /// At the largest text the list scrolls with the page and opens folded, its count said in its heading's name.
+    func testAtTheLargestTextTodaysListOpensFolded() throws {
+        let app = launchApp(seed: "Seed day list", arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        allowNotificationsIfAsked()
+        let heading = app.webButton(startingWith: "For today, 4 tasks")
+        onToday(heading, in: app)
+        XCTAssertFalse(app.webElement("Buy flour done").exists, "the list opened rather than folded")
+        heading.tap()
+        exists(app.webElement("Buy flour done"))
+        XCTAssertLessThanOrEqual(heading.frame.maxX, app.frame.maxX + 0.5, "the heading runs off the screen")
+    }
+
     func testABlocksNotificationActionAnswersItInToday() {
         let app = launchApp(seed: "Seed soon", remindingOnLeave: true)
         allowNotificationsIfAsked()

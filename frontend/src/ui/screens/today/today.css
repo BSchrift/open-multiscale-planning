@@ -164,7 +164,7 @@
    end, clear of the blocks' names, which start at their left, and the hours' labels. It floats over the day and blocks
    raised on it, under the strip opened over them, and takes no height, so the day never moves as it comes or goes. One
    line; at the accessibility text sizes, its count alone, its name still saying it all. */
-[data-layout='phone'] .tdask { position: sticky; top: var(--fold-band, 56px); z-index: calc(var(--z-sticky) - 1); display: flex; align-items: flex-start; justify-content: flex-end; height: 0; padding-inline: var(--space-4); pointer-events: none; }
+[data-layout='phone'] .tdask { position: sticky; top: calc(var(--fold-band, 56px) + var(--day-list, 0px)); z-index: calc(var(--z-sticky) - 1); display: flex; align-items: flex-start; justify-content: flex-end; height: 0; padding-inline: var(--space-4); pointer-events: none; }
 [data-layout='phone'] .tdask > .btn { gap: var(--space-1); margin-top: var(--space-2); padding-inline: var(--space-3); border-radius: var(--radius-pill); box-shadow: var(--shadow-2); color: var(--ink-2); font-size: var(--fs-meta); line-height: var(--lh-meta); white-space: nowrap; pointer-events: auto; }
 [data-layout='phone'] .tdask > .btn svg { flex: none; width: 1em; height: 1em; }
 [data-layout='phone'] .tdbig .tdaskw { display: none; }
@@ -242,4 +242,83 @@
 [data-layout='phone'] .pane:has(.tdphone) {
   scroll-padding-top: calc(var(--pane-start) + var(--fold-band, 56px) + var(--space-2));
   overflow-anchor: none;
+}
+
+/* The day's list under the strip's day row (DayListBand.tsx), stuck there while the two fit in a third of the screen,
+   which sets --day-list on the page to its height for what's placed under it. What the day brings into view stops clear
+   of it too, by a scroll margin of its height rather than the page's scroll padding, since the list's own controls are in
+   that padding: focus on one would scroll the page to show it, and the stuck list with it, till the day came down. */
+[data-layout='phone'] .tdphone .tdpaged * {
+  scroll-margin-top: var(--day-list, 0px);
+}
+/* The list's own controls, stuck a little into that padding, are in view where they are. */
+[data-layout='phone'] .dlband.pinned * {
+  scroll-margin-top: calc(-1 * var(--space-2));
+}
+[data-layout='phone'] .dlband {
+  margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-4)) 0;
+  padding: var(--space-1) var(--space-4);
+  background: var(--ground);
+}
+[data-layout='phone'] .dlband.pinned {
+  position: sticky;
+  top: var(--fold-band, 56px);
+  z-index: calc(var(--z-sticky) - 1);
+}
+[data-layout='phone'] .dlband > .card {
+  padding: 0 var(--space-3) var(--space-1);
+  box-shadow: var(--shadow-1);
+}
+.dlhead {
+  position: relative;
+}
+.dlh {
+  margin: 0;
+}
+.dlfold {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.dlfold .dlt {
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+  font-weight: var(--fw-strong);
+}
+.dlfold .dlcount {
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+  white-space: nowrap;
+}
+.dlfold .ico {
+  margin-left: auto;
+  color: var(--ink-3);
+}
+/* "3 more" sits at the end of the heading's line, before the fold's chevron. */
+.dlhead .dlmore {
+  position: absolute;
+  top: 50%;
+  right: calc(var(--icon-md) + var(--space-2));
+  transform: translateY(-50%);
+}
+.dlband .dldone {
+  align-self: flex-start;
+}
+/* At the accessibility sizes the heading wraps, and "3 more" goes on a line of its own under it. */
+.dlbig .dlfold {
+  flex-wrap: wrap;
+}
+.dlbig .dlhead .dlmore {
+  position: static;
+  transform: none;
 }

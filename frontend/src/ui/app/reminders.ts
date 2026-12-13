@@ -9,8 +9,10 @@ import { answerBlock, answerBlocks, extendBlock, resumeBlock, startBlock, swapBl
 import type { Clock } from '../../core/clock';
 import { addWeeks, dayRange, instantMs, localDate, thisWeek, today, weekStart } from '../../core/dates';
 import { perf } from '../../core/perf';
-import { loadWeekPlanning, planningReminder, planningWeekOf } from '../../core/planning';
-import { blockRow, blocksInRange, inboxCount } from '../../core/queries';
+import { backOnList } from '../../core/dayList';
+import { loadWeekPlanning, planningReminder, planningWeekOf, weekWaiting } from '../../core/planning';
+import { blockRow, blocksInRange, inboxCount, needsNewTime, weekPicks } from '../../core/queries';
+import { queueItems } from '../../core/queue';
 import type { BlockRow } from '../../core/queries';
 import { CALENDAR_ID, getRecord, getSettings, listRecords, outcomeId } from '../../core/records';
 import { blockToTrade, REMINDER_ACTION, reminderRange, remindersToSchedule, snoozeUntil } from '../../core/reminders';
@@ -133,17 +135,30 @@ export function useReminders(): void {
   useEffect(() => platform.lifecycle.onForeground(() => setWake((n) => n + 1)), [platform]);
 
   const { data } = useQuery(
-    async (sql, c) => ({
-      blocks: await blocksInRange(sql, reminderRange(c)),
-      settings: await getSettings(sql),
-      away: await listRecords(sql, 'away_period'),
-      inbox: await inboxCount(sql),
+    async (sql, c) => {
+      const week = addWeeks(thisWeek(c), 1);
       // For the weekly reminder while next week's planning has no time.
-      plans: await listRecords(sql, 'week_plan'),
-      calendar: (await getRecord(sql, 'calendar', CALENDAR_ID)) ?? null,
-      sources: await listRecords(sql, 'calendar_source'),
-      next: await loadWeekPlanning(sql, addWeeks(thisWeek(c), 1)),
-    }),
+      const plans = await listRecords(sql, 'week_plan');
+      const picks = await weekPicks(sql, week);
+      // Needs a new time as Today lists it: a missed block of a task back on a day's list waits there instead.
+      const queue = [];
+      for (const q of queueItems(await needsNewTime(sql), plans, picks, c)) {
+        const task = await getRecord(sql, 'task', q.id);
+        if (!task || !backOnList(task, q.block_start, c)) queue.push(q);
+      }
+      const away = await listRecords(sql, 'away_period');
+      return {
+        blocks: await blocksInRange(sql, reminderRange(c)),
+        settings: await getSettings(sql),
+        away,
+        inbox: await inboxCount(sql),
+        need: weekWaiting(week, { queue, picks, blocks: [], away, clock: c }).need,
+        plans,
+        calendar: (await getRecord(sql, 'calendar', CALENDAR_ID)) ?? null,
+        sources: await listRecords(sql, 'calendar_source'),
+        next: await loadWeekPlanning(sql, week),
+      };
+    },
     [wake],
   );
 

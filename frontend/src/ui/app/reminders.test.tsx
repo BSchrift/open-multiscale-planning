@@ -204,6 +204,21 @@ describe('reminders', () => {
       expect(await screen.findByRole('dialog', { name: 'When will you plan next week?' })).toBeVisible();
     });
 
+    it('names how many tasks need a new time', async () => {
+      const thursday = (h: number) => localToInstant('2026-11-05', h * 60, ZONE);
+      const t = await renderApp({
+        now: FRIDAY,
+        zone: ZONE,
+        seed: async (w) => {
+          await seed(w);
+          await w.create('task', { kind: 'project', project_id: 'p', title: 'Draft the budget', estimate_min: 60 }, 't2');
+          await w.create('time_block', { task_id: 't2', start: thursday(10), end: thursday(11), tz: ZONE }, 'b2');
+          await w.create('block_outcome', { result: 'not', answered_at: thursday(11) }, outcomeId('b2'));
+        },
+      });
+      await waitFor(async () => expect((await weekly(t))?.body).toBe('About 30m. 1 task needs a new time. Fri 5pm is free.'));
+    });
+
     it('once showing, stays until next week’s planning has a time, then closes', async () => {
       const t = await renderApp({ now: FRIDAY, zone: ZONE, seed });
       await waitFor(async () => expect(await weekly(t)).toBeDefined());

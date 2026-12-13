@@ -40,6 +40,7 @@ import type { Writer } from './records';
 import { fits, GRID, offers, slotContext, slotInstants } from './slots';
 import type { Offer, PlacedBlock, Slot } from './slots';
 import { closeTask } from './tasks';
+import { plural } from './words';
 import type {
   AwayPeriod,
   CalendarSource,
@@ -307,6 +308,9 @@ export function weekWaiting(
   return { need, missed: recentMissed(input.blocks, input.away, input.clock).length };
 }
 
+/** '4 tasks need a new time', or '1 task needs a new time'. */
+export const needWords = (need: number) => `${plural(need, 'task needs', 'tasks need')} a new time`;
+
 export interface TimesInput {
   settings: Pick<Settings, 'availability' | 'avoided_slots'>;
   calendar: CalendarState | null;
@@ -390,12 +394,13 @@ const REMIND_BEFORE_MS = 3 * 60 * MINUTE_MS;
 
 /**
  * The weekly reminder, while next week's planning has no time: one notification, 3 hours before the time its row will
- * offer, whose one action opens the app on the times. Null once that planning is scheduled, finished or deleted, with
- * the switch in Settings off, or on away dates. Each device works it out again whenever the app runs.
+ * offer, whose one action opens the app on the times. It names how many tasks need a new time (weekWaiting). Null once
+ * that planning is scheduled, finished or deleted, with the switch in Settings off, or on away dates. Each device works
+ * it out again whenever the app runs, so the count can be a few hours old when it shows.
  */
 export function planningReminder(
   next: WeekPlanning,
-  input: TimesInput & { plans: readonly WeekPlan[]; inbox: number; on: boolean; away: readonly AwayPeriod[] },
+  input: TimesInput & { plans: readonly WeekPlan[]; inbox: number; need: number; on: boolean; away: readonly AwayPeriod[] },
 ): Reminder | null {
   const { clock } = input;
   if (!input.on || isPlanned(next) || next.task?.deleted_at || next.task?.done_at || blockAhead(next, clock)) return null;
@@ -410,7 +415,8 @@ export function planningReminder(
     block_id: weekPlanningId(next.week),
     at: toInstant(instantMs(start) - REMIND_BEFORE_MS),
     title: "Next week isn't planned yet",
-    body: `About ${formatMinutes(estimate)}. ${formatWeekdayShort(slot.date)} ${formatTimeOfDay(slot.start)} is free.`,
+    // A count only: the lock screen shows it.
+    body: `About ${formatMinutes(estimate)}. ${input.need ? `${needWords(input.need)}. ` : ''}${formatWeekdayShort(slot.date)} ${formatTimeOfDay(slot.start)} is free.`,
     actions: [{ id: REMINDER_ACTION.choosePlanningTime, title: 'Choose a time', opens_app: true }],
   };
 }

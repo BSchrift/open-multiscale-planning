@@ -419,6 +419,12 @@ records a request, about 60 requests for a year; both runs press Sync now until 
 measure, so that setup isn't counted. `gh workflow run perf-nightly.yml --ref <branch> -f battery=true` runs just these
 two on a branch, recording nothing.
 
+Beside those, the browser suite counts the syncs exactly, at desktop and phone sizes, on every PR
+(`e2e/sync-count.spec.ts`), against the same stand-in API and on a clock the test moves: a launch makes one sync; an
+idle hour makes one every 5 minutes, 12, each pushing nothing; one edit makes one push, 2 seconds later, carrying it;
+three edits within those 2 seconds make one push carrying all three; Sync now makes one sync; and none of these makes
+any other request to the API. A change that syncs more fails it.
+
 ### Budgets
 
 Each budget is the 90th percentile of CI's runs plus a quarter, rounded up; the counts are exact, since one sync more

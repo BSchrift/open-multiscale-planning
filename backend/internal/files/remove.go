@@ -5,13 +5,14 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/BSchrift/open-multiscale-planning/backend/internal/ddb"
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 )
 
 // The sort key prefix of an attachment's record, whose removal takes its file with it.
-const attachmentRecord = "rec#" + attachmentType + "#"
+const attachmentRecord = ddb.RecordPrefix + attachmentType + "#"
 
 // RemoverDB is the part of DynamoDB removing a file uses.
 type RemoverDB interface {
@@ -37,10 +38,10 @@ type Remover struct {
 // object first, so a failure part way leaves file#<id> for the next try to find; deleting again is harmless.
 func (r *Remover) Removing(ctx context.Context, pk, sk string) error {
 	id, ok := strings.CutPrefix(sk, attachmentRecord)
-	if !ok || !strings.HasPrefix(pk, "user#") {
+	if !ok || !strings.HasPrefix(pk, ddb.UserPrefix) {
 		return nil
 	}
-	fileKey := map[string]types.AttributeValue{"pk": str(pk), "sk": str(filePrefix + id)}
+	fileKey := map[string]types.AttributeValue{"pk": ddb.Str(pk), "sk": ddb.Str(filePrefix + id)}
 	out, err := r.DB.GetItem(ctx, &dynamodb.GetItemInput{TableName: aws.String(r.Table), Key: fileKey, ConsistentRead: aws.Bool(true)})
 	if err != nil {
 		return fmt.Errorf("files: remove: %w", err)
@@ -48,7 +49,7 @@ func (r *Remover) Removing(ctx context.Context, pk, sk string) error {
 	if out.Item == nil {
 		return nil
 	}
-	object := stringAttr(out.Item["key"])
+	object := ddb.StringAttr(out.Item["key"])
 	size, err := numberAttr(out.Item["size"])
 	if err != nil || object == "" {
 		return fmt.Errorf("files: remove: malformed %s", filePrefix)
@@ -62,11 +63,11 @@ func (r *Remover) Removing(ctx context.Context, pk, sk string) error {
 			Key:                       fileKey,
 			ConditionExpression:       aws.String("#key = :key"),
 			ExpressionAttributeNames:  map[string]string{"#key": "key"},
-			ExpressionAttributeValues: map[string]types.AttributeValue{":key": str(object)},
+			ExpressionAttributeValues: map[string]types.AttributeValue{":key": ddb.Str(object)},
 		}},
 		{Update: &types.Update{
 			TableName:                 aws.String(r.Table),
-			Key:                       map[string]types.AttributeValue{"pk": str(pk), "sk": str(storageKey)},
+			Key:                       map[string]types.AttributeValue{"pk": ddb.Str(pk), "sk": ddb.Str(storageKey)},
 			UpdateExpression:          aws.String("ADD #value :freed"),
 			ExpressionAttributeNames:  map[string]string{"#value": "value"},
 			ExpressionAttributeValues: map[string]types.AttributeValue{":freed": num(-size)},

@@ -7,6 +7,7 @@
 //   history.push({ name: 'Mark done', words: 'Marked Renew passport done.', subject: { type: 'task', id }, reverse, wrote });
 //   toast.show(undoMessage(await history.undo()));
 
+import { createContext, useContext } from 'react';
 import type { Clock } from '../../core/clock';
 import type { Db } from '../../core/db';
 import { applyPlanChange } from '../../core/plan';
@@ -16,8 +17,9 @@ import type { Writer } from '../../core/records';
 import type { RecordType } from '../../core/types';
 import { checkUndo, mergeWrites, readWrote } from '../../core/undo';
 import type { Refusal } from '../../core/undo';
-import { WITH_UNDO_MS } from '../components/Toast';
 
+/** How long a toast offers Undo. A step older than that syncs before its check. */
+export const TOAST_UNDO_MS = 5000;
 /** How many changes back it goes. */
 export const UNDO_STEPS = 50;
 /** Changes from one control closer together than this, such as arrow presses on a slider, are one step. */
@@ -28,7 +30,7 @@ export interface UndoStep {
   name: string;
   /** The first sentence of the change's toast: 'Marked Renew passport done.' */
   words: string;
-  /** What it was done to. A refusal names its title as it is then. */
+  /** What it was done to. A refusal names its title as it is then, or a block's task's or practice's. */
   subject: { type: RecordType; id: string };
   /** What the change returned from applyPlanChange. */
   reverse: PlanChange;
@@ -40,6 +42,8 @@ export interface UndoStep {
   after?: () => void;
   /** The control that made it, such as an estimate slider, so quick changes from it are one step. */
   control?: string;
+  /** Goes on from the newest step by the same control, however long since, as arrow steps in a row on the timeline do. */
+  continues?: boolean;
 }
 
 interface Held extends UndoStep {
@@ -60,9 +64,13 @@ export function undoMessage(outcome: UndoOutcome): string {
   return outcome.reason === 'past' ? `Can't ${verb}: that time has gone by.` : `Can't ${verb}: ${outcome.title ?? 'it'} changed since.`;
 }
 
+/** The subject's title as it is now. A block has none, so it's its task's or practice's. */
 async function titleOf(w: Writer, { type, id }: UndoStep['subject']): Promise<string | null> {
-  const record = (await getRecord(w.sql, type, id)) as { title?: unknown } | undefined;
-  return typeof record?.title === 'string' ? record.title : null;
+  const record = (await getRecord(w.sql, type, id)) as { title?: unknown; task_id?: string | null; practice_id?: string | null } | undefined;
+  if (typeof record?.title === 'string') return record.title;
+  if (record?.task_id) return titleOf(w, { type: 'task', id: record.task_id });
+  if (record?.practice_id) return titleOf(w, { type: 'practice', id: record.practice_id });
+  return null;
 }
 
 export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Promise<unknown> }) {
@@ -74,12 +82,15 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
   // One undo or redo at a time, so two quick presses take two steps.
   let queue: Promise<unknown> = Promise.resolve();
 
-  /** Undoes the newest step, or redoes the newest undone. A step that fails its checks leaves the history. */
-  async function take(redo: boolean): Promise<UndoOutcome> {
+  /**
+   * Undoes the newest step, or redoes the newest undone. A step that fails its checks leaves the history. showing: from
+   * its toast, still up, so the step isn't older than its toast however long the mouse or focus has held it.
+   */
+  async function take(redo: boolean, showing = false): Promise<UndoOutcome> {
     const step = (redo ? redos : undos).pop();
     if (!step) return { kind: 'empty', redo };
     // So a change another device has already sent is checked against. Offline, the check goes ahead without it.
-    if (clock.now() - step.at > WITH_UNDO_MS) await deps.sync().catch(() => undefined);
+    if (!showing && clock.now() - step.at > TOAST_UNDO_MS) await deps.sync().catch(() => undefined);
     const result = await transact(db, clock, async (w) => {
       const checked = await checkUndo(w, step.reverse, step.wrote, clock, step.at);
       if (typeof checked === 'string') return { refused: checked, title: await titleOf(w, step.subject) };
@@ -100,8 +111,8 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
     return { kind: 'done', redo, step };
   }
 
-  const inTurn = (redo: boolean) => {
-    const run = queue.then(() => take(redo));
+  const inTurn = (redo: boolean, showing?: boolean) => {
+    const run = queue.then(() => take(redo, showing));
     queue = run.catch(() => undefined);
     return run;
   };
@@ -112,7 +123,8 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
       if (!step.apply && step.reverse.writes.length === 0) return;
       const now = clock.now();
       const last = undos.at(-1);
-      if (last && step.control && last.control === step.control && !last.apply && !step.apply && now - last.at < QUICK_MS) {
+      const goesOn = step.continues || now - (last?.at ?? 0) < QUICK_MS;
+      if (last && step.control && last.control === step.control && !last.apply && !step.apply && goesOn) {
         // Newest first, so the reverse ends on the values from before the first.
         undos[undos.length - 1] = {
           ...step,
@@ -127,7 +139,7 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
       redos = [];
       tell();
     },
-    undo: () => inTurn(false),
+    undo: (options: { showing?: boolean } = {}) => inTurn(false, options.showing),
     redo: () => inTurn(true),
     /** The names of the next undo and redo, for the Mac's Edit menu and the iPad's. */
     next: () => ({ undo: undos.at(-1)?.name ?? null, redo: redos.at(-1)?.name ?? null }),
@@ -146,3 +158,10 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
 }
 
 export type UndoHistory = ReturnType<typeof createUndoHistory>;
+
+/** The window's history, from AppProvider. */
+export const UndoHistoryContext = createContext<UndoHistory | null>(null);
+
+export function useUndoHistory(): UndoHistory | null {
+  return useContext(UndoHistoryContext);
+}

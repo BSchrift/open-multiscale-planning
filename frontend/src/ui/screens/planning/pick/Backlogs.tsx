@@ -4,6 +4,7 @@
 
 import { Rows } from './Cards';
 import type { ListProps } from './Cards';
+import { LaterGroup } from './LaterGroup';
 import { Icon } from '../../../components/ds/Icon';
 
 export function BacklogsSection(props: ListProps) {
@@ -27,6 +28,7 @@ export function BacklogsSection(props: ListProps) {
               <span className="small quiet">{b.counts}</span>
             </button>
             {open && <Rows {...props} rows={b.rows} />}
+            {open && b.later.length > 0 && <LaterGroup {...props} fold={b.goalId} rows={b.later} open={b.later.filter((r) => !r.done).length} counts={b.laterCounts} />}
           </div>
         );
       })}

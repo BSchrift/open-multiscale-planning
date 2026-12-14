@@ -214,6 +214,18 @@ describe('Done', () => {
       await waitFor(() => expect(rows('Done')).toContain('11:59pmFixed the gateOne off10:44pm to 11:59pm · 1h 15m'));
     });
 
+    it('opened before the day stepped to has drawn, stays open for that day once it has', async () => {
+      await open('desktop', { day: WED });
+      await screen.findByRole('heading', { name: 'Wednesday, Nov 11' });
+      // Both clicks land while Wednesday still shows, as a quick hand or a slow device does.
+      fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Add something you did' }));
+      expect(await screen.findByRole('heading', { name: 'Thursday, Nov 12' })).toBeVisible();
+      expect(field()).toHaveFocus();
+      await userEvent.type(field(), 'Booked the dentist{Enter}');
+      expect(await screen.findByText('Added Booked the dentist to Done on Thursday, Nov 12.')).toBeVisible();
+    });
+
     it('on a day gone by, with the time it took: finished at the end of that day, after a block that long answered Done', async () => {
       const t = await open('desktop', { day: WED });
       const oneOffs = async () => weekAnalytics(await loadAnalyticsData(t.db), t.clock, '2026-11-09').time.rows.find((r) => r.name === 'One offs')?.delivered_min;

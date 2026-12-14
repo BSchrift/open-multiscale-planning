@@ -88,8 +88,8 @@ export function webNotifications(env: {
     // Never asks: a browser allows that only from a click, which Settings' Turn on makes.
     requestPermission: async () => env.Notification.permission === 'granted',
     async replaceAll(reminders) {
-      // Only heads-ups: a page's notifications can't carry the reminders' buttons.
-      pending = reminders.filter((r) => r.until);
+      // A page's notifications can't carry the reminders' buttons, so a click opens the app, which asks there.
+      pending = [...reminders];
     },
     async cancel(ids) {
       pending = pending.filter((r) => !ids.includes(r.id));

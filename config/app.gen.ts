@@ -114,7 +114,7 @@ export const envs = {
       "downloadBytesPerHour": 1073741824
     },
     "calendar": {
-      "push": "shadow"
+      "push": "on"
     },
     "paging": {
       "alarms": [

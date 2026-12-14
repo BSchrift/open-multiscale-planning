@@ -565,6 +565,27 @@ describe('Pick tasks on phone', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus());
   });
 
+  it("Remove from this week on a task with a block still to come asks in a sheet; Keep it leaves the block", async () => {
+    const t = await openPlanning({
+      step: 1,
+      layout: 'phone',
+      seed: async (w) => {
+        await seedWeek(w);
+        await w.create('time_block', { task_id: 'o1', start: localToInstant('2026-11-04', 9 * 60, 'America/Chicago'), end: localToInstant('2026-11-04', 10 * 60, 'America/Chicago'), tz: 'America/Chicago' }, 'k1');
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'This week, 1 task' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Paint the fence from this week' }));
+    const ask = await screen.findByRole('dialog', { name: 'Remove Paint the fence from this week' });
+    expect(ask).toHaveClass('sheet');
+    expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual(['Take its block off too', 'Keep it']);
+    expect(within(ask).getByRole('button', { name: 'Take its block off too' })).toHaveFocus();
+    await userEvent.click(within(ask).getByRole('button', { name: 'Keep it' }));
+    expect(await screen.findByText('Removed Paint the fence from this week.')).toBeInTheDocument();
+    await waitFor(async () => expect(await minutesOf(t, 'o1')).toBeNull());
+    expect((await getRecord(t.db, 'time_block', 'k1'))?.cancelled).toBeFalsy();
+  });
+
   it('asks about overdue work on one line, where Answer opens the three choices in place, and Update date its date editor in a sheet', async () => {
     await openPlanning({ step: 1, layout: 'phone', seed: seedWeek });
     const ask = await screen.findByRole('group', { name: 'Milestone: Gather notes, overdue since Oct 18' });

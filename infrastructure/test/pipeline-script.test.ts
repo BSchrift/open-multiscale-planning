@@ -875,8 +875,8 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     live(s);
     olderCheckout(s, { electron: 'e2', ios: 'i1' });
     const r = s.run(['mac'], { ...macStep(s, { from: OLDER }), MAC_WAIT_SECONDS: '0' });
-    assert.notEqual(r.status, 0);
-    assert.match(r.stderr, new RegExp(`No Mac app for staging at ${COMMIT}, or at a commit before it with the same Mac native code, reached the inbox in time`));
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, new RegExp(`No Mac app for staging at ${COMMIT}, or at a commit before it with the same Mac native code, reached the inbox in time`));
     assert.doesNotMatch(s.log(), /worktree add|mac-inbox (verify|record)/);
   });
 
@@ -885,9 +885,9 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     live(s);
     olderCheckout(s, { electron: 'e9', ios: 'i1' });
     const r = s.run(['mac'], { ...macStep(s, { from: OLDER }), SAME_NATIVE: OLDER, MAC_WAIT_SECONDS: '0' });
-    assert.notEqual(r.status, 0);
+    assert.equal(r.status, 0, r.stderr);
     assert.match(r.stderr, new RegExp(`The pipeline's build of ${OLDER} has other Mac native code than this build's, so staging doesn't take its Mac app`));
-    assert.match(r.stderr, /reached the inbox in time/);
+    assert.match(r.stdout, /reached the inbox in time/);
     assert.doesNotMatch(s.log(), /mac-inbox (verify|record)/);
     assert.throws(() => readFileSync(join(s.root, 'mac-checked/staging/Multiscale.dmg')));
   });
@@ -907,15 +907,16 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     assert.match(readFileSync(join(s.root, 'mac-checked/checked.txt'), 'utf8'), new RegExp(`^staging: checked f+, of ${NEXT}\nprod: checked f+, of ${NEXT}\n$`));
   });
 
-  it('hands on nothing when the only build before this one fails its checks, and stops once the wait is over', () => {
+  it('hands on nothing when the only build before this one fails its checks, once the wait is over', () => {
     const s = configured();
     live(s);
     olderCheckout(s, { electron: 'e2', ios: 'i0' });
     const r = s.run(['mac'], { ...macStep(s, { from: OLDER }), SAME_NATIVE: OLDER, VERIFY_FAILS: OLDER, MAC_WAIT_SECONDS: '0' });
-    assert.notEqual(r.status, 0);
+    assert.equal(r.status, 0, r.stderr);
     assert.match(r.stderr, new RegExp(`${OLDER}'s Mac app failed its checks, so staging doesn't take it and waits on`));
-    assert.match(r.stderr, /reached the inbox in time/);
+    assert.match(r.stdout, /reached the inbox in time/);
     assert.throws(() => readFileSync(join(s.root, 'mac-checked/staging/Multiscale.dmg')));
+    assert.throws(() => readFileSync(join(s.root, 'mac-checked/app-record/staging.json')));
   });
 
   it("hands on the live app's record when no new app is needed, so a release still names the app that runs it", () => {
@@ -940,23 +941,42 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     }
   });
 
-  it('stops the run, saying what to do, when no Mac app arrives in time', () => {
+  // GitHub's Macs can queue a Mac build for hours, longer than a CodeBuild build may run, so the run goes on without one,
+  // as it does without a TestFlight build, and the releases keep the desktop feed as it is.
+  it('hands on no Mac app when none arrives in time, and goes on, saying how to get one sooner', () => {
     const s = configured();
     live(s);
     const r = s.run(['mac'], { ...macStep(s, { inbox: false }), MAC_WAIT_SECONDS: '0' });
-    assert.notEqual(r.status, 0);
-    assert.match(r.stderr, new RegExp(`No Mac app for staging at ${COMMIT}, or at a commit before it with the same Mac native code, reached the inbox in time`));
-    assert.match(r.stderr, new RegExp(`gh workflow run mac-release\\.yml -f commit=${COMMIT}`));
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, new RegExp(`No Mac app for staging at ${COMMIT}, or at a commit before it with the same Mac native code, reached the inbox in time, so staging's desktop feed stays as it is`));
+    assert.match(r.stdout, new RegExp(`gh workflow run mac-release\\.yml -f commit=${COMMIT}(.*\n)*.*make promote COMMIT=${COMMIT}`));
     assert.doesNotMatch(s.log(), /mac-inbox (verify|record)/);
+    // Something for the step's artifact, which CodeBuild refuses to upload empty, and no app record for signing.
+    assert.equal(readFileSync(join(s.root, 'mac-checked/checked.txt'), 'utf8'), 'staging: no Mac app in time\nprod: no Mac app in time\n');
+    assert.throws(() => readFileSync(join(s.root, 'mac-checked/app-record/staging.json')));
   });
 
-  it("stops waiting before CodeBuild's own limit, however long the wait, and says how to retry the stage", () => {
+  it("stops waiting before CodeBuild's own limit, however long the wait", () => {
     const s = configured();
     live(s);
-    const r = s.run(['mac'], { ...macStep(s, { inbox: false }), MAC_WAIT_SECONDS: '7200', CODEBUILD_LIMIT_SECONDS: '0', EXECUTION_ID: 'exec-1' });
-    assert.notEqual(r.status, 0);
+    const r = s.run(['mac'], { ...macStep(s, { inbox: false }), MAC_WAIT_SECONDS: '7200', CODEBUILD_LIMIT_SECONDS: '0' });
+    assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /Waiting up to 0 minutes/);
-    assert.match(r.stderr, /retry-stage-execution --pipeline-name Multiscale --stage-name Staging --pipeline-execution-id exec-1 --retry-mode FAILED_ACTIONS/);
+  });
+
+  // GitHub Actions uploads both environments' apps from one run, and a wait for each in turn would outlast CodeBuild's limit.
+  it("waits once for both environments' Mac apps, so prod doesn't wait again after staging's wait ran out", () => {
+    const s = configured();
+    live(s);
+    // A clock of the test's own that only a sleep moves on, so the wait doesn't hang on how long a poll takes on a busy machine.
+    const clock = join(s.root, 'clock');
+    writeFileSync(clock, '0\n');
+    s.stub('date', `[ "$1" = +%s ] && exec cat '${clock}'; exec /bin/date "$@"`);
+    s.stub('sleep', `echo "sleep $*" >> "$LOG"; echo $(($(cat '${clock}') + $1)) > '${clock}'`);
+    const r = s.run(['mac'], { ...macStep(s, { inbox: false }), MAC_WAIT_SECONDS: '1' });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(s.log().match(/^sleep /gm)?.length, 1);
+    assert.match(r.stdout, /No Mac app for prod at /);
   });
 
   it('stops the run, handing on nothing, when a Mac app fails its checks', () => {
@@ -1117,17 +1137,18 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     for (const feed of Object.values(FEEDS)) assert.equal(s.get(feed), release);
   });
 
-  it('publishes nothing when the build needs a new Mac app and the run checked none', () => {
+  it("keeps the desktop feed as it is when the build needs a new Mac app and none arrived in time, and switches the rest", () => {
     const s = configured();
     live(s);
     const r = s.release('staging', withMac(s, { electron: 'e2', ios: 'i1' }, false));
-    assert.notEqual(r.status, 0);
-    assert.match(r.stderr, /needs a newer Mac app than staging's desktop feed, but this run checked none/);
-    // Nothing uploaded: the only calls to the bucket read the live feeds.
-    assert.doesNotMatch(s.log(), /(cp|sync) \/\S+ s3:\/\/bucket\//);
-    assert.equal(s.get(`s3://bucket/versions/${VERSION}/release.json`), null);
-    // Only the suite before publishing ran, against the release before.
-    assert.doesNotMatch(s.log(), /test-deployed ENV=staging EXPECT_VERSION=0\.1\.0-abc/);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /needs a newer Mac app than staging's feeds serve, so those feeds stay as they are(.*\n)*.*The first run whose MacApp step finds/);
+    assert.doesNotMatch(r.stdout, /make release ENV=staging/);
+    assert.doesNotMatch(s.log(), /downloads/);
+    assert.equal(s.get(FEEDS.desktop), feedWith(shell));
+    assert.equal(s.get(FEEDS.iphone), release);
+    assert.equal(s.get('s3://bucket/web/index.html'), '<html>new</html>');
+    assert.match(s.log(), /EXPECT_FEEDS= iphone SKIP_IOS/);
   });
 
   it('publishes the Mac app and switches the desktop feed when the build needs a new iPhone app too, which the iPhone feed waits for', () => {

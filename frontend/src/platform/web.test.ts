@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { relaySignIn, vibrateOnce } from './web';
+import { downloadLink, relaySignIn, vibrateOnce } from './web';
 
 const REDIRECT = 'http://localhost:5173/auth/callback';
 
@@ -29,5 +29,20 @@ describe('vibrateOnce', () => {
       Reflect.deleteProperty(navigator, 'vibrate');
     }
     await expect(vibrateOnce()).resolves.toBeUndefined();
+  });
+});
+
+describe('downloadLink', () => {
+  it('follows the link in the same tab, so the browser saves the attachment and the page stays where it is', async () => {
+    const link: Record<string, unknown> = { click: vi.fn() };
+    vi.stubGlobal('document', { createElement: (tag: string) => (tag === 'a' ? link : null) });
+    try {
+      await downloadLink('https://files.example.test/export.zip');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(link).toMatchObject({ href: 'https://files.example.test/export.zip', rel: 'noopener' });
+    expect(link.target).toBeUndefined();
+    expect(link.click).toHaveBeenCalledOnce();
   });
 });

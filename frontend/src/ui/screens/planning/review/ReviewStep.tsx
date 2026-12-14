@@ -1,5 +1,6 @@
-// Review: the week by day, each opening Schedule on that day; the aims, reached or not; what's picked and still to
-// schedule, with Place now; and the next planning, which Finish plan makes. The week's time is Does it fit's, above.
+// Review: the week by day, each opening Schedule on that day (last on phone); the aims, reached or not; what's picked
+// and still to schedule, with Place now; and the next planning, which Finish plan makes. The week's time is Does it
+// fit's, above.
 // Aims are soft, so the plan can still finish short of them.
 
 import { useEffect, useState } from 'react';
@@ -73,9 +74,11 @@ export function ReviewStep(props: {
   const waitingMin = waiting.reduce((sum, x) => sum + x.left, 0);
   const nextName = next === addWeeks(thisWeek(clock), 1) ? 'next week' : 'the week after';
 
+  // On phone the days come last, so the aims and the next planning are on the first screen.
+  const days = <WeekByDay numbers={m.numbers} phone={phone} onDay={props.onSchedule} />;
   return (
     <div className={phone ? 'scroll' : 'wrap stack'}>
-      <WeekByDay numbers={m.numbers} phone={phone} onDay={props.onSchedule} />
+      {!phone && days}
       {aims.length > 0 && (
         <section className="card stack8 rvcard" aria-labelledby="rv-aims">
           <h3 id="rv-aims">Aims</h3>
@@ -123,6 +126,7 @@ export function ReviewStep(props: {
           )}
         </div>
       )}
+      {phone && days}
       {data.calendar?.connected && <p className="small quiet">Finishing pushes these blocks to the Time blocks calendar.</p>}
       {!phone && planning && ahead && (
         <div className="row">

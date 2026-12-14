@@ -252,6 +252,17 @@ test('at the largest text, each step of weekly planning keeps at least half the 
     await page.screenshot({ path: info.outputPath(`planning-${step}-53.png`) });
     await inReach(page.locator('[data-continue]'));
   }
+  // Review's day rows keep each day's time on one line.
+  const times = page.getByRole('region', { name: 'Week by day' }).locator('.rvdt > :first-child');
+  await expect(times).toHaveCount(7);
+  const lines = await times.evaluateAll((els) =>
+    els.map((el) => {
+      const text = document.createRange();
+      text.selectNodeContents(el);
+      return `${el.textContent} ${new Set([...text.getClientRects()].map((r) => Math.round(r.top))).size}`;
+    }),
+  );
+  expect(lines.filter((l) => !l.endsWith(' 1'))).toEqual([]);
   // Does it fit's sheet keeps to the screen's width, each figure inside its row.
   await page.locator('.flowtop .fitline').click();
   const sheet = page.getByRole('dialog', { name: 'Does it fit?' });

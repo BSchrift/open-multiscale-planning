@@ -314,6 +314,23 @@ describe('the Review step', () => {
     expect(within(await screen.findByRole('region', { name: 'To schedule' })).getByText('Write chapter one · 3h')).toBeInTheDocument();
   });
 
+  // Whether each of Review's sections comes after the one before it on the page.
+  const inOrder = async (...names: string[]) => {
+    await screen.findByRole('region', { name: 'Next planning' });
+    const sections = names.map((name) => screen.getByRole('region', { name }));
+    return sections.slice(1).map((s, i) => Boolean(sections[i]!.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING));
+  };
+
+  it('on desktop leads with the week by day', async () => {
+    await openPlanning({ step: 3, seed: review });
+    expect(await inOrder('Week by day', 'Aims', 'Next planning')).toEqual([true, true]);
+  });
+
+  it('on phone shows the aims and the next planning first, and the day rows last', async () => {
+    await openPlanning({ step: 3, layout: 'phone', seed: review });
+    expect(await inOrder('Aims', 'Next planning', 'Week by day')).toEqual([true, true]);
+  });
+
   it('Place now opens Schedule, and a day opens Schedule on that day', async () => {
     await openPlanning({ step: 3, layout: 'phone', seed: review });
     await userEvent.click(within(await screen.findByRole('region', { name: 'To schedule' })).getByRole('button', { name: 'Place now' }));

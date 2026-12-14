@@ -48,6 +48,7 @@
 :where([data-layout='desktop']) .planning .rvbar{display:flex;flex-direction:column-reverse;width:min(100%,var(--space-16));height:160px;border-radius:var(--radius-block);background:var(--wash);overflow:hidden}
 :where([data-layout='desktop']) .planning .rvbar>span{display:block;width:100%}
 :where([data-layout]) .planning .rvdt{display:flex;flex-direction:column;align-items:inherit}
+:where([data-layout]) .planning .rvdt > :first-child{white-space:nowrap}
 :where([data-layout='desktop']) .planning .rvdays .rvdt{align-items:center}
 :where([data-layout='phone']) .planning .rvdayrows .rvday{width:100%;min-height:var(--tap);align-items:center;gap:var(--space-3);border-top:1px solid var(--hairline)}
 :where([data-layout='phone']) .planning .rvdayrows .rvday:first-child{border-top:0}

@@ -14,6 +14,12 @@ describe('the iOS project', () => {
   const project = read('App.xcodeproj/project.pbxproj');
   const info = read('App/Info.plist');
 
+  // App Review reads them against what the app does: photos attach to notes as well as tasks.
+  it('says why it asks for the camera and the photo library, for tasks and notes alike', () => {
+    expect(info).toMatch(/<key>NSCameraUsageDescription<\/key>\s*<string>Take a photo to attach to a task or note\.<\/string>/);
+    expect(info).toMatch(/<key>NSPhotoLibraryUsageDescription<\/key>\s*<string>Choose a photo to attach to a task or note\.<\/string>/);
+  });
+
   it('has the extensions off by default, and the default bundle id', () => {
     expect(setting(config, 'MULTISCALE_EXTENSIONS')).toBe('NO');
     expect(setting(config, 'MULTISCALE_BUNDLE_ID')).toBe('io.github.bschrift.multiscale');

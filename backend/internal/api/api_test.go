@@ -153,7 +153,7 @@ func TestSyncGzipsAResponseOver1KBWhenAsked(t *testing.T) {
 			}
 			rec := httptest.NewRecorder()
 			s.Handler().ServeHTTP(rec, req)
-			if rec.Code != 200 || rec.Header().Get("Content-Type") != "application/json" || rec.Header().Get("Vary") != "Accept-Encoding" {
+			if rec.Code != 200 || rec.Header().Get("Content-Type") != "application/json" || rec.Header().Get("Vary") != "Accept-Encoding" || rec.Header().Get("Cache-Control") != "no-store" {
 				t.Fatalf("%d %v", rec.Code, rec.Header())
 			}
 			body := rec.Body.Bytes()
@@ -195,6 +195,25 @@ func TestAnExpiryResetPassesThroughAndIsLogged(t *testing.T) {
 	do(s, "POST", "/sync", goodBody, testSub)
 	if syncer.expiryReset {
 		t.Fatal("the flag was assumed")
+	}
+}
+
+// Answers can hold short-lived signed file and export links, so no browser or proxy keeps any of them: not an error,
+// not the calendar's text page, not an empty one.
+func TestNoAnswerIsCached(t *testing.T) {
+	s, _ := newServer(&fakeSyncer{res: sync.Response{Changes: []sync.Change{}}}, &fakeCalendar{url: "https://accounts.example.com/"})
+	for _, route := range [][2]string{
+		{"POST", "/sync"}, {"POST", "/calendar/connect"}, {"GET", "/calendar/callback?state=s&code=c"}, {"POST", "/calendar/refresh"},
+		{"POST", "/calendar/disconnect"}, {"POST", "/calendar/notify"}, {"POST", "/v1/logs"}, {"POST", "/files/upload"},
+		{"POST", "/files/download"}, {"GET", "/files/usage"}, {"POST", "/account/export"}, {"GET", "/account/export"},
+		{"POST", "/account/delete"}, {"POST", "/account/status"}, {"GET", "/nowhere"},
+	} {
+		for _, sub := range []string{testSub, ""} {
+			rec := do(s, route[0], route[1], "{}", sub)
+			if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+				t.Errorf("%s %s, sub %q: %d, Cache-Control %q", route[0], route[1], sub, rec.Code, got)
+			}
+		}
 	}
 }
 

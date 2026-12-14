@@ -188,9 +188,10 @@ export function WeekGrid(props: WeekGridProps) {
   const live = useRef(props);
   live.current = props;
   // A dropped block stays where it landed until the saved position comes back in blocks. Compared by position, since
-  // callers build a new list on every render, including the one the save itself causes before it lands.
+  // callers build a new list on every render, including the one the save itself causes before it lands. One grabbed
+  // again before that save lands stays lifted: its own drop, cancel or tap puts it down.
   const positions = blocks.map((b) => `${b.id} ${b.date} ${b.start} ${b.end}`).join();
-  useEffect(() => setDrag(null), [positions]);
+  useEffect(() => setDrag((d) => (d?.held ? d : null)), [positions]);
   // Each day draws its own blocks, so a block moved to another day by keyboard is a new element: focus follows it there.
   const grid = useRef<HTMLDivElement>(null);
   const refocus = useRef<{ id: string; slot: Slot } | null>(null);
@@ -415,7 +416,7 @@ export function WeekGrid(props: WeekGridProps) {
                   <div key={`c${i}`} className="ev ev-closed" style={{ top: z.top, height: z.h }} aria-hidden="true" />
                 ))}
                 {/* Over closed time but before what's drawn on the day, so it passes behind events and blocks. */}
-                {props.now?.date === date && props.now.minutes >= FROM && props.now.minutes <= TO && <NowLine top={y(props.now.minutes)} />}
+                {props.now?.date === date && props.now.minutes >= FROM && props.now.minutes <= TO && <NowLine top={y(props.now.minutes)} minutes={props.now.minutes} />}
                 {/* Planning is busy too, but its own block is drawn instead, so the gaps between columns stay clear. */}
                 {ctx.busy
                   .filter((e) => e.date === date && !blocks.some((b) => b.id === e.id))

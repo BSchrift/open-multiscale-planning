@@ -121,6 +121,10 @@ export interface PickProps {
   onNext(): void;
   /** Back to step 1, where what's still in the Inbox is sorted. */
   onInbox(): void;
+  /** Phone: Add suggested's Open the day, to Schedule on that day, keeping what the sheet has unticked. */
+  onOpenDay?(date: LocalDate, unticked: readonly string[]): void;
+  /** Back from Open the day: Add suggested opens again with what was unticked, and done() once it closes. */
+  back?: { unticked: readonly string[]; done(): void } | null;
   /**
    * The tag filter: its slot, which goes after the title; the id of its status, which the title points at with
    * aria-describedby while the slot shows; what an empty result says; and the colours rows draw their tags in.
@@ -128,7 +132,7 @@ export interface PickProps {
   tags: { filter: Filter | null; slot: ReactNode; statusId: string | undefined; nothing: string | null; colourOf(tag: string): TagColour };
 }
 
-export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): void; onInbox(): void }) {
+export function PickStep(props: Pick<PickProps, 'week' | 'onNext' | 'onInbox' | 'onOpenDay' | 'back'> & { layout: Layout }) {
   const { week } = props;
   const { clock } = useApp();
   const data = useQuery((sql) => loadPlanning(sql, clock, week), [week]).data;
@@ -449,6 +453,8 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
     },
     onNext: props.onNext,
     onInbox: props.onInbox,
+    onOpenDay: props.onOpenDay,
+    back: props.back,
     tags: {
       filter,
       slot: (

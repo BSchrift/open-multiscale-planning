@@ -70,6 +70,9 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
   const [newTask, setNewTask] = useState<(() => void) | null>(null);
   // The phone's Continue, named in full by a step that has more to say, such as Pick's "6 need you".
   const [nextName, setNextName] = useState<NextName | null>(null);
+  // Phone: Open the day, from a time in Pick's Add suggested, opens Schedule on that day, and back on Pick the sheet opens
+  // again with what was unticked, until it closes. Kept in memory only.
+  const [dayOpen, setDayOpen] = useState<{ date: LocalDate; unticked: readonly string[] } | null>(null);
   const fitHooks = useMemo(
     () => ({
       preview: setPreview,
@@ -128,8 +131,19 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
       {
         [
           <InboxStep key="inbox" week={week} layout={layout} onNext={() => go(1)} />,
-          <PickStep key="pick" week={week} layout={layout} onNext={() => go(2)} onInbox={() => go(0)} />,
-          <ScheduleStep key="schedule" week={week} layout={layout} onContinue={() => go(3)} />,
+          <PickStep
+            key="pick"
+            week={week}
+            layout={layout}
+            onNext={() => go(2)}
+            onInbox={() => go(0)}
+            onOpenDay={(date, unticked) => {
+              setDayOpen({ date, unticked });
+              go(2);
+            }}
+            back={dayOpen && { unticked: dayOpen.unticked, done: () => setDayOpen(null) }}
+          />,
+          <ScheduleStep key="schedule" week={week} layout={layout} day={dayOpen?.date} onContinue={() => go(3)} />,
           <ReviewStep key="review" week={week} began={time.began} layout={layout} onFinish={onFinish} />,
         ][step]
       }

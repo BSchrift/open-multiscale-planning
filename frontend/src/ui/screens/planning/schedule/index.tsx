@@ -65,6 +65,8 @@ interface ScheduleStepProps {
   /** The Monday being planned. */
   week: LocalDate;
   layout: Layout;
+  /** Phone: the day to open on, from Open the day in Pick's Add suggested. */
+  day?: LocalDate | undefined;
   /** Moves on to Review. */
   onContinue(): void;
 }
@@ -103,7 +105,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
   // A task's block made shorter asks what about the rest, until answered or another block is chosen.
   const [split, setSplit] = useState<Shortened | null>(null);
   /** Phone: the day looked at, while it differs from the current block's. */
-  const [look, setLook] = useState<{ key: string; date: LocalDate } | null>(null);
+  const [look, setLook] = useState<{ key: string; date: LocalDate } | null>(props.day ? { key: '', date: props.day } : null);
   const [listOpen, setListOpen] = useState(false);
   const [practicesOpen, setPracticesOpen] = useState(false);
   /** The sessions at their set times, listed one by one. */
@@ -185,6 +187,8 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const found = !b ? [] : usual ? usual.map((x) => ({ ...x, end: x.start + len })) : offers(len, work, ctxOut);
   const others = !b ? [] : usual ? found.filter((x) => !same(x, b)).slice(0, 4) : otherOffers(b, work, ctxOut);
   const curKey = editB ? `b${editB.id}` : cur ? `c${cur.id}` : 'none';
+  // Opened on a day by Open the day: that day, for the block shown first.
+  if (look?.key === '') setLook({ key: curKey, date: look.date });
   const firstDay = ctx.earliest.date > week ? ctx.earliest.date : week;
   const day = look?.key === curKey ? look.date : (b?.date ?? look?.date ?? (firstDay > addDays(week, 6) ? week : firstDay));
   const rest = s.rows.filter((r) => r.toPlace > 0 && !skipped.includes(r.id));

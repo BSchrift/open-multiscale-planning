@@ -492,6 +492,8 @@ describe('Pick tasks: the week beside', () => {
     const others = within(sheet).getByRole('group', { name: 'Other times for Collect the sources' });
     const other = within(others).getAllByRole('button')[0]!;
     const chosen = other.textContent!;
+    // Open the day is phone's: desktop's grid shows every day already.
+    expect(within(sheet).queryByRole('button', { name: /^Open the day/ })).toBeNull();
     await userEvent.click(other);
     expect(within(report).getByRole('button', { name: `Time for Collect the sources: ${chosen}` })).toBeInTheDocument();
 
@@ -748,6 +750,30 @@ describe('Pick tasks on phone', () => {
     await userEvent.click(within(sheet).getByRole('button', { name: 'Add 3' }));
     await waitFor(async () => expect(await minutesOf(t, 't2')).toBe(240));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus());
+  });
+
+  it("a time's Open the day goes to Schedule on that day, and going back opens Add suggested again with its unticks", async () => {
+    const t = await openPlanning({ step: 1, layout: 'phone', seed: seedWeek });
+    await userEvent.click(await screen.findByRole('button', { name: 'Add suggested 8h' }));
+    const sheet = screen.getByRole('dialog', { name: 'Add suggested' });
+    await userEvent.click(within(sheet).getByRole('checkbox', { name: 'Bake a test loaf' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: /^Time for Write chapter one: / }));
+    const open = within(sheet).getByRole('button', { name: /^Open the day: / });
+    const day = open.getAttribute('aria-label')!.replace('Open the day: ', '');
+    await userEvent.click(open);
+    expect(await screen.findByRole('heading', { name: day })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Schedule' })).toHaveAttribute('aria-current', 'step');
+    // Looking adds nothing.
+    expect(await minutesOf(t, 't2')).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Previous step' }));
+    const back = await screen.findByRole('dialog', { name: 'Add suggested' });
+    expect(within(back).getByRole('checkbox', { name: 'Bake a test loaf' })).not.toBeChecked();
+    expect(within(back).getByRole('checkbox', { name: 'Write chapter one' })).toBeChecked();
+    // Once closed, it opens afresh.
+    await userEvent.click(within(back).getByRole('button', { name: 'Close' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add suggested 8h' }));
+    expect(within(screen.getByRole('dialog', { name: 'Add suggested' })).getByRole('checkbox', { name: 'Bake a test loaf' })).toBeChecked();
   });
 
   it('More holds Change aims and Select', async () => {

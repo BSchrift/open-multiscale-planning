@@ -564,6 +564,8 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
         ...(isThis && !props.gated && !editing && !placing ? [{ id: 'week.edit', label: "Edit this week's plan", icon: 'pen' as const }] : []),
         ...(!placing && resetShown(data, offset, now) ? [{ id: 'week.reset', label: `Reset ${offset === 0 ? 'this' : 'next'} week's plan`, icon: 'undo' as const }] : []),
         ...(offset <= 0 ? [{ id: 'week.analytics', label: isThis ? "See this week's analytics" : "See that week's analytics", icon: 'week' as const }] : []),
+        // Today's card plans next week from Friday; before then, and until it's planned, it's here.
+        ...(isThis && !placing && !data.nextPlanning.plan?.finished_at ? [{ id: 'week.next', label: 'Plan next week', icon: 'calendar' as const }] : []),
       ],
       choose: (id) => {
         if (id === 'week.edit') {
@@ -571,6 +573,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
           props.setEditing(true);
         } else if (id === 'week.reset') setResetAsking(true);
         else if (id === 'week.analytics') nav.go('analytics', { week: data.week });
+        else if (id === 'week.next') void planning.start(data.nextPlanning.week);
       },
       goToday: () => {
         setNear(null);

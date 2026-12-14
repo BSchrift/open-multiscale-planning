@@ -495,13 +495,6 @@
   gap: var(--space-1) var(--space-2);
 }
 
-/* A week card's heading and its dates: once the dates don't fit beside the heading, as at the larger text sizes, they
-   go under it rather than squeeze into a narrow column. */
-[data-layout='phone'] .planhead {
-  flex-wrap: wrap;
-  row-gap: 0;
-}
-
 /* The Plan page's stretch: its card, every project in its plan on one timeline, then one offs and practices. */
 [data-layout] .plantitle {
   display: flex;

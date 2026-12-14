@@ -1,9 +1,9 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
-import { getRecord, outcomeId, setWeekPick } from '../../../core/records';
+import { getRecord, outcomeId, setWeekPick, weekPlanId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { holdDown, renderApp, renderScreen } from '../../app/testing';
+import { holdDown, renderApp } from '../../app/testing';
 import { ZONE, DAY, at, NOW, planned, task, block, open, dialog, dayPx, raisedCard } from './today-testing';
 
 afterEach(cleanup);
@@ -216,7 +216,7 @@ describe("Today on phone, with the week's strip over the day", () => {
     await w.create('block_outcome', { result: 'not', answered_at: at('10:00') }, outcomeId('b4'));
   };
 
-  it("the footer, its sheet and Plan's This week say one count: a practice's sessions, and Needs a new time", async () => {
+  it("the footer and its sheet say one count: a practice's sessions, and Needs a new time", async () => {
     // A count practice with three sessions still to place: three more to schedule, not one.
     const stretch = async (w: Writer) => {
       await waiting(w);
@@ -229,31 +229,6 @@ describe("Today on phone, with the week's strip over the day", () => {
     await userEvent.click(count);
     // The sheet's own count, the same one, with the time it all takes: Needs a new time's hour too.
     expect(within(await dialog('To schedule')).getByText('7 · 4h 30m')).toBeVisible();
-    cleanup();
-    await renderScreen('plan', { now: NOW, zone: ZONE, layout: 'phone', seed: async (w) => { await planned(w); await stretch(w); } });
-    // The Plan page is a module of its own, loaded on its first render in a run.
-    const card = await screen.findByRole('region', { name: 'This week' }, { timeout: 5000 });
-    expect(within(card).getByText(/, 7 to schedule\.$/)).toBeVisible();
-    expect(within(card).getByRole('button', { name: 'Schedule one at a time' })).toBeVisible();
-  });
-
-  it("Plan's This week counts work needing a new time, but offers Schedule one at a time only for the week's cards", async () => {
-    await renderScreen('plan', {
-      now: NOW,
-      zone: ZONE,
-      layout: 'phone',
-      seed: async (w) => {
-        await planned(w);
-        await week(w);
-        await task(w, 't4', 'File the receipts', { estimate_min: 60 });
-        await block(w, 'b4', 't4', '09:00', '10:00');
-        await w.create('block_outcome', { result: 'not', answered_at: at('10:00') }, outcomeId('b4'));
-      },
-    });
-    const card = await screen.findByRole('region', { name: 'This week' }, { timeout: 5000 });
-    expect(within(card).getByText(/, 1 to schedule\.$/)).toBeVisible();
-    // Scheduling one at a time places the week's practices and picks, not what needs a new time.
-    expect(within(card).queryByRole('button', { name: 'Schedule one at a time' })).toBeNull();
   });
 
   it("the footer's sheet lists the week's cards, the day shown first and then the days from today on, each with its date", async () => {
@@ -357,7 +332,7 @@ describe("Today on phone, with the week's strip over the day", () => {
   });
 });
 
-describe("on phone, Week's tab is Today's strip, and Plan has the week's cards", () => {
+describe("on phone, Week's tab is Today's strip, and Today has the week's jobs", () => {
   const week = async (w: Writer) => {
     await planned(w);
     await w.create('project', { title: 'Finish the essay', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'p');
@@ -375,19 +350,27 @@ describe("on phone, Week's tab is Today's strip, and Plan has the week's cards",
     expect(within(main()).queryByRole('button', { name: 'Week' })).toBeNull();
   });
 
-  it("Plan opens the Plan page with this week's and next week's cards, and Edit this week's plan goes to Today", async () => {
+  it('Plan opens on the stretch, with no week cards: their jobs are on Today', async () => {
     await renderApp({ layout: 'phone', now: NOW, zone: ZONE, seed: week });
     await screen.findByRole('navigation', { name: 'Main' });
     await userEvent.click(within(main()).getByRole('button', { name: 'Plan' }));
-    const thisWeek = await screen.findByRole('region', { name: 'This week' });
-    expect(within(thisWeek).getByText('Nov 2 to Nov 8')).toBeVisible();
-    expect(within(thisWeek).getByText('1h planned, 97h free, 1 to schedule.')).toBeVisible();
-    expect(within(thisWeek).getByRole('button', { name: 'Schedule one at a time' })).toBeVisible();
-    expect(within(thisWeek).getByRole('button', { name: "See this week's analytics" })).toBeVisible();
-    expect(within(await screen.findByRole('region', { name: 'Next week' })).getByText('Not planned yet.')).toBeVisible();
-    await userEvent.click(within(thisWeek).getByRole('button', { name: "Edit this week's plan" }));
-    expect(await screen.findByRole('button', { name: 'Done editing' })).toBeVisible();
-    expect(within(main()).getByRole('button', { name: 'Today' })).toHaveAttribute('aria-current', 'page');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Plan' })).toBeVisible();
+    expect(await screen.findByRole('region', { name: /^(This stretch|Next stretch|No stretch yet)$/ })).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'This week' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Next week' })).toBeNull();
+  });
+
+  it("Today's menu has Plan next week until next week is planned, and it starts next week's planning", async () => {
+    const t = await open(week, { layout: 'phone' });
+    await userEvent.click(await screen.findByRole('button', { name: 'View and week' }));
+    await userEvent.click(within(await screen.findByRole('menu', { name: 'View and week' })).getByRole('menuitem', { name: 'Plan next week' }));
+    await waitFor(() => expect(t.nav().flow).toEqual({ area: 'planning', params: { week: '2026-11-09' } }));
+    cleanup();
+    await open(async (w) => (await week(w), w.create('week_plan', { week_start: '2026-11-09', finished_at: at('09:00') }, weekPlanId('2026-11-09'))), { layout: 'phone' });
+    await userEvent.click(await screen.findByRole('button', { name: 'View and week' }));
+    const menu = await screen.findByRole('menu', { name: 'View and week' });
+    expect(within(menu).getByRole('menuitem', { name: "See this week's analytics" })).toBeVisible();
+    expect(within(menu).queryByRole('menuitem', { name: 'Plan next week' })).toBeNull();
   });
 
   it('More no longer has a Plan row', async () => {

@@ -341,8 +341,8 @@ test("Start planning on next week plans next week, and this week's plan waits wh
   await expect(steps(page)).toHaveCount(0);
 
   if (phone) {
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
-    await page.getByRole('region', { name: 'Next week' }).getByRole('button', { name: 'Start planning' }).click();
+    await page.getByRole('button', { name: 'View and week' }).click();
+    await page.getByRole('menuitem', { name: 'Plan next week' }).click();
   } else {
     await go(page, 'Week', 'This week');
     await page.getByRole('button', { name: 'Next week' }).click();

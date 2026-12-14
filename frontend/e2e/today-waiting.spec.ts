@@ -157,14 +157,6 @@ test("on phone, To schedule's count is the week's, on Today's strip footer as on
   }
   await page.emulateMedia({ colorScheme: 'light' });
   await sheet.getByRole('button', { name: 'Close' }).click();
-  // Plan's This week says the same number.
-  await tab(page, 'Plan');
-  const card = page.getByRole('region', { name: 'This week' });
-  await expect(card.getByText(/, 2 to schedule\.$/)).toBeVisible();
-  for (const scheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    await card.screenshot({ path: shot('plan', scheme) });
-  }
   expect(errors).toEqual([]);
 });
 

@@ -306,12 +306,6 @@ describe('Plan page', () => {
     expect(screen.queryByRole('heading', { level: 2, name: /^Milestone: Make a starter/ })).toBeNull();
   });
 
-  it("on phone, the week cards follow the stretch", async () => {
-    await page('phone', { seed: withOneOff });
-    const projects = await screen.findByRole('region', { name: 'Projects in this stretch' });
-    const week = await screen.findByRole('region', { name: 'This week' });
-    expect(projects.compareDocumentPosition(week) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
 });
 
 describe('the More line', () => {

@@ -160,10 +160,9 @@ describe('this week before it is planned, on Today', () => {
     expect(t.nav().flow).toEqual({ area: 'planning', params: { week: '2026-11-02' } });
   });
 
-  it("Plan next week, on the Plan tab's Next week, starts planning it, with a block from now", async () => {
-    const t = await renderScreen('plan', { zone: ZONE, layout: 'phone', seed: async (w) => { await week(w); await planned(w); } });
-    // The Plan page is a module of its own, loaded on its first render in a run.
-    await userEvent.click(within(await screen.findByRole('region', { name: 'Next week' }, FIRST)).getByRole('button', { name: 'Plan next week' }));
+  it("Plan next week, from Today's menu, starts planning it, with a block from now", async () => {
+    const t = await open({ seed: planned });
+    await fromMenu('Plan next week');
     await waitFor(() => expect(t.nav().flow).toEqual({ area: 'planning', params: { week: '2026-11-09' } }));
     await waitFor(async () =>
       expect((await listRecords(t.db, 'time_block')).filter((b) => b.task_id === 'planning:week:2026-11-09')).toMatchObject([{ started_at: '2026-11-02T20:00:00Z' }]),
@@ -171,10 +170,10 @@ describe('this week before it is planned, on Today', () => {
     expect(await screen.findByText('Planning until 2:30pm.')).toBeVisible();
   });
 
-  it("Start planning, on the Plan tab's Next week, plans next week, leaving this week's plan part-way as it was", async () => {
+  it("Plan next week, from Today's menu, plans next week, leaving this week's plan part-way as it was", async () => {
     localStorage.setItem('multiscale.planning.step.2026-11-02', '1');
-    const t = await renderScreen('plan', { zone: ZONE, layout: 'phone', seed: async (w) => { await week(w); await w.create('week_plan', { week_start: MON, aims: { p: 60 } }, weekPlanId(MON)); } });
-    await userEvent.click(within(await screen.findByRole('region', { name: 'Next week' }, FIRST)).getByRole('button', { name: 'Start planning' }));
+    const t = await open({ seed: (w) => w.create('week_plan', { week_start: MON, aims: { p: 60 } }, weekPlanId(MON)) });
+    await fromMenu('Plan next week');
     await waitFor(() => expect(t.nav().flow).toEqual({ area: 'planning', params: { week: '2026-11-09' } }));
     expect((await getRecord(t.db, 'week_plan', weekPlanId(MON)))?.finished_at).toBeFalsy();
     expect(localStorage.getItem('multiscale.planning.step.2026-11-02')).toBe('1');
@@ -525,24 +524,6 @@ describe("the week's strip and figures on Today", () => {
     expect(screen.queryByText('Mon Nov 2 is packed')).toBeNull();
     const day = screen.getByRole('region', { name: "Today's timeline" });
     expect((await within(day).findByRole('button', { name: /^Paint the fence, 5pm to 10pm, One off\./ })).className).toMatch(/\bs-(done|partly|notdone|goneby)\b/);
-  });
-
-  it("the Plan tab's This week says, mid-week, what's planned by kind and the time still free", async () => {
-    await renderScreen('plan', {
-      zone: ZONE,
-      layout: 'phone',
-      now: '2026-11-04T18:00:00Z',
-      seed: async (w) => {
-        await week(w);
-        await planned(w);
-        await w.create('time_block', { task_id: 't2', start: at('17:00'), end: at('22:00'), tz: ZONE }, 'b4');
-        await w.create('time_block', { task_id: 't1', start: at('17:00', WED), end: at('21:30', WED), tz: ZONE }, 'b5');
-      },
-    });
-    // The Plan page is a module of its own, loaded on its first render in a run.
-    const card = await screen.findByRole('region', { name: 'This week' }, FIRST);
-    expect(within(card).getByText(/^12h planned, 44h 30m free\b/)).toBeVisible();
-    expect(within(card).getByText('5h 30m projects, 30m practices, 6h one offs.')).toBeVisible();
   });
 
   it('a past week still shows what was planned in it', async () => {

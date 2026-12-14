@@ -30,7 +30,6 @@ import type { PlanData } from './data';
 import { adoptProgress, beginFlow, readFlow, usePlanFlow, withProgress } from './flowState';
 import { dayDate, firstStretch, oneOffsIn, oneOffWhen, planContext, planGroups, range, stretchCounts, stretchRows, stretchWeek, whereNow } from './model';
 import type { PlanGroup, StretchRow } from './model';
-import { WeekCards } from './WeekCards';
 
 export function Diamond(props: { cls: string; phone: boolean }) {
   return props.phone ? (
@@ -395,8 +394,6 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
       {phone ? card : <div className="sttop">{card}</div>}
       {cur && <StretchProjects data={data} st={cur} ctx={ctx} phone={phone} />}
       {cur && <OneOffsAndPractices data={data} st={cur} />}
-      {/* Until Today has the week's own card, phone keeps the weeks here, under the stretch. */}
-      {phone && <WeekCards />}
       {planned && next.start !== cur?.start && <NextPlan data={data} st={next} phone={phone} />}
     </div>
   );

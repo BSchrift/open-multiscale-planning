@@ -635,17 +635,22 @@ describe('startAppSync', () => {
       const platform = await createTestPlatform();
       const clock = fixedClock(NOW);
       const tokens = { access_token: 'access-1', refresh_token: 'refresh-1', expires_in: 3600 };
-      const fetchFn = vi.fn(async () => new Response(JSON.stringify(tokens)));
+      // The sign-in's tokens come only once telemetry has started, as in the app, where it starts before anyone signs in.
+      // Left to timing, either could come first, and headers read too soon found no session.
+      let answer!: () => void;
+      const answered = new Promise<void>((resolve) => (answer = resolve));
+      const fetchFn = vi.fn(async (url: string) => {
+        if (url.startsWith(AUTH)) await answered;
+        return new Response(JSON.stringify(tokens));
+      });
       const sync = startAppSync(platform, clock, { env: 'local', apiUrl: API, authUrl: AUTH, authClientId: 'client-1', release: 512 }, { fetch: fetchFn });
       await sync.signIn();
       const state = new URL(platform.opened.at(-1)!).searchParams.get('state');
       platform.openDeepLink(`${platform.signInRedirectUri}?code=c&state=${state}`);
-      // Telemetry starts with the app, not with the sign-in, so wait for both: the sync that follows the sign-in asks the
-      // API only once its tokens are kept.
-      await vi.waitFor(() => {
-        expect(headers).toBeDefined();
-        expect(fetchFn).toHaveBeenCalledWith(expect.stringContaining(API), expect.anything());
-      });
+      await vi.waitFor(() => expect(headers).toBeDefined());
+      answer();
+      // The sync that follows the sign-in asks the API only once its tokens are kept.
+      await vi.waitFor(() => expect(fetchFn).toHaveBeenCalledWith(expect.stringContaining(API), expect.anything()));
       expect(await headers!()).toEqual({
         authorization: 'Bearer access-1',
         'x-multiscale-build': '512',

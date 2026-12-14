@@ -163,6 +163,63 @@ describe('Process on desktop, an Inbox item with a time block', () => {
   });
 });
 
+describe('Process on desktop, the toast after filing an item with a block', () => {
+  /** The toast's words in full, without Undo, so a line said twice shows. */
+  const said = () => toast()!.firstElementChild!.textContent;
+  const repeating = async (w: Writer) => {
+    await withBlock(w);
+    await w.set('task', 'i0', { schedule: { type: 'float', every: 2, unit: 'week' }, next_due: '2026-11-16' });
+  };
+  const backlog = async (w: Writer) => {
+    await withBlock(w);
+    await w.create('project', { objective_id: 'g1', title: 'Keep the house, Backlog', ...running }, 'backlog:g1');
+  };
+  const filed = async (seedWith: (w: Writer) => Promise<void>, go: () => Promise<void>) => {
+    await open({ seed: seedWith });
+    await screen.findByRole('heading', { name: 'Book dentist' });
+    await go();
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    return said();
+  };
+
+  it('says each line once, to a project', async () => {
+    expect(await filed(withBlock, () => addTo('Paint the fence'))).toBe('Added Book dentist to Paint the fence, under First coat. Its block at 5:45pm stays.');
+  });
+
+  it('says each line once, to One offs', async () => {
+    expect(await filed(withBlock, () => addTo('One offs'))).toBe('Added Book dentist to One offs. Its block at 5:45pm stays.');
+  });
+
+  it('says each line once, a repeating item to One offs', async () => {
+    expect(await filed(repeating, () => addTo('One offs'))).toBe('Added Book dentist to One offs. Its block at 5:45pm stays.');
+  });
+
+  it('says each line once, a repeating item to a project', async () => {
+    expect(await filed(repeating, () => addTo('Paint the fence'))).toBe(
+      "Added Book dentist to Paint the fence, under First coat. Repeats stay with One offs, so it won't repeat. Its block at 5:45pm stays.",
+    );
+  });
+
+  it("says each line once, to a goal's backlog", async () => {
+    const text = await filed(backlog, async () => {
+      await userEvent.click(picker());
+      await userEvent.click(screen.getByRole('option', { name: "A goal's backlog…" }));
+      await userEvent.click(within(card()).getByRole('button', { name: /^Add to the backlog for Keep the house/ }));
+    });
+    expect(text).toBe('Added Book dentist to the backlog for Keep the house. Its block at 5:45pm stays.');
+  });
+
+  it('says each line once, saved as a note', async () => {
+    const text = await filed(withBlock, async () => {
+      await userEvent.click(picker());
+      await userEvent.click(screen.getByRole('option', { name: 'Save as a note…' }));
+      await userEvent.click(within(within(card()).getByRole('group', { name: 'Attach note to' })).getAllByRole('option')[0]!);
+      await userEvent.click(within(card()).getByRole('button', { name: 'Save as a note' }));
+    });
+    expect(text).toBe('Saved Book dentist in Notes. Its block at 5:45pm came off the calendar.');
+  });
+});
+
 describe('Process on desktop', () => {
   it('shows one item at a time, with focus in the place field, which starts empty, and one filled button naming the next step', async () => {
     await open();

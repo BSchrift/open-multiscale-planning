@@ -329,7 +329,8 @@ describe('the missed blocks sheet', () => {
     // The next day, they're from an earlier day; the practice, a day's own, has passed.
     await renderScreen('today', { now: localToInstant('2026-11-03', 14 * 60, ZONE), zone: ZONE, layout: 'phone', seed: morning });
     await userEvent.click(await screen.findByRole('button', { name: '4 missed blocks to check in on' }));
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'To schedule' })).getByRole('button', { name: 'Review' }));
+    // On today the count opens Plan today, which starts with them.
+    await userEvent.click(await within(await screen.findByRole('dialog', { name: 'Plan today' })).findByRole('button', { name: 'Review' }));
     const dialog = await sheet(4);
     expect(dialog).toHaveAttribute('aria-modal', 'true');
     expect(within(dialog).getByRole('button', { name: 'Later' })).toBeVisible();

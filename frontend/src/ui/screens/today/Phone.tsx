@@ -45,6 +45,7 @@ import { minutesWords } from './Raised';
 import { defaultSelection, openMinute, raiseOf } from './selection';
 import { ShiftPanel, useConflict } from './ShiftPanel';
 import { ToScheduleActions, useToSchedule } from './ToSchedule';
+import { PlanTodaySheet } from './PlanToday';
 import { useLargeText } from '../../app/largeText';
 import { dayList } from '../../../core/dayList';
 import { DayListBand } from './DayListBand';
@@ -90,7 +91,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
   const shown = useContext(PaneShown);
   const { prompt, missed } = usePrompts(data, props.putAway, { onItself: true });
   const { call } = useCalendarCall();
-  const [panel, setPanel] = useState<{ kind: 'shift' | 'start' } | { kind: 'waiting'; day: LocalDate; add(): void } | null>(null);
+  const [panel, setPanel] = useState<{ kind: 'shift' | 'start' } | { kind: 'waiting' | 'plan'; day: LocalDate; add(): void } | null>(null);
   const [startUntil, setStartUntil] = useState<string | null>(null);
   const [skippedCalendar, setSkippedCalendar] = useStickyState<string | null>('today.skippedCalendar', null);
   // At the accessibility text sizes the day is a list, where a row grows with its words and a calendar's fixed hours
@@ -354,14 +355,17 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
             <NotesRow />
           </>
         ),
+        // While the card to plan the week is full size, the footer's row waits.
         foot: (w) =>
-          w.offset >= 0 && (
+          w.offset >= 0 &&
+          shownCard?.state !== 'card' && (
             <TodayFoot
               data={data}
               day={w.day}
               missed={missed}
               connect={connect}
-              onWaiting={() => setPanel({ kind: 'waiting', day: w.day, add: w.add })}
+              // On today, what's waiting opens Plan today; on another day, or only to connect, the week's To schedule.
+              onWaiting={(waiting) => setPanel({ kind: waiting && w.day === data.date ? 'plan' : 'waiting', day: w.day, add: w.add })}
             />
           ),
         day: (date, current, weekData, w) =>
@@ -400,6 +404,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
           ),
         extra: (
           <>
+            {panel?.kind === 'plan' && <PlanTodaySheet data={data} missed={missed} onClose={() => setPanel(null)} onWeek={() => setPanel({ ...panel, kind: 'waiting' })} />}
             {panel?.kind === 'waiting' && (
               <WaitingSheet
                 data={data}
@@ -466,7 +471,8 @@ function TodayFoot(props: {
   day: LocalDate;
   missed: { title: string; count: number } | null;
   connect: boolean;
-  onWaiting(): void;
+  /** Told whether anything waits for a time or a check-in, or it's only Connect Google Calendar. */
+  onWaiting(waiting: boolean): void;
 }) {
   const { data, missed } = props;
   const { clock } = useApp();
@@ -485,7 +491,7 @@ function TodayFoot(props: {
           aria-haspopup="dialog"
           // The strip shows which week the count is; heard after the day's heading, the count says so.
           aria-label={count ? [`${count} ${weekSaid(weekStart(props.day), thisWeek(clock))}`, rest].filter(Boolean).join(', ') : undefined}
-          onClick={props.onWaiting}
+          onClick={() => props.onWaiting(!!(count || rest))}
         >
           {label}
           <Icon name="chevron-right" size={16} />

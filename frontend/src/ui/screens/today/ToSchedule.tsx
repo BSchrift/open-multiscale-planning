@@ -55,7 +55,7 @@ export function useToSchedule(date: LocalDate) {
   const week = weekStart(date);
   const data = useQuery((sql, c) => loadWeek(sql, c, week), [week]).data;
   const model = useMemo(() => data && weekModel(data, clock), [data, clock]);
-  if (!model) return null;
+  if (!data || !model) return null;
   const days = byDay(
     model.waiting,
     model.blocks,
@@ -63,7 +63,7 @@ export function useToSchedule(date: LocalDate) {
     today(clock),
   );
   const items = days[0]?.date === date ? days[0].items : [];
-  return { week, model, items, days };
+  return { week, data, model, items, days };
 }
 
 /** A card's suggested times and what else can be done with it, as on Week; Choose a time opens Week to place it by hand. */
@@ -102,7 +102,8 @@ export function ToScheduleActions(props: { item: Item; week: LocalDate; onClose(
   );
 }
 
-export function ToSchedule(props: { date: LocalDate }) {
+/** onPlan opens Plan today, offered while there's work that can go today. */
+export function ToSchedule(props: { date: LocalDate; onPlan?(): void }) {
   const { layout } = useApp();
   const nav = useNav();
   const act = useWeekActions();
@@ -133,7 +134,14 @@ export function ToSchedule(props: { date: LocalDate }) {
           <span className="strong">To schedule</span>{' '}
           <span className="quiet">{items.length ? laneCount(items) : model.waiting.length ? 'Nothing waiting for today.' : 'Everything this week is on the calendar.'}</span>
         </div>
-        {!phone && items.some((x) => !x.carried) && planOne}
+        <div className="row">
+          {!phone && items.length > 0 && props.onPlan && (
+            <Button size="compact" type="button" onClick={props.onPlan}>
+              Plan today
+            </Button>
+          )}
+          {!phone && items.some((x) => !x.carried) && planOne}
+        </div>
       </div>
       {items.length > 0 && (
         <>

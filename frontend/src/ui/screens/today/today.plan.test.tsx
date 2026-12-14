@@ -8,7 +8,7 @@ import type { AppSync } from '../../../core/syncRunner';
 import { holdDown, renderScreen } from '../../app/testing';
 import type { Harness, HarnessOptions } from '../../app/testing';
 import { noFiles } from '../../../core/sync-testing';
-import { ZONE, DAY, at, NOW, task, block, open, dialog, taskPopup, dinner } from './today-testing';
+import { ZONE, DAY, at, NOW, task, block, open, dialog, taskPopup, dinner, weekSheet } from './today-testing';
 
 afterEach(cleanup);
 
@@ -215,8 +215,7 @@ describe('work that needs a new time waits in To schedule', () => {
       let actions: HTMLElement;
       if (layout === 'phone') {
         // On phone it waits in the sheet the strip's footer opens, under today, and opens a sheet of its own.
-        await userEvent.click(await screen.findByRole('button', { name: /^\d+ to schedule/ }));
-        const sheet = await dialog('To schedule');
+        const sheet = await weekSheet();
         expect(within(sheet).queryByRole('region', { name: 'Needs a new time' })).toBeNull();
         await userEvent.click(within(within(sheet).getByRole('region', { name: 'Waiting for today, Nov 2' })).getByRole('button', { name: /^Water the plants, / }));
         actions = await dialog('Water the plants');
@@ -470,7 +469,7 @@ describe('To schedule on Today', () => {
     // Tuesday at 6am, before its 7:30 run.
     const t = await open(run, { layout, now: '2026-11-03T12:00:00Z' });
     // On phone, To schedule is in the sheet behind the strip footer's count, the week's: Tuesday's run and Friday's.
-    if (layout === 'phone') await userEvent.click(await screen.findByRole('button', { name: '2 to schedule this week' }));
+    if (layout === 'phone') await weekSheet('2 to schedule this week');
     await userEvent.click(await screen.findByRole('button', { name: 'Morning run, Practice, 30 minutes on Tuesday around 7:30 AM, to schedule' }));
     const panel = layout === 'phone' ? await dialog('Morning run') : screen.getByRole('group', { name: 'Morning run' });
     const times = within(within(panel).getByRole('group', { name: 'Suggested times for Morning run' })).getAllByRole('button');
@@ -498,8 +497,7 @@ describe('To schedule on Today', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       const t = await open(picks, { layout: 'phone' });
-      await userEvent.click(await screen.findByRole('button', { name: /^\d+ to schedule/ }));
-      const sheet = await dialog('To schedule');
+      const sheet = await weekSheet();
       const card = within(sheet).getByRole('button', { name: /^Write the report, Project/ });
       // The phone's day is drawn from 7am, so the 450px it's drawn runs from 7am to 10pm, and y 330 is 6pm.
       const day = document.querySelector('[data-drop-date="2026-11-02"]')!;

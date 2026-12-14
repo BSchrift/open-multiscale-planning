@@ -1,6 +1,6 @@
 import { expect, test } from '../platform';
 import { planCard, startPlanningOnToday } from '../seed';
-import { askOnBlock, showNow } from '../today';
+import { askOnBlock, showNow, waitingSheet } from '../today';
 import { addMilestones, addProject, addTasks, chicago, firstRun, jumpTo, openProject, pane, processTo, slide, start, tab, TZ } from './journey';
 
 // From an empty first run to a planned week, then the day itself: check-in, end-of-block answers, and rescheduling.
@@ -150,8 +150,7 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
   await expect(page.getByText('Added to To schedule.')).toBeVisible();
 
   // It waits in To schedule: give it a new time. On phone, behind Today's row of what's waiting for a time.
-  if (phone) await page.getByRole('button', { name: '1 to schedule' }).click();
-  const lane = phone ? page.getByRole('dialog', { name: 'To schedule' }) : page.getByRole('region', { name: 'To schedule' });
+  const lane = phone ? await waitingSheet(page) : page.getByRole('region', { name: 'To schedule' });
   await lane.getByRole('button', { name: 'Write the opening scene, Project, Partly done today, 45m left, to schedule' }).click();
   const actions = phone ? page.getByRole('dialog', { name: 'Write the opening scene' }) : page.getByRole('group', { name: 'Write the opening scene' });
   if (phone) {

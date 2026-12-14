@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { getRecord, outcomeId, setWeekPick } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { holdDown, renderApp, renderScreen } from '../../app/testing';
-import { ZONE, DAY, at, NOW, planned, task, block, open, dialog, dayPx, raisedCard } from './today-testing';
+import { ZONE, DAY, at, NOW, planned, task, block, open, dialog, dayPx, raisedCard, weekSheet } from './today-testing';
 
 afterEach(cleanup);
 
@@ -226,9 +226,8 @@ describe("Today on phone, with the week's strip over the day", () => {
     // Its scope said to screen readers, as the strip above it shows it.
     const count = await screen.findByRole('button', { name: '7 to schedule this week' });
     expect(count).toHaveTextContent(/^7 to schedule/);
-    await userEvent.click(count);
-    // The sheet's own count, the same one, with the time it all takes: Needs a new time's hour too.
-    expect(within(await dialog('To schedule')).getByText('7 · 4h 30m')).toBeVisible();
+    // The week's sheet's own count, the same one, with the time it all takes: Needs a new time's hour too.
+    expect(within(await weekSheet(count.getAttribute('aria-label')!)).getByText('7 · 4h 30m')).toBeVisible();
     cleanup();
     await renderScreen('plan', { now: NOW, zone: ZONE, layout: 'phone', seed: async (w) => { await planned(w); await stretch(w); } });
     // The Plan page is a module of its own, loaded on its first render in a run.
@@ -319,8 +318,7 @@ describe("Today on phone, with the week's strip over the day", () => {
       },
       { layout: 'phone' },
     );
-    await userEvent.click(await screen.findByRole('button', { name: '1 to schedule this week' }));
-    const sheet = await dialog('To schedule');
+    const sheet = await weekSheet('1 to schedule this week');
     expect(within(within(sheet).getByRole('region', { name: 'Waiting for today, Nov 2' })).getByRole('button', { name: /^Read the notes/ })).toBeVisible();
     await userEvent.click(within(sheet).getByRole('button', { name: 'Add a task' }));
     expect(await dialog('Add to this week')).toBeVisible();

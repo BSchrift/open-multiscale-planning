@@ -118,10 +118,16 @@ export async function openStrip(page: Page): Promise<Locator> {
   return days;
 }
 
-/** The sheet behind the strip footer's count of what's waiting for a time: the week's cards, work that didn't get done among them, and missed blocks. */
+/**
+ * The sheet behind the strip footer's count of what's waiting for a time: the week's cards, work that didn't get done
+ * among them, and missed blocks. On today the count opens Plan today first, whose link leads there.
+ */
 export async function waitingSheet(page: Page): Promise<Locator> {
   await page.getByRole('button', { name: /\d+ to schedule|missed blocks? to check in on|^Connect Google Calendar$/ }).click();
+  const plan = page.getByRole('dialog', { name: 'Plan today' });
   const sheet = page.getByRole('dialog', { name: 'To schedule' });
+  await expect(plan.or(sheet)).toBeVisible();
+  if (await plan.isVisible()) await plan.getByRole('button', { name: 'To schedule this week' }).click();
   await expect(sheet).toBeVisible();
   return sheet;
 }

@@ -24,6 +24,8 @@ import { NotesToday } from '../notes/NoteList';
 import { DayListColumn } from './DayListColumn';
 import { dayList } from '../../../core/dayList';
 import { ToSchedule } from './ToSchedule';
+import { PlanTodayPanel } from './PlanToday';
+import type { Offered } from './PlanToday';
 import { ShiftPanel, useConflict } from './ShiftPanel';
 import { usePrompts, usePutAway } from './usePrompts';
 import type { PutAway } from './usePrompts';
@@ -83,13 +85,21 @@ function Alerts(props: { alerts: readonly Alert[] }) {
   );
 }
 
-function Head(props: { date: string; title: string }) {
+function Head(props: { date: string; title: string; action?: ReactNode }) {
   const { layout } = useApp();
-  return (
+  const head = (
     <div>
       <div className={layout === 'phone' ? 'small quiet' : 'date'}>{formatDayLong(props.date)}</div>
       <h1>{props.title}</h1>
     </div>
+  );
+  return props.action ? (
+    <div className="between tdhead">
+      {head}
+      {props.action}
+    </div>
+  ) : (
+    head
   );
 }
 
@@ -100,7 +110,9 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
   const land = useFocusLanding();
   const { prompt, missed } = usePrompts(data, props.putAway);
   const { call } = useCalendarCall();
-  const [panel, setPanel] = useState<'shift' | null>(null);
+  const [panel, setPanel] = useState<'shift' | 'plan' | null>(null);
+  // The times Plan today offers, which the day draws dashed beside it.
+  const [offered, setOffered] = useState<readonly Offered[]>([]);
   const [skippedCalendar, setSkippedCalendar] = useStickyState<string | null>('today.skippedCalendar', null);
 
   const [shift, dismissShift, dismissRef] = useConflict(data);
@@ -138,12 +150,24 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
   // An unplanned day with nothing on it but planning that's over offers Next up, as an empty day does.
   const work = data.blocks.some((b) => b.task_kind !== 'planning' || (!b.ended_at && instantMs(b.end) > clock.now()));
 
-  // The day's tasks with no time, in a column beside the day.
+  // The day's tasks with no time, in a column beside the day, where Plan today goes while it's open.
   const listRows = dayList(data.tasks, [...data.recent, ...data.ahead], data.completions, data.date, clock);
+  const planning = panel === 'plan';
+  // Like the phone's row, it waits while the card to plan the week is full size.
+  const planToday = !planning && shown?.state !== 'card' ? () => setPanel('plan') : undefined;
+  const planButton = planToday && (
+    <Button type="button" onClick={planToday}>
+      Plan today
+    </Button>
+  );
   return (
-    <div className={`wrap stack24 today${listRows.length ? ' dlgrid' : ''}`}>
-      <Head date={data.date} title="Today" />
-      <DayListColumn rows={listRows} today={data.date} />
+    <div className={`wrap stack24 today${listRows.length || planning ? ' dlgrid' : ''}`}>
+      <Head date={data.date} title="Today" action={planButton} />
+      {planning ? (
+        <PlanTodayPanel data={data} missed={missed} onClose={() => setPanel(null)} onOffered={setOffered} />
+      ) : (
+        <DayListColumn rows={listRows} today={data.date} />
+      )}
       {shown && <PlanCard card={shown} />}
       <Alerts alerts={alerts} />
       {panel === 'shift' && shift && <ShiftPanel plan={shift} connected={data.connected} onClose={() => setPanel(null)} />}
@@ -153,9 +177,9 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
         <NowCard blocks={data.blocks} layout={layout} />
       )}
       {stretchShown && <StretchRow stretch={stretch.stretch} first={stretch.first} onGone={(after) => land(() => firstControl(after))} />}
-      <ToSchedule date={data.date} />
+      <ToSchedule date={data.date} onPlan={planToday} />
       <NotesToday />
-      {(work || !unplanned) && <DayTimeline data={data} events={data.events} />}
+      {(work || !unplanned) && <DayTimeline data={data} events={data.events} offered={planning ? offered : undefined} />}
       <DoneLine />
       {data.connected && <p className="small quiet">Blocks mirror to the Time blocks calendar in Google, one-way. Edit them here.</p>}
       {prompt}

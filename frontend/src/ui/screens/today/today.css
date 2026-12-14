@@ -366,3 +366,29 @@
 [data-layout='desktop'] .dlcol .dlrow {
   min-height: var(--tap-compact);
 }
+
+/* Plan today (PlanToday.tsx): a list of rows, each its name and line, then its time and For today. The row's edge is its
+   kind's, as a To schedule card's is. */
+[data-layout] .ptlist { list-style: none; margin: 0; padding: 0; }
+[data-layout] .ptrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4); border-left: 3px solid var(--accent); }
+[data-layout] .ptrow + .ptrow { border-top: 1px solid var(--hairline); }
+[data-layout] .ptrow.k-practice { border-left: 4px double var(--practice); }
+[data-layout] .ptrow.k-maint { border-left: 4px dotted var(--oneoff); }
+[data-layout] .ptname { flex: 1 1 12em; min-width: 0; overflow-wrap: anywhere; }
+[data-layout] .ptacts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); margin-left: auto; }
+/* A time is a pill; lit once it's placed, as For today is once given. */
+[data-layout] .pttime { border-radius: 999px; color: var(--accent); }
+[data-layout] .pttime.on { background: var(--accent-tint); border-color: var(--accent); }
+[data-layout] .ptfig { margin: 0; }
+[data-layout] .ptweek { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--tap); }
+/* The one line that counts what was done, at the sheet's foot, so it never covers a row. */
+[data-layout] .ptfoot { position: sticky; bottom: 0; }
+[data-layout] .ptfoot .toast { position: static; transform: none; max-width: none; }
+/* The phone's day line: the day's open hours, with its blocks and events solid and what's offered dashed. */
+[data-layout] .ptline { display: grid; gap: var(--space-1); }
+[data-layout] .pttrack { position: relative; height: 28px; border-radius: var(--radius-block); background: var(--hairline); }
+[data-layout] .ptspan.blk { position: absolute; top: 4px; bottom: 4px; min-height: 0; padding: 0; border-radius: 4px; }
+[data-layout] .pthours { display: flex; justify-content: space-between; }
+/* Desktop: Today's header holds Plan today at its end, and the panel stays in view beside the day. */
+[data-layout='desktop'] .tdhead { align-items: flex-end; }
+[data-layout='desktop'] .ptpanel { max-height: calc(100vh - 2 * var(--space-6)); overflow-y: auto; }

@@ -102,9 +102,10 @@ for (const scheme of ['light', 'dark'] as const) {
     // Yesterday's two missed blocks: the sheet opens by itself on desktop; on phone they wait behind Today's row of
     // what's waiting.
     if (phone) {
-      await dialog(page, 'To schedule', () => page.getByRole('button', { name: '2 missed blocks to check in on' }).click());
+      // On today the row opens Plan today, which starts with them.
+      await dialog(page, 'Plan today', () => page.getByRole('button', { name: '2 missed blocks to check in on' }).click());
       await page.getByRole('button', { name: '2 missed blocks to check in on' }).click();
-      await dialog(page, '2 missed blocks', () => page.getByRole('dialog', { name: 'To schedule' }).getByRole('button', { name: 'Review' }).click());
+      await dialog(page, '2 missed blocks', () => page.getByRole('dialog', { name: 'Plan today' }).getByRole('button', { name: 'Review' }).click());
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toHaveCount(0);
     } else {

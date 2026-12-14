@@ -809,6 +809,8 @@ test("a practice on set days, taken off its set time, waits in To schedule on it
   // Friday at 8am: there, at 9:30.
   await page.clock.setFixedTime(new Date('2026-11-06T14:00:00Z'));
   await page.reload();
+  // On Friday the card to plan next week is full size, which holds the phone's footer row back until it's skipped.
+  if (phone) await page.getByRole('button', { name: 'Skip for now' }).click();
   const card = (phone ? await waitingSheet(page) : page.getByRole('region', { name: 'To schedule' })).getByRole('button', { name: 'Morning run, Practice, 30 minutes on Friday around 9:30 AM, to schedule' });
   await card.click();
   await expect(page.getByRole('group', { name: 'Suggested times for Morning run' }).getByRole('button').first()).toHaveText('Fri 9:30am to 10am');

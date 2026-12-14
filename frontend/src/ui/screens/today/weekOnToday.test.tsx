@@ -382,7 +382,9 @@ describe("To schedule, from Today's strip footer and while editing", () => {
     fireEvent.pointerUp(window, { clientX: to.x, clientY: to.y });
   };
   const waitingSheet = async () => {
+    // On today the count opens Plan today, whose link leads to the week's sheet.
     await userEvent.click(await screen.findByRole('button', { name: /^\d+ to schedule/ }));
+    await userEvent.click(await within(await screen.findByRole('dialog', { name: 'Plan today' })).findByRole('button', { name: 'To schedule this week' }));
     return screen.findByRole('dialog', { name: 'To schedule' });
   };
   afterEach(() => Reflect.deleteProperty(document, 'elementFromPoint'));

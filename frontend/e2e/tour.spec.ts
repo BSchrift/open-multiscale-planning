@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page, TestInfo } from '@playwright/test';
 import { openSeeded } from './seed';
 import type { Seed } from './seed';
-import { phoneView, showNow } from './today';
+import { phoneView, showNow, waitingSheet } from './today';
 
 // A lived-in week, then every screen in turn: each renders without errors and without sideways scrolling.
 
@@ -263,13 +263,15 @@ test('the links between areas reach their page and come back', async ({ page }, 
   const shown = (label: string) => page.locator(`.pane[aria-hidden="false"][aria-label="${label}"]`);
 
   if (phone) {
-    // Today: work that needs a new time is placed on Today, which draws the week, and Cancel comes back.
-    await page.getByRole('button', { name: /\d+ to schedule/ }).click();
-    await page.getByRole('dialog', { name: 'To schedule' }).getByRole('button', { name: 'Place on calendar' }).first().click();
+    // Today: work that didn't get done is placed on Today, which draws the week, and Cancel comes back.
+    const lane = await waitingSheet(page);
+    await lane.getByRole('button', { name: /, (Not|Partly) done .*, to schedule$/ }).first().click();
+    await page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Choose a time' }) }).getByRole('button', { name: 'Choose a time' }).click();
     await expect(shown('Today').getByText(/^Placing /)).toBeVisible();
     await page.getByRole('button', { name: 'Cancel' }).click();
     await expect(shown('Today')).toBeVisible();
-    // Back where it was left, sheet and all.
+    // Back where it was left, the card's sheet over the sheet it came from.
+    await page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Choose a time' }) }).getByRole('button', { name: 'Close', exact: true }).click();
     await page.getByRole('dialog', { name: 'To schedule' }).getByRole('button', { name: 'Close' }).click();
   }
 

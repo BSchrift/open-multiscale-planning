@@ -46,6 +46,7 @@ import { DraftCapture } from '../capture/DraftCapture';
 import { BlockPopup } from '../practice';
 import { DeleteTask } from '../task';
 import type { DayData } from './data';
+import type { Offered } from './PlanToday';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { ZoomButtons } from '../../components/CalendarZoom';
@@ -131,7 +132,8 @@ interface Item {
 
 const touchGap = (e: TouchEvent) => Math.hypot(e.touches[0]!.clientX - e.touches[1]!.clientX, e.touches[0]!.clientY - e.touches[1]!.clientY);
 
-export function DayTimeline(props: { data: DayData; events: readonly CalendarEvent[]; phoneDay?: PhoneDay }) {
+/** offered: the times Plan today offers beside it, drawn dashed (PlanToday.tsx). */
+export function DayTimeline(props: { data: DayData; events: readonly CalendarEvent[]; phoneDay?: PhoneDay; offered?: readonly Offered[] }) {
   const { data, events } = props;
   const { clock, layout, platform } = useApp();
   const zone = clock.zone();
@@ -780,6 +782,16 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         })}
         {held && <DraftBlock hold={holdNew} top={y(held.start)} height={y(held.end) - y(held.start) - 1} beside={items.some((i) => i.from < held.end && held.start < i.to)} />}
         <HoldRing ring={holdNew.ring} />
+        {props.offered?.map((o) => (
+          <div key={o.key} className={`cev ev-ghost ptoffer ${blockClass(LOOK[o.kind], 'suggested', { short: y(o.slot.end) - y(o.slot.start) < 20 })}`} style={{ top: y(o.slot.start), height: y(o.slot.end) - y(o.slot.start), left: '4px', right: '4px' }} aria-hidden="true">
+            {/* Too short for words at this zoom, it's only the dashed outline; the panel beside it names the time. */}
+            {y(o.slot.end) - y(o.slot.start) >= 20 && (
+              <>
+                <span className="strong">{o.title}</span> {formatTimeOfDay(o.slot.start)}
+              </>
+            )}
+          </div>
+        ))}
         {drag?.ghost && (
           <div className={`cev ${phone ? 'ghost' : 'ev-ghost'} ${blockClass('project', 'suggested')}`} style={{ top: y(drag.ghost.start), height: y(drag.ghost.end) - y(drag.ghost.start), left: '4px', right: '4px' }} aria-hidden="true">
             Suggested {formatTimeOfDay(drag.ghost.start)}

@@ -7,6 +7,7 @@ import { useEffect, useId, useRef } from 'react';
 import { BacklogsSection } from './Backlogs';
 import { asking, EmptyCard, OneOffsSection, Others, ProjectSection } from './Cards';
 import type { ListProps } from './Cards';
+import { LATER_GROUP } from './model';
 import { ProjectAdder, useAdding, usePickAddMenu } from './Adders';
 import { EndToggle, Lede, StretchLine, useOutside } from './Outside';
 import type { Outside } from './Outside';
@@ -20,8 +21,8 @@ import { Button } from '../../../components/ds/Button';
 export const selectable = (props: PickProps, out: Outside) =>
   [
     ...props.view.projects.filter((s) => out.visible(s)).flatMap((s) => s.groups.filter((g) => out.isOpen(s, g)).flatMap((g) => g.rows)),
-    ...props.view.backlogs.filter((b) => out.backlogOpen(b.goalId)).flatMap((b) => b.rows),
-    ...props.view.oneOffs.rows,
+    ...props.view.backlogs.filter((b) => out.backlogOpen(b.goalId)).flatMap((b) => [...b.rows, ...(out.laterOpen(b.goalId) ? b.later : [])]),
+    ...props.view.oneOffs.groups.filter((g) => !g.later || out.laterOpen(LATER_GROUP)).flatMap((g) => g.rows),
   ].filter((r) => !props.isDone(r) && !asking(r, false));
 
 /** The list itself, the same at both sizes: projects, goal backlogs, One offs, what can't be planned now, then the toggle again. */

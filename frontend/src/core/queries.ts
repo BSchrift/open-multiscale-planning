@@ -253,7 +253,7 @@ export const SQL = {
       AND json_extract(data, '$.deleted_at') IS NULL`,
 
   projectTasks: `
-    SELECT id, data
+    SELECT id, ${laterData('records')} AS data
     FROM records
     WHERE type = 'task'
       AND json_extract(data, '$.project_id') IN (
@@ -439,7 +439,7 @@ export const QUERY_INDEX = {
   metMilestones: ['milestone_met'],
   tasksOfProject: ['task_project'],
   openTasks: [],
-  projectTasks: ['task_project'],
+  projectTasks: ['task_project', 'pick_week', 'block_task'],
   shownTasks: ['task_done', 'task_project', 'block_start', 'pick_week'],
   activeMilestones: [],
   projectMilestones: [],
@@ -766,9 +766,13 @@ export async function openTasks(sql: Sql): Promise<Task[]> {
   return wholeRecords<Task>(await sql.all(SQL.openTasks));
 }
 
-/** Tasks of active and paused projects, done and cancelled ones too, as whole records for plan.gatherPlans. */
-export async function projectTasks(sql: Sql): Promise<Task[]> {
-  const rows = await sql.all<{ id: string; data: string }>(SQL.projectTasks);
+/**
+ * Tasks of active and paused projects, done and cancelled ones too, as whole records for plan.gatherPlans. A goal
+ * backlog's are read for Later (later.ts) as of this week's start and now, when given; without them only a date written
+ * since takes a mark off.
+ */
+export async function projectTasks(sql: Sql, later: { this_week: LocalDate; now: Instant } | null = null): Promise<Task[]> {
+  const rows = await sql.all<{ id: string; data: string }>(SQL.projectTasks, { this_week: later?.this_week ?? null, now: later?.now ?? null });
   return rows.map(({ id, data }) => ({ ...(JSON.parse(data) as Omit<Task, 'id'>), id }));
 }
 

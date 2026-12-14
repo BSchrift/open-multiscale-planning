@@ -95,6 +95,7 @@ const spreadOver = 15 * time.Minute
 type Records interface {
 	List(ctx context.Context, sub, recordType string) ([]sync.Change, error)
 	Fetch(ctx context.Context, sub, recordType string, ids []string) (map[string]sync.Fields, error)
+	BlocksEndingAfter(ctx context.Context, sub string, from time.Time) ([]sync.Change, error)
 	Push(ctx context.Context, sub string, cursor int64, changes []sync.Change) (sync.Stats, error)
 }
 
@@ -564,12 +565,10 @@ func fieldString(fields sync.Fields, name string) string {
 
 func isDeleted(fields sync.Fields) bool { return fields["deleted_at"].V != nil }
 
-// desiredEvents returns the event each live block in the window should have, by event id. It reads only the tasks and
-// practices those blocks name.
-//
-// shortcut: this reads every block record; add an index by start date if runs get slow.
+// desiredEvents returns the event each live block in the window should have, by event id. It reads only the blocks
+// that end after the window starts, and the tasks and practices those in the window name.
 func (g *Google) desiredEvents(ctx context.Context, sub string, from, to time.Time) (map[string]*calendar.Event, error) {
-	blocks, err := g.Records.List(ctx, sub, "time_block")
+	blocks, err := g.Records.BlocksEndingAfter(ctx, sub, from)
 	if err != nil {
 		return nil, err
 	}

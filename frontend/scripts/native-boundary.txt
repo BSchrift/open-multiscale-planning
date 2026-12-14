@@ -80,6 +80,7 @@ frontend/src/ui/screens/notes/notes.css
 frontend/src/ui/screens/planning/pick/pick.css
 frontend/src/ui/screens/process/process.css
 frontend/src/ui/screens/task/task.css
+frontend/src/ui/screens/week/week.css
 
 [not on the iPhone]
 # Files the check above finds that never run in the iPhone app, so they don't run its tests.

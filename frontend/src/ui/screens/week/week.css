@@ -140,7 +140,11 @@
 [data-layout] .shiftticks label { min-height: var(--tap-compact); }
 [data-layout='phone'] .shiftticks label { min-height: var(--tap); }
 [data-layout='desktop'] .shiftfoot { justify-content: flex-end; padding-top: var(--space-3); border-top: var(--border-hairline) solid var(--hairline); }
-[data-layout='phone'] .shiftfoot { display: flex; padding-top: var(--space-2); }
+/* On phone the button stays at the sheet's foot while the lists scroll under it, as a form's Save does (shell.css). */
+[data-layout='phone'] .shiftfoot { position: sticky; bottom: 0; display: flex; margin: 0 calc(-1 * var(--space-4)); padding: var(--space-3) var(--space-4) 0; border-top: var(--border-hairline) solid var(--hairline); background: var(--raised); box-shadow: 0 var(--space-3) 0 var(--space-3) var(--raised); }
+/* A row's name keeps its line's height on phone; its tap target reaches 44pt around it, as on Done. */
+[data-layout='phone'] .shiftrow .taskname.rowname { position: relative; min-height: 0; }
+[data-layout='phone'] .shiftrow .taskname.rowname::before { content: ''; position: absolute; left: 0; right: 0; top: min(0px, calc((100% - var(--tap)) / 2)); bottom: min(0px, calc((100% - var(--tap)) / 2)); }
 /* Kept free: a day's chip, whose × releases it. */
 [data-layout] .keptfree { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-1) 0 var(--space-2); border: var(--border-hairline) solid var(--accent-text); border-radius: var(--radius-pill); color: var(--accent-text); font-weight: var(--fw-strong); white-space: nowrap; }
 [data-layout] .keptx { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; padding: 0; border: 0; border-radius: var(--radius-circle); background: none; color: inherit; }

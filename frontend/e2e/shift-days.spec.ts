@@ -58,6 +58,8 @@ test('a fire on Tuesday and Wednesday: the plan moves off them in one go, the da
   await days.getByRole('button', { name: /^Today/ }).click();
   await days.getByRole('button', { name: /^Wed/ }).click();
   if (phone) await expectTapTarget(days.getByRole('button', { name: /^Wed/ }));
+  // On phone the button stays whole at the sheet's foot while the lists scroll under it.
+  if (phone) await expect(panel.getByRole('button', { name: 'Move 2 blocks' })).toBeInViewport({ ratio: 1 });
   await expect(panel.getByRole('region', { name: "Doesn't fit" })).toContainText('Renew the passport');
   await expect(panel.getByRole('region', { name: 'Moves' })).toContainText('Skips 2 practice sessions');
   await panel.getByRole('button', { name: 'Move 2 blocks' }).click();

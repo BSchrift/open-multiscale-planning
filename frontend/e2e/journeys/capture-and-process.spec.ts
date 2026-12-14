@@ -93,7 +93,7 @@ test('capture, process each item to its place, then one offs across the week', a
   // Process closes itself, and a check over the Inbox says it's clear.
   await expect(card).toHaveCount(0);
   await expect(page.locator('.clearveil')).toHaveText('Inbox clear5 items processed');
-  await expect(inbox.getByText(/^Inbox is empty\./)).toBeVisible();
+  await expect(inbox.locator('.inboxclear')).toHaveText('Inbox clear');
 
   // Each landed where it was sent.
   // A project task keeps its date, shown on its row under its milestone.

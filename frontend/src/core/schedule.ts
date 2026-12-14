@@ -5,7 +5,7 @@
 import { RRule } from 'rrule';
 import type { Options } from 'rrule';
 import type { Clock } from './clock';
-import { addDays, addMonths, diffDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, instantMs, isDay, localDate, monthStart, nowInstant, today, toInstant, weekStart } from './dates';
+import { addDays, addMonths, diffDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, instantMs, isDay, isWeekday, localDate, monthStart, nowInstant, today, toInstant, weekStart } from './dates';
 import { occurrenceId } from './records';
 import type { Fields, Instant, LocalDate, RepeatUnit, Task, TaskCompletion, TaskSchedule, TimeBlock } from './types';
 
@@ -13,6 +13,10 @@ const FREQ: Record<RepeatUnit, Options['freq']> = { day: RRule.DAILY, week: RRul
 const ADJECTIVE: Record<RepeatUnit, string> = { day: 'Daily', week: 'Weekly', month: 'Monthly', year: 'Yearly' };
 
 const isCount = (n: unknown): n is number => Number.isInteger(n) && (n as number) > 0;
+/** A repeat's count: the form offers at most 52 weeks or 24 months, and more would run past year 9999. */
+const isRepeatCount = (n: unknown): n is number => isCount(n) && n <= 1000;
+/** A whole, non-zero number up to max either way, or a list of them, or nothing. */
+const within = (v: unknown, max: number) => v == null || [v].flat().every((n) => Number.isInteger(n) && n !== 0 && Math.abs(n as number) <= max);
 const later = (a: LocalDate | null | undefined, b: LocalDate): LocalDate => (a && a > b ? a : b);
 
 function addUnits(date: LocalDate, n: number, unit: RepeatUnit): LocalDate {
@@ -28,8 +32,22 @@ function toRRule(s: RuleSchedule): RRule {
   const dtstart = new Date(`${s.anchor}T00:00:00Z`);
   if (s.type === 'rule') {
     const parsed = RRule.parseString(s.rrule);
+    // Each part once, as RFC 5545 has it: rrule reads the last of two and the form the first.
+    const parts = s.rrule.split(';').map((part) => part.split('=')[0]!.trim().toUpperCase());
+    if (new Set(parts).size !== parts.length) throw new Error('A rule names each part once');
     if (parsed.freq === undefined || parsed.freq > RRule.DAILY) throw new Error('A rule repeats by the day or longer');
     if (parsed.interval !== undefined && !isCount(parsed.interval)) throw new Error('A rule needs a positive interval');
+    // A number out of range, or one rrule kept as text, never matches, and rrule would search to year 9999 for it.
+    const nth = parsed.freq === RRule.MONTHLY ? 5 : 53;
+    const ok =
+      within(parsed.bymonthday, 31) &&
+      within(parsed.bysetpos, 366) &&
+      within(parsed.byyearday, 366) &&
+      within(parsed.byweekno, 53) &&
+      [parsed.bymonth ?? []].flat().every((m) => isCount(m) && m <= 12) &&
+      (parsed.count == null || isCount(parsed.count)) &&
+      [parsed.byweekday ?? []].flat().every((d) => typeof d !== 'object' || d.n === undefined || within(d.n, nth));
+    if (!ok) throw new Error('A rule needs whole numbers in range');
     return new RRule({ ...parsed, dtstart, tzid: null });
   }
   const options: Partial<Options> = { freq: FREQ[s.unit], interval: s.every, dtstart };
@@ -76,18 +94,18 @@ function seasonAfter(months: number[], after: LocalDate): LocalDate {
 /** Why a schedule can't be used, or null. Schedules also arrive through sync, so bad ones just have no next date. */
 export function validateSchedule(s: TaskSchedule): string | null {
   const repeatError = 'Choose how often it repeats.';
-  const unitOk = (unit: RepeatUnit) => unit in FREQ;
+  const unitOk = (unit: RepeatUnit) => typeof unit === 'string' && Object.hasOwn(FREQ, unit);
   switch (s.type) {
     case 'once':
       if (!s.from && !s.to) return null;
       if (!isDay(s.from) || (s.to && !isDay(s.to))) return 'Pick a date.';
       return s.to && s.to < s.from ? 'The end date is before the start date.' : null;
     case 'recurring':
-      return isCount(s.every) && unitOk(s.unit) && isDay(s.anchor) ? null : repeatError;
+      return isRepeatCount(s.every) && unitOk(s.unit) && isDay(s.anchor) && (s.days == null || (Array.isArray(s.days) && s.days.every(isWeekday))) ? null : repeatError;
     case 'float':
-      return isCount(s.every) && unitOk(s.unit) ? null : repeatError;
+      return isRepeatCount(s.every) && unitOk(s.unit) ? null : repeatError;
     case 'window':
-      return isCount(s.min) && isCount(s.max) && s.max >= s.min && unitOk(s.unit) ? null : repeatError;
+      return isRepeatCount(s.min) && isRepeatCount(s.max) && s.max >= s.min && unitOk(s.unit) ? null : repeatError;
     case 'seasonal':
       return Array.isArray(s.months) && s.months.length > 0 && s.months.every((m) => isCount(m) && m <= 12) ? null : 'Pick a month.';
     case 'rule':
@@ -103,9 +121,15 @@ export function validateSchedule(s: TaskSchedule): string | null {
   }
 }
 
+/** A date worked out past year 9999 isn't one. */
+const dayOrNull = (d: LocalDate | null): LocalDate | null => (d && isDay(d) ? d : null);
+
 /** The next_due to set when a task is created or its schedule changes. lastDone is its latest finish, if any. */
 export function firstDue(s: TaskSchedule, day: LocalDate, lastDone?: LocalDate | null): LocalDate | null {
-  if (validateSchedule(s)) return null;
+  return validateSchedule(s) ? null : dayOrNull(firstDate(s, day, lastDone));
+}
+
+function firstDate(s: TaskSchedule, day: LocalDate, lastDone?: LocalDate | null): LocalDate | null {
   switch (s.type) {
     case 'once':
       return s.from ?? null;
@@ -126,7 +150,10 @@ export function firstDue(s: TaskSchedule, day: LocalDate, lastDone?: LocalDate |
  * doesn't bring it back, and finishing late skips past what was missed. The rest count from the finish.
  */
 export function nextDue(s: TaskSchedule, occurrence: LocalDate | null | undefined, doneOn: LocalDate): LocalDate | null {
-  if (validateSchedule(s)) return null;
+  return validateSchedule(s) ? null : dayOrNull(nextDate(s, occurrence, doneOn));
+}
+
+function nextDate(s: TaskSchedule, occurrence: LocalDate | null | undefined, doneOn: LocalDate): LocalDate | null {
   switch (s.type) {
     case 'once':
       return null;

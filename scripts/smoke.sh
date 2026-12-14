@@ -4,35 +4,21 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=scripts/lib.sh
+source "$root/scripts/lib.sh"
 
 env_name="${ENV:-staging}"
-case "$env_name" in
-  staging) ;;
-  prod)
-    if [ "${CONFIRM_PROD:-}" != yes ]; then
-      echo "Running against prod needs CONFIRM_PROD=yes" >&2
-      exit 1
-    fi
-    ;;
-  *) echo "ENV must be staging or prod, not $env_name" >&2; exit 1 ;;
-esac
+check_env "$env_name" staging
 
-config_dir="${MULTISCALE_CONFIG_DIR:-$root/config}"
 # Absolute, since the tools this runs work from other folders.
-case "$config_dir" in /*) ;; *) config_dir="$PWD/$config_dir" ;; esac
-export MULTISCALE_CONFIG_DIR="$config_dir"
+use_config_dir
 
 [ -d "$root/infrastructure/node_modules" ] || (cd "$root/infrastructure" && npm ci)
 # Checks the config, naming any missing file.
-target="$(cd "$root/infrastructure" && node bin/target.ts "$env_name")"
-read -r _ region profile <<<"$target"
-export AWS_PROFILE="$profile" AWS_REGION="$region"
+read_target "$env_name"
 
-outputs="$config_dir/$env_name.outputs.json"
-if [ ! -f "$outputs" ]; then
-  echo "Missing $outputs. Run make deploy ENV=$env_name first." >&2
-  exit 1
-fi
+need_outputs "$env_name"
+# Unlike lib.sh's, prints undefined for a missing key, which the paging check below tests for.
 output() { node -p "JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8'))[process.argv[2]]" "$outputs" "$1"; }
 
 api_logs="$(output ApiLogGroup)"

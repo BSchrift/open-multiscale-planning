@@ -119,7 +119,7 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
   }
   if (missed) alerts.push({ key: 'missed', title: missed.title, label: 'Review', act: missed.review });
   if (queued) {
-    alerts.push({ key: 'queue', title: 'Needs a new time', text: `${queued} ${queued === 1 ? 'task' : 'tasks'} that didn't get done. Choose when it suits you.`, label: 'Review', act: () => setPanel('queue') });
+    alerts.push({ key: 'queue', title: 'Needs a new time', text: `${queued} ${queued === 1 ? 'task' : 'tasks'} that didn't get done.`, label: 'Review', act: () => setPanel('queue') });
   }
   // Connecting needs a sign-in. Skipped, it asks again the next week.
   const week = thisWeek(clock);

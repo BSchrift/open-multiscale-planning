@@ -174,7 +174,7 @@ test('after a week away Today opens on Welcome back; returning the missed blocks
   // Two weeks ago, never answered, with nothing answered since.
   const errors = await open(page, [project, report, fence, block('b1', 't1', october(20, '09:00'), october(20, '10:00'))]);
   await expect(page.getByRole('heading', { name: 'Welcome back', level: 1 })).toBeVisible();
-  await expect(page.getByText("Your plan from before the break has passed. You don't need to go through it.")).toBeVisible();
+  await expect(page.getByText('Your plan from before the break has passed.', { exact: true })).toBeVisible();
   const back = page.getByRole('button', { name: 'Return them and continue' });
   if (phone) await expectTapTarget(back);
   await page.screenshot({ path: info.outputPath(`welcome-back-${info.project.name}.png`) });

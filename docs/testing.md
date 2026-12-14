@@ -3,7 +3,7 @@
 What the end-to-end tests cover on each platform, and where each suite runs. [AGENTS.md](../AGENTS.md) has the test
 layers and the commands; this page and a page for each feature area under [testing/](testing/) map features to tests.
 **Update the feature's page in the same change as the tests:** a new feature gets a row, and a test that covers a cell
-gets named in it.
+gets named in it. [test-strategy.md](test-strategy.md) has the strategy and the whole test landscape in diagrams.
 
 ## The suites
 

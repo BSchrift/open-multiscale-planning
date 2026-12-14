@@ -125,7 +125,13 @@
   width: 100%;
   min-height: 44px;
 }
+/* At the larger text sizes the value goes under its label rather than past the card's edge. */
+[data-layout='phone'] .settings .delay .between {
+  flex-wrap: wrap;
+}
+/* A slider takes a line of its own under its switch, however short the switch's words. */
 [data-layout='desktop'] .settings .delay {
+  flex-basis: 100%;
   flex-direction: row;
   align-items: center;
 }

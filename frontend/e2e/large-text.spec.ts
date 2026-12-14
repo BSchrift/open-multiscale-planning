@@ -5,7 +5,8 @@
 // stretch planning scroll whole, bars and all, so each step keeps most of the screen, as does Process, its card first;
 // Pick's project names stay put rather than spill over the tasks under them; and the task popup's bottom bar wraps
 // rather than overlap. A size changed with Today open, as from Control Center, applies at once, so the day row
-// grows with its words. The day's menu at 200% text fits the screen, each item's words inside it.
+// grows with its words. The day's menu at 200% text fits the screen, each item's words inside it. In Settings, a reminder
+// slider's value stays inside its card.
 
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
@@ -288,6 +289,30 @@ test("at the largest text, a status pill's words stay inside its tint", async ({
   await pills.first().scrollIntoViewIfNeeded();
   expect(await spills(pills)).toEqual([]);
   await page.screenshot({ path: info.outputPath('settings-pill-53.png') });
+});
+
+test("at the largest text, a reminder slider's value stays inside its card", async ({ page }, info) => {
+  // A browser that may show notifications, so the heads-up's switch shows, and it's on, with its Before slider.
+  await page.addInitScript(() => {
+    class Allowed {
+      static permission = 'granted';
+      static requestPermission = async () => 'granted';
+      onclick = null;
+      close() {}
+    }
+    Object.defineProperty(window, 'Notification', { value: Allowed, configurable: true });
+    localStorage.setItem('multiscale.headsUp', 'true');
+  });
+  await open(page);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'More' }).click();
+  await pane(page, 'More').getByRole('button', { name: /^Settings/ }).click();
+  const reminders = pane(page, 'Settings').getByRole('region', { name: 'Reminders' });
+  const before = reminders.getByRole('slider', { name: 'Before block start and end' });
+  await expect(before).toBeVisible();
+  await textSize(page, 53);
+  await before.scrollIntoViewIfNeeded();
+  expect(await spills(reminders)).toEqual([]);
+  await page.screenshot({ path: info.outputPath('settings-reminders-53.png') });
 });
 
 /** The popup's bottom bar, the task popup's and the note popup's: each button whole, over none of the others. */

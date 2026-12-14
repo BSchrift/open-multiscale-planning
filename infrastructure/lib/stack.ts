@@ -195,6 +195,15 @@ export class MultiscaleStack extends Stack {
       sortKey: { name: 'seq', type: AttributeType.NUMBER },
       projectionType: ProjectionType.ALL,
     });
+    // The calendar worker's window: the blocks that end after it starts, from the block_end the store gives each time
+    // block (internal/sync). Keys only, so each block adds a few bytes and a write; the worker reads the blocks it finds
+    // from the table, strongly consistent. Global, as a table takes a local index only when it is made.
+    table.addGlobalSecondaryIndex({
+      indexName: 'by_block_end',
+      partitionKey: { name: 'pk', type: AttributeType.STRING },
+      sortKey: { name: 'block_end', type: AttributeType.NUMBER },
+      projectionType: ProjectionType.KEYS_ONLY,
+    });
 
     // People's Google connections: each one's refresh token, encrypted by this key under a context naming them, in the
     // table (internal/gcal/aws.go). Not a Secrets Manager secret each, which at $0.40 a month would cost $4,000 a month for

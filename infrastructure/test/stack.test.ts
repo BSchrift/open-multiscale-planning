@@ -354,6 +354,18 @@ describe('table', () => {
     });
   });
 
+  // The calendar worker reads only the blocks that reach its window: those that end after it starts. Keys only, so a
+  // block costs the index a few bytes; the worker reads the blocks it finds from the table.
+  it('finds time blocks by when they end', () => {
+    const [table] = Object.values(t.findResources('AWS::DynamoDB::Table'));
+    assert.deepEqual(table.Properties.GlobalSecondaryIndexes, [{
+      IndexName: 'by_block_end',
+      KeySchema: [{ AttributeName: 'pk', KeyType: 'HASH' }, { AttributeName: 'block_end', KeyType: 'RANGE' }],
+      Projection: { ProjectionType: 'KEYS_ONLY' },
+    }]);
+    assert.ok(table.Properties.AttributeDefinitions.some((a: { AttributeName: string; AttributeType: string }) => a.AttributeName === 'block_end' && a.AttributeType === 'N'));
+  });
+
   it('names the keys DynamoDB throttles, and only those, on staging and prod', () => {
     for (const template of [t, Template.fromStack(build('prod'))]) {
       const [table] = Object.values(template.findResources('AWS::DynamoDB::Table'));

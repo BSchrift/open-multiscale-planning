@@ -645,12 +645,8 @@ func blockTimes(fields sync.Fields) (start, end time.Time, ok bool) {
 	if err != nil {
 		return start, end, false
 	}
-	endField := fieldString(fields, "ended_at")
-	if endField == "" {
-		endField = fieldString(fields, "end")
-	}
-	end, err = time.Parse(time.RFC3339, endField)
-	return start, end, err == nil && end.After(start)
+	end, ok = sync.BlockEnd(fields)
+	return start, end, ok && end.After(start)
 }
 
 func truncate(s string, limit int) string {

@@ -70,7 +70,7 @@ frontend/src/ui/screens/settings/index.tsx
 frontend/src/ui/components/weekgrid/holdCreate.tsx
 frontend/src/ui/screens/today/DayTimeline.tsx
 frontend/src/ui/screens/today/useRowActions.tsx
-frontend/src/ui/screens/week/Phone.tsx
+frontend/src/ui/screens/week/DragDay.tsx
 frontend/src/ui/screens/week/lane.tsx
 # Text that follows the phone's text size, on the iPhone only.
 frontend/src/ui/styles/tokens.css

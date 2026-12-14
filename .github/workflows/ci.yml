@@ -322,8 +322,10 @@ jobs:
       - run: npm ci --ignore-scripts
         working-directory: frontend
       # Capacitor's and SQLCipher's frameworks come from GitHub's release downloads, which fail now and then. So the
-      # Swift packages are cached by Package.resolved, and resolved before the build with retries, into the
-      # DerivedData the build uses. The cache is saved as soon as it's filled, so a run whose tests fail still keeps it.
+      # Swift packages are cached by Package.resolved and, when the cache doesn't have them, resolved before the build
+      # with retries, into the DerivedData the build uses. With them cached, the build resolves its package graph from
+      # them as it starts, so a step of its own would only load the project twice. The cache is saved as soon as it's
+      # filled, so a run whose tests fail still keeps it.
       - id: spm
         uses: actions/cache/restore@v4
         with:
@@ -332,6 +334,7 @@ jobs:
             frontend/ios/DerivedData/SourcePackages
           key: spm-${{ runner.os }}-${{ hashFiles('frontend/ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
       - name: Resolve Swift packages
+        if: steps.spm.outputs.cache-hit != 'true'
         run: ../scripts/retry.sh "the Swift packages" xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App -derivedDataPath ios/DerivedData
         working-directory: frontend
       - if: steps.spm.outputs.cache-hit != 'true'
@@ -396,6 +399,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # Docker Hub fails to resolve an image now and then.
+      - run: scripts/retry.sh "actionlint's image" docker pull rhysd/actionlint:1.7.12
       - run: docker run --rm -v "$PWD:/repo" --workdir /repo rhysd/actionlint:1.7.12 -color
 
   secret-scan:

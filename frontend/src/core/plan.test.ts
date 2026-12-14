@@ -239,10 +239,18 @@ describe('changing cadence', () => {
     expect(effectiveDue(reportPlan({ end: '2027-03-31' }), loaf, ctx)).toBe(on);
   });
 
-  it('turning it off clears the one-off dates', () => {
+  it('turning it off keeps this stretch to its end date and clears the one-off dates after it', () => {
     const next = changeCadence({ ...was, plan_stretch: { one_offs: [{ start: '2026-11-01', end: '2026-12-01' }] } }, null, 'end', '2026-10-30');
     expect(next.plan_cadence).toBeNull();
+    expect(next.plan_stretch.one_offs).toEqual([{ start: '2026-08-01', end: '2026-10-31' }]);
+    expect(currentStretch(next, '2026-10-30')).toEqual({ start: '2026-08-01', end: '2026-10-31' });
+    expect(currentStretch(next, '2026-11-01')).toBeNull();
+  });
+
+  it('turning it off between stretches leaves no stretch', () => {
+    const next = changeCadence(cadence({ every: 1, unit: 'quarters', anchor: '2026-11-15' }), null, 'end', '2026-11-01');
     expect(next.plan_stretch.one_offs).toEqual([]);
+    expect(currentStretch(next, '2026-11-01')).toBeNull();
   });
 
   it('with no current stretch, the first stretch starts on the chosen date', () => {

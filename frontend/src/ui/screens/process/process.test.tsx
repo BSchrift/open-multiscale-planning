@@ -198,7 +198,7 @@ describe('Process on desktop', () => {
   it('opens the list from Choose where it goes, and the filled button and the legend follow what is chosen', async () => {
     await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
-    expect(legend()).toEqual(['↩Choose', 'Alt+SSkip', 'Alt+FMark done', 'Alt+ZUndo', 'Alt+HAll keys']);
+    expect(legend()).toEqual(['↩Choose', 'Alt+SSkip', 'Alt+FMark done', 'Alt+LLater', 'Alt+ZUndo', 'Alt+HAll keys']);
     expect(card().querySelector('.pxlegend')).toHaveAttribute('aria-hidden', 'true');
     await userEvent.click(btn('Choose where it goes'));
     expect(picker()).toHaveFocus();
@@ -267,7 +267,7 @@ describe('Process on desktop', () => {
       null,
       null,
       null,
-      'For later',
+      'A goal, no project',
       'Not a task',
       'Several tasks',
       'Done regularly',
@@ -732,6 +732,7 @@ describe('Process on desktop', () => {
       '⌥GNew goal',
       '⌥SSkip',
       '⌥FMark done',
+      '⌥LLater',
       '⌥DDelete',
       '⌥ZUndo and go back',
       '⌘ZUndo and go back',
@@ -910,16 +911,16 @@ describe('Process on desktop', () => {
     const caps = () => [...card().querySelectorAll('.pxlegend .keycap')].map((k) => k.textContent);
     await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
-    expect(caps()).toEqual(['↩', '⌥S', '⌥F', '⌥Z', '⌥H']);
+    expect(caps()).toEqual(['↩', '⌥S', '⌥F', '⌥L', '⌥Z', '⌥H']);
     cleanup();
     keysOn();
     await open();
     await screen.findByRole('heading', { name: 'Call the bank' });
     // In the place field, as in any field, a key still needs Option.
     await waitFor(() => expect(picker()).toHaveFocus());
-    expect(caps()).toEqual(['↩', '⌥S', '⌥F', '⌥Z', '⌥H']);
+    expect(caps()).toEqual(['↩', '⌥S', '⌥F', '⌥L', '⌥Z', '⌥H']);
     act(() => within(title()).getByRole('button').focus());
-    expect(caps()).toEqual(['↩', 'S', 'F', 'Z', 'H']);
+    expect(caps()).toEqual(['↩', 'S', 'F', 'L', 'Z', 'H']);
     // Each control names both.
     expect(btn('Skip')).toHaveAttribute('aria-keyshortcuts', 'S Alt+S');
   });
@@ -2040,6 +2041,7 @@ describe('Editing the item on the card', () => {
       'Choose where it goes',
       'Skip',
       'Mark done',
+      'Later',
       'More for Call the bank',
     ]);
   });
@@ -2535,6 +2537,7 @@ describe('Process on phone', () => {
       'Undo and go back',
       'Skip',
       'Mark done',
+      'Later',
       'More for Call the bank',
     ]);
     expect(within(thumb()).getByRole('button', { name: 'Where it goes' })).toBeInTheDocument();
@@ -2565,6 +2568,7 @@ describe('Process on phone', () => {
       'Undo and go back',
       'Skip',
       'Mark done',
+      'Later',
       'More for Call the bank',
     ]);
     const scroll = card().querySelector<HTMLElement>('.pxscroll')!;

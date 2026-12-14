@@ -1,8 +1,8 @@
 // What can be done to a task from its popup, in the place a calendar's block puts its own section, opened anywhere
 // else: Start now, a block for it from now, as Today's Next up starts one; Mark done, as To schedule's card does, a
 // repeating one off for this time only; and Schedule…, the times To schedule suggests for it this week, then Choose a
-// time… to place it by hand on Week, as a block's Move… offers new times. A one off without a repeat has Later, with
-// its choices of when it comes back, and Bring back once it's Later. Each saves at once with Undo, as the popup's
+// time… to place it by hand on Week, as a block's Move… offers new times. A one off without a repeat, or a task in a
+// goal's backlog, has Later, with its choices of when it comes back, and Bring back once it's Later. Each saves at once with Undo, as the popup's
 // attachments do, rather than on Save. An Inbox item has only Mark done: it gets a time once it has a home.
 
 import { useContext, useEffect, useRef, useState } from 'react';
@@ -47,8 +47,7 @@ export function TaskActions(props: { task: Task }) {
   const open = isOpenTask(task);
   const timed = open && task.kind !== 'inbox';
   const phone = layout === 'phone';
-  // Later is for one offs here; a goal's backlog has it once its own views show it.
-  const laterable = useLater() && open && task.kind === 'one_off' && canBeLater(task);
+  const laterable = useLater() && open && canBeLater(task);
   const asLater = useQuery(
     (sql, clock) => (laterable ? laterTask(sql, { id: task.id, this_week: thisWeek(clock), now: nowInstant(clock) }) : Promise.resolve(undefined)),
     [laterable, task.id],

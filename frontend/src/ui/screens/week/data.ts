@@ -6,6 +6,7 @@ import type { Clock } from '../../../core/clock';
 import { addDays, addWeeks, formatMinutes, formatTimeOfDay, instantMs, thisWeek, today, weekday, weekRange } from '../../../core/dates';
 import type { Sql } from '../../../core/db';
 import { isBacklog } from '../../../core/backlog';
+import { isLater } from '../../../core/later';
 import { FIRST_BLOCK_MIN, gatherBacklogs, gatherPlans, minutesLeft, NO_ESTIMATE_MIN, oneOffCandidates, pickToPlace, plannable, projectCandidates, scheduleOrder, taskDue, taskWork } from '../../../core/plan';
 import type { Candidate, PlanContext, ProjectPlan, WeekInput } from '../../../core/plan';
 import { loadWeekPlanning, PLANNING_LEAD_DAYS, weekEstimate, weekGate, weekRow } from '../../../core/planning';
@@ -198,9 +199,13 @@ export function weekModel(d: WeekData, clock: Clock) {
       placed: blocks.filter((b) => b.task_id === c.task.id && !b.ended),
     };
   };
+  // A task set to Later isn't for this week until it's back, so it's offered nowhere here (core/later.ts).
+  // shortcut: read without the clocks laterData compares, so a released app's pick or a date it took off again leaves
+  // the task out here while One offs shows it live; read Week's tasks through laterData if that's ever noticed.
+  const forNow = (c: Candidate) => !isLater(c.task, today(clock));
   const groups: AddGroup[] = [
-    { name: 'One offs', oneOffs: true, rows: oneOffCandidates(oneOffs, input, planCtx).map((c) => addRow(c, null)) },
-    ...ranked.map((plan) => ({ name: plan.project.title, oneOffs: false, rows: projectCandidates(plan, input, planCtx).map((c) => addRow(c, plan)) })),
+    { name: 'One offs', oneOffs: true, rows: oneOffCandidates(oneOffs, input, planCtx).filter(forNow).map((c) => addRow(c, null)) },
+    ...ranked.map((plan) => ({ name: plan.project.title, oneOffs: false, rows: projectCandidates(plan, input, planCtx).filter(forNow).map((c) => addRow(c, plan)) })),
   ];
   const fresh = groups.flatMap((g) => g.rows).filter((r) => carried.has(r.task.id));
   const addGroups = [

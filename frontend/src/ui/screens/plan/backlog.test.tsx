@@ -29,9 +29,17 @@ async function seed(w: Writer) {
   await w.sql.run('UPDATE records SET clocks = :clocks WHERE id = :id', { clocks: JSON.stringify(clocks), id: ask!.id });
 }
 
-const goals = async (layout: 'desktop' | 'phone') => {
+const goals = async (layout: 'desktop' | 'phone', more: (w: Writer) => Promise<unknown> = async () => {}) => {
   writeFlow({ begun: true, step: 0, stepKey: 'goals' });
-  const t = await renderScreen('plan', { layout, seed, presentation: 'flow', close: vi.fn() });
+  const t = await renderScreen('plan', {
+    layout,
+    seed: async (w) => {
+      await seed(w);
+      await more(w);
+    },
+    presentation: 'flow',
+    close: vi.fn(),
+  });
   return t;
 };
 const idOf = async (t: Awaited<ReturnType<typeof goals>>, title: string) =>
@@ -73,5 +81,34 @@ describe.each(['desktop', 'phone'] as const)('The stretch Goals step with a goal
     expect((await getRecord(t.db, 'task', ask))?.deleted_at).toBeUndefined();
     await userEvent.click(await screen.findByRole('button', { name: 'Undo: Dropped Ask Sam for his focaccia recipe.' }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', ask))?.cancelled_at).toBeNull());
+  });
+  it("counts its Later tasks on the block, and its preview asks Bring back or Drop of those with no date, with Undo", { timeout: 15000 }, async () => {
+    const october = fixedClock('2026-10-20T12:00:00Z');
+    const t = await goals(layout, async (w) => {
+      await addToBacklog(w, 'g1', { title: 'Take a sourdough class', estimate_min: 90, later_on: '2026-10-20', later_until: null }, october);
+      // Comes back on its day, so the preview leaves it out, though the block counts it.
+      await addToBacklog(w, 'g1', { title: 'Bake for the street party', estimate_min: 120, later_on: '2026-10-20', later_until: '2027-03-01' }, october);
+    });
+    const card = await screen.findByRole('region', { name: 'Learn to bake bread' }, { timeout: 5000 });
+    const block = within(card).getByRole('button', { name: 'Open the backlog for Learn to bake bread' });
+    expect(block).toHaveAccessibleDescription('4 tasks, 4h 50m, 2 Later, 1 untouched since Apr 2');
+
+    await userEvent.click(block);
+    const sheet = await screen.findByRole('dialog', { name: 'The backlog for Learn to bake bread' });
+    const later = within(sheet).getByRole('group', { name: 'Later, no date' });
+    expect(within(later).getByText('Take a sourdough class')).toBeVisible();
+    expect(within(later).getByRole('button', { name: 'Drop Take a sourdough class' })).toBeVisible();
+    expect(within(sheet).queryByText('Bake for the street party')).toBeNull();
+    expect(within(within(sheet).getByRole('list', { name: 'The rest' })).getAllByRole('listitem').map((li) => li.firstChild?.textContent)).toEqual(['Watch a shaping video']);
+
+    const id = await idOf(t, 'Take a sourdough class');
+    await userEvent.click(within(later).getByRole('button', { name: 'Bring back Take a sourdough class' }));
+    expect((await screen.findAllByText('Brought back Take a sourdough class.')).length).toBeGreaterThan(0);
+    await waitFor(async () => expect((await getRecord(t.db, 'task', id))?.later_on).toBeNull());
+    // Back, it's one of the rest.
+    await waitFor(() => expect(within(sheet).queryByRole('group', { name: 'Later, no date' })).toBeNull());
+    expect(within(sheet).getByText('Take a sourdough class')).toBeVisible();
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo: Brought back Take a sourdough class.' }));
+    await waitFor(async () => expect((await getRecord(t.db, 'task', id))?.later_on).toBe('2026-10-20'));
   });
 });

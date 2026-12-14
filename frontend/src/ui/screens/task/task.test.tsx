@@ -372,7 +372,7 @@ describe('the same popup wherever a task opens', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Return the drill' }));
     popup = await screen.findByRole('dialog', { name: 'Return the drill' });
     expect(sections(popup)).toEqual(['Actions', ...FIELDS]);
-    expect(buttonsIn(within(popup).getByRole('region', { name: 'Actions' }))).toEqual(['Start now', 'Mark done', 'Schedule…']);
+    expect(buttonsIn(within(popup).getByRole('region', { name: 'Actions' }))).toEqual(['Start now', 'Mark done', 'Later', 'Schedule…']);
     expect(within(popup).getByLabelText('Repeats')).toHaveValue('once');
     cleanup();
 

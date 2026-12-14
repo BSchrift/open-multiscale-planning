@@ -242,3 +242,65 @@ test.describe('desktop', () => {
     await expect(column.getByRole('checkbox', { name: 'Email Sam the figures done' })).not.toBeChecked();
   });
 });
+
+test.describe('what is left from before this week', () => {
+  const left: Seed[] = [
+    { type: 'task', id: 't-drill', fields: { title: 'Return the drill', kind: 'project', project_id: 'p1', estimate_min: 20, ...once('2026-12-01') } },
+    { type: 'task', id: 't-water', fields: { title: 'Pay the water bill', kind: 'one_off', estimate_min: 10, deadline: true, ...once('2026-12-03') } },
+  ];
+
+  test('is one row of the list, counted in its heading, that opens planning at Pick tasks with them under Needs a new time', async ({ page }, info) => {
+    await open(page, [...SEEDS, ...left]);
+    const band = list(page);
+    const row = band.getByRole('button', { name: '2 need a new time. Open Needs a new time in planning' });
+    await expect(row).toBeVisible();
+    await expect(band.getByText('8 · 1h 30m+')).toBeVisible();
+    await expect(band.getByRole('checkbox', { name: 'Return the drill done' })).toHaveCount(0);
+    if (info.project.name === 'phone') await expectTapTarget(row);
+    await page.screenshot({ path: shots(`${info.project.name}-need-a-new-time-light`) });
+    await row.click();
+    await expect(page.getByText(/Needs a new time: was for Tue Dec 1/).first()).toBeVisible();
+    await expect(page.getByText(/Needs a new time: was due Thu Dec 3/).first()).toBeVisible();
+    await page.screenshot({ path: shots(`${info.project.name}-need-a-new-time-planning-light`) });
+  });
+
+  test('at the largest text the row fits the screen once the list is opened', async ({ page }, info) => {
+    test.skip(info.project.name !== 'phone', 'the iPhone text sizes');
+    await page.addInitScript(() =>
+      addEventListener('DOMContentLoaded', () => {
+        const style = document.createElement('style');
+        style.textContent = "[data-layout='phone'] { --pt: calc(53px / 17) !important; }";
+        document.head.append(style);
+      }),
+    );
+    await open(page, [...SEEDS, ...left]);
+    const band = list(page);
+    await expect(band.getByRole('button', { name: /^For today/ })).toHaveAccessibleName('For today, 8 tasks, 1 hour 30 minutes, 2 not estimated');
+    await band.getByRole('button', { name: /^For today/ }).click();
+    const row = band.getByRole('button', { name: '2 need a new time. Open Needs a new time in planning' });
+    await expectTapTarget(row);
+    expect(await band.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await page.screenshot({ path: shots('phone-need-a-new-time-largest-text-light') });
+  });
+});
+
+test('Inbox rows say the day or hours they were given, those items first', async ({ page }, info) => {
+  const card: Seed = { type: 'task', id: 't-card', fields: { title: 'Buy a birthday card', kind: 'inbox', estimate_min: 15, ...once('2026-12-11') } };
+  const call: Seed = { type: 'task', id: 't-call', fields: { title: 'Call the bank', kind: 'inbox', estimate_min: 10 } };
+  await open(page, [...SEEDS, call, card]);
+  const phone = info.project.name === 'phone';
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: phone ? /^Inbox, / : 'Inbox' }).click();
+  const pane = page.locator(".pane[aria-label='Inbox']:visible");
+  await expect(pane.getByRole('heading', { name: 'Inbox', level: 1 })).toBeVisible();
+  const rows = pane.locator('.inboxrow');
+  await expect(rows).toHaveCount(4);
+  await expect(rows.nth(0)).toContainText('Pick up the parcel');
+  await expect(rows.nth(0)).toContainText('Today, 3pm to 5pm');
+  await expect(rows.nth(1)).toContainText('Book a haircut');
+  await expect(rows.nth(1)).toContainText('Today');
+  await expect(rows.nth(2)).toContainText('Buy a birthday card');
+  await expect(rows.nth(2)).toContainText('Fri');
+  await expect(rows.nth(3)).toContainText('10m estimate');
+  expect(await pane.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await page.screenshot({ path: shots(`${info.project.name}-inbox-light`) });
+});

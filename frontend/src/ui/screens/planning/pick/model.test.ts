@@ -205,6 +205,24 @@ describe('Pick: what this stretch means', () => {
     expect(kept.needYou.newTime).toEqual([]);
   });
 
+  it("joins what's left from before the week to Needs a new time, with its old date, as Today's row says", async () => {
+    const on = (from: string) => ({ schedule: { type: 'once' as const, from }, next_due: from });
+    const v = await viewOf(async (w) => {
+      await w.create('project', { title: 'Write the report', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'p');
+      await task(w, 'old', 'p', null, 'Read the chapter 2 notes', 30, on('2026-11-12'));
+      await task(w, 'now', 'p', null, 'Outline chapter 3', 30, on('2026-11-17'));
+      // On the calendar this week, so not left.
+      await task(w, 'placed', 'p', null, 'Draft the summary', 30, on('2026-11-10'));
+      await w.create('time_block', { task_id: 'placed', start: '2026-11-18T15:00:00Z', end: '2026-11-18T15:30:00Z' }, 'b');
+      await w.create('task', { kind: 'one_off', title: 'Pay the gas bill', estimate_min: 10, deadline: true, ...on('2026-11-11') }, 'gas');
+    });
+    const carried = group(v, 'Write the report', /^Needs a new time/);
+    expect(titles(carried.rows)).toEqual(['Read the chapter 2 notes']);
+    expect(carried.rows[0]!.meta).toMatch(/Needs a new time: Was for Thu Nov 12/);
+    expect(titles(v.needYou.newTime)).toEqual(['Read the chapter 2 notes', 'Pay the gas bill']);
+    expect(v.needYou.newTime[1]!.why).toBe('was due Wed Nov 11');
+  });
+
   it('walk case 6: every fold names its milestone and date, and counts tasks and time', async () => {
     const v = await viewOf(sample);
     expect(group(v, 'Kitchen renovation', /^Book the fitters/)).toMatchObject({ head: 'Book the fitters, due Jan 15', folded: true, counts: '1 task, 30m' });

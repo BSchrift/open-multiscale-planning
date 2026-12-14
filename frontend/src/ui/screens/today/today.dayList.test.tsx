@@ -9,7 +9,7 @@ import { DAY, at, block, dayPx, dialog, open, task } from './today-testing';
 
 afterEach(cleanup);
 
-// Monday Nov 2, 2pm: five tasks for the day with no time, one with a block, and one left from last week.
+// Monday Nov 2, 2pm: five tasks for the day with no time and one with a block. What's left from last week is below.
 const day = async (w: Writer) => {
   const on = (from: string) => ({ schedule: { type: 'once' as const, from }, next_due: from });
   await w.create('project', { title: 'Write the report', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'p');
@@ -18,7 +18,6 @@ const day = async (w: Writer) => {
   await w.create('task', { kind: 'inbox', title: 'Book a haircut', ...on(DAY) }, 'a3');
   await w.create('task', { kind: 'one_off', title: 'Buy stamps', estimate_min: 15, ...on(DAY) }, 'a4');
   await w.create('task', { kind: 'one_off', title: 'Renew the passport', estimate_min: 30, deadline: true, ...on('2026-11-04') }, 'd1');
-  await w.create('task', { kind: 'one_off', title: 'Return the drill', ...on('2026-10-30') }, 'old');
   await task(w, 'b', 'Outline chapter 3', on(DAY));
   await block(w, 'b1', 'b', '15:00', '16:00');
 };
@@ -121,9 +120,7 @@ describe("Today's list on phone", () => {
   });
 
   it('shows nothing with nothing on the day, and Overdue for a time range gone by', async () => {
-    await open(async (w) => {
-      await w.create('task', { kind: 'one_off', title: 'Return the drill', schedule: { type: 'once', from: '2026-10-30' }, next_due: '2026-10-30' }, 'old');
-    }, { layout: 'phone', now: at('09:00') });
+    await open(async () => {}, { layout: 'phone', now: at('09:00') });
     await screen.findByRole('region', { name: "Today's timeline" });
     expect(screen.queryByRole('region', { name: 'For today' })).toBeNull();
     cleanup();
@@ -136,6 +133,40 @@ describe("Today's list on phone", () => {
   });
 });
 
+
+describe('what is left from before this week', () => {
+  // Last week's: a plan from Friday, a deadline from Thursday, and one that has a block this week, so isn't left.
+  const left = async (w: Writer) => {
+    const on = (from: string) => ({ schedule: { type: 'once' as const, from }, next_due: from });
+    await w.create('task', { kind: 'one_off', title: 'Return the drill', estimate_min: 20, ...on('2026-10-30') }, 'old');
+    await w.create('task', { kind: 'one_off', title: 'Pay the gas bill', deadline: true, ...on('2026-10-29') }, 'gas');
+    await w.create('task', { kind: 'one_off', title: 'Wash the car', ...on('2026-10-28') }, 'car');
+    await block(w, 'cb', 'car', '17:00', '17:30');
+  };
+
+  it.each(['phone', 'desktop'] as const)('is one row that opens planning at Pick tasks, counted in the heading, on %s', async (layout) => {
+    const t = await open(left, { layout });
+    const list = await band();
+    expect(within(list).getByText('2 · 20m+')).toBeVisible();
+    expect(within(list).queryAllByRole('checkbox')).toEqual([]);
+    await userEvent.click(within(list).getByRole('button', { name: '2 need a new time. Open Needs a new time in planning' }));
+    expect(t.nav().flow).toEqual({ area: 'planning', params: { week: DAY, step: 'pick' } });
+  });
+
+  it('takes the place of a row on phone, so the list still fits pinned: two rows, then "3 more"', async () => {
+    await open(
+      async (w) => {
+        await day(w);
+        await left(w);
+      },
+      { layout: 'phone' },
+    );
+    const list = await band();
+    expect(names(list)).toEqual(['Pay the electricity bill done', 'Email Sam the figures done']);
+    expect(within(list).getByText('7 · 1h 35m+')).toBeVisible();
+    expect(within(list).getByRole('button', { name: '3 more' })).toBeVisible();
+  });
+});
 
 describe("Today's list on desktop", () => {
   it('is a column of every row beside the day, with what was ticked under "N done", in place of One offs today', async () => {

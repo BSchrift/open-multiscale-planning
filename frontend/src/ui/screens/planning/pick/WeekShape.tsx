@@ -1,7 +1,7 @@
-// This week, beside the list on desktop and as a tab on phone: how the open time splits between projects, One offs
-// and practices, amber past it, and each project against its aim. On desktop it holds Add suggested, Change aims, what
-// still needs you, and Continue, named with it; on phone, the week's tasks follow it, each with its time and a way out
-// of the week, and its name opens the task's popup.
+// Planned, beside the list on desktop and as a tab on phone, named apart from This week, which goes back to the current
+// week: how the open time splits between projects, One offs and practices, amber past it, and each project against its
+// aim. On desktop it holds Add suggested, Change aims, what still needs you, and Continue, named with it; on phone, the
+// week's tasks follow it, each with its time and a way out of the week, and its name opens the task's popup.
 
 import { useId, useRef, useState } from 'react';
 import type { AimRow } from '../../../../core/capacity';
@@ -58,9 +58,9 @@ export function WeekShape(props: PickProps & { phone: boolean; preview: { projec
     { cls: 'seg-practice', label: 'Practices and repeating work', min: pr },
   ];
   return (
-    <section className="card wkshape" aria-label="This week">
+    <section className="card wkshape" aria-label="Planned">
       <div className="between">
-        <h3 className="ct">This week</h3>
+        <h3 className="ct">Planned</h3>
         <span className={over ? 'small strong overtext' : 'small quiet'}>
           {formatMinutes(used)} of {formatMinutes(model.open)}, {over ? `${formatMinutes(-free)} over` : `${formatMinutes(free)} free`}
         </span>

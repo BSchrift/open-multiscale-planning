@@ -4,7 +4,6 @@ import { KeychainAccess, SecureStorage } from '@aparajita/capacitor-secure-stora
 import { CapacitorSQLite, SQLiteConnection } from '@capacitor-community/sqlite';
 import { App } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
-import { openInSystemBrowser } from './openDownload';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
@@ -46,8 +45,11 @@ const NativeWidgets = registerPlugin<{
 
 /** Implemented in the app target. Sets the window's light or dark, which the status bar and keyboard follow. */
 const NativeAppearance = registerPlugin<{ set(options: { appearance: Appearance }): Promise<void> }>('MultiscaleAppearance');
+/** Implemented in the app target. Measures the app for telemetry, and shares the diagnostic log. */
 const NativeDiagnostics = registerPlugin<{
   snapshot(): Promise<DiagnosticsSnapshot>;
+  /** The share sheet, with the text as a file of this name. Resolves once the sheet shows. */
+  shareFile(options: { name: string; text: string }): Promise<void>;
   addListener(event: 'memoryWarning', listener: () => void): Promise<PluginListenerHandle>;
 }>('MultiscaleDiagnostics');
 /** Implemented in the app target. The battery's state, and MetricKit's reports kept until the page takes them. */
@@ -222,6 +224,11 @@ async function keychainTokens(): Promise<SecureTokens> {
   };
 }
 
+/** Opens a link in the system browser: in the iPhone app's web view, a new window's link goes to Safari. */
+async function openInSystemBrowser(url: string): Promise<void> {
+  Object.assign(document.createElement('a'), { href: url, target: '_blank', rel: 'noopener' }).click();
+}
+
 /** env names the database: builds for each environment share one bundle id, so they must not share a file. */
 export async function createCapacitorPlatform(env: AppEnv = 'prod'): Promise<Platform> {
   const links = channel<string>();
@@ -250,6 +257,9 @@ export async function createCapacitorPlatform(env: AppEnv = 'prod'): Promise<Pla
   return {
     kind: 'ios',
     db: await openDb(await capacitorSqlDriver(env === 'prod' ? 'multiscale' : `multiscale-${env}`)),
+    database: '@capacitor-community/sqlite',
+    // A web view can't download a file, so it goes to the share sheet.
+    saveFile: (name, text) => NativeDiagnostics.shareFile({ name, text }),
     notifications: capacitorNotifications(),
     tokens: await keychainTokens(),
     lifecycle: { onForeground: foreground.on, onBackground: background.on },

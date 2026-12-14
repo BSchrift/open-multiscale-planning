@@ -1,0 +1,1 @@
+Drag a task from the day's list onto the timeline to give it a time, or right-click it.

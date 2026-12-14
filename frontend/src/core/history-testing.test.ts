@@ -75,6 +75,16 @@ describe('the history', () => {
     expect(historyFacts(changes).openInbox).toBeGreaterThan(5);
   });
 
+  // What the stretch review reads beside the backlogs: open Later one offs, many parked over six months ago.
+  it('sets some one offs to Later, open ones among them, with and without a day to come back', () => {
+    const later = changes.filter((c) => c.type === 'task' && value(c, 'later_on'));
+    const open = later.filter((c) => !value(c, 'done_at') && !value(c, 'deleted_at'));
+    expect(later.every((c) => value(c, 'kind') === 'one_off')).toBe(true);
+    expect(open.length).toBeGreaterThan(30);
+    expect(open.filter((c) => value(c, 'later_until')).length).toBeGreaterThan(10);
+    expect(open.filter((c) => !value(c, 'later_until') && (value(c, 'later_on') as string) < '2026-05-01').length).toBeGreaterThan(10);
+  });
+
   it('gives a third of its tasks a description of 50 to 300 characters, for search to read', () => {
     const tasks = ofType('task');
     const described = tasks.map((c) => value(c, 'notes') as string | undefined).filter((n) => n !== undefined);

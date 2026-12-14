@@ -214,6 +214,7 @@ export interface HistoryTimes {
   notes_list_ms: number;
   notes_search_ms: number;
   tag_list_ms: number;
+  untouched_query_ms: number;
   rename_tag_ms: number;
   rename_tag_write_ms: number;
   search_ready_ms: number;

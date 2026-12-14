@@ -98,16 +98,24 @@ export function machOSignatures(file: Buffer): { slice: Buffer; signature: Signa
   const magic = file.readUInt32BE(0);
   if (magic === 0xcafebabe) {
     // Universal: big-endian arch entries of five 32-bit fields after the count.
-    return Array.from({ length: file.readUInt32BE(4) }, (_, i) => {
+    const count = file.readUInt32BE(4);
+    if (count === 0) throw new Error('The universal binary holds no architectures');
+    if (8 + 20 * count > file.length) throw new Error('The universal binary lists more architectures than it holds');
+    return Array.from({ length: count }, (_, i) => {
       const offset = file.readUInt32BE(8 + 20 * i + 8);
       const size = file.readUInt32BE(8 + 20 * i + 12);
-      return machOSignatures(file.subarray(offset, offset + size))[0]!;
+      const slice = file.subarray(offset, offset + size);
+      if (slice.length >= 4 && slice.readUInt32BE(0) === 0xcafebabe) throw new Error('The universal binary nests a universal binary');
+      return machOSignatures(slice)[0]!;
     });
   }
   if (file.readUInt32LE(0) !== 0xfeedfacf) throw new Error('Not a 64-bit Mach-O binary');
   const commands = file.readUInt32LE(16);
   let offset = 32;
   for (let i = 0; i < commands; i++) {
+    // As unsignedCode checks them, so a broken count or size ends the walk within the file.
+    if (offset + 8 > 32 + file.readUInt32LE(20) || offset + 8 > file.length) throw new Error('The Mach-O binary has load commands that run past their end');
+    if (file.readUInt32LE(offset + 4) < 8) throw new Error('The Mach-O binary has a load command too small to hold itself');
     const command = file.readUInt32LE(offset);
     if (command === 0x1d) {
       // LC_CODE_SIGNATURE: the signature is at the end, and everything before it is signed.
@@ -127,6 +135,7 @@ export const FUSE_SENTINEL = Buffer.from('dL7pKGdnNz796PbbjQWNKmHXBZaB9tsX');
 export function fuseWires(file: Buffer): { at: number; version: number; fuses: Buffer }[] {
   const wires = [];
   for (let at = file.indexOf(FUSE_SENTINEL); at >= 0; at = file.indexOf(FUSE_SENTINEL, at + 1)) {
+    if (at + FUSE_SENTINEL.length + 2 > file.length) break;
     const version = file[at + FUSE_SENTINEL.length]!;
     const start = at + FUSE_SENTINEL.length + 2;
     wires.push({ at: start, version, fuses: file.subarray(start, start + file[at + FUSE_SENTINEL.length + 1]!) });
@@ -167,6 +176,8 @@ export function unsignedCode(file: Buffer): Buffer {
   }
   let end = code.length;
   if (signature) {
+    // Any more than its own 16 bytes would hide what follows it from the comparison, since they're zeroed here.
+    if (signature.size !== 16 || signature.offset + signature.size > 32 + code.readUInt32LE(20)) throw new Error('has an LC_CODE_SIGNATURE of the wrong size');
     if (signature.dataOffset + signature.dataSize !== code.length) throw new Error('holds more than its code signature after its code');
     end = signature.dataOffset;
     code.fill(0, signature.offset, signature.offset + signature.size);
@@ -231,6 +242,8 @@ export function codeDirectoryProblems(code: Buffer, signature: Signature, extern
   const cd = parseCodeDirectory(signature.codeDirectory);
   if (cd.hashType !== SHA256 || cd.hashSize !== 32) return ['The code directory is not SHA-256'];
   if (cd.codeLimit !== signature.codeLimit) return [`The code directory hashes ${cd.codeLimit} bytes, but the signature starts at ${signature.codeLimit}`];
+  // Before the loops below, which a count read from the file would otherwise run a billion times.
+  if (cd.hashOffset < cd.specialSlots * cd.hashSize || cd.hashOffset + cd.codeSlots * cd.hashSize > signature.codeDirectory.length) return ["The code directory's hashes run past its end"];
   const problems: string[] = [];
   const page = cd.pageSize || cd.codeLimit;
   if (cd.codeSlots !== Math.ceil(cd.codeLimit / page)) problems.push(`The code directory hashes ${cd.codeSlots} pages of code that needs ${Math.ceil(cd.codeLimit / page)}`);

@@ -1,4 +1,4 @@
-// What's waiting in the Inbox, in added order, as rows of one card. The whole row opens the item's popup, to change it
+// What's waiting in the Inbox, in added order with those given a day first, as rows of one card. The whole row opens the item's popup, to change it
 // or write its description; its pencil renames it in the row; and its Process button on desktop, or › on phone, opens Process on it. Select ticks many
 // items and gives them all a home at once, so a long Inbox takes a few actions rather than a card each. The Inbox and
 // planning's Inbox step show it. Given colourOf, each row's tags show at the end of its meta line; with the tag filter on,
@@ -8,6 +8,8 @@ import { useRef, useState } from 'react';
 import type { FormEvent, MouseEvent } from 'react';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { formatMinutes, localDate } from '../../../core/dates';
+import { whenWords } from '../../../core/dayWords';
+import { datedFirst } from '../../../core/queries';
 import { applyPlanChange } from '../../../core/plan';
 import type { InboxRow } from '../../../core/queries';
 import { tagsShown } from '../../../core/tags';
@@ -38,7 +40,8 @@ export function InboxList(props: {
   colourOf?(tag: string): TagColour;
   filter?: TagFilter | null;
 }) {
-  const { rows, phone, onOpen, colourOf, filter = null } = props;
+  const { phone, onOpen, colourOf, filter = null } = props;
+  const rows = datedFirst(props.rows);
   const land = useFocusLanding();
   const [selecting, setSelecting] = useState(false);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
@@ -122,11 +125,18 @@ export function InboxList(props: {
       </div>
       <div ref={list} className="card inboxlist">
         {rows.map((i) => {
-          // An item already on the calendar says when, which says its length too, in place of its estimate.
+          // An item already on the calendar says when, which says its length too, in place of its estimate; one given a
+          // day or hours says those.
+          const when = whenWords(i, today);
           const est = i.block_start && i.block_end ? (
             <>
               <Icon name="calendar" size={16} />
               {`${dayWord(localDate(i.block_start, zone), today)}, ${formatRange(i.block_start, i.block_end, zone)}`}
+            </>
+          ) : when ? (
+            <>
+              <Icon name={when.clock ? 'clock' : 'calendar'} size={16} />
+              {when.shown}
             </>
           ) : i.estimate_min ? (
             `${formatMinutes(i.estimate_min)} estimate`

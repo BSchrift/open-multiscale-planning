@@ -41,7 +41,9 @@ function ruleFor(prop: string, value: string): string | null {
   }
   // calc(var(--z-raised) + 1) lifts one thing over its neighbour within a layer.
   if (prop === 'z-index') return /^(var\(--z-[\w-]+\)|calc\(var\(--z-[\w-]+\) [+-] \d{1,2}\)|0|auto)$/.test(v) ? null : 'layer';
-  if (/^(transition|animation)(-duration|-delay)?$/.test(prop)) {
+  if (/^(transition|animation)(-duration|-delay|-timing-function)?$/.test(prop)) {
+    // One curve, the token: a keyword or a curve of its own moves unlike everything else. Linear, as a loop's, is none.
+    if (/(?<![\w-])(ease(-in|-out|-in-out)?|cubic-bezier\()/.test(v)) return 'motion';
     // A loop, such as the spinner, has a period rather than a duration. Reduced motion turns movement off with an
     // all-but-zero duration.
     if (/\binfinite\b/.test(v)) return null;

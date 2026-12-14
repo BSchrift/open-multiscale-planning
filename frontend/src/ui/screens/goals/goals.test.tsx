@@ -450,7 +450,7 @@ describe('Goals', () => {
       expect(within(form).getByLabelText('Ends')).toHaveValue('2026-12-31');
       await userEvent.click(within(form).getByRole('button', { name: 'Add project' }));
       expect(within(form).getByRole('alert')).toHaveTextContent('Give it a name.');
-      expect(within(form).getByLabelText('Name')).toHaveAccessibleDescription('Give it a name.');
+      expect(within(form).getByLabelText('Name')).toHaveAccessibleDescription('Write a book Give it a name.');
       expect(within(form).getByLabelText('Ends')).not.toHaveAttribute('aria-invalid');
       await userEvent.type(within(form).getByLabelText('Name'), 'Draft chapters');
       fireEvent.change(within(form).getByLabelText('Ends'), { target: { value: '' } });

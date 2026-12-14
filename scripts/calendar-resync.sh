@@ -9,6 +9,8 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=scripts/lib.sh
+source "$root/scripts/lib.sh"
 env_name="${ENV:-staging}"
 email="${EMAIL:-}"
 all="${ALL:-}"
@@ -30,21 +32,11 @@ case "$env_name" in
     cognito=(--endpoint-url "$LOCAL_API_URL/cognito/")
     ;;
   staging | prod)
-    config_dir="${MULTISCALE_CONFIG_DIR:-$root/config}"
-    case "$config_dir" in /*) ;; *) config_dir="$PWD/$config_dir" ;; esac
-    export MULTISCALE_CONFIG_DIR="$config_dir"
+    use_config_dir
     [ -d "$root/infrastructure/node_modules" ] || (cd "$root/infrastructure" && npm ci)
-    target="$(cd "$root/infrastructure" && node bin/target.ts "$env_name")"
-    read -r account region profile <<<"$target"
-    export AWS_PROFILE="$profile" AWS_REGION="$region"
-    signed_in="$(aws sts get-caller-identity --query Account --output text)"
-    if [ "$signed_in" != "$account" ]; then
-      echo "Profile $profile is signed in to account $signed_in, but $config_dir/$env_name.yaml is for $account." >&2
-      exit 1
-    fi
-    outputs="$config_dir/$env_name.outputs.json"
-    [ -f "$outputs" ] || { echo "Missing $outputs. Run make deploy ENV=$env_name first." >&2; exit 1; }
-    output() { node -p "JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8'))[process.argv[2]] ?? ''" "$outputs" "$1"; }
+    read_target "$env_name"
+    check_signed_in "$env_name"
+    need_outputs "$env_name"
     pool="$(output UserPoolId)"
     worker="$(output CalendarWorker)"
     [ -n "$pool" ] && [ -n "$worker" ] || { echo "$outputs has no UserPoolId or CalendarWorker. Run make deploy ENV=$env_name." >&2; exit 1; }

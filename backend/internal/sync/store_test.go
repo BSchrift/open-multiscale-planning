@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	gosync "sync"
 	"sync/atomic"
@@ -448,7 +449,8 @@ func TestNoChangesIsAnEmptyListNotNull(t *testing.T) {
 // Every number form a JSON body can carry within the validated limits must also be writable.
 func TestNumberFormsDynamoDBTakes(t *testing.T) {
 	s, _ := newStore(t)
-	for _, n := range []string{"0", "-0", "0.0", "1E5", "1e+5", "1e-5", "-1.5", "0e999", "9.99e125", "1e-130", "12345678901234567890123456789012345678"} {
+	for _, n := range []string{"0", "-0", "0.0", "1E5", "1e+5", "1e-5", "-1.5", "0e999", "9.99e125", "1e-130", "12345678901234567890123456789012345678",
+		"9.9999999999999999999999999999999999999e125"} {
 		_, _, err := s.Sync(context.Background(), "numbers", msync.Request{Cursor: 0, Changes: []msync.Change{task("r-"+n, map[string]msync.Field{
 			"n": {V: json.Number(n), C: clock(1, "a")},
 		})}})
@@ -1144,5 +1146,49 @@ func TestRecordReadsOneRecordFromItsOwnersPartition(t *testing.T) {
 		if _, found, err := s.Record(ctx, c.user, c.recordType, c.id); found || err != nil {
 			t.Errorf("%+v: %v %v", c, found, err)
 		}
+	}
+}
+
+// The calendar worker will find the blocks that reach its window through the by_block_end index, so each time block
+// carries when it ends as the worker reads it: ended_at once the block has ended, else end, in milliseconds.
+func TestATimeBlockCarriesItsEndForTheIndex(t *testing.T) {
+	s, client := newStore(t)
+	ctx := context.Background()
+	c := clock(1000, "a")
+	mustSync(t, s, "abc", 0,
+		msync.Change{Type: "time_block", ID: "b1", Fields: msync.Fields{"start": {V: "2026-11-02T09:30:00Z", C: c}, "end": {V: "2026-11-02T10:30:00.500Z", C: c}}},
+		msync.Change{Type: "time_block", ID: "no-end", Fields: msync.Fields{"start": {V: "2026-11-02T09:30:00Z", C: c}, "end": {V: "later", C: c}}},
+		msync.Change{Type: "task", ID: "t1", Fields: msync.Fields{"end": {V: "2026-11-02T10:30:00Z", C: c}}},
+	)
+	end := time.Date(2026, 11, 2, 10, 30, 0, 500e6, time.UTC)
+	if got := num(t, item(t, client, s.Table, "abc", "rec#time_block#b1")["block_end"]); got != end.UnixMilli() {
+		t.Fatalf("block_end %d, want %d", got, end.UnixMilli())
+	}
+	for _, sk := range []string{"rec#time_block#no-end", "rec#task#t1"} {
+		if v, has := item(t, client, s.Table, "abc", sk)["block_end"]; has {
+			t.Errorf("%s has block_end %v", sk, v)
+		}
+	}
+
+	mustSync(t, s, "abc", 0, msync.Change{Type: "time_block", ID: "b1", Fields: msync.Fields{"ended_at": {V: "2026-11-02T10:00:00Z", C: clock(2000, "a")}}})
+	ended := time.Date(2026, 11, 2, 10, 0, 0, 0, time.UTC)
+	if got := num(t, item(t, client, s.Table, "abc", "rec#time_block#b1")["block_end"]); got != ended.UnixMilli() {
+		t.Fatalf("after ending early, block_end %d, want %d", got, ended.UnixMilli())
+	}
+
+	out, err := client.Query(ctx, &dynamodb.QueryInput{
+		TableName:              aws.String(s.Table),
+		IndexName:              aws.String("by_block_end"),
+		KeyConditionExpression: aws.String("pk = :user AND block_end >= :from"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":user": &types.AttributeValueMemberS{Value: "user#abc"},
+			":from": &types.AttributeValueMemberN{Value: strconv.FormatInt(ended.UnixMilli(), 10)},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Items) != 1 || out.Items[0]["sk"].(*types.AttributeValueMemberS).Value != "rec#time_block#b1" {
+		t.Fatalf("index holds %v", out.Items)
 	}
 }

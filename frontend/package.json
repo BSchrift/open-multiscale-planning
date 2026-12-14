@@ -45,6 +45,7 @@
     "sql.js": "^1.15.2"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@capacitor/cli": "^8.6.0",
     "@electron/fuses": "^1.8.0",
     "@electron/notarize": "^2.5.0",
@@ -64,6 +65,7 @@
     "electron-builder": "^26.18.0",
     "electron-updater": "^6.8.11",
     "esbuild": "^0.28.2",
+    "fast-check": "4.11.0",
     "jsdom": "^29.1.1",
     "typescript": "^7.0.2",
     "vite": "^8.3.5",

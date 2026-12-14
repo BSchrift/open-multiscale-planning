@@ -27,6 +27,18 @@ describe('the stylesheet rules', () => {
     expect(rules(cssViolations('a.css', css))).toEqual([]);
   });
 
+  // design.md: one curve. A keyword or a curve of its own moves differently from everything else.
+  it('report a timing function other than the curve token, and pass linear and the token', () => {
+    const css = `.a { animation: pop var(--dur-medium) ease-out; } .b { transition: opacity var(--dur-fast) ease; }
+      .c { animation-timing-function: cubic-bezier(0.4, 0, 1, 1); } .d { transition: opacity var(--dur-fast) var(--ease); }
+      .e { animation: spin .8s linear infinite; }`;
+    expect(rules(cssViolations('a.css', css))).toEqual([
+      'motion: animation: pop var(--dur-medium) ease-out',
+      'motion: transition: opacity var(--dur-fast) ease',
+      'motion: animation-timing-function: cubic-bezier(0.4, 0, 1, 1)',
+    ]);
+  });
+
   it('report each raw colour, size, space, radius, shadow, layer and duration', () => {
     const css = `.a { color: #fff; background: rgba(0, 0, 0, 0.3); border-color: white; font-size: 13px; font-weight: 600;
       padding: 6px var(--space-2); gap: 10px; border-radius: 10px; box-shadow: 0 2px 8px var(--scrim); z-index: 12;

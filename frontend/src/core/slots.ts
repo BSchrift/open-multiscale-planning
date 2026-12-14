@@ -100,9 +100,14 @@ function blockedBy(b: AvailabilityBlock, day: Weekday, minute: TimeOfDay, kind: 
   return (onDay(b, day) && minute >= b.from) || (onDay(b, (day + 6) % 7) && minute < b.to);
 }
 
-export function isOpen(availability: AvailabilityBlock[], date: LocalDate, minute: TimeOfDay, kind: WorkKind): boolean {
+/** isOpen for one date's minutes, with its weekday worked out once: a day's open time tests each of its 1,440 minutes. */
+function openOn(availability: AvailabilityBlock[], date: LocalDate, kind: WorkKind): (minute: TimeOfDay) => boolean {
   const day = weekday(date);
-  return !availability.some((b) => blockedBy(b, day, minute, kind));
+  return (minute) => !availability.some((b) => blockedBy(b, day, minute, kind));
+}
+
+export function isOpen(availability: AvailabilityBlock[], date: LocalDate, minute: TimeOfDay, kind: WorkKind): boolean {
+  return openOn(availability, date, kind)(minute);
 }
 
 function overlaps(list: Slot[], date: LocalDate, start: TimeOfDay, end: TimeOfDay): boolean {
@@ -126,17 +131,19 @@ function minutesWhere(test: (minute: TimeOfDay) => boolean): Minutes {
 
 /** Open time from the unavailable list alone. */
 export function dayBase(date: LocalDate, kind: WorkKind, availability: AvailabilityBlock[]): Minutes {
-  return minutesWhere((m) => isOpen(availability, date, m, kind));
+  return minutesWhere(openOn(availability, date, kind));
 }
 
 /** dayBase from ctx.earliest on, so a day gone by has none. */
 export function dayBaseAhead(date: LocalDate, kind: WorkKind, ctx: SlotContext): Minutes {
-  return minutesWhere((m) => !isPast(date, m, ctx) && isOpen(ctx.availability, date, m, kind));
+  const open = openOn(ctx.availability, date, kind);
+  return minutesWhere((m) => !isPast(date, m, ctx) && open(m));
 }
 
 /** Open time left after calendar events, from ctx.earliest on: time that has passed can't take work. */
 export function dayAvail(date: LocalDate, kind: WorkKind, ctx: SlotContext): Minutes {
-  return minutesWhere((m) => !isPast(date, m, ctx) && isOpen(ctx.availability, date, m, kind) && !overlaps(ctx.busy, date, m, m + 1));
+  const open = openOn(ctx.availability, date, kind);
+  return minutesWhere((m) => !isPast(date, m, ctx) && open(m) && !overlaps(ctx.busy, date, m, m + 1));
 }
 
 /** The part of each span still to come, from ctx.earliest on. */
@@ -147,14 +154,16 @@ export function spansAhead(spans: readonly Span[], ctx: SlotContext): Span[] {
 
 /** Open time left after calendar events and placed blocks, from ctx.earliest on. A day counts as tight against dayBaseAhead. */
 export function dayFree(date: LocalDate, kind: WorkKind, ctx: SlotContext): Minutes {
-  return minutesWhere((m) => !isPast(date, m, ctx) && isOpen(ctx.availability, date, m, kind) && !isTaken(date, m, m + 1, ctx));
+  const open = openOn(ctx.availability, date, kind);
+  return minutesWhere((m) => !isPast(date, m, ctx) && open(m) && !isTaken(date, m, m + 1, ctx));
 }
 
 /** Whether new work can go here without a note: open hours, nothing in the way, not past. */
 export function fits(date: LocalDate, start: TimeOfDay, minutes: Minutes, kind: WorkKind, ctx: SlotContext): boolean {
   const end = start + minutes;
   if (end > 1440 || isPast(date, start, ctx) || isTaken(date, start, end, ctx)) return false;
-  for (let m = start; m < end; m++) if (!isOpen(ctx.availability, date, m, kind)) return false;
+  const open = openOn(ctx.availability, date, kind);
+  for (let m = start; m < end; m++) if (!open(m)) return false;
   return true;
 }
 

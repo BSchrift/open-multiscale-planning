@@ -1,5 +1,5 @@
 // Everything one environment runs on AWS. Cost is meant to stay under $1 a month with no one using it, apart from the
-// API's edge on a domain, about $7 (lib/edge.ts), so secrets are SSM SecureString parameters under the AWS-managed key
+// API's edge on a domain, about $8 (lib/edge.ts), so secrets are SSM SecureString parameters under the AWS-managed key
 // rather than Secrets Manager. The one customer-managed key is for
 // people's Google tokens, which KMS encrypts for each person: an AWS-managed key can't be called directly.
 
@@ -943,7 +943,7 @@ export class MultiscaleStack extends Stack {
     if (settings.performanceDashboard) perfDashboard(this, `${id}-performance`, accessLogs, [apiLogs, calendarLogs, retentionLogs, canaryLogs]);
 
     // Budgets cover the whole account, so with both environments in one account either one's alert means the total.
-    // Above the API's edge, about $7 a month on its own, so the alert still means something has grown.
+    // Above the API's edge, about $8 a month on its own, so the alert still means something has grown.
     new CfnBudget(this, 'Budget', {
       budget: { budgetName: id, budgetType: 'COST', timeUnit: 'MONTHLY', budgetLimit: { amount: 15, unit: 'USD' } },
       notificationsWithSubscribers: [{

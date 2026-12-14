@@ -1371,6 +1371,8 @@ describe("the API's edge", () => {
     // The API gzips its own answers.
     assert.equal(d.DefaultCacheBehavior.Compress, false);
     assert.equal(d.DefaultCacheBehavior.ViewerProtocolPolicy, 'https-only');
+    // IPv4 only: one IPv6 client holds many addresses, which would each get the per-address limit.
+    assert.equal(d.IPV6Enabled, false);
     // CloudFront only takes us-east-1 certificates, validated once the zone is delegated.
     const [cert] = Object.values(z.findResources('AWS::CloudFormation::CustomResource', { Properties: { DomainName: host, Region: 'us-east-1' } }));
     const [delegation] = Object.keys(z.findResources('Custom::CrossAccountZoneDelegation'));
@@ -1454,14 +1456,34 @@ describe("the API's edge", () => {
     assert.deepEqual(rule.VisibilityConfig, { SampledRequestsEnabled: true, CloudWatchMetricsEnabled: true, MetricName: 'PerAddressWithoutSignIn' });
   });
 
-  it("answers both with the gateway's own 429, which the apps already take as rate limited, readable from their pages", () => {
+  it('limits each address to 10,000 requests in 5 minutes whatever they carry, so made-up tokens get past neither limit', () => {
+    const { settings } = acl();
+    assert.deepEqual(settings.Rules.map((r: any) => [r.Name, r.Priority]), [['PerSignInToken', 0], ['PerAddressWithoutSignIn', 1], ['PerAddress', 2]]);
+    const rule = settings.Rules.find((r: any) => r.Name === 'PerAddress');
+    assert.deepEqual(rule.Statement, { RateBasedStatement: { Limit: 10000, EvaluationWindowSec: 300, AggregateKeyType: 'IP' } });
+    assert.deepEqual(rule.VisibilityConfig, { SampledRequestsEnabled: true, CloudWatchMetricsEnabled: true, MetricName: 'PerAddress' });
+  });
+
+  it("answers every rule with 429 rate_limited and a Retry-After of the rule's window, which the apps' pages can read", () => {
     const { settings } = acl();
     for (const rule of settings.Rules) {
       assert.deepEqual(rule.Action, {
-        Block: { CustomResponse: { ResponseCode: 429, CustomResponseBodyKey: 'too-many-requests', ResponseHeaders: [{ Name: 'access-control-allow-origin', Value: '*' }] } },
+        Block: {
+          CustomResponse: {
+            ResponseCode: 429,
+            CustomResponseBodyKey: 'rate-limited',
+            ResponseHeaders: [
+              { Name: 'retry-after', Value: String(rule.Statement.RateBasedStatement.EvaluationWindowSec) },
+              { Name: 'access-control-allow-origin', Value: '*' },
+              // Retry-After isn't one of the headers a page may read without being told.
+              { Name: 'access-control-expose-headers', Value: 'retry-after' },
+            ],
+          },
+        },
       });
+      assert.equal(rule.Statement.RateBasedStatement.EvaluationWindowSec, 300);
     }
-    assert.deepEqual(settings.CustomResponseBodies, { 'too-many-requests': { ContentType: 'APPLICATION_JSON', Content: '{"message":"Too Many Requests"}' } });
+    assert.deepEqual(settings.CustomResponseBodies, { 'rate-limited': { ContentType: 'APPLICATION_JSON', Content: '{"error":"rate_limited"}' } });
     assert.deepEqual(settings.VisibilityConfig, { SampledRequestsEnabled: true, CloudWatchMetricsEnabled: true, MetricName: 'Multiscale-staging-api' });
   });
 

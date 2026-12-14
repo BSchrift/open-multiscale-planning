@@ -348,26 +348,31 @@ needing them rather than letting the retries hide it.
 ## The edge limit
 
 With a domain, `api.<zone>` is CloudFront, with AWS WAF on it, in front of the gateway (`infrastructure/lib/edge.ts`).
-The gateway's throttle, 50 requests a second with bursts to 100, is shared by everyone, and the API's own limits per
-account (`api.requestsPerHour` and `api.syncBytesPerDay` in `config/env`) only refuse a request once it has reached the
-gateway and a Lambda has run. WAF turns a flood away before either, by two rate rules:
+The gateway's throttle, 50 requests a second with bursts to 100, is shared by everyone, so one client sending too much
+slows everyone down. WAF turns such a client away before it reaches the gateway or runs a Lambda, by three rate rules:
 
 | Rule | Counts | Limit |
 | --- | --- | --- |
 | `PerSignInToken` | Requests with the same `Authorization` header, so each sign-in token: a device's token lasts an hour | 3,000 in 5 minutes |
 | `PerAddressWithoutSignIn` | Requests with no `Authorization` header, by address: CORS preflights, Google's calendar notifications and callback, probes | 1,500 in 5 minutes |
+| `PerAddress` | Every request, by address, so a client that sends a made-up `Authorization` value each time, which neither rule above counts, is still limited | 10,000 in 5 minutes |
 
-The token limit is the average rate of the API's hourly limit per account, 36,000 an hour, and so never refuses a
-device the API itself would let through at an even pace. It's about nine times the heaviest burst one token sends in the
-deployed suites, the staging history user's reseed of about 340 requests in 17 seconds, and twenty times a device
+The token limit is 10 requests a second on average, a fifth of the gateway's throttle. It's about nine times the
+heaviest burst one token sends in the deployed suites, the staging history user's reseed of about 340 requests in 17 seconds, and twenty times a device
 syncing every 2 seconds without a break. The integration suite signs in afresh for each test, so its 2,825 requests a
 run are spread over many tokens. The address limit is several times what a test runner's CORS preflights come to, and
-caps one address at about 5 requests a second, a tenth of the gateway's throttle. Each limit holds while the count over
+caps one address at about 5 requests a second, a tenth of the gateway's throttle. The limit on every request by address,
+about 33 a second, leaves room for many people behind one shared address, and is about three times what a test runner
+sends while the integration suite runs. Each limit holds while the count over
 the last 5 minutes is above it. WAF acts on its counts some seconds late, so a flood gets a little past a limit first.
 
-Either rule answers 429 with `{"message":"Too Many Requests"}`, the gateway's own throttle answer, with
-`access-control-allow-origin: *` so the apps' pages can read it. The apps already treat that as rate limited: a sync
-fails like any other and the next trigger tries again, and uploads and downloads wait.
+Every rule answers 429 with `{"error":"rate_limited"}` and `Retry-After: 300`, the rule's whole window, which is how
+long the apps wait before trying again. It also carries `access-control-allow-origin: *` and
+`access-control-expose-headers: retry-after`, so the apps' pages can read the answer and its Retry-After rather than see
+a failed request. An app that doesn't read Retry-After treats it as any failed request and tries again at its next
+sync.
+
+CloudFront takes IPv4 only. One IPv6 client holds many addresses, and each would get the per-address limit.
 
 **Nothing goes round it.** CloudFront sends each request to the gateway on a name of its own, `api-origin.<zone>`, and
 adds `x-origin-verify`, with the value of the String parameter `/multiscale/<env>/origin-verify`, which the owner makes
@@ -387,10 +392,10 @@ there: an alarm can only notify a topic in its own region, so its subscription i
 stack's. It isn't a release alarm and doesn't page. A token blocked is a client sending far more than any app should,
 so look at the API's log lines for that hour.
 
-**Changing a limit.** Change `TOKEN_LIMIT` or `ADDRESS_LIMIT` in `infrastructure/lib/edge.ts`, and the numbers its
-tests check in `infrastructure/test/stack.test.ts`, and release as usual: the web ACL changes in place. Keep the token
-limit at or above the API's hourly limit per account, divided down to the window, and above the heaviest load a test
-user sends. WAF takes windows of 1, 2, 5 or 10 minutes, and limits from 10 up.
+**Changing a limit.** Change `TOKEN_LIMIT`, `ADDRESS_LIMIT` or `ANY_ADDRESS_LIMIT` in `infrastructure/lib/edge.ts`, and the numbers its
+tests check in `infrastructure/test/stack.test.ts`, and release as usual: the web ACL changes in place, and each rule's
+Retry-After follows its window. Keep the token limit well above the heaviest load one test user's token sends. WAF takes
+windows of 1, 2, 5 or 10 minutes, and limits from 10 up.
 
 **How it's made.** WAF for CloudFront, its metrics and so its alarm are in us-east-1, and the stack isn't, so custom
 resources make them there, as CloudFront's certificates are made, and the pipeline deploys one stack in one region as
@@ -1004,7 +1009,7 @@ install the new app on every device.
 | Ten or so more CloudWatch alarms | About $1 |
 | Paging on prod: the link's three alarms and the events it forwards | About $0.30 |
 | The release canary, about 8,600 short Lambda runs | Under $0.10 |
-| The API's edge, in each environment with a domain: WAF's web ACL and two rules, $0.60 per million requests, and CloudFront's requests past its free tier, about $1 per million | About $7 |
+| The API's edge, in each environment with a domain: WAF's web ACL and three rules, $0.60 per million requests, and CloudFront's requests past its free tier, about $1 per million | About $8 |
 | The window before prod, a three-state Step Functions run each release, and its link's Lambda | Under $0.01 |
 | The nightly suites, about 55 small build minutes on each day main moved, 35 of them the retention suite's build | About $0.30 a night |
 | The Mac app's check, a small build that waits for GitHub's build, only for a run that needs a new Mac app | Up to $0.60 a time, for a two-hour wait |

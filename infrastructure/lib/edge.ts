@@ -12,8 +12,8 @@ import { AwsCustomResource, AwsCustomResourcePolicy, PhysicalResourceId, Provide
 import type { AwsSdkCall } from 'aws-cdk-lib/custom-resources';
 import { Construct } from 'constructs';
 
-// CloudFront and AWS WAF in front of the API, so that one sign-in token, or one address sending without one, is turned
-// away at the edge once it sends too much, before it uses the gateway's throttle, which every person shares, or a Lambda
+// CloudFront and AWS WAF in front of the API, so that one sign-in token, or one address, is turned away at the edge once
+// it sends too much, before it uses the gateway's throttle, which every person shares, or a Lambda
 // run. WAF can't sit on an HTTP API itself, only on CloudFront. docs/releasing.md, "The edge limit", says how the numbers
 // were chosen, where blocks show, and how to change them.
 //
@@ -26,10 +26,10 @@ export const ORIGIN_HEADER = 'x-origin-verify';
 const REGION = 'us-east-1';
 
 /**
- * Each sign-in token: its Authorization header's value. A token lasts an hour, so this is about one device's hour. The
- * average rate of the API's own hourly limit per account, 36,000 (config/env, api.requestsPerHour), and about nine times
- * the heaviest burst a token sends in the deployed suites, the history user's reseed. The integration suite signs in
- * afresh for each test.
+ * Each sign-in token: its Authorization header's value. A token lasts an hour, so this is about one device's hour. 10
+ * requests a second on average, a fifth of the gateway's throttle; about nine times the heaviest burst a token sends in
+ * the deployed suites, the history user's reseed, and twenty times a device syncing nonstop. The integration suite signs
+ * in afresh for each test.
  */
 export const TOKEN_LIMIT = { requests: 3000, windowSeconds: 300 };
 /**
@@ -37,6 +37,12 @@ export const TOKEN_LIMIT = { requests: 3000, windowSeconds: 300 };
  * notifications and the calendar callback, and anyone probing. Several times what a test runner's preflights come to.
  */
 export const ADDRESS_LIMIT = { requests: 1500, windowSeconds: 300 };
+/**
+ * Each address, whatever its requests carry, so a client that sends a made-up Authorization value each time, which
+ * neither rule above counts, is still limited. The gateway refuses those tokens, but only after they've used its
+ * throttle. About 33 a second, so many people behind one shared address, or a test runner, stay well inside it.
+ */
+export const ANY_ADDRESS_LIMIT = { requests: 10000, windowSeconds: 300 };
 
 export interface ApiEdgeProps {
   /** The API's public name, api.<zone>, which the apps and Google already use. */
@@ -65,17 +71,21 @@ export class ApiEdge extends Construct {
     const certificate = new DnsValidatedCertificate(this, 'Certificate', { domainName: props.hostname, hostedZone: props.zone, region: REGION });
     certificate.node.addDependency(props.delegation);
 
-    // A blocked request gets the gateway's own throttle answer, which the apps already treat as rate limited, with CORS
-    // so the apps' pages can read it rather than see a failed request.
-    const block = {
+    // A blocked request gets 429 and how long to wait, the rule's whole window, by which the apps back off. With CORS,
+    // so the apps' pages read the answer and its Retry-After rather than see a failed request.
+    const block = (windowSeconds: number) => ({
       Block: {
         CustomResponse: {
           ResponseCode: 429,
-          CustomResponseBodyKey: 'too-many-requests',
-          ResponseHeaders: [{ Name: 'access-control-allow-origin', Value: '*' }],
+          CustomResponseBodyKey: 'rate-limited',
+          ResponseHeaders: [
+            { Name: 'retry-after', Value: String(windowSeconds) },
+            { Name: 'access-control-allow-origin', Value: '*' },
+            { Name: 'access-control-expose-headers', Value: 'retry-after' },
+          ],
         },
       },
-    };
+    });
     const visible = (MetricName: string) => ({ SampledRequestsEnabled: true, CloudWatchMetricsEnabled: true, MetricName });
     const authorization = { Name: 'authorization' };
     const none = [{ Priority: 0, Type: 'NONE' }];
@@ -94,7 +104,7 @@ export class ApiEdge extends Construct {
               CustomKeys: [{ Header: { ...authorization, TextTransformations: none } }],
             },
           },
-          Action: block,
+          Action: block(TOKEN_LIMIT.windowSeconds),
           VisibilityConfig: visible('PerSignInToken'),
         },
         {
@@ -114,11 +124,18 @@ export class ApiEdge extends Construct {
               },
             },
           },
-          Action: block,
+          Action: block(ADDRESS_LIMIT.windowSeconds),
           VisibilityConfig: visible('PerAddressWithoutSignIn'),
         },
+        {
+          Name: 'PerAddress',
+          Priority: 2,
+          Statement: { RateBasedStatement: { Limit: ANY_ADDRESS_LIMIT.requests, EvaluationWindowSec: ANY_ADDRESS_LIMIT.windowSeconds, AggregateKeyType: 'IP' } },
+          Action: block(ANY_ADDRESS_LIMIT.windowSeconds),
+          VisibilityConfig: visible('PerAddress'),
+        },
       ],
-      CustomResponseBodies: { 'too-many-requests': { ContentType: 'APPLICATION_JSON', Content: '{"message":"Too Many Requests"}' } },
+      CustomResponseBodies: { 'rate-limited': { ContentType: 'APPLICATION_JSON', Content: '{"error":"rate_limited"}' } },
       VisibilityConfig: visible(aclName),
     };
     const aclFunction = new LambdaFunction(this, 'AclFunction', {
@@ -160,6 +177,8 @@ export class ApiEdge extends Construct {
       domainNames: [props.hostname],
       certificate,
       priceClass: PriceClass.PRICE_CLASS_100,
+      // IPv4 only: one IPv6 client holds many addresses, which would each get the per-address limit.
+      enableIpv6: false,
       webAclId: acl.getAttString('Arn'),
     });
 

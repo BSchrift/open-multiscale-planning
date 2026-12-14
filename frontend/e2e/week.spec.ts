@@ -103,10 +103,10 @@ test('the current time passes behind the block under way, with only its dot in f
   } else {
     const b = page.getByRole('button', { name: /^Now, Draft the summary, Mon Nov 2, 1pm to 3pm/ });
     const box = (await b.boundingBox())!;
-    expect(await overNowLine(line, box.x + box.width / 2)).toEqual({ at: expect.stringMatching(/^Draft the summary, Mon Nov 2, 1pm to 3pm/), dotOnTop: true });
-    const other = (await page.getByRole('button', { name: /^Paint the fence, Mon Nov 2, 1:30pm to 2:30pm/ }).boundingBox())!;
+    expect(await overNowLine(line, box.x + box.width / 2)).toEqual({ at: expect.stringMatching(/^Now, Draft the summary, Mon Nov 2, 1pm to 3pm/), dotOnTop: true });
+    const other = (await page.getByRole('button', { name: /^Now, Paint the fence, Mon Nov 2, 1:30pm to 2:30pm/ }).boundingBox())!;
     expect(other.x).toBeGreaterThanOrEqual(box.x + box.width - 1);
-    expect((await overNowLine(line, other.x + other.width / 2)).at).toMatch(/^Paint the fence, Mon Nov 2, 1:30pm to 2:30pm/);
+    expect((await overNowLine(line, other.x + other.width / 2)).at).toMatch(/^Now, Paint the fence, Mon Nov 2, 1:30pm to 2:30pm/);
   }
   expect(errors).toEqual([]);
 });

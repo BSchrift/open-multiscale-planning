@@ -134,7 +134,7 @@ async function expectWithinTimes(page: Page, lane: Locator, button: Locator) {
 test('a block that just ended asks on itself within its own times, with no sheet opening by itself; How did it go? shows the answers, and Done answers it', async ({ page }) => {
   await open(page, '15:04', day);
   const ask = card(page).getByRole('button', { name: 'How did it go?' });
-  await expectWithinTimes(page, page.getByRole('button', { name: /^Now, Write chapter two, 1:30pm to 3pm/ }), ask);
+  await expectWithinTimes(page, page.getByRole('button', { name: /^Write chapter two, 1:30pm to 3pm/ }), ask);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await ask.click();
   await settled(page);

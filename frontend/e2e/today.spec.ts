@@ -357,7 +357,7 @@ test('the current-time line passes behind the block under way, its dot in front,
   const box = (await b.boundingBox())!;
   const drawn = (await line.boundingBox())!;
   // Across the block, the block is on top; past its right edge the line shows; and its dot is in front of everything.
-  expect(await overNowLine(line, box.x + box.width / 2)).toEqual({ at: expect.stringMatching(/^Write the report, 1pm to 3pm/), dotOnTop: true });
+  expect(await overNowLine(line, box.x + box.width / 2)).toEqual({ at: expect.stringMatching(/^Now, Write the report, 1pm to 3pm/), dotOnTop: true });
   const other = (await timeline.locator('.cev').filter({ hasText: 'Paint the fence' }).boundingBox())!;
   expect(other.x).toBeGreaterThanOrEqual(box.x + box.width - 1);
   expect((await overNowLine(line, other.x + other.width / 2)).at).toMatch(/^Paint the fence, 1:30pm to 2:30pm/);

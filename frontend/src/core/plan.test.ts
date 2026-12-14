@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { fixedClock } from './clock';
-import { openDb } from './db';
 import {
   applyPlanChange,
   autoPickedOneOffs,
@@ -54,7 +53,7 @@ import type { ProjectPlan, WeekInput } from './plan';
 import { context, milestone, NEXT, NOW, reportPlan, task } from './plan-testing';
 import { listRecords, transact } from './records';
 import { status } from './status';
-import { nodeSqliteDriver } from '../platform/node-sqlite';
+import { openTestDb } from '../platform/node-sqlite';
 import type { PlanCadence, PlanStretch, Task, TimeBlock, WeekPick } from './types';
 
 const QUARTERS: PlanCadence = { every: 1, unit: 'quarters' };
@@ -1035,7 +1034,7 @@ describe('replanning a project', () => {
 
   it('writes a change and its Undo through records, and can reverse it from what was replaced', async () => {
     const clock = fixedClock(NOW);
-    const db = await openDb(nodeSqliteDriver());
+    const db = await openTestDb();
     const p = reportPlan();
     await transact(db, clock, async (w) => {
       const { id: _project, ...project } = p.project;

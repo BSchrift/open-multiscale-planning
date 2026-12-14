@@ -78,6 +78,11 @@ A task's day, deadline and time range are fields of the task, kept while it is. 
 From Mon, Overdue and what waits for a new time are read from the tasks, their blocks and their finishes, so an open task
 long past its day stays until it's done or deleted, and a done one goes with its task (`src/core/dayList.ts`).
 
+The diagnostic log that **Settings > Diagnostics** exports is not synced data and none of these periods apply to it. Each
+device keeps its own in the page's local storage, never sent: the newest 2,000 entries from the last 7 days
+(`frontend/src/core/diagnosticLog.ts`). It holds errors, syncs and the app's comings and goings, and nothing anyone
+wrote in a record.
+
 ## The configuration
 
 [config/retention.yaml](../config/retention.yaml) holds a block per environment: `prod`, `staging` and `local`, each
@@ -163,6 +168,17 @@ across a change that then expires is reset when it next syncs, which on staging 
 - **The Streams consumer keeps the expiry mark.** `cmd/retention` reads TTL's removals from the table's stream, which
   carries the old image for this, and stores the highest removed sequence number as that user's mark (`meta#expired`).
   Its event source passes only TTL's removals, `userIdentity` `Service` from `dynamodb.amazonaws.com`.
+- **A one-off backfill gives records from before retention their TTL.** A record deleted before retention shipped was
+  written with no TTL attribute, and an app only fills in the expiry of a record it holds, so one no device still held
+  would have stayed in the table, and an attachment's file in the bucket, for good. The deploy that creates the stack's
+  `ExpiryBackfill` resource invokes the retention Lambda once with `{"backfill":"expiry"}`, on its newest version and
+  without waiting (`infrastructure/lib/stack.ts`); later deploys leave the resource, so run nothing. The run
+  (`internal/sync/backfill.go`) scans the whole table, paced as staging's cleanup is, and gives each record with no TTL
+  attribute the one a write would give it today: its `expires_at`, or `deleted_at` plus the deleted period. Each update
+  is conditional on the record's sequence number and on it still having no TTL, so a record written since keeps what
+  that write gave it, and a second run finds nothing. Then TTL removes those records as any other, and the Streams
+  consumer raises the mark and takes an attachment's file with them. `{"backfill":"expiry","dry_run":true}` only counts.
+  Its log line, `expiry_backfill`, carries counts only. Nobody runs it by hand: to run it again, bump the resource's id.
 - **Staging's cleanup** runs every 4 minutes in the same Lambda, because staging can't wait days for TTL. It reads the
   whole table, so its scan goes a page at a time, paced to `cleanupReadUnitsPerSecond` in `config/retention.yaml`. A
   table staging's size is one partition, which serves 3,000 read units a second, and each user's records stay in one
@@ -222,7 +238,7 @@ saves it to Files.
 - The job reads the partition and streams a zip into the files bucket at `exports/<hashed sub>/<random>.zip`, holding no
   more in memory than the attachments' names: records and notes go into the zip as they're read. Every key it reads from
   the person's items, a file's or the export's, must be under the person's own prefix, or it's refused. It holds:
-  - `README.md`, saying what's where;
+  - `README.md`, saying what's where, with the sign-in's email from the user pool;
   - `records/<type>.json`, every record of every type the server holds, read generically, so a new type such as notes
     comes along without a change here. Each record is its id and its fields' values, without sync's clocks. Deleted
     records within their 30 days are included with `deleted_at`, and expired ones that TTL hasn't reached yet aren't;
@@ -236,6 +252,9 @@ saves it to Files.
 - `GET /account/export` says `building`, `failed` (also for one still building after 20 minutes) or `ready` with a
   download link through the files distribution that works for 5 minutes. The link is handed out once; asked for again,
   the answer is `none`, and the person exports again.
+- An export counts against the person's hourly download limit, as an attachment's link does: the zip's size is added
+  as its link is handed out, past the limit if it must, so one export bigger than the room left still goes whole. Once
+  the hour's downloads are used up, `POST /account/export` answers 429 `download_rate` with the hour it lifts.
 - The bucket's lifecycle deletes `exports/` a day after each was made, which S3 does within a day of that, so an export
   lasts up to two days.
 - Settings come with the records, in `records/settings.json`. Choices kept on one device only, such as its appearance,
@@ -329,8 +348,6 @@ isn't versioned, so a deleted file is gone at once, and the user pool keeps no c
   record with only the fields it changed.
 - A milestone, or a block's answer, keeps the expiry it took from its project or block when an app from before reopens
   that project or moves that block.
-- A record deleted before retention that no device still holds never gets a TTL, so it stays in the table, left out of
-  every pull.
 - Restoring the table from point-in-time recovery can bring back attachment records whose files are already gone. The
   app shows those as no longer available.
 - Staging's cleanup removes an attachment's file just before its record, conditional on the record not having changed
@@ -342,7 +359,7 @@ isn't versioned, so a deleted file is gone at once, and the user pool keeps no c
 
 | Layer | What |
 | --- | --- |
-| Unit | `expiryFor` for every type and state, list trimming, the write path, filling in, device expiry and resets (`frontend/src/core/retention.test.ts`, `expiry.test.ts`, `sync.test.ts`); the store, TTL, the guard, drops, fills, expiries cleared by older writers and cleanup (`backend/internal/sync/expiry_test.go`); the Streams consumer (`backend/cmd/retention`); a removed attachment's file, its `file#` item and its bytes (`backend/internal/files`); the config readers |
+| Unit | `expiryFor` for every type and state, list trimming, the write path, filling in, device expiry and resets (`frontend/src/core/retention.test.ts`, `expiry.test.ts`, `sync.test.ts`); the store, TTL, the guard, drops, fills, expiries cleared by older writers and cleanup (`backend/internal/sync/expiry_test.go`); the backfill of records from before retention, its dry run and a record written again mid-run (`backend/internal/sync/backfill_test.go`, DynamoDB Local); the Streams consumer and the backfill's payload (`backend/cmd/retention`); the backfill's one invoke at deploy (`infrastructure/test/stack.test.ts`); a removed attachment's file, its `file#` item and its bytes (`backend/internal/files`); the config readers |
 | Local integration | `backend/cmd/local` removes an attachment's file with its record through the cleanup; `backend/integration/retention_test.go` moves the local clock past each period, and `frontend/src/core/retention.stack.test.ts` does the same with the app's own client, in `make test-integration` |
 | Staging | `make test-retention`, also part of `make test-deployed` on staging: the same app-client suite in real time, about 35 minutes |
 | End to end | `frontend/e2e/settings.spec.ts` opens the Data retention page at desktop and phone sizes |

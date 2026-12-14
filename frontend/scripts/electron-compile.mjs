@@ -58,7 +58,8 @@ export async function compile(env, devUrl) {
   }));
   // Sandboxed preloads get only what Electron gives them, so nothing else can be required at runtime.
   bundles.push(await build({ ...common, entryPoints: [join(root, 'electron/preload.ts'), join(root, 'electron/capture-preload.ts')], external: ['electron'] }));
-  bundles.push(await build({ ...common, platform: 'browser', format: 'iife', outExtension: {}, entryPoints: [join(root, 'electron/capture.ts')], target: 'chrome120' }));
+  // The capture page in a folder of its own, which the app's scheme serves as capture/ (main.ts).
+  bundles.push(await build({ ...common, platform: 'browser', format: 'iife', outExtension: {}, outdir: join(out, 'capture'), entryPoints: [join(root, 'electron/capture.ts')], target: 'chrome120' }));
   // An installed app takes a downloaded web bundle only if its shell hash matches, so the hash has to cover every file
   // bundled here. Inputs like <define:__BUILD__> are this build's settings, not files.
   const files = bundles.flatMap((bundle) => Object.keys(bundle.metafile.inputs)).filter((path) => !path.startsWith('<'));
@@ -66,8 +67,8 @@ export async function compile(env, devUrl) {
   if (unhashed.length > 0) throw new Error(`Add ${[...new Set(unhashed)].join(', ')} to SHELL_SOURCES in scripts/shell-hash.ts: the Mac app is built with them`);
   const unlisted = [...new Set(files.filter((path) => path.includes('node_modules/')).map(packageKey))].filter((key) => !ELECTRON_PACKAGES.has(key));
   if (unlisted.length > 0) throw new Error(`Add ${unlisted.join(', ')} to ELECTRON_PACKAGES in scripts/shell-hash.ts: the Mac app's main process bundles them`);
-  cpSync(join(root, 'electron/capture.html'), join(out, 'capture.html'));
-  cpSync(join(root, 'electron/capture.css'), join(out, 'capture.css'));
+  cpSync(join(root, 'electron/capture.html'), join(out, 'capture/capture.html'));
+  cpSync(join(root, 'electron/capture.css'), join(out, 'capture/capture.css'));
   cpSync(join(root, 'electron/assets'), join(out, 'assets'), { recursive: true });
   return { config, identity };
 }

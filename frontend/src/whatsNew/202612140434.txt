@@ -1,0 +1,1 @@
+In Process, menus show each choice's key, and the place list fits in a short window.

@@ -17,6 +17,7 @@ const native = vi.hoisted(() => {
     shared: [] as { id: string; text: string }[],
     databases: [] as string[],
     appearances: [] as unknown[],
+    sharedFiles: [] as unknown[],
     // undefined: an app built before widgets, with no plugin to answer.
     widgetsEnabled: undefined as boolean | undefined,
     widgetCalls: [] as unknown[][],
@@ -95,6 +96,8 @@ vi.mock('@capacitor/core', () => ({
         }
       : name === 'MultiscaleAppearance'
       ? { set: async (options: unknown) => void native.appearances.push(options) }
+      : name === 'MultiscaleDiagnostics'
+        ? { shareFile: async (options: unknown) => void native.sharedFiles.push(options) }
       : name === 'MultiscaleWidgets'
         ? {
             status: async () => {
@@ -183,6 +186,7 @@ beforeEach(() => {
   native.shared = [];
   native.databases = [];
   native.appearances = [];
+  native.sharedFiles = [];
   native.widgetsEnabled = undefined;
   native.widgetCalls = [];
   native.widgetQueue = [];
@@ -591,5 +595,14 @@ describe('the duration wheel', () => {
     native.durationWheel = false;
     expect((await createCapacitorPlatform()).pickDuration).toBeUndefined();
     native.durationWheel = true;
+  });
+});
+
+describe('saving a file', () => {
+  it('offers it in the share sheet, by name, and says which database the app runs on', async () => {
+    const platform = await createCapacitorPlatform();
+    await platform.saveFile!('multiscale-diagnostics-2026-11-16.json', '{"file":"multiscale-diagnostic-log"}');
+    expect(native.sharedFiles).toEqual([{ name: 'multiscale-diagnostics-2026-11-16.json', text: '{"file":"multiscale-diagnostic-log"}' }]);
+    expect(platform.database).toBe('@capacitor-community/sqlite');
   });
 });

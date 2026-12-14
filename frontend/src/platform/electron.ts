@@ -36,6 +36,7 @@ export async function createElectronPlatform(): Promise<Platform> {
   return {
     kind: 'electron',
     db,
+    database: 'better-sqlite3 in the main process',
     // A Mac app from before clear closes none already showing: an empty list is the most it can do.
     notifications: { ...bridge.notifications, clear: bridge.notifications.clear ?? (() => bridge.notifications.replaceAll([])) },
     tokens: bridge.tokens,

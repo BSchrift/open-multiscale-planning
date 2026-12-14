@@ -466,11 +466,13 @@ app_folder() {
 # when the Mac app's is unchanged or a Mac app the MacApp step checked is published first, and the iPhone feed when the
 # iPhone app's is unchanged or the newest TestFlight build testers can install has the new one, so no installed app is
 # told it needs an app that isn't out. A run doesn't wait for Beta App Review, which can take a day: the first run after
-# it passes the build switches the iPhone feed. A Mac app the MacApp step checked is published whenever it hands one on,
-# as when the downloads host served none it checked, with the record that it's a checked one. Prod's desktop feed waits
-# for the staging update check whenever this run hands on a new Mac app, even one with unchanged native code: the
-# build's signed manifest names that app, and the feed mustn't name an app the downloads host doesn't have. Last, it
-# points the root feed that bundles from before the apps' own feeds read at this version, with no native code.
+# it passes the build switches the iPhone feed. Nor past the MacApp step's wait for GitHub's Mac build: the first run
+# whose MacApp step finds one switches the desktop feed. A Mac app the MacApp step checked is published whenever it
+# hands one on, as when the downloads host served none it checked, with the record that it's a checked one. Prod's
+# desktop feed waits for the staging update check whenever this run hands on a new Mac app, even one with unchanged
+# native code: the build's signed manifest names that app, and the feed mustn't name an app the downloads host doesn't
+# have. Last, it points the root feed that bundles from before the apps' own feeds read at this version, with no native
+# code.
 publish() {
   local env_name="$1" signed="$2" web account region profile build mac="${CODEBUILD_SRC_DIR_MacApps:-}" dmg="" record="" waiting="" feed testflight="" update_waiting=""
   web="$(built)/web/$env_name"
@@ -498,14 +500,10 @@ publish() {
     :
   elif ! differs "$(live_shell "$env_name" desktop)" "$build" electron; then
     feeds=desktop
-  elif [ -z "$mac" ]; then
-    waiting="Mac"
   elif [ -n "$dmg" ]; then
     feeds=desktop
   else
-    echo "This build needs a newer Mac app than $env_name's desktop feed, but this run checked none for $env_name, so nothing is published." >&2
-    echo "Run the Mac release workflow for this commit (docs/releasing.md), then run the pipeline again." >&2
-    exit 1
+    waiting="Mac"
   fi
   if ! differs "$(live_shell "$env_name" iphone)" "$build" ios; then
     feeds="$feeds iphone"
@@ -537,7 +535,15 @@ publish() {
   fi
   if [ -n "$waiting" ]; then
     echo "This build needs a newer $waiting app than $env_name's feeds serve, so those feeds stay as they are."
-    case "$waiting" in *Mac*) echo "Release from the Mac, at this commit, to upload the app and then the feeds: make release ENV=$env_name." ;; esac
+    case "$waiting" in
+      *Mac*)
+        if [ -n "$mac" ]; then
+          echo "The first run whose MacApp step finds a Mac app GitHub Actions built with this native code switches the desktop feed (docs/releasing.md)."
+        else
+          echo "Release from the Mac, at this commit, to upload the app and then the feeds: make release ENV=$env_name."
+        fi
+        ;;
+    esac
     case "$waiting" in *iPhone*) echo "GitHub Actions uploads an iPhone app with the new native code to TestFlight. The first run once the newest TestFlight build testers can install has this native code switches the iPhone feed (docs/releasing.md)." ;; esac
   fi
 }
@@ -700,7 +706,9 @@ case "$command" in
     # pipeline checked, a Mac app GitHub Actions built: waited for in the inbox, checked, and handed to the releases
     # (frontend/scripts/mac-inbox.ts). This commit's own, or the newest of a commit before it with the same Mac native
     # code (mac-inbox.ts pick), since few commits get their own when main moves faster than Mac builds. Another commit's
-    # is checked against the pipeline's own build of that commit, which must have this build's Mac shell hash.
+    # is checked against the pipeline's own build of that commit, which must have this build's Mac shell hash. When none
+    # arrives in time, the run goes on without one and the releases keep the desktop feed as it is, as they keep the
+    # iPhone feed until TestFlight has its app: GitHub's Macs can queue a build for hours, longer than a build may run.
     fetch_config
     profiles
     frontend_deps
@@ -732,9 +740,12 @@ case "$command" in
       # shortcut: a new AWS account caps every CodeBuild build at 45 minutes whatever the project says, so the wait stops
       # at 40 and says how to go on; drop CODEBUILD_LIMIT_SECONDS's default once AWS Support has lifted the cap.
       wait=$((MAC_WAIT_SECONDS < ${CODEBUILD_LIMIT_SECONDS:-2400} ? MAC_WAIT_SECONDS : ${CODEBUILD_LIMIT_SECONDS:-2400}))
+      # One wait for both environments, whose apps one workflow run uploads, so the step still ends within the limit. Timed
+      # by date, not $SECONDS, so a test can set the clock.
+      deadline="${deadline:-$(($(date +%s) + wait))}"
       sevenzip="${sevenzip:-$(seven_zip)}"
-      echo "Waiting up to $((wait / 60)) minutes for GitHub Actions' build of ${COMMIT:?}, or of a commit before it with the same Mac native code, in s3://$MAC_INBOX_BUCKET/inbox/."
-      deadline=$((SECONDS + wait))
+      left=$((deadline - $(date +%s)))
+      echo "Waiting up to $(((left > 0 ? left : 0) / 60)) minutes for GitHub Actions' build of ${COMMIT:?}, or of a commit before it with the same Mac native code, in s3://$MAC_INBOX_BUCKET/inbox/."
       keys="$(mktemp)"
       wanting=""
       while :; do
@@ -764,12 +775,12 @@ case "$command" in
           fi
           wanting="$wanting $from"
         fi
-        if [ "$SECONDS" -ge "$deadline" ]; then
-          echo "No Mac app for $env_name at $COMMIT, or at a commit before it with the same Mac native code, reached the inbox in time, so this run stops before publishing anything." >&2
-          echo "Approve the Mac release workflow's run for this commit, or start one: gh workflow run mac-release.yml -f commit=$COMMIT" >&2
-          echo "Once it has finished, retry this stage: aws codepipeline retry-stage-execution --pipeline-name $pipeline --stage-name Staging --pipeline-execution-id ${EXECUTION_ID:-<this run>} --retry-mode FAILED_ACTIONS" >&2
-          echo "Or run the pipeline again for it: make promote COMMIT=$COMMIT. See docs/releasing.md." >&2
-          exit 1
+        if [ "$(date +%s)" -ge "$deadline" ]; then
+          echo "No Mac app for $env_name at $COMMIT, or at a commit before it with the same Mac native code, reached the inbox in time, so $env_name's desktop feed stays as it is. The first run whose MacApp step finds one switches it."
+          echo "To get one sooner, start a Mac build for this commit, gh workflow run mac-release.yml -f commit=$COMMIT, and once it has uploaded, run the pipeline again: make promote COMMIT=$COMMIT. See docs/releasing.md."
+          # The step's artifact needs a file, and signing finds no app record, so the release names no app.
+          echo "$env_name: no Mac app in time" >>"$checked/checked.txt"
+          continue 2
         fi
         sleep 30
       done

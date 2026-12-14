@@ -157,12 +157,13 @@ export function planningDue(settings: CadenceSettings, on: LocalDate): boolean {
 /**
  * New cadence settings. 'end' pins the current stretch as a one-off so only what follows takes the new cadence;
  * 'now' pins it as ending today, so its undated milestones are due today, and starts again tomorrow, with planning
- * due for that rather than a first plan of today. A null cadence is no fixed schedule. Changing cadence never moves a date.
+ * due for that rather than a first plan of today. A null cadence is no fixed schedule: the stretch under way is pinned
+ * to run to its end, with no set stretches after it. Changing cadence never moves a date.
  */
 export function changeCadence(settings: CadenceSettings, cadence: PlanCadence | null, when: 'end' | 'now', on: LocalDate): CadenceSettings {
   const pinned: PlanStretch = settings.plan_stretch;
-  if (!cadence) return { plan_cadence: null, plan_stretch: { ...pinned, one_offs: [] } };
   const cur = currentStretch(settings, on);
+  if (!cadence) return { plan_cadence: null, plan_stretch: { ...pinned, one_offs: cur ? [cur] : [] } };
   if (!cur) return { plan_cadence: { ...cadence, anchor: cadence.anchor ?? on }, plan_stretch: pinned };
   if (when === 'now') {
     return { plan_cadence: { ...cadence, anchor: addDays(on, 1) }, plan_stretch: { ...pinned, one_offs: [{ start: cur.start, end: on }], last_planned: cur.start } };

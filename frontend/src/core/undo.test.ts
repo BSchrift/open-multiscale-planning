@@ -1,18 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { fixedClock, formatClock } from './clock';
-import { openDb } from './db';
 import { applyPlanChange } from './plan';
 import type { PlanChange, RecordWrite } from './plan';
 import { applyRemote, getRecord, transact } from './records';
 import type { Writer } from './records';
 import { checkUndo, readWrote } from './undo';
-import { nodeSqliteDriver } from '../platform/node-sqlite';
+import { openTestDb } from '../platform/node-sqlite';
 
 const NOW = '2026-11-04T12:00:00Z';
 
 async function setup() {
   const clock = fixedClock(NOW);
-  const db = await openDb(nodeSqliteDriver());
+  const db = await openTestDb();
   await transact(db, clock, async (w) => {
     await w.create('project', { title: 'Garden', state: 'active' }, 'p');
     await w.create('task', { kind: 'project', title: 'Paint the fence', project_id: 'p', estimate_min: 60 }, 't');

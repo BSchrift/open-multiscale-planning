@@ -50,6 +50,32 @@ describe('the widgets’ copy of the design tokens', () => {
   });
 });
 
+describe('the widgets’ colours', () => {
+  type Rgba = [number, number, number, number];
+  const parse = (hex: string): Rgba => [0, 2, 4, 6].map((i, n) => parseInt(hex.slice(2 + i, 4 + i), 16) / (n === 3 ? 255 : 1)) as Rgba;
+  const over = ([r, g, b, a]: Rgba, [R, G, B]: Rgba): Rgba => [r * a + R * (1 - a), g * a + G * (1 - a), b * a + B * (1 - a), 1];
+  const luminance = (c: Rgba) => {
+    const [r, g, b] = c.slice(0, 3).map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  const contrast = (a: Rgba, b: Rgba) => {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (hi! + 0.05) / (lo! + 0.05);
+  };
+
+  it('draw This week’s bars for the other days at 3:1 on the card, in both themes, since their heights are the chart (WCAG 1.4.11)', () => {
+    const week = readFileSync(join(widgets, 'Week.swift'), 'utf8');
+    const role = /\.fill\(day\.isToday \? palette\.\w+ : palette\.(\w+)\)/.exec(week)?.[1];
+    expect(role).toBeDefined();
+    const token = role!.replace(/([A-Z0-9])/g, '-$1').toLowerCase().replace(/(\D)(\d)/, '$1-$2');
+    for (const name of ['light', 'dark'] as const) {
+      const copy = swiftTheme(name);
+      const card = parse(copy.get('card')!);
+      expect(contrast(over(parse(copy.get(token)!), card), card), `${name} --${token}`).toBeGreaterThanOrEqual(3);
+    }
+  });
+});
+
 describe('the iPhone app’s duration wheel', () => {
   it('draws its popover with tokens.css’s values, in both themes', () => {
     const plugin = readFileSync(join(import.meta.dirname, '../../../ios/App/App/DurationPickerPlugin.swift'), 'utf8');

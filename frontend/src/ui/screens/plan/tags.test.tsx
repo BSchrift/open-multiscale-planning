@@ -8,7 +8,7 @@ import { addToBacklog } from '../../../core/backlog';
 import { fixedClock } from '../../../core/clock';
 import { updateSettings } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import type { TagFilter } from '../../../core/tags';
+import { filtered, pills, slotButton } from '../tags-testing';
 import { renderScreen } from '../../app/testing';
 import { writeFlow } from './flowState';
 
@@ -30,15 +30,10 @@ async function seed(w: Writer) {
   await w.create('task', { kind: 'inbox', title: 'Pick up the dry cleaning', tags: ['errands'] }, 'i3');
 }
 
-/** The tag filter as the slot keeps it on this device, chosen today. */
-const filtered = (filter: TagFilter) => localStorage.setItem('multiscale.tagFilter', JSON.stringify({ ...filter, day: '2026-11-02' }));
-
 const open = (layout: 'desktop' | 'phone', stepKey: 'inbox' | 'goals', step: number) => {
   writeFlow({ begun: true, step, stepKey });
   return renderScreen('plan', { layout, seed, presentation: 'flow', close: vi.fn() });
 };
-const pills = (el: Element) => [...el.querySelectorAll('.tagpill')].map((p) => p.textContent);
-const slotButton = () => screen.getByRole('button', { name: /^Tags, showing/ });
 const names = () => [...document.querySelectorAll('.inboxlist .rowname')].map((n) => n.textContent);
 /** Process: the step's own button on desktop, the main button in the bottom bar on phone. */
 const processButton = (layout: 'desktop' | 'phone', name: string) =>

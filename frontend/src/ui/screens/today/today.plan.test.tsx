@@ -4,10 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { META, setMeta } from '../../../core/db';
 import { CALENDAR_ID, getRecord, listRecords, outcomeId, setWeekPick, weekPlanId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import type { AppSync } from '../../../core/syncRunner';
-import { holdDown, renderScreen } from '../../app/testing';
+import { fakeSync, holdDown, renderScreen } from '../../app/testing';
 import type { Harness, HarnessOptions } from '../../app/testing';
-import { noFiles } from '../../../core/sync-testing';
 import { ZONE, DAY, at, NOW, task, block, open, dialog, taskPopup, dinner } from './today-testing';
 
 afterEach(cleanup);
@@ -346,26 +344,6 @@ describe('when the week is not planned', () => {
 });
 
 describe('Google Calendar', () => {
-  const fakeSync = () =>
-    ({
-      signIn: vi.fn(async () => undefined),
-      signOut: vi.fn(async () => undefined),
-      syncNow: vi.fn(async () => undefined),
-      settled: vi.fn(async () => undefined),
-      syncing: () => false,
-      onSyncing: () => () => {},
-      connectCalendar: vi.fn(async () => undefined),
-      refreshCalendar: vi.fn(async () => undefined),
-      disconnectCalendar: vi.fn(async () => undefined),
-      stop: vi.fn(),
-      email: vi.fn(async () => null),
-      eraseAndSignIn: vi.fn(async () => undefined),
-      signedInAt: vi.fn(async (): Promise<number | null> => null),
-      exportData: vi.fn(async () => 'https://files.example.test/export.zip'),
-      deletionTarget: vi.fn(async () => ({ sameAccount: true, email: 'reader@example.com' as string | null })),
-      deleteAccount: vi.fn(async (): Promise<'deleted' | 'sign_in_again' | 'wrong_account'> => 'deleted'),
-      files: noFiles(),
-    }) satisfies AppSync;
   const signIn = (t: Harness) =>
     act(async () => {
       await setMeta(t.db, META.lastSyncAt, NOW);

@@ -236,14 +236,20 @@ const KINDS: Record<string, WidgetBlockKind> = { project: 'project', one_off: 'o
 
 function kindOf(b: BlockRow): WidgetBlockKind {
   if (b.practice_id) return 'practice';
-  return KINDS[b.task_kind ?? ''] ?? 'project';
+  const kind = b.task_kind ?? '';
+  // Own keys only, so a kind named like one of an object's own, such as toString, is a project too.
+  return Object.hasOwn(KINDS, kind) ? KINDS[kind]! : 'project';
 }
 
-/** By characters rather than UTF-16 units, so an emoji is never cut in half. */
+/**
+ * By characters rather than UTF-16 units, so an emoji is never cut in half. Half of a pair already alone is written as
+ * the replacement character: JSON.stringify would escape it, and a strict JSON decoder refuses the whole file for one.
+ */
 function cut(text: string | null): string | null {
   if (text === null) return null;
-  const chars = Array.from(text);
-  return chars.length > WIDGET_TITLE_MAX ? chars.slice(0, WIDGET_TITLE_MAX).join('') : text;
+  const whole = text.replace(/\p{Cs}/gu, '\uFFFD');
+  const chars = Array.from(whole);
+  return chars.length > WIDGET_TITLE_MAX ? chars.slice(0, WIDGET_TITLE_MAX).join('') : whole;
 }
 
 /** FNV-1a over the fields a widget button depends on: its times, its work, and whether it's started, paused or over. */

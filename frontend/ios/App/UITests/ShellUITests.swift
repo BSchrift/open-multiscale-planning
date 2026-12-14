@@ -92,7 +92,6 @@ final class ShellUITests: ShellTestCase {
     func testEachTabsPageIsDrawnGoingBetweenTabsAndBackFromTheHomeScreen() {
         // A block already started, so Today draws its day with no question over the tabs.
         let app = launchApp(seed: "Seed soon")
-        allowNotificationsIfAsked()
         for tab in ["Plan", "Goals", "More", "Today", "Plan", "Goals"] {
             app.show(tab: tab)
             pageDrawn(app, tab)

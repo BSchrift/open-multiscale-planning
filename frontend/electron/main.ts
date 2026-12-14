@@ -2,9 +2,9 @@
 
 import { randomUUID } from 'node:crypto';
 import { accessSync, existsSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { app, autoUpdater as squirrel, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeTheme, net, Notification, powerMonitor, protocol, safeStorage, shell, Tray } from 'electron';
+import { app, autoUpdater as squirrel, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeTheme, net, Notification, powerMonitor, protocol, safeStorage, session, shell, Tray } from 'electron';
 import type { IpcMainEvent, IpcMainInvokeEvent, MenuItemConstructorOptions } from 'electron';
 import Database from 'better-sqlite3';
 import type { Reminder } from '../src/core/types';
@@ -14,12 +14,13 @@ import { afterMove, appUpdates, MOVED_FILE, readOnlyPlace, setsLoginItem } from 
 import type { Updater } from './appUpdates';
 import { processEnergy } from './energy';
 import { captureHotkey } from './hotkey';
+import { pageCalls } from './pageCalls';
 import { quitAfterSave } from './quitAfterSave';
 import { createReminderTimers } from './reminder-timers';
 import { appFilePath, cleanCapture, contentSecurityPolicy, isDeepLink, isExternalUrl, isOwnDbSql, isSqlValues, isWebUrl, menuItems } from './security';
 import { betterSqliteDriver } from './sqlite-driver';
 import { fileTokens } from './tokens';
-import { webBundles } from './updates';
+import { checkFile, webBundles } from './updates';
 
 declare const __BUILD__: { name: string; scheme: string; backendOrigins: string[]; downloadsOrigin: string | null; devUrl: string | null };
 /** Only an e2e build, which runs unpackaged, stands in for where the app is and for electron-updater (e2e/desktop.spec.ts). */
@@ -30,6 +31,7 @@ const CAPTURE_EVENT = 'capture-shortcut';
 const APP_SCHEME = 'multiscale-app';
 const SAVE_TIMEOUT_MS = 15_000;
 const WEB_ROOT = join(__dirname, '../dist');
+const CAPTURE_ROOT = join(__dirname, 'capture');
 /** How long a newly downloaded web bundle has to start and draw the app before it's rolled back. */
 const TRIAL_MS = 20_000;
 /** How long after a right-click's menu closes its chosen item still counts. */
@@ -106,15 +108,25 @@ function checkedSql(sql: unknown, values: unknown = []): asserts sql is string {
   if (!isOwnDbSql(sql) || !isSqlValues(values)) throw new Error('Bad SQL call');
 }
 
+/** The web bundle at app/, and the capture window's page at capture/. */
 function registerAppScheme() {
   const csp = contentSecurityPolicy(__BUILD__.backendOrigins);
   protocol.handle(APP_SCHEME, async (request) => {
-    const path = appFilePath(web.root, new URL(request.url).pathname);
+    const { host, pathname } = new URL(request.url);
+    const bundle = web;
+    const root = host === 'capture' ? CAPTURE_ROOT : bundle.root;
+    const path = appFilePath(root, pathname);
     if (!path) return new Response('Not found', { status: 404 });
     const file = await net.fetch(pathToFileURL(path).href);
+    const body = new Uint8Array(await file.arrayBuffer());
+    // A downloaded bundle's file is served only if the bytes read here match its signed release, so one changed after
+    // launch isn't either. A changed file rolls the bundle back, so the page loads again from the newest that checks out.
+    const check = host === 'capture' ? 'ok' : checkFile(bundle, relative(root, path), body);
+    if (check === 'changed' && bundle === web) rollBack('has a file that changed since it was installed');
+    if (check !== 'ok') return new Response('Not found', { status: 404 });
     const headers = new Headers(file.headers);
     headers.set('Content-Security-Policy', csp);
-    return new Response(file.body, { status: file.status, headers });
+    return new Response(body, { status: file.status, headers });
   });
 }
 
@@ -129,8 +141,8 @@ function loadPage() {
   void mainWindow.loadURL(__BUILD__.devUrl ?? `${APP_SCHEME}://app/`);
 }
 
-function rollBack() {
-  console.error(`Web bundle ${web.build} didn't start, so it's rolled back`);
+function rollBack(why = "didn't start") {
+  console.error(`Web bundle ${web.build} ${why}, so it's rolled back`);
   rolledBack = web.build;
   bundles?.reject(web.build);
   loadPage();
@@ -145,7 +157,11 @@ function lockDown(window: BrowserWindow) {
   window.webContents.on('will-navigate', (event) => event.preventDefault());
 }
 
-/** --ground in each theme, so a resize or a reload never shows white around a dark page. */
+/**
+ * --ground in each theme, so a resize or a reload never shows white around a dark page. A copy, since this process can't
+ * read the stylesheet: tokens.test.ts keeps it the same as tokens.css. Settings › Appearance reaches it through
+ * nativeTheme.themeSource, which shouldUseDarkColors follows.
+ */
 const pageBackground = () => (nativeTheme.shouldUseDarkColors ? '#0d0e10' : '#efefea');
 
 function createMainWindow(rollbackOpenTransaction: () => void, startHidden: boolean) {
@@ -204,7 +220,8 @@ function createMainWindow(rollbackOpenTransaction: () => void, startHidden: bool
   mainWindow.webContents.on('did-start-navigation', (details) => {
     if (!details.isMainFrame || details.isSameDocument) return;
     pageReady = false;
-    rollbackOpenTransaction();
+    // No rollback here: the page keeps running until the next one commits, and its statements after a rollback would
+    // each save alone. The next page's first call rolls back what this one leaves open (pageCalls.ts).
   });
   mainWindow.webContents.on('render-process-gone', () => {
     pageReady = false;
@@ -252,7 +269,7 @@ function createCaptureWindow() {
   captureWindow.on('closed', () => {
     captureWindow = undefined;
   });
-  void captureWindow.loadFile(join(__dirname, 'capture.html'));
+  void captureWindow.loadURL(`${APP_SCHEME}://capture/capture.html`);
 }
 
 function openCapture() {
@@ -443,15 +460,24 @@ function start() {
   const capture = () => captureWindow;
 
   const saved = quitAfterSave(app, sqlite);
-  handleFrom(main, 'db:exec', (sql: unknown) => {
+  // A page that died mid-transaction must not leave it open for the next one.
+  const rollbackOpenTransaction = () => {
+    if (sqlite.inTransaction) sqlite.exec('ROLLBACK');
+    saved();
+  };
+  const fromPage = pageCalls(rollbackOpenTransaction);
+  handleFrom(main, 'db:exec', (page: unknown, sql: unknown) => {
+    fromPage(page);
     checkedSql(sql);
     return driver.exec(sql).finally(saved);
   });
-  handleFrom(main, 'db:all', (sql: unknown, values: unknown) => {
+  handleFrom(main, 'db:all', (page: unknown, sql: unknown, values: unknown) => {
+    fromPage(page);
     checkedSql(sql, values);
     return driver.all(sql, values as never);
   });
-  handleFrom(main, 'db:run', (sql: unknown, values: unknown) => {
+  handleFrom(main, 'db:run', (page: unknown, sql: unknown, values: unknown) => {
+    fromPage(page);
     checkedSql(sql, values);
     return driver.run(sql, values as never);
   });
@@ -607,14 +633,14 @@ function start() {
   });
   handleFrom(capture, 'capture:dismiss', () => captureWindow?.hide());
 
+  // The pages use nothing a browser asks permission for: reminders notify from this process, and copy and paste go
+  // through the Edit menu. Electron grants every request and check unless told otherwise, so each is refused.
+  session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
+  session.defaultSession.setPermissionCheckHandler(() => false);
   registerAppScheme();
   setAppMenu();
   const { wasOpenedAtLogin } = app.getLoginItemSettings();
-  createMainWindow(() => {
-    // A page that died mid-transaction must not leave it open for the next one.
-    if (sqlite.inTransaction) sqlite.exec('ROLLBACK');
-    saved();
-  }, wasOpenedAtLogin);
+  createMainWindow(rollbackOpenTransaction, wasOpenedAtLogin);
   (app as NodeJS.EventEmitter).on(CAPTURE_EVENT, openCapture);
   hotkey = captureHotkey(join(app.getPath('userData'), 'capture-shortcut.json'), globalShortcut, () => app.emit(CAPTURE_EVENT));
   handleFrom(main, 'shortcut:get', () => hotkey.get());

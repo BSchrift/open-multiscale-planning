@@ -415,8 +415,21 @@ function Frame() {
 
   return (
     <>
+      {layout === 'desktop' && (
+        // Out of sight until the first Tab reaches it, then past the nav to the page (WCAG 2.4.1).
+        <a
+          className="sr skiplink"
+          href="#main"
+          onClick={(event) => {
+            event.preventDefault();
+            document.getElementById('main')?.focus();
+          }}
+        >
+          Skip to content
+        </a>
+      )}
       {layout === 'desktop' && <DesktopNav />}
-      <main className="mainarea">
+      <main id="main" className="mainarea" tabIndex={-1}>
         <Panes />
       </main>
       {layout === 'phone' && <PhoneNav />}

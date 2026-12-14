@@ -43,6 +43,7 @@ import {
   progressOf,
   readFlow,
   resetFlow,
+  savedNote,
   settleNote,
   stepOf,
   unlogChange,
@@ -515,7 +516,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
       .then(() => {
         close();
         nav.go('goals', { show: id });
-        toast.show('Planning is saved, so you can continue it later.');
+        toast.show('Planning saved.');
       });
   const openProject = (id: string) =>
     void time
@@ -524,7 +525,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
       .then(() => {
         close();
         nav.go('goals', { project: id });
-        toast.show('Planning is saved, so you can continue it later.');
+        toast.show('Planning saved.');
       });
   // Finishing saves the plan and finishes its planning task, freeing what's left of its block; Undo puts both back.
   const save = useMutation(async (w, fields: Fields<'settings'>, andWeek: boolean) => {
@@ -670,7 +671,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     // With no cadence the next stretch counts from today, so the one just planned is pinned to keep its dates. A first
     // plan's held dates are already in data.settings, and save writes its milestones.
     const pinnedStretch = data.settings.plan_cadence ? data.settings.plan_stretch : pinStretch(data.settings, [], st, st).settings.plan_stretch;
-    const note = flow.note.trim();
+    const note = savedNote(flow.note);
     await time.flush();
     const done = await save.run(
       {

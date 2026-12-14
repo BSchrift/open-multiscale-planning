@@ -11,12 +11,16 @@ function subscribe<A extends unknown[]>(channel: string, listener: (...args: A) 
   return () => void ipcRenderer.off(channel, handler);
 }
 
+// This page load, named on each database call, so the main process can refuse a page once the next one has replaced it
+// (electron/pageCalls.ts). The preload runs again for every load.
+const page = crypto.randomUUID();
+
 const bridge: ElectronBridge = {
   signInRedirectUri: ipcRenderer.sendSync('app:signin-uri') as string,
   db: {
-    exec: (sql) => ipcRenderer.invoke('db:exec', sql),
-    all: (sql, values) => ipcRenderer.invoke('db:all', sql, values),
-    run: (sql, values) => ipcRenderer.invoke('db:run', sql, values),
+    exec: (sql) => ipcRenderer.invoke('db:exec', page, sql),
+    all: (sql, values) => ipcRenderer.invoke('db:all', page, sql, values),
+    run: (sql, values) => ipcRenderer.invoke('db:run', page, sql, values),
   },
   notifications: {
     requestPermission: () => ipcRenderer.invoke('notifications:permission'),

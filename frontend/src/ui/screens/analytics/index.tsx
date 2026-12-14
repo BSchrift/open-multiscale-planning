@@ -123,7 +123,7 @@ export default function Screen({ params, layout }: ScreenProps) {
               alt={`${r.name}: ${hm(r.spent_min)} of ${hm(r.target_min)} target`}
             />
           ))}
-          <p className="small quiet">Time spent against your target. Missed sessions just pass, and don't need a new time.</p>
+          <p className="small quiet">Time spent against your target.</p>
         </section>
       )}
       <section className="card stack">

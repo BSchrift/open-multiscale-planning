@@ -38,14 +38,19 @@ function readSnoozes(): Readonly<Record<string, Instant>> {
   } catch {
     // Storage can be blocked; nothing is snoozed then.
   }
-  if (raw !== snoozeCache.raw) {
-    try {
-      snoozeCache = { raw, value: JSON.parse(raw) as Record<string, Instant> };
-    } catch {
-      snoozeCache = { raw, value: {} };
-    }
-  }
+  if (raw !== snoozeCache.raw) snoozeCache = { raw, value: snoozesOf(raw) };
   return snoozeCache.value;
+}
+
+/** The snoozes as stored: an object of instants, or none. A value of another type would stop the reminders drawing. */
+export function snoozesOf(raw: string): Readonly<Record<string, Instant>> {
+  try {
+    const v: unknown = JSON.parse(raw);
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+    return Object.fromEntries(Object.entries(v).filter((entry): entry is [string, Instant] => typeof entry[1] === 'string'));
+  } catch {
+    return {};
+  }
 }
 
 export function snoozeBlock(blockId: string, until: Instant): void {

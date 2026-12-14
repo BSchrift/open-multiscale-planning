@@ -96,6 +96,8 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
   const { prompt, missed } = usePrompts(data, props.putAway, { onItself: true });
   const { call } = useCalendarCall();
   const [panel, setPanel] = useState<{ kind: 'shift' | 'start' | 'plan' } | { kind: 'waiting'; day: LocalDate; add(): void } | null>(null);
+  // Opened from Plan for what this week missed, To schedule opens first, once.
+  const [toSchedule, setToSchedule] = useState(props.screen.params.open === 'to-schedule');
   const [startUntil, setStartUntil] = useState<string | null>(null);
   const [skippedCalendar, setSkippedCalendar] = useStickyState<string | null>('today.skippedCalendar', null);
   // At the accessibility text sizes the day is a list, where a row grows with its words and a calendar's fixed hours
@@ -384,7 +386,11 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
               missed={missed}
               connect={connect}
               onPlan={() => setPanel({ kind: 'plan' })}
-              onWaiting={() => setPanel({ kind: 'waiting', day: w.day, add: w.add })}
+              opening={toSchedule}
+              onWaiting={() => {
+                setToSchedule(false);
+                setPanel({ kind: 'waiting', day: w.day, add: w.add });
+              }}
             />
           ),
         day: (date, current, weekData, w) =>
@@ -508,12 +514,18 @@ function TodayFoot(props: {
   plan: string | null;
   missed: { title: string; count: number } | null;
   connect: boolean;
+  /** Opens the sheet as soon as it's drawn. */
+  opening: boolean;
   onPlan(): void;
   onWaiting(): void;
 }) {
   const { data, missed } = props;
   const { clock } = useApp();
   const lane = useToSchedule(props.day);
+  const { opening, onWaiting } = props;
+  useEffect(() => {
+    if (opening) onWaiting();
+  }, [opening, onWaiting]);
   // The week's, as Plan's This week counts it, Needs a new time included.
   const waiting = lane?.model.toSchedule.count ?? data.queue.length;
   const count = waiting ? `${waiting} to schedule` : '';

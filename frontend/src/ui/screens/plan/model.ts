@@ -2,7 +2,7 @@
 
 import type { Pace } from '../../../core/analytics';
 import type { Clock } from '../../../core/clock';
-import { diffDays, formatDate, formatMinutes, formatWeekday, localDate, today } from '../../../core/dates';
+import { addDays, diffDays, formatDate, formatMinutes, formatWeekday, formatWeekRange, localDate, today } from '../../../core/dates';
 import { status } from '../../../core/status';
 import {
   currentStretch,
@@ -22,12 +22,16 @@ import {
 } from '../../../core/plan';
 import type { CadenceSettings, PlanChange, PlanContext, ProjectPlan, Stretch } from '../../../core/plan';
 import type { Writer } from '../../../core/records';
+import { missedBlocks } from '../../../core/reminders';
+import { spansAhead } from '../../../core/slots';
+import { aimMinutes } from '../../../core/weekNumbers';
 import { onceOverlaps, onceWhen } from '../../../core/schedule';
 import { isOpenTask } from '../../../core/tasks';
 import type { LocalDate, Milestone, Minutes, Task } from '../../../core/types';
 import type { ProjectStatus } from '../../../core/status';
 import type { DiamondState } from '../../components/MilestoneDiamond';
-import type { PlanData } from './data';
+import { weekModel } from '../week/data';
+import type { PlanData, PlanWeek } from './data';
 import type { PlanFlow } from './flowState';
 
 export const range = (st: Stretch) => `${formatDate(st.start)} to ${formatDate(st.end)}`;
@@ -335,4 +339,69 @@ export function stretchRows(data: PlanData, stretch: Stretch, ctx: PlanContext):
     });
   const needsYou = (r: StretchRow) => !!r.st.late || !!r.st.ended;
   return [...rows.filter(needsYou), ...rows.filter((r) => !needsYou(r))];
+}
+
+export interface WeekAim {
+  aim: Minutes;
+  done: Minutes;
+  /** Blocks still to come. */
+  ahead: Minutes;
+  /** "2h of 4h this week · 1h more planned" */
+  text: string;
+}
+
+export interface WeekOnPlan {
+  /** "Nov 2 to 8" */
+  range: string;
+  planned: boolean;
+  /** "Draft chapters, Fri Nov 27", with ", and 1 more" for each after it, or null with nothing due. */
+  due: string | null;
+  /** Task blocks this week that ended with no answer. */
+  missed: number;
+  /** By project id, for projects with an aim this week. */
+  aims: Record<string, WeekAim>;
+  /** "1h 30m of 3h 30m this week", by practice id. */
+  practices: Record<string, string>;
+}
+
+/**
+ * This week as Plan shows it. Aims count with core/weekNumbers' aimMinutes: done is blocks answered Done or Partly and
+ * what was ticked with no block, ahead is the blocks still to come, and a missed block counts in neither.
+ */
+export function weekOnPlan(pw: PlanWeek, data: PlanData, ctx: PlanContext): WeekOnPlan {
+  const d = pw.week;
+  const { clock } = ctx;
+  const end = addDays(d.week, 6);
+  const due = data.plans
+    .filter((plan) => plan.project.state === 'active')
+    .flatMap((plan) =>
+      sortedMilestones(plan, ctx)
+        .filter((m) => !m.dropped_at && !msReached(plan, m))
+        .map((m) => ({ title: m.title, date: effectiveDue(plan, m, ctx) })),
+    )
+    .filter((m) => m.date >= d.week && m.date <= end)
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+
+  const placed = weekModel(d, clock).ctx;
+  const result = new Map(d.blocks.map((b) => [b.id, b.result]));
+  const base = { blocks: d.blocks, tasks: d.records.tasks, from: d.range.from_utc, to: d.range.to_utc };
+  const answered = placed.placed.filter((s) => s.id && (result.get(s.id) === 'done' || result.get(s.id) === 'partly'));
+  const done = aimMinutes({ ...base, placed: answered, done: d.done, completions: d.completions });
+  const ahead = aimMinutes({ ...base, placed: spansAhead(placed.placed.filter((s) => s.id && !result.get(s.id)), placed), done: [], completions: [] });
+  const weekPlan = d.weekPlans.find((p) => p.week_start === d.week && !p.deleted_at);
+  const aims: Record<string, WeekAim> = {};
+  for (const { project } of data.plans) {
+    const aim = weekPlan?.aims?.[project.id] ?? project.weekly_aim ?? 0;
+    if (project.state !== 'active' || !aim || weekPlan?.skipped_aims?.includes(project.id)) continue;
+    const got = { aim, done: done[project.id] ?? 0, ahead: ahead[project.id] ?? 0 };
+    aims[project.id] = { ...got, text: `${formatMinutes(got.done)} of ${formatMinutes(aim)} this week${got.ahead ? ` · ${formatMinutes(got.ahead)} more planned` : ''}` };
+  }
+  return {
+    range: formatWeekRange(d.week),
+    planned: d.weekPlans.some((p) => p.week_start === d.week && !!p.finished_at && !p.deleted_at),
+    due: due.length ? `${due[0]!.title}, ${dayDate(due[0]!.date)}${due.length > 1 ? `, and ${due.length - 1} more` : ''}` : null,
+    missed: missedBlocks(d.blocks, d.records.away, clock).length,
+    aims,
+    practices: Object.fromEntries(Object.values(pw.practiceWeek).map((r) => [r.id, `${formatMinutes(r.spent_min)} of ${formatMinutes(r.target_min)} this week`])),
+  };
 }

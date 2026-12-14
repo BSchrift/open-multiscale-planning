@@ -9,7 +9,6 @@ import type { Writer } from '../../../core/records';
 import { EST_STEPS } from '../../components/EstimateSlider';
 import type { Layout } from '../../app/registry';
 import { renderScreen } from '../../app/testing';
-import type { HarnessOptions } from '../../app/testing';
 
 // Monday, Nov 2 in Chicago. The harness clock reads 2pm there.
 export const ZONE = 'America/Chicago';
@@ -26,7 +25,7 @@ export const task = (w: Writer, id: string, title: string, extra: Record<string,
 export const block = (w: Writer, id: string, taskId: string, from: string, to: string, extra: Record<string, unknown> = {}) =>
   w.create('time_block', { task_id: taskId, start: at(from), end: at(to), tz: ZONE, ...extra }, id);
 
-export async function open(seed: (w: Writer) => Promise<unknown>, options: HarnessOptions = {}) {
+export async function open(seed: (w: Writer) => Promise<unknown>, options: Parameters<typeof renderScreen>[1] = {}) {
   return renderScreen('today', {
     now: NOW,
     zone: ZONE,

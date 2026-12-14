@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getRecord, getSettings, outcomeId, transact, updateSettings } from '../../../core/records';
+import { getRecord, getSettings, outcomeId, transact, updateSettings, weekPlanId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { renderApp, renderScreen, typeTime } from '../../app/testing';
 import type { Harness } from '../../app/testing';
@@ -306,6 +306,95 @@ describe('Plan page', () => {
     expect(screen.queryByRole('heading', { level: 2, name: /^Milestone: Make a starter/ })).toBeNull();
   });
 
+});
+
+describe('This week on Plan', () => {
+  // Monday Nov 2, 2pm: a planned week with a milestone due Friday. Sourdough aims at 4h: 2h done this morning, an hour
+  // missed at 11, and an hour ahead on Wednesday. Stretch got its 15 minutes at 7.
+  const week = async (w: Writer) => {
+    await seed(w);
+    await w.set('project', 'p1', { weekly_aim: 240 });
+    await w.create('milestone', { project_id: 'p1', title: 'Bake a test loaf', due: '2026-11-06' }, 'm4');
+    await w.create('week_plan', { week_start: '2026-11-02', finished_at: '2026-11-01T20:00:00Z' }, weekPlanId('2026-11-02'));
+    const block = (id: string, task_id: string, start: string, end: string) => w.create('time_block', { task_id, start, end, tz: 'America/Chicago' }, id);
+    await block('b2', 't1', '2026-11-02T15:00:00.000Z', '2026-11-02T17:00:00.000Z');
+    await w.create('block_outcome', { result: 'done', answered_at: '2026-11-02T17:00:00.000Z' }, outcomeId('b2'));
+    await block('b3', 't2', '2026-11-02T17:00:00.000Z', '2026-11-02T18:00:00.000Z');
+    await block('b4', 't1', '2026-11-04T15:00:00.000Z', '2026-11-04T16:00:00.000Z');
+    await w.create('time_block', { practice_id: 'pr1', start: '2026-11-02T13:00:00.000Z', end: '2026-11-02T13:15:00.000Z', tz: 'America/Chicago' }, 'pb1');
+    await w.create('block_outcome', { result: 'done', answered_at: '2026-11-02T13:15:00.000Z' }, outcomeId('pb1'));
+  };
+  const quiet = async (w: Writer) => {
+    await seed(w);
+    await w.create('milestone', { project_id: 'p1', title: 'Bake a test loaf', due: '2026-11-06' }, 'm4');
+    await w.create('milestone', { project_id: 'p1', title: 'Slice it', due: '2026-11-08' }, 'm5');
+  };
+
+  describe.each(['desktop', 'phone'] as const)('on %s', (layout) => {
+    it("shows the week's column across the timeline, each aim's time this week and each practice's", async () => {
+      await page(layout, { seed: week });
+      const projects = await screen.findByRole('region', { name: 'Projects in this stretch' });
+      expect(within(projects).getByRole('button', { name: /^Bake a sourdough loaf, / })).toHaveAccessibleName(
+        'Bake a sourdough loaf, Overdue. Make a starter, 8 days late. Runs past Dec 31. 2h of 4h this week · 1h more planned. 3 tasks',
+      );
+      expect(projects).toHaveTextContent('2h of 4h this week · 1h more planned');
+      // A project with no aim has no week line.
+      expect(within(projects).getByRole('button', { name: /^Train for the race, / }).getAttribute('aria-label')).not.toMatch(/this week/);
+      expect(projects.querySelector('.staxis')).toHaveTextContent('This week');
+      expect(projects.querySelectorAll('.sttrack .stweek')).toHaveLength(2);
+      expect(within(screen.getByRole('region', { name: 'Practices' })).getByRole('button', { name: /^Stretch, / })).toHaveAccessibleName(
+        'Stretch, 15m every day, around 7am · 15m of 1h 45m this week',
+      );
+    });
+  });
+
+  it('on phone, a This week row says the week, what is due and what was missed, and opens Today with To schedule', async () => {
+    const t = await page('phone', { seed: week });
+    const row = await screen.findByRole('button', { name: /^This week, / });
+    expect(row).toHaveAccessibleName('This week, Nov 2 to 8, Planned. Due: Bake a test loaf, Fri Nov 6. 1 missed block. Opens Today with To schedule');
+    expect(row).toHaveTextContent('Nov 2 to 8 · Planned');
+    expect(row).toHaveTextContent('Due: Bake a test loaf, Fri Nov 6');
+    expect(row).toHaveTextContent('1 missed block');
+    // Under the stretch card, before the projects.
+    const card = screen.getByRole('region', { name: 'This stretch' });
+    expect(card.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(row.compareDocumentPosition(screen.getByRole('region', { name: 'Projects in this stretch' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await userEvent.click(row);
+    expect(t.nav().route).toMatchObject({ area: 'today', params: { open: 'to-schedule' } });
+  });
+
+  it('on phone, with nothing missed the row opens Today, and says what is due or that nothing is', async () => {
+    const t = await page('phone', { seed: quiet });
+    const row = await screen.findByRole('button', { name: /^This week, / });
+    expect(row).toHaveAccessibleName('This week, Nov 2 to 8, Not planned. Due: Bake a test loaf, Fri Nov 6, and 1 more. Opens Today');
+    await userEvent.click(row);
+    expect(t.nav().route).toMatchObject({ area: 'today', params: {} });
+    cleanup();
+    await page('phone');
+    expect(await screen.findByRole('button', { name: /^This week, / })).toHaveAccessibleName('This week, Nov 2 to 8, Not planned. Nothing due. Opens Today');
+  });
+
+  it('on desktop, This week is a card beside the stretch, with Open Week and the missed count as its own link', async () => {
+    const t = await page('desktop', { seed: week });
+    const card = await screen.findByRole('region', { name: 'This week' });
+    expect(card).toHaveTextContent('Nov 2 to 8 · Planned');
+    expect(card).toHaveTextContent('Due: Bake a test loaf, Fri Nov 6');
+    expect(screen.getByRole('region', { name: 'This stretch' }).parentElement).toBe(card.parentElement);
+    // The aim's meter: done, then planned, against the aim's tick. Its words are the row's.
+    const meter = screen.getByRole('button', { name: /^Bake a sourdough loaf, / }).querySelector('.staim')!;
+    expect(meter).toHaveAttribute('aria-hidden', 'true');
+    expect(meter.querySelector('.stdone')).not.toBeNull();
+    expect(meter.querySelector('.stplanned')).not.toBeNull();
+    expect(meter.querySelector('.stmtick')).not.toBeNull();
+    await userEvent.click(within(card).getByRole('button', { name: '1 missed block' }));
+    expect(t.nav().route).toMatchObject({ area: 'today', params: { open: 'to-schedule' } });
+  });
+
+  it('on desktop, Open Week opens Week', async () => {
+    const t = await page('desktop', { seed: week });
+    await userEvent.click(within(await screen.findByRole('region', { name: 'This week' })).getByRole('button', { name: 'Open Week' }));
+    expect(t.nav().route.area).toBe('week');
+  });
 });
 
 describe('the More line', () => {

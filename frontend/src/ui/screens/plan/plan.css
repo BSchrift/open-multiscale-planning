@@ -574,7 +574,7 @@
 
 [data-layout] .staxis span {
   position: absolute;
-  top: 0;
+  bottom: 0;
   white-space: nowrap;
 }
 
@@ -739,6 +739,149 @@
   display: contents;
 }
 
+/* This week: a row under the stretch card on phone, at least 64pt tall, and a card beside it on desktop. */
+/* Phone: the heading spans the row, Today and its chevron sit beside what's due. */
+[data-layout] .stweekrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  width: 100%;
+  min-height: 64px;
+  padding: var(--space-3) var(--space-4);
+  color: inherit;
+  text-align: left;
+  font: inherit;
+}
+
+[data-layout] .stweekcard,
+[data-layout] .stweekcol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+[data-layout] .stweektext {
+  display: contents;
+}
+
+[data-layout] .stweektext > :first-child {
+  grid-column: 1 / -1;
+}
+
+[data-layout] .stweekrow .stgo {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+[data-layout] .stweekcard {
+  gap: var(--space-2);
+  padding: var(--space-4);
+}
+
+[data-layout] .stweektop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+[data-layout] .stright {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+[data-layout] .stgo {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--ink-2);
+}
+
+[data-layout] .stdue .msdia {
+  margin: 0 var(--space-1);
+  vertical-align: middle;
+}
+
+[data-layout] .stmissed {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+[data-layout] .stmissed .ico,
+[data-layout] .stgo .ico {
+  flex: none;
+  color: var(--ink-3);
+}
+
+[data-layout] .stweekline {
+  color: var(--ink-2);
+  font-size: var(--fs-label);
+}
+
+/* This week's column across the timeline, today's line inside it, and its name over the months. */
+[data-layout] .sttrack .stweek {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+[data-layout] .staxis:has(.staxisweek) {
+  height: calc(2 * var(--space-4));
+}
+
+[data-layout] .staxisweek {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  color: var(--ink);
+  font-weight: var(--fw-strong);
+  white-space: nowrap;
+}
+
+/* An aim's week on desktop: done solid, planned striped, the aim a tick. */
+[data-layout] .staim {
+  position: relative;
+  display: block;
+  height: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--wash);
+}
+
+[data-layout] .stdone,
+[data-layout] .stplanned,
+[data-layout] .stmtick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+[data-layout] .stdone {
+  left: 0;
+  border-radius: var(--radius-pill);
+  background: var(--project);
+}
+
+[data-layout] .stplanned {
+  background: repeating-linear-gradient(45deg, var(--project) 0 2px, var(--project-tint) 2px 5px);
+}
+
+[data-layout] .stmtick {
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+}
+
 [data-layout] .stdetail {
   padding: 0 0 var(--space-3);
 }
@@ -780,6 +923,15 @@
   flex-direction: row;
   align-items: baseline;
   gap: var(--space-3);
+}
+
+/* A practice's rule and week time wrap under each other, leaving its name whole. */
+[data-layout='desktop'] .stitemtext > .grow {
+  flex-shrink: 0;
+}
+
+[data-layout='desktop'] .stitemtext > .small {
+  text-align: right;
 }
 
 @media (max-width: 880px) {

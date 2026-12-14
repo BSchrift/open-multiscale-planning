@@ -203,6 +203,11 @@ test("at the largest text, Plan's month labels end above the first project's div
     const box = (await label.boundingBox())!;
     expect(box.y + box.height, `${await label.textContent()} ends above the line`).toBeLessThanOrEqual(line + 0.5);
   }
+  // This week's name, over the months, ends above them.
+  const thisWeek = (await projects.locator('.staxisweek').boundingBox())!;
+  for (const label of labels) {
+    expect(thisWeek.y + thisWeek.height, `This week ends above ${await label.textContent()}`).toBeLessThanOrEqual((await label.boundingBox())!.y + 0.5);
+  }
   await page.screenshot({ path: info.outputPath('plan-axis-53.png') });
 });
 

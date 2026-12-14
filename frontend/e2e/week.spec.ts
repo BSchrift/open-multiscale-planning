@@ -283,7 +283,7 @@ test("desktop: zoom draws the week's hours taller and back, as Today's does, blo
   await page.mouse.move(grab + column.width + 2, box.y + 8 + 96, { steps: 4 });
   await page.mouse.up();
   await expect(page.getByRole('group', { name: /^Draft the summary, Wed Nov 4, 7pm to 8pm, Project\./ })).toBeVisible();
-  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Move here' }).click();
   await expect(page.getByRole('button', { name: /^Draft the summary, Wed Nov 4, 7pm to 8pm, Project\./ })).toBeVisible();
   expect(errors).toEqual([]);
 });

@@ -6,7 +6,7 @@
 
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { openSeeded, seed } from './seed';
+import { openSeeded, planCard, seed } from './seed';
 import type { Seed } from './seed';
 import { openStrip, todayRead } from './today';
 
@@ -271,6 +271,26 @@ test('with the conflict dismissed, Today opens where the day opens again, as wit
   await expect(page.getByText('Dismissed the conflict with Quiz night.')).toBeVisible();
   await expect(page.getByText('Paint the fence conflicts with Quiz night.')).toHaveCount(0);
   // Today tapped again lands where the day opens, an hour before now, rather than at the top for the conflict.
+  await todayTab(page).click();
+  await atBand(page, '13:00');
+  await expect(heading(page)).not.toBeInViewport();
+});
+
+test("with the week to plan, Today opens with the card to plan just under the folded strip; skipped, where the day opens", async ({ page }) => {
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, records.filter((r) => r.type !== 'week_plan'));
+  await todayRead(page, true);
+  const card = planCard(page);
+  await expect(slim(page)).toBeVisible();
+  await expect.poll(async () => Math.abs((await card.boundingBox())!.y - (await bandBottom(page)))).toBeLessThan(1);
+  await expect(card.getByRole('button', { name: 'Start planning' })).toBeInViewport();
+  await expect(heading(page)).not.toBeInViewport();
+
+  // Skipped, its one line asks nothing more: Today tapped goes to the top, and tapped again lands where the day opens.
+  await card.getByRole('button', { name: 'Skip for now' }).tap();
+  await expect(page.getByRole('region', { name: 'Nov 2 to 8 not planned' })).toBeVisible();
+  await todayTab(page).click();
+  await expect.poll(() => scrollTop(page)).toBe(0);
   await todayTab(page).click();
   await atBand(page, '13:00');
   await expect(heading(page)).not.toBeInViewport();

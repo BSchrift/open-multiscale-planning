@@ -220,9 +220,10 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
   // The page scrolled so where the day opens is at the top of the day under the strip, folded into its slim bar, the
   // morning above, and held there as the page fills in (place.ts). Late in the day the page ends short of that, with the
   // evening in view. With a conflict to settle, or in the evening what got done, the page is at its top instead, since
-  // they're above the strip. Once today is drawn, after any day kept its time of day (DayPager), and only then, never as
-  // data comes in. Given up if another day of this week is showing, as the evening's tomorrow is; another week may be on
-  // its way to today, or today's data on its way at midnight.
+  // they're above the strip. The week's card to plan lands just under the slim bar instead, the day below it. Once today
+  // is drawn, after any day kept its time of day (DayPager), and only then, never as data comes in. Given up if another
+  // day of this week is showing, as the evening's tomorrow is; another week may be on its way to today, or today's data
+  // on its way at midnight.
   const landed = useRef(start === undefined ? -1 : 0);
   useLayoutEffect(() => {
     if (landed.current === landing) return;
@@ -241,6 +242,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
     const tapped = focusAfter.current;
     focusAfter.current = false;
     if (shift || evening) return place.top();
+    if (shownCard?.state === 'card') return place.landOn('.plancard');
     place.land();
     if (!tapped) return;
     (shownDay?.querySelector<HTMLElement>(`[data-block="${selected}"]`) ?? document.querySelector<HTMLElement>('.tdphone .sfslim'))?.focus({ preventScroll: true });

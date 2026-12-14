@@ -45,6 +45,15 @@ const aliasOf = (functionPrefix: string) => {
   assert.ok(hit, `no alias for ${functionPrefix}`);
   return hit;
 };
+// Every host tells browsers to use only HTTPS for a year, not to sniff types, and to send only the origin to other sites.
+const assertStandardHeaders = (template: Template, distribution: any) => {
+  const policy = template.findResources('AWS::CloudFront::ResponseHeadersPolicy')[distribution.DefaultCacheBehavior.ResponseHeadersPolicyId?.Ref];
+  assert.ok(policy, `${distribution.Aliases} sends no response headers`);
+  const headers = policy.Properties.ResponseHeadersPolicyConfig.SecurityHeadersConfig;
+  assert.deepEqual(headers.StrictTransportSecurity, { AccessControlMaxAgeSec: 31536000, IncludeSubdomains: false, Preload: false, Override: true });
+  assert.deepEqual(headers.ContentTypeOptions, { Override: true });
+  assert.deepEqual(headers.ReferrerPolicy, { ReferrerPolicy: 'strict-origin-when-cross-origin', Override: true });
+};
 
 before(() => {
   t = Template.fromStack(build());
@@ -1289,7 +1298,10 @@ describe('DNS', () => {
       const policies = z.findResources('AWS::CloudFront::CachePolicy');
       const releasePolicy = policies[byHost(`release.${zone}`).DefaultCacheBehavior.CachePolicyId.Ref];
       assert.deepEqual(releasePolicy.Properties.CachePolicyConfig.ParametersInCacheKeyAndForwardedToOrigin.HeadersConfig, { HeaderBehavior: 'whitelist', Headers: ['Origin'] });
-      for (const host of [`downloads.${zone}`, `release.${zone}`]) assert.equal(byHost(host).DefaultCacheBehavior.ResponseHeadersPolicyId, undefined);
+      const headerPolicies = z.findResources('AWS::CloudFront::ResponseHeadersPolicy');
+      for (const host of [`downloads.${zone}`, `release.${zone}`]) {
+        assert.equal(headerPolicies[byHost(host).DefaultCacheBehavior.ResponseHeadersPolicyId.Ref].Properties.ResponseHeadersPolicyConfig.CorsConfig, undefined);
+      }
       for (const host of [`downloads.${zone}`, `release.${zone}`]) {
         assert.equal(byHost(host).DefaultCacheBehavior.ViewerProtocolPolicy, 'redirect-to-https');
         z.hasResourceProperties('AWS::Route53::RecordSet', { Name: `${host}.`, Type: 'A', AliasTarget: Match.objectLike({}) });
@@ -1328,6 +1340,13 @@ describe('DNS', () => {
       z.hasResourceProperties('AWS::Route53::RecordSet', { Name: `${zone}.`, Type: 'A', AliasTarget: Match.objectLike({}) });
       z.hasResourceProperties('AWS::Cognito::UserPoolClient', { ClientName: 'app', CallbackURLs: Match.arrayWith([`https://${zone}/auth/callback`]) });
       z.hasOutput('WebUrl', { Value: `https://${zone}` });
+    });
+
+    it(`${envName} tells browsers to use HTTPS, not sniff types and send only the origin to other sites, from every host`, () => {
+      const z = zoned(envName, zone);
+      const distributions = Object.values(z.findResources('AWS::CloudFront::Distribution')).map((d) => d.Properties.DistributionConfig);
+      assert.deepEqual(distributions.map((d) => d.Aliases[0]).sort(), [zone, `downloads.${zone}`, `release.${zone}`].sort());
+      for (const d of distributions) assertStandardHeaders(z, d);
     });
   }
 
@@ -1566,6 +1585,7 @@ describe('attachments', () => {
     const headers = zr[distribution.DefaultCacheBehavior.ResponseHeadersPolicyId.Ref].Properties.ResponseHeadersPolicyConfig.SecurityHeadersConfig;
     assert.deepEqual(headers.ContentTypeOptions, { Override: true });
     assert.deepEqual(headers.ContentSecurityPolicy, { ContentSecurityPolicy: "default-src 'none'; sandbox", Override: true });
+    assertStandardHeaders(z, distribution);
   });
 
   it('trusts every configured public key, and the API signs with the one signWith names', () => {

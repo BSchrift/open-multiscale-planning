@@ -79,6 +79,7 @@ frontend/src/ui/screens/capture/capture.css
 frontend/src/ui/screens/notes/notes.css
 frontend/src/ui/screens/planning/pick/pick.css
 frontend/src/ui/screens/process/process.css
+frontend/src/ui/screens/search/search.css
 frontend/src/ui/screens/task/task.css
 
 [not on the iPhone]

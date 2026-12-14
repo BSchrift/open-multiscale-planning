@@ -151,6 +151,8 @@ test('walk case 2: with the next stretch planned early, both plans count, and on
     { type: 'task', id: 'k3', fields: { kind: 'project', project_id: 'kitchen', milestone_id: 'apps', title: 'Pick the fridge', estimate_min: 120 } },
   ];
   await openPick(page, seed, new Date('2026-12-07T20:00:00Z'));
+  // With no aim, nothing suggested and nothing that needs you, the kitchen starts under Other projects.
+  await page.getByRole('button', { name: 'Show Kitchen renovation, 3 tasks', exact: true }).click();
   const kitchen = project(page, 'Kitchen renovation');
   await expect(row(page, 'Choose the worktop')).toBeVisible();
   await expect(row(page, 'Ask neighbours for fitter recommendations')).toBeVisible();
@@ -249,7 +251,10 @@ test('until this stretch is planned, every project shows and one line says why',
   await openPick(page, [...SAMPLE, { type: 'settings', id: 'settings', fields: { plan_stretch: {} } }]);
   await expect(page.getByText("Oct 1 to Dec 31 isn't planned yet, so every project shows.")).toBeVisible();
   await expect(page.getByRole('button', { name: 'Plan this stretch' })).toBeVisible();
+  // With no aim and nothing to do this week, the cookbook and the kitchen are under Other projects.
+  await page.getByRole('button', { name: 'Show Write a cookbook, 4 tasks', exact: true }).click();
   await expect(project(page, 'Write a cookbook')).toBeVisible();
+  await page.getByRole('button', { name: 'Show Kitchen renovation, 3 tasks', exact: true }).click();
   await expect(row(page, 'Ask neighbours for fitter recommendations')).toBeVisible();
   await expect(page.getByRole('button', { name: /outside this stretch$/ })).toHaveCount(0);
 });

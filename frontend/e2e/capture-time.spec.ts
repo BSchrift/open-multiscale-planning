@@ -261,11 +261,12 @@ test('phone at the largest text: the clash wraps with no sideways scroll, Day an
   }
   const save = sheet(page).getByRole('button', { name: 'Save' });
   await expect(save).toBeInViewport();
-  // Scrolled partway, what runs under Save doesn't show in the sheet's foot below it: Save's shadow, in the sheet's
-  // colour, reaches the sheet's bottom edge.
+  // Scrolled partway, what runs under Cancel and Save doesn't show in the sheet's foot below them: their row's shadow,
+  // in the sheet's colour, reaches the sheet's bottom edge.
   const uncovered = await save.evaluate((el) => {
-    const [, y, , spread] = getComputedStyle(el).boxShadow.match(/-?[\d.]+px/g)!.map(parseFloat);
-    return el.closest('.sheet')!.getBoundingClientRect().bottom - (el.getBoundingClientRect().bottom + y! + spread!);
+    const row = el.closest('.capbtns')!;
+    const [, y, , spread] = getComputedStyle(row).boxShadow.match(/-?[\d.]+px/g)!.map(parseFloat);
+    return el.closest('.sheet')!.getBoundingClientRect().bottom - (row.getBoundingClientRect().bottom + y! + spread!);
   });
   expect(uncovered).toBeLessThanOrEqual(0.5);
   await page.screenshot({ path: info.outputPath('capture-time-clash-largest-phone-light.png') });

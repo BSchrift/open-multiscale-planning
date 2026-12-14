@@ -197,8 +197,8 @@ describe('the timeline', () => {
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.start).toBe(at('16:00')));
 
 
-    // By hand: the popup goes, and Week opens ready to edit, with the block where it was. On phone the block waits on
-    // Today's own day, ready to drag or carry to another day on the strip, with Move here and Cancel.
+    // By hand: the popup goes, and Week opens with the block to move, where it was. On phone the block waits on Today's
+    // own day, ready to drag or carry to another day on the strip, with Move here and Cancel.
     await pick('Choose a time…');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     if (layout === 'phone') {
@@ -206,7 +206,7 @@ describe('the timeline', () => {
       expect(await screen.findByText('Moving Write the report, 1h, from Mon 4pm')).toBeVisible();
       await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
       await waitFor(() => expect(screen.queryByText(/^Moving Write the report/)).toBeNull());
-    } else expect(t.nav().route).toMatchObject({ area: 'week', params: { edit: 'this' } });
+    } else expect(t.nav().route).toMatchObject({ area: 'week', params: { move: 'b1' } });
     expect((await getRecord(t.db, 'time_block', 'b1'))?.start).toBe(at('16:00'));
   });
 

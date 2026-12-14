@@ -422,16 +422,15 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
     });
   };
 
-  // The popup's Move… choices, so both move it alike; Choose a time opens Week ready to edit.
+  // The popup's Move… choices, so both move it alike; Choose a time moves it by hand, on Week on desktop.
   const moveTo = (b: BlockRow): MenuChoice[] => {
     const entries = actions.moveChoices(b, ctx);
     return entries.length ? [{ id: 'move', label: 'Move to', icon: 'calendar', submenu: entries }] : [];
   };
-  const chooseOnWeek = (b?: BlockRow) => {
-    if (pd?.choose && b) {
-      setPop(null);
-      pd.choose(b.id);
-    } else nav.go('week', { edit: 'this' });
+  const chooseOnWeek = (b: BlockRow) => {
+    setPop(null);
+    if (pd?.choose) pd.choose(b.id);
+    else nav.go('week', { move: b.id });
   };
   // What can be done to a block where it is in its day: the popup's own actions, with "Did it" and "Remove from calendar"
   // for a practice. None for a planning block, which has its own flow, nor for another calendar's event.

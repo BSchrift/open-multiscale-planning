@@ -165,7 +165,6 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
     await page.getByRole('button', { name: 'Place here' }).click();
     const toast = page.getByText(/^Placed Write the opening scene, Thu Nov 5, /);
     const time = (await toast.textContent())!.replace('Placed Write the opening scene, Thu Nov 5, ', '');
-    await page.getByRole('button', { name: 'Done editing' }).click();
     // Still to come, so a slider on Thursday's day.
     await expect(page.getByRole('slider', { name: new RegExp(`^Write the opening scene, ${time} to `) })).toBeVisible();
   } else {

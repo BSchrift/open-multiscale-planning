@@ -1,6 +1,6 @@
 // On phone, the Plan page opens with this week's and next week's cards, the jobs Week's tab had that aren't the day's:
-// what's planned, editing the plan on Today, scheduling one at a time, the week's analytics and resetting it, and
-// planning next week. Today draws the week itself, over its day.
+// what's planned, changing the plan in planning on Schedule (scheduling one at a time before it's planned), the week's
+// analytics and resetting it, and planning next week. Today draws the week itself, over its day.
 
 import { useMemo } from 'react';
 import { addDays, addWeeks, formatDate, formatMinutes, weekStart } from '../../../core/dates';
@@ -66,13 +66,17 @@ function ThisWeek(props: { data: WeekData; model: WeekModel }) {
             {formatMinutes(model.planned.total)} planned, {formatMinutes(weekFree(data.week, model.ctx))} free{waiting ? `, ${waiting} to schedule` : ''}.
           </p>
           <p className="small quiet">{kinds(model)}</p>
-          <Button type="button" onClick={() => nav.go('week', { edit: 'this' })}>
-            Edit this week's plan
-          </Button>
-          {cards && (
+          {/* Both open planning on Schedule; once planned, it's changing the plan. */}
+          {isPlanned(data) ? (
             <Button type="button" onClick={() => nav.openFlow('planning', { week: data.week, step: 'schedule' })}>
-              Schedule one at a time
+              Change this week's plan
             </Button>
+          ) : (
+            cards && (
+              <Button type="button" onClick={() => nav.openFlow('planning', { week: data.week, step: 'schedule' })}>
+                Schedule one at a time
+              </Button>
+            )
           )}
         </>
       )}

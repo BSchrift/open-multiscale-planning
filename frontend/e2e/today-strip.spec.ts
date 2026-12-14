@@ -469,7 +469,7 @@ test('at the largest accessibility text size Today opens its list at an hour bef
   expect(box.height).toBeLessThan(2 * (await cue.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight))));
 });
 
-test("Plan's This week card edits the week on Today, and the tab bar has no Week", async ({ page }) => {
+test("Plan's This week card changes the week's plan in planning, on Schedule, and the tab bar has no Week", async ({ page }) => {
   await open(page);
   const nav = page.getByRole('navigation', { name: 'Main' });
   await expect(nav.getByRole('button', { name: 'Week' })).toHaveCount(0);
@@ -477,9 +477,6 @@ test("Plan's This week card edits the week on Today, and the tab bar has no Week
   const thisWeek = page.getByRole('region', { name: 'This week' });
   await expect(thisWeek.getByText('2h planned,', { exact: false })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Next week' })).toBeVisible();
-  await thisWeek.getByRole('button', { name: "Edit this week's plan" }).tap();
-  await expect(page.getByRole('button', { name: 'Done editing' })).toBeVisible();
-  await expect(nav.getByRole('button', { name: 'Today' })).toHaveAttribute('aria-current', 'page');
-  await page.getByRole('button', { name: 'Done editing' }).tap();
-  await expect(heading(page)).toHaveText('Today');
+  await thisWeek.getByRole('button', { name: "Change this week's plan" }).tap();
+  await expect(page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: 'Schedule' })).toHaveAttribute('aria-current', 'step');
 });

@@ -6,7 +6,8 @@
 import { useId, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Clock } from '../../../../core/clock';
-import { addWeeks, formatDate, formatMinutes, formatWeekRange, nowInstant, today } from '../../../../core/dates';
+import { addWeeks, blockMinutes, formatDate, formatMinutes, formatWeekRange, instantMs, nowInstant, today } from '../../../../core/dates';
+import { removeBlock } from '../../../../core/blocks';
 import { applyPlanChange, dropMilestone, markMilestoneDone, minutesLeft, moveMilestone } from '../../../../core/plan';
 import type { PlanChange, ProjectPlan, RecordWrite } from '../../../../core/plan';
 import { getRecord, newId, setWeekPick, weekPickId, weekPlanId } from '../../../../core/records';
@@ -32,6 +33,7 @@ import { aimWords, holdOrder, pickModel } from './model';
 import type { PickTask, PickView } from './model';
 import { PickDesktop } from './PickDesktop';
 import { PickPhone } from './PickPhone';
+import { useUnpickAsk } from './UnpickAsk';
 import './pick.css';
 
 interface AimSetting {
@@ -137,6 +139,7 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
   });
   // Each change comes back with what it wrote, for the undo history.
   const taskWrite = useMutation(async (w, fn: (w: Writer) => Promise<PlanChange>) => recorded(w.sql, await fn(w)));
+  const unpick = useUnpickAsk();
   // What each Mark done here wrote, so Undo puts back the picks and blocks it freed, and a repeating one off's date.
   const [doneHere, setDoneHere] = useState<Record<string, PlanChange>>({});
 
@@ -219,6 +222,33 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
     return { writes: [...dropped.writes, ...added.writes] };
   };
 
+  /**
+   * Takes tasks out of the week, with Undo. Any with blocks still to come this week asks once whether they go too, as
+   * the Schedule step's Remove from this week takes them; Esc leaves everything as it was.
+   */
+  const outOfWeek = async (rows: readonly PickTask[], focusUndo: boolean) => {
+    const ids = new Set(rows.map((r) => r.c.task.id));
+    const ahead = data.blocks.filter((b) => b.task_id && ids.has(b.task_id) && instantMs(b.start) > clock.now());
+    const what = rows.length === 1 ? rows[0]!.title : tasks(rows.length);
+    const answer = ahead.length ? await unpick.ask(what, ahead.length, rows.length > 1) : 'keep';
+    if (answer === 'cancel') return;
+    const off = answer === 'take' ? ahead : [];
+    const done = await taskWrite.run(async (w) => {
+      const writes: RecordWrite[] = [];
+      for (const b of off) writes.unshift(...(await removeBlock(w, b.id)).writes);
+      for (const r of rows) writes.unshift(...(await pickChange(w, week, r.c.task.id, null, clock)).writes);
+      return { writes };
+    });
+    // Blocks kept still take their time, as any task's on the calendar does.
+    const kept = answer === 'keep' ? ahead.reduce((s, b) => s + blockMinutes(b), 0) : 0;
+    const freed = rows.reduce((s, r) => s + r.c.week, 0) - kept;
+    const blocks = off.length === 1 ? `${rows.length > 1 ? 'their' : 'its'} block` : `${rows.length > 1 ? 'their' : 'its'} ${off.length} blocks`;
+    undoable(done, `Removed ${what} from this week${off.length ? `, and removed ${blocks} from the calendar` : ''}.`, { name: 'Remove from this week', subject: ofTask(rows[0]!) }, {
+      spoken: `${freeWords(use.free + Math.max(0, freed))}.`,
+      focusUndo,
+    });
+  };
+
   const pickProps: PickProps = {
     week,
     model,
@@ -252,14 +282,7 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
         focusUndo,
       });
     },
-    dropMany: async (rows) => {
-      const sum = rows.reduce((s, r) => s + r.c.week, 0);
-      const done = await many(rows, (w, r) => pickChange(w, week, r.c.task.id, null, clock));
-      undoable(done, `Removed ${rows.length === 1 ? rows[0]!.title : tasks(rows.length)} from this week.`, { name: 'Remove from this week', subject: ofTask(rows[0]!) }, {
-        spoken: `${freeWords(use.free + sum)}.`,
-        focusUndo: true,
-      });
-    },
+    dropMany: (rows) => outOfWeek(rows, true),
     doneMany: async (rows) => {
       const freed = rows.reduce((s, r) => s + (r.c.picked ? r.c.week : 0), 0);
       const each: Record<string, PlanChange> = {};
@@ -357,10 +380,7 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
       ].filter(Boolean);
       undoable(done, `${t.title}, ${parts.join(', ')}.`, { name: 'Save', subject: ofTask(row) });
     },
-    dropFromWeek: async (row, focusUndo = false) => {
-      const done = await taskWrite.run((w) => pickChange(w, week, row.c.task.id, null, clock));
-      undoable(done, `Removed ${row.title} from this week.`, { name: 'Remove from this week', subject: ofTask(row) }, { spoken: `${freeWords(use.free + row.c.week)}.`, focusUndo });
-    },
+    dropFromWeek: (row, focusUndo = false) => outOfWeek([row], focusUndo),
     isDone: (row) => row.done || !!doneHere[row.c.task.id],
     markDone: async (row, focusUndo = false) => {
       const t = row.c.task;
@@ -406,5 +426,10 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
       colourOf: tagColour,
     },
   };
-  return props.layout === 'phone' ? <PickPhone {...pickProps} /> : <PickDesktop {...pickProps} />;
+  return (
+    <>
+      {props.layout === 'phone' ? <PickPhone {...pickProps} /> : <PickDesktop {...pickProps} />}
+      {unpick.asking}
+    </>
+  );
 }

@@ -184,26 +184,14 @@ test("Week: a session opens the same popup from the grid, while editing too, and
     await (await openStrip(page)).getByRole('button').nth(2).tap();
     await openBlock(page, page.getByRole('slider', { name: /^Piano practice, 7am to 7:30am/ }), true);
     await expectFrame(popup, 'Time block', phone);
-    await shoot(page, popup, shot('week'));
-    await popup.getByRole('button', { name: 'Cancel' }).click();
-    // Editing the week, its section has the session's length too.
-    await phoneView(page, "Edit this week's plan");
-    await (await openStrip(page)).getByRole('button').nth(2).tap();
-    await page.getByRole('slider', { name: /^Piano practice\./ }).tap();
-    await expectFrame(popup, 'Time block', phone);
+    // Its section has the session's length.
     await expectTapTarget(popup.getByRole('region', { name: 'Time block' }).getByRole('slider', { name: 'Length' }));
-    await shoot(page, popup, shot('week-editing'));
+    await shoot(page, popup, shot('week'));
   } else {
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Week' }).click();
     await page.getByRole('button', { name: /^Piano practice, Wed Nov 4, 7am to 7:30am/ }).click();
     await expectFrame(popup, 'Time block', phone);
     await shoot(page, popup, shot('week'));
-    await popup.getByRole('button', { name: 'Cancel' }).click();
-    // While editing, where a click on a practice did nothing before.
-    await page.getByRole('button', { name: "Edit this week's plan" }).click();
-    await page.getByRole('group', { name: /^Piano practice, Wed Nov 4/ }).click();
-    await expectFrame(popup, 'Time block', phone);
-    await shoot(page, popup, shot('week-editing'));
   }
   expect(errors).toEqual([]);
 });

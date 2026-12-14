@@ -32,7 +32,7 @@
 /* Unavailable hours: two native range inputs stacked on one track, so each handle keeps its keyboard and screen
    reader behaviour. Only the handles take the pointer, so either can be dragged where they overlap the other input. */
 .hourslider {
-  --thumb: 44px;
+  --thumb: var(--tap);
   width: 100%;
 }
 [data-layout='desktop'] .hourslider {

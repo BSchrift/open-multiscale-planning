@@ -263,6 +263,15 @@ export function missedBlocks(blocks: readonly BlockRow[], away: readonly AwayPer
     .sort((a, b) => instantMs(a.start) - instantMs(b.start));
 }
 
+/** Missed work older than this was time away, which Welcome back handles. */
+const MISSED_WINDOW_MS = 7 * DAY_MS;
+
+/** The missed blocks the check-in asks about: those of the last 7 days, oldest first. */
+export function recentMissed(blocks: readonly BlockRow[], away: readonly AwayPeriod[], clock: Clock): BlockRow[] {
+  const since = clock.now() - MISSED_WINDOW_MS;
+  return missedBlocks(blocks.filter((b) => instantMs(b.end) > since), away, clock);
+}
+
 /** Practice blocks that ended today with no answer, oldest first. A missed practice from an earlier day just passes. */
 export function practicesToLog(blocks: readonly BlockRow[], away: readonly AwayPeriod[], clock: Clock): BlockRow[] {
   const now = clock.now();

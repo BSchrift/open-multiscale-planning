@@ -21,7 +21,7 @@ const GRAPH = 8;
 
 const NOTES: Record<Section, string> = {
   capture:
-    "Each KPI's p50, p95 and p99 from CI: main and nightly runs on Linux, the iPhone nightly and the Mac app weekly, which staging's nightly publishes from the perf-data branch. A day's point is the average of that day's runs. The lines across are the targets in config/perf.ts, starting points until they're calibrated on two weeks of baseline. docs/performance.md defines each KPI.",
+    "Each KPI's p50, p95 and p99 from CI: main and nightly runs on Linux, the iPhone nightly and the Mac app weekly, which staging's nightly publishes from the perf-data branch. A day's point is the average of that day's runs. The lines across are the targets in config/perf.ts: what CI measured from 29 November to 13 December 2026 plus some headroom, and the starting points where nothing measured them yet. docs/performance.md defines each KPI.",
   start: 'From the launch to Today drawn with its data and taking input. Five years may take 250 ms more at p95 than one.',
   screens: "From the tab's tap or click to the screen drawn with its data. The history-scale test times the queries alone.",
   popup: 'From the tap to the popup or the next card drawn; from Save to the change committed and its toast drawn.',

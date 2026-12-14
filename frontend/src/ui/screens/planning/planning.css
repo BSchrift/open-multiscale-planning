@@ -30,8 +30,8 @@
 /* Does it fit's sheet on phone: what's planned, then a row for each figure it's worked out from. */
 :where([data-layout]) .fitbig{font-size:var(--fs-title);font-weight:var(--fw-strong)}
 :where([data-layout]) .fitrows{margin:0}
-:where([data-layout]) .fitrows>div{display:flex;justify-content:space-between;gap:var(--space-3);padding:var(--space-3) 0;border-top:1px solid var(--hairline)}
+:where([data-layout]) .fitrows>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--space-3);padding:var(--space-3) 0;border-top:1px solid var(--hairline)}
 :where([data-layout]) .fitrows>div:first-child{border-top:0}
 :where([data-layout]) .fitrows dt{display:inline-flex;align-items:center;gap:var(--space-2)}
-:where([data-layout]) .fitrows dd{margin:0;white-space:nowrap}
+:where([data-layout]) .fitrows dd{margin:0 0 0 auto;white-space:nowrap}
 :where([data-layout]) .fitrows i{display:inline-block;width:10px;height:10px;border-radius:var(--radius-block)}

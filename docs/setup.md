@@ -147,6 +147,15 @@ To add a zone to staging or prod later, set its `dns.zone`, run `make deploy ENV
 
 ## 7. Deploy staging
 
+With a domain, first give the API's edge its header. CloudFront adds it to every request it sends the API, and the API refuses a request that comes without it, so nothing gets round the edge's limits ([releasing.md](releasing.md#the-edge-limit)). It's a String parameter, not a SecureString, because CloudFormation can only put a String into CloudFront's settings. Make it once per environment, before that environment's first deploy with a domain:
+
+```sh
+aws ssm put-parameter --profile multiscale-staging --region us-west-2 --name /multiscale/staging/origin-verify \
+  --type String --value "$(openssl rand -hex 32)"
+```
+
+Then:
+
 ```sh
 make files-key
 make deploy
@@ -162,7 +171,7 @@ To turn attachments on for an environment that's already deployed, run `make fil
 
 Then:
 
-- Open the email from AWS Notifications and choose **Confirm subscription**, or alarms won't reach you.
+- Open the email from AWS Notifications and choose **Confirm subscription**, or alarms won't reach you. With a domain there are two: the second is the edge's alarm topic, in us-east-1 beside its metrics.
 - Commit the config folder, as in step 4.
 - Load the outputs into your shell. Later steps use these:
 
@@ -335,7 +344,7 @@ On staging it signs in through the hosted sign-in page as the history user: the 
 
 ## 12. Deploy prod
 
-Prod always takes an explicit `ENV=prod`, for its own files key too:
+Prod always takes an explicit `ENV=prod`, for its own files key too. With a domain, make `/multiscale/prod/origin-verify` first, as in step 7, with `--profile multiscale-prod` and a value of its own:
 
 ```sh
 make files-key ENV=prod
@@ -344,7 +353,7 @@ make deploy ENV=prod
 
 Then repeat for prod, replacing `staging` with `prod` everywhere, starting with `export AWS_PROFILE=multiscale-prod AWS_REGION=us-west-2` for plain `aws` commands:
 
-1. Confirm the second alarm subscription email, and commit the config folder.
+1. Confirm prod's alarm subscription emails, two with a domain, and commit the config folder.
 2. Step 8: create your user and the test user in the prod pool, with the password at `/multiscale/prod/test-user-password`.
 3. Step 9: a new Google project and client `multiscale-prod`, with prod's redirect URI, moved to **In production**, and the four `/multiscale/prod/google/*` parameters.
 4. Step 10: connect your real Google account.
@@ -608,7 +617,7 @@ Then `aws logs get-query-results --query-id <the id it printed>`. The app speaks
 
 The dashboard's **Battery** section reads the same lines, report-only and split by version so a release's change shows as a step: syncs per active hour on every platform, the Mac app's idle wakeups and CPU with its window closed on battery, and the iPhone's MetricKit totals per device per day and its CPU and disk exceptions. [performance.md](performance.md) lists the events.
 
-Costs should stay under $1 a month per environment. Attachments add about $0.006 a person a month at typical use, nearly all of it S3 storage. A domain adds its yearly fee and $0.50 a month for each hosted zone, three in all. An AWS Budget emails `alarmEmail` above $5 a month. It covers the whole account, so with both environments in one account you may get two alerts for one overrun.
+Costs should stay under $1 a month per environment. Attachments add about $0.006 a person a month at typical use, nearly all of it S3 storage. A domain adds its yearly fee and $0.50 a month for each hosted zone, three in all, and the API's edge, about $7 a month per environment: AWS WAF's $5 web ACL and $1 for each of its two rules, plus $0.60 per million requests, and CloudFront's requests past its free tier, about $1 per million ([releasing.md](releasing.md#the-edge-limit)). An AWS Budget emails `alarmEmail` above $15 a month. It covers the whole account, so with both environments in one account you may get two alerts for one overrun.
 
 ## Restoring the table from a backup
 

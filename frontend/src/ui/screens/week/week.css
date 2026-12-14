@@ -124,3 +124,27 @@
 [data-layout='phone'] .dnday { min-height: 44px; margin: 0 0 var(--space-1); }
 [data-layout='phone'] .dnday .wkday { margin: 0; }
 [data-layout='phone'] .dnday .dnlink { min-height: 44px; font-size: var(--fs-meta); font-weight: var(--fw-strong); text-decoration: none; }
+/* Shift days: a column beside the grid on desktop, and a bottom sheet on phone. */
+[data-layout='desktop'] .wkshiftcol { flex: 1 1 320px; min-width: 0; max-width: 400px; position: sticky; top: var(--space-2); }
+[data-layout] .shiftchips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+[data-layout] .shiftdays h3 { font-size: var(--fs-body); }
+[data-layout] .shiftcount { font-weight: var(--fw-regular); }
+[data-layout] .shiftrows { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: var(--border-hairline) solid var(--hairline); border-radius: var(--radius-card); background: var(--card); }
+[data-layout] .shiftrow { padding: var(--space-3); border-left: 4px solid var(--line); }
+[data-layout] .shiftrow + .shiftrow { border-top: var(--border-hairline) solid var(--hairline); }
+[data-layout] .shiftstuck { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); }
+[data-layout] .shiftstuck .link[aria-pressed='true'] { display: inline-flex; align-items: center; gap: var(--space-1); font-weight: var(--fw-strong); }
+[data-layout] .shiftopen { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: var(--tap-compact); padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+[data-layout] .shiftopen > span { display: flex; flex-direction: column; }
+[data-layout] .shiftticks { padding-top: var(--space-2); }
+[data-layout] .shiftticks label { min-height: var(--tap-compact); }
+[data-layout='phone'] .shiftticks label { min-height: var(--tap); }
+[data-layout='desktop'] .shiftfoot { justify-content: flex-end; padding-top: var(--space-3); border-top: var(--border-hairline) solid var(--hairline); }
+[data-layout='phone'] .shiftfoot { display: flex; padding-top: var(--space-2); }
+/* Kept free: a day's chip, whose × releases it. */
+[data-layout] .keptfree { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-1) 0 var(--space-2); border: var(--border-hairline) solid var(--accent-text); border-radius: var(--radius-pill); color: var(--accent-text); font-weight: var(--fw-strong); white-space: nowrap; }
+[data-layout] .keptx { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; padding: 0; border: 0; border-radius: var(--radius-circle); background: none; color: inherit; }
+[data-layout='phone'] .keptx { min-width: var(--tap); min-height: var(--tap); margin-block: calc(-1 * var(--space-3)); }
+/* A day kept free on Today: its date and chip above the timeline, and a plain wash behind its hours. */
+[data-layout] .keptline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); }
+[data-layout] .day.kept::before { content: ''; position: absolute; inset: 0; background: var(--wash); pointer-events: none; }

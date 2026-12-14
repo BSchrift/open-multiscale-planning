@@ -35,7 +35,10 @@ import type { WeekProps } from './index';
 import { useWeekActions } from './useWeekActions';
 import { WeekArrows } from '../../components/WeekArrows';
 import { PracticeAsk } from './parts';
-import { ResetWeek } from './reset';
+import { ResetWeek, resetShown } from './reset';
+import { KeptFree, ShiftDays } from './shift';
+import type { ShiftShown } from './shift';
+import { Menu } from '../../components/Menu';
 import { useLanding } from './landing';
 import { shortened, SplitAsk } from '../../components/editors/SplitAsk';
 import type { Shortened } from '../../components/editors/SplitAsk';
@@ -100,6 +103,19 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
   }, [editing]);
   const right = useRef<HTMLDivElement>(null);
   const isThis = offset === 0;
+  // Shift days, in a panel beside the grid, and what it would do, which the grid draws.
+  const [shifting, setShifting] = useState(false);
+  const [shown, setShown] = useState<ShiftShown | null>(null);
+  const shiftOpen = shifting && isThis && !editing && !props.planning;
+  const shiftBtn = useRef<HTMLButtonElement>(null);
+  const closeShift = useCallback(() => {
+    setShifting(false);
+    shiftBtn.current?.focus();
+  }, []);
+  // The header's ⋯ menu, which holds Reset, and Reset's confirm opened from it.
+  const [moreAt, setMoreAt] = useState<{ x: number; y: number } | null>(null);
+  const moreBtn = useRef<HTMLButtonElement>(null);
+  const [resetAsking, setResetAsking] = useState(false);
 
   // Choose another time for planning: its block waits at the time it was given or carried to, on today if that day has
   // gone, beside the week's blocks, which stay put meanwhile. Focus goes to it, so keys move it at once.
@@ -220,7 +236,21 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
   };
   const dragItem = (item: LaneItem) => ({ preview: (slot: Slot | null) => setDropAt(slot && { item, slot }), drop: (slot: Slot) => placeItem(item, slot), haptic: platform.haptic });
 
-  const gridBlocks: GridBlock[] = plan ? model.blocks.map((b) => ({ ...b, fixed: true })) : model.blocks.map((b) => ({ ...b, popup: true }));
+  // While Shift days is open, what it would move is drawn dashed where it would go, and what leaves its days isn't drawn.
+  const preview = shiftOpen ? shown?.preview : undefined;
+  const leaving = new Set(preview ? [...preview.moves, ...preview.stuck].map((x) => x.block.id).concat(preview.sessions.map((s) => s.id)) : []);
+  const gridBlocks: GridBlock[] = plan
+    ? model.blocks.map((b) => ({ ...b, fixed: true }))
+    : [
+        ...model.blocks.filter((b) => !leaving.has(b.id)).map((b) => ({ ...b, popup: true })),
+        ...(preview?.moves ?? []).flatMap((m) => {
+          const b = model.blocks.find((x) => x.id === m.block.id);
+          return b ? [{ ...b, ...m.to, moving: true, fixed: true }] : [];
+        }),
+      ];
+  // From today on: a day kept free that has gone by shows what happened, as any other.
+  const kept = (model.ctx.keptFree ?? []).filter((d) => d >= model.ctx.earliest.date);
+  const keeping = shiftOpen ? (shown?.days ?? []) : [];
   if (plan && planAt) gridBlocks.push({ ...planAt, id: PLANNING, title: plan.title, kind: 'planning', draft: true });
   let ghosts: GridGhost[] = [];
   const item = model.unscheduled.find((x) => x.id === openItem);
@@ -335,14 +365,51 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
               Edit this week's plan
             </Button>
           )}
+          {isThis && !editing && !props.gated && !plan && (
+            <Button ref={shiftBtn} type="button" aria-expanded={shiftOpen} onClick={() => (shiftOpen ? closeShift() : setShifting(true))}>
+              Shift days
+            </Button>
+          )}
           {/* On next week it plans next week, even with this week's plan left part-way, which waits as it was. */}
           {(offset === 0 || offset === 1) && !editing && !props.gated && !plan && (
             <Button type="button" onClick={() => void planning.start(isThis && !model.thisPlanned ? model.current : addWeeks(model.current, 1))}>
               {model.thisPlanned ? 'Plan next week' : 'Start planning'}
             </Button>
           )}
-          {/* Last, apart from the button to edit: it takes the plan out, after asking. */}
-          {!editing && !plan && <ResetWeek data={data} offset={offset} />}
+          {/* Last, in ⋯: Reset takes the plan out, after asking. */}
+          {!editing && !plan && resetShown(data, offset, clock.now()) && (
+            <Button
+              ref={moreBtn}
+              variant="icon"
+              icon="more"
+              label="More"
+              aria-haspopup="menu"
+              aria-expanded={!!moreAt}
+              type="button"
+              onClick={(e) => {
+                const r = e.currentTarget.getBoundingClientRect();
+                setMoreAt({ x: r.right - 240, y: r.bottom + 8 });
+              }}
+            />
+          )}
+          {moreAt && (
+            <Menu
+              label="More"
+              at={moreAt}
+              entries={[{ id: 'reset', label: `Reset ${offset === 0 ? 'this' : 'next'} week's plan`, icon: 'undo', tone: 'danger' }]}
+              onChoose={() => {
+                // The confirm gives focus back to ⋯, as the item that opened it goes with the menu.
+                moreBtn.current?.focus();
+                setMoreAt(null);
+                setResetAsking(true);
+              }}
+              onClose={() => {
+                setMoreAt(null);
+                moreBtn.current?.focus();
+              }}
+            />
+          )}
+          {!editing && !plan && <ResetWeek data={data} offset={offset} asking={{ open: resetAsking, set: setResetAsking }} menu={moreBtn} />}
         </div>
       </div>
       {props.gated && <PlanPrompt week={data.week} />}
@@ -520,6 +587,8 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
               // Read on each of the screen's ticks, so the line moves with the time.
               now={{ date: today(clock), minutes: localMinutes(clock.now(), clock.zone()) }}
               ghosts={ghosts}
+              washed={[...kept, ...keeping]}
+              dayNote={(date) => (keeping.includes(date) ? <span className="keptfree">Kept free</span> : kept.includes(date) ? <KeptFree date={date} week={data.week} release={!editing} /> : null)}
               editing={editing || !!plan}
               nudge={editing}
               lockPast={editing || !!plan}
@@ -626,6 +695,11 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
             )}
           </div>
         </div>
+        {shiftOpen && (
+          <div className="wkshiftcol">
+            <ShiftDays data={data} model={model} onClose={closeShift} onDone={() => setShifting(false)} onShown={setShown} />
+          </div>
+        )}
       </div>
     </div>
   );

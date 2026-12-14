@@ -320,6 +320,16 @@ func (b bodies) Get(_ context.Context, key string) (io.ReadCloser, error) {
 	return io.NopCloser(strings.NewReader(body)), nil
 }
 
+func (b bodies) List(_ context.Context, prefix string) ([]string, error) {
+	var keys []string
+	for key := range b.held {
+		if strings.HasPrefix(key, prefix) {
+			keys = append(keys, key)
+		}
+	}
+	return keys, nil
+}
+
 var (
 	archiveIDs     = []string{"a", "A", "a/b", "..", "con", "x", "X", "n1", "ABC", "abc"}
 	archiveMemoIDs = []string{"", "a", "x", "n1", "A", "con"}
@@ -496,19 +506,33 @@ func FuzzWriteArchive(f *testing.F) {
 				}
 			}
 		}
-		wantFiles, linked, linkedWithBody := 0, 0, 0
+		objectOf := map[string]string{}
 		for _, item := range items {
-			id := strings.TrimPrefix(ddb.StringAttr(item["sk"]), filePrefix)
-			a, isAttachment := byKey[[2]string{attachmentType, id}]
-			_, hasBody := held[ddb.StringAttr(item["key"])]
-			if isAttachment && hasBody {
+			objectOf[strings.TrimPrefix(ddb.StringAttr(item["sk"]), filePrefix)] = ddb.StringAttr(item["key"])
+		}
+		wantFiles, linked, missingInNotes, missing := 0, 0, 0, 0
+		for _, c := range records {
+			if c.Type != attachmentType {
+				continue
+			}
+			object, granted := objectOf[c.ID]
+			_, hasBody := held[object]
+			hasBody = granted && hasBody
+			if hasBody {
 				wantFiles++
 			}
-			memo, _ := a.Fields["memo_id"].V.(string)
-			if isAttachment && a.Fields["deleted_at"].V == nil && live[memo] {
+			if c.Fields["deleted_at"].V != nil {
+				continue
+			}
+			memo, _ := c.Fields["memo_id"].V.(string)
+			kind, _ := c.Fields["kind"].V.(string)
+			switch {
+			case hasBody && live[memo]:
 				linked++
-				if hasBody {
-					linkedWithBody++
+			case !hasBody && kind != "link":
+				missing++
+				if live[memo] {
+					missingInNotes++
 				}
 			}
 		}
@@ -517,10 +541,16 @@ func FuzzWriteArchive(f *testing.F) {
 		}
 
 		destination := regexp.MustCompile(`\]\(<([^>]*)>\)`)
-		found, resolved := 0, map[string]bool{}
+		found, resolved, marked := 0, map[string]bool{}, 0
 		for name, body := range entries {
 			if !strings.HasPrefix(name, "notes/") || !strings.HasSuffix(name, ".md") || strings.Count(name, "/") != 1 {
 				continue
+			}
+			// After the title, each line ending so is a file the zip has no copy of.
+			for _, line := range strings.Split(body, "\n")[1:] {
+				if strings.HasSuffix(line, " (missing)") {
+					marked++
+				}
 			}
 			for _, m := range destination.FindAllStringSubmatch(body, -1) {
 				found++
@@ -539,9 +569,17 @@ func FuzzWriteArchive(f *testing.F) {
 				}
 			}
 		}
-		// A file whose upload never finished keeps its link, though the zip has no file for it.
-		if found != linked || len(resolved) != linkedWithBody {
-			t.Fatalf("%d links, %d to files in the zip; want %d and %d", found, len(resolved), linked, linkedWithBody)
+		// Every link goes to a file in the zip. A file whose upload never finished is named as missing instead, in its
+		// note and in the README.
+		if found != linked || len(resolved) != linked || marked != missingInNotes {
+			t.Fatalf("%d links, %d to files in the zip, %d missing; want %d, %d and %d", found, len(resolved), marked, linked, linked, missingInNotes)
+		}
+		listed := 0
+		if _, list, ok := strings.Cut(entries["README.md"], "\n## Missing files\n\n"); ok {
+			listed = strings.Count(list, "\n- ") + 1
+		}
+		if listed != missing {
+			t.Fatalf("README lists %d missing files, want %d: %q", listed, missing, entries["README.md"])
 		}
 	})
 }
@@ -596,15 +634,23 @@ func TestANoteTitledWithAHashLinksItsFiles(t *testing.T) {
 	if entries["notes/C# notes/photo.png"] != "png" {
 		t.Fatalf("%v", entries)
 	}
+	if strings.Contains(entries["README.md"], "Missing") {
+		t.Fatalf("README %q", entries["README.md"])
+	}
 }
 
-// Pinned: the note is written before the files are fetched, so a file whose upload never finished keeps its link.
-func TestAnUnfinishedUploadKeepsItsLinkWithoutAFile(t *testing.T) {
-	entries := exportOne(t, noteWithPhoto("Trip"), map[string]string{"p1": ""})
-	if note := entries["notes/Trip.md"]; note != "# Trip\n\n![photo.png](<Trip/photo.png>)\n" {
-		t.Fatalf("%q", note)
-	}
-	if _, ok := entries["notes/Trip/photo.png"]; ok {
-		t.Fatal("a file for an unfinished upload")
+// A file whose upload never finished, or never started, is named as missing in its note and in the README.
+func TestAnUnfinishedUploadIsListedAsMissing(t *testing.T) {
+	for _, objects := range []map[string]string{{"p1": ""}, {}} {
+		entries := exportOne(t, noteWithPhoto("Trip"), objects)
+		if note := entries["notes/Trip.md"]; note != "# Trip\n\nphoto.png (missing)\n" {
+			t.Fatalf("%q", note)
+		}
+		if _, ok := entries["notes/Trip/photo.png"]; ok {
+			t.Fatal("a file for an unfinished upload")
+		}
+		if readme := entries["README.md"]; !strings.HasSuffix(readme, "\n## Missing files\n\n- photo.png\n") {
+			t.Fatalf("README %q", readme)
+		}
 	}
 }

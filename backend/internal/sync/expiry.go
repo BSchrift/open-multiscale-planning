@@ -228,12 +228,18 @@ func (c *Cleanup) scan(ctx context.Context, now time.Time) (map[string]*expiring
 
 // pace waits as long as a page's read units take at the budget, before the next page.
 func (c *Cleanup) pace(ctx context.Context, used *types.ConsumedCapacity) error {
-	if c.ReadUnitsPerSecond <= 0 || used == nil || used.CapacityUnits == nil {
+	return pace(ctx, c.ReadUnitsPerSecond, c.Wait, used)
+}
+
+// pace waits as long as a page's read units take at budget units a second. Zero doesn't pace; a nil wait waits on a
+// timer, and stops early if ctx ends.
+func pace(ctx context.Context, budget int, wait func(ctx context.Context, d time.Duration) error, used *types.ConsumedCapacity) error {
+	if budget <= 0 || used == nil || used.CapacityUnits == nil {
 		return nil
 	}
-	d := time.Duration(*used.CapacityUnits / float64(c.ReadUnitsPerSecond) * float64(time.Second))
-	if c.Wait != nil {
-		return c.Wait(ctx, d)
+	d := time.Duration(*used.CapacityUnits / float64(budget) * float64(time.Second))
+	if wait != nil {
+		return wait(ctx, d)
 	}
 	timer := time.NewTimer(d)
 	defer timer.Stop()

@@ -2,9 +2,13 @@
 // them through the preload bridge.
 
 import type { ElectronBridge } from '../../electron/bridge';
+import { captureTags } from '../core/captureTags';
+import { captureTitle } from '../core/captureTitle';
 import { systemClock } from '../core/clock';
 import { openDb } from '../core/db';
+import { tagList } from '../core/queries';
 import { transact } from '../core/records';
+import { tagWords } from '../core/tags';
 import { indexedDbFiles } from './attachment-files';
 import { deepLinks, memoryLifecycle } from './memory';
 import type { Platform } from './types';
@@ -15,9 +19,15 @@ export async function createElectronPlatform(): Promise<Platform> {
   const db = await openDb({ ...bridge.db, close: async () => undefined });
 
   // Every write goes through this page's Db, whose queue keeps the capture window's save from landing inside another
-  // transaction on the one connection, and whose change events update the screens.
+  // transaction on the one connection, and whose change events update the screens. Tags typed at the end of the line
+  // for tags someone has leave it for the task's tags; with no list to pick New tag from, any other #word stays, and a
+  // line of only tags keeps its words as the title too.
   bridge.onCapture((id, title) => {
-    transact(db, systemClock, (w) => w.create('task', { kind: 'inbox', title })).then(
+    transact(db, systemClock, async (w) => {
+      const typed = tagWords(title).length ? captureTags(title, (await tagList(w.sql)).map((t) => t.tag)) : null;
+      const named = (typed?.title && captureTitle(typed.title)) || title;
+      return w.create('task', { kind: 'inbox', title: named, ...(typed?.tags.length ? { tags: typed.tags } : {}) });
+    }).then(
       () => bridge.captureDone(id),
       (err: unknown) => bridge.captureDone(id, String(err)),
     );

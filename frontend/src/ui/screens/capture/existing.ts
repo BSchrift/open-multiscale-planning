@@ -89,7 +89,7 @@ const dayTime = (date: LocalDate, start: Minutes, from: LocalDate) => `${date ==
 
 export function findable(data: WeekData, model: WeekModel, slot: Slot, to: Minutes): Findable {
   const free = freeFrom(slot, model.blocks, to);
-  const fit = (length: Minutes) => (length > free ? { tag: `Longer by ${formatMinutes(length - free)}`, quiet: true } : { tag: 'Fits' });
+  const fit = (length: Minutes) => (length > free ? { hint: `Longer by ${formatMinutes(length - free)}`, quiet: true } : { hint: 'Fits' });
 
   // shortcut: free time counts only this app's blocks, not other calendars' events; add them if a fit misleads.
   const sorted = model.unscheduled
@@ -135,7 +135,7 @@ export function findable(data: WeekData, model: WeekModel, slot: Slot, to: Minut
       const next = ahead[0];
       if (estimated && left === 0 && next) {
         const length = next.end - next.start;
-        return { key: `move:${next.id}`, title: t.title, kind, meta: line(word, `${formatMinutes(length)}, all placed`), where, tag: `Moves from ${dayTime(next.date, next.start, slot.date)}`, quiet: true, group, place, length, block: next };
+        return { key: `move:${next.id}`, title: t.title, kind, meta: line(word, `${formatMinutes(length)}, all placed`), where, hint: `Moves from ${dayTime(next.date, next.start, slot.date)}`, quiet: true, group, place, length, block: next };
       }
       const length = Math.min(estimated && left ? left : NO_ESTIMATE_MIN, FIRST_BLOCK_MIN);
       const meta = estimated ? formatMinutes(left || NO_ESTIMATE_MIN) : `No estimate, so ${formatMinutes(NO_ESTIMATE_MIN)}`;

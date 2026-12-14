@@ -440,61 +440,70 @@ test("a date set on the card goes with the item to a project, warned in the pick
   await page.screenshot({ path: info.outputPath('project-late.png') });
 });
 
-test('an Inbox row opens its popup from anywhere on it, and its pencil renames it in place', async ({ page }, info) => {
+// Dec 13 (planning flows D5): rows end clean. The popup renames the item and has Process; a hold on phone, or a
+// right-click on desktop, opens the row's menu.
+test('an Inbox row opens its popup from anywhere on it, ends clean, and a hold or a right-click opens its menu', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await open(page, phone);
   const row = inboxPane(page).locator('.inboxrow').nth(1);
   // The estimate's line opens it too, not only the words of the title.
   await row.getByText('2h estimate').click();
   const popup = page.getByRole('dialog', { name: 'Fix the gate' });
-  await expect(popup).toBeVisible();
+  await expect(popup.getByRole('region', { name: 'Actions' }).getByRole('button', { name: 'Process' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(popup).toHaveCount(0);
-
-  const pen = row.getByRole('button', { name: 'Rename Fix the gate' });
-  if (phone) for (const target of [pen, row.getByRole('button', { name: 'Process Fix the gate' })]) await expectTapTarget(target);
-  else await row.hover();
+  await expect(row.getByRole('button', { name: /^Rename/ })).toHaveCount(0);
+  await expect(row.locator('svg')).toHaveCount(0);
   await page.screenshot({ path: info.outputPath('inbox-rows.png') });
-  await pen.click();
-  const field = inboxPane(page).getByRole('textbox', { name: 'Title' });
-  await expect(field).toBeFocused();
-  await field.press('End');
-  await field.pressSequentially(' latch');
-  await page.screenshot({ path: info.outputPath('inbox-renaming.png') });
-  await field.press('Enter');
-  await expect(page.locator('.toast')).toContainText('Renamed to Fix the gate latch.');
-  await expect(inboxPane(page).getByRole('button', { name: 'Rename Fix the gate latch' })).toBeFocused();
-  await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
-  await expect(row.getByRole('button', { name: 'Fix the gate', exact: true })).toBeVisible();
+
+  if (phone) {
+    // Held still, it opens the menu where the finger is, and the release opens nothing.
+    const box = (await row.boundingBox())!;
+    const at = { pointerType: 'touch', isPrimary: true, button: 0, clientX: box.x + 40, clientY: box.y + box.height / 2 };
+    await row.dispatchEvent('pointerdown', at);
+    await page.clock.runFor(500);
+    // The release, and the tap a finger lifted in place makes, come together, as a browser sends them.
+    await row.evaluate((el, init) => {
+      el.dispatchEvent(new PointerEvent('pointerup', { ...init, bubbles: true }));
+      el.dispatchEvent(new MouseEvent('click', { ...init, bubbles: true }));
+    }, at);
+  } else {
+    await row.click({ button: 'right' });
+  }
+  const menu = page.getByRole('menu', { name: 'Fix the gate' });
+  await expect(menu.getByRole('menuitem')).toHaveText(['Process', 'Open', 'Delete']);
+  await expect(popup).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('inbox-row-menu.png') });
+  await menu.getByRole('menuitem', { name: 'Process' }).click();
+  await expect(card(page).getByRole('heading', { name: 'Fix the gate', level: 1 })).toBeVisible();
 });
 
-// The owner's report: the pencil and › were different sizes and sat at different heights. Desktop has a Process button in place of ›.
-test("an Inbox row's pencil and › are one pair, the same size and centred on the title's line", async ({ page }, info) => {
-  const phone = info.project.name === 'phone';
-  await open(page, phone);
-  const middle = (box: { y: number; height: number }) => box.y + box.height / 2;
-  // Every row, the estimate's two-line one included.
-  for (const row of await inboxPane(page).locator('.inboxrow').all()) {
-    if (!phone) await row.hover();
-    const title = await row.locator('.rowname').evaluate((name) => {
-      const text = document.createRange();
-      text.selectNodeContents(name);
-      const box = text.getBoundingClientRect();
-      return { y: box.y, height: box.height };
-    });
-    const icons = [row.getByRole('button', { name: /^Rename / }).locator('svg')];
-    if (phone) icons.push(row.getByRole('button', { name: /^Process / }).locator('svg'));
-    const boxes = [];
-    for (const icon of icons) {
-      await expect(icon, 'an icon drawn as an SVG').toBeVisible();
-      boxes.push((await icon.boundingBox())!);
-    }
-    for (const box of boxes) {
-      expect(Math.abs(middle(box) - middle(title)), "centred on the title's line").toBeLessThanOrEqual(1);
-      expect(Math.abs(middle(box) - middle(boxes[0]!)), 'centred on each other').toBeLessThanOrEqual(1);
-      expect([box.width, box.height]).toEqual([boxes[0]!.width, boxes[0]!.height]);
-    }
-  }
+test('a phone Inbox row swiped from its leading edge shows Process behind it, and let go far enough opens Process', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'a swipe is a finger on phone');
+  await open(page, true);
+  const row = inboxPane(page).locator('.inboxrow').nth(1);
+  const box = (await row.boundingBox())!;
+  const y = box.y + box.height / 2;
+  const touch = (x: number) => ({ pointerType: 'touch', isPrimary: true, button: 0, clientX: box.x + x, clientY: y });
+  const swipe = async (to: number) => {
+    await row.dispatchEvent('pointerdown', touch(16));
+    for (const x of [40, to]) await row.dispatchEvent('pointermove', touch(x));
+  };
+
+  // Short of the mark, it slides back and opens nothing.
+  await swipe(80);
+  await expect(row.locator('.inboxswipe')).toHaveText('Process');
+  await row.dispatchEvent('pointerup', touch(80));
+  await expect(row.locator('.inboxswipe')).toHaveCount(0);
+  await expect(card(page)).toHaveCount(0);
+
+  await swipe(180);
+  const behind = (await row.locator('.inboxswipe').boundingBox())!;
+  expect(Math.round(behind.width)).toBe(164);
+  expect(Math.round((await row.locator('.rowname').boundingBox())!.x - box.x)).toBeGreaterThanOrEqual(164);
+  await page.screenshot({ path: info.outputPath('inbox-row-swiped.png') });
+  await row.dispatchEvent('pointerup', touch(180));
+  await expect(card(page).getByRole('heading', { name: 'Fix the gate', level: 1 })).toBeVisible();
 });
 
 test('select mode adds, deletes and makes one offs of many items at once', async ({ page }, info) => {

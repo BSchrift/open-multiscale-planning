@@ -1,29 +1,41 @@
-// What's waiting in the Inbox, in added order, as rows of one card. The whole row opens the item's popup, to change it
-// or write its description; its pencil renames it in the row; and its Process button on desktop, or › on phone, opens Process on it. Select ticks many
-// items and gives them all a home at once, so a long Inbox takes a few actions rather than a card each. The Inbox and
-// planning's Inbox step show it. Given colourOf, each row's tags show at the end of its meta line; with the tag filter on,
-// the rows given are the ones shown, so Select all reaches only those, and says so.
+// What's waiting in the Inbox, in added order, as rows of one card that end clean: the whole row opens the item's
+// popup, to rename it, write its description or Process it. Process for one item is also a long press on phone or a
+// right-click on desktop, whose menu has Process, Open and Delete, and on desktop a quiet Process at the row's end; on
+// phone a button only screen readers reach says the same, since WebKit doesn't reliably offer custom actions on web
+// content. Select ticks many items and gives them all a home at once, so a long Inbox takes a few actions rather than a
+// card each. The Inbox, the Plan screen and planning's Inbox step show it. Given colourOf, each row's tags show at the end
+// of its meta line; with the tag filter on, the rows given are the ones shown, so Select all reaches only those, and says so.
 
 import { useRef, useState } from 'react';
-import type { FormEvent, MouseEvent } from 'react';
-import { MAX_TITLE } from '../../../core/captureTitle';
+import type { MouseEvent, PointerEvent } from 'react';
 import { formatMinutes, localDate } from '../../../core/dates';
-import { applyPlanChange } from '../../../core/plan';
+import { deleteInboxItems } from '../../../core/inbox';
 import type { InboxRow } from '../../../core/queries';
 import { tagsShown } from '../../../core/tags';
 import type { TagColour, TagFilter } from '../../../core/tags';
-import type { Fields } from '../../../core/types';
 import { recorded } from '../../../core/undo';
 import { useApp, useMutation, useToday } from '../../app/store';
 import { dayWord, formatRange } from '../blocks/describe';
 import { TaskName, useOpenTask } from '../task/TaskName';
 import { useToast } from '../Toast';
 import { useFocusLanding } from '../useFocusLanding';
+import { Menu } from '../Menu';
+import type { MenuEntry } from '../Menu';
+import { HOLD_MS, SLOP_PX, swallowClick } from '../weekgrid';
 import { SelectBar } from './SelectBar';
 import './inbox.css';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
 import { TagPills } from '../ds/TagPill';
+
+/** How far a row is swiped before letting go opens Process: two tap targets, past any wobble of a scroll. */
+const SWIPE_PX = 88;
+
+const MENU: readonly MenuEntry[] = [
+  { id: 'process', label: 'Process' },
+  { id: 'open', label: 'Open' },
+  { id: 'delete', label: 'Delete', tone: 'danger' },
+];
 
 /** What the Process button says; with tags chosen it counts what shows, and its name says which tags, as the slot above does. */
 export function processWords(n: number, filter: TagFilter | null): { text: string; name: string | undefined } {
@@ -42,32 +54,90 @@ export function InboxList(props: {
   const land = useFocusLanding();
   const [selecting, setSelecting] = useState(false);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
-  const [renaming, setRenaming] = useState<string | null>(null);
+  // The row whose menu is open, where it opens, and the row's name to give focus back to.
+  const [menu, setMenu] = useState<{ row: InboxRow; at: { x: number; y: number }; from: HTMLElement | null } | null>(null);
+  // The row being swiped, which shows Process behind it.
+  const [swiping, setSwiping] = useState<string | null>(null);
   const top = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const openTask = useOpenTask();
   const toast = useToast();
+  const { clock } = useApp();
   // With what it wrote, for the undo history.
-  const rename = useMutation(async (w, id: string, fields: Fields<'task'>) => recorded(w.sql, await applyPlanChange(w, { writes: [{ type: 'task', id, fields }] })));
-  const zone = useApp().clock.zone();
+  const remove = useMutation(async (w, id: string) => recorded(w.sql, await deleteInboxItems(w, [id], clock)));
+  const zone = clock.zone();
   const today = useToday();
   if (rows.length === 0) return null;
 
-  const pen = (id: string) => () => list.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"] .rowpen`);
   // Anywhere on the row opens the popup, as its name does; its own buttons do their own thing.
   const openRow = (event: MouseEvent, id: string) => {
     if (!(event.target as Element).closest('button, input, a, form')) openTask(id);
   };
-  /** Back to the row, focus on its pencil, renamed or not. */
-  const stopRenaming = (id: string) => {
-    land(pen(id));
-    setRenaming(null);
+  const nameOf = (el: Element) => el.querySelector<HTMLElement>('.rowname');
+  // A finger held still on a row opens its menu there. One that moves right first swipes the row, which follows it
+  // with Process behind, and let go past SWIPE_PX opens Process; one that moves any other way is scrolling, and lets go.
+  const press = (i: InboxRow) => (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'mouse' || event.button !== 0) return;
+    const row = event.currentTarget;
+    const { clientX: x, clientY: y } = event;
+    let held = false;
+    let swiped = 0;
+    const on: Record<string, (ev: Event) => void> = {
+      pointermove: (ev) => {
+        const m = ev as globalThis.PointerEvent;
+        const dx = m.clientX - x;
+        if (swiped) {
+          swiped = Math.max(1, dx);
+          row.style.setProperty('--swipe', `${swiped}px`);
+        } else if (!held && dx > SLOP_PX && dx > Math.abs(m.clientY - y)) {
+          clearTimeout(timer);
+          swiped = dx;
+          row.style.setProperty('--swipe', `${dx}px`);
+          // Set here rather than through React, so the row slides back the moment it's let go (inbox.css).
+          row.toggleAttribute('data-swiping', true);
+          setSwiping(i.id);
+        } else if (!held && (Math.abs(dx) > SLOP_PX || Math.abs(m.clientY - y) > SLOP_PX)) stop();
+      },
+      pointerup: () => {
+        stop();
+        // The release after a hold or a swipe also taps the row; that tap shouldn't open it.
+        if (held || swiped) swallowClick(row);
+        if (swiped >= SWIPE_PX) onOpen(i.id);
+      },
+      pointercancel: stop,
+    };
+    function stop() {
+      clearTimeout(timer);
+      for (const [k, f] of Object.entries(on)) window.removeEventListener(k, f);
+      if (!swiped) return;
+      row.style.removeProperty('--swipe');
+      row.removeAttribute('data-swiping');
+      setSwiping(null);
+    }
+    for (const [k, f] of Object.entries(on)) window.addEventListener(k, f);
+    const timer = setTimeout(() => {
+      held = true;
+      setMenu({ row: i, at: { x, y }, from: nameOf(row) });
+    }, HOLD_MS);
   };
-  const saveName = async (i: InboxRow, title: string) => {
-    const done = await rename.run(i.id, { title });
+  const rightClick = (i: InboxRow) => (event: MouseEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setMenu({ row: i, at: { x: event.clientX, y: event.clientY }, from: nameOf(event.currentTarget) });
+  };
+  const closeMenu = () => {
+    menu?.from?.focus();
+    setMenu(null);
+  };
+  const choose = async (id: string) => {
+    const row = menu?.row;
+    setMenu(null);
+    if (!row) return;
+    if (id === 'process') return onOpen(row.id);
+    if (id === 'open') return openTask(row.id);
+    const done = await remove.run(row.id);
     if (!done) return;
-    stopRenaming(i.id);
-    toast.show(`Renamed to ${title}.`, { step: { name: 'Rename', subject: { type: 'task', id: i.id }, ...done } });
+    // With nothing left in the list, Undo is the one place left for focus.
+    toast.show(`Deleted ${row.title}.`, { step: { name: 'Delete', subject: { type: 'task', id: row.id }, ...done }, focusUndo: rows.length === 1 });
   };
 
   // Only items still in the Inbox count, so one given a home elsewhere meanwhile drops out.
@@ -151,88 +221,35 @@ export function InboxList(props: {
               </label>
             );
           }
-          if (renaming === i.id) {
-            return (
-              <div key={i.id} className={`inboxrow renaming${phone ? ' phone' : ''}`} data-id={i.id}>
-                <RenameField title={i.title} phone={phone} onSave={(title) => saveName(i, title)} onCancel={() => stopRenaming(i.id)} />
-              </div>
-            );
-          }
-          // The name, its estimate and the icons are cells of one grid, so the icons centre on the name's line, not on
-          // the name and estimate together.
+          // The name, its estimate and Process are cells of one grid, so Process centres on the name's line, not on the
+          // name and estimate together.
           const name = <TaskName id={i.id} title={i.title} details={!!i.has_notes} className={phone ? 'rowname inboxname' : 'rowname'} />;
           const estimate = meta && <span className="small quiet inboxest inboxmeta">{meta}</span>;
-          const pencil = (
-            <button className="rowpen" type="button" aria-label={`Rename ${i.title}`} title="Rename" onClick={() => setRenaming(i.id)}>
-              <Icon name="pen" />
-            </button>
-          );
           return phone ? (
-            <div key={i.id} className="inboxrow phone whole" data-id={i.id} onClick={(event) => openRow(event, i.id)}>
+            <div key={i.id} className="inboxrow phone whole" data-id={i.id} onClick={(event) => openRow(event, i.id)} onPointerDown={press(i)}>
+              {swiping === i.id && (
+                <span className="inboxswipe" aria-hidden="true">
+                  Process
+                </span>
+              )}
               {name}
               {estimate}
-              {pencil}
-              <button className="inboxgo" type="button" aria-label={`Process ${i.title}`} onClick={() => onOpen(i.id)}>
-                <Icon name="chevron-right" className="chev" />
-              </button>
+              <button className="sr" type="button" aria-label={`Process ${i.title}`} onClick={() => onOpen(i.id)} />
             </div>
           ) : (
-            <div key={i.id} className="inboxrow whole" data-id={i.id} onClick={(event) => openRow(event, i.id)}>
+            <div key={i.id} className="inboxrow whole" data-id={i.id} onClick={(event) => openRow(event, i.id)} onContextMenu={rightClick(i)}>
               <div className="rowmain">
                 {name}
                 {estimate}
-                {pencil}
               </div>
-              <Button size="compact" type="button" aria-label={`Process ${i.title}`} onClick={() => onOpen(i.id)}>
+              <Button variant="quiet" size="compact" type="button" aria-label={`Process ${i.title}`} onClick={() => onOpen(i.id)}>
                 Process
               </Button>
             </div>
           );
         })}
       </div>
+      {menu && <Menu label={menu.row.title} entries={MENU} at={menu.at} onChoose={(id) => void choose(id)} onClose={closeMenu} />}
     </>
-  );
-}
-
-/** An item's title as a field in its row: Enter or Save keeps it, Esc or Cancel puts the old one back. */
-function RenameField(props: { title: string; phone: boolean; onSave(title: string): void; onCancel(): void }) {
-  const [title, setTitle] = useState(props.title);
-  const btn = { size: 'compact' as const, className: props.phone ? 'grow' : undefined };
-  const save = (event: FormEvent) => {
-    event.preventDefault();
-    const name = title.trim();
-    if (!name || name === props.title) return props.onCancel();
-    props.onSave(name);
-  };
-  return (
-    <form
-      className="inboxrename"
-      aria-label={`Rename ${props.title}`}
-      onSubmit={save}
-      onKeyDown={(event) => {
-        if (event.key !== 'Escape') return;
-        event.stopPropagation();
-        props.onCancel();
-      }}
-    >
-      <input
-        className="field"
-        aria-label="Title"
-        maxLength={MAX_TITLE}
-        autoFocus
-        // The caret at the end, to add to it.
-        onFocus={(event) => event.currentTarget.setSelectionRange(title.length, title.length)}
-        value={title}
-        onChange={(event) => setTitle(event.target.value)}
-      />
-      <div className="row">
-        <Button {...btn} variant="primary" type="submit">
-          Save
-        </Button>
-        <Button {...btn} type="button" onClick={props.onCancel}>
-          Cancel
-        </Button>
-      </div>
-    </form>
   );
 }

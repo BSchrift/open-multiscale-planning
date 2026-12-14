@@ -364,8 +364,8 @@ describe('the same popup wherever a task opens', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Call the bank' }));
     let popup = await screen.findByRole('dialog', { name: 'Call the bank' });
     expect(sections(popup)).toEqual(['Actions', ...FIELDS]);
-    // An Inbox item gets a time once it has a home, and says how to give it a date.
-    expect(buttonsIn(within(popup).getByRole('region', { name: 'Actions' }))).toEqual(['Mark done']);
+    // An Inbox item has Process, and gets a time once it has a home; it says how to give it a date.
+    expect(buttonsIn(within(popup).getByRole('region', { name: 'Actions' }))).toEqual(['Process', 'Mark done']);
     // Save is the popup's one filled button (docs/design.md, principle 2), whatever the actions are.
     expect(filled(popup)).toEqual(['Save']);
     expect(within(popup).getByText('Inbox items have no date. To give it one, choose One offs or a project under Belongs to.')).toBeVisible();
@@ -454,6 +454,18 @@ describe("the popup's actions", () => {
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await record(t, 't1'))?.done_at).toBeNull());
     expect(await within(popup).findByRole('region', { name: 'Actions' })).toBeVisible();
+  });
+
+  it("an Inbox item's actions start with Process, which opens Process on it in the popup's place", async () => {
+    const { t } = await open('i1');
+    const acts = await actions('Call the bank');
+    expect(within(acts).getAllByRole('button').map((b) => b.textContent)).toEqual(['Process', 'Mark done']);
+    await userEvent.click(within(acts).getByRole('button', { name: 'Process' }));
+    expect(t.nav().overlay).toEqual({ area: 'process', params: { item: 'i1' } });
+    cleanup();
+    // A task with a home has no Process.
+    await open('t1');
+    expect(within(await actions('Draft the summary')).queryByRole('button', { name: 'Process' })).toBeNull();
   });
 
   it('Mark done on a repeating one off marks only this time done', async () => {

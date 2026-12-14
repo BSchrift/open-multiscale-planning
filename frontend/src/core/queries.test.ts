@@ -1,7 +1,7 @@
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import initSqlJs from 'sql.js';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { nodeSqliteDriver } from '../platform/node-sqlite';
+import { nodeSqliteDriver, openTestDb } from '../platform/node-sqlite';
 import { sqliteWasmDriver } from '../platform/sqlite-wasm-driver';
 import { sqlJsDriver } from '../platform/sqljs-driver';
 import { INDEXES, openDb, refreshStatistics } from './db';
@@ -156,7 +156,7 @@ function answers(open: () => Promise<Db>) {
 
 describe('when each goal last changed', () => {
   it('is the newest field write to the goal or anything under it, on any device, but not an answer to Still a goal?', async () => {
-    const db = await openDb(nodeSqliteDriver());
+    const db = await openTestDb();
     const at = (day: number) => `${String(Date.parse(`2026-10-${String(day).padStart(2, '0')}T12:00:00Z`))}-000000-dev`;
     await db.transaction(async (tx) => {
       await add(tx, 'g1', 'objective', { title: 'Learn to bake bread', state: 'active' }, at(1));
@@ -178,7 +178,7 @@ describe('when each goal last changed', () => {
   });
 
   it('leaves out the expiry that archiving a goal, or undoing that, writes with its state', async () => {
-    const db = await openDb(nodeSqliteDriver());
+    const db = await openTestDb();
     const at = (day: number) => `${String(Date.parse(`2026-10-${String(day).padStart(2, '0')}T12:00:00Z`))}-000000-dev`;
     await db.transaction(async (tx) => {
       await add(tx, 'g1', 'objective', { title: 'Learn Spanish', state: 'active' }, at(3));
@@ -188,7 +188,7 @@ describe('when each goal last changed', () => {
   });
 
   it('leaves out a goal with no change but its answer to Still a goal?', async () => {
-    const db = await openDb(nodeSqliteDriver());
+    const db = await openTestDb();
     const at = (day: number) => `${String(Date.parse(`2026-10-${String(day).padStart(2, '0')}T12:00:00Z`))}-000000-dev`;
     await db.transaction(async (tx) => {
       await add(tx, 'g1', 'objective', { title: 'Learn Spanish', state: 'active' }, at(3));
@@ -199,12 +199,12 @@ describe('when each goal last changed', () => {
 });
 
 describe('query answers on node:sqlite', () => {
-  answers(() => openDb(nodeSqliteDriver()));
+  answers(() => openTestDb());
 });
 
 describe('the queue and repeating one offs', () => {
   it('leaves out an occurrence finished since its block began, and brings it back if unticked', async () => {
-    const db = await openDb(nodeSqliteDriver());
+    const db = await openTestDb();
     const weekly = { type: 'recurring', every: 1, unit: 'week', anchor: '2026-10-05' };
     await db.transaction(async (tx) => {
       await add(tx, 'r', 'task', { kind: 'one_off', title: 'Water the plants', schedule: weekly, next_due: '2026-11-02' });
@@ -222,7 +222,7 @@ describe('the queue and repeating one offs', () => {
   });
 
   it('leaves out an occurrence whose row was dropped, and brings it back once that is undone', async () => {
-    const db = await openDb(nodeSqliteDriver());
+    const db = await openTestDb();
     const weekly = { type: 'recurring', every: 1, unit: 'week', anchor: '2026-10-05' };
     await db.transaction(async (tx) => {
       await add(tx, 'r', 'task', { kind: 'one_off', title: 'Water the plants', schedule: weekly, next_due: '2026-11-09' });
@@ -328,7 +328,7 @@ function tagged(open: () => Promise<Db>) {
 describe('finished tasks by tag', () => {
   let db: Db;
   beforeAll(async () => {
-    db = await openDb(nodeSqliteDriver());
+    db = await openTestDb();
     await db.transaction(async (tx) => {
       const done = (id: string, title: string, at: string, tags?: unknown) => add(tx, id, 'task', { kind: 'one_off', title, done_at: at, ...(tags === undefined ? {} : { tags }) });
       await done('o1', 'Return the library books', '2026-11-03T10:00:00Z', ['errands', 'town']);
@@ -361,7 +361,7 @@ describe('finished tasks by tag', () => {
 });
 
 describe('tags on node:sqlite', () => {
-  tagged(() => openDb(nodeSqliteDriver()));
+  tagged(() => openTestDb());
 });
 
 describe('tags on sql.js', () => {
@@ -386,7 +386,7 @@ function plans(open: () => Promise<Db>) {
 }
 
 describe('query plans on node:sqlite', () => {
-  plans(() => openDb(nodeSqliteDriver()));
+  plans(() => openTestDb());
 });
 
 describe('query plans on sql.js', () => {

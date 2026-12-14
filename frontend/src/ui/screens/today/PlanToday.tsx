@@ -15,6 +15,7 @@ import type { Writer } from '../../../core/records';
 import { dayAvail, dayOffer, DRAWN_DAY, fits, GRID, isOpen, slotInstants } from '../../../core/slots';
 import type { Slot, SlotContext, Span } from '../../../core/slots';
 import type { LocalDate, Task } from '../../../core/types';
+import { sincePlanned } from '../../../core/queue';
 import { recorded } from '../../../core/undo';
 import { weekNumbers } from '../../../core/weekNumbers';
 import { useLargeText } from '../../app/largeText';
@@ -25,6 +26,7 @@ import type { BlockKind } from '../../components/blocks/describe';
 import { Button } from '../../components/ds/Button';
 import { blockClass, LOOK } from '../../components/ds/Block';
 import { Icon } from '../../components/ds/Icon';
+import { SinceGroup } from '../../components/planning/SincePlanned';
 import { Sheet } from '../../components/Sheet';
 import { TaskName } from '../../components/task/TaskName';
 import { useToast } from '../../components/Toast';
@@ -361,27 +363,16 @@ function Body(props: { plan: PlanTodayModel; checkIn: ReactNode; onClose(): void
   );
 }
 
-/** The missed blocks' row, as the To schedule sheet has it, so the footer's check-in count leads somewhere from here too. */
-export function CheckIn(props: { missed: { title: string; review(): void } | null; onClose(): void }) {
-  const { missed } = props;
-  if (!missed) return null;
-  return (
-    <div className="attn tdrow">
-      <span>{missed.title}</span>
-      <Button
-        type="button"
-        onClick={() => {
-          props.onClose();
-          missed.review();
-        }}
-      >
-        Review
-      </Button>
-    </div>
-  );
+/**
+ * What changed since the week was planned, as the To schedule sheet starts: the missed blocks' row, so the footer's
+ * check-in count leads somewhere from here too, and what's new in the Inbox.
+ */
+function Since(props: { data: TodayData; missed: Missed; onClose(): void }) {
+  const { data, missed } = props;
+  return <SinceGroup since={sincePlanned(data.planning.this.plan, missed?.count ?? 0, data.inboxIds)} missed={missed} onLeave={props.onClose} />;
 }
 
-type Missed = { title: string; review(): void } | null;
+type Missed = { title: string; count: number; review(): void } | null;
 
 /** The phone's sheet; onWeek opens the week's To schedule in its place. */
 export function PlanTodaySheet(props: { data: TodayData; missed: Missed; onClose(): void; onWeek(): void }) {
@@ -389,7 +380,7 @@ export function PlanTodaySheet(props: { data: TodayData; missed: Missed; onClose
   const plan = usePlanToday(props.data);
   return (
     <Sheet label="Plan today" onClose={onClose} tall className="tdsheet ptsheet">
-      {plan && <Body plan={plan} checkIn={<CheckIn missed={props.missed} onClose={onClose} />} onClose={onClose} onWeek={props.onWeek} />}
+      {plan && <Body plan={plan} checkIn={<Since data={props.data} missed={props.missed} onClose={onClose} />} onClose={onClose} onWeek={props.onWeek} />}
     </Sheet>
   );
 }
@@ -407,7 +398,7 @@ export function PlanTodayPanel(props: { data: TodayData; missed: Missed; onClose
   useEffect(() => () => onOffered([]), [onOffered]);
   return (
     <section className="card dlcol ptpanel stack8" aria-label="Plan today">
-      {plan && <Body plan={plan} checkIn={<CheckIn missed={props.missed} onClose={onClose} />} onClose={onClose} />}
+      {plan && <Body plan={plan} checkIn={<Since data={props.data} missed={props.missed} onClose={onClose} />} onClose={onClose} />}
     </section>
   );
 }

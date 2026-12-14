@@ -25,6 +25,10 @@ import { isTaskBlock, KIND_WORD } from '../../components/blocks/describe';
 import { usePlanningActions } from '../../components/planning/usePlanning';
 import { TimeUse } from '../../components/week/TimeUse';
 import { loadPlanCard } from '../today/data';
+import { SinceLine } from '../../components/planning/SincePlanned';
+import { MissedSheet } from '../../components/blocks/MissedSheet';
+import { missedBlocks } from '../../../core/reminders';
+import { sincePlanned } from '../../../core/queue';
 import { dayName, dragCard, slotRange } from '../../components/weekgrid';
 import { HoldWeekGrid } from '../../components/weekgrid/HoldWeekGrid';
 import type { GridBlock, GridGhost } from '../../components/weekgrid';
@@ -103,6 +107,10 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
   }, [editing]);
   const right = useRef<HTMLDivElement>(null);
   const isThis = offset === 0;
+  // What changed since this week was planned ends its summary card; Check in opens the missed blocks here.
+  const missed = isThis ? missedBlocks(data.blocks, data.records.away, clock) : [];
+  const since = isThis ? sincePlanned(data.weekPlans.find((p) => p.week_start === data.week), missed.length, data.inboxIds) : null;
+  const [checking, setChecking] = useState(false);
 
   // Choose another time for planning: its block waits at the time it was given or carried to, on today if that day has
   // gone, beside the week's blocks, which stay put meanwhile. Focus goes to it, so keys move it at once.
@@ -353,7 +361,16 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
       {planningFor && <PlanningTimes for={planningFor} name={planningFor === model.current ? 'this week' : 'next week'} onClose={() => setPlanningFor(null)} />}
       {offset < 0 && <p className="small quiet">Past weeks can be viewed but not changed.</p>}
 
-      {!editing && <TimeUse open={model.open} planned={model.planned} free={model.free} alerts={model.alerts} />}
+      {!editing && (
+        <TimeUse
+          open={model.open}
+          planned={model.planned}
+          free={model.free}
+          alerts={model.alerts}
+          foot={since && <SinceLine since={since} onCheckIn={() => setChecking(true)} />}
+        />
+      )}
+      {checking && missed.length > 0 && <MissedSheet blocks={missed} onClose={() => setChecking(false)} />}
 
       <div className="planlay">
         {editing && (

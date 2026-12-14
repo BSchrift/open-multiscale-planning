@@ -185,6 +185,8 @@ describe('work that needs a new time waits in To schedule', () => {
     expect(await card()).toHaveAccessibleName('Rake the leaves, Project, 1h, Still want this?, to schedule');
     const panel = await opened();
     expect(within(panel).getByText('Still want this?')).toBeVisible();
+    // Asked once: the line above it says why.
+    expect(within(panel).getByText('Project, 1h, Ignored at last planning')).toBeVisible();
     expect(within(panel).queryByRole('group', { name: 'Suggested times for Rake the leaves' })).toBeNull();
     await userEvent.click(within(panel).getByRole('button', { name: 'Keep' }));
     expect(await within(panel).findByRole('group', { name: 'Suggested times for Rake the leaves' })).toBeVisible();

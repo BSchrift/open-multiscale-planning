@@ -1,6 +1,8 @@
 // How a week's time is used: what's free of what's available, a bar of what's planned by kind, and the week's
-// warnings. Week and planning's Review show it, each with its own figures.
+// warnings. Week and planning's Review show it, each with its own figures; Week ends it with what changed since the
+// week was planned.
 
+import type { ReactNode } from 'react';
 import { formatMinutes } from '../../../core/dates';
 import type { Minutes } from '../../../core/types';
 import './week.css';
@@ -10,6 +12,8 @@ export function TimeUse(props: {
   planned: { project: Minutes; practice: Minutes; one_off: Minutes; total: Minutes };
   free: Minutes;
   alerts: readonly { title: string; text: string }[];
+  /** The card's last line. */
+  foot?: ReactNode;
 }) {
   const { open, planned } = props;
   const segs = [
@@ -52,6 +56,7 @@ export function TimeUse(props: {
           </div>
         </div>
       ))}
+      {props.foot}
     </section>
   );
 }

@@ -118,7 +118,8 @@ export function LaneActions(props: {
     : item.practice
       ? `Practice, ${item.line.replace(' · ', ', ')}`
       : item.carried
-        ? `${KIND_WORD[item.kind]}, ${laneWords(item)}`
+        ? // Passed over, it says why, as Still want this? asks below.
+          `${KIND_WORD[item.kind]}, ${item.carried.stale ? `${formatMinutes(item.left)}, ${item.carried.reason}` : laneWords(item)}`
         : `${KIND_WORD[item.kind]}, ${item.line} to schedule${when ? `, ${when}` : ''}`;
   return (
     <>
@@ -126,7 +127,7 @@ export function LaneActions(props: {
         {/* A task's name opens its popup, and a practice's opens its own, with no block yet. */}
         <div className="strong mhead">
           {item.task ? (
-            <TaskName id={item.task.id} title={item.title} details={!!item.task.notes} />
+            <TaskName className="rowname" id={item.task.id} title={item.title} details={!!item.task.notes} />
           ) : item.practice ? (
             <button className="taskname" type="button" onClick={() => openPractice({ practice: item.practice!.id })}>
               {item.title}

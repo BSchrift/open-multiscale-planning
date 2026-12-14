@@ -1,6 +1,6 @@
 // A task with its check circle. Ticking fills the circle and strikes through the title, and the title opens the task.
 
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { NoteMark } from './notes/NoteMark';
 import './task/task.css';
 
@@ -33,9 +33,11 @@ export function TaskRow(props: {
   onOpen?(): void;
   /** Actions or details under the title. */
   children?: ReactNode;
+  /** A right-click's menu, on desktop. */
+  onContextMenu?(event: MouseEvent<HTMLElement>): void;
 }) {
   return (
-    <div className="maintrow">
+    <div className="maintrow" onContextMenu={props.onContextMenu}>
       <CheckCircle checked={props.checked} label={`${props.title} done`} onChange={props.onToggle} />
       <div className="grow">
         <div className={props.checked ? 'done' : undefined}>

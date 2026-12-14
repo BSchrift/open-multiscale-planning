@@ -218,6 +218,11 @@ export const SQL = {
       AND (json_extract(data, '$.done_at') IS NULL OR json_extract(data, '$.done_at') >= :since)
     ORDER BY id`,
 
+  laterTask: `
+    SELECT id, ${laterData('records')} AS data
+    FROM records
+    WHERE id = :id AND type = 'task'`,
+
   completionsSince: `
     SELECT id, task_id, done_at, previous_next, deleted_at
     FROM task_completion
@@ -433,6 +438,7 @@ export const QUERY_INDEX = {
   heldTags: ['records_by_type'],
   noteAttachments: [],
   oneOffs: ['task_kind', 'pick_week', 'block_task'],
+  laterTask: ['pick_week', 'block_task'],
   completionsSince: [],
   doneTasks: ['task_done'],
   doneCompletions: ['completion_done'],
@@ -732,6 +738,12 @@ export async function finishedCount(sql: Sql, params: { search?: string; tags?: 
 export async function oneOffTasks(sql: Sql, params: { since: Instant; this_week: LocalDate; now: Instant }): Promise<Task[]> {
   const rows = await sql.all<{ id: string; data: string }>(SQL.oneOffs, { since: params.since, this_week: params.this_week, now: params.now });
   return rows.map(({ id, data }) => ({ ...(JSON.parse(data) as Omit<Task, 'id'>), id }));
+}
+
+/** One task as Later reads it as of this week's start and now (later.ts), as a task's popup shows it. */
+export async function laterTask(sql: Sql, params: { id: string; this_week: LocalDate; now: Instant }): Promise<Task | undefined> {
+  const row = await sql.get<{ id: string; data: string }>(SQL.laterTask, params);
+  return row && { ...(JSON.parse(row.data) as Omit<Task, 'id'>), id: row.id };
 }
 
 /** Finishes since a time, such as the start of today, for the ticks a list shows. */

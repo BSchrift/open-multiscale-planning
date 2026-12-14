@@ -74,6 +74,7 @@ frontend/src/ui/styles/tokens.css
 # The screen's safe area, and the keyboard's height and the page above it (--keyboard, --viewport).
 frontend/src/ui/styles/shell.css
 frontend/src/ui/styles/phone.css
+frontend/src/ui/components/editors/close.css
 frontend/src/ui/components/searchlist.css
 frontend/src/ui/screens/capture/capture.css
 frontend/src/ui/screens/notes/notes.css

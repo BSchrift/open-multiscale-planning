@@ -259,6 +259,20 @@ describe('the week grid', () => {
     expect(block(/^Write the report/)).toHaveAccessibleName(/8pm to 9pm/);
   });
 
+  it('a block grabbed again before its last drop is saved stays lifted when that save lands', () => {
+    const t = draw({ editing: true });
+    drag(block(/^Write the report/), { x: 50, y: 100 }, { x: 50, y: 140 });
+    holdDown(block(/^Write the report/).querySelector('.evh')!, { clientX: 50, clientY: 100 });
+    fireEvent.pointerMove(window, { clientX: 50, clientY: 110 });
+    expect(block(/^Write the report/)).toHaveClass('lifted');
+    // The first drop's save lands while the edge is still held.
+    t.rerender(<WeekGrid ctx={ctx()} blocks={[{ ...report, start: 18 * 60, end: 19 * 60 }, piano, fence]} editing onChange={t.onChange} />);
+    expect(block(/^Write the report/)).toHaveClass('lifted');
+    expect(block(/^Write the report/)).toHaveAccessibleName(/6pm to 7:15pm/);
+    fireEvent.pointerUp(window, { clientX: 50, clientY: 110 });
+    expect(t.onChange).toHaveBeenLastCalledWith('b1', { date: '2026-11-05', start: 18 * 60, end: 19 * 60 + 15 });
+  });
+
   it('opens a block on click when not editing, and drags nothing', () => {
     const t = draw();
     fireEvent.click(screen.getByRole('button', { name: /Write the report/ }));

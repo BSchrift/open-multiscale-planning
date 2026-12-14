@@ -55,15 +55,8 @@ final class NativeUITests: XCTestCase {
     }
 
     func testNotificationPermissionThenCancelThenActionReachesTheApp() {
-        // The script gives each run a new Simulator, so the dialog shows, unless a test that ran first already allowed
-        // it. Tapped once only: a second tap could land with the dialog up.
-        app.webButton("Ask").tap()
-        let allow = springboard.alerts.buttons["Allow"]
-        let granted = app.webText("permission:true")
-        let answered = NSPredicate { _, _ in allow.exists || granted.exists }
-        _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: answered, object: nil)], timeout: patience)
-        if allow.exists { allow.tap() }
-        exists(granted)
+        // The script gives each run a new Simulator, so the dialog shows, unless a test that ran first already allowed it.
+        allowNotifications(on: app)
 
         // An hour out, so it's still waiting when Cancel comes, however slow the Simulator. One due in seconds could
         // arrive first, and then Cancel took back a notification already shown.
@@ -81,10 +74,7 @@ final class NativeUITests: XCTestCase {
     /// A reminder in both the old list and the new stays scheduled while the list is replaced, and when scheduling the
     /// new list fails. Replacing once cancelled every pending reminder first, so a suspension or a failure there lost them.
     func testReplacingTheRemindersNeverLeavesOneThatStaysUnscheduled() {
-        // Tapped once only, as in the permission test: a second tap could land with the dialog up.
-        app.webButton("Ask").tap()
-        allowNotificationsIfAsked()
-        exists(app.webText("permission:true"))
+        allowNotifications(on: app)
         run("Replace", expect: "replace:ok")
     }
 

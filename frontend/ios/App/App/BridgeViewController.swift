@@ -31,11 +31,12 @@ class BridgeViewController: CAPBridgeViewController {
             let name = CFNotificationName("io.github.bschrift.multiscale.page-loaded" as CFString)
             CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)
         }
-        // And for each KPI the page measures (src/core/perf.ts), such as a tab drawn with its data, so XCUITest can wait
-        // for the app's word that a page is drawn before it reads it.
+        // And for each KPI the page measures (src/core/perf.ts), such as a tab drawn with its data, and each mark, such as
+        // today:interactive once Today is drawn with its data and taking input, so XCUITest can wait for the app's word
+        // that a page is drawn before it reads it or taps it.
         let content = webView?.configuration.userContentController
         content?.add(MeasureRelay(), name: "measured")
-        let observe = "new PerformanceObserver((list) => { for (const entry of list.getEntries()) webkit.messageHandlers.measured.postMessage(entry.name); }).observe({ type: 'measure' });"
+        let observe = "new PerformanceObserver((list) => { for (const entry of list.getEntries()) webkit.messageHandlers.measured.postMessage(entry.name); }).observe({ entryTypes: ['measure', 'mark'] });"
         content?.addUserScript(WKUserScript(source: observe, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         // And each screen the app shows, as screen.<area> from the Shell's data-screen, so XCUITest can tell a widget's
         // link opened its screen: a tab's KPI starts only from a tap on it, so a link never ends one.
@@ -495,7 +496,7 @@ class AppearancePlugin: CAPPlugin, CAPBridgedPlugin {
 }
 
 #if DEBUG
-/// Posts each measure the page reports as a Darwin notification named for it, which XCUITest waits on.
+/// Posts each measure or mark the page reports as a Darwin notification named for it, which XCUITest waits on.
 private final class MeasureRelay: NSObject, WKScriptMessageHandler {
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let name = message.body as? String else { return }

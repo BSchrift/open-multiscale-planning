@@ -99,7 +99,7 @@ final class OfflineUITests: XCTestCase {
 
         // Killed and started again, still offline: both are where they were sent, and the Inbox stays empty.
         app.terminate()
-        app.launchLoaded()
+        app.launchToToday()
         landed(toProject, toOneOffs, in: app)
         app.tapWeb("Inbox")
         exists(app.webText("Inbox clear"))
@@ -123,7 +123,6 @@ final class OfflineUITests: XCTestCase {
 
     func testOfflineTodayAsksAboutItsBlocksAndTheAnswersOutliveARestart() {
         let app = launchApp(seed: "Seed today", offline: true)
-        allowNotificationsIfAsked()
         // The one that began six minutes ago without a Start asks whether it has, its name a button that opens its popup.
         // The one that ended half an hour ago asks on itself once a tap selects it.
         exists(app.webButton("Shape the dough"))
@@ -133,7 +132,7 @@ final class OfflineUITests: XCTestCase {
         app.tapWeb("Not done", until: app.startedNow("Shape the dough"))
 
         app.terminate()
-        app.launchLoaded()
+        app.launchToToday()
         onToday(app.startedNow("Shape the dough"), in: app)
         // A block gone by says how it went, so the answer was kept. Any kind of element, as iOS types a block by whether
         // it opens a popup.

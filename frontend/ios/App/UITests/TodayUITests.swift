@@ -41,7 +41,7 @@ final class TodayUITests: ShellTestCase {
         // usual zoom, where the day is clear of the strip and the Capture button, and let go after the hold. No swipe up
         // first: that swipe, the first gesture after the launch, once moved nothing on CI's Simulator, as the first tap
         // after a launch now and then doesn't land, and the test read the day as if it had moved.
-        let now = day.images["Current time"]
+        let now = day.images.matching(NSPredicate(format: "label BEGINSWITH 'Now, '")).firstMatch
         let (top, bottom) = todaysClearBand(app)
         let holdY = { now.frame.maxY + 108 }
         let clear = NSPredicate { _, _ in now.exists && holdY() >= top() && holdY() <= bottom }

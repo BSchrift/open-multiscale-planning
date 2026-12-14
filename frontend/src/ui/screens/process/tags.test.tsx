@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getRecord } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import type { TagFilter } from '../../../core/tags';
+import { filtered } from '../tags-testing';
 import { renderApp, renderScreen } from '../../app/testing';
 import type { HarnessOptions } from '../../app/testing';
 
@@ -27,9 +27,6 @@ async function seed(w: Writer) {
   await w.create('task', { kind: 'inbox', title: 'Email Dana about the offsite', tags: ['work'] }, 'i4');
   await w.create('task', { kind: 'inbox', title: 'Drop off the donations', tags: ['errands', 'town'] }, 'i5');
 }
-
-/** The tag filter as the slot keeps it on this device, chosen today (the harness's Monday). */
-const filtered = (filter: TagFilter) => localStorage.setItem('multiscale.tagFilter', JSON.stringify({ ...filter, day: '2026-11-02' }));
 
 const open = (options: HarnessOptions & { params?: Record<string, string>; close?(): void } = {}) =>
   renderScreen('process', { seed, presentation: 'overlay', ...options });

@@ -24,7 +24,6 @@ import { NowCard } from './NowCard';
 import { NotesToday } from '../notes/NoteList';
 import { DayListColumn } from './DayListColumn';
 import { dayList } from '../../../core/dayList';
-import { QueuePanel } from './QueuePanel';
 import { ToSchedule } from './ToSchedule';
 import { ShiftPanel, useConflict } from './ShiftPanel';
 import { usePrompts, usePutAway } from './usePrompts';
@@ -102,12 +101,11 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
   const land = useFocusLanding();
   const { prompt, missed } = usePrompts(data, props.putAway);
   const { call } = useCalendarCall();
-  const [panel, setPanel] = useState<'shift' | 'queue' | null>(null);
+  const [panel, setPanel] = useState<'shift' | null>(null);
   const [skippedCalendar, setSkippedCalendar] = useStickyState<string | null>('today.skippedCalendar', null);
 
   const [shift, dismissShift, dismissRef] = useConflict(data);
   const clash = shift && `${shift.conflict.block.title} conflicts with ${'event' in shift.conflict ? shift.conflict.event.title : shift.conflict.running.title}.`;
-  const queued = data.queue.length;
 
   const alerts: Alert[] = [];
   if (shift) {
@@ -118,9 +116,6 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
     alerts.push({ key: 'shift', title: 'Scheduling conflict', text: clash!, warn: true, label: 'Shift rest of today', act: () => setPanel('shift'), dismiss, dismissRef });
   }
   if (missed) alerts.push({ key: 'missed', title: missed.title, label: 'Review', act: missed.review });
-  if (queued) {
-    alerts.push({ key: 'queue', title: 'Needs a new time', text: `${queued} ${queued === 1 ? 'task' : 'tasks'} that didn't get done.`, label: 'Review', act: () => setPanel('queue') });
-  }
   // Connecting needs a sign-in. Skipped, it asks again the next week.
   const week = thisWeek(clock);
   if (sync && data.signedIn && !data.connected && skippedCalendar !== week) {
@@ -157,7 +152,6 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
       {skipped && !nextRow && <Banner />}
       <Alerts alerts={alerts} />
       {panel === 'shift' && shift && <ShiftPanel plan={shift} connected={data.connected} onClose={() => setPanel(null)} />}
-      {panel === 'queue' && <QueuePanel items={data.queue} onClose={() => setPanel(null)} />}
       {unplanned && !work ? (
         <NextUp data={data} pick={props.pick} />
       ) : (

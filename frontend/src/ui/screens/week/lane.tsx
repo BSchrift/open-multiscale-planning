@@ -1,7 +1,7 @@
 // To schedule, on both layouts: work in the week waiting for a time, as cards that drag onto a day or open their
 // suggested times.
 
-import { formatDate, formatMinutes, formatTimeOfDay, formatWeekday, weekday } from '../../../core/dates';
+import { addDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, today, weekday, weekStart } from '../../../core/dates';
 import { whySaid } from '../../../core/setTimes';
 import { practiceTime } from '../../../core/slots';
 import type { Slot, SlotContext } from '../../../core/slots';
@@ -39,7 +39,7 @@ export function laneWords(item: LaneItem): string {
   const s = sessionDay(item);
   if (s && item.why) return `${sayMinutes(item.length)} on ${DAY_NAMES[s.day]}, ${sayTime(item.why.time)} ${item.why.why}`;
   if (s) return `${sayMinutes(item.length)} on ${DAY_NAMES[s.day]}${s.time === null ? '' : ` around ${sayTime(s.time)}`}`;
-  if (item.practice) return item.line.replace(' · ', ', ');
+  if (item.practice || item.carried) return item.line.replace(' · ', ', ');
   const when = datesText(item.dates);
   const why = item.why ? `, ${sayTime(item.why.time)} ${item.why.why}` : '';
   return `${item.line}${when ? `, ${when}` : ''}${why}`;
@@ -84,7 +84,10 @@ export function LaneCard(props: {
   );
 }
 
-/** An opened card: its suggested times, Choose a time, Skip a set day, Remove from this week and Mark done. */
+/**
+ * An opened card: its suggested times, Choose a time, Skip a set day, Remove from this week, Drop and Mark done. Work
+ * passed over at the last planning asks Keep or Drop before it offers times.
+ */
 export function LaneActions(props: {
   item: LaneItem;
   /** Off for weeks other than this one, which plan through Schedule. */
@@ -94,11 +97,18 @@ export function LaneActions(props: {
   /** A set day's session: skips that one session this week. */
   onSkipDay?(): void;
   onTakeOut(): void;
+  /** Work that didn't get done: Keep answers Still want this?, and Drop gives it up, its history kept. */
+  onKeep?(): void;
+  onDrop?(): void;
   onDone(): void;
   onClose(): void;
 }) {
-  const { item, canPlace } = props;
-  const { layout } = useApp();
+  const { item } = props;
+  const { clock, layout } = useApp();
+  const asking = !!item.carried?.stale;
+  const canPlace = props.canPlace && !asking;
+  // Next week's time, offered when nothing fits this one, says its date.
+  const lastDay = addDays(weekStart(today(clock)), 6);
   const openPractice = useOpenPractice();
   const btn = { size: 'compact' as const };
   const when = datesText(item.dates);
@@ -107,7 +117,9 @@ export function LaneActions(props: {
     ? `Practice, ${formatMinutes(item.length)} on ${DAY_NAMES[s.day]}${s.time === null ? ', any time' : `, usually ${formatTimeOfDay(s.time)}`}`
     : item.practice
       ? `Practice, ${item.line.replace(' · ', ', ')}`
-      : `${KIND_WORD[item.kind]}, ${item.line} to schedule${when ? `, ${when}` : ''}`;
+      : item.carried
+        ? `${KIND_WORD[item.kind]}, ${laneWords(item)}`
+        : `${KIND_WORD[item.kind]}, ${item.line} to schedule${when ? `, ${when}` : ''}`;
   return (
     <>
       <div>
@@ -125,11 +137,22 @@ export function LaneActions(props: {
         </div>
         <div className="small quiet">{sub}</div>
       </div>
+      {asking && props.onKeep && props.onDrop && (
+        <div className="row">
+          <span className="small">Still want this?</span>
+          <Button {...btn} variant="primary" type="button" onClick={props.onKeep}>
+            Keep
+          </Button>
+          <Button {...btn} type="button" onClick={props.onDrop}>
+            Drop
+          </Button>
+        </div>
+      )}
       {canPlace && (
         <div className={layout === 'phone' ? 'stack8' : 'row'} role="group" aria-label={`Suggested times for ${item.title}`}>
           {item.offers.map((o, i) => (
             <Button key={`${o.date}${o.start}`} {...btn} variant={i === 0 ? 'primary' : 'secondary'} type="button" onClick={() => props.onPlace(o)}>
-              {dayName(o.date).slice(0, 3)} {formatTimeOfDay(o.start)} to {formatTimeOfDay(o.end)}
+              {o.date > lastDay ? dayName(o.date) : dayName(o.date).slice(0, 3)} {formatTimeOfDay(o.start)} to {formatTimeOfDay(o.end)}
             </Button>
           ))}
           {item.offers.length === 0 && (
@@ -152,6 +175,11 @@ export function LaneActions(props: {
         {(item.practice || (item.picked && !item.dates)) && (
           <Button {...btn} type="button" onClick={props.onTakeOut}>
             Remove from this week
+          </Button>
+        )}
+        {item.carried && !asking && props.onDrop && (
+          <Button {...btn} type="button" onClick={props.onDrop}>
+            Drop
           </Button>
         )}
         {item.task && (

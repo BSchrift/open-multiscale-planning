@@ -1043,6 +1043,22 @@ describe('To schedule on Week', () => {
     expect(screen.queryByRole('button', { name: /^Piano practice, Practice, 30 minutes on Wednesday/ })).toBeNull();
   });
 
+  it("leads this week's lane with work that didn't get done, saying why, and leaves it off next week's", async () => {
+    await open({
+      seed: async (w) => {
+        await picks(w);
+        await w.create('task', { kind: 'one_off', title: 'Book the gas check', estimate_min: 30 }, 't3');
+        await w.create('time_block', { task_id: 't3', start: at('10:00', '2026-10-30'), end: at('10:30', '2026-10-30'), tz: ZONE }, 'old');
+        await w.create('block_outcome', { result: 'not', answered_at: at('09:00') }, outcomeId('old'));
+      },
+    });
+    const lane = await screen.findByRole('region', { name: 'To schedule' });
+    expect(within(lane).getByText('8 · 5h 30m')).toBeVisible();
+    expect(within(lane).getAllByRole('button', { name: /, to schedule$/ })[0]).toHaveAccessibleName('Book the gas check, One off, 30m, Not done Oct 30, to schedule');
+    await userEvent.click(screen.getByRole('button', { name: 'Next week' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Book the gas check, / })).toBeNull());
+  });
+
   it('Schedule one at a time opens planning on Schedule for the week', async () => {
     const t = await open({ seed: picks });
     await userEvent.click(await screen.findByRole('button', { name: 'Schedule one at a time' }));

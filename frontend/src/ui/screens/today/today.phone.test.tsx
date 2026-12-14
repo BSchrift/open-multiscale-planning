@@ -265,18 +265,19 @@ describe("Today on phone, with the week's strip over the day", () => {
     expect(within(sheet).getByText('4 · 3h')).toBeVisible();
     const sections = within(sheet).getAllByRole('region');
     // Tomorrow is said from today, Monday, so each day says its date too.
-    expect(sections.map((s) => s.getAttribute('aria-label'))).toEqual(['Needs a new time', 'Waiting for Wednesday, Nov 4', 'Waiting for tomorrow, Nov 3', 'Waiting for Thursday, Nov 5']);
-    expect(within(sections[1]!).getByRole('heading', { name: 'Wednesday Nov 4' })).toBeVisible();
-    expect(within(sections[2]!).getByRole('heading', { name: 'Tomorrow Nov 3' })).toBeVisible();
-    expect(within(sections[0]!).getByText('File the receipts')).toBeVisible();
-    expect(within(sections[1]!).getByRole('button', { name: /^Read the notes/ })).toBeVisible();
+    expect(sections.map((s) => s.getAttribute('aria-label'))).toEqual(['Waiting for Wednesday, Nov 4', 'Waiting for tomorrow, Nov 3', 'Waiting for Thursday, Nov 5']);
+    expect(within(sections[0]!).getByRole('heading', { name: 'Wednesday Nov 4' })).toBeVisible();
+    expect(within(sections[1]!).getByRole('heading', { name: 'Tomorrow Nov 3' })).toBeVisible();
+    // Work that didn't get done is a card with no day of its own, so it waits for the day shown, first.
+    expect(within(sections[0]!).getAllByRole('button')[0]).toHaveAccessibleName('File the receipts, Project, 1h, Not done today, to schedule');
+    expect(within(sections[0]!).getByRole('button', { name: /^Read the notes/ })).toBeVisible();
+    expect(within(sections[1]!).getByRole('button', { name: /^Morning run/ })).toBeVisible();
     expect(within(sections[2]!).getByRole('button', { name: /^Morning run/ })).toBeVisible();
-    expect(within(sections[3]!).getByRole('button', { name: /^Morning run/ })).toBeVisible();
     expect(within(sheet).queryByRole('button', { name: /^(Pay the bill|Call the bank)/ })).toBeNull();
     // Only the day shown's cards drag onto it; the other days' say what a tap does.
-    expect(within(sections[1]!).getByText('Drag to schedule')).toBeVisible();
+    expect(within(sections[0]!).getByText('Drag to schedule')).toBeVisible();
+    expect(within(sections[1]!).getByText('Tap a card for suggested times.')).toBeVisible();
     expect(within(sections[2]!).getByText('Tap a card for suggested times.')).toBeVisible();
-    expect(within(sections[3]!).getByText('Tap a card for suggested times.')).toBeVisible();
   });
 
   it("on next week the footer's count and its sheet say which week, and the sheet says when nothing waits for the day shown", async () => {

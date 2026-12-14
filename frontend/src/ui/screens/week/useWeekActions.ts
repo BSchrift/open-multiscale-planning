@@ -1,13 +1,16 @@
 // Every change Week makes, as one transaction each with its message and Undo. Both layouts share it.
 
 import { moveBlock, placeBlock, placeSession, removeBlock, skipPractice, skipSession, unscheduleBlock } from '../../../core/blocks';
-import { formatTimeOfDay, formatWeekday, formatWeekdayLong, nowInstant, weekday } from '../../../core/dates';
+import { formatTimeOfDay, formatWeekday, formatWeekdayLong, localDate, nowInstant, weekday } from '../../../core/dates';
 import { betweenOf, dayFields } from '../../../core/dayList';
 import type { PlanChange } from '../../../core/plan';
 import { sessionDay, weekPickId, weekPlanId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { slotInstants } from '../../../core/slots';
 import type { Slot } from '../../../core/slots';
+import { dropWork, keepWork } from '../../../core/queue';
+import type { QueueItem } from '../../../core/queue';
+import { isRepeating } from '../../../core/schedule';
 import { closeTask, tickOneOff } from '../../../core/tasks';
 import type { LocalDate, Task } from '../../../core/types';
 import { recorded } from '../../../core/undo';
@@ -113,6 +116,16 @@ export function useWeekActions() {
         name: 'Skip',
         subject: itemOf(item),
       }),
+    /** Still want this? answered yes: the work reads as fresh again, and its times show. Focus moves to Undo. */
+    keep: (q: QueueItem) => withUndo((w) => keepWork(w, q, clock), `Kept ${q.title}.`, { name: 'Keep', subject: { type: 'task', id: q.id } }, true),
+    /** Drop on work that didn't get done: a repeating one off drops only that missed time; anything else is dropped. */
+    drop: (q: QueueItem, task: Task | undefined) =>
+      withUndo(
+        (w) => dropWork(w, q, clock),
+        task && isRepeating(task) ? `Dropped ${q.title} on ${dayName(localDate(q.block_start, zone))}.` : `Dropped ${q.title}.`,
+        { name: 'Drop', subject: { type: 'task', id: q.id } },
+        true,
+      ),
     markDone: (task: Task) =>
       withUndo((w) => (task.kind === 'one_off' ? tickOneOff(w, task.id, clock) : closeTask(w, task.id, 'done', clock)), `${task.title} done`, { name: 'Mark done', subject: { type: 'task', id: task.id } }),
     /**

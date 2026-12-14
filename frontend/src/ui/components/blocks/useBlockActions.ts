@@ -31,7 +31,7 @@ import { useApp, useMutation } from '../../app/store';
 import { useToastOr } from '../Toast';
 import type { Say } from '../Toast';
 
-const QUEUED = 'Added to Needs a new time. No need to decide now.';
+const QUEUED = 'Added to To schedule.';
 
 /** As long as a pause takes to leave a trace, a Resume can be taken back. */
 const TAKE_BACK_MS = 30_000;
@@ -142,7 +142,7 @@ export function useBlockActions(say?: Say) {
       ),
     /**
      * Stop for now: the block ends now, as Mark done now ends it, answered Partly with the time left or Not done, so the
-     * task waits in Needs a new time. Undo puts the block and its answer back as they were.
+     * task waits in To schedule. Undo puts the block and its answer back as they were.
      */
     stopForNow: (block: BlockRow, answer: BlockAnswer) =>
       // Its question closes and the Stop for now button goes with the block, so focus would otherwise fall to the page.

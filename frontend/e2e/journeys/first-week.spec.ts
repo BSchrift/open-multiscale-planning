@@ -147,18 +147,16 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
   const left = page.getByRole('dialog', { name: 'How much is left?' }).getByRole('slider', { name: 'Time left' });
   await slide(left, 9, '45m');
   await page.getByRole('dialog', { name: 'How much is left?' }).getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Added to Needs a new time. No need to decide now.')).toBeVisible();
+  await expect(page.getByText('Added to To schedule.')).toBeVisible();
 
-  // Needs a new time: give it one.
-  // The queue's own Review: until Today reads the answer back, the alert in its place reviews the missed block.
-  // On phone, behind Today's row of what's waiting for a time.
+  // It waits in To schedule: give it a new time. On phone, behind Today's row of what's waiting for a time.
   if (phone) await page.getByRole('button', { name: '1 to schedule' }).click();
-  else await page.getByRole('status').filter({ hasText: 'Needs a new time' }).getByRole('button', { name: 'Review' }).click();
-  const queue = phone ? page.getByRole('dialog', { name: 'To schedule' }).getByRole('region', { name: 'Needs a new time' }) : page.getByRole('region', { name: 'Needs a new time' });
-  await expect(queue.getByText('Partly done today, 45m left')).toBeVisible();
+  const lane = phone ? page.getByRole('dialog', { name: 'To schedule' }) : page.getByRole('region', { name: 'To schedule' });
+  await lane.getByRole('button', { name: 'Write the opening scene, Project, Partly done today, 45m left, to schedule' }).click();
+  const actions = phone ? page.getByRole('dialog', { name: 'Write the opening scene' }) : page.getByRole('group', { name: 'Write the opening scene' });
   if (phone) {
     // Placed from Today, which draws the week on phone: Thursday, chosen on the strip.
-    await queue.getByRole('button', { name: 'Place on calendar' }).click();
+    await actions.getByRole('button', { name: 'Choose a time' }).click();
     await expect(pane(page, 'Today').getByText(/^Placing Write the opening scene, /)).toBeVisible();
     await page.getByRole('group', { name: 'Choose a day' }).getByRole('button', { name: /^Thu Nov 5/ }).click();
     await expect(page.getByRole('heading', { name: 'Thursday', level: 1 })).toBeVisible();
@@ -169,11 +167,10 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
     // Still to come, so a slider on Thursday's day.
     await expect(page.getByRole('slider', { name: new RegExp(`^Write the opening scene, ${time} to `) })).toBeVisible();
   } else {
-    const offer = queue.getByRole('button', { name: /^Place Write the opening scene, / });
-    const label = (await offer.getAttribute('aria-label'))!.replace('Place Write the opening scene, ', '');
-    await offer.click();
-    await expect(page.getByText(`Placed Write the opening scene, ${label}`)).toBeVisible();
-    await expect(queue.getByText('Nothing needs a new time.')).toBeVisible();
+    await actions.getByRole('group', { name: 'Suggested times for Write the opening scene' }).getByRole('button').first().click();
+    const toast = page.getByText(/^Placed Write the opening scene, /);
+    const label = (await toast.textContent())!.replace('Placed Write the opening scene, ', '');
+    await expect(lane.getByRole('button', { name: /^Write the opening scene, / })).toHaveCount(0);
     await tab(page, phone, 'Week');
     await expect(page.getByRole('button', { name: new RegExp(`^Write the opening scene, ${label} to `) })).toBeVisible();
   }

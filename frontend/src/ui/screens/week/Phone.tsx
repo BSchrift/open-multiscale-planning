@@ -378,7 +378,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
           Drag to schedule
         </p>
       )}
-      {model.cards.length > 0 && (
+      {model.cards.some((x) => !x.carried) && (
         <Button type="button" onClick={() => nav.openFlow('planning', { week: data.week, step: 'schedule' })}>
           Schedule one at a time
         </Button>
@@ -528,6 +528,11 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
           onTakeOut={() => {
             setOpen(null);
             void act.takeOut(item, data.week);
+          }}
+          onKeep={() => void act.keep(item.carried!)}
+          onDrop={() => {
+            setOpen(null);
+            void act.drop(item.carried!, item.task);
           }}
           onDone={() => {
             setOpen(null);

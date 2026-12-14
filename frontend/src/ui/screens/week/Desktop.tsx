@@ -461,6 +461,11 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
                   setOpenItem(null);
                   void act.takeOut(item, data.week);
                 }}
+                onKeep={() => void act.keep(item.carried!)}
+                onDrop={() => {
+                  setOpenItem(null);
+                  void act.drop(item.carried!, item.task);
+                }}
                 onDone={() => {
                   setOpenItem(null);
                   void act.markDone(item.task!);
@@ -477,7 +482,8 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
                     <span className="strong">To schedule</span>{' '}
                     <span className="quiet">{model.cards.length ? laneCount(model.cards) : 'Everything this week is on the calendar.'}</span>
                   </div>
-                  {model.cards.length > 0 && (
+                  {/* Schedule places the week's picks and practices, not work that didn't get done. */}
+                  {model.cards.some((x) => !x.carried) && (
                     <Button size="compact" type="button" onClick={() => nav.openFlow('planning', { week: data.week, step: 'schedule' })}>
                       Schedule one at a time
                     </Button>

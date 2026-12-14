@@ -346,3 +346,15 @@ describe('the iPhone job in .github/workflows/ci.yml', () => {
     assert.equal(ci.jobs.widgets!.if, "needs.changes.outputs.widgets == 'true'");
   });
 });
+
+describe('.github/workflows/ci.yml concurrency', () => {
+  const ci = parse(readFileSync(join(repo, '.github/workflows/ci.yml'), 'utf8'));
+  // GitHub keeps one run going and one waiting per group: a group without cancelling in progress means a newer push
+  // replaces the run still waiting, and the run under way finishes.
+  it("groups a pull request's runs, and main's pushes, so a newer push replaces a run still waiting", () => {
+    assert.equal(ci.concurrency.group, 'ci-${{ github.event.pull_request.number || github.ref }}');
+  });
+  it('cancels a pull request run in progress, but lets a run on main finish', () => {
+    assert.equal(ci.concurrency['cancel-in-progress'], "${{ github.event_name == 'pull_request' }}");
+  });
+});

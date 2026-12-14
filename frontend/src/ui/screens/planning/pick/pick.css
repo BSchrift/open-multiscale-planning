@@ -120,7 +120,7 @@
 :where([data-layout]) .planning .pothers .pproj{border-top:1px solid var(--hairline)}
 /* Add suggested: the list under each project with each one's time, the week's grid beside it on desktop, the footer pinned. */
 :where([data-layout]) .sgsheet{display:flex;flex-direction:column}
-:where([data-layout='desktop']) .sgsheet{max-width:min(1240px, 94vw);max-height:calc(100vh - 2 * var(--space-8))}
+:where([data-layout='desktop']) .sheet.sgsheet{max-width:min(1240px, 94vw);max-height:calc(100vh - 2 * var(--space-8))}
 :where([data-layout]) .sgtitle{flex:1 1 auto;min-width:0}
 :where([data-layout]) .sgtitle :is(h2,p){margin:0}
 :where([data-layout]) .sgbody{flex:1 1 auto;min-height:0;overflow:auto}

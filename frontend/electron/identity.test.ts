@@ -50,6 +50,8 @@ describe('builderConfig', () => {
       enableNodeCliInspectArguments: false,
       enableEmbeddedAsarIntegrityValidation: true,
       onlyLoadAppFromAsar: true,
+      // Every window loads from the app's own scheme, none from file://.
+      grantFileProtocolExtraPrivileges: false,
     });
   });
 

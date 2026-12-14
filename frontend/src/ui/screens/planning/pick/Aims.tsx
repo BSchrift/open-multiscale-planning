@@ -1,7 +1,7 @@
 // Change aims for this week: a slider for each project and One offs, and a way to skip one this week, which Save
 // writes as one change with Undo and Cancel drops. The usual aim stays on the project.
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { Minutes } from '../../../../core/types';
 import { useLeave } from '../../../components/editors';
 import { EstimateSlider } from '../../../components/EstimateSlider';
@@ -16,6 +16,7 @@ export function AimsPopover(props: PickProps & { phone: boolean; onClose(): void
   const [said, setSaid] = useState('');
   const changed = aims.some((a) => draft[a.bucket] !== a.value || skipped.includes(a.bucket) !== a.skipped);
   const { saveRef, leave } = useLeave(changed, props.onClose, setSaid);
+  const saidId = useId();
   const usual = aims.every((a) => draft[a.bucket] === a.usual);
   const btn = { size: 'compact' as const, className: props.phone ? 'grow' : undefined };
   const save = () => {
@@ -66,12 +67,13 @@ export function AimsPopover(props: PickProps & { phone: boolean; onClose(): void
         </div>
       )}
       {said && (
-        <div className="fielderr" role="alert">
+        <div className="fielderr" id={saidId} role="alert">
           {said}
         </div>
       )}
       <div className="row">
-        <Button ref={saveRef} {...btn} variant="primary" type="button" onClick={save}>
+        {/* Leaving unsaved focuses Save, which then reads why. */}
+        <Button ref={saveRef} {...btn} variant="primary" type="button" aria-describedby={said ? saidId : undefined} onClick={save}>
           Save
         </Button>
         <Button {...btn} type="button" onClick={props.onClose}>

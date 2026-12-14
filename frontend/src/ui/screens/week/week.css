@@ -52,6 +52,7 @@
 [data-layout] .wklegend { margin-top: var(--space-2); }
 [data-layout] .legend i.keyinfo { background: transparent; border: 1px dashed var(--line); }
 [data-layout] .legend i.keyclosed { background: var(--wash); border: 1px solid var(--hairline); }
+[data-layout] .legend i.keyrange { width: 0; background: none; border: 0; border-right: var(--edge) dashed var(--ink-3); border-radius: 0; }
 [data-layout] .wktitle { min-width: 0; text-align: center; }
 [data-layout] .wkcenter { text-align: center; }
 [data-layout] .wkday { margin: var(--space-1) 0 var(--space-2); color: var(--ink-2); }

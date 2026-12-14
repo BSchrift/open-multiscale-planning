@@ -44,6 +44,11 @@ records:
   # up to maxTagColourChars characters. The apps keep fewer.
   maxTagColours: 200
   maxTagColourChars: 16
+  # The addresses a task's link offers have been answered for, in its link_offers_answered: a list of up to maxLinkOffers
+  # fingerprints of 1 to maxLinkOfferChars printable ASCII characters each. The apps keep 50 of 12 (MAX_ANSWERED in
+  # frontend/src/core/linkOffers.ts), so a later app can keep more or longer ones without a server release.
+  maxLinkOffers: 100
+  maxLinkOfferChars: 32
 
 clock:
   # A field's clock: its wall time in milliseconds, in 13 digits, a counter in 6, then the device's id. Clocks compare

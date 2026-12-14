@@ -17,6 +17,7 @@
 // the block will be and what it overlaps, and Save places it as a hold's does, with Undo. It's closed each time Capture
 // opens, so a quick capture never places a block, and a day and time found in the name is only ever offered. While it's
 // open the list of tasks you have is closed: the row is for the new task, and picking another would drop its time.
+// On phone it's a sheet, which a drag down from its top closes, as a tap outside it does.
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, FocusEvent, FormEvent, KeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode, RefObject } from 'react';
@@ -26,23 +27,27 @@ import { placeBlock } from '../../../core/blocks';
 import { captureWhen, findWhen, firstOverlap, nextFreeStart, openingDay, openingStart, timeField } from '../../../core/captureSlot';
 import type { FoundWhen, WhenFields } from '../../../core/captureSlot';
 import { captureTitle, MAX_TITLE } from '../../../core/captureTitle';
-import { formatTimeOfDay, isDay, localMinutes, nowInstant, weekStart } from '../../../core/dates';
+import { addWeeks, formatTimeOfDay, isDay, localMinutes, nowInstant, thisWeek, weekStart } from '../../../core/dates';
 import { perf } from '../../../core/perf';
-import { applyPlanChange, NO_ESTIMATE_MIN } from '../../../core/plan';
+import { NO_ESTIMATE_MIN } from '../../../core/plan';
 import type { PlanChange, RecordWrite } from '../../../core/plan';
 import { inboxCount, openTasks } from '../../../core/queries';
-import { dueBlockId, listRecords } from '../../../core/records';
+import { dueBlockId, listRecords, setWeekPick } from '../../../core/records';
 import { GRID, slotInstants, weekContext } from '../../../core/slots';
 import type { Slot, SlotContext, WorkKind } from '../../../core/slots';
 import type { Fields, LocalDate, Minutes } from '../../../core/types';
+import { recorded } from '../../../core/undo';
 import type { Layout, ScreenProps } from '../../app/registry';
 import { useNav } from '../../app/nav';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import type { BlockKind } from '../../components/blocks/describe';
 import { DraftAttachments, recordOf } from '../../components/attachments/Attachments';
+import { dragToClose } from '../../components/dragToClose';
 import { dayWord } from '../../components/blocks/describe';
 import type { NewAttachment } from '../../components/attachments/Attachments';
 import { EstimateSlider } from '../../components/EstimateSlider';
+import { WeekPills } from '../../components/ds/WeekPills';
+import type { WeekChoice } from '../../components/ds/WeekPills';
 import { NotesField } from '../../components/notes/NotesField';
 import { count, mark, optionId, SearchList, step } from '../../components/SearchList';
 import type { Choice, ChoiceGroup } from '../../components/SearchList';
@@ -208,6 +213,11 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const [details, setDetails] = useState(false);
   const [where, setWhere] = useState('');
   const [milestone, setMilestone] = useState('');
+  // Once Send to is a project or One offs, the task can go in this week or next too. An Inbox item gets its week when
+  // it's processed, a backlog task waits for its project, and one captured into a time on the calendar has its time.
+  const [week, setWeek] = useState<WeekChoice>(null);
+  const weekable = !slot && (where === ONE_OFFS || (!!where && !where.startsWith(BACKLOG)));
+  const chosenWeek = weekable ? week : null;
   // The chosen project's open milestones, soonest due first.
   const milestones =
     useQuery(
@@ -246,7 +256,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const [saved, setSaved] = useState<string | null>(null);
   const [fade, setFade] = useState(false);
   const ids = { field: useId(), where: useId(), milestone: useId(), when: useId(), overlap: useId(), note: useId() };
-  const save = useMutation(async (w, fields: Fields<'task'>, drafts: readonly NewAttachment[], at: Slot | undefined) => {
+  const save = useMutation(async (w, fields: Fields<'task'>, drafts: readonly NewAttachment[], at: Slot | undefined, into: WeekChoice) => {
     const goal = where.startsWith(BACKLOG) ? where.slice(BACKLOG.length) : null;
     const task = goal ? await addToBacklog(w, goal, fields, clock) : await w.create('task', fields);
     // Each attachment goes in with the task; a photo's bytes are kept once both are saved.
@@ -259,6 +269,10 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     }
     // A one off's block for its day goes under the id set times use, so they never place a second.
     const placed = at ? await placeBlock(w, task, slotInstants(at, clock.zone()), clock, fields.kind === 'one_off' ? dueBlockId(task, at.date) : undefined) : null;
+    // Next week is the same pick, dated a week later. With no estimate it counts as Process counts it: an hour in a
+    // project, half an hour in One offs.
+    const pickWeek = into && addWeeks(thisWeek(clock), into === 'next' ? 1 : 0);
+    if (pickWeek) await setWeekPick(w, pickWeek, task, fields.estimate_min || (fields.kind === 'project' ? 60 : 30));
     // Undo takes away what this made: the block, the attachments and the task.
     const gone = { deleted_at: nowInstant(clock) };
     const undo: PlanChange = {
@@ -268,14 +282,15 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
         { type: 'task', id: task, fields: gone },
       ],
     };
-    return { waiting: await inboxCount(w.sql), kept, undo };
+    return { waiting: await inboxCount(w.sql), kept, task, undo: await recorded(w.sql, undo) };
   });
-  const revert = useMutation((w, change: PlanChange) => applyPlanChange(w, change));
 
   const project = projects.find((p) => p.id === where)?.title;
   const goal = goals.find((g) => `${BACKLOG}${g.id}` === where)?.title;
   const ms = milestones.find((m) => m.id === milestone)?.title;
   const place = where === ONE_OFFS ? 'One offs' : goal ? `the backlog for ${goal}` : project ? (ms ? `${project}, ${ms}` : project) : 'Inbox';
+  // Where it saves, with the week once one is chosen, since that's all that shows once the details are hidden.
+  const savesTo = `${place}${chosenWeek ? `, ${chosenWeek} week` : ''}`;
   const phone = layout === 'phone';
 
   // The row's day and time: now, read each render, which Capture's day keeps fresh; the week of the day chosen, for what
@@ -417,24 +432,25 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     // The row's time as the clock now has it, so a start the clock has passed while Capture was open moves on.
     const own = sched ? captureWhen(sched, est, earliestNow()).slot : null;
     const at = slot?.slot ?? own ?? undefined;
-    const done = await save.run(fieldsFor(title, where, milestone, est, notes, today, at), drafts, at);
+    const done = await save.run(fieldsFor(title, where, milestone, est, notes, today, at), drafts, at, chosenWeek);
     if (done === undefined) return perf.cancel('capture.save');
-    const { waiting, kept, undo } = done;
+    const { waiting, kept, task, undo } = done;
     for (const [id, file] of kept) await platform.files.put(id, file);
     if (at) {
       const message = `Saved to ${place}, ${at.date === today ? '' : `${dayWord(at.date, today)}, `}${slotRange(at)}`;
-      if (slot) toast.show(message, { undo: () => revert.run(undo) });
+      const step = { name: 'Save', subject: { type: 'task' as const, id: task }, ...undo };
+      if (slot) toast.show(message, { step });
       else {
         // The control that saved goes with Capture, so focus moves to Undo, which holds the toast until the next tap,
         // and a screen reader hears what was placed, and beside what.
         const beside = weekCtx && firstOverlap(at, weekCtx)?.title;
-        toast.show(message, { undo: () => revert.run(undo), focusUndo: true, spoken: beside ? `${title}, beside ${beside}.` : `${title}.` });
+        toast.show(message, { step, focusUndo: true, spoken: beside ? `${title}, beside ${beside}.` : `${title}.` });
       }
       perf.stopAfterPaint('capture.save');
       close();
       return;
     }
-    const message = where ? `Saved to ${place}` : phone ? 'Saved to Inbox' : `Saved to Inbox, ${waiting} waiting`;
+    const message = where ? `Saved to ${savesTo}` : phone ? 'Saved to Inbox' : `Saved to Inbox, ${waiting} waiting`;
     if (phone) {
       toast.show(message);
       close();
@@ -456,6 +472,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       onChange={(e) => {
         setWhere(e.target.value);
         setMilestone('');
+        setWeek(null);
       }}
     >
       <option value="">Inbox</option>
@@ -476,6 +493,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       )}
     </select>
   );
+  const weekPills = weekable && <WeekPills className="stacked capweek" value={week} onChange={setWeek} />;
   const milestoneSelect = milestones.length > 0 && (
     <select id={ids.milestone} className="field" value={milestone} onChange={(e) => setMilestone(e.target.value)}>
       <option value="">No milestone</option>
@@ -702,9 +720,13 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       // Listing on its own, it may rise higher above the keyboard; a draft's sheet keeps clear of the draft above it.
       <Sheet label="Capture" onClose={close} {...(listShown && !slot ? { className: 'caplisting' } : {})}>
         <form ref={form} className={`stack capform${listShown ? ' listing' : ''}`} onSubmit={submit}>
-          <label className="strong" htmlFor={ids.field}>
-            Capture to {place}
-          </label>
+          {/* Its top, the grabber and the heading, drags the sheet down to close it. */}
+          <div className="capgrab" onPointerDown={(e) => dragToClose(e, close)}>
+            <div className="capgrabber" aria-hidden="true" />
+            <label className="strong" htmlFor={ids.field}>
+              Capture to {place}
+            </label>
+          </div>
           {held}
           <input
             id={ids.field}
@@ -744,25 +766,21 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
                   {milestoneSelect}
                 </div>
               )}
+              {weekPills}
               {description}
               {attachments}
             </>
           )}
-          {slot ? (
-            // A draft is on the calendar, which Cancel takes away.
-            <div className="capbtns">
-              <Button type="button" onClick={close}>
-                Cancel
-              </Button>
-              <Button variant="primary" type="submit" onPointerDown={saveTapped}>
-                Save
-              </Button>
-            </div>
-          ) : (
+          {/* Cancel closes it as a tap outside or a drag down does, and takes away a draft waiting on the calendar. It's
+              the way to close that a screen reader or a switch can reach. */}
+          <div className="capbtns">
+            <Button type="button" onClick={close}>
+              Cancel
+            </Button>
             <Button variant="primary" type="submit" onPointerDown={saveTapped} {...(described ? { 'aria-describedby': described } : {})}>
               Save
             </Button>
-          )}
+          </div>
         </form>
       </Sheet>
     );
@@ -815,6 +833,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
                   </div>
                 )}
               </div>
+              {weekPills}
               {description}
               {attachments}
             </div>
@@ -832,7 +851,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
             {!saved && (
               <>
                 <span className="row">
-                  <span>Saves to {place}</span>
+                  <span>Saves to {savesTo}</span>
                   {detailsToggle('capact')}
                   {rowToggle('capact capsetwhen')}
                 </span>

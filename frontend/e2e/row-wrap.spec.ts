@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { goals, openProject } from './journeys/journey';
-import { openSeeded, startPlanningOnToday, textSize } from './seed';
+import { openSeeded, pane, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
 
 // The owner's report on a milestone's tasks: "These occasional line wraps are ugly". A long name, or a pasted link with
@@ -120,4 +120,53 @@ test('Pick tasks: a long name and a long link wrap inside the name, with the che
   await expectFirstLine(row(LONG), row('Buy paint'), parts, name);
   await expectFirstLine(row(URL_NAME), row('Buy paint'), parts, name);
   await page.screenshot({ path: info.outputPath(`pick-${info.project.name}.png`), fullPage: !phone });
+});
+
+// Monday's work, in Chicago, six hours behind UTC: a short task and two long ones, each worked in a block and not yet
+// finished, so Done shows the time worked and left at the row's end; and one offs, one named by a pasted link.
+const at = (time: string) => new Date(`2026-11-02T${time}:00-06:00`).toISOString().replace('.000Z', 'Z');
+const worked = (id: string, title: string, from: string, to: string): Seed[] => [
+  task(id, title, { estimate_min: 120 }),
+  { type: 'time_block', id: `b-${id}`, fields: { task_id: id, start: at(from), end: at(to), tz: 'America/Chicago' } },
+  { type: 'block_outcome', id: `outcome:b-${id}`, fields: { result: 'done', answered_at: at(to) } },
+];
+const today: Seed[] = [
+  { type: 'project', id: 'p1', fields: { title: 'Paint the fence', state: 'active', start: '2026-10-01', end: '2027-01-31' } },
+  ...worked('w1', 'Buy paint', '08:00', '08:30'),
+  ...worked('w2', LONG, '09:00', '10:00'),
+  ...worked('w3', URL_NAME, '10:00', '11:00'),
+  { type: 'task', id: 'o1', fields: { kind: 'one_off', title: 'Post the letter' } },
+  { type: 'task', id: 'o2', fields: { kind: 'one_off', title: GATE_URL } },
+];
+
+test('Done and One offs: a long name and a long link wrap inside the name, the time worked on its first line', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, today);
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  const open = async (name: string) => {
+    if (phone) await nav.getByRole('button', { name: 'More' }).click();
+    await (phone ? page.getByRole('button', { name: new RegExp(`^${name}`) }) : nav.getByRole('button', { name })).click();
+  };
+
+  await open('Done');
+  const done = pane(page, 'Done');
+  const row = (name: string) => done.locator('.donerow').filter({ hasText: name });
+  const parts = (r: Locator) => [r.locator('.donetime'), r.locator('.doneend > b')];
+  const name = (r: Locator) => r.locator('.donewhat .rowname');
+  await expect(row('Buy paint')).toBeVisible();
+  await expectFirstLine(row(LONG), row('Buy paint'), parts, name);
+  await expectFirstLine(row(URL_NAME), row('Buy paint'), parts, name);
+  await page.screenshot({ path: info.outputPath(`done-${info.project.name}.png`), fullPage: !phone });
+
+  if (phone) await page.getByRole('button', { name: 'Back to More' }).click();
+  await open('One offs');
+  const oneOffs = pane(page, 'One offs');
+  const link = oneOffs.locator('.maintrow').filter({ has: page.getByRole('checkbox', { name: `${GATE_URL} done` }) });
+  const line = await lines(link.locator('.rowname'));
+  expect(line.count, 'the link wraps').toBeGreaterThan(1);
+  const box = (await link.boundingBox())!;
+  expect(line.right, 'the link inside its row').toBeLessThanOrEqual(box.x + box.width);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth), 'no sideways scroll').toBeLessThanOrEqual(page.viewportSize()!.width);
+  await page.screenshot({ path: info.outputPath(`oneoffs-${info.project.name}.png`), fullPage: !phone });
 });

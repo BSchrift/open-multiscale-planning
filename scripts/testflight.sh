@@ -4,6 +4,8 @@
 # runs it on a Mac with Xcode 26 (.github/workflows/testflight.yml).
 #   EXPORT_ONLY=1 archives and exports it to a folder without uploading, which proves the signing works before the app
 #   exists in App Store Connect.
+#   SYNCED=1 takes the iOS project as ENV=prod npm run ios:sync left it, run before the App Store Connect key was on this
+#   machine, as GitHub Actions runs it (.github/workflows/testflight.yml).
 # Apple is reached with the App Store Connect key in the config folder, AuthKey_<key id>.p8 and asc-issuer-id, and the
 # team is the one in frontend/ios/App/Config.local.xcconfig (docs/setup.md, TestFlight).
 # The build number is the commit's time, as a release's is, so each commit's build is newer than the last. Built from a
@@ -12,14 +14,15 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=scripts/lib.sh
+source "$root/scripts/lib.sh"
 # The build rewrites dist and the iOS project's copy of it, so a run started alongside waits.
 [ -n "${MULTISCALE_BUILD_LOCK:-}" ] || exec "$root/frontend/scripts/build-lock.sh" "$0" "$@"
 
-config_dir="${MULTISCALE_CONFIG_DIR:-$root/config}"
-case "$config_dir" in /*) ;; *) config_dir="$PWD/$config_dir" ;; esac
-export MULTISCALE_CONFIG_DIR="$config_dir"
+use_config_dir
 
-if [ -n "$(git -C "$root" status --porcelain --untracked-files=no)" ]; then
+# With SYNCED=1, the sync already ran on a clean checkout, and may have written the files it generates again.
+if [ "${SYNCED:-}" != 1 ] && [ -n "$(git -C "$root" status --porcelain --untracked-files=no)" ]; then
   echo "Commit or stash your changes first: a TestFlight build is built from a commit." >&2
   exit 1
 fi
@@ -38,7 +41,7 @@ else
   node scripts/testflight.ts check "$config_dir" "$build"
 fi
 
-ENV=prod npm run ios:sync
+[ "${SYNCED:-}" = 1 ] || ENV=prod npm run ios:sync
 out="$(mktemp -d)"
 [ "$destination" = export ] || trap 'rm -rf "$out"' EXIT
 echo "Archiving build $build"

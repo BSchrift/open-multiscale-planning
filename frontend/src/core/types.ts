@@ -131,6 +131,17 @@ export interface Task extends BaseRecord {
    * (setTimes.ts). Kept beside the dates rather than in them, so a released app that changes the dates keeps it.
    */
   time?: TimeOfDay | null;
+  /**
+   * Whether its one day is a deadline, a must by the end of it, rather than a plan; true or absent (dayList.ts). Like
+   * time, it sits beside the dates, so a released app that changes them keeps it.
+   */
+  deadline?: boolean | null;
+  /**
+   * A time range on its one day, in minutes after midnight as time is: a must. Either end may be missing, for "before
+   * 4pm" or "after 2pm". Written together, and never with time, which wins if both arrive (dayList.ts).
+   */
+  between_from?: TimeOfDay | null;
+  between_to?: TimeOfDay | null;
   done_at?: Instant | null;
   cancelled_at?: Instant | null;
   /**
@@ -151,6 +162,11 @@ export interface Task extends BaseRecord {
   became?: { type: 'project' | 'practice' | 'objective'; id: string } | null;
   /** When Keep was pressed on a goal backlog's untouched task, so it reads as touched again. */
   kept_at?: Instant | null;
+  /**
+   * The web addresses in its name or description whose offer to become a link was taken or dismissed, each as a
+   * fingerprint (linkOffers.ts), so no device offers them again. Apps from before it keep it and show no offers.
+   */
+  link_offers_answered?: string[] | null;
   /**
    * Its tags, in the order they were added: each in normalTag's form, at most MAX_TAGS of them (tags.ts). Absent or null
    * means none, never an empty list. Apps from before tags keep it unread. A value that isn't a list, such as an

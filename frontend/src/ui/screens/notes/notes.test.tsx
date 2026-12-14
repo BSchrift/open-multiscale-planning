@@ -44,7 +44,7 @@ describe('Notes', () => {
     await open();
     expect(await screen.findByRole('heading', { level: 1, name: 'Notes' })).toBeInTheDocument();
     const search = screen.getByRole('searchbox', { name: 'Search notes' });
-    expect(screen.getByText('Things to look up or remember. Nothing here is due or ticked.')).toBeInTheDocument();
+    expect(screen.getByText('Things to look up or remember.')).toBeInTheDocument();
     expect(await screen.findByRole('heading', { level: 3, name: 'November' })).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['November', 'October', 'December 2025']);
     // The search comes before every list.

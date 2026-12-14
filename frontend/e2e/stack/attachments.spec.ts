@@ -27,6 +27,26 @@ const png = (page: Page) =>
       }),
   );
 
+/** The ids of the files the page keeps on this device, after keeping one more under extra if given. */
+const keptFiles = (page: Page, extra?: string) =>
+  page.evaluate(
+    (extra) =>
+      new Promise<string[]>((resolve, reject) => {
+        const open = indexedDB.open('multiscale-attachments', 1);
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const files = open.result.transaction('files', 'readwrite').objectStore('files');
+          if (extra) files.put(new Blob(['left behind']), extra);
+          const keys = files.getAllKeys();
+          keys.onsuccess = () => {
+            open.result.close();
+            resolve(keys.result as string[]);
+          };
+        };
+      }),
+    extra,
+  );
+
 async function openTask(page: Page, title: string) {
   await go(page, 'One offs');
   await pane(page, 'One offs').getByRole('button', { name: title, exact: true }).click();
@@ -101,6 +121,10 @@ test('a link and a photo added on one device reach another, which opens the phot
   await expect(popup.locator('.attachicon img')).toBeVisible();
   await b.page.screenshot({ path: info.outputPath('attachments-desktop.png') });
   await b.page.keyboard.press('Escape');
+  // A file whose attachment this device no longer holds, as when its task expired: the launch removes it, if a sync
+  // hasn't already.
+  const [photo] = await keptFiles(b.page);
+  expect((await keptFiles(b.page, 'left-behind')).sort()).toEqual(['left-behind', photo].sort());
   // The same popup on a phone's screen, a sheet from the bottom, with the photo kept on the device from before.
   await b.page.setViewportSize({ width: 390, height: 844 });
   await b.page.reload();
@@ -109,6 +133,7 @@ test('a link and a photo added on one device reach another, which opens the phot
   await b.page.getByRole('button', { name: title, exact: true }).click();
   await expect(popup.locator('.taskpopgrab')).toBeVisible();
   await expect(popup.locator('.attachicon img')).toBeVisible();
+  await expect.poll(() => keptFiles(b.page), NETWORK).toEqual([photo]);
   await popup.locator('.taskpopbody').evaluate((el) => el.scrollTo(0, el.scrollHeight));
   // Risen all the way: a page behind another device's runs its animations only once it's in front.
   await b.page.bringToFront();
@@ -121,4 +146,34 @@ test('a link and a photo added on one device reach another, which opens the phot
   await syncNow(a.page);
   expect(a.errors).toEqual([]);
   expect(b.errors).toEqual([]);
+});
+
+// A web address offered as a link and dismissed on one device is never offered on another once it syncs: the task keeps
+// the address's fingerprint, and the next address is the one offered there.
+test('a link offer dismissed on one device is never offered on another', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const run = randomUUID().slice(0, 8);
+  const title = `Read https://www.sleepfoundation.org/sleep-hygiene and https://www.cdc.gov/sleep ${run}`;
+  const id = `e2e-${run}-offer`;
+  const a = await device(browser, `e2e-${run}`);
+  const b = await device(browser, `e2e-${run}`);
+  await seed(a.page, [oneOff(id, title)]);
+  await signIn(a.page);
+  await signIn(b.page);
+
+  let popup = await openTask(a.page, title);
+  await popup.getByRole('button', { name: "Don't offer sleepfoundation.org again" }).click();
+  await expect(popup.getByRole('button', { name: 'Add this link: cdc.gov' })).toBeVisible();
+  await a.page.keyboard.press('Escape');
+  await syncNow(a.page);
+
+  await syncNow(b.page);
+  popup = await openTask(b.page, title);
+  await expect(popup.getByRole('button', { name: 'Add this link: cdc.gov' })).toBeVisible();
+  await expect(popup.getByRole('button', { name: /^Add this link/ })).toHaveCount(1);
+  await b.page.keyboard.press('Escape');
+
+  // A deployment's test user keeps nothing live.
+  await seed(a.page, [{ type: 'task', id, fields: { deleted_at: new Date().toISOString() } }]);
+  await syncNow(a.page);
 });

@@ -137,6 +137,22 @@ describe('moving a block on the timeline', () => {
         await waitFor(async () => expect(await saved(t)).toMatchObject({ start: at('16:00'), end: at('17:00') }));
       });
 
+      it('arrow steps in a row are one step in the undo history, and a nudge after focus left is another', async () => {
+        const t = await open(day, { layout });
+        const el = await movable();
+        el.focus();
+        await userEvent.keyboard('{ArrowDown}{ArrowDown}');
+        expect(await screen.findByText('Write the report is now 4:30pm to 5:30pm.')).toBeVisible();
+        act(() => el.blur());
+        el.focus();
+        await userEvent.keyboard('{ArrowDown}');
+        expect(await screen.findByText('Write the report is now 4:45pm to 5:45pm.')).toBeVisible();
+        expect((await t.history.undo()).kind).toBe('done');
+        expect(await saved(t)).toMatchObject({ start: at('16:30'), end: at('17:30') });
+        expect((await t.history.undo()).kind).toBe('done');
+        expect(await saved(t)).toMatchObject({ start: at('16:00'), end: at('17:00') });
+      });
+
       it('a step pressed while the one before is still saving counts on from it, and Undo takes them all back', async () => {
         const t = await open(day, { layout });
         const el = await movable();

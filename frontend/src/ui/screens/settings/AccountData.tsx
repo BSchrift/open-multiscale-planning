@@ -6,7 +6,6 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { protocol } from '@multiscale/config';
 import { ExportError } from '../../../core/account';
 import { SyncError } from '../../../core/sync';
-import { downloadLink } from '../../../platform/openDownload';
 import type { Layout } from '../../app/registry';
 import { useApp, useQuery } from '../../app/store';
 import { Button } from '../../components/ds/Button';
@@ -36,7 +35,7 @@ export function ExportButton(props: { layout: Layout; primary?: boolean }) {
     setBusy(true);
     try {
       const url = await sync.exportData();
-      await (platform.openDownload ?? downloadLink)(url);
+      await platform.openDownload(url);
       toast.show('Your export is ready and downloading.');
     } catch (error) {
       if (!(error instanceof ExportError || error instanceof SyncError)) console.error('Export failed', error);

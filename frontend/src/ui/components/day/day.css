@@ -327,3 +327,28 @@
 .railclear {
   margin-right: calc(var(--space-1) + var(--edge));
 }
+
+/* A row that drags onto the day: held, it fades where it was, and its copy follows the pointer saying the hours it
+   would take. A finger scrolls the page until the hold lifts it. */
+.dlrow.dldrag {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.dlrow.lifted {
+  opacity: 0.4;
+}
+
+.dlrow.cardghost {
+  padding: 0 var(--space-3) 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-block);
+  background: var(--card);
+  list-style: none;
+}
+
+.dlrow.cardghost .ghostwhen {
+  margin-left: var(--space-2);
+  white-space: nowrap;
+}

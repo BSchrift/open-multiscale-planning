@@ -1,7 +1,8 @@
 // The phone's list of the day's tasks with no time, under the strip's day row: "For today", then "For tomorrow" and
 // "For Fri". Pinned there, so it stays in view as the day scrolls, while it and the day row fit in a third of the
 // screen: three rows, then "3 more" on the heading's line. Past that, or at the accessibility text sizes, it scrolls with
-// the page and opens folded. Ticked rows fold away under "N done". Its heading folds it, kept on this device.
+// the page and opens folded. Ticked rows fold away under "N done". Its heading folds it, kept on this device. On Today,
+// what's left from before this week is one row above the list that opens planning, counted in the heading.
 
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { DayListRow } from '../../../core/dayList';
@@ -11,13 +12,15 @@ import { useStickyState } from '../../app/store';
 import { useDayRows } from '../../components/day/useDayRows';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { NewTimeRow } from './NewTimeRow';
+import { useRowActions } from './useRowActions';
 
 /** How many open rows show before "N more". */
 export const SHOWN_ROWS = 3;
 
 /** under: the week-end line is pinned above it, which counts in the third of the screen. */
-export function DayListBand(props: { rows: DayListRow[]; day: LocalDate; today: LocalDate; big: boolean; under?: boolean }) {
-  const { rows, day, today, big, under = false } = props;
+export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; day: LocalDate; today: LocalDate; big: boolean; under?: boolean }) {
+  const { rows, before = [], day, today, big, under = false } = props;
   const titleId = useId();
   const listId = useId();
   const band = useRef<HTMLElement>(null);
@@ -54,13 +57,15 @@ export function DayListBand(props: { rows: DayListRow[]; day: LocalDate; today: 
     };
   }, [big, under]);
 
-  const { listed, fading, done, focus, draw } = useDayRows(rows, today, band, head);
-  const shown = all ? listed : listed.slice(0, SHOWN_ROWS + fading);
+  const actions = useRowActions(day);
+  const { listed, fading, done, focus, draw } = useDayRows(rows, today, band, head, actions);
+  // The row for what's left from before this week takes a row's place, so the list still fits pinned.
+  const shown = all ? listed : listed.slice(0, SHOWN_ROWS - (before.length ? 1 : 0) + fading);
   const more = listed.length - shown.length;
-  const count = listCount(rows);
+  const count = listCount([...rows, ...before]);
   const title = dayListTitle(day, today);
 
-  if (!rows.length) return null;
+  if (!rows.length && !before.length) return null;
   return (
     <section ref={band} className={`dlband${pinned ? ' pinned' : ''}${big ? ' dlbig' : ''}`} aria-labelledby={titleId}>
       <div className="card">
@@ -103,6 +108,7 @@ export function DayListBand(props: { rows: DayListRow[]; day: LocalDate; today: 
         </div>
         {!folded && (
           <div id={listId}>
+            <NewTimeRow rows={before} today={today} />
             {shown.length > 0 && <ul className="dllist">{shown.map(draw)}</ul>}
             {done.length > 0 && more === 0 && (
               <Button variant="quiet" className="dldone" type="button" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
@@ -113,6 +119,7 @@ export function DayListBand(props: { rows: DayListRow[]; day: LocalDate; today: 
           </div>
         )}
       </div>
+      {actions.shown}
     </section>
   );
 }

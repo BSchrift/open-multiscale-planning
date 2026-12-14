@@ -193,7 +193,11 @@ func (s *Server) Handler() http.Handler {
 	route("POST /account/delete", unnamed, s.accountDelete)
 	// A device whose token has lapsed asks whether its account was deleted: the token's signature says who's asking.
 	route("POST /account/status", public, s.accountStatus)
-	return mux
+	// Answers can hold short-lived signed file and export links, so no browser or proxy keeps any of them.
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		mux.ServeHTTP(w, r)
+	})
 }
 
 // live refuses an account being deleted, so a device that still holds a good token can't write anything back, such as
@@ -462,7 +466,11 @@ func (s *Server) exportState(w http.ResponseWriter, r *http.Request, sub string)
 }
 
 func exportAnswer(w http.ResponseWriter, status int, state account.ExportState, err error) outcome {
+	var refusal *files.Refusal
 	switch {
+	case errors.As(err, &refusal), errors.Is(err, files.ErrBusy):
+		// The hour's downloads, which an export counts against, answered as the files' own links are.
+		return filesFailed(w, err)
 	case errors.Is(err, account.ErrNoFiles):
 		writeJSON(w, http.StatusNotImplemented, map[string]string{"error": "export_not_configured"})
 		return outcome{status: http.StatusNotImplemented, errorType: "export_not_configured"}

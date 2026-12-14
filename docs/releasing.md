@@ -396,8 +396,9 @@ user sends. WAF takes windows of 1, 2, 5 or 10 minutes, and limits from 10 up.
 resources make them there, as CloudFront's certificates are made, and the pipeline deploys one stack in one region as
 before.
 
-**Changing the value of `origin-verify`.** Not built: CloudFront takes a new value on a deploy while some API versions
-still check the old one, so a change needs the API to accept both for a release first.
+**Don't change the value of `origin-verify`.** CloudFront keeps the value it had until a deploy changes its settings,
+while each API function reads the parameter as it starts, so a new value refuses every request through CloudFront as
+functions restart. Changing it safely needs the API to accept both values for a release first, which isn't built.
 
 **The first release with the edge**, and taking it out:
 

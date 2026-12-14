@@ -850,12 +850,12 @@ updated!" Under "What's new" and the date of the update, such as Nov 24, it has 
 never a version or a commit. Each phone shows each line once.
 
 - **The lines** are files in [`frontend/src/whatsNew/`](../frontend/src/whatsNew/), one per line, so changes made side
-  by side never edit the same file. A pull request that changes what someone can do on the iPhone adds a file named by
+  by side never edit the same file. Every pull request with a visible change, small ones included, adds a file named by
   the UTC minute it was written, from `date -u +%Y%m%d%H%M`, such as `202612011530.txt`. It holds one plain sentence in
-  the app's voice: sentence case, what the person can now do, no jargon, no pull request numbers. The name is the line's
-  id. Ids are never reused or changed, and `core/whatsNew.test.ts` checks the rules; the first 23 lines were numbered in
-  turn. A line ships with the bundle, so it reaches a phone with the change it describes, whether over the air or in a
-  new TestFlight app.
+  the app's voice: sentence case, what the person can now do or see, no jargon, no pull request numbers. The name is
+  the line's id. Ids are never reused or changed, and `core/whatsNew.test.ts` checks the rules; the first 23 lines were
+  numbered in turn. A line ships with the bundle, so it reaches a phone with the change it describes, whether over the
+  air or in a new TestFlight app. An update that brings no line shows nothing.
 - **When it shows.** Each launch, and each switch to a downloaded bundle, which reloads the page, compares the lines in
   the running bundle with the ones this phone has seen, kept in the web view's local storage and never synced. A line is
   named by when it was written rather than when it shipped, so a line from a change merged late can be older than one

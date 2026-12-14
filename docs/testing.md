@@ -3,7 +3,7 @@
 What the end-to-end tests cover on each platform, and where each suite runs. [AGENTS.md](../AGENTS.md) has the test
 layers and the commands; this page and a page for each feature area under [testing/](testing/) map features to tests.
 **Update the feature's page in the same change as the tests:** a new feature gets a row, and a test that covers a cell
-gets named in it.
+gets named in it. [test-strategy.md](test-strategy.md) has the strategy and the whole test landscape in diagrams.
 
 ## The suites
 
@@ -137,7 +137,7 @@ imports aren't in it. It takes under a second; a failure runs the iPhone tests.
 **Keeping it complete.** `infrastructure/test/ci-changes.test.ts` fails when a file in the iPhone app imports
 Capacitor, branches on `kind === 'ios'` or `data-platform`, calls what only the apps provide (`platform.notifications`,
 `lifecycle`, `widgets`, `shareImport`, `pickDuration`, `haptic`, `onAppLink`, `onDeepLink`, `updates`, `diagnostics`,
-`energy`, `setAppearance`, `openDownload` or `tokens`), uses the safe area, the keyboard's variables, `visualViewport` or
+`energy`, `setAppearance`, `openDownload`, `saveFile` or `tokens`), uses the safe area, the keyboard's variables, `visualViewport` or
 a file input, and isn't listed. List it in the same pull request, which then runs the iPhone tests.
 
 **A flow an iPhone test drives.** The iPhone tests walk flows such as Capture, Process, Today and the task popup, so

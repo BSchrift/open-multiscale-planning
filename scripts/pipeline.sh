@@ -740,10 +740,12 @@ case "$command" in
       # shortcut: a new AWS account caps every CodeBuild build at 45 minutes whatever the project says, so the wait stops
       # at 40 and says how to go on; drop CODEBUILD_LIMIT_SECONDS's default once AWS Support has lifted the cap.
       wait=$((MAC_WAIT_SECONDS < ${CODEBUILD_LIMIT_SECONDS:-2400} ? MAC_WAIT_SECONDS : ${CODEBUILD_LIMIT_SECONDS:-2400}))
-      # One wait for both environments, whose apps one workflow run uploads, so the step still ends within the limit.
-      deadline="${deadline:-$((SECONDS + wait))}"
+      # One wait for both environments, whose apps one workflow run uploads, so the step still ends within the limit. Timed
+      # by date, not $SECONDS, so a test can set the clock.
+      deadline="${deadline:-$(($(date +%s) + wait))}"
       sevenzip="${sevenzip:-$(seven_zip)}"
-      echo "Waiting up to $(((deadline > SECONDS ? deadline - SECONDS : 0) / 60)) minutes for GitHub Actions' build of ${COMMIT:?}, or of a commit before it with the same Mac native code, in s3://$MAC_INBOX_BUCKET/inbox/."
+      left=$((deadline - $(date +%s)))
+      echo "Waiting up to $(((left > 0 ? left : 0) / 60)) minutes for GitHub Actions' build of ${COMMIT:?}, or of a commit before it with the same Mac native code, in s3://$MAC_INBOX_BUCKET/inbox/."
       keys="$(mktemp)"
       wanting=""
       while :; do
@@ -773,7 +775,7 @@ case "$command" in
           fi
           wanting="$wanting $from"
         fi
-        if [ "$SECONDS" -ge "$deadline" ]; then
+        if [ "$(date +%s)" -ge "$deadline" ]; then
           echo "No Mac app for $env_name at $COMMIT, or at a commit before it with the same Mac native code, reached the inbox in time, so $env_name's desktop feed stays as it is. The first run whose MacApp step finds one switches it."
           echo "To get one sooner, start a Mac build for this commit, gh workflow run mac-release.yml -f commit=$COMMIT, and once it has uploaded, run the pipeline again: make promote COMMIT=$COMMIT. See docs/releasing.md."
           # The step's artifact needs a file, and signing finds no app record, so the release names no app.

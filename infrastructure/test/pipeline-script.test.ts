@@ -892,7 +892,11 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
   it("waits once for both environments' Mac apps, so prod doesn't wait again after staging's wait ran out", () => {
     const s = configured();
     live(s);
-    s.stub('sleep', 'echo "sleep $*" >> "$LOG"; exec /bin/sleep 1');
+    // A clock of the test's own that only a sleep moves on, so the wait doesn't hang on how long a poll takes on a busy machine.
+    const clock = join(s.root, 'clock');
+    writeFileSync(clock, '0\n');
+    s.stub('date', `[ "$1" = +%s ] && exec cat '${clock}'; exec /bin/date "$@"`);
+    s.stub('sleep', `echo "sleep $*" >> "$LOG"; echo $(($(cat '${clock}') + $1)) > '${clock}'`);
     const r = s.run(['mac'], { ...macStep(s, { inbox: false }), MAC_WAIT_SECONDS: '1' });
     assert.equal(r.status, 0, r.stderr);
     assert.equal(s.log().match(/^sleep /gm)?.length, 1);

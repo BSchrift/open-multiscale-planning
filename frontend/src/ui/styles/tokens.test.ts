@@ -169,6 +169,15 @@ describe('the colour tokens', () => {
     expect(unknown).toEqual([]);
   });
 
+  // The Mac app's window is drawn in --ground before the page is, so a resize or a reload never flashes another colour.
+  // Electron's main process can't read the stylesheet, so it keeps a copy, which has to stay the same. Settings ›
+  // Appearance reaches it through nativeTheme.themeSource, which shouldUseDarkColors follows.
+  it("give the Mac app's window the ground of each theme", () => {
+    const main = readFileSync(join(import.meta.dirname, '../../../electron/main.ts'), 'utf8');
+    const [dark, light] = /shouldUseDarkColors \? '(#[0-9a-f]{6})' : '(#[0-9a-f]{6})'/.exec(main)?.slice(1) ?? [];
+    expect([light, dark]).toEqual([themes.light.get('--ground'), themes.dark.get('--ground')]);
+  });
+
   it('set the matching color-scheme, so scrollbars and form controls follow', () => {
     expect(css).toMatch(/:root \{\s*color-scheme: light;/);
     expect(css).toMatch(/:root:not\(\[data-theme='light'\]\) \{\s*color-scheme: dark;/);

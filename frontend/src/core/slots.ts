@@ -3,7 +3,7 @@
 // slotContext turns records into that form, and slotInstants turns a chosen time back into instants.
 
 import type { Clock } from './clock';
-import { addDays, formatTimeOfDay, instantMs, localDate, localMinutes, localToInstant, localToMs, today, weekday, weekDates, weekRange } from './dates';
+import { addDays, formatTimeOfDay, instantMs, isTime, isWeekday, localDate, localMinutes, localToInstant, localToMs, today, weekday, weekDates, weekRange } from './dates';
 import type { Sql } from './db';
 import { blocksInRange } from './queries';
 import type { BlockRow } from './queries';
@@ -426,13 +426,21 @@ export interface PracticeSession extends Slot {
 const EVERY_DAY: Weekday[] = [0, 1, 2, 3, 4, 5, 6];
 /** A weekly target with no count of sessions works out to sessions of up to this long. */
 const LONGEST_SESSION = 60;
-const isTime = (t: unknown): t is TimeOfDay => Number.isInteger(t) && (t as number) >= 0 && (t as number) < 1440;
 
 /** How week_plan.skipped_sessions names one session. */
 export const skippedSessionKey = (practiceId: string, date: LocalDate) => `${practiceId}:${date}`;
 
-/** The days a practice is on, or for a weekly one the days its sessions go on first. */
-export const practiceDays = (p: Practice): Weekday[] => p.days ?? EVERY_DAY;
+/** The days a practice is on, or for a weekly one the days its sessions go on first. They arrive through sync. */
+export const practiceDays = (p: Practice): Weekday[] => (Array.isArray(p.days) ? [...new Set(p.days.filter(isWeekday))] : EVERY_DAY);
+
+/** A practice's target in minutes, or 0 for one that isn't a positive number. */
+const target = (p: Practice): Minutes => (Number.isFinite(p.target_min) && p.target_min > 0 ? p.target_min : 0);
+
+/** The usual time: the first of the preferred times that's a time of day, or null for any time. */
+export const usualTime = (p: Practice): TimeOfDay | null => (Array.isArray(p.preferred_times) ? (p.preferred_times.find(isTime) ?? null) : null);
+
+/** The times to try after the usual one, as times of day. */
+export const backupTimes = (p: Practice): TimeOfDay[] => (Array.isArray(p.preferred_times) ? p.preferred_times.slice(1).filter(isTime) : []);
 
 /** A weekly practice's stored count of sessions, or null for none, or one that isn't a whole number from 1 to 7. */
 export function storedSessions(p: Practice): number | null {
@@ -449,23 +457,23 @@ export function storedDayTimes(p: Practice): (TimeOfDay | null)[] | null {
 /** Sessions a week: one on each of a daily practice's days, or a weekly one's count, else hour-long sessions, one a day at most. */
 export function weeklySessions(p: Practice): number {
   if (p.per === 'day') return practiceDays(p).length;
-  return storedSessions(p) ?? Math.min(7, Math.max(1, Math.ceil(p.target_min / LONGEST_SESSION)));
+  return storedSessions(p) ?? Math.min(7, Math.max(1, Math.ceil(target(p) / LONGEST_SESSION)));
 }
 
 /** A session's length: a daily target, or a weekly one shared equally among its sessions, to the nearest 5 minutes. */
 export function sessionLength(p: Practice): Minutes {
-  return p.per === 'day' ? p.target_min : Math.max(5, Math.round(p.target_min / weeklySessions(p) / 5) * 5);
+  return p.per === 'day' ? target(p) : Math.max(5, Math.round(target(p) / weeklySessions(p) / 5) * 5);
 }
 
 /** The time a practice aims for on a weekday: that day's own, on one of its days, else the usual time; null for any time. */
 export function practiceTime(p: Practice, day: Weekday): TimeOfDay | null {
   const own = practiceDays(p).includes(day) ? storedDayTimes(p)?.[day] : null;
-  return own ?? p.preferred_times?.[0] ?? null;
+  return own ?? usualTime(p);
 }
 
 /** A time the clocks skip that night becomes the first that exists, 3am for 2:30am. */
 export function existingTime(date: LocalDate, minute: TimeOfDay, zone: string | undefined): TimeOfDay {
-  if (!zone) return minute;
+  if (!zone || !isTime(minute)) return minute;
   for (let m = minute; m < 1440; m++) if (localMinutes(localToMs(date, m, zone), zone) === m) return m;
   return minute;
 }
@@ -483,7 +491,7 @@ function sessionStart(p: Practice, date: LocalDate, length: Minutes, ctx: SlotCo
     return null;
   }
   const want = existingTime(date, aim, ctx.zone);
-  let start = [want, ...(p.preferred_times ?? []).slice(1)].find(works);
+  let start = [want, ...backupTimes(p)].find(works);
   for (let step = GRID; start === undefined && step < 1440; step += GRID) start = [want + step, want - step].find(works);
   if (start === undefined) return null;
   if (start === want) return { start };
@@ -494,7 +502,8 @@ function sessionStart(p: Practice, date: LocalDate, length: Minutes, ctx: SlotCo
 /** Why a session can't start at `want` on a day: it 'has passed', 'is outside your available hours' or 'is taken'. */
 export function whyNot(date: LocalDate, want: TimeOfDay, length: Minutes, ctx: SlotContext): 'has passed' | 'is outside your available hours' | 'is taken' {
   if (isPast(date, want, ctx)) return 'has passed';
-  if (Array.from({ length }, (_, i) => want + i).some((m) => !isOpen(ctx.availability, date, m, 'project'))) return 'is outside your available hours';
+  // Past the day's end, an hour that closes the next minute also closes the last one, so the day's minutes are enough.
+  for (let m = want; m < Math.min(want + length, 1440); m++) if (!isOpen(ctx.availability, date, m, 'project')) return 'is outside your available hours';
   return 'is taken';
 }
 
@@ -517,7 +526,7 @@ export interface PracticeLeft {
 }
 
 /** A practice that wants sessions this week: active, with a target, and not skipped for the week. */
-export const isLive = (p: Practice, skipped: readonly string[]) => p.state === 'active' && !p.deleted_at && p.target_min > 0 && !skipped.includes(p.id);
+export const isLive = (p: Practice, skipped: readonly string[]) => p.state === 'active' && !p.deleted_at && target(p) > 0 && !skipped.includes(p.id);
 
 /** The days a practice's sessions are on or for. The part of a late session after midnight belongs to the day it started. */
 function sessionDays(own: readonly Span[]): Set<LocalDate> {
@@ -621,7 +630,17 @@ function daySpans(startAt: Instant, endAt: Instant, week: LocalDate, zone: strin
     const date = localDate(at, zone);
     const midnight = localToMs(addDays(date, 1), 0, zone);
     const stop = Math.min(end, midnight);
-    spans.push({ date, start: localMinutes(at, zone), end: stop === midnight ? 1440 : localMinutes(stop, zone) });
+    const start = localMinutes(at, zone);
+    const until = stop === midnight ? 1440 : localMinutes(stop, zone);
+    const real = (stop - at) / 60_000;
+    // Back over an hour the clocks repeat, the wall clock runs fewer minutes than the time does, or runs backwards. Each
+    // pass of the hour lasts at most the real time, so a span that long from the start and one up to the end cover it.
+    // Seconds are dropped, so on any other day the wall clock runs at least the whole minutes.
+    if (until - start < Math.floor(real)) {
+      const first = { date, start, end: Math.min(1440, start + Math.ceil(real)) };
+      const last = { date, start: Math.max(0, until - Math.ceil(real)), end: until };
+      spans.push(first, ...(first.start === last.start && first.end === last.end ? [] : [last]));
+    } else spans.push({ date, start, end: until });
     at = stop;
   }
   return spans;

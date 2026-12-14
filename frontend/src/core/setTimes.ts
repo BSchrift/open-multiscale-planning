@@ -19,7 +19,7 @@
 import { keepPracticeChange } from './blocks';
 import type { PracticeKeep } from './blocks';
 import type { Clock } from './clock';
-import { addDays, addWeeks, blockMinutes, dayRange, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, instantMs, localDate, localMinutes, nowInstant, thisWeek, today, weekday, weekRange, weekStart } from './dates';
+import { addDays, addWeeks, blockMinutes, dayRange, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, instantMs, isDay, isTime, localDate, localMinutes, nowInstant, thisWeek, today, weekday, weekRange, weekStart } from './dates';
 import { applyPlanChange, minutesLeft, NO_ESTIMATE_MIN } from './plan';
 import type { PlanChange, RecordWrite } from './plan';
 import { PLANNING_LEAD_DAYS } from './planning';
@@ -27,7 +27,7 @@ import { blocksInRange, weekPractices } from './queries';
 import type { BlockRow } from './queries';
 import { dueBlockId, getRecord, listRecords, practiceSessionId, sessionDay, weekPlanId } from './records';
 import type { Writer } from './records';
-import { existingTime, fits, practiceDays, practiceTime, sessionLength, skippedSessionKey, slotInstants, takenBy, weekContext, whyNot } from './slots';
+import { backupTimes, existingTime, fits, isLive as wantsSessions, practiceDays, practiceTime, sessionLength, skippedSessionKey, slotInstants, takenBy, weekContext, whyNot } from './slots';
 import type { SlotContext, Span } from './slots';
 import type { LocalDate, Minutes, Practice, Task, TimeOfDay } from './types';
 
@@ -51,7 +51,7 @@ export function setTime(p: Practice, date: LocalDate): TimeOfDay | null {
 function listedTimes(p: Practice, date: LocalDate, zone: string | undefined): TimeOfDay[] {
   const own = setTime(p, date);
   if (own === null) return [];
-  return [...new Set([own, ...(p.preferred_times ?? []).slice(1)].map((t) => existingTime(date, t, zone)))];
+  return [...new Set([own, ...backupTimes(p)].map((t) => existingTime(date, t, zone)))];
 }
 
 /** Why a set time can't be used: 'is taken', with what takes it, 'has passed' or 'is outside your available hours'. */
@@ -83,11 +83,13 @@ export const whySaid = (w: SetTimeWhy, by = true) => `${formatTimeOfDay(w.time)}
 /** Whether a session sits at one of its practice's set times on the day it's for, at the practice's length. */
 export function atSetTime(p: Practice, b: { id: string; start: string; end: string }, zone: string): boolean {
   const day = sessionDay(b.id, p.id) ?? localDate(b.start, zone);
-  return localDate(b.start, zone) === day && listedTimes(p, day, zone).includes(localMinutes(b.start, zone)) && blockMinutes(b) === sessionLength(p);
+  const start = localMinutes(b.start, zone);
+  // Where placing would end it: across a clock change its real minutes differ from the session's length.
+  const end = slotInstants({ date: day, start, end: start + sessionLength(p) }, zone).end;
+  return localDate(b.start, zone) === day && listedTimes(p, day, zone).includes(start) && instantMs(b.end) === instantMs(end);
 }
 
-const isLive = (p: Practice) => p.state === 'active' && !p.deleted_at && p.target_min > 0;
-const isTime = (t: unknown): t is TimeOfDay => Number.isInteger(t) && (t as number) >= 0 && (t as number) < 1440;
+const isLive = (p: Practice) => wantsSessions(p, []);
 
 /**
  * The day and time a one off is set to: its one date, or a repeating one's next, with its time of day. Null for one
@@ -426,6 +428,14 @@ export const pausedMessage = (title: string, off: number) => `Paused ${title}.${
 /** "Resumed Morning run. 3 sessions are back on the calendar." */
 export const resumedMessage = (title: string, back: number) =>
   `Resumed ${title}.${back ? ` ${sessions(back)} ${back === 1 ? 'is' : 'are'} back on the calendar.` : ''}`;
+
+/**
+ * Why away dates from `from` to `to`, as typed, can't be added, or null. They need a day either side that a date can hold:
+ * addAwayDates looks a day before the start and up to two after the end.
+ */
+export function awayError(from: string, to: string): string | null {
+  return isDay(from) && isDay(to) && from <= to && isDay(addDays(from, -1)) && isDay(addDays(to, 2)) ? null : 'Choose a start and an end date';
+}
 
 /**
  * Adds away dates, from start to end, and takes every practice's sessions still to come on them off the calendar, since

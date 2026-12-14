@@ -138,16 +138,6 @@ func calendarFields(t *testing.T, a *account) map[string]any {
 	return values
 }
 
-func calendarID(a *account) (string, bool) {
-	a.reSignIn()
-	got, ok := a.get("calendar", "calendar")
-	if !ok {
-		return "", false
-	}
-	id, ok := got.Fields["calendar_id"].V.(string)
-	return id, ok
-}
-
 func timeBlocks(t *testing.T, a *account) googleCalendar {
 	t.Helper()
 	id, _ := calendarFields(t, a)["calendar_id"].(string)

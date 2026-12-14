@@ -480,9 +480,9 @@ describe('retention', () => {
     });
   });
 
-  it("runs staging's cleanup every 5 minutes, from retention.yaml, and prod has none", () => {
+  it("runs staging's cleanup every 4 minutes, from retention.yaml, and prod has none", () => {
     t.hasResourceProperties('AWS::Scheduler::Schedule', {
-      ScheduleExpression: 'rate(5 minutes)',
+      ScheduleExpression: 'rate(4 minutes)',
       Target: Match.objectLike({ Arn: { Ref: aliasOf('Retention') } }),
     });
     const prod = Template.fromStack(build('prod'));
@@ -722,14 +722,6 @@ describe('the backend canary', () => {
     assert.deepEqual(throttles.Properties.AlarmActions, [{ Ref: topicId }]);
   });
 
-  it("names the release alarms in an output for the pipeline's bake check, alarms off or not", () => {
-    for (const [envName, alarms, expected] of [['staging', undefined, releaseAlarms], ['prod', undefined, prodReleaseAlarms], ['prod', 'off', prodReleaseAlarms]] as const) {
-      const template = Template.fromStack(build(envName, '/nonexistent', false, config, undefined, alarms)).toJSON();
-      const named = [...JSON.stringify(template.Outputs.ReleaseAlarms.Value).matchAll(/"Ref":"(\w+?)[0-9A-F]{8}"/g)].map(([, id]) => id).sort();
-      assert.deepEqual(named, [...expected].sort());
-    }
-  });
-
   it('turns the release alarms off for one release when asked, keeping rollback on a failed deployment or check', () => {
     for (const envName of ['staging', 'prod'] as const) {
       const off = Template.fromStack(build(envName, '/nonexistent', false, config, undefined, 'off'));
@@ -857,9 +849,9 @@ describe('observability', () => {
     for (const [, f] of ofType('AWS::Lambda::Function')) assert.ok(f.Properties.LoggingConfig.LogGroup);
   });
 
-  it('has exactly twenty alarms, all sent to one topic that emails the configured address', () => {
+  it('has exactly twenty-one alarms, all sent to one topic that emails the configured address', () => {
     const alarms = ofType('AWS::CloudWatch::Alarm');
-    assert.equal(alarms.length, 20);
+    assert.equal(alarms.length, 21);
     const [[topicId]] = ofType('AWS::SNS::Topic');
     for (const [, a] of alarms) assert.deepEqual(a.Properties.AlarmActions, [{ Ref: topicId }]);
     t.hasResourceProperties('AWS::SNS::Subscription', { Protocol: 'email', Endpoint: 'alarms@example.com' });
@@ -883,6 +875,24 @@ describe('observability', () => {
     for (const fn of ['Api', 'Calendar', 'Retention']) assert.ok(body.includes(logicalId(fn)), fn);
     // One person's export or deletion says little about a release, so the account function has its own alarm.
     assert.ok(!body.includes(logicalId('Account')));
+  });
+
+  // What pages: a single timeout or passing SQS error is what the count above catches, and it emails. Paging takes at
+  // least three errors that are also at least 1% of the functions' invocations in five minutes.
+  it('Lambda error rate alarm fires on three errors that are also 1% of invocations, across the same functions', () => {
+    const a = alarm('LambdaErrorRate');
+    assert.equal(a.Threshold, 1);
+    assert.equal(a.TreatMissingData, 'notBreaching');
+    const [expression] = a.Metrics.filter((m: any) => m.Expression && m.ReturnData !== false);
+    assert.match(expression.Expression, /errors >= 3 AND 100 \* errors \/ invocations >= 1/);
+    const body = JSON.stringify(a.Metrics);
+    for (const fn of ['Api', 'Calendar', 'Retention']) assert.ok(body.includes(logicalId(fn)), fn);
+    assert.ok(!body.includes(logicalId('Account')));
+    const names = a.Metrics.filter((m: any) => m.MetricStat).map((m: any) => m.MetricStat.Metric.MetricName).sort();
+    assert.deepEqual(names, ['Errors', 'Errors', 'Errors', 'Invocations', 'Invocations', 'Invocations']);
+    // The count still rolls a release back; the rate only decides what pages.
+    const [[id]] = ofType('AWS::CloudWatch::Alarm').filter(([id]) => id.startsWith('LambdaErrorRate'));
+    assert.ok(!JSON.stringify(ofType('AWS::CodeDeploy::DeploymentGroup')).includes(id));
   });
 
   it("alarms on the account function's own errors, without holding back a release", () => {
@@ -1007,7 +1017,8 @@ describe('observability', () => {
   });
 
   it('keeps the push alarms out of the release alarms', () => {
-    const release = JSON.stringify(t.toJSON().Outputs.ReleaseAlarms.Value);
+    const groups = Object.values(t.toJSON().Resources as Record<string, any>).filter((r) => r.Type === 'AWS::CodeDeploy::DeploymentGroup');
+    const release = JSON.stringify(groups.map((g) => g.Properties.AlarmConfiguration));
     for (const name of ['CalendarChannelRenewals', 'CalendarNotificationsRejected', 'CalendarMissedNotifications', 'CalendarNotify5xx', 'CalendarNotifyThrottled']) {
       assert.doesNotMatch(release, new RegExp(name), name);
     }
@@ -1332,14 +1343,14 @@ describe('release role', () => {
     assert.deepEqual(statement.Condition, { ArnEquals: { 'aws:PrincipalArn': { 'Fn::Join': ['', ['arn:', { Ref: 'AWS::Partition' }, ':iam::333333333333:role/multiscale-pipeline']] } } });
   });
 
-  it("may read the test users' passwords, logs, metrics, alarms and outputs, and write the release bucket, and nothing else", () => {
+  it("may read the test users' passwords, logs, metrics and outputs, and write the release bucket, and nothing else", () => {
     const resources = withPipeline('prod', 'app.example.net');
     const [roleId] = roleOf(resources)!;
     const statements = Object.values(resources)
       .filter((r) => r.Type === 'AWS::IAM::Policy' && r.Properties.Roles.some((x: any) => x.Ref === roleId))
       .flatMap((p) => p.Properties.PolicyDocument.Statement as any[]);
     const actionsOf = statements.flatMap((s) => [s.Action].flat()).sort();
-    assert.deepEqual(actionsOf.filter((a) => !a.startsWith('s3:')), ['cloudformation:DescribeStacks', 'cloudwatch:DescribeAlarms', 'cloudwatch:GetMetricStatistics', 'logs:FilterLogEvents', 'ssm:GetParameter']);
+    assert.deepEqual(actionsOf.filter((a) => !a.startsWith('s3:')), ['cloudformation:DescribeStacks', 'cloudwatch:GetMetricStatistics', 'logs:FilterLogEvents', 'ssm:GetParameter']);
     const ssm = statements.find((s) => s.Action === 'ssm:GetParameter');
     assert.match(JSON.stringify(ssm.Resource), /parameter\/multiscale\/prod\/\*-user-password"/);
     assert.ok(!actionsOf.some((a) => a.startsWith('dynamodb:') || a.startsWith('lambda:') || a === '*'));
@@ -1373,7 +1384,8 @@ describe('paging', () => {
     assert.ok(rule, 'no rule forwards to the bus');
     assert.equal(others.length, 0);
     const forwarded = (rule.Properties.EventPattern.resources as any[]).map((r) => r['Fn::GetAtt'][0].replace(/[0-9A-F]{8}$/, ''));
-    assert.deepEqual(forwarded, ['Api5xxRate', 'ApiLatency', 'LambdaErrors', 'CanaryFailures', 'PagingLinkPagingSmoke']);
+    // The Lambda error rate, not the count: one crash or timeout emails and can roll a canary back, but pages no one.
+    assert.deepEqual(forwarded, ['Api5xxRate', 'ApiLatency', 'LambdaErrorRate', 'CanaryFailures', 'PagingLinkPagingSmoke']);
     assert.deepEqual(rule.Properties.EventPattern.detail, { state: { value: ['ALARM', 'OK'] } });
   });
 
@@ -1392,13 +1404,12 @@ describe('paging', () => {
   });
 
   it('has a PagingSmoke in prod, which is never a release alarm', () => {
-    const { Resources, Outputs } = synth('prod');
+    const { Resources } = synth('prod');
     const [[smokeId], ...others] = smokes(Resources);
     assert.equal(others.length, 0);
     for (const [, group] of Object.entries(Resources).filter(([, r]) => r.Type === 'AWS::CodeDeploy::DeploymentGroup')) {
       assert.ok(!JSON.stringify(group.Properties.AlarmConfiguration).includes(smokeId), 'PagingSmoke would hold a release back and roll a canary back');
     }
-    assert.ok(!JSON.stringify(Outputs.ReleaseAlarms.Value).includes(smokeId));
   });
 
   // On any alarm, SetAlarmState could set Api5xxRate to OK and hide an incident, or to ALARM, which pages and rolls a

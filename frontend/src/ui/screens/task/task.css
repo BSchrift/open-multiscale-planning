@@ -191,11 +191,14 @@
   min-height: var(--tap);
 }
 
+/* At the larger text sizes the buttons wrap onto another line rather than squeeze over each other and their words. */
 [data-layout='phone'] .taskpopbar {
+  flex-wrap: wrap;
   padding-bottom: max(var(--space-3), env(safe-area-inset-bottom));
 }
 
 [data-layout='phone'] .taskpopbar .btn {
+  flex-shrink: 0;
   min-width: 88px;
 }
 

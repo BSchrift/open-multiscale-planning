@@ -93,11 +93,12 @@ extension XCUIApplication {
 
     /// Taps a tab, then waits for the app's word that it shows that tab's screen (BridgeViewController.swift), without
     /// reading the page. A tap that showed nothing in the time a screen takes was lost, as the first after a launch now
-    /// and then is, so it's tapped again.
-    func show(tab: String, file: StaticString = #filePath, line: UInt = #line) {
+    /// and then is, so it's tapped again. A tab whose name goes on with a count, such as "Inbox, 1 to sort", passes it as
+    /// its label.
+    func show(tab: String, label: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
         for _ in 0..<2 {
             let shown = XCTDarwinNotificationExpectation(notificationName: measured + "screen." + tab.lowercased())
-            tapWeb(tab, file: file, line: line)
+            tapWeb(label ?? tab, file: file, line: line)
             if XCTWaiter.wait(for: [shown], timeout: patience) == .completed { return }
         }
         XCTFail("\(tab) never showed. On screen:\n\(debugDescription)", file: file, line: line)
@@ -129,6 +130,25 @@ extension XCUIApplication {
         let reached = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: clear, object: nil)], timeout: patience) == .completed
         let at = elements.map { "\($0.label) at \($0.frame)" }.joined(separator: ", ")
         XCTAssertTrue(reached, "\(at): not all clear above the keyboard and its bar, from \(top()). On screen:\n\(debugDescription)", file: file, line: line)
+    }
+
+    /// Puts the software keyboard away with the Done on its bar, as a person would, and waits for it to go. Done is
+    /// tapped once it's in reach: tapped while the keyboard and its bar still slide up, XCUITest found it out of reach
+    /// and failed trying to scroll it into view ("failed to scroll to visible (by AX action)").
+    func putTheKeyboardAway(file: StaticString = #filePath, line: UInt = #line) {
+        let keyboard = keyboards.element
+        let done = toolbars.buttons["Done"]
+        tapWhenInReach(done, file: file, line: line)
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: patience), "the keyboard is still up. On screen:\n\(debugDescription)", file: file, line: line)
+    }
+
+    /// Waits until the element is on the screen and nothing covers it, such as a toast or the keyboard's bar, then taps
+    /// it once. A tap while something covers it lands on that instead, or XCUITest fails it as out of reach.
+    func tapWhenInReach(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let inReach = NSPredicate { _, _ in element.exists && element.isHittable }
+        let reached = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: inReach, object: nil)], timeout: patience) == .completed
+        XCTAssertTrue(reached, "\(element) is out of reach. On screen:\n\(debugDescription)", file: file, line: line)
+        element.tap()
     }
 
     /// Launches, then waits for the web view to load its page before anything reads the page. Reading a web view whose
@@ -215,10 +235,10 @@ func seedTime(now: Date, calendar: Calendar = .current) -> Date {
  * changes, so after a lost tap on Goals, a tap on Today, the screen it was still on, said nothing, and the test waited
  * out both tries.
  */
-func onTab(_ tab: String, _ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+func onTab(_ tab: String, label: String? = nil, _ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
     if element.waitForExistence(timeout: 10) { return }
     app.show(tab: tab == "Today" ? "Goals" : "Today", file: file, line: line)
-    app.show(tab: tab, file: file, line: line)
+    app.show(tab: tab, label: label, file: file, line: line)
     exists(element, file: file, line: line)
 }
 
@@ -267,11 +287,16 @@ func openLink(_ link: String, until opened: @escaping () -> Bool) {
 }
 
 /// The real app, through its web view: what ShellUITests, CaptureUITests, TaskPopupUITests and TodayUITests share.
-/// Nothing in them touches what the extensions add, so these run once, with them on, as the released app has them.
-/// With them off, OfflineUITests and NativeUITests run the app as a free personal team's.
+/// Nothing in them touches what the extensions add, so each runs once: with them on, as the released app has them, or
+/// with them off, where a file says so, to even out the two builds' runs, which CI gives a Mac each. With them off,
+/// OfflineUITests also runs the app as a free personal team's.
 class ShellTestCase: XCTestCase {
+    /// Which build this file's tests run in.
+    class var withTheExtensions: Bool { true }
+
     override func setUpWithError() throws {
         continueAfterFailure = false
-        try XCTSkipUnless(extensionsEnabled, "the shell tests run once, with the extensions on")
+        let build = Self.withTheExtensions ? "on" : "off"
+        try XCTSkipUnless(extensionsEnabled == Self.withTheExtensions, "this file's shell tests run once, with the extensions \(build)")
     }
 }

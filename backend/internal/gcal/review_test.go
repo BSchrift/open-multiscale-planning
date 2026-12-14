@@ -245,17 +245,6 @@ func fmtAny(v any) string { b, _ := json.Marshal(v); return string(b) }
 var _ = calendar.Event{}
 var _ = fakes.DefaultGoogleAccount
 
-// countingSecrets counts reads of each secret.
-type countingSecrets struct {
-	*memSecrets
-	reads map[string]int
-}
-
-func (c *countingSecrets) Get(ctx context.Context, name string) (string, error) {
-	c.reads[name]++
-	return c.memSecrets.Get(ctx, name)
-}
-
 // When the connections can't be read, the schedule and the stream fail, so the Lambda's error alarm sees it, rather than
 // quietly starting no one.
 func TestDispatchAndWakeFailWhenConnectionsCantBeRead(t *testing.T) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { captureWhen, findWhen, firstOverlap, nextFreeStart, openingDay, openingStart, overlapWords } from './captureSlot';
+import { captureWhen, findWhen, firstOverlap, nextFreeStart, overlapWords } from './captureSlot';
 import type { AvailabilityBlock } from './types';
 import type { SlotContext, Span } from './slots';
 
@@ -75,9 +75,14 @@ describe('captureWhen, what the Day and Starts at fields place', () => {
     }
   });
 
-  it('places nothing for an emptied field, and says Save won’t place it', () => {
-    expect(captureWhen(fields('', '09:00'), 30, NOW)).toEqual({ date: '', at: '09:00', slot: null, note: "No day set, so Save won't place it." });
-    expect(captureWhen(fields(WED, ''), 30, NOW)).toEqual({ date: WED, at: '', slot: null, note: "No start time set, so Save won't place it." });
+  it('places nothing for an empty field, with nothing to say: no day, or a day alone, which saves with no block', () => {
+    expect(captureWhen(fields('', '09:00'), 30, NOW)).toEqual({ date: '', at: '09:00', slot: null });
+    expect(captureWhen(fields(WED, ''), 30, NOW)).toEqual({ date: WED, at: '', slot: null });
+  });
+
+  it('moves a day alone before today to today, and says so, but keeps today late in the day', () => {
+    expect(captureWhen(fields('2026-11-28', ''), 30, NOW)).toEqual({ date: TUE, at: '', slot: null, note: 'Moved to today, the earliest day.' });
+    expect(captureWhen(fields(TUE, ''), 30, { date: TUE, minutes: 22 * 60 + 50 })).toEqual({ date: TUE, at: '', slot: null });
   });
 
   it('moves today to tomorrow once there’s no quarter hour left before the calendar ends', () => {
@@ -88,38 +93,6 @@ describe('captureWhen, what the Day and Starts at fields place', () => {
       slot: { date: WED, start: 540, end: 570 },
       note: 'Moved to tomorrow, the earliest day.',
     });
-  });
-});
-
-describe('where the fields start when the row opens', () => {
-  it('is today, or tomorrow once today has no quarter hour left', () => {
-    expect(openingDay(NOW)).toBe(TUE);
-    expect(openingDay({ date: TUE, minutes: 22 * 60 + 45 })).toBe(TUE);
-    expect(openingDay({ date: TUE, minutes: 22 * 60 + 46 })).toBe(WED);
-  });
-
-  it('starts at the first free time of its length after the next quarter hour, past what is placed and other calendars’ events', () => {
-    expect(openingStart(TUE, 30, 'project', NOW, ctx())).toBe(15 * 60);
-    expect(openingStart(TUE, 30, 'project', NOW, ctx({ placed: [span(15 * 60, 15 * 60 + 15)] }))).toBe(15 * 60 + 15);
-    // A shorter task fits before Team sync.
-    expect(openingStart(TUE, 15, 'project', NOW, ctx())).toBe(13 * 60 + 45);
-  });
-
-  it('skips hours unavailable for that kind of work', () => {
-    const afternoon: AvailabilityBlock = { days: 'all', from: 13 * 60, to: 16 * 60, projects: true, one_offs: false };
-    expect(openingStart(TUE, 30, 'project', NOW, ctx({ availability: [NIGHT, afternoon] }))).toBe(16 * 60);
-    expect(openingStart(TUE, 30, 'one_off', NOW, ctx({ availability: [NIGHT, afternoon] }))).toBe(15 * 60);
-  });
-
-  it('is the next quarter hour when nothing is free today', () => {
-    expect(openingStart(TUE, 30, 'project', NOW, ctx({ busy: [span(13 * 60, 23 * 60, { title: 'Offsite' })] }))).toBe(13 * 60 + 45);
-    expect(openingStart(TUE, 30, 'project', NOW, null)).toBe(13 * 60 + 45);
-  });
-
-  it('on another day, starts at the first free time from the start of your available hours', () => {
-    const late = { date: TUE, minutes: 22 * 60 + 50 };
-    expect(openingStart(WED, 30, 'project', late, ctx({ busy: [] }))).toBe(7 * 60);
-    expect(openingStart(WED, 30, 'project', late, ctx({ busy: [{ date: WED, start: 7 * 60, end: 9 * 60, title: 'Gym' }] }))).toBe(9 * 60);
   });
 });
 
@@ -159,9 +132,9 @@ describe('findWhen, a day and time in the name', () => {
     expect(findWhen('Dentist this Thursday 3pm', NOW)).toEqual({ date: '2026-12-03', start: 15 * 60, name: 'Dentist', words: 'this Thursday 3pm' });
   });
 
-  it('offers nothing for today alone, which Add a day and time already opens on', () => {
-    expect(findWhen('Call mum today', NOW)).toBeNull();
-    expect(findWhen('Gym Tuesday', NOW)).toBeNull();
+  it('takes today alone too, as Add day starts with no day', () => {
+    expect(findWhen('Call mum today', NOW)).toEqual({ date: TUE, start: null, name: 'Call mum', words: 'today' });
+    expect(findWhen('Gym Tuesday', NOW)).toEqual({ date: TUE, start: null, name: 'Gym', words: 'Tuesday' });
   });
 
   it('puts a time alone on today, or tomorrow once it has gone by', () => {

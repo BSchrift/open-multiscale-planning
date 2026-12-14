@@ -312,7 +312,10 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 
 - **Delete asks first; Drop doesn't.** Delete asks Delete {name}? with Yes, delete and Cancel. Drop runs at once, with
   Undo in its toast. A project is the exception, since closing it closes its open tasks too: Mark done and Drop both
-  ask, and say the cost, as in Drop Kitchen renovation and its 2h left? with Yes, drop and Cancel.
+  ask. With no open tasks they ask in place, as in Drop Kitchen renovation? with Yes, drop and Cancel. With open tasks
+  they open one dialog, Mark Kitchen renovation done? over 4 open tasks, 5h, where All 4 tasks or each task's row sets
+  where it goes, and Yes with a task still on Choose asks Where do these 2 tasks go? with Back and Drop 2 tasks. Its
+  toast says what each went to, verbs first: Marked Kitchen renovation done. Moved 2 tasks, marked 1 done, deleted 1.
 - **Done is the only word for finished.** Finished, Completed and Met never appear. A project's last checkpoint is
   Project end. Done is never a button that only closes. Mark done is a plain button; only Drop and Delete are drawn as
   destructive.

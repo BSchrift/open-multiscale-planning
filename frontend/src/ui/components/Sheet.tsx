@@ -15,6 +15,8 @@ export function Sheet(props: {
   tall?: boolean;
   /** Another class for the sheet, for one that sizes itself. */
   className?: string;
+  /** Out of sight while a dialog it opened takes its place, such as Project settings' close dialog. */
+  hidden?: boolean;
   children: ReactNode;
 }) {
   const { layout } = useApp();
@@ -30,7 +32,7 @@ export function Sheet(props: {
     shown !== null ? document.querySelector<HTMLElement>('[data-layout]') : ((flow?.current?.firstElementChild as HTMLElement | null | undefined) ?? null),
   );
   // Out of sight with the pane it opened from, as it was when it was drawn inside it.
-  const hide = shown === false ? { visibility: 'hidden' as const } : undefined;
+  const hide = shown === false || props.hidden ? { visibility: 'hidden' as const } : undefined;
   const sheet = (
     <div
       ref={ref}

@@ -2,14 +2,14 @@
 // future blocks and picks here, or it would keep its time and fire reminders. Also making a home for an Inbox item,
 // which can close it.
 
-import { backlogId, fileToBacklog } from './backlog';
+import { backlogId, fileToBacklog, isBacklog } from './backlog';
 import type { Clock } from './clock';
 import { formatDate, instantMs, localDate, nowInstant, thisWeek, today, weekStart } from './dates';
 import type { Params, Sql } from './db';
 import { applyPlanChange, undoLastChange } from './plan';
 import type { PlanChange, ProjectPlan, RecordWrite, ScheduledWork } from './plan';
 import { futureBlocks, futurePicks } from './queries';
-import { getRecord, weekPickId } from './records';
+import { getRecord, listRecords, weekPickId } from './records';
 import { GRID } from './slots';
 import type { Writer } from './records';
 import { blocksToRelease, isRepeating, retick, tick, untick } from './schedule';
@@ -68,6 +68,21 @@ export async function scheduledWork(sql: Sql, taskIds: readonly string[], clock:
     picks.push(...(await futurePicks(sql, { task_id, week_start })));
   }
   return { blocks, picks };
+}
+
+/**
+ * The goals whose backlogs, and the projects and open milestones, a task can move to, as Belongs to and closing a
+ * project list them: goals in their order, projects by id, milestones by date then name. `keep` is where a task is now,
+ * listed even when it's no longer open.
+ */
+export async function taskHomes(sql: Sql, keep: { goal?: string | undefined; project?: string | null | undefined; milestone?: string | null | undefined } = {}) {
+  const projects = (await listRecords(sql, 'project')).filter((p) => !isBacklog(p) && (p.state === 'active' || p.state === 'paused' || p.id === keep.project));
+  const goals = (await listRecords(sql, 'objective')).filter((g) => g.state !== 'archived' || g.id === keep.goal);
+  goals.sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || (a.id < b.id ? -1 : 1));
+  const milestones = (await listRecords(sql, 'milestone'))
+    .filter((m) => (!m.met_at && !m.dropped_at) || m.id === keep.milestone)
+    .sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999') || a.title.localeCompare(b.title));
+  return { goals, projects, milestones };
 }
 
 /**

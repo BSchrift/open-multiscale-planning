@@ -1,0 +1,1 @@
+Undo now says Can't undo if the item changed since, and a skip made again after Undo stays.

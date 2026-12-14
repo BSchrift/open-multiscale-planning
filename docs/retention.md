@@ -78,6 +78,11 @@ A task's day, deadline and time range are fields of the task, kept while it is. 
 From Mon, Overdue and what waits for a new time are read from the tasks, their blocks and their finishes, so an open task
 long past its day stays until it's done or deleted, and a done one goes with its task (`src/core/dayList.ts`).
 
+The diagnostic log that **Settings > Diagnostics** exports is not synced data and none of these periods apply to it. Each
+device keeps its own in the page's local storage, never sent: the newest 2,000 entries from the last 7 days
+(`frontend/src/core/diagnosticLog.ts`). It holds errors, syncs and the app's comings and goings, and nothing anyone
+wrote in a record.
+
 ## The configuration
 
 [config/retention.yaml](../config/retention.yaml) holds a block per environment: `prod`, `staging` and `local`, each

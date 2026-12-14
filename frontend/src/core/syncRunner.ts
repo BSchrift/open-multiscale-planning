@@ -19,6 +19,8 @@ import { deleteAccount, exportData, isFilesLink } from './account';
 import type { AppConfig } from './appConfig';
 import { sweepOrphans } from './attachments';
 import { createAuth, tokenSubject } from './auth';
+import { diagnosticLog } from './diagnosticLog';
+import type { DiagnosticLog } from './diagnosticLog';
 import type { Clock } from './clock';
 import { nowInstant } from './dates';
 import { getMeta, META, refreshStatistics, setMeta } from './db';
@@ -79,8 +81,10 @@ export function createSyncRunner(deps: {
    * account's. Resolves to whether it erased.
    */
   onAccountDeleted?(account: string | null): Promise<boolean>;
+  /** Where each sync's result goes, for Settings > Export diagnostic log. The app's own log unless a test gives one. */
+  log?: DiagnosticLog;
 }) {
-  const { db, clock, lifecycle, send } = deps;
+  const { db, clock, lifecycle, send, log = diagnosticLog } = deps;
   let running: Promise<void> | null = null;
   let again = false;
   const watchers = new Set<() => void>();
@@ -130,9 +134,12 @@ export function createSyncRunner(deps: {
         await tx.run('DELETE FROM meta WHERE key = :key', { key: META.lastSyncError });
       });
       db.notifyChanged({ source: 'status' });
+      log.add('info', 'sync', pulled === 0 ? 'Synced, nothing new' : `Synced, ${pulled} ${pulled === 1 ? 'change' : 'changes'} pulled`);
     } catch (err) {
       perf.cancel('sync.pull');
-      if (!(err instanceof SyncError)) console.error('Sync failed', err);
+      // An unexpected failure reaches the diagnostic log through the console, with its stack (watchErrors).
+      if (err instanceof SyncError) log.add('warn', 'sync', `Sync failed: ${err.code}`);
+      else console.error('Sync failed', err);
       let code = err instanceof SyncError ? err.code : 'error';
       if (code === 'account_deleted' && deps.onAccountDeleted) {
         const erased = await deps.onAccountDeleted((err as SyncError).account).catch((e: unknown) => (console.error('Erasing a deleted account failed', e), true));

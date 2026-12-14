@@ -139,6 +139,13 @@ export interface Platform {
   showMenu?(items: readonly NativeMenuItem[]): Promise<string | null>;
   /** Only where native code can measure the app: memory, and memory warnings. */
   readonly diagnostics?: Diagnostics;
+  /** The SQLite build the database runs on, for the diagnostic log. */
+  readonly database?: string;
+  /**
+   * Only where the page can't download a file: the iPhone, which offers it in the share sheet, for Files, Mail or
+   * AirDrop. Elsewhere screens download it (download.ts), and the Mac app asks where to save it.
+   */
+  saveFile?(name: string, text: string): Promise<void>;
   /** Only where native code can read the battery, and on the Mac each process's CPU (docs/performance.md, Battery). */
   readonly energy?: Energy;
   /** Only in the apps, whose native code checks and installs a downloaded web bundle. */

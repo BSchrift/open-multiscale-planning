@@ -320,6 +320,11 @@ button('Diagnostics', async () => {
   log(`previous:${snap.previous?.state ?? 'none'}`);
   return snap.footprint > 0 && snap.peak >= snap.footprint && /^\w+\d/.test(snap.model ?? '') ? 'diagnostics:ok' : `diagnostics:${JSON.stringify(snap)}`;
 });
+// Settings > Export diagnostic log's share sheet. Done once the sheet shows, which the UI test then closes.
+button('Share file', async () => {
+  await platform.saveFile!('multiscale-diagnostics-check.json', '{"file":"multiscale-diagnostic-log"}');
+  return 'sharefile:shown';
+});
 // What MetricKit would deliver, kept by the energy plugin as it keeps a real delivery, through the debug build's hook.
 button('Deliver energy', async () => {
   // After taking any an earlier run left, so the check sees only these.

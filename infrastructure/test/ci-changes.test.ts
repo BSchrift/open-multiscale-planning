@@ -304,7 +304,7 @@ describe('frontend/scripts/native-boundary.txt', () => {
     const native = [
       /from '@capacitor|@capacitor-community\/|@aparajita\/capacitor|\bCapacitor\./,
       /kind [!=]== 'ios'|data-platform/,
-      /platform\??\.(notifications|lifecycle|widgets|shareImport|pickDuration|haptic|onAppLink|onDeepLink|updates|diagnostics|energy|setAppearance|openDownload|tokens)\b/,
+      /platform\??\.(notifications|lifecycle|widgets|shareImport|pickDuration|haptic|onAppLink|onDeepLink|updates|diagnostics|energy|setAppearance|openDownload|saveFile|tokens)\b/,
       /env\(safe-area-inset|var\(--keyboard|var\(--viewport|visualViewport/,
       /type="file"|\bcapture=/,
     ];

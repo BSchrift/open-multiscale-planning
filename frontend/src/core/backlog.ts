@@ -9,6 +9,7 @@ import type { Clock } from './clock';
 import { addMonths, nowInstant, today } from './dates';
 import type { Sql } from './db';
 import { applyPlanChange, currentStretch, nextStretch } from './plan';
+import { SQL } from './queries';
 import type { CadenceSettings, PlanChange, RecordWrite } from './plan';
 import { getRecord, getSettings } from './records';
 import type { Writer } from './records';
@@ -109,25 +110,13 @@ export async function addToBacklog(w: Writer, goalId: string, fields: Fields<'ta
 export const UNTOUCHED_MONTHS = 6;
 
 /**
- * When each open backlog task was last touched, in epoch ms: the newest of its own field writes (leaving out the app's
- * automatic writes and expiry), its latest pick's week and its latest block's start. Arrival counts, since moving a
- * task in writes project_id, and so does Keep, which writes kept_at.
+ * When each open backlog task, and each open Later one off, was last touched, in epoch ms: the newest of its own field
+ * writes (leaving out the app's automatic writes and expiry), its latest pick's week and its latest block's start.
+ * Arrival counts, since moving a task in writes project_id, and so does Keep, which writes kept_at, and setting Later,
+ * which writes later_on.
  */
 export async function backlogTouches(sql: Sql): Promise<Record<string, number>> {
-  const rows = await sql.all<{ id: string; clocks: string; picked: string | null; placed: string | null }>(
-    // Picks and blocks are each read once, grouped, rather than once per task: picks have no index by task.
-    `WITH bt AS (
-       SELECT id, clocks FROM records
-       WHERE type = 'task' AND json_extract(data, '$.project_id') >= :from AND json_extract(data, '$.project_id') < :to
-         AND json_extract(data, '$.done_at') IS NULL AND json_extract(data, '$.cancelled_at') IS NULL
-         AND json_extract(data, '$.deleted_at') IS NULL)
-     SELECT bt.id, bt.clocks, p.picked, b.placed FROM bt
-     LEFT JOIN (SELECT task_id, MAX(week_start) AS picked FROM week_pick
-                WHERE deleted_at IS NULL AND task_id IN (SELECT id FROM bt) GROUP BY task_id) p ON p.task_id = bt.id
-     LEFT JOIN (SELECT task_id, MAX(start) AS placed FROM time_block
-                WHERE deleted_at IS NULL AND task_id IN (SELECT id FROM bt) GROUP BY task_id) b ON b.task_id = bt.id`,
-    { from: PREFIX, to: 'backlog;' },
-  );
+  const rows = await sql.all<{ id: string; clocks: string; picked: string | null; placed: string | null }>(SQL.untouched);
   const out: Record<string, number> = {};
   for (const row of rows) {
     const walls = Object.entries(JSON.parse(row.clocks) as Record<string, string>)

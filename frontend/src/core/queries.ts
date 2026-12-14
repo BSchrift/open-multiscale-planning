@@ -400,6 +400,27 @@ export const SQL = {
     WHERE goal IS NOT NULL
     GROUP BY goal HAVING wall IS NOT NULL`,
 
+  // What the stretch review asks Keep or Delete of (core/backlog.ts backlogTouches): each open task in a goal's backlog,
+  // whose ids all start backlog:, and each open Later one off, with its clocks, latest pick's week and latest block's
+  // start. Picks and blocks are each read once, for those tasks alone, beside the tasks' rows and grouped with them, so
+  // no join needs an index made on the fly: picks have none by task.
+  untouched: `
+    WITH bt AS (
+      SELECT id, clocks FROM records
+      WHERE type = 'task' AND json_extract(data, '$.project_id') >= 'backlog:' AND json_extract(data, '$.project_id') < 'backlog;'
+        AND json_extract(data, '$.done_at') IS NULL AND json_extract(data, '$.cancelled_at') IS NULL
+        AND json_extract(data, '$.deleted_at') IS NULL
+      UNION ALL
+      SELECT id, clocks FROM records
+      WHERE type = 'task' AND json_extract(data, '$.kind') = 'one_off' AND json_extract(data, '$.later_on') IS NOT NULL
+        AND json_extract(data, '$.done_at') IS NULL AND json_extract(data, '$.cancelled_at') IS NULL
+        AND json_extract(data, '$.deleted_at') IS NULL)
+    SELECT id, MAX(clocks) AS clocks, MAX(picked) AS picked, MAX(placed) AS placed FROM (
+      SELECT id, clocks, NULL AS picked, NULL AS placed FROM bt
+      UNION ALL SELECT task_id, NULL, week_start, NULL FROM week_pick WHERE deleted_at IS NULL AND task_id IN (SELECT id FROM bt)
+      UNION ALL SELECT task_id, NULL, NULL, start FROM time_block WHERE deleted_at IS NULL AND task_id IN (SELECT id FROM bt))
+    GROUP BY id`,
+
   // Everything Search finds, and the names of the places they live in, live ones only.
   // Tasks are most of these, so the planner can judge a scan as quick, which it isn't once blocks outnumber them.
   searchList: `${SEARCH_ROW}
@@ -460,6 +481,7 @@ export const QUERY_INDEX = {
   futurePicks: ['pick_week'],
   weekPractices: ['block_start'],
   goalChanges: [],
+  untouched: ['task_project', 'task_kind', 'block_task'],
   searchList: ['records_by_type'],
   searchChanged: [],
 } as const satisfies Record<keyof typeof SQL, readonly string[]>;

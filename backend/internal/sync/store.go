@@ -426,6 +426,14 @@ func clearOvertakenExpiry(change, merged Fields) {
 	}
 }
 
+// BlockEnd is when a time block ends: ended_at once it has ended, else end.
+func BlockEnd(fields Fields) (time.Time, bool) {
+	if ended, _ := fields["ended_at"].V.(string); ended != "" {
+		return instantField(fields, "ended_at")
+	}
+	return instantField(fields, "end")
+}
+
 func instantField(fields Fields, name string) (time.Time, bool) {
 	value, _ := fields[name].V.(string)
 	at, err := time.Parse(time.RFC3339, value)
@@ -638,6 +646,9 @@ func recordItem(table, sub string, record mergedRecord, seq int64) (types.Transa
 	if !record.expires.IsZero() {
 		item[ttlAttribute] = number(record.expires.Unix())
 	}
+	if end, ok := BlockEnd(record.fields); ok && strings.HasPrefix(record.sk, recordKey("time_block", "")) {
+		item[BlockEndAttribute] = number(end.UnixMilli())
+	}
 	return types.TransactWriteItem{Put: &types.Put{TableName: aws.String(table), Item: item}}, nil
 }
 
@@ -811,6 +822,10 @@ const (
 	DeletedKey = "meta#deleted"
 	// ttlAttribute is the table's TTL attribute: when the item expires, in epoch seconds.
 	ttlAttribute = "expires_at"
+	// BlockEndIndex finds a person's time blocks by when they end, on BlockEndAttribute, which only time blocks carry.
+	BlockEndIndex = "by_block_end"
+	// BlockEndAttribute is when a time block ends, as BlockEnd reads it, in epoch milliseconds.
+	BlockEndAttribute = "block_end"
 	// The table's generation is one item for every user, absent until the first restore from backup. The restore's last
 	// step writes a new one, which a counter can't stand in for: other devices may have moved it past an old cursor.
 	generationPK  = "meta"

@@ -30,7 +30,7 @@ export interface Kpi {
   kind: 'repeatable' | 'launch' | 'run' | 'build';
   /** How much slower its p95 has to be, besides 10%, before the PR check calls it slower. */
   floorMs?: number;
-  /** Kept for trends and never compared or gated: sync.push, whose 2-second wait hides a slower push. */
+  /** Kept for trends and never compared or gated: sync.push, whose wait of 2 to 10 seconds hides a slower push. */
   trendOnly?: true;
   /** Measured nowhere yet, so a run that leaves it out is expected. */
   notYetMarked?: true;

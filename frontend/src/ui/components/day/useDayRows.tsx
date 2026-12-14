@@ -8,6 +8,7 @@ import type { DayListRow } from '../../../core/dayList';
 import type { LocalDate } from '../../../core/types';
 import { useFocusLanding } from '../useFocusLanding';
 import { DayRow } from './DayRow';
+import type { RowActions } from './DayRow';
 import { useDayTick } from './useDayTick';
 
 /** Past a ticked row's fade, two of --dur-slow, for when its animation never ends, as when the list folds meanwhile. */
@@ -19,6 +20,7 @@ export function useDayRows(
   today: LocalDate,
   list: RefObject<HTMLElement | null>,
   head: RefObject<HTMLElement | null>,
+  actions?: RowActions,
   pills?: (row: DayListRow) => ReactNode,
 ) {
   const ticks = useDayTick();
@@ -64,7 +66,16 @@ export function useDayRows(
     /** Focuses a row's circle, by its task's title. */
     focus: (title: string) => land(() => circle(title)),
     draw: (row: DayListRow) => (
-      <DayRow key={row.task.id} row={row} today={today} leaving={leaving.has(row.task.id)} pills={pills?.(row)} onToggle={toggle} onLeft={() => left(row.task.id)} />
+      <DayRow
+        key={row.task.id}
+        row={row}
+        today={today}
+        leaving={leaving.has(row.task.id)}
+        pills={pills?.(row)}
+        onToggle={toggle}
+        onLeft={() => left(row.task.id)}
+        actions={row.done ? undefined : actions}
+      />
     ),
   };
 }

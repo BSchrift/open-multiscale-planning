@@ -23,7 +23,8 @@ import { DayTimeline } from './DayTimeline';
 import { NowCard } from './NowCard';
 import { NotesToday } from '../notes/NoteList';
 import { DayListColumn } from './DayListColumn';
-import { dayList } from '../../../core/dayList';
+import { beforeThisWeek, dayList } from '../../../core/dayList';
+import type { DayListRow } from '../../../core/dayList';
 import { QueuePanel } from './QueuePanel';
 import { ToSchedule } from './ToSchedule';
 import { ShiftPanel, useConflict } from './ShiftPanel';
@@ -188,11 +189,13 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
   );
 
   // The day's tasks with no time, in a column beside the day, with the filter's tags.
-  const listRows = dayList(data.tasks, [...data.recent, ...data.ahead], data.completions, data.date, clock).filter((r) => matchesFilter(tagsOf(r.task.tags), tagUi.filter));
+  const tagged = (r: DayListRow) => matchesFilter(tagsOf(r.task.tags), tagUi.filter);
+  const listRows = dayList(data.tasks, [...data.recent, ...data.ahead], data.completions, data.date, clock).filter(tagged);
+  const before = beforeThisWeek(data.tasks, [...data.recent, ...data.ahead], clock).filter(tagged);
   return (
-    <div className={`wrap stack24 today${listRows.length ? ' dlgrid' : ''}`}>
+    <div className={`wrap stack24 today${listRows.length || before.length ? ' dlgrid' : ''}`}>
       <Head date={data.date} title="Today" slot={slot} statusId={slotted ? tagUi.statusId : undefined} />
-      <DayListColumn rows={listRows} today={data.date} tags={cal} />
+      <DayListColumn rows={listRows} before={before} today={data.date} tags={cal} />
       {skipped && !nextRow && <Banner />}
       <Alerts alerts={alerts} />
       {panel === 'shift' && shift && <ShiftPanel plan={shift} connected={data.connected} onClose={() => setPanel(null)} />}

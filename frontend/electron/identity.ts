@@ -51,6 +51,8 @@ export function builderConfig(env: AppEnv, identity: AppIdentity, downloadsUrl?:
       enableNodeCliInspectArguments: false,
       enableEmbeddedAsarIntegrityValidation: true,
       onlyLoadAppFromAsar: true,
+      // Every window loads from the app's own scheme (main.ts), so no page gets file://'s extra reach.
+      grantFileProtocolExtraPrivileges: false,
     },
     // electron-updater reads Resources/app-update.yml before it downloads an app, for the folder it downloads into, and
     // electron-builder writes that file into a disk image's or zip's app only from this setting. The app points the

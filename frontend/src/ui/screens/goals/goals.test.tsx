@@ -572,6 +572,40 @@ describe('Goals', () => {
     expect(within(group('Make a starter')).getByText('Milestone: Make a starter')).toHaveClass('latetext');
   });
 
+  // Make a starter is overdue, so the page has the timeline and the overdue question to put after the tasks.
+  const startsWithTasks = (within: HTMLElement) => {
+    const groups = [...within.querySelectorAll('.msgroup')];
+    const headings = groups.map((g) => g.querySelector('h2'));
+    expect(headings.map((h) => h?.closest('.msgroup')?.getAttribute('aria-label'))).toEqual([
+      'Milestone: Buy flour',
+      'Milestone: Make a starter',
+      'Milestone: First loaf',
+      'Milestone: Share a loaf',
+      'Project end, due Dec 15',
+    ]);
+    expect(headings[1]).toHaveAccessibleName('Milestone: Make a starter, 1 of 2 done, due Oct 25');
+    expect(headings[4]).toHaveAccessibleName('Project end, due Dec 15');
+    const after = (el: Element) => expect(groups.at(-1)!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    after(screen.getByRole('img', { name: /Project end, due Dec 15/ }));
+    after(screen.getByRole('group', { name: 'Make a starter was due Oct 25' }));
+  };
+
+  it.each(['desktop', 'phone'] as const)('on %s, the project page starts with its tasks under milestone headings, then the timeline and the overdue question', async (layout) => {
+    await project(layout);
+    const title = await screen.findByRole('heading', { level: 1, name: 'Bake a sourdough loaf' });
+    startsWithTasks(document.body);
+    // The tasks are the first headings after the title.
+    const all = screen.getAllByRole('heading');
+    expect(all[all.indexOf(title) + 1]?.closest('.msgroup')).toHaveAttribute('aria-label', 'Milestone: Buy flour');
+  });
+
+  it('on desktop, a project opened in place in Goals starts with its tasks', async () => {
+    await renderScreen('goals', { seed: bread });
+    await userEvent.click(await screen.findByRole('button', { name: /Learn to bake bread/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Bake a sourdough loaf/ }));
+    startsWithTasks(document.querySelector<HTMLElement>('.detail')!);
+  });
+
   it('ends with the implicit Done at the project end, holding the tasks with no milestone, in the list and on the timeline', async () => {
     await project('desktop', async (w) => {
       await bread(w);

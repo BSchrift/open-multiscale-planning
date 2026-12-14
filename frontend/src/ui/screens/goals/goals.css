@@ -475,3 +475,13 @@
 [data-layout='desktop'] .draghandle:hover {
   background: var(--wash);
 }
+
+/* A milestone's name is a heading that looks like the row it holds. */
+[data-layout] .msname {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+}

@@ -22,13 +22,13 @@
   cursor: pointer;
 }
 
-[data-layout="desktop"] .laterfold {
+[data-layout='desktop'] .laterfold {
   min-height: var(--tap-compact);
   font-size: var(--fs-meta);
   line-height: var(--lh-meta);
 }
 
-[data-layout="phone"] .laterfold {
+[data-layout='phone'] .laterfold {
   padding: 0;
 }
 

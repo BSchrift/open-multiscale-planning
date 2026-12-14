@@ -473,25 +473,36 @@ func TestTheWorkerNeverWritesInACalendarItDidNotCreate(t *testing.T) {
 		}
 		return w.fake.Events("work@example.test")
 	}
+	// A calendar id a device wrote, naming a calendar the worker didn't make, is put aside for a new Time blocks, which the
+	// run and the next one write in. The other calendar is left as it was.
 	check := func(t *testing.T, w *world, before []*calendar.Event, run func()) {
-		for range 2 {
-			run()
-			after := w.fake.Events("work@example.test")
-			if len(after) != len(before) {
-				t.Fatalf("%d events, was %d", len(after), len(before))
+		run()
+		made := w.fake.CalendarsNamed(CalendarName)
+		if len(made) != 1 || w.calendarRecord(testSub)["calendar_id"].V != made[0] || w.eventFor("b1") == nil {
+			t.Fatalf("Time blocks %v, record %+v", made, w.calendarRecord(testSub))
+		}
+		w.now = w.now.Add(time.Minute)
+		w.block("b2", "Paint the fence", at(4), at(5))
+		run()
+		if len(w.fake.CalendarsNamed(CalendarName)) != 1 || w.eventFor("b2") == nil {
+			t.Fatalf("Time blocks %v", w.fake.CalendarsNamed(CalendarName))
+		}
+		after := w.fake.Events("work@example.test")
+		if len(after) != len(before) {
+			t.Fatalf("%d events, was %d", len(after), len(before))
+		}
+		for i := range after {
+			if after[i].Id != before[i].Id || after[i].Summary != before[i].Summary {
+				t.Fatalf("%+v, was %+v", after[i], before[i])
 			}
-			for i := range after {
-				if after[i].Id != before[i].Id || after[i].Summary != before[i].Summary {
-					t.Fatalf("%+v, was %+v", after[i], before[i])
-				}
+		}
+		for _, line := range w.runLines() {
+			if line["outcome"] == "failed" {
+				t.Fatalf("%+v", line)
 			}
-			lines := w.runLines()
-			if last := lines[len(lines)-1]; last["outcome"] != "failed" {
-				t.Fatalf("%+v", last)
-			}
-			if fieldString(w.calendarRecord(testSub), "last_error") != ErrorFailed {
-				t.Fatalf("%+v", w.calendarRecord(testSub))
-			}
+		}
+		if fieldString(w.calendarRecord(testSub), "last_error") != "" {
+			t.Fatalf("%+v", w.calendarRecord(testSub))
 		}
 	}
 
@@ -511,10 +522,9 @@ func TestTheWorkerNeverWritesInACalendarItDidNotCreate(t *testing.T) {
 		c.take()
 		w.block("b1", "Write the report", at(2), at(3))
 		w.write(testSub, "calendar", CalendarRecordID, map[string]any{"calendar_id": "work@example.test"})
+		// A plan change trusts the stored id, so its first write is Google's to refuse, which the scope the app holds
+		// makes it do.
 		check(t, w.world, before, func() { w.runAs(TriggerStream) })
-		if got := c.take(); slices.Contains(got, "GET /users/me/calendarList") {
-			t.Fatalf("a full pass: %v", got)
-		}
 	})
 }
 

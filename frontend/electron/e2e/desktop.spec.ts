@@ -1,7 +1,7 @@
 // Drives the real app: real main process, real preload, real SQLite file. A launch with an empty folder is a first
 // run, and a second launch on the same folder is a restart.
 
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron as electron, expect, test } from '@playwright/test';
@@ -85,7 +85,24 @@ test('launches to first-run setup with the page isolated from Node', async () =>
   // Its SQL reaches only the app's own database, not another file.
   const attach = page.evaluate(() => (window.multiscaleElectron as ElectronBridge).db.exec("ATTACH DATABASE ':memory:' AS other"));
   await expect(attach).rejects.toThrow(/Bad SQL call/);
+  // It uses nothing a browser asks permission for, so every request and check is refused.
+  expect(await page.evaluate(() => Notification.requestPermission())).toBe('denied');
+  expect(await page.evaluate(() => navigator.permissions.query({ name: 'geolocation' }).then((s) => s.state))).toBe('denied');
   expect(errors).toEqual([]);
+});
+
+test('runs a downloaded web bundle only when its signed release checks out', async () => {
+  // The next build for this app's native code, written to the downloads folder with no signed release beside it.
+  const info = JSON.parse(readFileSync(join(ROOT, 'dist', 'version.json'), 'utf8')) as { build: number };
+  const dropped = join(dataDir, 'web', String(info.build + 1));
+  mkdirSync(dropped, { recursive: true });
+  writeFileSync(join(dropped, 'version.json'), JSON.stringify({ ...info, build: info.build + 1 }));
+  // Its page says it started, which would end its trial, so only the check at launch keeps it from running.
+  writeFileSync(join(dropped, 'index.html'), '<!doctype html><title>Dropped</title><script src="app.js" defer></script>');
+  writeFileSync(join(dropped, 'app.js'), "multiscaleElectron.updates.ready(); document.body.innerHTML = '<div id=\"root\"><p>Dropped</p></div>';");
+  const { page } = await launch();
+  await expect(page.getByRole('heading', { name: 'Welcome' })).toBeVisible();
+  expect(await page.title()).not.toBe('Dropped');
 });
 
 test('data survives a restart', async () => {
@@ -125,6 +142,15 @@ test('the shortcut opens a one-field window that saves to the Inbox, and it surv
   // This window gets no database of its own.
   expect(await capture.evaluate(() => Object.keys((window as unknown as { multiscaleCapture: object }).multiscaleCapture))).toEqual(['save', 'dismiss']);
   expect(await capture.evaluate(() => 'multiscaleElectron' in window)).toBe(false);
+  // Served by the app's own scheme, as the main page is, from a folder of its own, and its CSP still holds.
+  expect(capture.url()).toBe('multiscale-app://capture/capture.html');
+  expect(await capture.evaluate(() => document.styleSheets[0]?.cssRules.length)).toBeGreaterThan(0);
+  const inlineRan = await capture.evaluate(() => {
+    const script = Object.assign(document.createElement('script'), { textContent: 'window.inlineRan = true' });
+    document.head.append(script);
+    return 'inlineRan' in window;
+  });
+  expect(inlineRan).toBe(false);
 
   await field.fill('   ');
   await field.press('Enter');
@@ -457,6 +483,30 @@ test('Appearance in Settings sets the native theme and the window background, an
   ({ app: running, page } = await launch());
   await expect.poll(() => native(running)).toEqual({ source: 'dark', background: '#0d0e10' });
   expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
+});
+
+test("Export diagnostic log in Settings saves the file where it's put, as a download Electron asks about", async () => {
+  const { app: running, page } = await launch();
+  await pastSetup(page);
+  const saveTo = join(dataDir, 'diagnostics.json');
+  // Electron asks where with a save dialog for any download whose place the app doesn't set. A test can't answer a
+  // native dialog, so it sets the place, as the person would pick it.
+  const saved = running.evaluate(
+    ({ session }, path) =>
+      new Promise<string>((resolve) => {
+        session.defaultSession.once('will-download', (_event, item) => {
+          item.setSavePath(path);
+          item.once('done', (_done, state) => resolve(`${item.getFilename()} ${state}`));
+        });
+      }),
+    saveTo,
+  );
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('region', { name: 'Diagnostics' }).getByRole('button', { name: 'Export diagnostic log' }).click();
+  expect(await saved).toMatch(/^multiscale-diagnostics-\d{4}-\d{2}-\d{2}\.json completed$/);
+  const file = JSON.parse(readFileSync(saveTo, 'utf8'));
+  expect(file).toMatchObject({ file: 'multiscale-diagnostic-log', device: { platform: 'electron', database: 'better-sqlite3 in the main process' } });
+  expect(file.entries).toContainEqual(expect.objectContaining({ source: 'app', message: expect.stringMatching(/^Started version /) }));
 });
 
 test('a new capture shortcut from Settings replaces the old one, shows in the tray menu, and a restart keeps it', async () => {

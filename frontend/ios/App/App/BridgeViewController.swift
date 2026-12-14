@@ -10,11 +10,20 @@ class BridgeViewController: CAPBridgeViewController {
     private var backgroundAt: Date?
     /// Kept until the page loaded after the rollback asks, so telemetry can report it.
     var rolledBack: Int?
+    /// Kept here, since the web view holds its delegates weakly.
+    private var links: LinkGuard?
     #if DEBUG
     private var loading: NSKeyValueObservation?
     #endif
 
     override func capacitorDidLoad() {
+        // In front of Capacitor's delegate before the page loads, so no link the page makes reaches iOS unchecked.
+        if let webView, let capacitor = webView.navigationDelegate as? WebViewDelegationHandler {
+            let links = LinkGuard(capacitor, appScheme: bridge?.config.localURL.scheme)
+            webView.navigationDelegate = links
+            webView.uiDelegate = links
+            self.links = links
+        }
         bridge?.registerPluginInstance(ShareQueuePlugin())
         bridge?.registerPluginInstance(WidgetsPlugin())
         bridge?.registerPluginInstance(AppearancePlugin())
@@ -93,6 +102,8 @@ class BridgeViewController: CAPBridgeViewController {
         }
     }
 
+    override func router() -> Router { PageRouter() }
+
     override func instanceDescriptor() -> InstanceDescriptor {
         let descriptor = super.instanceDescriptor()
         #if DEBUG
@@ -155,6 +166,68 @@ class BridgeViewController: CAPBridgeViewController {
             WebBundles.reject(self.web.build)
             self.load(WebBundles.newest())
         }
+    }
+}
+
+/// Serves ios.html where Capacitor would serve index.html: the same page with its content security policy as a meta tag,
+/// which vite.config.ts writes into every build. Nothing here sends the policy as a header, as the web app's host and
+/// the Mac app do. A bundle without the file doesn't load, and one downloaded is then rolled back.
+struct PageRouter: Router {
+    private var capacitor = CapacitorRouter()
+    var basePath: String {
+        get { capacitor.basePath }
+        set { capacitor.basePath = newValue }
+    }
+
+    func route(for path: String) -> String {
+        let file = capacitor.route(for: path)
+        return file == basePath + "/index.html" ? basePath + "/ios.html" : file
+    }
+}
+
+/// Stands in front of Capacitor's navigation and UI delegate, which hands iOS any link that leaves the app, and any new
+/// window, whatever its scheme, so iOS would open whichever app claims it. Only web and mail links leave, as on the Mac
+/// (electron/security.ts), and the web view itself loads only the app's own pages and the web. Everything else is
+/// Capacitor's, as if it were the delegate itself.
+final class LinkGuard: NSObject {
+    private static let leaving: Set<String> = ["http", "https", "mailto"]
+    private let capacitor: WebViewDelegationHandler
+    private let appScheme: String?
+
+    init(_ capacitor: WebViewDelegationHandler, appScheme: String?) {
+        self.capacitor = capacitor
+        self.appScheme = appScheme?.lowercased()
+    }
+
+    private static func leaves(_ url: URL?) -> Bool { leaving.contains(url?.scheme?.lowercased() ?? "") }
+
+    override func responds(to selector: Selector!) -> Bool {
+        super.responds(to: selector) || capacitor.responds(to: selector)
+    }
+
+    override func forwardingTarget(for selector: Selector!) -> Any? {
+        capacitor.responds(to: selector) ? capacitor : super.forwardingTarget(for: selector)
+    }
+}
+
+// In an extension, so only these two take the delegates' main actor, not the forwarding above.
+extension LinkGuard: WKNavigationDelegate, WKUIDelegate {
+    // The form with preferences, which WebKit calls in place of the plain one Capacitor has, so no navigation can reach
+    // Capacitor around this check. Named for Objective-C, so WebKit finds it whatever Swift makes of the closure types.
+    @objc(webView:decidePolicyForNavigationAction:preferences:decisionHandler:)
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, preferences: WKWebpagePreferences,
+                 decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
+        guard let scheme = navigationAction.request.url?.scheme?.lowercased(), scheme == appScheme || Self.leaving.contains(scheme) else {
+            return decisionHandler(.cancel, preferences)
+        }
+        capacitor.webView(webView, decidePolicyFor: navigationAction) { decisionHandler($0, preferences) }
+    }
+
+    @objc(webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:)
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction,
+                 windowFeatures: WKWindowFeatures) -> WKWebView? {
+        guard Self.leaves(navigationAction.request.url) else { return nil }
+        return capacitor.webView(webView, createWebViewWith: configuration, for: navigationAction, windowFeatures: windowFeatures)
     }
 }
 

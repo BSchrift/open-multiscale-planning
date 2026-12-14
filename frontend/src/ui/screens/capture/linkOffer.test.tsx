@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { listRecords } from '../../../core/records';
@@ -100,6 +100,24 @@ describe.each(['desktop', 'phone'] as const)('Capture offers a web address as a 
     await waitFor(async () => expect(await listRecords(t.db, 'task')).toMatchObject([{ title: `Read ${SLEEP} before bed` }]));
     expect((await listRecords(t.db, 'task'))[0]).not.toHaveProperty('link_offers_answered');
     expect(await listRecords(t.db, 'attachment')).toEqual([]);
+  });
+
+  it('taken beside a day with no time, Save keeps the link, the address answered and the day', async () => {
+    const t = await renderScreen('capture', { layout, presentation: 'overlay', close: vi.fn(), now: '2026-12-01T19:40:00Z', zone: 'America/Chicago' });
+    await userEvent.type(await screen.findByRole('combobox', { name: 'Capture to Inbox' }), `Read ${SLEEP} before bed`);
+    await userEvent.click(offer('sleepfoundation.org')!);
+    await userEvent.click(screen.getByRole('button', { name: 'Add day' }));
+    const day = screen.getByLabelText<HTMLInputElement>('Day');
+    fireEvent.change(day, { target: { value: '2026-12-03' } });
+    fireEvent.focusOut(day);
+    await userEvent.click(save());
+    await waitFor(async () =>
+      expect(await listRecords(t.db, 'task')).toMatchObject([
+        { title: 'Read sleepfoundation.org before bed', schedule: { type: 'once', from: '2026-12-03' }, link_offers_answered: [expect.stringMatching(/^[0-9a-f]{12}$/)] },
+      ]),
+    );
+    expect(await listRecords(t.db, 'attachment')).toMatchObject([{ kind: 'link', name: 'sleepfoundation.org', url: SLEEP }]);
+    expect(await listRecords(t.db, 'time_block')).toEqual([]);
   });
 });
 

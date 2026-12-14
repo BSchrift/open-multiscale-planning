@@ -179,9 +179,14 @@ describe('Plan page', () => {
       const t = await page(layout, { params: { cadence: 'edit' } });
       const editor = await screen.findByRole('group', { name: 'Change planning cadence' });
       await userEvent.click(within(editor).getByRole('checkbox', { name: 'Remind me to plan on a schedule' }));
+      expect(within(editor).getByText('No stretches or reminders after Dec 31.')).toBeVisible();
       await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
       expect(await screen.findByText('Planning cadence turned off.')).toBeVisible();
       expect((await getSettings(t.db)).plan_cadence).toBeNull();
+      // This stretch runs to its end date.
+      await waitFor(() => expect(stretchCard()).not.toHaveTextContent('Calendar quarters'));
+      expect(within(stretchCard()).getByRole('heading', { name: 'Oct 1 to Dec 31' })).toBeVisible();
+      expect(stretchCard()).toHaveTextContent('Ends Thu Dec 31');
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
       await waitFor(() => expect(stretchCard()).toHaveTextContent('This stretch · Calendar quarters'));
     });

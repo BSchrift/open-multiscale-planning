@@ -128,7 +128,7 @@ test('a new cadence can end this plan now, which opens planning for a stretch fr
   expect(errors).toEqual([]);
 });
 
-test('turning the schedule off says there will be no stretches; Cancel keeps the cadence, and Save leaves planning to whenever you like', async ({ page }, info) => {
+test('turning the schedule off says there will be no stretches after this one; Cancel keeps the cadence, and Save keeps this stretch to its end date', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, [...records, planned]);
   const change = () => fromMenu(page, 'Change planning cadence');
@@ -137,7 +137,7 @@ test('turning the schedule off says there will be no stretches; Cancel keeps the
   const scheduled = editor.getByRole('checkbox', { name: 'Remind me to plan on a schedule' });
   if (phone) await expectTapTarget(scheduled.locator('xpath=ancestor::label'));
   await scheduled.uncheck();
-  await expect(editor.getByText('No stretches or reminders.', { exact: true })).toBeVisible();
+  await expect(editor.getByText('No stretches or reminders after Dec 31.', { exact: true })).toBeVisible();
   await expect(editor.getByRole('combobox', { name: 'How often' })).toHaveCount(0);
   await editor.getByRole('button', { name: 'Cancel' }).click();
   await expect(editor).toHaveCount(0);
@@ -149,10 +149,13 @@ test('turning the schedule off says there will be no stretches; Cancel keeps the
   await expect(scheduled).toBeChecked();
   await scheduled.uncheck();
   await editor.getByRole('button', { name: 'Save' }).click();
-  // With no schedule there's no stretch until the next is planned, whenever that is.
+  // With no schedule this stretch runs to its end, and the next is planned whenever you like.
   await expect(page.getByText('Planning cadence turned off.')).toBeVisible();
-  await expect(stretchCard(page).getByRole('heading', { name: 'No stretch now' })).toBeVisible();
-  await expect(stretchCard(page).getByRole('button', { name: 'Plan the next stretch' })).toBeVisible();
+  await expect(stretchCard(page).getByRole('heading', { name: 'Oct 1 to Dec 31' })).toBeVisible();
+  await expect(stretchCard(page)).toContainText('Ends Thu Dec 31');
+  await expect(stretchCard(page)).not.toContainText('Calendar quarters');
+  await fromMenu(page, 'Plan the next stretch early');
+  await expect(heading(page, 'Step 1 of 5, Goals. Are these still your goals?')).toBeFocused();
   expect((await readRecord(page, 'settings', 'settings'))?.plan_cadence).toBeNull();
   expect(errors).toEqual([]);
 });

@@ -6,7 +6,7 @@
 
 import { useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import { orderBetween, projectFromBacklog, untouchedSince } from '../../../core/backlog';
+import { backlogTitle, orderBetween, projectFromBacklog, untouchedSince } from '../../../core/backlog';
 import { formatDate, formatMinutes, today } from '../../../core/dates';
 import { applyPlanChange, minutesLeft } from '../../../core/plan';
 import type { PlanChange, ProjectPlan } from '../../../core/plan';
@@ -33,8 +33,8 @@ const isOpen = (t: Task) => !t.done_at && !t.cancelled_at;
 /** One definition, said wherever the backlog is. */
 export const BACKLOG_LINE = "Tasks for this goal that aren't part of a project.";
 
-/** "the backlog for Learn to bake bread", for sentences and accessible names. */
-export const backlogFor = (goal: Pick<Objective, 'title'>) => `the backlog for ${goal.title}`;
+/** "Learn to bake bread, No project", for sentences and accessible names. */
+export const backlogFor = (goal: Pick<Objective, 'title'>) => backlogTitle(goal.title);
 
 /** "5 tasks, 4h 30m", or "No tasks" while it has none open. */
 export function backlogSummary(plan: ProjectPlan | undefined): string {
@@ -113,7 +113,7 @@ export function BacklogBody(props: {
     const made = await make.run(ids, fields);
     if (!made) return false;
     const { id, ...done } = made;
-    toast.show(`Made ${fields.title} with ${plural(ids.length, 'task')} from the backlog.`, { step: { name: 'Make project', subject: { type: 'project', id }, ...done } });
+    toast.show(`Made ${fields.title} with ${plural(ids.length, 'task')}.`, { step: { name: 'Make project', subject: { type: 'project', id }, ...done } });
     land(() => (phone ? toggleRef.current : document.querySelector<HTMLElement>(`[data-project="${CSS.escape(id)}"] .pmain`)));
     stopSelecting();
     return true;
@@ -332,7 +332,7 @@ export function BacklogPage(props: { goal: Objective | undefined; plan: ProjectP
       tabIndex={-1}
       aria-describedby={known.length > 0 || filter ? statusId : undefined}
     >
-      <span className="small quiet lineblock">{props.goal.title}</span> Backlog
+      <span className="small quiet lineblock">{props.goal.title}</span> No project
     </h1>
   );
   const slot = (

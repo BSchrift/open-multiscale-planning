@@ -16,7 +16,7 @@ const records: Seed[] = [
   { type: 'settings', id: 'settings', fields: { plan_stretch: { last_planned: '2026-10-01' } } },
   { type: 'objective', id: 'g1', fields: { title: 'Learn to bake bread', state: 'active' } },
   { type: 'project', id: 'p1', fields: { objective_id: 'g1', title: 'Rye bread', state: 'active', start: '2026-10-01', end: '2027-06-30' } },
-  { type: 'project', id: 'backlog:g1', fields: { objective_id: 'g1', title: 'Learn to bake bread, Backlog', state: 'active', start: '2026-10-01', end: '2027-03-31' } },
+  { type: 'project', id: 'backlog:g1', fields: { objective_id: 'g1', title: 'Learn to bake bread, No project', state: 'active', start: '2026-10-01', end: '2027-03-31' } },
 ];
 const untouched: Seed = { type: 'task', id: 'k1', fields: { kind: 'project', project_id: 'backlog:g1', milestone_id: null, title: 'Ask Sam for his focaccia recipe', estimate_min: 20, order: 1 } };
 const fresh: Seed = { type: 'task', id: 'k2', fields: { kind: 'project', project_id: 'backlog:g1', milestone_id: null, title: 'Watch a shaping video', estimate_min: 60, order: 2 } };
@@ -37,11 +37,11 @@ test("the Goals step shows each goal's backlog as a block, whose preview offers 
   const phone = info.project.name === 'phone';
   await openGoalsStep(page);
   const card = page.getByRole('region', { name: 'Learn to bake bread' });
-  const block = card.getByRole('button', { name: 'Open the backlog for Learn to bake bread' });
+  const block = card.getByRole('button', { name: 'Open Learn to bake bread, No project' });
   await expect(block).toContainText('2 tasks, 1h 20m, 1 untouched since Apr 2');
   if (phone) await expectTapTarget(block);
   await block.click();
-  const sheet = page.getByRole('dialog', { name: 'The backlog for Learn to bake bread' });
+  const sheet = page.getByRole('dialog', { name: 'Learn to bake bread, No project' });
   const group = sheet.getByRole('group', { name: 'Untouched since Apr 2' });
   await expect(group.getByText('Ask Sam for his focaccia recipe')).toBeVisible();
   await expect(sheet.getByText('Watch a shaping video')).toBeVisible();

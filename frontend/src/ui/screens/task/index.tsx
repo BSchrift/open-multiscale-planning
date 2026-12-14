@@ -265,7 +265,7 @@ function TaskPopup(props: {
   const added = tags.filter((tag) => !openedTags.includes(tag));
   const removed = openedTags.filter((tag) => !tags.includes(tag));
   const tagChange: TagChange | null = added.length || removed.length ? { add: added, remove: removed } : null;
-  const note = repeats ? 'A repeating task stays in One offs. For regular time toward a goal, add a practice.' : dated ? `Backlog tasks have no date, so ${dated} will be cleared.` : '';
+  const note = repeats ? 'A repeating task stays in One offs. For regular time toward a goal, add a practice.' : dated ? `Tasks with no project have no date, so ${dated} will be cleared.` : '';
   const { saveRef, leave } = useLeave(Object.keys(fields).length > 0 || !!tagChange, close, setError);
 
   const save = async (event: FormEvent) => {
@@ -278,7 +278,7 @@ function TaskPopup(props: {
       const done = await file.run(moved.goalId, edits, tagChange);
       if (!done) return;
       close();
-      toast.show(`Moved ${name} to the backlog for ${moved.goalTitle}.`, { step: { name: 'Move', subject: { type: 'task', id: task.id }, ...done } });
+      toast.show(`Moved ${name} to ${backlogTitle(moved.goalTitle!)}.`, { step: { name: 'Move', subject: { type: 'task', id: task.id }, ...done } });
       return;
     }
     // A failed save keeps the popup open as it was, and has said so.

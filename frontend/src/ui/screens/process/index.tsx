@@ -24,7 +24,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
 import { addWeeks, formatDate, formatTime, formatWeekRange, isDay, localDate, nowInstant, thisWeek } from '../../../core/dates';
-import { fileToBacklog } from '../../../core/backlog';
+import { backlogTitle, fileToBacklog } from '../../../core/backlog';
 import { applyPlanChange, dueAfter, effectiveDue, msReached, sortedMilestones } from '../../../core/plan';
 import type { PlanChange, RecordWrite, Stretch } from '../../../core/plan';
 import type { InboxRow } from '../../../core/queries';
@@ -659,7 +659,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     });
     const says = () =>
       filing
-        ? `Added ${name} to the backlog for ${home.title}${s.week ? ` ${weekWords}` : ''}.${once ? ' Backlog tasks have no date, so its date was cleared.' : ''}${stays}`
+        ? `Added ${name} to ${backlogTitle(home.title)}${s.week ? `, ${weekWords}` : ''}.${once ? ' Tasks with no project have no date, so its date was cleared.' : ''}${stays}`
         : `${homeLine(home, name, goal)}${cameOff()}`;
     const done = await commit(
       run,
@@ -681,7 +681,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
           subject: () => ({ type: made!.type, id: made!.id }),
         },
         home: () => ({ made: made!, itemId: item.id, item: name, title: home.title, goal: made!.goal ? goal : null, left: !home.keep }),
-        look: () => (filing ? { look: 'backlog', text: `Backlog for ${home.title}` } : { look: home.keep ? 'kept' : 'home', text: home.title, kind: home.kind }),
+        look: () => (filing ? { look: 'backlog', text: backlogTitle(home.title) } : { look: home.keep ? 'kept' : 'home', text: home.title, kind: home.kind }),
       },
     );
     if (!done || !made) return false;
@@ -703,11 +703,11 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       const filed = await fileToBacklog(w, goalId, [item.id], clock, { estimate_min: est || null });
       return s.week ? addToWeek(w, minutes, filed) : filed;
     };
-    const added = () => `Added ${name} to the backlog for ${goal.title}${s.week ? ` ${weekWords}` : ''}.`;
-    const says = () => `${added()}${once ? ' Backlog tasks have no date, so its date was cleared.' : ''}${stays}`;
+    const added = () => `Added ${name} to ${backlogTitle(goal.title)}${s.week ? `, ${weekWords}` : ''}.`;
+    const says = () => `${added()}${once ? ' Tasks with no project have no date, so its date was cleared.' : ''}${stays}`;
     setChoosing(false);
     const change = { name: 'Add', words: added };
-    return commit(run, () => ({ sorted: s.sorted + 1 }), says, { change, look: () => ({ look: 'backlog', text: `Backlog for ${goal.title}` }) }).then((done) => {
+    return commit(run, () => ({ sorted: s.sorted + 1 }), says, { change, look: () => ({ look: 'backlog', text: backlogTitle(goal.title) }) }).then((done) => {
       if (done) setLastBacklog(goalId);
       return done;
     });

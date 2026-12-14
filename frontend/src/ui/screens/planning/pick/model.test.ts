@@ -426,7 +426,7 @@ describe('Pick: rows hold still while you stay on the step', () => {
     await w.create('task', { kind: 'one_off', title: 'Water the plants', estimate_min: 15, schedule: { type: 'recurring', every: 1, unit: 'week', anchor: '2026-11-17' }, next_due: '2026-11-17' }, 'o1');
     await w.create('task', { kind: 'one_off', title: 'Paint the fence', estimate_min: 90, schedule: { type: 'once' } }, 'o2');
     await w.create('objective', { title: 'Stay fit', state: 'active', order: 1 }, 'fit');
-    await w.create('project', { objective_id: 'fit', title: 'Stay fit, Backlog', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'backlog:fit');
+    await w.create('project', { objective_id: 'fit', title: 'Stay fit, No project', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'backlog:fit');
     await task(w, 'f1', 'backlog:fit', null, 'Get a bike fit', 60);
   }
 

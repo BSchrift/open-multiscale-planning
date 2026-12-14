@@ -259,7 +259,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const project = projects.find((p) => p.id === where)?.title;
   const goal = goals.find((g) => `${BACKLOG}${g.id}` === where)?.title;
   const ms = milestones.find((m) => m.id === milestone)?.title;
-  const place = where === ONE_OFFS ? 'One offs' : goal ? `the backlog for ${goal}` : project ? (ms ? `${project}, ${ms}` : project) : 'Inbox';
+  const place = where === ONE_OFFS ? 'One offs' : goal ? backlogTitle(goal) : project ? (ms ? `${project}, ${ms}` : project) : 'Inbox';
   // Where it saves, with the week once one is chosen, since that's all that shows once the details are hidden.
   const savesTo = `${place}${chosenWeek ? `, ${chosenWeek} week` : ''}`;
   const phone = layout === 'phone';

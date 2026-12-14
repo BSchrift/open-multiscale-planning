@@ -47,7 +47,7 @@ type Foot = 'backlog' | 'note' | HomeKind;
 type Row = { key: string; kind: 'one' } | { key: string; kind: 'project'; dest: Destination } | { key: string; kind: 'foot'; foot: Foot };
 
 /** What the foot rows that aren't a new home say. */
-const SOMEWHERE = { backlog: "A goal's backlog…", note: 'Save as a note…' } as const;
+const SOMEWHERE = { backlog: 'A goal, no project…', note: 'Save as a note…' } as const;
 /** The keys that open a foot row from anywhere on the card. A new project has none: the list is its way in. */
 const FOOT_KEYS: Partial<Record<Foot, string>> = { backlog: 'B', note: 'K', practice: 'P', goal: 'G' };
 

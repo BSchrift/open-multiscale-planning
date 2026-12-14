@@ -7,7 +7,7 @@ import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { sortedMilestones } from '../../../core/plan';
 import type { PlanContext, ProjectPlan } from '../../../core/plan';
-import { addToBacklog } from '../../../core/backlog';
+import { addToBacklog, backlogTitle } from '../../../core/backlog';
 import { nowInstant } from '../../../core/dates';
 import type { Fields } from '../../../core/types';
 import { recorded } from '../../../core/undo';
@@ -93,7 +93,7 @@ export function TaskEditor(props: {
     props.onAdded?.(id, milestone || null);
     if (backlog) {
       onClose();
-      if ('step' in added && added.step) toast.show(`Added ${name} to the backlog for ${backlog.goalTitle}.`, { step: { name: 'Add', subject: { type: 'task', id }, ...added.step } });
+      if ('step' in added && added.step) toast.show(`Added ${name} to ${backlogTitle(backlog.goalTitle)}.`, { step: { name: 'Add', subject: { type: 'task', id }, ...added.step } });
       return;
     }
     setTitle('');
@@ -110,7 +110,7 @@ export function TaskEditor(props: {
       <div>
         {props.label && plan && <div className="small quiet">{plan.project.title}</div>}
         <h2>Add task</h2>
-        {backlog && <div className="small quiet">Goes in the backlog for {backlog.goalTitle}.</div>}
+        {backlog && <div className="small quiet">Goes in {backlogTitle(backlog.goalTitle)}.</div>}
       </div>
       <label className="popfield">
         Title

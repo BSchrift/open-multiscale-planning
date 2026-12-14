@@ -41,14 +41,14 @@ describe.each(['desktop', 'phone'] as const)('The stretch Goals step with a goal
   it("shows the backlog as a block after the goal's projects, and its preview asks Keep or Delete of untouched tasks first", { timeout: 15000 }, async () => {
     const t = await goals(layout);
     const card = await screen.findByRole('region', { name: 'Learn to bake bread' }, { timeout: 5000 });
-    const block = within(card).getByRole('button', { name: 'Open the backlog for Learn to bake bread' });
+    const block = within(card).getByRole('button', { name: 'Open Learn to bake bread, No project' });
     expect(block).toHaveAccessibleDescription('2 tasks, 1h 20m, 1 untouched since Apr 2');
     expect(within(card).getByRole('button', { name: 'Open project Rye bread' }).compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // A goal whose backlog is empty shows no block.
     expect(within(screen.getByRole('region', { name: 'Run a 10k' })).queryByRole('button', { name: /backlog/ })).toBeNull();
 
     await userEvent.click(block);
-    const sheet = await screen.findByRole('dialog', { name: 'The backlog for Learn to bake bread' });
+    const sheet = await screen.findByRole('dialog', { name: 'Learn to bake bread, No project' });
     const untouched = within(sheet).getByRole('group', { name: 'Untouched since Apr 2' });
     expect(within(untouched).getByText('Ask Sam for his focaccia recipe')).toBeVisible();
     expect(within(sheet).getByText('Watch a shaping video')).toBeVisible();
@@ -64,8 +64,8 @@ describe.each(['desktop', 'phone'] as const)('The stretch Goals step with a goal
   it('drops an untouched task, which stays in history, with Undo', { timeout: 15000 }, async () => {
     const t = await goals(layout);
     const card = await screen.findByRole('region', { name: 'Learn to bake bread' }, { timeout: 5000 });
-    await userEvent.click(within(card).getByRole('button', { name: 'Open the backlog for Learn to bake bread' }));
-    const sheet = await screen.findByRole('dialog', { name: 'The backlog for Learn to bake bread' });
+    await userEvent.click(within(card).getByRole('button', { name: 'Open Learn to bake bread, No project' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Learn to bake bread, No project' });
     const ask = await idOf(t, 'Ask Sam for his focaccia recipe');
     await userEvent.click(within(sheet).getByRole('button', { name: 'Drop Ask Sam for his focaccia recipe' }));
     expect((await screen.findAllByText('Dropped Ask Sam for his focaccia recipe.')).length).toBeGreaterThan(0);

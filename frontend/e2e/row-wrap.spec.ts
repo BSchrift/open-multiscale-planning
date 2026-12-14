@@ -32,7 +32,7 @@ const records: Seed[] = [
   task('t4', 'Sand the gate', {}),
   task('t5', GATE_URL, {}),
   // A goal's backlog.
-  { type: 'project', id: 'backlog:g1', fields: { objective_id: 'g1', title: 'Keep the house, Backlog', state: 'active', start: '2026-10-01', end: '2027-01-31' } },
+  { type: 'project', id: 'backlog:g1', fields: { objective_id: 'g1', title: 'Keep the house, No project', state: 'active', start: '2026-10-01', end: '2027-01-31' } },
   task('b1', 'Oil the hinges', { project_id: 'backlog:g1', estimate_min: 15 }),
   task('b2', LONG.replace('back fence', 'shed'), { project_id: 'backlog:g1' }),
 ];
@@ -101,7 +101,7 @@ for (const size of [0, 28]) {
 
     // A goal's backlog: in place on desktop, its own page on phone.
     await goals(page, phone);
-    await page.getByRole('button', { name: /^Backlog, 2 tasks/ }).click();
+    await page.getByRole('button', { name: /^No project, 2 tasks/ }).click();
     const backlog = page.locator('.taskline').filter({ hasText: 'Oil the hinges' });
     await expect(backlog).toBeVisible();
     await expectFirstLine(page.locator('.taskline').filter({ hasText: 'shed' }), backlog, rowParts, rowName);

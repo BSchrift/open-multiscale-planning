@@ -178,11 +178,18 @@ function StretchProjects(props: { data: PlanData; st: Stretch; ctx: PlanContext;
   const rows = stretchRows(data, st, ctx);
   const others = data.plans.filter((p) => p.project.state === 'active' || p.project.state === 'paused').length - rows.length;
   const week = thisWeek(clock);
+  // On desktop, aims this week get a column of their own after the timeline.
+  const aims = !phone && rows.some((r) => wk?.aims[r.plan.project.id]);
   return (
-    <section className="card stproj" aria-label="Projects in this stretch">
+    <section className={`card stproj${aims ? ' staims' : ''}`} aria-label="Projects in this stretch">
       <div className="sthead">
         <h2 className="sttitle">Projects</h2>
         <Axis st={st} week={week} />
+        {aims && (
+          <span className="sttitle stweekhead" aria-hidden="true">
+            This week
+          </span>
+        )}
       </div>
       {rows.length === 0 && <p className="small quiet">No milestones in this plan.</p>}
       {rows.map((row) => {
@@ -213,17 +220,14 @@ function StretchProjects(props: { data: PlanData; st: Stretch; ctx: PlanContext;
                 </span>
                 {phone && aim && <span className="stweekline">{aim.text}</span>}
               </span>
-              {phone ? (
-                <Track row={row} st={st} on={on} week={week} />
-              ) : (
-                // On desktop the aim's week sits under the timeline, its meter and its words.
-                <span className="stright">
-                  <Track row={row} st={st} on={on} week={week} />
+              <Track row={row} st={st} on={on} week={week} />
+              {aims && (
+                <span className="stweekcol">
                   {aim && (
-                    <span className="stweekcol">
+                    <>
                       <AimBar aim={aim} />
                       <span className="small">{aim.text}</span>
-                    </span>
+                    </>
                   )}
                 </span>
               )}
@@ -477,7 +481,7 @@ export function PlanPage(props: { data: PlanData; layout: Layout; params: RouteP
   );
 
   return (
-    <div className={`${phone ? 'stack' : 'wrap stack'} planpage`}>
+    <div className={`${phone ? 'stack' : 'wide stack'} planpage`}>
       <div className="plantitle">
         <h1>Plan</h1>
         {entries.length > 0 && (

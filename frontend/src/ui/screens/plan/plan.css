@@ -788,13 +788,6 @@
   gap: var(--space-2);
 }
 
-[data-layout] .stright {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
 [data-layout] .stgo {
   display: inline-flex;
   flex: none;
@@ -904,6 +897,12 @@
   align-items: center;
 }
 
+/* With aims this week, each aim's meter and words take a third column, This week, after the timeline. */
+[data-layout='desktop'] .staims .sthead,
+[data-layout='desktop'] .staims .strow {
+  grid-template-columns: minmax(0, 330px) minmax(0, 1fr) minmax(0, 240px);
+}
+
 [data-layout='desktop'] .strow {
   padding: var(--space-3) var(--space-4);
   margin: 0 calc(-1 * var(--space-4));
@@ -942,5 +941,11 @@
     display: flex;
     flex-direction: column;
     align-items: stretch;
+  }
+
+  /* Stacked, an aim's week sits under its timeline, its words saying which week. */
+  [data-layout='desktop'] .stweekhead,
+  [data-layout='desktop'] .stweekcol:empty {
+    display: none;
   }
 }

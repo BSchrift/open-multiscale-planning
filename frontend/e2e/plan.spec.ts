@@ -50,6 +50,51 @@ test("each project's timeline runs the width of the months over it", async ({ pa
   expect(Math.abs(track.width - axis.width)).toBeLessThan(2);
 });
 
+test("desktop: Plan is wide, and an aim's week is its own column after the timeline", async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'Phone puts the week line under the name.');
+  const aim: Seed = { type: 'project', id: 'p1', fields: { ...records[1]!.fields, weekly_aim: 240 } };
+  await openPlan(page, [...records.filter((r) => r.id !== 'p1'), aim, { type: 'milestone', id: 'm3', fields: { project_id: 'p1', title: 'Feed the starter', due: '2026-12-10', stretch: '2026-10-01' } }, planned]);
+  const projects = page.getByRole('region', { name: 'Projects in this stretch' });
+  await expect(projects.getByText('0m of 4h this week')).toBeVisible();
+  expect((await projects.boundingBox())!.width).toBeGreaterThan(1000);
+  const track = (await projects.locator('.sttrack').first().boundingBox())!;
+  const meter = (await projects.locator('.staim').first().boundingBox())!;
+  const head = (await projects.locator('.stweekhead').boundingBox())!;
+  expect(meter.x).toBeGreaterThan(track.x + track.width);
+  expect(Math.abs(meter.x - head.x)).toBeLessThan(2);
+  expect(Math.abs(meter.y + meter.height / 2 - (track.y + track.height / 2))).toBeLessThan(24);
+});
+
+test("This week's missed blocks open Today's To schedule, where they wait to be checked in on", async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  // Wednesday: Monday's two blocks of Shape the dough ended with no answer, in a planned week.
+  const block = (id: string, start: string, end: string): Seed => ({ type: 'time_block', id, fields: { task_id: 't1', start, end, tz: 'America/Chicago' } });
+  await page.clock.install({ time: new Date('2026-11-04T20:00:00Z') });
+  await openSeeded(page, [
+    ...records,
+    planned,
+    { type: 'week_plan', id: 'week:2026-11-02', fields: { week_start: '2026-11-02', finished_at: '2026-11-02T14:00:00.000Z' } },
+    block('b1', '2026-11-02T15:00:00.000Z', '2026-11-02T16:00:00.000Z'),
+    block('b2', '2026-11-02T16:00:00.000Z', '2026-11-02T17:00:00.000Z'),
+  ]);
+  // On desktop the missed blocks sheet opens by itself on Today; Later puts it away.
+  if (!phone) await page.getByRole('dialog', { name: '2 missed blocks' }).getByRole('button', { name: 'Later' }).click();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
+  if (phone) {
+    await page.getByRole('button', { name: /^This week, .* 2 missed blocks\. Opens Today with To schedule$/ }).click();
+    await expect(page.getByRole('dialog', { name: 'To schedule' }).getByText('Check in on 2 missed blocks')).toBeVisible();
+    return;
+  }
+  await page.getByRole('region', { name: 'This week' }).getByRole('button', { name: '2 missed blocks' }).click();
+  // Today lands on its To schedule card, where the missed blocks wait, rather than asking again by themselves.
+  const card = page.getByRole('region', { name: 'To schedule' });
+  await expect(card).toBeFocused();
+  await expect(card.getByText('Check in on 2 missed blocks')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await card.getByRole('button', { name: 'Review' }).click();
+  await expect(page.getByRole('dialog', { name: '2 missed blocks' })).toBeVisible();
+});
+
 test('plans the next stretch: a milestone in by name and by dragging, then Finish', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors: string[] = [];

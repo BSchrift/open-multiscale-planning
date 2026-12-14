@@ -390,6 +390,31 @@ describe('This week on Plan', () => {
     expect(t.nav().route).toMatchObject({ area: 'today', params: { open: 'to-schedule' } });
   });
 
+  it("on desktop, Plan is wide, and each aim's week is a This week column after the timeline", async () => {
+    await page('desktop', { seed: week });
+    const projects = await screen.findByRole('region', { name: 'Projects in this stretch' });
+    expect(projects.closest('.planpage')).toHaveClass('wide');
+    const head = [...projects.querySelector('.sthead')!.children];
+    expect(head.map((c) => c.textContent)).toEqual(['Projects', expect.stringContaining('Oct'), 'This week']);
+    // Name, timeline, then the week: the aim's meter and its words.
+    const cells = [...within(projects).getByRole('button', { name: /^Bake a sourdough loaf, / }).children];
+    expect(cells).toHaveLength(3);
+    expect(cells[1]).toHaveClass('sttrack');
+    expect(cells[2]!.querySelector('.staim')).not.toBeNull();
+    expect(cells[2]).toHaveTextContent('2h of 4h this week · 1h more planned');
+    // A project with no aim leaves its week empty.
+    const none = [...within(projects).getByRole('button', { name: /^Train for the race, / }).children];
+    expect(none).toHaveLength(3);
+    expect(none[2]).toBeEmptyDOMElement();
+  });
+
+  it('on desktop, with no aims there is no This week column', async () => {
+    await page('desktop');
+    const projects = await screen.findByRole('region', { name: 'Projects in this stretch' });
+    expect(projects.querySelector('.sthead')!.children).toHaveLength(2);
+    expect([...within(projects).getByRole('button', { name: /^Train for the race, / }).children]).toHaveLength(2);
+  });
+
   it('on desktop, Open Week opens Week', async () => {
     const t = await page('desktop', { seed: week });
     await userEvent.click(within(await screen.findByRole('region', { name: 'This week' })).getByRole('button', { name: 'Open Week' }));

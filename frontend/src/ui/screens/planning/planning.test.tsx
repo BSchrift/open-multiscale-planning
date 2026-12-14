@@ -60,6 +60,43 @@ describe('the planning frame', () => {
     expect(screen.getByRole('button', { name: 'Next step' })).toHaveFocus();
   });
 
+  it('on phone, the header is Save and exit with the week, then Does it fit, then the steps right above the step, on every step', async () => {
+    await openPlanning({ layout: 'phone', seed: (w) => w.create('task', { kind: 'inbox', title: 'Call the bank' }, 'i1') });
+    const steps = await screen.findByRole('navigation', { name: 'Planning steps' });
+    const top = steps.closest('.flowtop')!;
+    const save = within(top as HTMLElement).getByRole('button', { name: 'Save and exit' });
+    // Quiet: the step's Continue is the filled button.
+    expect(save).toHaveClass('plain');
+    for (const name of ['Inbox, 1 item', 'Pick', 'Schedule, nothing to decide', 'Review']) {
+      await userEvent.click(within(steps).getByRole('button', { name }));
+      const week = within(top as HTMLElement).getByRole('group', { name: 'Change week' });
+      expect(week).toHaveTextContent('Nov 2 to 8');
+      const fit = await within(top as HTMLElement).findByRole(name === 'Pick' ? 'button' : 'region', { name: /^Does it fit\?/ });
+      const order = [save, within(week).getByRole('button', { name: 'Previous week' }), within(week).getByText('Nov 2 to 8'), within(week).getByRole('button', { name: 'Next week' }), fit, steps];
+      for (let i = 1; i < order.length; i++) expect(order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      // The steps end the header, so the step's own content starts right under them.
+      expect(top.lastElementChild).toBe(steps);
+    }
+    // The tabs move between the steps, so the bottom bar has no Previous step.
+    expect(screen.queryByRole('button', { name: 'Previous step' })).toBeNull();
+    expect(document.querySelector('.pwk')).toBeNull();
+  });
+
+  it('on desktop, the header is the title with Save and exit, then the week with Does it fit, then the steps', async () => {
+    await openPlanning({ seed: (w) => w.create('task', { kind: 'inbox', title: 'Call the bank' }, 'i1') });
+    const steps = await screen.findByRole('navigation', { name: 'Planning steps' });
+    const title = screen.getByRole('heading', { level: 1, name: 'Plan the week' });
+    const save = screen.getByRole('button', { name: 'Save and exit' });
+    expect(save).toHaveClass('plain');
+    const week = screen.getByRole('group', { name: 'Change week' });
+    expect(week).toHaveTextContent('Nov 2 to 8');
+    const fit = await screen.findByRole('region', { name: 'Does it fit?' });
+    const order = [title, save, within(week).getByRole('button', { name: 'Previous week' }), within(week).getByText('Nov 2 to 8'), fit, steps];
+    for (let i = 1; i < order.length; i++) expect(order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The week and Does it fit share a row.
+    expect(fit.closest('.planpin')).toBe(week.closest('.planpin'));
+  });
+
   it('resumes the step it was left on', async () => {
     await openPlanning({ step: 3 });
     expect(await screen.findByRole('button', { name: '4. Review' })).toHaveAttribute('aria-current', 'step');
@@ -77,7 +114,6 @@ describe('the planning frame', () => {
     // Named for screen readers, as on desktop, though phone has no room to show it.
     expect(screen.getByRole('heading', { level: 1, name: 'Plan the week' })).toHaveClass('sr');
     expect(within(steps).getAllByRole('button').map((b) => b.textContent)).toEqual(['Inbox1', 'Pick', 'Schedule1', 'Review']);
-    expect(screen.getByRole('button', { name: 'Previous step' })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Continue to picking tasks' }));
     expect(within(steps).getByRole('button', { name: 'Pick' })).toHaveAttribute('aria-current', 'step');
     expect(screen.getByRole('button', { name: 'Continue to scheduling' })).toBeInTheDocument();

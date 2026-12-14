@@ -1,11 +1,11 @@
 // Pick tasks on phone: the same list as desktop under two tabs: Tasks, and This week, which holds the week's shape and
-// its tasks. The week's dates sit on the heading's row and each project's adder goes to the bottom bar's +, which adds
+// its tasks. The week's dates are planning's header's, and each project's adder goes to the bottom bar's +, which adds
 // to the project under the sticky name, so four tasks fit on the first screen. A one-line strip over the bottom bar
 // counts what still needs you, at any scroll. Does it fit, in the top bar, shows This week. ⋯ holds Change aims and
 // Select; Select's bar takes the bottom bar's place, and the strip's.
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { formatMinutes, formatWeekRange } from '../../../../core/dates';
+import { formatMinutes } from '../../../../core/dates';
 import { Sheet } from '../../../components/Sheet';
 import { useFit, useNextName } from '../WeekFit';
 import { AimsPopover } from './Aims';
@@ -73,7 +73,6 @@ export function PickPhone(props: PickProps) {
       <div ref={root} className="scroll pkscroll">
         <div className="pkhead">
           <div className="pkt">
-            <span className="small strong">{formatWeekRange(props.week)}</span>
             <h2 tabIndex={-1} aria-describedby={props.tags.statusId}>Pick tasks</h2>
           </div>
           {view.hintMin > 0 && (

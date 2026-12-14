@@ -217,29 +217,26 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
     </nav>
   );
 
+  // The header, the same on every step: Save and exit and the week, then Does it fit, then the steps, last, right above
+  // the step they switch. Save and exit is quiet, so the step's own button is the one filled.
+  const weekArrows = <WeekArrows {...props} label={<span className="wkdates">{formatWeekRange(week)}</span>} />;
   if (layout === 'phone') {
     return (
       <div ref={root} className="planning pflow">
         <h1 className="sr">Plan the week</h1>
         <div className="flowtop">
-          <Button type="button" onClick={exit}>
-            Save and exit
-          </Button>
-          {tabs(PHONE_STEPS, 'flowsteps')}
-          {fit}
-        </div>
-        {/* Pick puts the week's dates on its heading's row, so four tasks fit on its first screen. */}
-        {step !== 1 && (
-          <div className="pwk">
-            <span className="small strong">{formatWeekRange(week)}</span>
-            <WeekArrows {...props} />
+          <div className="flowhead">
+            <Button variant="quiet" type="button" onClick={exit}>
+              Save and exit
+            </Button>
+            {weekArrows}
           </div>
-        )}
+          {fit}
+          {tabs(PHONE_STEPS, 'flowsteps')}
+        </div>
         {body}
+        {/* The tabs go back a step, so the bar holds only Continue and +. */}
         <div className="flowbot" data-dock>
-          <button className="icbtn" type="button" aria-label="Previous step" disabled={step === 0} onClick={() => go(step - 1)}>
-            <Icon name="chevron-left" />
-          </button>
           <Button
             variant="primary" className="grow"
             type="button"
@@ -270,13 +267,7 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
   return (
     <div ref={root} className="wide stack24 planning">
       <div className="between">
-        <div className="row weekhead">
-          <WeekArrows {...props} />
-          <div>
-            <div className="date">{formatWeekRange(week)}</div>
-            <h1>Plan the week</h1>
-          </div>
-        </div>
+        <h1>Plan the week</h1>
         <div className="row">
           {addItems && (
             <div className="editrow addwrap">
@@ -286,10 +277,14 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
               {menuEl}
             </div>
           )}
-          <Button type="button" onClick={exit}>
+          <Button variant="quiet" type="button" onClick={exit}>
             Save and exit
           </Button>
         </div>
+      </div>
+      <div className="planpin">
+        {weekArrows}
+        {fit}
       </div>
       <div className="stepsnav">
         <Button size="compact" className="steparrow" type="button" aria-label="Previous step" disabled={step === 0} onClick={() => go(step - 1)}>
@@ -300,7 +295,6 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
           <Icon name="chevron-right" />
         </Button>
       </div>
-      <div className="planpin">{fit}</div>
       {body}
     </div>
   );

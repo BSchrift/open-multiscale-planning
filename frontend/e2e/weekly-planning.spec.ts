@@ -39,15 +39,16 @@ test('the step arrows and tabs move between the steps, and each main button name
   const errors = await open(page, [inboxItem]);
   if (phone) {
     const bar = page.locator('.flowbot');
-    const back = bar.getByRole('button', { name: 'Previous step' });
     const next = bar.locator('[data-continue]');
     await expect(current(page)).toHaveText('Inbox1');
-    await expect(back).toBeDisabled();
+    // The tabs go back a step, so the bar holds only Continue and +.
+    await expect(bar.getByRole('button', { name: 'Previous step' })).toHaveCount(0);
     await expect(next).toHaveText('Continue to picking tasks');
-    for (const target of [back, next, ...(await steps(page).getByRole('button').all())]) await expectTapTarget(target);
+    const header = [page.getByRole('button', { name: 'Save and exit' }), page.getByRole('button', { name: 'Previous week' }), page.getByRole('button', { name: 'Next week' })];
+    for (const target of [next, ...header, ...(await steps(page).getByRole('button').all())]) await expectTapTarget(target);
     await next.click();
     await expect(current(page)).toHaveText('Pick');
-    await back.click();
+    await steps(page).getByRole('button', { name: 'Inbox' }).click();
     await expect(current(page)).toHaveText('Inbox1');
     await steps(page).getByRole('button', { name: 'Schedule' }).click();
     await expect(current(page)).toHaveText(/^Schedule\d$/);
@@ -55,7 +56,7 @@ test('the step arrows and tabs move between the steps, and each main button name
     await next.click();
     await expect(current(page)).toHaveText('Review');
     await expect(next).toHaveText('Finish plan');
-    await back.click();
+    await steps(page).getByRole('button', { name: 'Schedule' }).click();
     await expect(current(page)).toHaveText(/^Schedule\d$/);
   } else {
     const nav = page.locator('.stepsnav');

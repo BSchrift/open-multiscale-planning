@@ -459,6 +459,8 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     const r = s.run(['install']);
     assert.equal(r.status, 0, r.stderr);
     assert.match(s.log(), /^npm ci --ignore-scripts /m);
+    // Node as CI has it.
+    assert.match(s.log(), /^n 26$/m);
   });
 
   it("synthesizes prod with all traffic at once when the run skips the canary, and staging keeps its own", () => {

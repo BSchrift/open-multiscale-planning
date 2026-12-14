@@ -118,7 +118,7 @@ describe('the second test user', () => {
     const resources = withSecond('staging', ['googleClient', 'secondUser']);
     const fn = Object.keys(resources).find((id) => id.startsWith('TestUserFunction') && resources[id].Type === 'AWS::Lambda::Function')!;
     assert.ok(fn);
-    assert.equal(resources[fn].Properties.Runtime, 'nodejs24.x');
+    assert.equal(resources[fn].Properties.Runtime, 'nodejs26.x');
     assert.deepEqual(resources[fn].Properties.Architectures, ['arm64']);
     const role = resources[fn].Properties.Role['Fn::GetAtt'][0];
     const statements = ids(resources, 'AWS::IAM::Policy')

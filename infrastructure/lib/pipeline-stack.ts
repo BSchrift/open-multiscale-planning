@@ -156,7 +156,7 @@ export class PipelineStack extends Stack {
 
     // Signing. Only this step reads a release key: its own project and role, which may read the keys and nothing else
     // but its artifacts. It installs nothing and runs nothing from the repo but the signing script, on the image's own
-    // Node, over the web build in the tested Build output. The script comes from this commit's checkout, not from the
+    // Node 26, as CI has it, over the web build in the tested Build output. The script comes from this commit's checkout, not from the
     // Build output, which the build's npm dependencies could rewrite. CodeBuild hands it the key from SSM in RELEASE_KEY.
     // CloudTrail records each read. Where the pipeline checks Mac apps, it signs the MacApp step's record of the app that
     // runs the build into the manifest too, so the Mac can trust the app it names.
@@ -179,7 +179,10 @@ export class PipelineStack extends Stack {
       logging: { cloudWatch: { logGroup } },
       buildSpec: BuildSpec.fromObject({
         version: '0.2',
-        phases: { build: { commands: ['node frontend/scripts/sign-release.mjs "$CODEBUILD_SRC_DIR_Built/web/$ENV_NAME" signed "$CODEBUILD_SRC_DIR_MacApps/app-record/$ENV_NAME.json"'] } },
+        phases: {
+          install: { 'runtime-versions': { nodejs: 26 } },
+          build: { commands: ['node frontend/scripts/sign-release.mjs "$CODEBUILD_SRC_DIR_Built/web/$ENV_NAME" signed "$CODEBUILD_SRC_DIR_MacApps/app-record/$ENV_NAME.json"'] },
+        },
         artifacts: { 'base-directory': 'signed', files: ['**/*'] },
       }),
     });
@@ -236,7 +239,7 @@ export class PipelineStack extends Stack {
     const promoteNowRole = new Role(this, 'PromoteNowRole', { assumedBy: new ServicePrincipal('lambda.amazonaws.com') });
     promoteNowLogs.grantWrite(promoteNowRole);
     const promoteNow = new LambdaFunction(this, 'PromoteNow', {
-      runtime: Runtime.NODEJS_24_X,
+      runtime: Runtime.NODEJS_26_X,
       architecture: Architecture.ARM_64,
       code: Code.fromAsset(join(import.meta.dirname, '../promote-now')),
       handler: 'index.handler',

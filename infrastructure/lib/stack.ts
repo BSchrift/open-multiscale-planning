@@ -134,7 +134,7 @@ export class MultiscaleStack extends Stack {
     if (secondUser(config)) {
       const parameter = `${ssmPrefix}/second-test-user-password`;
       const testUserFunction = new LambdaFunction(this, 'TestUserFunction', {
-        runtime: Runtime.NODEJS_24_X,
+        runtime: Runtime.NODEJS_26_X,
         architecture: Architecture.ARM_64,
         code: Code.fromAsset(join(import.meta.dirname, '../test-user')),
         handler: 'index.handler',

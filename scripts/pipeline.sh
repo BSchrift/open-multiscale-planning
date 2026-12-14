@@ -651,7 +651,7 @@ case "$command" in
     tools
     # Node and Go as CI has them. Go fetches go.mod's toolchain itself.
     command -v n >/dev/null || retry "n, the Node version manager" npm install --global --silent n@10.2.0
-    retry "Node 25" n 25 >/dev/null
+    retry "Node 26" n 26 >/dev/null
     # No install scripts, as the frontend's: none of these packages needs one, and the deploy steps run this too.
     (cd "$root/infrastructure" && retry "the infrastructure's packages" npm ci --ignore-scripts --no-audit --no-fund)
     ;;

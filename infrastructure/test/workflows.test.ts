@@ -17,9 +17,9 @@ describe('the GitHub Actions workflows, .github/workflows', () => {
     }
   });
 
-  it('set up Node 24, the LTS release', () => {
+  it('set up Node 26, the LTS release', () => {
     const versions = workflows.flatMap(({ file, text }) => [...text.matchAll(/node-version: (.*)$/gm)].map(([, version]) => `${file}: ${version}`));
     assert.ok(versions.length > 0);
-    assert.deepEqual(versions.filter((v) => !v.endsWith(': 24')), []);
+    assert.deepEqual(versions.filter((v) => !v.endsWith(': 26')), []);
   });
 });

@@ -900,7 +900,7 @@ Only the signing step may read it:
   the two key parameters and decrypt with only their KMS key, besides reading and writing its artifacts. No other
   role in the pipeline may do either, and an infrastructure test checks that.
 - **It runs as little as it can.** It installs nothing. It runs `sign-release.mjs`, which uses Node's standard library
-  alone, on the image's own Node, over the web builds in the tested Build output. The script comes from this commit's
+  alone, on the image's own Node 26, over the web builds in the tested Build output. The script comes from this commit's
   checkout rather than the Build output, which the build's npm packages could rewrite. CodeBuild hands it the key in an
   environment variable and keeps it out of the log. Its output, the feed's `release.json` and files, is all the
   publishing step gets.

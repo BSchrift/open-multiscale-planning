@@ -6,7 +6,7 @@ import type { BrowserContext, Page } from '@playwright/test';
 import { formatDate } from '../../src/core/dates';
 import { clearLeftChecks, putPromptsAway, timezoneWithRoom, workJourney } from '../deployed/journey';
 import { goals, openProject, processTo } from '../journeys/journey';
-import { account, go, oneOffRow, openSeeded, pane, readRecord, seed, setDate, syncNow } from '../seed';
+import { account, go, oneOffRow, openSeeded, pane, planStretch, readRecord, seed, setDate, syncNow } from '../seed';
 import type { Seed } from '../seed';
 import { capture, closeDevices, daysAhead, DELETED, deleteAccount, deleteFromInbox, device, oneOff, signIn } from '../stack/devices';
 import { target } from '../stack/target';
@@ -665,9 +665,7 @@ test.describe('one device', () => {
     const steps = () => page.getByRole('navigation', { name: 'Planning steps' });
     const plan = async () => {
       await go(page, 'Plan');
-      await pane(page, 'Plan')
-        .getByRole('button', { name: /^(Continue planning|Plan now|Plan (the next|your first) stretch)$/ })
-        .click();
+      await planStretch(page, pane(page, 'Plan'));
     };
     // The update keeps planning's step on the device as a key, beside the number the bundle before reads.
     await plan();
@@ -1326,14 +1324,13 @@ test('an old and a new device of one user: planning begun on the new one is no t
   consoleErrors(newDevice.page, newDevice.errors, 'new');
   await signIn(oldDevice.page);
   await signIn(newDevice.page);
-  const plan = async (page: Page, name: RegExp) => {
+  const plan = async (page: Page) => {
     await go(page, 'Plan');
-    await pane(page, 'Plan').getByRole('button', { name }).click();
+    await planStretch(page, pane(page, 'Plan'));
   };
 
   // The new device begins planning and shares how far it got, a field the old one doesn't know.
-  const cta = /^(Continue planning|Plan (now|the next stretch|your first stretch|without a cadence))$/;
-  await plan(newDevice.page, cta);
+  await plan(newDevice.page);
   await newDevice.page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: /Goals/ }).click();
   await newDevice.page.getByRole('button', { name: /^(Goals look right|Continue without goals)$/ }).click();
   await expect(newDevice.page.getByRole('heading', { name: /^Step \d of \d, Practices\./ })).toBeVisible();
@@ -1341,7 +1338,7 @@ test('an old and a new device of one user: planning begun on the new one is no t
   for (const d of [newDevice, oldDevice]) await syncNow(d.page);
 
   // The old device plans and finishes as it always has.
-  await plan(oldDevice.page, cta);
+  await plan(oldDevice.page);
   await oldDevice.page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: /Finish/ }).click();
   await oldDevice.page.getByRole('button', { name: 'Finish', exact: true }).click();
   await expect(oldDevice.page.getByText(/^Your plan for .* is set\.$/)).toBeVisible();
@@ -1349,7 +1346,7 @@ test('an old and a new device of one user: planning begun on the new one is no t
 
   // On the new device, that plan is done: nothing to continue.
   await go(newDevice.page, 'Plan');
-  await expect(pane(newDevice.page, 'Plan').getByRole('button', { name: 'Continue planning' })).toHaveCount(0);
+  await expect(pane(newDevice.page, 'Plan').getByRole('button', { name: 'Keep planning the stretch' })).toHaveCount(0);
   expect(oldDevice.errors).toEqual([]);
   expect(newDevice.errors).toEqual([]);
 });

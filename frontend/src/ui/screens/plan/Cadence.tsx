@@ -6,7 +6,8 @@ import { addDays, formatDate, isDay } from '../../../core/dates';
 import { cadenceLabel, changeCadence, stretchFrom } from '../../../core/plan';
 import type { Stretch } from '../../../core/plan';
 import type { CadenceUnit, Fields, LocalDate, PlanCadence, Settings } from '../../../core/types';
-import { updateSettings } from '../../../core/records';
+import type { Writer } from '../../../core/records';
+import { SETTINGS_ID, updateSettings } from '../../../core/records';
 import { useMutation } from '../../app/store';
 import { useToast } from '../../components/Toast';
 import { Button } from '../../components/ds/Button';
@@ -119,9 +120,15 @@ export function CadenceEditor(props: { settings: Settings; cur: Stretch | null; 
     const cadence = scheduled ? { every: draft.every, unit: draft.unit, anchor: draft.anchor } : null;
     if ((await save.run(changeCadence(settings, cadence, now ? 'now' : 'end', on))) === undefined) return;
     props.onClose();
-    if (!scheduled || !cur) return;
-    if (now) props.onRestart();
-    else toast.show(`Your new cadence starts ${formatDate(from)}.`);
+    // Ending this plan now goes straight into planning, which has its own way back.
+    if (now) {
+      props.onRestart();
+      return;
+    }
+    // Undo puts back the cadence and stretches as they were.
+    const was = { plan_cadence: settings.plan_cadence, plan_stretch: settings.plan_stretch };
+    const step = { name: 'Change planning cadence', subject: { type: 'settings' as const, id: SETTINGS_ID }, reverse: { writes: [] }, wrote: [], apply: (w: Writer) => updateSettings(w, was).then(() => null) };
+    toast.show(!scheduled ? 'Planning cadence turned off.' : `Your new cadence starts ${formatDate(from)}.`, { step });
   };
 
   return (

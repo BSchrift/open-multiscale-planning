@@ -2,7 +2,7 @@
 
 import type { Pace } from '../../../core/analytics';
 import type { Clock } from '../../../core/clock';
-import { diffDays, formatDate, formatMinutes, localDate, today } from '../../../core/dates';
+import { diffDays, formatDate, formatMinutes, formatWeekday, localDate, today } from '../../../core/dates';
 import { status } from '../../../core/status';
 import {
   currentStretch,
@@ -18,17 +18,22 @@ import {
   plannable,
   plannedIds,
   planStretch,
+  sortedMilestones,
 } from '../../../core/plan';
 import type { CadenceSettings, PlanChange, PlanContext, ProjectPlan, Stretch } from '../../../core/plan';
 import type { Writer } from '../../../core/records';
 import { onceOverlaps, onceWhen } from '../../../core/schedule';
 import { isOpenTask } from '../../../core/tasks';
 import type { LocalDate, Milestone, Minutes, Task } from '../../../core/types';
+import type { ProjectStatus } from '../../../core/status';
 import type { DiamondState } from '../../components/MilestoneDiamond';
 import type { PlanData } from './data';
 import type { PlanFlow } from './flowState';
 
 export const range = (st: Stretch) => `${formatDate(st.start)} to ${formatDate(st.end)}`;
+
+/** 'Thu Dec 24' */
+export const dayDate = (d: LocalDate) => `${formatWeekday(d)} ${formatDate(d)}`;
 
 /**
  * Writes one planning change and keeps its reverse for the Undo line and What changed. Resolves to whether it saved.
@@ -268,3 +273,66 @@ export function oneOffsIn(tasks: readonly Task[], st: Stretch): Task[] {
 
 const oneOffFrom = (t: Task) => (t.schedule?.type === 'once' ? (t.schedule.from ?? '') : '');
 export const oneOffWhen = (t: Task) => (t.schedule?.type === 'once' ? onceWhen(t.schedule) : '');
+
+/** Which week of a stretch a day is in, of how many. */
+export function stretchWeek(st: Stretch, on: LocalDate): { week: number; weeks: number } {
+  return { week: Math.floor(diffDays(st.start, on) / 7) + 1, weeks: Math.ceil((diffDays(st.start, st.end) + 1) / 7) };
+}
+
+/** A stretch's planned milestones, Project ends included: how many, how many done, and how many late. */
+export function stretchCounts(data: PlanData, st: Stretch, ctx: PlanContext) {
+  const items = planGroups(data, st, ctx)
+    .filter((g) => !g.oneOffs)
+    .flatMap((g) => g.items);
+  return { total: items.length, done: items.filter((it) => it.reached).length, late: items.filter((it) => it.late).length };
+}
+
+export interface StretchRow {
+  plan: ProjectPlan;
+  st: ProjectStatus;
+  /** Open tasks. */
+  tasks: number;
+  /** What's late, else the next milestone, else the project's end. */
+  next: { text: string; late: boolean };
+  /** Its milestones and Project end dated inside the stretch. */
+  marks: { key: string; date: LocalDate; state: DiamondState }[];
+  /** What only the timeline shows, in words for the row's name. */
+  span: string;
+}
+
+const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
+
+/**
+ * Every project with milestones in a stretch's plan, a Project end counting as one: those overdue or past their end
+ * first, the rest in the order they were added.
+ */
+export function stretchRows(data: PlanData, stretch: Stretch, ctx: PlanContext): StretchRow[] {
+  const on = today(ctx.clock);
+  const inside = (d: LocalDate) => d >= stretch.start && d <= stretch.end;
+  const rows = data.plans
+    .filter((plan) => plan.milestones.some((m) => msInPlan(plan, m, stretch)) || doneInPlan(plan, stretch))
+    .map((plan): StretchRow => {
+      const { project } = plan;
+      const st = status(plan, ctx);
+      const live = sortedMilestones(plan, ctx).filter((m) => !m.dropped_at);
+      const upcoming = live.find((m) => !msReached(plan, m));
+      const next = st.late
+        ? { text: `${st.late.title}, ${days(diffDays(effectiveDue(plan, st.late, ctx), on))} late`, late: true }
+        : st.ended
+          ? { text: `End date ${formatDate(project.end)} · ${formatMinutes(st.leftMin)} left`, late: true }
+          : { text: upcoming ? `${upcoming.title}, ${dayDate(effectiveDue(plan, upcoming, ctx))}` : `Project end, ${dayDate(project.end)}`, late: false };
+      const marks: StretchRow['marks'] = live
+        .filter((m) => inside(effectiveDue(plan, m, ctx)))
+        .map((m) => ({ key: m.id, date: effectiveDue(plan, m, ctx), state: msReached(plan, m) ? { met: true } : { on: true, late: msLate(m, ctx) } }));
+      if (inside(project.end)) marks.push({ key: 'end', date: project.end, state: { on: true, done: true } });
+      const span = [
+        project.start > stretch.start ? `starts ${formatDate(project.start)}` : '',
+        project.end > stretch.end ? `runs past ${formatDate(stretch.end)}` : `${project.end < on ? 'ended' : 'ends'} ${dayDate(project.end)}`,
+      ]
+        .filter(Boolean)
+        .join(', ');
+      return { plan, st, tasks: plan.tasks.filter(isOpenTask).length, next, marks, span: span.charAt(0).toUpperCase() + span.slice(1) };
+    });
+  const needsYou = (r: StretchRow) => !!r.st.late || !!r.st.ended;
+  return [...rows.filter(needsYou), ...rows.filter((r) => !needsYou(r))];
+}

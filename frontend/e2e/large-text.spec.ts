@@ -9,7 +9,7 @@
 
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, pane, settled, startPlanningOnToday, textSize } from './seed';
+import { expectTapTarget, openSeeded, pane, planStretch, settled, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
 import { openStrip, todayRead } from './today';
 
@@ -264,7 +264,7 @@ test('at the largest text, each step of stretch planning keeps at least half the
     { type: 'settings', id: 'settings', fields: { plan_stretch: { last_planned: '2026-10-01' } } },
   ]);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
-  await page.getByRole('button', { name: 'Plan now' }).click();
+  await planStretch(page);
   const steps = page.getByRole('navigation', { name: 'Planning steps' });
   await expect(steps).toBeVisible();
   await textSize(page, 53);

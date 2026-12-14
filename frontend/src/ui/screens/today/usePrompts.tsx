@@ -34,7 +34,8 @@ export const usePutAway = (): PutAway => useState<ReadonlySet<string>>(() => new
 export function usePrompts(
   data: TodayData,
   putAway: PutAway,
-  opts: { onItself?: boolean } = {},
+  /** quiet: opened from Plan for To schedule, missed blocks wait in its card rather than asking by themselves. */
+  opts: { onItself?: boolean; quiet?: boolean } = {},
 ): { prompt: ReactNode; missed: { title: string; count: number; review(): void } | null } {
   const { clock } = useApp();
   const snoozed = useSnoozes();
@@ -53,6 +54,7 @@ export function usePrompts(
     ...practicesToLog(data.blocks, data.away, clock),
   ].sort((a, b) => instantMs(a.start) - instantMs(b.start));
   const missed = opts.onItself ? all.filter((b) => localDate(b.start, clock.zone()) !== day) : all;
+  const asks = !opts.onItself && !opts.quiet;
   const sheetKey = `missed:${missed.map((b) => b.id).join()}`;
   const starting = checkInDue(data.blocks, data.settings.reminders, data.away, clock, snoozed);
   const find = (id: string) => data.recent.find((b) => b.id === id && !b.result);
@@ -67,7 +69,7 @@ export function usePrompts(
   };
 
   // The sheet opens by itself for two or more, and stays up as they're answered, until none are left.
-  if (!open && !request && !opts.onItself && missed.length > 1 && !later.has(sheetKey)) setOpen({ kind: 'sheet' });
+  if (!open && !request && asks && missed.length > 1 && !later.has(sheetKey)) setOpen({ kind: 'sheet' });
   if (open?.kind === 'sheet' && missed.length === 0) setOpen(null);
 
   let prompt: ReactNode = null;
@@ -80,7 +82,7 @@ export function usePrompts(
     prompt = end(open.id, true);
   } else if (open?.kind === 'sheet' && missed.length > 0) {
     prompt = <MissedSheet blocks={missed} onClose={close(sheetKey)} />;
-  } else if (!opts.onItself && missed.length === 1 && !later.has(missed[0]!.id)) {
+  } else if (asks && missed.length === 1 && !later.has(missed[0]!.id)) {
     prompt = end(missed[0]!.id, false);
   } else if (starting && !later.has(`start:${starting.id}:${snoozed[starting.id] ?? ''}`)) {
     // Keyed by its snooze too, so "Ask again" brings it back while closing it doesn't.

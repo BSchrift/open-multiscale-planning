@@ -1,8 +1,9 @@
 // To schedule on Today, just above the day: this week's work waiting for a time, either dated today or with no day
 // of its own. A card dragged onto the day (held first on phone) is placed where it's let go; tapped, it opens its
-// suggested times, as on Week, and Choose a time opens Week to place it by hand.
+// suggested times, as on Week, and Choose a time opens Week to place it by hand. On desktop, missed blocks to check in
+// on wait at its top, as they do in phone's To schedule sheet.
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { addDays, today, weekStart } from '../../../core/dates';
 import type { LocalDate } from '../../../core/types';
 import { useNav } from '../../app/nav';
@@ -15,6 +16,7 @@ import { useWeekActions } from '../week/useWeekActions';
 import { useLanding } from '../week/landing';
 import type { Slot } from '../../../core/slots';
 import { Button } from '../../components/ds/Button';
+import { Icon } from '../../components/ds/Icon';
 
 type Item = WeekModel['unscheduled'][number];
 
@@ -97,7 +99,12 @@ export function ToScheduleActions(props: { item: Item; week: LocalDate; onClose(
   );
 }
 
-export function ToSchedule(props: { date: LocalDate }) {
+export function ToSchedule(props: {
+  date: LocalDate;
+  missed?: { title: string; review(): void } | null;
+  /** Opened from Plan for what this week missed: focus lands on the card, which scrolls into view. */
+  landing?: boolean;
+}) {
   const { layout } = useApp();
   const nav = useNav();
   const act = useWeekActions();
@@ -105,6 +112,11 @@ export function ToSchedule(props: { date: LocalDate }) {
   const [openId, setOpenId] = useState<string | null>(null);
   // A card let go on a block asks first: keep both, replace it, or leave it.
   const { landing, takeOff, asking } = useLanding(lane?.model.blocks ?? [], lane?.week ?? weekStart(props.date));
+  const card = useRef<HTMLElement>(null);
+  const drawn = !!lane;
+  useEffect(() => {
+    if (props.landing && drawn) card.current?.focus();
+  }, [props.landing, drawn]);
   if (!lane) return null;
   const { model, items, week } = lane;
   const dropCard = async (x: Item, slot: Slot) => {
@@ -122,7 +134,7 @@ export function ToSchedule(props: { date: LocalDate }) {
   );
 
   return (
-    <section className="card stack8 tosched" aria-label="To schedule">
+    <section ref={card} className="card stack8 tosched" aria-label="To schedule" tabIndex={props.landing ? -1 : undefined}>
       <div className="between">
         <div className="small">
           <span className="strong">To schedule</span>{' '}
@@ -130,6 +142,17 @@ export function ToSchedule(props: { date: LocalDate }) {
         </div>
         {!phone && items.length > 0 && planOne}
       </div>
+      {props.missed && (
+        <div className="between">
+          <span className="row small">
+            <Icon name="no-answer" size={16} />
+            {props.missed.title}
+          </span>
+          <Button size="compact" type="button" onClick={props.missed.review}>
+            Review
+          </Button>
+        </div>
+      )}
       {items.length > 0 && (
         <>
           <div className="lanerow">

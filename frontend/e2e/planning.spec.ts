@@ -104,8 +104,8 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
 
   if (phone) {
     // Does it fit shows This week: the week's shape, then its tasks.
-    await page.getByRole('button', { name: /^Does it fit\? .* Show This week$/ }).click();
-    await expect(page.getByRole('region', { name: 'This week', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /^Does it fit\? .* Show Planned$/ }).click();
+    await expect(page.getByRole('region', { name: 'Planned', exact: true })).toBeVisible();
     await expect(page.getByRole('region', { name: 'In this week' }).getByText('Paint the fence', { exact: true })).toBeVisible();
     await expectTapTarget(page.getByRole('button', { name: 'Remove Paint the fence from this week' }));
     await page.getByRole('button', { name: 'Tasks', exact: true }).click();
@@ -119,7 +119,7 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
 
     await steps(page).getByRole('button', { name: 'Review' }).click();
   } else {
-    const week = page.getByRole('region', { name: 'This week', exact: true });
+    const week = page.getByRole('region', { name: 'Planned', exact: true });
     await expect(week.getByRole('img', { name: 'Weekly aim 4h, 6h planned, reached' })).toBeVisible();
     await page.screenshot({ path: info.outputPath('pick-desktop.png') });
 

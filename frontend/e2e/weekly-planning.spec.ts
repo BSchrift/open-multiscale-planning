@@ -87,10 +87,12 @@ test('the Inbox step processes into the plan for the week being planned, then mo
   await page.getByRole('button', { name: 'Process 1 item' }).click();
   const card = page.getByRole('dialog', { name: 'Process Inbox' });
   await expect(card.getByRole('heading', { name: 'Rake the leaves', level: 1 })).toBeVisible();
-  const toggle = card.getByRole('switch', { name: 'Add to the plan for Nov 2 to 8' });
-  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  // The week planned and the one after, on the pill line every week choice uses, by their dates.
+  const toggle = card.getByRole('button', { name: 'Add to Nov 2 to 8', exact: true });
+  await expect(card.getByRole('button', { name: 'Add to Nov 9 to 15', exact: true })).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await processTo(page, phone, 'Write the report');
   await expect(page.locator('.toast')).toContainText('Added Rake the leaves to Write the report, under Draft chapters and to the plan.');
 

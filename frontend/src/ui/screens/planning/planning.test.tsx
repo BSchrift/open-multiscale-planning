@@ -170,15 +170,15 @@ describe('Does it fit?', () => {
     expect(within(fit()).queryByText(/stays on its project/)).toBeNull();
   });
 
-  it('on phone, sits in the top bar, and on Pick shows This week', async () => {
+  it('on phone, sits in the top bar, and on Pick shows Planned', async () => {
     await openPlanning({ step: 3, layout: 'phone', seed: seedWeek });
     await waitFor(() => expect(fit()).toHaveTextContent('1h 30m of 98h · 96h 30m free'));
     expect(fit().closest('.flowtop')).not.toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Pick' }));
-    const open = await screen.findByRole('button', { name: 'Does it fit? 1h 30m of 98h, 96h 30m free. Show This week' });
+    const open = await screen.findByRole('button', { name: 'Does it fit? 1h 30m of 98h, 96h 30m free. Show Planned' });
     expect(open.closest('.flowtop')).not.toBeNull();
     await userEvent.click(open);
-    expect(await screen.findByRole('button', { name: 'This week, 1 task', pressed: true })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Planned, 1 task', pressed: true })).toBeInTheDocument();
   });
 });
 

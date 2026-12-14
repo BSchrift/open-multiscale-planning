@@ -347,6 +347,7 @@ describe('Week on desktop', () => {
     // Only what's still ahead: Monday's one off and this morning's piano session have gone by.
     expect(within(used).getByRole('img', { name: 'Projects 4h 30m, Practices 2h, One offs 0m, 42h 30m free of 49h' })).toBeVisible();
     expect(within(used).getByText('Practices 2h').querySelector('.seg-practice')).toBeInTheDocument();
+    expect(used.querySelector('.fitring')).toHaveClass('calm');
     // Today has only its evening left, so it's packed; Monday was full, but it has gone by.
     expect(within(used).getByText('Wed Nov 4 is packed')).toBeVisible();
     expect(within(used).getByText('30m free of 5h available that day.')).toBeVisible();
@@ -374,6 +375,19 @@ describe('Week on desktop', () => {
     expect(screen.queryByRole('button', { name: /^Done on Thu Nov 5/ })).toBeNull();
     await userEvent.click(tuesday);
     expect(t.nav().route).toMatchObject({ area: 'done', params: { day: TUE } });
+  });
+
+  it('never says Nearly full outside planning, and past full turns the ring red and says how far over', async () => {
+    // The summary's 42h pick, less its 5h 30m placed, with today's block and four piano sessions: 43h of 49h.
+    const t = await midweek({ seed: (w) => setWeekPick(w, MON, 't1', 42 * 60) });
+    const used = await screen.findByRole('region', { name: "How this week's time is used" });
+    expect(await within(used).findByText('43h planned')).toBeVisible();
+    expect(used.querySelector('.fitring')).toHaveClass('calm');
+    expect(within(used).queryByText(/Nearly full/)).toBeNull();
+    await t.write((w) => setWeekPick(w, MON, 't1', 50 * 60));
+    expect(await within(used).findByText('2h over')).toHaveClass('weekover');
+    expect(within(used).getByText('2h over').querySelector('[data-icon="warning"]')).not.toBeNull();
+    expect(used.querySelector('.fitring')).toHaveClass('over');
   });
 
   it('a past week has no time card, since none of its time is ahead, and still shows its blocks', async () => {

@@ -1,9 +1,12 @@
-// How a week's time is used, on desktop Week: what's planned and what's free of the hours available, a bar of what's
-// planned by kind and the events, and the week's warnings. The figures are weekNumbers', as every screen's are.
+// How a week's time is used, on desktop Week: the week-fit ring with what's planned and what's free of the hours
+// available, a bar of how the busy time splits by kind and events, and the week's warnings. The figures are
+// weekNumbers', as every screen's are.
 
 import { formatMinutes } from '../../../core/dates';
-import { KIND_LABELS, numbersWords } from '../../../core/weekNumbers';
+import { fitState, KIND_LABELS, numbersWords } from '../../../core/weekNumbers';
 import type { NumberKind, WeekNumbers } from '../../../core/weekNumbers';
+import { FitRing } from './FitRing';
+import { Icon } from '../ds/Icon';
 import './week.css';
 
 /** Each kind's colour in a bar or a legend. */
@@ -17,11 +20,11 @@ export function weekSegments(n: WeekNumbers) {
   ];
 }
 
-/** The week's hours available as a bar: what's planned by kind, then the events, then what's free. */
+/** How the week's busy time splits: what's planned by kind, then the events. How full the week is is the ring's. */
 export function WeekBar(props: { numbers: WeekNumbers }) {
   const n = props.numbers;
   const segs = weekSegments(n);
-  const scale = Math.max(1, n.available, n.planned.total + n.events);
+  const scale = Math.max(1, n.planned.total + n.events);
   return (
     <div className="capbar" role="img" aria-label={`${segs.map((g) => `${g.label} ${formatMinutes(g.min)}`).join(', ')}, ${numbersWords(n).rest}`}>
       {segs.map((g) => (
@@ -38,7 +41,12 @@ export function TimeUse(props: { numbers: WeekNumbers; alerts: readonly { title:
     <section className="card stack" aria-label="How this week's time is used">
       <div className="stack8">
         <div className="timeuse">
-          <span className="capnum">{words.planned}</span> <span className={n.free < 0 ? 'tufree weekover' : 'tufree'}>{words.rest}</span>
+          <FitRing share={n.share} state={fitState(n, false)} large />
+          <span className="capnum">{words.planned}</span>{' '}
+          <span className={n.free < 0 ? 'tufree weekover' : 'tufree'}>
+            {n.free < 0 && <Icon name="warning" size={16} className="fwarn" />}
+            {words.rest}
+          </span>
         </div>
         <WeekBar numbers={n} />
         <div className="legend">

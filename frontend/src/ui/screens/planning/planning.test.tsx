@@ -160,7 +160,20 @@ describe('Does it fit?', () => {
     await openPlanning({ step: 0, seed: big });
     await waitFor(() => expect(fit()).toHaveTextContent('101h 30m planned · 3h 30m over'));
     expect(within(fit()).getByText('3h 30m over')).toHaveClass('over');
+    expect(within(fit()).getByText('3h 30m over').querySelector('[data-icon="warning"]')).not.toBeNull();
+    expect(fit().querySelector('.fitring')).toHaveClass('over');
     expect(within(fit()).queryByText(/stays on its project/)).toBeNull();
+  });
+
+  it('says Nearly full from 85% of the open time, first, and in the ring', async () => {
+    const near = async (w: Writer) => {
+      await seedWeek(w);
+      await w.create('task', { kind: 'one_off', title: 'Paint the house', estimate_min: 5000, schedule: { type: 'once', from: '2026-11-03' } }, 'o9');
+    };
+    await openPlanning({ step: 0, seed: near });
+    await waitFor(() => expect(fit()).toHaveTextContent('Nearly full · 84h 50m planned · 13h 10m free of 98h'));
+    expect(within(fit()).getByText(/^Nearly full/)).toHaveClass('weeknearly');
+    expect(fit().querySelector('.fitring')).toHaveClass('nearly');
   });
 
   it('on phone, sits in the top bar, and on every step opens what it is worked out from', async () => {

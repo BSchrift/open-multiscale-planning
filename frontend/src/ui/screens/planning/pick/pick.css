@@ -90,8 +90,6 @@
 :where([data-layout]) .planning .wkshape{display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-4)}
 :where([data-layout]) .planning .ct{margin:0;font-size:var(--fs-body);font-weight:var(--fw-strong);color:var(--ink)}
 :where([data-layout]) .planning .shapebar{position:relative}
-:where([data-layout]) .planning .shapebar.over .capbar{box-shadow:inset 0 0 0 1.5px var(--warn)}
-:where([data-layout]) .planning .shapebar .mtick{top:-3px;bottom:-3px}
 :where([data-layout]) .planning .capbar .pale{opacity:.45}
 :where([data-layout]) .planning .wkshape .legend{font-size:var(--fs-caption)}
 :where([data-layout]) .planning .wkshape .legend .swatch{display:inline-block;width:10px;height:10px;border-radius:var(--radius-block)}

@@ -1,18 +1,19 @@
 // Does it fit: the week's time against its open time, pinned under the steps on desktop and in the top bar on phone,
-// on every step, in the words every screen uses (core/weekNumbers.ts). On phone a tap opens the figures it's worked out
-// from. Each change shows beside it for a few seconds, "+1h" or "2h freed", which screen readers skip: the step that
+// on every step: the week-fit ring and the words every screen uses (core/weekNumbers.ts), with Nearly full here only.
+// On phone a tap opens the figures it's worked out from. Each change shows beside it for a few seconds, "+1h" or "2h freed", which screen readers skip: the step that
 // made the change says it. A step can preview a change before it's made, such as what a selection would add.
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { formatMinutes } from '../../../core/dates';
 import type { LocalDate, Minutes } from '../../../core/types';
-import { numbersWords } from '../../../core/weekNumbers';
+import { fitState, numbersWords } from '../../../core/weekNumbers';
 import type { WeekNumbers } from '../../../core/weekNumbers';
 import { useApp, useQuery } from '../../app/store';
 import type { AddItem } from '../../components/AddMenu';
 import { Sheet } from '../../components/Sheet';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { FitRing } from '../../components/week/FitRing';
 import { WeekBar, weekSegments } from '../../components/week/TimeUse';
 import { loadFit, weekFit } from './model';
 
@@ -88,8 +89,6 @@ export function useFit(preview: FitPreview | null) {
   }, [text]);
 }
 
-const pct = (share: number) => `${(share * 100).toFixed(1)}%`;
-
 export function WeekFit(props: { week: LocalDate; phone: boolean; preview: FitPreview | null }) {
   const { clock } = useApp();
   const [sheet, setSheet] = useState(false);
@@ -113,27 +112,23 @@ export function WeekFit(props: { week: LocalDate; phone: boolean; preview: FitPr
   if (!fit || used === undefined) return null;
 
   const { open, numbers } = fit;
-  const over = numbers.free < 0;
+  const state = fitState(numbers, true);
   const { preview } = props;
-  // Just added shows pale at the end of the bar, just freed as an outline after it, and a preview pale after it.
-  const added = preview ? 0 : Math.max(0, delta ?? 0);
-  const freed = preview ? 0 : Math.max(0, -(delta ?? 0));
-  const extra = preview?.minutes ?? added;
-  const fill = used - added;
-  const scale = Math.max(fill + extra + freed, open, 1);
+  // The ring sweeps to each change; a preview shows pale after the fill until it's made.
   const note = preview?.text ?? (delta ? (delta > 0 ? `+${formatMinutes(delta)}` : `${formatMinutes(-delta)} freed`) : null);
   const words = numbersWords(numbers);
+  const said = [state === 'nearly' ? 'Nearly full' : '', words.planned, words.rest].filter(Boolean).join(', ');
   const body = (
     <>
       <span className="strong fitname">Does it fit?</span>
-      <span className="mmeter" aria-hidden="true">
-        <span className={`mfill${over ? '' : ' calm'}`} style={{ width: pct(fill / scale) }} />
-        {extra > 0 && <span className="mnew" style={{ left: pct(fill / scale), width: pct(extra / scale) }} />}
-        {freed > 0 && <span className="mgone" style={{ left: pct(fill / scale), width: pct(freed / scale) }} />}
-        <span className="mtick" style={{ left: pct(open / scale) }} />
-      </span>
+      <FitRing share={numbers.share} state={state} extra={preview ? preview.minutes / (open || 1) : 0} />
       <span>
-        {words.planned} · <span className={over ? 'over' : undefined}>{words.rest}</span>
+        {state === 'nearly' && <span className="weeknearly">Nearly full · </span>}
+        {words.planned} ·{' '}
+        <span className={state === 'over' ? 'over' : undefined}>
+          {state === 'over' && <Icon name="warning" size={16} className="fwarn" />}
+          {words.rest}
+        </span>
       </span>
       {note && (
         <span key={note} className="fdelta" aria-hidden="true">
@@ -150,7 +145,7 @@ export function WeekFit(props: { week: LocalDate; phone: boolean; preview: FitPr
     };
     return (
       <>
-        <button ref={opener} className="fitline" type="button" aria-haspopup="dialog" aria-label={`Does it fit? ${words.planned}, ${words.rest}`} onClick={() => setSheet(true)}>
+        <button ref={opener} className="fitline" type="button" aria-haspopup="dialog" aria-label={`Does it fit? ${said}`} onClick={() => setSheet(true)}>
           {body}
           <Icon name="chevron-right" size={16} className="fend" />
         </button>

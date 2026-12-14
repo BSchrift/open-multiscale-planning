@@ -3,7 +3,10 @@ on:
   # A branch's pushes run once, through its pull request.
   push:
     branches: [main]
+  # labeled: adding the ios label runs the iPhone tests on a pull request (scripts/ci-changes.sh). Adding any other
+  # label runs the checks again too: skipping the jobs for it would report its required checks as skipped, which passes.
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
   # Every job, the iPhone's included, on the branch it's started on.
   workflow_dispatch:
 
@@ -60,6 +63,9 @@ jobs:
           node-version: 25
       - run: npm ci
         working-directory: infrastructure
+      # ci-changes.test.ts reads the web app's import graph with the frontend's esbuild.
+      - run: npm ci --ignore-scripts
+        working-directory: frontend
       - run: make test-infra
 
   # The whole local suite with its Docker stand-ins. It needs no secrets, so it also runs on forks.
@@ -289,8 +295,9 @@ jobs:
             frontend/test-results
 
   # Whether the iPhone and widgets jobs run, since they hold the few macOS runners: always on main and on a run started
-  # by hand, and for a pull request only when it changes something that job builds or runs (scripts/ci-changes.sh). The
-  # run's summary says which, and why.
+  # by hand, and for a pull request only when it changes something that job builds or runs natively, or has the ios
+  # label (scripts/ci-changes.sh, and "When the iPhone tests run" in docs/testing.md). The run's summary says which, and
+  # why.
   changes:
     runs-on: ubuntu-latest
     outputs:
@@ -301,6 +308,16 @@ jobs:
         with:
           # A pull request's checkout is the merge of the branch into its base, whose first parent is the base.
           fetch-depth: 2
+      # The web app's import graph is esbuild's (frontend/scripts/native-reach.mjs). Main's runs read no diff.
+      - if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 25
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        run: npm ci --ignore-scripts
+        working-directory: frontend
       - id: paths
         run: |
           case "$GITHUB_EVENT_NAME" in
@@ -316,6 +333,7 @@ jobs:
           git diff --name-only --no-renames "$base" HEAD | scripts/ci-changes.sh "$GITHUB_EVENT_NAME"
         env:
           MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+          IOS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'ios') }}
 
   # The real app on an iPhone Simulator, built with the extensions off, as a free personal team would install it, and
   # with them on, as the released app has them. One after the other, the two outlast a job's hour on GitHub's Macs, so

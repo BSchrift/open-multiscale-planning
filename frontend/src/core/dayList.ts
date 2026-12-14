@@ -218,14 +218,70 @@ export function dayList(tasks: readonly Task[], blocks: readonly DayBlock[], com
 }
 
 /**
- * What is left from before this week, oldest first: the plans, deadlines and ranges whose day went by in an earlier
- * week, still open and not on the calendar. Today's list leaves them out; they wait for a new time instead.
+ * A day's open rows as Week's band draws them: each task on its own days only, so a leftover, an earlier must Overdue on
+ * Today, or a deadline's lead days aren't drawn twice across the week. A missed plan stays on its day.
  */
-export function beforeThisWeek(tasks: readonly Task[], blocks: readonly DayBlock[], clock: Clock): DayListRow[] {
+export function bandRows(tasks: readonly Task[], blocks: readonly DayBlock[], day: LocalDate, clock: Clock): DayListRow[] {
+  return dayList(tasks, blocks, [], day, clock).filter((r) => !r.done && r.reason !== 'carried' && (r.day === day || r.reason === 'run' || r.reason === 'own'));
+}
+
+/** A time range as a timeline draws it: its rail across its hours, missed once its end has gone and it isn't done. */
+export interface DayRange {
+  task: Task;
+  between: Between;
+  missed: boolean;
+  done: boolean;
+}
+
+/**
+ * The time ranges on a day, for its timeline, earliest first. A rail stays when its task gets a block, inside the range
+ * or not, so blocks don't take it away as they take a row off the list; a ticked one stays, done.
+ */
+export function rangesOn(tasks: readonly Task[], day: LocalDate, clock: Clock): DayRange[] {
+  const zone = clock.zone();
+  const now = clock.now();
+  const out: DayRange[] = [];
+  for (const task of tasks) {
+    if (!listed(task)) continue;
+    const when = whenOf(task, day, zone);
+    if (!when?.between || when.from !== day) continue;
+    const done = !!task.done_at;
+    out.push({ task, between: when.between, done, missed: !done && now >= when.dueMs! });
+  }
+  return out.sort((a, b) => (a.between.from ?? 0) - (b.between.from ?? 0) || (a.between.to ?? MINUTES_PER_DAY) - (b.between.to ?? MINUTES_PER_DAY));
+}
+
+/**
+ * Whether an open task is on a day's list this week or later: it has a day, a run, a deadline or a time range, the last
+ * of whose days is from this week's start on. To schedule and Needs a new time leave such a task to the list. A day
+ * before this week counts as none, so the task waits there for a new time.
+ */
+export function onDayList(task: Task, clock: Clock): boolean {
+  if (!listed(task) || task.done_at) return false;
+  const todayDate = today(clock);
+  const when = whenOf(task, todayDate, clock.zone());
+  return !!when && when.to >= weekStart(todayDate);
+}
+
+/**
+ * Whether a missed block of a task brings it back to a day's list rather than to Needs a new time: the task is on a
+ * list this week or later, and for a repeat, the block was for the date it's on now or a later one, since a block of an
+ * earlier date waits in Needs a new time, where Delete drops just that missed time.
+ */
+export function backOnList(task: Task, blockStart: Instant, clock: Clock): boolean {
+  if (!onDayList(task, clock)) return false;
+  return !isRepeating(task) || localDate(blockStart, clock.zone()) >= (whenOf(task, today(clock), clock.zone())?.from ?? '');
+}
+
+/**
+ * What is left from before this week, oldest first: the plans, deadlines and ranges whose day went by in an earlier
+ * week, still open and not on the calendar. Today's list leaves them out; they wait for a new time instead. Planning
+ * passes the week it plans, so planning next week also takes in what this week left.
+ */
+export function beforeThisWeek(tasks: readonly Task[], blocks: readonly DayBlock[], clock: Clock, week = weekStart(today(clock))): DayListRow[] {
   const zone = clock.zone();
   const now = clock.now();
   const todayDate = today(clock);
-  const week = weekStart(todayDate);
   const blocksOf = byTask(blocks);
   const rows: DayListRow[] = [];
   for (const task of tasks) {

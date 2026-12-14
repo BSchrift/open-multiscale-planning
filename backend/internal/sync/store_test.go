@@ -448,7 +448,8 @@ func TestNoChangesIsAnEmptyListNotNull(t *testing.T) {
 // Every number form a JSON body can carry within the validated limits must also be writable.
 func TestNumberFormsDynamoDBTakes(t *testing.T) {
 	s, _ := newStore(t)
-	for _, n := range []string{"0", "-0", "0.0", "1E5", "1e+5", "1e-5", "-1.5", "0e999", "9.99e125", "1e-130", "12345678901234567890123456789012345678"} {
+	for _, n := range []string{"0", "-0", "0.0", "1E5", "1e+5", "1e-5", "-1.5", "0e999", "9.99e125", "1e-130", "12345678901234567890123456789012345678",
+		"9.9999999999999999999999999999999999999e125"} {
 		_, _, err := s.Sync(context.Background(), "numbers", msync.Request{Cursor: 0, Changes: []msync.Change{task("r-"+n, map[string]msync.Field{
 			"n": {V: json.Number(n), C: clock(1, "a")},
 		})}})

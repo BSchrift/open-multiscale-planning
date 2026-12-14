@@ -151,7 +151,7 @@ const OVER: [string, string, string, number][] = [
 
 describe('the colour tokens', () => {
   it('are the 27 roles, the 16 tag colours, the colours derived from the roles and the shadows, in dark under the same names', () => {
-    const colours = [...light.keys()].filter((name) => !/^--(font|fw-|fs-|lh-|space-|radius-|border-|edge|tap|icon-|z-|dur-|ease|pt)/.test(name));
+    const colours = [...light.keys()].filter((name) => !/^--(font|fw-|fs-|lh-|space-|radius-|border-|edge|tap|icon-|mark|z-|dur-|ease|pt)/.test(name));
     expect(colours.sort()).toEqual([...colourNames].sort());
     expect([...themes.dark.keys()].sort()).toEqual(colours.sort());
     expect(themes.chosenDark).toEqual(themes.dark);
@@ -167,6 +167,15 @@ describe('the colour tokens', () => {
     const used = [...text.matchAll(/var\((--[\w-]+)(\$\{)?/g)].filter((m) => !m[2]).map((m) => m[1]!);
     const unknown = [...new Set(used)].filter((name) => !defined.has(name));
     expect(unknown).toEqual([]);
+  });
+
+  // The Mac app's window is drawn in --ground before the page is, so a resize or a reload never flashes another colour.
+  // Electron's main process can't read the stylesheet, so it keeps a copy, which has to stay the same. Settings ›
+  // Appearance reaches it through nativeTheme.themeSource, which shouldUseDarkColors follows.
+  it("give the Mac app's window the ground of each theme", () => {
+    const main = readFileSync(join(import.meta.dirname, '../../../electron/main.ts'), 'utf8');
+    const [dark, light] = /shouldUseDarkColors \? '(#[0-9a-f]{6})' : '(#[0-9a-f]{6})'/.exec(main)?.slice(1) ?? [];
+    expect([light, dark]).toEqual([themes.light.get('--ground'), themes.dark.get('--ground')]);
   });
 
   it('set the matching color-scheme, so scrollbars and form controls follow', () => {
@@ -304,6 +313,13 @@ describe('the scales', () => {
 
   it('round by role: four radii, the pill and the circle', () => {
     expect(names('--radius-')).toEqual(['--radius-block', '--radius-control', '--radius-card', '--radius-sheet', '--radius-pill', '--radius-circle']);
+  });
+
+  it('size taps, icons and the clear check: one mark, growing with phone text to 96px', () => {
+    expect([...names('--tap'), ...names('--icon-'), ...names('--mark')]).toEqual(['--tap', '--tap-compact', '--icon-sm', '--icon-md', '--icon-lg', '--icon-stroke', '--mark']);
+    expect(light.get('--mark')).toBe('min(calc(64 * var(--pt)), 96px)');
+    // Set again where phone text sets --pt, as the text styles are, so the mark follows the text size there.
+    expect(css.slice(css.indexOf("[data-layout='phone'] {"))).toMatch(/--mark: min\(calc\(64 \* var\(--pt\)\), 96px\)/);
   });
 
   it('lift with three shadows, stack in six named layers, and move in three durations', () => {

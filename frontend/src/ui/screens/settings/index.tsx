@@ -4,8 +4,9 @@ import { availableHours } from '../../../core/capacity';
 import type { Clock } from '../../../core/clock';
 import { addWeeks, formatDate, formatMinutes, formatTime, localDate, nowInstant, thisWeek, today } from '../../../core/dates';
 import type { Sql } from '../../../core/db';
+import { diagnosticLog, diagnosticReport, MAX_LOG_AGE_DAYS } from '../../../core/diagnosticLog';
 import { applyPlanChange, cadenceLabel } from '../../../core/plan';
-import { addAwayDates, awayMessage } from '../../../core/setTimes';
+import { addAwayDates, awayError, awayMessage } from '../../../core/setTimes';
 import { CALENDAR_ID, getRecord, getSettings, listRecords, updateSettings } from '../../../core/records';
 import { PAUSE_REMINDER_MIN } from '../../../core/reminders';
 import { slotContext } from '../../../core/slots';
@@ -14,6 +15,7 @@ import { recorded } from '../../../core/undo';
 import type { SyncErrorCode } from '../../../core/sync';
 import type { AppPlace, UpdateStatus, Updater } from '../../../core/updates';
 import type { CalendarMode, Fields, Instant, ReminderSettings } from '../../../core/types';
+import { downloadFile } from '../../../platform/download';
 import { DEFAULT_SHORTCUT, shortcutFromKeys, shortcutLabel } from '../../../platform/shortcut';
 import { setAppearance, useAppearance } from '../../app/appearance';
 import { useCaptureShortcut } from '../../app/captureShortcut';
@@ -29,6 +31,7 @@ import { useToast } from '../../components/Toast';
 import { DeleteAccountPage, ExportButton } from './AccountData';
 import { UnavailableList } from './Availability';
 import { RetentionPage } from './Retention';
+import { TagsPage, TagsRow, TagsSection } from './Tags';
 import { useCalendarCall } from './useCalendarCall';
 import './settings.css';
 import { Button } from '../../components/ds/Button';
@@ -323,8 +326,9 @@ function Away(props: { layout: Layout }) {
   };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!from || !to || to < from) {
-      toast.show('Choose a start and an end date');
+    const error = awayError(from, to);
+    if (error) {
+      toast.show(error);
       return;
     }
     const added = await add.run(from, to);
@@ -482,6 +486,36 @@ function DataRetention(props: { layout: Layout }) {
         <span className={props.layout === 'phone' ? 'small' : undefined}>How long your history is kept before it's removed.</span>
         <Button size="compact" type="button" onClick={() => nav.go('settings', { page: 'retention' })}>
           Data retention
+        </Button>
+      </div>
+    </Section>
+  );
+}
+
+/** Recent errors and syncs on this device as a file, for looking into a problem (core/diagnosticLog.ts). */
+function Diagnostics(props: { layout: Layout }) {
+  const { platform, db, clock } = useApp();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const phone = props.layout === 'phone';
+  const save = async () => {
+    setBusy(true);
+    try {
+      const text = await diagnosticReport(db, diagnosticLog, { userAgent: navigator.userAgent });
+      await (platform.saveFile ?? downloadFile)(`multiscale-diagnostics-${today(clock)}.json`, text);
+    } catch (error) {
+      console.error('Exporting the diagnostic log failed', error);
+      toast.show("Couldn't export the diagnostic log. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Section title="Diagnostics">
+      <div className={phone ? 'stack8' : 'setrow'}>
+        <span className={phone ? 'small' : undefined}>This device's errors and syncs from the last {MAX_LOG_AGE_DAYS} days.</span>
+        <Button size="compact" type="button" disabled={busy} onClick={() => void save()}>
+          Export diagnostic log
         </Button>
       </div>
     </Section>
@@ -708,6 +742,7 @@ export default function Screen(props: ScreenProps) {
   const { updates } = useApp();
   if (props.params.page === 'retention') return <RetentionPage layout={layout} />;
   if (props.params.page === 'delete-account') return <DeleteAccountPage layout={layout} />;
+  if (props.params.page === 'tags') return <TagsPage layout={layout} />;
   return (
     <div className={layout === 'phone' ? 'stack settings' : 'wrap stack32 settings'}>
       <h1>Settings</h1>
@@ -718,10 +753,13 @@ export default function Screen(props: ScreenProps) {
       <Away layout={layout} />
       <Reminders layout={layout} />
       <Appearance layout={layout} />
+      {layout === 'phone' && <TagsRow />}
       {layout === 'desktop' && <ProcessKeys />}
+      {layout === 'desktop' && <TagsSection />}
       <CaptureKeys />
       {updates && <Updates layout={layout} updates={updates} />}
       <DataRetention layout={layout} />
+      <Diagnostics layout={layout} />
       {/* AGPL-3.0: the app shows where its source is. A target="_blank" link opens in the system browser on Electron and iOS too. */}
       <a className="small source" href="https://github.com/BSchrift/open-multiscale-planning" target="_blank" rel="noreferrer">
         Source code

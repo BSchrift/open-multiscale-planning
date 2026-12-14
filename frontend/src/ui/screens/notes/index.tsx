@@ -184,12 +184,12 @@ export default function Screen(props: ScreenProps) {
           Finds words and #tags in titles, descriptions and tags, ignoring case and accents.
         </p>
       </div>
-      <p className={`quiet${phone ? ' small' : ''}`}>Things to look up or remember. Nothing here is due or ticked.</p>
+      <p className={`quiet${phone ? ' small' : ''}`}>Things to look up or remember.</p>
       <div className="sr" role="status" aria-live="polite">
         {said}
       </div>
       {notes && notes.length === 0 && (
-        <p className={text}>No notes yet. In Process, Save as note keeps an Inbox item here, with what you wrote and attached.</p>
+        <p className={text}>No notes yet.</p>
       )}
       {term ? (
         <section className="stack8" aria-label="Search results">

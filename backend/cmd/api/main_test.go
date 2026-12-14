@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"path"
 	"strings"
 	"testing"
 	"time"
@@ -186,4 +187,144 @@ func TestAnAccountJobStartsWithoutWaitingForIt(t *testing.T) {
 	if string(invoker.in.Payload) != `{"job":"export","sub":"user-1"}` {
 		t.Fatalf("payload %s", invoker.in.Payload)
 	}
+}
+
+// countedSync is fixedSync that counts its calls.
+type countedSync struct {
+	fixedSync
+	calls int
+}
+
+func (c *countedSync) Sync(ctx context.Context, sub string, req sync.Request) (sync.Response, sync.Stats, error) {
+	c.calls++
+	return c.fixedSync.Sync(ctx, sub, req)
+}
+
+// signedInRoutes are the routes that need a sub, by method and path.
+var signedInRoutes = map[string]bool{
+	"POST /sync": true, "POST /calendar/connect": true, "POST /calendar/refresh": true, "POST /calendar/disconnect": true,
+	"POST /v1/logs": true, "POST /files/upload": true, "POST /files/download": true, "GET /files/usage": true,
+	"POST /account/export": true, "GET /account/export": true, "POST /account/delete": true,
+}
+
+func FuzzAdapter(f *testing.F) {
+	f.Add("POST", "/sync", "a=1", `{"x":1}`, false, "user-1", "", "", true)
+	f.Add("POST", "/sync", "", base64.StdEncoding.EncodeToString([]byte(`{"cursor":0,"changes":[]}`)), true, "user-1", "1800000000", "gzip, deflate, br", true)
+	f.Add("POST", "/sync", "", `{"cursor":0,"changes":[]}`, false, "user-1", "soon", "gzip", true)
+	f.Add("POST", "/sync", "", "!!!", true, "", "", "", false)
+	for _, path := range []string{"//sync", "/../sync", "/./sync", "/%73ync", "/sync/", "/sync%2F", "/sync%zz", "", "sync", "/sync?x=1#y"} {
+		f.Add("POST", path, "", "{}", false, "", "", "", false)
+	}
+	for _, method := range []string{"post", "HEAD", "", "BAD METHOD", "GET", "CONNECT"} {
+		f.Add(method, "/files/usage", "", "", false, "", "", "", true)
+		f.Add(method, "/sync", "", "{}", false, "", "", "", false)
+	}
+	for _, route := range []string{"GET /calendar/callback", "POST /calendar/notify", "POST /account/status", "POST /account/delete", "GET /account/export"} {
+		method, path, _ := strings.Cut(route, " ")
+		f.Add(method, path, "state=s&code=c", "{}", false, "", "", "", false)
+		f.Add(method, path, "state=s&code=c", `{"confirm":"DELETE","sub":"user-1"}`, false, "user-1", "1800000000", "", true)
+	}
+	changes := make([]sync.Change, 50)
+	for i := range changes {
+		changes[i] = sync.Change{Type: "task", ID: fmt.Sprintf("r%02d", i), Fields: sync.Fields{"title": {V: "Paint the fence", C: "1800000000000-000000-a"}}}
+	}
+	now := time.UnixMilli(1800000000000)
+	f.Fuzz(func(t *testing.T, method, rawPath, query, body string, b64 bool, sub, authTime, acceptEncoding string, hasAuthorizer bool) {
+		syncer := &countedSync{fixedSync: fixedSync{sync.Response{Cursor: 50, Changes: changes}}}
+		var logs bytes.Buffer
+		server := &api.Server{Sync: syncer, Log: obs.NewLogger(&logs), Now: func() time.Time { return now }}
+		var seen struct {
+			reached bool
+			sub     string
+			at      time.Time
+			header  http.Header
+		}
+		handler := server.Handler()
+		recorder := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			seen.reached, seen.sub, seen.at = true, api.SubFrom(r.Context()), api.AuthTimeFrom(r.Context())
+			handler.ServeHTTP(w, r)
+			seen.header = w.Header().Clone()
+		})
+		var claims map[string]string
+		if hasAuthorizer {
+			claims = map[string]string{"sub": sub, "auth_time": authTime}
+		}
+		event := gatewayEvent(method, rawPath, query, body, claims)
+		event.IsBase64Encoded = b64
+		event.Headers["accept-encoding"] = acceptEncoding
+
+		res, err := adapter(recorder)(context.Background(), event)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, decodeErr := base64.StdEncoding.DecodeString(body); b64 && decodeErr != nil {
+			if res.StatusCode != 400 || seen.reached {
+				t.Fatalf("an undecodable body: %d, reached %v", res.StatusCode, seen.reached)
+			}
+			return
+		}
+		target := rawPath
+		if query != "" {
+			target += "?" + query
+		}
+		parsed, reqErr := http.NewRequest(method, target, nil)
+		if reqErr != nil {
+			if res.StatusCode != 400 || seen.reached {
+				t.Fatalf("a request NewRequest refuses: %d, reached %v", res.StatusCode, seen.reached)
+			}
+			return
+		}
+		if !seen.reached {
+			t.Fatal("the handler was not reached")
+		}
+
+		if !hasAuthorizer || sub == "" {
+			if seen.sub != "" || syncer.calls != 0 {
+				t.Fatalf("sub %q, synced %d times", seen.sub, syncer.calls)
+			}
+			asked := method
+			if asked == "" || asked == "HEAD" {
+				asked = "GET"
+			}
+			p := parsed.URL.Path
+			clean := p != "" && path.Clean(p) == p
+			if signedInRoutes[asked+" "+p] && clean {
+				if res.StatusCode != 401 {
+					t.Fatalf("%s %s: %d", method, target, res.StatusCode)
+				}
+			} else if res.StatusCode >= 200 && res.StatusCode < 300 {
+				t.Fatalf("%s %s: %d without a sub", method, target, res.StatusCode)
+			}
+		}
+
+		_, claimOK := api.AuthTimeClaim(authTime)
+		if seen.at.IsZero() == (hasAuthorizer && claimOK) {
+			t.Fatalf("auth time %v for claim %q", seen.at, authTime)
+		}
+
+		if res.Headers["Content-Encoding"] != "" {
+			raw, err := base64.StdEncoding.DecodeString(res.Body)
+			if !res.IsBase64Encoded || err != nil {
+				t.Fatalf("an encoded body not as base64: %v", err)
+			}
+			zr, err := gzip.NewReader(bytes.NewReader(raw))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if plain, err := io.ReadAll(zr); err != nil || !json.Valid(plain) {
+				t.Fatalf("gunzipped body: %v", err)
+			}
+		} else if res.IsBase64Encoded {
+			t.Fatal("a plain body marked as base64")
+		}
+
+		if len(res.Headers) != len(seen.header) {
+			t.Fatalf("headers %v, handler's %v", res.Headers, seen.header)
+		}
+		for name, values := range seen.header {
+			if res.Headers[name] != strings.Join(values, ", ") {
+				t.Fatalf("%s: %q, handler's %q", name, res.Headers[name], values)
+			}
+		}
+	})
 }

@@ -11,6 +11,7 @@ import { useStickyState } from '../../app/store';
 import { useDayRows } from '../../components/day/useDayRows';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { useRowActions } from './useRowActions';
 
 /** How many open rows show before "N more". */
 export const SHOWN_ROWS = 3;
@@ -52,7 +53,8 @@ export function DayListBand(props: { rows: DayListRow[]; day: LocalDate; today: 
     };
   }, [big]);
 
-  const { listed, fading, done, focus, draw } = useDayRows(rows, today, band, head);
+  const actions = useRowActions(day);
+  const { listed, fading, done, focus, draw } = useDayRows(rows, today, band, head, actions);
   const shown = all ? listed : listed.slice(0, SHOWN_ROWS + fading);
   const more = listed.length - shown.length;
   const count = listCount(rows);
@@ -111,6 +113,7 @@ export function DayListBand(props: { rows: DayListRow[]; day: LocalDate; today: 
           </div>
         )}
       </div>
+      {actions.shown}
     </section>
   );
 }

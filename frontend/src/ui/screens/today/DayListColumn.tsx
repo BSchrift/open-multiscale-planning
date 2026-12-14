@@ -7,6 +7,7 @@ import { listCount } from '../../../core/dayWords';
 import type { LocalDate } from '../../../core/types';
 import { useDayRows } from '../../components/day/useDayRows';
 import { Button } from '../../components/ds/Button';
+import { useRowActions } from './useRowActions';
 
 export function DayListColumn(props: { rows: DayListRow[]; today: LocalDate }) {
   const { rows, today } = props;
@@ -14,7 +15,8 @@ export function DayListColumn(props: { rows: DayListRow[]; today: LocalDate }) {
   const column = useRef<HTMLElement>(null);
   const head = useRef<HTMLHeadingElement>(null);
   const [showDone, setShowDone] = useState(false);
-  const { listed, done, draw } = useDayRows(rows, today, column, head);
+  const actions = useRowActions(today);
+  const { listed, done, draw } = useDayRows(rows, today, column, head, actions);
   const count = listCount(rows);
   if (!rows.length) return null;
   return (
@@ -35,6 +37,7 @@ export function DayListColumn(props: { rows: DayListRow[]; today: LocalDate }) {
         </Button>
       )}
       {showDone && done.length > 0 && <ul className="dllist">{done.map(draw)}</ul>}
+      {actions.shown}
     </section>
   );
 }

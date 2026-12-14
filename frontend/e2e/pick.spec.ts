@@ -30,6 +30,15 @@ test('walks every way a task could go unseen, and the toggle shows the rest in p
   await expect(photo.getByRole('heading', { level: 3 })).toHaveText(phone ? 'Sort the photo albumsOverdue, last stretch, overdue from the last stretch, outside this stretch' : 'Sort the photo albumsOverdue, from last stretch, overdue from the last stretch, outside this stretch');
   await expect(photo.getByRole('button', { name: 'Add 1h 30m to this week: Scan the last box, Sort the photo albums, outside this stretch' })).toBeVisible();
 
+  // Projects with no aim, nothing suggested and nothing that needs you start closed under Other projects, each a line
+  // with its task count; opened, each is in place, as below.
+  await expect(page.getByRole('heading', { name: 'Other projects · 3' })).toBeVisible();
+  for (const name of ['Show Kitchen renovation, 3 tasks', 'Show Learn the guitar, 3 tasks', 'Show Plan the garden, 2 tasks']) {
+    const line = page.getByRole('button', { name, exact: true });
+    if (phone) await expectTapTarget(line);
+    await line.click();
+  }
+
   // 4. Behind pace outside this stretch: shown with the reason, its tasks folded and counted, no estimate too (10).
   const guitar = project(page, 'Learn the guitar');
   await expect(guitar.getByRole('heading', { level: 3 })).toContainText('Behind pace');

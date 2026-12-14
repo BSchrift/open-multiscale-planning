@@ -41,6 +41,8 @@ export interface GridBlock extends Slot {
   fixed?: boolean;
   /** The block being placed: solid orange over the others, and Enter places it through onOpen. */
   draft?: boolean;
+  /** Where a suggestion would go, not yet placed: drawn dashed, as a suggested time is. */
+  suggested?: boolean;
   /** Answered or over: it reads as done with, drawn muted. */
   ended?: boolean;
   /** Under way: begun, not yet ended, not answered. */
@@ -449,7 +451,7 @@ export function WeekGrid(props: WeekGridProps) {
                   const beside = b.draft && [...blocks.filter((o) => !o.draft), ...ctx.busy].some((o) => o.date === at.date && o.start < at.end && at.start < o.end);
                   // Under two lines tall, the title stays on one line rather than being cut through.
                   // Being placed, or where a card would land (a draft that can't move); otherwise its answer and time.
-                  const state = b.draft ? (b.fixed ? 'drop' : 'placing') : blockState({ result: b.result, ended: !!b.ended, now: b.now });
+                  const state = b.draft ? (b.fixed ? 'drop' : 'placing') : b.suggested ? 'suggested' : blockState({ result: b.result, ended: !!b.ended, now: b.now });
                   const short = h < 30;
                   const look = blockClass(LOOK[b.kind], state, { short });
                   const cls = `${b.draft ? `ev evdrag evdraft${beside ? ' beside' : ''} ${look}` : `ev ${look}${b.clash ? ' clash' : ''}`}${railed ? ' railclear' : ''}`;

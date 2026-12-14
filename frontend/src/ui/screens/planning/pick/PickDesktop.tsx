@@ -6,7 +6,7 @@
 
 import { useEffect, useId, useRef } from 'react';
 import { BacklogsSection } from './Backlogs';
-import { EmptyCard, OneOffsSection, Others, ProjectSection } from './Cards';
+import { EmptyCard, folds, OneOffsSection, OtherProjects, Others, ProjectSection } from './Cards';
 import type { ListProps } from './Cards';
 import { ProjectAdder, useAdding, usePickAddMenu } from './Adders';
 import { EndToggle, Lede, StretchLine, useOutside } from './Outside';
@@ -22,12 +22,12 @@ import { Button } from '../../../components/ds/Button';
 /** Every row that can be selected: open and showing. A folded row never is, nor one in Needs a new time. */
 export const selectable = (props: PickProps, out: Outside) =>
   [
-    ...props.view.projects.filter((s) => out.visible(s)).flatMap((s) => s.groups.filter((g) => out.isOpen(s, g)).flatMap((g) => g.rows)),
+    ...props.view.projects.filter((s) => out.visible(s) && (!(s.quiet && !props.tags.filter) || out.quietOpen(s.plan.project.id))).flatMap((s) => s.groups.filter((g) => out.isOpen(s, g)).flatMap((g) => g.rows)),
     ...props.view.backlogs.filter((b) => out.backlogOpen(b.goalId)).flatMap((b) => b.rows),
     ...props.view.oneOffs.rows,
   ].filter((r) => !props.isDone(r));
 
-/** The list itself, the same at both sizes: projects, goal backlogs, One offs, what can't be planned now, then the toggle again. */
+/** The list itself, the same at both sizes: projects, goal backlogs, One offs, Other projects, what can't be planned now, then the toggle again. */
 export function PickList(props: ListProps & { descId: string }) {
   const { view, model, out } = props;
   return (
@@ -38,11 +38,14 @@ export function PickList(props: ListProps & { descId: string }) {
         </div>
       ))}
       <div className="card plist">
-        {view.projects.map((s) => (
-          <ProjectSection key={s.plan.project.id} {...props} s={s} />
-        ))}
+        {view.projects
+          .filter((s) => !folds(props, s))
+          .map((s) => (
+            <ProjectSection key={s.plan.project.id} {...props} s={s} />
+          ))}
         <BacklogsSection {...props} />
         <OneOffsSection {...props} />
+        <OtherProjects {...props} />
         <Others {...props} />
       </div>
       <EndToggle view={view} out={out} descId={props.descId} />

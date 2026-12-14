@@ -108,6 +108,11 @@ export interface PickProject {
   more: number;
   /** In the list: with a tag chosen, only a project with a task that has it is. */
   listed: boolean;
+  /**
+   * Shown, with no aim, nothing suggested and nothing that needs you, nor in the week, so it starts closed under Other
+   * projects. Kept as it was when the step was entered, so adding time to one doesn't move it.
+   */
+  quiet: boolean;
 }
 
 /** Something that needs you before Continue: a question to answer, a task that needs a new time, or work due. */
@@ -319,6 +324,7 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: Tag
       ...(reason ? { reason } : {}),
       more: groups.filter((g) => !shown || g.folded).reduce((n, g) => n + g.open, 0),
       listed: !tags?.tags.length || groups.some((g) => g.rows.length > 0),
+      quiet: shown && !aimOf(project.id) && !groups.some((g) => g.must),
     };
   });
 
@@ -428,9 +434,13 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: Tag
 
   const planned = [...newTime, ...projects.flatMap((p) => p.groups.flatMap((g) => g.rows)), ...oneOffRows].filter((r) => r.c.picked);
   const overdue = projects.flatMap((p) => (p.status.late && p.listed ? [{ plan: p.plan, milestone: p.status.late, due: effectiveDue(p.plan, p.status.late, ctx) }] : []));
-  // What Add suggested adds: Needs a new time is answered in its own group, so it isn't offered there.
-  const asked = new Set(newTime.map((r) => r.c.task.id));
-  const hintMin = Object.entries(hints).reduce((sum, [id, h]) => sum + (hidden.has(id) || asked.has(id) ? 0 : h.minutes), 0);
+  // What Add suggested lists, under each project, and its button's figure, worked out once so the two always agree.
+  // Needs a new time is answered in its own group, so it isn't offered there.
+  const suggested = [
+    ...projects.flatMap((p) => p.groups.flatMap((g) => g.rows.map((r) => ({ r, where: p.plan.project.title, plan: p.plan as ProjectPlan | null })))),
+    ...oneOffRows.map((r) => ({ r, where: 'One offs', plan: null })),
+  ].filter(({ r }) => hints[r.c.task.id] && !r.c.picked && !r.done);
+  const hintMin = suggested.reduce((sum, { r }) => sum + r.adds, 0);
   const picked = m.picks.reduce((sum, p) => sum + p.minutes, 0);
   const cadence = !!d.settings.plan_cadence;
   return {
@@ -446,6 +456,7 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: Tag
     pastEnd,
     others,
     planned,
+    suggested,
     hintMin,
     picked,
     /** This stretch: the first of those planned, or with none planned the one planning would plan. */
@@ -524,7 +535,8 @@ export function holdOrder(now: PickView, was: PickView, dropped: readonly PickTa
   const projectKey = (p: PickProject) => p.plan.project.id;
   const projects = held(pulled.projects, was.projects.map(projectKey), projectKey).map((p) => {
     const before = was.projects.find((x) => projectKey(x) === projectKey(p));
-    return before ? { ...p, groups: heldGroups(p.groups, before.groups) } : p;
+    // One added since, such as a project made here, opens where it lands.
+    return before ? { ...p, quiet: before.quiet, groups: heldGroups(p.groups, before.groups) } : { ...p, quiet: false };
   });
   const oneOffGroups = heldGroups(pulled.oneOffs.groups, was.oneOffs.groups);
   const backlogs = held(pulled.backlogs, was.backlogs.map((b) => b.goalId), (b) => b.goalId).map((b) => ({

@@ -147,6 +147,16 @@ extension XCUIApplication {
         launch()
         waitForPage(loaded, file: file, line: line)
     }
+
+    /// launchLoaded(), then waits for the page's mark that Today is drawn with its data and taking input
+    /// (src/ui/screens/today). The page loads before its script has drawn anything. On CI, a tap while Today was still
+    /// opening its data was now and then lost: WebKit took the tap, and no click came of it. In one run's logs, 3 of 38
+    /// first taps after a launch were lost that way, and none of the 131 taps after them.
+    func launchToToday(file: StaticString = #filePath, line: UInt = #line) {
+        let interactive = XCTDarwinNotificationExpectation(notificationName: measured + "today:interactive")
+        launchLoaded(file: file, line: line)
+        XCTAssertEqual(XCTWaiter.wait(for: [interactive], timeout: launchPatience), .completed, "Today never drew with its data", file: file, line: line)
+    }
 }
 
 /// Waits for an expectation made, before whatever opens the page, from the debug build's page-loaded notification.
@@ -167,7 +177,9 @@ func exists(_ element: XCUIElement, timeout: TimeInterval = patience, in owner: 
  * at any hour, or from the next `clockAt`, for a test of another time of day. A test that needs the `realClock` has it,
  * and waits out the last minutes of a day instead. An `offline` app starts with no network (`offlineFlag`). A test
  * that taps a toast's Undo has `toastsStay`, so each toast stays until a tap: on CI's Simulator, finding and tapping
- * Undo has taken longer than the five seconds a toast stays by itself.
+ * Undo has taken longer than the five seconds a toast stays by itself. The first launch in a run allows notifications
+ * on the test page, so no test's app asks (`allowNotifications(on:)`), and a seeded app is returned once Today is drawn
+ * (`launchToToday()`).
  */
 func launchApp(seed: String? = nil, realClock: Bool = false, clockAt: (hour: Int, minute: Int) = (10, 0), remindingOnLeave: Bool = false, offline: Bool = false, toastsStay: Bool = false, arguments: [String] = []) -> XCUIApplication {
     let checks = XCUIApplication()
@@ -183,6 +195,10 @@ func launchApp(seed: String? = nil, realClock: Bool = false, clockAt: (hour: Int
     checks.launchEnvironment["MULTISCALE_START_PAGE"] = "native-checks/index.html"
     checks.launchLoaded()
     exists(checks.webText("ready"), timeout: launchPatience)
+    if !notificationsAllowed {
+        allowNotifications(on: checks)
+        notificationsAllowed = true
+    }
     checks.tapWeb("Erase", until: checks.webText("erased"))
     if let seed {
         let at = realClock ? seedTime(now: Date()) : Date()
@@ -194,7 +210,11 @@ func launchApp(seed: String? = nil, realClock: Bool = false, clockAt: (hour: Int
         checks.tapWeb(seed, until: checks.webText("seeded"))
     }
     checks.terminate()
-    app.launchLoaded()
+    if seed != nil {
+        app.launchToToday()
+    } else {
+        app.launchLoaded()
+    }
     return app
 }
 
@@ -257,10 +277,29 @@ func answerNotification(with action: String, alsoOffering others: [String], notO
     button.tap()
 }
 
-/// The app asks once there's a block to remind about. Whichever test gets there first answers.
-func allowNotificationsIfAsked() {
+/// Whether this run has allowed the app's notifications yet. Once allowed, iOS doesn't ask again.
+private var notificationsAllowed = false
+
+/**
+ * Has the test page ask whether the app may send notifications, and allows them. The app asks by itself once there's a
+ * block to remind about, over whatever it shows, and on CI's iOS 26.2 Simulator a tap on the question's Allow, made
+ * in the moment after the question finished appearing, now and then went to the page beneath instead: on Today it
+ * landed on "Have you started?"'s backdrop, which put that question away, and the question about notifications stayed
+ * up. So launchApp asks first, on the test page, which covers itself while it asks: a tap that goes through lands on
+ * nothing, and Allow, still there five seconds on, is tapped again.
+ */
+func allowNotifications(on page: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
     let allow = springboard.alerts.buttons["Allow"]
-    if allow.waitForExistence(timeout: 5) { allow.tap() }
+    let granted = page.webText("permission:true")
+    page.tapWeb("Ask", until: page.webText("tapped:Ask"), file: file, line: line)
+    // The question, or the answer at once when they're already allowed.
+    let either = NSPredicate { _, _ in allow.exists || granted.exists }
+    _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: either, object: nil)], timeout: patience)
+    if allow.exists {
+        allow.tap()
+        if !allow.waitForNonExistence(timeout: 5), allow.exists { allow.tap() }
+    }
+    exists(granted, in: page, file: file, line: line)
 }
 
 /// Opens one of the app's links, as another app would. iOS asks first, though not every time, and on CI's Simulator the

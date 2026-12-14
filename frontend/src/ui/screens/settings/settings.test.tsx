@@ -689,6 +689,36 @@ describe('Settings', () => {
       expect((await stored(t)).reminders).toEqual({ block_start: false, check_in: false, check_in_delay_min: 15, block_end: false });
     });
 
+    it('has a heads-up switch first, off to begin with and kept on this device, with a lead time of 5, 10 or 15 minutes', async () => {
+      const t = await renderScreen('settings');
+      const rem = await screen.findByRole('region', { name: 'Reminders' });
+      const headsUp = within(rem).getByRole('checkbox', { name: 'Notify before block start and end' });
+      expect(within(rem).getAllByRole('checkbox')[0]).toBe(headsUp);
+      expect(headsUp).not.toBeChecked();
+      expect(within(rem).getByText('For this device only.')).toBeVisible();
+      expect(within(rem).queryByRole('slider', { name: 'Before block start and end' })).toBeNull();
+
+      await userEvent.click(headsUp);
+      const before = within(rem).getByRole('slider', { name: 'Before block start and end' });
+      expect(before).toHaveAttribute('aria-valuetext', '5 minutes');
+      expect(before).toHaveAttribute('min', '5');
+      expect(before).toHaveAttribute('max', '15');
+      expect(before).toHaveAttribute('step', '5');
+      fireEvent.change(before, { target: { value: '15' } });
+      expect(within(rem).getByRole('slider', { name: 'Before block start and end' })).toHaveAttribute('aria-valuetext', '15 minutes');
+      expect(localStorage.getItem('multiscale.headsUp')).toBe('true');
+      expect(localStorage.getItem('multiscale.headsUpMin')).toBe('15');
+      // Nothing synced: the account's reminder settings are as they were.
+      expect((await stored(t)).reminders).toEqual({ block_start: true, check_in: true, check_in_delay_min: 5, block_end: true });
+    });
+
+    it('has no heads-up switch in a browser, which gives no notifications', async () => {
+      await renderScreen('settings', { kind: 'web' });
+      const rem = await screen.findByRole('region', { name: 'Reminders' });
+      expect(within(rem).queryByRole('checkbox', { name: 'Notify before block start and end' })).toBeNull();
+      expect(within(rem).getByRole('checkbox', { name: 'Notify at block start' })).toBeVisible();
+    });
+
     it("has a switch for the weekly reminder about next week's planning, on until switched off, kept when another changes", async () => {
       const t = await renderScreen('settings');
       const rem = await screen.findByRole('region', { name: 'Reminders' });

@@ -17,6 +17,7 @@ import type { CalendarMode, Fields, Instant, ReminderSettings } from '../../../c
 import { DEFAULT_SHORTCUT, shortcutFromKeys, shortcutLabel } from '../../../platform/shortcut';
 import { setAppearance, useAppearance } from '../../app/appearance';
 import { useCaptureShortcut } from '../../app/captureShortcut';
+import { HEADS_UP_MINUTES, useHeadsUp, useHeadsUpMinState, useHeadsUpOn } from '../../app/headsUp';
 import { useProcessKeys } from '../../app/processKeys';
 import type { Layout, ScreenProps } from '../../app/registry';
 import { useNav } from '../../app/nav';
@@ -372,7 +373,49 @@ function Away(props: { layout: Layout }) {
   );
 }
 
+/** The heads-up before blocks start and end, kept on this device. A browser shows no notifications, so it isn't offered there. */
+function HeadsUp(props: { row: string }) {
+  const [on, setOn] = useHeadsUpOn();
+  const lead = useHeadsUp();
+  const [, setMin] = useHeadsUpMinState();
+  const id = useId();
+  const before = `${lead ?? HEADS_UP_MINUTES[0]} minutes`;
+  return (
+    <div className={props.row}>
+      <label className="taskrow">
+        <input type="checkbox" checked={on} onChange={() => setOn(!on)} />
+        <span>Notify before block start and end</span>
+      </label>
+      <p className="small quiet">For this device only.</p>
+      {lead && (
+        <div className="stack8 delay">
+          <div className="between">
+            <label className="small quiet" htmlFor={id}>
+              Before
+            </label>
+            <span className="strong" aria-hidden>
+              {before}
+            </span>
+          </div>
+          <input
+            id={id}
+            type="range"
+            min={HEADS_UP_MINUTES[0]}
+            max={HEADS_UP_MINUTES.at(-1)}
+            step={5}
+            value={lead}
+            aria-label="Before block start and end"
+            aria-valuetext={before}
+            onChange={(event) => setMin(Number(event.target.value))}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Reminders(props: { layout: Layout }) {
+  const { platform } = useApp();
   const { data: settings } = useQuery((sql) => getSettings(sql), []);
   const id = useId();
   const set = useMutation(async (w, patch: Partial<ReminderSettings>) => {
@@ -391,6 +434,7 @@ function Reminders(props: { layout: Layout }) {
   const delay = `${r.check_in_delay_min} minutes`;
   return (
     <Section title="Reminders">
+      {platform.kind !== 'web' && <HeadsUp row={row} />}
       <div className={row}>{toggle('block_start', 'Notify at block start')}</div>
       <div className={row}>
         {toggle('check_in', "Ask if I've started, unless I already tapped Start")}

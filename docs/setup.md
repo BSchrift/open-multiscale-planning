@@ -9,7 +9,7 @@ Two environments exist, `staging` and `prod`. Each has its own AWS account, tabl
 ## 1. Tools
 
 - Node 25 and Go 1.25.
-- Xcode 16 or later, for iPhone.
+- Xcode 16 or later, for iPhone. TestFlight uploads need Xcode 26, or [GitHub Actions](#testflight-from-github-actions) makes them.
 - Docker, only for the local test suite.
 - Git, for your config folder.
 - AWS CLI v2, which `make deploy` also uses. **Update it first** if `aws --version` shows anything older than 2.20 or `exe/x86_64` on an Apple silicon Mac. Old versions can't read the `sso-session` profiles created in step 2, and x86 builds need Rosetta.

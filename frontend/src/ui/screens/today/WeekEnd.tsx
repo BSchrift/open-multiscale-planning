@@ -12,6 +12,7 @@ import { plural } from '../../../core/words';
 import { useNav } from '../../app/nav';
 import { useApp, useStickyState } from '../../app/store';
 import { Button } from '../../components/ds/Button';
+import { Icon } from '../../components/ds/Icon';
 import type { TodayData } from './data';
 
 /**
@@ -69,6 +70,7 @@ export function WeekEndLine(props: {
   }, [pinned]);
 
   const size = phone ? 'default' : 'compact';
+  const dismiss = () => props.onDismiss(ref.current?.nextElementSibling ?? null);
   const body = (
     <>
       <div className="between">
@@ -78,14 +80,14 @@ export function WeekEndLine(props: {
           </div>
           {need > 0 && missed > 0 && !big && <div className="small quiet">{blocks} to check in on</div>}
         </div>
-        <Button
-          variant="icon"
-          size={size}
-          icon="close"
-          label={`Dismiss: ${title}`}
-          type="button"
-          onClick={() => props.onDismiss(ref.current?.nextElementSibling ?? null)}
-        />
+        {phone ? (
+          <Button variant="icon" icon="close" label={`Dismiss: ${title}`} type="button" onClick={dismiss} />
+        ) : (
+          // Bare, as the planning row's bin is.
+          <button className="icbtn" type="button" aria-label={`Dismiss: ${title}`} onClick={dismiss}>
+            <Icon name="close" />
+          </button>
+        )}
       </div>
       <div className="wkbtns">
         {checkIn && (

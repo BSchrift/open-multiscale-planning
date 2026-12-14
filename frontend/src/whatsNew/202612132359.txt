@@ -1,1 +1,1 @@
-Change this week's plan opens planning on Schedule, and taking a task out of the week asks whether its blocks go too.
+Change this week's plan opens on Schedule, and taking a task out of the week asks about its blocks.

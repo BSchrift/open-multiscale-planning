@@ -572,11 +572,13 @@
   padding-bottom: var(--space-1);
 }
 
+/* The months are placed, so they don't size the axis: it takes their line's height, which grows with the text size. */
 [data-layout] .staxis {
   position: relative;
-  height: var(--space-4);
+  height: var(--lh-caption);
   color: var(--ink-3);
   font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
 }
 
 [data-layout] .staxis span {

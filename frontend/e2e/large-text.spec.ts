@@ -201,6 +201,27 @@ test("at the largest text, a Plan card's dates drop under its heading rather tha
   await page.screenshot({ path: info.outputPath('plan-card-53.png') });
 });
 
+test("at the largest text, Plan's month labels end above the first project's dividing line", async ({ page }, info) => {
+  await page.clock.install({ time: new Date(at(2, '14:10')) });
+  await openSeeded(page, [...week, { type: 'milestone', id: 'm', fields: { project_id: 'p', title: 'Draft done', due: '2026-12-10', stretch: '2026-10-01' } }]);
+  await todayRead(page, true);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
+  const projects = pane(page, 'Plan').getByRole('region', { name: 'Projects in this stretch' });
+  const row = projects.getByRole('button', { name: /^The book, / });
+  await expect(row).toBeVisible();
+  await textSize(page, 53);
+  await row.scrollIntoViewIfNeeded();
+  // The row's top edge is its dividing line.
+  const line = (await row.boundingBox())!.y;
+  const labels = await projects.locator('.staxis span').all();
+  expect(labels.length).toBeGreaterThan(0);
+  for (const label of labels) {
+    const box = (await label.boundingBox())!;
+    expect(box.y + box.height, `${await label.textContent()} ends above the line`).toBeLessThanOrEqual(line + 0.5);
+  }
+  await page.screenshot({ path: info.outputPath('plan-axis-53.png') });
+});
+
 /**
  * The share of the screen's height that shows what scrolls, sampled down its middle. The rest is pinned: a bar outside
  * what scrolls, or one stuck inside it.

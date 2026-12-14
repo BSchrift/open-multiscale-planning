@@ -1,4 +1,4 @@
-/* The planning row, the prompt to plan and the times sheet. */
+/* The card to plan, the times sheet and planning blocks. */
 .planrow .between{align-items:flex-start}
 .planrow .icbtn svg{display:block;width:var(--icon-md);height:var(--icon-md);margin:auto}
 :where([data-layout='desktop']) .planrow .icbtn{flex:none;width:32px;height:32px;padding:0;border:1px solid transparent;border-radius:var(--radius-block);background:none;color:var(--line);cursor:pointer}
@@ -9,3 +9,12 @@
 [data-layout] .lanecard.k-planning{border-left:4px solid var(--line)}
 .nextplan .between{align-items:center}
 :where([data-layout='desktop']) .oochip.planchip{border-color:var(--line);background:var(--wash);color:var(--ink-2)}
+/* The card to plan: its counts wrap only between them; at the largest text, they wrap anywhere and each button has a line. */
+[data-layout] .plancard{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-4);border:1px solid var(--hairline);border-radius:var(--radius-card);background:var(--card);box-shadow:var(--shadow-1)}
+.plancard h2{font-size:var(--fs-title);line-height:var(--lh-title)}
+.plancounts{color:var(--ink-2)}
+.plancounts .nb{white-space:nowrap}
+.plancard.big .plancounts .nb{white-space:normal}
+.planacts{margin-top:var(--space-1)}
+.plancard.big .planacts > .btn{flex:1 1 100%}
+[data-layout] .plancard.planskip{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:var(--space-2) var(--space-2) var(--space-2) var(--space-4)}

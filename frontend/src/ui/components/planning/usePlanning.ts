@@ -163,7 +163,8 @@ export function usePlanningActions() {
         `Planning for ${isWeek(p) ? `the week of ${formatDate(p)}` : `${formatDate(p.stretch.start)} to ${formatDate(p.stretch.end)}`} deleted.`,
         { name: 'Delete', subject: of(p) },
       ),
-    skip: (week: LocalDate) => undoable((w) => skipWeek(w, week, clock), 'Skipped planning this week.', { name: 'Skip for now', subject: of(week) }),
+    skip: (week: LocalDate) =>
+      undoable((w) => skipWeek(w, week, clock), `Skipped planning ${week === thisWeek(clock) ? 'this' : 'next'} week.`, { name: 'Skip for now', subject: of(week) }),
     /** Both plans in one block, the stretch's, covering the week. */
     scheduleBoth: both,
     removeBoth: (s: Both, week: LocalDate) =>

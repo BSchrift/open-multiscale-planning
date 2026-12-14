@@ -5,7 +5,7 @@ change as the tests: a new feature gets a row, and a test that covers a cell get
 
 | Feature | Web desktop | Web phone | Mac app | iPhone |
 | --- | --- | --- | --- | --- |
-| The prompt to plan, Skip for now, the banner | covered (today: "an unplanned week opens on the prompt to plan…"; journeys/planning-task) | covered (same) | covered (journeys/planning-task) | missing |
+| The card to plan on Today and desktop Week: the week it plans (next week from Friday), its counts, Skip for now and its one line, no card on an empty account | covered (today: "an unplanned week has the card to plan over the day…"; journeys/planning-task; planning-place: Choose a time from the card) | covered (same; today-phone: "an unplanned week's card to plan stands over today's calendar…") | covered (journeys/planning-task) | missing |
 | Planning as a task, saved three days before the week | covered (journeys/planning-task; stack/planning: across devices) | covered (journeys/planning-task) | covered (journeys/planning-task) | missing |
 | Inbox step | covered (planning: "plans a week: Inbox, pick with Does it fit…"; weekly-planning: "the Inbox step processes into the plan for the week being planned…") | covered (same) | covered (journeys/first-week) | missing |
 | Inbox step, empty: "Inbox clear" beside a small quiet check, in line with the step | covered (weekly-planning: "the Inbox step processes into the plan…, then says Inbox clear with focus on it"; planning unit: "says Inbox clear beside a small quiet check…") | covered (same) | missing | missing |

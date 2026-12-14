@@ -4,11 +4,9 @@
 
 import { useMemo } from 'react';
 import { addDays, addWeeks, formatDate, formatMinutes, weekStart } from '../../../core/dates';
-import { weekGate, weekRow } from '../../../core/planning';
+import { weekGate } from '../../../core/planning';
 import { useNav } from '../../app/nav';
 import { useApp, useQuery, useToday } from '../../app/store';
-import { PlanPrompt } from '../../components/PlanPrompt';
-import { PlanningRow } from '../../components/planning/PlanningRow';
 import { usePlanningActions } from '../../components/planning/usePlanning';
 import { weekFree } from '../../components/week/DayStrip';
 import { Button } from '../../components/ds/Button';
@@ -32,7 +30,7 @@ export function WeekCards() {
   return (
     <>
       <ThisWeek data={thisWeek} model={thisModel} />
-      <NextWeek data={nextWeek} model={nextModel} thisPlanned={isPlanned(thisWeek)} planning={thisWeek.nextPlanning} />
+      <NextWeek data={nextWeek} model={nextModel} />
     </>
   );
 }
@@ -50,6 +48,7 @@ function ThisWeek(props: { data: WeekData; model: WeekModel }) {
   const { data, model } = props;
   const { clock } = useApp();
   const nav = useNav();
+  const act = usePlanningActions();
   const gate = weekGate(data.planning, clock) === 'gate';
   const waiting = model.toSchedule.count;
   // Scheduling one at a time places the week's practices and picks, as Today's sheet offers it: not planning, which has
@@ -59,7 +58,7 @@ function ThisWeek(props: { data: WeekData; model: WeekModel }) {
     <section className="card stack8 planweek" aria-label="This week">
       <Head title="This week" week={data.week} />
       {gate ? (
-        <PlanPrompt week={data.week} />
+        <NotPlanned onStart={() => void act.start(data.week)} pending={act.pending} />
       ) : (
         <>
           <p>
@@ -84,13 +83,22 @@ function ThisWeek(props: { data: WeekData; model: WeekModel }) {
   );
 }
 
-function NextWeek(props: { data: WeekData; model: WeekModel; thisPlanned: boolean; planning: WeekData['nextPlanning'] }) {
+/** A week not planned yet, with the card to plan's Start planning, until Plan shows the stretch. */
+function NotPlanned(props: { onStart(): void; pending: boolean }) {
+  return (
+    <>
+      <p>Not planned yet.</p>
+      <Button type="button" disabled={props.pending} onClick={props.onStart}>
+        Start planning
+      </Button>
+    </>
+  );
+}
+
+function NextWeek(props: { data: WeekData; model: WeekModel }) {
   const { data, model } = props;
-  const { clock } = useApp();
   const act = usePlanningActions();
   const planned = isPlanned(data);
-  // From three days before, next week's planning has its row, as on Today; before then, Plan next week starts it.
-  const due = weekRow(props.planning, clock);
   return (
     <section className="card stack8 planweek" aria-label="Next week">
       <Head title="Next week" week={data.week} />
@@ -98,15 +106,8 @@ function NextWeek(props: { data: WeekData; model: WeekModel; thisPlanned: boolea
         <p>
           {formatMinutes(model.planned.total)} planned, {formatMinutes(weekFree(data.week, model.ctx))} free.
         </p>
-      ) : due ? (
-        <PlanningRow planning={props.planning} onGone={() => undefined} />
       ) : (
-        <>
-          <p>Not planned yet.</p>
-          <Button type="button" disabled={act.pending} onClick={() => void act.start(data.week)}>
-            {props.thisPlanned ? 'Plan next week' : 'Start planning'}
-          </Button>
-        </>
+        <NotPlanned onStart={() => void act.start(data.week)} pending={act.pending} />
       )}
       <ResetWeek data={data} offset={1} />
     </section>

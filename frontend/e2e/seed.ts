@@ -177,30 +177,33 @@ export async function syncNow(page: Page, timeout = 30_000) {
 /** Sync now's button while a sync runs: Syncing…, or in a bundle from before, Sync now greyed out. */
 export const SYNCING = /^(Syncing…|Sync now)$/;
 
+/** Today's card to plan a week, "Plan Nov 2 to 8". */
+export const planCard = (scope: Page | Locator): Locator => scope.getByRole('region', { name: /^Plan [A-Z][a-z]{2} \d+ to / });
+
 /**
- * Starts planning from Today's prompt to plan this week: its button on desktop, and on phone, where the prompt is a row
- * above the day, its Plan it, then Start planning.
+ * Starts planning from Today's card to plan. The last release had no card: its Start planning was on the prompt, or on
+ * phone in the sheet the strip footer's Plan this week (or Plan next week) opened, or a planning row's Start now.
  */
 export async function startPlanningOnToday(page: Page): Promise<void> {
-  // On phone, the strip footer's Plan this week, or Plan next week once that's due, opens the way to start.
   const planIt = page.getByRole('button', { name: /^Plan (this|next) week$/ });
-  // Start planning, or a planning row's Start now; the last release named that one Start planning now.
   const start = page.getByRole('button', { name: /Start planning|^Start now: planning$/ });
   await expect(planIt.or(start).first()).toBeVisible();
   if (await planIt.isVisible()) await planIt.click();
   await start.first().click();
 }
 
-/** Skip planning this week from Today: on phone, in the sheet the strip footer's Plan this week opens. */
+/** Skip for now on Today's card to plan; in the last release, Skip planning this week, on phone in the footer's sheet. */
 export async function skipPlanningOnToday(page: Page): Promise<void> {
   const planIt = page.getByRole('button', { name: 'Plan this week', exact: true });
-  await expect(planIt.or(page.getByRole('button', { name: /^Skip (for now|planning this week)$/ })).first()).toBeVisible();
+  const skip = planCard(page).getByRole('button', { name: 'Skip for now' }).or(page.getByRole('button', { name: 'Skip planning this week' }));
+  await expect(planIt.or(skip).first()).toBeVisible();
   if (await planIt.isVisible()) await planIt.click();
-  await page.getByRole('button', { name: /^Skip (for now|planning this week)$/ }).click();
+  await skip.first().click();
 }
 
-/** Today's prompt to plan this week: on phone, the strip footer's Plan this week. */
-export const planPrompt = (page: Page): Locator => page.getByRole('button', { name: 'Plan this week', exact: true }).or(page.getByRole('button', { name: /Start planning|^Start now: planning$/ })).first();
+/** Today's card to plan, or in the last release the prompt to plan this week. */
+export const planPrompt = (page: Page): Locator =>
+  planCard(page).or(page.getByRole('button', { name: 'Plan this week', exact: true })).or(page.getByRole('button', { name: /Start planning|^Start now: planning$/ })).first();
 
 /**
  * Start planning, then its toast's Undo, which keeps this week's times free: Start puts planning on the clock from now.

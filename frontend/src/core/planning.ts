@@ -11,7 +11,9 @@ import {
   addDays,
   addWeeks,
   blockMinutes,
+  diffDays,
   formatDate,
+  formatDays,
   formatMinutes,
   formatTimeOfDay,
   formatWeekday as formatWeekdayShort,
@@ -28,16 +30,19 @@ import {
 } from './dates';
 import type { Sql } from './db';
 import { markDoneNow, placeBlock, startBlock } from './blocks';
-import { applyPlanChange, planningDue, planStretch } from './plan';
+import { applyPlanChange, oneOffCandidates, planningDue, planStretch, taskDue } from './plan';
 import type { PlanChange, RecordWrite, Stretch } from './plan';
 import { blocksInRange, inboxCount, taskBlocks } from './queries';
+import type { BlockRow } from './queries';
 import { isAway } from './queue';
-import { REMINDER_ACTION } from './reminders';
+import type { QueueItem } from './queue';
+import { recentMissed, REMINDER_ACTION } from './reminders';
 import { getRecord, getSettings, listRecords, SETTINGS_ID, weekPlanId } from './records';
 import type { Writer } from './records';
 import { fits, GRID, offers, slotContext, slotInstants } from './slots';
 import type { Offer, PlacedBlock, Slot } from './slots';
 import { closeTask } from './tasks';
+import { plural } from './words';
 import type {
   AwayPeriod,
   CalendarSource,
@@ -46,12 +51,14 @@ import type {
   Instant,
   LocalDate,
   Minutes,
+  Practice,
   Reminder,
   Settings,
   Task,
   TimeBlock,
   TimeOfDay,
   Weekday,
+  WeekPick,
   WeekPlan,
 } from './types';
 
@@ -287,6 +294,78 @@ export function weekGate(p: WeekPlanning, clock: Clock): 'gate' | 'set' | null {
   const ahead = blockAhead(p, clock);
   if (!ahead) return 'gate';
   return instantMs(ahead.start) > clock.now() ? 'set' : null;
+}
+
+/**
+ * What waits for a week's plan, as planning's card, the weekly reminder and Today's week-end line name it. need: the
+ * tasks in Needs a new time that weren't passed over at the last planning ("Still want this?") and aren't picked for the
+ * week, the ones Pick tasks lists under Needs a new time. missed: the blocks the check-in asks about. Pass Needs a new
+ * time as queueItems makes it, picks that include the week's, and recent blocks.
+ */
+export function weekWaiting(
+  week: LocalDate,
+  input: { queue: readonly QueueItem[]; picks: readonly WeekPick[]; blocks: readonly BlockRow[]; away: readonly AwayPeriod[]; clock: Clock },
+): { need: number; missed: number } {
+  const picked = new Set(input.picks.filter((k) => k.week_start === week && !k.deleted_at).map((k) => k.task_id));
+  const need = new Set(input.queue.filter((q) => !q.stale && !picked.has(q.id)).map((q) => q.id)).size;
+  return { need, missed: recentMissed(input.blocks, input.away, input.clock).length };
+}
+
+/** The week planning's card asks about: this week, then next week from three days before it starts (Friday). */
+export const cardWeek = (clock: Clock): LocalDate => planningWeekDue(today(clock)) ?? thisWeek(clock);
+
+export interface PlanCardInput {
+  /** The card's week's planning, cardWeek's. */
+  planning: WeekPlanning;
+  inbox: number;
+  queue: readonly QueueItem[];
+  picks: readonly WeekPick[];
+  /** Recent blocks, for the missed ones. */
+  blocks: readonly BlockRow[];
+  away: readonly AwayPeriod[];
+  /** Open tasks, for the one offs due and whether there's anything to plan. */
+  tasks: readonly Task[];
+  practices: readonly Pick<Practice, 'state' | 'deleted_at'>[];
+  settings: Settings;
+}
+
+export interface PlanCard {
+  planning: WeekPlanning;
+  /** The card; one line once the week is skipped; or the planning time set for later. */
+  state: 'card' | 'skipped' | 'set';
+  /** 'Plan Nov 16 to 22', from today once the week is under way: 'Plan Nov 18 to 22'. */
+  title: string;
+  /** Each kept whole on its line: '3 in your Inbox', '4 need a new time', '2 one offs due'; once under way, '5 days left' first. */
+  counts: string[];
+  /** Before the week starts, when a time can be chosen for it. */
+  before: boolean;
+}
+
+/**
+ * The one card that asks to plan, on Today and desktop Week: for cardWeek's week while it isn't planned, and on an
+ * account with something to plan. Skipped, it's one line. Null once planned, or while its planning block is under way,
+ * which the Now card shows.
+ */
+export function planCard(input: PlanCardInput, clock: Clock): PlanCard | null {
+  const p = input.planning;
+  if (isPlanned(p)) return null;
+  const ahead = blockAhead(p, clock);
+  if (ahead && instantMs(ahead.start) <= clock.now()) return null;
+  const on = today(clock);
+  const { week } = p;
+  const base = { planning: p, before: on < week };
+  if (p.plan?.planning_skipped_at) return { ...base, state: 'skipped', title: `${formatDays(week, addDays(week, 6))} not planned`, counts: [] };
+  const title = `Plan ${formatDays(on > week ? on : week, addDays(week, 6))}`;
+  if (ahead) return { ...base, state: 'set', title, counts: [] };
+
+  const { need, missed } = weekWaiting(week, { ...input, clock });
+  const ctx = { settings: input.settings, clock, away: input.away };
+  const due = oneOffCandidates(input.tasks, { weekStart: week, picks: [], blocks: [] }, ctx).filter((c) => taskDue(c.task, null, week, ctx).dueDay != null).length;
+  const work = input.tasks.some((t) => t.kind !== 'planning' && !t.done_at && !t.cancelled_at && !t.deleted_at) || input.practices.some((x) => x.state === 'active' && !x.deleted_at);
+  if (!input.inbox && !need && !missed && !work) return null;
+  const waiting = [input.inbox ? `${input.inbox} in your Inbox` : '', need ? `${need} ${need === 1 ? 'needs' : 'need'} a new time` : '', missed ? `${missed} missed` : ''];
+  const counts = on > week ? [plural(diffDays(on, addDays(week, 6)) + 1, 'day left', 'days left'), ...waiting] : [...waiting, due ? `${plural(due, 'one off', 'one offs')} due` : ''];
+  return { ...base, state: 'card', title, counts: counts.filter(Boolean) };
 }
 
 export interface TimesInput {

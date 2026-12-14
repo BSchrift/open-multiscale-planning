@@ -251,12 +251,12 @@ describe('when the week is not planned', () => {
     await w.create('task', { kind: 'inbox', title: 'Rake the leaves' }, 't3');
   };
 
-  it('opens on a prompt to plan, which opens the planning flow', async () => {
+  it('shows the card to plan over the day, which opens the planning flow', async () => {
     const t = await unplanned(work);
-    expect(await screen.findByRole('heading', { name: 'Plan your week' })).toBeVisible();
-    expect(screen.getByText("This week isn't planned yet. About 30m.")).toBeVisible();
-    expect(screen.getByText(/1 in your Inbox/)).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: 'Start planning' }));
+    const card = await screen.findByRole('region', { name: 'Plan Nov 2 to 8' });
+    expect(within(card).getByText('1 in your Inbox')).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+    await userEvent.click(within(card).getByRole('button', { name: 'Start planning' }));
     expect(t.nav().flow?.area).toBe('planning');
   });
 
@@ -265,7 +265,7 @@ describe('when the week is not planned', () => {
       await work(w);
       await block(w, 'b1', 't1', '12:00', '13:00');
     });
-    expect(await screen.findByRole('heading', { name: 'Plan your week' })).toBeVisible();
+    expect(await screen.findByRole('region', { name: 'Plan Nov 2 to 8' })).toBeVisible();
     expect(await dialog('Block ended')).toBeVisible();
   });
 
@@ -278,18 +278,18 @@ describe('when the week is not planned', () => {
     });
     await userEvent.click(within(await dialog('Block ended')).getByRole('button', { name: 'Answer later' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await userEvent.click(screen.getByRole('button', { name: 'Skip planning this week' }));
-    expect(await screen.findByText("This week isn't planned")).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
+    expect(await screen.findByText('Nov 2 to 8 not planned')).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
     // Still there to answer, from the day's Review row.
     await userEvent.click(await screen.findByRole('button', { name: 'Review' }));
     expect(await dialog('Block ended')).toBeVisible();
   });
 
-  it('can be skipped, leaving a banner and what to do next, and Start puts it on the clock', async () => {
+  it('can be skipped, leaving one line and what to do next, and Start puts it on the clock', async () => {
     const t = await unplanned(work);
-    await userEvent.click(await screen.findByRole('button', { name: 'Skip planning this week' }));
-    expect(await screen.findByText("This week isn't planned")).toBeVisible();
+    await userEvent.click(await screen.findByRole('button', { name: 'Skip for now' }));
+    expect(await screen.findByText('Nov 2 to 8 not planned')).toBeVisible();
     const next = screen.getByRole('region', { name: 'Next up' });
     expect(within(next).getByText('Paint the fence')).toBeVisible();
     await userEvent.click(within(next).getByRole('button', { name: 'Start Paint the fence' }));
@@ -300,7 +300,7 @@ describe('when the week is not planned', () => {
 
   it("Next up's task names open the task's popup", async () => {
     await unplanned(work);
-    await userEvent.click(await screen.findByRole('button', { name: 'Skip planning this week' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Skip for now' }));
     await userEvent.click(within(await screen.findByRole('region', { name: 'Next up' })).getByRole('button', { name: 'Paint the fence' }));
     await taskPopup('Paint the fence');
   });

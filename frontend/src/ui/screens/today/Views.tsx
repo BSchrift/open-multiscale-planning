@@ -1,27 +1,19 @@
-// The other faces of Today: Welcome back after time away, Pick one thing for today, the prompt to plan an unplanned
-// week, and Next up when nothing is on the calendar.
+// The other faces of Today: Welcome back after time away, Pick one thing for today, and Next up when nothing is on the
+// calendar.
 
 import type { ReactNode } from 'react';
 import { startTaskNow } from '../../../core/blocks';
 import { formatDate, formatMinutes, formatTime, thisWeek } from '../../../core/dates';
-import { gatherPlans, minutesLeft, oneOffCandidates, plannable, projectCandidates, taskDue } from '../../../core/plan';
+import { minutesLeft } from '../../../core/plan';
 import type { BlockRow } from '../../../core/queries';
 import { returnMissedBlocks, welcomeOptions } from '../../../core/queue';
 import { isOpenTask } from '../../../core/tasks';
 import type { Task } from '../../../core/types';
-import { plural } from '../../../core/words';
 import { useApp, useMutation } from '../../app/store';
-import { PlanPrompt } from '../../components/PlanPrompt';
 import { usePlanningActions } from '../../components/planning/usePlanning';
 import { TaskName } from '../../components/task/TaskName';
 import type { TodayData } from './data';
 import { Button } from '../../components/ds/Button';
-
-/** 'a, b, and c.' */
-function sentence(parts: readonly string[]): string {
-  if (parts.length < 2) return parts.join('') + (parts.length ? '.' : '');
-  return `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}.`;
-}
 
 function Card(props: { children: ReactNode }) {
   const { layout } = useApp();
@@ -65,39 +57,6 @@ export function PickOne(props: { data: TodayData; onPick(taskId: string): void }
         </Button>
       </div>
     </>
-  );
-}
-
-function gateLine(data: TodayData, clock: ReturnType<typeof useApp>['clock']): string {
-  const ctx = { settings: data.settings, clock, away: data.away };
-  const week = { weekStart: thisWeek(clock), picks: [], blocks: [] };
-  const due = oneOffCandidates(data.tasks, week, ctx).filter((c) => taskDue(c.task, null, week.weekStart, ctx).dueDay != null).length;
-  const waiting = plannable(gatherPlans(data.projects, data.milestones, data.tasks), ctx).filter((p) => projectCandidates(p, week, ctx).length > 0).length;
-  return sentence(
-    [
-      data.inbox ? `${data.inbox} in your Inbox` : '',
-      data.queue.length ? `${plural(data.queue.length, 'task that needs', 'tasks that need')} a new time` : '',
-      due ? `${plural(due, 'one off', 'one offs')} due` : '',
-      waiting ? `${plural(waiting, 'project', 'projects')} waiting for time` : '',
-    ].filter(Boolean),
-  );
-}
-
-export function Gate(props: { data: TodayData }) {
-  const { clock } = useApp();
-  return <PlanPrompt week={thisWeek(clock)} line={gateLine(props.data, clock)} />;
-}
-
-export function Banner() {
-  const { clock } = useApp();
-  const planning = usePlanningActions();
-  return (
-    <div className="attn">
-      <span>This week isn't planned</span>
-      <Button size="compact" type="button" onClick={() => void planning.start(thisWeek(clock))}>
-        Start planning
-      </Button>
-    </div>
   );
 }
 

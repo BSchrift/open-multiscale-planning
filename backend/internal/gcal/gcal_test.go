@@ -165,7 +165,7 @@ func (m *memConnections) Has(ctx context.Context, sub string) (bool, error) {
 	if errors.Is(err, ErrNotConnected) {
 		return false, nil
 	}
-	return err == nil && !conn.Revoked, err
+	return err == nil && !conn.Revoked && !conn.Disconnected, err
 }
 
 func (m *memConnections) Holder(_ context.Context, account string) (string, error) {
@@ -193,19 +193,27 @@ func (m *memConnections) Put(_ context.Context, conn connection, previous connec
 		m.holders[conn.Account] = conn.Sub
 	}
 	m.seals++
-	conn.sealed, conn.legacy, conn.Revoked = []byte(strconv.Itoa(m.seals)), false, false
+	conn.sealed, conn.legacy, conn.Revoked, conn.Disconnected = []byte(strconv.Itoa(m.seals)), false, false, false
 	m.conns[conn.Sub] = conn
 	return nil
 }
 
 func (m *memConnections) MarkRevoked(_ context.Context, conn connection) error {
+	return m.mark(conn, func(c *connection) { c.Revoked = true })
+}
+
+func (m *memConnections) MarkDisconnected(_ context.Context, conn connection) error {
+	return m.mark(conn, func(c *connection) { c.Disconnected = true })
+}
+
+func (m *memConnections) mark(conn connection, set func(*connection)) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.failing != nil {
 		return m.failing
 	}
 	if current, ok := m.conns[conn.Sub]; ok && string(current.sealed) == string(conn.sealed) {
-		current.Revoked = true
+		set(&current)
 		m.conns[conn.Sub] = current
 	}
 	return nil

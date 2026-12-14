@@ -186,7 +186,7 @@ func (g *Google) Run(ctx context.Context, sub, trigger, requestID string, calend
 		return nil
 	}
 	if errors.Is(err, errUnreadable) {
-		if peeked, peekErr := g.Connections.Peek(ctx, sub); peekErr == nil && peeked.Revoked {
+		if peeked, peekErr := g.Connections.Peek(ctx, sub); peekErr == nil && (peeked.Revoked || peeked.Disconnected) {
 			conn, err = peeked, nil
 		}
 	}
@@ -201,6 +201,18 @@ func (g *Google) Run(ctx context.Context, sub, trigger, requestID string, calend
 	if err != nil {
 		finish(append(failed(ErrorFailed), awsError(err)...)...)
 		return err
+	}
+	if conn.Disconnected {
+		// They disconnected while Google couldn't remove Time blocks: this run is another try at it, and nothing else. Not a
+		// failure of the worker's while Google still can't: the next run tries again.
+		if err := g.Disconnect(ctx, sub); err != nil {
+			finish(append(failed(ErrorFailed), awsError(err)...)...)
+			return err
+		}
+		finish(append([]any{"outcome", "disconnecting"}, obs.Metrics(g.Env, g.Now(), map[string]int{
+			"CalendarEventsChanged": 0, "CalendarRunFailures": 0,
+		})...)...)
+		return nil
 	}
 	if conn.Revoked {
 		// Already said: Google refused their token, and they've yet to connect again or disconnect. Google isn't asked.

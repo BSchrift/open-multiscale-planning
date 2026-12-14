@@ -3,6 +3,22 @@
   background: var(--wash);
 }
 
+/* Events in a week's bar: the hatch the calendar draws them with. */
+[data-layout] .seg-events {
+  background: repeating-linear-gradient(135deg, var(--wash) 0 6px, var(--pressed) 6px 12px);
+}
+
+[data-layout] .timeuse .tufree {
+  margin-left: var(--space-2);
+  color: var(--ink-2);
+}
+
+/* Past full, everywhere the week's time shows. */
+[data-layout] .weekover {
+  color: var(--danger);
+  font-weight: var(--fw-strong);
+}
+
 /* A day with work waiting for it in To schedule, such as a set day's practice session. */
 [data-layout] .wday {
   position: relative;

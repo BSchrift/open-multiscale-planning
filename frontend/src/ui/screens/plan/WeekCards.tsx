@@ -4,20 +4,22 @@
 
 import { useMemo } from 'react';
 import { addDays, addWeeks, formatDate, formatMinutes, weekStart } from '../../../core/dates';
+import { KIND_LABELS, numbersWords } from '../../../core/weekNumbers';
 import { weekGate, weekRow } from '../../../core/planning';
 import { useNav } from '../../app/nav';
 import { useApp, useQuery, useToday } from '../../app/store';
 import { PlanPrompt } from '../../components/PlanPrompt';
 import { PlanningRow } from '../../components/planning/PlanningRow';
 import { usePlanningActions } from '../../components/planning/usePlanning';
-import { weekFree } from '../../components/week/DayStrip';
 import { Button } from '../../components/ds/Button';
 import { loadWeek, weekModel } from '../week/data';
 import type { WeekData, WeekModel } from '../week/data';
 import { ResetWeek } from '../week/reset';
 
 const label = (week: string) => `${formatDate(week)} to ${formatDate(addDays(week, 6))}`;
-const kinds = (m: WeekModel) => `${formatMinutes(m.planned.project)} projects, ${formatMinutes(m.planned.practice)} practices, ${formatMinutes(m.planned.one_off)} one offs.`;
+const kinds = (m: WeekModel) => `${KIND_LABELS.map(({ kind, label }) => `${label} ${formatMinutes(m.numbers.planned[kind])}`).join(', ')}.`;
+/** "15h 45m planned, 74h 15m free of 98h", as every screen says it. */
+const time = (m: WeekModel) => Object.values(numbersWords(m.numbers)).join(', ');
 const isPlanned = (data: WeekData) => data.weekPlans.some((p) => p.week_start === data.week && !!p.finished_at);
 
 export function WeekCards() {
@@ -63,7 +65,7 @@ function ThisWeek(props: { data: WeekData; model: WeekModel }) {
       ) : (
         <>
           <p>
-            {formatMinutes(model.planned.total)} planned, {formatMinutes(weekFree(data.week, model.ctx))} free{waiting ? `, ${waiting} to schedule` : ''}.
+            {time(model)}{waiting ? `, ${waiting} to schedule` : ''}.
           </p>
           <p className="small quiet">{kinds(model)}</p>
           <Button type="button" onClick={() => nav.go('week', { edit: 'this' })}>
@@ -96,7 +98,7 @@ function NextWeek(props: { data: WeekData; model: WeekModel; thisPlanned: boolea
       <Head title="Next week" week={data.week} />
       {planned ? (
         <p>
-          {formatMinutes(model.planned.total)} planned, {formatMinutes(weekFree(data.week, model.ctx))} free.
+          {time(model)}.
         </p>
       ) : due ? (
         <PlanningRow planning={props.planning} onGone={() => undefined} />

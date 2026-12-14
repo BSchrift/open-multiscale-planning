@@ -252,6 +252,14 @@ test('at the largest text, each step of weekly planning keeps at least half the 
     await page.screenshot({ path: info.outputPath(`planning-${step}-53.png`) });
     await inReach(page.locator('[data-continue]'));
   }
+  // Does it fit's sheet keeps to the screen's width, each figure inside its row.
+  await page.locator('.flowtop .fitline').click();
+  const sheet = page.getByRole('dialog', { name: 'Does it fit?' });
+  await expect(sheet.getByRole('term')).toHaveCount(6);
+  expect(await spills(sheet.locator('.fitrows > div'))).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath('planning-fit-sheet-53.png') });
+  await inReach(sheet.getByRole('button', { name: 'Close' }));
 });
 
 test('at the largest text, each step of stretch planning keeps at least half the screen for the step, and the bottom bar in reach', async ({ page }, info) => {

@@ -98,7 +98,7 @@ describe('the planning frame', () => {
       step: 1,
       seed: (w) => w.create('practice', { title: 'Morning stretch', target_min: 15, per: 'day', days: [2, 3], preferred_times: [7 * 60], state: 'active' }, 'pr'),
     });
-    expect(await screen.findByText('Practices and repeating work 30m')).toBeInTheDocument();
+    expect(await screen.findByText('Practices 30m')).toBeInTheDocument();
     expect(await listRecords(t.db, 'time_block')).toEqual([]);
   });
 
@@ -141,14 +141,14 @@ describe('Does it fit?', () => {
   it('stays under the steps on every step, and shows each change beside it', async () => {
     await openPlanning({ step: 1, seed: seedWeek });
     // Paint the fence is dated this week, so it starts picked: 1h 30m of the 98h left.
-    await waitFor(() => expect(fit()).toHaveTextContent('1h 30m of 98h · 96h 30m free'));
+    await waitFor(() => expect(fit()).toHaveTextContent('1h 30m planned · 96h 30m free of 98h'));
     await userEvent.click(screen.getByRole('button', { name: 'Add 2h to this week: Collect the sources' }));
-    await waitFor(() => expect(fit()).toHaveTextContent('3h 30m of 98h · 94h 30m free'));
+    await waitFor(() => expect(fit()).toHaveTextContent('3h 30m planned · 94h 30m free of 98h'));
     const delta = within(fit()).getByText('+2h');
     expect(delta).toHaveAttribute('aria-hidden', 'true');
     for (const step of ['1. Inbox', '3. Schedule', '4. Review']) {
       await userEvent.click(within(screen.getByRole('navigation', { name: 'Planning steps' })).getByRole('button', { name: step }));
-      await waitFor(() => expect(fit()).toHaveTextContent('3h 30m of 98h · 94h 30m free'));
+      await waitFor(() => expect(fit()).toHaveTextContent('3h 30m planned · 94h 30m free of 98h'));
     }
   });
 
@@ -158,20 +158,32 @@ describe('Does it fit?', () => {
       await w.create('task', { kind: 'one_off', title: 'Paint the house', estimate_min: 6000, schedule: { type: 'once', from: '2026-11-03' } }, 'o9');
     };
     await openPlanning({ step: 0, seed: big });
-    await waitFor(() => expect(fit()).toHaveTextContent('101h 30m of 98h · 3h 30m over'));
-    expect(within(fit()).getByText('101h 30m of 98h · 3h 30m over')).toHaveClass('over');
+    await waitFor(() => expect(fit()).toHaveTextContent('101h 30m planned · 3h 30m over'));
+    expect(within(fit()).getByText('3h 30m over')).toHaveClass('over');
     expect(within(fit()).queryByText(/stays on its project/)).toBeNull();
   });
 
-  it('on phone, sits in the top bar, and on Pick shows This week', async () => {
-    await openPlanning({ step: 0, layout: 'phone', seed: seedWeek });
-    await waitFor(() => expect(fit()).toHaveTextContent('1h 30m of 98h · 96h 30m free'));
-    expect(fit().closest('.flowtop')).not.toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Pick' }));
-    const open = await screen.findByRole('button', { name: 'Does it fit? 1h 30m of 98h, 96h 30m free. Show This week' });
+  it('on phone, sits in the top bar, and on every step opens what it is worked out from', async () => {
+    const withDayTask = async (w: Writer) => {
+      await seedWeek(w);
+      await w.create('task', { kind: 'project', project_id: 'report', title: 'Read the sources', estimate_min: 45, schedule: { type: 'once', from: '2026-11-05' } }, 't9');
+    };
+    await openPlanning({ step: 0, layout: 'phone', seed: withDayTask });
+    // The task given Thursday counts at its estimate, as a day task.
+    const open = await screen.findByRole('button', { name: 'Does it fit? 2h 15m planned, 95h 45m free of 98h' });
     expect(open.closest('.flowtop')).not.toBeNull();
-    await userEvent.click(open);
-    expect(await screen.findByRole('button', { name: 'This week, 1 task', pressed: true })).toBeInTheDocument();
+    for (const step of ['Pick', 'Inbox']) {
+      await userEvent.click(screen.getByRole('button', { name: step }));
+      await userEvent.click(screen.getByRole('button', { name: 'Does it fit? 2h 15m planned, 95h 45m free of 98h' }));
+      const sheet = await screen.findByRole('dialog', { name: 'Does it fit?' });
+      expect(within(sheet).getByText('2h 15m')).toBeInTheDocument();
+      const rows = within(sheet)
+        .getAllByRole('term')
+        .map((dt) => `${dt.textContent} ${dt.nextElementSibling?.textContent}`);
+      expect(rows).toEqual(['Available 98h', 'Events 0m', 'Free 95h 45m', 'Projects 45m', 'Practices 0m', 'One offs 1h 30m']);
+      await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+      expect(screen.queryByRole('dialog', { name: 'Does it fit?' })).toBeNull();
+    }
   });
 });
 
@@ -246,15 +258,27 @@ describe('the Review step', () => {
     expect(screen.getByText('Write the report: 0m of 4h aim')).toBeInTheDocument();
     expect(screen.getByText('Learn to bake bread: 0m of 2h aim')).toBeInTheDocument();
     expect(await screen.findByText("1h 30m of what you picked isn't scheduled.")).toBeInTheDocument();
-    expect(screen.getByText('98h free')).toBeInTheDocument();
-    // The same card as Week's, with each part of the bar named on hover.
-    const used = screen.getByRole('region', { name: "How this week's time is used" });
-    expect(within(used).getByRole('img', { name: '0m projects, 0m practices, 0m one offs, 98h free' })).toBeInTheDocument();
-    expect(used.querySelector('.capbar .seg-project')).toHaveAttribute('title', 'Projects: 0m');
-    expect(within(used).getByText('Free 98h').querySelector('.seg-free')).toBeInTheDocument();
+    // The week's time is Does it fit's alone, the same figure as on every step.
+    expect(screen.getByRole('region', { name: 'Does it fit?' })).toHaveTextContent('1h 30m planned · 96h 30m free of 98h');
+    expect(screen.queryByRole('region', { name: "How this week's time is used" })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Finish plan' }));
     await waitFor(() => expect(close).toHaveBeenCalled());
     expect((await getRecord(t.db, 'week_plan', weekPlanId('2026-11-02')))?.finished_at).toBe('2026-11-02T20:00:00Z');
+  });
+
+  it('counts a task ticked from its day with no block toward its aim, as Week does', async () => {
+    await openPlanning({
+      step: 3,
+      seed: async (w) => {
+        await seedWeek(w);
+        await w.create(
+          'task',
+          { kind: 'project', project_id: 'report', title: 'Outline the summary', estimate_min: 60, schedule: { type: 'once', from: '2026-11-02' }, done_at: '2026-11-02T15:00:00Z' },
+          't8',
+        );
+      },
+    });
+    expect(await screen.findByText('Write the report: 1h of 4h aim')).toBeInTheDocument();
   });
 
   it("counts what isn't scheduled as Week and Schedule do: a block running into next week counts only its hour in this one", async () => {

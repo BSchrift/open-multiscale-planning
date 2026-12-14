@@ -7,7 +7,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { formatMinutes, formatWeekRange } from '../../../../core/dates';
 import { Sheet } from '../../../components/Sheet';
-import { useFit, useNextName } from '../WeekFit';
+import { useNextName } from '../WeekFit';
 import { AimsPopover } from './Aims';
 import { EmptyCard } from './Cards';
 import { ProjectAdder, useAdding, usePickAddMenu } from './Adders';
@@ -56,10 +56,6 @@ export function PickPhone(props: PickProps) {
   const moreRef = useRef<HTMLButtonElement>(null);
   const empty = view.projects.length === 0 && view.pastEnd.length === 0;
   const n = view.planned.length;
-  useFit(null, () => {
-    setTab('week');
-    root.current?.scrollTo?.({ top: 0 });
-  });
   const rows = selectable(props, out);
   useEffect(() => {
     if (sel.on) root.current?.querySelector<HTMLElement>('.selbox')?.focus();

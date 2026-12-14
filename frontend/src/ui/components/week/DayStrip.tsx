@@ -5,7 +5,7 @@
 import { addDays, formatMinutes, formatTimeOfDay } from '../../../core/dates';
 import { dayBaseAhead, dayFree, DRAWN_DAY, isOpen, isPast, TIGHT_SHARE } from '../../../core/slots';
 import type { Slot, SlotContext, Span } from '../../../core/slots';
-import type { LocalDate, Minutes } from '../../../core/types';
+import type { LocalDate } from '../../../core/types';
 import { dayName } from '../weekgrid';
 import { Icon } from '../ds/Icon';
 import './week.css';
@@ -17,9 +17,6 @@ const overlaps = (list: readonly Slot[], date: LocalDate, start: number, end: nu
 
 const free = (date: LocalDate, ctx: SlotContext) => dayFree(date, 'project', ctx);
 const packed = (date: LocalDate, ctx: SlotContext) => free(date, ctx) < dayBaseAhead(date, 'project', ctx) * TIGHT_SHARE;
-
-/** The week's free time from now on, as the strip counts it. */
-export const weekFree = (week: LocalDate, ctx: SlotContext): Minutes => DAYS.reduce((sum, i) => sum + free(addDays(week, i), ctx), 0);
 
 /** A day in the strip, half an hour a slice: the block being placed, a suggested time, then planned, busy, free or closed. Open time gone by is drawn as closed. */
 function DayShape(props: { ctx: SlotContext; placed: readonly Span[]; date: LocalDate; draft?: Slot | null; suggested?: Slot | null }) {

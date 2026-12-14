@@ -1,8 +1,7 @@
-// Review: which weekly aims the placed time doesn't reach, what was picked but not placed, and how the week's time is
-// used. Aims are soft, so the plan can still finish short of them.
+// Review: which weekly aims the placed time doesn't reach, what was picked but not placed, and the week's warnings. The
+// week's time is Does it fit's, above. Aims are soft, so the plan can still finish short of them.
 
-import { plannedByKind, weekAlerts } from '../../../../core/capacity';
-import { spansAhead } from '../../../../core/slots';
+import { weekAlerts } from '../../../../core/capacity';
 import { addWeeks, formatMinutes } from '../../../../core/dates';
 import { loadWeekPlanning } from '../../../../core/planning';
 import { ONE_OFFS_BUCKET } from '../../../../core/types';
@@ -11,7 +10,6 @@ import { NextPlanning } from './NextPlanning';
 import type { Layout } from '../../../app/registry';
 import { useApp, useQuery } from '../../../app/store';
 import { usePlanningTimes } from '../../../components/planning/usePlanning';
-import { TimeUse } from '../../../components/week/TimeUse';
 import { placedBlocks } from '../../../components/weekgrid';
 import { loadPlanning, weekModel } from '../model';
 import { Button } from '../../../components/ds/Button';
@@ -35,10 +33,6 @@ export function ReviewStep(props: { week: LocalDate; began: Instant; layout: Lay
   const placedFor = (taskId: string) => drawn.filter((b) => b.task_id === taskId).reduce((sum, b) => sum + b.end - b.start, 0);
   const left = m.picks.reduce((sum, p) => sum + Math.max(0, p.minutes - placedFor(p.task_id)), 0);
 
-  // Set against the open time left, so only what's still ahead.
-  const used = plannedByKind(spansAhead(m.slot.placed, m.slot));
-  const free = Math.max(0, m.open - used.total);
-
   return (
     <div className={layout === 'phone' ? 'scroll' : 'wrap stack'}>
       <div className="stack8">
@@ -54,7 +48,14 @@ export function ReviewStep(props: { week: LocalDate; began: Instant; layout: Lay
           {data.calendar?.connected && <p className="quiet">Finishing pushes these blocks to the Time blocks calendar.</p>}
         </div>
       </div>
-      <TimeUse open={m.open} planned={used} free={free} alerts={weekAlerts(m.slot, aims, m.pushback)} />
+      {weekAlerts(m.slot, aims, m.pushback).map((a) => (
+        <div key={a.title} className="warn" role="status">
+          <div>
+            <div className="strong">{a.title}</div>
+            <div>{a.text}</div>
+          </div>
+        </div>
+      ))}
       {planning && ahead && (
         <>
           <NextPlanning week={week} began={props.began} planning={planning} ahead={ahead} />

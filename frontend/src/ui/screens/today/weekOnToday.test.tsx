@@ -503,8 +503,9 @@ describe("the week's strip and figures on Today", () => {
   it('mid-week, counts only time still ahead: a past day shows what happened, never free or packed', async () => {
     await midweek({ seed: planned });
     const days = await strip();
-    expect(screen.getByText('12h planned')).toBeVisible();
-    expect(screen.getByText('44h 30m free')).toBeVisible();
+    // Only what's still ahead: today's block and four piano sessions still to place.
+    expect(screen.getByText('6h 30m planned')).toBeVisible();
+    expect(screen.getByText('42h 30m free of 49h')).toBeVisible();
     // Today has only its evening left, so it's packed. Under each day, its hours planned.
     expect(days[2]).toHaveAttribute('aria-pressed', 'true');
     expect(days[2]).toHaveAccessibleName('Wed Nov 4, 30m free, packed, 5h planned');
@@ -541,31 +542,32 @@ describe("the week's strip and figures on Today", () => {
     });
     // The Plan page is a module of its own, loaded on its first render in a run.
     const card = await screen.findByRole('region', { name: 'This week' }, FIRST);
-    expect(within(card).getByText(/^12h planned, 44h 30m free\b/)).toBeVisible();
-    expect(within(card).getByText('5h 30m projects, 30m practices, 6h one offs.')).toBeVisible();
+    expect(within(card).getByText(/^6h 30m planned, 42h 30m free of 49h\b/)).toBeVisible();
+    expect(within(card).getByText('Projects 4h 30m, Practices 2h, One offs 0m.')).toBeVisible();
   });
 
-  it('a past week still shows what was planned in it', async () => {
+  it('a past week still shows what was planned on each day, and no figures for the week, since none of it is ahead', async () => {
     // Tuesday's block was started, so the app was in use since Monday's went unanswered: Today doesn't open on Welcome
     // back a week later.
     await open({ now: '2026-11-09T20:00:00Z', seed: (w) => w.set('time_block', 'b1', { started_at: at('18:00', TUE) }) });
     await userEvent.click(await screen.findByRole('button', { name: 'Previous week' }));
     expect(await screen.findByText('Nov 2 to Nov 8')).toBeVisible();
-    expect(screen.getByText('2h 30m planned')).toBeVisible();
+    expect((await strip())[0]).toHaveAccessibleName('Mon Nov 2, 1h planned');
+    expect(screen.queryByText(/ free of /)).toBeNull();
   });
 
   it('a past week shows no free time, and a future week all of its own', async () => {
     await midweek();
     await userEvent.click(await screen.findByRole('button', { name: 'Previous week' }));
     expect(await screen.findByText('Oct 26 to Nov 1')).toBeVisible();
-    expect(screen.getByText('0m free')).toBeVisible();
+    expect(screen.queryByText(/ free of /)).toBeNull();
     expect((await strip())[0]).toHaveAccessibleName('Mon Oct 26');
 
     await userEvent.click(screen.getByRole('button', { name: 'Today' }));
     await heading('Today');
     await userEvent.click(await screen.findByRole('button', { name: 'Next week' }));
     expect(await screen.findByText('Nov 9 to Nov 15')).toBeVisible();
-    expect(screen.getByText('65h free')).toBeVisible();
+    expect(screen.getByText('61h 30m free of 65h')).toBeVisible();
   });
 
   it('the strip draws each kind of block in its own colour', async () => {

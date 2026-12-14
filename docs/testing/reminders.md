@@ -21,3 +21,4 @@ change as the tests: a new feature gets a row, and a test that covers a cell get
 | Past iOS's 64 pending notifications, the latest heads-ups go first | n/a | n/a | n/a (every one is kept) | partly (unit only: capacitor.test.ts "past 64, heads-ups are the first to go…") |
 | A reminder clicked, not a button, opens the app | n/a | n/a | covered (desktop: "a reminder clicked, not one of its buttons…") | missing |
 | Which reminders are on (Settings) | covered (settings: "edits settings in place"; settings-sections: "Reminders: Notify at block start, Ask at block end and the planning reminder…") | covered (same) | missing | missing |
+| The heads-up switch comes first in Reminders, off to begin with, with a lead time of 5, 10 or 15 minutes, kept on this device | n/a (not offered in a browser) | n/a | partly (unit only: settings.test.tsx "has a heads-up switch first, off to begin with and kept on this device…") | partly (same) |

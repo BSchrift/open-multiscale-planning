@@ -247,6 +247,9 @@ saves it to Files.
 - `GET /account/export` says `building`, `failed` (also for one still building after 20 minutes) or `ready` with a
   download link through the files distribution that works for 5 minutes. The link is handed out once; asked for again,
   the answer is `none`, and the person exports again.
+- An export counts against the person's hourly download limit, as an attachment's link does: the zip's size is added
+  as its link is handed out, past the limit if it must, so one export bigger than the room left still goes whole. Once
+  the hour's downloads are used up, `POST /account/export` answers 429 `download_rate` with the hour it lifts.
 - The bucket's lifecycle deletes `exports/` a day after each was made, which S3 does within a day of that, so an export
   lasts up to two days.
 - Settings come with the records, in `records/settings.json`. Choices kept on one device only, such as its appearance,

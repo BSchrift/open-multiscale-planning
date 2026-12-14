@@ -466,7 +466,11 @@ func (s *Server) exportState(w http.ResponseWriter, r *http.Request, sub string)
 }
 
 func exportAnswer(w http.ResponseWriter, status int, state account.ExportState, err error) outcome {
+	var refusal *files.Refusal
 	switch {
+	case errors.As(err, &refusal), errors.Is(err, files.ErrBusy):
+		// The hour's downloads, which an export counts against, answered as the files' own links are.
+		return filesFailed(w, err)
 	case errors.Is(err, account.ErrNoFiles):
 		writeJSON(w, http.StatusNotImplemented, map[string]string{"error": "export_not_configured"})
 		return outcome{status: http.StatusNotImplemented, errorType: "export_not_configured"}

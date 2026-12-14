@@ -38,8 +38,8 @@ export async function loadToday(sql: Sql, clock: Clock) {
     ahead: await blocksInRange(sql, { from_utc: day.to_utc, to_utc: FAR_AHEAD }),
     settings: await getSettings(sql),
     // Open tasks, every task of an active project, those finished today and those today's blocks name, and the active
-    // projects' milestones: what Pick one thing, Next up, One offs, the timeline, the queue and the prompt to plan look
-    // up, not five years of finished work.
+    // projects' milestones: what Next up, One offs, the timeline, the queue and the card to plan look up,
+    // and not five years of finished work.
     tasks,
     projects: await listRecords(sql, 'project'),
     milestones: await activeMilestones(sql),

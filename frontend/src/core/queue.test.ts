@@ -547,7 +547,7 @@ describe('after a gap', () => {
   });
 });
 
-describe('Pick one thing for today', () => {
+describe('Next up', () => {
   const clock = fixedClock('2026-11-16T09:00:00Z');
   const projects: Project[] = [
     { id: 'p1', title: 'Write the report', state: 'active', start: '2026-10-01', end: '2026-12-01' },

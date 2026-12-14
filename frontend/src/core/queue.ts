@@ -256,7 +256,7 @@ export async function markMissed(w: Writer, blocks: readonly BlockRow[], clock: 
   return { writes: reverse };
 }
 
-/** The few things to offer as "Pick one thing for today": soonest date first, one from each project or One offs. */
+/** The few things Next up offers: soonest date first, one from each project or One offs. */
 export function welcomeOptions(tasks: readonly Task[], milestones: readonly Milestone[], projects: readonly Project[], clock: Clock): Task[] {
   const date = today(clock);
   const running = new Set(projects.filter((p) => p.state === 'active' && !p.deleted_at && p.start <= date).map((p) => p.id));

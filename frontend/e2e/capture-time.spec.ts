@@ -420,6 +420,26 @@ test('phone at the largest text: the clash wraps with no sideways scroll, Day an
   await page.screenshot({ path: info.outputPath('capture-time-clash-largest-phone-dark.png') });
 });
 
+test('phone at every text size: Day and Starts at show their whole date and time, with Clear day and Clear time beside or under them', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', "the phone's text sizes");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, true);
+  await capture(page, true);
+  await name(page).fill('Call the bank');
+  await dayAndTime(page, '2026-12-02', '21:45');
+  const s = sheet(page);
+  // The iPhone's text sizes as body text, from the default to the largest accessibility size.
+  for (const body of [17, 19, 21, 23, 28, 33, 40, 47, 53]) {
+    await textSize(page, body);
+    for (const field of [day(page), starts(page)]) {
+      // The value may run into the field's inner padding, never past it, where the field would cut it off.
+      const cut = await field.evaluate((el) => el.scrollWidth - el.clientWidth - parseFloat(getComputedStyle(el).paddingRight));
+      expect(cut, `${await field.getAttribute('name')} at ${body}pt`).toBeLessThanOrEqual(0);
+    }
+    expect(await s.evaluate((el) => el.scrollWidth - el.clientWidth), `at ${body}pt`).toBeLessThanOrEqual(1);
+  }
+});
+
 test('desktop with a long project and milestone in Send to and the row open: Cancel and Save stay on one line', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', "the desktop's foot");
   await open(page, false);

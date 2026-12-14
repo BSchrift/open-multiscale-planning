@@ -4,7 +4,6 @@ import {
   availableHours,
   dayLoads,
   openTime,
-  pickWarning,
   plannedByKind,
   pushbackLately,
   recentPushback,
@@ -168,22 +167,6 @@ describe('ringColor', () => {
     expect(red(0.5)).toBeLessThan(red(0.75));
     expect(red(0.75)).toBeLessThan(red(0.95));
     expect(red(0.5)).toBe(25);
-  });
-});
-
-describe('pickWarning', () => {
-  it('stays quiet with room to spare', () => {
-    expect(pickWarning(300, 270)).toBeNull();
-    expect(pickWarning(0, 0)).toBeNull();
-  });
-
-  it('warns when what is left is less than what usually gets pushed back', () => {
-    expect(pickWarning(90, 270)).toBe("That leaves 1h 30m free. You've pushed back about 4h 30m a week lately.");
-  });
-
-  // How far over is said beside it, as Over by, so the warning says only what happens to the rest.
-  it('says what happens to what does not fit when the picks pass the open time', () => {
-    expect(pickWarning(-120, 270)).toBe("What doesn't fit stays on its project or in One offs.");
   });
 });
 

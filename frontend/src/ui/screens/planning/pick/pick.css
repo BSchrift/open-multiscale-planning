@@ -92,6 +92,8 @@
 :where([data-layout='phone']) .planning .ntacts .link{min-height:var(--tap)}
 /* At the accessibility sizes the pills say their weeks; "Add to" isn't repeated on every row. */
 :where([data-layout]) .flowpane.big .planning .ntrow .weeklbl{display:none}
+/* And a pill wider than the row wraps its dates inside it. */
+:where([data-layout]) .flowpane.big .planning .ntrow .weekpill{white-space:normal}
 /* Two or more overdue: one line over the list, and the sheet that moves them all. */
 :where([data-layout]) .planning .ovline{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);padding:var(--space-3) var(--space-3) var(--space-3) var(--space-4)}
 :where([data-layout]) .planning .ovline .ovw{display:flex;align-items:center;gap:var(--space-2);color:var(--danger);font-weight:var(--fw-strong)}

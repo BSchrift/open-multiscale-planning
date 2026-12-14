@@ -437,3 +437,18 @@ test("at the largest text, Pick's project names keep their words inside them and
   expect(await over(), 'a project name over a task, scrolled').toEqual([]);
   await page.screenshot({ path: info.outputPath('pick-53-scrolled.png') });
 });
+
+test("at the largest text, Needs a new time's week pills wrap their dates inside the row", async ({ page }, info) => {
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, SAMPLE);
+  await startPlanningOnToday(page);
+  await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
+  await textSize(page, 53);
+  const group = page.getByRole('region', { name: 'Needs a new time' });
+  const pills = group.locator('.weekpill');
+  await expect(pills.first()).toBeVisible();
+  const [card, ...boxes] = await group.evaluate((el) => [el, ...el.querySelectorAll('.weekpill')].map((e) => e.getBoundingClientRect().toJSON() as DOMRect));
+  for (const pill of boxes) expect(pill.x + pill.width, 'a pill ends inside the group').toBeLessThanOrEqual(card!.x + card!.width + 0.5);
+  expect(await spills(pills), 'words outside a pill').toEqual([]);
+  await page.screenshot({ path: info.outputPath('pick-new-time-53.png') });
+});

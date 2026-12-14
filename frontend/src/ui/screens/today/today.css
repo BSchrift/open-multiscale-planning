@@ -56,7 +56,7 @@
 [data-layout] .spentring circle, [data-layout] .nowkey circle { fill: none; stroke-width: 7; }
 [data-layout] .nowkey circle { stroke-width: 3; }
 [data-layout] .now .rtrack, [data-layout] .raised .rtrack { stroke: var(--wash); }
-[data-layout] .now .rfill, [data-layout] .raised .rfill { stroke: var(--accent-text); transition: stroke-dasharray var(--dur-slow) ease-out, stroke var(--dur-slow); }
+[data-layout] .now .rfill, [data-layout] .raised .rfill { stroke: var(--accent-text); transition: stroke-dasharray var(--dur-slow) var(--ease), stroke var(--dur-slow); }
 [data-layout] .spentring.paused .rfill { stroke: var(--ink-3); }
 [data-layout] .spentring.paused .rmid { color: var(--ink-3); }
 [data-layout] .rmid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-1); font-size: var(--fs-meta); font-weight: var(--fw-strong); line-height: 1; }

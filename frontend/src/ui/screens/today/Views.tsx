@@ -1,77 +1,25 @@
-// The other faces of Today: Welcome back after time away, Pick one thing for today, and Next up when nothing is on the
-// calendar.
+// Next up, Today's face when nothing is on the calendar.
 
-import type { ReactNode } from 'react';
 import { startTaskNow } from '../../../core/blocks';
-import { formatDate, formatMinutes, formatTime, thisWeek } from '../../../core/dates';
+import { formatDate, formatMinutes, formatTime } from '../../../core/dates';
 import { minutesLeft } from '../../../core/plan';
-import type { BlockRow } from '../../../core/queries';
-import { returnMissedBlocks, welcomeOptions } from '../../../core/queue';
-import { isOpenTask } from '../../../core/tasks';
+import { welcomeOptions } from '../../../core/queue';
 import type { Task } from '../../../core/types';
 import { useApp, useMutation } from '../../app/store';
-import { usePlanningActions } from '../../components/planning/usePlanning';
 import { TaskName } from '../../components/task/TaskName';
 import type { TodayData } from './data';
 import { Button } from '../../components/ds/Button';
 
-function Card(props: { children: ReactNode }) {
-  const { layout } = useApp();
-  return <div className={layout === 'phone' ? 'now stack' : 'card stack'}>{props.children}</div>;
-}
-
-export function Welcome(props: { blocks: readonly BlockRow[]; onReturned(): void }) {
-  const send = useMutation((w) => returnMissedBlocks(w, props.blocks).then(() => true));
-  return (
-    <Card>
-      <p>Your plan from before the break has passed.</p>
-      <div className="row">
-        <Button variant="primary" type="button" disabled={send.pending} onClick={() => void send.run().then((ok) => ok && props.onReturned())}>
-          Return them and continue
-        </Button>
-      </div>
-    </Card>
-  );
-}
-
 const minutesLabel = (t: Task) => (minutesLeft(t) ? formatMinutes(minutesLeft(t)) : '');
 
-export function PickOne(props: { data: TodayData; onPick(taskId: string): void }) {
+/** With nothing on the calendar: a few things to start, one from each project or One offs, soonest first. */
+export function NextUp(props: { data: TodayData; onStarted?(): void }) {
   const { data } = props;
   const { clock, layout } = useApp();
-  const planning = usePlanningActions();
-  const options = welcomeOptions(data.tasks, data.milestones, data.projects, clock);
-  return (
-    <>
-      <div className="stack8">
-        {options.map((t) => (
-          <button key={t.id} className="offer" type="button" onClick={() => props.onPick(t.id)}>
-            <span>{t.title}</span>
-            <span className="small">{minutesLabel(t)}</span>
-          </button>
-        ))}
-      </div>
-      <div>
-        <Button variant={layout === 'phone' ? 'secondary' : 'link'} type="button" onClick={() => void planning.start(thisWeek(clock))}>
-          Plan the rest of the week instead
-        </Button>
-      </div>
-    </>
-  );
-}
-
-/** With nothing on the calendar: a few things to start, one from each project or One offs, soonest first. */
-export function NextUp(props: { data: TodayData; pick: string | null; onStarted?(): void }) {
-  const { data, pick } = props;
-  const { clock, layout } = useApp();
   const start = useMutation((w, taskId: string) => startTaskNow(w, taskId, clock));
-  const tasks = new Map(data.tasks.map((t) => [t.id, t]));
   const projects = new Map(data.projects.map((p) => [p.id, p]));
-  const picked = pick ? tasks.get(pick) : undefined;
-  const open = picked && isOpenTask(picked) ? [picked] : [];
-  const rows = [...open, ...welcomeOptions(data.tasks, data.milestones, data.projects, clock).filter((t) => t.id !== pick)];
+  const rows = welcomeOptions(data.tasks, data.milestones, data.projects, clock);
   const sub = (t: Task) => {
-    if (t.id === pick) return 'Your pick for today';
     const due = t.next_due ?? (t.schedule?.type === 'once' ? t.schedule.from : null);
     const where = t.kind === 'one_off' ? ['One off', due ? `due ${formatDate(due)}` : ''] : [projects.get(t.project_id ?? '')?.title ?? ''];
     return [...where, minutesLabel(t)].filter(Boolean).join(', ');

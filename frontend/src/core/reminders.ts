@@ -228,7 +228,7 @@ export function missedBlocks(blocks: readonly BlockRow[], away: readonly AwayPer
     .sort((a, b) => instantMs(a.start) - instantMs(b.start));
 }
 
-/** Missed work older than this was time away, which Welcome back handles. */
+/** Missed work older than this was time away, which the card to plan's Start planning marks Missed. */
 const MISSED_WINDOW_MS = 7 * DAY_MS;
 
 /** The missed blocks the check-in asks about: those of the last 7 days, oldest first. */

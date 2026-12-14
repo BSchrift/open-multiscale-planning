@@ -28,7 +28,9 @@ import type { Stretch } from '../../../core/plan';
 /** A stretch's planning, as the shared row holds it. */
 type Both = { stretch: Stretch; first: boolean };
 import { blocksInRange, inboxCount } from '../../../core/queries';
-import { CALENDAR_ID, getRecord, getSettings, listRecords } from '../../../core/records';
+import type { BlockRow } from '../../../core/queries';
+import { markMissed } from '../../../core/queue';
+import { CALENDAR_ID, getRecord, getSettings, listRecords, outcomeId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { slotInstants } from '../../../core/slots';
 import type { Slot } from '../../../core/slots';
@@ -184,16 +186,22 @@ export function usePlanningActions() {
     },
     /**
      * Places a block from now, for the estimate unless given a length, unless one is under way, there's no time or the
-     * week or stretch is planned already. Then opens planning on it.
+     * week or stretch is planned already. Then opens planning on it. After time away, it marks the missed blocks given
+     * Missed in the same change, which its toast says, counting each task once.
      */
-    start: async (p: PlanningFor, minutes?: Minutes) => {
+    start: async (p: PlanningFor, minutes?: Minutes, missed: readonly BlockRow[] = []) => {
       let until: string | null = null;
+      let marked = 0;
       const done = await run(async (w) => {
+        const mark = await markMissed(w, missed, clock);
+        const ids = new Set(mark.writes.map((x) => x.id));
+        marked = new Set(missed.filter((b) => ids.has(outcomeId(b.id))).map((b) => b.task_id)).size;
         const started = await startPlanning(w, p, minutes, clock);
         until = started.until;
-        return started.reverse;
+        return { writes: [...started.reverse.writes, ...mark.writes] };
       });
-      if (done && until) toast.show(`Planning until ${formatTime(until, zone)}.`, { step: { name: 'Start', subject: of(p), ...done } });
+      if (done && marked) toast.show(`Marked ${marked} missed.`, { step: { name: 'Mark missed', subject: of(p), ...done } });
+      else if (done && until) toast.show(`Planning until ${formatTime(until, zone)}.`, { step: { name: 'Start', subject: of(p), ...done } });
       if (isWeek(p)) nav.openFlow('planning', { week: p });
       else nav.openFlow('plan');
     },

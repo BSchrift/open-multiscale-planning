@@ -82,7 +82,7 @@ export function firstControl(from: Element | null): HTMLElement | null {
   return null;
 }
 
-export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplanned: boolean; pick: string | null; putAway: PutAway }) {
+export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplanned: boolean; putAway: PutAway }) {
   const { data, unplanned } = props;
   const { clock, sync } = useApp();
   const nav = useNav();
@@ -423,7 +423,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
                   </div>
                   <Button variant="icon" icon="close" label="Close" type="button" onClick={() => setPanel(null)} />
                 </div>
-                <NextUp data={data} pick={props.pick} onStarted={() => setPanel(null)} />
+                <NextUp data={data} onStarted={() => setPanel(null)} />
                 <p className="small quiet">Start puts it on the calendar from now, with Undo.</p>
               </Sheet>
             )}

@@ -14,7 +14,7 @@ import type { LocalDate, Task, WeekPick, WeekPlan } from '../../../core/types';
 import type { WeekData } from '../week/data';
 
 const DAY_MS = 86_400_000;
-/** Welcome back looks this far back for missed blocks. */
+/** The card to plan looks this far back for missed blocks after time away. */
 const RECENT_DAYS = 90;
 /** Past any block's start. */
 const FAR_AHEAD = '9999-12-31T00:00:00Z';
@@ -89,8 +89,7 @@ export async function loadPlanCard(sql: Sql, clock: Clock): Promise<PlanCardInpu
     inbox: await inboxCount(sql),
     queue: await waitingQueue(sql, plans, picks, tasks, clock),
     picks,
-    // The missed blocks are the check-in's, of the last week.
-    blocks: await blocksInRange(sql, { from_utc: toInstant(clock.now() - 7 * DAY_MS), to_utc: day.to_utc }),
+    blocks: await blocksInRange(sql, { from_utc: toInstant(clock.now() - RECENT_DAYS * DAY_MS), to_utc: day.to_utc }),
     away: await listRecords(sql, 'away_period'),
     tasks,
     practices: await listRecords(sql, 'practice'),

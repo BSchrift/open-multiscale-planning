@@ -300,18 +300,26 @@ describe('when the week is not planned', () => {
     await taskPopup('Paint the fence');
   });
 
-  it('after time away, welcomes you back, returns missed blocks, and asks for one thing', async () => {
-    const t = await unplanned(async (w) => {
-      await work(w);
-      await w.create('time_block', { task_id: 't1', start: at('10:00', '2026-10-22'), end: at('11:00', '2026-10-22'), tz: ZONE }, 'gone');
-    });
-    expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: 'Return them and continue' }));
-    expect(await screen.findByRole('heading', { name: 'Pick one thing for today' })).toBeVisible();
-    expect((await getRecord(t.db, 'time_block', 'gone'))?.cancelled).toBe(true);
-    await userEvent.click(screen.getByRole('button', { name: /^Write the report/ }));
-    const next = await screen.findByRole('region', { name: 'Next up' });
-    expect(within(next).getAllByText(/Write the report|Your pick for today/).map((e) => e.textContent)).toEqual(['Write the report', 'Your pick for today']);
+  it.each(['desktop', 'phone'] as const)('on %s, after time away the card counts what was missed, and Start planning marks it Missed, with Undo', async (layout) => {
+    const t = await unplanned(
+      async (w) => {
+        await work(w);
+        await w.create('time_block', { task_id: 't1', start: at('10:00', '2026-10-22'), end: at('11:00', '2026-10-22'), tz: ZONE }, 'gone1');
+        await w.create('time_block', { task_id: 't2', start: at('10:00', '2026-10-23'), end: at('11:00', '2026-10-23'), tz: ZONE }, 'gone2');
+        await w.create('time_block', { task_id: 't1', start: at('10:00', '2026-10-26'), end: at('11:00', '2026-10-26'), tz: ZONE }, 'gone3');
+      },
+      { layout },
+    );
+    const card = await screen.findByRole('region', { name: 'Plan Nov 2 to 8' });
+    expect(within(card).getByText('2 missed')).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Welcome back' })).toBeNull();
+    await userEvent.click(within(card).getByRole('button', { name: 'Start planning' }));
+    expect(await screen.findByText('Marked 2 missed.')).toBeVisible();
+    expect(t.nav().flow).toMatchObject({ area: 'planning' });
+    for (const id of ['gone1', 'gone2', 'gone3']) expect(await getRecord(t.db, 'block_outcome', outcomeId(id))).toMatchObject({ result: 'not', answered_at: NOW });
+    expect((await getRecord(t.db, 'time_block', 'gone1'))?.cancelled).toBeFalsy();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect((await getRecord(t.db, 'block_outcome', outcomeId('gone1')))?.deleted_at).toBe(NOW));
   });
 
   const monthly = { plan_cadence: { every: 1, unit: 'months' as const, anchor: '2026-10-08' }, plan_stretch: { last_planned: '2026-10-08' } };

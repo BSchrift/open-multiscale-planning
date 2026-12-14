@@ -623,7 +623,7 @@ describe('least privilege', () => {
 describe('the backend canary', () => {
   const functions = ['Api', 'Calendar', 'Retention', 'Account'];
   // Staging's: its test load goes through the API, so a throttle there isn't a release's doing. Prod adds DynamoThrottles.
-  const releaseAlarms = ['Api5xxRate', 'ApiLatency', 'LambdaErrors', 'CalendarFailures', 'RetentionBehind', 'CanaryFailures'];
+  const releaseAlarms = ['Api5xxRate', 'ApiLatency', 'LambdaErrorRate', 'CalendarFailures', 'RetentionBehind', 'CanaryFailures'];
   const prodReleaseAlarms = [...releaseAlarms, 'DynamoThrottles'];
   const resources = (template: Template) => template.toJSON().Resources as Record<string, Resource & { UpdatePolicy?: any }>;
   const groups = (template: Template) => Object.values(resources(template)).filter((r) => r.Type === 'AWS::CodeDeploy::DeploymentGroup');
@@ -870,16 +870,10 @@ describe('observability', () => {
     assert.equal(a.TreatMissingData, 'notBreaching');
   });
 
-  it('Lambda errors alarm covers every function', () => {
-    const body = JSON.stringify(alarm('LambdaErrors').Metrics);
-    for (const fn of ['Api', 'Calendar', 'Retention']) assert.ok(body.includes(logicalId(fn)), fn);
-    // One person's export or deletion says little about a release, so the account function has its own alarm.
-    assert.ok(!body.includes(logicalId('Account')));
-  });
-
-  // What pages: a single timeout or passing SQS error is what the count above catches, and it emails. Paging takes at
-  // least three errors that are also at least 1% of the functions' invocations in five minutes.
-  it('Lambda error rate alarm fires on three errors that are also 1% of invocations, across the same functions', () => {
+  // A single timeout or passing SQS error neither rolls a release back nor pages: at least three errors that are also at
+  // least 1% of the functions' invocations in five minutes do both. No alarm counts single errors.
+  it('Lambda error rate alarm fires on three errors that are also 1% of invocations, across every function but one', () => {
+    assert.ok(!ofType('AWS::CloudWatch::Alarm').some(([id]) => id.startsWith('LambdaErrors')));
     const a = alarm('LambdaErrorRate');
     assert.equal(a.Threshold, 1);
     assert.equal(a.TreatMissingData, 'notBreaching');
@@ -890,8 +884,21 @@ describe('observability', () => {
     assert.ok(!body.includes(logicalId('Account')));
     const names = a.Metrics.filter((m: any) => m.MetricStat).map((m: any) => m.MetricStat.Metric.MetricName).sort();
     assert.deepEqual(names, ['Errors', 'Errors', 'Errors', 'Invocations', 'Invocations', 'Invocations']);
-    // The count still rolls a release back; the rate only decides what pages.
-    const [[id]] = ofType('AWS::CloudWatch::Alarm').filter(([id]) => id.startsWith('LambdaErrorRate'));
+  });
+
+  // The API never answers 429 on /sync, so each is the gateway's throttle turning someone's sync away.
+  it('alarms on the gateway refusing syncs, from the access log, without holding back a release', () => {
+    const [[, filter]] = ofType('AWS::Logs::MetricFilter').filter(([, f]) => f.Properties.MetricTransformations[0].MetricName === 'ThrottledSyncs');
+    assert.equal(filter.Properties.FilterPattern, '{ ($.route = "POST /sync") && ($.status = "429") }');
+    assert.match(filter.Properties.LogGroupName.Ref, /^AccessLogs/);
+    assert.equal(filter.Properties.MetricTransformations[0].MetricNamespace, 'Multiscale/staging');
+    const a = alarm('ThrottledSyncs');
+    assert.equal(a.MetricName, 'ThrottledSyncs');
+    assert.equal(a.Statistic, 'Sum');
+    assert.equal(a.Threshold, 1);
+    assert.equal(a.TreatMissingData, 'notBreaching');
+    assert.ok(a.AlarmActions?.length);
+    const [[id]] = ofType('AWS::CloudWatch::Alarm').filter(([id]) => id.startsWith('ThrottledSyncs'));
     assert.ok(!JSON.stringify(ofType('AWS::CodeDeploy::DeploymentGroup')).includes(id));
   });
 

@@ -134,10 +134,10 @@ it. A deploy that changes a Lambda publishes a new version, and CodeDeploy moves
 3. **All of it,** once no release alarm has fired.
 
 Any release alarm on the way moves the alias back at once, with no one watching. The alarms are API 5xx rate, API p99
-latency, Lambda errors, calendar run failures, the retention consumer falling behind, a failed canary run, and on prod,
-DynamoDB throttling the API's own requests. They watch both versions together. A calendar run that couldn't reach Google
-counts as failed only when its follow-up a minute later can't either, so one passing Google 5xx or dropped connection
-before a deploy doesn't roll it back.
+latency, Lambda errors (at least 3 that are also at least 1% of invocations), calendar run failures, the retention
+consumer falling behind, a failed canary run, and on prod, DynamoDB throttling the API's own requests. They watch both
+versions together. A calendar run that couldn't reach Google counts as failed only when its follow-up a minute later
+can't either, so one passing Google 5xx or dropped connection before a deploy doesn't roll it back.
 
 **Throttles stop releases on prod only.** The throttle alarm counts the operations the API and the worker make
 (`Query`, `BatchGetItem`, `TransactWriteItems`, `PutItem`, `UpdateItem`), by DynamoDB's `ThrottledRequests` for each,
@@ -147,6 +147,11 @@ and can throttle at any time, so a throttle there says nothing about the release
 `config/env/<env>.yaml` sets it. To see which keys were throttled, open the table's Contributor Insights tab in the
 DynamoDB console: on both environments it records the most throttled partition keys, and partition and sort keys, for
 throttled requests only.
+
+**Refused syncs email, and stop nothing.** The API's gateway takes 50 requests a second on each route, with bursts to
+100, and answers 429 to the rest before the API runs. The `ThrottledSyncs` alarm fires on any refused `POST /sync` in 5
+minutes, counted from the access log. The app shows a refused sync only as a failed one, so this alarm is how anyone
+hears that traffic, or one client, has outgrown the limit. It isn't a release alarm.
 
 **An alarm already firing stops a release before it starts.** CodeDeploy checks the release alarms as a deployment
 begins, not only during it, and refuses to start while any is in ALARM, however long it has been. Usually that's right:
@@ -202,8 +207,8 @@ The release records it: the email before prod shows the run's canary and alarm s
 Four of prod's alarms page someone as well as emailing: `Api5xxRate`, `ApiLatency`, `LambdaErrorRate` and
 `CanaryFailures`, the ones people would notice. `paging.alarms` in `config/env/prod.yaml` lists them. `LambdaErrorRate`
 fires on at least 3 crashes or timeouts of the API, calendar and retention functions that are also at least 1% of their
-invocations in 5 minutes. The release alarm `LambdaErrors` still fires on a single one, and still rolls a canary back,
-but only emails. Staging's and local's list none, so nothing on staging pages. Every other alarm only emails, as before.
+invocations in 5 minutes. It is also the release alarm for those errors, so a single one neither pages nor rolls a
+canary back. Staging's and local's list none, so nothing on staging pages. Every other alarm only emails, as before.
 
 The pager runs in a separate ops account, the only one that holds the on-call service's address. Prod reaches it
 through `infrastructure/lib/paging-link.ts`, a copy of that account's construct:

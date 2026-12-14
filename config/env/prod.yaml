@@ -40,5 +40,5 @@ calendar:
 paging:
   # The alarms that page someone, by their ids in the stack, through the central pager whose bus the private config
   # names as paging.busArn. Without that bus nothing pages. Only the user-impacting ones; every other alarm only emails.
-  # LambdaErrorRate rather than the release alarm LambdaErrors, which fires on a single error and stays email-only.
+  # LambdaErrorRate fires on at least 3 Lambda errors that are also 1% of invocations, so a single one wakes no one.
   alarms: [Api5xxRate, ApiLatency, LambdaErrorRate, CanaryFailures]

@@ -15,11 +15,12 @@
 // duplicate.
 // On its own, it opens with no day and no time, as the task popup does: Add day shows Day under Estimate, and once a day
 // is chosen Add time shows Time, on Starts at, each empty until filled, with Clear day taking both away and Clear time the
-// time. A day alone saves with the task, and its Deadline switch makes the day a deadline. With a start, a line says when the block will be and what it overlaps, and Save
-// places it as a hold's does, with Undo; Time can instead be Between two times, which saves a time range on the day and
-// no block. An emptied Starts at, or a range with neither end, is the day alone. A day and time, a deadline (by Friday)
-// or a time range (between 3 and 5, after 2pm) found in the name is only ever offered, and fills them once taken. While Day shows, the list of tasks you have is closed: the row is for the new
-// task, and picking another would drop its day.
+// time. A day alone saves with the task, and its Deadline switch makes the day a deadline. With a start, a line says
+// when the block will be and what it overlaps, and Save places it as a hold's does, with Undo; Time can instead be
+// Between two times, which saves a time range on the day and no block. An emptied Starts at, or a range with neither
+// end, is the day alone. A day and time, a deadline (by Friday) or a time range (between 3 and 5, after 2pm) found in
+// the name is only ever offered, and fills them once taken. While Day shows, the list of tasks you have is closed: the
+// row is for the new task, and picking another would drop its day.
 // On phone it's a sheet, which a drag down from its top closes, as a tap outside it does.
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';

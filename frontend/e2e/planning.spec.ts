@@ -145,8 +145,10 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
   await expect(fit).toBeVisible();
 
   // Review: nothing is placed yet, so the aims aren't reached, and finishing is still allowed.
-  await expect(page.getByRole('heading', { name: '2 aims not reached' })).toBeVisible();
-  await expect(page.getByText(/of what you picked isn't scheduled/)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Week by day' }).getByRole('button')).toHaveCount(7);
+  await expect(page.getByRole('region', { name: 'Aims' }).getByText('Not reached')).toHaveCount(2);
+  await expect(page.getByRole('region', { name: 'To schedule' }).getByRole('button', { name: 'Place now' })).toBeVisible();
+  if (phone) await expectTapTarget(page.getByRole('region', { name: 'Week by day' }).getByRole('button').first());
   await page.screenshot({ path: info.outputPath(`review-${info.project.name}.png`) });
   await page.getByRole('button', { name: 'Finish plan' }).click();
   await expect(steps(page)).toHaveCount(0);

@@ -19,7 +19,7 @@ export interface BacklogGoal {
 const tasksLine = (n: number) => (n === 0 ? 'No tasks yet' : n === 1 ? '1 task' : `${n} tasks`);
 
 /** What filing it there changes: the date it has comes off. */
-const DateOff = (props: { id: string; when: string | null }) =>
+export const DateOff = (props: { id: string; when: string | null }) =>
   props.when && (
     <p id={props.id} className="pxdateoff">
       {`Its date, ${props.when}, comes off.`}

@@ -249,6 +249,17 @@ describe('the iPhone job in .github/workflows/ci.yml', () => {
     assert.match(String(upload?.with?.name), /\$\{\{ matrix\.extensions \}\}/);
   });
 
+  // Owner, Dec 13: every push to main runs the whole iPhone suite, every test class in its build, rather than a smoke
+  // set on main and the rest each night.
+  it('runs every iPhone test on each push to main, with nothing narrowing the run to some of them', () => {
+    assert.deepEqual(ci.on.push, { branches: ['main'] });
+    const test = ci.jobs['ios-simulator']!.steps.find((step) => step.run === 'make test-ios')!;
+    // MULTISCALE_ONLY runs one class, and a deployment's ENV only the signed-in test (scripts/test-ios.sh).
+    assert.deepEqual(Object.keys(test.env ?? {}).sort(), ['IOS_RESULTS', 'MULTISCALE_RUNS']);
+    assert.match(readFileSync(join(repo, 'Makefile'), 'utf8'), /^test-ios:\n\t@scripts\/test-ios\.sh\n/m);
+    assert.doesNotMatch(readFileSync(join(repo, '.github/workflows/ci.yml'), 'utf8'), /only-testing|skip-testing|testPlan|MULTISCALE_ONLY/);
+  });
+
   // Branch protection names one check, ios, rather than one per build.
   describe('its one result, ios', () => {
     const ios = ci.jobs.ios!;

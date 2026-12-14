@@ -119,8 +119,8 @@
   padding: 0 var(--space-4) var(--space-2);
 }
 
-/* On phone, focus goes to the day and time's line as the row opens, so VoiceOver reads it: no ring, as a pane focused
-   from code, but one for a hardware keyboard, which shows where focus is. */
+/* On phone, focus goes to the day and time's line once an offer is taken, so VoiceOver reads it: no ring, as a pane
+   focused from code, but one for a hardware keyboard, which shows where focus is. */
 .capwhen[tabindex]:focus:not(:focus-visible) {
   outline: none;
 }
@@ -162,7 +162,17 @@
   min-width: 0;
 }
 
-/* Add details and Add a day and time: two links a clear gap apart, which wrap from the left at large text. */
+/* A field with its Clear button beside it, never wrapped under it: on phone the field takes the room the button leaves. */
+.capclear {
+  flex-wrap: nowrap;
+}
+
+[data-layout='phone'] .capclear > .field {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* Add details and Add day: two links a clear gap apart, which wrap from the left at large text. */
 [data-layout='phone'] .caplinks {
   column-gap: var(--space-6);
 }
@@ -196,7 +206,13 @@
   color: var(--ink);
 }
 
-/* In the foot, the same gap between Add details and Add a day and time as before Add details. */
+[data-layout='desktop'] .capclear {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* In the foot, the same gap between Add details and Add day as before Add details. */
 [data-layout='desktop'] .capfoot .capact + .capsetwhen {
   margin-left: calc(-1 * var(--space-2));
 }

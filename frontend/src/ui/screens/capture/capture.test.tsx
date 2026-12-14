@@ -745,9 +745,9 @@ describe.each(['desktop', 'phone'] as const)('Capture from a hold on a calendar,
     expect(await blocks(t.db)).toMatchObject([{ id: `due:${task!.id}:2026-11-02`, task_id: task!.id }]);
   });
 
-  it('has no Add a day and time: the hold already gave the time', async () => {
+  it('has no Add day: the hold already gave the time', async () => {
     await hold();
-    expect(screen.queryByRole('button', { name: 'Add a day and time' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add day' })).toBeNull();
   });
 
   it('closes with nothing saved on Cancel, and on Esc', async () => {

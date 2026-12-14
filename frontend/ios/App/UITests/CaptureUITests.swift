@@ -135,24 +135,25 @@ final class CaptureUITests: ShellTestCase {
     }
 
     /// Capture's own day and time at the largest text size, where the browser's stand-in for the phone can't show the
-    /// sheet's foot over the home indicator: Add a day and time opens Day and Starts at with the line saying when, Save
-    /// stays whole on screen at the sheet's foot, and Save places the task, its toast saying when, with Undo. The screen
-    /// is kept with the result, to look for words scrolled under Save. Save above the keyboard while the name is typed is
-    /// testCaptureAtTheLargestTextKeepsSaveAboveTheKeyboard's.
+    /// sheet's foot over the home indicator: a day and time typed in the name, once taken, fills Day and Starts at, each
+    /// with its Clear button, and the line says when; Save stays whole on screen at the sheet's foot, and Save places the
+    /// task, its toast saying when, with Undo. The offer rather than the fields themselves, whose wheels a test can't
+    /// turn reliably. The screen is kept with the result, to look for words scrolled under Save. Save above the keyboard
+    /// while the name is typed is testCaptureAtTheLargestTextKeepsSaveAboveTheKeyboard's.
     func testCaptureWithADayAndTimeAtTheLargestTextKeepsSaveAtTheFoot() {
         let app = launchApp(seed: "Seed plan", arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         let field = app.captureField
         app.tapWeb("Capture a task", until: field)
-        app.type("Call the bank", into: field)
-        // The sheet above the keyboard is short at this size, with Add a day and time under Save until it's scrolled to,
-        // so the keyboard goes by its bar's Done first, as TaskPopupUITests does before Save. Then the row opens on the
-        // line saying when.
+        app.type("Call the bank tomorrow 4pm", into: field)
+        // The sheet above the keyboard is short at this size, so the keyboard goes by its bar's Done first, as
+        // TaskPopupUITests does before Save. Then the offer fills Day and Starts at, and the line says when.
         let keyboard = app.keyboards.element
         XCTAssertTrue(keyboard.waitForExistence(timeout: patience), "no software keyboard came up, as when the Mac's keyboard is connected. On screen:\n\(app.debugDescription)")
         app.toolbars.firstMatch.buttons["Done"].tap()
         XCTAssertTrue(keyboard.waitForNonExistence(timeout: patience), "the keyboard is still up. On screen:\n\(app.debugDescription)")
-        app.tapWeb("Add a day and time", until: app.webButton("Remove the day and time"))
-        exists(app.webElement(startingWith: "Today, "))
+        app.tapWeb("Add this day and time: Tomorrow, 4pm", until: app.webButton("Clear day"))
+        exists(app.webButton("Clear time"))
+        exists(app.webElement(startingWith: "Tomorrow, 4pm to "))
         let save = app.webButton("Save")
         exists(save)
         XCTAssertTrue(save.isHittable, "Save is out of reach at \(save.frame)")
@@ -163,7 +164,7 @@ final class CaptureUITests: ShellTestCase {
         add(shot)
         save.tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
-        exists(app.webElement(startingWith: "Saved to Inbox, "))
+        exists(app.webElement(startingWith: "Saved to Inbox, Tomorrow, 4pm"))
         exists(app.webButton("Undo"))
     }
 

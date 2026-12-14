@@ -934,7 +934,7 @@ test.describe('one device', () => {
     page = await relaunch(page, 'old', errors);
     await everyScreen(page);
     await go(page, 'One offs');
-    await pane(page, 'One offs').getByRole('button', { name: /^Edit task Try the ramen place/ }).click();
+    await pane(page, 'One offs').getByRole('button', { name: 'Try the ramen place', exact: true }).click();
     const popup = page.locator('.sheet.taskpop');
     await popup.getByRole('button', { name: 'Rename Try the ramen place' }).click();
     await popup.getByRole('textbox', { name: 'Name' }).fill('Try the new ramen place');

@@ -313,12 +313,12 @@ describe('Pick tasks: overdue where it is', () => {
     expect(await within(rowOf('Measure the flour')).findByRole('button', { name: 'Drop Measure the flour' })).toBeInTheDocument();
   });
 
-  it('on phone, one added from Needs a new time is listed under its project in This week', async () => {
+  it('on phone, one added from Needs a new time is listed under its project in Planned', async () => {
     await openPlanning({ step: 1, layout: 'phone', seed: seedCarried });
     const group = await screen.findByRole('region', { name: 'Needs a new time' });
     await userEvent.click(within(group).getByRole('button', { name: 'Add to Nov 2 to 8' }));
     await screen.findByText('Added Measure the flour to this week, 1h.');
-    await userEvent.click(screen.getByRole('button', { name: /^This week, \d+ tasks?$/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Planned, \d+ tasks?$/ }));
     const list = screen.getByRole('region', { name: 'In this week' });
     expect(within(list).getByRole('button', { name: 'Change time: Measure the flour, 1h' })).toBeInTheDocument();
   });

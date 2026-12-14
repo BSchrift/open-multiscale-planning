@@ -120,6 +120,27 @@ describe('Shift days, on desktop', () => {
     expect(await getRecord(t.db, 'week_pick', weekPickId('2026-11-09', 'passport'))).toMatchObject({ minutes: 45, deleted_at: null });
     expect((await getRecord(t.db, 'time_block', `session:piano:${TUE}`))?.cancelled ?? false).toBe(false);
   });
+
+  it('with nothing on the chosen days, the list says Moves 0 and the button keeps them free', async () => {
+    await open();
+    await userEvent.click(await screen.findByRole('button', { name: 'Shift days' }));
+    const panel = screen.getByRole('region', { name: 'Shift days' });
+    for (const day of [/^Thu/, /^Fri/]) await userEvent.click(within(panel).getByRole('button', { name: day }));
+    expect(within(panel).getByRole('region', { name: 'Moves' })).toHaveTextContent(/^Moves 0$/);
+    expect(within(panel).getByRole('button', { name: 'Keep 2 days free' })).toBeEnabled();
+  });
+
+  it("a row's title opens its task in the task popup", async () => {
+    await open();
+    await userEvent.click(await screen.findByRole('button', { name: 'Shift days' }));
+    const panel = screen.getByRole('region', { name: 'Shift days' });
+    for (const day of [/^Today/, /^Tue/, /^Wed/]) await userEvent.click(within(panel).getByRole('button', { name: day }));
+    await userEvent.click(within(within(panel).getByRole('region', { name: 'Moves' })).getByRole('button', { name: 'Edit task Write chapter one' }));
+    expect(await screen.findByRole('dialog', { name: /Write chapter one/ })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(within(within(panel).getByRole('region', { name: "Doesn't fit" })).getByRole('button', { name: 'Edit task Renew the passport' }));
+    expect(await screen.findByRole('dialog', { name: /Renew the passport/ })).toBeVisible();
+  });
 });
 
 describe('Shift days, on phone', () => {

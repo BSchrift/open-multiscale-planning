@@ -5,6 +5,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { addDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, localDate, localMinutes, weekStart } from '../../../core/dates';
+import type { BlockRow } from '../../../core/queries';
 import { shiftPreview } from '../../../core/shiftDays';
 import type { ShiftPreview, StuckChoice } from '../../../core/shiftDays';
 import type { LocalDate } from '../../../core/types';
@@ -16,6 +17,7 @@ import { Chip } from '../../components/ds/Controls';
 import { Icon } from '../../components/ds/Icon';
 import { WeekPills } from '../../components/ds/WeekPills';
 import { Sheet } from '../../components/Sheet';
+import { TaskName } from '../../components/task/TaskName';
 import { loadWeek, weekModel } from './data';
 import type { WeekData, WeekModel } from './data';
 import { useWeekActions } from './useWeekActions';
@@ -33,6 +35,12 @@ const at = (s: { date: LocalDate; start: number }) => `${formatWeekday(s.date)} 
 function stuckLine(minutes: number, due: LocalDate | null, week: LocalDate): string {
   if (!due) return formatMinutes(minutes);
   return `${formatMinutes(minutes)} · due ${weekStart(due) === week ? formatWeekday(due) : formatDate(due)}`;
+}
+
+/** A row's name: a task's opens the task popup. */
+function RowName(props: { block: BlockRow }) {
+  const title = props.block.title ?? 'Time block';
+  return props.block.task_id ? <TaskName className="rowname" id={props.block.task_id} title={title} label={`Edit task ${title}`} /> : <div>{title}</div>;
 }
 
 /** onDone closes it once the shift is saved, when focus goes to the toast's Undo rather than back where it opened. */
@@ -108,7 +116,7 @@ export function ShiftDays(props: { data: WeekData; model: WeekModel; onClose(): 
               return (
                 <li key={s.block.id} className="shiftrow stack8">
                   <div>
-                    <div>{title}</div>
+                    <RowName block={s.block} />
                     <div className="small quiet">{stuckLine(s.minutes, s.due, week)}</div>
                   </div>
                   <div className="shiftstuck">
@@ -130,49 +138,46 @@ export function ShiftDays(props: { data: WeekData; model: WeekModel; onClose(): 
           </ul>
         </section>
       )}
-      {(moved > 0 || preview.sessions.length > 0) && (
+      {days.length > 0 && (
         <section className="stack8" aria-label="Moves">
           <h3>
-            Moves{' '}
-            {moved > 0 && (
-              <span className="quiet shiftcount">
-                {moved} · {formatMinutes(minutes(preview.moves))}
-              </span>
-            )}
+            Moves <span className="quiet shiftcount">{moved ? `${moved} · ${formatMinutes(minutes(preview.moves))}` : 0}</span>
           </h3>
-          <ul className="shiftrows">
-            {preview.moves.map((m) => (
-              <li key={m.block.id} className="shiftrow">
-                <div>{m.block.title ?? 'Time block'}</div>
-                <div className="small quiet">
-                  {at(m.to)}, was {at(m.from)}
-                </div>
-              </li>
-            ))}
-            {preview.sessions.length > 0 && (
-              <li className="shiftrow">
-                <button className="shiftopen" type="button" aria-expanded={sessionsOpen} onClick={() => setSessionsOpen((o) => !o)}>
-                  <span>
-                    <span className="shiftsessions">Skips {plural(skipped.length, 'practice session')}</span>
-                    <span className="small quiet">{preview.sessions.map((s) => `${s.title ?? 'Practice'} ${formatWeekday(startOf(s).date)}`).join(', ')}</span>
-                  </span>
-                  <Icon name={sessionsOpen ? 'chevron-up' : 'chevron-down'} size={16} />
-                </button>
-                {sessionsOpen && (
-                  <div className="stack8 shiftticks">
-                    {preview.sessions.map((s) => (
-                      <label key={s.id} className="row">
-                        <input type="checkbox" checked={!keep.includes(s.id)} onChange={() => setKeep((was) => (was.includes(s.id) ? was.filter((x) => x !== s.id) : [...was, s.id]))} />
-                        <span>
-                          Skip {s.title ?? 'Practice'}, {at(startOf(s))}
-                        </span>
-                      </label>
-                    ))}
+          {(moved > 0 || preview.sessions.length > 0) && (
+            <ul className="shiftrows">
+              {preview.moves.map((m) => (
+                <li key={m.block.id} className="shiftrow">
+                  <RowName block={m.block} />
+                  <div className="small quiet">
+                    {at(m.to)}, was {at(m.from)}
                   </div>
-                )}
-              </li>
-            )}
-          </ul>
+                </li>
+              ))}
+              {preview.sessions.length > 0 && (
+                <li className="shiftrow">
+                  <button className="shiftopen" type="button" aria-expanded={sessionsOpen} onClick={() => setSessionsOpen((o) => !o)}>
+                    <span>
+                      <span className="shiftsessions">Skips {plural(skipped.length, 'practice session')}</span>
+                      <span className="small quiet">{preview.sessions.map((s) => `${s.title ?? 'Practice'} ${formatWeekday(startOf(s).date)}`).join(', ')}</span>
+                    </span>
+                    <Icon name={sessionsOpen ? 'chevron-up' : 'chevron-down'} size={16} />
+                  </button>
+                  {sessionsOpen && (
+                    <div className="stack8 shiftticks">
+                      {preview.sessions.map((s) => (
+                        <label key={s.id} className="row">
+                          <input type="checkbox" checked={!keep.includes(s.id)} onChange={() => setKeep((was) => (was.includes(s.id) ? was.filter((x) => x !== s.id) : [...was, s.id]))} />
+                          <span>
+                            Skip {s.title ?? 'Practice'}, {at(startOf(s))}
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </li>
+              )}
+            </ul>
+          )}
         </section>
       )}
       <div className={phone ? 'shiftfoot' : 'shiftfoot row'}>

@@ -53,7 +53,8 @@ async function openOpfs(): Promise<SqlDriver | undefined> {
     opened = await call<boolean>({ op: 'open' });
   } catch (err) {
     // One that couldn't open the database is a failure. One that never ran, such as a module worker this browser
-    // can't load, leaves IndexedDB, which still has a copy (opfs.worker.ts).
+    // can't load, keeps the database in IndexedDB, as a browser without OPFS does. Where the worker ran before, that
+    // starts empty and fills from the server: the database it moved to OPFS stays there for its next run.
     if (!stopped) throw err;
     console.warn('Keeping the database in IndexedDB:', stopped.message);
   }

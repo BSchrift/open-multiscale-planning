@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
-import { getRecord, outcomeId, setWeekPick } from '../../../core/records';
+import { getRecord, listRecords, outcomeId, setWeekPick } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { holdDown, renderApp, renderScreen } from '../../app/testing';
 import { ZONE, DAY, at, NOW, planned, task, block, open, dialog, dayPx, raisedCard } from './today-testing';
@@ -308,6 +308,39 @@ describe("Today on phone, with the week's strip over the day", () => {
     await heading('Thursday');
     await userEvent.click(screen.getByRole('button', { name: 'Move here' }));
     await waitFor(async () => expect(await getRecord(t.db, 'time_block', 'b2')).toMatchObject({ start: at('09:00', '2026-11-05'), end: at('10:00', '2026-11-05') }));
+  });
+
+  // A block missed yesterday, which the check-in asks about, and an Inbox item from before the plan and one from after.
+  const since = async (w: Writer) => {
+    await week(w);
+    await task(w, 't5', 'Sand the doors', { estimate_min: 60 });
+    await w.create('time_block', { task_id: 't5', start: at('09:00', '2026-11-01'), end: at('10:00', '2026-11-01'), tz: ZONE }, 'b5');
+    await w.create('task', { kind: 'inbox', title: 'Buy stamps' }, 'old-inbox-item');
+    await w.create('task', { kind: 'inbox', title: 'Call the plumber' });
+  };
+
+  it("on a planned week the footer's sheet starts with Since you planned: the missed blocks to check in on and what's new in the Inbox, with Process", async () => {
+    const t = await open(since, { layout: 'phone' });
+    await userEvent.click(await screen.findByRole('button', { name: /^1 missed block to check in on$|, 1 missed block to check in on$/ }));
+    const sheet = await dialog('To schedule');
+    const group = within(sheet).getAllByRole('region')[0]!;
+    expect(group).toHaveAccessibleName('Since you planned, Mon Nov 2');
+    expect(within(group).getByRole('heading', { name: 'Since you planned, Mon Nov 2' })).toBeVisible();
+    expect(within(group).getByText('Check in on 1 missed block')).toBeVisible();
+    // The item made after the plan was finished; the one from before it isn't new.
+    expect(within(group).getByText('1 new in the Inbox')).toBeVisible();
+    await userEvent.click(within(group).getByRole('button', { name: 'Process 1 new' }));
+    const id = (await listRecords(t.db, 'task')).find((x) => x.title === 'Call the plumber')!.id;
+    await waitFor(() => expect(t.nav().overlay).toEqual({ area: 'process', params: { item: id } }));
+  });
+
+  it("on a week planned only by placing blocks there's no since: the sheet keeps its check-in row, with nothing about the Inbox", async () => {
+    await renderScreen('today', { now: NOW, zone: ZONE, layout: 'phone', seed: since });
+    await userEvent.click(await screen.findByRole('button', { name: /1 missed block to check in on$/ }));
+    const sheet = await dialog('To schedule');
+    expect(within(sheet).queryByRole('heading', { name: /^Since you planned/ })).toBeNull();
+    expect(within(sheet).getByText('Check in on 1 missed block')).toBeVisible();
+    expect(within(sheet).queryByText(/new in the Inbox/)).toBeNull();
   });
 
   it("the footer's count opens one sheet of what's waiting for a time, with the week's cards for the day shown and Add a task", async () => {

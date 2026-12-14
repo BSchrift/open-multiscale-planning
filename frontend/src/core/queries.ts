@@ -63,6 +63,12 @@ export const SQL = {
     WHERE kind = 'inbox'
       AND done_at IS NULL AND cancelled_at IS NULL AND deleted_at IS NULL`,
 
+  inboxIds: `
+    SELECT id
+    FROM task
+    WHERE kind = 'inbox'
+      AND done_at IS NULL AND cancelled_at IS NULL AND deleted_at IS NULL`,
+
   blocks: `${BLOCK_ROW}
     WHERE b.start >= :from_utc AND b.start < :to_utc
       AND b.cancelled IS NOT 1 AND b.deleted_at IS NULL
@@ -403,6 +409,7 @@ export const SQL = {
 export const QUERY_INDEX = {
   inbox: ['task_kind', 'block_task'],
   inboxCount: ['task_kind'],
+  inboxIds: ['task_kind'],
   blocks: ['block_start'],
   block: [],
   placed: ['block_start', 'pick_week'],
@@ -627,6 +634,11 @@ export async function searchRows(sql: Sql, ids?: readonly string[]): Promise<Sea
 
 export async function inboxCount(sql: Sql): Promise<number> {
   return (await sql.get<{ n: number }>(SQL.inboxCount))?.n ?? 0;
+}
+
+/** The open Inbox items' ids, which say when each was made (idMs). */
+export async function inboxIds(sql: Sql): Promise<string[]> {
+  return (await sql.all<{ id: string }>(SQL.inboxIds)).map((r) => r.id);
 }
 
 export interface BlockRow {

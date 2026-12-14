@@ -4,7 +4,7 @@ import type { Clock } from '../../../core/clock';
 import { addWeeks, dayRange, instantMs, thisWeek, toInstant, today } from '../../../core/dates';
 import { loadTaskPlanning, loadWeekPlanning, planningId, stretchPlanningDue } from '../../../core/planning';
 import type { Sql } from '../../../core/db';
-import { activeMilestones, blocksInRange, completionsSince, inboxCount, needsNewTime, shownTasks, todayPlans, weekPicks } from '../../../core/queries';
+import { activeMilestones, blocksInRange, completionsSince, inboxCount, inboxIds, needsNewTime, shownTasks, todayPlans, weekPicks } from '../../../core/queries';
 import { busyEvents, queueItems } from '../../../core/queue';
 import { backOnList } from '../../../core/dayList';
 import { CALENDAR_ID, getRecord, getSettings, listRecords } from '../../../core/records';
@@ -57,6 +57,8 @@ export async function loadToday(sql: Sql, clock: Clock) {
     // A missed block of a task on a day's list brings it back there, not to Needs a new time (core/dayList.ts).
     queue: queueItems(await needsNewTime(sql), plans, picks, clock).filter((q) => !(taskOf.has(q.id) && backOnList(taskOf.get(q.id)!, q.block_start, clock))),
     inbox: await inboxCount(sql),
+    // Which say when each was made: what's new since the week was planned.
+    inboxIds: await inboxIds(sql),
     // This week's planning, for the prompt to plan it, and next week's, for its row.
     planning: {
       this: await loadWeekPlanning(sql, thisWeek(clock)),

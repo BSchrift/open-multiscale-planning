@@ -18,11 +18,13 @@ import { PaneShown, useNav } from '../../app/nav';
 import { useApp, useQuery, useStickyState, useToday } from '../../app/store';
 import { Menu } from '../../components/Menu';
 import type { MenuEntry } from '../../components/Menu';
+import { sincePlanned } from '../../../core/queue';
 import { Sheet } from '../../components/Sheet';
 import { onTaps } from '../../components/Toast';
 import { BothRows } from '../../components/planning/BothRow';
 import { PlanningRow, PlanningSet } from '../../components/planning/PlanningRow';
 import { PlanningTimes } from '../../components/planning/PlanningTimes';
+import { SinceGroup } from '../../components/planning/SincePlanned';
 import { StretchRow } from '../../components/planning/StretchRow';
 import { About } from '../../components/planning/About';
 import { usePlanningActions, usePlanningRequest, usePlanningTimes } from '../../components/planning/usePlanning';
@@ -613,8 +615,9 @@ function PlanSheet(props: { week: string; skipped: boolean; onClose(): void }) {
 }
 
 /**
- * What's waiting for a time, in one sheet from the strip's footer: missed blocks from earlier days to check in on, the
- * week's work with no time yet, work that didn't get done first and the day shown's first, and connecting Google
+ * What's waiting for a time, in one sheet from the strip's footer: what changed since the week was planned, with the
+ * missed blocks from earlier days to check in on (or those on their own, on a week placed without planning), the week's
+ * work with no time yet, work that didn't get done first and the day shown's first, and connecting Google
  * Calendar.
  */
 function WaitingSheet(props: {
@@ -669,20 +672,7 @@ function WaitingSheet(props: {
         </div>
         <Button variant="icon" icon="close" label="Close" type="button" onClick={onClose} />
       </div>
-      {missed && (
-        <div className="attn tdrow">
-          <span>{missed.title}</span>
-          <Button
-            type="button"
-            onClick={() => {
-              onClose();
-              missed.review();
-            }}
-          >
-            Review
-          </Button>
-        </div>
-      )}
+      <SinceGroup since={sincePlanned(data.planning.this.plan, missed?.count ?? 0, data.inboxIds)} missed={missed} onLeave={onClose} />
       {/* The week's cards by the first day each can go on, the day shown first. Only its cards drag onto it. */}
       {lane && all.length > 0 && lane.days[0]?.date !== props.day && <p className="small quiet">Nothing is waiting for {daySaid(props.day)}.</p>}
       {lane?.days.map((g) => {

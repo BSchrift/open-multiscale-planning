@@ -160,7 +160,8 @@ export function useHoldToCreate(opts: {
     while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
     const from = Math.max(0, scroller?.getBoundingClientRect().top ?? 0);
     el.style.scrollMarginTop = `${Math.max(0, stuck - from) + 8}px`;
-    el.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView?.({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
   }, [open, layout]);
 
   const press = (event: ReactPointerEvent<HTMLElement>) => {

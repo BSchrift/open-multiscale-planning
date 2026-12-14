@@ -8,6 +8,7 @@ import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { formatDate } from '../../../../core/dates';
 import type { LocalDate } from '../../../../core/types';
+import { plural } from '../../../../core/words';
 import { useNav } from '../../../app/nav';
 import { useStickyState } from '../../../app/store';
 import { useToast } from '../../../components/Toast';
@@ -15,7 +16,6 @@ import type { PickGroup, PickProject, PickView } from './model';
 import { Button } from '../../../components/ds/Button';
 import { Icon } from '../../../components/ds/Icon';
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 /** A fold's key: a group's own key repeats across projects, as Done and Needs a new time do. */
 export const foldKey = (s: PickProject, g: PickGroup) => `${s.plan.project.id}:${g.key}`;
 
@@ -156,7 +156,7 @@ export function StretchLine(props: { view: PickView }) {
           type="button"
           onClick={() => {
             nav.go('plan');
-            toast.show('Your plan is kept.');
+            toast.show('Planning saved.');
           }}
         >
           Plan this stretch

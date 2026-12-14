@@ -40,6 +40,8 @@ export interface Hlc {
 // The server checks clocks against the same format, from config/protocol.yaml.
 const COUNTER_LIMIT = protocol.clock.maxCounter;
 const CLOCK_RE = new RegExp(protocol.clock.pattern);
+/** The widest wall time the pattern's 13 digits hold. */
+const MAX_WALL = 9_999_999_999_999;
 
 export function formatClock({ wall, counter, device }: Hlc): string {
   return `${String(wall).padStart(13, '0')}-${String(counter).padStart(6, '0')}-${device}`;
@@ -63,9 +65,13 @@ export function clockWins(incoming: string, current: string | null | undefined):
 /** The clock for a local write: after both the last one issued here and the wall clock. */
 export function nextClock(last: string | null | undefined, nowMs: number, device: string): string {
   const prev = last ? parseClock(last) : null;
-  if (!prev || nowMs > prev.wall) return formatClock({ wall: nowMs, counter: 0, device });
-  if (prev.counter >= COUNTER_LIMIT) return formatClock({ wall: prev.wall + 1, counter: 0, device });
-  return formatClock({ wall: prev.wall, counter: prev.counter + 1, device });
+  // A device time outside what the format's 13 digits hold would make a clock that every later parse refuses.
+  const now = Math.min(Math.max(nowMs, 0), MAX_WALL);
+  if (!prev || now > prev.wall) return formatClock({ wall: now, counter: 0, device });
+  if (prev.counter < COUNTER_LIMIT) return formatClock({ wall: prev.wall, counter: prev.counter + 1, device });
+  // Thrown rather than issued, so the write rolls back and the stored clock stays one rebaseClocks can bring back.
+  if (prev.wall >= MAX_WALL) throw new Error('Clock exhausted');
+  return formatClock({ wall: prev.wall + 1, counter: 0, device });
 }
 
 /** The highest clock this device has seen, after reading a remote one. Later local writes sort above it. */

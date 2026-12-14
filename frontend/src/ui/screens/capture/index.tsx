@@ -13,41 +13,46 @@
 // so the sheet changes size once rather than on each key. On phone Time then waits in Add details, as on a draft, so
 // the sheet fits above the keyboard. Picking one opens it in its popup, in Capture's place, rather than making a
 // duplicate.
-// On its own, Add a day and time opens Day and Time under Estimate, Time set to Starts at the next free time, with a line
-// saying when the block will be and what it overlaps, and Save places it as a hold's does, with Undo. Time can instead be
-// No set time, or Between two times, which save the task with that day, or a time range on it, and no block; an emptied
-// Starts at is No set time, whose Deadline switch makes the day a deadline. It's closed each time Capture opens, so a
-// quick capture never places a block, and a day and time, a deadline (by Friday) or a time range (between 3 and 5, after
-// 2pm) found in the name is only ever offered. While it's open the list of tasks you have is closed: the row is for the
-// new task, and picking another would drop its time.
+// On its own, it opens with no day and no time, as the task popup does: Add day shows Day under Estimate, and once a day
+// is chosen Add time shows Time, on Starts at, each empty until filled, with Clear day taking both away and Clear time the
+// time. A day alone saves with the task, and its Deadline switch makes the day a deadline. With a start, a line says when the block will be and what it overlaps, and Save
+// places it as a hold's does, with Undo; Time can instead be Between two times, which saves a time range on the day and
+// no block. An emptied Starts at, or a range with neither end, is the day alone. A day and time, a deadline (by Friday)
+// or a time range (between 3 and 5, after 2pm) found in the name is only ever offered, and fills them once taken. While Day shows, the list of tasks you have is closed: the row is for the new
+// task, and picking another would drop its day.
+// On phone it's a sheet, which a drag down from its top closes, as a tap outside it does.
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, FocusEvent, FormEvent, KeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode, RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { addToBacklog, backlogTitle, isBacklog } from '../../../core/backlog';
 import { placeBlock } from '../../../core/blocks';
-import { captureWhen, fieldTime, findWhen, firstOverlap, nextFreeStart, openingDay, openingStart, timeField } from '../../../core/captureSlot';
+import { captureWhen, fieldTime, findWhen, firstOverlap, nextFreeStart, timeField } from '../../../core/captureSlot';
 import type { FoundWhen, WhenFields } from '../../../core/captureSlot';
 import { captureTitle, MAX_TITLE } from '../../../core/captureTitle';
-import { formatTimeOfDay, isDay, localMinutes, nowInstant, weekStart } from '../../../core/dates';
+import { addWeeks, formatTimeOfDay, isDay, localMinutes, nowInstant, thisWeek, weekStart } from '../../../core/dates';
+import { perf } from '../../../core/perf';
 import { dayFields, validateBetween } from '../../../core/dayList';
 import type { Between } from '../../../core/dayList';
-import { perf } from '../../../core/perf';
-import { applyPlanChange, NO_ESTIMATE_MIN } from '../../../core/plan';
+import { NO_ESTIMATE_MIN } from '../../../core/plan';
 import type { PlanChange, RecordWrite } from '../../../core/plan';
 import { inboxCount, openTasks } from '../../../core/queries';
-import { dueBlockId, listRecords } from '../../../core/records';
+import { dueBlockId, listRecords, setWeekPick } from '../../../core/records';
 import { DRAWN_DAY, GRID, slotInstants, weekContext } from '../../../core/slots';
-import type { Slot, SlotContext, WorkKind } from '../../../core/slots';
+import type { Slot, WorkKind } from '../../../core/slots';
 import type { Fields, LocalDate, Minutes } from '../../../core/types';
+import { recorded } from '../../../core/undo';
 import type { Layout, ScreenProps } from '../../app/registry';
 import { useNav } from '../../app/nav';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import type { BlockKind } from '../../components/blocks/describe';
 import { DraftAttachments, recordOf } from '../../components/attachments/Attachments';
+import { dragToClose } from '../../components/dragToClose';
 import { dayWord } from '../../components/blocks/describe';
 import type { NewAttachment } from '../../components/attachments/Attachments';
 import { EstimateSlider } from '../../components/EstimateSlider';
+import { WeekPills } from '../../components/ds/WeekPills';
+import type { WeekChoice } from '../../components/ds/WeekPills';
 import { NotesField } from '../../components/notes/NotesField';
 import { count, mark, optionId, SearchList, step } from '../../components/SearchList';
 import type { Choice, ChoiceGroup } from '../../components/SearchList';
@@ -147,38 +152,26 @@ export interface TaskFinder {
 
 const NEW = 'new';
 
-/** The row's Time: no set time, a start, which places a block, or a time range. */
+/** The row's Time: none until Add time, then a start, which places a block, or a time range. */
 type TimeKind = 'none' | 'at' | 'between';
 const TIME_KINDS: readonly { value: TimeKind; label: string }[] = [
-  { value: 'none', label: 'No set time' },
   { value: 'at', label: 'Starts at' },
   { value: 'between', label: 'Between two times' },
 ];
 
-/** The row's fields as its inputs hold them: Day, Time, Starts at, a time range's two ends, and No set time's Deadline. */
-interface RowFields extends WhenFields {
-  kind: TimeKind;
-  from: string;
-  to: string;
-  deadline: boolean;
-}
+/**
+ * Capture's own Day, Time, Starts at, a time range's two ends and the day alone's Deadline, as the fields hold them, and
+ * why the last change moved them.
+ */
+type RowFields = WhenFields & { kind: TimeKind; from: string; to: string; deadline: boolean; note?: string | undefined };
 
-/** A day with no block, from No set time or Between two times, and the range on it or whether it's a deadline. */
-interface DayOnly {
-  date: LocalDate;
-  between: Between | null;
-  deadline: boolean;
-}
-
-/** Starts at emptied, or a range with neither end: No set time. */
+/** Starts at emptied, or a range with neither end: the day alone. */
 const emptied = (f: RowFields) => (f.kind === 'at' && fieldTime(f.at) === null) || (f.kind === 'between' && fieldTime(f.from) === null && fieldTime(f.to) === null);
 
-/** "between 3pm and 5pm", "after 3pm" or "before 5pm", or "no set time" for neither end. */
-function betweenWords(b: Between | null): string {
-  if (b?.from != null && b.to != null) return `between ${formatTimeOfDay(b.from)} and ${formatTimeOfDay(b.to)}`;
-  if (b?.from != null) return `after ${formatTimeOfDay(b.from)}`;
-  if (b?.to != null) return `before ${formatTimeOfDay(b.to)}`;
-  return 'no set time';
+/** "between 3pm and 5pm", "after 3pm" or "before 5pm". */
+function betweenWords(b: Between): string {
+  if (b.from != null && b.to != null) return `between ${formatTimeOfDay(b.from)} and ${formatTimeOfDay(b.to)}`;
+  return b.from != null ? `after ${formatTimeOfDay(b.from)}` : `before ${formatTimeOfDay(b.to!)}`;
 }
 
 /** A one off placed at a time also takes its day as its date and its start as its time of day, which set times keep. */
@@ -228,7 +221,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const { layout, close, slot } = props;
   const today = useToday();
   const toast = useToast();
-  const { platform, clock, db } = useApp();
+  const { platform, clock } = useApp();
   const projects = useQuery((sql) => listRecords(sql, 'project'), []).data?.filter((p) => p.state === 'active' && !isBacklog(p)) ?? [];
   const goals = useQuery((sql) => listRecords(sql, 'objective'), []).data?.filter((g) => g.state !== 'archived') ?? [];
   const [text, setText] = useState('');
@@ -248,6 +241,11 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const [details, setDetails] = useState(false);
   const [where, setWhere] = useState('');
   const [milestone, setMilestone] = useState('');
+  // Once Send to is a project or One offs, the task can go in this week or next too. An Inbox item gets its week when
+  // it's processed, a backlog task waits for its project, and one captured into a time on the calendar has its time.
+  const [week, setWeek] = useState<WeekChoice>(null);
+  const weekable = !slot && (where === ONE_OFFS || (!!where && !where.startsWith(BACKLOG)));
+  const chosenWeek = weekable ? week : null;
   // The chosen project's open milestones, soonest due first.
   const milestones =
     useQuery(
@@ -260,17 +258,16 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       [where],
     ).data ?? [];
   const [estimate, setEstimate] = useState<Minutes>(0);
-  // Its own day and time, as the row's fields hold them, with why the last change moved them; null while the row is
-  // closed, as it is each time Capture opens.
-  const [sched, setSched] = useState<(RowFields & { note?: string | undefined }) | null>(null);
-  // What Time comes to: an emptied Starts at, or a range with neither end, is No set time, which the line says at once
-  // and Time shows once the field is left.
+  // Its own day and time, as the row's fields hold them, and why the last change moved them; null until Add day, as each
+  // time Capture opens.
+  const [sched, setSched] = useState<RowFields | null>(null);
+  // What Time comes to: an emptied Starts at, or a range with neither end, is no time, the day alone.
   const timeKind: TimeKind | null = sched && (emptied(sched) ? 'none' : sched.kind);
-  // Opening the row turned No estimate into the length a task with none is given, which closing it gives back, unless
-  // Time has moved since.
+  // Add time turned No estimate into the length a task with none is given, which taking the time away gives back,
+  // unless Time has moved since.
   const [rowSetTime, setRowSetTime] = useState(false);
-  // A day and time taken from the name: the name as typed, the name without those words, and the words, which closing
-  // the row puts back.
+  // A day and time taken from the name: the name as typed, the name without those words, and the words, which Clear day
+  // puts back.
   const [taken, setTaken] = useState<{ was: string; now: string; words: string } | null>(null);
   // What a screen reader hears of a change to the name it didn't type: a day and time taken out, or put back.
   const [notice, setNotice] = useState('');
@@ -289,11 +286,9 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const [saved, setSaved] = useState<string | null>(null);
   const [fade, setFade] = useState(false);
   const ids = { field: useId(), where: useId(), milestone: useId(), when: useId(), overlap: useId(), note: useId() };
-  const save = useMutation(async (w, fields: Fields<'task'>, drafts: readonly NewAttachment[], at: Slot | undefined) => {
+  const save = useMutation(async (w, fields: Fields<'task'>, drafts: readonly NewAttachment[], at: Slot | undefined, into: WeekChoice) => {
     const goal = where.startsWith(BACKLOG) ? where.slice(BACKLOG.length) : null;
-    // No set time and Between two times give the task its day, and a range on it, with no block.
-    const dated = dayOnly ? { ...fields, ...dayFields(dayOnly.date, null, { between: dayOnly.between, deadline: dayOnly.deadline }) } : fields;
-    const task = goal ? await addToBacklog(w, goal, dated, clock) : await w.create('task', dated);
+    const task = goal ? await addToBacklog(w, goal, fields, clock) : await w.create('task', fields);
     // Each attachment goes in with the task; a photo's bytes are kept once both are saved.
     const kept: [string, Blob][] = [];
     const attached: string[] = [];
@@ -304,6 +299,10 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     }
     // A one off's block for its day goes under the id set times use, so they never place a second.
     const placed = at ? await placeBlock(w, task, slotInstants(at, clock.zone()), clock, fields.kind === 'one_off' ? dueBlockId(task, at.date) : undefined) : null;
+    // Next week is the same pick, dated a week later. With no estimate it counts as Process counts it: an hour in a
+    // project, half an hour in One offs.
+    const pickWeek = into && addWeeks(thisWeek(clock), into === 'next' ? 1 : 0);
+    if (pickWeek) await setWeekPick(w, pickWeek, task, fields.estimate_min || (fields.kind === 'project' ? 60 : 30));
     // Undo takes away what this made: the block, the attachments and the task.
     const gone = { deleted_at: nowInstant(clock) };
     const undo: PlanChange = {
@@ -313,14 +312,15 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
         { type: 'task', id: task, fields: gone },
       ],
     };
-    return { waiting: await inboxCount(w.sql), kept, undo };
+    return { waiting: await inboxCount(w.sql), kept, task, undo: await recorded(w.sql, undo) };
   });
-  const revert = useMutation((w, change: PlanChange) => applyPlanChange(w, change));
 
   const project = projects.find((p) => p.id === where)?.title;
   const goal = goals.find((g) => `${BACKLOG}${g.id}` === where)?.title;
   const ms = milestones.find((m) => m.id === milestone)?.title;
   const place = where === ONE_OFFS ? 'One offs' : goal ? `the backlog for ${goal}` : project ? (ms ? `${project}, ${ms}` : project) : 'Inbox';
+  // Where it saves, with the week once one is chosen, since that's all that shows once the details are hidden.
+  const savesTo = `${place}${chosenWeek ? `, ${chosenWeek} week` : ''}`;
   const phone = layout === 'phone';
 
   // The row's day and time: now, read each render, which Capture's day keeps fresh; the week of the day chosen, for what
@@ -328,31 +328,30 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
   const earliestNow = () => ({ date: today, minutes: localMinutes(clock.now(), clock.zone()) });
   const earliest = earliestNow();
   const kind: WorkKind = where === ONE_OFFS ? 'one_off' : 'project';
-  const atRow = timeKind === 'at' ? sched : null;
-  const schedWeek = atRow && isDay(atRow.date) ? weekStart(atRow.date) : null;
+  const schedWeek = sched && isDay(sched.date) ? weekStart(sched.date) : null;
   // Tagged with its week, as the query keeps the last week's rows while the next one's are read: until they're in, no
   // clash is known, so neither focus nor the status line goes ahead without one.
   const weekRead = useQuery((sql, c) => (schedWeek ? weekContext(sql, schedWeek, c).then((r) => ({ week: schedWeek, ctx: r.ctx })) : Promise.resolve(null)), [schedWeek]);
   const weekCtx = weekRead.data?.week === schedWeek ? weekRead.data.ctx : null;
   const weekKnown = !schedWeek || !!weekCtx || !!weekRead.error;
-  const when = atRow ? captureWhen(atRow, est, earliest) : null;
+  // Only Starts at places a block; with no start, the day alone, and a range on it, which has to end after it starts.
+  const placing = (f: RowFields): WhenFields => (timeKind === 'at' ? f : { date: f.date, at: '' });
+  const when = sched ? captureWhen(placing(sched), est, earliest) : null;
   const rowSlot = when?.slot ?? null;
   const clash = rowSlot && weekCtx ? firstOverlap(rowSlot, weekCtx) : undefined;
   const next = clash && rowSlot && weekCtx ? nextFreeStart(rowSlot, kind, { ...weekCtx, earliest }) : null;
-  // No set time and Between two times: the day with no block, a day gone by being today, as for Starts at, and the range,
-  // which has to end after it starts.
-  const between = timeKind === 'between' && sched ? { from: fieldTime(sched.from), to: fieldTime(sched.to) } : null;
+  const between: Between | null = timeKind === 'between' && sched ? { from: fieldTime(sched.from), to: fieldTime(sched.to) } : null;
   const rangeError = between && validateBetween(between);
-  const dayOnly: DayOnly | null =
-    sched && timeKind !== 'at' && isDay(sched.date) ? { date: sched.date < today ? today : sched.date, between, deadline: timeKind === 'none' && sched.deadline } : null;
-  const rowNote = rangeError || (when?.note ?? sched?.note ?? (sched && !atRow && !dayOnly ? 'No day set.' : undefined));
+  // Deadline goes with the day alone: a start places a block, and a time range is a must already.
+  const deadline = timeKind === 'none' && !!sched?.deadline;
+  const rowNote = rangeError || (when?.note ?? sched?.note);
   const whenText = rowSlot
     ? `${dayWord(rowSlot.date, today)}, ${slotRange(rowSlot)}`
-    : dayOnly && !rangeError
-      ? dayOnly.deadline
-        ? `Due ${dueDay(dayOnly.date, today)}`
-        : `${dayWord(dayOnly.date, today)}, ${betweenWords(between)}`
-      : null;
+    : between && !rangeError && when?.date
+      ? `${dayWord(when.date, today)}, ${betweenWords(between)}`
+      : deadline && when?.date
+        ? `Due ${dueDay(when.date, today)}`
+        : null;
   const described = sched ? [whenText && ids.when, clash && ids.overlap, rowNote && ids.note].filter(Boolean).join(' ') : '';
   // The phone's line, which takes focus, reads itself and then what it overlaps or why it moved.
   const lineDescribed = [clash && ids.overlap, rowNote && ids.note].filter(Boolean).join(' ');
@@ -387,24 +386,29 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     return () => clearTimeout(timer);
   }, [heardWhen, sayTick, weekKnown]);
 
-  // Where focus goes once the row has drawn and its week is read, so what focus reads includes any clash: on opening and
-  // after Next free time, Starts at on desktop, ready for typing, and on phone the line, so VoiceOver reads it and no
-  // picker covers the sheet.
-  // With no Starts at, desktop's focus goes to Time.
-  const startsRef = useRef<HTMLInputElement>(null);
-  const kindRef = useRef<HTMLSelectElement>(null);
-  const endRef = useRef<HTMLInputElement>(null);
+  // Where focus goes once what it reads has drawn. After an offer is taken, or Next free time, it waits for the week to
+  // be read, so what focus reads includes any clash: Starts at on desktop, ready for typing, and on phone the line, so
+  // VoiceOver reads it and no picker covers the sheet, or Day when there's no start. After Add day or Add time, the field
+  // it shows; after Clear day or Clear time, the Add button it brings back, so a keyboard carries on from there.
+  const refs = {
+    day: useRef<HTMLInputElement>(null),
+    starts: useRef<HTMLInputElement>(null),
+    addTime: useRef<HTMLButtonElement>(null),
+    kind: useRef<HTMLSelectElement>(null),
+    end: useRef<HTMLInputElement>(null),
+  };
+  const addDayRef = useRef<HTMLButtonElement>(null);
   const whenRef = useRef<HTMLParagraphElement>(null);
-  const [focusRow, setFocusRow] = useState(false);
+  const [focusTo, setFocusTo] = useState<'row' | 'day' | 'starts' | 'addTime' | 'addDay' | null>(null);
   useEffect(() => {
-    if (!focusRow || !weekKnown) return;
-    (phone ? whenRef.current : (startsRef.current ?? kindRef.current))?.focus();
-    setFocusRow(false);
-  }, [focusRow, phone, weekKnown]);
+    if (!focusTo || (focusTo === 'row' && !weekKnown)) return;
+    const row = (phone ? whenRef.current : (refs.starts.current ?? refs.kind.current)) ?? refs.day.current;
+    ({ row, day: refs.day.current, starts: refs.starts.current, addTime: refs.addTime.current, addDay: addDayRef.current })[focusTo]?.focus();
+    setFocusTo(null);
+  });
 
-  const opening = useRef(0);
-  // Starts at's block takes a length, so No estimate becomes the length a task with none is given, and leaving Starts at
-  // gives it back, unless Estimate has moved since.
+  // A start places a block, which takes a length, so No estimate becomes the length a task with none is given, and
+  // taking the start away gives it back, unless Time has moved since.
   const toStartsAt = () => {
     if (est) return;
     setEstimate(NO_ESTIMATE_MIN);
@@ -414,78 +418,62 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     if (rowSetTime) setEstimate(0);
     setRowSetTime(false);
   };
-  /**
-   * Opens the row on today at the first free time, or on what was found in the name, which comes out of it: a day alone
-   * opens on No set time, with Starts at ready at that day's first free time, a deadline on No set time with Deadline on,
-   * and a time range on Between two times.
-   */
-  const openRow = async (from?: FoundWhen) => {
-    const asked = ++opening.current;
-    const length = est || NO_ESTIMATE_MIN;
-    const date = from?.date ?? openingDay(earliestNow());
-    let start = from?.start ?? null;
-    if (start === null) {
-      const ctx = await weekContext(db, weekStart(date), clock).then(
-        (r): SlotContext | null => r.ctx,
-        (error: unknown) => {
-          console.error('Read failed', error);
-          return null;
-        },
-      );
-      if (asked !== opening.current) return;
-      start = openingStart(date, length, kind, earliestNow(), ctx);
-    }
-    const settled = captureWhen({ date, at: timeField(start) }, length, earliestNow());
-    if (from?.between) {
-      // Starts at, if chosen after, takes the range's start, when it has one.
-      const end = (m: number | null) => (m === null ? '' : timeField(m));
-      setSched({ kind: 'between', date, at: end(from.between.from) || settled.at, from: end(from.between.from), to: end(from.between.to), deadline: false });
-    } else if (from && from.start === null) setSched({ kind: 'none', date, at: settled.at, from: '', to: '', deadline: !!from.deadline });
-    else {
-      toStartsAt();
-      setSched({ kind: 'at', date: settled.date, at: settled.at, from: '', to: '', deadline: false, note: settled.note });
-    }
+  const addDay = () => {
+    setSched({ date: '', at: '', kind: 'none', from: '', to: '', deadline: false });
     sayIn.current = null;
     setWhenStatus('');
-    if (from) {
-      setTaken({ was: text, now: from.name, words: from.words });
-      type(from.name);
-      setNotice(`Name changed to ${from.name}.`);
-    }
-    setFocusRow(true);
+    setFocusTo('day');
   };
-  const closeRow = () => {
-    opening.current++;
+  const addTime = () => {
+    if (!sched) return;
+    toStartsAt();
+    setSched({ ...sched, kind: 'at', at: '', from: '', to: '' });
+    setFocusTo('starts');
+  };
+  const clearTime = () => {
+    if (!sched) return;
+    fromStartsAt();
+    setSched({ ...sched, kind: 'none', at: '', from: '', to: '', note: undefined });
+    say(0);
+    setFocusTo('addTime');
+  };
+  /**
+   * Fills the row with what was found in the name, which comes out of it: Day, and Starts at when there's a time, a time
+   * range on Between two times, or a deadline with Deadline on.
+   */
+  const takeWhen = (from: FoundWhen) => {
+    const timed = from.start !== null;
+    if (timed) toStartsAt();
+    const settled = captureWhen({ date: from.date, at: timed ? timeField(from.start!) : '' }, est || NO_ESTIMATE_MIN, earliestNow());
+    const end = (m: number | null | undefined) => (m == null ? '' : timeField(m));
+    const range = from.between ? { kind: 'between' as const, from: end(from.between.from), to: end(from.between.to) } : { kind: timed ? ('at' as const) : ('none' as const), from: '', to: '' };
+    setSched({ date: settled.date, at: settled.at, ...range, deadline: !!from.deadline, note: settled.note });
+    sayIn.current = null;
+    setWhenStatus('');
+    setTaken({ was: text, now: from.name, words: from.words });
+    type(from.name);
+    setNotice(`Name changed to ${from.name}.`);
+    setFocusTo('row');
+  };
+  const clearDay = () => {
     sayIn.current = null;
     setSched(null);
-    if (rowSetTime) setEstimate(0);
-    setRowSetTime(false);
+    fromStartsAt();
     // The words taken go back: in their place if the name is as it was left, or after it once it's been added to.
     const back = taken && (text === taken.now ? taken.was : `${text.trimEnd()} ${taken.words}`);
     if (back) type(back);
     setNotice(back ? `Day and time removed. Name changed to ${back}.` : 'Day and time removed.');
     setTaken(null);
+    setFocusTo('addDay');
   };
-  /**
-   * As the fields are typed in or turned, the line follows; once a change settles, the fields show what gets placed, an
-   * emptied Starts at or range becomes No set time, and a day gone by is today.
-   */
+  /** As the fields are typed in or turned, the line follows; once a change settles, the fields show what gets placed. */
   const onRowInput = (fields: RowFields) => {
     setSched({ ...fields, note: undefined });
     say(SAY_WHEN_MS);
   };
   const onRowSettle = (fields: RowFields) => {
-    if (emptied(fields)) {
-      if (fields.kind === 'at') fromStartsAt();
-      fields = { ...fields, kind: 'none' };
-    }
-    if (fields.kind === 'at') {
-      const settled = captureWhen(fields, est, earliestNow());
-      setSched({ ...fields, date: settled.date, at: settled.at, note: settled.note });
-    } else {
-      const past = isDay(fields.date) && fields.date < today;
-      setSched({ ...fields, ...(past ? { date: today, note: 'Moved to today, the earliest day.' } : { note: undefined }) });
-    }
+    const settled = captureWhen(fields.kind === 'at' ? fields : { date: fields.date, at: '' }, est, earliestNow());
+    setSched({ ...fields, date: settled.date, ...(fields.kind === 'at' ? { at: settled.at } : {}), note: settled.note });
     say(0);
   };
   /** Time chosen: Starts at keeps the time it had, or takes the range's start; Between starts on Starts at's hours. */
@@ -499,9 +487,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       fromStartsAt();
       const start = fieldTime(sched.at);
       const range =
-        choice === 'between' && !sched.from && !sched.to && start !== null
-          ? { from: timeField(start), to: timeField(Math.min(start + (est || NO_ESTIMATE_MIN), DRAWN_DAY.to)) }
-          : {};
+        !sched.from && !sched.to && start !== null ? { from: timeField(start), to: timeField(Math.min(start + (est || NO_ESTIMATE_MIN), DRAWN_DAY.to)) } : {};
       setSched({ ...sched, kind: choice, ...range, note: undefined });
     }
     say(SAY_WHEN_MS);
@@ -512,7 +498,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     // Focus reads the new line, so the status line lets go of the clash rather than say it twice.
     sayIn.current = null;
     setWhenStatus('');
-    setFocusRow(true);
+    setFocusTo('row');
   };
 
   useEffect(() => {
@@ -526,33 +512,37 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
     const title = captureTitle(text);
     if (!title || saved || save.pending) return;
     // A range that ends before it starts waits, the line under it saying why.
-    if (rangeError) return void endRef.current?.focus();
-    // The row's time as the clock now has it, so a start the clock has passed while Capture was open moves on.
-    const own = atRow ? captureWhen(atRow, est, earliestNow()).slot : null;
-    const at = slot?.slot ?? own ?? undefined;
-    const done = await save.run(fieldsFor(title, where, milestone, est, notes, today, at), drafts, at);
+    if (rangeError) return void refs.end.current?.focus();
+    // The row's time as the clock now has it, so a start the clock has passed while Capture was open moves on. With no
+    // start, the day alone goes with the task, with the range on it.
+    const own = sched ? captureWhen(placing(sched), est, earliestNow()) : null;
+    const at = slot?.slot ?? own?.slot ?? undefined;
+    const dayAlone = !at && own?.date ? own.date : null;
+    const fields = fieldsFor(title, where, milestone, est, notes, today, at);
+    const done = await save.run(dayAlone ? { ...fields, ...dayFields(dayAlone, null, { between, deadline }) } : fields, drafts, at, chosenWeek);
     if (done === undefined) return perf.cancel('capture.save');
-    const { waiting, kept, undo } = done;
+    const { waiting, kept, task, undo } = done;
     for (const [id, file] of kept) await platform.files.put(id, file);
-    if (at || dayOnly) {
-      const word = dayOnly && dayWord(dayOnly.date, today);
+    if (at || dayAlone) {
+      const word = dayAlone && dayWord(dayAlone, today);
       const message = at
         ? `Saved to ${place}, ${at.date === today ? '' : `${dayWord(at.date, today)}, `}${slotRange(at)}`
-        : dayOnly?.deadline
-          ? `Saved to ${place}, due ${dueDay(dayOnly.date, today)}`
-          : `Saved to ${place}, ${word === 'Today' || word === 'Tomorrow' ? word.toLowerCase() : word}${dayOnly?.between ? `, ${betweenWords(dayOnly.between)}` : ''}`;
-      if (slot) toast.show(message, { undo: () => revert.run(undo) });
+        : deadline
+          ? `Saved to ${place}, due ${dueDay(dayAlone!, today)}`
+          : `Saved to ${place}, ${word === 'Today' || word === 'Tomorrow' ? word.toLowerCase() : word}${between ? `, ${betweenWords(between)}` : ''}`;
+      const step = { name: 'Save', subject: { type: 'task' as const, id: task }, ...undo };
+      if (slot) toast.show(message, { step });
       else {
         // The control that saved goes with Capture, so focus moves to Undo, which holds the toast until the next tap,
         // and a screen reader hears what was placed, and beside what.
         const beside = at && weekCtx && firstOverlap(at, weekCtx)?.title;
-        toast.show(message, { undo: () => revert.run(undo), focusUndo: true, spoken: beside ? `${title}, beside ${beside}.` : `${title}.` });
+        toast.show(message, { step, focusUndo: true, spoken: beside ? `${title}, beside ${beside}.` : `${title}.` });
       }
       perf.stopAfterPaint('capture.save');
       close();
       return;
     }
-    const message = where ? `Saved to ${place}` : phone ? 'Saved to Inbox' : `Saved to Inbox, ${waiting} waiting`;
+    const message = where ? `Saved to ${savesTo}` : phone ? 'Saved to Inbox' : `Saved to Inbox, ${waiting} waiting`;
     if (phone) {
       toast.show(message);
       close();
@@ -574,6 +564,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       onChange={(e) => {
         setWhere(e.target.value);
         setMilestone('');
+        setWeek(null);
       }}
     >
       <option value="">Inbox</option>
@@ -594,6 +585,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       )}
     </select>
   );
+  const weekPills = weekable && <WeekPills className="stacked capweek" value={week} onChange={setWeek} />;
   const milestoneSelect = milestones.length > 0 && (
     <select id={ids.milestone} className="field" value={milestone} onChange={(e) => setMilestone(e.target.value)}>
       <option value="">No milestone</option>
@@ -686,29 +678,33 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       fields={sched}
       today={today}
       describedBy={described}
-      refs={{ starts: startsRef, kind: kindRef, end: endRef }}
+      refs={refs}
       onInput={onRowInput}
       onSettle={onRowSettle}
+      onAddTime={addTime}
       onKind={onKind}
       onDeadline={(on) => {
         setSched({ ...sched, deadline: on });
         say(0);
       }}
+      onClearTime={clearTime}
+      onClearDay={clearDay}
     />
   );
-  // One button that opens the row and, in the same place, takes it away, so focus stays put. Not aria-expanded: it
-  // changes what Save does, not only what shows. It waits while a day and time found in the name is offered.
-  const rowToggle = (className: string) =>
+  // Add day, beside Add details until Day shows in the row, whose Clear day brings it back. It waits while a day and
+  // time found in the name is offered.
+  const addDayButton = (className: string) =>
     !slot &&
-    (sched || !offered) && (
-      <button className={className} type="button" onClick={() => (sched ? closeRow() : void openRow())}>
-        {sched ? 'Remove the day and time' : 'Add a day and time'}
+    !sched &&
+    !offered && (
+      <button className={className} type="button" ref={addDayRef} onClick={addDay}>
+        Add day
       </button>
     );
   // Typed on since the line was read, the name may no longer hold it: then the line is left to change.
   const takeOffer = () => {
     const now = findWhen(text, earliestNow());
-    if (now) void openRow(now);
+    if (now) takeWhen(now);
   };
   const offer = offered && (
     <p className="capwhen capoffer">
@@ -834,9 +830,13 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
       // Listing on its own, it may rise higher above the keyboard; a draft's sheet keeps clear of the draft above it.
       <Sheet label="Capture" onClose={close} {...(listShown && !slot ? { className: 'caplisting' } : {})}>
         <form ref={form} className={`stack capform${listShown ? ' listing' : ''}`} onSubmit={submit}>
-          <label className="strong" htmlFor={ids.field}>
-            Capture to {place}
-          </label>
+          {/* Its top, the grabber and the heading, drags the sheet down to close it. */}
+          <div className="capgrab" onPointerDown={(e) => dragToClose(e, close)}>
+            <div className="capgrabber" aria-hidden="true" />
+            <label className="strong" htmlFor={ids.field}>
+              Capture to {place}
+            </label>
+          </div>
           {held}
           <input
             id={ids.field}
@@ -857,7 +857,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
           {rowLines}
           <div className="row caplinks">
             {detailsToggle('link')}
-            {rowToggle('link')}
+            {addDayButton('link')}
           </div>
           {details && (
             <>
@@ -876,25 +876,21 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
                   {milestoneSelect}
                 </div>
               )}
+              {weekPills}
               {description}
               {attachments}
             </>
           )}
-          {slot ? (
-            // A draft is on the calendar, which Cancel takes away.
-            <div className="capbtns">
-              <Button type="button" onClick={close}>
-                Cancel
-              </Button>
-              <Button variant="primary" type="submit" onPointerDown={saveTapped}>
-                Save
-              </Button>
-            </div>
-          ) : (
+          {/* Cancel closes it as a tap outside or a drag down does, and takes away a draft waiting on the calendar. It's
+              the way to close that a screen reader or a switch can reach. */}
+          <div className="capbtns">
+            <Button type="button" onClick={close}>
+              Cancel
+            </Button>
             <Button variant="primary" type="submit" onPointerDown={saveTapped} {...(described ? { 'aria-describedby': described } : {})}>
               Save
             </Button>
-          )}
+          </div>
         </form>
       </Sheet>
     );
@@ -947,6 +943,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
                   </div>
                 )}
               </div>
+              {weekPills}
               {description}
               {attachments}
             </div>
@@ -964,9 +961,9 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
             {!saved && (
               <>
                 <span className="row">
-                  <span>Saves to {place}</span>
+                  <span>Saves to {savesTo}</span>
                   {detailsToggle('capact')}
-                  {rowToggle('capact capsetwhen')}
+                  {addDayButton('capact capsetwhen')}
                 </span>
                 <span className="row capkeys">
                   <button className="capact" type="button" onClick={close}>
@@ -1012,21 +1009,31 @@ function offerWords(found: FoundWhen, today: LocalDate): string {
 }
 
 /**
- * Day and Time, each with its label, then Starts at or the range's two ends: on phone each label above its field, side
- * by side until the text is too large for both; on desktop beside it, under Estimate. As they're typed in or turned, the
- * line follows (onInput); once a field is left, onSettle writes back what gets placed. Not on the browser's change:
- * Chromium sends one for each part of a date or time as it's typed, and writing back then would undo the part half typed.
+ * Day, with Clear day, then Add time once a day is chosen, or Time with Starts at or the range's two ends, and Clear time,
+ * each field with its label: on phone above it, side by side until the text is too large for both; on desktop beside
+ * it, in one line under Estimate, the range on a line of its own. As they're typed in or turned, the line follows
+ * (onInput); once a field is left, onSettle writes back what gets placed. Not on the browser's change: Chromium sends one
+ * for each part of a date or time as it's typed, and writing back then would undo the part half typed.
  */
 function ScheduleRow(props: {
   layout: Layout;
   fields: RowFields;
   today: LocalDate;
   describedBy: string;
-  refs: { starts: RefObject<HTMLInputElement | null>; kind: RefObject<HTMLSelectElement | null>; end: RefObject<HTMLInputElement | null> };
+  refs: {
+    day: RefObject<HTMLInputElement | null>;
+    starts: RefObject<HTMLInputElement | null>;
+    addTime: RefObject<HTMLButtonElement | null>;
+    kind: RefObject<HTMLSelectElement | null>;
+    end: RefObject<HTMLInputElement | null>;
+  };
   onInput(fields: RowFields): void;
   onSettle(fields: RowFields): void;
+  onAddTime(): void;
   onKind(kind: TimeKind): void;
   onDeadline(on: boolean): void;
+  onClearTime(): void;
+  onClearDay(): void;
 }) {
   const { fields, layout, refs } = props;
   const ids = { date: useId(), kind: useId(), at: useId() };
@@ -1039,8 +1046,8 @@ function ScheduleRow(props: {
     onChange: (e: ChangeEvent<HTMLInputElement>) => props.onInput({ ...fields, [name]: e.target.value }),
     onBlur: (e: FocusEvent<HTMLInputElement>) => props.onSettle({ ...fields, [name]: e.target.value }),
   });
-  const date = <input id={ids.date} type="date" min={props.today} {...field('date')} />;
-  const kind = (
+  const date = <input id={ids.date} type="date" min={props.today} ref={refs.day} {...field('date')} />;
+  const kind = fields.kind !== 'none' && (
     <select id={ids.kind} className="field" ref={refs.kind} value={fields.kind} {...described} onChange={(e) => props.onKind(e.target.value as TimeKind)}>
       {TIME_KINDS.map((k) => (
         <option key={k.value} value={k.value}>
@@ -1049,16 +1056,24 @@ function ScheduleRow(props: {
       ))}
     </select>
   );
-  const at = fields.kind === 'at' && <input id={ids.at} type="time" step={GRID * 60} ref={refs.starts} {...field('at')} />;
+  const at = <input id={ids.at} type="time" step={GRID * 60} ref={refs.starts} {...field('at')} />;
+  const clearDay = <Button variant="icon" size="compact" icon="close" label="Clear day" type="button" onClick={props.onClearDay} />;
+  const clearTime = <Button variant="icon" size="compact" icon="close" label="Clear time" type="button" onClick={props.onClearTime} />;
+  const addTime = fields.kind === 'none' && isDay(fields.date) && (
+    <Button size="compact" type="button" icon="plus" ref={refs.addTime} onClick={props.onAddTime}>
+      Add time
+    </Button>
+  );
+  // A deadline goes with the day alone: a start places a block, and a time range is a must already.
+  const deadline = fields.kind === 'none' && <Switch checked={fields.deadline} onChange={props.onDeadline} label="Deadline" />;
   const range = fields.kind === 'between' && (
     <div className="capbetween">
       <input type="time" step={GRID * 60} aria-label="Start time" {...field('from')} />
       <span aria-hidden="true">to</span>
       <input type="time" step={GRID * 60} aria-label="End time" ref={refs.end} {...field('to')} />
+      {clearTime}
     </div>
   );
-  // A deadline goes with No set time only: a set start places a block, and a time range is a must already.
-  const deadline = fields.kind === 'none' && <Switch checked={fields.deadline} onChange={props.onDeadline} label="Deadline" />;
   // On phone each label sits above its field, as Send to's does, so the field keeps its own type and ink.
   const above = (id: string, label: string, control: ReactNode) => (
     <div className="stack8">
@@ -1071,18 +1086,43 @@ function ScheduleRow(props: {
   return layout === 'phone' ? (
     <>
       <div className="capsched">
-        {above(ids.date, 'Day', date)}
-        {above(ids.kind, 'Time', kind)}
-        {at && above(ids.at, 'Starts at', at)}
+        {above(
+          ids.date,
+          'Day',
+          <div className="row capclear">
+            {date}
+            {clearDay}
+          </div>,
+        )}
+        {addTime && <div>{addTime}</div>}
+        {kind && above(ids.kind, 'Time', kind)}
+        {fields.kind === 'at' &&
+          above(
+            ids.at,
+            'Starts at',
+            <div className="row capclear">
+              {at}
+              {clearTime}
+            </div>,
+          )}
       </div>
       {range}
       {deadline}
     </>
   ) : (
     <div className="capsched">
-      <label>Day {date}</label>
-      <label>Time {kind}</label>
-      {at && <label>Starts at {at}</label>}
+      <span className="capclear">
+        <label>Day {date}</label>
+        {clearDay}
+      </span>
+      {addTime}
+      {kind && <label>Time {kind}</label>}
+      {fields.kind === 'at' && (
+        <span className="capclear">
+          <label>Starts at {at}</label>
+          {clearTime}
+        </span>
+      )}
       {range}
       {deadline && <div className="capdeadline">{deadline}</div>}
     </div>

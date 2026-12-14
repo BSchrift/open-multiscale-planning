@@ -3,19 +3,24 @@
 //
 //   const toast = useToast();
 //   toast.show('Task moved', { undo: () => restore() });
-//   toast.check('Inbox clear', '12 items processed', true);
+//   toast.show('Moved Renew passport to Wed 10am.', { step: { name: 'Move', subject: { type: 'task', id }, ...recorded } });
+//   toast.check('Inbox clear', '12 items processed', true, INBOX_CHECK);
 
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { TOAST_UNDO_MS, undoMessage, useUndoHistory } from '../app/undoHistory';
+import type { UndoStep } from '../app/undoHistory';
+import { DoneCheck } from './ds/DoneCheck';
 
 const PLAIN_MS = 3500;
-export const WITH_UNDO_MS = 5000;
 /** The check draws in half a second and starts to go 1.2s after it shows, fading over --dur-medium, or at once with less motion. */
 const CHECK_MS = 1200;
 const FADE_MS = 200;
 /** How long Undo, given focus by the change it undoes, ignores keys: a second press of the key that saved, from habit. */
 const KEY_GUARD_MS = 500;
 
+/** A change for the undo history. Its words are the toast's message unless given. */
+export type ToastStep = Omit<UndoStep, 'words'> & { words?: string };
 declare global {
   interface Window {
     /**
@@ -27,8 +32,10 @@ declare global {
 }
 
 interface ToastOptions {
-  /** Shows an Undo button that runs this and dismisses the toast. */
+  /** Shows an Undo button that runs this and dismisses the toast. Only for an undo that changes the screen alone. */
   undo?: () => void | Promise<unknown>;
+  /** Records the change in the undo history, and shows an Undo button that undoes it from there. */
+  step?: ToastStep;
   /** Moves focus to Undo, for when the control that made the change has gone. */
   focusUndo?: boolean;
   /** Said after the message but not shown, such as what the change leaves free. */
@@ -39,8 +46,11 @@ interface ToastOptions {
 
 interface ToastApi {
   show(message: string, options?: ToastOptions): void;
-  /** The green check, with what it says: a title, and under it a count, green when all is done, or a quieter line. */
-  check(title: string, detail: string, done: boolean): void;
+  /**
+   * The green check, with what it says: a title, and under it a count, green when all is done, or a quieter line. With
+   * an anchor, a selector for the page's own check, it's placed so its check lands on that one, when the page has it.
+   */
+  check(title: string, detail: string, done: boolean, anchor?: string): void;
 }
 
 const ToastContext = createContext<ToastApi | null>(null);
@@ -89,6 +99,7 @@ interface Check {
   title: string;
   detail: string;
   done: boolean;
+  anchor?: string;
   /** Fading out, by itself or put away sooner. */
   leaving: boolean;
 }
@@ -104,14 +115,26 @@ export function ToastProvider(props: { children: ReactNode }) {
   const undoEl = useRef<HTMLButtonElement>(null);
   const focusedAt = useRef(0);
   const messageId = useId();
+  const cardEl = useRef<HTMLDivElement>(null);
+  const history = useUndoHistory();
 
-  const api = useMemo<ToastApi>(
-    () => ({
-      show: (message, options = {}) => setCurrent({ ...options, message, key: ++counter.current }),
-      check: (title, detail, done) => setCheck({ title, detail, done, leaving: false }),
-    }),
-    [],
-  );
+  const api = useMemo<ToastApi>(() => {
+    const show: ToastApi['show'] = (message, { step, ...options } = {}) => {
+      if (step && history) {
+        history.push({ ...step, words: step.words ?? message });
+        // Its change is the newest step, so this is the same as Cmd+Z while it shows.
+        options.undo = async () => {
+          const outcome = await history.undo({ showing: true });
+          if (outcome.kind !== 'done') show(undoMessage(outcome));
+        };
+      }
+      setCurrent({ ...options, message, key: ++counter.current });
+    };
+    return {
+      show,
+      check: (title, detail, done, anchor) => setCheck({ title, detail, done, anchor, leaving: false }),
+    };
+  }, [history]);
 
   // The check holds, then fades. A tap on it or Esc puts it away sooner, and goes no further; it never takes focus.
   const leave = () => setCheck((c) => (c && !c.leaving ? { ...c, leaving: true } : c));
@@ -132,6 +155,40 @@ export function ToastProvider(props: { children: ReactNode }) {
     return () => {
       clearTimeout(timer);
       document.removeEventListener('keydown', onKey, true);
+    };
+  }, [check]);
+
+  // Over the page's own check, when it has one in view, so the card's lands on it and fades onto it; else centred. The
+  // page may draw it a moment after Process has closed, as its list catches up, and settle a frame after that, as with
+  // less motion every change is a transition of a hundredth of a millisecond, so it's looked for as the page changes.
+  useLayoutEffect(() => {
+    const card = cardEl.current;
+    const anchor = check?.anchor;
+    if (!card || !anchor) return;
+    const place = () => {
+      const target = [...document.querySelectorAll(anchor)].find((el) => el.getClientRects().length);
+      const veil = card.offsetParent;
+      if (!target || !veil) return card.style.removeProperty('--land');
+      // From where the card is laid out in the veil, untouched by its pop-in's scale or by being moved already, and its
+      // check's offset from its centre, unscaled, so a second look puts it in the same place.
+      const c = card.getBoundingClientRect();
+      const m = card.querySelector('.doneck')!.getBoundingClientRect();
+      const t = target.getBoundingClientRect();
+      const v = veil.getBoundingClientRect();
+      const scale = card.offsetWidth ? c.width / card.offsetWidth : 1;
+      const x = v.left + card.offsetLeft + card.offsetWidth / 2 + (m.left + m.width / 2 - (c.left + c.width / 2)) / scale;
+      const y = v.top + card.offsetTop + card.offsetHeight / 2 + (m.top + m.height / 2 - (c.top + c.height / 2)) / scale;
+      card.style.setProperty('--land', `${t.left + t.width / 2 - x}px ${t.top + t.height / 2 - y}px`);
+    };
+    place();
+    const watch = new MutationObserver(place);
+    watch.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener('resize', place);
+    document.addEventListener('transitionend', place, true);
+    return () => {
+      watch.disconnect();
+      window.removeEventListener('resize', place);
+      document.removeEventListener('transitionend', place, true);
     };
   }, [check]);
 
@@ -209,7 +266,7 @@ export function ToastProvider(props: { children: ReactNode }) {
   const paused = held.focus || held.hover;
   useEffect(() => {
     if (!current || paused || check || current.stay || window.multiscaleToastsStay) return;
-    const timer = setTimeout(() => setCurrent(null), current.undo ? WITH_UNDO_MS : PLAIN_MS);
+    const timer = setTimeout(() => setCurrent(null), current.undo ? TOAST_UNDO_MS : PLAIN_MS);
     return () => clearTimeout(timer);
   }, [current, paused, !!check]);
 
@@ -221,11 +278,8 @@ export function ToastProvider(props: { children: ReactNode }) {
         {check && (
           // The tap that puts it away lands on it, so nothing under it is pressed, and keeps focus where it was.
           <div className={`clearveil${check.leaving ? ' leaving' : ''}`} onMouseDown={(event) => event.preventDefault()} onClick={leave}>
-            <div className="clearcard">
-              <svg className="doneck" width="64" height="64" viewBox="0 0 56 56" aria-hidden="true">
-                <circle cx="28" cy="28" r="24" />
-                <path d="M17 29l7.5 7.5L39 21" />
-              </svg>
+            <div ref={cardEl} className="clearcard">
+              <DoneCheck />
               <p className="cleartitle">{check.title}</p>
               <p className={check.done ? 'clearcount' : 'clearmore'}>{check.detail}</p>
             </div>
@@ -252,12 +306,13 @@ export function ToastProvider(props: { children: ReactNode }) {
                 ref={undoEl}
                 // Given focus by the change, it reads what it undoes, as the polite message can go unheard under focus.
                 {...(current.focusUndo ? { 'aria-describedby': messageId } : {})}
-                // Reached by Tab from a dialog's last control, Tab goes back there, either way.
+                // Reached by Tab from a dialog's last control, Tab goes back there, either way. Not for desktop's corner
+                // prompt, which doesn't keep Tab in.
                 onFocus={(e) => void (cameFrom.current = e.relatedTarget as HTMLElement | null)}
                 onKeyDown={(e) => {
                   // An Enter held down to save repeats onto Undo once focus moves there, which would undo the save.
                   if (e.key === 'Enter' && e.repeat) return e.preventDefault();
-                  if (e.key !== 'Tab' || !cameFrom.current?.isConnected || !cameFrom.current.closest('[role=dialog]')) return;
+                  if (e.key !== 'Tab' || !cameFrom.current?.isConnected || !cameFrom.current.closest('[role=dialog]:not(.prompt)')) return;
                   e.preventDefault();
                   cameFrom.current.focus();
                 }}

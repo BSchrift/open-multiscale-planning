@@ -126,6 +126,9 @@ describe('the widget contract fixtures', () => {
     all.push(['encrypted', encrypted.snapshot, SCENARIO_AT.now]);
     const inbox = await scenario('now', (d) => ({ ...d, inbox: 4 }));
     all.push(['inbox', inbox.snapshot, SCENARIO_AT.now]);
+    // Call the dentist with half of a pair in its title, as pasted text can have: the widget reads the replacement character.
+    const titles = await scenario('now', (d) => ({ ...d, blocks: d.blocks.map((b) => (b.id === 'dentist' ? { ...b, title: 'Call the dentist \uD83D' } : b)) }));
+    all.push(['titles', titles.snapshot, SCENARIO_AT.now]);
     for (const [name, snapshot, at] of all) {
       fixture(`snapshots/${name}.json`, snapshot);
       states[name] = moments(snapshot, at).map((m) => stateAt(snapshot, m));
@@ -145,6 +148,7 @@ describe('the widget contract fixtures', () => {
       stale: 'now',
       encrypted: 'now',
       inbox: 'now',
+      titles: 'now',
     });
   });
 

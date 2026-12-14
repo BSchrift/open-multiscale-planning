@@ -55,6 +55,8 @@ func (m *memRecords) List(ctx context.Context, sub, recordType string) ([]sync.C
 			out = append(out, change)
 		}
 	}
+	// In id order, as the store's Query returns them.
+	slices.SortFunc(out, func(a, b sync.Change) int { return strings.Compare(a.ID, b.ID) })
 	return out, nil
 }
 

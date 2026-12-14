@@ -9,8 +9,10 @@ import { formatDate, formatMinutes } from '../../../core/dates';
 import { applyPlanChange, doneInPlan, effectiveDue, msInPlan, msReached, pinStretch, planMinutes, planningOpens, planStretch, plannedIds, stretchError, withChange } from '../../../core/plan';
 import type { PlanChange, PlanContext, Stretch } from '../../../core/plan';
 import { formatTime, formatWeekday, localDate } from '../../../core/dates';
-import { addStretchMinutes, finishStretchPlanning, stopPlanning } from '../../../core/planning';
+import { addStretchMinutes, finishStretchPlanning, stopPlanning, stretchPlanningId } from '../../../core/planning';
 import { getRecord, SETTINGS_ID, updateSettings } from '../../../core/records';
+import { recorded } from '../../../core/undo';
+import { colourOf, hereCounts, matchesFilter } from '../../../core/tags';
 import { usePlanningTime } from '../planning/usePlanningTime';
 import type { Writer } from '../../../core/records';
 import type { Fields, PlanProgress, Practice } from '../../../core/types';
@@ -20,11 +22,14 @@ import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import { PracticeAdd, PracticeFields, practiceRule, ProjectAdd, useLeave } from '../../components/editors';
 import type { SaidChange } from '../../components/editors';
 import { SheetOnPhone } from '../../components/editors/SheetOnPhone';
+import { processWords } from '../../components/inbox/InboxList';
+import { TagFilter, useTagFilter } from '../../components/ds';
 import { EstimateSlider } from '../../components/EstimateSlider';
 import { AddMenu } from '../../components/AddMenu';
 import { Pill } from '../../components/Pill';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
+import { useLargeText } from '../../app/largeText';
 import { CadenceFields, draftOf } from './Cadence';
 import type { CadenceDraft } from './Cadence';
 import { loadLookBack } from './data';
@@ -49,13 +54,15 @@ import type { StepKey } from './flowState';
 import { GoalField, NewGoalForm, useAdd } from './GoalPicker';
 import { GoalsStep, shownGoals } from './GoalsStep';
 import { InboxStep, itemCount } from './InboxStep';
-import { firstStretch, fitOf, msWhen, needsCall, oneOffsIn, oneOffWhen, planContext, range, whereNow } from './model';
+import { FitBlock, standing } from './FitBlock';
+import { firstStretch, fitOf, msWhen, needsCall, oneOffsIn, oneOffWhen, planContext, range, total, whereNow } from './model';
 import type { Act, Fit } from './model';
 import { ProjectsStep } from './ProjectsStep';
 import { StepHead } from './StepHead';
 import type { Head } from './StepHead';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { useFieldError } from '../../components/ds/Controls';
 
 const STEPS: StepKey[] = ['goals', 'practices', 'projects', 'inbox', 'finish'];
 const NAMES: Record<StepKey, string> = { start: 'Start', goals: 'Goals', practices: 'Practices', projects: 'Projects', inbox: 'Inbox', finish: 'Finish' };
@@ -66,7 +73,6 @@ const ADD_ORDER: AddKind[] = ['task', 'project', 'practice', 'goal'];
 const ADD_LABEL: Record<AddKind, string> = { task: 'Task to Inbox', project: 'Project', practice: 'Practice', goal: 'Goal' };
 const STEP_KIND: Partial<Record<StepKey, AddKind>> = { goals: 'goal', practices: 'practice', projects: 'project', inbox: 'task' };
 
-const pct = (share: number) => `${(share * 100).toFixed(1)}%`;
 /** 'Goals', 'Goals and Practices', 'Goals, Practices and Inbox'. */
 const andList = (names: readonly string[]) => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
@@ -104,6 +110,9 @@ function StartStep(props: { data: PlanData; st: Stretch; phone: boolean; head: H
   );
 }
 
+/** What leaving with dates changed but not set says. */
+const DATES_UNSET = "These dates aren't set yet. Set them, or Cancel to drop them.";
+
 function NextDates(props: {
   data: PlanData;
   st: Stretch;
@@ -117,7 +126,9 @@ function NextDates(props: {
   const [start, setStart] = useState(props.st.start);
   const [end, setEnd] = useState(props.st.end);
   const [error, setError] = useState('');
-  const { saveRef, leave } = useLeave(start !== props.st.start || end !== props.st.end, props.onClose, setError, "These dates aren't set yet. Set them, or Cancel to drop them.");
+  const { saveRef, leave } = useLeave(start !== props.st.start || end !== props.st.end, props.onClose, setError, DATES_UNSET);
+  // stretchError's message says which date it's about, or both.
+  const tie = useFieldError(error !== DATES_UNSET && error);
   const { leaveRef } = props;
   useEffect(() => {
     leaveRef.current = leave;
@@ -142,11 +153,11 @@ function NextDates(props: {
     <form className="row small nextdates" aria-label={props.first ? 'First stretch dates' : 'Next stretch dates'} onSubmit={submit}>
       <label className="popfield">
         Starts
-        <input className="field datefield" type="date" value={start} onChange={(event) => (setStart(event.target.value), setError(''))} />
+        <input className="field datefield" {...tie.field(!error.startsWith('End'))} type="date" value={start} onChange={(event) => (setStart(event.target.value), setError(''))} />
       </label>
       <label className="popfield">
         Ends
-        <input className="field datefield" type="date" min={start} value={end} onChange={(event) => (setEnd(event.target.value), setError(''))} />
+        <input className="field datefield" {...tie.field(!error.startsWith('Start'))} type="date" min={start} value={end} onChange={(event) => (setEnd(event.target.value), setError(''))} />
       </label>
       <div className="row">
         <Button ref={saveRef} variant="primary" size="compact" type="submit">
@@ -157,7 +168,7 @@ function NextDates(props: {
         </Button>
       </div>
       {error && (
-        <div className="fielderr" role="alert">
+        <div className="fielderr" {...tie.message} role="alert">
           {error}
         </div>
       )}
@@ -262,32 +273,7 @@ function PracticesStep(props: { data: PlanData; phone: boolean; head: Head; act:
   );
 }
 
-/** Does it fit, in one line that stays in view on every step until Finish, as the plan changes. */
-function FitBar(props: { fit: Fit }) {
-  const { fit } = props;
-  const scale = Math.max(fit.planned, fit.capacity ?? 0, 1);
-  return (
-    <section className="fitbar small" aria-label="Does it fit?">
-      <span className="strong">Does it fit?</span>{' '}
-      {/* With no recent pace there's nothing to compare against, so only the words show. */}
-      {fit.capacity != null && (
-        <span className="mmeter" aria-hidden="true">
-          <span className={`mfill${fit.over ? '' : ' calm'}`} style={{ width: pct(fit.planned / scale) }} />
-          <span className="mtick" style={{ left: pct(fit.capacity / scale) }} />
-        </span>
-      )}{' '}
-      <span>{fit.text}</span>
-      {fit.over && (
-        <>
-          {' '}
-          <span className="strong overtext">More than your recent pace. Something may slip.</span>
-        </>
-      )}
-    </section>
-  );
-}
-
-/** Each planned project's hours with its weekly aim, and where recent pace runs out. */
+/** Each planned project's hours with its weekly aim, and where your pace runs out. */
 function Aims(props: { fit: Fit; st: Stretch; phone: boolean; act: Act }) {
   const { fit, st, phone, act } = props;
   let run = 0;
@@ -302,7 +288,7 @@ function Aims(props: { fit: Fit; st: Stretch; phone: boolean; act: Act }) {
         const { project } = plan;
         return (
           <div key={project.id}>
-            {lineAbove && <div className="paceline">Recent pace runs out here</div>}
+            {lineAbove && <div className="paceline">Your pace runs out here (about {total(fit.capacity!)})</div>}
             <div className={phone ? 'prow' : 'inboxrow'}>
               <div>
                 <div className={phone ? 'small strong' : undefined}>{project.title}</div>
@@ -384,21 +370,15 @@ function FinishStep(props: {
     <div className={phone ? 'stack' : 'wrap stack'}>
       <StepHead head={props.head}>Ready for {range(st)}</StepHead>
       <div className="card stack8">
-        {fit.over || fit.capacity == null ? (
-          <p>{fit.text}</p>
-        ) : (
-          <p>
-            <span className="strong fits">Fits:</span> {fit.text.replace(/^About/, 'about')}
-          </p>
-        )}
-        {fit.over && (
-          <div className={warn}>
-            <span className="grow">Take something out of the plan, or expect to fall short.</span>
+        <FitBlock
+          fit={fit}
+          whole
+          onOver={
             <button className={link} type="button" onClick={() => props.onGo('projects')}>
               Back to Projects
             </button>
-          </div>
-        )}
+          }
+        />
         {fit.plans.length > 0 && (
           <div>
             <button className="link small" type="button" aria-expanded={aims} onClick={() => setAims(!aims)}>
@@ -490,6 +470,8 @@ function FinishStep(props: {
 export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void }) {
   const { layout, close } = props;
   const phone = layout === 'phone';
+  // At the accessibility text sizes, Does it fit pinned would leave a step too little room, so on phone it scrolls with it.
+  const big = useLargeText();
   const { clock } = useApp();
   const nav = useNav();
   const overlay = useOverlay();
@@ -514,7 +496,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   const steps: StepKey[] = where.first ? ['start', ...STEPS] : STEPS;
   const step = stepOf(flow, steps);
   const at = steps.indexOf(step);
-  // A first plan's stretch is only starting, so there's nothing to look back on; recent pace still sizes the plan.
+  // A first plan's stretch is only starting, so there's nothing to look back on; your pace still sizes the plan.
   const behind = first ? null : where.cur;
   const look = useQuery((sql, c) => loadLookBack(sql, c, behind), [behind?.start, behind?.end]).data;
   const fit = fitOf(data, ctx, st, look?.pace ?? null);
@@ -533,7 +515,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
       .then(() => {
         close();
         nav.go('goals', { show: id });
-        toast.show('Planning is saved, so you can continue it later.');
+        toast.show('Planning saved.');
       });
   const openProject = (id: string) =>
     void time
@@ -542,7 +524,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
       .then(() => {
         close();
         nav.go('goals', { project: id });
-        toast.show('Planning is saved, so you can continue it later.');
+        toast.show('Planning saved.');
       });
   // Finishing saves the plan and finishes its planning task, freeing what's left of its block; Undo puts both back.
   const save = useMutation(async (w, fields: Fields<'settings'>, andWeek: boolean) => {
@@ -551,14 +533,18 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     if (!before) await updateSettings(w, fields);
     // Finish and plan the week carries a block shared with the week on into weekly planning.
     const closed = await finishStretchPlanning(w, planning.stretch.start, clock, andWeek);
-    return { pinned, before, closed };
+    // The undo history checks and redoes writes to plan records, and settings aren't one, so unfinishing runs its own
+    // code, with no redo. The history checks the rest first.
+    const rec = await recorded(w.sql, { writes: [...closed.reverse.writes, ...pinned.writes] });
+    return { pinned, before, closed, rec };
   });
-  const unfinish = useMutation(async (w, done: NonNullable<Awaited<ReturnType<typeof save.run>>>) => {
+  const unfinish = async (w: Writer, done: NonNullable<Awaited<ReturnType<typeof save.run>>>) => {
     await applyPlanChange(w, done.closed.reverse);
     // Settings that never had a stretch reverse to null, which would hide its default of none planned yet.
     if (done.before) await w.set('settings', SETTINGS_ID, { ...done.before, ...(done.before.plan_stretch === null ? { plan_stretch: {} } : {}) });
     await applyPlanChange(w, done.pinned);
-  });
+    return null;
+  };
   const share = useMutation((w, progress: PlanProgress) => updateSettings(w, { plan_progress: progress }));
   const add = useAdd((...args) => act(...args));
   const head = useRef<HTMLHeadingElement>(null);
@@ -568,6 +554,22 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   // Changes made since the flow opened, newest last, for the pinned Undo line. What changed keeps every one.
   const [session, setSession] = useState<string[]>([]);
   const [said, setSaid] = useState('');
+  // Does it fit changes as the plan does, on screen. A screen reader hears it with a change only when that change flips
+  // it between fitting and over, once the plan read back has the change in it.
+  const [flip, setFlip] = useState('');
+  const before = useRef<{ over: boolean; data: PlanData } | null>(null);
+  const watchFit = () => {
+    before.current = { over: fit.over, data: props.data };
+    setSaid('');
+    setFlip('');
+  };
+  useEffect(() => {
+    const was = before.current;
+    if (!was || was.data === props.data) return;
+    before.current = null;
+    const now = standing(fit);
+    if (fit.over !== was.over && now) setFlip(now);
+  });
   const [menu, setMenu] = useState(false);
   const [adding, setAdding] = useState<Exclude<AddKind, 'task'> | null>(null);
   const [changing, setChanging] = useState(false);
@@ -641,6 +643,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   };
 
   const act: Act = async (key, words, build, goingOn = false) => {
+    watchFit();
     const reverse = await write.run(build);
     if (!reverse) return false;
     const text = typeof words === 'function' ? words(reverse) : words;
@@ -651,6 +654,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   };
   const undo = async (key: string) => {
     const entry = readFlow().changes.find((c) => c.key === key);
+    watchFit();
     if (!entry?.reverse || !(await write.run((w) => applyPlanChange(w, entry.reverse!)))) return;
     unlogChange(key);
     setSession((s) => {
@@ -681,12 +685,21 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     resetFlow();
     const zone = clock.zone();
     const freed = done.closed.freed && ` ${formatWeekday(localDate(done.closed.freed, zone))} ${formatTime(done.closed.freed, zone)} is free again.`;
-    toast.show(`Your plan for ${range(st)} is set.${freed || ''}`, { undo: () => unfinish.run(done) });
+    const words = `Your plan for ${range(st)} is set.`;
+    toast.show(`${words}${freed || ''}`, {
+      step: { name: 'Finish', subject: { type: 'task', id: stretchPlanningId(planning.stretch.start) }, ...(freed ? { words } : {}), ...done.rec, apply: (w) => unfinish(w, done) },
+    });
     close();
     if (week) nav.openFlow('planning', sorted ? { step: 'pick' } : {});
   };
 
   const inbox = data.inbox;
+  // The tag filter on the Inbox step: it shows only the items with the chosen tags, and Process walks only those.
+  const tagged = useTagFilter(data.known);
+  const tagStatus = useId();
+  const shownInbox = inbox.filter((i) => matchesFilter(i.tags, tagged.filter));
+  const startWords = processWords(shownInbox.length, tagged.filter);
+  const tagColour = (tag: string) => colourOf(tag, data.settings);
   const process = (item?: string) => {
     setRan((r) => r ?? inbox.map((i) => i.id));
     // In the stretch's context: its projects first, new ones ending with it, and no Add to this week.
@@ -699,7 +712,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     writeFlow({ inbox: sorted ? inbox.map((i) => i.id) : null });
     next();
   };
-  const mainProcesses = step === 'inbox' && inbox.length > 0 && !ran && !flow.done.includes('inbox');
+  const mainProcesses = step === 'inbox' && shownInbox.length > 0 && !ran && !flow.done.includes('inbox');
 
   const pick = (kind: AddKind) => {
     setMenu(false);
@@ -747,7 +760,27 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     inbox: (
       <InboxStep
         key="inbox"
-        rows={inbox}
+        rows={shownInbox}
+        total={inbox.length}
+        tags={{
+          filter: tagged.filter,
+          slot: (
+            <TagFilter
+              filter={tagged.filter}
+              onChange={tagged.setFilter}
+              known={data.known}
+              here={hereCounts(inbox.map((i) => i.tags))}
+              shown={shownInbox.length}
+              total={inbox.length}
+              colourOf={tagColour}
+              phone={phone}
+              statusId={tagStatus}
+              notice={tagged.notice}
+            />
+          ),
+          statusId: data.known.length > 0 || tagged.filter ? tagStatus : undefined,
+          colourOf: tagColour,
+        }}
         phone={phone}
         head={stepHead}
         summary={summary}
@@ -788,7 +821,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
             ? continueLabel
             : step === 'inbox'
               ? mainProcesses
-                ? `Process ${itemCount(inbox.length)}`
+                ? startWords.text
                 : 'Continue to Finish'
               : 'Continue';
   const main = step === 'finish' ? () => finish(true) : mainProcesses ? () => process() : step === 'inbox' ? () => inboxNext(true) : next;
@@ -843,7 +876,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   const nextDates = changing && (
     <NextDates data={data} st={st} first={first} held={held?.change ?? null} onClose={() => setChanging(false)} leaveRef={leaveDates} />
   );
-  const fitBar = step !== 'finish' && <FitBar fit={fit} />;
+  const fitBar = step !== 'finish' && <FitBlock fit={fit} />;
   const welcomeLine = welcome && (
     <div className="planundo welcome">
       <span className="grow">{welcome}</span>
@@ -854,7 +887,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   );
   const status = (
     <div className="sr" role="status">
-      {said}
+      {flip ? `${said} ${flip}` : said}
     </div>
   );
   const showPinned = pinned && step !== 'finish';
@@ -894,7 +927,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
           </Button>
           {dates}
           {tabs}
-          {fitBar}
+          {!big && fitBar}
         </div>
         {changing && (
           <Sheet label="Change dates" onClose={() => (leaveDates.current ? leaveDates.current() : setChanging(false))}>
@@ -902,6 +935,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
           </Sheet>
         )}
         <div className="scroll">
+          {big && fitBar}
           {welcomeLine}
           {status}
           {body}
@@ -925,7 +959,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
           <button className="icbtn" type="button" aria-label="Previous step" disabled={at === 0} onClick={() => go(steps[at - 1]!)}>
             <Icon name="chevron-left" />
           </button>
-          <Button variant="primary" className="grow" type="button" onClick={main}>
+          <Button variant="primary" className="grow" type="button" label={mainProcesses ? startWords.name : undefined} onClick={main}>
             {mainLabel}
           </Button>
           <button ref={addRef} className="flowcap" type="button" aria-haspopup="dialog" aria-label="Add a goal, practice, project or Inbox task" onClick={() => setMenu(true)}>

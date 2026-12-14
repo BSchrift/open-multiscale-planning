@@ -15,17 +15,14 @@ import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'r
 import type { HTMLAttributes, KeyboardEvent, ReactNode, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, TouchEvent } from 'react';
 import { currentBlock, isPaused, nextBlock } from '../../../core/blocks';
 import { formatTime, formatTimeOfDay, instantMs, localDate, localMinutes, today, weekStart } from '../../../core/dates';
-import { applyPlanChange } from '../../../core/plan';
-import type { PlanChange } from '../../../core/plan';
 import type { BlockRow } from '../../../core/queries';
-import type { Writer } from '../../../core/records';
 import { dayOffer, dragResult, DRAWN_DAY, freeSlot, GRID, slotContext, slotNotes } from '../../../core/slots';
 import type { Slot } from '../../../core/slots';
 import type { CalendarEvent } from '../../../core/types';
 import { useNav } from '../../app/nav';
 import { requestPrompt } from '../../app/reminders';
 import { requestShowBlock, useShowBlockRequest } from '../../app/showBlock';
-import { useApp, useMutation, useStickyState } from '../../app/store';
+import { useApp, useStickyState } from '../../app/store';
 import { popFor } from '../../components/blocks/BlockName';
 import type { PopFor } from '../../components/blocks/BlockName';
 import { BlockSection } from '../../components/blocks/BlockSection';
@@ -52,6 +49,9 @@ import type { DayData } from './data';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { ZoomButtons } from '../../components/CalendarZoom';
+import { rangesOn } from '../../../core/dayList';
+import { RangeRail } from '../../components/day/RangeRail';
+import { useDayTick } from '../../components/day/useDayTick';
 import { hourHeight, hourLabelStep, ZOOM as LEVELS } from '../../components/zoom';
 import { Segmented } from '../../components/ds/Controls';
 import { CardBody, InLane, minutesWords, Raised, Settling } from './Raised';
@@ -107,6 +107,8 @@ const DAY_TO = 22 * 60;
 const RAISE_PX = 6;
 /** A block in its lane shorter than this has no room for a button on its line, so the button is a chip. */
 const MINI_PX = 32;
+/** A time range's row at the top of its rail: a check circle's height. */
+const RAIL_ROW_PX = 28;
 
 const same = (a: Slot, b: Slot) => a.start === b.start && a.end === b.end;
 const range = (s: Slot) => `${formatTimeOfDay(s.start)} to ${formatTimeOfDay(s.end)}`;
@@ -146,6 +148,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   const raisedId = useRef<string | null>(null);
   const pinch = useRef<{ gap: number; ph: number } | null>(null);
   const toast = useToast();
+  const ticks = useDayTick();
   // Its ask, when a drag or Move to lands a block on another: keep both, replace it, or leave it.
   const actions = useBlockCommands();
   const nav = useNav();
@@ -157,12 +160,13 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   const [deleting, setDeleting] = useState<{ id: string; title: string } | null>(null);
   // A task's block made shorter asks what about the rest, under the timeline, until answered.
   const [split, setSplit] = useState<Shortened | null>(null);
-  const { run } = useMutation((w, fn: (w: Writer) => Promise<PlanChange>) => fn(w));
   const helpId = useId();
   // Where a block being dragged, or just dropped, is drawn, and the suggested time it snaps to.
   // held: still under the pointer, drawn lifted; one let go is put down where it landed while it saves.
   const [drag, setDrag] = useState<{ id: string; slot: Slot; ghost: Slot | null; held?: boolean } | null>(null);
-  const steps = useRef<{ id: string; at: Slot; reverse: PlanChange } | null>(null);
+  // Each run of arrow steps is one control to the undo history, so a run after focus left is a change of its own.
+  const steps = useRef<{ id: string; at: Slot; run: number } | null>(null);
+  const runs = useRef(0);
   // Arrow steps save one after another, each from where the last one put the block, since the day can redraw from a
   // step's save while the next is still saving and show the block a step behind.
   const stepping = useRef(Promise.resolve());
@@ -262,6 +266,16 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   const others = (i: Item) => laneOf.get(i.id)?.with ?? [];
   const alt = (i: Item) => `${i.title}, ${i.time}, ${KIND_WORD[i.kind!]}.${i.note ? ` ${i.note}.` : ''}${overlapNote(others(i))}`;
   const overlaps = (i: Item) => items.some((o) => o !== i && !o.block !== !i.block && o.from < i.to && i.from < o.to);
+  // The day's time ranges, as rails across their hours with a row at the top; blocks across one keep clear of its rail,
+  // and a row whose time a block shares keeps to the rail's side.
+  const rails = rangesOn(data.tasks, data.date, clock).map((r) => {
+    const start = Math.max(from, r.between.from ?? from);
+    const end = Math.min(to, r.between.to ?? to);
+    const rowEnd = Math.min(end, start + (RAIL_ROW_PX * 60) / ph);
+    const beside = items.some((o) => o.block && o.from < rowEnd && start < o.to);
+    return { range: r, start, end, beside };
+  });
+  const railed = (i: Item) => rails.some((r) => i.from < r.end && r.start < i.to);
   // Each group of blocks at the same time shares the room left of any event one of them overlaps, in as many columns
   // as stay readable there, then +N more.
   const [measure, width] = useWidth<HTMLDivElement>();
@@ -304,19 +318,26 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
       steps.current = null;
       return setDrag(null);
     }
-    const reverse = await actions.moveOver(i.id, to, off);
-    if (!reverse) return setDrag(null);
+    const done = await actions.moveOver(i.id, to, off);
+    if (!done) return setDrag(null);
     // Arrow steps in a row are one change, so Undo takes the block back to before the first.
     const prev = steps.current;
-    const first = key && prev?.id === i.id && same(prev.at, from) ? prev.reverse : reverse;
-    steps.current = key ? { id: i.id, at: to, reverse: first } : null;
+    const continues = key && prev?.id === i.id && same(prev.at, from);
+    const run = continues && prev ? prev.run : ++runs.current;
+    steps.current = key ? { id: i.id, at: to, run } : null;
     const notes = slotNotes({ ...to, id: i.id }, workOf(i), ctx);
-    // Undo can put the block back where the day last drew it, before it drew the steps, which wouldn't redraw it.
-    const undo = () => {
-      setDrag(null);
-      return run((w) => applyPlanChange(w, first));
-    };
-    toast.show([`${i.title} is now ${range(to)}.`, ...actions.tookOff(off), ...notes].join(' '), { undo });
+    const moved = `${i.title} is now ${range(to)}.`;
+    toast.show([moved, ...actions.tookOff(off), ...notes].join(' '), {
+      step: {
+        name: 'Move',
+        words: moved,
+        subject: { type: 'time_block', id: i.id },
+        ...(key ? { control: `timeline:${run}`, continues } : {}),
+        ...done,
+        // Undo can put the block back where the day last drew it, before it drew the steps, which wouldn't redraw it.
+        after: () => setDrag(null),
+      },
+    });
     const b = { id: i.id, task_id: i.block?.task_id ?? null, start: from.start, end: from.end };
     setSplit(shortened(b, to, { task: !!i.kind && isTaskBlock(i.kind), underWay: !!i.cur, week: weekStart(data.date), title: i.title, open: split }));
   };
@@ -611,6 +632,18 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
             </button>
           ),
         )}
+        {rails.map((r) => (
+          <RangeRail
+            key={`range:${r.range.task.id}`}
+            range={r.range}
+            day={data.date}
+            today={today(clock)}
+            top={y(r.start)}
+            height={Math.max(RAIL_ROW_PX, y(r.end) - y(r.start))}
+            beside={r.beside}
+            onToggle={(row) => void (row.done ? ticks.untick(row) : ticks.tick(row))}
+          />
+        ))}
         {items.map((i) => {
           const top = i.from;
           const height = Math.max(13, y(i.to) - y(top) - 1);
@@ -639,7 +672,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           const time = (pd ? height >= SECOND_LINE[layout] : !phone && height >= 24) && <span className="time">{i.time}</span>;
           if (!i.block) {
             return (
-              <div key={i.id} className={`cev ${blockClass('event', 'planned', { short: !!compact })}${compact}`} title={i.time} style={style}>
+              <div key={i.id} className={`cev ${blockClass('event', 'planned', { short: !!compact })}${compact}${railed(i) ? ' railclear' : ''}`} title={i.time} style={style}>
                 <span>{i.title}</span>
                 {time}
               </div>
@@ -660,7 +693,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           const drawn = (
             <Tag
               key={i.id}
-              className={`cev ${cls}${compact}${phone ? (resize ? ' tlhold' : '') : move ? ' evdrag' : ''}${lifted ? ' lifted' : ''}`}
+              className={`cev ${cls}${compact}${phone ? (resize ? ' tlhold' : '') : move ? ' evdrag' : ''}${lifted ? ' lifted' : ''}${railed(i) ? ' railclear' : ''}`}
               {...(slider
                 ? {
                     role: 'slider',

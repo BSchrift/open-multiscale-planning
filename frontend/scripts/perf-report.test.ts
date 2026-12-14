@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { changes, confirm, markdown, summaries, table } from './perf-report';
+import { BLOCKING, kpi } from '../../config/perf';
+import { blocked, changes, confirm, markdown, summaries, table } from './perf-report';
 import type { Raw } from './perf-report';
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
@@ -15,8 +16,8 @@ describe('the report', () => {
   it("holds each row to its platform's p95 target, report-only", () => {
     const lines = table(summaries([raw('pr', { 'capture.open': range(1, 100), 'nav.week': range(1, 100) })]));
     expect(lines[0]).toMatch(/^KPI +Platform +Scenario/);
-    // capture.open on a phone: 66 ms at p95.
-    expect(lines[1]).toMatch(/capture\.open .* 66 ms +over, report only$/);
+    // capture.open on a phone, calibrated: 39 ms at p95.
+    expect(lines[1]).toMatch(/capture\.open .* 39 ms +over, report only$/);
     // Week on a phone, one year: 250 ms.
     expect(lines[2]).toMatch(/nav\.week .* 250 ms +ok$/);
   });
@@ -38,6 +39,20 @@ describe('the report', () => {
     const first = changes([base], [raw('pr', { 'capture.save': range(40, 139).map((x) => x * 1.5), 'nav.week': range(60, 159).map((x) => x * 0.7) })]);
     const again = changes([base], [raw('pr', { 'capture.save': range(40, 139).map((x) => x * 1.5), 'nav.week': range(60, 159) })]);
     expect(confirm(first, again).map((c) => [c.kpi, c.verdict])).toEqual([['capture.save', 'slower'], ['nav.week', 'unchanged']]);
+  });
+
+  it('blocks only on a confirmed slower KPI the owner has let block, and says which ones block', () => {
+    const base = raw('main', { 'capture.save': range(40, 139), 'nav.week': range(60, 159), 'capture.open': range(20, 119) });
+    const found = changes([base], [raw('pr', { 'capture.save': range(40, 139).map((x) => x * 1.5), 'nav.week': range(60, 159).map((x) => x * 1.5), 'capture.open': range(20, 119).map((x) => x * 0.7) })]);
+    expect(blocked(found, ['capture.save', 'capture.open']).map((c) => c.kpi)).toEqual(['capture.save']);
+    expect(blocked(found, [])).toEqual([]);
+    expect(markdown(found, '', { blocking: ['capture.save', 'capture.open'] })).toContain('capture.open and capture.save block a merge when slower;');
+    expect(markdown(found, '', { blocking: [] })).toContain('Report only.');
+  });
+
+  it('lets only KPIs the PR check compares block', () => {
+    for (const name of BLOCKING) expect(kpi(name), name).toMatchObject({ kind: 'repeatable' });
+    for (const name of BLOCKING) expect(kpi(name)?.trendOnly, name).toBeUndefined();
   });
 
   it('says when there was no base to compare with', () => {

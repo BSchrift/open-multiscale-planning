@@ -54,6 +54,17 @@ The colours picked for tags, `tag_colours` on the settings record, are one field
 before either syncs end with the map written later. Picks are rare. A rename moves its tag's colour in the same
 transaction, and a merge or delete drops the colour that goes.
 
+## When the API says to slow down
+
+The edge in front of the API limits each sign-in token's requests, and answers one over the limit with a 429 and a
+`Retry-After` header. The apps share one hold across every request to the API: sync, files,
+calendar, export and telemetry (`createRateLimit` in `src/core/sync.ts`). After a 429 that says when to send again, by
+`Retry-After`, or else `RateLimit-Reset` or `RateLimit`'s reset, in seconds or as an HTTP date, nothing goes until then,
+an hour at most. Each request meanwhile gets the same 429 without being sent, so it fails as it would have. A sync keeps
+its outbox, Settings says it didn't work and will try again, as for any failed sync, and the app syncs again by itself
+once the hold ends. Telemetry drops its batches meanwhile. A 429 that doesn't say when, as the gateway's own throttle
+sends, holds nothing: each request is tried again as after any other failure.
+
 ## The 10 GB cap per user
 
 Each user's records share one partition of the table, and pull reads them in order through `by_seq`, a local secondary index. On a table with a local index, DynamoDB caps each partition's item collection at 10 GB: the items themselves plus their copies in the index. `by_seq` copies every attribute, so a record counts about twice. Sync never removes a row, deletes included, so a user's collection only grows.

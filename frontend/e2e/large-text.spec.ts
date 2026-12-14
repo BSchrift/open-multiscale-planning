@@ -11,6 +11,7 @@ import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane, settled, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
+import { NOW, SAMPLE } from './pick-sample';
 import { openStrip, todayRead } from './today';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -288,6 +289,21 @@ test("at the largest text, a status pill's words stay inside its tint", async ({
   await pills.first().scrollIntoViewIfNeeded();
   expect(await spills(pills)).toEqual([]);
   await page.screenshot({ path: info.outputPath('settings-pill-53.png') });
+});
+
+test("at the largest text, Add suggested's sheet scrolls whole, its list with it, rather than in a box of its own", async ({ page }, info) => {
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, SAMPLE);
+  await startPlanningOnToday(page);
+  await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
+  await textSize(page, 53);
+  await page.getByRole('button', { name: /^Add suggested/ }).first().click();
+  const sheet = page.getByRole('dialog', { name: 'Add suggested' });
+  await expect(sheet.getByRole('button', { name: /^Add \d+$/ })).toBeAttached();
+  const [list, whole] = await sheet.evaluate((el) => [el.querySelector('.sgbody')!, el].map((e) => ({ scroll: e.scrollHeight, client: e.clientHeight })));
+  expect(list!.scroll, 'the list scrolls on its own').toBeLessThanOrEqual(list!.client + 1);
+  expect(whole!.scroll, 'the sheet scrolls').toBeGreaterThan(whole!.client);
+  await page.screenshot({ path: info.outputPath('add-suggested-53.png') });
 });
 
 /** The popup's bottom bar, the task popup's and the note popup's: each button whole, over none of the others. */

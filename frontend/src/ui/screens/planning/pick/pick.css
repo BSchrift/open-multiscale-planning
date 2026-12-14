@@ -145,6 +145,9 @@
 /* At the accessibility sizes the time goes under the name, which takes the row's width. */
 :where([data-layout='phone']) .flowpane.big .sgrow{grid-template-columns:44px minmax(0,1fr)}
 :where([data-layout='phone']) .flowpane.big .sgrow>:is(.sgtime,.tq){grid-column:2;justify-self:start}
+/* At the accessibility sizes on phone, the sheet scrolls whole, as planning does, rather than holding the list in a box
+   between its title and its foot. */
+:where([data-layout='phone']) .flowpane.big .sgbody{flex:none;overflow:visible}
 :where([data-layout]) .planning .link.answer{min-width:var(--tap);min-height:var(--tap);padding:0 var(--space-2);font-size:var(--fs-body)}
 /* Update date's tick and note, in its date editor: under the milestone's line on desktop, in a sheet on phone. */
 :where([data-layout]) .keepnote{margin:0;color:var(--ink-2)}

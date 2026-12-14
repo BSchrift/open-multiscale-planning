@@ -3,7 +3,10 @@ on:
   # A branch's pushes run once, through its pull request.
   push:
     branches: [main]
+  # labeled: adding the ios label runs the iPhone tests on a pull request (scripts/ci-changes.sh). Adding any other
+  # label runs the checks again too: skipping the jobs for it would report its required checks as skipped, which passes.
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
   # Every job, the iPhone's included, on the branch it's started on.
   workflow_dispatch:
 
@@ -26,6 +29,8 @@ jobs:
           node-version: 25
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      # The browser jobs' image is the @playwright/test the frontend installs (docs/testing.md, "Playwright's image").
+      - run: scripts/playwright-image.sh check
       # Native and binary downloads are only needed by the Electron and iOS builds.
       - run: npm ci --ignore-scripts
         working-directory: frontend
@@ -60,6 +65,9 @@ jobs:
           node-version: 25
       - run: npm ci
         working-directory: infrastructure
+      # ci-changes.test.ts reads the web app's import graph with the frontend's esbuild.
+      - run: npm ci --ignore-scripts
+        working-directory: frontend
       - run: make test-infra
 
   # The whole local suite with its Docker stand-ins. It needs no secrets, so it also runs on forks.
@@ -81,31 +89,27 @@ jobs:
         working-directory: frontend
       - run: make test-integration
 
-  # The rest of make test-e2e, a part per job so they run side by side. The screens in desktop Chromium and phone WebKit.
+  # The rest of make test-e2e, a part per job so they run side by side. The screens in desktop Chromium and phone
+  # WebKit, in Playwright's image, which holds the browsers and their system libraries (scripts/playwright-image.sh).
   e2e-browser:
     runs-on: ubuntu-latest
     needs: [frontend]
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
+      # The runner's shared memory, not Docker's 64 MB. Privileged, since WebKit ran half again slower in a container
+      # without it, and as fast as on the runner with it. The runner is a throwaway VM whose jobs have root through
+      # sudo anyway, so it grants nothing more.
+      options: --ipc=host --privileged
     steps:
       - uses: actions/checkout@v4
+      # The checkout belongs to the runner's user, not the container's root, so git would refuse to read it.
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: actions/setup-node@v4
         with:
           node-version: 25
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --ignore-scripts
-        working-directory: frontend
-      # Browser builds are made per OS release, and ubuntu-latest moves between releases, so the release is in the key.
-      - id: playwright
-        run: |
-          echo "version=$(node -p "require('playwright-core/package.json').version")" >>"$GITHUB_OUTPUT"
-          . /etc/os-release && echo "os=$ID-$VERSION_ID" >>"$GITHUB_OUTPUT"
-        working-directory: frontend
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ steps.playwright.outputs.os }}-${{ steps.playwright.outputs.version }}-chromium-webkit
-      # The system libraries aren't cached, so this runs either way. It skips browsers already there.
-      - run: npx playwright install --with-deps chromium webkit
         working-directory: frontend
       - run: scripts/e2e.sh browser
       - uses: actions/upload-artifact@v4
@@ -135,17 +139,9 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --ignore-scripts
         working-directory: frontend
-      - id: playwright
-        run: |
-          echo "version=$(node -p "require('playwright-core/package.json').version")" >>"$GITHUB_OUTPUT"
-          . /etc/os-release && echo "os=$ID-$VERSION_ID" >>"$GITHUB_OUTPUT"
-        working-directory: frontend
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ steps.playwright.outputs.os }}-${{ steps.playwright.outputs.version }}-chromium
-      - run: npx playwright install --with-deps chromium
-        working-directory: frontend
+      # Docker and Go run the local stack here on the runner, so only the browsers run in Playwright's image, sharing
+      # the runner's network (scripts/playwright-image.sh serve).
+      - run: scripts/playwright-image.sh serve >>"$GITHUB_ENV"
       - run: scripts/e2e.sh stack
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -177,15 +173,9 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --ignore-scripts
         working-directory: frontend
-      - id: playwright
-        run: echo "version=$(node -p "require('playwright-core/package.json').version")" >>"$GITHUB_OUTPUT"
-        working-directory: frontend
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
-      - run: npx playwright install --with-deps chromium
-        working-directory: frontend
+      # Docker and Go run the local stack here on the runner, so only the browsers run in Playwright's image, sharing
+      # the runner's network (scripts/playwright-image.sh serve).
+      - run: scripts/playwright-image.sh serve >>"$GITHUB_ENV"
       - run: scripts/e2e.sh compat
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -219,15 +209,9 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --ignore-scripts
         working-directory: frontend
-      - id: playwright
-        run: echo "version=$(node -p "require('playwright-core/package.json').version")" >>"$GITHUB_OUTPUT"
-        working-directory: frontend
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
-      - run: npx playwright install --with-deps chromium
-        working-directory: frontend
+      # Docker and Go run the local stack here on the runner, so only the browsers run in Playwright's image, sharing
+      # the runner's network (scripts/playwright-image.sh serve).
+      - run: scripts/playwright-image.sh serve >>"$GITHUB_ENV"
       - run: scripts/e2e.sh stack compat
         env:
           RETENTION: staging
@@ -289,8 +273,9 @@ jobs:
             frontend/test-results
 
   # Whether the iPhone and widgets jobs run, since they hold the few macOS runners: always on main and on a run started
-  # by hand, and for a pull request only when it changes something that job builds or runs (scripts/ci-changes.sh). The
-  # run's summary says which, and why.
+  # by hand, and for a pull request only when it changes something that job builds or runs natively, or has the ios
+  # label (scripts/ci-changes.sh, and "When the iPhone tests run" in docs/testing.md). The run's summary says which, and
+  # why.
   changes:
     runs-on: ubuntu-latest
     outputs:
@@ -301,6 +286,16 @@ jobs:
         with:
           # A pull request's checkout is the merge of the branch into its base, whose first parent is the base.
           fetch-depth: 2
+      # The web app's import graph is esbuild's (frontend/scripts/native-reach.mjs). Main's runs read no diff.
+      - if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 25
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        run: npm ci --ignore-scripts
+        working-directory: frontend
       - id: paths
         run: |
           case "$GITHUB_EVENT_NAME" in
@@ -316,6 +311,7 @@ jobs:
           git diff --name-only --no-renames "$base" HEAD | scripts/ci-changes.sh "$GITHUB_EVENT_NAME"
         env:
           MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+          IOS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'ios') }}
 
   # The real app on an iPhone Simulator, built with the extensions off, as a free personal team would install it, and
   # with them on, as the released app has them. One after the other, the two outlast a job's hour on GitHub's Macs, so
@@ -344,8 +340,10 @@ jobs:
       - run: npm ci --ignore-scripts
         working-directory: frontend
       # Capacitor's and SQLCipher's frameworks come from GitHub's release downloads, which fail now and then. So the
-      # Swift packages are cached by Package.resolved, and resolved before the build with retries, into the
-      # DerivedData the build uses. The cache is saved as soon as it's filled, so a run whose tests fail still keeps it.
+      # Swift packages are cached by Package.resolved and, when the cache doesn't have them, resolved before the build
+      # with retries, into the DerivedData the build uses. With them cached, the build resolves its package graph from
+      # them as it starts, so a step of its own would only load the project twice. The cache is saved as soon as it's
+      # filled, so a run whose tests fail still keeps it.
       - id: spm
         uses: actions/cache/restore@v4
         with:
@@ -354,6 +352,7 @@ jobs:
             frontend/ios/DerivedData/SourcePackages
           key: spm-${{ runner.os }}-${{ hashFiles('frontend/ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
       - name: Resolve Swift packages
+        if: steps.spm.outputs.cache-hit != 'true'
         run: ../scripts/retry.sh "the Swift packages" xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App -derivedDataPath ios/DerivedData
         working-directory: frontend
       - if: steps.spm.outputs.cache-hit != 'true'
@@ -418,6 +417,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # Docker Hub fails to resolve an image now and then.
+      - run: scripts/retry.sh "actionlint's image" docker pull rhysd/actionlint:1.7.12
       - run: docker run --rm -v "$PWD:/repo" --workdir /repo rhysd/actionlint:1.7.12 -color
 
   secret-scan:

@@ -196,7 +196,18 @@ platform.hotkey?.onCapture(() => log('capture'));
 platform.lifecycle.onForeground(() => log('foreground'));
 platform.notifications.onResponse((r) => log(`response:${r.reminder_id}:${r.action_id}`));
 
-button('Ask', async () => `permission:${await platform.notifications.requestPermission()}`);
+// On CI's iOS 26.2 Simulator a tap on the question's Allow, in the moment after the question appears, now and then
+// reaches the page beneath it instead. While the question is up, the page is covered, so a tap that goes through lands
+// on nothing rather than on another button (allowNotifications in MultiscaleUITests.swift).
+button('Ask', async () => {
+  const cover = document.body.appendChild(document.createElement('div'));
+  cover.style.cssText = 'position: fixed; inset: 0';
+  try {
+    return `permission:${await platform.notifications.requestPermission()}`;
+  } finally {
+    cover.remove();
+  }
+});
 const remind = async (inMs: number) => {
   await platform.notifications.replaceAll([
     {

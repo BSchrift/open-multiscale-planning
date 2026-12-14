@@ -35,7 +35,7 @@ import { LambdaInvoke } from 'aws-cdk-lib/aws-scheduler-targets';
 import { Topic } from 'aws-cdk-lib/aws-sns';
 import { Queue, QueueEncryption } from 'aws-cdk-lib/aws-sqs';
 import { EmailSubscription } from 'aws-cdk-lib/aws-sns-subscriptions';
-import { Provider } from 'aws-cdk-lib/custom-resources';
+import { AwsCustomResource, AwsCustomResourcePolicy, PhysicalResourceId, Provider } from 'aws-cdk-lib/custom-resources';
 import { loadRetention } from '../../config/retention.ts';
 import { secondUser } from './config.ts';
 import type { Config, ControlConfig, EnvName } from './config.ts';
@@ -521,14 +521,33 @@ export class MultiscaleStack extends Stack {
     // Raising a mark is an UpdateItem. Cleanup also reads the table and removes what has expired. With attachments, a
     // removed attachment's file goes too: it reads the file# item, then deletes it and takes its bytes off meta#storage
     // in one transaction.
+    // The expiry backfill reads the whole table too, once (below).
     retentionFunction.addToRolePolicy(new PolicyStatement({
       actions: [...new Set([
         'dynamodb:UpdateItem',
-        ...(retention.cleanup ? ['dynamodb:Scan', 'dynamodb:DeleteItem'] : []),
+        'dynamodb:Scan',
+        ...(retention.cleanup ? ['dynamodb:DeleteItem'] : []),
         ...(config.files ? ['dynamodb:GetItem', 'dynamodb:DeleteItem'] : []),
       ])],
       resources: [table.tableArn],
     }));
+    // A record deleted before retention shipped has no TTL attribute, so nothing would ever remove it. The deploy that
+    // creates this resource runs the backfill that gives it one (internal/sync/backfill.go), once per environment: a
+    // later deploy leaves the resource as it is, and so runs nothing. On the function itself, its newest version, not the
+    // alias a canary is still moving. Asynchronous, so the deploy doesn't wait on a scan of the whole table; a failure
+    // shows as the function's errors, and Lambda tries twice more. The backfill is idempotent, so to run it again, bump
+    // the id.
+    new AwsCustomResource(this, 'ExpiryBackfill', {
+      onCreate: {
+        service: 'Lambda',
+        action: 'invoke',
+        parameters: { FunctionName: retentionFunction.functionName, InvocationType: 'Event', Payload: JSON.stringify({ backfill: 'expiry' }) },
+        physicalResourceId: PhysicalResourceId.of('expiry-backfill-1'),
+      },
+      policy: AwsCustomResourcePolicy.fromStatements([new PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [retentionFunction.functionArn] })]),
+      logGroup: functionLogs('ExpiryBackfillLogs'),
+      installLatestAwsSdk: false,
+    });
     if (retention.cleanup) {
       const { days, hours, minutes } = retention.cleanup;
       new Schedule(this, 'CleanupSchedule', {

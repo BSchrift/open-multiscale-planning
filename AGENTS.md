@@ -41,6 +41,9 @@ nothing from the package.
 
 ## Tests
 
+[docs/test-strategy.md](docs/test-strategy.md) draws the whole picture: the rules, each layer with its test count, where
+each suite runs, what covers each platform, and the gates from a push to prod.
+
 | Layer | Runs | Command |
 | --- | --- | --- |
 | Local, no deployment | Unit tests; browser e2e at desktop and phone sizes, with each KPI mark measured once and the KPIs' data loaded whole; the Mac app; a Docker stand-in backend for sync; the last release's web bundle beside this one; the iPhone Simulator | `make test`, `make test-e2e`, `make test-compat`, `make test-ios` |

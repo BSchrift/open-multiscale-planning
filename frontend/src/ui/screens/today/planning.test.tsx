@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
-import { localToInstant } from '../../../core/dates';
+import { instantAt } from '../../../core/time-testing';
 import { weekPlanningId } from '../../../core/planning';
 import { getRecord, listRecords, weekPlanId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
@@ -16,10 +16,7 @@ afterEach(cleanup);
 const ZONE = 'America/Chicago';
 const THIS = '2026-11-02';
 const NEXT = '2026-11-09';
-const at = (date: string, time: string) => {
-  const [h, m] = time.split(':').map(Number);
-  return localToInstant(date, h! * 60 + (m ?? 0), ZONE);
-};
+const at = (date: string, time: string) => instantAt(date, time, ZONE);
 const FRIDAY = at('2026-11-06', '10:00');
 const NEXT_ID = weekPlanningId(NEXT);
 const THIS_ID = weekPlanningId(THIS);

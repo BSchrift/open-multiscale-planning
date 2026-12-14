@@ -32,11 +32,12 @@ class BridgeViewController: CAPBridgeViewController {
             let name = CFNotificationName("io.github.bschrift.multiscale.page-loaded" as CFString)
             CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)
         }
-        // And for each KPI the page measures (src/core/perf.ts), such as a tab drawn with its data, so XCUITest can wait
-        // for the app's word that a page is drawn before it reads it.
+        // And for each KPI the page measures (src/core/perf.ts), such as a tab drawn with its data, and each mark, such as
+        // today:interactive once Today is drawn with its data and taking input, so XCUITest can wait for the app's word
+        // that a page is drawn before it reads it or taps it.
         let content = webView?.configuration.userContentController
         content?.add(MeasureRelay(), name: "measured")
-        let observe = "new PerformanceObserver((list) => { for (const entry of list.getEntries()) webkit.messageHandlers.measured.postMessage(entry.name); }).observe({ type: 'measure' });"
+        let observe = "new PerformanceObserver((list) => { for (const entry of list.getEntries()) webkit.messageHandlers.measured.postMessage(entry.name); }).observe({ entryTypes: ['measure', 'mark'] });"
         content?.addUserScript(WKUserScript(source: observe, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         // And each screen the app shows, as screen.<area> from the Shell's data-screen, so XCUITest can tell a widget's
         // link opened its screen: a tab's KPI starts only from a tap on it, so a link never ends one.
@@ -345,13 +346,15 @@ class UpdatesPlugin: CAPPlugin, CAPBridgedPlugin {
 }
 
 /// How the app runs, for telemetry: its memory footprint, iOS's memory warnings, and how the last run ended. Each sample
-/// is saved as it's taken, so a run iOS kills still leaves its last numbers for the next run to report.
+/// is saved as it's taken, so a run iOS kills still leaves its last numbers for the next run to report. Also shares the
+/// diagnostic log Settings exports.
 @objc(MultiscaleDiagnosticsPlugin)
 class DiagnosticsPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "MultiscaleDiagnosticsPlugin"
     let jsName = "MultiscaleDiagnostics"
     let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "snapshot", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "shareFile", returnType: CAPPluginReturnPromise),
     ]
     private static let key = "multiscale.diagnostics.run"
     private let started = Date()
@@ -426,6 +429,29 @@ class DiagnosticsPlugin: CAPPlugin, CAPBridgedPlugin {
             // Reported once: a reload of the page in this run shouldn't report the last run again.
             if let last = self.previous, self.pageLoads == 1 { result["previous"] = last }
             call.resolve(result)
+        }
+    }
+
+    /// Settings > Export diagnostic log: the share sheet, with the text as a file, for Files, Mail or AirDrop. The web
+    /// view can't download a file itself. The file is removed once the sheet closes.
+    @objc func shareFile(_ call: CAPPluginCall) {
+        guard let name = call.getString("name"), let text = call.getString("text") else {
+            return call.reject("shareFile needs a name and the text")
+        }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent((name as NSString).lastPathComponent)
+        do {
+            try text.write(to: file, atomically: true, encoding: .utf8)
+        } catch {
+            return call.reject("Couldn't write the file: \(error.localizedDescription)")
+        }
+        DispatchQueue.main.async {
+            guard let controller = self.bridge?.viewController else { return call.reject("there's no window to share from") }
+            let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+            // An iPad shows the sheet as a popover, which needs somewhere to point.
+            sheet.popoverPresentationController?.sourceView = controller.view
+            sheet.popoverPresentationController?.sourceRect = CGRect(x: controller.view.bounds.midX, y: controller.view.bounds.midY, width: 0, height: 0)
+            sheet.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: file) }
+            controller.present(sheet, animated: true) { call.resolve() }
         }
     }
 }
@@ -508,7 +534,7 @@ class AppearancePlugin: CAPPlugin, CAPBridgedPlugin {
 }
 
 #if DEBUG
-/// Posts each measure the page reports as a Darwin notification named for it, which XCUITest waits on.
+/// Posts each measure or mark the page reports as a Darwin notification named for it, which XCUITest waits on.
 private final class MeasureRelay: NSObject, WKScriptMessageHandler {
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let name = message.body as? String else { return }

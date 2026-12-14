@@ -45,6 +45,15 @@ const aliasOf = (functionPrefix: string) => {
   assert.ok(hit, `no alias for ${functionPrefix}`);
   return hit;
 };
+// Every host tells browsers to use only HTTPS for a year, not to sniff types, and to send only the origin to other sites.
+const assertStandardHeaders = (template: Template, distribution: any) => {
+  const policy = template.findResources('AWS::CloudFront::ResponseHeadersPolicy')[distribution.DefaultCacheBehavior.ResponseHeadersPolicyId?.Ref];
+  assert.ok(policy, `${distribution.Aliases} sends no response headers`);
+  const headers = policy.Properties.ResponseHeadersPolicyConfig.SecurityHeadersConfig;
+  assert.deepEqual(headers.StrictTransportSecurity, { AccessControlMaxAgeSec: 31536000, IncludeSubdomains: false, Preload: false, Override: true });
+  assert.deepEqual(headers.ContentTypeOptions, { Override: true });
+  assert.deepEqual(headers.ReferrerPolicy, { ReferrerPolicy: 'strict-origin-when-cross-origin', Override: true });
+};
 
 before(() => {
   t = Template.fromStack(build());
@@ -223,8 +232,10 @@ describe('API', () => {
 });
 
 describe('Lambdas', () => {
+  // The deploy's one invoke of the expiry backfill is CDK's own custom resource function, apart from these.
+  const goFunctions = () => ofType('AWS::Lambda::Function').filter(([id]) => !id.startsWith('AWS'));
   it('are exactly five arm64 Go functions', () => {
-    const fns = ofType('AWS::Lambda::Function');
+    const fns = goFunctions();
     assert.equal(fns.length, 5);
     for (const [, f] of fns) {
       assert.deepEqual(f.Properties.Architectures, ['arm64']);
@@ -234,7 +245,7 @@ describe('Lambdas', () => {
   });
 
   it('each has its own role', () => {
-    const roles = new Set(ofType('AWS::Lambda::Function').map(([, f]) => f.Properties.Role['Fn::GetAtt'][0]));
+    const roles = new Set(goFunctions().map(([, f]) => f.Properties.Role['Fn::GetAtt'][0]));
     assert.equal(roles.size, 5);
   });
 
@@ -480,6 +491,22 @@ describe('retention', () => {
     });
   });
 
+  it('runs the expiry backfill once, when the deploy creates it, on the newest version and without waiting for it', () => {
+    for (const env of ['staging', 'prod'] as const) {
+      const resources = Object.values(Template.fromStack(build(env)).toJSON().Resources as Record<string, Resource>);
+      const backfill = resources.filter((r) => r.Type === 'Custom::AWS');
+      assert.equal(backfill.length, 1, env);
+      const create = JSON.stringify(backfill[0].Properties.Create);
+      assert.match(create, /\\"action\\":\\"invoke\\"/);
+      assert.match(create, /\\"InvocationType\\":\\"Event\\"/);
+      assert.match(create, /backfill.*expiry/);
+      assert.match(create, /\\"physicalResourceId\\":\{\\"id\\":\\"expiry-backfill-1\\"\}/);
+      // The function by name, so $LATEST, the version this deploy made, not the alias a canary moves.
+      assert.match(create, /\{"Ref":"RetentionFunction\w+"\}/);
+      assert.equal(backfill[0].Properties.Update, undefined, 'a later deploy runs nothing');
+    }
+  });
+
   it("runs staging's cleanup every 4 minutes, from retention.yaml, and prod has none", () => {
     t.hasResourceProperties('AWS::Scheduler::Schedule', {
       ScheduleExpression: 'rate(4 minutes)',
@@ -492,7 +519,7 @@ describe('retention', () => {
     assert.ok(mapping(prod));
   });
 
-  it('may raise marks, and only on staging read the table and remove from it', () => {
+  it('may raise marks and read the table, and only on staging remove from it', () => {
     const dynamo = policyFor('Retention').flatMap((s) => s.Action).filter((a: string) => a.startsWith('dynamodb:') && !/Stream|Shard|GetRecords/.test(a));
     assert.deepEqual(dynamo.sort(), ['dynamodb:DeleteItem', 'dynamodb:Scan', 'dynamodb:UpdateItem']);
     const prod = Template.fromStack(build('prod')).toJSON().Resources as Record<string, Resource>;
@@ -501,7 +528,7 @@ describe('retention', () => {
       .filter((r) => r.Type === 'AWS::IAM::Policy' && r.Properties.Roles.some((x: any) => x.Ref === role))
       .flatMap((r) => r.Properties.PolicyDocument.Statement.flatMap((st: any) => [st.Action].flat()))
       .filter((a: string) => a.startsWith('dynamodb:') && !/Stream|Shard|GetRecords/.test(a));
-    assert.deepEqual(prodActions, ['dynamodb:UpdateItem']);
+    assert.deepEqual(prodActions.sort(), ['dynamodb:Scan', 'dynamodb:UpdateItem']);
     assert.ok(!actions('Retention').some((a) => a.startsWith('ssm:')));
   });
 });
@@ -842,9 +869,9 @@ describe('the backend canary', () => {
 });
 
 describe('observability', () => {
-  it('sets 30-day retention on all six log groups, and every function uses its own', () => {
+  it('sets 30-day retention on all seven log groups, and every function uses its own', () => {
     const groups = ofType('AWS::Logs::LogGroup');
-    assert.equal(groups.length, 6);
+    assert.equal(groups.length, 7);
     for (const [, g] of groups) assert.equal(g.Properties.RetentionInDays, 30);
     for (const [, f] of ofType('AWS::Lambda::Function')) assert.ok(f.Properties.LoggingConfig.LogGroup);
   });
@@ -1271,7 +1298,10 @@ describe('DNS', () => {
       const policies = z.findResources('AWS::CloudFront::CachePolicy');
       const releasePolicy = policies[byHost(`release.${zone}`).DefaultCacheBehavior.CachePolicyId.Ref];
       assert.deepEqual(releasePolicy.Properties.CachePolicyConfig.ParametersInCacheKeyAndForwardedToOrigin.HeadersConfig, { HeaderBehavior: 'whitelist', Headers: ['Origin'] });
-      for (const host of [`downloads.${zone}`, `release.${zone}`]) assert.equal(byHost(host).DefaultCacheBehavior.ResponseHeadersPolicyId, undefined);
+      const headerPolicies = z.findResources('AWS::CloudFront::ResponseHeadersPolicy');
+      for (const host of [`downloads.${zone}`, `release.${zone}`]) {
+        assert.equal(headerPolicies[byHost(host).DefaultCacheBehavior.ResponseHeadersPolicyId.Ref].Properties.ResponseHeadersPolicyConfig.CorsConfig, undefined);
+      }
       for (const host of [`downloads.${zone}`, `release.${zone}`]) {
         assert.equal(byHost(host).DefaultCacheBehavior.ViewerProtocolPolicy, 'redirect-to-https');
         z.hasResourceProperties('AWS::Route53::RecordSet', { Name: `${host}.`, Type: 'A', AliasTarget: Match.objectLike({}) });
@@ -1310,6 +1340,13 @@ describe('DNS', () => {
       z.hasResourceProperties('AWS::Route53::RecordSet', { Name: `${zone}.`, Type: 'A', AliasTarget: Match.objectLike({}) });
       z.hasResourceProperties('AWS::Cognito::UserPoolClient', { ClientName: 'app', CallbackURLs: Match.arrayWith([`https://${zone}/auth/callback`]) });
       z.hasOutput('WebUrl', { Value: `https://${zone}` });
+    });
+
+    it(`${envName} tells browsers to use HTTPS, not sniff types and send only the origin to other sites, from every host`, () => {
+      const z = zoned(envName, zone);
+      const distributions = Object.values(z.findResources('AWS::CloudFront::Distribution')).map((d) => d.Properties.DistributionConfig);
+      assert.deepEqual(distributions.map((d) => d.Aliases[0]).sort(), [zone, `downloads.${zone}`, `release.${zone}`].sort());
+      for (const d of distributions) assertStandardHeaders(z, d);
     });
   }
 
@@ -1548,6 +1585,7 @@ describe('attachments', () => {
     const headers = zr[distribution.DefaultCacheBehavior.ResponseHeadersPolicyId.Ref].Properties.ResponseHeadersPolicyConfig.SecurityHeadersConfig;
     assert.deepEqual(headers.ContentTypeOptions, { Override: true });
     assert.deepEqual(headers.ContentSecurityPolicy, { ContentSecurityPolicy: "default-src 'none'; sandbox", Override: true });
+    assertStandardHeaders(z, distribution);
   });
 
   it('trusts every configured public key, and the API signs with the one signWith names', () => {
@@ -1600,7 +1638,7 @@ describe('attachments', () => {
     const dynamo = (statements: any[]) => statements.flatMap((s) => s.Action).filter((a: string) => a.startsWith('dynamodb:') && !/Stream|Shard|GetRecords/.test(a)).sort();
     assert.deepEqual(dynamo(retention), ['dynamodb:DeleteItem', 'dynamodb:GetItem', 'dynamodb:Scan', 'dynamodb:UpdateItem']);
     const prod = resourcesOf(withFiles('prod', true));
-    assert.deepEqual(dynamo(policyIn(prod, 'Retention')), ['dynamodb:DeleteItem', 'dynamodb:GetItem', 'dynamodb:UpdateItem']);
+    assert.deepEqual(dynamo(policyIn(prod, 'Retention')), ['dynamodb:DeleteItem', 'dynamodb:GetItem', 'dynamodb:Scan', 'dynamodb:UpdateItem']);
   });
 
   it('gives no other role any access to the files bucket', () => {

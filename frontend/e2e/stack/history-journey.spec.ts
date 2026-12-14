@@ -8,7 +8,7 @@ import { systemClock } from '../../src/core/clock';
 import { historyFacts, keptHistory, seedHistory } from '../../src/core/history-testing';
 import { createHttpSend } from '../../src/core/sync';
 import { memoryTokens } from '../../src/platform/memory';
-import { clearLeftChecks, workJourney } from '../deployed/journey';
+import { clearLeftChecks, timezoneWithRoom, workJourney } from '../deployed/journey';
 import { account, syncNow } from '../seed';
 import { closeDevices, device, startSignIn } from './devices';
 import { target } from './target';
@@ -74,7 +74,9 @@ test("the deployed suite's journey, from Capture to the calendar and back, works
   const changes = keptHistory(deleted, Date.now() + 3_600_000);
   await seedHistory(await sendAs(t.localApi!, user), { changes, unitsPerSecond: Infinity });
 
-  const d = await device(browser, user, { viewport: { width: 1360, height: 1000 } });
+  // Late on a Sunday the week has no room left for a suggested time, so the page runs where it still has, as the deployed
+  // suite's does: from 9:30pm UTC on Sunday 13 December, Week offered the check no time, and the journey waited out its timeout.
+  const d = await device(browser, user, { viewport: { width: 1360, height: 1000 }, timezoneId: timezoneWithRoom() });
   await d.context.addInitScript(slowDatabase);
   await d.page.reload();
   await startSignIn(d.page);

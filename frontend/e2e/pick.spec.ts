@@ -248,19 +248,20 @@ test("a task's time popover starts with no day, and Add day and Add time give it
   if (info.project.name === 'phone') await expectTapTarget(addDay);
   await page.screenshot({ path: `${shots}-pick-day-1-none-light.png` });
   await addDay.click();
-  // One picker of the week's days, with none chosen yet.
-  const day = pop.getByRole('combobox', { name: 'Day' });
-  await expect(day.getByRole('option')).toHaveCount(8);
-  await expect(day).toBeFocused();
-  await expect(day).toHaveValue('');
+  // A one-row calendar of the week, today marked and first in the Tab order, with none chosen yet.
+  const cal = pop.getByRole('radiogroup', { name: 'Day' });
+  await expect(cal.getByRole('radio')).toHaveCount(7);
+  await expect(cal.getByRole('radio', { name: 'Monday, November 16' })).toBeFocused();
+  await expect(cal.getByRole('radio', { name: 'Monday, November 16' })).toHaveAttribute('aria-current', 'date');
+  await expect(cal.getByRole('radio', { checked: true })).toHaveCount(0);
   await pop.getByRole('button', { name: 'Save' }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${shots}-pick-day-2-days-light.png` });
-  await day.selectOption({ label: 'Wed Nov 18' });
+  await cal.getByRole('radio', { name: 'Wednesday, November 18' }).click();
   await pop.getByRole('button', { name: 'Add time' }).click();
   await pop.getByLabel('Start time').fill('14:00');
   await pop.getByLabel('End time').fill('16:00');
   if (info.project.name === 'phone') {
-    await expectTapTarget(day);
+    for (const d of await cal.getByRole('radio').all()) await expectTapTarget(d);
     await expectTapTarget(pop.getByRole('button', { name: 'Clear day' }));
     await expectTapTarget(pop.getByRole('button', { name: 'Clear time' }));
   }
@@ -294,10 +295,10 @@ test('at the largest text the days and times fit the popover', async ({ page }, 
   await project(page, 'Write the quarterly report').getByRole('button', { name: '2h this week: Collect the sources' }).click();
   const pop = page.getByRole('dialog', { name: 'Collect the sources' });
   await pop.getByRole('button', { name: 'Add day' }).click();
-  await pop.getByRole('combobox', { name: 'Day' }).selectOption({ label: 'Sun Nov 22' });
+  await pop.getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: 'Sunday, November 22' }).click();
   await pop.getByRole('button', { name: 'Add time' }).click();
   for (const control of [
-    pop.getByRole('combobox', { name: 'Day' }),
+    ...(await pop.getByRole('radiogroup', { name: 'Day' }).getByRole('radio').all()),
     pop.getByRole('button', { name: 'Clear day' }),
     pop.getByRole('button', { name: 'Clear time' }),
     pop.getByLabel('Start time'),

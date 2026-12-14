@@ -32,6 +32,7 @@ import { createUndoHistory } from './undoHistory';
 import type { UndoHistory } from './undoHistory';
 import type { AppSync } from '../../core/syncRunner';
 import type { AppPlace, NativeUpdates, UpdateStatus, Updater } from '../../core/updates';
+import { noFiles } from '../../core/sync-testing';
 
 export interface HarnessOptions {
   layout?: Layout;
@@ -293,6 +294,39 @@ export function fakeUpdater(
     /** Moves it to another state, as a check would. */
     set,
   } satisfies Updater & { set(next: UpdateStatus): UpdateStatus };
+}
+
+/** Sync as the app sees it, signed in as `email` (no one by default). Nothing reaches a server. */
+export function fakeSync({ email = null }: { email?: string | null } = {}) {
+  const watchers = new Set<() => void>();
+  let syncing = false;
+  return {
+    signIn: vi.fn(async () => undefined),
+    signOut: vi.fn(async () => undefined),
+    syncNow: vi.fn(async () => undefined),
+    settled: vi.fn(async () => undefined),
+    syncing: () => syncing,
+    onSyncing: (listener: () => void) => {
+      watchers.add(listener);
+      return () => void watchers.delete(listener);
+    },
+    /** A sync starting or ending, as the runner tells it. */
+    setSyncing(on: boolean) {
+      syncing = on;
+      for (const watcher of watchers) watcher();
+    },
+    connectCalendar: vi.fn(async () => undefined),
+    refreshCalendar: vi.fn(async () => undefined),
+    disconnectCalendar: vi.fn(async () => undefined),
+    stop: vi.fn(),
+    email: vi.fn(async () => email),
+    eraseAndSignIn: vi.fn(async () => undefined),
+    signedInAt: vi.fn(async (): Promise<number | null> => null),
+    exportData: vi.fn(async () => 'https://files.example.test/export.zip'),
+    deletionTarget: vi.fn(async () => ({ sameAccount: true, email: 'reader@example.com' as string | null })),
+    deleteAccount: vi.fn(async (): Promise<'deleted' | 'sign_in_again' | 'wrong_account' | 'protected'> => 'deleted'),
+    files: noFiles(),
+  } satisfies AppSync & { setSyncing(on: boolean): void };
 }
 
 /** Renders the whole app, with navigation. */

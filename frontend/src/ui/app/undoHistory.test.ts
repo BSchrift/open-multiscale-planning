@@ -1,12 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fixedClock, formatClock } from '../../core/clock';
-import { openDb } from '../../core/db';
 import { applyPlanChange } from '../../core/plan';
 import type { RecordWrite } from '../../core/plan';
 import { applyRemote, getRecord, transact } from '../../core/records';
 import type { Writer } from '../../core/records';
 import { readWrote } from '../../core/undo';
-import { nodeSqliteDriver } from '../../platform/node-sqlite';
+import { openTestDb } from '../../platform/node-sqlite';
 import { createUndoHistory, undoMessage, UNDO_STEPS } from './undoHistory';
 import type { UndoStep } from './undoHistory';
 
@@ -14,7 +13,7 @@ const NOW = '2026-11-04T12:00:00Z';
 
 async function setup() {
   const clock = fixedClock(NOW);
-  const db = await openDb(nodeSqliteDriver());
+  const db = await openTestDb();
   await transact(db, clock, async (w) => {
     await w.create('task', { kind: 'project', title: 'Paint the fence', estimate_min: 60 }, 't');
     await w.create('time_block', { task_id: 't', start: '2026-11-05T09:00:00Z', end: '2026-11-05T10:00:00Z', tz: 'UTC' }, 'b');

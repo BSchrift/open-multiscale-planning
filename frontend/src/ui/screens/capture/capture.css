@@ -149,11 +149,12 @@
 }
 
 /* Capture's own Day and Starts at. On phone, side by side, each labelled above, until the text is too large for both,
-   by their content rather than at a set size: 8em keeps them side by side up to the iPhone's xxL text, and min() stops a
-   column growing wider than the sheet at the largest sizes. */
+   by their content rather than at a set size: 9.5em keeps them side by side, each with its Clear button, at the iPhone's
+   default text, and stacks them from xL, where a date would run past its field beside the button. min() stops a column
+   growing wider than the sheet at the largest sizes. */
 [data-layout='phone'] .capsched {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(8em, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(9.5em, 100%), 1fr));
   align-items: end;
   gap: var(--space-3);
 }
@@ -162,13 +163,10 @@
   min-width: 0;
 }
 
-/* A field with its Clear button beside it, never wrapped under it: on phone the field takes the room the button leaves. */
-.capclear {
-  flex-wrap: nowrap;
-}
-
+/* A field with its Clear button beside it, the field taking the room the button leaves. On phone at the largest text,
+   where 6.5em and the button don't fit the sheet and the date would be cut off, the button goes under the field. */
 [data-layout='phone'] .capclear > .field {
-  flex: 1 1 0;
+  flex: 1 1 6.5em;
   min-width: 0;
 }
 

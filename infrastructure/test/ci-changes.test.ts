@@ -115,7 +115,7 @@ describe('scripts/ci-changes.sh', () => {
     it('skips it for a change to screens that reach none', () => {
       for (const paths of [
         ['frontend/src/ui/screens/inbox/index.tsx'],
-        ['frontend/src/ui/screens/goals/index.tsx', 'frontend/src/ui/screens/week/week.css', 'frontend/src/ui/components/Toast.tsx'],
+        ['frontend/src/ui/screens/goals/index.tsx', 'frontend/src/ui/screens/goals/goals.css', 'frontend/src/ui/components/Toast.tsx'],
       ]) {
         const r = changes('pull_request', paths);
         assert.equal(r.ios, 'ios=false\n', paths.join(' '));

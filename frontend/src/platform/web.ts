@@ -1,17 +1,17 @@
 // The browser build: the web app on the environment's zone, `vite dev` and Playwright screens. Its database is SQLite on
 // the origin private file system (OPFS), in a worker (opfs.worker.ts), so each change is on disk once it commits. Where
-// the browser can't run that, as in Safari's private windows, it's sql.js in memory, saved whole to IndexedDB after each
-// change, as every browser did before OPFS. Sign-in lives in IndexedDB.
+// the browser can't run that, as in Safari's private windows, it's the same SQLite build in memory, saved whole to
+// IndexedDB after each change, as every browser did before OPFS. Sign-in lives in IndexedDB.
 // shortcut: reminders are in-memory, so the web app never notifies; use the Notifications API if it should.
 
-import initSqlJs from 'sql.js';
-import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
+import type { Sqlite3Static } from '@sqlite.org/sqlite-wasm';
+import wasmUrl from '@sqlite.org/sqlite-wasm/sqlite3.wasm?url';
 import { openDb } from '../core/db';
 import type { SqlDriver } from '../core/db';
 import { indexedDbFiles } from './attachment-files';
 import { deepLinks, memoryLifecycle, memoryNotifications } from './memory';
 import type { OpfsCall, OpfsResponse } from './opfs.worker';
-import { sqlJsDriver } from './sqljs-driver';
+import { sqliteWasmDriver } from './sqlite-wasm-driver';
 import type { Platform } from './types';
 import { FILE, get, openStore, put, STORE } from './web-file';
 
@@ -73,19 +73,29 @@ async function openOpfs(): Promise<SqlDriver | undefined> {
   };
 }
 
-/** sql.js in memory, from the file in IndexedDB, and saved back whole after each change. */
+/** SQLite in memory, from the file in IndexedDB, and saved back whole after each change. */
 async function openInIndexedDb() {
-  const SQL = await initSqlJs({ locateFile: () => wasmUrl });
+  // Loaded only here, so a browser on OPFS never loads it on the page, only in its worker.
+  const { default: init } = await import('@sqlite.org/sqlite-wasm');
+  // The bundler's URL for the WebAssembly, as in opfs.worker.ts.
+  const sqlite3 = await (init as unknown as (module: { locateFile(): string }) => Promise<Sqlite3Static>)({ locateFile: () => wasmUrl });
+  const { capi, wasm } = sqlite3;
+  const sqlite = new sqlite3.oo1.DB(':memory:');
   // Private windows can block IndexedDB; the app then simply starts empty on reload.
-  const sqlite = new SQL.Database(await get<Uint8Array>(FILE).catch(() => undefined));
-  const db = await openDb(sqlJsDriver(sqlite));
+  const file = await get<Uint8Array>(FILE).catch(() => undefined);
+  if (file?.byteLength) {
+    // SQLite frees the copy in its memory when the database closes, and grows it as the database does.
+    const flags = capi.SQLITE_DESERIALIZE_FREEONCLOSE | capi.SQLITE_DESERIALIZE_RESIZEABLE;
+    sqlite.checkRc(capi.sqlite3_deserialize(sqlite, 'main', wasm.allocFromTypedArray(file), file.byteLength, file.byteLength, flags));
+  }
+  const db = await openDb(sqliteWasmDriver(sqlite));
 
   // shortcut: a reload or a closed tab within 200ms of an edit loses it, since a browser drops a write started as the page
   // goes, and each save writes the whole file. Only browsers without OPFS take this path.
   let timer: ReturnType<typeof setTimeout> | undefined;
   db.subscribe(() => {
     clearTimeout(timer);
-    timer = setTimeout(() => void put({ [FILE]: sqlite.export() }).catch(() => undefined), 200);
+    timer = setTimeout(() => void put({ [FILE]: capi.sqlite3_js_db_export(sqlite) }).catch(() => undefined), 200);
   });
   return db;
 }

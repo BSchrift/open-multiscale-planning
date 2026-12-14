@@ -322,7 +322,7 @@ private file system (OPFS), so a committed change is on disk.
 **Notes list and Notes search** are read on each device's own database after its first sync, as Today, Week and Done
 are, the median of five runs: the list is what the Notes screen loads, every live note with its attachments counted, and
 search is a keystroke's work, the JavaScript filter over that list, ignoring case and accents. Both are report only until
-they have a baseline. Where sql.js runs, every edit rewrites the whole database to IndexedDB, and notes, never purged
+they have a baseline. Without OPFS, every edit rewrites the whole database to IndexedDB, and notes, never purged
 and some 20,000 characters long, make that file larger for every edit.
 
 **The tag list** is `tagList`: each tag on a live task or note, with how many have it, read on the type index when

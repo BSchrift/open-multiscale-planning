@@ -1,7 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
-import initSqlJs from 'sql.js';
 import { describe, expect, it, vi } from 'vitest';
 import { clockWins, fixedClock, formatClock, nextClock, observeClock, parseClock } from './clock';
 import {
@@ -49,7 +48,6 @@ import { RECORD_TYPES } from './types';
 import type { PlanStretch, RecordChange } from './types';
 import { nodeSqliteDriver, openTestDb } from '../platform/node-sqlite';
 import { sqliteWasmDriver } from '../platform/sqlite-wasm-driver';
-import { sqlJsDriver } from '../platform/sqljs-driver';
 
 const clock = fixedClock('2026-11-02T15:00:00Z', 'America/Chicago');
 
@@ -301,7 +299,6 @@ describe('db', () => {
   // SQLite keeps a view's text as given, so it compares the same in each build the app uses.
   it.each([
     ['this platform', async () => nodeSqliteDriver()],
-    ['sql.js', async () => sqlJsDriver(new (await initSqlJs()).Database())],
     ['SQLite Wasm', async () => sqliteWasmDriver(new (await sqlite3InitModule()).oo1.DB(':memory:'))],
   ])('writes nothing on an open that finds the views as this code makes them, on %s', async (_, make) => {
     const inner = await make();
@@ -804,7 +801,6 @@ describe('applyRemote', () => {
   // A first sync applies tens of thousands of records, and on the Mac and the iPhone every statement crosses a bridge.
   const drivers: [string, () => Promise<SqlDriver>][] = [
     ['this platform', async () => nodeSqliteDriver()],
-    ['sql.js', async () => sqlJsDriver(new (await initSqlJs()).Database())],
     ['SQLite Wasm', async () => sqliteWasmDriver(new (await sqlite3InitModule()).oo1.DB(':memory:'))],
   ];
   const history = historyChanges({ weeks: 16 });
@@ -868,7 +864,6 @@ describe('applyRemote', () => {
 describe('setMany', () => {
   const drivers: [string, () => Promise<SqlDriver>][] = [
     ['this platform', async () => nodeSqliteDriver()],
-    ['sql.js', async () => sqlJsDriver(new (await initSqlJs()).Database())],
     ['SQLite Wasm', async () => sqliteWasmDriver(new (await sqlite3InitModule()).oo1.DB(':memory:'))],
   ];
   // A year: about 2,600 tasks and notes, more than one chunk of 2,000.

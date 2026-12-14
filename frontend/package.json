@@ -41,8 +41,7 @@
     "better-sqlite3": "^13.0.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "rrule": "^2.8.1",
-    "sql.js": "^1.15.2"
+    "rrule": "^2.8.1"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
@@ -58,7 +57,6 @@
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "@types/sql.js": "^1.4.11",
     "@vitejs/plugin-react": "^6.1.2",
     "@vitest/coverage-v8": "^4.1.12",
     "electron": "^45.2.1",

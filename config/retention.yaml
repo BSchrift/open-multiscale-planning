@@ -22,15 +22,16 @@ prod:
   closed: P5Y
   deleted: P30D
 
-# Minutes, so the deployed retention suite watches every stage in one sitting. Deleted outlasts the apps' 5-minute sync,
-# so open devices see a delete before it goes, and each period ends more than two cleanup runs after the one before, so
-# the suite sees each stage apart: one run raises the mark and the next removes. The cleanup reads the whole table, so
-# it runs every 5 minutes rather than every minute, at a fifth of the read units.
+# Minutes, so the deployed retention suite watches every stage in one sitting, inside the 45 minutes the control account
+# allows a build. Deleted outlasts the apps' 5-minute sync, so open devices see a delete before it goes, and each period
+# ends more than two cleanup runs after the one before, so the suite sees each stage apart: one run raises the mark and
+# the next removes. The cleanup reads the whole table, so it runs every 4 minutes rather than every minute, at a quarter
+# of the read units.
 staging:
-  scheduling: PT20M
-  closed: PT35M
+  scheduling: PT14M
+  closed: PT23M
   deleted: PT5M
-  cleanup: PT5M
+  cleanup: PT4M
   cleanupReadUnitsPerSecond: 500
 
 # The same as prod. Tests move the local stack's clock and run its cleanup instead.

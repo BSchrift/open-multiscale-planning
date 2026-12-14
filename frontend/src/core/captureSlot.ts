@@ -1,10 +1,10 @@
-// Capture's own day and time: what its Day and Starts at fields place, kept within what the calendars draw, where they
-// start when the row opens, what the time overlaps, and a day and time found in the name, which Capture only offers.
+// Capture's own day and time: what its Day and Starts at fields place, kept within what the calendars draw, what the time
+// overlaps, and a day and time found in the name, which Capture only offers.
 // Its own rules rather than holdSlot's: a hold drafts an hour and, near the day's end, starts earlier to keep it, while
 // here the start is what was typed and the length is Time's.
 
 import { addDays, formatMinutes, formatTimeOfDay, isDay, weekday } from './dates';
-import { DRAWN_DAY, firstFit, GRID, isOpen } from './slots';
+import { DRAWN_DAY, firstFit, GRID } from './slots';
 import type { Slot, SlotContext, WorkKind } from './slots';
 import type { LocalDate, Minutes, TimeOfDay } from './types';
 
@@ -24,7 +24,7 @@ export interface WhenFields {
 
 /** What the fields show once a change has settled, the block that places, and why, when more than rounding happened. */
 export interface CaptureWhen extends WhenFields {
-  /** Null while a field is empty: Save then saves the task with no block. */
+  /** Null while a field is empty: Save then saves the task with no block, and with the day alone when there is one. */
   slot: Slot | null;
   note?: string;
 }
@@ -39,23 +39,25 @@ export function fieldTime(value: string): TimeOfDay | null {
 }
 
 const nextQuarter = (earliest: SlotContext['earliest']) => Math.ceil(earliest.minutes / GRID) * GRID;
+const MOVED_TODAY = 'Moved to today, the earliest day.';
 
 /**
  * The block the fields place, with the values to write back into them: Starts at on the quarter hour, a day gone by moved
  * to today, a time gone by to the next quarter hour, and the start kept within 6am and 10:45pm, ending by 11pm. Today
- * with no quarter hour left becomes tomorrow.
+ * with no quarter hour left becomes tomorrow. With no start, the day alone, a day gone by moved to today; with no day,
+ * nothing. Neither says why: a field not filled in yet needs no words.
  */
 export function captureWhen(fields: WhenFields, length: Minutes, earliest: SlotContext['earliest']): CaptureWhen {
-  if (!isDay(fields.date)) return { date: '', at: fields.at, slot: null, note: "No day set, so Save won't place it." };
+  if (!isDay(fields.date)) return { date: '', at: fields.at, slot: null };
   const typed = fieldTime(fields.at);
-  if (typed === null) return { date: fields.date, at: '', slot: null, note: "No start time set, so Save won't place it." };
+  if (typed === null) return fields.date < earliest.date ? { date: earliest.date, at: '', slot: null, note: MOVED_TODAY } : { date: fields.date, at: '', slot: null };
   const notes: string[] = [];
   let date = fields.date;
   let start = Math.round(typed / GRID) * GRID;
   const next = nextQuarter(earliest);
   if (date < earliest.date) {
     date = earliest.date;
-    notes.push('Moved to today, the earliest day.');
+    notes.push(MOVED_TODAY);
   }
   if (date === earliest.date && next > LAST_START) {
     date = addDays(date, 1);
@@ -73,27 +75,6 @@ export function captureWhen(fields: WhenFields, length: Minutes, earliest: SlotC
   const end = Math.min(start + length, DRAWN_DAY.to);
   if (start + length > DRAWN_DAY.to) notes.push(endsAt(DRAWN_DAY.to));
   return { date, at: timeField(start), slot: { date, start, end }, ...(notes.length ? { note: notes.join(' ') } : {}) };
-}
-
-/** The day the row opens on: today, or tomorrow once today has no quarter hour left before the calendar ends. */
-export function openingDay(earliest: SlotContext['earliest']): LocalDate {
-  return nextQuarter(earliest) > LAST_START ? addDays(earliest.date, 1) : earliest.date;
-}
-
-/**
- * Where Starts at opens on a day: today, the first free time of the length after the next quarter hour, found as Move
- * to finds its Next free time (nothing placed, no other calendar's event, inside the available hours for that kind of
- * work), or the next quarter hour when none is; another day, the first free time from the start of the available hours,
- * or where they start. Without the week's context, as when it couldn't be read, the next quarter hour or 6am.
- */
-export function openingStart(date: LocalDate, length: Minutes, kind: WorkKind, earliest: SlotContext['earliest'], ctx: SlotContext | null): TimeOfDay {
-  const today = date === earliest.date;
-  const from = today ? Math.max(nextQuarter(earliest), DRAWN_DAY.from) : DRAWN_DAY.from;
-  const free = ctx ? firstFit(date, from, length, kind, { ...ctx, earliest }) : null;
-  if (free !== null) return free;
-  if (today || !ctx) return from;
-  for (let m = from; m <= LAST_START; m += GRID) if (isOpen(ctx.availability, date, m, kind)) return m;
-  return from;
 }
 
 /** "Overlaps Team sync prep by 15m.", for the first of these the slot overlaps. */
@@ -177,8 +158,8 @@ function firstWord(re: RegExp, text: string, valid: (m: RegExpExecArray) => bool
  * Today, tomorrow or a weekday, and a time such as 3pm, 3:30pm, 15:00 or at 2, in the name, for Capture to offer, never
  * to place by itself. A weekday is the next one, today's included unless its time has gone by; a time alone is today's,
  * or tomorrow's once it has gone by. Null when the name has neither, when a word before either says it isn't when to do
- * the task, for today alone, which Add a day and time already opens on, when the time wouldn't place as found (gone by
- * today, outside the calendar's hours, off the quarter hour), or when nothing of the name would be left.
+ * the task, when the time wouldn't place as found (gone by today, outside the calendar's hours, off the quarter hour), or
+ * when nothing of the name would be left.
  */
 export function findWhen(text: string, earliest: SlotContext['earliest']): FoundWhen | null {
   const day = firstWord(DAY_WORDS, text);
@@ -201,7 +182,7 @@ export function findWhen(text: string, earliest: SlotContext['earliest']): Found
     const ahead = (WEEKDAYS.indexOf(word) - weekday(date) + 7) % 7;
     date = addDays(date, ahead === 0 && gone ? 7 : ahead);
   }
-  if (start == null) return date === earliest.date ? null : { date, start: null, name, words: day![0] };
+  if (start == null) return { date, start: null, name, words: day![0] };
   const placed = captureWhen({ date, at: timeField(start) }, GRID, earliest).slot;
   if (placed?.date !== date || placed.start !== start) return null;
   return { date, start, name, words: found.map((m) => m[0]).join(' ') };

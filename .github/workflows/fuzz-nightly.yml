@@ -1,0 +1,71 @@
+name: Fuzz nightly
+# The fuzz tests (README.md, "Fuzz tests") searched for longer than PR CI can: every Go fuzz target for a minute, and
+# every TypeScript property 50 times over from a new seed. Report-only and never a required check: a failure fails the
+# run, which emails it, and the input it found becomes a committed regression example through a normal PR.
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-nightly
+  cancel-in-progress: false
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+          cache-dependency-path: |
+            backend/go.sum
+            config/go.sum
+      # go test -fuzz takes one package and one target at a time. A failing input lands in the package's testdata/fuzz.
+      - name: Fuzz each target for a minute
+        run: |
+          status=0
+          for module in config backend; do
+            cd "$GITHUB_WORKSPACE/$module"
+            for pkg in $(go list ./...); do
+              for target in $(go test -list '^Fuzz' "$pkg" | grep '^Fuzz' || true); do
+                echo "::group::$pkg $target"
+                go test "$pkg" -run '^$' -fuzz "^${target}\$" -fuzztime 60s || status=1
+                echo "::endgroup::"
+              done
+            done
+          done
+          exit "$status"
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: go-fuzz-inputs
+          path: |
+            config/**/testdata/fuzz/
+            backend/**/testdata/fuzz/
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 25
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --ignore-scripts
+        working-directory: frontend
+      # The seed is printed first, so a failure replays with it and the FUZZ_PATH the failure prints. Fifty times the
+      # runs can pass the default 5-second test timeout without anything being wrong, so the job's limit is the ceiling.
+      - name: Run the property tests 50 times over
+        run: |
+          seed=$(( (RANDOM << 15) | RANDOM ))
+          echo "FUZZ_SEED=$seed"
+          FUZZ_SEED=$seed FUZZ_RUNS=5000 npx vitest run fuzz.test --testTimeout=1500000
+        working-directory: frontend

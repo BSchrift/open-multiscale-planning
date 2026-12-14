@@ -54,7 +54,18 @@ async function ringContrast(item: Locator): Promise<number> {
     const style = getComputedStyle(el);
     return [style.outlineColor, style.outlineStyle === 'none' ? 0 : parseFloat(style.outlineWidth), getComputedStyle(el.closest('[role="menu"]')!).backgroundColor] as const;
   });
-  if (width < 2) return 0;
+  return width < 2 ? 0 : contrast(ring, behind);
+}
+
+/** The contrast of the lit item's edge, an inset shadow 4px wide at its start, against its menu; 0 with no edge. */
+async function edgeContrast(item: Locator): Promise<number> {
+  const [shadow, behind] = await item.evaluate((el) => [getComputedStyle(el).boxShadow, getComputedStyle(el.closest('[role="menu"]')!).backgroundColor] as const);
+  const edge = /^(rgba?\([^)]*\)) 4px 0px 0px( 0px)? inset$/.exec(shadow);
+  return edge ? contrast(edge[1]!, behind) : 0;
+}
+
+/** WCAG's contrast between two computed colours. */
+function contrast(a: string, b: string): number {
   const lum = (c: string) => {
     const [r, g, b] = c.match(/[\d.]+/g)!.slice(0, 3).map((v) => {
       const x = Number(v) / 255;
@@ -62,7 +73,7 @@ async function ringContrast(item: Locator): Promise<number> {
     });
     return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
   };
-  const [hi, lo] = [lum(ring), lum(behind)].sort((x, y) => y - x);
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
   return (hi! + 0.05) / (lo! + 0.05);
 }
 
@@ -200,6 +211,12 @@ test("Today: a block's quick menu opens on a right-click or Shift-F10 on desktop
     await expect(page.getByText(/ is now /)).toHaveCount(0);
     await expect(page.getByRole('dialog')).toHaveCount(0);
     for (const item of await menu('Write the report').getByRole('menuitem').all()) await expectTapTarget(item);
+    // The item focused as it opens is lit by an accent edge at 3:1 against the menu: its wash alone is about 1.2:1 in dark.
+    await expect(menu('Write the report').getByRole('menuitem', { name: 'Done' })).toBeFocused();
+    await page.emulateMedia({ colorScheme: 'dark' });
+    expect(await edgeContrast(menu('Write the report').getByRole('menuitem', { name: 'Done' }))).toBeGreaterThanOrEqual(3);
+    await shot('today-menu-dark');
+    await page.emulateMedia({ colorScheme: 'light' });
     await shot('today-menu');
     await menu('Write the report').getByRole('menuitem', { name: 'Move to' }).tap();
     await expect(menu('Move to').getByRole('menuitem')).toHaveText(['Back', 'Next free time, 5pm', 'Tomorrow, 4pm', 'Choose a time…']);
@@ -211,11 +228,18 @@ test("Today: a block's quick menu opens on a right-click or Shift-F10 on desktop
     await report.click({ button: 'right' });
     await expect(menu('Write the report').getByRole('menuitem')).toHaveText(['Done', 'Start now', 'Move to', 'Open', 'Remove from calendar', 'Delete task…']);
     await expect(menu('Write the report').getByRole('menuitem', { name: 'Done' })).toBeFocused();
+    // The lit item, the one focused or under the pointer, has an accent edge at 3:1 against the menu in both themes:
+    // its tint alone is about 1:1 in dark.
+    for (const scheme of ['dark', 'light'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      expect(await edgeContrast(menu('Write the report').getByRole('menuitem', { name: 'Done' })), scheme).toBeGreaterThanOrEqual(3);
+    }
     await shot('today-menu');
     await menu('Write the report').getByRole('menuitem', { name: 'Move to' }).hover();
     await expect(menu('Move to').getByRole('menuitem')).toHaveText(['Next free time, 5pm', 'Tomorrow, 4pm', 'Choose a time…']);
     await shot('today-menu-move');
     await page.emulateMedia({ colorScheme: 'dark' });
+    expect(await edgeContrast(menu('Write the report').getByRole('menuitem', { name: 'Move to' }))).toBeGreaterThanOrEqual(3);
     await shot('today-menu-move-dark');
     await page.emulateMedia({ colorScheme: 'light' });
     // Esc closes the submenu, then the menu, and focus is back on the block.

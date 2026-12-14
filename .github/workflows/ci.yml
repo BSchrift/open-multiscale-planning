@@ -196,7 +196,7 @@ jobs:
             frontend/test-results
 
   # The two suites staging runs on each release, sync and cross-version, with staging's retention rather than local's:
-  # both bundles and the stack keep a closed task 35 minutes and a deleted one 5, as there. A test that leans on an old
+  # both bundles and the stack keep a closed task 23 minutes and a deleted one 5, as there. A test that leans on an old
   # record staying, as one whose seed finished it the day before, fails here rather than on staging. The old bundle
   # takes RETENTION once its commit has it.
   e2e-staging-retention:
@@ -288,19 +288,20 @@ jobs:
             frontend/playwright-report
             frontend/test-results
 
-  # Whether the iPhone jobs run, since they hold two of the few macOS runners for about half an hour: always on main and
-  # on a run started by hand, and for a pull request only when it changes something the iPhone app is built from or runs
-  # (scripts/ci-changes.sh). The run's summary says which, and why.
+  # Whether the iPhone and widgets jobs run, since they hold the few macOS runners: always on main and on a run started
+  # by hand, and for a pull request only when it changes something that job builds or runs (scripts/ci-changes.sh). The
+  # run's summary says which, and why.
   changes:
     runs-on: ubuntu-latest
     outputs:
-      ios: ${{ steps.ios.outputs.ios }}
+      ios: ${{ steps.paths.outputs.ios }}
+      widgets: ${{ steps.paths.outputs.widgets }}
     steps:
       - uses: actions/checkout@v4
         with:
           # A pull request's checkout is the merge of the branch into its base, whose first parent is the base.
           fetch-depth: 2
-      - id: ios
+      - id: paths
         run: |
           case "$GITHUB_EVENT_NAME" in
             pull_request) base=HEAD^1 ;;
@@ -329,8 +330,9 @@ jobs:
       fail-fast: false
       matrix:
         extensions: [NO, YES]
-    # About 20 minutes with the extensions off and 30 with them on, plus up to 11 when a test on the real clock reaches
-    # its seed in the last ten minutes of a day (UTC), which it waits out.
+    # About 30 minutes each: each test runs in one build only, Capture's and the task popup's with the extensions off to
+    # even the two out. Plus up to 11 when a test on the real clock reaches its seed in the last ten minutes of a day
+    # (UTC), which it waits out.
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -390,11 +392,12 @@ jobs:
 
   # The iPhone widgets' Swift package: the snapshot, the timeline, the action queue and the contract fixtures the frontend
   # job's tests check, on macOS with no Simulator; then every widget rendered on an iPhone Simulator, checked to fit at
-  # every text size, with the pictures kept for review. Skipped, which counts as passing, with the iPhone builds.
+  # every text size, with the pictures kept for review. Skipped, which counts as passing, when the changes job finds
+  # nothing of the widgets' changed: the package builds from its own folder, so most iPhone changes don't reach it.
   widgets:
     runs-on: macos-15
     needs: [changes]
-    if: needs.changes.outputs.ios == 'true'
+    if: needs.changes.outputs.widgets == 'true'
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4

@@ -384,7 +384,7 @@ often that happens before prod relies on it: its schedule still reads everything
 calendar whose events changed though no notification read them, as `CalendarMissedChanges`, beside
 `CalendarNotifications`.
 
-Local and staging run `on`. Prod is `off` until the owner turns it on, in two releases of `config/env/prod.yaml`:
+Local and staging run `on`. Prod turns it on in two releases of `config/env/prod.yaml`, and runs `shadow` now:
 
 1. Put prod's channel key in SSM, as in [setup.md](setup.md#9-create-the-google-oauth-client), then set `push:
    "shadow"`. Leave it a week: `CalendarMissedChanges` under 5% of `CalendarNotifications`, no

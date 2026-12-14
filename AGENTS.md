@@ -184,7 +184,7 @@ Then wait for CI. A PR merges only with every check green.
   | Staging | Built once, deployed by a 10-minute canary, tested against the web app it still serves as prod is, then published and tested again | The pipeline, on each main commit |
   | Window before prod | An email says the commit passed staging and when it goes to prod, with a link to send it sooner. No approval: it goes then unless stopped, by `make pipeline-stop` | The pipeline; the owner may stop it |
   | Prod | The same build, by a canary of 10% for 5 minutes. An alarm rolls it back by itself. Then tested, then the web app and the feed are published | The pipeline |
-  | Signed apps | `make release-tag`, then `make release ENV=prod` from the tag | Owner, on the Mac |
+  | Signed apps | GitHub Actions builds the Mac app and uploads the iPhone app to TestFlight; the pipeline publishes each with its feed | The pipeline |
 
   To roll back, revert on main and let it release. `make release-surface` switches the web app or one app's feed back
   to a version kept. `make pipeline-pause` holds main's commits back, and `make promote` starts a run by hand.

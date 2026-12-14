@@ -1015,7 +1015,7 @@ export class MultiscaleStack extends Stack {
         target: RecordTarget.fromAlias(new ApiGatewayv2DomainProperties(apiDomain.regionalDomainName, apiDomain.regionalHostedZoneId)),
       });
 
-      // Releases, built and signed on a Mac by scripts/release.sh: the Mac app's disk image on downloads.<zone>, the feed
+      // Releases, as the release pipeline publishes them: the Mac app's disk image on downloads.<zone>, the feed
       // the apps update from on release.<zone>, and the web app on the zone itself. One private bucket, a folder per host.
       // The apps fetch the feed from their own origins: app:// on the Mac, capacitor:// on iPhone. S3 answers CORS and
       // Origin is in the release host's cache key, so every cached copy suits the request it's served to. CloudFront's

@@ -349,7 +349,8 @@ esac`);
     assert.match(s.log(), /git -C \S+ fetch --quiet origin abc1234def\n/);
     assert.match(s.log(), /git -C \S+ tag -a release-2026-11-13 -m Released to prod by the pipeline\. Canary skipped\. Release alarms off\. abc1234def\n/);
     assert.match(s.log(), /git -C \S+ push --quiet origin release-2026-11-13\n/);
-    assert.match(r.stdout, /Tagged abc1234def as release-2026-11-13\. Build the signed apps from it: git checkout release-2026-11-13 && make release ENV=prod/);
+    assert.match(r.stdout, /Tagged abc1234def as release-2026-11-13\.\n/);
+    assert.doesNotMatch(r.stdout, /make release/);
   });
 
   it("numbers a second release on the same day, whether the day's tag is in this clone or only on GitHub", () => {
@@ -625,7 +626,7 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
       if (feed) for (const key of Object.values(FEEDS)) s.put(key, feed);
       const r = s.run(['release-staging'], artifacts(s));
       assert.equal(r.status, 0, r.stderr);
-      assert.match(r.stdout, /needs a newer Mac and iPhone app than staging's feeds serve(.*\n)*.*make release ENV=staging/);
+      assert.match(r.stdout, /needs a newer Mac and iPhone app than staging's feeds serve(.*\n)*.*set up the Mac release/);
       assert.equal(s.get(FEEDS.desktop), feed || null);
       assert.equal(s.get(FEEDS.iphone), feed || null);
       assert.equal(s.get('s3://bucket/web/index.html'), '<html>new</html>');
@@ -655,27 +656,6 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     assert.match(r.stdout, /needs a newer Mac app than staging's feeds serve/);
     assert.equal(s.get(FEEDS.desktop), feedWith(shell));
     assert.equal(s.get(FEEDS.iphone), release);
-  });
-
-  it('uploads and switches for release.sh on a Mac, as the profile it signed in with, and refuses a version not uploaded', () => {
-    const s = sandbox();
-    writeFileSync(join(s.config, 'staging.outputs.json'), JSON.stringify({ ReleaseBucket: 'bucket' }));
-    const a = artifacts(s);
-    const mac = { AWS_PROFILE: 'ms-staging' };
-    const up = s.run(['upload', 'staging', join(a.CODEBUILD_SRC_DIR_Built!, 'web/staging'), a.CODEBUILD_SRC_DIR_SignedStaging!], mac);
-    assert.equal(up.status, 0, up.stderr);
-    assert.equal(up.stdout, `${VERSION}\n`);
-    assert.equal(s.get('s3://bucket/web/index.html'), null);
-    for (const surface of ['web', 'desktop', 'iphone']) assert.equal(s.run(['switch', 'staging', surface, VERSION], mac).status, 0);
-    assert.equal(s.get('s3://bucket/web/index.html'), '<html>new</html>');
-    for (const feed of Object.values(FEEDS)) assert.equal(s.get(feed), release);
-    assert.match(s.log(), /aws AWS_PROFILE=ms-staging s3 cp s3:\/\/bucket\/versions\/0\.1\.0-abc\/release\.json s3:\/\/bucket\/release\/iphone\/release\.json/);
-    const missing = s.run(['switch', 'staging', 'web', '0.1.0-zzz'], mac);
-    assert.notEqual(missing.status, 0);
-    assert.match(missing.stderr, /staging has no version 0\.1\.0-zzz uploaded/);
-    for (const surface of ['watch', 'shared']) assert.notEqual(s.run(['switch', 'staging', surface, VERSION], mac).status, 0);
-    assert.equal(s.get(ROOT_FEED), null);
-    assert.deepEqual(history(s).web!.map((l) => l.version), [VERSION]);
   });
 
   it('turns the release alarms off for both environments when the run asks, and only then', () => {
@@ -1061,7 +1041,7 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     const r = s.run(['release-staging'], withMac(s, { electron: 'e2', ios: 'i1' }, false));
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /needs a newer Mac app than staging's feeds serve, so those feeds stay as they are(.*\n)*.*The first run whose MacApp step finds/);
-    assert.doesNotMatch(r.stdout, /make release ENV=staging/);
+    assert.doesNotMatch(r.stdout, /set up the Mac release/);
     assert.doesNotMatch(s.log(), /downloads/);
     assert.equal(s.get(FEEDS.desktop), feedWith(shell));
     assert.equal(s.get(FEEDS.iphone), release);
@@ -1127,7 +1107,7 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
       assert.equal(r.status, 0, r.stderr);
       assert.match(r.stdout, /needs a newer iPhone app than staging's feeds serve, so those feeds stay as they are/);
       assert.match(r.stdout, /The first run once the newest TestFlight build testers can install has this native code switches the iPhone feed/);
-      assert.doesNotMatch(r.stdout, /make release ENV=staging/);
+      assert.doesNotMatch(r.stdout, /set up the Mac release/);
       assert.equal(s.get(FEEDS.desktop), release);
       assert.equal(s.get(FEEDS.iphone), feedWith(shell));
       assert.match(s.log(), /EXPECT_FEEDS=desktop SKIP_IOS/);
@@ -1140,7 +1120,7 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     testflight(s, out);
     const r = s.run(['release-staging'], { ...artifacts(s, { electron: 'e2', ios: 'i2' }), MAC_INBOX_BUCKET: 'inbox-bucket' });
     assert.equal(r.status, 0, r.stderr);
-    assert.match(r.stdout, /needs a newer Mac app than staging's feeds serve(.*\n)*.*make release ENV=staging/);
+    assert.match(r.stdout, /needs a newer Mac app than staging's feeds serve(.*\n)*.*set up the Mac release/);
     assert.equal(s.get(FEEDS.desktop), feedWith(shell));
     assert.equal(s.get(FEEDS.iphone), release);
     assert.match(s.log(), /EXPECT_FEEDS= iphone SKIP_IOS/);

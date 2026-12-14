@@ -419,7 +419,7 @@ func FuzzWriteArchive(f *testing.F) {
 		}
 		slices.SortFunc(records, func(a, b sync.Change) int { return strings.Compare(a.Type+"\x00"+a.ID, b.Type+"\x00"+b.ID) })
 
-		s := &Service{DB: fileTable{items: items}, Records: records, Objects: bodies{held: held}}
+		s := &Service{DB: fileTable{items: items}, Records: records, Objects: bodies{held: held}, Identity: noEmail{}}
 		var buf bytes.Buffer
 		counts, err := s.writeArchive(context.Background(), sub, &buf, at)
 		if outside {
@@ -546,6 +546,11 @@ func FuzzWriteArchive(f *testing.F) {
 	})
 }
 
+// noEmail is a user pool whose sign-ins have no email: the export asks it for nothing else.
+type noEmail struct{ Identity }
+
+func (noEmail) Email(context.Context, string) (string, error) { return "", nil }
+
 func exportOne(t *testing.T, records sortedRecords, objects map[string]string) map[string]string {
 	t.Helper()
 	const sub = "user-sub-1"
@@ -559,7 +564,7 @@ func exportOne(t *testing.T, records sortedRecords, objects map[string]string) m
 		}
 	}
 	var buf bytes.Buffer
-	s := &Service{DB: fileTable{items: items}, Records: records, Objects: bodies{held: held}}
+	s := &Service{DB: fileTable{items: items}, Records: records, Objects: bodies{held: held}, Identity: noEmail{}}
 	if _, err := s.writeArchive(context.Background(), sub, &buf, time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)); err != nil {
 		t.Fatal(err)
 	}

@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { addToBacklog } from '../../../core/backlog';
 import { fixedClock } from '../../../core/clock';
 import type { Writer } from '../../../core/records';
-import type { TagFilter } from '../../../core/tags';
+import { filtered, pills, slotButton } from '../tags-testing';
 import { renderScreen } from '../../app/testing';
 
 afterEach(() => {
@@ -30,14 +30,9 @@ async function seed(w: Writer) {
   await w.create('task', { kind: 'inbox', title: 'Call the plumber', tags: ['home'] }, 'i1');
 }
 
-/** The tag filter as the slot keeps it on this device, chosen today. */
-const filtered = (filter: TagFilter) => localStorage.setItem('multiscale.tagFilter', JSON.stringify({ ...filter, day: '2026-11-02' }));
-
 const rowOf = (title: string) => screen.getByText(title).closest<HTMLElement>('.taskline')!;
-const pills = (el: Element) => [...el.querySelectorAll('.tagpill')].map((p) => p.textContent);
 const tasks = () => [...document.querySelectorAll('.taskline .rowbtn > .grow')].map((n) => n.textContent);
 const notes = () => [...document.querySelectorAll('.homenotes .ntitle')].map((n) => n.textContent);
-const slotButton = () => screen.getByRole('button', { name: /^Tags, showing/ });
 
 describe.each(['desktop', 'phone'] as const)('tags in Goals, on %s', (layout) => {
   it("shows a project's tasks and notes with their tags, and the slot after its page's title", async () => {

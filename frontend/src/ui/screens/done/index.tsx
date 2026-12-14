@@ -256,8 +256,10 @@ export default function DoneScreen(props: ScreenProps) {
           {untagged ? nothingTagged('Done', filter) : date === today ? 'Nothing done yet today' : `Nothing done on ${title.split(',')[0]}`}
         </div>
       )}
-      {/* Add something you did sits under the day's finished list, or under the line that says there's none. */}
-      <Group title="Done" empty={!done.finished.length} foot={<AddDone key={date} day={date} tags={filter?.tags ?? []} colourOf={tagColour} />}>
+      {/* Add something you did sits under the day's finished list, or under the line that says there's none. It follows
+          the day chosen rather than the day drawn, which lags while the next loads: keyed to the drawn day, a line
+          opened in that moment would close as the day arrived. */}
+      <Group title="Done" empty={!done.finished.length} foot={<AddDone key={day} day={day} tags={filter?.tags ?? []} colourOf={tagColour} />}>
         {done.finished.map((f) => (
           <li key={f.id} className="donerow" tabIndex={-1}>
             <span className="donetime">{formatTime(f.at, f.zone)}</span>

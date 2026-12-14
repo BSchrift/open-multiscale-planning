@@ -120,7 +120,7 @@ test(`sync on a ${NETWORK} network: a push, its wait, and the other device's pul
     await phone.keyboard.press('Enter');
     await phone.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
-    // The push goes 2 seconds after the last edit; a flaky network may need tries.
+    // The push goes 2 seconds after the last edit, here the only one; a flaky network may need tries.
     await waitForMeasure(phone, 'sync.push').catch(() => undefined);
     await collectSync(phone, results);
     // The pull ends once a screen draws what it brought.
@@ -194,6 +194,10 @@ test.describe('on a good network', () => {
     for (const page of [...pages, ...pages]) await syncNow(page);
     for (const page of pages) await collectSync(page, results);
     results.write();
+    // Edits a second apart never stop for the 2 seconds a push waits for, so each goes 10 seconds after the first edit
+    // it carries (core/syncRunner.ts): with its reply, within 12. Without that cap, nothing went until the minute was up.
+    expect(p95(results.samples.get('sync.push'))).toBeGreaterThan(0);
+    expect(p95(results.samples.get('sync.push'))).toBeLessThan(12_000);
     // Inbox's count in the navigation, which every capture adds to: the same on both, and all of them.
     const inbox = (page: Page) => page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Inbox/ }).textContent();
     await expect.poll(async () => (await Promise.all(pages.map(inbox))).join(' and ')).toMatch(/^(Inbox\d+) and \1$/);

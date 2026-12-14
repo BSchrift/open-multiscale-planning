@@ -391,13 +391,15 @@ func (s *Store) mergeAll(changes []Change, stored map[string]Fields, who pusher)
 
 // expiry is when a record expires: its expires_at, which the app works out, or else, for a record deleted by an app
 // from before that or by the calendar worker, its deleted_at plus the deleted period.
-func (s *Store) expiry(fields Fields) (time.Time, bool) {
+func (s *Store) expiry(fields Fields) (time.Time, bool) { return recordExpiry(fields, s.Expiry) }
+
+func recordExpiry(fields Fields, e *Expiry) (time.Time, bool) {
 	if at, ok := instantField(fields, "expires_at"); ok {
 		return at, true
 	}
-	if s.Expiry != nil {
+	if e != nil {
 		if at, ok := instantField(fields, "deleted_at"); ok {
-			return s.Expiry.Deleted.After(at), true
+			return e.Deleted.After(at), true
 		}
 	}
 	return time.Time{}, false

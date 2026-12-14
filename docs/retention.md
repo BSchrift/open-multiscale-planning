@@ -233,7 +233,7 @@ saves it to Files.
 - The job reads the partition and streams a zip into the files bucket at `exports/<hashed sub>/<random>.zip`, holding no
   more in memory than the attachments' names: records and notes go into the zip as they're read. Every key it reads from
   the person's items, a file's or the export's, must be under the person's own prefix, or it's refused. It holds:
-  - `README.md`, saying what's where;
+  - `README.md`, saying what's where, with the sign-in's email from the user pool;
   - `records/<type>.json`, every record of every type the server holds, read generically, so a new type such as notes
     comes along without a change here. Each record is its id and its fields' values, without sync's clocks. Deleted
     records within their 30 days are included with `deleted_at`, and expired ones that TTL hasn't reached yet aren't;

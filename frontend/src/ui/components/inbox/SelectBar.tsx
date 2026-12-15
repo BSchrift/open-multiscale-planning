@@ -2,11 +2,12 @@
 // them, as Process does to one. Each action is one transaction with one Undo in the toast.
 
 import { useRef, useState } from 'react';
-import { deleteInboxItems, sendInboxItems } from '../../../core/inbox';
+import { sendInboxItems } from '../../../core/inbox';
 import type { PlanChange } from '../../../core/plan';
 import type { InboxRow } from '../../../core/queries';
 import { listRecords } from '../../../core/records';
 import type { Writer } from '../../../core/records';
+import { deleteTasks } from '../../../core/tasks';
 import { recorded } from '../../../core/undo';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { useToast } from '../Toast';
@@ -44,7 +45,7 @@ export function SelectBar(props: { selected: readonly InboxRow[]; total: number;
   };
   const add = () => project && void apply((w, ids) => sendInboxItems(w, ids, project.id), `Added ${items(n)} to ${project.title}.`, 'Add');
   const oneOffs = () => void apply((w, ids) => sendInboxItems(w, ids, null), `Made ${n} ${n === 1 ? 'one off' : 'one offs'}.`, 'Make one offs');
-  const remove = () => void apply((w, ids) => deleteInboxItems(w, ids, clock), `Deleted ${items(n)}.`, 'Delete');
+  const remove = () => void apply((w, ids) => deleteTasks(w, ids, clock), `Deleted ${items(n)}.`, 'Delete');
   // The question takes the button's place, so focus moves to its safe answer, and back again.
   const ask = (on: boolean) => {
     setAsking(on);

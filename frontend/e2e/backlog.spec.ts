@@ -157,3 +157,36 @@ test('make a project from backlog tasks: select them, name it, and Undo puts the
   await expect.poll(async () => (await readRecord(page, 'task', 'b1'))?.project_id).toBe('backlog:g1');
   await expect(ticks(page)).toHaveCount(2);
 });
+
+test('Move to and Delete in Select: each takes the ticked tasks in one change, with one Undo', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await openBacklog(page, phone);
+  const toggle = page.getByRole('button', { name: 'Select tasks in the backlog for Learn to bake bread' });
+  await toggle.click();
+  await page.getByRole('checkbox', { name: 'Select Watch a shaping video' }).check();
+  const move = page.getByRole('button', { name: 'Move to…' });
+  const remove = page.getByRole('button', { name: 'Delete…' });
+  if (phone) for (const target of [move, remove]) await expectTapTarget(target);
+  await move.click();
+  const rye = page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Rye bread' });
+  await expect(rye).toBeFocused();
+  await shots(page, 'move-to', phone);
+  await rye.click();
+  await expect(page.locator('.toast')).toContainText('Moved 1 task to Rye bread.');
+  expect(await readRecord(page, 'task', 'b2')).toMatchObject({ project_id: 'p1', milestone_id: null });
+  await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(async () => (await readRecord(page, 'task', 'b2'))?.project_id).toBe('backlog:g1');
+
+  await toggle.click();
+  await page.getByRole('button', { name: 'Select all' }).click();
+  await remove.click();
+  const asked = page.getByRole('alert').filter({ hasText: 'Delete 2 tasks?' });
+  await expect(asked.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  if (phone) for (const target of [asked.getByRole('button', { name: 'Yes, delete' }), asked.getByRole('button', { name: 'Cancel' })]) await expectTapTarget(target);
+  await shots(page, 'delete', phone);
+  await asked.getByRole('button', { name: 'Yes, delete' }).click();
+  await expect(page.locator('.toast')).toContainText('Deleted 2 tasks.');
+  expect((await readRecord(page, 'task', 'b1'))?.deleted_at).toBeTruthy();
+  await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+  await expect(ticks(page)).toHaveCount(2);
+});

@@ -27,6 +27,7 @@ import type { Writer } from '../../../core/records';
 import { snoozeUntil } from '../../../core/reminders';
 import { closeTask, tickOneOff } from '../../../core/tasks';
 import { snoozeBlock, STILL_GOING_MIN } from '../../app/reminders';
+import { saidOf } from './MissedSheet';
 import { useApp, useMutation } from '../../app/store';
 import { useToastOr } from '../Toast';
 import type { Say } from '../Toast';
@@ -69,7 +70,7 @@ export function useBlockActions(say?: Say) {
    * Start, or Start early, which moves the block to now. A start stops any other block under way, so it says which, with
    * an Undo that puts both back; `say` says Started, and where an early one now runs, even when it stopped none.
    */
-  const begin = async (block: BlockRow, early: boolean, say: boolean) => {
+  const begin = async (block: BlockRow, early: boolean, say: boolean, name = 'Start') => {
     const now = clock.now();
     let stopped: readonly BlockRow[] = [];
     const done = await run(async (w) => {
@@ -82,7 +83,7 @@ export function useBlockActions(say?: Say) {
     const zone = clock.zone();
     const from = Math.floor(now / 60_000) * 60_000;
     const runs = early ? ` It now runs ${formatTime(from, zone)} to ${formatTime(from + instantMs(block.end) - instantMs(block.start), zone)}.` : '';
-    toast.show(`Started ${block.title ?? 'the block'}.${runs}${stoppedAt(stopped, now)}`, { step: { name: 'Start', words: `Started ${block.title ?? 'the block'}.`, subject: of(block), ...done } });
+    toast.show(`Started ${block.title ?? 'the block'}.${runs}${stoppedAt(stopped, now)}`, { step: { name, words: `Started ${block.title ?? 'the block'}.`, subject: of(block), ...done } });
     return reverse;
   };
   /** ' after 22m': the time spent, pauses left out, on a block started a minute or more ago. */
@@ -93,12 +94,21 @@ export function useBlockActions(say?: Say) {
 
   return {
     pending: write.pending,
-    /** The end-of-block answer. Partly or Not done on work says where it went; a practice says what was logged. */
+    /**
+     * The end-of-block answer, with Undo. Done on work says so, as the day's Done does; Partly or Not done says where it
+     * went; a practice says what was logged.
+     */
     answer: async (block: BlockRow, answer: BlockAnswer) => {
       const done = await run((w) => answerBlock(w, block.id, answer, clock));
       if (!done) return;
-      if (block.practice_id) toast.show(answer.result === 'done' ? `Logged ${formatMinutes(answer.logged_min ?? 0)}` : "Skipped. It doesn't need a new time.");
-      else if (answer.result !== 'done') toast.show(QUEUED);
+      const message = block.practice_id
+        ? answer.result === 'done'
+          ? `Logged ${formatMinutes(answer.logged_min ?? 0)}`
+          : "Skipped. It doesn't need a new time."
+        : answer.result === 'done'
+          ? saidOf(block, 'done', 0, 0)
+          : QUEUED;
+      toast.show(message, { step: { name: 'Answer', subject: of(block), ...done } });
     },
     /**
      * Answers from the missed blocks sheet, one row or several, in one transaction with one Undo. The message hears
@@ -206,7 +216,8 @@ export function useBlockActions(say?: Say) {
         true,
       ),
     start: (block: BlockRow) => begin(block, false, false),
-    startEarly: (block: BlockRow) => begin(block, true, false),
+    // Says where it now runs, as Start now does, so its Undo is there to put the block's times back.
+    startEarly: (block: BlockRow) => begin(block, true, true, 'Start early'),
     /** Start, or for one later today Start now, which moves it to now, keeping its length. Says where it now runs. */
     startNow: (block: BlockRow) => begin(block, instantMs(block.start) > clock.now(), true),
     /**
@@ -225,7 +236,8 @@ export function useBlockActions(say?: Say) {
     },
     swap: (block: BlockRow, next: BlockRow) => withUndo((w) => swapBlocks(w, block.id, next.id), 'Swapped with your next block', { name: 'Swap' }, block),
     stillGoing: async (block: BlockRow) => {
-      if (await run((w) => extendBlock(w, block.id, STILL_GOING_MIN))) toast.show(`Added ${STILL_GOING_MIN} minutes`);
+      const done = await run((w) => extendBlock(w, block.id, STILL_GOING_MIN));
+      if (done) toast.show(`Added ${STILL_GOING_MIN} minutes to ${block.title ?? 'the block'}.`, { step: { name: 'Still going', subject: of(block), ...done } });
     },
     snooze: (block: BlockRow) => {
       snoozeBlock(block.id, snoozeUntil(clock));

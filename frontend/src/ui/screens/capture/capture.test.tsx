@@ -55,6 +55,11 @@ describe('Capture on desktop', () => {
     expect(await tasks(t.db)).toMatchObject([{ kind: 'inbox', title: 'Call the bank' }]);
     expect((await tasks(t.db))[0]!.estimate_min ?? null).toBeNull();
     await waitFor(() => expect(t.close).toHaveBeenCalled(), { timeout: 2000 });
+    // As it closes, the app's toast says it again with Undo, which takes the task away, as Cmd+Z does once it has gone.
+    expect(within(document.querySelector<HTMLElement>('.toast')!).getByRole('button', { name: 'Undo' })).toBeVisible();
+    expect(t.history.next().undo).toBe('Save');
+    expect(await t.history.undo()).toMatchObject({ kind: 'done', step: { words: 'Saved to Inbox, 1 waiting' } });
+    expect(await tasks(t.db)).toEqual([]);
   });
 
   it('says what it saved through a live region that was already there, so screen readers announce it', async () => {
@@ -430,6 +435,9 @@ describe('Capture in the app', () => {
     expect(await screen.findByRole('button', { name: 'Inbox, 1 to sort' })).toBeInTheDocument();
     expect(await screen.findByText('Saved to Inbox')).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'Capture' })).toBeNull();
+    // Its Undo takes the task away again.
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Inbox, 1 to sort' })).toBeNull());
   });
 
   it('opens from Shift+Cmd+Space on desktop', async () => {

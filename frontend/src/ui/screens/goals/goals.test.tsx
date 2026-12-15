@@ -465,6 +465,10 @@ describe('Goals', () => {
       // added_on says when it was made, so Pick can tell a project new since the stretch was planned.
       const rows = await t.db.all<{ title: string; end: string; added_on: string }>("SELECT title, end, added_on FROM project WHERE title = 'Draft chapters'");
       expect(rows).toEqual([{ title: 'Draft chapters', end: '2027-02-01', added_on: '2026-11-02' }]);
+      // Its toast's Undo takes it away again, as Cmd+Z does once the toast has gone.
+      expect(t.history.next().undo).toBe('Add project');
+      expect(await t.history.undo()).toMatchObject({ kind: 'done', step: { words: 'Added project Draft chapters.' } });
+      expect(await t.db.all("SELECT title FROM project WHERE title = 'Draft chapters' AND deleted_at IS NULL")).toEqual([]);
     });
 
     it('ends a new project in 3 months when planning has no cadence', async () => {

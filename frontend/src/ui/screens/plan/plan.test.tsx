@@ -120,6 +120,7 @@ describe('Plan page', () => {
 
     it('changes cadence in place, from when this plan ends', async () => {
       const t = await page(layout);
+      const before = await getSettings(t.db);
       await userEvent.click(await screen.findByRole('button', { name: 'Change planning cadence' }));
       const editor = screen.getByRole('group', { name: 'Change planning cadence' });
       expect(within(editor).getByRole('radio', { name: 'When this plan ends, Dec 31' })).toBeChecked();
@@ -134,6 +135,26 @@ describe('Plan page', () => {
       expect(settings.plan_cadence).toEqual({ every: 6, unit: 'weeks', anchor: '2027-01-01' });
       expect(settings.plan_stretch.one_offs).toEqual([{ start: '2026-10-01', end: '2026-12-31' }]);
       expect(screen.getByText('This stretch: Oct 1 to Dec 31. Next planning: Dec 24.')).toBeVisible();
+      // Undo puts the cadence and this stretch back as they were, as Cmd+Z does once the toast has gone.
+      expect(t.history.next().undo).toBe('Change planning cadence');
+      expect((await t.history.undo()).kind).toBe('done');
+      expect(await screen.findByRole('heading', { name: 'Calendar quarters' })).toBeVisible();
+      const back = await getSettings(t.db);
+      expect(back.plan_cadence).toEqual(before.plan_cadence);
+      expect(back.plan_stretch).toEqual(before.plan_stretch);
+    });
+
+    it('turning planning on a schedule off says so, with Undo', async () => {
+      const t = await page(layout);
+      const before = await getSettings(t.db);
+      await userEvent.click(await screen.findByRole('button', { name: 'Change planning cadence' }));
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Remind me to plan on a schedule' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(await screen.findByText('Planning is no longer on a schedule.')).toBeVisible();
+      expect((await getSettings(t.db)).plan_cadence).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      await waitFor(async () => expect((await getSettings(t.db)).plan_cadence).toEqual(before.plan_cadence));
+      expect((await getSettings(t.db)).plan_stretch).toEqual(before.plan_stretch);
     });
 
     it('ends this plan now and starts again, straight into planning', async () => {

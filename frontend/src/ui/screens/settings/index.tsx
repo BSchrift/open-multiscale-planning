@@ -1,5 +1,5 @@
-import { useEffect, useId, useState, useSyncExternalStore } from 'react';
-import type { FormEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import type { FormEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode, RefObject } from 'react';
 import { availableHours } from '../../../core/capacity';
 import type { Clock } from '../../../core/clock';
 import { addWeeks, formatDate, formatMinutes, formatTime, localDate, nowInstant, thisWeek, today } from '../../../core/dates';
@@ -17,6 +17,7 @@ import type { AppPlace, UpdateStatus, Updater } from '../../../core/updates';
 import type { CalendarMode, Fields, Instant, ReminderSettings } from '../../../core/types';
 import { downloadFile } from '../../../platform/download';
 import { DEFAULT_SHORTCUT, shortcutFromKeys, shortcutLabel } from '../../../platform/shortcut';
+import type { BrowserPermission } from '../../../platform/types';
 import { setAppearance, useAppearance } from '../../app/appearance';
 import { useCaptureShortcut } from '../../app/captureShortcut';
 import { HEADS_UP_MINUTES, useHeadsUp, useHeadsUpMinState, useHeadsUpOn } from '../../app/headsUp';
@@ -375,8 +376,34 @@ function Away(props: { layout: Layout }) {
   );
 }
 
-/** The heads-up before blocks start and end, kept on this device. A browser shows no notifications, so it isn't offered there. */
-function HeadsUp(props: { row: string }) {
+/** In a browser: whether this site may show notifications, with Turn on, which asks it, while that's undecided. */
+function BrowserNotifications(props: { permission: BrowserPermission; row: string; onAllowed(): void }) {
+  const { permission } = props;
+  const state = useSyncExternalStore(permission.onChange, permission.state);
+  if (state === 'granted') return null;
+  if (state === 'denied') {
+    return (
+      <div className={props.row}>
+        <span>Notifications are blocked in this browser's settings</span>
+      </div>
+    );
+  }
+  const turnOn = async () => {
+    await permission.ask();
+    if (permission.state() === 'granted') props.onAllowed();
+  };
+  return (
+    <div className={props.row}>
+      <span>Notifications are off in this browser</span>
+      <Button size="compact" type="button" aria-label="Turn on notifications" onClick={() => void turnOn()}>
+        Turn on
+      </Button>
+    </div>
+  );
+}
+
+/** The heads-up before blocks start and end, kept on this device. */
+function HeadsUp(props: { row: string; switchRef: RefObject<HTMLInputElement | null> }) {
   const [on, setOn] = useHeadsUpOn();
   const lead = useHeadsUp();
   const [, setMin] = useHeadsUpMinState();
@@ -385,7 +412,7 @@ function HeadsUp(props: { row: string }) {
   return (
     <div className={props.row}>
       <label className="taskrow">
-        <input type="checkbox" checked={on} onChange={() => setOn(!on)} />
+        <input ref={props.switchRef} type="checkbox" checked={on} onChange={() => setOn(!on)} />
         <span>Notify before block start and end</span>
       </label>
       <p className="small quiet">For this device only.</p>
@@ -420,6 +447,7 @@ function Reminders(props: { layout: Layout }) {
   const { platform } = useApp();
   const { data: settings } = useQuery((sql) => getSettings(sql), []);
   const id = useId();
+  const headsUp = useRef<HTMLInputElement>(null);
   const set = useMutation(async (w, patch: Partial<ReminderSettings>) => {
     const { reminders } = await getSettings(w.sql);
     await updateSettings(w, { reminders: { ...reminders, ...patch } });
@@ -427,6 +455,7 @@ function Reminders(props: { layout: Layout }) {
   if (!settings) return null;
   const r = settings.reminders;
   const row = props.layout === 'phone' ? 'rowline' : 'setrow';
+  const browser = platform.notifications.permission;
   const toggle = (key: 'block_start' | 'check_in' | 'block_end', label: string) => (
     <label className="taskrow">
       <input type="checkbox" checked={r[key]} onChange={() => void set.run({ [key]: !r[key] })} />
@@ -436,7 +465,9 @@ function Reminders(props: { layout: Layout }) {
   const delay = `${r.check_in_delay_min} minutes`;
   return (
     <Section title="Reminders">
-      {platform.kind !== 'web' && <HeadsUp row={row} />}
+      {browser && <BrowserNotifications permission={browser} row={row} onAllowed={() => headsUp.current?.focus()} />}
+      {/* A browser that can't show a page's notifications gets no heads-up. */}
+      {(platform.kind !== 'web' || browser) && <HeadsUp row={row} switchRef={headsUp} />}
       <div className={row}>{toggle('block_start', 'Notify at block start')}</div>
       <div className={row}>
         {toggle('check_in', "Ask if I've started, unless I already tapped Start")}

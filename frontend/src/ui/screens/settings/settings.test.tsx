@@ -714,7 +714,59 @@ describe('Settings', () => {
       expect((await stored(t)).reminders).toEqual({ block_start: true, check_in: true, check_in_delay_min: 5, block_end: true });
     });
 
-    it('has no heads-up switch in a browser, which gives no notifications', async () => {
+    describe('in a browser that can show notifications', () => {
+      const browser = (initial: NotificationPermission) => {
+        let state = initial;
+        const listeners = new Set<() => void>();
+        return {
+          state: () => state,
+          ask: vi.fn(async () => {
+            state = 'granted';
+            listeners.forEach((l) => l());
+          }),
+          onChange: (l: () => void) => (listeners.add(l), () => void listeners.delete(l)),
+          /** As when it's changed in the browser's own site settings. */
+          set(next: NotificationPermission) {
+            state = next;
+            listeners.forEach((l) => l());
+          },
+        };
+      };
+
+      it('offers Turn on first, which asks the browser, then goes, with focus on the heads-up switch', async () => {
+        const permission = browser('default');
+        await renderScreen('settings', { kind: 'web', notificationPermission: permission });
+        const rem = await screen.findByRole('region', { name: 'Reminders' });
+        expect(within(rem).getByText('Notifications are off in this browser')).toBeVisible();
+        expect(within(rem).getByRole('checkbox', { name: 'Notify before block start and end' })).toBeVisible();
+        expect(permission.ask).not.toHaveBeenCalled();
+        await userEvent.click(within(rem).getByRole('button', { name: 'Turn on notifications' }));
+        expect(permission.ask).toHaveBeenCalledTimes(1);
+        await waitFor(() => expect(within(rem).queryByText('Notifications are off in this browser')).toBeNull());
+        expect(within(rem).getByRole('checkbox', { name: 'Notify before block start and end' })).toHaveFocus();
+      });
+
+      it("says when they're blocked, with no button, and follows the browser's own settings", async () => {
+        const permission = browser('denied');
+        await renderScreen('settings', { kind: 'web', notificationPermission: permission });
+        const rem = await screen.findByRole('region', { name: 'Reminders' });
+        expect(within(rem).getByText("Notifications are blocked in this browser's settings")).toBeVisible();
+        expect(within(rem).queryByRole('button', { name: 'Turn on notifications' })).toBeNull();
+        act(() => permission.set('granted'));
+        await waitFor(() => expect(within(rem).queryByText("Notifications are blocked in this browser's settings")).toBeNull());
+        act(() => permission.set('default'));
+        expect(await within(rem).findByRole('button', { name: 'Turn on notifications' })).toBeVisible();
+      });
+
+      it('shows no row once allowed', async () => {
+        await renderScreen('settings', { kind: 'web', notificationPermission: browser('granted') });
+        const rem = await screen.findByRole('region', { name: 'Reminders' });
+        expect(within(rem).getAllByRole('checkbox')[0]).toHaveAccessibleName('Notify before block start and end');
+        expect(within(rem).queryByText(/Notifications are/)).toBeNull();
+      });
+    });
+
+    it("has no heads-up switch in a browser that can't show notifications", async () => {
       await renderScreen('settings', { kind: 'web' });
       const rem = await screen.findByRole('region', { name: 'Reminders' });
       expect(within(rem).queryByRole('checkbox', { name: 'Notify before block start and end' })).toBeNull();

@@ -35,7 +35,7 @@ test('two devices starting planning make one task, and a skip on one holds on th
   await start(b);
   for (const d of [b, a]) await syncNow(d.page);
   await go(a.page, 'Week', /./);
-  await expect(pane(a.page, 'Week').getByRole('button', { name: /^Plan the week of / }).first()).toBeVisible();
+  await expect(pane(a.page, 'Week').getByRole('button', { name: /^Now, Plan the week of / }).first()).toBeVisible();
 
   // Save and exit stops both; then the week asks again.
   await go(a.page, 'Today');

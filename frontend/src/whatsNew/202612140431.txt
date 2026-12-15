@@ -1,0 +1,1 @@
+Today's P pauses only with Option or Alt, unless Single-key shortcuts is on in Settings.

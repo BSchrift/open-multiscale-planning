@@ -120,6 +120,17 @@ async function swipe(page: Page, from: { x: number; y: number }, dx: number, ste
   );
 }
 
+test("the strip's helper waits for the strip to be drawn, so a spec can open it straight after the seed", async ({ page }) => {
+  // The app draws nothing until it has read its settings, which can come after the seed: here, a page that draws the
+  // strip, and the pane it's in, only once the helper has started.
+  await page.setContent('<meta name="viewport" content="width=device-width">');
+  const opened = openStrip(page);
+  await page.evaluate(() => {
+    document.body.innerHTML = '<div class="pane"><div role="group" aria-label="Choose a day"><button aria-pressed="true">Mon</button></div></div>';
+  });
+  await expect(await opened).toBeVisible();
+});
+
 test('a day tapped on the strip shows under its name, a swipe goes on to the next, and Today comes back', async ({ page }) => {
   await open(page);
   await expect(heading(page)).toHaveText('Today');

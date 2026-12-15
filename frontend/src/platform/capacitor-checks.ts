@@ -23,7 +23,12 @@ import { timeHistoryQueries, timeSearch } from './history-checks';
 import type { Platform } from './types';
 
 /** The debug build's hooks for this page (ChecksPlugin in BridgeViewController.swift). */
-const Checks = registerPlugin<{ openCapture(): Promise<void>; share(options: { text: string }): Promise<void>; deliverEnergy(): Promise<void> }>('MultiscaleChecks');
+const Checks = registerPlugin<{
+  openCapture(): Promise<void>;
+  share(options: { text: string }): Promise<void>;
+  deliverEnergy(): Promise<void>;
+  batteryMarks(): Promise<{ marks: unknown[] }>;
+}>('MultiscaleChecks');
 /** The widgets plugin's debug-only hooks (WidgetsPlugin.swift): what the snapshot holds, a widget button's tap, a refresh. */
 const WidgetChecks = registerPlugin<{
   snapshotForTest(): Promise<{ snapshot: string | null }>;
@@ -419,6 +424,17 @@ button('Measures', async () => {
   const previous = (await platform.diagnostics?.snapshot())?.previous;
   return `measures:${JSON.stringify({ measures: byName, peakMb: previous ? Math.round(previous.peak / 1048576) : null, warnings: previous?.warnings ?? null })}`;
 });
+// The battery run's data (PerfUITests, scripts/test-perf-ios.sh): a year of history, a block half an hour out for the
+// busy minute to move, and a sign-in, as auth.ts keeps one, to the stand-in API the script starts, which takes any token.
+// Then what the app noted as it left the screen and came back, in the run before this page's.
+button('Seed battery', async () => {
+  await applyRemote(platform.db, historyChanges({ weeks: 52, now: Date.now() }));
+  await seed(platform.db, [{ title: 'Shape the loaf', from: 30, to: 90 }]);
+  const token = ['e30', btoa(JSON.stringify({ sub: 'battery-user' })).replace(/=+$/, ''), 'signature'].join('.');
+  await platform.tokens.set('auth.session', JSON.stringify({ access_token: token, refresh_token: null, expires_at: Date.now() + 86_400_000 }));
+  return 'battery seeded';
+});
+button('Battery', async () => `battery:${JSON.stringify(await Checks.batteryMarks())}`);
 // Today and Week on what the app synced, for the history-scale test (scripts/test-history.sh).
 button('History', async () => `history:${JSON.stringify(await timeHistoryQueries(platform.db))}`);
 // Search's list and an FTS5 index timed on the five-year history in a database of its own, landed in pages as a first

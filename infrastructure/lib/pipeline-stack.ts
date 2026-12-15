@@ -4,7 +4,7 @@
 // deploy rights stay in AWS.
 
 import { join } from 'node:path';
-import { CfnCapabilities, CfnOutput, Duration, Stack } from 'aws-cdk-lib';
+import { CfnCapabilities, CfnOutput, Duration, RemovalPolicy, Stack } from 'aws-cdk-lib';
 import type { Construct } from 'constructs';
 import { type BuildEnvironmentVariable, BuildEnvironmentVariableType, BuildSpec, ComputeType, LinuxBuildImage, PipelineProject, Project } from 'aws-cdk-lib/aws-codebuild';
 import { Artifact, GlobalVariables, Pipeline, PipelineType, Variable } from 'aws-cdk-lib/aws-codepipeline';
@@ -13,6 +13,7 @@ import {
   StepFunctionInvokeAction,
 } from 'aws-cdk-lib/aws-codepipeline-actions';
 import { CfnConnection } from 'aws-cdk-lib/aws-codestarconnections';
+import { AttributeType, BillingMode, Table } from 'aws-cdk-lib/aws-dynamodb';
 import { Rule, RuleTargetInput, EventField } from 'aws-cdk-lib/aws-events';
 import { SnsTopic } from 'aws-cdk-lib/aws-events-targets';
 import { OidcProviderNative, Policy, PolicyStatement, Role, ServicePrincipal, WebIdentityPrincipal } from 'aws-cdk-lib/aws-iam';
@@ -54,6 +55,11 @@ export const PIPELINE_PARAMETERS = '/multiscale/pipeline';
 export const MAC_INBOX_ROLE_NAME = 'multiscale-mac-inbox';
 /** The GitHub environment the workflow's signing job runs in, which alone may assume that role. */
 export const MAC_RELEASE_ENVIRONMENT = 'release';
+/**
+ * The table scripts/staging-lease.sh takes its lease in, so the runs that sign in as staging's shared test users take
+ * turns: the release's staging step, the nightly builds, and the iPhone against staging (ios-staging.yml).
+ */
+export const LEASE_TABLE_NAME = 'multiscale-pipeline-leases';
 /**
  * Playwright's own image, at the version of @playwright/test the frontend installs, pinned by digest: the one CI's browser
  * jobs run in (docs/testing.md, "Playwright's image", which says how to bump it). It holds the browsers and their system
@@ -113,6 +119,16 @@ export class PipelineStack extends Stack {
     const commits = [parameter('nightly'), parameter('nightly-retention')];
     role.addToPolicy(new PolicyStatement({ actions: ['ssm:GetParameter'], resources: [parameter('config/*'), parameter('paused'), ...commits] }));
     role.addToPolicy(new PolicyStatement({ actions: ['ssm:PutParameter'], resources: commits }));
+    // One item, the lease on staging's test users, which lapses by itself: nothing in it outlives a run.
+    const leases = new Table(this, 'Leases', {
+      tableName: LEASE_TABLE_NAME,
+      partitionKey: { name: 'name', type: AttributeType.STRING },
+      billingMode: BillingMode.PAY_PER_REQUEST,
+      timeToLiveAttribute: 'expires',
+      removalPolicy: RemovalPolicy.DESTROY,
+    });
+    const leaseActions = ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:DeleteItem'];
+    role.addToPolicy(new PolicyStatement({ actions: leaseActions, resources: [leases.tableArn] }));
     // Publishing: the only step that writes what the hosts serve, as each environment's publish role. It installs nothing
     // and runs nothing from the repo but scripts/pipeline.sh, from this commit's checkout, on the image's own Node and AWS
     // CLI, over artifacts it checks against the hashes the steps that made them recorded (below). It records the commit
@@ -369,13 +385,15 @@ export class PipelineStack extends Stack {
       // Only a job in this repository's release environment, which runs only from main.
       const inboxRole = new Role(this, 'MacInboxRole', {
         roleName: MAC_INBOX_ROLE_NAME,
-        description: "GitHub Actions' Mac release and TestFlight review: upload to the release pipeline's inbox, and nothing else",
+        description: "GitHub Actions' release environment: upload to the release pipeline's inbox, and take the lease on staging's test users",
         maxSessionDuration: Duration.hours(1),
         assumedBy: new WebIdentityPrincipal(providerArn, {
           StringEquals: { [`${GITHUB_OIDC}:aud`]: 'sts.amazonaws.com', [`${GITHUB_OIDC}:sub`]: mac.githubSubject ?? `repo:${repository}:environment:${MAC_RELEASE_ENVIRONMENT}` },
         }),
       });
       inboxRole.addToPolicy(new PolicyStatement({ actions: ['s3:PutObject'], resources: [inbox.arnForObjects('inbox/*')] }));
+      // The iPhone against staging signs in as staging's test user, in turn with the pipeline's runs.
+      inboxRole.addToPolicy(new PolicyStatement({ actions: leaseActions, resources: [leases.tableArn] }));
       // The pipeline only reads the inbox: the MacApp step its apps, and publishing the TestFlight review's record and
       // the staging update check's passes.
       for (const reader of [role, publisherRole]) {
@@ -531,7 +549,8 @@ export class PipelineStack extends Stack {
     };
     const roundTrip = nightlyBuild('NightlyRoundTrip', 'nightly-round-trip', '9', "Staging's surfaces back one version and forward again", environment, true);
     const nightly = nightlyBuild('Nightly', 'nightly', '10', "Staging's slow suites", browserEnvironment);
-    // An hour later, once the suites above are done with staging's test user. It drives no browser.
+    // An hour later, once the suites above are done with staging's test user; if they aren't, it waits for their lease
+    // (scripts/staging-lease.sh). It drives no browser.
     const retention = nightlyBuild('NightlyRetention', 'nightly-retention', '11', "Staging's retention suite");
 
     // Each automatic retry of an outside call logs a line starting "Retrying:" (scripts/retry.sh), counted here, so a

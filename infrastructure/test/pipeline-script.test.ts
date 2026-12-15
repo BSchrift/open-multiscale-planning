@@ -100,7 +100,10 @@ if (command === 'record') {
   writeFileSync(join(s.root, 'scripts/integration.sh'), '#!/bin/sh\necho "integration ENV=$ENV MULTISCALE_REQUEST_MIX=$MULTISCALE_REQUEST_MIX INTEGRATION_RUN=$INTEGRATION_RUN" >> "$LOG"\n[ -z "$MIX_FAILS" ]\n');
   writeFileSync(join(s.root, 'scripts/test-perf.sh'), '#!/bin/sh\necho "test-perf PERF_SYNC=$PERF_SYNC PERF_PLATFORMS=$PERF_PLATFORMS" >> "$LOG"\n[ -z "$PERF_FAILS" ]\n');
   writeFileSync(join(s.root, 'scripts/test-retention.sh'), '#!/bin/sh\necho "test-retention ENV=$ENV" >> "$LOG"\n[ -z "$RETENTION_FAILS" ]\n');
-  for (const script of ['perf-publish', 'integration', 'test-perf', 'test-retention']) chmodSync(join(s.root, `scripts/${script}.sh`), 0o755);
+  // The lease on staging's test users logs who took it, then runs the step holding it (staging-lease.stack.test.ts tests
+  // the real one).
+  writeFileSync(join(s.root, 'scripts/staging-lease.sh'), '#!/bin/sh\necho "staging-lease $1" >> "$LOG"\nshift\nSTAGING_LEASE_HELD=1 exec "$@"\n');
+  for (const script of ['perf-publish', 'integration', 'test-perf', 'test-retention', 'staging-lease']) chmodSync(join(s.root, `scripts/${script}.sh`), 0o755);
   const params = join(s.root, 'params');
   mkdirSync(params);
   const param = (name: string, value: string) => writeFileSync(join(params, name.replaceAll('/', '_')), `${value}\n`);
@@ -563,8 +566,13 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     const s = configured();
     live(s);
     s.put(ROOT_FEED, feedWith(shell));
-    const r = s.release('staging', artifacts(s));
+    const r = s.release('staging', { ...artifacts(s), COMMIT: 'abc123' });
     assert.equal(r.status, 0, r.stderr);
+    // Each step whose suites sign in as staging's test users holds their lease before anything else: the Test step's and
+    // the Check step's, and not publishing's.
+    assert.match(s.log(), /^staging-lease test-staging of abc123\n/);
+    assert.match(s.log(), /staging-lease check-staging of abc123\n(.*\n)*test-deployed ENV=staging EXPECT_VERSION=0\.1\.0-abc /);
+    assert.equal(s.log().match(/^staging-lease /gm)?.length, 2);
     // The version, kept: its page, and its feed as signed.
     assert.equal(s.get(`s3://bucket/versions/${VERSION}/web/index.html`), '<html>new</html>');
     assert.equal(s.get(`s3://bucket/versions/${VERSION}/web/assets/app-1234.js`), null);
@@ -638,6 +646,8 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     const r = s.run(['test-prod'], {});
     assert.equal(r.status, 0, r.stderr);
     assert.match(s.log(), /test-deployed ENV=prod .*DEPLOYED_BEFORE_PUBLISH=1/);
+    // Prod's suites sign in as prod's own test user, so they take no lease on staging's.
+    assert.doesNotMatch(s.log(), /staging-lease/);
   });
 
   // pipeline-stack.ts runs the steps that drive browsers in Playwright's image, which sets PLAYWRIGHT_BROWSERS_PATH to
@@ -1304,7 +1314,7 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     const r = s.run(['nightly']);
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /Nothing new on main/);
-    assert.doesNotMatch(s.log(), /npm |npx /);
+    assert.doesNotMatch(s.log(), /npm |npx |staging-lease/);
   });
 
   it("switches each of staging's surfaces back one version and forward again each night, checking what its host serves", () => {
@@ -1323,8 +1333,8 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     assert.match(s.log(), /curl -fsS --max-time 20 https:\/\/release\.example\.net\/desktop\/release\.json/);
     // The iPhone has had no version before this one.
     assert.match(r.stdout, /iphone has no version before 0\.1\.0-ccc to go back to/);
-    // Installing and running nothing, as publishing.
-    assert.doesNotMatch(s.log(), /^(npm|npx|go|test-deployed) /m);
+    // Installing and running nothing, as publishing, and signing in as no test user, so taking no lease.
+    assert.doesNotMatch(s.log(), /^(npm|npx|go|test-deployed|staging-lease) /m);
   });
 
   it("runs no round trip when main has not moved since the nightly suites last passed", () => {
@@ -1343,6 +1353,8 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     const r = s.run(['nightly']);
     assert.equal(r.status, 0, r.stderr);
     assert.match(s.log(), /test-deployed ENV=staging .*SKIP_IOS=1 .*SKIP_RETENTION=1 /);
+    // All of it holding the lease on staging's test users.
+    assert.match(s.log(), /^(git .*\n|aws .*get-parameter.*\n)*staging-lease nightly of abc123\n/);
     assert.doesNotMatch(s.log(), /test-retention/);
     assert.doesNotMatch(s.log(), /s3 cp s3:\/\/bucket\/versions/);
     assert.equal(served(s, 'web/version.json'), '0.1.0-ccc');
@@ -1352,6 +1364,7 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     const s = configured();
     const r = s.run(['nightly-retention']);
     assert.equal(r.status, 0, r.stderr);
+    assert.match(s.log(), /staging-lease nightly-retention of abc123\n(.*\n)*test-retention ENV=staging\n/);
     assert.match(s.log(), /test-retention ENV=staging\n(.*\n)*aws AWS_PROFILE=\S* ssm put-parameter --name \/multiscale\/pipeline\/nightly-retention --type String --overwrite --value abc123\n/);
     assert.doesNotMatch(s.log(), /test-deployed|pipeline\/nightly /);
   });
@@ -1362,7 +1375,7 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     const r = s.run(['nightly-retention']);
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /Nothing new on main since the retention suite last passed at abc123/);
-    assert.doesNotMatch(s.log(), /test-retention|npm /);
+    assert.doesNotMatch(s.log(), /test-retention|npm |staging-lease/);
     const failing = configured();
     assert.notEqual(failing.run(['nightly-retention'], { RETENTION_FAILS: '1' }).status, 0);
     assert.match(failing.log(), /test-retention ENV=staging/);

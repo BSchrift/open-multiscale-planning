@@ -1,8 +1,8 @@
 # The iPhone tests and the browser's phone tests
 
-A pull request runs CI's iPhone tests only when its changes reach the iPhone's native code
-([When the iPhone tests run](../testing.md#when-the-iphone-tests-run)). Otherwise the browser e2e's phone project stands
-in for them. This page maps each XCUITest in `frontend/ios/App/UITests/` to the browser tests that walk the same flow on
+A pull request runs CI's iPhone tests only when it changes the iPhone's native code, its app shell or what runs its
+tests ([When the iPhone tests run](../testing.md#when-the-iphone-tests-run)). Otherwise the browser e2e's phone project
+stands in for them, and main runs the iPhone tests after the merge. This page maps each XCUITest in `frontend/ios/App/UITests/` to the browser tests that walk the same flow on
 phone, and says what only the iPhone checks. `infrastructure/test/ci-changes.test.ts` fails when an iPhone test isn't
 named here, so update this page in the same change as the tests.
 
@@ -22,8 +22,8 @@ What the browser's phone tests can't stand in for:
 - **What only the app has:** the SQLite plugin, the keychain, notifications and their actions, the URL scheme and the
   widgets' links, the share extension, the App Group, haptics, MetricKit and background refresh. The browser build has
   none of them, so where a row says none, a change to the web side of that flow, such as how a notification's answer or
-  a widget's link is handled, is checked only by the iPhone tests. Those files are in the native boundary; a change
-  elsewhere in such a flow gets the `ios` label.
+  a widget's link is handled, is checked only by the iPhone tests. A pull request that changes such a flow gets the
+  `ios` label.
 
 ### CaptureUITests
 

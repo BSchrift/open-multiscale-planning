@@ -625,8 +625,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     const added = () => {
       const once = onceOf(latest);
       const where = `${placeName(dest)}${under}${once ? `, for ${onceWhen(once)}` : ''}`;
-      const repeatGoes = dest && latest && isRepeating(latest) ? " Repeats stay with One offs, so it won't repeat." : '';
-      return `Added ${latest?.title ?? name} to ${where}${s.week ? ` ${weekWords}` : ''}.${repeatGoes}${stays}`;
+      return `Added ${latest?.title ?? name} to ${where}${s.week ? ` ${weekWords}` : ''}.`;
     };
     const says = () => {
       const repeatGoes = dest && latest && isRepeating(latest) ? " Repeats stay with One offs, so it won't repeat." : '';

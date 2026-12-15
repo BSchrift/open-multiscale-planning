@@ -14,10 +14,11 @@ name are in [.claude/skills](.claude/skills): Claude Code loads them from there,
   fixtures, docs. A known limit gets a `// shortcut: <the limit>, <when to upgrade>` comment. Never cut validation at a
   trust boundary, error handling that prevents data loss, security or accessibility.
 - **Match the code around you:** its naming, structure and comment density. Comments say why, not what.
-- **Say what's new.** Every change someone will notice on the iPhone adds its own line in the same pull request: a file
-  in [frontend/src/whatsNew/](frontend/src/whatsNew/) named by the UTC minute it's written (`date -u +%Y%m%d%H%M`, such
-  as `202612011530.txt`), holding one plain sentence saying what they can now do. Each iPhone shows the lines it hasn't
-  seen once, after the update that brings them ([docs/releasing.md](docs/releasing.md#whats-new)).
+- **Say what's new.** Every visible change, small ones included, adds its own line in the same pull request: a screen,
+  its copy, or how something behaves. The line is a file in [frontend/src/whatsNew/](frontend/src/whatsNew/) named by
+  the UTC minute it's written (`date -u +%Y%m%d%H%M`, such as `202612011530.txt`), holding one plain sentence saying
+  what someone can now do or will now see. Each iPhone shows the lines it hasn't seen once, after the update that brings
+  them, so an update with no line shows nothing ([docs/releasing.md](docs/releasing.md#whats-new)).
 - **Check your work as a person would.** Run the app, look at screenshots on desktop and phone, and say plainly what you
   didn't verify.
 
@@ -39,6 +40,9 @@ After editing the YAML, run `go generate ./...` in `config/` and commit `app.gen
 nothing from the package.
 
 ## Tests
+
+[docs/test-strategy.md](docs/test-strategy.md) draws the whole picture: the rules, each layer with its test count, where
+each suite runs, what covers each platform, and the gates from a push to prod.
 
 | Layer | Runs | Command |
 | --- | --- | --- |
@@ -107,10 +111,11 @@ For contributors and agents alike. None of this needs a deployment or AWS access
 | Sync, queries or storage speed | `HISTORY_REPORT_ONLY=1 make test-history`, and note the numbers in the PR |
 | A large refactor | `make test`, `make test-e2e` and `make test-ios` |
 
-**Code that touches native APIs** (Capacitor, the storage adapter, notifications, widgets, the keyboard or safe area,
-the app's lifecycle) goes in `frontend/scripts/native-boundary.txt` in the same PR: CI runs the iPhone Simulator on a PR
-only for what reaches it. A PR that changes a flow an iPhone test walks gets the `ios` label. To see how CI will decide,
-with the frontend's packages installed:
+**CI runs the iPhone Simulator on a PR only for the iPhone's native code, its app shell and what runs its tests**
+(`frontend/ios/`, `capacitor.config.json`, the packages, Capacitor's adapter, `make test-ios` and `ci.yml`). A PR whose
+web change the iPhone would see differently gets the `ios` label: one that changes a flow an iPhone test walks, code that
+branches on the iPhone (the keyboard, the safe area, the phone's text size), or what native code takes in (the database
+and queries, reminders, the widgets' snapshot, the share queue, app links, updates). To see how CI will decide:
 `git diff --name-only --no-renames origin/main... | scripts/ci-changes.sh pull_request`.
 
 **3. Smoke test it as a person.**
@@ -126,6 +131,7 @@ with the frontend's packages installed:
 - the property tests or fuzz targets for any outside input it reads or changes;
 - the commands you ran, with their results;
 - screenshots of UI changes;
+- a What's new line for every visible change, small ones included, in the same PR (see "Say what's new" above);
 - compatibility notes for older app versions and stored data;
 - what you didn't verify.
 

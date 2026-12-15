@@ -1,0 +1,1 @@
+Sliders show a clear track in light and dark, and arrow keys move them a step for every press.

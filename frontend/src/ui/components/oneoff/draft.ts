@@ -93,6 +93,20 @@ export function emptyDraft(today: LocalDate): OneOffDraft {
   };
 }
 
+/**
+ * A task's deadline and time range as the form holds them, so a form that doesn't show them, such as Process's, keeps
+ * them: oneOffFields writes them empty otherwise.
+ */
+export function dayDraft(task: Pick<Task, 'deadline' | 'between_from' | 'between_to'>): Pick<OneOffDraft, 'deadline' | 'tod' | 'betweenFrom' | 'betweenTo'> {
+  const between = betweenOf(task);
+  return {
+    deadline: task.deadline === true,
+    tod: between ? 'between' : 'none',
+    betweenFrom: between?.from != null ? asTime(between.from) : '',
+    betweenTo: between?.to != null ? asTime(between.to) : '',
+  };
+}
+
 const sortedDays = (days: readonly Weekday[]): Weekday[] => [...new Set(days)].sort((a, b) => a - b);
 
 /** The days a weekly draft is on: those chosen, or the day it starts. */
@@ -107,14 +121,8 @@ export const draftDays = (d: OneOffDraft): Weekday[] => d.days ?? [weekday(d.sta
  */
 export function draftOf(task: Task, today: LocalDate): OneOffDraft {
   const time = isTime(task.time) ? asTime(task.time) : '';
-  const between = betweenOf(task);
-  const when = {
-    deadline: task.deadline === true,
-    tod: (time ? 'at' : between ? 'between' : 'none') as TimeOfDayChoice,
-    betweenFrom: between?.from != null ? asTime(between.from) : '',
-    betweenTo: between?.to != null ? asTime(between.to) : '',
-  };
-  const d: OneOffDraft = { ...emptyDraft(today), title: task.title, estimate: task.estimate_min ?? 0, time, notes: task.notes ?? '', ...when };
+  const when = dayDraft(task);
+  const d: OneOffDraft = { ...emptyDraft(today), title: task.title, estimate: task.estimate_min ?? 0, time, notes: task.notes ?? '', ...when, tod: time ? 'at' : when.tod };
   const s = task.schedule ?? { type: 'once' };
   // One that synced in broken, or from a newer app, reads as no date, as an empty form; nothing changes until Save.
   if (validateSchedule(s)) return d;

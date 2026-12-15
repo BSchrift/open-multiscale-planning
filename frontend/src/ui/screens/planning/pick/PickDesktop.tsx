@@ -76,7 +76,7 @@ export function PickDesktop(props: PickProps) {
       <div className="cleft">
         <div className="between pickhead">
           <div className="tagtitle">
-            <h2 aria-describedby={props.tags.statusId}>Pick tasks for the week</h2>
+            <h2 tabIndex={-1} aria-describedby={props.tags.statusId}>Pick tasks for the week</h2>
             {props.tags.slot}
           </div>
           {!empty && (

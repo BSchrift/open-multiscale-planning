@@ -1,6 +1,7 @@
 // Arrows to any week, with no limit either way unless given one, and This week whenever another week is showing. Done's
-// arrows step a day in the same way, with Today.
+// arrows step a day in the same way, with Today. Given a label, such as the week's dates, it sits between the arrows.
 
+import type { ReactNode } from 'react';
 import { addDays, addWeeks } from '../../core/dates';
 import type { LocalDate } from '../../core/types';
 import { Button } from './ds/Button';
@@ -13,6 +14,7 @@ interface Steps {
   go(to: LocalDate): void;
   first?: LocalDate | undefined;
   last?: LocalDate | undefined;
+  label?: ReactNode;
 }
 
 function Arrows(props: Steps) {
@@ -23,6 +25,7 @@ function Arrows(props: Steps) {
       <button className="icon" type="button" aria-label={`Previous ${unit}`} title={`Previous ${unit}`} disabled={!!first && at <= first} onClick={() => go(step(-1))}>
         <Icon name="chevron-left" />
       </button>
+      {props.label}
       <button className="icon" type="button" aria-label={`Next ${unit}`} title={`Next ${unit}`} disabled={!!last && at >= last} onClick={() => go(step(1))}>
         <Icon name="chevron-right" />
       </button>
@@ -36,8 +39,8 @@ function Arrows(props: Steps) {
 }
 
 /** first and last: the only weeks to go to, by their Mondays, such as while placing planning. */
-export function WeekArrows(props: { week: LocalDate; current: LocalDate; onWeek(week: LocalDate): void; first?: LocalDate; last?: LocalDate }) {
-  return <Arrows unit="week" at={props.week} current={props.current} go={props.onWeek} first={props.first} last={props.last} />;
+export function WeekArrows(props: { week: LocalDate; current: LocalDate; onWeek(week: LocalDate): void; first?: LocalDate; last?: LocalDate; label?: ReactNode }) {
+  return <Arrows unit="week" at={props.week} current={props.current} go={props.onWeek} first={props.first} last={props.last} label={props.label} />;
 }
 
 /** Any day up to last, such as today. */

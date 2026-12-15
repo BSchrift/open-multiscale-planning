@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { envs } from '@multiscale/config';
+import type { Plugin } from 'vite';
 import { expect, it, vi } from 'vitest';
 
 it("builds the environment's settings from config/env into the app", async () => {
@@ -61,4 +62,28 @@ it('has the browser and stack tests start their dev server that way', async () =
     const { default: tests } = (await import(path)) as { default: { webServer: { env?: Record<string, string> } } };
     expect(tests.webServer.env).toMatchObject({ E2E_DEV_SERVER: '1' });
   }
+});
+
+// Nothing on the phone sends the page a header, as CloudFront does for the web app and the main process for the Mac app,
+// so the iPhone app loads a copy of the page with the policy as a meta tag, for the backend this build talks to.
+it("gives the iPhone app a copy of the page with the Mac app's content security policy for this build's backend", async () => {
+  vi.resetModules();
+  vi.stubEnv('ENV', '');
+  vi.stubEnv('LOCAL_API_URL', 'http://127.0.0.1:4321');
+  const { default: viteConfig } = await import('../vite.config');
+  const { contentSecurityPolicy } = await import('../electron/security');
+  const plugin = viteConfig.plugins!.flat().find((p) => p && typeof p === 'object' && 'name' in p && p.name === 'ios-page') as Plugin;
+  const page = '<!doctype html>\n<html lang="en">\n  <head>\n    <meta charset="utf-8" />\n    <script type="module" src="/assets/index.js"></script>\n  </head>\n</html>\n';
+  const emitted: unknown[] = [];
+  const generate = plugin.generateBundle as (this: unknown, options: unknown, bundle: Record<string, unknown>) => void;
+  generate.call({ emitFile: (file: unknown) => emitted.push(file) }, {}, { 'index.html': { type: 'asset', fileName: 'index.html', source: page } });
+  const policy = contentSecurityPolicy(['http://127.0.0.1:4321']);
+  expect(policy).toContain("connect-src 'self' http://127.0.0.1:4321");
+  expect(emitted).toEqual([
+    {
+      type: 'asset',
+      fileName: 'ios.html',
+      source: page.replace('<head>', `<head>\n    <meta http-equiv="Content-Security-Policy" content="${policy}" />`),
+    },
+  ]);
 });

@@ -55,7 +55,7 @@ export function SelectBar(props: { selected: readonly InboxRow[]; total: number;
   if (asking) {
     return (
       <div ref={bar} className="inboxacts" role="alert">
-        <span className="strong small">Delete {items(n)}?</span>
+        <span className="strong small">{`Delete ${items(n)}?`}</span>
         <button className={`${size} pri`} type="button" disabled={n === 0 || pending} onClick={remove}>
           Yes, delete
         </button>

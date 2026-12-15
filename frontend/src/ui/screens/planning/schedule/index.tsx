@@ -483,9 +483,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
   // Cancel takes focus, so Enter alone keeps the task.
   const confirm = removingRow && (
     <Popover label={`Remove ${removingRow.title} from this week`} onClose={() => setRemoving(null)}>
-      <p>
-        Remove {removingRow.title} from this week's plan? It stays in {removingRow.oneOff ? 'One offs' : 'its project'}.
-      </p>
+      <p>{`Remove ${removingRow.title} from this week's plan? It stays in ${removingRow.oneOff ? 'One offs' : 'its project'}.`}</p>
       <div className="row">
         <Button variant="destructive" filled className={phone ? 'grow' : 'sm'} type="button" onClick={() => void removeFromWeek(removingRow)}>
           Remove
@@ -502,7 +500,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
     <div className="setgroup">
       <div className="between">
         <h3 id={`${groupId}set`} className={phone ? undefined : 'schedgh'}>
-          At their set times · {s.atSetTimes}
+          {`At their set times · ${s.atSetTimes}`}
         </h3>
         <button
           className="link small"
@@ -527,9 +525,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
                 <ul className="setsessions">
                   {g.sessions.map((x) => (
                     <li key={x.id} className="between small">
-                      <span>
-                        {dayName(x.date)}, {formatTimeOfDay(x.start)}
-                      </span>
+                      <span>{`${dayName(x.date)}, ${formatTimeOfDay(x.start)}`}</span>
                       {!x.past && (
                         <button
                           className="link small"
@@ -793,9 +789,9 @@ export function ScheduleStep(props: ScheduleStepProps) {
           <div className="weektop">
             <div className="card stack8">
               <div className="small">
-                <span className="strong">{formatMinutes(weekFree(week, ctx))} free</span>
-                <span className="quiet"> of {formatMinutes(model.open)} available, </span>
-                {formatMinutes(planned)} planned
+                <span className="strong">{`${formatMinutes(weekFree(week, ctx))} free`}</span>
+                <span className="quiet">{` of ${formatMinutes(model.open)} available, `}</span>
+                {`${formatMinutes(planned)} planned`}
               </div>
               {/* Each key keeps its words together when the legend wraps. */}
               <div className="small wkkeys" aria-hidden="true">

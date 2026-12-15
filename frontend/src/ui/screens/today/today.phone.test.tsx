@@ -243,6 +243,8 @@ describe("Today on phone, with the week's strip over the day", () => {
     await userEvent.click(count);
     // The sheet's own count, the same one, with the time it all takes: Needs a new time's hour too.
     expect(within(await dialog('To schedule')).getByText('7 · 4h 30m')).toBeVisible();
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(within(await dialog('To schedule')).getByText('7 to schedule, 4 hours 30 minutes').childNodes).toHaveLength(1);
     cleanup();
     await renderScreen('plan', { now: NOW, zone: ZONE, layout: 'phone', seed: async (w) => { await planned(w); await stretch(w); } });
     // The Plan page is a module of its own, loaded on its first render in a run.
@@ -307,6 +309,8 @@ describe("Today on phone, with the week's strip over the day", () => {
     const sheet = await dialog('To schedule next week');
     expect(within(sheet).getByText('Next week, Nov 9 to Nov 15')).toBeVisible();
     expect(within(sheet).getByText('Nothing is waiting for Monday.')).toBeVisible();
+    expect(within(sheet).getByText('Next week, Nov 9 to Nov 15').childNodes).toHaveLength(1);
+    expect(within(sheet).getByText('Nothing is waiting for Monday.').childNodes).toHaveLength(1);
     expect(within(within(sheet).getByRole('region', { name: 'Waiting for Wednesday, Nov 11' })).getByRole('button', { name: /^Morning run/ })).toBeVisible();
   });
 
@@ -396,6 +400,7 @@ describe("on phone, Week's tab is Today's strip, and Plan has the week's cards",
     const thisWeek = await screen.findByRole('region', { name: 'This week' });
     expect(within(thisWeek).getByText('Nov 2 to Nov 8')).toBeVisible();
     expect(within(thisWeek).getByText('1h planned, 97h free, 1 to schedule.')).toBeVisible();
+    expect(within(thisWeek).getByText('1h planned, 97h free, 1 to schedule.').childNodes).toHaveLength(1);
     expect(within(thisWeek).getByRole('button', { name: 'Schedule one at a time' })).toBeVisible();
     expect(within(thisWeek).getByRole('button', { name: "See this week's analytics" })).toBeVisible();
     expect(within(await screen.findByRole('region', { name: 'Next week' })).getByText('Not planned yet.')).toBeVisible();

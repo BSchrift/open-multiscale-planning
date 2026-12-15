@@ -139,7 +139,7 @@ export function CadenceEditor(props: { settings: Settings; cur: Stretch | null; 
               <legend className="small">When should it start?</legend>
               <label className="taskrow small">
                 <input type="radio" name={name} checked={!now} onChange={() => setWhen('end')} />
-                <span>When this plan ends, {formatDate(cur.end)}</span>
+                <span>{`When this plan ends, ${formatDate(cur.end)}`}</span>
               </label>
               <label className="taskrow small">
                 <input type="radio" name={name} checked={now} onChange={() => setWhen('now')} />
@@ -147,9 +147,7 @@ export function CadenceEditor(props: { settings: Settings; cur: Stretch | null; 
               </label>
             </fieldset>
           )}
-          <p className="small">
-            {now ? 'New stretch' : 'Next stretch'}: {formatDate(first.start)} to {formatDate(first.end)}
-          </p>
+          <p className="small">{`${now ? 'New stretch' : 'Next stretch'}: ${formatDate(first.start)} to ${formatDate(first.end)}`}</p>
         </>
       )}
       <div className="row">

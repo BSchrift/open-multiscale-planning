@@ -73,9 +73,7 @@ export function Stepper(props: { block: BlockRow; value: Minutes; onChange(minut
       <button type="button" aria-label={`Less time ${what}: ${nameOf(block)}`} disabled={less == null} onClick={() => less != null && props.onChange(less)}>
         −
       </button>
-      <span aria-live="polite">
-        {formatMinutes(value)} {what}
-      </span>
+      <span aria-live="polite">{`${formatMinutes(value)} ${what}`}</span>
       <button type="button" aria-label={`More time ${what}: ${nameOf(block)}`} disabled={more == null} onClick={() => more != null && props.onChange(more)}>
         +
       </button>
@@ -303,9 +301,7 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
               <button type="button" className="link" onClick={() => setTicked(new Set(ids))}>
                 Select all
               </button>
-              <span className="misscount" role="status">
-                {selected.length} selected
-              </span>
+              <span className="misscount" role="status">{`${selected.length} selected`}</span>
               <button type="button" className="link" data-toggle onClick={toggleSelect}>
                 Cancel
               </button>
@@ -369,10 +365,7 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
                 <label className="misstick">
                   <input type="checkbox" aria-label={nameOf(b)} checked={ticked.has(b.id)} onChange={() => tick(b.id)} />
                   <span className="missname grow">{nameOf(b)}</span>
-                  <span className="small quiet">
-                    {day(b)} {formatTime(b.start, zone)}
-                    {practice(b)}
-                  </span>
+                  <span className="small quiet">{`${day(b)} ${formatTime(b.start, zone)}${practice(b)}`}</span>
                 </label>
               ) : (
                 <>
@@ -380,10 +373,7 @@ function MissedRows(props: { blocks: readonly BlockRow[]; onClose(): void }) {
                     <div className="missname">
                       <BlockName block={{ ...b, title: nameOf(b) }} />
                     </div>
-                    <div className="small quiet">
-                      {day(b)} {formatRange(b.start, b.end, zone)}
-                      {practice(b)}
-                    </div>
+                    <div className="small quiet">{`${day(b)} ${formatRange(b.start, b.end, zone)}${practice(b)}`}</div>
                     {spent(b) && <div className="small quiet">{spent(b)}</div>}
                   </div>
                   {CHOICES.map((c) => (

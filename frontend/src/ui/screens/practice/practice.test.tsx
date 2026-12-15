@@ -275,6 +275,8 @@ describe("a practice's popup", () => {
     await userEvent.click(await screen.findByRole('button', { name: /^Piano practice, 1:45pm to 2:30pm/ }));
     const popup = await popupOf('Piano practice');
     expect(within(popup).getByText('Piano practice was dropped. No sessions are planned, and its history stays.')).toBeVisible();
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(within(popup).getByText('Piano practice was dropped. No sessions are planned, and its history stays.').childNodes).toHaveLength(1);
     expect(within(popup).queryByRole('button', { name: 'Drop practice' })).toBeNull();
   });
 });

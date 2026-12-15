@@ -39,7 +39,7 @@ function Countdown(props: { block: BlockRow; now: number }) {
   const m = Math.floor(left / 60) % 60;
   return (
     <div className={`clock${isPaused(props.block) ? ' quiet' : ''}`} role="timer">
-      {h ? `${h}:${pad(m)}` : m}:{pad(left % 60)}
+      {`${h ? `${h}:${pad(m)}` : m}:${pad(left % 60)}`}
     </div>
   );
 }
@@ -219,7 +219,7 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
       ) : null;
     return (
       <section className={`now stack${started ? ' timed' : ''}`} aria-label="Current block">
-        <div className="small quiet">Now, {formatRange(cur.start, cur.end, zone)}</div>
+        <div className="small quiet">{`Now, ${formatRange(cur.start, cur.end, zone)}`}</div>
         <h2 ref={head} tabIndex={-1}>
           <BlockName block={cur} />
         </h2>
@@ -249,7 +249,7 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
           <div>
             <ClockLabel block={cur} now={now} phone={phone} />
             <Countdown block={cur} now={now} />
-            {paused && <div className="small quiet">Ends at {formatTime(cur.end, zone)} unless you resume.</div>}
+            {paused && <div className="small quiet">{`Ends at ${formatTime(cur.end, zone)} unless you resume.`}</div>}
           </div>
         )}
         {phone && started && (

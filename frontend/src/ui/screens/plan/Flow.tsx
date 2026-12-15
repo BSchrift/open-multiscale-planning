@@ -104,7 +104,7 @@ function StartStep(props: { data: PlanData; st: Stretch; phone: boolean; head: H
       </p>
       <div className="card stack8">
         <CadenceFields value={draft} showAnchor onChange={change} />
-        <p>Your first stretch: {range(props.st)}</p>
+        <p>{`Your first stretch: ${range(props.st)}`}</p>
       </div>
       <Continue phone={props.phone} onClick={props.onNext} />
     </div>
@@ -289,14 +289,11 @@ function Aims(props: { fit: Fit; st: Stretch; phone: boolean; act: Act }) {
         const { project } = plan;
         return (
           <div key={project.id}>
-            {lineAbove && <div className="paceline">Your pace runs out here (about {total(fit.capacity!)})</div>}
+            {lineAbove && <div className="paceline">{`Your pace runs out here (about ${total(fit.capacity!)})`}</div>}
             <div className={phone ? 'prow' : 'inboxrow'}>
               <div>
                 <div className={phone ? 'small strong' : undefined}>{project.title}</div>
-                <div className="small quiet">
-                  {hours ? `${formatMinutes(hours)} planned` : 'No hours yet'}
-                  {fit.startsLater(plan) ? `, starts ${formatDate(project.start)}` : ''}
-                </div>
+                <div className="small quiet">{`${hours ? `${formatMinutes(hours)} planned` : 'No hours yet'}${fit.startsLater(plan) ? `, starts ${formatDate(project.start)}` : ''}`}</div>
               </div>
               <div className="aimfield">
                 <span className="small quiet">Weekly aim</span>
@@ -369,7 +366,7 @@ function FinishStep(props: {
   const link = phone ? 'btn' : 'link small';
   return (
     <div className={phone ? 'stack' : 'wrap stack'}>
-      <StepHead head={props.head}>Ready for {range(st)}</StepHead>
+      <StepHead head={props.head}>{`Ready for ${range(st)}`}</StepHead>
       <div className="card stack8">
         <FitBlock
           fit={fit}
@@ -391,7 +388,7 @@ function FinishStep(props: {
       {aims && <Aims fit={fit} st={st} phone={phone} act={props.act} />}
       {props.unseen.length > 0 && (
         <div className={warn}>
-          <span className="grow">Not looked at: {andList(props.unseen.map((s) => NAMES[s]))}.</span>
+          <span className="grow">{`Not looked at: ${andList(props.unseen.map((s) => NAMES[s]))}.`}</span>
           <button className={link} type="button" onClick={() => props.onGo(props.unseen[0]!)}>
             Look now
           </button>
@@ -399,11 +396,11 @@ function FinishStep(props: {
       )}
       {overdue.length > 0 && (
         <section className="stack8" aria-label={`Projects · ${overdue.length} overdue`}>
-          <h3>Projects · {overdue.length} overdue</h3>
+          <h3>{`Projects · ${overdue.length} overdue`}</h3>
           <div className="card stack8">
             {overdue.map((c) => (
               <div key={c.key} className="small">
-                {c.title}. {c.sub}
+                {`${c.title}. ${c.sub}`}
               </div>
             ))}
           </div>
@@ -415,7 +412,7 @@ function FinishStep(props: {
           {lines.length === 0 && <p className="quiet">No milestones in this plan yet.</p>}
           {lines.map((line) => (
             <div key={line.key} className="small">
-              <span className={`strong${line.key === 'oneoffs' ? ' mhead' : ''}`}>{line.title}:</span> {line.items}
+              <span className={`strong${line.key === 'oneoffs' ? ' mhead' : ''}`}>{`${line.title}:`}</span> {line.items}
             </div>
           ))}
         </div>
@@ -439,7 +436,7 @@ function FinishStep(props: {
           )}
         </div>
       </section>
-      {empty.length > 0 && <p className="small">Nothing planned for {empty.join(', ')}.</p>}
+      {empty.length > 0 && <p className="small">{`Nothing planned for ${empty.join(', ')}.`}</p>}
       <div className="stack8">
         <label className="small quiet" htmlFor={noteId}>
           Anything to do differently this stretch? (optional)
@@ -864,9 +861,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   const datesLabel = first ? 'Your first stretch' : data.settings.plan_cadence ? 'Next stretch' : 'Planning for';
   const dates = !where.first && (
     <>
-      <span className={phone ? 'small quiet grow' : undefined}>
-        {datesLabel}: {range(st)}{' '}
-      </span>
+      <span className={phone ? 'small quiet grow' : undefined}>{`${datesLabel}: ${range(st)} `}</span>
       {!changing && (
         <button className="link small" type="button" onClick={() => setChanging(true)}>
           Change

@@ -80,6 +80,8 @@ describe('A goal backlog on Goals, desktop', () => {
     const editor = await screen.findByRole('dialog', { name: 'Add task to the backlog for Learn to bake bread' });
     expect(within(editor).queryByRole('combobox', { name: 'Milestone' })).toBeNull();
     expect(within(editor).getByText('Goes in the backlog for Learn to bake bread.')).toBeVisible();
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(within(editor).getByText('Goes in the backlog for Learn to bake bread.').childNodes).toHaveLength(1);
     await userEvent.type(within(editor).getByRole('textbox', { name: 'Title' }), 'Order rye flour{Enter}');
     expect(await screen.findByText('Added Order rye flour to the backlog for Learn to bake bread.')).toBeVisible();
     await waitFor(() => expect(screen.queryByRole('dialog', { name: /Add task/ })).toBeNull());
@@ -169,6 +171,7 @@ describe('A goal backlog on Goals, desktop', () => {
     expect(toggle).toHaveTextContent('Cancel');
     await waitFor(() => expect(toggle).toHaveFocus());
     expect(screen.getByText('0 selected')).toHaveAttribute('role', 'status');
+    expect(screen.getByText('0 selected').childNodes).toHaveLength(1);
     const make = screen.getByRole('button', { name: 'Make a project' });
     expect(make).toBeDisabled();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select Ask Sam for his focaccia recipe' }));
@@ -255,6 +258,7 @@ describe('A goal backlog on Goals, desktop', () => {
     // Asked first, with focus on the answer that keeps them.
     const asked = screen.getByRole('alert');
     expect(asked).toHaveTextContent('Delete 1 task?');
+    expect(within(asked).getByText('Delete 1 task?').childNodes).toHaveLength(1);
     await waitFor(() => expect(within(asked).getByRole('button', { name: 'Cancel' })).toHaveFocus());
     await userEvent.click(within(asked).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Delete…' })).toHaveFocus());

@@ -151,7 +151,7 @@ export function GoalPicker(props: { item: Linked; goals: readonly Objective[]; a
   };
   return (
     <Popover label={`Goal for ${item.title}`} onClose={props.onClose}>
-      {layout === 'phone' && <h2>Goal for {item.title}</h2>}
+      {layout === 'phone' && <h2>{`Goal for ${item.title}`}</h2>}
       <div className="stack8 goalpick">
         {rows.map((r) => (
           <Button key={r.id ?? 'none'} {...btn} className="pickrow" type="button" aria-pressed={r.id === item.goal} onClick={() => void pick(r.id)}>

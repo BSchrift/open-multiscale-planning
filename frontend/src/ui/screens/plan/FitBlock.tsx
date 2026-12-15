@@ -55,7 +55,7 @@ export function FitBlock(props: { fit: Fit; whole?: boolean; /** Beside how it s
         )}
       </dd>{' '}
       <dd className="val">{total(planned)}</dd>{' '}
-      {whole && <dd className="sub small quiet">About {perWeek(planned)} a week of open tasks</dd>}{' '}
+      {whole && <dd className="sub small quiet">{`About ${perWeek(planned)} a week of open tasks`}</dd>}{' '}
       {noTasks && <dd className="sub small quiet">{noTasks}</dd>}{' '}
       <dt>Your pace</dt>{' '}
       <dd className="fitbars" aria-hidden="true">
@@ -65,8 +65,7 @@ export function FitBlock(props: { fit: Fit; whole?: boolean; /** Beside how it s
       {whole && <dd className="sub small quiet">{paceLine(pace)}</dd>}{' '}
       {whole && pace.unanswered > 0 && (
         <dd className="sub small quiet">
-          {plural(pace.unanswered, 'time block', 'time blocks')} from {pace.weeks === 1 ? 'last week' : `the last ${pace.weeks} weeks`}{' '}
-          {pace.unanswered === 1 ? 'has' : 'have'} no answer.
+          {`${plural(pace.unanswered, 'time block', 'time blocks')} from ${pace.weeks === 1 ? 'last week' : `the last ${pace.weeks} weeks`} ${pace.unanswered === 1 ? 'has' : 'have'} no answer.`}
         </dd>
       )}
     </dl>

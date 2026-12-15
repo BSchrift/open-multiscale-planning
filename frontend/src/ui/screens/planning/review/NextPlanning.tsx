@@ -50,7 +50,7 @@ export function NextPlanning(props: { week: LocalDate; began: Instant; planning:
     <section className="card stack8 nextplan" aria-label="Next planning">
       {done ? (
         <div className="between">
-          <span role="status">Scheduled for {when}.</span>
+          <span role="status">{`Scheduled for ${when}.`}</span>
           <Button ref={undoRef} size="compact" type="button" onClick={() => void back()}>
             Undo
           </Button>

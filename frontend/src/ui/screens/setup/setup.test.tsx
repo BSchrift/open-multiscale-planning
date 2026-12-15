@@ -68,6 +68,8 @@ describe('first-run setup', () => {
     // Connecting needs a sign-in, so there's no calendar step.
     expect(await heading('Unavailable hours')).toHaveFocus();
     expect(screen.getByText('Step 2 of 3')).toBeVisible();
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(screen.getByText('Step 2 of 3').childNodes).toHaveLength(1);
     await click('Back');
     expect(await heading('Welcome')).toBeVisible();
   });

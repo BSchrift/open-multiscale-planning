@@ -177,7 +177,7 @@ export function DeleteTask(props: { task: Pick<Task, 'id' | 'title'>; onClose():
   const btn = { className: layout === 'phone' ? 'grow' : undefined };
   return (
     <Sheet label={`Delete ${task.title}?`} describedBy={id} onClose={onClose}>
-      <h2>Delete {task.title}?</h2>
+      <h2>{`Delete ${task.title}?`}</h2>
       <p id={id}>Its blocks come off the calendar.</p>
       <div className="row">
         <Button {...btn} variant="destructive" filled icon="bin" type="button" disabled={remove.pending} onClick={() => void remove.run(task, onClose)}>

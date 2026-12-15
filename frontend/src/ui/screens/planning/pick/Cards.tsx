@@ -157,7 +157,7 @@ export function ProjectSection(props: ListProps & { s: PickProject }) {
             <span className={`rtag ${s.reason.tone}`.trim()} aria-hidden="true">
               {phone ? s.reason.short : s.reason.long}
             </span>
-            <span className="sr">, {s.reason.sr}</span>
+            <span className="sr">{`, ${s.reason.sr}`}</span>
           </>
         )}
       </h3>
@@ -190,7 +190,7 @@ export function OneOffsSection(props: ListProps) {
       {!view.oneOffs.rows.length && !props.tags.filter && <p className="small quiet emptyline">Nothing due this week.</p>}
       {n > 0 && (
         <p className="pinbox small">
-          {n} still in your Inbox. Sort them to pick them here.{' '}
+          {`${n} still in your Inbox. Sort them to pick them here. `}
           <button className="link small" type="button" onClick={props.onInbox}>
             Go to Inbox
           </button>

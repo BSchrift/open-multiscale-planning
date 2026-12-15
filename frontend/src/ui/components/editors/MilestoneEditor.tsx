@@ -181,7 +181,7 @@ function Fields(props: {
               setError('');
             }}
           />
-          {m && !due && <div className="small quiet">No date set, so by {formatDate(effectiveDue(plan, m, ctx))}.</div>}
+          {m && !due && <div className="small quiet">{`No date set, so by ${formatDate(effectiveDue(plan, m, ctx))}.`}</div>}
           {startOpen ? (
             <>
               <label className="popfield" htmlFor={ids.start}>
@@ -226,9 +226,7 @@ function Fields(props: {
           {!met && !m.dropped_at && ctx.settings.plan_cadence && (
             <label className="taskrow small">
               <input type="checkbox" checked={msInPlan(plan, m, stretch)} onChange={togglePlan} />
-              <span>
-                In this plan, {formatDate(stretch.start)} to {formatDate(stretch.end)}
-              </span>
+              <span>{`In this plan, ${formatDate(stretch.start)} to ${formatDate(stretch.end)}`}</span>
             </label>
           )}
           <div className="row">

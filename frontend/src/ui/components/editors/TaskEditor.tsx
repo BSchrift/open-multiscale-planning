@@ -110,7 +110,7 @@ export function TaskEditor(props: {
       <div>
         {props.label && plan && <div className="small quiet">{plan.project.title}</div>}
         <h2>Add task</h2>
-        {backlog && <div className="small quiet">Goes in the backlog for {backlog.goalTitle}.</div>}
+        {backlog && <div className="small quiet">{`Goes in the backlog for ${backlog.goalTitle}.`}</div>}
       </div>
       <label className="popfield">
         Title

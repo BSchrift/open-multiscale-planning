@@ -296,6 +296,13 @@ describe('Week on desktop', () => {
     expect(within(used).getByText('Wed Nov 4 is packed')).toBeVisible();
     expect(within(used).getByText('30m free of 5h available that day.')).toBeVisible();
     expect(within(used).queryByText('Mon Nov 2 is packed')).toBeNull();
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(within(used).getByText('Wed Nov 4 is packed').childNodes).toHaveLength(1);
+    expect(within(used).getByText('30m free of 5h available that day.').childNodes).toHaveLength(1);
+    expect(within(used).getByText('44h 30m free').childNodes).toHaveLength(1);
+    expect(within(used).getByText('of 49h available').childNodes).toHaveLength(1);
+    // Beside its swatch, the legend's words and hours are one text.
+    expect(within(used).getByText('Free 44h 30m').lastChild?.textContent).toBe('Free 44h 30m');
     // A day gone by and today say what was finished instead, and open Done.
     const heads = document.querySelectorAll('.colhead');
     expect(heads[0]).not.toHaveClass('tight');
@@ -328,6 +335,7 @@ describe('Week on desktop', () => {
     const used = screen.getByRole('region', { name: "How this week's time is used" });
     expect(within(used).getByRole('img', { name: '1h projects, 30m practices, 1h one offs, 0m free' })).toBeVisible();
     expect(within(used).getByText('One offs 1h')).toBeVisible();
+    expect(within(used).getByText('One offs 1h').lastChild?.textContent).toBe('One offs 1h');
   });
 
   it('a past week shows no free time, and a future week all of its own', async () => {
@@ -535,6 +543,7 @@ describe('Week on desktop', () => {
     // Any spot is allowed, with a note.
     const moved = await screen.findByRole('status', { name: 'Last change' });
     expect(within(moved).getByText('Draft the summary, Tue Nov 3, 6:15pm to 7:15pm')).toBeVisible();
+    expect(within(moved).getByText('Draft the summary, Tue Nov 3, 6:15pm to 7:15pm').childNodes).toHaveLength(1);
     expect(within(moved).getByText('That overlaps busy time on your calendar.')).toBeVisible();
 
     await userEvent.click(screen.getByRole('button', { name: 'Remove Draft the summary from the calendar' }));
@@ -734,6 +743,11 @@ describe('Week on desktop', () => {
     const draft = await screen.findByRole('group', { name: /^Paint the fence, .*Enter places it\.$/ });
     expect(draft).toHaveClass('evdraft');
     expect(screen.getAllByRole('button', { name: /^Suggested .*: use this time$/ }).length).toBeGreaterThan(0);
+    expect(screen.getByText(/^\w{3} Nov \d+, .* \(1h\)$/).childNodes).toHaveLength(1);
+    // A quarter hour shorter, it says what's left to place, in one text too.
+    draft.focus();
+    await userEvent.keyboard('{Shift>}{ArrowUp}{/Shift}');
+    expect((await screen.findByText('15m more of this task stays to place')).childNodes).toHaveLength(1);
     await userEvent.click(screen.getByRole('button', { name: 'Place here' }));
     expect(await screen.findByText(/^Placed Paint the fence, /)).toBeVisible();
     const placed = (await listRecords(t.db, 'time_block')).filter((b) => b.task_id === 't2' && b.start > at('14:00'));

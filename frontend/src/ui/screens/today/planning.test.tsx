@@ -263,6 +263,8 @@ describe('a planning block on the Now card', () => {
     const card = await screen.findByRole('region', { name: 'Current block' });
     expect(within(card).getByText('Plan the week of Nov 2')).toBeVisible();
     expect(within(card).getByText('6pm to 6:30pm · 1 in your Inbox')).toBeVisible();
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(within(card).getByText('6pm to 6:30pm · 1 in your Inbox').childNodes).toHaveLength(1);
     expect(within(card).queryByRole('button', { name: 'Mark done now' })).toBeNull();
     await userEvent.click(within(card).getByRole('button', { name: 'Start planning' }));
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'p1'))?.started_at).toBe(at(THIS, '18:05')));

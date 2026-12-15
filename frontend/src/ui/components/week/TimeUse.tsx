@@ -23,8 +23,8 @@ export function TimeUse(props: {
     <section className="card stack" aria-label="How this week's time is used">
       <div className="stack8">
         <div>
-          <span className="capnum">{free} free</span>
-          <span className="quiet"> of {formatMinutes(open)} available</span>
+          <span className="capnum">{`${free} free`}</span>
+          <span className="quiet">{` of ${formatMinutes(open)} available`}</span>
         </div>
         <div className="capbar" role="img" aria-label={`${segs.map((g) => `${formatMinutes(g.min)} ${g.label.toLowerCase()}`).join(', ')}, ${free} free`}>
           {segs.map((g) => (
@@ -35,12 +35,12 @@ export function TimeUse(props: {
           {segs.map((g) => (
             <span key={g.cls}>
               <i className={g.cls} />
-              {g.label} {formatMinutes(g.min)}
+              {`${g.label} ${formatMinutes(g.min)}`}
             </span>
           ))}
           <span>
             <i className="seg-free" />
-            Free {free}
+            {`Free ${free}`}
           </span>
         </div>
       </div>

@@ -956,13 +956,13 @@ export function ProjectsStep(props: {
   return (
     <div className="stack planstep">
       <div ref={headRef} className="stack8">
-        <StepHead head={props.head}>What will you reach by {formatDate(st.end)}?</StepHead>
+        <StepHead head={props.head}>{`What will you reach by ${formatDate(st.end)}?`}</StepHead>
         <p className={phone ? 'small quiet' : 'quiet'}>Add milestones to this plan. Date one only if the date matters.</p>
         {noTasks > 0 && <p className="small quiet">{noTasksLine(noTasks)}</p>}
       </div>
       {calls.length > 0 && (
         <section className="stack8" aria-label={`Overdue (${calls.length})`}>
-          <h3>Overdue ({calls.length})</h3>
+          <h3>{`Overdue (${calls.length})`}</h3>
           <div ref={callsRef} className="card">
             {calls.map((call) => (
               <CallRow key={call.key} call={call} st={st} ctx={ctx} phone={phone} act={act} leaving={() => landAfter(call)} />

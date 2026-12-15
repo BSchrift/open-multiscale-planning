@@ -40,7 +40,7 @@ function Why(props: { row: PickTask; selecting: boolean; pills: ReactNode }) {
   const t = r.c.task;
   if (r.done) return null;
   // Selecting, the only tint is the selection, so being in the week is said in words.
-  if (props.selecting && r.c.picked) return <Line pills={pills}>In this week · {weekText(r.c)}</Line>;
+  if (props.selecting && r.c.picked) return <Line pills={pills}>{`In this week · ${weekText(r.c)}`}</Line>;
   const suggested = !r.c.picked && r.hint;
   const rest = r.note.replace(/^Suggested: [^.]*(\. )?/, '');
   const none = t.estimate_min == null && t.remaining_min == null && !r.c.picked;

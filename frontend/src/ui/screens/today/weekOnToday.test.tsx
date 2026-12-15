@@ -229,6 +229,8 @@ describe("a task's block made shorter while editing this week's plan on Today", 
     await userEvent.keyboard('{Shift>}{ArrowDown}{/Shift}');
     await waitFor(async () => expect((await block('b4')(t))?.end).toBe(at('18:15')));
     expect(await slider()).toHaveAttribute('aria-valuetext', 'Mon Nov 2, 5pm to 6:15pm');
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(screen.getByText('Paint the fence, Mon Nov 2, 5pm to 6:15pm').childNodes).toHaveLength(1);
     expect(screen.queryByRole('group', { name: /^What about the other/ })).toBeNull();
 
     // Wednesday's session a quarter hour shorter: a practice has no rest to schedule.
@@ -449,6 +451,7 @@ describe("the week's strip and figures on Today", () => {
     const days = await strip();
     expect(screen.getByText('12h planned')).toBeVisible();
     expect(screen.getByText('44h 30m free')).toBeVisible();
+    expect(screen.getByText('44h 30m free').childNodes).toHaveLength(1);
     // Today has only its evening left, so it's packed. Under each day, its hours planned.
     expect(days[2]).toHaveAttribute('aria-pressed', 'true');
     expect(days[2]).toHaveAccessibleName('Wed Nov 4, 30m free, packed, 5h planned');
@@ -809,6 +812,9 @@ describe("editing this week's plan on Today's day", () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add a task' }));
     const drawer = await screen.findByRole('dialog', { name: 'Add to this week' });
     await userEvent.click(within(drawer).getByRole('button', { name: /^Paint the fence/ }));
+    // Shorter than what's left, it says what stays, in one text.
+    fireEvent.change(within(drawer).getByRole('slider', { name: 'Length' }), { target: { value: '15' } });
+    expect((await within(drawer).findByText('45m of 1h stays unslotted after this block.')).childNodes).toHaveLength(1);
     const offers = within(drawer).getAllByRole('button', { name: /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) Nov \d+, / });
     await userEvent.click(offers[0]!);
     expect(await screen.findByText(/^Placed Paint the fence, /)).toBeVisible();

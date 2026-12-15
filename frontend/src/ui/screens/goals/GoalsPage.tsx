@@ -105,7 +105,7 @@ function DeleteGoal(props: { goal: Objective; onClose(): void; onDeleted(): void
 
   return (
     <Sheet label={`Delete ${goal.title}?`} describedBy={id} onClose={props.onClose}>
-      <h2>Delete {goal.title}?</h2>
+      <h2>{`Delete ${goal.title}?`}</h2>
       <div id={id}>
         {data &&
           (projects.length + practices.length ? (
@@ -114,14 +114,11 @@ function DeleteGoal(props: { goal: Objective; onClose(): void; onDeleted(): void
               <ul>
                 {projects.length > 0 && (
                   <li>
-                    {plural(projects.length, 'project')}: {projects.map((p) => p.title).join(', ')}, with {plural(total('milestones'), 'milestone')} and{' '}
-                    {plural(total('tasks'), 'task')}
+                    {`${plural(projects.length, 'project')}: ${projects.map((p) => p.title).join(', ')}, with ${plural(total('milestones'), 'milestone')} and ${plural(total('tasks'), 'task')}`}
                   </li>
                 )}
                 {practices.length > 0 && (
-                  <li>
-                    {plural(practices.length, 'practice')}: {practices.map((p) => p.title).join(', ')}
-                  </li>
+                  <li>{`${plural(practices.length, 'practice')}: ${practices.map((p) => p.title).join(', ')}`}</li>
                 )}
               </ul>
             </>

@@ -62,9 +62,7 @@ function ThisWeek(props: { data: WeekData; model: WeekModel }) {
         <PlanPrompt week={data.week} />
       ) : (
         <>
-          <p>
-            {formatMinutes(model.planned.total)} planned, {formatMinutes(weekFree(data.week, model.ctx))} free{waiting ? `, ${waiting} to schedule` : ''}.
-          </p>
+          <p>{`${formatMinutes(model.planned.total)} planned, ${formatMinutes(weekFree(data.week, model.ctx))} free${waiting ? `, ${waiting} to schedule` : ''}.`}</p>
           <p className="small quiet">{kinds(model)}</p>
           <Button type="button" onClick={() => nav.go('week', { edit: 'this' })}>
             Edit this week's plan
@@ -95,9 +93,7 @@ function NextWeek(props: { data: WeekData; model: WeekModel; thisPlanned: boolea
     <section className="card stack8 planweek" aria-label="Next week">
       <Head title="Next week" week={data.week} />
       {planned ? (
-        <p>
-          {formatMinutes(model.planned.total)} planned, {formatMinutes(weekFree(data.week, model.ctx))} free.
-        </p>
+        <p>{`${formatMinutes(model.planned.total)} planned, ${formatMinutes(weekFree(data.week, model.ctx))} free.`}</p>
       ) : due ? (
         <PlanningRow planning={props.planning} onGone={() => undefined} />
       ) : (

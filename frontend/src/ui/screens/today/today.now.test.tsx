@@ -39,10 +39,13 @@ describe('the Now card', () => {
     const t = await open(day);
     const now = await screen.findByRole('region', { name: 'Current block' });
     expect(within(now).getByText('Now, 1pm to 3pm')).toBeVisible();
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(within(now).getByText('Now, 1pm to 3pm').childNodes).toHaveLength(1);
     expect(within(now).getByRole('heading', { name: 'Write the report' })).toBeVisible();
     await userEvent.click(within(now).getByRole('button', { name: 'Start' }));
     expect(await within(now).findByText('In progress, time left')).toBeVisible();
     expect(within(now).getByRole('timer')).toHaveTextContent('1:00:00');
+    expect(within(now).getByRole('timer').childNodes).toHaveLength(1);
     expect((await getRecord(t.db, 'time_block', 'b1'))?.started_at).toBe(NOW);
     // Start has gone, so focus lands on the card's heading rather than the page.
     await waitFor(() => expect(within(now).getByRole('heading', { name: 'Write the report' })).toHaveFocus());
@@ -114,6 +117,7 @@ describe('the Now card', () => {
       expect(await screen.findByText('Paused Write the report')).toBeVisible();
       expect((await getRecord(t.db, 'time_block', 'b1'))?.paused_at).toBe(NOW);
       expect(within(now).getByText('Ends at 3pm unless you resume.')).toBeVisible();
+      expect(within(now).getByText('Ends at 3pm unless you resume.').childNodes).toHaveLength(1);
       later(t, 9);
       expect(await within(now).findByText('Paused for 9 min', {}, { timeout: 2000 })).toBeVisible();
       expect(within(now).getByRole('timer')).toHaveTextContent('1:00:00');

@@ -78,7 +78,7 @@ function PracticePopup(props: { practice: Practice; goals: readonly Objective[];
     return (
       <PopupShell label={p.title} name={p.title} leave={closed(close)} close={close}>
         {props.block}
-        <p className="small quiet">{p.title} was dropped. No sessions are planned, and its history stays.</p>
+        <p className="small quiet">{`${p.title} was dropped. No sessions are planned, and its history stays.`}</p>
       </PopupShell>
     );
   }

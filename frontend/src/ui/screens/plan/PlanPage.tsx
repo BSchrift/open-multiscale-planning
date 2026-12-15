@@ -62,9 +62,7 @@ function StretchPlan(props: { data: PlanData; st: Stretch; title: string; phone:
       <div>
         <h2>{label}</h2>
         {items.length > 0 && (
-          <p className="small quiet">
-            {met} of {items.length} planned milestones done{open ? `, ${open} still open` : ''}.
-          </p>
+          <p className="small quiet">{`${met} of ${items.length} planned milestones done${open ? `, ${open} still open` : ''}.`}</p>
         )}
       </div>
       {groups.length ? <GroupList groups={groups} phone={props.phone} /> : <p className="small quiet">No milestones in this plan.</p>}

@@ -64,6 +64,11 @@ describe("Reset this week's plan, on desktop", () => {
         'It keeps: 1 block already started, answered or gone by. Your tasks and practices themselves. ' +
         'This week then shows as not planned, so you can plan it again. You can undo this.',
     );
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(within(dialog).getByRole('heading', { name: "Reset this week's plan?" }).childNodes).toHaveLength(1);
+    expect(within(dialog).getByText('2 tasks picked for this week.').childNodes).toHaveLength(1);
+    expect(within(dialog).getByText('Your tasks and practices themselves.').childNodes).toHaveLength(1);
+    expect(within(dialog).getByText('This week then shows as not planned, so you can plan it again. You can undo this.').childNodes).toHaveLength(1);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(button).toHaveFocus();

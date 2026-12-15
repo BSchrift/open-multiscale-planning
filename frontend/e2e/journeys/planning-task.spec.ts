@@ -74,7 +74,8 @@ test('the prompt to plan, next week’s planning task, and finishing it', async 
   await page.getByRole('button', { name: 'Undo' }).click();
   await openRow();
 
-  // Now places a block from this minute and opens planning. Save and exit stops it, and the row offers Keep going.
+  // Now places a block from this minute and opens planning, on Pick tasks with nothing in the Inbox. Save and exit stops
+  // it, and the row offers Keep going.
   await row.getByRole('button', { name: 'Choose a time to plan next week' }).click();
   const sheet = page.getByRole('dialog', { name: 'When will you plan next week?' });
   await expect(sheet.getByText('About 30m, a first guess.')).toBeVisible();
@@ -87,7 +88,7 @@ test('the prompt to plan, next week’s planning task, and finishing it', async 
   await page.getByRole('button', { name: 'Save and exit' }).click();
   const stopped = page.getByRole('region', { name: 'Finish planning next week' });
   if (phone) await page.getByRole('button', { name: 'Finish planning next week', exact: true }).click();
-  await expect(stopped.getByText(/^You stopped on the Inbox step\. About 30m left\.$|^Started, not finished\. About 30m left\.$/)).toBeVisible();
+  await expect(stopped.getByText(/^You stopped on the Pick tasks step\. About 30m left\.$|^Started, not finished\. About 30m left\.$/)).toBeVisible();
 
   // Keep going, then Finish plan finishes the task: the row is gone for good.
   await stopped.getByRole('button', { name: 'Keep going' }).click();

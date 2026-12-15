@@ -28,7 +28,8 @@ import type { PopFor } from '../../components/blocks/BlockName';
 import { BlockSection } from '../../components/blocks/BlockSection';
 import { WORDS } from '../../components/blocks/MissedSheet';
 import { stageOf, useBlockCommands } from '../../components/blocks/useBlockCommands';
-import { describeBlock, formatRange, isTaskBlock, KIND_WORD, OUTCOME_WORD } from '../../components/blocks/describe';
+import { dayName, describeBlock, formatRange, isTaskBlock, KIND_WORD, OUTCOME_WORD } from '../../components/blocks/describe';
+import { KeptFree } from '../week/shift';
 import type { BlockKind } from '../../components/blocks/describe';
 import { OutcomeTag } from '../../components/blocks/Outcome';
 import { blockClass, BlockMarks, blockState, LOOK } from '../../components/ds/Block';
@@ -587,7 +588,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
       ))}
       <div
         ref={measure}
-        className="day"
+        className={data.kept ? 'day kept' : 'day'}
         style={{ height: y(to), background: `repeating-linear-gradient(to bottom, var(--hairline) 0, var(--hairline) 1px, var(--card) 1px, var(--card) ${ph}px)` }}
         data-drop-date={data.date}
         data-drop-from={from}
@@ -1003,6 +1004,12 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         </div>
       )}
       {opensAt !== null && <EarlierToAnswer ids={answering} select={pd!.select} />}
+      {data.kept && (
+        <div className="keptline">
+          <span className="quiet">{dayName(data.date)}</span>
+          <KeptFree date={data.date} week={weekStart(data.date)} />
+        </div>
+      )}
       {view === 'calendar' ? calendar : (phoneList ?? <div className="tllist">{list}</div>)}
       {actions.asking}
       {split && <SplitAsk ask={split} onDone={() => setSplit(null)} />}

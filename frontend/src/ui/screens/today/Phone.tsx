@@ -55,6 +55,7 @@ import { beforeThisWeek, dayList } from '../../../core/dayList';
 import { DayListBand } from './DayListBand';
 import { useLanding } from '../week/landing';
 import { useWeekActions } from '../week/useWeekActions';
+import { ShiftDaysSheet } from '../week/shift';
 import { usePrompts } from './usePrompts';
 import type { PutAway } from './usePrompts';
 import { NextUp } from './Views';
@@ -95,7 +96,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
   const shown = useContext(PaneShown);
   const { prompt, missed } = usePrompts(data, props.putAway, { onItself: true });
   const { call } = useCalendarCall();
-  const [panel, setPanel] = useState<{ kind: 'shift' | 'start' | 'plan' } | { kind: 'waiting'; day: LocalDate; add(): void } | null>(null);
+  const [panel, setPanel] = useState<{ kind: 'shift' | 'start' | 'plan' | 'shiftDays' } | { kind: 'waiting'; day: LocalDate; add(): void } | null>(null);
   const [startUntil, setStartUntil] = useState<string | null>(null);
   const [skippedCalendar, setSkippedCalendar] = useStickyState<string | null>('today.skippedCalendar', null);
   // At the accessibility text sizes the day is a list, where a row grows with its words and a calendar's fixed hours
@@ -389,6 +390,8 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
               connect={connect}
               onPlan={() => setPanel({ kind: 'plan' })}
               onWaiting={() => setPanel({ kind: 'waiting', day: w.day, add: w.add })}
+              // This week, once it's planned or put aside: as beside Edit this week's plan on desktop.
+              {...(w.offset === 0 && plan !== 'this' ? { onShift: () => setPanel({ kind: 'shiftDays' }) } : {})}
             />
           ),
         day: (date, current, weekData, w) =>
@@ -440,6 +443,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
                 onClose={() => setPanel(null)}
               />
             )}
+            {panel?.kind === 'shiftDays' && <ShiftDaysSheet week={week} onClose={() => setPanel(null)} />}
             {panel?.kind === 'plan' && plan === 'this' && <PlanSheet week={week} skipped={!gate} onClose={() => setPanel(null)} />}
             {panel?.kind === 'plan' && plan === 'next' && (
               <Sheet label={nextTitle} onClose={() => setPanel(null)} className="tdsheet">
@@ -514,6 +518,7 @@ function TodayFoot(props: {
   connect: boolean;
   onPlan(): void;
   onWaiting(): void;
+  onShift?(): void;
 }) {
   const { data, missed } = props;
   const { clock } = useApp();
@@ -528,6 +533,11 @@ function TodayFoot(props: {
       {props.plan && (
         <Button type="button" aria-haspopup="dialog" onClick={props.onPlan}>
           {props.plan}
+        </Button>
+      )}
+      {props.onShift && (
+        <Button type="button" aria-haspopup="dialog" onClick={props.onShift}>
+          Shift days
         </Button>
       )}
       {label && (

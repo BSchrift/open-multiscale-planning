@@ -13,6 +13,7 @@ import type { WeekPlanning } from '../../../core/planning';
 import { activeMilestones, blocksInRange, completionsSince, doneTasks, inboxCount, needsNewTime, pushbackBlocks, pushbackOutcomes, shownTasks, weekPicks } from '../../../core/queries';
 import { blockConflicts, busyEvents, queueItems } from '../../../core/queue';
 import type { QueueItem } from '../../../core/queue';
+import type { BlockRow } from '../../../core/queries';
 import { CALENDAR_ID, getRecord, getSettings, listRecords } from '../../../core/records';
 import { onceOverlaps } from '../../../core/schedule';
 import { backOnList, bandRows, onDayList } from '../../../core/dayList';
@@ -346,6 +347,12 @@ export function weekModel(d: WeekData, device: Clock) {
     /** Whether Week's Choose a time can place it: it's a task to add, or waiting in To schedule. */
     canChoose: (id: string) => unscheduled.some((x) => x.id === id) || addGroups.some((g) => g.rows.some((r) => r.task.id === id)),
     practices: records.practices,
+    /** A block's task's due and open dates, which Shift days keeps it within. */
+    workOfBlock: (b: BlockRow): Work => {
+      const t = b.task_id ? taskOf.get(b.task_id) : undefined;
+      if (!t) return { kind: b.task_kind === 'one_off' ? 'one_off' : 'project' };
+      return workOf(t, ranked.find((p) => p.project.id === t.project_id) ?? null, week, planCtx).work;
+    },
     current,
     thisPlanned: d.weekPlans.some((p) => p.week_start === current && !!p.finished_at),
   };

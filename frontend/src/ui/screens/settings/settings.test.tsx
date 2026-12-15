@@ -13,6 +13,7 @@ import { moreLine } from './moreLine';
 import { describePeriod } from './Retention';
 import { parsePeriod } from '../../../../../config/retention';
 import { noFiles } from '../../../core/sync-testing';
+import { diagnosticLog } from '../../../core/diagnosticLog';
 import { EST_STEPS } from '../../components/EstimateSlider';
 
 afterEach(cleanup);
@@ -66,7 +67,7 @@ describe('Settings', () => {
     it('shows each section', async () => {
       await renderScreen('settings', { layout });
       expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
-      for (const name of ['Account', 'Unavailable hours', 'Planning cadence', 'Google Calendar', 'Away dates', 'Reminders', 'Appearance', 'Data retention']) {
+      for (const name of ['Account', 'Unavailable hours', 'Planning cadence', 'Google Calendar', 'Away dates', 'Reminders', 'Appearance', 'Data retention', 'Diagnostics']) {
         expect(screen.getByRole('heading', { level: 2, name })).toBeVisible();
       }
     });
@@ -99,10 +100,10 @@ describe('Settings', () => {
 
   it("offers single-key shortcuts in Process on desktop, off until switched on, and keeps the choice on this device's storage", async () => {
     await renderScreen('settings');
-    const keys = await screen.findByRole('checkbox', { name: 'Single-key shortcuts in Process' });
+    const keys = await screen.findByRole('checkbox', { name: 'Single-key shortcuts' });
     expect(keys).not.toBeChecked();
     // Process has no number keys now: letters typed in its Add to field search.
-    expect(screen.getByText(/^Keys such as S to skip and W for this week work on their own, away from a field\./)).toBeInTheDocument();
+    expect(screen.getByText(/^Keys such as S to skip in Process and P to pause on Today work on their own, away from a field\./)).toBeInTheDocument();
     await userEvent.click(keys);
     expect(keys).toBeChecked();
     expect(localStorage.getItem('multiscale.processKeys')).toBe('true');
@@ -113,7 +114,7 @@ describe('Settings', () => {
   it("has no keyboard setting on phone, which has no keyboard", async () => {
     await renderScreen('settings', { layout: 'phone' });
     await screen.findByRole('heading', { level: 1, name: 'Settings' });
-    expect(screen.queryByRole('checkbox', { name: 'Single-key shortcuts in Process' })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: 'Single-key shortcuts' })).toBeNull();
   });
 
   describe('your data and your account', () => {
@@ -266,8 +267,11 @@ describe('Settings', () => {
       expect(within(account).getByText('Last synced 1:30pm')).toBeVisible();
       await userEvent.click(within(account).getByRole('button', { name: 'Sync now' }));
       expect(sync.syncNow).toHaveBeenCalledOnce();
+      // Signing out empties the undo history.
+      t.history.push({ name: 'Rename', words: 'Renamed it.', subject: { type: 'task', id: 'x' }, reverse: { writes: [{ type: 'task', id: 'x', fields: { title: 'Old' } }] }, wrote: [] });
       await userEvent.click(within(account).getByRole('button', { name: 'Sign out' }));
       expect(sync.signOut).toHaveBeenCalledOnce();
+      expect(t.history.next().undo).toBeNull();
     });
 
     it('while a sync is under way, says so in place of Sync now, so pressing it starts no second one', async () => {
@@ -425,6 +429,25 @@ describe('Settings', () => {
       await userEvent.click(undo);
       await waitFor(() => expect(rows()).toHaveLength(3));
       expect(rows()[1]).toHaveAccessibleName('Unavailable, 12pm to 1pm');
+      expect((await stored(t)).availability).toEqual(before);
+    });
+
+    it('undoes a remove from the undo history once its toast has gone', async () => {
+      const t = await renderScreen('settings', {
+        seed: (w) =>
+          updateSettings(w, {
+            availability: [
+              { days: 'all', from: 1320, to: 420, projects: true, one_offs: true },
+              { days: 'weekends', from: 720, to: 780, projects: true, one_offs: false },
+            ],
+          }),
+      });
+      await waitFor(() => expect(rows()).toHaveLength(2));
+      const before = (await stored(t)).availability;
+      await userEvent.click(within(rows()[0]!).getByRole('button', { name: 'Remove 10pm to 7am' }));
+      await waitFor(() => expect(rows()).toHaveLength(1));
+      expect(t.history.next().undo).toBe('Remove');
+      expect(await t.history.undo()).toMatchObject({ kind: 'done' });
       expect((await stored(t)).availability).toEqual(before);
     });
 
@@ -612,6 +635,30 @@ describe('Settings', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
       await waitFor(async () => expect(await off()).toEqual([]));
       expect(await listRecords(t.db, 'away_period')).toEqual([]);
+    });
+
+    it('undo from the undo history once their toast has gone, added and removed', async () => {
+      const t = await renderScreen('settings', {
+        seed: async (w) => {
+          await w.create('practice', { title: 'Morning run', target_min: 30, per: 'day', preferred_times: [7 * 60], state: 'active' }, 'run');
+          await w.create('time_block', { practice_id: 'run', start: '2026-11-04T13:00:00Z', end: '2026-11-04T13:30:00Z', tz: 'America/Chicago' }, 'session:run:2026-11-04');
+          await w.create('away_period', { start: '2026-12-20', end: '2026-12-28' }, 'xmas');
+        },
+      });
+      const away = await screen.findByRole('region', { name: 'Away dates' });
+      await userEvent.click(await within(away).findByRole('button', { name: 'Remove Dec 20 to Dec 28' }));
+      await waitFor(async () => expect(await listRecords(t.db, 'away_period')).toHaveLength(0));
+      expect(t.history.next().undo).toBe('Remove');
+      expect(await t.history.undo()).toMatchObject({ kind: 'done' });
+      expect(await listRecords(t.db, 'away_period')).toMatchObject([{ id: 'xmas' }]);
+
+      fireEvent.change(within(away).getByLabelText('From'), { target: { value: '2026-11-04' } });
+      fireEvent.change(within(away).getByLabelText(/^to$/i), { target: { value: '2026-11-05' } });
+      await userEvent.click(within(away).getByRole('button', { name: 'Add' }));
+      await screen.findByText('Added away dates Nov 4 to Nov 5. Removed 1 practice session from the calendar.');
+      expect(await t.history.undo()).toMatchObject({ kind: 'done', step: { name: 'Add', words: 'Added away dates Nov 4 to Nov 5.' } });
+      expect((await listRecords(t.db, 'time_block')).filter((b) => b.cancelled)).toEqual([]);
+      expect(await listRecords(t.db, 'away_period')).toMatchObject([{ id: 'xmas' }]);
     });
 
     it('leaves out away dates that have passed', async () => {
@@ -900,5 +947,60 @@ describe('Data retention', () => {
     expect(describePeriod(parsePeriod('P1W'))).toBe('7 days');
     expect(describePeriod(parsePeriod('PT1H30M'))).toBe('1 hour and 30 minutes');
     expect(describePeriod(parsePeriod('P1Y2M3DT4H'))).toBe('1 year, 2 months, 3 days and 4 hours');
+  });
+});
+
+describe('Diagnostics', () => {
+  it.each(['desktop', 'phone'] as const)('exports the diagnostic log on %s as a file named for today, holding what the log kept and nothing anyone wrote', async (layout) => {
+    const t = await renderScreen('settings', {
+      layout,
+      seed: async (w) => {
+        await w.create('task', { kind: 'inbox', title: 'Buy milk' });
+      },
+    });
+    diagnosticLog.add('warn', 'sync', 'Sync failed: offline');
+    const row = within(await screen.findByRole('region', { name: 'Diagnostics' }));
+    expect(row.getByText("This device's errors and syncs from the last 7 days.")).toBeVisible();
+    // One line and the button: nothing that explains or reassures (docs/design.md, Words).
+    expect(row.queryByText(/leaves out|looking into/)).toBeNull();
+    await userEvent.click(row.getByRole('button', { name: 'Export diagnostic log' }));
+
+    await waitFor(() => expect(t.platform.saved).toHaveLength(1));
+    const [{ name, text }] = t.platform.saved as [{ name: string; text: string }];
+    expect(name).toBe('multiscale-diagnostics-2026-11-02.json');
+    const file = JSON.parse(text);
+    expect(file).toMatchObject({ file: 'multiscale-diagnostic-log', records: { task: 1 }, sync: { outbox: { byType: { task: 1 } } } });
+    expect(file.entries.at(-1)).toMatchObject({ level: 'warn', source: 'sync', message: 'Sync failed: offline' });
+    expect(text).not.toContain('milk');
+  });
+
+  it('downloads the file where the platform has no other way to save it, as in a browser or the Mac app', async () => {
+    const t = await renderScreen('settings');
+    delete (t.platform as { saveFile?: unknown }).saveFile;
+    const blobs: Blob[] = [];
+    URL.createObjectURL = vi.fn((blob: Blob) => (blobs.push(blob), 'blob:diagnostics'));
+    URL.revokeObjectURL = vi.fn();
+    const clicked: HTMLAnchorElement[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      clicked.push(this);
+    });
+    await userEvent.click(within(await screen.findByRole('region', { name: 'Diagnostics' })).getByRole('button', { name: 'Export diagnostic log' }));
+    await waitFor(() => expect(clicked).toHaveLength(1));
+    click.mockRestore();
+    expect(clicked[0]).toMatchObject({ href: 'blob:diagnostics', download: 'multiscale-diagnostics-2026-11-02.json' });
+    expect(JSON.parse(await blobs[0]!.text())).toMatchObject({ file: 'multiscale-diagnostic-log' });
+  });
+
+  it("says when the file couldn't be saved", async () => {
+    const t = await renderScreen('settings');
+    Object.assign(t.platform, {
+      saveFile: async () => {
+        throw new Error('the share sheet is not there');
+      },
+    });
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await userEvent.click(within(await screen.findByRole('region', { name: 'Diagnostics' })).getByRole('button', { name: 'Export diagnostic log' }));
+    expect(await screen.findByText("Couldn't export the diagnostic log. Try again.")).toBeVisible();
+    quiet.mockRestore();
   });
 });

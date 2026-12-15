@@ -23,6 +23,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 
+	"github.com/BSchrift/open-multiscale-planning/backend/internal/ddb"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/obs"
 )
 
@@ -186,7 +187,7 @@ func (c *Cleanup) scan(ctx context.Context, now time.Time) (map[string]*expiring
 			ExpressionAttributeNames: map[string]string{"#expires": ttlAttribute, "#value": "value"},
 			ExpressionAttributeValues: map[string]types.AttributeValue{
 				":mark": &types.AttributeValueMemberS{Value: markKey},
-				":rec":  &types.AttributeValueMemberS{Value: recordPrefix},
+				":rec":  &types.AttributeValueMemberS{Value: ddb.RecordPrefix},
 				":now":  number(now.Unix()),
 			},
 		})
@@ -196,7 +197,7 @@ func (c *Cleanup) scan(ctx context.Context, now time.Time) (map[string]*expiring
 		for _, item := range out.Items {
 			pk, _ := item["pk"].(*types.AttributeValueMemberS)
 			sk, _ := item["sk"].(*types.AttributeValueMemberS)
-			if pk == nil || sk == nil || !strings.HasPrefix(pk.Value, "user#") {
+			if pk == nil || sk == nil || !strings.HasPrefix(pk.Value, ddb.UserPrefix) {
 				continue
 			}
 			if sk.Value == markKey {
@@ -227,12 +228,18 @@ func (c *Cleanup) scan(ctx context.Context, now time.Time) (map[string]*expiring
 
 // pace waits as long as a page's read units take at the budget, before the next page.
 func (c *Cleanup) pace(ctx context.Context, used *types.ConsumedCapacity) error {
-	if c.ReadUnitsPerSecond <= 0 || used == nil || used.CapacityUnits == nil {
+	return pace(ctx, c.ReadUnitsPerSecond, c.Wait, used)
+}
+
+// pace waits as long as a page's read units take at budget units a second. Zero doesn't pace; a nil wait waits on a
+// timer, and stops early if ctx ends.
+func pace(ctx context.Context, budget int, wait func(ctx context.Context, d time.Duration) error, used *types.ConsumedCapacity) error {
+	if budget <= 0 || used == nil || used.CapacityUnits == nil {
 		return nil
 	}
-	d := time.Duration(*used.CapacityUnits / float64(c.ReadUnitsPerSecond) * float64(time.Second))
-	if c.Wait != nil {
-		return c.Wait(ctx, d)
+	d := time.Duration(*used.CapacityUnits / float64(budget) * float64(time.Second))
+	if wait != nil {
+		return wait(ctx, d)
 	}
 	timer := time.NewTimer(d)
 	defer timer.Stop()

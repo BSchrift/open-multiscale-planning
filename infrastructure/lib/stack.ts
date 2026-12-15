@@ -35,14 +35,15 @@ import { LambdaInvoke } from 'aws-cdk-lib/aws-scheduler-targets';
 import { Topic } from 'aws-cdk-lib/aws-sns';
 import { Queue, QueueEncryption } from 'aws-cdk-lib/aws-sqs';
 import { EmailSubscription } from 'aws-cdk-lib/aws-sns-subscriptions';
-import { Provider } from 'aws-cdk-lib/custom-resources';
+import { AwsCustomResource, AwsCustomResourcePolicy, PhysicalResourceId, Provider } from 'aws-cdk-lib/custom-resources';
 import { loadRetention } from '../../config/retention.ts';
 import { secondUser } from './config.ts';
 import type { Config, ControlConfig, EnvName } from './config.ts';
 import { DELEGATION_ROLE_NAME } from './control-stack.ts';
+import { securityHeaders } from './headers.ts';
 import { PagingLink } from './paging-link.ts';
 import { PERF_NAMESPACE, perfDashboard, serverWidgets } from './perf-dashboard.ts';
-import { PIPELINE_ROLE_NAME, RELEASE_ROLE_NAME } from './pipeline-stack.ts';
+import { PIPELINE_ROLE_NAME, PUBLISH_ROLE_NAME, PUBLISHER_ROLE_NAME, RELEASE_ROLE_NAME } from './pipeline-stack.ts';
 
 export interface MultiscaleStackProps {
   envName: EnvName;
@@ -193,6 +194,15 @@ export class MultiscaleStack extends Stack {
       indexName: 'by_seq',
       sortKey: { name: 'seq', type: AttributeType.NUMBER },
       projectionType: ProjectionType.ALL,
+    });
+    // The calendar worker's window: the blocks that end after it starts, from the block_end the store gives each time
+    // block (internal/sync). Keys only, so each block adds a few bytes and a write; the worker reads the blocks it finds
+    // from the table, strongly consistent. Global, as a table takes a local index only when it is made.
+    table.addGlobalSecondaryIndex({
+      indexName: 'by_block_end',
+      partitionKey: { name: 'pk', type: AttributeType.STRING },
+      sortKey: { name: 'block_end', type: AttributeType.NUMBER },
+      projectionType: ProjectionType.KEYS_ONLY,
     });
 
     // People's Google connections: each one's refresh token, encrypted by this key under a context naming them, in the
@@ -521,14 +531,33 @@ export class MultiscaleStack extends Stack {
     // Raising a mark is an UpdateItem. Cleanup also reads the table and removes what has expired. With attachments, a
     // removed attachment's file goes too: it reads the file# item, then deletes it and takes its bytes off meta#storage
     // in one transaction.
+    // The expiry backfill reads the whole table too, once (below).
     retentionFunction.addToRolePolicy(new PolicyStatement({
       actions: [...new Set([
         'dynamodb:UpdateItem',
-        ...(retention.cleanup ? ['dynamodb:Scan', 'dynamodb:DeleteItem'] : []),
+        'dynamodb:Scan',
+        ...(retention.cleanup ? ['dynamodb:DeleteItem'] : []),
         ...(config.files ? ['dynamodb:GetItem', 'dynamodb:DeleteItem'] : []),
       ])],
       resources: [table.tableArn],
     }));
+    // A record deleted before retention shipped has no TTL attribute, so nothing would ever remove it. The deploy that
+    // creates this resource runs the backfill that gives it one (internal/sync/backfill.go), once per environment: a
+    // later deploy leaves the resource as it is, and so runs nothing. On the function itself, its newest version, not the
+    // alias a canary is still moving. Asynchronous, so the deploy doesn't wait on a scan of the whole table; a failure
+    // shows as the function's errors, and Lambda tries twice more. The backfill is idempotent, so to run it again, bump
+    // the id.
+    new AwsCustomResource(this, 'ExpiryBackfill', {
+      onCreate: {
+        service: 'Lambda',
+        action: 'invoke',
+        parameters: { FunctionName: retentionFunction.functionName, InvocationType: 'Event', Payload: JSON.stringify({ backfill: 'expiry' }) },
+        physicalResourceId: PhysicalResourceId.of('expiry-backfill-1'),
+      },
+      policy: AwsCustomResourcePolicy.fromStatements([new PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [retentionFunction.functionArn] })]),
+      logGroup: functionLogs('ExpiryBackfillLogs'),
+      installLatestAwsSdk: false,
+    });
     if (retention.cleanup) {
       const { days, hours, minutes } = retention.cleanup;
       new Schedule(this, 'CleanupSchedule', {
@@ -646,6 +675,20 @@ export class MultiscaleStack extends Stack {
         namespace: 'AWS/Lambda', metricName: 'Errors', dimensionsMap: { FunctionName: canaryName }, statistic: 'Sum', period: fiveMinutes,
       })),
     ];
+    // What pages for Lambda errors (config/env/prod.yaml), rather than the count above: at least 3 errors that are also
+    // at least 1% of the functions' invocations, in 5 minutes. One heavy account's timeout, or one passing SQS or DynamoDB
+    // error, still emails and can roll a canary back through LambdaErrors, but wakes no one.
+    const fns = { api: apiFunction, calendar: calendarFunction, retention: retentionFunction };
+    const sum = (prefix: string) => Object.keys(fns).map((id) => `FILL(${prefix}${id}, 0)`).join(' + ');
+    anyFailure('LambdaErrorRate', 'At least 3 Lambda crashes or timeouts that were also 1% of invocations, in 5 minutes', new MathExpression({
+      label: 'Lambda errors over the floor and rate',
+      expression: 'IF(errors >= 3 AND 100 * errors / invocations >= 1, 1, 0)',
+      usingMetrics: {
+        errors: new MathExpression({ expression: sum('e'), usingMetrics: Object.fromEntries(Object.entries(fns).map(([id, fn]) => [`e${id}`, fn.metricErrors({ period: fiveMinutes })])), period: fiveMinutes }),
+        invocations: new MathExpression({ expression: sum('i'), usingMetrics: Object.fromEntries(Object.entries(fns).map(([id, fn]) => [`i${id}`, fn.metricInvocations({ period: fiveMinutes })])), period: fiveMinutes }),
+      },
+      period: fiveMinutes,
+    }));
     // On a message arriving, not on one being there, which it is for 14 days.
     anyFailure('CalendarDeadLetterAlarm', "A person's calendar run failed three times without recording why", new MathExpression({
       label: 'Dead letters arrived',
@@ -1025,6 +1068,7 @@ export class MultiscaleStack extends Stack {
           viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
           responseHeadersPolicy: new ResponseHeadersPolicy(this, 'WebHeaders', {
             securityHeadersBehavior: {
+              ...securityHeaders,
               contentSecurityPolicy: {
                 contentSecurityPolicy: [
                   "default-src 'none'",
@@ -1072,11 +1116,14 @@ export class MultiscaleStack extends Stack {
         region: 'us-east-1',
       });
       releaseCertificate.node.addDependency(delegation);
+      // No CORS here: S3 answers it.
+      const releaseHeaders = new ResponseHeadersPolicy(this, 'ReleaseHeaders', { securityHeadersBehavior: securityHeaders });
       for (const [id, host, folder] of [['Downloads', downloadsHost!, 'downloads'], ['Release', releaseHost!, 'release']] as const) {
         const distribution = new Distribution(this, `${id}Distribution`, {
           defaultBehavior: {
             origin: S3BucketOrigin.withOriginAccessControl(releaseBucket, { originPath: `/${folder}` }),
             viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+            responseHeadersPolicy: releaseHeaders,
             ...(folder === 'release' ? { cachePolicy: byOrigin } : {}),
           },
           domainNames: [host],
@@ -1104,7 +1151,7 @@ export class MultiscaleStack extends Stack {
           // runs no script. The API also uploads anything but a JPEG or PNG as an attachment to save.
           responseHeadersPolicy: new ResponseHeadersPolicy(this, 'FilesHeaders', {
             securityHeadersBehavior: {
-              contentTypeOptions: { override: true },
+              ...securityHeaders,
               contentSecurityPolicy: { contentSecurityPolicy: "default-src 'none'; sandbox", override: true },
             },
           }),
@@ -1166,26 +1213,25 @@ export class MultiscaleStack extends Stack {
       alarmAction,
     }) : undefined;
 
-    // What the release pipeline (lib/pipeline-stack.ts) signs in as to test this environment and publish to it: the
-    // deployed suites' reads, and the release bucket. It deploys through CDK's bootstrap roles instead.
+    // What the release pipeline (lib/pipeline-stack.ts) signs in as to test this environment: the deployed suites' reads,
+    // and the release bucket's, to see what each surface serves. The steps that sign in as it install and run npm
+    // packages, so it writes nothing. Only the publishing step, which runs none, writes the release bucket, as the publish
+    // role below. The pipeline deploys through CDK's bootstrap roles instead.
+    // By account and name rather than by the role itself, which IAM would need to exist before this.
+    const pipelineRole = (name: string) => new AccountPrincipal(pipelineAccount).withConditions({
+      ArnEquals: { 'aws:PrincipalArn': `arn:${this.partition}:iam::${pipelineAccount}:role/${name}` },
+    });
     if (pipelineAccount && releaseBucket) {
-      const release = new Role(this, 'ReleaseRole', {
-        roleName: RELEASE_ROLE_NAME,
-        // By account and name rather than by the role itself, which IAM would need to exist before this.
-        assumedBy: new AccountPrincipal(pipelineAccount).withConditions({
-          ArnEquals: { 'aws:PrincipalArn': `arn:${this.partition}:iam::${pipelineAccount}:role/${PIPELINE_ROLE_NAME}` },
-        }),
-      });
-      // The test users' passwords, beside the Google secrets the Lambdas read.
+      const release = new Role(this, 'ReleaseRole', { roleName: RELEASE_ROLE_NAME, assumedBy: pipelineRole(PIPELINE_ROLE_NAME) });
+      // The suites' users' passwords by name, beside the Google secrets the Lambdas read: not every password under the
+      // environment's path, which holds the App Store reviewer's too.
       release.addToPolicy(new PolicyStatement({
         actions: ['ssm:GetParameter'],
-        resources: [this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: `multiscale/${envName}/*-user-password` })],
+        resources: ['test', 'second-test', 'history'].map((user) => this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: `multiscale/${envName}/${user}-user-password` })),
       }));
       // Smoke: that logs and metrics arrive. GetMetricStatistics has no resource to scope it to.
       release.addToPolicy(new PolicyStatement({ actions: ['logs:FilterLogEvents'], resources: [apiLogs.logGroupArn, calendarLogs.logGroupArn] }));
       release.addToPolicy(new PolicyStatement({ actions: ['cloudwatch:GetMetricStatistics'], resources: ['*'] }));
-      // The bake check after each surface's release (scripts/pipeline.sh bake-check): whether a release alarm is in ALARM.
-      release.addToPolicy(new PolicyStatement({ actions: ['cloudwatch:DescribeAlarms'], resources: ['*'] }));
       // The nightly publishes CI's performance results to the dashboard (scripts/perf-publish.sh): that namespace alone.
       if (settings.performanceDashboard) {
         release.addToPolicy(new PolicyStatement({ actions: ['cloudwatch:PutMetricData'], resources: ['*'], conditions: { StringEquals: { 'cloudwatch:namespace': PERF_NAMESPACE } } }));
@@ -1195,7 +1241,14 @@ export class MultiscaleStack extends Stack {
       if (paging) release.addToPolicy(new PolicyStatement({ actions: ['cloudwatch:SetAlarmState'], resources: [paging.smoke.alarmArn] }));
       // The outputs the app builds and suites read.
       release.addToPolicy(new PolicyStatement({ actions: ['cloudformation:DescribeStacks'], resources: [this.stackId] }));
-      releaseBucket.grantReadWrite(release);
+      releaseBucket.grantRead(release);
+
+      // What the publishing step signs in as: the outputs, which name the bucket and hosts, and the release bucket, to
+      // upload a version and switch each surface to it. Nothing it does deletes anything, so it may not.
+      const publish = new Role(this, 'PublishRole', { roleName: PUBLISH_ROLE_NAME, assumedBy: pipelineRole(PUBLISHER_ROLE_NAME) });
+      publish.addToPolicy(new PolicyStatement({ actions: ['cloudformation:DescribeStacks'], resources: [this.stackId] }));
+      releaseBucket.grantRead(publish);
+      releaseBucket.grantPut(publish);
     }
 
     // Read by scripts/deploy.sh, scripts/smoke.sh and the setup guide.
@@ -1214,9 +1267,6 @@ export class MultiscaleStack extends Stack {
       MetricNamespace: namespace,
       GoogleRedirectUri: `${apiUrl}/calendar/callback`,
       AlarmTopicArn: topic.topicArn,
-      // For the pipeline's bake check, which reads their state as the release role. Named whether a release turns them
-      // off or not: they still alarm.
-      ReleaseAlarms: releaseAlarms.map((alarm) => alarm.alarmName).join(','),
       TableName: table.tableName,
       ...(releaseBucket ? { ReleaseBucket: releaseBucket.bucketName, ReleaseUrl: `https://${releaseHost}`, DownloadsUrl: `https://${downloadsHost}`, WebUrl: webUrl! } : {}),
       // Where the app fetches and uploads files, which its content policy names.

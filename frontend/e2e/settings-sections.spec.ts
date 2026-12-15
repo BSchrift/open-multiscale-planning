@@ -43,11 +43,11 @@ async function reload(page: Page, phone: boolean) {
   await goSettings(page, phone);
 }
 
-test("the browser's Settings has each section in order, Keyboard on desktop alone, and ends with a link to the source code", async ({ page }, info) => {
+test("the browser's Settings has each section in order, Keyboard and Tags on desktop alone, and ends with a link to the source code", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, phone);
   // Capture shortcut and Updates are the apps'.
-  const sections = ['Account', 'Unavailable hours', 'Planning cadence', 'Google Calendar', 'Away dates', 'Reminders', 'Appearance', ...(phone ? [] : ['Keyboard']), 'Data retention'];
+  const sections = ['Account', 'Unavailable hours', 'Planning cadence', 'Google Calendar', 'Away dates', 'Reminders', 'Appearance', ...(phone ? [] : ['Keyboard', 'Tags']), 'Data retention', 'Diagnostics'];
   await expect(settings(page).getByRole('heading', { level: 2 })).toHaveText(sections);
   const source = settings(page).getByRole('link', { name: 'Source code' });
   await expect(source).toHaveAttribute('href', 'https://github.com/BSchrift/open-multiscale-planning');
@@ -60,7 +60,7 @@ test("the browser's Settings has each section in order, Keyboard on desktop alon
 test('desktop: Keyboard turns single-key shortcuts on for this device, and they stay on after a reload', async ({ page }, info) => {
   test.skip(info.project.name === 'phone', 'Keyboard shortcuts are for the desktop card.');
   const errors = await open(page, false);
-  const keys = section(page, 'Keyboard').getByRole('checkbox', { name: 'Single-key shortcuts in Process' });
+  const keys = section(page, 'Keyboard').getByRole('checkbox', { name: 'Single-key shortcuts' });
   await expect(keys).not.toBeChecked();
   await keys.check();
   await reload(page, false);
@@ -183,4 +183,17 @@ test('Google Calendar, signed out: Connect asks for a sign-in, and Disconnect as
   await expect(page.locator('.toast')).toContainText('Sign in first.');
   await expect(cal.getByText('Connected. Blocks go to your Time blocks calendar.')).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("Unavailable hours: Closed to's two ticks line up under each other, One offs' edge out in the margin", async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await open(page, phone);
+  const hours = section(page, 'Unavailable hours');
+  await hours.getByRole('button', { name: 'Add unavailable time' }).click();
+  const row = hours.getByRole('group', { name: 'Unavailable, 12pm to 1pm' });
+  const [projects, oneOffs] = [row.getByRole('checkbox', { name: 'Projects' }), row.getByRole('checkbox', { name: 'One offs' })];
+  await expect(oneOffs).toBeVisible();
+  if (phone) expect(Math.abs((await oneOffs.boundingBox())!.x - (await projects.boundingBox())!.x)).toBeLessThanOrEqual(0.5);
+  await row.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath(`closed-to-${info.project.name}.png`) });
 });

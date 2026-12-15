@@ -18,7 +18,7 @@ import { applyRemote, getSettings, setWeekPick, transact, updateSettings, weekPl
 import type { Reminder } from '../core/types';
 import { writeEverySeen } from '../core/whatsNew';
 import { capacitorSqlDriver, createCapacitorPlatform } from './capacitor';
-import { timeHistoryQueries } from './history-checks';
+import { timeHistoryQueries, timeSearch } from './history-checks';
 import type { Platform } from './types';
 
 /** The debug build's hooks for this page (ChecksPlugin in BridgeViewController.swift). */
@@ -170,7 +170,18 @@ platform.hotkey?.onCapture(() => log('capture'));
 platform.lifecycle.onForeground(() => log('foreground'));
 platform.notifications.onResponse((r) => log(`response:${r.reminder_id}:${r.action_id}`));
 
-button('Ask', async () => `permission:${await platform.notifications.requestPermission()}`);
+// On CI's iOS 26.2 Simulator a tap on the question's Allow, in the moment after the question appears, now and then
+// reaches the page beneath it instead. While the question is up, the page is covered, so a tap that goes through lands
+// on nothing rather than on another button (allowNotifications in MultiscaleUITests.swift).
+button('Ask', async () => {
+  const cover = document.body.appendChild(document.createElement('div'));
+  cover.style.cssText = 'position: fixed; inset: 0';
+  try {
+    return `permission:${await platform.notifications.requestPermission()}`;
+  } finally {
+    cover.remove();
+  }
+});
 const remind = async (inMs: number) => {
   await platform.notifications.replaceAll([
     {
@@ -309,6 +320,11 @@ button('Diagnostics', async () => {
   log(`previous:${snap.previous?.state ?? 'none'}`);
   return snap.footprint > 0 && snap.peak >= snap.footprint && /^\w+\d/.test(snap.model ?? '') ? 'diagnostics:ok' : `diagnostics:${JSON.stringify(snap)}`;
 });
+// Settings > Export diagnostic log's share sheet. Done once the sheet shows, which the UI test then closes.
+button('Share file', async () => {
+  await platform.saveFile!('multiscale-diagnostics-check.json', '{"file":"multiscale-diagnostic-log"}');
+  return 'sharefile:shown';
+});
 // What MetricKit would deliver, kept by the energy plugin as it keeps a real delivery, through the debug build's hook.
 button('Deliver energy', async () => {
   // After taking any an earlier run left, so the check sees only these.
@@ -362,6 +378,22 @@ button('Seed under way then later', () =>
 );
 // A block half an hour out, still to come with free time after it, for Week's day to move.
 button('Seed later', () => seed(platform.db, [{ title: 'Shape the loaf', from: 30, to: 90 }]));
+// Four one offs for today with no time, and a block later, for Today's list of them pinned under the day row.
+button('Seed day list', () =>
+  seed(
+    platform.db,
+    [{ title: 'Shape the loaf', from: 30, to: 90 }],
+    [],
+    ['Buy flour', 'Clean the proofing basket', 'Order a baking stone', 'Sharpen the lame'].map((title) => ({ title, inDays: 0 })),
+  ),
+);
+// A one off for today, and one dated eight days back, before this week, which waits in Today's row for a new time.
+button('Seed left from last week', () =>
+  seed(platform.db, [], [], [
+    { title: 'Buy flour', inDays: 0 },
+    { title: 'Return the drill', inDays: -8 },
+  ]),
+);
 // A one off dated two weeks out, so its popup has a date field with a date in it, which iOS draws its own way.
 button('Seed dated one off', () => seed(platform.db, [], [], [{ title: 'Return the drill', inDays: 14 }]));
 // The performance runner's data and numbers (PerfUITests, scripts/test-perf-ios.sh): a year of history ending now, as a
@@ -385,6 +417,20 @@ button('Measures', async () => {
 });
 // Today and Week on what the app synced, for the history-scale test (scripts/test-history.sh).
 button('History', async () => `history:${JSON.stringify(await timeHistoryQueries(platform.db))}`);
+// Search's list and an FTS5 index timed on the five-year history in a database of its own, landed in pages as a first
+// sync lands it, so CI's iPhone measures them on every run (NativeUITests), not only the history-scale test.
+button('Search', async () => {
+  const db = await openDb(await capacitorSqlDriver('search-check'));
+  try {
+    await db.run('DELETE FROM records');
+    const changes = historyChanges();
+    for (let i = 0; i < changes.length; i += 5000) await applyRemote(db, changes.slice(i, i + 5000));
+    await refreshStatistics(db);
+    return `search:${JSON.stringify(await timeSearch(db))}`;
+  } finally {
+    await db.close();
+  }
+});
 log('ready');
 // On the app's console too, where scripts/test-ios.sh waits for it as it warms up a new Simulator.
 console.info('native-checks ready');

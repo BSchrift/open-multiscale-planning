@@ -8,12 +8,18 @@ on:
   schedule:
     - cron: "30 4 * * *"
   workflow_dispatch:
+    inputs:
+      battery:
+        description: "Only battery's busy minute and idle soak, recorded nowhere: to try a branch"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
+# A battery-only run, which records nothing, runs beside any other.
 concurrency:
-  group: perf-nightly
+  group: ${{ inputs.battery && format('perf-nightly-battery-{0}', github.run_id) || 'perf-nightly' }}
   cancel-in-progress: false
 
 jobs:
@@ -38,7 +44,7 @@ jobs:
 
   time:
     needs: moved
-    if: needs.moved.outputs.run == 'true'
+    if: needs.moved.outputs.run == 'true' && !inputs.battery
     strategy:
       fail-fast: false
       matrix:
@@ -55,11 +61,19 @@ jobs:
           - { platform: mac, scenario: empty, samples: "100", launches: "10" }
           - { platform: mac, scenario: five-year, samples: "100", launches: "10" }
     runs-on: ubuntu-latest
+    # The browser's rows in Playwright's image, which holds Chromium and its system libraries
+    # (scripts/playwright-image.sh), with the runner's shared memory, not Docker's 64 MB, which slowed Chromium. The Mac
+    # app's drive Electron, which brings its own Chromium, on the runner: an empty image runs a row there.
+    container:
+      image: ${{ matrix.platform != 'mac' && 'mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f' || '' }}
+      options: --ipc=host
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # The checkout belongs to the runner's user, not the container's root, so git would refuse to read it.
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: actions/setup-node@v4
         with:
           node-version: 25
@@ -68,16 +82,7 @@ jobs:
       - run: npm ci --ignore-scripts
         working-directory: frontend
       - id: versions
-        run: |
-          echo "playwright=$(node -p "require('playwright-core/package.json').version")" >>"$GITHUB_OUTPUT"
-          echo "electron=$(node -p "require('electron/package.json').version")" >>"$GITHUB_OUTPUT"
-          . /etc/os-release && echo "os=$ID-$VERSION_ID" >>"$GITHUB_OUTPUT"
-        working-directory: frontend
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ steps.versions.outputs.os }}-${{ steps.versions.outputs.playwright }}-chromium
-      - run: npx playwright install --with-deps chromium
+        run: echo "electron=$(node -p "require('electron/package.json').version")" >>"$GITHUB_OUTPUT"
         working-directory: frontend
       - if: matrix.platform == 'mac'
         uses: actions/cache@v4
@@ -108,7 +113,7 @@ jobs:
 
   sync:
     needs: moved
-    if: needs.moved.outputs.run == 'true'
+    if: needs.moved.outputs.run == 'true' && !inputs.battery
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -126,8 +131,9 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --ignore-scripts
         working-directory: frontend
-      - run: npx playwright install --with-deps chromium
-        working-directory: frontend
+      # Docker and Go run the local stack and Toxiproxy here on the runner, so only the browsers run in Playwright's
+      # image, sharing the runner's network (scripts/playwright-image.sh serve).
+      - run: scripts/playwright-image.sh serve >>"$GITHUB_ENV"
       - name: Time sync on a good, a slow 3G and a flaky network
         run: scripts/test-perf.sh
         env:
@@ -144,9 +150,90 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
 
+  # Battery's busy minute (docs/performance.md, Battery) on the browser at both sizes and in the Mac app, this commit
+  # alone, signed in to a stand-in API: about 15 minutes, most of it loading a year of history and pushing its expiries.
+  battery:
+    needs: moved
+    if: needs.moved.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 25
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --ignore-scripts
+        working-directory: frontend
+      - id: versions
+        run: echo "electron=$(node -p "require('electron/package.json').version")" >>"$GITHUB_OUTPUT"
+        working-directory: frontend
+      # The Mac app runs here on the runner under xvfb, so only the browsers run in Playwright's image, sharing the
+      # runner's network (scripts/playwright-image.sh serve).
+      - run: scripts/playwright-image.sh serve >>"$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/electron
+          key: electron-${{ runner.os }}-${{ steps.versions.outputs.electron }}
+      - name: Download Electron
+        run: ../scripts/retry.sh "the Electron download" node node_modules/electron/install.js
+        working-directory: frontend
+      - name: The busy minute
+        run: scripts/test-perf.sh
+        env:
+          PERF_PLATFORMS: web-desktop,web-phone,mac
+          PERF_SCENARIOS: busy
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-nightly-battery
+          path: frontend/test-results/perf
+          retention-days: 30
+          if-no-files-found: ignore
+
+  # Battery's idle soak: the Mac app with its window closed for 10 minutes, on a real Mac, since idle wakeups are
+  # macOS's own measure. One macOS runner for about 20 minutes, 40 at most.
+  soak:
+    needs: moved
+    if: needs.moved.outputs.run == 'true'
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 25
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --ignore-scripts
+        working-directory: frontend
+      - id: electron-version
+        run: echo "version=$(node -p "require('electron/package.json').version")" >>"$GITHUB_OUTPUT"
+        working-directory: frontend
+      - uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/electron
+          key: electron-${{ runner.os }}-${{ steps.electron-version.outputs.version }}
+      - name: Download Electron
+        run: ../scripts/retry.sh "the Electron download" node node_modules/electron/install.js
+        working-directory: frontend
+      - name: The Mac app's idle soak
+        run: scripts/test-perf.sh
+        env:
+          PERF_PLATFORMS: mac
+          PERF_SCENARIOS: idle
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-nightly-soak
+          path: frontend/test-results/perf
+          retention-days: 30
+          if-no-files-found: ignore
+
   record:
-    needs: [moved, time, sync]
-    if: always() && needs.moved.outputs.run == 'true' && needs.time.result != 'cancelled'
+    needs: [moved, time, sync, battery, soak]
+    if: always() && needs.moved.outputs.run == 'true' && needs.time.result != 'cancelled' && !inputs.battery
     runs-on: ubuntu-latest
     permissions:
       contents: write

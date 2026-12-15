@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { fixedClock } from './clock';
-import { openDb } from './db';
-import { deleteInboxItems, sendInboxItems } from './inbox';
+import { sendInboxItems } from './inbox';
 import { applyPlanChange } from './plan';
 import { inboxTasks } from './queries';
 import { getRecord, transact } from './records';
-import { nodeSqliteDriver } from '../platform/node-sqlite';
+import { deleteTasks } from './tasks';
+import { openTestDb } from '../platform/node-sqlite';
 
 const NOW = '2026-11-04T12:00:00Z'; // a Wednesday; its week starts 2026-11-02
 
 async function setup() {
   const clock = fixedClock(NOW);
-  const db = await openDb(nodeSqliteDriver());
+  const db = await openTestDb();
   await transact(db, clock, async (w) => {
     await w.create('project', { title: 'Japan trip', state: 'active' }, 'p1');
     await w.create('task', { kind: 'inbox', title: 'Book the flights', estimate_min: 60 }, 'i1');
@@ -78,7 +78,7 @@ describe('the Inbox select mode, many items at once', () => {
 
   it("deletes items as Process's Delete does each, freeing their picks, with one reverse", async () => {
     const { clock, db, titles } = await setup();
-    const undo = await transact(db, clock, (w) => deleteInboxItems(w, ['i2', 'i3'], clock));
+    const undo = await transact(db, clock, (w) => deleteTasks(w, ['i2', 'i3'], clock));
 
     expect((await getRecord(db, 'task', 'i2'))?.deleted_at).toBe(NOW);
     expect((await getRecord(db, 'task', 'i3'))?.deleted_at).toBe(NOW);

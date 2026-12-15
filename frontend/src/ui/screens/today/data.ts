@@ -6,6 +6,7 @@ import { loadTaskPlanning, loadWeekPlanning, planningId, stretchPlanningDue } fr
 import type { Sql } from '../../../core/db';
 import { activeMilestones, blocksInRange, completionsSince, inboxCount, needsNewTime, shownTasks, todayPlans, weekPicks } from '../../../core/queries';
 import { busyEvents, queueItems } from '../../../core/queue';
+import { backOnList } from '../../../core/dayList';
 import { CALENDAR_ID, getRecord, getSettings, listRecords } from '../../../core/records';
 import { isSignedIn, syncStatus } from '../../../core/sync';
 import type { LocalDate } from '../../../core/types';
@@ -14,6 +15,8 @@ import type { WeekData } from '../week/data';
 const DAY_MS = 86_400_000;
 /** Welcome back looks this far back for missed blocks. */
 const RECENT_DAYS = 90;
+/** Past any block's start. */
+const FAR_AHEAD = '9999-12-31T00:00:00Z';
 
 export async function loadToday(sql: Sql, clock: Clock) {
   const date = today(clock);
@@ -25,15 +28,19 @@ export async function loadToday(sql: Sql, clock: Clock) {
   const plans = await todayPlans(sql, thisWeek(clock));
   const picks = await weekPicks(sql, null);
   const [from, to] = [instantMs(day.from_utc), instantMs(day.to_utc)];
+  const tasks = await shownTasks(sql, { doneFrom: day.from_utc, blocks: day });
+  const taskOf = new Map(tasks.map((t) => [t.id, t]));
   return {
     date,
     recent,
     blocks: recent.filter((b) => b.start >= day.from_utc),
+    // Blocks still to come, which keep a task off the day's lists (core/dayList.ts).
+    ahead: await blocksInRange(sql, { from_utc: day.to_utc, to_utc: FAR_AHEAD }),
     settings: await getSettings(sql),
     // Open tasks, every task of an active project, those finished today and those today's blocks name, and the active
     // projects' milestones: what Pick one thing, Next up, One offs, the timeline, the queue and the prompt to plan look
     // up, not five years of finished work.
-    tasks: await shownTasks(sql, { doneFrom: day.from_utc, blocks: day }),
+    tasks,
     projects: await listRecords(sql, 'project'),
     milestones: await activeMilestones(sql),
     objectives: await listRecords(sql, 'objective'),
@@ -47,7 +54,8 @@ export async function loadToday(sql: Sql, clock: Clock) {
     sources,
     connected: !!calendar?.connected,
     signedIn: isSignedIn(await syncStatus(sql)),
-    queue: queueItems(await needsNewTime(sql), plans, picks, clock),
+    // A missed block of a task on a day's list brings it back there, not to Needs a new time (core/dayList.ts).
+    queue: queueItems(await needsNewTime(sql), plans, picks, clock).filter((q) => !(taskOf.has(q.id) && backOnList(taskOf.get(q.id)!, q.block_start, clock))),
     inbox: await inboxCount(sql),
     // This week's planning, for the prompt to plan it, and next week's, for its row.
     planning: {

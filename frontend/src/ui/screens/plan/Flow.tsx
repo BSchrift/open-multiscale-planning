@@ -9,8 +9,9 @@ import { formatDate, formatMinutes } from '../../../core/dates';
 import { applyPlanChange, doneInPlan, effectiveDue, msInPlan, msReached, pinStretch, planMinutes, planningOpens, planStretch, plannedIds, stretchError, withChange } from '../../../core/plan';
 import type { PlanChange, PlanContext, Stretch } from '../../../core/plan';
 import { formatTime, formatWeekday, localDate } from '../../../core/dates';
-import { addStretchMinutes, finishStretchPlanning, stopPlanning } from '../../../core/planning';
+import { addStretchMinutes, finishStretchPlanning, stopPlanning, stretchPlanningId } from '../../../core/planning';
 import { getRecord, SETTINGS_ID, updateSettings } from '../../../core/records';
+import { recorded } from '../../../core/undo';
 import { colourOf, hereCounts, matchesFilter } from '../../../core/tags';
 import { usePlanningTime } from '../planning/usePlanningTime';
 import type { Writer } from '../../../core/records';
@@ -42,6 +43,7 @@ import {
   progressOf,
   readFlow,
   resetFlow,
+  savedNote,
   settleNote,
   stepOf,
   unlogChange,
@@ -61,6 +63,7 @@ import { StepHead } from './StepHead';
 import type { Head } from './StepHead';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { useFieldError } from '../../components/ds/Controls';
 
 const STEPS: StepKey[] = ['goals', 'practices', 'projects', 'inbox', 'finish'];
 const NAMES: Record<StepKey, string> = { start: 'Start', goals: 'Goals', practices: 'Practices', projects: 'Projects', inbox: 'Inbox', finish: 'Finish' };
@@ -108,6 +111,9 @@ function StartStep(props: { data: PlanData; st: Stretch; phone: boolean; head: H
   );
 }
 
+/** What leaving with dates changed but not set says. */
+const DATES_UNSET = "These dates aren't set yet. Set them, or Cancel to drop them.";
+
 function NextDates(props: {
   data: PlanData;
   st: Stretch;
@@ -121,7 +127,9 @@ function NextDates(props: {
   const [start, setStart] = useState(props.st.start);
   const [end, setEnd] = useState(props.st.end);
   const [error, setError] = useState('');
-  const { saveRef, leave } = useLeave(start !== props.st.start || end !== props.st.end, props.onClose, setError, "These dates aren't set yet. Set them, or Cancel to drop them.");
+  const { saveRef, leave } = useLeave(start !== props.st.start || end !== props.st.end, props.onClose, setError, DATES_UNSET);
+  // stretchError's message says which date it's about, or both.
+  const tie = useFieldError(error !== DATES_UNSET && error);
   const { leaveRef } = props;
   useEffect(() => {
     leaveRef.current = leave;
@@ -146,11 +154,11 @@ function NextDates(props: {
     <form className="row small nextdates" aria-label={props.first ? 'First stretch dates' : 'Next stretch dates'} onSubmit={submit}>
       <label className="popfield">
         Starts
-        <input className="field datefield" type="date" value={start} onChange={(event) => (setStart(event.target.value), setError(''))} />
+        <input className="field datefield" {...tie.field(!error.startsWith('End'))} type="date" value={start} onChange={(event) => (setStart(event.target.value), setError(''))} />
       </label>
       <label className="popfield">
         Ends
-        <input className="field datefield" type="date" min={start} value={end} onChange={(event) => (setEnd(event.target.value), setError(''))} />
+        <input className="field datefield" {...tie.field(!error.startsWith('Start'))} type="date" min={start} value={end} onChange={(event) => (setEnd(event.target.value), setError(''))} />
       </label>
       <div className="row">
         <Button ref={saveRef} variant="primary" size="compact" type="submit">
@@ -161,7 +169,7 @@ function NextDates(props: {
         </Button>
       </div>
       {error && (
-        <div className="fielderr" role="alert">
+        <div className="fielderr" {...tie.message} role="alert">
           {error}
         </div>
       )}
@@ -508,7 +516,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
       .then(() => {
         close();
         nav.go('goals', { show: id });
-        toast.show('Planning is saved, so you can continue it later.');
+        toast.show('Planning saved.');
       });
   const openProject = (id: string) =>
     void time
@@ -517,7 +525,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
       .then(() => {
         close();
         nav.go('goals', { project: id });
-        toast.show('Planning is saved, so you can continue it later.');
+        toast.show('Planning saved.');
       });
   // Finishing saves the plan and finishes its planning task, freeing what's left of its block; Undo puts both back.
   const save = useMutation(async (w, fields: Fields<'settings'>, andWeek: boolean) => {
@@ -526,14 +534,18 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     if (!before) await updateSettings(w, fields);
     // Finish and plan the week carries a block shared with the week on into weekly planning.
     const closed = await finishStretchPlanning(w, planning.stretch.start, clock, andWeek);
-    return { pinned, before, closed };
+    // The undo history checks and redoes writes to plan records, and settings aren't one, so unfinishing runs its own
+    // code, with no redo. The history checks the rest first.
+    const rec = await recorded(w.sql, { writes: [...closed.reverse.writes, ...pinned.writes] });
+    return { pinned, before, closed, rec };
   });
-  const unfinish = useMutation(async (w, done: NonNullable<Awaited<ReturnType<typeof save.run>>>) => {
+  const unfinish = async (w: Writer, done: NonNullable<Awaited<ReturnType<typeof save.run>>>) => {
     await applyPlanChange(w, done.closed.reverse);
     // Settings that never had a stretch reverse to null, which would hide its default of none planned yet.
     if (done.before) await w.set('settings', SETTINGS_ID, { ...done.before, ...(done.before.plan_stretch === null ? { plan_stretch: {} } : {}) });
     await applyPlanChange(w, done.pinned);
-  });
+    return null;
+  };
   const share = useMutation((w, progress: PlanProgress) => updateSettings(w, { plan_progress: progress }));
   const add = useAdd((...args) => act(...args));
   const head = useRef<HTMLHeadingElement>(null);
@@ -659,7 +671,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     // With no cadence the next stretch counts from today, so the one just planned is pinned to keep its dates. A first
     // plan's held dates are already in data.settings, and save writes its milestones.
     const pinnedStretch = data.settings.plan_cadence ? data.settings.plan_stretch : pinStretch(data.settings, [], st, st).settings.plan_stretch;
-    const note = flow.note.trim();
+    const note = savedNote(flow.note);
     await time.flush();
     const done = await save.run(
       {
@@ -674,7 +686,10 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     resetFlow();
     const zone = clock.zone();
     const freed = done.closed.freed && ` ${formatWeekday(localDate(done.closed.freed, zone))} ${formatTime(done.closed.freed, zone)} is free again.`;
-    toast.show(`Your plan for ${range(st)} is set.${freed || ''}`, { undo: () => unfinish.run(done) });
+    const words = `Your plan for ${range(st)} is set.`;
+    toast.show(`${words}${freed || ''}`, {
+      step: { name: 'Finish', subject: { type: 'task', id: stretchPlanningId(planning.stretch.start) }, ...(freed ? { words } : {}), ...done.rec, apply: (w) => unfinish(w, done) },
+    });
     close();
     if (week) nav.openFlow('planning', sorted ? { step: 'pick' } : {});
   };

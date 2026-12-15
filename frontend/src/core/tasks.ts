@@ -2,7 +2,7 @@
 // future blocks and picks here, or it would keep its time and fire reminders. Also making a home for an Inbox item,
 // which can close it.
 
-import { fileToBacklog } from './backlog';
+import { backlogId, fileToBacklog } from './backlog';
 import type { Clock } from './clock';
 import { formatDate, instantMs, localDate, nowInstant, thisWeek, today, weekStart } from './dates';
 import type { Params, Sql } from './db';
@@ -18,6 +18,9 @@ import type { Fields, Instant, LocalDate, Minutes, Practice, Project, SlipEntry,
 export type TaskClose = 'done' | 'cancelled' | 'deleted';
 
 const FIELD = { done: 'done_at', cancelled: 'cancelled_at', deleted: 'deleted_at' } as const;
+
+/** Neither done nor cancelled. Callers that also skip deleted tasks check deleted_at themselves. */
+export const isOpenTask = (t: Pick<Task, 'done_at' | 'cancelled_at'>) => !t.done_at && !t.cancelled_at;
 
 /**
  * Finishes, cancels or deletes a task inside a transaction. Blocks not yet started are cancelled, and picks from
@@ -38,6 +41,14 @@ export async function closeTask(w: Writer, taskId: string, how: TaskClose, clock
     ...picks.map(({ id }): RecordWrite => ({ type: 'week_pick', id, fields: { deleted_at: now } })),
   ];
   return applyPlanChange(w, { writes });
+}
+
+/** Deletes tasks as each one's Delete does, freeing what they had picked or placed, in one change with one reverse. */
+export async function deleteTasks(w: Writer, ids: readonly string[], clock: Clock): Promise<PlanChange> {
+  const reverse: RecordWrite[] = [];
+  // The last task closed is the first put back.
+  for (const id of ids) reverse.unshift(...(await closeTask(w, id, 'deleted', clock)).writes);
+  return { writes: reverse };
 }
 
 /**
@@ -291,12 +302,13 @@ export type GoalPick = { id: string } | { title: string } | null;
 
 /**
  * A new home for an Inbox item. keep: the item stays open on its card, to add next: to the project, as its first task,
- * or anywhere after a practice or goal. Otherwise the item is what was made, and closes with a link to it.
+ * or anywhere after a practice or goal. backlog: a new goal takes the item into its backlog. Otherwise the item is what
+ * was made, and closes with a link to it.
  */
 export type Home =
   | { kind: 'project'; title: string; goal: GoalPick; start: LocalDate; end: LocalDate; keep: boolean }
   | { kind: 'practice'; title: string; goal: GoalPick; target_min: Minutes; per: Practice['per']; keep: boolean }
-  | { kind: 'goal'; title: string; keep: boolean };
+  | { kind: 'goal'; title: string; keep: boolean; backlog?: boolean };
 
 /** What makeHome made: the record, and a goal made with it, for undoHome. */
 export interface Made {
@@ -308,9 +320,9 @@ export interface Made {
 /**
  * Makes a project, practice or goal from an Inbox item, with a new goal if asked, all in the caller's one transaction.
  * An item that becomes what was made closes as a finish with its completion, as a ticked one off does, so it lists under Done tasks, and links to it; one kept is left as
- * it is, for the caller to add. Returns what was made and the exact reverse.
+ * it is, for the caller to add; one filed in a new goal's backlog takes extra with it. Returns what was made and the exact reverse.
  */
-export async function makeHome(w: Writer, itemId: string, home: Home, clock: Clock): Promise<{ made: Made; reverse: PlanChange }> {
+export async function makeHome(w: Writer, itemId: string, home: Home, clock: Clock, extra: Fields<'task'> = {}): Promise<{ made: Made; reverse: PlanChange }> {
   const now = nowInstant(clock);
   const pick = home.kind === 'goal' ? null : home.goal;
   const goal = pick && 'title' in pick ? await w.create('objective', { title: pick.title, state: 'active' }) : null;
@@ -329,7 +341,10 @@ export async function makeHome(w: Writer, itemId: string, home: Home, clock: Clo
   const tombstones = [gone(made.type, made.id), ...(goal ? [gone('objective', goal)] : [])];
 
   let filed: RecordWrite[] = [];
-  if (!home.keep) {
+  if (home.kind === 'goal' && home.backlog) {
+    // The backlog is as new as its goal, so it goes with it on Undo.
+    filed = [...(await fileToBacklog(w, made.id, [itemId], clock, extra)).writes, gone('project', backlogId(made.id))];
+  } else if (!home.keep) {
     const closed = await tickOneOff(w, itemId, clock);
     const linked = await applyPlanChange(w, { writes: [{ type: 'task', id: itemId, fields: { became: { type: made.type, id: made.id } } }] });
     filed = [...linked.writes, ...closed.writes];

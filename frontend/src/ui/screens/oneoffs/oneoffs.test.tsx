@@ -59,6 +59,16 @@ describe('One offs on desktop', () => {
     expect((await getRecord(t.db, 'time_block', 'day-block'))?.cancelled).toBeNull();
   });
 
+  it('a tick out of view undoes from the undo history after its toast has gone', async () => {
+    const t = await renderScreen('oneoffs', { seed: seedList });
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Return the drill done' }));
+    expect(await screen.findByText('Marked Return the drill done.')).toBeVisible();
+    expect(t.history.next().undo).toBe('Mark done');
+    expect((await t.history.undo()).kind).toBe('done');
+    expect((await getRecord(t.db, 'task', 'day'))?.done_at).toBeNull();
+    expect((await getRecord(t.db, 'time_block', 'day-block'))?.cancelled).toBeNull();
+  });
+
   it('Show done shows the ones ticked today, which untick and tick in place', async () => {
     const t = await renderScreen('oneoffs', { seed: seedList });
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Return the drill done' }));
@@ -285,6 +295,31 @@ describe('Done tasks', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Done tasks' }));
     await userEvent.click(screen.getByRole('button', { name: 'Done tasks' }));
     expect(within(finished()).getByRole('searchbox')).toHaveValue('');
+  });
+
+  it("searches each word's start in a finished task's title, description and tags, ignoring accents, ten at a time", async () => {
+    await renderScreen('oneoffs', {
+      seed: async (w) => {
+        await seedFinished(w);
+        await w.create('task', { kind: 'one_off', title: 'Call Émile', notes: 'About the cedar posts', tags: ['errands'], schedule: { type: 'once' }, done_at: '2026-10-29T15:00:00Z' }, 'emile');
+        await w.create('task_completion', { task_id: 'emile', done_at: '2026-10-29T15:00:00Z', previous_next: null }, 'emile-done');
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Done tasks' }));
+    const box = within(finished()).getByRole('searchbox', { name: 'Search done tasks' });
+    await userEvent.type(box, 'cedar emile');
+    await waitFor(() => expect(checkboxes(finished())).toEqual(['Call Émile done']));
+    await userEvent.clear(box);
+    await userEvent.type(box, 'errand');
+    await waitFor(() => expect(checkboxes(finished())).toEqual(['Call Émile done']));
+    await userEvent.clear(box);
+    await userEvent.type(box, 'ence');
+    expect(await within(finished()).findByText('No done tasks match.')).toBeVisible();
+    // Twenty-five finishes of one task: ten, then more on request.
+    await userEvent.clear(box);
+    await userEvent.type(box, 'fish');
+    await waitFor(() => expect(checkboxes(finished())).toHaveLength(10));
+    expect(within(finished()).getByText('25 matching')).toBeVisible();
   });
 
   it('unticking there reopens a one-time task and keeps the row to re-tick', async () => {

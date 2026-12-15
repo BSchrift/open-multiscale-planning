@@ -9,32 +9,20 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=scripts/lib.sh
+source "$root/scripts/lib.sh"
 env_name="${ENV:-local}"
 
-case "$env_name" in
-  local | staging) ;;
-  prod)
-    if [ "${CONFIRM_PROD:-}" != yes ]; then
-      echo "Running against prod needs CONFIRM_PROD=yes" >&2
-      exit 1
-    fi
-    ;;
-  *) echo "ENV must be local, staging or prod, not $env_name" >&2; exit 1 ;;
-esac
+check_env "$env_name" local staging
 
 if [ "$env_name" != local ]; then
   # Absolute, since the suite runs from backend/.
-  config_dir="${MULTISCALE_CONFIG_DIR:-$root/config}"
-  case "$config_dir" in /*) ;; *) config_dir="$PWD/$config_dir" ;; esac
-  export MULTISCALE_CONFIG_DIR="$config_dir"
+  use_config_dir
   if [ ! -f "$config_dir/$env_name.yaml" ]; then
     echo "Missing $config_dir/$env_name.yaml. Copy $root/config/$env_name.example.yaml there and fill it in, see docs/setup.md." >&2
     exit 1
   fi
-  if [ ! -f "$config_dir/$env_name.outputs.json" ]; then
-    echo "Missing $config_dir/$env_name.outputs.json. Run make deploy ENV=$env_name first." >&2
-    exit 1
-  fi
+  need_outputs "$env_name"
 fi
 
 work="$(mktemp -d)"
@@ -55,10 +43,7 @@ trap 'exit 143' TERM
 start_local_stack() {
   "$root/scripts/local-stack.sh" "$work/api_url" >"$work/stack.env" 2>"$work/stack.err" &
   stack_pid=$!
-  until [ -s "$work/api_url" ]; do
-    kill -0 "$stack_pid" 2>/dev/null || { cat "$work/stack.err" >&2; exit 1; }
-    sleep 0.5
-  done
+  wait_for_stack "$stack_pid" "$work/api_url" "$work/stack.err"
   stack() { sed -n "s/^$1=//p" "$work/stack.env"; }
   dynamodb="$(stack DYNAMODB_ENDPOINT)"
   moto="$(stack SSM_ENDPOINT)"

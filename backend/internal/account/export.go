@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -21,6 +22,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 
+	"github.com/BSchrift/open-multiscale-planning/backend/internal/ddb"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/obs"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/sync"
 )
@@ -33,8 +35,9 @@ const (
 	// exportDelivered is a ready export whose link has been handed out, which is once.
 	exportDelivered = "delivered"
 
-	// exportKey holds the person's latest export: its state, id and start, and once built, its key in the bucket. It has
-	// no sequence number, so no pull returns it, and it goes with the rest of the partition when the account does.
+	// exportKey holds the person's latest export: its state, id and start, and once built, its key in the bucket and its
+	// size. It has no sequence number, so no pull returns it, and it goes with the rest of the partition when the account
+	// does.
 	exportKey = "meta#export"
 	// ExportLinkLife is how long an export's download link works, as long as an attachment's.
 	ExportLinkLife = 5 * time.Minute
@@ -59,13 +62,14 @@ type ExportState struct {
 type export struct {
 	state, id, key string
 	started        time.Time
+	size           int64
 }
 
 func (e export) stale(now time.Time) bool { return now.After(e.started.Add(exportTimeout)) }
 
 func (s *Service) readExport(ctx context.Context, sub string) (export, error) {
 	out, err := s.DB.GetItem(ctx, &dynamodb.GetItemInput{
-		TableName: aws.String(s.Table), Key: key(userKey(sub), exportKey), ConsistentRead: aws.Bool(true),
+		TableName: aws.String(s.Table), Key: key(ddb.UserKey(sub), exportKey), ConsistentRead: aws.Bool(true),
 	})
 	if err != nil {
 		return export{}, fmt.Errorf("account: read export: %w", err)
@@ -73,15 +77,26 @@ func (s *Service) readExport(ctx context.Context, sub string) (export, error) {
 	if out.Item == nil {
 		return export{state: ExportNone}, nil
 	}
-	started, _ := time.Parse(time.RFC3339, stringAttr(out.Item["started_at"]))
-	return export{state: stringAttr(out.Item["state"]), id: stringAttr(out.Item["id"]), key: stringAttr(out.Item["key"]), started: started}, nil
+	started, _ := time.Parse(time.RFC3339, ddb.StringAttr(out.Item["started_at"]))
+	// None on an export built before sizes were kept, which counts as nothing.
+	var size int64
+	if n, ok := out.Item["size"].(*types.AttributeValueMemberN); ok {
+		size, _ = strconv.ParseInt(n.Value, 10, 64)
+	}
+	return export{state: ddb.StringAttr(out.Item["state"]), id: ddb.StringAttr(out.Item["id"]), key: ddb.StringAttr(out.Item["key"]), started: started, size: size}, nil
 }
 
 // StartExport starts building an export of everything the caller has. One already building is the one they get: the
-// table decides, so two requests at once start one export, never two.
+// table decides, so two requests at once start one export, never two. Once this hour's downloads are used up, it
+// refuses with the files' *Refusal: each export counts against them as its link is handed out.
 func (s *Service) StartExport(ctx context.Context, sub string) (ExportState, error) {
 	if s.Sign == nil {
 		return ExportState{}, ErrNoFiles
+	}
+	if s.Downloads != nil {
+		if err := s.Downloads.DownloadRoom(ctx, sub); err != nil {
+			return ExportState{}, err
+		}
 	}
 	now := s.Now()
 	random := make([]byte, 16)
@@ -91,13 +106,13 @@ func (s *Service) StartExport(ctx context.Context, sub string) (ExportState, err
 	id := hex.EncodeToString(random)
 	_, err := s.DB.UpdateItem(ctx, &dynamodb.UpdateItemInput{
 		TableName:                aws.String(s.Table),
-		Key:                      key(userKey(sub), exportKey),
+		Key:                      key(ddb.UserKey(sub), exportKey),
 		UpdateExpression:         aws.String("SET #state = :building, id = :id, started_at = :now REMOVE #key"),
 		ConditionExpression:      aws.String("attribute_not_exists(#state) OR #state <> :building OR started_at < :stale"),
 		ExpressionAttributeNames: map[string]string{"#state": "state", "#key": "key"},
 		ExpressionAttributeValues: map[string]types.AttributeValue{
-			":building": str(ExportBuilding), ":id": str(id), ":now": str(now.UTC().Format(time.RFC3339)),
-			":stale": str(now.Add(-exportTimeout).UTC().Format(time.RFC3339)),
+			":building": ddb.Str(ExportBuilding), ":id": ddb.Str(id), ":now": ddb.Str(now.UTC().Format(time.RFC3339)),
+			":stale": ddb.Str(now.Add(-exportTimeout).UTC().Format(time.RFC3339)),
 		},
 	})
 	var refused *types.ConditionalCheckFailedException
@@ -112,7 +127,8 @@ func (s *Service) StartExport(ctx context.Context, sub string) (ExportState, err
 }
 
 // Export says how the caller's latest export stands. A ready one's link is handed out once, and works for
-// ExportLinkLife; asked for again, it's gone, and the person exports again.
+// ExportLinkLife; asked for again, it's gone, and the person exports again. Its size counts against the hour's
+// downloads as it's handed out.
 func (s *Service) Export(ctx context.Context, sub string) (ExportState, error) {
 	if s.Sign == nil {
 		return ExportState{}, ErrNoFiles
@@ -138,6 +154,12 @@ func (s *Service) Export(ctx context.Context, sub string) (ExportState, error) {
 	if !strings.HasPrefix(current.key, exportPrefix(sub)) {
 		return ExportState{}, errors.New("account: the export's key is outside the person's prefix")
 	}
+	// Before it's handed out, so a link never goes uncounted; a request that loses the race below counts it twice.
+	if s.Downloads != nil && current.size > 0 {
+		if err := s.Downloads.CountDownload(ctx, sub, current.size); err != nil {
+			return ExportState{}, err
+		}
+	}
 	expires := now.Add(ExportLinkLife).UTC().Truncate(time.Second)
 	url, err := s.Sign(ctx, current.key, expires)
 	if err != nil {
@@ -145,11 +167,11 @@ func (s *Service) Export(ctx context.Context, sub string) (ExportState, error) {
 	}
 	_, err = s.DB.UpdateItem(ctx, &dynamodb.UpdateItemInput{
 		TableName:                 aws.String(s.Table),
-		Key:                       key(userKey(sub), exportKey),
+		Key:                       key(ddb.UserKey(sub), exportKey),
 		UpdateExpression:          aws.String("SET #state = :delivered"),
 		ConditionExpression:       aws.String("#state = :ready AND id = :id"),
 		ExpressionAttributeNames:  map[string]string{"#state": "state"},
-		ExpressionAttributeValues: map[string]types.AttributeValue{":delivered": str(exportDelivered), ":ready": str(ExportReady), ":id": str(current.id)},
+		ExpressionAttributeValues: map[string]types.AttributeValue{":delivered": ddb.Str(exportDelivered), ":ready": ddb.Str(ExportReady), ":id": ddb.Str(current.id)},
 	})
 	// Another request took the link first.
 	var refused *types.ConditionalCheckFailedException
@@ -181,10 +203,11 @@ func (s *Service) BuildExport(ctx context.Context, sub, id string) error {
 	name := "multiscale-export-" + now.UTC().Format("2006-01-02") + ".zip"
 	reader, writer := io.Pipe()
 	var counts archiveCounts
+	zipped := &countingWriter{w: writer}
 	written := make(chan error, 1)
 	go func() {
 		var err error
-		counts, err = s.writeArchive(ctx, sub, writer, now)
+		counts, err = s.writeArchive(ctx, sub, zipped, now)
 		writer.CloseWithError(err)
 		written <- err
 	}()
@@ -200,12 +223,13 @@ func (s *Service) BuildExport(ctx context.Context, sub, id string) error {
 	}
 	_, updateErr := s.DB.UpdateItem(ctx, &dynamodb.UpdateItemInput{
 		TableName:                aws.String(s.Table),
-		Key:                      key(userKey(sub), exportKey),
-		UpdateExpression:         aws.String("SET #state = :next, #key = :key"),
+		Key:                      key(ddb.UserKey(sub), exportKey),
+		UpdateExpression:         aws.String("SET #state = :next, #key = :key, #size = :size"),
 		ConditionExpression:      aws.String("#state = :building AND id = :id"),
-		ExpressionAttributeNames: map[string]string{"#state": "state", "#key": "key"},
+		ExpressionAttributeNames: map[string]string{"#state": "state", "#key": "key", "#size": "size"},
 		ExpressionAttributeValues: map[string]types.AttributeValue{
-			":next": str(next), ":key": str(object), ":building": str(ExportBuilding), ":id": str(current.id),
+			":next": ddb.Str(next), ":key": ddb.Str(object), ":building": ddb.Str(ExportBuilding), ":id": ddb.Str(current.id),
+			":size": &types.AttributeValueMemberN{Value: strconv.FormatInt(zipped.n, 10)},
 		},
 	})
 	var refused *types.ConditionalCheckFailedException
@@ -224,32 +248,57 @@ func (s *Service) BuildExport(ctx context.Context, sub, id string) error {
 
 type archiveCounts struct{ records, notes, files int }
 
+// countingWriter counts the bytes of the zip as they go to the bucket: what its link will download.
+type countingWriter struct {
+	w io.Writer
+	n int64
+}
+
+func (c *countingWriter) Write(p []byte) (int, error) {
+	n, err := c.w.Write(p)
+	c.n += int64(n)
+	return n, err
+}
+
 // attachment is what the archive needs of an attachment's record: where it's shown, and what it's called.
 type attachment struct {
 	id, memoID, kind, name, url, contentType string
 	deleted                                  bool
 }
 
-// writeArchive writes the zip: README.md; records/<type>.json for each type in the person's partition; notes/<title>.md
-// for each note, with its photos and files in notes/<title>/ beside it; and files/<attachment id>/<name> for every other
-// attachment's file in the bucket. Every path is relative, so the whole can nest in a folder of its own. It holds no
-// more than the attachments' names in memory: records and notes go straight into the zip as they're read.
+// writeArchive writes the zip: README.md, with the sign-in's email, which lists any photo or file the zip has no copy
+// of; records/<type>.json for each type in the person's partition; notes/<title>.md for each note, with its photos and
+// files in notes/<title>/ beside it; and files/<attachment id>/<name> for every other attachment's file in the bucket.
+// Every path is relative, so the whole can nest in a folder of its own. It holds no more than the attachments' names and
+// the files' keys in memory: records and notes go straight into the zip as they're read.
 func (s *Service) writeArchive(ctx context.Context, sub string, w io.Writer, at time.Time) (archiveCounts, error) {
 	var counts archiveCounts
 	files, err := s.fileItems(ctx, sub)
 	if err != nil {
 		return counts, err
 	}
-	archive := zip.NewWriter(w)
-	create := func(name string, method uint16) (io.Writer, error) {
-		return archive.CreateHeader(&zip.FileHeader{Name: name, Method: method, Modified: at})
-	}
-	readme, err := create("README.md", zip.Deflate)
+	// The sign-in's email is theirs too, and lives in the user pool rather than the partition.
+	email, err := s.Identity.Email(ctx, sub)
 	if err != nil {
 		return counts, err
 	}
-	if _, err := io.WriteString(readme, strings.ReplaceAll(readmeText, "{at}", at.UTC().Format(time.RFC3339))); err != nil {
+	account := ""
+	if email != "" {
+		account = "\nAccount: " + email + "\n"
+	}
+	// The files whose upload finished, so a note can say which of its files the zip has no copy of before they're read.
+	keys, err := s.Objects.List(ctx, filePrefixOf(sub))
+	if err != nil {
 		return counts, err
+	}
+	uploaded := map[string]bool{}
+	for _, key := range keys {
+		uploaded[key] = true
+	}
+	inZip := func(id string) bool { return uploaded[files[id].key] }
+	archive := zip.NewWriter(w)
+	create := func(name string, method uint16) (io.Writer, error) {
+		return archive.CreateHeader(&zip.FileHeader{Name: name, Method: method, Modified: at})
 	}
 	// Records come in type order, so each type's file is written whole before the next opens.
 	var out io.Writer
@@ -298,7 +347,6 @@ func (s *Service) writeArchive(ctx context.Context, sub string, w io.Writer, at 
 		}
 	}
 
-	// Each note again as Markdown, read a second time so no note's body waits in memory for another's.
 	paths := map[string]string{}
 	byNote := map[string][]attachment{}
 	ids := make([]string, 0, len(attachments))
@@ -309,6 +357,26 @@ func (s *Service) writeArchive(ctx context.Context, sub string, w io.Writer, at 
 		}
 	}
 	slices.Sort(ids)
+
+	readme, err := create("README.md", zip.Deflate)
+	if err != nil {
+		return counts, err
+	}
+	about := strings.NewReplacer("{at}", at.UTC().Format(time.RFC3339), "{account}", account).Replace(readmeText)
+	var missing []string
+	for _, id := range ids {
+		if a := attachments[id]; !a.deleted && a.kind != "link" && !inZip(id) {
+			missing = append(missing, "- "+missingName(a.name))
+		}
+	}
+	if len(missing) > 0 {
+		about += "\n## Missing files\n\n" + strings.Join(missing, "\n") + "\n"
+	}
+	if _, err := io.WriteString(readme, about); err != nil {
+		return counts, err
+	}
+
+	// Each note again as Markdown, read a second time so no note's body waits in memory for another's.
 	used := map[string]bool{}
 	err = s.Records.EachOf(ctx, sub, memoType, func(c sync.Change) error {
 		if c.Fields["deleted_at"].V != nil {
@@ -327,15 +395,17 @@ func (s *Service) writeArchive(ctx context.Context, sub string, w io.Writer, at 
 		var links []string
 		for _, a := range own {
 			label := markdownLabel(a.name)
-			if _, stored := files[a.id]; stored {
+			if inZip(a.id) {
 				name := unique(fileName(a.name, "file"), extension(fileName(a.name, "file")), usedFiles)
 				paths[a.id] = "notes/" + stem + "/" + name
-				link := "[" + label + "](<" + stem + "/" + name + ">)"
+				link := "[" + label + "](<" + linkPath(stem+"/"+name) + ">)"
 				if strings.HasPrefix(a.contentType, "image/") {
 					link = "!" + link
 				}
 				links = append(links, link)
-			} else if a.kind == "link" && a.url != "" {
+			} else if a.kind != "link" {
+				links = append(links, missingName(a.name)+" (missing)")
+			} else if a.url != "" {
 				links = append(links, "["+label+"]("+markdownURL(a.url)+")")
 			}
 		}
@@ -354,15 +424,15 @@ func (s *Service) writeArchive(ctx context.Context, sub string, w io.Writer, at 
 	}
 
 	for _, id := range ids {
-		stored, ok := files[id]
-		if !ok {
+		stored := files[id]
+		if !inZip(id) {
 			continue
 		}
 		body, err := s.Objects.Get(ctx, stored.key)
 		if err != nil {
 			return counts, err
 		}
-		// Granted, but its upload never finished.
+		// Gone since the listing, as when the account is being deleted.
 		if body == nil {
 			continue
 		}
@@ -394,22 +464,26 @@ func text(fields sync.Fields, name string) string {
 func unique(name, ext string, used map[string]bool) string {
 	stem := strings.TrimSuffix(name, ext)
 	candidate := name
-	for n := 2; used[strings.ToLower(candidate)]; n++ {
+	for n := 2; used[folded(candidate)]; n++ {
 		candidate = fmt.Sprintf("%s (%d)%s", stem, n, ext)
 	}
-	used[strings.ToLower(candidate)] = true
+	used[folded(candidate)] = true
 	return candidate
 }
 
 // uniqueStem is a note's name for both its Markdown, stem.md, and its folder, stem: one neither of which is taken.
 func uniqueStem(stem string, used map[string]bool) string {
 	candidate := stem
-	for n := 2; used[strings.ToLower(candidate)] || used[strings.ToLower(candidate)+".md"]; n++ {
+	for n := 2; used[folded(candidate)] || used[folded(candidate)+".md"]; n++ {
 		candidate = fmt.Sprintf("%s (%d)", stem, n)
 	}
-	used[strings.ToLower(candidate)], used[strings.ToLower(candidate)+".md"] = true, true
+	used[folded(candidate)], used[folded(candidate)+".md"] = true, true
 	return candidate
 }
+
+// folded is a name as a case-insensitive file system compares it. Lowering alone keeps apart letters such as "ſ" and
+// "s", which fold together.
+func folded(name string) string { return strings.ToLower(strings.ToUpper(name)) }
 
 // extension is a file name's extension with its dot, or "" when it has none.
 func extension(name string) string {
@@ -419,14 +493,37 @@ func extension(name string) string {
 	return ""
 }
 
-// markdownLabel escapes what would end a link's text early.
+// markdownLabel escapes what would end a link's text early, or start a code span or tag that would swallow its end.
 func markdownLabel(s string) string {
-	return strings.NewReplacer(`\`, `\\`, "[", `\[`, "]", `\]`, "\n", " ").Replace(s)
+	return strings.NewReplacer(`\`, `\\`, "[", `\[`, "]", `\]`, "`", "\\`", "<", `\<`, ">", `\>`, "\n", " ", "\r", " ").Replace(s)
 }
 
-// markdownURL escapes what would end a link's address early.
+// missingName is a file's name as the export lists it when the zip has no copy of it.
+func missingName(name string) string {
+	if strings.TrimSpace(name) == "" {
+		return "file"
+	}
+	return markdownLabel(name)
+}
+
+// markdownURL escapes what would end a link's address early: spaces and control characters, brackets, and a backslash,
+// which would escape the closing one.
 func markdownURL(s string) string {
-	return strings.NewReplacer(" ", "%20", "(", "%28", ")", "%29", "<", "%3C", ">", "%3E", "\n", "").Replace(s)
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if c := s[i]; c < 0x21 || c == 0x7f || strings.IndexByte(`()<>\`, c) >= 0 {
+			fmt.Fprintf(&b, "%%%02X", c)
+		} else {
+			b.WriteByte(c)
+		}
+	}
+	return b.String()
+}
+
+// linkPath is a note's link to a file beside it. A Markdown reader takes "#" as the start of a fragment, and decodes "%"
+// escapes and "&" entities in the address, so each is escaped there; the file's name keeps them.
+func linkPath(path string) string {
+	return strings.NewReplacer("%", "%25", "#", "%23", "&", "%26").Replace(path)
 }
 
 // file is a granted attachment's object in the bucket, from its file# item.
@@ -436,33 +533,27 @@ type file struct{ key, contentType string }
 // own prefix is refused, so an export can only ever read their own files.
 func (s *Service) fileItems(ctx context.Context, sub string) (map[string]file, error) {
 	files := map[string]file{}
-	var start map[string]types.AttributeValue
-	for {
-		out, err := s.DB.Query(ctx, &dynamodb.QueryInput{
-			TableName:              aws.String(s.Table),
-			ConsistentRead:         aws.Bool(true),
-			ExclusiveStartKey:      start,
-			KeyConditionExpression: aws.String("pk = :user AND begins_with(sk, :file)"),
-			ExpressionAttributeValues: map[string]types.AttributeValue{
-				":user": str(userKey(sub)), ":file": str(filePrefix),
-			},
-		})
+	for items, err := range ddb.Pages(ctx, s.DB, &dynamodb.QueryInput{
+		TableName:              aws.String(s.Table),
+		ConsistentRead:         aws.Bool(true),
+		KeyConditionExpression: aws.String("pk = :user AND begins_with(sk, :file)"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":user": ddb.Str(ddb.UserKey(sub)), ":file": ddb.Str(filePrefix),
+		},
+	}) {
 		if err != nil {
 			return nil, fmt.Errorf("account: read files: %w", err)
 		}
-		for _, item := range out.Items {
-			id := strings.TrimPrefix(stringAttr(item["sk"]), filePrefix)
-			object := stringAttr(item["key"])
+		for _, item := range items {
+			id := strings.TrimPrefix(ddb.StringAttr(item["sk"]), filePrefix)
+			object := ddb.StringAttr(item["key"])
 			if !strings.HasPrefix(object, filePrefixOf(sub)) {
 				return nil, errors.New("account: a file's key is outside the person's prefix")
 			}
-			files[id] = file{key: object, contentType: stringAttr(item["type"])}
+			files[id] = file{key: object, contentType: ddb.StringAttr(item["type"])}
 		}
-		if len(out.LastEvaluatedKey) == 0 {
-			return files, nil
-		}
-		start = out.LastEvaluatedKey
 	}
+	return files, nil
 }
 
 // recordJSON is a record as the export holds it: its id, then each field's value by name, without the clocks sync
@@ -503,7 +594,8 @@ func recordJSON(c sync.Change) ([]byte, error) {
 const maxNameBytes = 100
 
 // safeName makes an id safe as one part of a path in the zip: letters, digits, dots, dashes and underscores. An id it
-// had to change also gets a short hash of itself, so two ids never share a name.
+// had to change also gets a short hash of itself, so two ids never share a name. So does one with a capital letter, so
+// that ids differing only in case don't share a folder where names ignore case. The apps make lowercase ids.
 func safeName(id string) string {
 	var b strings.Builder
 	for _, r := range id {
@@ -514,7 +606,7 @@ func safeName(id string) string {
 		}
 	}
 	name := portable(b.String(), "_", maxNameBytes-9)
-	if name == id {
+	if name == id && strings.ToLower(id) == id {
 		return name
 	}
 	sum := sha256.Sum256([]byte(id))
@@ -537,7 +629,8 @@ func fileName(name, fallback string) string {
 }
 
 // portable trims what Windows and macOS drop or refuse: leading dots and spaces, trailing dots and spaces, and
-// Windows' device names such as CON and LPT1, with or without an extension. It cuts to limit bytes at a character.
+// Windows' device names such as CON and LPT1, with or without spaces and an extension after them. It cuts to limit
+// bytes at a character.
 func portable(name, fallback string, limit int) string {
 	name = strings.TrimLeft(name, ". ")
 	for len(name) > limit {
@@ -548,7 +641,7 @@ func portable(name, fallback string, limit int) string {
 	if name == "" {
 		return fallback
 	}
-	if reserved[strings.ToUpper(strings.SplitN(name, ".", 2)[0])] {
+	if reserved[strings.ToUpper(strings.TrimRight(strings.SplitN(name, ".", 2)[0], " "))] {
 		return "_" + name
 	}
 	return name
@@ -557,8 +650,8 @@ func portable(name, fallback string, limit int) string {
 var reserved = map[string]bool{"CON": true, "PRN": true, "AUX": true, "NUL": true}
 
 func init() {
-	for n := 1; n <= 9; n++ {
-		reserved[fmt.Sprintf("COM%d", n)], reserved[fmt.Sprintf("LPT%d", n)] = true, true
+	for _, n := range []string{"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "¹", "²", "³"} {
+		reserved["COM"+n], reserved["LPT"+n] = true, true
 	}
 }
 
@@ -571,7 +664,7 @@ func bidi(r rune) bool {
 const readmeText = `# Your Multiscale data
 
 Exported {at}. This is everything Multiscale's server held for your account at that time.
-
+{account}
 ## What's here
 
 - ` + "`records/`" + `: one JSON file per kind of record, such as ` + "`task.json`" + `, ` + "`project.json`" + ` and ` + "`time_block.json`" + `. Each

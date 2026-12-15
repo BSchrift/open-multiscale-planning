@@ -33,6 +33,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 
+	"github.com/BSchrift/open-multiscale-planning/backend/internal/ddb"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/obs"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/sync"
 	"github.com/BSchrift/open-multiscale-planning/config"
@@ -286,14 +287,16 @@ func (s *Service) overCount(ctx context.Context, sub string, fields sync.Fields)
 }
 
 // described reads a record's size, type and hash, and whether they make sense: a whole number of bytes, a type, and the
-// base64 of a SHA-256 digest, exactly as S3 takes it in x-amz-checksum-sha256.
+// base64 of a SHA-256 digest, exactly as S3 takes it in x-amz-checksum-sha256. Only the digest's one base64 form is
+// taken: the decoder alone skips line breaks and ignores the last character's spare bits, and the hash is compared as
+// text and signed into a header.
 func described(fields sync.Fields) (file, bool) {
 	number, _ := fields["size"].V.(json.Number)
 	size, err := strconv.ParseInt(string(number), 10, 64)
 	contentType, _ := fields["type"].V.(string)
 	hash, _ := fields["sha256"].V.(string)
 	digest, hashErr := base64.StdEncoding.DecodeString(hash)
-	if err != nil || size <= 0 || contentType == "" || hashErr != nil || len(digest) != 32 {
+	if err != nil || size <= 0 || contentType == "" || hashErr != nil || len(digest) != 32 || base64.StdEncoding.EncodeToString(digest) != hash {
 		return file{}, false
 	}
 	return file{contentType: contentType, sha256: hash, size: size}, true
@@ -320,8 +323,8 @@ func (s *Service) grant(ctx context.Context, sub, id string, f file, c counters,
 		{Put: &types.Put{
 			TableName: aws.String(s.Table),
 			Item: map[string]types.AttributeValue{
-				"pk": str(userKey(sub)), "sk": str(filePrefix + id),
-				"key": str(f.key), "size": num(f.size), "type": str(f.contentType), "sha256": str(f.sha256),
+				"pk": ddb.Str(ddb.UserKey(sub)), "sk": ddb.Str(filePrefix + id),
+				"key": ddb.Str(f.key), "size": num(f.size), "type": ddb.Str(f.contentType), "sha256": ddb.Str(f.sha256),
 			},
 			ConditionExpression: aws.String("attribute_not_exists(sk)"),
 		}},
@@ -333,13 +336,14 @@ func (s *Service) grant(ctx context.Context, sub, id string, f file, c counters,
 			ExpressionAttributeNames:  map[string]string{"#value": "value"},
 			ExpressionAttributeValues: map[string]types.AttributeValue{":size": num(f.size), ":room": num(c.quota - f.size)},
 		}},
-		{Update: s.countRate(sub, c, hour, 1, 0)},
+		{Update: s.countRate(sub, c, hour, 1, 0, true)},
 	}})
 	return err
 }
 
-// countRate adds to this hour's counts, or starts a new hour with them, on condition the counts still allow it.
-func (s *Service) countRate(sub string, c counters, hour time.Time, uploads, downloads int64) *types.Update {
+// countRate adds to this hour's counts, or starts a new hour with them, on condition the hour still holds and, when
+// capped, the counts still allow it.
+func (s *Service) countRate(sub string, c counters, hour time.Time, uploads, downloads int64, capped bool) *types.Update {
 	update := &types.Update{
 		TableName:                aws.String(s.Table),
 		Key:                      key(sub, rateKey),
@@ -350,9 +354,12 @@ func (s *Service) countRate(sub string, c counters, hour time.Time, uploads, dow
 	}
 	if c.hour == hour.Unix() {
 		update.UpdateExpression = aws.String("ADD uploads :uploads, download_bytes :downloads")
-		update.ConditionExpression = aws.String("#hour = :hour AND uploads <= :uploadRoom AND download_bytes <= :downloadRoom")
-		update.ExpressionAttributeValues[":uploadRoom"] = num(s.Limits.UploadsPerHour - uploads)
-		update.ExpressionAttributeValues[":downloadRoom"] = num(s.Limits.DownloadBytesPerHour - downloads)
+		update.ConditionExpression = aws.String("#hour = :hour")
+		if capped {
+			update.ConditionExpression = aws.String("#hour = :hour AND uploads <= :uploadRoom AND download_bytes <= :downloadRoom")
+			update.ExpressionAttributeValues[":uploadRoom"] = num(s.Limits.UploadsPerHour - uploads)
+			update.ExpressionAttributeValues[":downloadRoom"] = num(s.Limits.DownloadBytesPerHour - downloads)
+		}
 	} else {
 		update.UpdateExpression = aws.String("SET #hour = :hour, uploads = :uploads, download_bytes = :downloads")
 		update.ConditionExpression = aws.String("attribute_not_exists(#hour) OR #hour < :hour")
@@ -420,7 +427,7 @@ func (s *Service) GrantDownloads(ctx context.Context, sub string, ids []string) 
 			return Downloads{}, &Refusal{Status: http.StatusTooManyRequests, Code: "download_rate", RetryAt: hour.Add(time.Hour)}
 		}
 		if total > 0 {
-			_, err = s.DB.UpdateItem(ctx, updateInput(s.countRate(sub, c, hour, 0, total)))
+			_, err = s.DB.UpdateItem(ctx, updateInput(s.countRate(sub, c, hour, 0, total, true)))
 		}
 		if err == nil {
 			return s.downloads(ctx, unique, c.files, now)
@@ -430,6 +437,42 @@ func (s *Service) GrantDownloads(ctx context.Context, sub string, ids []string) 
 		}
 		if attempt == maxAttempts {
 			return Downloads{}, ErrBusy
+		}
+	}
+}
+
+// DownloadRoom refuses with download_rate once this hour's downloads are used up. It's for what goes out by a link
+// other than GrantDownloads', such as an export, whose size isn't known until it's built, so it's counted after, by
+// CountDownload.
+func (s *Service) DownloadRoom(ctx context.Context, sub string) error {
+	c, err := s.read(ctx, sub, nil)
+	if err != nil {
+		return err
+	}
+	if hour := hourOf(s.Now()); c.hour == hour.Unix() && c.downloads >= s.Limits.DownloadBytesPerHour {
+		return &Refusal{Status: http.StatusTooManyRequests, Code: "download_rate", RetryAt: hour.Add(time.Hour)}
+	}
+	return nil
+}
+
+// CountDownload adds bytes handed out by a link other than GrantDownloads', such as an export's, to this hour's
+// downloads. Past the limit if it must: one export bigger than the room left still goes whole, and what comes after it
+// waits for the next hour.
+func (s *Service) CountDownload(ctx context.Context, sub string, bytes int64) error {
+	for attempt := 1; ; attempt++ {
+		c, err := s.read(ctx, sub, nil)
+		if err != nil {
+			return err
+		}
+		_, err = s.DB.UpdateItem(ctx, updateInput(s.countRate(sub, c, hourOf(s.Now()), 0, bytes, false)))
+		if err == nil {
+			return nil
+		}
+		if !conditionFailed(err) {
+			return fmt.Errorf("files: count downloads: %w", err)
+		}
+		if attempt == maxAttempts {
+			return ErrBusy
 		}
 	}
 }
@@ -503,7 +546,7 @@ func (s *Service) read(ctx context.Context, sub string, ids []string) (counters,
 }
 
 func (c *counters) add(item map[string]types.AttributeValue) error {
-	sk := stringAttr(item["sk"])
+	sk := ddb.StringAttr(item["sk"])
 	var err error
 	switch {
 	case sk == storageKey:
@@ -520,7 +563,7 @@ func (c *counters) add(item map[string]types.AttributeValue) error {
 		var size int64
 		size, err = numberAttr(item["size"])
 		id := sk[len(filePrefix):]
-		c.files[id] = file{key: stringAttr(item["key"]), contentType: stringAttr(item["type"]), sha256: stringAttr(item["sha256"]), size: size}
+		c.files[id] = file{key: ddb.StringAttr(item["key"]), contentType: ddb.StringAttr(item["type"]), sha256: ddb.StringAttr(item["sha256"]), size: size}
 	}
 	if err != nil {
 		return fmt.Errorf("files: read %s: %w", sk, err)
@@ -550,24 +593,12 @@ func updateInput(u *types.Update) *dynamodb.UpdateItemInput {
 	}
 }
 
-func userKey(sub string) string { return "user#" + sub }
-
 func key(sub, sk string) map[string]types.AttributeValue {
-	return map[string]types.AttributeValue{"pk": str(userKey(sub)), "sk": str(sk)}
+	return map[string]types.AttributeValue{"pk": ddb.Str(ddb.UserKey(sub)), "sk": ddb.Str(sk)}
 }
-
-func str(s string) types.AttributeValue { return &types.AttributeValueMemberS{Value: s} }
 
 func num(n int64) types.AttributeValue {
 	return &types.AttributeValueMemberN{Value: strconv.FormatInt(n, 10)}
-}
-
-func stringAttr(value types.AttributeValue) string {
-	s, _ := value.(*types.AttributeValueMemberS)
-	if s == nil {
-		return ""
-	}
-	return s.Value
 }
 
 func numberAttr(value types.AttributeValue) (int64, error) {

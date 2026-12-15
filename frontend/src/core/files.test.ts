@@ -24,7 +24,13 @@ function setup(api: Partial<FilesApi> = {}) {
     get: async () => new Blob(['abc']),
     ...api,
   };
-  const files = createFiles({ db, clock, store: { get: async (id) => kept.get(id) ?? null, put: async (id, f) => void kept.set(id, f) }, api: full });
+  const store = {
+    get: async (id: string) => kept.get(id) ?? null,
+    put: async (id: string, f: Blob) => void kept.set(id, f),
+    remove: async (id: string) => void kept.delete(id),
+    ids: async () => [...kept.keys()],
+  };
+  const files = createFiles({ db, clock, store, api: full });
   return { files, kept, calls };
 }
 
@@ -208,6 +214,26 @@ describe('opening a file', () => {
     await expect(gone.files.open('a')).rejects.toMatchObject({ reason: 'gone' });
     const offline = setup({ grantDownloads: async () => Promise.reject(new TypeError('Failed to fetch')) });
     await expect(offline.files.open('a')).rejects.toMatchObject({ reason: 'offline' });
+  });
+});
+
+describe('files kept on this device', () => {
+  it("removes those whose attachment this device no longer holds, and keeps a removed attachment's until its record goes", async () => {
+    const { files, kept } = setup();
+    const live = await photo(kept);
+    // Removed: Undo can bring it back until its record expires.
+    const removed = await photo(kept);
+    await transact(db, clock, (w) => w.set('attachment', removed, { deleted_at: NOW }));
+    // Expired, or left out of a pull of everything.
+    const gone = await photo(kept);
+    await db.run('DELETE FROM records WHERE id = :id', { id: gone });
+    for (let i = 0; i < 150; i++) kept.set(`left-${i}`, new Blob(['x']));
+    expect(await files.sweep()).toBe(151);
+    expect([...kept.keys()].sort()).toEqual([live, removed].sort());
+
+    await db.run('DELETE FROM records WHERE id = :id', { id: removed });
+    expect(await files.sweep()).toBe(1);
+    expect([...kept.keys()]).toEqual([live]);
   });
 });
 

@@ -1,18 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { fixedClock, formatClock } from './clock';
-import { openDb } from './db';
 import { applyPlanChange } from './plan';
 import type { PlanChange, RecordWrite } from './plan';
 import { applyRemote, getRecord, transact } from './records';
 import type { Writer } from './records';
 import { checkUndo, readWrote } from './undo';
-import { nodeSqliteDriver } from '../platform/node-sqlite';
+import { openTestDb } from '../platform/node-sqlite';
 
 const NOW = '2026-11-04T12:00:00Z';
 
 async function setup() {
   const clock = fixedClock(NOW);
-  const db = await openDb(nodeSqliteDriver());
+  const db = await openTestDb();
   await transact(db, clock, async (w) => {
     await w.create('project', { title: 'Garden', state: 'active' }, 'p');
     await w.create('task', { kind: 'project', title: 'Paint the fence', project_id: 'p', estimate_min: 60 }, 't');
@@ -125,6 +124,20 @@ describe('the checks before an undo', () => {
       return { writes: [{ type: 'task', id: 'tile', fields: { deleted_at: NOW } }, ...made.writes] };
     });
     await remote('task', 'gone', { kind: 'project', title: 'Grout', project_id: 'k', deleted_at: NOW });
+    expect(await check(step)).toEqual(step.reverse);
+  });
+
+  it('undoes making a record whose child the same undo moves back elsewhere, as a note made an Inbox item with its photo', async () => {
+    const { change, check, db, clock } = await setup();
+    await transact(db, clock, async (w) => {
+      await w.create('memo', { title: 'Bike lock' }, 'm');
+      await w.create('attachment', { memo_id: 'm', kind: 'link', name: 'Shop', url: 'https://shop.example.test' }, 'a');
+    });
+    const step = await change(async (w) => {
+      await w.create('task', { kind: 'inbox', title: 'Bike lock' }, 'k');
+      const moved = await applyPlanChange(w, { writes: [{ type: 'attachment', id: 'a', fields: { task_id: 'k', memo_id: null } }] });
+      return { writes: [...moved.writes, { type: 'task', id: 'k', fields: { deleted_at: NOW } }] };
+    });
     expect(await check(step)).toEqual(step.reverse);
   });
 

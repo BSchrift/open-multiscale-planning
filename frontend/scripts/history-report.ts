@@ -10,7 +10,8 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 type Surface = 'web' | 'mac' | 'iphone';
-type Measure = 'first_sync_ms' | 'edit_save_ms' | 'today_query_ms' | 'week_query_ms' | 'week_figures_ms' | 'estimate_drag_ms' | 'done_query_ms' | 'notes_list_ms' | 'notes_search_ms' | 'tag_list_ms' | 'rename_tag_ms' | 'rename_tag_write_ms';
+type Measure = 'first_sync_ms' | 'edit_save_ms' | 'today_query_ms' | 'week_query_ms' | 'week_figures_ms' | 'planning_query_ms' | 'widget_data_ms' | 'estimate_drag_ms' | 'done_query_ms' | 'notes_list_ms' | 'notes_search_ms' | 'tag_list_ms' | 'rename_tag_ms' | 'rename_tag_write_ms'
+  | 'search_ready_ms' | 'search_key_ms' | 'fts_ready_ms' | 'fts_key_ms';
 /** What a first sync brought down, from the sync API's answers on the web and the Mac, and what each device then held. */
 type Count = 'sync_requests' | 'sync_records' | 'sync_deleted' | 'sync_bytes' | 'deleted_records';
 type Results = Partial<Record<Surface, Partial<Record<Measure | Count | 'records', number>>>>;
@@ -21,6 +22,8 @@ const LABELS: Record<Measure, string> = {
   today_query_ms: 'Today query',
   week_query_ms: 'Week query',
   week_figures_ms: 'Week figures',
+  planning_query_ms: 'Plan your week query',
+  widget_data_ms: 'Widget snapshot query',
   estimate_drag_ms: 'Pick estimate drag, slowest step',
   done_query_ms: 'Done query',
   notes_list_ms: 'Notes list',
@@ -28,6 +31,10 @@ const LABELS: Record<Measure, string> = {
   tag_list_ms: 'Tag list',
   rename_tag_ms: 'Rename a tag on 700 records',
   rename_tag_write_ms: 'Rename a tag, its batched write',
+  search_ready_ms: 'Search ready',
+  search_key_ms: 'Search keystroke, slowest',
+  fts_ready_ms: 'Search ready, FTS5',
+  fts_key_ms: 'Search keystroke, FTS5, slowest',
 };
 
 const SURFACES = ['web', 'mac', 'iphone'] as const;
@@ -44,11 +51,18 @@ export const BUDGETS: { measure: Measure; surface: Surface; budget: number; repo
   ...(['today_query_ms', 'week_query_ms'] as const).flatMap((measure) => SURFACES.map((surface) => ({ measure, surface, budget: 100 }))),
   // What Week works out from its query before it draws, which it does again on every change.
   ...SURFACES.map((surface) => ({ measure: 'week_figures_ms' as const, surface, budget: 100, reportOnly: true as const })),
+  // What Plan your week's steps read, again on every change, each stop of Pick's estimate slider too.
+  ...SURFACES.map((surface) => ({ measure: 'planning_query_ms' as const, surface, budget: 100, reportOnly: true as const })),
+  // What the iPhone's widgets are written from, again on every change while the app is open. Only the iPhone has them.
+  { measure: 'widget_data_ms', surface: 'iphone', budget: 100, reportOnly: true },
   // A step of a drag drawn within three frames.
   ...(['web', 'mac'] as const).map((surface) => ({ measure: 'estimate_drag_ms' as const, surface, budget: 50, reportOnly: true as const })),
   ...(['done_query_ms', 'notes_list_ms', 'notes_search_ms', 'tag_list_ms'] as const).flatMap((measure) => SURFACES.map((surface) => ({ measure, surface, budget: 100, reportOnly: true as const }))),
   // A rename closes Settings' sheet with a toast, so it has a little longer.
   ...(['rename_tag_ms', 'rename_tag_write_ms'] as const).flatMap((measure) => SURFACES.map((surface) => ({ measure, surface, budget: 300, reportOnly: true as const }))),
+  // Search's list ready on first use, and each keystroke within a frame; FTS5 beside it, to say where it's needed.
+  ...(['search_ready_ms', 'fts_ready_ms'] as const).flatMap((measure) => SURFACES.map((surface) => ({ measure, surface, budget: 100, reportOnly: true as const }))),
+  ...(['search_key_ms', 'fts_key_ms'] as const).flatMap((measure) => SURFACES.map((surface) => ({ measure, surface, budget: 16, reportOnly: true as const }))),
 ];
 
 /** Seconds for a first sync, milliseconds for the rest. */

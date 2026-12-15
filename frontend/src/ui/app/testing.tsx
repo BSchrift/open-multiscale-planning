@@ -28,8 +28,11 @@ import { AREAS } from './registry';
 import type { AreaId, Layout, Presentation, RouteParams } from './registry';
 import { MorePage, Shell } from './Shell';
 import { AppProvider } from './store';
+import { createUndoHistory } from './undoHistory';
+import type { UndoHistory } from './undoHistory';
 import type { AppSync } from '../../core/syncRunner';
 import type { AppPlace, NativeUpdates, UpdateStatus, Updater } from '../../core/updates';
+import { noFiles } from '../../core/sync-testing';
 
 export interface HarnessOptions {
   layout?: Layout;
@@ -67,6 +70,8 @@ export interface Harness extends RenderResult {
   write<R>(fn: (w: Writer) => Promise<R>): Promise<R>;
   /** The navigation the rendered tree is using, with the overlay that's open. */
   nav(): Nav & { overlay: Overlay | null };
+  /** The window's undo history, to undo from as Cmd+Z will after a toast has gone. */
+  history: UndoHistory;
 }
 
 // The app loads the code of Capture, a task's popup and the More tab as soon as it has drawn, so a tap opens them at
@@ -88,7 +93,8 @@ async function prepare(options: HarnessOptions) {
   const write = <R,>(fn: (w: Writer) => Promise<R>) => transact(platform.db, clock, fn);
   if (!options.firstRun) await write((w) => updateSettings(w, { setup_done_at: '2026-11-01T00:00:00Z' }));
   if (options.seed) await write(options.seed);
-  return { clock, platform, write };
+  const history = createUndoHistory({ db: platform.db, clock, sync: async () => options.sync?.syncNow() });
+  return { clock, platform, write, history };
 }
 
 function harness(
@@ -97,13 +103,13 @@ function harness(
   prepared: Awaited<ReturnType<typeof prepare>>,
   getNav: Harness['nav'],
 ): Harness {
-  const { platform, clock, write } = prepared;
+  const { platform, clock, write, history } = prepared;
   const result = render(
-    <AppProvider platform={platform} clock={clock} layout={options.layout ?? 'desktop'} {...(options.sync ? { sync: options.sync } : {})} {...(options.updates ? { updates: options.updates } : {})} {...(options.build ? { build: options.build } : {})}>
+    <AppProvider platform={platform} clock={clock} history={history} layout={options.layout ?? 'desktop'} {...(options.sync ? { sync: options.sync } : {})} {...(options.updates ? { updates: options.updates } : {})} {...(options.build ? { build: options.build } : {})}>
       {ui}
     </AppProvider>,
   );
-  return { ...result, platform, db: platform.db, clock, write, nav: getNav };
+  return { ...result, platform, db: platform.db, clock, write, nav: getNav, history };
 }
 
 // The page's own clock, read before any test moves it on.
@@ -288,6 +294,39 @@ export function fakeUpdater(
     /** Moves it to another state, as a check would. */
     set,
   } satisfies Updater & { set(next: UpdateStatus): UpdateStatus };
+}
+
+/** Sync as the app sees it, signed in as `email` (no one by default). Nothing reaches a server. */
+export function fakeSync({ email = null }: { email?: string | null } = {}) {
+  const watchers = new Set<() => void>();
+  let syncing = false;
+  return {
+    signIn: vi.fn(async () => undefined),
+    signOut: vi.fn(async () => undefined),
+    syncNow: vi.fn(async () => undefined),
+    settled: vi.fn(async () => undefined),
+    syncing: () => syncing,
+    onSyncing: (listener: () => void) => {
+      watchers.add(listener);
+      return () => void watchers.delete(listener);
+    },
+    /** A sync starting or ending, as the runner tells it. */
+    setSyncing(on: boolean) {
+      syncing = on;
+      for (const watcher of watchers) watcher();
+    },
+    connectCalendar: vi.fn(async () => undefined),
+    refreshCalendar: vi.fn(async () => undefined),
+    disconnectCalendar: vi.fn(async () => undefined),
+    stop: vi.fn(),
+    email: vi.fn(async () => email),
+    eraseAndSignIn: vi.fn(async () => undefined),
+    signedInAt: vi.fn(async (): Promise<number | null> => null),
+    exportData: vi.fn(async () => 'https://files.example.test/export.zip'),
+    deletionTarget: vi.fn(async () => ({ sameAccount: true, email: 'reader@example.com' as string | null })),
+    deleteAccount: vi.fn(async (): Promise<'deleted' | 'sign_in_again' | 'wrong_account' | 'protected'> => 'deleted'),
+    files: noFiles(),
+  } satisfies AppSync & { setSyncing(on: boolean): void };
 }
 
 /** Renders the whole app, with navigation. */

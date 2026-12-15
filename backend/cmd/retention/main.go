@@ -2,6 +2,7 @@
 // raises the user's expiry mark, so a device that never saw a removed record is reset, and takes a removed attachment's
 // file with it. See internal/sync/expiry.go for why TTL and Streams rather than a job. On staging, whose periods are
 // minutes, a schedule also runs the cleanup there, which removes what TTL hasn't reached yet, files included.
+// The deploy also runs the expiry backfill once, for records deleted before retention (internal/sync/backfill.go).
 package main
 
 import (
@@ -21,6 +22,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 
+	"github.com/BSchrift/open-multiscale-planning/backend/internal/ddb"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/files"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/obs"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/sync"
@@ -58,6 +60,13 @@ func main() {
 			return err
 		}
 	}
+	// The deploy runs this once in each environment, on the function's new version (infrastructure/lib/stack.ts).
+	expiry := &sync.Expiry{Now: time.Now, Deleted: retention.Deleted}
+	backfill := &sync.Backfill{DB: db, Table: table, Expiry: expiry, Now: time.Now, Log: logger, Env: env}
+	h.backfill = func(ctx context.Context, requestID string, dryRun bool) error {
+		_, err := backfill.Run(ctx, requestID, dryRun)
+		return err
+	}
 	lambda.Start(h.handle)
 }
 
@@ -70,9 +79,17 @@ type handler struct {
 	removing func(ctx context.Context, pk, sk string) error
 	// Nil where TTL alone removes records, as on prod.
 	cleanup func(ctx context.Context, requestID string) error
+	// Gives records deleted before retention their TTL attribute (internal/sync/backfill.go).
+	backfill func(ctx context.Context, requestID string, dryRun bool) error
 }
 
-// handle takes a batch from the table's stream, or else a scheduled run of the cleanup.
+// job is the payload that runs something other than the cleanup: {"backfill":"expiry"}, with "dry_run" to only count.
+type job struct {
+	Backfill string `json:"backfill"`
+	DryRun   bool   `json:"dry_run"`
+}
+
+// handle takes a batch from the table's stream, the deploy's run of the backfill, or else a scheduled run of the cleanup.
 func (h handler) handle(ctx context.Context, payload json.RawMessage) error {
 	requestID := ""
 	if lc, ok := lambdacontext.FromContext(ctx); ok {
@@ -100,6 +117,13 @@ func (h handler) handle(ctx context.Context, payload json.RawMessage) error {
 		h.log.Info("marks", "request_id", requestID, "outcome", "ok", "records", len(stream.Records), "users", len(marks))
 		return nil
 	}
+	var run job
+	if json.Unmarshal(payload, &run) == nil && run.Backfill != "" {
+		if run.Backfill != "expiry" {
+			return errors.New("retention: no backfill named " + run.Backfill)
+		}
+		return h.backfill(ctx, requestID, run.DryRun)
+	}
 	if h.cleanup == nil {
 		return errors.New("retention: no cleanup in " + h.env)
 	}
@@ -122,7 +146,7 @@ func marksFrom(records []events.DynamoDBEventRecord) map[string]int64 {
 func attachmentsFrom(records []events.DynamoDBEventRecord) [][2]string {
 	var removed [][2]string
 	for _, record := range records {
-		if pk, sk, _, ok := expired(record); ok && strings.HasPrefix(sk, "rec#attachment#") {
+		if pk, sk, _, ok := expired(record); ok && strings.HasPrefix(sk, ddb.RecordPrefix+"attachment#") {
 			removed = append(removed, [2]string{pk, sk})
 		}
 	}
@@ -140,7 +164,7 @@ func expired(record events.DynamoDBEventRecord) (string, string, int64, bool) {
 	if pk.DataType() != events.DataTypeString || sk.DataType() != events.DataTypeString || seq.DataType() != events.DataTypeNumber {
 		return "", "", 0, false
 	}
-	if !strings.HasPrefix(pk.String(), "user#") || !strings.HasPrefix(sk.String(), "rec#") {
+	if !strings.HasPrefix(pk.String(), ddb.UserPrefix) || !strings.HasPrefix(sk.String(), ddb.RecordPrefix) {
 		return "", "", 0, false
 	}
 	n, err := strconv.ParseInt(seq.Number(), 10, 64)

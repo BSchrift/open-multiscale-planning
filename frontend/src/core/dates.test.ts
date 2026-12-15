@@ -24,9 +24,10 @@ describe('parseMinutes', () => {
     expect(parseMinutes(text, { bare: 'hours' })).toBe(minutes);
   });
 
-  it('reads a number on its own as hours up to 9 and minutes from 10 for an estimate', () => {
+  it('reads a number on its own as hours under 10 and minutes from 10 for an estimate', () => {
     expect(parseMinutes('2', { bare: 'split' })).toBe(120);
     expect(parseMinutes('9', { bare: 'split' })).toBe(540);
+    expect(parseMinutes('9.5', { bare: 'split' })).toBe(570);
     expect(parseMinutes('1.5', { bare: 'split' })).toBe(90);
     expect(parseMinutes('10', { bare: 'split' })).toBe(10);
     expect(parseMinutes('45', { bare: 'split' })).toBe(45);

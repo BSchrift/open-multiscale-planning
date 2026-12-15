@@ -8,25 +8,26 @@ import {
   ensureBacklog,
   fileToBacklog,
   isBacklog,
+  moveFromBacklog,
   orderBetween,
+  projectFromBacklog,
   projectLabel,
   untouchedSince,
 } from './backlog';
 import { fixedClock, parseClock } from './clock';
-import { openDb } from './db';
 import { applyPlanChange, gatherBacklogs, gatherPlans, msTasks, plannable, suggestions } from './plan';
 import { welcomeOptions } from './queue';
 import { context } from './plan-testing';
 import { getRecord, listRecords, transact, updateSettings } from './records';
 import type { Project, Task } from './types';
-import { nodeSqliteDriver } from '../platform/node-sqlite';
+import { openTestDb } from '../platform/node-sqlite';
 
 const NOW = '2026-11-16T12:00:00Z';
 const CADENCE = { plan_cadence: { every: 2, unit: 'weeks' as const, anchor: '2026-11-02' }, plan_stretch: {} };
 
 async function setup() {
   const clock = fixedClock(NOW);
-  const db = await openDb(nodeSqliteDriver());
+  const db = await openTestDb();
   await transact(db, clock, async (w) => {
     await updateSettings(w, CADENCE);
     await w.create('objective', { title: 'Learn to bake bread', state: 'active' }, 'bread');
@@ -131,6 +132,51 @@ describe('a goal backlog', () => {
   });
 });
 
+describe('a project made from backlog tasks', () => {
+  it('makes the project under the goal and moves the chosen tasks into it, in one change that undoes exactly', async () => {
+    const { clock, db } = await setup();
+    await transact(db, clock, async (w) => {
+      await fileToBacklog(w, 'bread', ['banneton', 'rye'], clock);
+      await addToBacklog(w, 'bread', { title: 'Watch a shaping video' }, clock);
+    });
+    const order = async () => Object.fromEntries(((await listRecords(db, 'task')) as Task[]).map((t) => [t.id, [t.project_id, t.order]]));
+    const before = await order();
+    const { id, reverse } = await transact(db, clock, (w) =>
+      projectFromBacklog(w, ['banneton', 'rye'], { objective_id: 'bread', title: 'Rye bread', state: 'active', start: '2026-11-16', end: '2026-11-29', added_on: '2026-11-16' }, clock),
+    );
+    expect(await getRecord(db, 'project', id)).toMatchObject({ objective_id: 'bread', title: 'Rye bread', state: 'active', start: '2026-11-16', end: '2026-11-29' });
+    for (const t of ['banneton', 'rye']) expect(await getRecord(db, 'task', t)).toMatchObject({ kind: 'project', project_id: id, milestone_id: null });
+    const inBacklog = async () => ((await listRecords(db, 'task')) as Task[]).filter((t) => t.project_id === 'backlog:bread').map((t) => t.title).sort();
+    expect(await inBacklog()).toEqual(['Watch a shaping video']);
+
+    await transact(db, clock, (w) => applyPlanChange(w, reverse));
+    expect((await getRecord(db, 'project', id))?.deleted_at).toBeTruthy();
+    // Back in their places: the same backlog and the same arrival order.
+    expect(await order()).toEqual(before);
+  });
+});
+
+describe('backlog tasks moved to a project', () => {
+  it('moves only the chosen tasks, with no milestone, in one change that undoes exactly', async () => {
+    const { clock, db } = await setup();
+    await transact(db, clock, async (w) => {
+      await w.create('project', { objective_id: 'bread', title: 'Focaccia', state: 'active', start: '2026-11-16', end: '2026-11-29' }, 'focaccia');
+      await fileToBacklog(w, 'bread', ['banneton', 'rye'], clock);
+      await addToBacklog(w, 'bread', { title: 'Watch a shaping video' }, clock);
+    });
+    const order = async () => Object.fromEntries(((await listRecords(db, 'task')) as Task[]).map((t) => [t.id, [t.project_id, t.milestone_id ?? null, t.order]]));
+    const before = await order();
+    const reverse = await transact(db, clock, (w) => moveFromBacklog(w, ['banneton', 'rye'], 'focaccia'));
+    for (const t of ['banneton', 'rye']) expect(await getRecord(db, 'task', t)).toMatchObject({ kind: 'project', project_id: 'focaccia', milestone_id: null });
+    const inBacklog = ((await listRecords(db, 'task')) as Task[]).filter((t) => t.project_id === 'backlog:bread').map((t) => t.title);
+    expect(inBacklog).toEqual(['Watch a shaping video']);
+
+    await transact(db, clock, (w) => applyPlanChange(w, reverse));
+    // Back in their places: the same backlog and the same arrival order.
+    expect(await order()).toEqual(before);
+  });
+});
+
 describe('arrival order', () => {
   const t = (id: string, order?: number): Task => ({ id, kind: 'project', project_id: 'backlog:bread', title: id, ...(order === undefined ? {} : { order }) });
 
@@ -208,7 +254,7 @@ describe('Next up and Welcome back', () => {
 describe('untouched backlog tasks', () => {
   it('counts a task touched by its own writes, a pick or a block, but not by automatic writes', async () => {
     const clock = fixedClock('2026-04-02T12:00:00Z');
-    const db = await openDb(nodeSqliteDriver());
+    const db = await openTestDb();
     await transact(db, clock, async (w) => {
       await w.create('objective', { title: 'Learn to bake bread', state: 'active' }, 'bread');
       await addToBacklog(w, 'bread', { title: 'Ask Sam for his focaccia recipe' }, clock);

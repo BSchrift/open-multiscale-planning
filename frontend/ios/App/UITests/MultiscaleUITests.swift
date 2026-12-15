@@ -62,6 +62,17 @@ extension XCUIApplication {
     func webElement(startingWith prefix: String) -> XCUIElement {
         page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
     }
+    /// Taps a control that opens a screen which isn't a tab, such as planning's flow, then waits for the app's word that
+    /// it shows it, without reading the page, as show(tab:) does; a tap lost, with the control still there, goes again.
+    func tap(_ control: XCUIElement, showing screen: String, file: StaticString = #filePath, line: UInt = #line) {
+        for _ in 0..<2 {
+            let shown = XCTDarwinNotificationExpectation(notificationName: measured + "screen." + screen)
+            MultiscaleUITests.exists(control, file: file, line: line)
+            control.tap()
+            if XCTWaiter.wait(for: [shown], timeout: patience) == .completed { return }
+        }
+        XCTFail("\(screen) never showed. On screen:\n\(debugDescription)", file: file, line: line)
+    }
     /// tapWeb(anyStartingWith:) that waits for what the tap brings, and taps again if the tap was lost, as
     /// tapWeb(_:until:) does.
     func tapWeb(anyStartingWith prefix: String, until effect: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
@@ -120,6 +131,25 @@ extension XCUIApplication {
         XCTAssertTrue(reached, "\(at): not all clear above the keyboard and its bar, from \(top()). On screen:\n\(debugDescription)", file: file, line: line)
     }
 
+    /// Puts the software keyboard away with the Done on its bar, as a person would, and waits for it to go. Done is
+    /// tapped once it's in reach: tapped while the keyboard and its bar still slide up, XCUITest found it out of reach
+    /// and failed trying to scroll it into view ("failed to scroll to visible (by AX action)").
+    func putTheKeyboardAway(file: StaticString = #filePath, line: UInt = #line) {
+        let keyboard = keyboards.element
+        let done = toolbars.buttons["Done"]
+        tapWhenInReach(done, file: file, line: line)
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: patience), "the keyboard is still up. On screen:\n\(debugDescription)", file: file, line: line)
+    }
+
+    /// Waits until the element is on the screen and nothing covers it, such as a toast or the keyboard's bar, then taps
+    /// it once. A tap while something covers it lands on that instead, or XCUITest fails it as out of reach.
+    func tapWhenInReach(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let inReach = NSPredicate { _, _ in element.exists && element.isHittable }
+        let reached = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: inReach, object: nil)], timeout: patience) == .completed
+        XCTAssertTrue(reached, "\(element) is out of reach. On screen:\n\(debugDescription)", file: file, line: line)
+        element.tap()
+    }
+
     /// Launches, then waits for the web view to load its page before anything reads the page. Reading a web view whose
     /// WebKit processes the Simulator is still holding fails the test at once ("Timed out while evaluating UI query"),
     /// however long the wait around it allows, so the wait is for the app's own word instead.
@@ -127,6 +157,16 @@ extension XCUIApplication {
         let loaded = XCTDarwinNotificationExpectation(notificationName: pageLoaded)
         launch()
         waitForPage(loaded, file: file, line: line)
+    }
+
+    /// launchLoaded(), then waits for the page's mark that Today is drawn with its data and taking input
+    /// (src/ui/screens/today). The page loads before its script has drawn anything. On CI, a tap while Today was still
+    /// opening its data was now and then lost: WebKit took the tap, and no click came of it. In one run's logs, 3 of 38
+    /// first taps after a launch were lost that way, and none of the 131 taps after them.
+    func launchToToday(file: StaticString = #filePath, line: UInt = #line) {
+        let interactive = XCTDarwinNotificationExpectation(notificationName: measured + "today:interactive")
+        launchLoaded(file: file, line: line)
+        XCTAssertEqual(XCTWaiter.wait(for: [interactive], timeout: launchPatience), .completed, "Today never drew with its data", file: file, line: line)
     }
 }
 
@@ -148,7 +188,9 @@ func exists(_ element: XCUIElement, timeout: TimeInterval = patience, in owner: 
  * at any hour, or from the next `clockAt`, for a test of another time of day. A test that needs the `realClock` has it,
  * and waits out the last minutes of a day instead. An `offline` app starts with no network (`offlineFlag`). A test
  * that taps a toast's Undo has `toastsStay`, so each toast stays until a tap: on CI's Simulator, finding and tapping
- * Undo has taken longer than the five seconds a toast stays by itself.
+ * Undo has taken longer than the five seconds a toast stays by itself. The first launch in a run allows notifications
+ * on the test page, so no test's app asks (`allowNotifications(on:)`), and a seeded app is returned once Today is drawn
+ * (`launchToToday()`).
  */
 func launchApp(seed: String? = nil, realClock: Bool = false, clockAt: (hour: Int, minute: Int) = (10, 0), remindingOnLeave: Bool = false, offline: Bool = false, toastsStay: Bool = false, arguments: [String] = []) -> XCUIApplication {
     let checks = XCUIApplication()
@@ -164,6 +206,10 @@ func launchApp(seed: String? = nil, realClock: Bool = false, clockAt: (hour: Int
     checks.launchEnvironment["MULTISCALE_START_PAGE"] = "native-checks/index.html"
     checks.launchLoaded()
     exists(checks.webText("ready"), timeout: launchPatience)
+    if !notificationsAllowed {
+        allowNotifications(on: checks)
+        notificationsAllowed = true
+    }
     checks.tapWeb("Erase", until: checks.webText("erased"))
     if let seed {
         let at = realClock ? seedTime(now: Date()) : Date()
@@ -175,7 +221,11 @@ func launchApp(seed: String? = nil, realClock: Bool = false, clockAt: (hour: Int
         checks.tapWeb(seed, until: checks.webText("seeded"))
     }
     checks.terminate()
-    app.launchLoaded()
+    if seed != nil {
+        app.launchToToday()
+    } else {
+        app.launchLoaded()
+    }
     return app
 }
 
@@ -238,10 +288,29 @@ func answerNotification(with action: String, alsoOffering others: [String], notO
     button.tap()
 }
 
-/// The app asks once there's a block to remind about. Whichever test gets there first answers.
-func allowNotificationsIfAsked() {
+/// Whether this run has allowed the app's notifications yet. Once allowed, iOS doesn't ask again.
+private var notificationsAllowed = false
+
+/**
+ * Has the test page ask whether the app may send notifications, and allows them. The app asks by itself once there's a
+ * block to remind about, over whatever it shows, and on CI's iOS 26.2 Simulator a tap on the question's Allow, made
+ * in the moment after the question finished appearing, now and then went to the page beneath instead: on Today it
+ * landed on "Have you started?"'s backdrop, which put that question away, and the question about notifications stayed
+ * up. So launchApp asks first, on the test page, which covers itself while it asks: a tap that goes through lands on
+ * nothing, and Allow, still there five seconds on, is tapped again.
+ */
+func allowNotifications(on page: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
     let allow = springboard.alerts.buttons["Allow"]
-    if allow.waitForExistence(timeout: 5) { allow.tap() }
+    let granted = page.webText("permission:true")
+    page.tapWeb("Ask", until: page.webText("tapped:Ask"), file: file, line: line)
+    // The question, or the answer at once when they're already allowed.
+    let either = NSPredicate { _, _ in allow.exists || granted.exists }
+    _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: either, object: nil)], timeout: patience)
+    if allow.exists {
+        allow.tap()
+        if !allow.waitForNonExistence(timeout: 5), allow.exists { allow.tap() }
+    }
+    exists(granted, in: page, file: file, line: line)
 }
 
 /// Opens one of the app's links, as another app would. iOS asks first, though not every time, and on CI's Simulator the
@@ -256,11 +325,16 @@ func openLink(_ link: String, until opened: @escaping () -> Bool) {
 }
 
 /// The real app, through its web view: what ShellUITests, CaptureUITests, TaskPopupUITests and TodayUITests share.
-/// Nothing in them touches what the extensions add, so these run once, with them on, as the released app has them.
-/// With them off, OfflineUITests and NativeUITests run the app as a free personal team's.
+/// Nothing in them touches what the extensions add, so each runs once: with them on, as the released app has them, or
+/// with them off, where a file says so, to even out the two builds' runs, which CI gives a Mac each. With them off,
+/// OfflineUITests also runs the app as a free personal team's.
 class ShellTestCase: XCTestCase {
+    /// Which build this file's tests run in.
+    class var withTheExtensions: Bool { true }
+
     override func setUpWithError() throws {
         continueAfterFailure = false
-        try XCTSkipUnless(extensionsEnabled, "the shell tests run once, with the extensions on")
+        let build = Self.withTheExtensions ? "on" : "off"
+        try XCTSkipUnless(extensionsEnabled == Self.withTheExtensions, "this file's shell tests run once, with the extensions \(build)")
     }
 }

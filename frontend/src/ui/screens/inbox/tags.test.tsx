@@ -3,10 +3,11 @@
 
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SQL } from '../../../core/queries';
 import { getRecord } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import type { TagFilter } from '../../../core/tags';
+import { filtered, pills, slotButton } from '../tags-testing';
 import { renderScreen } from '../../app/testing';
 
 afterEach(() => {
@@ -26,13 +27,8 @@ async function seed(w: Writer) {
   await w.create('memo', { title: 'Gift ideas', saved_on: '2026-11-02', tags: ['gifts'] }, 'note:n1');
 }
 
-/** The tag filter as the slot keeps it on this device, chosen today (the harness's Monday). */
-const filtered = (filter: TagFilter) => localStorage.setItem('multiscale.tagFilter', JSON.stringify({ ...filter, day: '2026-11-02' }));
-
 const names = () => [...document.querySelectorAll('.inboxlist .rowname')].map((n) => n.textContent);
 const row = (title: string) => screen.getByText(title).closest<HTMLElement>('[data-id]')!;
-const pills = (el: Element) => [...el.querySelectorAll('.tagpill')].map((p) => p.textContent);
-const slotButton = () => screen.getByRole('button', { name: /^Tags, showing/ });
 const status = () => document.getElementById(screen.getByRole('heading', { name: 'Inbox', level: 1 }).getAttribute('aria-describedby')!);
 
 describe.each(['desktop', 'phone'] as const)('tags in the Inbox, on %s', (layout) => {
@@ -126,6 +122,22 @@ describe.each(['desktop', 'phone'] as const)('tags in the Inbox, on %s', (layout
     expect((await getRecord(t.db, 'task', 'i1'))?.kind).toBe('one_off');
     expect((await getRecord(t.db, 'task', 'i4'))?.kind).toBe('inbox');
     expect((await getRecord(t.db, 'task', 'i7'))?.kind).toBe('inbox');
+  });
+
+  it('reads the tag list as it opens and again only after a change to tags, never on every change', async () => {
+    const t = await renderScreen('inbox', { seed, layout });
+    await screen.findByText('Read the article');
+    const all = vi.spyOn(t.db, 'all');
+    const reads = () => all.mock.calls.filter(([query]) => query === SQL.tagList).length;
+    await t.write((w) => w.set('task', 'i6', { title: 'Read the long article' }));
+    await screen.findByText('Read the long article');
+    expect(reads()).toBe(0);
+    await t.write((w) => w.set('task', 'i6', { tags: ['reading'] }));
+    await waitFor(() => expect(pills(row('Read the long article'))).toEqual(['#reading']));
+    await userEvent.click(slotButton());
+    const picker = screen.getByRole('dialog', { name: layout === 'phone' ? 'Tags' : 'Show only a tag' });
+    expect(within(picker).getByRole('option', { name: '#reading, 1 here' })).toBeInTheDocument();
+    expect(reads()).toBe(1);
   });
 
   it('keeps Select all as it was with no tag chosen, and shows no slot to someone without tags', async () => {

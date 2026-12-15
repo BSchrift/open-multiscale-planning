@@ -42,6 +42,25 @@ export interface DbChange {
    * such as when it last synced, and no record.
    */
   source: 'local' | 'remote' | 'status';
+  /** The records that changed, when known. */
+  ids?: readonly string[];
+  /** A page of a pull of everything, such as a first sync, with more pages to come. */
+  landing?: boolean;
+  /**
+   * False when the change can't have changed the tags on live tasks and notes, which tagList reads: it wrote neither a
+   * task's or note's tags nor whether one is deleted. Left out, it may have.
+   */
+  tags?: boolean;
+}
+
+const tagVersions = new WeakMap<Sql, number>();
+
+/**
+ * How many changes there have been to a database that may have changed its tags, for queries.cachedTagList. Undefined
+ * for a Sql that isn't a database made by createDb.
+ */
+export function tagsVersion(sql: Sql): number | undefined {
+  return tagVersions.get(sql);
 }
 
 export interface Db extends Sql {
@@ -120,7 +139,7 @@ export function createDb(driver: SqlDriver): Db {
   const read = <T>(work: () => Promise<T>) => enqueue(reads, work);
   const write = <T>(work: () => Promise<T>) => enqueue(writes, work);
 
-  return {
+  const db: Db = {
     all: (s, p) => read(() => sql.all(s, p)),
     get: (s, p) => read(() => sql.get(s, p)),
     run: (s, p) => write(() => sql.run(s, p)),
@@ -141,6 +160,8 @@ export function createDb(driver: SqlDriver): Db {
       return () => listeners.delete(listener);
     },
     notifyChanged(change) {
+      // Counted before any listener runs, so a screen that reads tags for this change reads them again.
+      if (change.source !== 'status' && change.tags !== false) tagVersions.set(db, (tagVersions.get(db) ?? 0) + 1);
       // The write has already committed, so a listener's bug must not make it look failed.
       for (const listener of [...listeners]) {
         try {
@@ -152,6 +173,8 @@ export function createDb(driver: SqlDriver): Db {
     },
     close: () => read(() => driver.close()),
   };
+  tagVersions.set(db, 0);
+  return db;
 }
 
 /** The fields on each record type, which become its view's columns. The checks below keep this list complete. */

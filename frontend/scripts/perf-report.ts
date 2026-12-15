@@ -1,15 +1,16 @@
 // The performance runner's report (docs/performance.md): each KPI's percentiles per build, platform and scenario
-// against its target in config/perf.ts, and with two builds, whether the second made each one slower. Report-only: it
-// never fails a run on a timing. Reads the raw samples e2e/perf writes, and writes one summary per build, which the main
-// and nightly runs keep on the perf-data branch.
+// against its target in config/perf.ts, and with two builds, whether the second made each one slower. It never fails a
+// run on a timing: with --blocked it lists the slower KPIs that block a merge, and the PR check decides.
+// Reads the raw samples e2e/perf writes, and writes one summary per build, which the main and nightly runs keep on the
+// perf-data branch.
 //   node scripts/perf-report.ts <raw folder> [--summary <folder>]
 //     [--base <build> --head <build> [--again <second round's raw folder>] [--notes <file>] [--markdown <file>]
-//      [--flagged <file>]]
+//      [--flagged <file>] [--blocked <file>]]
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { DEFAULT_SCENARIO, kpi, KPIS, targetFor } from '../../config/perf.ts';
+import { BLOCKING, DEFAULT_SCENARIO, kpi, KPIS, targetFor } from '../../config/perf.ts';
 import type { Platform } from '../../config/perf.ts';
 import { compare, summarize } from './perf-stats.ts';
 import type { Summary, Verdict } from './perf-stats.ts';
@@ -92,11 +93,18 @@ export function confirm(first: readonly Change[], again: readonly Change[]): Cha
   });
 }
 
+/** The confirmed slower KPIs that block a merge. */
+export function blocked(found: readonly Change[], blocking: readonly string[] = BLOCKING): Change[] {
+  return found.filter((c) => c.verdict === 'slower' && blocking.includes(c.kpi));
+}
+
 const percent = (x: number) => `${x > 0 ? '+' : '−'}${Math.round(Math.abs(x) * 100)}%`;
 
 /** The PR comment's table: slower and faster first, the rest folded away. */
-export function markdown(found: readonly Change[], intro: string, options: { noBase?: boolean; notes?: readonly string[] } = {}): string {
-  const footer = [...(options.notes ?? []), 'Report only. To accept a slowdown on purpose, add the `perf-accepted` label and say why under "Performance" in the PR description.'];
+export function markdown(found: readonly Change[], intro: string, options: { noBase?: boolean; notes?: readonly string[]; blocking?: readonly string[] } = {}): string {
+  const blocking = [...(options.blocking ?? BLOCKING)].sort();
+  const gate = blocking.length === 0 ? 'Report only.' : `${blocking.join(', ').replace(/, ([^,]*)$/, ' and $1')} ${blocking.length === 1 ? 'blocks' : 'block'} a merge when slower; the rest report only.`;
+  const footer = [...(options.notes ?? []), `${gate} To accept a slowdown on purpose, add the \`perf-accepted\` label and say why under "Performance" in the PR description.`];
   if (options.noBase) return [`**Performance: no comparison.** The base is from before the performance runner, so only this PR was timed. ${intro}`, '', ...footer].join('\n');
   const slower = found.filter((c) => c.verdict === 'slower');
   const faster = found.filter((c) => c.verdict === 'faster');
@@ -147,6 +155,9 @@ function main(argv: string[]) {
     // An A/A run's false alarms, for the nightly to keep: each KPI called slower or faster, as "kpi platform scenario".
     const flagged = option('--flagged');
     if (flagged) writeFileSync(flagged, found.filter((c) => c.verdict !== 'unchanged').map((c) => `${c.kpi} ${c.platform} ${c.scenario}\n`).join(''));
+    // The slower KPIs that block, for the PR check to fail on unless the slowdown is accepted.
+    const blocks = option('--blocked');
+    if (blocks) writeFileSync(blocks, blocked(found).map((c) => `${c.kpi} ${c.platform} ${percent(c.change)}\n`).join(''));
   }
   return 0;
 }

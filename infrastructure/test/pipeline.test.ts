@@ -63,19 +63,22 @@ describe('the release pipeline', () => {
 
   it('builds once, then deploys and tests staging, waits out the window, and promotes the same build to prod', () => {
     assert.deepEqual(actions('Build').map(step), ['build']);
-    assert.deepEqual(actions('Staging').map(step), ['deploy-staging', 'Sign', 'release-staging']);
+    assert.deepEqual(actions('Staging').map(step), ['deploy-staging', 'Sign', 'test-staging', 'publish-staging', 'check-staging', 'confirm-staging']);
     // No person needs to approve: a state machine emails and waits, and the owner may stop the run in that time.
     assert.ok(!stages.some((s) => s.Actions.some((a) => a.ActionTypeId.Category === 'Approval')));
     const [wait] = actions('Promote');
     assert.equal(wait.ActionTypeId.Provider, 'StepFunctions');
     const prod = actions('Prod');
-    assert.deepEqual(prod.map((a) => a.Name), ['PublishAssets', 'Prepare', 'Deploy', 'Test', 'Sign', 'Release']);
-    assert.deepEqual([prod[0], prod[3], prod[5]].map(step), ['prod-assets', 'test-prod', 'release-prod']);
-    // Every step after the build reads its output, and each release reads what its signing step signed.
-    const [deployStaging, , releaseStaging] = actions('Staging');
-    for (const action of [deployStaging, prod[0], prod[3]]) assert.deepEqual(action.InputArtifacts.map((a: any) => a.Name), ['Source', 'Built']);
-    assert.deepEqual(releaseStaging.InputArtifacts.map((a: any) => a.Name), ['Source', 'Built', 'SignedStaging']);
+    assert.deepEqual(prod.map((a) => a.Name), ['PublishAssets', 'Prepare', 'Deploy', 'Test', 'Sign', 'Publish', 'Check', 'Confirm']);
+    assert.deepEqual([prod[0], prod[3], prod[5], prod[6], prod[7]].map(step), ['prod-assets', 'test-prod', 'publish-prod', 'check-prod', 'confirm-prod']);
+    // Every step after the build reads its output, and each release's publishing reads what its signing step signed.
+    const [deployStaging, , testStaging, publishStaging] = actions('Staging');
+    for (const action of [deployStaging, testStaging, prod[0], prod[3]]) assert.deepEqual(action.InputArtifacts.map((a: any) => a.Name), ['Source', 'Built']);
+    assert.deepEqual(publishStaging.InputArtifacts.map((a: any) => a.Name), ['Source', 'Built', 'SignedStaging']);
     assert.deepEqual(prod[5].InputArtifacts.map((a: any) => a.Name), ['Source', 'Built', 'SignedProd']);
+    // The web app suite against what staging still serves runs beside signing; each release's three steps one by one.
+    assert.deepEqual(actions('Staging').map((a) => a.RunOrder), [1, 2, 2, 3, 4, 5]);
+    assert.deepEqual(prod.map((a) => a.RunOrder), [1, 2, 3, 4, 5, 6, 7, 8]);
   });
 
   it("deploys prod with CloudFormation in prod's account, which waits out the day's canary without a build running", () => {
@@ -118,9 +121,86 @@ describe('the release pipeline', () => {
     const ssm = statements.filter((s) => [s.Action].flat().some((a: string) => a.startsWith('ssm:')));
     assert.ok(ssm.every((s) => JSON.stringify(s.Resource).includes(':parameter/multiscale/pipeline/')), JSON.stringify(ssm));
     const read = ssm.filter((s) => s.Action === 'ssm:GetParameter').flatMap((s) => s.Resource).map((r: any) => JSON.stringify(r).match(/pipeline\/([\w/*.-]+)"/)![1]);
-    assert.deepEqual(read, ['config/*', 'paused', 'released', 'nightly', 'nightly-retention']);
+    assert.deepEqual(read, ['config/*', 'paused', 'nightly', 'nightly-retention']);
     const writes = ssm.filter((s) => s.Action === 'ssm:PutParameter').flatMap((s) => s.Resource).map((r: any) => JSON.stringify(r));
-    assert.ok(writes.length === 3 && writes.every((r) => /pipeline\/(released|nightly|nightly-retention)"/.test(r)), writes.join());
+    assert.ok(writes.length === 2 && writes.every((r) => /pipeline\/(nightly|nightly-retention)"/.test(r)), writes.join());
+  });
+
+  // The steps above install and run npm packages. Only publishing, which runs none, writes what the hosts serve.
+  it('publishes as the publish role in staging and prod, from a role no other step has', () => {
+    const publisher = roleNamed('multiscale-pipeline-publisher');
+    const statements = policiesOf(publisher);
+    const assume = statements.filter((s) => s.Action === 'sts:AssumeRole').flatMap((s) => s.Resource);
+    assert.deepEqual(assume, ['111111111111', '222222222222'].map((account) => roleArn(account, 'multiscale-publish')));
+    // No other role may assume it.
+    for (const [roleId, r] of ofType('AWS::IAM::Role').filter(([id]) => id !== publisher)) {
+      assert.ok(!JSON.stringify(policiesOf(roleId)).includes('multiscale-publish'), `${r.Properties.RoleName ?? roleId} may assume the publish role`);
+    }
+    // It reads the nightly builds' commit, records the commit prod released, and reads its artifacts.
+    const actionsOf = statements.flatMap((s) => [s.Action].flat() as string[]);
+    assert.ok(!actionsOf.some((a) => a === '*' || a.endsWith(':*') || /^s3:(Put|Delete|Abort)/.test(a)), actionsOf.join());
+    const ssm = statements.filter((s) => [s.Action].flat().some((a: string) => a.startsWith('ssm:'))).map((s) => [s.Action, JSON.stringify(s.Resource).match(/pipeline\/([\w/*.-]+)"/)![1]]);
+    assert.deepEqual(ssm, [['ssm:GetParameter', 'nightly'], ['ssm:PutParameter', 'released']]);
+  });
+
+  it("publishes in a project that installs nothing and runs only the checkout's pipeline.sh, which knows each environment from the stack", () => {
+    const publishing = stages.flatMap((s) => s.Actions).filter((a) => ['Publish', 'Confirm'].includes(a.Name));
+    assert.deepEqual(publishing.map(step), ['publish-staging', 'confirm-staging', 'publish-prod', 'confirm-prod']);
+    const refs = new Set(publishing.map((a) => a.Configuration.ProjectName.Ref));
+    assert.equal(refs.size, 1);
+    const project = all[[...refs][0]]!;
+    assert.deepEqual(project.Properties.ServiceRole, { 'Fn::GetAtt': [roleNamed('multiscale-pipeline-publisher'), 'Arn'] });
+    assert.equal(project.Properties.Environment.Image, 'aws/codebuild/standard:7.0');
+    const spec = JSON.parse(project.Properties.Source.BuildSpec);
+    assert.deepEqual(Object.keys(spec.phases), ['build']);
+    assert.deepEqual(spec.phases.build.commands, ['scripts/pipeline.sh "$STEP"', '[ ! -f exported.env ] || . ./exported.env']);
+    assert.deepEqual(spec.env['exported-variables'], ['VERSION', 'SURFACES']);
+    const vars = Object.fromEntries(project.Properties.Environment.EnvironmentVariables.map((v: any) => [v.Name, v.Value]));
+    assert.deepEqual(vars, { RELEASE_ROLE: 'multiscale-publish', TARGETS: 'staging:111111111111:us-east-2:ms-staging prod:222222222222:us-east-2:ms-prod' });
+  });
+
+  it('publishes only the artifacts the steps that made them recorded, and keeps or switches back what the suites checked', () => {
+    for (const [stage, env, signNamespace, named] of [['Staging', 'staging', 'SignStaging', 'Staging'], ['Prod', 'prod', 'SignProd', 'Prod']] as const) {
+      const list = actions(stage);
+      const vars = (name: string) => Object.fromEntries(envOf(list.find((a) => a.Name === name)).map((v) => [v.name, v.value]));
+      const sign = list.find((a) => a.Name === 'Sign');
+      assert.equal(sign.Namespace, signNamespace);
+      assert.equal(actions('Build')[0].Namespace, 'BuildStep');
+      assert.equal(vars('Publish').WEB_SHA256, `#{BuildStep.${env.toUpperCase()}_WEB_SHA256}`);
+      assert.equal(vars('Publish').SIGNED_SHA256, `#{${signNamespace}.SIGNED_SHA256}`);
+      assert.equal(vars('Publish').MAC_SHA256, undefined);
+      assert.equal(list.find((a) => a.Name === 'Publish').Namespace, `Publish${named}`);
+      for (const name of ['Check', 'Confirm']) {
+        assert.equal(vars(name).VERSION, `#{Publish${named}.VERSION}`);
+        assert.equal(vars(name).SURFACES, `#{Publish${named}.SURFACES}`);
+      }
+      assert.equal(vars('Confirm').PASSED, `#{Check${named}.PASSED}`);
+    }
+    // The Build step records each web build's hash.
+    const build = JSON.parse(projectOf(actions('Build')[0]).Properties.Source.BuildSpec);
+    assert.deepEqual(build.env['exported-variables'], ['STAGING_WEB_SHA256', 'PROD_WEB_SHA256']);
+    assert.deepEqual(build.phases.build.commands, ['scripts/pipeline.sh "$STEP"', '[ ! -f exported.env ] || . ./exported.env']);
+  });
+
+  it('records whether the suites passed against a release, even when their install fails, without failing the step', () => {
+    const checks = stages.flatMap((s) => s.Actions).filter((a) => a.Name === 'Check');
+    assert.deepEqual(checks.map(step), ['check-staging', 'check-prod']);
+    const project = projectOf(checks[0]);
+    assert.equal(projectOf(checks[1]), project);
+    assert.deepEqual(project.Properties.ServiceRole, { 'Fn::GetAtt': [roleNamed('multiscale-pipeline'), 'Arn'] });
+    const spec = JSON.parse(project.Properties.Source.BuildSpec);
+    assert.equal(spec.phases.install['on-failure'], 'CONTINUE');
+    assert.deepEqual(spec.phases.build.commands, ['if scripts/pipeline.sh "$STEP"; then export PASSED=yes; else export PASSED=no; fi']);
+    assert.deepEqual(spec.env['exported-variables'], ['PASSED']);
+    // In one bash, as CodeBuild runs a build's commands: a failing step records no, a passing one yes, and neither fails.
+    for (const [exit, passed] of [[1, 'no'], [0, 'yes']] as const) {
+      const dir = mkdtempSync(join(tmpdir(), 'check-'));
+      mkdirSync(join(dir, 'scripts'));
+      writeFileSync(join(dir, 'scripts/pipeline.sh'), `#!/bin/bash\nexit ${exit}\n`, { mode: 0o755 });
+      const run = spawnSync('bash', ['-c', `${spec.phases.build.commands.join('\n')}\necho "$PASSED"`], { cwd: dir, encoding: 'utf8' });
+      assert.equal(run.status, 0, run.stderr);
+      assert.equal(run.stdout.trim(), passed);
+    }
   });
 
   it("deploys with CDK's bootstrap roles only from the two deploy steps, which run none of the app's packages", () => {
@@ -152,6 +232,8 @@ describe('the release pipeline', () => {
       const signAction = list[at];
       // The signing script from the checkout, which the build's packages can't rewrite, over the tested web build.
       assert.deepEqual(signAction.InputArtifacts.map((a: any) => a.Name), ['Source', 'Built']);
+      // Beside staging's web app suite, and before prod's publishing.
+      assert.equal(list[at + 1].Name, stage === 'Staging' ? 'Test' : 'Publish');
       assert.deepEqual(signAction.OutputArtifacts.map((a: any) => a.Name), [output]);
       assert.deepEqual(envOf(signAction), [
         { name: 'ENV_NAME', type: 'PLAINTEXT', value: env },
@@ -160,10 +242,15 @@ describe('the release pipeline', () => {
       const project = projectOf(signAction);
       assert.deepEqual(project.Properties.ServiceRole, { 'Fn::GetAtt': [roleNamed('multiscale-pipeline-signer'), 'Arn'] });
       const spec = JSON.parse(project.Properties.Source.BuildSpec);
-      // It installs nothing and runs nothing but the signing script, on the image's own Node.
+      // It installs nothing and runs nothing but the signing script, on the image's own Node, and records its output's
+      // hash with the checkout's pipeline.sh.
       assert.deepEqual(Object.keys(spec.phases), ['build']);
       // With the MacApp step's record of the app that runs the build, where the pipeline checks Mac apps (below).
-      assert.deepEqual(spec.phases.build.commands, ['node frontend/scripts/sign-release.mjs "$CODEBUILD_SRC_DIR_Built/web/$ENV_NAME" signed "$CODEBUILD_SRC_DIR_MacApps/app-record/$ENV_NAME.json"']);
+      assert.deepEqual(spec.phases.build.commands, [
+        'node frontend/scripts/sign-release.mjs "$CODEBUILD_SRC_DIR_Built/web/$ENV_NAME" signed "$CODEBUILD_SRC_DIR_MacApps/app-record/$ENV_NAME.json"',
+        'export SIGNED_SHA256="$(scripts/pipeline.sh tree-hash signed)"',
+      ]);
+      assert.deepEqual(spec.env['exported-variables'], ['SIGNED_SHA256']);
     }
   });
 
@@ -297,8 +384,8 @@ describe('the release pipeline', () => {
   const stepOf = ([, p]: [string, { Properties: any }]) => p.Properties.Environment.EnvironmentVariables.find((v: any) => v.Name === 'STEP').Value;
 
   it("runs staging's slow suites every night, never as part of a release, and the retention suite in a build of its own an hour later", () => {
-    assert.deepEqual(nightlies().map(stepOf), ['nightly', 'nightly-retention']);
-    for (const [project, hour] of [[nightlies()[0]!, 10], [nightlies()[1]!, 11]] as const) {
+    assert.deepEqual(nightlies().map(stepOf), ['nightly-round-trip', 'nightly', 'nightly-retention']);
+    for (const [project, hour] of [[nightlies()[0]!, 9], [nightlies()[1]!, 10], [nightlies()[2]!, 11]] as const) {
       t.hasResourceProperties('AWS::Scheduler::Schedule', {
         ScheduleExpression: `cron(0 ${hour} * * ? *)`,
         Target: Match.objectLike({ Arn: { 'Fn::GetAtt': [project[0], 'Arn'] } }),
@@ -323,19 +410,27 @@ describe('the release pipeline', () => {
       const script = ['install', 'build'].flatMap((phase) => phases[phase]!.commands).join(' || exit 1\n');
       const run = spawnSync('bash', ['-c', script], { cwd: dir, encoding: 'utf8', env: { ...process.env, PATH: `${join(dir, 'bin')}:${process.env.PATH}` } });
       assert.equal(run.status, 0, run.stderr);
-      assert.deepEqual(run.stdout.trim().split('\n'), ['step install', `step ${stepOf(project)}`]);
+      // The round trip, as publishing, installs nothing.
+      assert.deepEqual(run.stdout.trim().split('\n'), [...(stepOf(project) === 'nightly-round-trip' ? [] : ['step install']), `step ${stepOf(project)}`]);
     }
   });
 
+  it("switches staging's surfaces back and forward each night as publishing, and runs the suites with the build role", () => {
+    const roleOf = (project: [string, { Properties: any }]) => project[1].Properties.ServiceRole['Fn::GetAtt'][0];
+    assert.deepEqual(nightlies().map(roleOf), [roleNamed('multiscale-pipeline-publisher'), roleNamed('multiscale-pipeline'), roleNamed('multiscale-pipeline')]);
+    const vars = Object.fromEntries(nightlies()[0]![1].Properties.Environment.EnvironmentVariables.map((v: any) => [v.Name, v.Value]));
+    assert.equal(vars.RELEASE_ROLE, 'multiscale-publish');
+  });
+
   // Its browsers come with their system libraries, so no step installs them from Ubuntu's package mirrors, which once
-  // held staging's ReleaseAndTest in apt until CodeBuild's 45 minutes ran out.
+  // held staging's release in apt until CodeBuild's 45 minutes ran out.
   it("runs the steps that drive browsers in Playwright's image, pinned by digest, and the rest on CodeBuild's own", () => {
     const pinned = PLAYWRIGHT_IMAGE.replace(/:[^:@/]+@/, '@');
     assert.match(pinned, /^mcr\.microsoft\.com\/playwright@sha256:[0-9a-f]{64}$/);
     const imageOf = (name: string) => projectOf(stages.flatMap((s) => s.Actions).find((a) => a.Name === name && a.Configuration.ProjectName)).Properties.Environment.Image;
-    for (const name of ['ReleaseAndTest', 'Test', 'Release']) assert.equal(imageOf(name), pinned, name);
-    for (const name of ['Build', 'Deploy', 'PublishAssets']) assert.equal(imageOf(name), 'aws/codebuild/standard:7.0', name);
-    assert.deepEqual(nightlies().map(([, p]) => p.Properties.Environment.Image), [pinned, 'aws/codebuild/standard:7.0']);
+    for (const name of ['Test', 'Check']) assert.equal(imageOf(name), pinned, name);
+    for (const name of ['Build', 'Deploy', 'PublishAssets', 'Publish', 'Confirm']) assert.equal(imageOf(name), 'aws/codebuild/standard:7.0', name);
+    assert.deepEqual(nightlies().map(([, p]) => p.Properties.Environment.Image), ['aws/codebuild/standard:7.0', pinned, 'aws/codebuild/standard:7.0']);
   });
 
   it('names the image of the @playwright/test the frontend installs', () => {
@@ -472,9 +567,13 @@ describe("the Mac release's inbox", () => {
     assert.deepEqual(macApp.InputArtifacts.map((a: any) => a.Name), ['Source', 'Built']);
     assert.deepEqual(macApp.OutputArtifacts.map((a: any) => a.Name), ['MacApps']);
     assert.equal(envOf(macApp).find((v) => v.name === 'STEP')!.value, 'mac');
-    for (const [name, action] of [['Staging', 'ReleaseAndTest'], ['Prod', 'Release']]) {
-      assert.ok(stage(name!).find((a) => a.Name === action).InputArtifacts.some((a: any) => a.Name === 'MacApps'));
+    for (const name of ['Staging', 'Prod']) {
+      const publish = stage(name).find((a) => a.Name === 'Publish');
+      assert.ok(publish.InputArtifacts.some((a: any) => a.Name === 'MacApps'));
+      // Checked against the MacApp step's record of what it handed on.
+      assert.equal(envOf(publish).find((v) => v.name === 'MAC_SHA256')!.value, '#{MacAppStep.MAC_SHA256}');
     }
+    assert.equal(macApp.Namespace, 'MacAppStep');
     const project = m.resources[macApp.Configuration.ProjectName.Ref]!;
     assert.equal(project.Properties.Environment.ComputeType, 'BUILD_GENERAL1_SMALL');
     // The wait, plus an hour to check both apps.
@@ -482,6 +581,7 @@ describe("the Mac release's inbox", () => {
     const vars = Object.fromEntries(project.Properties.Environment.EnvironmentVariables.map((v: any) => [v.Name, v.Value]));
     assert.deepEqual(vars, { MAC_INBOX_BUCKET: { Ref: bucketId }, MAC_TEAM_ID: 'ABCDE12345', MAC_WAIT_SECONDS: '10800' });
     assert.match(project.Properties.Source.BuildSpec, /"base-directory": "mac-checked"/);
+    assert.deepEqual(JSON.parse(project.Properties.Source.BuildSpec).env['exported-variables'], ['MAC_SHA256']);
   });
 
   it("signs each feed with the MacApp step's record of the app, and the signer may still only read the release keys", () => {
@@ -499,16 +599,18 @@ describe("the Mac release's inbox", () => {
     assert.ok(keys.length === 2 && keys.every((r) => /signing\/(staging|prod)\.release-key\.pem/.test(r)), keys.join());
   });
 
-  it("names the inbox to both releases, which read the TestFlight review's record there, and to nothing without it", () => {
-    const releaseProject = (resources: Record<string, any>, stages: { Name: string; Actions: any[] }[]) => {
-      const refs = [['Staging', 'ReleaseAndTest'], ['Prod', 'Release']].map(([stage, name]) => stages.find((s) => s.Name === stage)!.Actions.find((a) => a.Name === name).Configuration.ProjectName.Ref);
+  it("names the inbox to both releases' publishing, which reads the TestFlight review's record there, and to nothing without it", () => {
+    const inboxOf = (resources: Record<string, any>, stages: { Name: string; Actions: any[] }[]) => {
+      const refs = ['Staging', 'Prod'].map((stage) => stages.find((s) => s.Name === stage)!.Actions.find((a) => a.Name === 'Publish').Configuration.ProjectName.Ref);
       assert.equal(new Set(refs).size, 1);
-      return resources[refs[0]]!.Properties.Environment.EnvironmentVariables as { Name: string; Value: unknown }[] | undefined;
+      return (resources[refs[0]]!.Properties.Environment.EnvironmentVariables as { Name: string; Value: unknown }[]).find((v) => v.Name === 'MAC_INBOX_BUCKET');
     };
     const [[, pipe]] = m.ofType('AWS::CodePipeline::Pipeline');
-    assert.deepEqual(releaseProject(m.resources, pipe.Properties.Stages), [{ Name: 'MAC_INBOX_BUCKET', Type: 'PLAINTEXT', Value: { Ref: bucketId } }]);
+    assert.deepEqual(inboxOf(m.resources, pipe.Properties.Stages), { Name: 'MAC_INBOX_BUCKET', Type: 'PLAINTEXT', Value: { Ref: bucketId } });
     const [[, plain]] = ofType('AWS::CodePipeline::Pipeline');
-    assert.equal(releaseProject(all, plain.Properties.Stages), undefined);
+    assert.equal(inboxOf(all, plain.Properties.Stages), undefined);
+    const publisher = m.ofType('AWS::IAM::Role').find(([, r]) => r.Properties.RoleName === 'multiscale-pipeline-publisher')![0];
+    assert.ok(statementsOf(publisher).some((s) => s.Action === 's3:GetObject' && JSON.stringify(s.Resource) === JSON.stringify(inboxObjects)));
   });
 
   it('gives the role ARN and bucket the release environment needs', () => {
@@ -516,11 +618,10 @@ describe("the Mac release's inbox", () => {
     m.template.hasOutput('MacInboxRoleArn', { Value: { 'Fn::GetAtt': [inboxRoleId, 'Arn'] } });
   });
 
-  it("is trusted by the environment the workflow's signing job runs in", () => {
+  it("is trusted by the environment the workflow's upload job runs in", () => {
     const workflow = parse(readFileSync(join(import.meta.dirname, '../../.github/workflows/mac-release.yml'), 'utf8')) as { jobs: Record<string, { environment?: string; permissions?: Record<string, string> }> };
-    const signing = Object.values(workflow.jobs).filter((job) => job.environment);
-    assert.deepEqual(signing.map((job) => job.environment), [MAC_RELEASE_ENVIRONMENT]);
-    assert.equal(signing[0]!.permissions!['id-token'], 'write');
+    const uploading = Object.values(workflow.jobs).filter((job) => job.permissions?.['id-token']);
+    assert.deepEqual(uploading.map((job) => [job.environment, job.permissions!['id-token']]), [[MAC_RELEASE_ENVIRONMENT, 'write']]);
   });
 
   it("is reached only by the workflow jobs in that environment: the iPhone against staging, the Mac release's signing, the staging update check and the TestFlight review", () => {

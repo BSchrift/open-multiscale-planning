@@ -1,0 +1,1 @@
+In Week's edit mode, a block you can change shows a grip, and darkens while you hold it.

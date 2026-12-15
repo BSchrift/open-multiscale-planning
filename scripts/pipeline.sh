@@ -15,10 +15,10 @@
 #                                    VERSION=<version>, switches one surface to a version kept
 #   tag      make release-tag        tags the commit prod last released as release-<date>, and pushes the tag
 # From scripts/release.sh on a Mac, signed in to the environment: upload and switch, the steps a release publishes with.
-# In CodeBuild: install, build, deploy-staging, mac, release-staging, prod-assets, test-prod, release-prod, bake-check,
-# nightly and nightly-retention.
-# The signing step runs frontend/scripts/sign-release.mjs on its own, from the checkout, over the Build output
-# (pipeline-stack.ts).
+# In CodeBuild: install, build, deploy-staging, mac, test-staging, prod-assets, test-prod, check-<env>, nightly and
+# nightly-retention, with the build role; and publish-<env>, confirm-<env> and nightly-round-trip as publishing.
+# The signing step runs frontend/scripts/sign-release.mjs on its own, from the checkout, over the Build output, then
+# tree-hash on its output (pipeline-stack.ts).
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -54,27 +54,66 @@ fetch_config() {
   done
 }
 
-# In CodeBuild: each environment's profile, named as its YAML names it, signs in as that account's release role, so the
-# suites run as they do on a Mac. CDK uses the build's own role, and CDK's bootstrap roles from there.
+# "<account> <region> <profile>" of an environment: from its YAML in the config folder, through the infrastructure's
+# code. Publishing, which installs no packages, has them from the stack instead, in TARGETS, each entry
+# <env>:<account>:<region>:<profile>.
+target() {
+  local entry
+  if [ -z "${TARGETS:-}" ]; then
+    (cd "$root/infrastructure" && node bin/target.ts "$1")
+    return
+  fi
+  for entry in $TARGETS; do
+    case "$entry" in "$1":*) echo "$entry" | cut -d: -f2- | tr : ' '; return 0 ;; esac
+  done
+  echo "TARGETS names no environment $1." >&2
+  return 1
+}
+
+# In CodeBuild: each environment's profile, named as its YAML names it, signs in as a role in that account, so the
+# suites run as they do on a Mac: the release role, which writes nothing, or in publishing, RELEASE_ROLE, the publish
+# role. CDK uses the build's own role, and CDK's bootstrap roles from there.
 profiles() {
   mkdir -p "$HOME/.aws"
   : >"$HOME/.aws/config"
   local env_name account region profile
   for env_name in "${environments[@]}"; do
-    read -r account region profile <<<"$(cd "$root/infrastructure" && node bin/target.ts "$env_name")"
-    printf '[profile %s]\nrole_arn = arn:aws:iam::%s:role/multiscale-release\ncredential_source = EcsContainer\nregion = %s\n' \
-      "$profile" "$account" "$region" >>"$HOME/.aws/config"
+    read -r account region profile <<<"$(target "$env_name")"
+    printf '[profile %s]\nrole_arn = arn:aws:iam::%s:role/%s\ncredential_source = EcsContainer\nregion = %s\n' \
+      "$profile" "$account" "${RELEASE_ROLE:-multiscale-release}" "$region" >>"$HOME/.aws/config"
   done
 }
 
-# In CodeBuild: <env>.outputs.json from the deployed stack, as deploy.sh writes it on a Mac.
+# In CodeBuild: <env>.outputs.json from the deployed stack, as deploy.sh writes it on a Mac (bin/write-outputs.ts), on
+# Node alone, since publishing installs no packages.
 outputs() {
-  local env_name="$1" account region profile raw
-  read -r account region profile <<<"$(cd "$root/infrastructure" && node bin/target.ts "$env_name")"
-  raw="$(mktemp)"
+  local env_name="$1" account region profile
+  read -r account region profile <<<"$(target "$env_name")"
   AWS_PROFILE="$profile" aws cloudformation describe-stacks --stack-name "Multiscale-$env_name" --query 'Stacks[0].Outputs' --output json |
-    node -e 'let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => console.log(JSON.stringify({ [process.argv[1]]: Object.fromEntries(JSON.parse(s).map((o) => [o.OutputKey, o.OutputValue])) })));' "Multiscale-$env_name" >"$raw"
-  (cd "$root/infrastructure" && node bin/write-outputs.ts "$env_name" "$raw")
+    node -e 'let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => { const outputs = Object.fromEntries(JSON.parse(s).map((o) => [o.OutputKey, o.OutputValue])); const missing = ["ApiUrl", "CognitoDomain", "AppClientId"].filter((key) => !outputs[key]); if (missing.length > 0) { console.error(`Stack outputs are missing ${missing.join(", ")}`); process.exit(1); } require("fs").writeFileSync(process.argv[1], `${JSON.stringify(outputs, null, 2)}\n`); });' \
+      "$MULTISCALE_CONFIG_DIR/$env_name.outputs.json"
+}
+
+# A folder's files, their paths and contents, as one SHA-256. A step records its output's, and publishing checks its
+# copy against it: CodePipeline keeps the record as the step's variable, which no later step can change, while every
+# step with the build role may write the pipeline's artifacts. Anything but a file or a folder counts as its link.
+tree_hash() {
+  node -e 'const { createHash } = require("crypto"); const { lstatSync, readdirSync, readFileSync, readlinkSync } = require("fs"); const { join } = require("path");
+const root = process.argv[1]; const hash = createHash("sha256");
+const walk = (dir) => { for (const name of readdirSync(join(root, dir)).sort()) { const path = join(dir, name); const stat = lstatSync(join(root, path));
+  if (stat.isDirectory()) walk(path);
+  else hash.update(`${path}\0${stat.isFile() ? createHash("sha256").update(readFileSync(join(root, path))).digest("hex") : `link ${stat.isSymbolicLink() ? readlinkSync(join(root, path)) : "other"}`}\n`); } };
+walk(""); console.log(hash.digest("hex"));' "$1"
+}
+
+# Stops publishing unless a folder is what the step that made it recorded, by its tree_hash.
+verify() {
+  local dir="$1" want="$2" what="$3" got
+  got="$(tree_hash "$dir")"
+  if [ -z "$want" ] || [ "$got" != "$want" ]; then
+    echo "$what has hash $got, not ${want:-the one} the step that made it recorded, so nothing is published." >&2
+    return 1
+  fi
 }
 
 # The Build step's output beside the checkout: the stacks' assemblies, and web/<env>, each environment's web build.
@@ -172,7 +211,7 @@ root_feed=release/release.json
 # The shell of what an app's feed serves now, signed in as the environment's release role: desktop or iphone.
 live_shell() {
   local env_name="$1" feed="$2" account region profile bucket
-  read -r account region profile <<<"$(cd "$root/infrastructure" && node bin/target.ts "$env_name")"
+  read -r account region profile <<<"$(target "$env_name")"
   bucket="$(release_bucket "$env_name")"
   AWS_PROFILE="$profile" aws s3 cp "s3://$bucket/$(feed_key "$feed")" - 2>/dev/null | shell_of || true
 }
@@ -181,7 +220,7 @@ live_shell() {
 # from before GitHub Actions built them, such as one released unsigned, has no record, so the next run replaces it.
 checked_mac_live() {
   local env_name="$1" account region profile
-  read -r account region profile <<<"$(cd "$root/infrastructure" && node bin/target.ts "$env_name")"
+  read -r account region profile <<<"$(target "$env_name")"
   AWS_PROFILE="$profile" aws s3api head-object --bucket "$(release_bucket "$env_name")" --key mac/manifest.json >/dev/null 2>&1
 }
 
@@ -466,15 +505,17 @@ app_folder() {
 # when the Mac app's is unchanged or a Mac app the MacApp step checked is published first, and the iPhone feed when the
 # iPhone app's is unchanged or the newest TestFlight build testers can install has the new one, so no installed app is
 # told it needs an app that isn't out. A run doesn't wait for Beta App Review, which can take a day: the first run after
-# it passes the build switches the iPhone feed. A Mac app the MacApp step checked is published whenever it hands one on,
-# as when the downloads host served none it checked, with the record that it's a checked one. Prod's desktop feed waits
-# for the staging update check whenever this run hands on a new Mac app, even one with unchanged native code: the
-# build's signed manifest names that app, and the feed mustn't name an app the downloads host doesn't have. Last, it
-# points the root feed that bundles from before the apps' own feeds read at this version, with no native code.
+# it passes the build switches the iPhone feed. Nor past the MacApp step's wait for GitHub's Mac build: the first run
+# whose MacApp step finds one switches the desktop feed. A Mac app the MacApp step checked is published whenever it
+# hands one on, as when the downloads host served none it checked, with the record that it's a checked one. Prod's
+# desktop feed waits for the staging update check whenever this run hands on a new Mac app, even one with unchanged
+# native code: the build's signed manifest names that app, and the feed mustn't name an app the downloads host doesn't
+# have. Last, it points the root feed that bundles from before the apps' own feeds read at this version, with no native
+# code.
 publish() {
   local env_name="$1" signed="$2" web account region profile build mac="${CODEBUILD_SRC_DIR_MacApps:-}" dmg="" record="" waiting="" feed testflight="" update_waiting=""
   web="$(built)/web/$env_name"
-  read -r account region profile <<<"$(cd "$root/infrastructure" && node bin/target.ts "$env_name")"
+  read -r account region profile <<<"$(target "$env_name")"
   [ -n "$(release_bucket "$env_name")" ] || { echo "$env_name has no ReleaseBucket to publish to." >&2; exit 1; }
   build="$(shell_of <"$web/version.json")"
   version="$(version_of "$web")"
@@ -498,14 +539,10 @@ publish() {
     :
   elif ! differs "$(live_shell "$env_name" desktop)" "$build" electron; then
     feeds=desktop
-  elif [ -z "$mac" ]; then
-    waiting="Mac"
   elif [ -n "$dmg" ]; then
     feeds=desktop
   else
-    echo "This build needs a newer Mac app than $env_name's desktop feed, but this run checked none for $env_name, so nothing is published." >&2
-    echo "Run the Mac release workflow for this commit (docs/releasing.md), then run the pipeline again." >&2
-    exit 1
+    waiting="Mac"
   fi
   if ! differs "$(live_shell "$env_name" iphone)" "$build" ios; then
     feeds="$feeds iphone"
@@ -537,7 +574,15 @@ publish() {
   fi
   if [ -n "$waiting" ]; then
     echo "This build needs a newer $waiting app than $env_name's feeds serve, so those feeds stay as they are."
-    case "$waiting" in *Mac*) echo "Release from the Mac, at this commit, to upload the app and then the feeds: make release ENV=$env_name." ;; esac
+    case "$waiting" in
+      *Mac*)
+        if [ -n "$mac" ]; then
+          echo "The first run whose MacApp step finds a Mac app GitHub Actions built with this native code switches the desktop feed (docs/releasing.md)."
+        else
+          echo "Release from the Mac, at this commit, to upload the app and then the feeds: make release ENV=$env_name."
+        fi
+        ;;
+    esac
     case "$waiting" in *iPhone*) echo "GitHub Actions uploads an iPhone app with the new native code to TestFlight. The first run once the newest TestFlight build testers can install has this native code switches the iPhone feed (docs/releasing.md)." ;; esac
   fi
 }
@@ -636,6 +681,10 @@ case "$command" in
     echo "Tagged $commit as $tag. Build the signed apps from it: git checkout $tag && make release ENV=prod"
     ;;
 
+  tree-hash)
+    # scripts/pipeline.sh tree-hash <folder>, for the signing step's record of its output.
+    tree_hash "$2"
+    ;;
   upload)
     # scripts/pipeline.sh upload <env> <web build> <signed release>, printing the version.
     upload "$2" "$3" "$4"
@@ -689,6 +738,10 @@ case "$command" in
       outputs "$env_name"
       build_app "$root" "$env_name" "$root"
     done
+    # Each web build's hash, which publishing checks its copy against (pipeline-stack.ts).
+    staging_hash="$(tree_hash "$root/web/staging")"
+    prod_hash="$(tree_hash "$root/web/prod")"
+    printf 'export STAGING_WEB_SHA256=%s PROD_WEB_SHA256=%s\n' "$staging_hash" "$prod_hash" >"$root/exported.env"
     ;;
   deploy-staging)
     # Waits out staging's short canary. Assigned first: a failed $(built) inside an argument wouldn't stop the script.
@@ -700,7 +753,9 @@ case "$command" in
     # pipeline checked, a Mac app GitHub Actions built: waited for in the inbox, checked, and handed to the releases
     # (frontend/scripts/mac-inbox.ts). This commit's own, or the newest of a commit before it with the same Mac native
     # code (mac-inbox.ts pick), since few commits get their own when main moves faster than Mac builds. Another commit's
-    # is checked against the pipeline's own build of that commit, which must have this build's Mac shell hash.
+    # is checked against the pipeline's own build of that commit, which must have this build's Mac shell hash. When none
+    # arrives in time, the run goes on without one and the releases keep the desktop feed as it is, as they keep the
+    # iPhone feed until TestFlight has its app: GitHub's Macs can queue a build for hours, longer than a build may run.
     fetch_config
     profiles
     frontend_deps
@@ -720,7 +775,7 @@ case "$command" in
         echo "$env_name: no new Mac app needed" >>"$checked/checked.txt"
         # The live app's record, so the release still names the app that runs it.
         live="$(mktemp)"
-        read -r _ _ profile <<<"$(cd "$root/infrastructure" && node bin/target.ts "$env_name")"
+        read -r _ _ profile <<<"$(target "$env_name")"
         AWS_PROFILE="$profile" aws s3 cp "s3://$(release_bucket "$env_name")/mac/manifest.json" "$live" >/dev/null 2>&1 || true
         node "$root/frontend/scripts/mac-inbox.ts" live-record "$env_name" "$live" "$checked"
         continue
@@ -732,9 +787,12 @@ case "$command" in
       # shortcut: a new AWS account caps every CodeBuild build at 45 minutes whatever the project says, so the wait stops
       # at 40 and says how to go on; drop CODEBUILD_LIMIT_SECONDS's default once AWS Support has lifted the cap.
       wait=$((MAC_WAIT_SECONDS < ${CODEBUILD_LIMIT_SECONDS:-2400} ? MAC_WAIT_SECONDS : ${CODEBUILD_LIMIT_SECONDS:-2400}))
+      # One wait for both environments, whose apps one workflow run uploads, so the step still ends within the limit. Timed
+      # by date, not $SECONDS, so a test can set the clock.
+      deadline="${deadline:-$(($(date +%s) + wait))}"
       sevenzip="${sevenzip:-$(seven_zip)}"
-      echo "Waiting up to $((wait / 60)) minutes for GitHub Actions' build of ${COMMIT:?}, or of a commit before it with the same Mac native code, in s3://$MAC_INBOX_BUCKET/inbox/."
-      deadline=$((SECONDS + wait))
+      left=$((deadline - $(date +%s)))
+      echo "Waiting up to $(((left > 0 ? left : 0) / 60)) minutes for GitHub Actions' build of ${COMMIT:?}, or of a commit before it with the same Mac native code, in s3://$MAC_INBOX_BUCKET/inbox/."
       keys="$(mktemp)"
       wanting=""
       while :; do
@@ -764,12 +822,12 @@ case "$command" in
           fi
           wanting="$wanting $from"
         fi
-        if [ "$SECONDS" -ge "$deadline" ]; then
-          echo "No Mac app for $env_name at $COMMIT, or at a commit before it with the same Mac native code, reached the inbox in time, so this run stops before publishing anything." >&2
-          echo "Approve the Mac release workflow's run for this commit, or start one: gh workflow run mac-release.yml -f commit=$COMMIT" >&2
-          echo "Once it has finished, retry this stage: aws codepipeline retry-stage-execution --pipeline-name $pipeline --stage-name Staging --pipeline-execution-id ${EXECUTION_ID:-<this run>} --retry-mode FAILED_ACTIONS" >&2
-          echo "Or run the pipeline again for it: make promote COMMIT=$COMMIT. See docs/releasing.md." >&2
-          exit 1
+        if [ "$(date +%s)" -ge "$deadline" ]; then
+          echo "No Mac app for $env_name at $COMMIT, or at a commit before it with the same Mac native code, reached the inbox in time, so $env_name's desktop feed stays as it is. The first run whose MacApp step finds one switches it."
+          echo "To get one sooner, start a Mac build for this commit, gh workflow run mac-release.yml -f commit=$COMMIT, and once it has uploaded, run the pipeline again: make promote COMMIT=$COMMIT. See docs/releasing.md."
+          # The step's artifact needs a file, and signing finds no app record, so the release names no app.
+          echo "$env_name: no Mac app in time" >>"$checked/checked.txt"
+          continue 2
         fi
         sleep 30
       done
@@ -779,10 +837,13 @@ case "$command" in
       node "$root/frontend/scripts/mac-inbox.ts" record "$env_name" "$inbox" "$checked"
       echo "$env_name: checked $(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).files["Multiscale.dmg"].sha256)' "$inbox/manifest.json")$([ "$from" = "$COMMIT" ] || echo ", of $from")" >>"$checked/checked.txt"
     done
+    # What it hands on, by hash, which publishing checks its copy against.
+    mac_hash="$(tree_hash "$checked")"
+    printf 'export MAC_SHA256=%s\n' "$mac_hash" >"$root/exported.env"
     ;;
-  release-staging)
-    # The suites sign in as staging's shared test users, so the step runs holding their lease (scripts/staging-lease.sh).
-    [ -n "${STAGING_LEASE_HELD:-}" ] || exec "$root/scripts/staging-lease.sh" "release-staging of ${COMMIT:-a commit}" "$0" "$@"
+  test-staging)
+    # The suite signs in as staging's shared test users, so the step runs holding their lease (scripts/staging-lease.sh).
+    [ -n "${STAGING_LEASE_HELD:-}" ] || exec "$root/scripts/staging-lease.sh" "test-staging of ${COMMIT:-a commit}" "$0" "$@"
     fetch_config
     profiles
     outputs staging
@@ -791,19 +852,77 @@ case "$command" in
     frontend_deps
     go_deps
     browsers
-    # First this commit's web app suite against the web app staging still serves, the release before, as prod's Test step
-    # runs it before each release publishes there. So a step only this commit's suite takes, such as clearing the checks
+    # This commit's web app suite against the web app staging still serves, the release before, as prod's Test step runs
+    # it before each release publishes there. So a step only this commit's suite takes, such as clearing the checks
     # earlier runs left, meets the web app before it here first, not on prod.
     ENV=staging WEB_ONLY=1 DEPLOYED_BEFORE_PUBLISH=1 "$root/scripts/test-deployed.sh"
-    publish staging "${CODEBUILD_SRC_DIR_SignedStaging:?}"
-    # Retention and the history-scale test are left to the nightly run. A release left live after failing them would fail
-    # the next run's suite above, the fix's too, so what it switched goes back to what that suite passed, as on prod.
-    if ! ENV=staging EXPECT_VERSION="$version" EXPECT_FEEDS="$feeds" SKIP_IOS=1 SKIP_HISTORY=1 SKIP_RETENTION=1 "$root/scripts/test-deployed.sh"; then
-      read -r _ _ profile <<<"$(cd "$root/infrastructure" && node bin/target.ts staging)"
-      AWS_PROFILE="$profile" switch_back staging "web $feeds" "$version"
-      echo "staging's suites failed after this release published, so each surface it switched went back to what it served before, which this commit's web app suite passed before publishing. The run stops here: fix what failed, and the next run releases it." >&2
+    ;;
+  publish-staging | publish-prod)
+    # Publishing, which installs nothing and runs no npm package, as the publish role: the only step that may write what
+    # the hosts serve. It takes only the artifacts the steps that made them recorded, then hands the version and the
+    # surfaces it switched to the suites, and to confirm-<env>, which keeps them or switches them back.
+    env_name="${command#publish-}"
+    case "$env_name" in staging) signed="${CODEBUILD_SRC_DIR_SignedStaging:?}" ;; *) signed="${CODEBUILD_SRC_DIR_SignedProd:?}" ;; esac
+    verify "$(built)/web/$env_name" "${WEB_SHA256:-}" "The Build step's web build"
+    verify "$signed" "${SIGNED_SHA256:-}" "The signing step's output"
+    [ -z "${CODEBUILD_SRC_DIR_MacApps:-}" ] || verify "$CODEBUILD_SRC_DIR_MacApps" "${MAC_SHA256:-}" "The MacApp step's output"
+    MULTISCALE_CONFIG_DIR="$(mktemp -d)"
+    export MULTISCALE_CONFIG_DIR
+    profiles
+    outputs "$env_name"
+    publish "$env_name" "$signed"
+    # Never empty, as CodePipeline needs of a variable: web always switches.
+    printf 'export VERSION=%q SURFACES=%q\n' "$version" "web $feeds" >"$root/exported.env"
+    ;;
+  check-staging | check-prod)
+    # The suites against what publish-<env> published, which name the version and feeds it must serve. Retention and the
+    # history-scale test are left to staging's nightly run. The Check project records whether they passed for
+    # confirm-<env>, whatever happens here.
+    env_name="${command#check-}"
+    # Staging's suites sign in as its shared test users, so they run holding their lease, as the Test step's suite does.
+    [ "$env_name" != staging ] || [ -n "${STAGING_LEASE_HELD:-}" ] || exec "$root/scripts/staging-lease.sh" "check-staging of ${COMMIT:-a commit}" "$0" "$@"
+    fetch_config
+    profiles
+    outputs "$env_name"
+    # The cross-version suite tests against the bundle prod serves.
+    [ "$env_name" = prod ] || outputs prod
+    frontend_deps
+    go_deps
+    browsers
+    feeds="${SURFACES:?}"
+    feeds="${feeds#web}"
+    feeds="${feeds# }"
+    if [ "$env_name" = staging ]; then
+      ENV=staging EXPECT_VERSION="${VERSION:?}" EXPECT_FEEDS="$feeds" SKIP_IOS=1 SKIP_HISTORY=1 SKIP_RETENTION=1 "$root/scripts/test-deployed.sh"
+    else
+      ENV=prod CONFIRM_PROD=yes EXPECT_VERSION="${VERSION:?}" EXPECT_FEEDS="$feeds" SKIP_IOS=1 "$root/scripts/test-deployed.sh"
+    fi
+    ;;
+  confirm-staging | confirm-prod)
+    # After check-<env>, as publishing. A release left live after failing its suites would fail the next run's suites
+    # before it publishes, the fix's too, so what it switched goes back to what those suites passed.
+    env_name="${command#confirm-}"
+    if [ "${PASSED:-}" != yes ]; then
+      MULTISCALE_CONFIG_DIR="$(mktemp -d)"
+      export MULTISCALE_CONFIG_DIR
+      profiles
+      outputs "$env_name"
+      read -r _ _ profile <<<"$(target "$env_name")"
+      AWS_PROFILE="$profile" switch_back "$env_name" "${SURFACES:?}" "${VERSION:?}"
+      if [ "$env_name" = staging ]; then
+        echo "staging's suites failed after this release published, so each surface it switched went back to what it served before, which this commit's web app suite passed before publishing. The run stops here: fix what failed, which the Check step's log shows, and the next run releases it." >&2
+      else
+        echo "prod's suites failed after this release published, so each surface it switched went back to what it served before, which prod's Test step passed against this backend. The run stops here: fix what failed, which the Check step's log shows, and the next run releases it." >&2
+      fi
       exit 1
     fi
+    [ "$env_name" = prod ] || exit 0
+    # For make release-tag, and the signed apps built from that tag.
+    # With the release's notes: whether it skipped the canary or ran without the release alarms.
+    notes=""
+    [ "${CANARY:-on}" != skip ] || notes="Canary skipped."
+    [ "${ALARMS:-on}" != off ] || notes="${notes:+$notes }Release alarms off."
+    aws ssm put-parameter --name "$parameters/released" --type String --overwrite --value "${COMMIT:?}${notes:+ $notes}" >/dev/null
     ;;
   prod-assets)
     # The Lambdas' code, into prod's CDK bucket, for the change set the next action makes.
@@ -818,57 +937,8 @@ case "$command" in
     go_deps
     browsers
     # The released apps against the promoted backend, before anything new is signed or published. The web app is still
-    # the release before this one, so checks of this release's own screens wait for release-prod.
+    # the release before this one, so checks of this release's own screens wait for check-prod.
     ENV=prod CONFIRM_PROD=yes SKIP_IOS=1 DEPLOYED_BEFORE_PUBLISH=1 "$root/scripts/test-deployed.sh"
-    ;;
-  release-prod)
-    fetch_config
-    profiles
-    outputs prod
-    frontend_deps
-    go_deps
-    browsers
-    publish prod "${CODEBUILD_SRC_DIR_SignedProd:?}"
-    # Prod's Test step runs these suites against prod before each release publishes. A release left live after failing
-    # them would fail every later run there, the fix's too, so what it switched goes back to what that step passed.
-    if ! ENV=prod CONFIRM_PROD=yes EXPECT_VERSION="$version" EXPECT_FEEDS="$feeds" SKIP_IOS=1 "$root/scripts/test-deployed.sh"; then
-      read -r _ _ profile <<<"$(cd "$root/infrastructure" && node bin/target.ts prod)"
-      AWS_PROFILE="$profile" switch_back prod "web $feeds" "$version"
-      echo "prod's suites failed after this release published, so each surface it switched went back to what it served before, which prod's Test step passed against this backend. The run stops here: fix what failed, and the next run releases it." >&2
-      exit 1
-    fi
-    # For make release-tag, and the signed apps built from that tag.
-    # With the release's notes: whether it skipped the canary or ran without the release alarms.
-    notes=""
-    [ "${CANARY:-on}" != skip ] || notes="Canary skipped."
-    [ "${ALARMS:-on}" != off ] || notes="${notes:+$notes }Release alarms off."
-    aws ssm put-parameter --name "$parameters/released" --type String --overwrite --value "${COMMIT:?}${notes:+ $notes}" >/dev/null
-    ;;
-  bake-check)
-    # After a surface's bake on prod, web or desktop: whether a release alarm is in ALARM. If one is, the surface switches
-    # back by itself to what it served before this run switched it, and the step fails, which stops the run before the
-    # next surface and emails. A surface no longer on this run's version, switched since by hand, stays. A run with
-    # ALARMS=off only reports, since its release went out with the alarms off.
-    case "${2:-}" in web) surfaces=web ;; desktop) surfaces=desktop ;; *) echo "Use: scripts/pipeline.sh bake-check web|desktop" >&2; exit 1 ;; esac
-    fetch_config
-    profiles
-    outputs prod
-    read -r _ _ profile <<<"$(cd "$root/infrastructure" && node bin/target.ts prod)"
-    export AWS_PROFILE="$profile"
-    names="$(output prod ReleaseAlarms)"
-    [ -n "$names" ] || { echo "prod's stack has no ReleaseAlarms output yet, so its alarms can't be checked. A run that deploys it adds it." >&2; exit 1; }
-    firing="$(aws cloudwatch describe-alarms --alarm-names ${names//,/ } --state-value ALARM --query 'MetricAlarms[].AlarmName' --output text | tr -s '\t\n' ' ' | sed 's/ *$//')"
-    if [ -z "$firing" ] || [ "$firing" = None ]; then
-      echo "No release alarm is in ALARM after $2's bake."
-      exit 0
-    fi
-    if [ "${ALARMS:-on}" = off ]; then
-      echo "$firing in ALARM after $2's bake, but this run has the release alarms off, so it goes on."
-      exit 0
-    fi
-    switch_back prod "$surfaces" "$(version_of "$(built)/web/prod")"
-    echo "$firing in ALARM after $2's bake, so the run stops here. Look at the alarms in prod's account; make release-surface ENV=prod lists what each surface serves." >&2
-    exit 1
     ;;
   nightly)
     commit="$(git -C "$root" rev-parse HEAD)"
@@ -884,7 +954,7 @@ case "$command" in
     outputs prod
     # CI's performance results onto staging's performance dashboard. It never stops the suites.
     (
-      read -r _ _ profile <<<"$(cd "$root/infrastructure" && node bin/target.ts staging)"
+      read -r _ _ profile <<<"$(target staging)"
       AWS_PROFILE="$profile" "$root/scripts/perf-publish.sh"
     ) || echo "Publishing the performance results failed, above. The suites go on." >&2
     frontend_deps
@@ -896,24 +966,33 @@ case "$command" in
       echo "The request mix failed, above. The suites go on." >&2
     if PERF_SYNC=staging PERF_PLATFORMS=none "$root/scripts/test-perf.sh"; then
       (
-        read -r _ _ profile <<<"$(cd "$root/infrastructure" && node bin/target.ts staging)"
+        read -r _ _ profile <<<"$(target staging)"
         AWS_PROFILE="$profile" COMMIT="$commit" "$root/scripts/perf-publish.sh" "$root/frontend/test-results/perf/summary/this.json"
       ) || echo "Publishing staging's sync timing failed, above. The suites go on." >&2
     else
       echo "Timing sync against staging failed, above. The suites go on." >&2
     fi
-    # Each surface back one version and forward again, as make release-surface would, then the suites against it.
-    (
-      read -r _ _ profile <<<"$(cd "$root/infrastructure" && node bin/target.ts staging)"
-      export AWS_PROFILE="$profile"
-      round_trip
-    )
     # Playwright's image has the virtual display already.
     command -v xvfb-run >/dev/null || { apt-get update -qq && apt-get install -y -qq xvfb >/dev/null; }
     # Every suite but the iPhone's, which needs a Mac, and retention's, which nightly-retention runs in a build of its own.
     # The history-scale test only reports its numbers.
     xvfb-run -a env ENV=staging SKIP_IOS=1 SKIP_RETENTION=1 "$root/scripts/test-deployed.sh"
     aws ssm put-parameter --name "$parameters/nightly" --type String --overwrite --value "$commit" >/dev/null
+    ;;
+  nightly-round-trip)
+    # Each of staging's surfaces back one version and forward again, as make release-surface would, an hour before the
+    # nightly suites run against it. As publishing, in a build of its own, since it switches what staging's hosts serve.
+    commit="$(git -C "$root" rev-parse HEAD)"
+    if [ "$(aws ssm get-parameter --name "$parameters/nightly" --query Parameter.Value --output text 2>/dev/null || true)" = "$commit" ]; then
+      echo "Nothing new on main since the last nightly run passed at $commit."
+      exit 0
+    fi
+    MULTISCALE_CONFIG_DIR="$(mktemp -d)"
+    export MULTISCALE_CONFIG_DIR
+    profiles
+    outputs staging
+    read -r _ _ profile <<<"$(target staging)"
+    AWS_PROFILE="$profile" round_trip
     ;;
   nightly-retention)
     # The retention suite against staging, about 35 minutes, in a build of its own an hour after nightly's (pipeline-stack.ts).

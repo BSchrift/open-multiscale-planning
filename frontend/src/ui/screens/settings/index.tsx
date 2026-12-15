@@ -4,16 +4,18 @@ import { availableHours } from '../../../core/capacity';
 import type { Clock } from '../../../core/clock';
 import { addWeeks, formatDate, formatMinutes, formatTime, localDate, nowInstant, thisWeek, today } from '../../../core/dates';
 import type { Sql } from '../../../core/db';
+import { diagnosticLog, diagnosticReport, MAX_LOG_AGE_DAYS } from '../../../core/diagnosticLog';
 import { applyPlanChange, cadenceLabel } from '../../../core/plan';
-import type { PlanChange } from '../../../core/plan';
-import { addAwayDates, awayMessage } from '../../../core/setTimes';
+import { addAwayDates, awayError, awayMessage } from '../../../core/setTimes';
 import { CALENDAR_ID, getRecord, getSettings, listRecords, updateSettings } from '../../../core/records';
 import { PAUSE_REMINDER_MIN } from '../../../core/reminders';
 import { slotContext } from '../../../core/slots';
 import { isSignedOut, syncStatus } from '../../../core/sync';
+import { recorded } from '../../../core/undo';
 import type { SyncErrorCode } from '../../../core/sync';
 import type { AppPlace, UpdateStatus, Updater } from '../../../core/updates';
 import type { CalendarMode, Fields, Instant, ReminderSettings } from '../../../core/types';
+import { downloadFile } from '../../../platform/download';
 import { DEFAULT_SHORTCUT, shortcutFromKeys, shortcutLabel } from '../../../platform/shortcut';
 import { setAppearance, useAppearance } from '../../app/appearance';
 import { useCaptureShortcut } from '../../app/captureShortcut';
@@ -29,6 +31,7 @@ import { useToast } from '../../components/Toast';
 import { DeleteAccountPage, ExportButton } from './AccountData';
 import { UnavailableList } from './Availability';
 import { RetentionPage } from './Retention';
+import { TagsPage, TagsRow, TagsSection } from './Tags';
 import { useCalendarCall } from './useCalendarCall';
 import './settings.css';
 import { Button } from '../../components/ds/Button';
@@ -65,7 +68,7 @@ const SYNC_STATE: Record<SyncErrorCode, { pill: string; tone: PillTone; line: st
 const noSyncs = () => () => {};
 
 function Account(props: { layout: Layout }) {
-  const { sync, clock } = useApp();
+  const { sync, clock, history } = useApp();
   const nav = useNav();
   const { data: status } = useQuery((sql) => syncStatus(sql), []);
   // Any sync, the button's or one the app started, so pressing it then never asks for a second.
@@ -100,7 +103,14 @@ function Account(props: { layout: Layout }) {
                 <Button {...btn} type="button" disabled={syncing} onClick={() => void sync.syncNow()}>
                   {syncing ? 'Syncing…' : 'Sync now'}
                 </Button>
-                <Button {...btn} type="button" onClick={() => void sync.signOut()}>
+                <Button
+                  {...btn}
+                  type="button"
+                  onClick={() => {
+                    history.clear();
+                    void sync.signOut();
+                  }}
+                >
                   Sign out
                 </Button>
               </>
@@ -303,25 +313,32 @@ function Away(props: { layout: Layout }) {
     [day],
   );
   // Practice sessions on the new dates come off, as nothing is placed or asks on a day away.
-  const add = useMutation((w, start: string, end: string) => addAwayDates(w, start, end, clock));
-  const undo = useMutation((w, reverse: PlanChange) => applyPlanChange(w, reverse));
-  const setAway = useMutation((w, id: string, fields: Fields<'away_period'>) => w.set('away_period', id, fields));
+  // Each comes back with what it wrote, for the undo history.
+  const add = useMutation(async (w, start: string, end: string) => {
+    const added = await addAwayDates(w, start, end, clock);
+    return { off: added.off, ...(await recorded(w.sql, { writes: added.writes })) };
+  });
+  const setAway = useMutation(async (w, id: string, fields: Fields<'away_period'>) => recorded(w.sql, await applyPlanChange(w, { writes: [{ type: 'away_period', id, fields }] })));
   const phone = props.layout === 'phone';
   const remove = async (id: string, text: string) => {
-    const previous = await setAway.run(id, { deleted_at: nowInstant(clock) });
-    if (previous) toast.show(`Removed away dates ${text}.`, { undo: () => setAway.run(id, previous), focusUndo: true });
+    const done = await setAway.run(id, { deleted_at: nowInstant(clock) });
+    if (done) toast.show(`Removed away dates ${text}.`, { step: { name: 'Remove', subject: { type: 'away_period', id }, ...done }, focusUndo: true });
   };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!from || !to || to < from) {
-      toast.show('Choose a start and an end date');
+    const error = awayError(from, to);
+    if (error) {
+      toast.show(error);
       return;
     }
     const added = await add.run(from, to);
     if (added) {
       setFrom('');
       setTo('');
-      toast.show(awayMessage(from, to, added.off), { undo: () => undo.run(added) });
+      const { off, ...done } = added;
+      // The away period it made, which its reverse deletes.
+      const subject = { type: 'away_period' as const, id: done.reverse.writes.find((r) => r.type === 'away_period')!.id };
+      toast.show(awayMessage(from, to, off), { step: { name: 'Add', subject, ...(off ? { words: awayMessage(from, to, 0) } : {}), ...done } });
     }
   };
   return (
@@ -440,7 +457,7 @@ function Appearance(props: { layout: Layout }) {
   );
 }
 
-/** Desktop: whether Process takes single keys. Off, Option or Alt with the key still works. */
+/** Desktop: whether Process and Today's P take single keys. Off, Option or Alt with the key still works. */
 function ProcessKeys() {
   const [on, set] = useProcessKeys();
   return (
@@ -448,11 +465,12 @@ function ProcessKeys() {
       <div className="setrow">
         <label className="taskrow">
           <input type="checkbox" checked={on} onChange={() => set(!on)} />
-          <span>Single-key shortcuts in Process</span>
+          <span>Single-key shortcuts</span>
         </label>
       </div>
       <p className="quiet">
-        Keys such as S to skip and W for this week work on their own, away from a field. Off, hold Option or Alt with the key, so speech input can't press them.
+        Keys such as S to skip in Process and P to pause on Today work on their own, away from a field. Off, hold Option or Alt with the key, so speech input
+        can't press them.
         For this device only.
       </p>
     </Section>
@@ -468,6 +486,36 @@ function DataRetention(props: { layout: Layout }) {
         <span className={props.layout === 'phone' ? 'small' : undefined}>How long your history is kept before it's removed.</span>
         <Button size="compact" type="button" onClick={() => nav.go('settings', { page: 'retention' })}>
           Data retention
+        </Button>
+      </div>
+    </Section>
+  );
+}
+
+/** Recent errors and syncs on this device as a file, for looking into a problem (core/diagnosticLog.ts). */
+function Diagnostics(props: { layout: Layout }) {
+  const { platform, db, clock } = useApp();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const phone = props.layout === 'phone';
+  const save = async () => {
+    setBusy(true);
+    try {
+      const text = await diagnosticReport(db, diagnosticLog, { userAgent: navigator.userAgent });
+      await (platform.saveFile ?? downloadFile)(`multiscale-diagnostics-${today(clock)}.json`, text);
+    } catch (error) {
+      console.error('Exporting the diagnostic log failed', error);
+      toast.show("Couldn't export the diagnostic log. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Section title="Diagnostics">
+      <div className={phone ? 'stack8' : 'setrow'}>
+        <span className={phone ? 'small' : undefined}>This device's errors and syncs from the last {MAX_LOG_AGE_DAYS} days.</span>
+        <Button size="compact" type="button" disabled={busy} onClick={() => void save()}>
+          Export diagnostic log
         </Button>
       </div>
     </Section>
@@ -694,6 +742,7 @@ export default function Screen(props: ScreenProps) {
   const { updates } = useApp();
   if (props.params.page === 'retention') return <RetentionPage layout={layout} />;
   if (props.params.page === 'delete-account') return <DeleteAccountPage layout={layout} />;
+  if (props.params.page === 'tags') return <TagsPage layout={layout} />;
   return (
     <div className={layout === 'phone' ? 'stack settings' : 'wrap stack32 settings'}>
       <h1>Settings</h1>
@@ -704,10 +753,13 @@ export default function Screen(props: ScreenProps) {
       <Away layout={layout} />
       <Reminders layout={layout} />
       <Appearance layout={layout} />
+      {layout === 'phone' && <TagsRow />}
       {layout === 'desktop' && <ProcessKeys />}
+      {layout === 'desktop' && <TagsSection />}
       <CaptureKeys />
       {updates && <Updates layout={layout} updates={updates} />}
       <DataRetention layout={layout} />
+      <Diagnostics layout={layout} />
       {/* AGPL-3.0: the app shows where its source is. A target="_blank" link opens in the system browser on Electron and iOS too. */}
       <a className="small source" href="https://github.com/BSchrift/open-multiscale-planning" target="_blank" rel="noreferrer">
         Source code

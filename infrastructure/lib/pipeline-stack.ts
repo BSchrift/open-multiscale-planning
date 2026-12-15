@@ -40,8 +40,12 @@ export const DEPLOYER_ROLE_NAME = 'multiscale-pipeline-deployer';
 export const SIGNER_ROLE_NAME = 'multiscale-pipeline-signer';
 /** The KMS key the release keys' SecureStrings are encrypted with. scripts/pipeline.sh config uploads them with it. */
 export const SIGNING_KEY_ALIAS = 'alias/multiscale-release-signing';
-/** In each environment's account: what the pipeline's tests and publishing sign in as (MultiscaleStack). */
+/** In each environment's account: what the pipeline's builds and suites sign in as, which writes nothing (MultiscaleStack). */
 export const RELEASE_ROLE_NAME = 'multiscale-release';
+/** The publishing step's role, which runs no npm package: the only one that may assume the publish role. */
+export const PUBLISHER_ROLE_NAME = 'multiscale-pipeline-publisher';
+/** In each environment's account: what the publishing step signs in as, the only role that may write the release bucket. */
+export const PUBLISH_ROLE_NAME = 'multiscale-publish';
 export const PIPELINE_NAME = 'Multiscale';
 /** SSM parameters in the control account, under this path, that scripts/pipeline.sh reads and writes. */
 export const PIPELINE_PARAMETERS = '/multiscale/pipeline';
@@ -84,9 +88,10 @@ export class PipelineStack extends Stack {
     const topic = new Topic(this, 'ReleaseTopic');
     topic.addSubscription(new EmailSubscription(email));
 
-    // What each step signs in as. The build, the suites and the Mac check test and publish as each environment's release
-    // role. They install and run the app's npm dependencies, so they never hold CDK's bootstrap roles: through those,
-    // CloudFormation may do anything in an account, and a dependency that read this role's credentials would have it.
+    // What each step signs in as. The build, the suites and the Mac check read and test as each environment's release
+    // role, which writes nothing. They install and run the app's npm dependencies, so they never hold CDK's bootstrap
+    // roles, through which CloudFormation may do anything in an account, nor the publish role, which writes what the hosts
+    // serve: a dependency that read this role's credentials would have them.
     const role = new Role(this, 'BuildRole', { roleName: PIPELINE_ROLE_NAME, assumedBy: new ServicePrincipal('codebuild.amazonaws.com') });
     role.addToPolicy(new PolicyStatement({
       actions: ['sts:AssumeRole'],
@@ -101,9 +106,9 @@ export class PipelineStack extends Stack {
         ['deploy', 'file-publishing', 'lookup'].map((kind) => `arn:${this.partition}:iam::${aws.account}:role/cdk-hnb659fds-${kind}-role-${aws.account}-${aws.region}`)),
     }));
     const parameter = (name: string) => this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: `${PIPELINE_PARAMETERS.slice(1)}/${name}` });
-    // The config folder's files with the keys' public halves, the pause switch, and the commits the last release and
-    // each nightly build had. Never the keys themselves, under signing/.
-    const commits = [parameter('released'), parameter('nightly'), parameter('nightly-retention')];
+    // The config folder's files with the keys' public halves, the pause switch, and the commits each nightly build had.
+    // Never the keys themselves, under signing/.
+    const commits = [parameter('nightly'), parameter('nightly-retention')];
     role.addToPolicy(new PolicyStatement({ actions: ['ssm:GetParameter'], resources: [parameter('config/*'), parameter('paused'), ...commits] }));
     role.addToPolicy(new PolicyStatement({ actions: ['ssm:PutParameter'], resources: commits }));
     // One item, the lease on staging's test users, which lapses by itself: nothing in it outlives a run.
@@ -116,6 +121,17 @@ export class PipelineStack extends Stack {
     });
     const leaseActions = ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:DeleteItem'];
     role.addToPolicy(new PolicyStatement({ actions: leaseActions, resources: [leases.tableArn] }));
+    // Publishing: the only step that writes what the hosts serve, as each environment's publish role. It installs nothing
+    // and runs nothing from the repo but scripts/pipeline.sh, from this commit's checkout, on the image's own Node and AWS
+    // CLI, over artifacts it checks against the hashes the steps that made them recorded (below). It records the commit
+    // prod released, and reads the nightly builds' commit to skip the round trip when main hasn't moved.
+    const publisherRole = new Role(this, 'PublisherRole', { roleName: PUBLISHER_ROLE_NAME, assumedBy: new ServicePrincipal('codebuild.amazonaws.com') });
+    publisherRole.addToPolicy(new PolicyStatement({
+      actions: ['sts:AssumeRole'],
+      resources: Object.values(environments).map(({ aws }) => `arn:${this.partition}:iam::${aws.account}:role/${PUBLISH_ROLE_NAME}`),
+    }));
+    publisherRole.addToPolicy(new PolicyStatement({ actions: ['ssm:GetParameter'], resources: [parameter('nightly')] }));
+    publisherRole.addToPolicy(new PolicyStatement({ actions: ['ssm:PutParameter'], resources: [parameter('released')] }));
     // A run that the pause switch holds back stops itself.
     role.addToPolicy(new PolicyStatement({
       actions: ['codepipeline:StopPipelineExecution'],
@@ -145,8 +161,10 @@ export class PipelineStack extends Stack {
       lifecycleRules: [{ expiration: Duration.days(30) }],
     }) : undefined;
 
-    // Each step's work is scripts/pipeline.sh $STEP, so the steps are read and reviewed in one file.
-    const project = (projectId: string, artifacts?: object, environmentVariables?: Record<string, BuildEnvironmentVariable>, projectRole = role, projectEnvironment = environment) => new PipelineProject(this, projectId, {
+    // Each step's work is scripts/pipeline.sh $STEP, so the steps are read and reviewed in one file. A step hands values
+    // to later ones as CodePipeline variables: it writes them to exported.env, which the build reads back for CodeBuild.
+    const exportsRead = '[ ! -f exported.env ] || . ./exported.env';
+    const project = (projectId: string, artifacts?: object, environmentVariables?: Record<string, BuildEnvironmentVariable>, projectRole = role, projectEnvironment = environment, exported: string[] = []) => new PipelineProject(this, projectId, {
       role: projectRole,
       environment: projectEnvironment,
       environmentVariables,
@@ -154,19 +172,57 @@ export class PipelineStack extends Stack {
       logging: { cloudWatch: { logGroup } },
       buildSpec: BuildSpec.fromObject({
         version: '0.2',
-        env: { shell: 'bash', variables: { GOTOOLCHAIN: 'auto' } },
-        phases: { install: { commands: install }, build: { commands: ['scripts/pipeline.sh "$STEP"'] } },
+        env: { shell: 'bash', variables: { GOTOOLCHAIN: 'auto' }, ...(exported.length > 0 ? { 'exported-variables': exported } : {}) },
+        phases: { install: { commands: install }, build: { commands: ['scripts/pipeline.sh "$STEP"', ...(exported.length > 0 ? [exportsRead] : [])] } },
         ...(artifacts ? { artifacts } : {}),
       }),
     });
     // The assemblies hold copies of the Lambdas' binaries, so staging and prod deploy the same files. web/ holds each
     // environment's web build and the script that signs it.
     // mac/ holds each environment's main process, to check a Mac app GitHub Actions built against.
-    const builder = project('Build', { files: ['infrastructure/cdk.out/**/*', 'web/**/*', 'mac/**/*'] });
+    // It records each web build's hash, which publishing checks its copy against.
+    const builder = project('Build', { files: ['infrastructure/cdk.out/**/*', 'web/**/*', 'mac/**/*'] }, undefined, role, environment, ['STAGING_WEB_SHA256', 'PROD_WEB_SHA256']);
     // The releases switch the iPhone feed to a build with new native code once the TestFlight review's record in the
     // inbox says testers can install an iPhone app with it (scripts/pipeline.sh, publish). They run the suites, browsers
     // and all, so in Playwright's image.
     const releaser = project('Release', undefined, inbox && { MAC_INBOX_BUCKET: { value: inbox.bucketName } }, role, browserEnvironment);
+    // The suites against what a release just published. They pass or fail, and the step itself succeeds either way, with
+    // PASSED, so that the step after it, which may publish, switches back what failed: even when their install failed.
+    const checker = new PipelineProject(this, 'Check', {
+      role,
+      environment: browserEnvironment,
+      timeout: Duration.hours(2),
+      logging: { cloudWatch: { logGroup } },
+      buildSpec: BuildSpec.fromObject({
+        version: '0.2',
+        env: { shell: 'bash', variables: { GOTOOLCHAIN: 'auto' }, 'exported-variables': ['PASSED'] },
+        phases: {
+          install: { 'on-failure': 'CONTINUE', commands: install },
+          build: { commands: ['if scripts/pipeline.sh "$STEP"; then export PASSED=yes; else export PASSED=no; fi'] },
+        },
+      }),
+    });
+    // Each environment's account, region and profile, which publishing can't read from the config folder's YAML without
+    // the infrastructure's packages.
+    const targets = Object.entries(environments).map(([name, { aws }]) => `${name}:${aws.account}:${aws.region}:${aws.profile}`).join(' ');
+    const publishEnvironment = {
+      RELEASE_ROLE: { value: PUBLISH_ROLE_NAME },
+      TARGETS: { value: targets },
+      ...(inbox ? { MAC_INBOX_BUCKET: { value: inbox.bucketName } } : {}),
+    };
+    // Mostly copies inside a bucket, so the smallest, on the image's own Node and AWS CLI, with no install phase.
+    const publisher = new PipelineProject(this, 'Publish', {
+      role: publisherRole,
+      environment: { ...environment, computeType: ComputeType.SMALL },
+      environmentVariables: publishEnvironment,
+      timeout: Duration.hours(1),
+      logging: { cloudWatch: { logGroup } },
+      buildSpec: BuildSpec.fromObject({
+        version: '0.2',
+        env: { shell: 'bash', 'exported-variables': ['VERSION', 'SURFACES'] },
+        phases: { build: { commands: ['scripts/pipeline.sh "$STEP"', exportsRead] } },
+      }),
+    });
     // Staging's deploy and prod's assets. With no output, it may only read the pipeline's artifacts.
     const deployer = project('Deploy', undefined, undefined, deployerRole);
 
@@ -175,7 +231,8 @@ export class PipelineStack extends Stack {
     // Node, over the web build in the tested Build output. The script comes from this commit's checkout, not from the
     // Build output, which the build's npm dependencies could rewrite. CodeBuild hands it the key from SSM in RELEASE_KEY.
     // CloudTrail records each read. Where the pipeline checks Mac apps, it signs the MacApp step's record of the app that
-    // runs the build into the manifest too, so the Mac can trust the app it names.
+    // runs the build into the manifest too, so the Mac can trust the app it names. It records its output's hash, which
+    // publishing checks its copy against, with scripts/pipeline.sh from the checkout too.
     const signingKey = new Key(this, 'SigningKey', {
       alias: SIGNING_KEY_ALIAS,
       description: "Encrypts the release keys' SecureStrings, which only the pipeline's signing step may read",
@@ -195,12 +252,21 @@ export class PipelineStack extends Stack {
       logging: { cloudWatch: { logGroup } },
       buildSpec: BuildSpec.fromObject({
         version: '0.2',
-        phases: { build: { commands: ['node frontend/scripts/sign-release.mjs "$CODEBUILD_SRC_DIR_Built/web/$ENV_NAME" signed "$CODEBUILD_SRC_DIR_MacApps/app-record/$ENV_NAME.json"'] } },
+        env: { 'exported-variables': ['SIGNED_SHA256'] },
+        phases: {
+          build: {
+            commands: [
+              'node frontend/scripts/sign-release.mjs "$CODEBUILD_SRC_DIR_Built/web/$ENV_NAME" signed "$CODEBUILD_SRC_DIR_MacApps/app-record/$ENV_NAME.json"',
+              'export SIGNED_SHA256="$(scripts/pipeline.sh tree-hash signed)"',
+            ],
+          },
+        },
         artifacts: { 'base-directory': 'signed', files: ['**/*'] },
       }),
     });
     const sign = (envName: EnvName, signed: Artifact, runOrder: number) => new CodeBuildAction({
       actionName: 'Sign',
+      variablesNamespace: envName === 'staging' ? 'SignStaging' : 'SignProd',
       project: signer,
       input: source,
       extraInputs: [built, ...macApps],
@@ -229,13 +295,14 @@ export class PipelineStack extends Stack {
       // Not 'Source': CodePipeline refuses a namespace named like an artifact.
       variablesNamespace: 'GitHub',
     });
-    const step = (actionName: string, name: string, runOrder = 1, outputs: Artifact[] = [], more: Artifact[] = [], stepProject?: Project) => new CodeBuildAction({
+    const step = (actionName: string, name: string, runOrder = 1, outputs: Artifact[] = [], more: Artifact[] = [], stepProject?: Project, variables: Record<string, string> = {}, variablesNamespace?: string) => new CodeBuildAction({
       actionName,
       project: stepProject ?? (outputs.length > 0 ? builder : releaser),
       input: source,
       extraInputs: name === 'build' ? [] : [built, ...more],
       outputs,
       runOrder,
+      variablesNamespace,
       environmentVariables: {
         STEP: { value: name },
         CANARY: { value: canary.reference() },
@@ -243,6 +310,7 @@ export class PipelineStack extends Stack {
         RUN: { value: run.reference() },
         EXECUTION_ID: { value: GlobalVariables.executionId },
         COMMIT: { value: sourceAction.variables.commitId },
+        ...Object.fromEntries(Object.entries(variables).map(([name, value]) => [name, { value }])),
       },
     });
 
@@ -312,9 +380,12 @@ export class PipelineStack extends Stack {
       inboxRole.addToPolicy(new PolicyStatement({ actions: ['s3:PutObject'], resources: [inbox.arnForObjects('inbox/*')] }));
       // The iPhone against staging signs in as staging's test user, in turn with the pipeline's runs.
       inboxRole.addToPolicy(new PolicyStatement({ actions: leaseActions, resources: [leases.tableArn] }));
-      // The pipeline only reads the inbox.
-      role.addToPolicy(new PolicyStatement({ actions: ['s3:GetObject'], resources: [inbox.arnForObjects('inbox/*')] }));
-      role.addToPolicy(new PolicyStatement({ actions: ['s3:ListBucket'], resources: [inbox.bucketArn], conditions: { StringLike: { 's3:prefix': 'inbox/*' } } }));
+      // The pipeline only reads the inbox: the MacApp step its apps, and publishing the TestFlight review's record and
+      // the staging update check's passes.
+      for (const reader of [role, publisherRole]) {
+        reader.addToPolicy(new PolicyStatement({ actions: ['s3:GetObject'], resources: [inbox.arnForObjects('inbox/*')] }));
+        reader.addToPolicy(new PolicyStatement({ actions: ['s3:ListBucket'], resources: [inbox.bucketArn], conditions: { StringLike: { 's3:prefix': 'inbox/*' } } }));
+      }
       const wait = promoteAfterSeconds(mac.waitFor ?? DEFAULT_MAC_WAIT)!;
       macProject = new PipelineProject(this, 'MacApp', {
         role,
@@ -327,10 +398,11 @@ export class PipelineStack extends Stack {
           MAC_TEAM_ID: { value: mac.teamId },
           MAC_WAIT_SECONDS: { value: String(wait) },
         },
+        // It records its output's hash, which publishing checks its copy against.
         buildSpec: BuildSpec.fromObject({
           version: '0.2',
-          env: { shell: 'bash' },
-          phases: { install: { commands: install }, build: { commands: ['scripts/pipeline.sh "$STEP"'] } },
+          env: { shell: 'bash', 'exported-variables': ['MAC_SHA256'] },
+          phases: { install: { commands: install }, build: { commands: ['scripts/pipeline.sh "$STEP"', exportsRead] } },
           artifacts: { 'base-directory': 'mac-checked', files: ['**/*'] },
         }),
       });
@@ -344,6 +416,26 @@ export class PipelineStack extends Stack {
     const deployRole = prodRole('deploy');
     const changeSet = { stackName: 'Multiscale-prod', changeSetName: 'release' };
 
+    const build = step('Build', 'build', 1, [built], [], undefined, {}, 'BuildStep');
+    const macApp = macProject ? step('MacApp', 'mac', 1, macApps, [], macProject, {}, 'MacAppStep') : undefined;
+    const signStaging = sign('staging', signedStaging, 2);
+    const signProd = sign('prod', signedProd, 5);
+    // A release in three steps: publishing, which runs no npm package, uploads the version and switches each surface that
+    // can take it; the suites check what it published; and publishing again either keeps it or switches back what it
+    // switched, when they failed. Publishing first checks each artifact against the hash the step that made it recorded,
+    // since every step with the build role may write the pipeline's artifacts.
+    const release = (envName: EnvName, signed: Artifact, signAction: CodeBuildAction, runOrder: number) => {
+      const named = envName === 'staging' ? 'Staging' : 'Prod';
+      const publish = step('Publish', `publish-${envName}`, runOrder, [], [signed, ...macApps], publisher, {
+        WEB_SHA256: build.variable(`${envName.toUpperCase()}_WEB_SHA256`),
+        SIGNED_SHA256: signAction.variable('SIGNED_SHA256'),
+        ...(macApp ? { MAC_SHA256: macApp.variable('MAC_SHA256') } : {}),
+      }, `Publish${named}`);
+      const published = { VERSION: publish.variable('VERSION'), SURFACES: publish.variable('SURFACES') };
+      const check = step('Check', `check-${envName}`, runOrder + 1, [], [], checker, published, `Check${named}`);
+      return [publish, check, step('Confirm', `confirm-${envName}`, runOrder + 2, [], [], publisher, { ...published, PASSED: check.variable('PASSED') })];
+    };
+
     new Pipeline(this, 'Pipeline', {
       pipelineName: PIPELINE_NAME,
       pipelineType: PipelineType.V2,
@@ -352,17 +444,18 @@ export class PipelineStack extends Stack {
       variables: [canary, alarms, run],
       stages: [
         { stageName: 'Source', actions: [sourceAction] },
-        { stageName: 'Build', actions: [step('Build', 'build', 1, [built])] },
+        { stageName: 'Build', actions: [build] },
         {
           stageName: 'Staging',
           actions: [
             step('Deploy', 'deploy-staging', 1, [], [], deployer),
             // Beside staging's deploy, since it may wait a while for GitHub Actions' build. A failed check stops the run.
-            ...(macProject ? [step('MacApp', 'mac', 1, macApps, [], macProject)] : []),
-            sign('staging', signedStaging, 2),
-            // Runs this commit's web app suite against the web app staging still serves, as prod's Test step does, then
-            // publishes staging's web app and its signed feed, and runs staging's suites against them.
-            step('ReleaseAndTest', 'release-staging', 3, [], [signedStaging, ...macApps]),
+            ...(macApp ? [macApp] : []),
+            signStaging,
+            // Beside signing: this commit's web app suite against the web app staging still serves, as prod's Test step
+            // does. Then staging's release, and its suites against it.
+            step('Test', 'test-staging', 2),
+            ...release('staging', signedStaging, signStaging, 3),
           ],
         },
         {
@@ -399,9 +492,9 @@ export class PipelineStack extends Stack {
             new CloudFormationExecuteChangeSetAction({ actionName: 'Deploy', ...changeSet, role: deployRole, runOrder: 3 }),
             step('Test', 'test-prod', 4),
             // Only once prod's suites pass.
-            sign('prod', signedProd, 5),
+            signProd,
             // Publishes the web app and its signed feed, then checks them.
-            step('Release', 'release-prod', 6, [], [signedProd, ...macApps]),
+            ...release('prod', signedProd, signProd, 6),
           ],
         },
       ],
@@ -410,22 +503,24 @@ export class PipelineStack extends Stack {
     // Every night, staging's slow suites, which never hold up a release: the full deployed suite with the history-scale
     // test, and an hour later the retention suite in a build of its own. Retention alone takes about 35 minutes, and
     // the control account allows a build only 45, so run after the rest in one build it was cut off every night and
-    // took the rest's result with it. Each is skipped when main hasn't moved since it last passed.
-    const nightlyBuild = (id: string, step: string, hour: string, description: string, image = environment) => {
+    // took the rest's result with it. An hour before them, each of staging's surfaces back one version and forward
+    // again, in a build of its own as publishing, which installs nothing. Each is skipped when main hasn't moved since
+    // the suites last passed.
+    const nightlyBuild = (id: string, step: string, hour: string, description: string, image = environment, publishing = false) => {
       const project = new Project(this, id, {
-        role,
+        role: publishing ? publisherRole : role,
         // Half the price of a release's builds: nothing waits on it.
         environment: { ...image, computeType: ComputeType.SMALL },
         timeout: Duration.hours(3),
         logging: { cloudWatch: { logGroup } },
-        environmentVariables: { STEP: { value: step }, REPOSITORY: { value: repository }, BRANCH: { value: branch } },
+        environmentVariables: { STEP: { value: step }, REPOSITORY: { value: repository }, BRANCH: { value: branch }, ...(publishing ? publishEnvironment : {}) },
         buildSpec: BuildSpec.fromObject({
           version: '0.2',
           env: { shell: 'bash', variables: { GOTOOLCHAIN: 'auto' } },
           phases: {
             // The repo is public, so it clones without a credential. One shell runs every phase, so the build starts in
             // the clone install moved to.
-            install: { commands: ['git clone --branch "$BRANCH" "https://github.com/$REPOSITORY.git" repo', 'cd repo && scripts/pipeline.sh install'] },
+            install: { commands: ['git clone --branch "$BRANCH" "https://github.com/$REPOSITORY.git" repo', publishing ? 'cd repo' : 'cd repo && scripts/pipeline.sh install'] },
             build: { commands: [`scripts/pipeline.sh ${step}`] },
           },
         }),
@@ -437,6 +532,7 @@ export class PipelineStack extends Stack {
       });
       return project;
     };
+    const roundTrip = nightlyBuild('NightlyRoundTrip', 'nightly-round-trip', '9', "Staging's surfaces back one version and forward again", environment, true);
     const nightly = nightlyBuild('Nightly', 'nightly', '10', "Staging's slow suites", browserEnvironment);
     // An hour later, once the suites above are done with staging's test user; if they aren't, it waits for their lease
     // (scripts/staging-lease.sh). It drives no browser.
@@ -451,7 +547,7 @@ export class PipelineStack extends Stack {
       targets: [new SnsTopic(topic, { message: RuleTargetInput.fromText(`The release pipeline failed, run ${EventField.fromPath('$.detail.execution-id')}. See CodePipeline in the control account.`) })],
     });
     new Rule(this, 'NightlyFailed', {
-      eventPattern: { source: ['aws.codebuild'], detailType: ['CodeBuild Build State Change'], detail: { 'project-name': [nightly.projectName, retention.projectName], 'build-status': ['FAILED'] } },
+      eventPattern: { source: ['aws.codebuild'], detailType: ['CodeBuild Build State Change'], detail: { 'project-name': [roundTrip.projectName, nightly.projectName, retention.projectName], 'build-status': ['FAILED'] } },
       targets: [new SnsTopic(topic, { message: RuleTargetInput.fromText(`Staging's nightly suites failed, build ${EventField.fromPath('$.detail.build-id')}. Its log is in CodeBuild in the control account.`) })],
     });
   }

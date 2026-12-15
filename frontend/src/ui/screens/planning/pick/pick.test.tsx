@@ -831,6 +831,171 @@ describe('Pick tasks: estimates and Mark done', () => {
   });
 });
 
+describe('Pick tasks: a day for a task', () => {
+  const openReport = () => openCard('Write the report');
+
+  it("starts with no day, and Add day gives a task one of the week's days, with Undo", async () => {
+    const t = await openPlanning({
+      step: 1,
+      seed: async (w) => {
+        await seedWeek(w);
+        await setWeekPick(w, WEEK, 't1', 60);
+      },
+    });
+    await openReport();
+    await userEvent.click(await screen.findByRole('button', { name: '1h of 2h this week: Collect the sources' }));
+    const pop = screen.getByRole('dialog', { name: 'Collect the sources' });
+    expect(within(pop).queryByRole('combobox')).toBeNull();
+    expect(within(pop).queryByRole('group', { name: 'Day' })).toBeNull();
+    // A time is on its day, so it waits for one.
+    expect(within(pop).queryByRole('button', { name: 'Add time' })).toBeNull();
+    await userEvent.click(within(pop).getByRole('button', { name: 'Add day' }));
+    // One picker of the week's days, not a button for each, and none chosen yet.
+    expect(within(pop).queryByRole('group', { name: 'Day' })).toBeNull();
+    const day = within(pop).getByRole('combobox', { name: 'Day' });
+    expect(day).toHaveFocus();
+    expect(within(day).getAllByRole('option').map((o) => o.textContent)).toEqual(['No day', 'Mon Nov 2', 'Tue Nov 3', 'Wed Nov 4', 'Thu Nov 5', 'Fri Nov 6', 'Sat Nov 7', 'Sun Nov 8']);
+    expect(day).toHaveDisplayValue('No day');
+    expect(within(pop).queryByRole('button', { name: 'Add time' })).toBeNull();
+    await userEvent.selectOptions(day, 'Wed Nov 4');
+    expect(day).toHaveDisplayValue('Wed Nov 4');
+    expect(within(pop).getByRole('button', { name: 'Clear day' })).toBeInTheDocument();
+    expect(within(pop).getByRole('button', { name: 'Add time' })).toBeInTheDocument();
+    await userEvent.click(within(pop).getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.schedule).toEqual({ type: 'once', from: '2026-11-04', to: null }));
+    expect(await minutesOf(t, 't1')).toBe(60);
+    expect(await screen.findByText('Collect the sources, Wed.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.schedule ?? null).toBeNull());
+  });
+
+  it('adds a task not yet in the week when Save gives it a day', async () => {
+    const t = await openPlanning({ step: 1, seed: seedUnestimated });
+    await openReport();
+    await userEvent.click(await screen.findByRole('button', { name: 'Add to this week: Outline chapter two' }));
+    const pop = screen.getByRole('dialog', { name: 'Outline chapter two' });
+    await userEvent.click(within(pop).getByRole('button', { name: 'Add day' }));
+    await userEvent.selectOptions(within(pop).getByRole('combobox', { name: 'Day' }), 'Thu Nov 5');
+    await userEvent.click(within(pop).getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 't3'))?.schedule).toEqual({ type: 'once', from: '2026-11-05', to: null }));
+    await waitFor(async () => expect(await pick(t, 't3')).toBeTruthy());
+    expect((await pick(t, 't3'))?.deleted_at ?? null).toBeNull();
+  });
+
+  it('saves with neither a day nor a time, and Add day left unchosen changes nothing', async () => {
+    const t = await openPlanning({ step: 1, seed: seedUnestimated });
+    await openReport();
+    await userEvent.click(await screen.findByRole('button', { name: 'Add to this week: Outline chapter two' }));
+    const pop = screen.getByRole('dialog', { name: 'Outline chapter two' });
+    await userEvent.click(within(pop).getByRole('button', { name: 'Add day' }));
+    await userEvent.click(within(pop).getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect(await pick(t, 't3')).toBeTruthy());
+    const task = await getRecord(t.db, 'task', 't3');
+    expect(task?.schedule ?? null).toBeNull();
+    expect(task?.between_from ?? null).toBeNull();
+  });
+
+  it('keeps a deadline when the day changes, and Clear day takes the day away', async () => {
+    const t = await openPlanning({
+      step: 1,
+      seed: async (w) => {
+        await seedWeek(w);
+        await w.set('task', 't1', { schedule: { type: 'once', from: '2026-11-04', to: null }, next_due: '2026-11-04', deadline: true });
+        await setWeekPick(w, WEEK, 't1', 120);
+      },
+    });
+    await openReport();
+    await userEvent.click(await screen.findByRole('button', { name: /this week: Collect the sources$/ }));
+    let pop = screen.getByRole('dialog', { name: 'Collect the sources' });
+    expect(within(pop).getByRole('combobox', { name: 'Day' })).toHaveDisplayValue('Wed Nov 4');
+    expect(within(pop).queryByRole('button', { name: 'Add day' })).toBeNull();
+    await userEvent.selectOptions(within(pop).getByRole('combobox', { name: 'Day' }), 'Fri Nov 6');
+    await userEvent.click(within(pop).getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect(await getRecord(t.db, 'task', 't1')).toMatchObject({ schedule: { type: 'once', from: '2026-11-06' }, deadline: true }));
+
+    await userEvent.click(await screen.findByRole('button', { name: /this week: Collect the sources$/ }));
+    pop = screen.getByRole('dialog', { name: 'Collect the sources' });
+    await userEvent.click(within(pop).getByRole('button', { name: 'Clear day' }));
+    expect(within(pop).queryByRole('combobox', { name: 'Day' })).toBeNull();
+    expect(within(pop).getByRole('button', { name: 'Add day' })).toHaveFocus();
+    await userEvent.click(within(pop).getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect(await getRecord(t.db, 'task', 't1')).toMatchObject({ schedule: { type: 'once', from: null }, deadline: null }));
+    expect(await screen.findByText('Collect the sources, no day.')).toBeInTheDocument();
+  });
+
+  it('Add time gives a task with a day a time range, and Clear time takes it away', async () => {
+    const t = await openPlanning({
+      step: 1,
+      seed: async (w) => {
+        await seedWeek(w);
+        await w.set('task', 't1', { schedule: { type: 'once', from: '2026-11-04', to: null }, next_due: '2026-11-04' });
+        await setWeekPick(w, WEEK, 't1', 120);
+      },
+    });
+    await openReport();
+    await userEvent.click(await screen.findByRole('button', { name: /this week: Collect the sources$/ }));
+    let pop = screen.getByRole('dialog', { name: 'Collect the sources' });
+    expect(within(pop).queryByLabelText('Start time')).toBeNull();
+    await userEvent.click(within(pop).getByRole('button', { name: 'Add time' }));
+    expect(within(pop).getByLabelText('Start time')).toHaveFocus();
+    fireEvent.change(within(pop).getByLabelText('Start time'), { target: { value: '14:00' } });
+    fireEvent.change(within(pop).getByLabelText('End time'), { target: { value: '16:00' } });
+    await userEvent.click(within(pop).getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect(await getRecord(t.db, 'task', 't1')).toMatchObject({ schedule: { type: 'once', from: '2026-11-04' }, between_from: 840, between_to: 960 }));
+    expect(await screen.findByText('Collect the sources, 2pm to 4pm.')).toBeInTheDocument();
+
+    await userEvent.click(await screen.findByRole('button', { name: /this week: Collect the sources$/ }));
+    pop = screen.getByRole('dialog', { name: 'Collect the sources' });
+    expect(within(pop).getByLabelText('Start time')).toHaveValue('14:00');
+    await userEvent.click(within(pop).getByRole('button', { name: 'Clear time' }));
+    expect(within(pop).queryByLabelText('Start time')).toBeNull();
+    expect(within(pop).getByRole('button', { name: 'Add time' })).toHaveFocus();
+    await userEvent.click(within(pop).getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect(await getRecord(t.db, 'task', 't1')).toMatchObject({ schedule: { type: 'once', from: '2026-11-04' }, between_from: null, between_to: null }));
+    expect(await screen.findByText('Collect the sources, no time.')).toBeInTheDocument();
+  });
+
+  it('keeps the popover open and says so when the end time is before the start', async () => {
+    const t = await openPlanning({
+      step: 1,
+      seed: async (w) => {
+        await seedWeek(w);
+        await w.set('task', 't1', { schedule: { type: 'once', from: '2026-11-04', to: null }, next_due: '2026-11-04' });
+        await setWeekPick(w, WEEK, 't1', 120);
+      },
+    });
+    await openReport();
+    await userEvent.click(await screen.findByRole('button', { name: /this week: Collect the sources$/ }));
+    const pop = screen.getByRole('dialog', { name: 'Collect the sources' });
+    await userEvent.click(within(pop).getByRole('button', { name: 'Add time' }));
+    fireEvent.change(within(pop).getByLabelText('Start time'), { target: { value: '16:00' } });
+    fireEvent.change(within(pop).getByLabelText('End time'), { target: { value: '14:00' } });
+    await userEvent.click(within(pop).getByRole('button', { name: 'Save' }));
+    expect(within(pop).getByRole('alert')).toHaveTextContent('The end time must be after the start time.');
+    expect(screen.getByRole('dialog', { name: 'Collect the sources' })).toBeInTheDocument();
+    expect((await getRecord(t.db, 'task', 't1'))?.between_from ?? null).toBeNull();
+  });
+
+  it('Remove from this week takes away its day in the week too, with Undo', async () => {
+    const t = await openPlanning({
+      step: 1,
+      seed: async (w) => {
+        await seedWeek(w);
+        await w.set('task', 't1', { schedule: { type: 'once', from: '2026-11-04', to: null }, next_due: '2026-11-04' });
+        await setWeekPick(w, WEEK, 't1', 120);
+      },
+    });
+    await openReport();
+    await userEvent.click(await screen.findByRole('button', { name: /this week: Collect the sources$/ }));
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Collect the sources' })).getByRole('button', { name: 'Remove from this week' }));
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.schedule).toEqual({ type: 'once', from: null, to: null }));
+    expect(await minutesOf(t, 't1')).toBeNull();
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.schedule).toEqual({ type: 'once', from: '2026-11-04', to: null }));
+    expect(await minutesOf(t, 't1')).toBe(120);
+  });
+});
+
 describe('Pick tasks: dragging an estimate', () => {
   it('saves a drag once, when it is let go, with the slider following it throughout, and Undo puts the estimate back', async () => {
     const t = await openPlanning({ step: 1, seed: seedWeek });

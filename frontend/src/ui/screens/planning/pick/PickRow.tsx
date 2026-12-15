@@ -176,8 +176,9 @@ export function PickRow(props: PickProps & { row: PickTask; phone: boolean; sele
       {open && !done && (
         <TimePopover
           row={r}
+          week={props.week}
           phone={phone}
-          onSave={(week, estimate) => props.saveTime(r, week, estimate)}
+          onSave={(week, estimate, when) => props.saveTime(r, week, estimate, when)}
           onDone={() => {
             setOpen(false);
             props.markDone(r, true);

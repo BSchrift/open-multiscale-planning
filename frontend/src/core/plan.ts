@@ -558,11 +558,14 @@ export function oneOffCandidates(tasks: readonly Task[], week: WeekInput, ctx: P
 const inWeek = (dates: { from: LocalDate; to: LocalDate | null }, weekStart: LocalDate) =>
   dates.from <= addDays(weekStart, 6) && (dates.to ?? dates.from) >= weekStart;
 
-/** One offs that start picked: nothing else is picked until you add it. One with no estimate is picked like one added by hand. */
+/**
+ * Tasks that start picked: a one off dated in the week, and a project task or an Inbox item given a day in it. Nothing
+ * else is picked until you add it. One with no estimate is picked like one added by hand.
+ */
 export function autoPickedOneOffs(tasks: readonly Task[], weekStart: LocalDate): Task[] {
   return tasks.filter((t) => {
     const dates = t.schedule?.type === 'once' ? oneOffDates(t) : null;
-    return t.kind === 'one_off' && isOpen(t) && !t.deleted_at && (minutesLeft(t) > 0 || unestimated(t)) && !!dates && inWeek(dates, weekStart);
+    return (t.kind === 'one_off' || t.kind === 'project' || t.kind === 'inbox') && isOpen(t) && !t.deleted_at && (minutesLeft(t) > 0 || unestimated(t)) && !!dates && inWeek(dates, weekStart);
   });
 }
 

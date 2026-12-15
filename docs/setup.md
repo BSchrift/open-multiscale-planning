@@ -8,7 +8,7 @@ Two environments exist, `staging` and `prod`. Each has its own AWS account, tabl
 
 ## 1. Tools
 
-- Node 25 and Go 1.25.
+- Node 26 and Go 1.26.
 - Xcode 16 or later, for iPhone. TestFlight uploads need Xcode 26, or [GitHub Actions](#testflight-from-github-actions) makes them.
 - Docker, only for the local test suite.
 - Git, for your config folder.

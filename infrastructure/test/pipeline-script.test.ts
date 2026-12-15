@@ -541,6 +541,8 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     const r = s.run(['install']);
     assert.equal(r.status, 0, r.stderr);
     assert.match(s.log(), /^npm ci --ignore-scripts /m);
+    // Node as CI has it.
+    assert.match(s.log(), /^curl .* https:\/\/nodejs\.org\/dist\/v26\./m);
   });
 
   it("installs a pinned Node release over the image's own, unpacked only after its hash checks out", () => {
@@ -549,7 +551,7 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     const r = s.run(['install']);
     assert.equal(r.status, 0, r.stderr);
     const log = s.log();
-    assert.match(log, /^curl -fsSL -o \S+ https:\/\/nodejs\.org\/dist\/v24\.\d+\.\d+\/node-v24\.\d+\.\d+-linux-(x64|arm64)\.tar\.gz$/m);
+    assert.match(log, /^curl -fsSL -o \S+ https:\/\/nodejs\.org\/dist\/v26\.\d+\.\d+\/node-v26\.\d+\.\d+-linux-(x64|arm64)\.tar\.gz$/m);
     const file = log.match(/^curl -fsSL -o (\S+\/node\.tar\.gz) /m)?.[1];
     assert.ok(file, log);
     const check = log.indexOf(`sha256sum -c --quiet `);
@@ -567,7 +569,7 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     const cases = [
       { missing: ['go'], url: `https://go.dev/dl/go${go}.linux-` },
       { missing: ['aws'], url: 'https://awscli.amazonaws.com/awscli-exe-linux-' },
-      { missing: [], url: 'https://nodejs.org/dist/v24.' },
+      { missing: [], url: 'https://nodejs.org/dist/v26.' },
     ];
     for (const { missing, url } of cases) {
       const s = configured();

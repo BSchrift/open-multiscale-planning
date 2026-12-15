@@ -127,7 +127,7 @@ describe('the second test user', () => {
     const resources = withSecond('staging', ['googleClient', 'secondUser']);
     const fn = Object.keys(resources).find((id) => id.startsWith('TestUserFunction') && resources[id].Type === 'AWS::Lambda::Function')!;
     assert.ok(fn);
-    assert.equal(resources[fn].Properties.Runtime, 'nodejs24.x');
+    assert.equal(resources[fn].Properties.Runtime, 'nodejs26.x');
     assert.deepEqual(resources[fn].Properties.Architectures, ['arm64']);
     const role = resources[fn].Properties.Role['Fn::GetAtt'][0];
     const statements = ids(resources, 'AWS::IAM::Policy')
@@ -1478,6 +1478,7 @@ describe("the API's edge", () => {
     const { id, name } = acl();
     assert.equal(name, 'Multiscale-staging-api');
     assert.deepEqual(distribution().config.WebACLId, { 'Fn::GetAtt': [id, 'Arn'] });
+    assert.equal(resources[functionId('ApiEdgeAclFunction')].Properties.Runtime, 'nodejs26.x');
     const handler = statementsFor('ApiEdgeAclFunction');
     const waf = handler.filter((s) => s.Action.some((a) => a.startsWith('wafv2:')));
     assert.deepEqual(waf.flatMap((s) => s.Action).sort(), ['wafv2:CreateWebACL', 'wafv2:DeleteWebACL', 'wafv2:GetWebACL', 'wafv2:ListWebACLs', 'wafv2:UpdateWebACL']);

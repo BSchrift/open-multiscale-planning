@@ -178,19 +178,19 @@ browsers() {
 # nodejs.org publish them, the AWS CLI's taken from the zip.
 go_version=1.26.12
 aws_version=2.42.4
-node_version=24.24.0
+node_version=26.15.0
 tools() {
   local arch go_sum aws_arch aws_sum node_arch node_sum dir
   case "$(uname -m)" in
     x86_64)
       arch=amd64 go_sum=625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f
       aws_arch=x86_64 aws_sum=8998885d7fc32370c50efc2e44746c34b222a03d70015113a5554f98be79165c
-      node_arch=x64 node_sum=dde10a3a9dc4b3a942ecd0aef322dd9ed3ad869eebe7988cfba8101efd6ea937
+      node_arch=x64 node_sum=a531f5c08156828506cb0db029ef0ed4c4411482a2961763bcb1408ff2dbc0c0
       ;;
     aarch64 | arm64)
       arch=arm64 go_sum=f9d17b1a3568a74cf5ff519f43de64dd6b90460fb0fc875324b3df8aba991428
       aws_arch=aarch64 aws_sum=d0203a83caa162118c128ad16bc6c11835e998bd23763a3b195aeb323c78d010
-      node_arch=arm64 node_sum=b6f6681e3560e4d61ffbcd6686e25640624276f4b6b28015647bbeee0fb9a5a8
+      node_arch=arm64 node_sum=7fee839b2ac4e5f1ed4cf56c2e484b317e9ca8e06b7829fa10ba465a98251e67
       ;;
     *) echo "No Go for $(uname -m)" >&2; return 1 ;;
   esac

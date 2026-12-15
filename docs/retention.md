@@ -30,7 +30,9 @@ practices, notes (`memo`) and the attachments on them with their files, settings
 
 A person's Google connection is kept while it's connected and no longer: the refresh token the calendar worker uses for
 them, encrypted with KMS for them alone, and a hash of the Google account's address that keeps that account connected to
-one person. Both go when they disconnect, and when they connect again in place of a connection Google refused. When
+one person. Both go when they disconnect, and when they connect again in place of a connection Google refused. A
+disconnect while Google can't be reached keeps them, marked, only until a scheduled run of the worker has removed Time
+blocks from their Google; the app shows them unconnected meanwhile. When
 Google refuses the token (they removed access there, or it expired) the worker stops using it and marks it, and it stays,
 unusable, until they connect again or disconnect. Deleting an account must remove them too, by calling
 `gcal.Google.Forget`, which is `DeleteConnection` with no record written, before the account's records go; the in-app

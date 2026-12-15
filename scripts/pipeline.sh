@@ -16,7 +16,8 @@
 #   tag      make release-tag        tags the commit prod last released as release-<date>, and pushes the tag
 # From scripts/release.sh on a Mac, signed in to the environment: upload and switch, the steps a release publishes with.
 # In CodeBuild: install, build, deploy-staging, mac, test-staging, prod-assets, test-prod, check-<env>, nightly and
-# nightly-retention, with the build role; and publish-<env>, confirm-<env> and nightly-round-trip as publishing.
+# nightly-retention, with the build role; synth, with a role of its own; and publish-<env>, confirm-<env> and
+# nightly-round-trip as publishing.
 # The signing step runs frontend/scripts/sign-release.mjs on its own, from the checkout, over the Build output, then
 # tree-hash on its output (pipeline-stack.ts).
 set -euo pipefail
@@ -94,9 +95,9 @@ outputs() {
       "$MULTISCALE_CONFIG_DIR/$env_name.outputs.json"
 }
 
-# A folder's files, their paths and contents, as one SHA-256. A step records its output's, and publishing checks its
-# copy against it: CodePipeline keeps the record as the step's variable, which no later step can change, while every
-# step with the build role may write the pipeline's artifacts. Anything but a file or a folder counts as its link.
+# A folder's files, their paths and contents, as one SHA-256. A step records its output's, and the steps after it check
+# their copy against it: CodePipeline keeps the record as the step's variable, which no later step can change, while
+# every step with the build role may write the pipeline's artifacts. Anything but a file or a folder counts as its link.
 tree_hash() {
   node -e 'const { createHash } = require("crypto"); const { lstatSync, readdirSync, readFileSync, readlinkSync } = require("fs"); const { join } = require("path");
 const root = process.argv[1]; const hash = createHash("sha256");
@@ -106,18 +107,24 @@ const walk = (dir) => { for (const name of readdirSync(join(root, dir)).sort()) 
 walk(""); console.log(hash.digest("hex"));' "$1"
 }
 
-# Stops publishing unless a folder is what the step that made it recorded, by its tree_hash.
+# Stops a step unless a folder is what the step that made it recorded, by its tree_hash. The fourth argument says what
+# that stops: publishing, unless it says otherwise.
 verify() {
-  local dir="$1" want="$2" what="$3" got
+  local dir="$1" want="$2" what="$3" stopped="${4:-nothing is published}" got
   got="$(tree_hash "$dir")"
   if [ -z "$want" ] || [ "$got" != "$want" ]; then
-    echo "$what has hash $got, not ${want:-the one} the step that made it recorded, so nothing is published." >&2
+    echo "$what has hash $got, not ${want:-the one} the step that made it recorded, so $stopped." >&2
     return 1
   fi
 }
 
-# The Build step's output beside the checkout: the stacks' assemblies, and web/<env>, each environment's web build.
+# The Build step's output beside the checkout: web/<env>, each environment's web build, and mac/<env>, its main process.
 built() { echo "${CODEBUILD_SRC_DIR_Built:?the Built artifact is missing}"; }
+# The Synth step's: infrastructure/cdk.out, the stacks' assemblies, checked against the hash it recorded, CDK_OUT_SHA256.
+assemblies() {
+  local dir="${CODEBUILD_SRC_DIR_Assemblies:?the Assemblies artifact is missing}"
+  verify "$dir/infrastructure/cdk.out" "${CDK_OUT_SHA256:-}" "The Synth step's assemblies" "nothing is deployed" && echo "$dir/infrastructure/cdk.out"
+}
 
 # Downloads, tried again when they fail (scripts/retry.sh). go_deps fetches the Go modules before a build or a suite
 # would, so a registry's hiccup can't fail one.
@@ -682,7 +689,7 @@ case "$command" in
     ;;
 
   tree-hash)
-    # scripts/pipeline.sh tree-hash <folder>, for the signing step's record of its output.
+    # scripts/pipeline.sh tree-hash <folder>: the hash a step records of what it hands on.
     tree_hash "$2"
     ;;
   upload)
@@ -704,14 +711,9 @@ case "$command" in
     # No install scripts, as the frontend's: none of these packages needs one, and the deploy steps run this too.
     (cd "$root/infrastructure" && retry "the infrastructure's packages" npm ci --ignore-scripts --no-audit --no-fund)
     ;;
-  build)
-    # The pause switch holds back runs that main commits start, never one started by hand.
-    if [ "${RUN:-auto}" != hand ] && [ "$(aws ssm get-parameter --name "$parameters/paused" --query Parameter.Value --output text 2>/dev/null || echo false)" = true ]; then
-      echo "Automatic runs are paused (make pipeline-resume). Stopping this one."
-      aws codepipeline stop-pipeline-execution --pipeline-name "$pipeline" --pipeline-execution-id "$EXECUTION_ID" --abandon --reason "Automatic runs are paused"
-      sleep 60
-      exit 1
-    fi
+  synth)
+    # Beside the web build, in a container of its own with the infrastructure's packages and Go's modules only, so
+    # nothing the web app installs runs where the templates are made.
     fetch_config
     go_deps
     for env_name in "${environments[@]}"; do (cd "$root/config" && go run ./cmd/check "$env_name"); done
@@ -731,6 +733,19 @@ case "$command" in
       npx cdk synth --quiet -c deploy=staging ${alarms[@]+"${alarms[@]}"} -o cdk.out/staging Multiscale-staging
       npx cdk synth --quiet -c deploy=prod ${skip[@]+"${skip[@]}"} ${alarms[@]+"${alarms[@]}"} -o cdk.out/prod Multiscale-prod
     )
+    # Their hash, which the deploy steps check their copy against (pipeline-stack.ts).
+    cdk_out_hash="$(tree_hash "$root/infrastructure/cdk.out")"
+    printf 'export CDK_OUT_SHA256=%s\n' "$cdk_out_hash" >"$root/exported.env"
+    ;;
+  build)
+    # The pause switch holds back runs that main commits start, never one started by hand.
+    if [ "${RUN:-auto}" != hand ] && [ "$(aws ssm get-parameter --name "$parameters/paused" --query Parameter.Value --output text 2>/dev/null || echo false)" = true ]; then
+      echo "Automatic runs are paused (make pipeline-resume). Stopping this one."
+      aws codepipeline stop-pipeline-execution --pipeline-name "$pipeline" --pipeline-execution-id "$EXECUTION_ID" --abandon --reason "Automatic runs are paused"
+      sleep 60
+      exit 1
+    fi
+    fetch_config
     # Each environment's web build and Mac main process, from this commit.
     profiles
     frontend_deps
@@ -744,8 +759,8 @@ case "$command" in
     printf 'export STAGING_WEB_SHA256=%s PROD_WEB_SHA256=%s\n' "$staging_hash" "$prod_hash" >"$root/exported.env"
     ;;
   deploy-staging)
-    # Waits out staging's short canary. Assigned first: a failed $(built) inside an argument wouldn't stop the script.
-    assembly="$(built)/infrastructure/cdk.out/staging"
+    # Waits out staging's short canary. Assigned first: a failed $(assemblies) inside an argument wouldn't stop the script.
+    assembly="$(assemblies)/staging"
     (cd "$root/infrastructure" && npx cdk deploy --app "$assembly" Multiscale-staging --require-approval never)
     ;;
   mac)
@@ -842,6 +857,8 @@ case "$command" in
     printf 'export MAC_SHA256=%s\n' "$mac_hash" >"$root/exported.env"
     ;;
   test-staging)
+    # The suite signs in as staging's shared test users, so the step runs holding their lease (scripts/staging-lease.sh).
+    [ -n "${STAGING_LEASE_HELD:-}" ] || exec "$root/scripts/staging-lease.sh" "test-staging of ${COMMIT:-a commit}" "$0" "$@"
     fetch_config
     profiles
     outputs staging
@@ -877,6 +894,8 @@ case "$command" in
     # history-scale test are left to staging's nightly run. The Check project records whether they passed for
     # confirm-<env>, whatever happens here.
     env_name="${command#check-}"
+    # Staging's suites sign in as its shared test users, so they run holding their lease, as the Test step's suite does.
+    [ "$env_name" != staging ] || [ -n "${STAGING_LEASE_HELD:-}" ] || exec "$root/scripts/staging-lease.sh" "check-staging of ${COMMIT:-a commit}" "$0" "$@"
     fetch_config
     profiles
     outputs "$env_name"
@@ -922,7 +941,7 @@ case "$command" in
     ;;
   prod-assets)
     # The Lambdas' code, into prod's CDK bucket, for the change set the next action makes.
-    assembly="$(built)/infrastructure/cdk.out/prod"
+    assembly="$(assemblies)/prod"
     (cd "$root/infrastructure" && npx cdk publish-assets --unstable=publish-assets --app "$assembly" Multiscale-prod)
     ;;
   test-prod)
@@ -942,6 +961,8 @@ case "$command" in
       echo "Nothing new on main since the last nightly run passed at $commit."
       exit 0
     fi
+    # Its suites sign in as staging's shared test users, and seed the history user, so it runs holding their lease.
+    [ -n "${STAGING_LEASE_HELD:-}" ] || exec "$root/scripts/staging-lease.sh" "nightly of $commit" "$0" "$@"
     fetch_config
     profiles
     outputs staging
@@ -995,6 +1016,8 @@ case "$command" in
       echo "Nothing new on main since the retention suite last passed at $commit."
       exit 0
     fi
+    # Its suite signs in as staging's shared test user, so it runs holding the lease, after nightly's run gives it back.
+    [ -n "${STAGING_LEASE_HELD:-}" ] || exec "$root/scripts/staging-lease.sh" "nightly-retention of $commit" "$0" "$@"
     fetch_config
     profiles
     outputs staging

@@ -7,6 +7,7 @@ import { perf } from '../../core/perf';
 import { listRecords, transact } from '../../core/records';
 import { createTestPlatform } from '../../platform/testing';
 import { ToastProvider } from '../components/Toast';
+import { PaneShown } from './paneShown';
 import { AppProvider, useMutation, useQuery, useStickyState } from './store';
 
 afterEach(cleanup);
@@ -147,6 +148,73 @@ describe('useQuery', () => {
     act(() => open());
     await waitFor(() => expect(screen.getByTestId('titles').textContent).toBe('Paint the fence'));
     expect(reads).toBe(before + 2);
+  });
+
+  // Every change has every mounted screen read again through one queue to the database. On a long history, the screen in
+  // sight read behind the others' reads, and behind the reads a change before had them start, which it waited out once
+  // they were thrown away: Week took 20 seconds to take a block off (e2e/stack/history-journey.spec.ts).
+  function Read(props: { name: string; started: string[]; hold?: () => Promise<void> | null }) {
+    const { data } = useQuery(async (sql) => {
+      props.started.push(props.name);
+      const titles = (await listRecords(sql, 'task')).map((t) => t.title).join(',');
+      await props.hold?.();
+      return titles;
+    }, []);
+    return <div data-testid={props.name}>{data ?? 'none yet'}</div>;
+  }
+
+  it('reads a screen out of sight once the screens in sight have read', async () => {
+    const started: string[] = [];
+    let hold: Promise<void> | null = null;
+    const platform = await setup(
+      <>
+        <PaneShown.Provider value={false}>
+          <Read name="hidden" started={started} />
+        </PaneShown.Provider>
+        <Read name="shown" started={started} hold={() => hold} />
+      </>,
+    );
+    await waitFor(() => expect(screen.getByTestId('hidden').textContent).toBe(''));
+    await waitFor(() => expect(screen.getByTestId('shown').textContent).toBe(''));
+    let release!: () => void;
+    hold = new Promise((resolve) => (release = resolve));
+    started.length = 0;
+    await act(() => transact(platform.db, clock, (w) => w.create('task', { kind: 'inbox', title: 'Paint the fence' })));
+    await waitFor(() => expect(started).toEqual(['shown']));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(started).toEqual(['shown']);
+    act(() => release());
+    await waitFor(() => expect(screen.getByTestId('hidden').textContent).toBe('Paint the fence'));
+    expect(screen.getByTestId('shown').textContent).toBe('Paint the fence');
+    expect(started).toEqual(['shown', 'hidden']);
+  });
+
+  it('reads at once a screen that comes into sight while it waits', async () => {
+    const started: string[] = [];
+    let hold: Promise<void> | null = null;
+    let show!: () => void;
+    function Pane() {
+      const [shown, setShown] = useState(false);
+      show = () => setShown(true);
+      return (
+        <PaneShown.Provider value={shown}>
+          <Read name="hidden" started={started} />
+        </PaneShown.Provider>
+      );
+    }
+    const platform = await setup(
+      <>
+        <Pane />
+        <Read name="shown" started={started} hold={() => hold} />
+      </>,
+    );
+    await waitFor(() => expect(screen.getByTestId('shown').textContent).toBe(''));
+    hold = new Promise(() => undefined);
+    started.length = 0;
+    await act(() => transact(platform.db, clock, (w) => w.create('task', { kind: 'inbox', title: 'Paint the fence' })));
+    await waitFor(() => expect(started).toEqual(['shown']));
+    act(() => show());
+    await waitFor(() => expect(screen.getByTestId('hidden').textContent).toBe('Paint the fence'));
   });
 
   it('reports a failed query instead of throwing, and stops listening when unmounted', async () => {

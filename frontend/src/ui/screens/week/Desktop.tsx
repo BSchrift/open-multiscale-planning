@@ -133,6 +133,8 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
   const placePlanning = async () => {
     if (!plan || !planAt || late || !(await planning.place(plan, planAt))) return;
     setPlanAt(null);
+    // Its place param chose it, which would draft it again from To schedule once an Undo puts it back there.
+    setSelected(null);
     props.donePlacing();
     if (plan.flow) props.close();
   };

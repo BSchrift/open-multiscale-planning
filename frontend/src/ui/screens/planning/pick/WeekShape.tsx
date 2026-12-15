@@ -1,8 +1,8 @@
 // Planned, beside the list on desktop and as a tab on phone, named apart from This week, which goes back to the current
-// week: how what's planned splits between projects, practices and One offs against the open time (core/weekNumbers.ts),
-// and each project against its aim. On desktop it holds Add suggested, Change aims, what still needs you, and Continue,
-// named with it; on phone, the week's tasks follow it, each with its time and a way out of the week, and its name opens
-// the task's popup.
+// week: how what's planned splits between projects, practices and One offs (core/weekNumbers.ts), and each project
+// against its aim. How full the week is is Does it fit's ring. On desktop it holds Add suggested, Change aims, what
+// still needs you, and Continue, named with it; on phone, the week's tasks follow it, each with its time and a way out
+// of the week, and its name opens the task's popup.
 
 import { useId, useRef, useState } from 'react';
 import type { AimRow } from '../../../../core/capacity';
@@ -28,7 +28,7 @@ export function AimMeter(props: { aim: AimRow }) {
   return (
     <>
       <span className="mmeter" role="img" aria-label={w.alt}>
-        {/* Short of its aim, or past it, is calm blue, never amber, which means over the week's open time. Green is met. */}
+        {/* Short of its aim, or past it, is calm blue, never amber or red, which say how full the week is. Green is met. */}
         <span className={`mfill ${props.aim.got > props.aim.aim && !props.aim.skipped ? 'calm' : w.cls || 'calm'}`} style={{ width: `${props.aim.pct}%` }} />
         <span className="mtick" style={{ left: `${props.aim.tickPct}%` }} />
       </span>
@@ -44,29 +44,26 @@ export function WeekShape(props: PickProps & { phone: boolean; preview: { projec
   const aimsRef = useRef<HTMLButtonElement>(null);
   const namesId = useId();
   const need = needOf(view, props.next);
-  const over = model.use.free < 0;
   const oo = view.oneOffs.planned;
   const { preview } = props;
   const planned = model.numbers.planned;
-  const scale = Math.max(planned.total + preview.project + preview.oneOff, model.open, 1);
+  const scale = Math.max(planned.total + preview.project + preview.oneOff, 1);
   const close = (back: HTMLButtonElement | null) => () => {
     setOpen(null);
     back?.focus();
   };
   const segs = KIND_LABELS.map(({ kind, label }) => ({ cls: KIND_SEG[kind], label, min: planned[kind], adds: kind === 'project' ? preview.project : kind === 'one_off' ? preview.oneOff : 0 }));
-  // The week's time is Does it fit's, above, so this says only how it splits.
   return (
     <section className="card wkshape" aria-label="Planned">
       <h3 className="ct">Planned</h3>
-      <div className={`shapebar${over ? ' over' : ''}`}>
-        <div className="capbar" role="img" aria-label={`${segs.map((g) => `${g.label} ${formatMinutes(g.min)}`).join(', ')}, of ${formatMinutes(model.open)} open`}>
+      <div className="shapebar">
+        <div className="capbar" role="img" aria-label={segs.map((g) => `${g.label} ${formatMinutes(g.min)}`).join(', ')}>
           {/* What a selection would add shows pale after its kind, before it's added. */}
           {segs.map((g) => [
             <span key={g.cls} className={g.cls} style={{ width: pct(g.min / scale) }} />,
             g.adds > 0 && <span key={`${g.cls}-adds`} className={`${g.cls} pale`} style={{ width: pct(g.adds / scale) }} />,
           ])}
         </div>
-        <span className="mtick" style={{ left: pct(model.open / scale) }} />
       </div>
       <div className="legend">
         {segs.map((g) => (

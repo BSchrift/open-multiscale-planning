@@ -160,3 +160,14 @@ export function numbersWords(n: { planned: { total: Minutes }; free: Minutes; av
     rest: n.free < 0 ? `${formatMinutes(-n.free)} over` : `${formatMinutes(n.free)} free of ${formatMinutes(n.available)}`,
   };
 }
+
+/** From this share of the week's open time used, planning's meter reads Nearly full. */
+export const NEARLY_FULL = 0.85;
+
+export type FitState = 'calm' | 'nearly' | 'over';
+
+/** How the week-fit meter reads: over past full everywhere; nearly full from NEARLY_FULL only where `nearly` asks. */
+export function fitState(n: Pick<WeekNumbers, 'free' | 'share'>, nearly: boolean): FitState {
+  if (n.free < 0) return 'over';
+  return nearly && n.share >= NEARLY_FULL ? 'nearly' : 'calm';
+}

@@ -122,7 +122,7 @@ test('from a list: Start now, Mark done and Schedule… save at once with Undo, 
   expect(errors).toEqual([]);
 });
 
-test('from Inbox: only Mark done, and a day, which it keeps as Belongs to gives it a home', async ({ page }, info) => {
+test('from Inbox: Process and Mark done, and a day, which it keeps as Belongs to gives it a home', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page);
   // Inbox carries its count.
@@ -130,7 +130,7 @@ test('from Inbox: only Mark done, and a day, which it keeps as Belongs to gives 
   await pane(page, 'Inbox').getByRole('button', { name: 'Call the bank', exact: true }).click();
   const popup = popupOf(page, 'Call the bank');
   const actions = popup.getByRole('region', { name: 'Actions' });
-  await expect(actions.getByRole('button')).toHaveText(['Mark done']);
+  await expect(actions.getByRole('button')).toHaveText(['Process', 'Mark done']);
   await popup.getByRole('button', { name: 'Add day' }).click();
   await popup.getByLabel('Day', { exact: true }).fill('2026-11-05');
   await shoot(page, popup, (theme) => info.outputPath(`task-popup-inbox-${info.project.name}-${theme}.png`));

@@ -438,7 +438,7 @@ test("at the largest text, the task popup and a block's popup scroll whole, the 
   await textSize(page, 53);
   // At this size Today is a list, drawn once it has read the size: a block found before then is the calendar's.
   await expect(page.locator('.tdlist')).toBeVisible();
-  await openBlock(page, page.getByRole('button', { name: /^Write chapter two, 1:30pm to 4:45pm/ }), true);
+  await openBlock(page, page.getByRole('button', { name: /^(Now, )?Write chapter two, 1:30pm to 4:45pm/ }), true);
   const popup = page.getByRole('dialog', { name: 'Write chapter two' });
   await expect(popup.locator('.blocksec')).toBeVisible();
   expect(await scrollingShareIn(popup), "the block popup's share that scrolls").toBeGreaterThanOrEqual(0.5);

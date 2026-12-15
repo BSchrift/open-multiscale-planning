@@ -1820,6 +1820,11 @@ describe('Editing the item on the card', () => {
     await userEvent.type(box(), ' today');
     await userEvent.click(btn('Save'));
     await waitFor(async () => expect((await task(t.db, 'i1'))?.notes).toBe('Ask about **rates** today'));
+    // A press on Save or Cancel keeps the field's focus: on phone the thumb bar, away while the keyboard is up, would
+    // otherwise come back on the press and move the button out from under the tap.
+    await userEvent.click(btn('Edit description'));
+    expect(fireEvent.pointerDown(btn('Save'))).toBe(false);
+    expect(fireEvent.pointerDown(btn('Cancel'))).toBe(false);
   });
 
   it('says when a shared description was cut, under it, on that item only, on desktop and phone', async () => {

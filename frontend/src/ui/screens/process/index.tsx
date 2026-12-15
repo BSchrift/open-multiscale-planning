@@ -5,7 +5,9 @@
 // in thumb reach, and its list opens in a sheet, as does the form for a new home.
 //
 // A goal's backlog takes an item too: B, or A goal's backlog in the list, swaps the picker for the goals on desktop, and
-// opens a sheet of them on phone. K, or Save as a note, asks where the note lives, Attach note to, in one search over
+// opens a sheet of them on phone. With Later on this device, L or Later, after Mark done, sends it to One offs as Later,
+// in the same way: its choices of when it comes back in place of the picker, or a sheet of them (Later.tsx). Not with a
+// project in the picker. K, or Save as a note, asks where the note lives, Attach note to, in one search over
 // goals, projects and practices with On its own first: in place of the picker on desktop, in a sheet on phone. The home
 // picked there only chooses where the item goes, shown in the place field; the filled button, or Enter, saves the note.
 //
@@ -25,6 +27,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 're
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
 import { addWeeks, formatDate, formatTime, formatWeekRange, isDay, localDate, nowInstant, thisWeek } from '../../../core/dates';
 import { fileToBacklog } from '../../../core/backlog';
+import { setLater } from '../../../core/later';
 import { applyPlanChange, dueAfter, effectiveDue, msReached, sortedMilestones } from '../../../core/plan';
 import type { PlanChange, RecordWrite, Stretch } from '../../../core/plan';
 import type { InboxRow } from '../../../core/queries';
@@ -40,6 +43,7 @@ import type { Home, Made } from '../../../core/tasks';
 import type { Fields, LocalDate, Minutes, Task } from '../../../core/types';
 import { recorded } from '../../../core/undo';
 import { useLargeText } from '../../app/largeText';
+import { useLater } from '../../app/laterSetting';
 import { useProcessKeys } from '../../app/processKeys';
 import type { ScreenProps } from '../../app/registry';
 import { useCutShares } from '../../app/shareImport';
@@ -65,6 +69,7 @@ import { Item } from './Item';
 import { AllKeys, capText, keyshortcuts, Legend } from './Keys';
 import type { Editing } from './Item';
 import type { Destination, ProcessData } from './data';
+import { LaterChooser, LaterSheet } from './Later';
 import { leave, LeaveMark } from './Leave';
 import type { Leaving, Look } from './Leave';
 import { homeName, ONE_OFFS, Picker, placeKey, placeName } from './Picker';
@@ -219,6 +224,9 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // Choosing a goal's backlog: the goals in place of the picker on desktop, a sheet on phone.
   const [choosing, setChoosing] = useState(false);
   const [lastBacklog, setLastBacklog] = useState('');
+  // Later's choices of when it comes back: in place of the picker on desktop, a sheet on phone.
+  const laterOn = useLater();
+  const [latering, setLatering] = useState(false);
   // Attach note to, Save as note's second step. The home picked there is where the item goes, as a picked place is,
   // shown in the place field and saved by the filled button; until then the item stays as it is, and can still change.
   const [noting, setNoting] = useState(false);
@@ -301,6 +309,9 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const carriedPlace = !firstRun && s.last !== null && cleared !== item?.id ? placeOf(s.last) : undefined;
   const shown = note ? undefined : picked !== undefined ? picked : s.made ? placeOf(s.made.id) : carriedPlace;
   const carried = !note && picked === undefined && !s.made && carriedPlace !== undefined;
+  // Later sends the item to One offs, so not while a project or a note is chosen for it.
+  const canLater = laterOn && !!item && !note && !shown;
+  useEffect(() => setLatering(false), [item?.id]);
   // What's typed in the place field, which a new practice or goal from P or G is named by.
   const typedRef = useRef('');
   // The milestone picked in the project the picker holds, for this item, else the one suggested.
@@ -717,6 +728,28 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     refocus.current = 'pick';
   };
 
+  /** Adds the item to One offs as Later, back on `until` or with no date. Later takes off a date it came with, and its block. */
+  const toLater = (until: LocalDate | null) => {
+    if (!item) return;
+    setLatering(false);
+    const run = closing(async (w: Writer): Promise<PlanChange> => {
+      const latest = (await getRecord(w.sql, 'task', item.id)) ?? current;
+      const filed = await applyPlanChange(w, { writes: [{ type: 'task', id: item.id, fields: oneOffFields({ ...emptyDraft(today), title: latest?.title ?? name, estimate: est }, today) }] });
+      const marked = await setLater(w, [item.id], until, clock);
+      return { writes: [...marked.writes, ...filed.writes] };
+    });
+    const added = () => `Added ${name} to Later in One offs.`;
+    // Like a goal's backlog, it leaves the place carried to the next card as it was.
+    void commit(run, () => ({ sorted: s.sorted + 1 }), () => `${added()}${cameOff()}`, {
+      change: { name: 'Later', words: added },
+      look: () => ({ look: 'one_off', text: 'Later, in One offs' }),
+    });
+  };
+  const closeLater = () => {
+    setLatering(false);
+    refocus.current = 'pick';
+  };
+
   const openForm = (kind: HomeKind, name?: string, keep = false) => setForm({ kind, opener: 'pick', keep, ...(name !== undefined ? { name } : {}) });
   /** A new practice or goal from its key, named by what's typed in the place field, as its row in the list is. */
   const openHome = (kind: 'practice' | 'goal') => {
@@ -832,6 +865,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       k: () => setNoting(true),
       ...(tagsReadable ? { t: addTags } : {}),
       ...(data.backlogs.length ? { b: () => setChoosing(true) } : {}),
+      ...(canLater ? { l: () => setLatering(true) } : {}),
       ...(stretch ? {} : { w: () => toggleWeek('this'), n: () => toggleWeek('next') }),
       ...(shown ? { m: () => setNaming(true), u: () => setListing(true) } : {}),
     };
@@ -845,7 +879,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // item. A button keeps Enter too, as does the place field, whose own Enter adds.
   const onEnter = (event: ReactKeyboardEvent) => {
     if (event.key !== 'Enter' || event.altKey || event.shiftKey || event.metaKey || event.ctrlKey) return;
-    if (form || phone || delAsk || choosing || allKeys || !item) return;
+    if (form || phone || delAsk || choosing || latering || allKeys || !item) return;
     const target = event.target as HTMLElement;
     if (target !== ref.current && (target as HTMLInputElement).type !== 'range') return;
     event.preventDefault();
@@ -905,6 +939,9 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const chooser = !phone && choosing && item && (
     <BacklogChooser key={item.id} goals={data.backlogs} dateOff={dateOff} keysOn={keysOn} cap={keycap} onAdd={(id) => void file(id)} onBack={closeChooser} />
   );
+  const laterChooser = !phone && latering && item && (
+    <LaterChooser key={item.id} settings={data.settings} today={today} dateOff={dateOff} keysOn={keysOn} cap={keycap} onLater={toLater} onBack={closeLater} />
+  );
   const homeForm = form && item && (
     <HomeForm
       key={item.id}
@@ -950,6 +987,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       first={firstRun ? { last: placeOf(lastKey) } : null}
       item={name}
       backlogs={data.backlogs.length > 0}
+      later={laterOn}
       tag={s.week ? { text: weekNames ? (s.week === 'next' ? `+ ${weekNames[1]}` : '+ the plan') : s.week === 'next' ? '+ next week' : '+ this week', says: weekWords } : null}
       fieldRef={pickRef}
       typedRef={typedRef}
@@ -1082,6 +1120,11 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       Mark done
     </Button>
   );
+  const laterButton = canLater && (
+    <Button size="compact" type="button" {...keyed('L')} onClick={() => setLatering(true)}>
+      Later
+    </Button>
+  );
   const skipButton = (
     <Button size="compact" type="button" {...keyed('S')} onClick={skip}>
       Skip
@@ -1114,7 +1157,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       />
     ) : null;
   const weekKeys: [string, string][] = stretch ? [] : [['W', weekNames?.[0] ?? 'This week'], ['N', weekNames?.[1] ?? 'Next week']];
-  const allKeysSheet = allKeys && <AllKeys cap={cap} week={weekKeys} onClose={() => setAllKeys(false)} />;
+  const allKeysSheet = allKeys && <AllKeys cap={cap} week={weekKeys} later={laterOn} onClose={() => setAllKeys(false)} />;
   const leaveMark = leaving && <LeaveMark key={leaving.n} leaving={leaving} onDone={() => setLeaving((l) => (l?.n === leaving.n ? null : l))} />;
 
   if (phone) {
@@ -1148,16 +1191,19 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
               {delAsk ? (
                 deleteAsk
               ) : (
-                <div className="pxacts">
+                // With Later, its four choices sit two by two.
+                <div className={laterButton ? 'pxacts pxacts4' : 'pxacts'}>
                   {/* Four with icons don't fit a phone's width, so Undo keeps only its icon. */}
                   <Button variant="icon" label="Undo and go back" type="button" disabled={!back && !itemEdits.length} onClick={() => void undo()} icon="undo" />
                   {skipButton}
                   {markDoneButton}
+                  {laterButton}
                   {moreButton}
                 </div>
               )}
             </div>
             {choosing && <BacklogSheet goals={data.backlogs} dateOff={dateOff} last={lastBacklog} onAdd={(id) => void file(id)} onClose={closeChooser} />}
+            {latering && <LaterSheet settings={data.settings} today={today} dateOff={dateOff} onLater={toLater} onClose={closeLater} />}
             {noting && attachList && (
               <Sheet label="Attach note to" tall className="pksheet" onClose={closeNoting}>
                 <div className="between">
@@ -1199,6 +1245,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         ['↩', note ? 'Save' : shown === undefined ? 'Choose' : 'Add'],
         [cap('S'), 'Skip'],
         [cap('F'), 'Mark done'],
+        ...(canLater ? [[cap('L'), 'Later'] as const] : []),
         [cap('Z'), 'Undo'],
         [cap('H'), 'All keys'],
       ];
@@ -1232,7 +1279,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         {item ? (
           <>
             {itemCard()}
-            {homeForm || chooser || noter || (
+            {homeForm || chooser || noter || laterChooser || (
               <>
                 <h2 className="pxask">Where does it go?</h2>
                 {picker}
@@ -1245,6 +1292,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
                     <div className="row pxchoices">
                       {skipButton}
                       {markDoneButton}
+                      {laterButton}
                       {moreButton}
                     </div>
                   )}

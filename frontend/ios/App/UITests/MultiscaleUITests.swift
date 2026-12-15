@@ -26,12 +26,13 @@ extension XCUIApplication {
     func webText(_ text: String) -> XCUIElement { page.staticTexts[text] }
     /// Any kind of element, for controls whose type differs between iOS versions, such as a checkbox or a select.
     func webElement(_ label: String) -> XCUIElement { page.descendants(matching: .any)[label] }
-    /// Capture's field, which is also a search of your tasks: a combobox, which WebKit may give iOS as a text field, a
-    /// combo box or a search field. Never the label above it, which is static text.
-    var captureField: XCUIElement {
+    /// A field that's also a search of your tasks, as Capture's and an add form's Title are: a combobox, which WebKit may
+    /// give iOS as a text field, a combo box or a search field. Never the label above it, which is static text.
+    func searchField(_ label: String) -> XCUIElement {
         let types = [XCUIElement.ElementType.textField, .comboBox, .searchField].map(\.rawValue)
-        return page.descendants(matching: .any).matching(NSPredicate(format: "label == 'Capture to Inbox' AND elementType IN %@", types)).firstMatch
+        return page.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType IN %@", label, types)).firstMatch
     }
+    var captureField: XCUIElement { searchField("Capture to Inbox") }
     /// For labels that go on with a count or a time.
     func webButton(startingWith prefix: String) -> XCUIElement {
         page.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
@@ -61,6 +62,18 @@ extension XCUIApplication {
     /// Any kind of element by the start of its label, such as a row that opens a popup, which iOS calls a pop-up button.
     func webElement(startingWith prefix: String) -> XCUIElement {
         page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
+    }
+    /// Picks an option of a select by its label, never the label's own text: the select opens as a menu of the app's own
+    /// options, whatever element type this iOS gives its items. What the choice does is the caller's to check: on CI's
+    /// Simulator the select's value reads empty, whatever it shows.
+    func choose(_ option: String, in label: String, file: StaticString = #filePath, line: UInt = #line) {
+        let select = page.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND NOT (elementType IN %@)", label, [XCUIElement.ElementType.staticText.rawValue])).firstMatch
+        MultiscaleUITests.exists(select, file: file, line: line)
+        select.tap()
+        let types = [XCUIElement.ElementType.button, .menuItem, .cell].map(\.rawValue)
+        let item = descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType IN %@", option, types)).firstMatch
+        MultiscaleUITests.exists(item, file: file, line: line)
+        item.tap()
     }
     /// Taps a control that opens a screen which isn't a tab, such as planning's flow, then waits for the app's word that
     /// it shows it, without reading the page, as show(tab:) does; a tap lost, with the control still there, goes again.

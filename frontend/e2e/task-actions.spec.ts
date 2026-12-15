@@ -64,7 +64,7 @@ test('from a list: Start now, Mark done and Schedule… save at once with Undo, 
   await row.click();
   const popup = popupOf(page, 'Return the drill');
   const actions = popup.getByRole('region', { name: 'Actions' });
-  for (const name of ['Start now', 'Mark done', 'Schedule…']) {
+  for (const name of ['Start now', 'Mark done', 'Later', 'Schedule…']) {
     const action = actions.getByRole('button', { name, exact: true });
     await expect(action).toBeVisible();
     if (phone) await expectTapTarget(action);

@@ -131,7 +131,7 @@ final class TaskPopupUITests: ShellTestCase {
         let saved = app.webText("Saved Mix the dough.")
         exists(saved)
         XCTAssertTrue(saved.waitForNonExistence(timeout: patience), "Save's toast is still there. On screen:\n\(app.debugDescription)")
-        let title = app.page.textFields["Title"]
+        let title = app.searchField("Title")
         app.tapWhenInReach(app.webButton("Add task to A starter that rises"))
         app.type("Proof the dough", into: title)
         let add = app.webButton("Add")

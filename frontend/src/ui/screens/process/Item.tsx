@@ -324,7 +324,9 @@ export function Item(props: {
       <div className="pxnotes stack8">
         <NotesField value={notes} editing onChange={setNotes} onSubmit={() => void saveNotes()} />
         {props.cut && <p className="pxcutnote">{`The description was cut to ${number.format(MAX_NOTES)} characters.`}</p>}
-        <div className="row">
+        {/* A press keeps the field's focus: on phone the thumb bar, away while the keyboard is up, would come back on the
+            press and move the button out from under the tap. */}
+        <div className="row" onPointerDown={(event) => event.preventDefault()}>
           <Button variant="primary" size="compact" className={phone ? 'grow' : undefined} type="button" onClick={() => void saveNotes()}>
             Save
             {plainCap(saveNotesKey())}

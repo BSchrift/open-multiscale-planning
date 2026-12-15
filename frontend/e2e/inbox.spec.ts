@@ -667,7 +667,7 @@ test('makes a project under a new goal, a practice and a goal from cards, each o
   // A goal, keeping the item on the card to file next.
   await fromPlaceList(page, phone, 'New goal');
   await form('New goal').getByRole('textbox', { name: 'Name' }).fill('Keep the house');
-  await form('New goal').getByRole('checkbox', { name: 'Put "Fix the gate" in its backlog' }).uncheck();
+  await form('New goal').getByRole('checkbox', { name: 'Put "Fix the gate" in this goal' }).uncheck();
   await form('New goal').getByRole('checkbox', { name: 'Keep it on this card to file next' }).check();
   await form('New goal').getByRole('button', { name: 'Add goal' }).click();
   await expect(toast).toContainText('Created Keep the house.');
@@ -741,15 +741,15 @@ for (const [width, height, keyboard] of [
       expect(box.y).toBeGreaterThanOrEqual(0);
     };
     const cancel = sheet.getByRole('button', { name: 'Cancel' });
-    // The name, Time under it, and Cancel and Save all clear the keyboard.
-    for (const control of [field, sheet.getByRole('slider', { name: 'Time' }), cancel, save]) await clear(control);
+    // The name, Estimate under it, and Cancel and Save all clear the keyboard.
+    for (const control of [field, sheet.getByRole('slider', { name: 'Estimate' }), cancel, save]) await clear(control);
 
-    // Typing what matches opens the list, with Time waiting in Add details; the name, the first match, whole and inside
+    // Typing what matches opens the list, with Estimate waiting in Add details; the name, the first match, whole and inside
     // the list, and Cancel and Save still clear the keyboard, and the sheet doesn't scroll.
     await field.pressSequentially('the');
     const list = sheet.getByRole('listbox', { name: 'A new task or one you have' });
     await expect(list.getByRole('option')).toHaveCount(3);
-    await expect(sheet.getByRole('slider', { name: 'Time' })).toHaveCount(0);
+    await expect(sheet.getByRole('slider', { name: 'Estimate' })).toHaveCount(0);
     const match = list.getByRole('option').nth(1);
     for (const control of [field, match, cancel, save]) await clear(control);
     const [row, box] = [(await match.boundingBox())!, (await list.boundingBox())!];

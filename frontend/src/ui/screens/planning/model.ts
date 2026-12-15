@@ -9,8 +9,9 @@ import { blockMinutes, dayRange, nowInstant, thisWeek, today, weekRange } from '
 import type { Sql } from '../../../core/db';
 import { gatherBacklogs, gatherPlans, plannable, suggestions, weekMinutesByTask } from '../../../core/plan';
 import type { PlanContext, WeekInput } from '../../../core/plan';
-import { blocksInRange, needsNewTime, placedMinutes, projectMilestones, projectTasks, pushbackBlocks, pushbackOutcomes, shownTasks, weekPicks } from '../../../core/queries';
+import { blocksInRange, needsNewTime, oneOffTasks, placedMinutes, projectMilestones, projectTasks, pushbackBlocks, pushbackOutcomes, shownTasks, weekPicks } from '../../../core/queries';
 import type { BlockRow, QueueRow } from '../../../core/queries';
+import { isLater } from '../../../core/later';
 import { queueItems } from '../../../core/queue';
 import { beforeThisWeek } from '../../../core/dayList';
 import { CALENDAR_ID, getRecord, getSettings, listRecords, weekPlanId } from '../../../core/records';
@@ -47,11 +48,13 @@ export async function loadPlanning(sql: Sql, clock: Clock, week: LocalDate): Pro
     getSettings(sql),
     loadAnalyticsData(sql, {
       milestones: projectMilestones(sql),
-      // A paused project's tasks too, which shownTasks leaves out, each once, by id as every reader returns them.
+      // A paused project's tasks too, which shownTasks leaves out, each once, by id as every reader returns them. One offs
+      // and backlog tasks as Later reads them (core/later.ts), over shownTasks' copies.
       tasks: Promise.all([
         shownTasks(sql, { doneFrom: dayRange(today(clock), clock.zone()).from_utc, blocks: range, pushbackBefore: current, week }),
-        projectTasks(sql),
-      ]).then(([shown, ofProjects]) => [...new Map([...shown, ...ofProjects].map((t) => [t.id, t])).values()].sort((a, b) => (a.id < b.id ? -1 : 1))),
+        projectTasks(sql, { this_week: current, now: nowInstant(clock) }),
+        oneOffTasks(sql, { since: dayRange(today(clock), clock.zone()).from_utc, this_week: current, now: nowInstant(clock) }),
+      ]).then((lists) => [...new Map(lists.flat().map((t) => [t.id, t])).values()].sort((a, b) => (a.id < b.id ? -1 : 1))),
       blocks: pushbackBlocks(sql, current),
       outcomes: pushbackOutcomes(sql, current),
     }),
@@ -134,8 +137,8 @@ export function weekFit(d: FitData, clock: Clock) {
   return { slot, open, repeating, use: weekUse({ open, placed: repeating, picked }) };
 }
 
-/** The figures Pick tasks and Review share. */
-export function weekModel(d: PlanningData, clock: Clock) {
+/** The figures Pick tasks and Review share. later: this device shows Later, so a Later one off is never suggested. */
+export function weekModel(d: PlanningData, clock: Clock, later = false) {
   const { week, settings, records } = d;
   const ctx: PlanContext = { settings, clock, away: records.away };
   const plans = gatherPlans(records.projects, records.milestones, records.tasks);
@@ -161,7 +164,7 @@ export function weekModel(d: PlanningData, clock: Clock) {
     freeMin: use.free,
   };
   const oneOffs = records.tasks.filter((t) => t.kind === 'one_off');
-  const hints = suggestions(plans, oneOffs, input, ctx);
+  const hints = suggestions(plans, later ? oneOffs.filter((t) => !isLater(t, today(clock))) : oneOffs, input, ctx);
 
   const bucketOf = new Map(records.tasks.map((t) => [t.id, aimBucket(t)]));
   const add = (into: Record<string, Minutes>, taskId: string | null | undefined, minutes: Minutes) => {

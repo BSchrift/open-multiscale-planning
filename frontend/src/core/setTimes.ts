@@ -20,15 +20,14 @@ import { keepPracticeChange } from './blocks';
 import type { PracticeKeep } from './blocks';
 import type { Clock } from './clock';
 import { addDays, addWeeks, blockMinutes, dayRange, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, instantMs, isDay, isTime, localDate, localMinutes, nowInstant, thisWeek, today, weekday, weekRange, weekStart } from './dates';
-import type { Sql } from './db';
 import { applyPlanChange, minutesLeft, NO_ESTIMATE_MIN } from './plan';
 import type { PlanChange, RecordWrite } from './plan';
 import { PLANNING_LEAD_DAYS } from './planning';
 import { blocksInRange, weekPractices } from './queries';
 import type { BlockRow } from './queries';
-import { CALENDAR_ID, getRecord, getSettings, listRecords, practiceSessionId, sessionDay, weekPlanId } from './records';
+import { dueBlockId, getRecord, listRecords, practiceSessionId, sessionDay, weekPlanId } from './records';
 import type { Writer } from './records';
-import { backupTimes, existingTime, fits, isLive as wantsSessions, practiceDays, practiceTime, sessionLength, skippedSessionKey, slotContext, slotInstants, takenBy, whyNot } from './slots';
+import { backupTimes, existingTime, fits, isLive as wantsSessions, practiceDays, practiceTime, sessionLength, skippedSessionKey, slotInstants, takenBy, weekContext, whyNot } from './slots';
 import type { SlotContext, Span } from './slots';
 import type { LocalDate, Minutes, Practice, Task, TimeOfDay } from './types';
 
@@ -92,9 +91,6 @@ export function atSetTime(p: Practice, b: { id: string; start: string; end: stri
 
 const isLive = (p: Practice) => wantsSessions(p, []);
 
-/** A one off's block for the day it's due, so two devices placing it make one, as a practice's session does. */
-export const dueBlockId = (taskId: string, date: LocalDate) => `due:${taskId}:${date}`;
-
 /**
  * The day and time a one off is set to: its one date, or a repeating one's next, with its time of day. Null for one
  * that's finished, has no time, or has a range, a window or months rather than a day.
@@ -131,19 +127,6 @@ const TIMED_ONE_OFFS = `
 const TASK_BLOCKS = `
   SELECT start FROM time_block WHERE task_id = :task AND start >= :from_utc AND start < :to_utc AND deleted_at IS NULL`;
 const weeksOf = (days: readonly LocalDate[]) => [...new Set(days.map(weekStart))];
-
-/** A week's free time as slots.ts sees it, with its blocks, the same context Week and planning work from. */
-async function weekContext(sql: Sql, week: LocalDate, clock: Clock): Promise<{ ctx: SlotContext; blocks: BlockRow[] }> {
-  const [settings, sources, calendar, blocks, away] = await Promise.all([
-    getSettings(sql),
-    listRecords(sql, 'calendar_source'),
-    getRecord(sql, 'calendar', CALENDAR_ID),
-    blocksInRange(sql, weekRange(week, clock.zone())),
-    listRecords(sql, 'away_period'),
-  ]);
-  const ctx = slotContext({ week, availability: settings.availability, avoided: settings.avoided_slots, sources, calendar: calendar ?? null, blocks, clock, away });
-  return { ctx, blocks };
-}
 
 const sessionSpan = (p: Practice, id: string, date: LocalDate, start: TimeOfDay): Span => ({
   id,

@@ -15,6 +15,13 @@ function subscribe<A extends unknown[]>(channel: string, listener: (...args: A) 
 // (electron/pageCalls.ts). The preload runs again for every load.
 const page = crypto.randomUUID();
 
+// Edit › Undo goes to the page's listener, which returns false to leave it to a text field. A page from before it sets
+// none, and its text fields keep their undo.
+let undo: (() => boolean) | undefined;
+ipcRenderer.on('edit:undo', () => {
+  if (!undo?.()) ipcRenderer.send('edit:text-undo');
+});
+
 const bridge: ElectronBridge = {
   signInRedirectUri: ipcRenderer.sendSync('app:signin-uri') as string,
   db: {
@@ -43,6 +50,13 @@ const bridge: ElectronBridge = {
   ready: () => ipcRenderer.send('app:ready'),
   setAppearance: (appearance) => ipcRenderer.invoke('appearance:set', appearance),
   showMenu: (items) => ipcRenderer.invoke('menu:show', items),
+  onUndo: (listener) => {
+    undo = listener;
+    return () => {
+      if (undo === listener) undo = undefined;
+    };
+  },
+  setUndoItem: (item) => ipcRenderer.send('edit:undo-item', item),
   updates: {
     install: (release) => ipcRenderer.invoke('updates:install', release),
     staged: () => ipcRenderer.invoke('updates:staged'),

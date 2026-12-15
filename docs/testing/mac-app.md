@@ -11,6 +11,7 @@ change as the tests: a new feature gets a row, and a test that covers a cell get
 | Changing the capture shortcut in Settings | covered (desktop: "a new capture shortcut from Settings replaces the old one…") |
 | Tray: closing keeps the app running; its menu's Open, Capture and Quit | covered (desktop: "closing the window keeps the app running in the tray…", "a new capture shortcut from Settings…") |
 | The menu bar: the app menu, Edit with its roles for fields, View's zoom and full screen, and Window; no reload or developer tools | covered (desktop: "the menu bar is the app menu, Edit, View and Window, with no reload or developer tools") |
+| Edit › Undo names the change it would undo ("Undo Mark Done"), is greyed out with none, and is plain Undo in a text field or the capture window | covered (desktop: "Edit › Undo names the change it would undo, is greyed out with none, and is plain Undo in a text field"; undoKeys unit: "names the change the Mac app's Edit › Undo would undo…") |
 | Window state (size and position kept) | n/a: not kept, every launch opens at 1360 by 900 |
 | Closing the window with unsaved edits in a task | covered (desktop: "closing the window keeps the edits not yet saved…") |
 | Quitting with unsaved edits in a task: asks first, and Cancel keeps them | covered (desktop: "quitting with edits not yet saved in an open task asks first…", "quitting with edits not yet saved, Quit Anyway quits"); unit task: "with changes, quitting the app or closing the tab asks first…" |

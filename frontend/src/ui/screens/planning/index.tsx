@@ -19,6 +19,7 @@ import { AddMenu } from '../../components/AddMenu';
 import type { AddItem } from '../../components/AddMenu';
 import { useToast } from '../../components/Toast';
 import { WeekArrows } from '../../components/WeekArrows';
+import { useLater } from '../../app/laterSetting';
 import { useNav } from '../../app/nav';
 import type { Layout, ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useQuery, useStickyState, useToday } from '../../app/store';
@@ -65,7 +66,9 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
   const data = useQuery((sql) => loadPlanning(sql, clock, week), [week]).data;
   // Both read the whole history, so they're worked out only when the data changes. On a five-year account each took
   // about 200 ms.
-  const model = useMemo(() => data && weekModel(data, clock), [data, clock]);
+  // Pick tasks never suggests a Later one off where this device shows Later.
+  const later = useLater();
+  const model = useMemo(() => data && weekModel(data, clock, later), [data, clock, later]);
   const toPlace = useMemo(() => data && model && scheduleModel(data, model, [], clock).rows.filter((r) => r.toPlace > 0).length, [data, model, clock]);
   const inbox = useQuery((sql) => inboxCount(sql), []).data;
   const counts = [inbox, undefined, toPlace, undefined];
@@ -114,9 +117,9 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
     else if (!root.current?.contains(document.activeElement)) root.current?.querySelector<HTMLElement>('[aria-current="step"]')?.focus({ preventScroll: true });
   }, [step, opened]);
 
-  // A one off dated inside the week starts picked. One taken out keeps its removed pick, so it stays out. Nothing is
-  // placed for you: practices wait in Schedule with the rest. Written as automatic, since this runs on opening, maybe
-  // before a pull: another device's picks win over it.
+  // A one off dated inside the week starts picked, as does a project task or an Inbox item given a day in it. One taken
+  // out keeps its removed pick, so it stays out. Nothing is placed for you: practices wait in Schedule with the rest.
+  // Written as automatic, since this runs on opening, maybe before a pull: another device's picks win over it.
   const autoPick = useMutation(async ({ automatic: w }) => {
     for (const t of autoPickedOneOffs(await listRecords(w.sql, 'task'), week)) {
       if (!(await getRecord(w.sql, 'week_pick', weekPickId(week, t.id)))) await setWeekPick(w, week, t.id, minutesLeft(t));

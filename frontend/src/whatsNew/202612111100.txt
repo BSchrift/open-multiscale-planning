@@ -1,0 +1,1 @@
+Give a task a day of the week, and a time on it, from its time in Pick tasks.

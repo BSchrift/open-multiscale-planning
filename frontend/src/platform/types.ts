@@ -17,6 +17,12 @@ export type Appearance = 'system' | 'light' | 'dark';
 /** A choice for macOS to draw, with the key it shows (as in aria-keyshortcuts: "Alt+D" or "D"), never registered. */
 export type NativeMenuItem = { id: string; label: string; shortcut?: string; submenu?: readonly NativeMenuItem[] } | { type: 'separator' };
 
+/** The Mac app's Edit › Undo: what it says, and whether it's on. */
+export interface UndoItem {
+  label: string;
+  enabled: boolean;
+}
+
 export interface ReminderResponse {
   reminder_id: string;
   block_id: string;
@@ -139,6 +145,17 @@ export interface Platform {
    * null when it closes without a choice. Missing in a Mac app from before it, where the page draws its own.
    */
   showMenu?(items: readonly NativeMenuItem[]): Promise<string | null>;
+  /**
+   * Only in the Mac app: Edit › Undo, chosen, or pressed where the page left Cmd+Z alone. The listener returns false to
+   * leave it to the focused text field's own undo. Returns an unsubscribe function. Missing in a Mac app from before it,
+   * whose Edit › Undo is only for text.
+   */
+  onUndo?(listener: () => boolean): () => void;
+  /**
+   * Only in the Mac app: what Edit › Undo says, such as "Undo Mark Done", and whether it's on. Missing in a Mac app from
+   * before it, whose Edit › Undo always says Undo.
+   */
+  setUndoItem?(item: UndoItem): void;
   /** Only where native code can measure the app: memory, and memory warnings. */
   readonly diagnostics?: Diagnostics;
   /** The SQLite build the database runs on, for the diagnostic log. */

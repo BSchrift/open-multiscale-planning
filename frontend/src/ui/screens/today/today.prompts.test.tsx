@@ -115,6 +115,52 @@ describe('the end-of-block prompt', () => {
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b2'))?.end).toBe(at('14:25')));
   });
 
+  it('Still going says so with Undo, which puts the end back, as Cmd+Z does once its toast has gone', async () => {
+    const t = await open(async (w) => {
+      await task(w, 't2', 'Paint the fence');
+      await block(w, 'b2', 't2', '13:00', '13:55');
+    });
+    await userEvent.click(within(await dialog('Block ended')).getByRole('button', { name: 'Still going, add 30m' }));
+    expect(await screen.findByText('Added 30 minutes to Paint the fence.')).toBeVisible();
+    expect((await getRecord(t.db, 'time_block', 'b2'))?.end).toBe(at('14:25'));
+    expect(t.history.next().undo).toBe('Still going');
+    expect((await t.history.undo()).kind).toBe('done');
+    expect((await getRecord(t.db, 'time_block', 'b2'))?.end).toBe(at('13:55'));
+  });
+
+  it("each answer to the prompt has Undo, which takes the answer back and reopens what Done finished", async () => {
+    const t = await open(ended);
+    await userEvent.click(within(await dialog('Block ended')).getByRole('button', { name: 'Done' }));
+    expect(await screen.findByText('Write the report: done.')).toBeVisible();
+    expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBe(at('13:00'));
+    expect(t.history.next().undo).toBe('Answer');
+    expect((await t.history.undo()).kind).toBe('done');
+    expect((await getRecord(t.db, 'task', 't1'))?.done_at ?? null).toBeNull();
+    expect((await getRecord(t.db, 'block_outcome', outcomeId('b1')))?.deleted_at).toBeTruthy();
+
+    // Asked again, Partly's time left goes back too.
+    await userEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    await userEvent.click(within(await dialog('Block ended')).getByRole('button', { name: 'Partly' }));
+    slideTo(within(await dialog('How much is left?')).getByRole('slider', { name: 'Time left' }), 90);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.remaining_min).toBe(90));
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect((await getRecord(t.db, 'block_outcome', outcomeId('b1')))?.deleted_at).toBeTruthy());
+    expect((await getRecord(t.db, 'task', 't1'))?.remaining_min ?? null).toBeNull();
+  });
+
+  it("a practice's logged time has Undo", async () => {
+    const t = await open(async (w) => {
+      await w.create('practice', { title: 'Piano practice', target_min: 30, per: 'day', state: 'active' }, 'pr');
+      await w.create('time_block', { practice_id: 'pr', start: at('13:00'), end: at('13:30'), tz: ZONE }, 'pb');
+    });
+    await userEvent.click(within(await dialog('Block ended')).getByRole('button', { name: 'All 30m' }));
+    expect(await screen.findByText('Logged 30m')).toBeVisible();
+    expect(t.history.next().undo).toBe('Answer');
+    expect((await t.history.undo()).kind).toBe('done');
+    expect((await getRecord(t.db, 'block_outcome', outcomeId('pb')))?.deleted_at).toBeTruthy();
+  });
+
   it('Select all then Not done sends every missed block to Needs a new time', async () => {
     const t = await open(async (w) => {
       await ended(w);

@@ -5,11 +5,11 @@ import { accessSync, existsSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { app, autoUpdater as squirrel, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeTheme, net, Notification, powerMonitor, protocol, safeStorage, session, shell, Tray } from 'electron';
-import type { IpcMainEvent, IpcMainInvokeEvent, MenuItemConstructorOptions } from 'electron';
+import type { BaseWindow, IpcMainEvent, IpcMainInvokeEvent, MenuItemConstructorOptions } from 'electron';
 import Database from 'better-sqlite3';
 import type { Reminder } from '../src/core/types';
 import type { DownloadedRelease, SignedRelease } from '../src/core/updates';
-import type { NativeMenuItem, ReminderResponse } from '../src/platform/types';
+import type { NativeMenuItem, ReminderResponse, UndoItem } from '../src/platform/types';
 import { afterMove, appUpdates, MOVED_FILE, readOnlyPlace, setsLoginItem } from './appUpdates';
 import type { Updater } from './appUpdates';
 import { processEnergy } from './energy';
@@ -17,7 +17,7 @@ import { captureHotkey } from './hotkey';
 import { pageCalls } from './pageCalls';
 import { quitAfterSave } from './quitAfterSave';
 import { createReminderTimers } from './reminder-timers';
-import { appFilePath, cleanCapture, contentSecurityPolicy, isDeepLink, isExternalUrl, isOwnDbSql, isSqlValues, isWebUrl, menuItems } from './security';
+import { appFilePath, cleanCapture, contentSecurityPolicy, isDeepLink, isExternalUrl, isOwnDbSql, isSqlValues, isWebUrl, menuItems, undoItem } from './security';
 import { betterSqliteDriver } from './sqlite-driver';
 import { fileTokens } from './tokens';
 import { checkFile, webBundles } from './updates';
@@ -220,6 +220,11 @@ function createMainWindow(rollbackOpenTransaction: () => void, startHidden: bool
   mainWindow.webContents.on('did-start-navigation', (details) => {
     if (!details.isMainFrame || details.isSameDocument) return;
     pageReady = false;
+    // The next page sets Edit › Undo afresh, and one from before the app's own Undo never does.
+    if (pageUndo !== TEXT_UNDO) {
+      pageUndo = TEXT_UNDO;
+      setAppMenu();
+    }
     // No rollback here: the page keeps running until the next one commits, and its statements after a rollback would
     // each save alone. The next page's first call rolls back what this one leaves open (pageCalls.ts).
   });
@@ -258,7 +263,15 @@ function createCaptureWindow() {
   // A press while it's still loading shows it once it has drawn, rather than blank.
   captureDrawn = new Promise((resolve) => captureWindow!.once('ready-to-show', resolve));
   // Stays loaded with its text, so clicking elsewhere doesn't lose what was typed.
-  captureWindow.on('blur', () => captureWindow?.hide());
+  captureWindow.on('blur', () => {
+    captureWindow?.hide();
+    captureKey = false;
+    setAppMenu();
+  });
+  captureWindow.on('focus', () => {
+    captureKey = true;
+    setAppMenu();
+  });
   captureWindow.on('close', (event) => {
     if (quitting) return;
     event.preventDefault();
@@ -332,6 +345,23 @@ function trayMenu(hotkey: string) {
 }
 
 /**
+ * Edit › Undo, chosen or pressed. In the app's window the page has it (preload.ts): outside a text field it undoes the
+ * newest change, as Cmd+Z there does, and a text field gets its own undo back. Any other window, such as Capture's, has
+ * only its field's undo.
+ */
+function undo(_item: unknown, window: BaseWindow | undefined) {
+  if (window === mainWindow) mainWindow.webContents.send('edit:undo');
+  else if (window instanceof BrowserWindow) window.webContents.undo();
+}
+
+/** Edit › Undo for a text field alone: as a page from before the app's own Undo leaves it, and in the capture window. */
+const TEXT_UNDO: UndoItem = { label: 'Undo', enabled: true };
+/** Edit › Undo as the app's page last set it: "Undo Mark Done", or greyed out with nothing to undo. */
+let pageUndo = TEXT_UNDO;
+/** Whether the capture window has the keyboard, whose field has its own undo whatever the page's is. */
+let captureKey = false;
+
+/**
  * The menu bar: the app's menu, Edit, whose roles give text fields undo, cut, copy and paste, View, with zoom for larger
  * text and full screen, and Window. Not Electron's default, whose View menu also reloads the page and opens developer
  * tools: only a build against the dev server keeps those.
@@ -355,7 +385,23 @@ function setAppMenu() {
         { role: 'quit' },
       ],
     },
-    { role: 'editMenu' },
+    // Electron's own Edit menu on the Mac, but for Undo.
+    {
+      role: 'editMenu',
+      submenu: [
+        { id: 'undo', ...(captureKey ? TEXT_UNDO : pageUndo), accelerator: 'CmdOrCtrl+Z', click: undo },
+        { role: 'redo' },
+        { type: 'separator' },
+        { role: 'cut' },
+        { role: 'copy' },
+        { role: 'paste' },
+        { role: 'pasteAndMatchStyle' },
+        { role: 'delete' },
+        { role: 'selectAll' },
+        { type: 'separator' },
+        { label: 'Speech', submenu: [{ role: 'startSpeaking' }, { role: 'stopSpeaking' }] },
+      ],
+    },
     {
       label: 'View',
       submenu: [...develop, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }],
@@ -597,6 +643,18 @@ function start() {
     for (const url of heldLinks.splice(0)) mainWindow.webContents.send('deep-link', url);
     // After the page, so it doesn't slow the app's own start.
     if (!captureWindow) createCaptureWindow();
+  });
+  // Edit › Undo that the page left to the focused text field.
+  ipcMain.on('edit:text-undo', (event) => {
+    if (event.sender === mainWindow.webContents) mainWindow.webContents.undo();
+  });
+  // What Edit › Undo says, as the page's undo history and focus change. A label can't change on a menu macOS has drawn,
+  // so the menu bar is made again.
+  ipcMain.on('edit:undo-item', (event, item: unknown) => {
+    const checked = undoItem(item);
+    if (event.sender !== mainWindow.webContents || !checked) return;
+    pageUndo = checked;
+    setAppMenu();
   });
 
   const saveThroughPage = savesThroughPage();

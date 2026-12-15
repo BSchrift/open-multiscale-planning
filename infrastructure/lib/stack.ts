@@ -43,7 +43,7 @@ import { DELEGATION_ROLE_NAME } from './control-stack.ts';
 import { securityHeaders } from './headers.ts';
 import { PagingLink } from './paging-link.ts';
 import { PERF_NAMESPACE, perfDashboard, serverWidgets } from './perf-dashboard.ts';
-import { PIPELINE_ROLE_NAME, RELEASE_ROLE_NAME } from './pipeline-stack.ts';
+import { PIPELINE_ROLE_NAME, PUBLISH_ROLE_NAME, PUBLISHER_ROLE_NAME, RELEASE_ROLE_NAME } from './pipeline-stack.ts';
 
 export interface MultiscaleStackProps {
   envName: EnvName;
@@ -1213,20 +1213,21 @@ export class MultiscaleStack extends Stack {
       alarmAction,
     }) : undefined;
 
-    // What the release pipeline (lib/pipeline-stack.ts) signs in as to test this environment and publish to it: the
-    // deployed suites' reads, and the release bucket. It deploys through CDK's bootstrap roles instead.
+    // What the release pipeline (lib/pipeline-stack.ts) signs in as to test this environment: the deployed suites' reads,
+    // and the release bucket's, to see what each surface serves. The steps that sign in as it install and run npm
+    // packages, so it writes nothing. Only the publishing step, which runs none, writes the release bucket, as the publish
+    // role below. The pipeline deploys through CDK's bootstrap roles instead.
+    // By account and name rather than by the role itself, which IAM would need to exist before this.
+    const pipelineRole = (name: string) => new AccountPrincipal(pipelineAccount).withConditions({
+      ArnEquals: { 'aws:PrincipalArn': `arn:${this.partition}:iam::${pipelineAccount}:role/${name}` },
+    });
     if (pipelineAccount && releaseBucket) {
-      const release = new Role(this, 'ReleaseRole', {
-        roleName: RELEASE_ROLE_NAME,
-        // By account and name rather than by the role itself, which IAM would need to exist before this.
-        assumedBy: new AccountPrincipal(pipelineAccount).withConditions({
-          ArnEquals: { 'aws:PrincipalArn': `arn:${this.partition}:iam::${pipelineAccount}:role/${PIPELINE_ROLE_NAME}` },
-        }),
-      });
-      // The test users' passwords, beside the Google secrets the Lambdas read.
+      const release = new Role(this, 'ReleaseRole', { roleName: RELEASE_ROLE_NAME, assumedBy: pipelineRole(PIPELINE_ROLE_NAME) });
+      // The suites' users' passwords by name, beside the Google secrets the Lambdas read: not every password under the
+      // environment's path, which holds the App Store reviewer's too.
       release.addToPolicy(new PolicyStatement({
         actions: ['ssm:GetParameter'],
-        resources: [this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: `multiscale/${envName}/*-user-password` })],
+        resources: ['test', 'second-test', 'history'].map((user) => this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: `multiscale/${envName}/${user}-user-password` })),
       }));
       // Smoke: that logs and metrics arrive. GetMetricStatistics has no resource to scope it to.
       release.addToPolicy(new PolicyStatement({ actions: ['logs:FilterLogEvents'], resources: [apiLogs.logGroupArn, calendarLogs.logGroupArn] }));
@@ -1240,7 +1241,14 @@ export class MultiscaleStack extends Stack {
       if (paging) release.addToPolicy(new PolicyStatement({ actions: ['cloudwatch:SetAlarmState'], resources: [paging.smoke.alarmArn] }));
       // The outputs the app builds and suites read.
       release.addToPolicy(new PolicyStatement({ actions: ['cloudformation:DescribeStacks'], resources: [this.stackId] }));
-      releaseBucket.grantReadWrite(release);
+      releaseBucket.grantRead(release);
+
+      // What the publishing step signs in as: the outputs, which name the bucket and hosts, and the release bucket, to
+      // upload a version and switch each surface to it. Nothing it does deletes anything, so it may not.
+      const publish = new Role(this, 'PublishRole', { roleName: PUBLISH_ROLE_NAME, assumedBy: pipelineRole(PUBLISHER_ROLE_NAME) });
+      publish.addToPolicy(new PolicyStatement({ actions: ['cloudformation:DescribeStacks'], resources: [this.stackId] }));
+      releaseBucket.grantRead(publish);
+      releaseBucket.grantPut(publish);
     }
 
     // Read by scripts/deploy.sh, scripts/smoke.sh and the setup guide.

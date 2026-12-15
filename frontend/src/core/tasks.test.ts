@@ -245,7 +245,7 @@ describe('closeProject', () => {
         await w.set('task', 't', { milestone_id: 'm1' });
         await w.create('task', { kind: 'project', title: 'Feed the starter', project_id: 'p', milestone_id: 'm2', done_at: '2026-10-09T12:00:00Z' }, 'fed');
       });
-      const undo = await transact(db, clock, (w) => closeProject(w, 'p', state, clock, { moveToBacklog: true }));
+      const undo = await transact(db, clock, (w) => closeProject(w, 'p', state, clock, { rest: 'backlog' }));
 
       expect((await getRecord(db, 'project', 'p'))?.state).toBe(state);
       // Nothing is cancelled: the open tasks are in the backlog, last, and remember the milestone they came from.
@@ -267,11 +267,133 @@ describe('closeProject', () => {
     });
   }
 
-  it('cancels as before when the project has no goal, even when asked to move', async () => {
+  it('drops as before when the project has no goal, even when asked to move to its backlog', async () => {
     const { clock, db } = await setup();
     await transact(db, clock, (w) => w.create('project', { title: 'Write the report', state: 'active', start: '2026-10-01', end: '2026-10-31' }, 'p'));
-    await transact(db, clock, (w) => closeProject(w, 'p', 'finished', clock, { moveToBacklog: true }));
+    await transact(db, clock, (w) => closeProject(w, 'p', 'finished', clock, { rest: 'backlog' }));
     expect(await getRecord(db, 'task', 't')).toMatchObject({ project_id: 'p', cancelled_at: NOW, cancelled_by: 'p' });
+  });
+
+  /** A goal with project p and a second project q with a milestone, each with its own open tasks and milestones. */
+  async function withPlaces() {
+    const { clock, db } = await setup();
+    await transact(db, clock, async (w) => {
+      await w.create('objective', { title: 'Home', state: 'active' }, 'home');
+      await w.create('project', { objective_id: 'home', title: 'Kitchen renovation', state: 'active', start: '2026-10-01', end: '2026-10-31' }, 'p');
+      await w.create('milestone', { project_id: 'p', title: 'Cabinets', due: '2026-10-20' }, 'm1');
+      await w.set('task', 't', { milestone_id: 'm1', schedule: { type: 'once', from: '2026-11-10' }, next_due: '2026-11-10' });
+      await w.create('task', { kind: 'project', title: 'Order tiles', project_id: 'p', milestone_id: 'm1' }, 'tiles');
+      await w.create('task', { kind: 'project', title: 'Measure the walls', project_id: 'p' }, 'walls');
+      await w.create('project', { objective_id: 'home', title: 'Build the garden shed', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'q');
+      await w.create('milestone', { project_id: 'q', title: 'Lay the base', due: '2026-12-01' }, 'qm');
+    });
+    return { clock, db };
+  }
+
+  /** Every record the tests touch, without fields that are unset, so a field undone to null reads as never set. */
+  async function snapshot(db: Awaited<ReturnType<typeof setup>>['db']) {
+    const clean = (r: object) => Object.fromEntries(Object.entries(r).filter(([, v]) => v !== null && v !== undefined));
+    const out: Record<string, unknown>[] = [];
+    for (const type of ['task', 'milestone', 'project', 'time_block', 'week_pick'] as const) {
+      for (const r of await listRecords(db, type, { includeDeleted: true })) if (!r.id.startsWith('backlog:')) out.push(clean(r));
+    }
+    return out;
+  }
+
+  it('sends each task where it was chosen, and the rest where rest says', async () => {
+    const { clock, db } = await withPlaces();
+    await transact(db, clock, (w) => w.create('task', { kind: 'project', title: 'Pick a sink', project_id: 'p' }, 'sink'));
+    await transact(db, clock, (w) => w.create('task', { kind: 'project', title: 'Call the plumber', project_id: 'p' }, 'plumber'));
+    await transact(db, clock, (w) => w.create('task', { kind: 'project', title: 'Paint', project_id: 'p' }, 'paint'));
+    await transact(db, clock, (w) =>
+      closeProject(w, 'p', 'finished', clock, {
+        each: { t: 'oneoffs', tiles: 'backlog', walls: 'inbox', sink: { project: 'q', milestone: 'qm' }, plumber: { project: 'q', milestone: null }, paint: 'done' },
+        rest: 'delete',
+      }),
+    );
+
+    // One offs keeps a dated task's date, as Belongs to does.
+    expect(await getRecord(db, 'task', 't')).toMatchObject({ kind: 'one_off', project_id: null, milestone_id: null, next_due: '2026-11-10' });
+    expect(await getRecord(db, 'task', 'tiles')).toMatchObject({ kind: 'project', project_id: 'backlog:home', milestone_id: null, moved_from: 'm1' });
+    expect(await getRecord(db, 'task', 'walls')).toMatchObject({ kind: 'inbox', project_id: null, milestone_id: null, schedule: null, next_due: null });
+    expect(await getRecord(db, 'task', 'sink')).toMatchObject({ kind: 'project', project_id: 'q', milestone_id: 'qm', moved_from: null });
+    expect(await getRecord(db, 'task', 'plumber')).toMatchObject({ kind: 'project', project_id: 'q', milestone_id: null });
+    expect((await getRecord(db, 'task', 'paint'))?.done_at).toBe(NOW);
+    // Not in each, so it takes rest.
+    expect((await getRecord(db, 'task', 'other'))?.deleted_at).toBe(NOW);
+    // Nothing chosen was dropped, so nothing is marked for Restore and the log entry reopens only the project.
+    for (const id of ['t', 'tiles', 'walls', 'sink', 'plumber', 'paint', 'other']) expect((await getRecord(db, 'task', id))?.cancelled_at).toBeUndefined();
+    expect((await getRecord(db, 'project', 'p'))?.slip_log?.at(-1)?.undo).toEqual([{ type: 'project', id: 'p', fields: { state: 'active' } }]);
+  });
+
+  it('frees the time of tasks marked done or deleted, and moved tasks keep theirs', async () => {
+    for (const [goes, freed] of [
+      ['done', true],
+      ['delete', true],
+      ['oneoffs', false],
+      ['backlog', false],
+      ['inbox', false],
+      [{ project: 'q', milestone: 'qm' }, false],
+    ] as const) {
+      const { clock, db } = await withPlaces();
+      await transact(db, clock, (w) => closeProject(w, 'p', 'dropped', clock, { each: { t: goes }, rest: 'oneoffs' }));
+      expect((await getRecord(db, 'time_block', 'future'))?.cancelled).toBe(freed ? true : undefined);
+      expect((await getRecord(db, 'week_pick', 'pick:2026-11-09:t'))?.deleted_at).toBe(freed ? NOW : undefined);
+      // A block under way and the past stay, as closeTask leaves them.
+      expect((await getRecord(db, 'time_block', 'started'))?.cancelled).toBeUndefined();
+      expect((await getRecord(db, 'week_pick', 'pick:2026-10-26:t'))?.deleted_at).toBeUndefined();
+    }
+  });
+
+  it('drops a milestone a move or delete leaves with nothing open, but not one whose tasks were marked done or dropped', async () => {
+    const { clock, db } = await withPlaces();
+    await transact(db, clock, async (w) => {
+      await w.create('milestone', { project_id: 'p', title: 'Floor', due: '2026-10-25' }, 'floor');
+      await w.create('milestone', { project_id: 'p', title: 'Lights', due: '2026-10-26' }, 'lights');
+      await w.create('milestone', { project_id: 'p', title: 'Paint', due: '2026-10-27' }, 'paint');
+      await w.create('milestone', { project_id: 'p', title: 'Met already', due: '2026-10-05', met_at: '2026-10-05T12:00:00Z' }, 'met');
+      await w.create('task', { kind: 'project', title: 'Lay the floor', project_id: 'p', milestone_id: 'floor' }, 'lay');
+      await w.create('task', { kind: 'project', title: 'Hang the lights', project_id: 'p', milestone_id: 'lights' }, 'hang');
+      await w.create('task', { kind: 'project', title: 'Paint the walls', project_id: 'p', milestone_id: 'paint' }, 'brush');
+      await w.create('task', { kind: 'project', title: 'Late extra', project_id: 'p', milestone_id: 'met' }, 'extra');
+    });
+    await transact(db, clock, (w) =>
+      closeProject(w, 'p', 'finished', clock, { each: { t: 'inbox', tiles: { project: 'q', milestone: 'qm' }, lay: 'delete', hang: 'done', extra: 'oneoffs' }, rest: 'drop' }),
+    );
+    expect((await getRecord(db, 'milestone', 'm1'))?.dropped_at).toBe(NOW);
+    expect((await getRecord(db, 'milestone', 'floor'))?.dropped_at).toBe(NOW);
+    // Its task was marked done, so it reads as met, which it is.
+    expect((await getRecord(db, 'milestone', 'lights'))?.dropped_at).toBeUndefined();
+    // Its task was dropped with the project, so Restore brings both back.
+    expect((await getRecord(db, 'milestone', 'paint'))?.dropped_at).toBeUndefined();
+    expect((await getRecord(db, 'milestone', 'met'))?.dropped_at).toBeUndefined();
+    expect((await getRecord(db, 'milestone', 'qm'))?.dropped_at).toBeUndefined();
+  });
+
+  it('keeps a milestone that still holds a task dropped with the project, so Restore brings both back', async () => {
+    const { clock, db } = await withPlaces();
+    await transact(db, clock, (w) => closeProject(w, 'p', 'dropped', clock, { each: { t: 'backlog' }, rest: 'drop' }));
+    // tiles was dropped and is still in m1.
+    expect((await getRecord(db, 'milestone', 'm1'))?.dropped_at).toBeUndefined();
+    expect(await getRecord(db, 'task', 'tiles')).toMatchObject({ cancelled_at: NOW, cancelled_by: 'p', milestone_id: 'm1' });
+    // Only the dropped tasks are in the log entry, for Restore.
+    expect((await getRecord(db, 'project', 'p'))?.slip_log?.at(-1)?.undo).toEqual([
+      { type: 'project', id: 'p', fields: { state: 'active' } },
+      { type: 'task', id: 'other', fields: { cancelled_at: null, cancelled_by: null } },
+      { type: 'task', id: 'tiles', fields: { cancelled_at: null, cancelled_by: null } },
+      { type: 'task', id: 'walls', fields: { cancelled_at: null, cancelled_by: null } },
+    ]);
+  });
+
+  it('undoes a mix of choices exactly, in one change', async () => {
+    const { clock, db } = await withPlaces();
+    const before = await snapshot(db);
+    const undo = await transact(db, clock, (w) =>
+      closeProject(w, 'p', 'finished', clock, { each: { t: 'done', tiles: { project: 'q', milestone: 'qm' }, walls: 'delete' }, rest: 'backlog' }),
+    );
+    expect(await snapshot(db)).not.toEqual(before);
+    await transact(db, clock, (w) => applyPlanChange(w, undo));
+    expect(await snapshot(db)).toEqual(before);
   });
 
   it("logs the close with an undo that clears the marks too, so an older app's Restore leaves none behind", async () => {

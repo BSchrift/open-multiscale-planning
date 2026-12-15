@@ -8,6 +8,14 @@ import { protocol } from '@multiscale/config';
 /** The longest description, counted in UTF-16 units as the field counts them: never more characters than the server takes. */
 export const MAX_NOTES = protocol.records.maxNotesChars;
 
+/**
+ * The text as a description is saved: controls dropped, and a lone CR, U+2028 and U+2029 as line breaks. The server
+ * stores each of those as a six-byte escape, so a description of MAX_NOTES of them would be too large to sync.
+ */
+export function notesText(text: string): string {
+  return text.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '').replace(/\r\n|[\r\u2028\u2029]/g, '\n');
+}
+
 export type Span =
   | { kind: 'text'; text: string }
   | { kind: 'bold' | 'italic'; children: Span[] }

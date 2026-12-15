@@ -92,26 +92,27 @@ func TestTheDeleteBodyIsReadAsGoReadsJSON(t *testing.T) {
 	}
 }
 
-// The callback is public, so whatever its query holds, the page says only one of its own sentences.
+// The callback is public, so whatever its query holds, it sends the browser only where Calendar.Callback said, or its
+// page says its one sentence.
 func FuzzCalendarCallback(f *testing.F) {
 	for _, seed := range []struct{ state, code string }{
 		{"state-1", "code-1"}, {"", "code"}, {"state", ""}, {"<script>alert(1)</script>", "x"}, {"a&b=c", "%00"}, {"Calendar", "connected"},
 	} {
-		for pick := range uint8(5) {
+		for pick := range uint8(3) {
 			f.Add(seed.state, seed.code, pick)
 		}
 	}
-	errs := []error{nil, ErrInvalidState, ErrScopesMissing, ErrAccountTaken, errors.New("google is down")}
-	pages := []string{
-		"Calendar connected. You can close this window.",
-		"Calendar not connected.",
-		"Calendar not connected. Leave every permission Google asks for ticked, then connect again.",
-		"Calendar not connected. This Google account is connected to another Multiscale account. Disconnect it there, or connect a different Google account.",
-	}
+	errs := []error{nil, ErrInvalidState, errors.New("ssm down")}
+	const back = "multiscale://auth/callback?calendar_code=c&calendar_state=s"
 	f.Fuzz(func(t *testing.T, state, code string, pick uint8) {
-		s, _ := newServer(&fakeSyncer{}, &fakeCalendar{err: errs[int(pick)%len(errs)]})
+		err := errs[int(pick)%len(errs)]
+		s, _ := newServer(&fakeSyncer{}, &fakeCalendar{back: back, err: err})
 		rec := do(s, "GET", "/calendar/callback?state="+url.QueryEscape(state)+"&code="+url.QueryEscape(code), "", "")
-		if !slices.Contains(pages, rec.Body.String()) {
+		if err == nil && state != "" && code != "" {
+			if rec.Code != 302 || rec.Header().Get("Location") != back || rec.Body.Len() != 0 {
+				t.Fatalf("%d %v %q", rec.Code, rec.Header(), rec.Body)
+			}
+		} else if rec.Body.String() != "Calendar not connected." || rec.Header().Get("Location") != "" {
 			t.Fatalf("%d %q", rec.Code, rec.Body)
 		}
 	})

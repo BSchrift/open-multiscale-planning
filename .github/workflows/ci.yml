@@ -14,10 +14,11 @@ permissions:
   contents: read
 
 # A pull request's new push cancels its checks still running for the push before, so they don't hold macOS runners.
-# Each push to main gets a group of its own, so none is cancelled or left waiting behind another.
+# Pushes to main share one group: the run under way finishes, and a newer push replaces a run still waiting, so main's
+# queue holds at most one run behind the current one (owner, Dec 13).
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: true
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   frontend:

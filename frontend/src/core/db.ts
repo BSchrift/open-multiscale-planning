@@ -9,6 +9,7 @@
 // - `records.id` has no declared type. Comparing a JSON field with a TEXT column applies text affinity, and an
 //   index on a JSON expression then can't be used. Stored ids are still text.
 // - Statistics must exist, so `PRAGMA optimize=0x10002` runs at each open.
+// - `PRAGMA secure_delete=ON` runs at each open too, so deleted text doesn't stay in the file.
 // - Filter a JSON field in a subquery, not a LEFT JOIN onto a view.
 // Views are read-only conveniences with one column per field, rebuilt at open when they differ from this code's. Writes
 // go through records.ts only.
@@ -204,6 +205,8 @@ export const RECORD_FIELDS = {
     'plans',
     'became',
     'kept_at',
+    'later_on',
+    'later_until',
     'link_offers_answered',
     'tags',
     'deleted_at',
@@ -399,6 +402,9 @@ function randomDeviceId(): string {
  * only when a breaking migration says this app can't use the database, rather than risk damaging it.
  */
 export async function openDb(driver: SqlDriver, migrations: readonly Migration[] = MIGRATIONS): Promise<Db> {
+  // Deleted rows are overwritten with zeros rather than left in free pages, so what retention or an account switch
+  // removes can't be read back from the file. It holds for this connection only, hence at every open.
+  await driver.all('PRAGMA secure_delete=ON', []);
   const { version: current, minApp } = await schemaState(driver);
   const latest = Math.max(0, ...migrations.map((m) => m.version));
   if (minApp > latest) throw new Error(`Database version ${minApp} is newer than this app (${latest})`);

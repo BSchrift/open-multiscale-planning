@@ -202,7 +202,7 @@ func (c *countedSync) Sync(ctx context.Context, sub string, req sync.Request) (s
 
 // signedInRoutes are the routes that need a sub, by method and path.
 var signedInRoutes = map[string]bool{
-	"POST /sync": true, "POST /calendar/connect": true, "POST /calendar/refresh": true, "POST /calendar/disconnect": true,
+	"POST /sync": true, "POST /calendar/connect": true, "POST /calendar/finish": true, "POST /calendar/refresh": true, "POST /calendar/disconnect": true,
 	"POST /v1/logs": true, "POST /files/upload": true, "POST /files/download": true, "GET /files/usage": true,
 	"POST /account/export": true, "GET /account/export": true, "POST /account/delete": true,
 }

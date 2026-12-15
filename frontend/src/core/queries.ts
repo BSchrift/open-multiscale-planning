@@ -49,6 +49,18 @@ const FINISHED_TAGS = `(:tags IS NULL OR (
         SELECT COUNT(DISTINCT j.value) FROM json_each(t.tags) j WHERE j.value IN (SELECT value FROM json_each(:tags))
       ) >= CASE :match WHEN 'all' THEN json_array_length(:tags) ELSE 1 END)`;
 
+/**
+ * A task's data as Later reads it, from a query on records (later.ts): with later_on and later_until left out when
+ * something written since says it's for now. A date given or taken off moves next_due's clock past the mark's, and a
+ * pick from :this_week on or a block not yet started at :now is a record of its own. Only marked tasks look further.
+ */
+const laterData = (r: string) => `CASE WHEN json_extract(${r}.data, '$.later_on') IS NOT NULL AND (
+        COALESCE(json_extract(${r}.clocks, '$.next_due'), '') > json_extract(${r}.clocks, '$.later_on')
+        OR EXISTS (SELECT 1 FROM week_pick lp WHERE lp.task_id = ${r}.id AND lp.week_start >= :this_week AND lp.deleted_at IS NULL)
+        OR EXISTS (SELECT 1 FROM time_block lb WHERE lb.task_id = ${r}.id AND lb.start > :now
+                   AND lb.started_at IS NULL AND lb.cancelled IS NOT 1 AND lb.deleted_at IS NULL))
+      THEN json_remove(${r}.data, '$.later_on', '$.later_until') ELSE ${r}.data END`;
+
 export const SQL = {
   inbox: `
     SELECT id, title, estimate_min, notes IS NOT NULL AND notes != '' AS has_notes, tags, schedule, deadline, between_from, between_to,
@@ -200,7 +212,7 @@ export const SQL = {
     GROUP BY memo_id, kind`,
 
   oneOffs: `
-    SELECT id, data
+    SELECT id, ${laterData('records')} AS data
     FROM records
     WHERE type = 'task' AND json_extract(data, '$.kind') = 'one_off'
       AND json_extract(data, '$.deleted_at') IS NULL AND json_extract(data, '$.cancelled_at') IS NULL
@@ -421,7 +433,7 @@ export const QUERY_INDEX = {
   taggedWith: ['records_by_type'],
   heldTags: ['records_by_type'],
   noteAttachments: [],
-  oneOffs: ['task_kind'],
+  oneOffs: ['task_kind', 'pick_week', 'block_task'],
   completionsSince: [],
   doneTasks: ['task_done'],
   doneCompletions: ['completion_done'],
@@ -751,9 +763,12 @@ export async function finishedCount(sql: Sql, params: { tags?: TagFilter | null 
   return (await sql.get<{ n: number }>(SQL.finishedCount, tagParams(params.tags)))?.n ?? 0;
 }
 
-/** One offs still open, or finished since the start of today, as whole records for schedule.oneOffRows. */
-export async function oneOffTasks(sql: Sql, params: { since: Instant }): Promise<Task[]> {
-  const rows = await sql.all<{ id: string; data: string }>(SQL.oneOffs, { since: params.since });
+/**
+ * One offs still open, or finished since the start of today, as whole records for schedule.oneOffRows, read for Later as
+ * of this week's start and now (later.ts).
+ */
+export async function oneOffTasks(sql: Sql, params: { since: Instant; this_week: LocalDate; now: Instant }): Promise<Task[]> {
+  const rows = await sql.all<{ id: string; data: string }>(SQL.oneOffs, { since: params.since, this_week: params.this_week, now: params.now });
   return rows.map(({ id, data }) => ({ ...(JSON.parse(data) as Omit<Task, 'id'>), id }));
 }
 

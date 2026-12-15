@@ -526,15 +526,15 @@ describe('runSync failures', () => {
     expect(s.record(big)).toBeUndefined();
   });
 
-  // Go writes each line or paragraph separator as a 6-byte escape where JSON.stringify writes 3 bytes, so a note of them
-  // at the most characters allowed is about 60 KB here and 120 KB to the server.
+  // Go writes each line or paragraph separator as a 6-byte escape where JSON.stringify writes 3 bytes, so 20,000 of them
+  // are about 60 KB here and 120 KB to the server. In a title, since a description is saved with them as line breaks.
   it('measures a record as the server does, line separators included, and sets aside one too large by its measure', async () => {
     const db = await openTestDb();
     const s = server();
-    await transact(db, clock, (w) => w.create('task', { kind: 'inbox', title: 'Separators', notes: '\u2028'.repeat(20_000) }, 'sep'));
+    await transact(db, clock, (w) => w.create('task', { kind: 'inbox', title: '\u2028'.repeat(20_000) }, 'sep'));
     await expect(runSync(db, s.send)).rejects.toMatchObject({ code: 'too_large' });
     expect(s.requests.flatMap((r) => r.changes)).toEqual([]);
-    expect((await outbox(db)).map((r) => r.record_id)).toEqual(['sep', 'sep', 'sep']);
+    expect((await outbox(db)).map((r) => r.record_id)).toEqual(['sep', 'sep']);
   });
 
   // Like the server's check on a description: one task's is too long, and the whole request is refused with
@@ -988,9 +988,10 @@ describe('createHttpSend', () => {
     await expect(respond(json(400, { error: 'invalid_tags' }))).rejects.toMatchObject({ code: 'too_large' });
     await expect(respond(json(400, { error: 'invalid_tag_colours' }))).rejects.toMatchObject({ code: 'too_large' });
     await expect(respond(json(400, { error: 'invalid_link_offers' }))).rejects.toMatchObject({ code: 'too_large' });
-    // The same for a deadline or a time range it can't take.
+    // The same for a deadline, a time range or a Later mark it can't take.
     await expect(respond(json(400, { error: 'invalid_deadline' }))).rejects.toMatchObject({ code: 'too_large' });
     await expect(respond(json(400, { error: 'invalid_between' }))).rejects.toMatchObject({ code: 'too_large' });
+    await expect(respond(json(400, { error: 'invalid_later' }))).rejects.toMatchObject({ code: 'too_large' });
   });
 
   // No app fills a request past what the server reads, but one the server finds too large as a whole has a record in it

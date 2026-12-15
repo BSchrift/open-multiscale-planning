@@ -33,6 +33,13 @@ export function PopupShell(props: {
   /** The record's own way to go, at the bar's left, such as Delete task. */
   remove?: { label: string; run(): void };
   save?: { ref: Ref<HTMLButtonElement>; submit(event: FormEvent): void };
+  /** Another class on the sheet, such as a note's. */
+  className?: string;
+  /** Esc and the backdrop, when they first close something open inside, as a note's Belongs to search. Else `leave`. */
+  onClose?(): void;
+  /** In the sheet before the form, such as a note's Belongs to search on phone, with `hideForm` while it shows. */
+  before?: ReactNode;
+  hideForm?: boolean;
 }) {
   const { layout } = useApp();
   const phone = layout === 'phone';
@@ -48,8 +55,9 @@ export function PopupShell(props: {
 
   const submit = (event: FormEvent) => (props.save ? props.save.submit(event) : event.preventDefault());
   return (
-    <Sheet label={props.label} className={big ? 'taskpop big' : 'taskpop'} onClose={props.leave}>
-      <form className="taskpopform" onSubmit={submit} noValidate>
+    <Sheet label={props.label} className={`taskpop${props.className ? ` ${props.className}` : ''}${big ? ' big' : ''}`} onClose={props.onClose ?? props.leave}>
+      {props.before}
+      <form className="taskpopform" onSubmit={submit} noValidate hidden={props.hideForm}>
         <div className="taskpoptop">
           {phone && <div className="taskpopgrab" aria-hidden="true" />}
           <div className="taskpophead">

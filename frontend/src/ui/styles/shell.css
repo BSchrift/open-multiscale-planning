@@ -197,7 +197,7 @@ p {
 [data-layout='phone'] .flowpane {
   position: fixed;
   inset: 0;
-  z-index: calc(var(--z-raised) + 6);
+  z-index: calc(var(--z-nav) + 2);
   display: flex;
   flex-direction: column;
   padding-top: env(safe-area-inset-top);
@@ -226,7 +226,7 @@ p {
 [data-layout='phone'] .tabs {
   position: absolute;
   inset: auto 0 0;
-  z-index: calc(var(--z-raised) + 3);
+  z-index: var(--z-nav);
   box-shadow: var(--shadow-1), 0 var(--space-4) 0 var(--space-4) var(--ground), 0 var(--space-12) 0 var(--space-4) var(--ground);
 }
 
@@ -496,11 +496,11 @@ p {
 
 /* On phone it's a sheet, above the task popup when Move… in the popup asks. */
 [data-layout='phone'] .sheet.bothsheet {
-  z-index: calc(var(--z-sticky) + 4);
+  z-index: calc(var(--z-overlay) + 5);
 }
 
 [data-layout='phone'] .scrim:has(+ .sheet.bothsheet) {
-  z-index: calc(var(--z-sticky) + 3);
+  z-index: calc(var(--z-overlay) + 4);
 }
 
 /* Shared widgets that need the same frame on both layouts. */

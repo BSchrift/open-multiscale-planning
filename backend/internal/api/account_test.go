@@ -162,7 +162,7 @@ func TestADeletedAccountIsRefusedEverywhereItCouldWrite(t *testing.T) {
 	a := &fakeAccount{deleted: map[string]bool{testSub: true}}
 	s := accountServer(a)
 	for _, route := range [][2]string{
-		{"POST", "/calendar/connect"}, {"POST", "/calendar/refresh"}, {"POST", "/calendar/disconnect"},
+		{"POST", "/calendar/connect"}, {"POST", "/calendar/finish"}, {"POST", "/calendar/refresh"}, {"POST", "/calendar/disconnect"},
 		{"POST", "/files/upload"}, {"POST", "/files/download"}, {"GET", "/files/usage"},
 		{"POST", "/account/export"}, {"GET", "/account/export"},
 	} {

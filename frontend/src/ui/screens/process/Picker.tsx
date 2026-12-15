@@ -49,7 +49,7 @@ type Foot = 'backlog' | 'note' | HomeKind;
 type Row = { key: string; kind: 'one' } | { key: string; kind: 'project'; dest: Destination } | { key: string; kind: 'foot'; foot: Foot };
 
 /** What the foot rows that aren't a new home say. */
-const SOMEWHERE = { backlog: "A goal's backlog…", note: 'Save as a note…' } as const;
+const SOMEWHERE = { backlog: 'A goal, no project…', note: 'Save as a note…' } as const;
 /** The words each kind of save is found by besides its name, and One offs' (the full-text search spec). */
 const SAVE_WORDS: Record<Foot, string> = { backlog: SOMEWHERE.backlog, note: `${SOMEWHERE.note} notes`, project: 'New project', practice: 'New practice', goal: 'New goal' };
 const ONE_OFFS_WORDS = 'One offs one off oneoff';

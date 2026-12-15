@@ -250,7 +250,7 @@ export function HomeForm(props: {
       {kind === 'goal' && (
         <label className="taskrow">
           <input type="checkbox" checked={backlog} onChange={() => setBacklog(!backlog)} />
-          <span>{`Put "${props.item}" in its backlog`}</span>
+          <span>{`Put "${props.item}" in this goal`}</span>
         </label>
       )}
       {!filing && (

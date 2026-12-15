@@ -305,7 +305,7 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 | Put it somewhere else | **Move to…**, **Move here** | | Moved {name} to {where}. | a block to another time, a task to another milestone |
 | Change when it's due | **Update date**, **Update end date** | | {name} due {date}. {Project} ends {date}. | a milestone, project or one off |
 | Not this time; it carries on | **Skip**, **Skip for now** | Skipped | Skipped {name} on {day}. | a day of a repeating task, a practice or aim this week, a step, a prompt |
-| Yes to Still want this? | **Keep** | | Kept {name}. | work in Needs a new time, an untouched backlog task |
+| Yes to Still want this? | **Keep** | | Kept {name}. | work in Needs a new time, an untouched task with no project |
 | Put it in this week | **Add to this week** | | Added {name} to this week, {time}. | a task |
 | Leave without saving | **Cancel** | | | forms and questions |
 | Leave a view | **Close** | | | popups, sheets and editors |

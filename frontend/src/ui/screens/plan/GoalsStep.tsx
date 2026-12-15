@@ -9,7 +9,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { addDays, formatDate, formatMinutes, localDate, nowInstant, today } from '../../../core/dates';
-import { backlogId, projectFromBacklog, untouchedSince } from '../../../core/backlog';
+import { backlogId, backlogTitle, projectFromBacklog, untouchedSince } from '../../../core/backlog';
 import { bringBack, isLater } from '../../../core/later';
 import { applyPlanChange, cadenceBefore, lateMilestone, minutesLeft } from '../../../core/plan';
 import type { PlanContext, ProjectPlan, Stretch } from '../../../core/plan';
@@ -168,7 +168,7 @@ function BacklogPreview(props: {
   const rest = open.filter((t) => !since(t) && !parked(t));
   const oldest = untouched.map((t) => since(t)!).sort()[0];
   const pills = (t: Task) => <TagPills tags={tagsOf(t.tags)} colourOf={props.colourOf} size="meta" />;
-  // Each answer takes its row away, so focus moves to the next row's first button in its group, else to Open backlog.
+  // Each answer takes its row away, so focus moves to the next row's first button in its group, else to Open in Goals.
   const answer = (t: Task, how: 'keep' | 'back' | 'drop') => {
     const group = untouched.includes(t) ? 'keep' : 'back';
     const at = (group === 'keep' ? untouched : undated).indexOf(t);
@@ -187,7 +187,7 @@ function BacklogPreview(props: {
   const makeProject = async (fields: Fields<'project'> & { title: string }) => {
     const ids = selected.map((t) => t.id);
     let id = '';
-    const made = await act(`made-${newId(props.clock)}`, `Made ${fields.title} with ${plural(ids.length, 'task')} from the backlog.`, async (w) => {
+    const made = await act(`made-${newId(props.clock)}`, `Made ${fields.title} with ${plural(ids.length, 'task')}.`, async (w) => {
       const done = await projectFromBacklog(w, ids, fields, props.clock);
       id = done.id;
       return done.reverse;
@@ -196,11 +196,11 @@ function BacklogPreview(props: {
     return made;
   };
   return (
-    <Sheet label={`The backlog for ${goal.title}`} onClose={props.onClose}>
+    <Sheet label={backlogTitle(goal.title)} onClose={props.onClose}>
       <div ref={root} className="stack8">
         <div>
           <div className="small quiet">{goal.title}</div>
-          <h2>Backlog</h2>
+          <h2>No project</h2>
         </div>
         {open.length > 0 && (
           <SelectToggleBar selecting={selecting} count={selected.length} onAll={() => setPicked(new Set(open.map((t) => t.id)))}>
@@ -228,7 +228,7 @@ function BacklogPreview(props: {
               </Button>
               {making && <ProjectAdd objectiveId={goal.id} goalTitle={goal.title} end={props.end} fromTasks={selected.length} save={makeProject} onClose={() => setMaking(false)} />}
             </div>
-            <div className="stack8" role="group" aria-label={`Tasks in the backlog for ${goal.title}`}>
+            <div className="stack8" role="group" aria-label={`Tasks in ${backlogTitle(goal.title)}`}>
               {open.map((t) => (
                 <SelectRow key={t.id} task={t} picked={picked.has(t.id)} onPick={() => setPicked((now) => toggled(now, t.id))}>
                   <span className="small quiet">{t.estimate_min ? formatMinutes(t.estimate_min) : 'No estimate'}</span>
@@ -298,14 +298,14 @@ function BacklogPreview(props: {
         {!open.length && <p className="small quiet">No tasks left in it.</p>}
         <div className="row">
           <Button {...btn} type="button" data-open aria-describedby={noteId} onClick={props.onOpen}>
-            Open backlog in Goals
+            Open in Goals
           </Button>
           <Button {...btn} type="button" onClick={props.onClose}>
             Close
           </Button>
         </div>
         <p id={noteId} className="small quiet">
-          Opening the backlog saves planning first, as Save and exit does.
+          Opening Goals saves planning first, as Save and exit does.
         </p>
       </div>
     </Sheet>
@@ -420,11 +420,11 @@ export function GoalsStep(props: {
         className={`projblock ${phone ? 'c-backlog' : 'ev-backlog'}`}
         type="button"
         aria-haspopup="dialog"
-        aria-label={`Open the backlog for ${g.title}`}
+        aria-label={`Open ${backlogTitle(g.title)}`}
         aria-describedby={descId}
         onClick={() => setBacklogOpen(g.id)}
       >
-        <span>Backlog</span>
+        <span>No project</span>
         <span id={descId} className="small">
           {parts.filter(Boolean).join(', ')}
         </span>

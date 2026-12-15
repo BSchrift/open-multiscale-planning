@@ -57,7 +57,7 @@ export function datesFields(
 
 /** Where none apply, why. A backlog's is left to Belongs to's note while that says it, as a task moves in with dates. */
 const NONE: Partial<Record<DatesFor, string>> = {
-  backlog: 'Backlog tasks have no date.',
+  backlog: 'Tasks with no project have no date.',
 };
 
 export function TaskDates(props: { kind: DatesFor; draft: OneOffDraft; put(patch: Partial<OneOffDraft>): void; said?: boolean }) {

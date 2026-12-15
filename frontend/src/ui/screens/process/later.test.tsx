@@ -202,7 +202,7 @@ describe('Later in Process, desktop', () => {
     ]);
     await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
     await userEvent.click(picker());
-    expect(screen.getByRole('option', { name: "A goal's backlog…" })).toHaveAccessibleDescription('A goal, no project');
+    expect(screen.getByRole('option', { name: 'A goal, no project…' })).toHaveAccessibleDescription('A goal, no project');
   });
 });
 

@@ -1,4 +1,4 @@
-// A goal's backlog as the item's place. On desktop, B or Goal backlog swaps the picker for "Which goal's backlog?",
+// A goal's backlog as the item's place. On desktop, B or Goal backlog swaps the picker for "Which goal?",
 // where a goal's number, or a click, adds the item there, and Back or Esc puts the picker back. On phone, Goal backlog
 // opens a sheet of goals with the last one used already chosen, so filing a run of items for one goal is two taps each.
 // The button says where the item goes, never just "Send". An item with a date says, before a goal is picked, that the
@@ -6,6 +6,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { backlogTitle } from '../../../core/backlog';
 import { Sheet } from '../../components/Sheet';
 import { Button } from '../../components/ds/Button';
 
@@ -16,7 +17,7 @@ export interface BacklogGoal {
   open: number;
 }
 
-const tasksLine = (n: number) => (n === 0 ? 'No tasks yet' : n === 1 ? '1 task' : `${n} tasks`);
+const tasksLine = (n: number) => `${n} ${n === 1 ? 'task' : 'tasks'} with no project`;
 
 /** What filing it there changes: the date it has comes off. */
 export const DateOff = (props: { id: string; when: string | null }) =>
@@ -74,7 +75,7 @@ export function BacklogChooser(props: {
     <div ref={ref} className="pxbacklogs" role="group" aria-labelledby={head}>
       <div className="between">
         <span id={head} className="strong">
-          Which goal's backlog?
+          Which goal?
         </span>
         <Button size="compact" type="button" onClick={onBack}>
           Back
@@ -92,7 +93,7 @@ export function BacklogChooser(props: {
             className="pxbacklogrow"
             type="button"
             data-goal={g.id}
-            aria-label={`Add to the backlog for ${g.title}, ${tasksLine(g.open)}`}
+            aria-label={`Add to ${g.title}, ${tasksLine(g.open)}`}
             aria-describedby={props.dateOff ? off : undefined}
             {...(i < 9 ? { 'aria-keyshortcuts': `${i + 1} Alt+${i + 1}` } : {})}
             onClick={() => onAdd(g.id)}
@@ -116,9 +117,9 @@ export function BacklogSheet(props: { goals: readonly BacklogGoal[]; dateOff: st
   const goal = goals.find((g) => g.id === chosen);
   const off = useId();
   return (
-    <Sheet label="Which goal's backlog?" tall describedBy={props.dateOff ? off : undefined} onClose={onClose}>
+    <Sheet label="Which goal?" tall describedBy={props.dateOff ? off : undefined} onClose={onClose}>
       <div className="between">
-        <h2>Which goal's backlog?</h2>
+        <h2>Which goal?</h2>
         <Button type="button" onClick={onClose}>
           Close
         </Button>
@@ -136,7 +137,7 @@ export function BacklogSheet(props: { goals: readonly BacklogGoal[]; dateOff: st
         ))}
       </div>
       <Button variant="primary" type="button" disabled={!goal} onClick={() => goal && onAdd(goal.id)}>
-        {goal ? `Add to the backlog for ${goal.title}` : 'Choose a goal first'}
+        {goal ? `Add to ${backlogTitle(goal.title)}` : 'Choose a goal first'}
       </Button>
     </Sheet>
   );

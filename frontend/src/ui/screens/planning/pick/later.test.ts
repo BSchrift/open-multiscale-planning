@@ -43,7 +43,7 @@ async function seed(w: Writer) {
   await w.create('objective', { title: 'Learn to bake bread', state: 'active', order: 1 }, 'g1');
   await w.create(
     'project',
-    { objective_id: 'g1', title: 'Learn to bake bread, Backlog', state: 'active', start: '2026-10-01', end: '2027-03-31' },
+    { objective_id: 'g1', title: 'Learn to bake bread, No project', state: 'active', start: '2026-10-01', end: '2027-03-31' },
     'backlog:g1',
   );
   const backlogTask = (id: string, title: string, order: number, extra = {}) =>

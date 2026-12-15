@@ -45,7 +45,7 @@ describe('a goal backlog', () => {
     expect(backlogId('bread')).toBe('backlog:bread');
     expect(isBacklog({ id: 'backlog:bread' })).toBe(true);
     // A title, a goal or a flag never makes one.
-    expect(isBacklog({ id: 'p1', title: 'Learn to bake bread, Backlog' } as Project)).toBe(false);
+    expect(isBacklog({ id: 'p1', title: 'Learn to bake bread, No project' } as Project)).toBe(false);
   });
 
   it('is made by its first task, with real placeholder dates and a title written as automatic writes', async () => {
@@ -54,7 +54,7 @@ describe('a goal backlog', () => {
 
     const made = await getRecord(db, 'project', 'backlog:bread');
     // This stretch's start and the next stretch's end: dates every released screen can draw.
-    expect(made).toMatchObject({ objective_id: 'bread', state: 'active', title: 'Learn to bake bread, Backlog', start: '2026-11-16', end: '2026-12-13', deleted_at: null });
+    expect(made).toMatchObject({ objective_id: 'bread', state: 'active', title: 'Learn to bake bread, No project', start: '2026-11-16', end: '2026-12-13', deleted_at: null });
     const clocks = await clocksOf(db, 'backlog:bread');
     for (const field of ['title', 'start', 'end']) expect(parseClock(clocks[field]!).wall).toBe(0);
     expect(parseClock(clocks.state!).wall).toBeGreaterThan(0);
@@ -105,7 +105,7 @@ describe('a goal backlog', () => {
     await transact(db, clock, (w) => w.set('objective', 'bread', { title: 'Bake sourdough' }));
     await transact(db, clock, (w) => ensureBacklog(w, 'bread', clock));
     const after = await clocksOf(db, 'backlog:bread');
-    expect((await getRecord(db, 'project', 'backlog:bread'))?.title).toBe('Bake sourdough, Backlog');
+    expect((await getRecord(db, 'project', 'backlog:bread'))?.title).toBe('Bake sourdough, No project');
     expect(after.start).toBe(before.start);
     expect(after.end).toBe(before.end);
   });
@@ -119,8 +119,8 @@ describe('a goal backlog', () => {
   it('reads as the goal it belongs to, under its current name', () => {
     const backlog = { id: 'backlog:bread', title: 'Old name, Backlog', state: 'active', start: '2026-11-16', end: '2026-12-13' } as Project;
     const goals = [{ id: 'bread', title: 'Learn to bake bread', state: 'active' as const }];
-    expect(projectLabel(backlog, goals)).toBe('Learn to bake bread, Backlog');
-    expect(projectLabel(backlog, [])).toBe('Backlog of a removed goal');
+    expect(projectLabel(backlog, goals)).toBe('Learn to bake bread, No project');
+    expect(projectLabel(backlog, [])).toBe('Removed goal, No project');
     expect(projectLabel({ ...backlog, id: 'p1', title: 'Rye bread' }, goals)).toBe('Rye bread');
   });
 
@@ -197,7 +197,7 @@ describe('arrival order', () => {
 });
 
 describe('backlogs in planning', () => {
-  const backlog = (extra: Partial<Project> = {}): Project => ({ id: 'backlog:bread', objective_id: 'bread', title: 'Learn to bake bread, Backlog', state: 'active', start: '2026-08-01', end: '2026-08-02', weekly_aim: 300, ...extra });
+  const backlog = (extra: Partial<Project> = {}): Project => ({ id: 'backlog:bread', objective_id: 'bread', title: 'Learn to bake bread, No project', state: 'active', start: '2026-08-01', end: '2026-08-02', weekly_aim: 300, ...extra });
   const report: Project = { id: 'report', title: 'Write the report', state: 'active', start: '2026-10-01', end: '2026-12-15' };
   const tasks: Task[] = [
     { id: 'late', kind: 'project', project_id: 'backlog:bread', title: 'Late', order: 9, estimate_min: 60 },
@@ -241,7 +241,7 @@ describe('a task split by two devices moving it at once', () => {
 describe('Next up and Welcome back', () => {
   it('offer one task per backlog as dateless work, after a one off due today', () => {
     const clock = fixedClock(NOW);
-    const projects: Project[] = [{ id: 'backlog:bread', objective_id: 'bread', title: 'Learn to bake bread, Backlog', state: 'active', start: '2026-11-16', end: '2026-12-13' }];
+    const projects: Project[] = [{ id: 'backlog:bread', objective_id: 'bread', title: 'Learn to bake bread, No project', state: 'active', start: '2026-11-16', end: '2026-12-13' }];
     const tasks: Task[] = [
       { id: 'b1', kind: 'project', project_id: 'backlog:bread', title: 'Watch a shaping video', order: 1 },
       { id: 'b2', kind: 'project', project_id: 'backlog:bread', title: 'Read the book', order: 2 },

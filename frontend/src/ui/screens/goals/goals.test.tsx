@@ -652,6 +652,7 @@ describe('Goals', () => {
       expect(within(editor).getByLabelText('Milestone')).toHaveValue('m1');
       await userEvent.click(within(editor).getByRole('button', { name: 'Add' }));
       expect(within(editor).getByRole('alert')).toHaveTextContent('Give it a title.');
+      expect(within(editor).getByRole('combobox', { name: 'Title' })).toHaveAccessibleDescription('Give it a title.');
       await userEvent.type(within(editor).getByLabelText('Title'), 'Proof the dough');
       fireEvent.change(within(editor).getByRole('slider', { name: 'Time estimate' }), { target: { value: String(EST_STEPS.indexOf(45)) } });
       await userEvent.click(within(editor).getByRole('button', { name: 'Add' }));

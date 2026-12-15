@@ -154,7 +154,7 @@ test('walk case 3: a milestone added here is tagged to this stretch, reads "by D
   await form.getByRole('textbox', { name: 'Milestone name' }).fill('Print and bind');
   await form.getByRole('button', { name: 'Add' }).click();
   const tasks = page.getByRole('form', { name: /^New task in / });
-  await tasks.getByRole('textbox', { name: 'Title' }).fill('Get a print quote');
+  await tasks.getByRole('combobox', { name: 'Title' }).fill('Get a print quote');
   // The week planned, named by its dates, is on to start: off, the task isn't added to it.
   const planned = tasks.getByRole('group', { name: 'Add to a week' }).getByRole('button').first();
   await expect(planned).toHaveAttribute('aria-pressed', 'true');

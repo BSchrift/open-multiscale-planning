@@ -97,6 +97,21 @@ describe('Settings', () => {
       expect(link).toHaveAttribute('href', 'https://github.com/BSchrift/open-multiscale-planning');
       expect(link).toHaveAttribute('target', '_blank');
     });
+
+    // App Review asks for the policy inside the app as well as on the store listing (guideline 5.1.1(i)).
+    it('links to the privacy policy, opening outside the app, when the build has the site', async () => {
+      await renderScreen('settings', { layout, privacyUrl: 'https://www.example.com/privacy.html' });
+      const link = await screen.findByRole('link', { name: 'Privacy policy' });
+      expect(link).toHaveAttribute('href', 'https://www.example.com/privacy.html');
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', 'noreferrer');
+    });
+
+    it('has no privacy policy link in a build with no site to link to', async () => {
+      await renderScreen('settings', { layout });
+      await screen.findByRole('link', { name: 'Source code' });
+      expect(screen.queryByRole('link', { name: 'Privacy policy' })).toBeNull();
+    });
   });
 
   it("offers single-key shortcuts in Process on desktop, off until switched on, and keeps the choice on this device's storage", async () => {

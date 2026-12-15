@@ -36,6 +36,8 @@ export interface App {
   updates?: Updater;
   /** When the running bundle was built: its commit's time in seconds. What's new dates an update by it. */
   build?: number;
+  /** The public site's privacy policy, for Settings to link to; absent in a build with no site. */
+  privacyUrl?: string;
   /** The changes made in this window, for Undo after their toasts have gone. */
   history: UndoHistory;
 }
@@ -80,13 +82,14 @@ export function AppProvider(props: {
   build?: number;
   /** A test's own history, to undo from after a toast has gone. */
   history?: UndoHistory;
+  privacyUrl?: string | undefined;
   children: ReactNode;
 }) {
-  const { platform, clock, sync, updates, build, children } = props;
+  const { platform, clock, sync, updates, build, privacyUrl, children } = props;
   const layout = useLayout(platform, props.layout);
   const made = useMemo(() => createUndoHistory({ db: platform.db, clock, sync: async () => sync?.syncNow() }), [platform, clock, sync]);
   const history = props.history ?? made;
-  const app = useMemo(() => ({ platform, db: platform.db, clock, layout, sync, updates, build, history }), [platform, clock, layout, sync, updates, build, history]);
+  const app = useMemo(() => ({ platform, db: platform.db, clock, layout, sync, updates, build, privacyUrl, history }), [platform, clock, layout, sync, updates, build, privacyUrl, history]);
   return (
     <AppContext.Provider value={app}>
       <UndoHistoryContext.Provider value={history}>{children}</UndoHistoryContext.Provider>

@@ -86,7 +86,7 @@ Your config lives in a folder of its own, kept in a private Git repository of yo
    | `aws.account` | The control account's id, from step 2. |
    | `aws.region` | `us-west-2`, unless you have a reason to move. |
    | `aws.profile` | `multiscale-control`. |
-   | `dns.domain` | Your domain from step 3, such as `example.com`. Without one, delete the `dns` section. |
+   | `dns.domain` | Your domain from step 3, such as `example.com`. Without one, delete the `dns` section. The public site goes on `www.` of it, and every app build links to its privacy page from Settings; a build with no domain shows no link. |
    | `dns.hostedZoneId` | The id of the zone Route 53 made for the domain in step 3, such as `Z0123456789ABCDEFGHIJ`. |
    | `dns.txt` | Optional. TXT values on the domain itself, such as `google-site-verification=…` from Google Search Console. |
 
@@ -372,7 +372,7 @@ Then repeat for prod, replacing `staging` with `prod` everywhere, starting with 
 
 ## 13. Build the desktop app
 
-Builds take the environment, so a staging install and a prod install each reach their own backend. A build reads `<env>.outputs.json` and `<env>.yaml` from your config folder.
+Builds take the environment, so a staging install and a prod install each reach their own backend. A build reads `<env>.outputs.json` and `<env>.yaml` from your config folder, and the domain in `control.yaml` for the privacy policy's link.
 
 ```sh
 cd frontend

@@ -595,13 +595,34 @@ test('the menu bar is the app menu, Edit, View and Window, with no reload or dev
   });
   expect(menu.top).toEqual([menu.name, 'Edit', 'View', 'Window']);
   expect(menu.app).toEqual(['about', 'services', 'hide', 'hideothers', 'unhide', 'quit']);
-  // Without these, ⌘Z, ⌘X, ⌘C, ⌘V and ⌘A do nothing in a field on the Mac.
-  expect(menu.edit).toEqual(expect.arrayContaining(['undo', 'redo', 'cut', 'copy', 'paste', 'selectall']));
+  // Without these, ⌘Z, ⌘X, ⌘C, ⌘V and ⌘A do nothing in a field on the Mac. Undo is the app's own, below.
+  expect(menu.edit).toEqual(expect.arrayContaining(['redo', 'cut', 'copy', 'paste', 'selectall']));
   // Zoom stays, for larger text, as Electron's own menu had it.
   expect(menu.view).toEqual(['resetzoom', 'zoomin', 'zoomout', 'togglefullscreen']);
   expect(menu.window).toEqual(['minimize', 'zoom', 'close', 'front']);
   // A release build, as this e2e build is: only a build against the dev server has them.
   for (const role of ['reload', 'forcereload', 'toggledevtools']) expect(menu.all).not.toContain(role);
+});
+
+test('Edit › Undo undoes typing in a text field, and outside one the newest change', async () => {
+  const { app: running, page } = await launch();
+  await pastSetup(page);
+  // As chosen from the menu, or by ⌘Z where the page leaves it alone, which names the window in front.
+  const undo = () => running.evaluate(({ BrowserWindow, Menu }) => void Menu.getApplicationMenu()!.getMenuItemById('undo')!.click(undefined, BrowserWindow.fromId(1)));
+  const items = () => page.evaluate(() => (window.multiscaleElectron as ElectronBridge).db.all("SELECT title FROM task WHERE kind = 'inbox' AND deleted_at IS NULL", []));
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /Capture/ }).click();
+  const field = page.getByRole('dialog', { name: 'Capture' }).getByRole('combobox', { name: 'Capture to Inbox' });
+  await field.pressSequentially('Return the books');
+  await undo();
+  await expect(field).toHaveValue('');
+
+  await field.pressSequentially('Return the books');
+  await page.keyboard.press('Enter');
+  await expect.poll(items).toEqual([{ title: 'Return the books' }]);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Capture' })).toHaveCount(0);
+  await undo();
+  await expect.poll(items).toEqual([]);
 });
 
 test('a reminder clicked, not one of its buttons, brings the window back and tells the page', async () => {

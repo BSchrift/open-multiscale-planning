@@ -721,7 +721,7 @@ test('to schedule: picked work waits above the week, a suggestion places it, Und
   expect(errors).toEqual([]);
 });
 
-test("desktop: a toast that takes another's place under the resting mouse is held by it too, until the mouse goes", async ({ page }, info) => {
+test("desktop: a toast that takes another's place under the resting mouse is held by it too, and one from the keyboard stays until a click", async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'A mouse rests on the toast on desktop');
   const picks = [
     { type: 'week_pick', id: 'pick:2026-11-02:t1', fields: { week_start: '2026-11-02', task_id: 't1', minutes: 180 } },
@@ -746,8 +746,11 @@ test("desktop: a toast that takes another's place under the resting mouse is hel
   await page.clock.runFor(6000);
   await expect(toast).toContainText('Removed Paint the fence from this week');
 
+  // Made from the keyboard, it stays once the mouse has gone too, until the next tap.
   await page.mouse.move(10, 10);
   await page.clock.runFor(6000);
+  await expect(toast).toContainText('Removed Paint the fence from this week');
+  await page.getByRole('heading', { level: 1 }).first().click();
   await expect(toast).toHaveCount(0);
   expect(errors).toEqual([]);
 });

@@ -5,7 +5,7 @@ import { accessSync, existsSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { app, autoUpdater as squirrel, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeTheme, net, Notification, powerMonitor, protocol, safeStorage, session, shell, Tray } from 'electron';
-import type { IpcMainEvent, IpcMainInvokeEvent, MenuItemConstructorOptions } from 'electron';
+import type { BaseWindow, IpcMainEvent, IpcMainInvokeEvent, MenuItemConstructorOptions } from 'electron';
 import Database from 'better-sqlite3';
 import type { Reminder } from '../src/core/types';
 import type { DownloadedRelease, SignedRelease } from '../src/core/updates';
@@ -332,6 +332,16 @@ function trayMenu(hotkey: string) {
 }
 
 /**
+ * Edit › Undo, chosen or pressed. In the app's window the page has it (preload.ts): outside a text field it undoes the
+ * newest change, as Cmd+Z there does, and a text field gets its own undo back. Any other window, such as Capture's, has
+ * only its field's undo.
+ */
+function undo(_item: unknown, window: BaseWindow | undefined) {
+  if (window === mainWindow) mainWindow.webContents.send('edit:undo');
+  else if (window instanceof BrowserWindow) window.webContents.undo();
+}
+
+/**
  * The menu bar: the app's menu, Edit, whose roles give text fields undo, cut, copy and paste, View, with zoom for larger
  * text and full screen, and Window. Not Electron's default, whose View menu also reloads the page and opens developer
  * tools: only a build against the dev server keeps those.
@@ -355,7 +365,23 @@ function setAppMenu() {
         { role: 'quit' },
       ],
     },
-    { role: 'editMenu' },
+    // Electron's own Edit menu on the Mac, but for Undo.
+    {
+      role: 'editMenu',
+      submenu: [
+        { id: 'undo', label: 'Undo', accelerator: 'CmdOrCtrl+Z', click: undo },
+        { role: 'redo' },
+        { type: 'separator' },
+        { role: 'cut' },
+        { role: 'copy' },
+        { role: 'paste' },
+        { role: 'pasteAndMatchStyle' },
+        { role: 'delete' },
+        { role: 'selectAll' },
+        { type: 'separator' },
+        { label: 'Speech', submenu: [{ role: 'startSpeaking' }, { role: 'stopSpeaking' }] },
+      ],
+    },
     {
       label: 'View',
       submenu: [...develop, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }],
@@ -597,6 +623,10 @@ function start() {
     for (const url of heldLinks.splice(0)) mainWindow.webContents.send('deep-link', url);
     // After the page, so it doesn't slow the app's own start.
     if (!captureWindow) createCaptureWindow();
+  });
+  // Edit › Undo that the page left to the focused text field.
+  ipcMain.on('edit:text-undo', (event) => {
+    if (event.sender === mainWindow.webContents) mainWindow.webContents.undo();
   });
 
   const saveThroughPage = savesThroughPage();

@@ -40,6 +40,8 @@ export interface ElectronBridge {
   setAppearance(appearance: Appearance): Promise<void>;
   /** A menu macOS draws at the pointer: the chosen item's id, or null. Apps from before it lack it. */
   showMenu?(items: readonly NativeMenuItem[]): Promise<string | null>;
+  /** Edit › Undo; the listener returns false to leave it to a text field. Apps from before it lack it. */
+  onUndo?(listener: () => boolean): () => void;
   updates: NativeUpdates;
   captureShortcut: CaptureShortcut;
   /** Each process's CPU and idle wakeups, and the power source, for telemetry. Apps from before it lack it. */

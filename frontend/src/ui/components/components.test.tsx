@@ -247,11 +247,59 @@ describe('Toast', () => {
     }
   });
 
+  /** A click as a mouse or finger makes it: pressed, then let go. */
+  const press = (el: Element) => {
+    fireEvent.pointerDown(el);
+    fireEvent.click(el, { detail: 1 });
+  };
+
+  it('stays until the next action when the change came from the keyboard or a screen reader, so Undo can be reached', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await inApp(<Host undo={vi.fn()} />);
+      // Enter on the button: its key, then a click with no press.
+      fireEvent.keyDown(screen.getByText('go'), { key: 'Enter' });
+      fireEvent.click(screen.getByText('go'));
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(screen.getByText('Moved')).toBeInTheDocument();
+      // Keys, as Tab on the way to Undo, never put it away; the next tap does.
+      fireEvent.keyDown(document.body, { key: 'Tab' });
+      expect(screen.getByText('Moved')).toBeInTheDocument();
+      press(document.body);
+      expect(screen.queryByText('Moved')).toBeNull();
+
+      // A screen reader's or a switch's click comes with no key and no press.
+      fireEvent.click(screen.getByText('go'));
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(screen.getByText('Moved')).toBeInTheDocument();
+
+      // A press, after all that, is back to 5 seconds.
+      press(screen.getByText('go'));
+      act(() => vi.advanceTimersByTime(6000));
+      await waitFor(() => expect(screen.queryByText('Moved')).toBeNull());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('goes on its own after a change from the keyboard when it has no Undo', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await inApp(<Host />);
+      fireEvent.keyDown(screen.getByText('go'), { key: 'Enter' });
+      fireEvent.click(screen.getByText('go'));
+      act(() => vi.advanceTimersByTime(4000));
+      await waitFor(() => expect(screen.queryByText('Moved')).toBeNull());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('waits while Undo has focus or the mouse is on it, but not for a finger', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       await inApp(<Host undo={vi.fn()} />);
-      fireEvent.click(screen.getByText('go'));
+      press(screen.getByText('go'));
       const undo = screen.getByRole('button', { name: 'Undo' });
       act(() => undo.focus());
       act(() => vi.advanceTimersByTime(20_000));
@@ -266,7 +314,7 @@ describe('Toast', () => {
       await waitFor(() => expect(screen.queryByText('Moved')).toBeNull());
 
       // WebKit sends a finger's touch as pointer events too; resting on it mustn't keep it up.
-      fireEvent.click(screen.getByText('go'));
+      press(screen.getByText('go'));
       fireEvent.pointerEnter(toastOf(screen.getByRole('button', { name: 'Undo' })), { pointerType: 'touch' });
       act(() => vi.advanceTimersByTime(6000));
       await waitFor(() => expect(screen.queryByText('Moved')).toBeNull());
@@ -276,35 +324,32 @@ describe('Toast', () => {
   });
 
   it('still waits when another toast takes its place while Undo has focus or the mouse is on it', async () => {
+    // Changes that come with no tap or key of their own, as a widget's do when the app opens, so none puts the toast away
+    // or keeps it up by itself.
+    let toast!: ReturnType<typeof useToast>;
     function Changes() {
-      const toast = useToast();
-      return (
-        <>
-          <button onClick={() => toast.show('Moved', { undo: vi.fn() })}>move</button>
-          <button onClick={() => toast.show('Placed', { undo: vi.fn() })}>place</button>
-          <button onClick={() => toast.show('Saved')}>save</button>
-        </>
-      );
+      toast = useToast();
+      return null;
     }
+    const show = (message: string, undo = true) => act(() => toast.show(message, undo ? { undo: vi.fn() } : {}));
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       await inApp(<Changes />);
-      // Clicks with no press, as from the keyboard, so none puts the toast away.
-      fireEvent.click(screen.getByText('move'));
+      show('Moved');
       act(() => screen.getByRole('button', { name: 'Undo' }).focus());
-      fireEvent.click(screen.getByText('place'));
+      show('Placed');
       expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus();
       act(() => vi.advanceTimersByTime(20_000));
       expect(screen.getByText('Placed')).toBeInTheDocument();
       // One with no Undo takes the focus with it, so nothing holds the toast after.
-      fireEvent.click(screen.getByText('save'));
+      show('Saved', false);
       act(() => vi.advanceTimersByTime(4000));
       await waitFor(() => expect(screen.queryByText('Saved')).toBeNull());
 
-      fireEvent.click(screen.getByText('move'));
+      show('Moved');
       fireEvent.pointerEnter(toastOf(screen.getByRole('button', { name: 'Undo' })), { pointerType: 'mouse' });
       // The mouse never moves, so nothing tells the toast it's still on it: it has to be the toast the mouse was on.
-      fireEvent.click(screen.getByText('place'));
+      show('Placed');
       act(() => vi.advanceTimersByTime(20_000));
       expect(screen.getByText('Placed')).toBeInTheDocument();
     } finally {
@@ -319,7 +364,7 @@ describe('Toast', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       await inApp(<Host undo={vi.fn()} />);
-      fireEvent.click(screen.getByText('go'));
+      press(screen.getByText('go'));
       const undo = screen.getByRole('button', { name: 'Undo' });
       fireEvent(undo, createEvent.pointerOver(undo, { pointerType: 'mouse', relatedTarget: screen.getByText('go') }));
       for (const el of [toastOf(undo), undo]) fireEvent(el, createEvent.pointerEnter(el, { pointerType: 'mouse' }));

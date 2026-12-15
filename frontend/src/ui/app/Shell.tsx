@@ -16,6 +16,7 @@ import { useLargeText } from './largeText';
 import { useReminders } from './reminders';
 import { useSetTimes } from './setTimes';
 import { useShareImport } from './shareImport';
+import { useUndoKeys } from './undoKeys';
 import { SwitchAccount } from './SwitchAccount';
 import type { AreaId, Presentation, RouteParams, TabId } from './registry';
 import { lazyScreen, preloadScreens, ScreenBoundary } from './screenLoad';
@@ -419,6 +420,8 @@ function Frame() {
 function OverlayScreen() {
   const overlay = useOverlay();
   const nav = useNav();
+  // Cmd+Z on every screen, here as it stands aside while Process is open.
+  useUndoKeys(overlay?.area === 'process');
   // Telemetry reports the screen on show, which is the only place it learns it. Here, as the overlay is only read here.
   const screen = overlay?.area ?? nav.flow?.area ?? nav.route.area;
   useEffect(() => {

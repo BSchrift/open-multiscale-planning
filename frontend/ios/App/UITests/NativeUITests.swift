@@ -153,13 +153,13 @@ final class NativeUITests: XCTestCase {
     func testOnlyWebAndMailLinksLeaveTheApp() {
         let maps = XCUIApplication(bundleIdentifier: "com.apple.Maps")
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-        let links = app.webButton("Links")
-        // Tapped here: Safari covers the page, so tap(_:) couldn't see that it heard. A tap the page never heard leaves the
-        // app in front with nothing logged, so it's tapped again.
-        links.tap()
-        if !safari.wait(for: .runningForeground, timeout: 5), app.state == .runningForeground, !app.webText("tapped:Links").exists {
-            links.tap()
-        }
+        // The maps: ones leave the page in front, so tap(_:) can see the page heard. Sent with the web link in one tap,
+        // Safari's first launch on CI's Simulator took longer than a tap the page never heard would, and the page, going
+        // behind Safari, couldn't be read to tell the two apart.
+        run("Links", expect: "links:sent")
+        // Tapped once only: Safari covers the page, so tap(_:) couldn't see that it heard. It's not the first tap after the
+        // launch, the one CI's Simulator now and then loses.
+        app.webButton("Web link").tap()
         XCTAssertTrue(safari.wait(for: .runningForeground, timeout: patience), "the web link never reached Safari")
         XCTAssertEqual(maps.state, .notRunning, "a maps: link opened Maps")
     }

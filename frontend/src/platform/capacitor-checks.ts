@@ -259,14 +259,17 @@ button('Page policy', async () => {
   const page = await (await fetch('/')).text();
   return page.includes(`<meta http-equiv="Content-Security-Policy" content="default-src 'none';`) ? 'policy:ok' : 'policy:missing';
 });
-// Links the page hands iOS: a maps: link and a maps: window, then a web link. All three go in the tap itself, which
-// window.open needs.
+// Links the page hands iOS: a maps: link and a maps: window, which should leave the page in front, then, from a tap of
+// its own, a web link. Each goes in the tap itself, which window.open needs.
+const follow = (href: string) => Object.assign(document.createElement('a'), { href, target: '_blank', rel: 'noopener' }).click();
 button('Links', async () => {
-  const follow = (href: string) => Object.assign(document.createElement('a'), { href, target: '_blank', rel: 'noopener' }).click();
   follow('maps://?q=Multiscale');
   window.open('maps://?q=Multiscale');
-  follow('https://localhost/');
   return 'links:sent';
+});
+button('Web link', async () => {
+  follow('https://localhost/');
+  return 'weblink:sent';
 });
 // Whether the web view lets a request out, for the UI test of the debug build's offline launch: it types the address
 // scripts/test-ios.sh serves on the Mac. Opaque, since that server sends no CORS headers, so only reaching it counts.

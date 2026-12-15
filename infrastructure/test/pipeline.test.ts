@@ -7,7 +7,7 @@ import { describe, it } from 'node:test';
 import { parse } from 'yaml';
 import { App } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
-import { MAC_INBOX_ROLE_NAME, MAC_RELEASE_ENVIRONMENT, PipelineStack, PLAYWRIGHT_IMAGE } from '../lib/pipeline-stack.ts';
+import { LEASE_TABLE_NAME, MAC_INBOX_ROLE_NAME, MAC_RELEASE_ENVIRONMENT, PipelineStack, PLAYWRIGHT_IMAGE } from '../lib/pipeline-stack.ts';
 import type { Config, ControlConfig, PipelineConfig } from '../lib/config.ts';
 
 const env = (account: string, name: string): Config => ({
@@ -62,7 +62,7 @@ describe('the release pipeline', () => {
   });
 
   it('builds once, then deploys and tests staging, waits out the window, and promotes the same build to prod', () => {
-    assert.deepEqual(actions('Build').map(step), ['build']);
+    assert.deepEqual(actions('Build').map(step), ['synth', 'build']);
     assert.deepEqual(actions('Staging').map(step), ['deploy-staging', 'Sign', 'test-staging', 'publish-staging', 'check-staging', 'confirm-staging']);
     // No person needs to approve: a state machine emails and waits, and the owner may stop the run in that time.
     assert.ok(!stages.some((s) => s.Actions.some((a) => a.ActionTypeId.Category === 'Approval')));
@@ -71,9 +71,11 @@ describe('the release pipeline', () => {
     const prod = actions('Prod');
     assert.deepEqual(prod.map((a) => a.Name), ['PublishAssets', 'Prepare', 'Deploy', 'Test', 'Sign', 'Publish', 'Check', 'Confirm']);
     assert.deepEqual([prod[0], prod[3], prod[5], prod[6], prod[7]].map(step), ['prod-assets', 'test-prod', 'publish-prod', 'check-prod', 'confirm-prod']);
-    // Every step after the build reads its output, and each release's publishing reads what its signing step signed.
+    // The deploy steps read only the Synth step's assemblies, every other step after the build its output, and each
+    // release's publishing what its signing step signed.
     const [deployStaging, , testStaging, publishStaging] = actions('Staging');
-    for (const action of [deployStaging, testStaging, prod[0], prod[3]]) assert.deepEqual(action.InputArtifacts.map((a: any) => a.Name), ['Source', 'Built']);
+    for (const action of [deployStaging, prod[0]]) assert.deepEqual(action.InputArtifacts.map((a: any) => a.Name), ['Source', 'Assemblies']);
+    for (const action of [testStaging, prod[3]]) assert.deepEqual(action.InputArtifacts.map((a: any) => a.Name), ['Source', 'Built']);
     assert.deepEqual(publishStaging.InputArtifacts.map((a: any) => a.Name), ['Source', 'Built', 'SignedStaging']);
     assert.deepEqual(prod[5].InputArtifacts.map((a: any) => a.Name), ['Source', 'Built', 'SignedProd']);
     // The web app suite against what staging still serves runs beside signing; each release's three steps one by one.
@@ -85,7 +87,7 @@ describe('the release pipeline', () => {
     const [, prepare, deploy] = actions('Prod');
     assert.equal(prepare.Configuration.ActionMode, 'CHANGE_SET_REPLACE');
     assert.equal(prepare.Configuration.StackName, 'Multiscale-prod');
-    assert.equal(prepare.Configuration.TemplatePath, 'Built::infrastructure/cdk.out/prod/Multiscale-prod.template.json');
+    assert.equal(prepare.Configuration.TemplatePath, 'Assemblies::infrastructure/cdk.out/prod/Multiscale-prod.template.json');
     // Prod's stack names its IAM roles (multiscale-release), which CloudFormation refuses to change without this.
     assert.equal(prepare.Configuration.Capabilities, 'CAPABILITY_NAMED_IAM');
     assert.deepEqual(prepare.RoleArn, bootstrapRole('222222222222', 'deploy'));
@@ -165,7 +167,7 @@ describe('the release pipeline', () => {
       const vars = (name: string) => Object.fromEntries(envOf(list.find((a) => a.Name === name)).map((v) => [v.name, v.value]));
       const sign = list.find((a) => a.Name === 'Sign');
       assert.equal(sign.Namespace, signNamespace);
-      assert.equal(actions('Build')[0].Namespace, 'BuildStep');
+      assert.equal(actions('Build').find((a) => a.Name === 'Build').Namespace, 'BuildStep');
       assert.equal(vars('Publish').WEB_SHA256, `#{BuildStep.${env.toUpperCase()}_WEB_SHA256}`);
       assert.equal(vars('Publish').SIGNED_SHA256, `#{${signNamespace}.SIGNED_SHA256}`);
       assert.equal(vars('Publish').MAC_SHA256, undefined);
@@ -177,7 +179,7 @@ describe('the release pipeline', () => {
       assert.equal(vars('Confirm').PASSED, `#{Check${named}.PASSED}`);
     }
     // The Build step records each web build's hash.
-    const build = JSON.parse(projectOf(actions('Build')[0]).Properties.Source.BuildSpec);
+    const build = JSON.parse(projectOf(actions('Build').find((a) => a.Name === 'Build')).Properties.Source.BuildSpec);
     assert.deepEqual(build.env['exported-variables'], ['STAGING_WEB_SHA256', 'PROD_WEB_SHA256']);
     assert.deepEqual(build.phases.build.commands, ['scripts/pipeline.sh "$STEP"', '[ ! -f exported.env ] || . ./exported.env']);
   });
@@ -203,11 +205,43 @@ describe('the release pipeline', () => {
     }
   });
 
+  // The web build installs and runs the web app's npm packages. The templates CloudFormation deploys are made apart from
+  // them, and deployed only as the step that made them recorded.
+  it('synthesizes the stacks in a step of its own, beside the web build, as a role that signs in nowhere', () => {
+    const [synth, build] = actions('Build');
+    assert.deepEqual([synth.Name, build.Name], ['Synth', 'Build']);
+    assert.deepEqual([synth.RunOrder, build.RunOrder], [1, 1]);
+    assert.deepEqual(synth.InputArtifacts.map((a: any) => a.Name), ['Source']);
+    assert.deepEqual(synth.OutputArtifacts.map((a: any) => a.Name), ['Assemblies']);
+    assert.deepEqual(build.OutputArtifacts.map((a: any) => a.Name), ['Built']);
+    const synthProject = projectOf(synth);
+    assert.notEqual(synthProject, projectOf(build));
+    assert.deepEqual(synthProject.Properties.ServiceRole, { 'Fn::GetAtt': [roleNamed('multiscale-pipeline-synth'), 'Arn'] });
+    const spec = JSON.parse(synthProject.Properties.Source.BuildSpec);
+    assert.deepEqual(spec.artifacts.files, ['infrastructure/cdk.out/**/*']);
+    assert.deepEqual(spec.env['exported-variables'], ['CDK_OUT_SHA256']);
+    assert.deepEqual(spec.phases.build.commands, ['scripts/pipeline.sh "$STEP"', '[ ! -f exported.env ] || . ./exported.env']);
+    // The web build's output holds no template.
+    assert.deepEqual(JSON.parse(projectOf(build).Properties.Source.BuildSpec).artifacts.files, ['web/**/*', 'mac/**/*']);
+    // It reads the config folder's files, and writes its artifact: no role in any account, and no other parameter.
+    const statements = policiesOf(roleNamed('multiscale-pipeline-synth'));
+    const acts = statements.flatMap((s) => [s.Action].flat() as string[]);
+    assert.ok(!acts.some((a) => a.startsWith('sts:') || a === '*' || a.endsWith(':*') || a === 'ssm:PutParameter'), acts.join());
+    const ssm = statements.filter((s) => [s.Action].flat().some((a: string) => a.startsWith('ssm:'))).map((s) => JSON.stringify(s.Resource).match(/pipeline\/([\w/*.-]+)"/)![1]);
+    assert.deepEqual(ssm, ['config/*']);
+    // The deploy steps check the assemblies against its record, which CodePipeline keeps where no later step can change it.
+    assert.equal(synth.Namespace, 'SynthStep');
+    for (const action of [actions('Staging')[0], actions('Prod')[0]]) {
+      assert.equal(envOf(action).find((v) => v.name === 'CDK_OUT_SHA256')!.value, '#{SynthStep.CDK_OUT_SHA256}');
+    }
+  });
+
   it("deploys with CDK's bootstrap roles only from the two deploy steps, which run none of the app's packages", () => {
     const deployer = roleNamed('multiscale-pipeline-deployer');
     const statements = policiesOf(deployer);
     const assume = statements.filter((s) => s.Action === 'sts:AssumeRole').flatMap((s) => s.Resource);
-    assert.deepEqual(assume, ['111111111111', '222222222222'].flatMap((account) => ['deploy', 'file-publishing', 'lookup'].map((kind) => bootstrapRole(account, kind))));
+    // Not the lookup role, which may read the whole account and which deploying an assembly doesn't need.
+    assert.deepEqual(assume, ['111111111111', '222222222222'].flatMap((account) => ['deploy', 'file-publishing'].map((kind) => bootstrapRole(account, kind))));
     // No parameters, and the pipeline's artifacts only to read: it writes no output.
     const actionsOf = statements.flatMap((s) => [s.Action].flat() as string[]);
     assert.ok(!actionsOf.some((a) => a.startsWith('ssm:') || /^s3:(Put|Delete|Abort|\*)/.test(a)), actionsOf.join());
@@ -453,6 +487,28 @@ describe('the release pipeline', () => {
   });
 });
 
+describe("the lease on staging's test users", () => {
+  const [[leasesId, leases]] = ofType('AWS::DynamoDB::Table');
+
+  it('is one table, named for scripts/staging-lease.sh, whose items lapse by themselves', () => {
+    assert.equal(ofType('AWS::DynamoDB::Table').length, 1);
+    assert.equal(leases.Properties.TableName, LEASE_TABLE_NAME);
+    assert.deepEqual(leases.Properties.KeySchema, [{ AttributeName: 'name', KeyType: 'HASH' }]);
+    assert.equal(leases.Properties.BillingMode, 'PAY_PER_REQUEST');
+    assert.deepEqual(leases.Properties.TimeToLiveSpecification, { AttributeName: 'expires', Enabled: true });
+    assert.match(readFileSync(join(import.meta.dirname, '../../scripts/staging-lease.sh'), 'utf8'), new RegExp(`STAGING_LEASE_TABLE:-${LEASE_TABLE_NAME}\\}`));
+  });
+
+  it("lets the pipeline's builds take it and give it back, and nothing more", () => {
+    const pipelineRole = ofType('AWS::IAM::Role').find(([, r]) => r.Properties.RoleName === 'multiscale-pipeline')![0];
+    const onTable = ofType('AWS::IAM::Policy')
+      .filter(([, p]) => p.Properties.Roles.some((r: any) => r.Ref === pipelineRole))
+      .flatMap(([, p]) => p.Properties.PolicyDocument.Statement as any[])
+      .filter((statement) => JSON.stringify(statement.Resource).includes(leasesId));
+    assert.deepEqual(onTable.map((statement) => statement.Action), [['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:DeleteItem']]);
+  });
+});
+
 describe("the Mac release's inbox", () => {
   const withMac = (githubOidcProvider: 'create' | 'existing') => {
     const stack = new PipelineStack(new App(), 'Multiscale-pipeline', { control: { ...control, pipeline: { ...control.pipeline, mac: { teamId: 'ABCDE12345', waitFor: 'PT3H', githubOidcProvider } } }, environments });
@@ -509,8 +565,12 @@ describe("the Mac release's inbox", () => {
     assert.equal(inboxRole.Properties.MaxSessionDuration, 3600);
   });
 
-  it('lets GitHub put objects under inbox/ in that bucket, and do nothing else', () => {
-    assert.deepEqual(statementsOf(inboxRoleId), [{ Action: 's3:PutObject', Effect: 'Allow', Resource: inboxObjects }]);
+  it("lets GitHub put objects under inbox/ in that bucket, and take the lease on staging's test users, and do nothing else", () => {
+    const [[leasesId]] = m.ofType('AWS::DynamoDB::Table');
+    assert.deepEqual(statementsOf(inboxRoleId), [
+      { Action: 's3:PutObject', Effect: 'Allow', Resource: inboxObjects },
+      { Action: ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:DeleteItem'], Effect: 'Allow', Resource: { 'Fn::GetAtt': [leasesId, 'Arn'] } },
+    ]);
     assert.equal(inboxRole.Properties.ManagedPolicyArns, undefined);
     assert.equal(inboxRole.Properties.Policies, undefined);
     assert.equal(inboxRole.Properties.PermissionsBoundary, undefined);
@@ -598,7 +658,7 @@ describe("the Mac release's inbox", () => {
     assert.deepEqual(uploading.map((job) => [job.environment, job.permissions!['id-token']]), [[MAC_RELEASE_ENVIRONMENT, 'write']]);
   });
 
-  it("is reached only by the workflow jobs in that environment: the Mac release's signing, the staging update check and the TestFlight review", () => {
+  it("is reached only by the workflow jobs in that environment: the iPhone against staging, the Mac release's signing, the staging update check and the TestFlight review", () => {
     const dir = join(import.meta.dirname, '../../.github/workflows');
     const oidc = readdirSync(dir).sort().flatMap((file) => {
       const workflow = parse(readFileSync(join(dir, file), 'utf8')) as { permissions?: unknown; jobs: Record<string, { environment?: string; permissions?: Record<string, string> }> };
@@ -606,6 +666,6 @@ describe("the Mac release's inbox", () => {
       assert.ok(!JSON.stringify(workflow.permissions ?? {}).includes('id-token'), file);
       return Object.entries(workflow.jobs).filter(([, job]) => job.permissions?.['id-token'] === 'write').map(([name, job]) => [file, name, job.environment]);
     });
-    assert.deepEqual(oidc, [['mac-release.yml', 'mac', MAC_RELEASE_ENVIRONMENT], ['mac-update-check.yml', 'check', MAC_RELEASE_ENVIRONMENT], ['testflight-review.yml', 'review', MAC_RELEASE_ENVIRONMENT]]);
+    assert.deepEqual(oidc, [['ios-staging.yml', 'signed-in', MAC_RELEASE_ENVIRONMENT], ['mac-release.yml', 'mac', MAC_RELEASE_ENVIRONMENT], ['mac-update-check.yml', 'check', MAC_RELEASE_ENVIRONMENT], ['testflight-review.yml', 'review', MAC_RELEASE_ENVIRONMENT]]);
   });
 });

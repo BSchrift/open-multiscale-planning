@@ -8,6 +8,7 @@ import (
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 	gosync "sync"
 	"time"
 
@@ -176,6 +177,7 @@ func (c *DynamoConnections) Peek(ctx context.Context, sub string) (connection, e
 		conn.Account = account.Value
 	}
 	_, conn.Revoked = out.Item["revoked_at"]
+	_, conn.Disconnected = out.Item["disconnected_at"]
 	return conn, nil
 }
 
@@ -199,19 +201,29 @@ func (c *DynamoConnections) Get(ctx context.Context, sub string) (connection, er
 
 func (c *DynamoConnections) Has(ctx context.Context, sub string) (bool, error) {
 	out, err := c.DB.GetItem(ctx, &dynamodb.GetItemInput{
-		TableName: aws.String(c.Table), Key: connectionKey(sub), ConsistentRead: aws.Bool(true), ProjectionExpression: aws.String("pk, revoked_at"),
+		TableName: aws.String(c.Table), Key: connectionKey(sub), ConsistentRead: aws.Bool(true), ProjectionExpression: aws.String("pk, revoked_at, disconnected_at"),
 	})
 	if err != nil {
 		return false, fmt.Errorf("gcal: read connection: %w", err)
 	}
 	_, revoked := out.Item["revoked_at"]
-	return out.Item != nil && !revoked, nil
+	_, disconnected := out.Item["disconnected_at"]
+	return out.Item != nil && !revoked && !disconnected, nil
 }
 
 func (c *DynamoConnections) MarkRevoked(ctx context.Context, conn connection) error {
+	return c.mark(ctx, conn, "revoked_at")
+}
+
+func (c *DynamoConnections) MarkDisconnected(ctx context.Context, conn connection) error {
+	return c.mark(ctx, conn, "disconnected_at")
+}
+
+// mark sets attribute to now on conn's item, if conn is still what's stored.
+func (c *DynamoConnections) mark(ctx context.Context, conn connection, attribute string) error {
 	_, err := c.DB.UpdateItem(ctx, &dynamodb.UpdateItemInput{
 		TableName: aws.String(c.Table), Key: connectionKey(conn.Sub),
-		UpdateExpression:         aws.String("SET revoked_at = :now"),
+		UpdateExpression:         aws.String("SET " + attribute + " = :now"),
 		ConditionExpression:      aws.String("#token = :token"),
 		ExpressionAttributeNames: map[string]string{"#token": "token"},
 		ExpressionAttributeValues: map[string]dynamotypes.AttributeValue{
@@ -221,11 +233,11 @@ func (c *DynamoConnections) MarkRevoked(ctx context.Context, conn connection) er
 	})
 	var replaced *dynamotypes.ConditionalCheckFailedException
 	if errors.As(err, &replaced) {
-		// They connected again, or disconnected, since the run read it.
+		// They connected again, or disconnected, since it was read.
 		return nil
 	}
 	if err != nil {
-		return fmt.Errorf("gcal: mark connection revoked: %w", err)
+		return fmt.Errorf("gcal: mark connection %s: %w", attribute, err)
 	}
 	return nil
 }
@@ -713,5 +725,7 @@ func FromEnvironment(cfg aws.Config, expiry *sync.Expiry) *Google {
 		Retry: func(ctx context.Context, sub string, after time.Duration) error {
 			return start(TriggerRetry, after)(ctx, sub)
 		},
+		// The addresses sign-in returns to, comma-separated.
+		ReturnURLs: strings.FieldsFunc(os.Getenv("APP_RETURN_URLS"), func(r rune) bool { return r == ',' }),
 	}
 }

@@ -22,8 +22,9 @@ export type ToastStep = Omit<UndoStep, 'words'> & { words?: string };
 declare global {
   interface Window {
     /**
-     * Set by the iPhone app's debug build for an XCUITest that taps a toast's Undo (BridgeViewController.swift): on CI's
-     * Simulator, finding and tapping it has taken longer than a toast stays. Every toast then stays until a tap.
+     * Set by the iPhone app's debug build for an XCUITest that taps a toast's Undo or reads the green check
+     * (BridgeViewController.swift): on CI's Simulator, finding and tapping it has taken longer than a toast stays. Every
+     * toast, and the check, then stays until a tap.
      */
     multiscaleToastsStay?: boolean;
   }
@@ -141,7 +142,8 @@ export function ToastProvider(props: { children: ReactNode }) {
       const timer = setTimeout(() => setCheck(null), less ? 0 : FADE_MS);
       return () => clearTimeout(timer);
     }
-    const timer = setTimeout(leave, CHECK_MS);
+    // In the iPhone tests that ask, it stays until a tap too: its 1.4 seconds have gone before XCUITest's first look.
+    const timer = window.multiscaleToastsStay ? undefined : setTimeout(leave, CHECK_MS);
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       event.stopPropagation();

@@ -30,6 +30,9 @@ import (
 
 const testSub = "user-sub-1"
 
+// testReturn is the app's address consents come back to.
+const testReturn = "multiscale://auth/callback"
+
 var testNow = time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
 
 // memRecords is the store's behaviour with no DynamoDB: real field merging, per user, and nothing done once a call's
@@ -85,6 +88,15 @@ func (m *memRecords) Push(ctx context.Context, sub string, _ int64, changes []sy
 		m.records[sub][key] = sync.Change{Type: change.Type, ID: change.ID, Fields: fields}
 	}
 	return sync.Stats{}, nil
+}
+
+// BlocksEndingAfter is the index's answer: the blocks with an end that end at or after from.
+func (m *memRecords) BlocksEndingAfter(ctx context.Context, sub string, from time.Time) ([]sync.Change, error) {
+	blocks, err := m.List(ctx, sub, "time_block")
+	return slices.DeleteFunc(blocks, func(block sync.Change) bool {
+		end, ok := sync.BlockEnd(block.Fields)
+		return !ok || end.Before(from)
+	}), err
 }
 
 func (m *memRecords) Fetch(ctx context.Context, sub, recordType string, ids []string) (map[string]sync.Fields, error) {
@@ -183,7 +195,7 @@ func (m *memConnections) Has(ctx context.Context, sub string) (bool, error) {
 	if errors.Is(err, ErrNotConnected) {
 		return false, nil
 	}
-	return err == nil && !conn.Revoked, err
+	return err == nil && !conn.Revoked && !conn.Disconnected, err
 }
 
 func (m *memConnections) Holder(_ context.Context, account string) (string, error) {
@@ -211,19 +223,27 @@ func (m *memConnections) Put(_ context.Context, conn connection, previous connec
 		m.holders[conn.Account] = conn.Sub
 	}
 	m.seals++
-	conn.sealed, conn.legacy, conn.Revoked = []byte(strconv.Itoa(m.seals)), false, false
+	conn.sealed, conn.legacy, conn.Revoked, conn.Disconnected = []byte(strconv.Itoa(m.seals)), false, false, false
 	m.conns[conn.Sub] = conn
 	return nil
 }
 
 func (m *memConnections) MarkRevoked(_ context.Context, conn connection) error {
+	return m.mark(conn, func(c *connection) { c.Revoked = true })
+}
+
+func (m *memConnections) MarkDisconnected(_ context.Context, conn connection) error {
+	return m.mark(conn, func(c *connection) { c.Disconnected = true })
+}
+
+func (m *memConnections) mark(conn connection, set func(*connection)) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.failing != nil {
 		return m.failing
 	}
 	if current, ok := m.conns[conn.Sub]; ok && string(current.sealed) == string(conn.sealed) {
-		current.Revoked = true
+		set(&current)
 		m.conns[conn.Sub] = current
 	}
 	return nil
@@ -328,6 +348,7 @@ func newWorld(t *testing.T) *world {
 			w.queued = append(w.queued, jobs...)
 			return nil
 		}),
+		ReturnURLs: []string{testReturn},
 	}
 	return w
 }
@@ -341,7 +362,7 @@ func googleAccount(sub string) string {
 	return sub + "@example.test"
 }
 
-// connect goes through consent and the callback as the given user, signing in to their own Google account.
+// connect goes through consent and finishes it as the given user, signing in to their own Google account.
 func (w *world) connect(sub string) {
 	w.t.Helper()
 	w.connectAs(sub, googleAccount(sub))
@@ -351,7 +372,7 @@ func (w *world) connect(sub string) {
 func (w *world) connectAs(sub, account string) {
 	w.t.Helper()
 	state, code := w.consentAs(sub, account)
-	if err := w.g.Callback(context.Background(), state, code); err != nil {
+	if err := w.g.Finish(context.Background(), sub, state, code); err != nil {
 		w.t.Fatal(err)
 	}
 }
@@ -363,7 +384,7 @@ func (w *world) consent(sub string) (state, code string) {
 
 func (w *world) consentAs(sub, account string) (state, code string) {
 	w.t.Helper()
-	consentURL, err := w.g.Connect(context.Background(), sub)
+	consentURL, err := w.g.Connect(context.Background(), sub, testReturn)
 	if err != nil {
 		w.t.Fatal(err)
 	}
@@ -542,8 +563,9 @@ func (c *countingRecords) Fetch(ctx context.Context, sub, recordType string, ids
 	return c.memRecords.Fetch(ctx, sub, recordType, ids)
 }
 
-// A five-year account has about 10,000 tasks, and a run needs the few hundred its window's blocks name, so it reads only
-// those, by id. A deleted task still names its block, as it did when every task was listed.
+// A five-year account has about 9,100 blocks and 10,400 tasks, and a run needs the few hundred that reach its window, so
+// it reads only the blocks that end after the window starts, and the tasks and practices they name, by id. A deleted
+// task still names its block, as it did when every task was listed.
 func TestARunReadsOnlyTheTasksAndPracticesItsBlocksName(t *testing.T) {
 	w := newWorld(t)
 	w.connect(testSub)
@@ -559,7 +581,7 @@ func TestARunReadsOnlyTheTasksAndPracticesItsBlocksName(t *testing.T) {
 	w.g.Records = counting
 	w.run()
 
-	if slices.Contains(counting.listed, "task") || slices.Contains(counting.listed, "practice") {
+	if slices.Contains(counting.listed, "time_block") || slices.Contains(counting.listed, "task") || slices.Contains(counting.listed, "practice") {
 		t.Fatalf("listed %v", counting.listed)
 	}
 	slices.Sort(counting.fetched)
@@ -1171,7 +1193,7 @@ func TestALostAnswerWhenConnectingMakesNoSecondCalendar(t *testing.T) {
 		w := newWorld(t)
 		state, code := w.consent(testSub)
 		w.fake.Outage(fakes.GoogleOutage{After: after, Calls: -1, Applied: true})
-		err := w.g.Callback(context.Background(), state, code)
+		err := w.g.Finish(context.Background(), testSub, state, code)
 		w.fake.Outage(fakes.GoogleOutage{})
 		if err != nil {
 			w.connect(testSub)
@@ -1245,7 +1267,7 @@ func TestRunEmitsEMFAndNoValues(t *testing.T) {
 	}
 }
 
-// hookedRecords calls before ahead of each List, so a test can act at a set point inside a run.
+// hookedRecords calls before ahead of each List, and of the read of blocks, so a test can act at a set point inside a run.
 type hookedRecords struct {
 	*memRecords
 	before func(recordType string)
@@ -1254,6 +1276,11 @@ type hookedRecords struct {
 func (h hookedRecords) List(ctx context.Context, sub, recordType string) ([]sync.Change, error) {
 	h.before(recordType)
 	return h.memRecords.List(ctx, sub, recordType)
+}
+
+func (h hookedRecords) BlocksEndingAfter(ctx context.Context, sub string, from time.Time) ([]sync.Change, error) {
+	h.before("time_block")
+	return h.memRecords.BlocksEndingAfter(ctx, sub, from)
 }
 
 // A run reads the connection when it starts. The person can disconnect before the run's last writes, which has already

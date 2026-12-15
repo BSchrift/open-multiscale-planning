@@ -238,6 +238,24 @@ func TestConnectionsThroughDynamoDBAndKMS(t *testing.T) {
 		t.Fatal("a stale mark landed on a new consent")
 	}
 
+	// Marked disconnected, it's kept, sealed, and not counted as connected, but stays in the schedule's list for the runs
+	// that remove its Time blocks.
+	readA, _ = conns.Peek(ctx, "a")
+	if err := conns.MarkDisconnected(ctx, readA); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := conns.Get(ctx, "a"); !got.Disconnected || got.Revoked || got.RefreshToken != tokenA+"-2" {
+		t.Fatalf("disconnected: %+v", got)
+	}
+	if has, _ := conns.Has(ctx, "a"); has {
+		t.Fatal("a disconnected connection counts as connected")
+	}
+	listed = nil
+	conns.Each(ctx, func(sub string) error { listed = append(listed, sub); return nil })
+	if !slices.Contains(listed, "a") {
+		t.Fatalf("each: %v", listed)
+	}
+
 	// A decrypt names the key, so a token sealed by another key doesn't open.
 	otherKey, err := keys.CreateKey(ctx, &kms.CreateKeyInput{})
 	if err != nil {

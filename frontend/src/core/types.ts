@@ -163,6 +163,13 @@ export interface Task extends BaseRecord {
   /** When Keep was pressed on a goal backlog's untouched task, so it reads as touched again. */
   kept_at?: Instant | null;
   /**
+   * The day it was set to Later, and the day it comes back, or none for no date (later.ts). Written and cleared
+   * together. A date, pick or block written after it wins, so read it through isLater. Apps from before it keep both
+   * and show an ordinary undated task.
+   */
+  later_on?: LocalDate | null;
+  later_until?: LocalDate | null;
+  /**
    * The web addresses in its name or description whose offer to become a link was taken or dismissed, each as a
    * fingerprint (linkOffers.ts), so no device offers them again. Apps from before it keep it and show no offers.
    */

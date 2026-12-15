@@ -95,6 +95,7 @@ const spreadOver = 15 * time.Minute
 type Records interface {
 	List(ctx context.Context, sub, recordType string) ([]sync.Change, error)
 	Fetch(ctx context.Context, sub, recordType string, ids []string) (map[string]sync.Fields, error)
+	BlocksEndingAfter(ctx context.Context, sub string, from time.Time) ([]sync.Change, error)
 	Push(ctx context.Context, sub string, cursor int64, changes []sync.Change) (sync.Stats, error)
 }
 
@@ -110,6 +111,9 @@ type Google struct {
 	// APIURL is empty for the real Calendar API.
 	AuthURL, TokenURL, RevokeURL, APIURL string
 	RedirectURL                          string
+	// ReturnURLs are the app's own addresses, the ones sign-in returns to, where the callback sends a consent back to be
+	// finished. A loopback one listed without a port takes any port, as a web app run locally has.
+	ReturnURLs []string
 	// Trigger starts one person's run, from the API's side.
 	Trigger func(ctx context.Context, sub string) error
 	// Queue starts many people's runs, from the worker's side: the schedule's and the stream's.
@@ -187,7 +191,7 @@ func (g *Google) Run(ctx context.Context, sub, trigger, requestID string, calend
 		return nil
 	}
 	if errors.Is(err, errUnreadable) {
-		if peeked, peekErr := g.Connections.Peek(ctx, sub); peekErr == nil && peeked.Revoked {
+		if peeked, peekErr := g.Connections.Peek(ctx, sub); peekErr == nil && (peeked.Revoked || peeked.Disconnected) {
 			conn, err = peeked, nil
 		}
 	}
@@ -202,6 +206,18 @@ func (g *Google) Run(ctx context.Context, sub, trigger, requestID string, calend
 	if err != nil {
 		finish(append(failed(ErrorFailed), awsError(err)...)...)
 		return err
+	}
+	if conn.Disconnected {
+		// They disconnected while Google couldn't remove Time blocks: this run is another try at it, and nothing else. Not a
+		// failure of the worker's while Google still can't: the next run tries again.
+		if err := g.Disconnect(ctx, sub); err != nil {
+			finish(append(failed(ErrorFailed), awsError(err)...)...)
+			return err
+		}
+		finish(append([]any{"outcome", "disconnecting"}, obs.Metrics(g.Env, g.Now(), map[string]int{
+			"CalendarEventsChanged": 0, "CalendarRunFailures": 0,
+		})...)...)
+		return nil
 	}
 	if conn.Revoked {
 		// Already said: Google refused their token, and they've yet to connect again or disconnect. Google isn't asked.
@@ -595,12 +611,10 @@ func fieldString(fields sync.Fields, name string) string {
 
 func isDeleted(fields sync.Fields) bool { return fields["deleted_at"].V != nil }
 
-// desiredEvents returns the event each live block in the window should have, by event id. It reads only the tasks and
-// practices those blocks name.
-//
-// shortcut: this reads every block record; add an index by start date if runs get slow.
+// desiredEvents returns the event each live block in the window should have, by event id. It reads only the blocks
+// that end after the window starts, and the tasks and practices those in the window name.
 func (g *Google) desiredEvents(ctx context.Context, sub string, from, to time.Time) (map[string]*calendar.Event, error) {
-	blocks, err := g.Records.List(ctx, sub, "time_block")
+	blocks, err := g.Records.BlocksEndingAfter(ctx, sub, from)
 	if err != nil {
 		return nil, err
 	}

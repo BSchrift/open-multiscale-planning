@@ -1139,6 +1139,15 @@ describe('Planning ahead', () => {
       expect(await screen.findByText('Your plan for Jan 1 to Mar 31 is set.')).toBeVisible();
     });
 
+    it('saves no note on Finish when the note is only space', async () => {
+      writeFlow({ note: ' \u0085\t\n　 ' });
+      const { t, close } = await flow(layout, 'finish');
+      await screen.findByRole('heading', { name: /^Step 5 of 5, Finish\./ });
+      await userEvent.click(finishButton(layout));
+      await waitFor(() => expect(close).toHaveBeenCalled());
+      expect((await getSettings(t.db)).plan_stretch).toMatchObject({ last_planned: '2027-01-01', last_note: null });
+    });
+
     it('names the steps never looked at, and Look now goes to the first', async () => {
       await flow(layout, 'goals');
       await userEvent.click(await screen.findByRole('button', { name: /Projects/ }));

@@ -1,0 +1,1 @@
+VoiceOver reads a field's error when you return to it, and opens each row of the large Today widget.

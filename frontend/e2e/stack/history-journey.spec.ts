@@ -74,8 +74,7 @@ test("the deployed suite's journey, from Capture to the calendar and back, works
   const changes = keptHistory(deleted, Date.now() + 3_600_000);
   await seedHistory(await sendAs(t.localApi!, user), { changes, unitsPerSecond: Infinity });
 
-  // Late on Sunday the week has no half hour left to suggest, as for the deployed suite's journey: on 13 December, at
-  // 21:48 UTC, Week said only 12 minutes were free and offered no suggested time to press.
+  // Late on Sunday the week has no room left for the journey's suggested time, so the page runs where it still has.
   const d = await device(browser, user, { viewport: { width: 1360, height: 1000 }, timezoneId: timezoneWithRoom() });
   await d.context.addInitScript(slowDatabase);
   await d.page.reload();

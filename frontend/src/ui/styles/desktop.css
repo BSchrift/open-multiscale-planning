@@ -2,6 +2,8 @@
 
 :where([data-layout='desktop']) .brand{min-height:32px;padding:0 var(--space-2);border:0;border-radius:var(--radius-block);background:transparent;color:inherit;font-weight:var(--fw-strong);text-align:left;cursor:pointer}
 :where([data-layout='desktop']) .brand:hover{background:var(--wash)}
+/* Skip to content: .sr until the first Tab reaches it, then a card over the nav's corner. */
+:where([data-layout='desktop']) .skiplink:focus{position:fixed;left:var(--space-2);top:var(--space-2);width:auto;height:auto;overflow:visible;clip-path:none;z-index:var(--z-toast);padding:var(--space-2) var(--space-3);border-radius:var(--radius-control);background:var(--card);color:var(--ink);font-weight:var(--fw-strong);box-shadow:var(--shadow-2);outline:2px solid var(--focus);outline-offset:2px}
 /* Trimmed to the digits' cap height, so they sit in the middle of the circle whatever the font's line spacing. */
 :where([data-layout='desktop']) .navcount{align-self:center;min-width:20px;height:20px;padding:calc((calc(var(--space-4) + var(--space-1)) - 1cap) / 2) var(--space-1);border-radius:var(--radius-pill);background:var(--project);color:var(--on-accent);font-size:var(--fs-caption);font-weight:var(--fw-strong);line-height:1;text-align:center;text-box:trim-both cap alphabetic}
 :where([data-layout='desktop']) .nav{display:flex;flex-direction:column;gap:var(--space-1)}
@@ -130,7 +132,7 @@
 :where([data-layout='desktop']) .tlbusy{display:grid;grid-template-columns:128px minmax(0,1fr);align-items:center;gap:var(--space-2);min-height:40px;padding:var(--space-2) var(--space-1);color:var(--ink-3)}
 :where([data-layout='desktop']) .tlcur{background:var(--accent-tint)}
 :where([data-layout='desktop']) .prompt{position:fixed;right:24px;bottom:24px;width:380px;max-width:calc(100vw - 32px);border:1px solid var(--line);border-radius:var(--radius-card);background:var(--card);padding:var(--space-4);box-shadow:var(--shadow-2);z-index:var(--z-nav)}
-:where([data-layout='desktop']) .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;max-width:calc(100vw - 32px);padding:var(--space-3) var(--space-4);border-radius:var(--radius-control);background:var(--ink);color:var(--on-accent);font-size:var(--fs-label);z-index:calc(var(--z-nav) + 10)}
+:where([data-layout='desktop']) .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;max-width:calc(100vw - 32px);padding:var(--space-3) var(--space-4);border-radius:var(--radius-control);background:var(--ink);color:var(--card);font-size:var(--fs-label);z-index:calc(var(--z-nav) + 10)}
 :where([data-layout='desktop']) .overlay{position:fixed;inset:0;overflow-y:auto;background:var(--scrim);display:flex;justify-content:center;align-items:flex-start;padding:calc(var(--space-16) + var(--space-8)) var(--space-4);z-index:var(--z-overlay)}
 :where([data-layout='desktop']) .sheet{width:100%;max-width:560px;background:var(--raised);border-radius:var(--radius-card);padding:var(--space-4)}
 :where([data-layout='desktop']) .field{width:100%;min-height:44px;padding:var(--space-2) var(--space-3);border:1px solid var(--line);border-radius:var(--radius-control);background:var(--card)}

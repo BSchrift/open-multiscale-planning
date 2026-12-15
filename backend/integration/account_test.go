@@ -116,8 +116,8 @@ func TestAnExportHoldsEveryRecordTypeAndFile(t *testing.T) {
 	if res := direct(t, "PUT", grant.URL, photo, grant.Headers); res.status != 200 {
 		t.Fatalf("upload: %d", res.status)
 	}
-	// Granted, but the device never put it: the bucket has no such object, which the export leaves out rather than
-	// failing on.
+	// Granted, but the device never put it: the bucket has no such object, which the export lists as missing rather
+	// than failing on.
 	unsent := fresh("photo")
 	a.attach(unsent, []byte("never sent"), "name", "unsent.jpg")
 	a.grantUpload(unsent)
@@ -136,6 +136,9 @@ func TestAnExportHoldsEveryRecordTypeAndFile(t *testing.T) {
 	}
 	if !bytes.Contains(files["README.md"], []byte("records/")) {
 		t.Errorf("README %q", files["README.md"])
+	}
+	if _, missing, _ := strings.Cut(string(files["README.md"]), "\n## Missing files\n\n"); !strings.Contains(missing, "- unsent.jpg\n") || strings.Contains(missing, "receipt.jpg") {
+		t.Errorf("README's missing files %q", missing)
 	}
 	found := false
 	for name, body := range files {

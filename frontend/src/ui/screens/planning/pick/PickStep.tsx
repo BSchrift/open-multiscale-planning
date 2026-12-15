@@ -23,12 +23,11 @@ import type { Recorded } from '../../../../core/undo';
 import type { WeekChoice } from '../../../components/ds/WeekPills';
 import { placedMessage, placeSetTimes } from '../../../../core/setTimes';
 import type { Layout } from '../../../app/registry';
-import { useApp, useMutation, useQuery } from '../../../app/store';
+import { useApp, useMutation } from '../../../app/store';
 import { useToast } from '../../../components/Toast';
 import type { ToastStep } from '../../../components/Toast';
 import { nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../../components/ds';
-import { loadPlanning, weekModel } from '../model';
-import type { WeekModel } from '../model';
+import type { PlanningData, WeekModel } from '../model';
 import { aimWords, holdOrder, pickModel } from './model';
 import type { PickTask, PickView } from './model';
 import { PickDesktop } from './PickDesktop';
@@ -108,6 +107,8 @@ export interface PickProps {
   addProject(fields: Fields<'project'>): Promise<string | undefined>;
   addOneOff(fields: Fields<'task'>, week: WeekChoice): Promise<string | undefined>;
   skipPastEnd(projectId: string): void;
+  /** What Continue says: on to Schedule, or to Review once every pick is on the calendar. */
+  next: string;
   onNext(): void;
   /** Back to step 1, where what's still in the Inbox is sorted. */
   onInbox(): void;
@@ -118,10 +119,10 @@ export interface PickProps {
   tags: { filter: Filter | null; slot: ReactNode; statusId: string | undefined; nothing: string | null; colourOf(tag: string): TagColour };
 }
 
-export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): void; onInbox(): void }) {
-  const { week } = props;
+/** data and model: the week as planning read it for every step. next: what Continue says, as it goes on to Schedule or past it. */
+export function PickStep(props: { week: LocalDate; data: PlanningData | undefined; model: WeekModel | undefined; layout: Layout; next: string; onNext(): void; onInbox(): void }) {
+  const { week, data, model } = props;
   const { clock } = useApp();
-  const data = useQuery((sql) => loadPlanning(sql, clock, week), [week]).data;
   const known = useFilterTags(!!data)?.known;
   const { filter, setFilter, notice } = useTagFilter(known);
   const statusId = useId();
@@ -146,10 +147,8 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
   // Pick as the step was entered: its rows keep that order, and the groups they were in, until it's entered again.
   const entered = useRef<PickView | null>(null);
 
-  // Both read the whole history, so they're worked out only when the data changes, and the lists when the tag filter
-  // does, not on every render: a live region line, a card opening or a save's pending state. On a five-year account each
-  // took about 200 ms.
-  const model = useMemo(() => data && weekModel(data, clock), [data, clock]);
+  // It reads the whole history, so it's worked out only when the data changes or the tag filter does, not on every
+  // render: a live region line, a card opening or a save's pending state. On a five-year account it took about 200 ms.
   const view = useMemo(() => {
     if (!data || !model) return null;
     const live = pickModel(data, model, clock, filter);
@@ -403,6 +402,7 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
       if (!(await taskWrite.run((w) => applyPlanChange(w, reverse)))) return;
       setDoneHere(({ [t.id]: _, ...rest }) => rest);
     },
+    next: props.next,
     onNext: props.onNext,
     onInbox: props.onInbox,
     tags: {

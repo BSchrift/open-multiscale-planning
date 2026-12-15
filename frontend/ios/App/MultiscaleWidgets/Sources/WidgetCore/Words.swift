@@ -129,7 +129,7 @@ extension WidgetState {
             return "Now and next. \(name(c, current: true)), \(time(c.start)) to \(time(c.end)), not started.\(nextSaid)\(synced)"
         case .paused:
             let c = current!
-            return "Now and next. Paused for \(Format.pause(pausedMinutes)): \(name(c, current: true)). Ends at \(time(endsIfResumed ?? c.end)) unless you resume.\(nextSaid)\(synced)"
+            return "Now and next. Paused for \(pausedMinutes >= 60 ? WeekState.spoken(pausedMinutes) : Format.pause(pausedMinutes)): \(name(c, current: true)). Ends at \(time(endsIfResumed ?? c.end)) unless you resume.\(nextSaid)\(synced)"
         case .free:
             let n = nextToday!
             let afterSaid = medium ? after.map { " After that at \(time($0.start)): \(name($0, current: false))." } ?? "" : ""

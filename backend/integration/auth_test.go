@@ -23,6 +23,20 @@ func TestSmokeNoTokenIsRefused(t *testing.T) {
 			t.Errorf("%s: %d %s", path, res.status, res.body)
 		}
 	}
+	// The edge (infrastructure/lib/edge.ts), on a deployment with a zone: CloudFront, with WAF's limits per sign-in token
+	// and per address, in front of the gateway, and the API refusing whatever reaches the gateway another way. A local
+	// stack and a deployment without a zone have no edge. The limits themselves aren't driven here: tripping one takes
+	// thousands of requests through the gateway's throttle, which every suite on the deployment shares.
+	if target.APIOrigin == "" {
+		return
+	}
+	if res := request(t, "POST", "/account/status", "", nil); res.header.Get("X-Amz-Cf-Id") == "" || res.status != 401 || res.errorCode() != "invalid_token" {
+		t.Errorf("through the edge: %d %v %s", res.status, res.header, truncated(res.body))
+	}
+	// Straight to the gateway's own name, which CloudFront sends to, without the header CloudFront adds.
+	if res := direct(t, "POST", "https://"+target.APIOrigin+"/account/status", []byte(`{}`), map[string]string{"Content-Type": "application/json"}); res.status != 403 || res.errorCode() != "direct_request" {
+		t.Errorf("round the edge: %d %s", res.status, truncated(res.body))
+	}
 }
 
 func signedToken(t *testing.T, head, claims map[string]any, key *rsa.PrivateKey) string {

@@ -433,8 +433,10 @@ test("at the largest text, the Inbox's last row scrolls clear of the Process but
   const tray = page.getByRole('button', { name: 'Process 3 items' });
   const last = page.locator('.inboxrow').last();
   await expect(last).toContainText('Email Dana about the offsite');
-  await page.locator('.pane:visible').evaluate((pane) => pane.scrollTo(0, pane.scrollHeight));
+  // Scrolled to the end on each look: the list's room grows a frame after the button does, once the page has measured
+  // it, and a scroll made before that stops short of the end.
   const room = async () => {
+    await page.locator('.pane:visible').evaluate((pane) => pane.scrollTo(0, pane.scrollHeight));
     const [row, button] = [(await last.boundingBox())!, (await tray.boundingBox())!];
     return Math.round(button.y - (row.y + row.height));
   };

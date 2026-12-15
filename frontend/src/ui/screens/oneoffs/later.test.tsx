@@ -144,7 +144,7 @@ describe("Later in a one off's popup", () => {
     await waitFor(() => expect(within(acts).getByRole('button', { name: 'Bring back' })).toHaveFocus());
     // Its date went with it, and the popup's dates say so.
     expect(await getRecord(t.db, 'task', 'gas')).toMatchObject({ later_on: '2026-11-02', later_until: null, schedule: null, next_due: null });
-    expect(within(popup).getByLabelText('Date (optional)')).toHaveValue('');
+    expect(within(popup).getByRole('button', { name: 'Add day' })).toBeVisible();
 
     await userEvent.click(within(acts).getByRole('button', { name: 'Bring back' }));
     expect(await screen.findByText('Brought back Pay the gas bill.')).toBeVisible();

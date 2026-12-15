@@ -34,8 +34,8 @@ attachments:
 calendar:
   # How the calendar worker learns that a Google calendar changed: off reads every calendar on the schedule, shadow
   # adds Google's notifications but keeps the schedule's reads and counts what they missed, and on reads a calendar
-  # when Google says it changed. Off until the owner turns it on, through shadow first: docs/releasing.md has the steps.
-  push: "off"
+  # when Google says it changed. Shadow for a week, then on, as docs/releasing.md says.
+  push: "shadow"
 
 paging:
   # The alarms that page someone, by their ids in the stack, through the central pager whose bus the private config

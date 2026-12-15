@@ -1,0 +1,1 @@
+An empty Inbox now shows a check and "Inbox clear".

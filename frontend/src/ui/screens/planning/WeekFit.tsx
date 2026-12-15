@@ -149,7 +149,7 @@ export function WeekFit(props: { week: LocalDate; phone: boolean; preview: FitPr
 
   if (props.phone && props.onShow) {
     return (
-      <button className="fitline" type="button" aria-label={`Does it fit? ${words}, ${left}. Show This week`} onClick={props.onShow}>
+      <button className="fitline" type="button" aria-label={`Does it fit? ${words}, ${left}. Show Planned`} onClick={props.onShow}>
         {body}
         <Icon name="chevron-right" size={16} className="fend" />
       </button>
@@ -158,7 +158,6 @@ export function WeekFit(props: { week: LocalDate; phone: boolean; preview: FitPr
   return (
     <section className={props.phone ? 'fitline' : 'fitbar'} aria-label="Does it fit?">
       {body}
-      {over && !props.phone && <span className="fwhy">What doesn't fit stays on its project or in One offs.</span>}
     </section>
   );
 }

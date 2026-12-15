@@ -1,0 +1,1 @@
+In Process, a note is saved only by Save as a note, and Enter in the title just keeps the new name.

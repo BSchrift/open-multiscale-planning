@@ -130,8 +130,8 @@ describe('Today on phone', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it("shows what's due as chips above the day, each opening its tick, Find a time and Update date; today's notes are a chip too", async () => {
-    const t = await open(
+  it("shows today's notes as a chip above the day, and a one off dated today in the day's list rather than beside them", async () => {
+    await open(
       async (w) => {
         await w.create('task', { kind: 'one_off', title: 'Pay the electricity bill', estimate_min: 15, schedule: { type: 'once', from: DAY } }, 'o1');
         await w.create('memo', { title: 'Gate code 4417', saved_on: DAY, show_on: DAY }, 'note:n1');
@@ -140,13 +140,8 @@ describe('Today on phone', () => {
     );
     const due = await screen.findByRole('group', { name: 'Due today' });
     expect(screen.queryByRole('heading', { name: 'One offs today' })).toBeNull();
-    await userEvent.click(within(due).getByRole('button', { name: 'Pay the electricity bill, one off due today' }));
-    const sheet = await dialog('Pay the electricity bill');
-    expect(within(sheet).getByRole('button', { name: 'Find a time for Pay the electricity bill' })).toBeVisible();
-    expect(within(sheet).getByRole('button', { name: /^Update date/ })).toBeVisible();
-    await userEvent.click(within(sheet).getByRole('checkbox'));
-    await waitFor(async () => expect((await getRecord(t.db, 'task', 'o1'))?.done_at).toBeTruthy());
-    await userEvent.keyboard('{Escape}');
+    expect(within(due).queryByRole('button', { name: /Pay the electricity bill/ })).toBeNull();
+    expect(within(await screen.findByRole('region', { name: 'For today' })).getByRole('checkbox', { name: 'Pay the electricity bill done' })).toBeVisible();
     await userEvent.click(await within(due).findByRole('button', { name: '1 note' }));
     expect(within(await dialog('Notes for today')).getByText('Gate code 4417')).toBeVisible();
   });
@@ -207,12 +202,13 @@ describe("Today on phone, with the week's strip over the day", () => {
     expect(screen.getByText('This week')).toBeVisible();
   });
 
-  // The week's cards: one for any day, one dated Tuesday and one dated Thursday; and one not done this morning, which
-  // needs a new time.
+  // The week's cards: one for any day, and a practice's sessions on Tuesday and Thursday; one not done this morning, which
+  // needs a new time; and two one offs with days, which their days' lists have instead.
   const waiting = async (w: Writer) => {
     await week(w);
     await task(w, 't3', 'Read the notes', { estimate_min: 60 });
     await setWeekPick(w, DAY, 't3', 60);
+    await w.create('practice', { title: 'Morning run', target_min: 30, per: 'day', days: [1, 3], state: 'active' }, 'run');
     await w.create('task', { kind: 'one_off', title: 'Pay the bill', estimate_min: 15, schedule: { type: 'once', from: '2026-11-03' } }, 'o1');
     await w.create('task', { kind: 'one_off', title: 'Call the bank', estimate_min: 30, schedule: { type: 'once', from: '2026-11-05' } }, 'o2');
     await task(w, 't4', 'File the receipts', { estimate_min: 60 });
@@ -232,7 +228,7 @@ describe("Today on phone, with the week's strip over the day", () => {
     expect(count).toHaveTextContent(/^7 to schedule/);
     await userEvent.click(count);
     // The sheet's own count, the same one, with the time it all takes: Needs a new time's hour too.
-    expect(within(await dialog('To schedule')).getByText('7 · 4h 15m')).toBeVisible();
+    expect(within(await dialog('To schedule')).getByText('7 · 4h 30m')).toBeVisible();
     cleanup();
     await renderScreen('plan', { now: NOW, zone: ZONE, layout: 'phone', seed: async (w) => { await planned(w); await stretch(w); } });
     // The Plan page is a module of its own, loaded on its first render in a run.
@@ -266,7 +262,7 @@ describe("Today on phone, with the week's strip over the day", () => {
     await heading('Wednesday');
     await userEvent.click(await screen.findByRole('button', { name: '4 to schedule this week' }));
     const sheet = await dialog('To schedule');
-    expect(within(sheet).getByText('4 · 2h 45m')).toBeVisible();
+    expect(within(sheet).getByText('4 · 3h')).toBeVisible();
     const sections = within(sheet).getAllByRole('region');
     // Tomorrow is said from today, Monday, so each day says its date too.
     expect(sections.map((s) => s.getAttribute('aria-label'))).toEqual(['Needs a new time', 'Waiting for Wednesday, Nov 4', 'Waiting for tomorrow, Nov 3', 'Waiting for Thursday, Nov 5']);
@@ -274,8 +270,9 @@ describe("Today on phone, with the week's strip over the day", () => {
     expect(within(sections[2]!).getByRole('heading', { name: 'Tomorrow Nov 3' })).toBeVisible();
     expect(within(sections[0]!).getByText('File the receipts')).toBeVisible();
     expect(within(sections[1]!).getByRole('button', { name: /^Read the notes/ })).toBeVisible();
-    expect(within(sections[2]!).getByRole('button', { name: /^Pay the bill/ })).toBeVisible();
-    expect(within(sections[3]!).getByRole('button', { name: /^Call the bank/ })).toBeVisible();
+    expect(within(sections[2]!).getByRole('button', { name: /^Morning run/ })).toBeVisible();
+    expect(within(sections[3]!).getByRole('button', { name: /^Morning run/ })).toBeVisible();
+    expect(within(sheet).queryByRole('button', { name: /^(Pay the bill|Call the bank)/ })).toBeNull();
     // Only the day shown's cards drag onto it; the other days' say what a tap does.
     expect(within(sections[1]!).getByText('Drag to schedule')).toBeVisible();
     expect(within(sections[2]!).getByText('Tap a card for suggested times.')).toBeVisible();
@@ -286,7 +283,7 @@ describe("Today on phone, with the week's strip over the day", () => {
     await open(
       async (w) => {
         await week(w);
-        await w.create('task', { kind: 'one_off', title: 'Pay the bill', estimate_min: 15, schedule: { type: 'once', from: '2026-11-11' } }, 'o1');
+        await w.create('practice', { title: 'Morning run', target_min: 30, per: 'day', days: [2], state: 'active' }, 'run');
       },
       { layout: 'phone' },
     );
@@ -296,7 +293,7 @@ describe("Today on phone, with the week's strip over the day", () => {
     const sheet = await dialog('To schedule next week');
     expect(within(sheet).getByText('Next week, Nov 9 to Nov 15')).toBeVisible();
     expect(within(sheet).getByText('Nothing is waiting for Monday.')).toBeVisible();
-    expect(within(within(sheet).getByRole('region', { name: 'Waiting for Wednesday, Nov 11' })).getByRole('button', { name: /^Pay the bill/ })).toBeVisible();
+    expect(within(within(sheet).getByRole('region', { name: 'Waiting for Wednesday, Nov 11' })).getByRole('button', { name: /^Morning run/ })).toBeVisible();
   });
 
   it("another day's block is selected by a tap, and Choose a time… waits on the day, for the strip to carry to another day", async () => {

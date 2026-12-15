@@ -74,4 +74,41 @@ describe.each(['desktop', 'phone'] as const)('The stretch Goals step with a goal
     await userEvent.click(await screen.findByRole('button', { name: 'Undo: Dropped Ask Sam for his focaccia recipe.' }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', ask))?.cancelled_at).toBeNull());
   });
+
+  it('makes a project from tasks ticked in the preview, none at first, under the Undo planning shows', { timeout: 15000 }, async () => {
+    const t = await goals(layout);
+    const card = await screen.findByRole('region', { name: 'Learn to bake bread' }, { timeout: 5000 });
+    await userEvent.click(within(card).getByRole('button', { name: 'Open the backlog for Learn to bake bread' }));
+    const sheet = await screen.findByRole('dialog', { name: 'The backlog for Learn to bake bread' });
+    const toggle = within(sheet).getByRole('button', { name: 'Make a project from these' });
+    await userEvent.click(toggle);
+    // One button whose words change, so focus stays on it.
+    expect(toggle).toHaveTextContent('Cancel');
+    await waitFor(() => expect(toggle).toHaveFocus());
+    const boxes = within(sheet).getAllByRole('checkbox');
+    expect(boxes.map((b) => b.getAttribute('aria-label'))).toEqual(['Select Ask Sam for his focaccia recipe', 'Select Watch a shaping video']);
+    for (const box of boxes) expect(box).not.toBeChecked();
+    // Keep and Drop wait while selecting.
+    expect(within(sheet).queryByRole('button', { name: /^Keep/ })).toBeNull();
+    expect(within(sheet).getByText('0 selected')).toHaveAttribute('role', 'status');
+    const make = within(sheet).getByRole('button', { name: 'Make a project' });
+    expect(make).toBeDisabled();
+    await userEvent.click(within(sheet).getByRole('checkbox', { name: 'Select Watch a shaping video' }));
+    await userEvent.click(make);
+    const form = screen.getByRole('form', { name: 'New project from 1 task' });
+    // It ends with the stretch being planned, as + Project's does.
+    expect(within(form).getByLabelText('Ends')).toHaveValue('2027-03-31');
+    await userEvent.type(within(form).getByRole('textbox', { name: 'Name' }), 'Shaping{Enter}');
+    // The preview closes, and focus goes to the new project's block in the goal's card.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Open project Shaping' })).toHaveFocus());
+    expect(screen.queryByRole('dialog', { name: 'The backlog for Learn to bake bread' })).toBeNull();
+    const watch = await idOf(t, 'Watch a shaping video');
+    const moved = await getRecord(t.db, 'task', watch);
+    expect(await getRecord(t.db, 'project', moved!.project_id!)).toMatchObject({ title: 'Shaping', objective_id: 'g1', state: 'active', end: '2027-03-31' });
+    expect((await getRecord(t.db, 'task', await idOf(t, 'Ask Sam for his focaccia recipe')))?.project_id).toBe('backlog:g1');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo: Made Shaping with 1 task from the backlog.' }));
+    await waitFor(async () => expect((await getRecord(t.db, 'task', watch))?.project_id).toBe('backlog:g1'));
+    expect((await getRecord(t.db, 'project', moved!.project_id!))?.deleted_at).toBeTruthy();
+  });
 });

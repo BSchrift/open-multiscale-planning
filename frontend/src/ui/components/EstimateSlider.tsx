@@ -32,7 +32,7 @@ export function EstimateSlider(props: {
   hideLabel?: boolean;
   /** What the leftmost position reads as. */
   noneLabel?: string;
-  /** How a number typed on its own reads: an estimate's is hours up to 9 and minutes from 10, an aim's always hours. */
+  /** How a number typed on its own reads: an estimate's is hours under 10 and minutes from 10, an aim's always hours. */
   kind?: 'estimate' | 'aim';
   /** The longest time that can be typed, 99h 55m unless given. */
   max?: Minutes;

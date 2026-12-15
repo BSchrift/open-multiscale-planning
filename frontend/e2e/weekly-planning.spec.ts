@@ -79,23 +79,25 @@ test('the step arrows and tabs move between the steps, and each main button name
   expect(errors).toEqual([]);
 });
 
-test('the Inbox step processes into the plan for the week being planned, then says the Inbox is empty with focus on it', async ({ page }, info) => {
+test('the Inbox step processes into the plan for the week being planned, then says Inbox clear with focus on it', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, [inboxItem]);
   await expect(current(page)).toHaveText(phone ? 'Inbox' : '1. Inbox');
   await page.getByRole('button', { name: 'Process 1 item' }).click();
   const card = page.getByRole('dialog', { name: 'Process Inbox' });
   await expect(card.getByRole('heading', { name: 'Rake the leaves', level: 1 })).toBeVisible();
-  const toggle = card.getByRole('switch', { name: 'Add to the plan for Nov 2 to 8' });
-  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  // The week planned and the one after, on the pill line every week choice uses, by their dates.
+  const toggle = card.getByRole('button', { name: 'Add to Nov 2 to 8', exact: true });
+  await expect(card.getByRole('button', { name: 'Add to Nov 9 to 15', exact: true })).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await processTo(page, phone, 'Write the report');
   await expect(page.locator('.toast')).toContainText('Added Rake the leaves to Write the report, under Draft chapters and to the plan.');
 
   // The only item, so Process closes itself, and focus goes to the step's heading.
   await expect(card).toHaveCount(0);
-  await expect(page.getByText('Inbox is empty.', { exact: true })).toBeVisible();
+  await expect(page.locator('.inboxclear.inline')).toHaveText('Inbox clear');
   await expect(page.getByRole('heading', { name: 'Inbox', level: 2 })).toBeFocused();
   // In the week, an hour since it had no estimate, waiting for a time.
   expect(await readRecord(page, 'week_pick', `pick:${WEEK}:i1`)).toMatchObject({ week_start: WEEK, task_id: 'i1', minutes: 60 });
@@ -164,7 +166,7 @@ test('Review names each aim not reached, the weekly one offs aim among them, the
   await steps(page).getByRole('button', { name: phone ? 'Review' : '4. Review' }).click();
   await expect(page.getByRole('heading', { name: '1 aim not reached' })).toBeVisible();
   await expect(page.getByText('One offs: 0m of 1h aim')).toBeVisible();
-  await expect(page.getByText('You can still finish short of an aim.')).toBeVisible();
+  await expect(page.getByText('You can still finish short of an aim.')).toHaveCount(0);
   await expect(page.getByText(/^Write the report:/)).toHaveCount(0);
 
   // The aim taken off in Settings, on this device or another, Review follows.

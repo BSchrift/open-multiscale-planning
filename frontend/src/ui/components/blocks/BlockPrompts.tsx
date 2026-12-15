@@ -1,7 +1,9 @@
 // The questions a block asks as it happens: "Have you started?", the end-of-block prompt (Done, Partly with the
 // time left, Not done) and a practice's time logged (All, Partly with the time done, Skipped). Several missed blocks share one sheet, MissedSheet. On desktop
-// these sit in the corner over the page; on phone they're sheets. Focus moves in, and back to where it was when they
-// close. One that opens while you're typing or in another dialog waits until you're done. The block's name opens its
+// these sit in the corner over the page; on phone they're sheets. A sheet takes focus, and gives it back when it closes.
+// The corner prompt isn't modal: one that opens by itself is announced and leaves focus where it is, and Tab reaches it
+// after the page and goes on out of it; one the person asked for, from Review, a notification or Partly, takes focus.
+// One that opens while you're typing or in another dialog waits until you're done. The block's name opens its
 // popup, its task's or practice's, as it does anywhere a block is named.
 
 import { useEffect, useId, useLayoutEffect, useState } from 'react';
@@ -22,8 +24,8 @@ import { useBlockActions } from './useBlockActions';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
 
-function DesktopPrompt(props: { label: string; onClose(): void; children: ReactNode }) {
-  const ref = useDialogFocus<HTMLDivElement>(props.onClose);
+function DesktopPrompt(props: { label: string; said?: string; asked?: boolean; onClose(): void; children: ReactNode }) {
+  const ref = useDialogFocus<HTMLDivElement>(props.onClose, { modal: false, focus: !!props.asked });
   // The corner card sits over the page, so the page gets room at its foot as tall as the card: scrolled to the end,
   // nothing is left under it, such as an Inbox row's button or the timeline's times (shell.css, --prompt).
   useLayoutEffect(() => {
@@ -39,10 +41,20 @@ function DesktopPrompt(props: { label: string; onClose(): void; children: ReactN
       root.style.removeProperty('--prompt');
     };
   }, [ref]);
+  // Filled once the empty region is in the page, so screen readers hear the change.
+  const [said, setSaid] = useState('');
+  useEffect(() => setSaid(props.said ?? props.label), []);
   return (
-    <div ref={ref} className="prompt stack" role="dialog" aria-label={props.label} tabIndex={-1}>
-      {props.children}
-    </div>
+    <>
+      <div ref={ref} className="prompt stack" role="dialog" aria-label={props.label} tabIndex={-1}>
+        {props.children}
+      </div>
+      {!props.asked && (
+        <div className="sr" role="status">
+          {said}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -56,9 +68,10 @@ const BUSY_CHECK_MS = 250;
 
 /**
  * The corner panel on desktop, a sheet on phone, or with `sheet` a sheet on both, with that class. It waits while you're
- * busy, looking again each time it re-renders and every BUSY_CHECK_MS while it waits.
+ * busy, looking again each time it re-renders and every BUSY_CHECK_MS while it waits. `asked` is for one the person
+ * asked for, which takes focus on desktop; one that opens by itself says `said`, or its label, instead.
  */
-export function PromptFrame(props: { label: string; onClose(): void; tall?: boolean; sheet?: string; children: ReactNode }) {
+export function PromptFrame(props: { label: string; said?: string; asked?: boolean; onClose(): void; tall?: boolean; sheet?: string; children: ReactNode }) {
   const { layout } = useApp();
   const [ready, setReady] = useState(false);
   // Read only to render again when Capture or Process closes, which renders nothing else here.
@@ -115,7 +128,8 @@ function PartlyStep(props: { block: BlockRow; onClose(): void; stop?: boolean })
   const value = left ?? (task ? partlyLeft(task, block, stop ? pressed : undefined) : null);
   const answer = (said: BlockAnswer) => void (stop ? actions.stopForNow(block, said) : actions.answer(block, said)).then(props.onClose);
   return (
-    <PromptFrame label="How much is left?" onClose={props.onClose}>
+    // Asked for: from Partly, Stop for now or a notification.
+    <PromptFrame label="How much is left?" asked onClose={props.onClose}>
       <Heading over={<BlockName block={block} className="rowname" />} title="How much is left?" />
       <EstimateSlider label="Time left" value={value} noneLabel="Choose a time" onChange={setLeft} />
       <div className="row">
@@ -133,8 +147,11 @@ function PartlyStep(props: { block: BlockRow; onClose(): void; stop?: boolean })
   );
 }
 
+/** What a block that ended says when it asks by itself. */
+const ended = (block: BlockRow) => (block.title ? `Block ended: ${block.title}` : 'Block ended');
+
 /** A practice's three answers, as the missed blocks sheet and the notification give them; Partly then asks how much. */
-function PracticeLog(props: { block: BlockRow; onClose(): void }) {
+function PracticeLog(props: { block: BlockRow; asked?: boolean; onClose(): void }) {
   const { block } = props;
   const actions = useBlockActions();
   const id = useId();
@@ -143,7 +160,7 @@ function PracticeLog(props: { block: BlockRow; onClose(): void }) {
   const answer = (logged: number) =>
     void actions.answer(block, logged ? { result: 'done', logged_min: logged } : { result: 'not', logged_min: 0 }).then(props.onClose);
   return (
-    <PromptFrame label="Block ended" onClose={props.onClose}>
+    <PromptFrame label="Block ended" said={ended(block)} asked={props.asked} onClose={props.onClose}>
       <Heading over="Block ended" title={<BlockName block={block} />} />
       {minutes !== null && (
         <div className="stack8">
@@ -194,14 +211,14 @@ function PracticeLog(props: { block: BlockRow; onClose(): void }) {
 /**
  * The end-of-block prompt. Work asks Done, Partly or Not done, each after its icon as the missed blocks sheet draws it,
  * with Partly setting the time left; a practice logs how much was done. onClose without an answer means "Answer later".
- * With `stop`, from Stop for now, Partly's question ends the block when answered.
+ * With `stop`, from Stop for now, Partly's question ends the block when answered. `asked` when the person opened it.
  */
-export function EndPrompt(props: { block: BlockRow; onClose(): void; partly?: boolean; stop?: boolean }) {
+export function EndPrompt(props: { block: BlockRow; onClose(): void; partly?: boolean; stop?: boolean; asked?: boolean }) {
   const { block } = props;
   const { clock } = useApp();
   const actions = useBlockActions();
   const [partly, setPartly] = useState(!!props.partly);
-  if (block.practice_id) return <PracticeLog block={block} onClose={props.onClose} />;
+  if (block.practice_id) return <PracticeLog block={block} asked={props.asked} onClose={props.onClose} />;
   if (partly) return <PartlyStep block={block} stop={props.stop} onClose={props.onClose} />;
   const answer = (result: 'done' | 'not') => void actions.answer(block, { result }).then(props.onClose);
   const now = clock.now();
@@ -210,7 +227,7 @@ export function EndPrompt(props: { block: BlockRow; onClose(): void; partly?: bo
   // Resume would stretch an earlier day's block into today, so only the day's own block offers it.
   const resumable = paused && localDate(block.start, clock.zone()) === localDate(now, clock.zone());
   return (
-    <PromptFrame label="Block ended" onClose={props.onClose}>
+    <PromptFrame label="Block ended" said={ended(block)} asked={props.asked} onClose={props.onClose}>
       <Heading over="Block ended" title={<BlockName block={block} />} />
       {spent && <div className="small">{spent}</div>}
       <div className="stack8">
@@ -258,7 +275,7 @@ export function StartCheck(props: { block: BlockRow; next: BlockRow | undefined;
   const actions = useBlockActions();
   const ago = Math.max(1, Math.round((clock.now() - instantMs(block.start)) / 60_000));
   return (
-    <PromptFrame label="Have you started?" onClose={props.onClose}>
+    <PromptFrame label="Have you started?" said={block.title ? `Have you started ${block.title}?` : undefined} onClose={props.onClose}>
       <Heading over={`Started ${ago} ${ago === 1 ? 'minute' : 'minutes'} ago`} title={block.title ? <>Have you started <BlockName block={block} />?</> : 'Have you started this block?'} />
       <div className="stack8">
         <div className="row">

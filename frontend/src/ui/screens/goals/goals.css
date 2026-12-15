@@ -442,6 +442,26 @@
   margin-top: 0;
 }
 
+/* Select's bar wraps at large text sizes rather than pushing Cancel off the screen, each control kept on one line. */
+[data-layout] .backlogbar {
+  flex-wrap: wrap;
+}
+
+[data-layout] .backlogbar > * {
+  white-space: nowrap;
+}
+
+/* But for the stretch preview's Make a project from these, which wraps rather than run off the screen. */
+[data-layout] .backlogbar > .inboxtoggle {
+  white-space: normal;
+  text-align: end;
+}
+
+/* On phone Make a project takes its own row, and Move to… and Delete… share the next, as the Inbox's picker does. */
+[data-layout='phone'] .backlogbody .inboxacts > .btn:first-child {
+  flex-basis: 100%;
+}
+
 [data-layout] .backlogline.dropon {
   background: var(--accent-tint);
   box-shadow: inset 0 2px 0 var(--accent);

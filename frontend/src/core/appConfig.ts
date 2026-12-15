@@ -58,7 +58,11 @@ function checkedUrl(name: string, value: unknown, env: AppEnv, file: string): st
     throw new Error(`${file}: ${name} is not a URL`);
   }
   if (url.protocol !== 'https:' && (env !== 'local' || url.protocol !== 'http:')) throw new Error(`${file}: ${name} must use https`);
-  return String(value).replace(/\/+$/, '');
+  // As the URL parser reads it, so no space, tab or newline it drops stays in what the build inlines. A loop rather
+  // than /\/+$/, which takes time quadratic in a long run of slashes.
+  let end = url.href.length;
+  while (url.href[end - 1] === '/') end--;
+  return url.href.slice(0, end);
 }
 
 /** The stack outputs make deploy wrote for a deployed environment. */

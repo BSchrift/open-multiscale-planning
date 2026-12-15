@@ -1,6 +1,7 @@
 // The design system's rules, as checks over the source: stylesheets take every raw value from tokens.css, a tag's
 // colour is read only by the pill's own stylesheet, and
-// components draw icons with the SVG set and buttons with the shared Button. docs/design.md explains the rules;
+// components draw icons with the SVG set and buttons with the shared Button, and a field's error has an id for its field
+// to name. docs/design.md explains the rules;
 // designRules.test.ts runs them over the app. Test-only: nothing in the app imports this.
 
 import { parseAst } from 'vite';
@@ -29,6 +30,8 @@ function ruleFor(prop: string, value: string): string | null {
   // A size between two styles that follows the window, such as the clock's, is still made of the styles.
   if (prop === 'font-size') return /^(var\(--fs-[\w-]+\)|inherit|1em|100%)$/.test(v) || /^clamp\(var\(--fs-[\w-]+\), [\d.]+vw, var\(--fs-[\w-]+\)\)$/.test(v) ? null : 'type';
   if (prop === 'font-weight') return /^(var\(--fw-[\w-]+\)|inherit)$/.test(v) ? null : 'type';
+  // A line height in px stays put while the phone's text grows: a token, which grows with it, or a multiple of the size.
+  if (prop === 'line-height') return /\dpx\b/.test(v) ? 'type' : null;
   // A hairline (1px) nudges a box over its neighbour's border; anything bigger is a step on the spacing scale.
   if (SPACING.test(prop)) return [...v.matchAll(PX)].some((m) => !/^-?(0|1)px$/.test(m[0])) ? 'spacing' : null;
   if (/^border(-(top|bottom)-(left|right))?-radius$/.test(prop)) return /^((var\(--radius-[\w-]+\)|0)\s*)+$|^inherit$/.test(v) ? null : 'radius';
@@ -38,7 +41,9 @@ function ruleFor(prop: string, value: string): string | null {
   }
   // calc(var(--z-raised) + 1) lifts one thing over its neighbour within a layer.
   if (prop === 'z-index') return /^(var\(--z-[\w-]+\)|calc\(var\(--z-[\w-]+\) [+-] \d{1,2}\)|0|auto)$/.test(v) ? null : 'layer';
-  if (/^(transition|animation)(-duration|-delay)?$/.test(prop)) {
+  if (/^(transition|animation)(-duration|-delay|-timing-function)?$/.test(prop)) {
+    // One curve, the token: a keyword or a curve of its own moves unlike everything else. Linear, as a loop's, is none.
+    if (/(?<![\w-])(ease(-in|-out|-in-out)?|cubic-bezier\()/.test(v)) return 'motion';
     // A loop, such as the spinner, has a period rather than a duration. Reduced motion turns movement off with an
     // all-but-zero duration.
     if (/\binfinite\b/.test(v)) return null;
@@ -100,6 +105,16 @@ export function tsxViolations(file: string, source: string): Violation[] {
       if (cls && strings(cls.value).some((s) => /(^|\s)btn(\s|$)/.test(s))) {
         const end = (cls as { end?: number }).end ?? cls.start;
         found.push({ file, line: at(node.start), rule: 'button', text: `<button ${source.slice(cls.start, end)}`, start: node.start });
+      }
+    }
+    // A field's error has an id, or takes one from useFieldError, for its field's aria-describedby (WCAG 1.3.1).
+    if (node.type === 'JSXOpeningElement') {
+      const attrs = node.attributes as Node[];
+      const cls = attrs.find((a) => a.type === 'JSXAttribute' && (a.name as { name?: string }).name === 'className');
+      const tied = attrs.some((a) => a.type === 'JSXSpreadAttribute' || (a.type === 'JSXAttribute' && (a.name as { name?: string }).name === 'id'));
+      if (cls && !tied && strings(cls.value).some((s) => /(^|\s)fielderr(\s|$)/.test(s))) {
+        const end = (cls as { end?: number }).end ?? cls.start;
+        found.push({ file, line: at(node.start), rule: 'fielderr', text: source.slice(cls.start, end), start: node.start });
       }
     }
     for (const [key, value] of Object.entries(node)) if (key !== 'type') visit(value);

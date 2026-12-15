@@ -16,6 +16,7 @@ import { useApp, useMutation, useQuery } from '../../app/store';
 import { useToast } from '../Toast';
 import { usePlanChange } from './usePlanChange';
 import { Button } from '../ds/Button';
+import { useFieldError } from '../ds/Controls';
 
 
 /** A new end date, with 2 weeks, 1 month and 3 months as shortcuts from the end, or from today once it has passed. */
@@ -27,6 +28,7 @@ function ChangeEndDate(props: { plan: ProjectPlan; ctx: PlanContext; onDone?(): 
   const base = status(plan, ctx).ended ? on : plan.project.end;
   const [date, setDate] = useState(() => addMonths(base, 1));
   const error = !isDay(date) ? 'Pick a date.' : date <= on ? `Pick a date after ${formatDate(on)}.` : doneDateError(plan, date);
+  const tie = useFieldError(error && isDay(date));
 
   const save = async () => {
     if (error) return;
@@ -38,7 +40,7 @@ function ChangeEndDate(props: { plan: ProjectPlan; ctx: PlanContext; onDone?(): 
       <label className="small quiet" htmlFor={id}>
         New end date
       </label>
-      <input id={id} className="field datefield" type="date" min={addDays(on, 1)} value={date} onChange={(event) => setDate(event.target.value)} />
+      <input id={id} className="field datefield" {...tie.field()} type="date" min={addDays(on, 1)} value={date} onChange={(event) => setDate(event.target.value)} />
       <div className="row">
         <button className="dchip" type="button" onClick={() => setDate(addDays(base, 14))}>
           2 weeks
@@ -51,7 +53,7 @@ function ChangeEndDate(props: { plan: ProjectPlan; ctx: PlanContext; onDone?(): 
         </button>
       </div>
       {error && isDay(date) && (
-        <div className="fielderr" role="alert">
+        <div className="fielderr" {...tie.message} role="alert">
           {error}
         </div>
       )}

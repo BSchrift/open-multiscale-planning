@@ -14,10 +14,11 @@ name are in [.claude/skills](.claude/skills): Claude Code loads them from there,
   fixtures, docs. A known limit gets a `// shortcut: <the limit>, <when to upgrade>` comment. Never cut validation at a
   trust boundary, error handling that prevents data loss, security or accessibility.
 - **Match the code around you:** its naming, structure and comment density. Comments say why, not what.
-- **Say what's new.** Every change someone will notice on the iPhone adds its own line in the same pull request: a file
-  in [frontend/src/whatsNew/](frontend/src/whatsNew/) named by the UTC minute it's written (`date -u +%Y%m%d%H%M`, such
-  as `202612011530.txt`), holding one plain sentence saying what they can now do. Each iPhone shows the lines it hasn't
-  seen once, after the update that brings them ([docs/releasing.md](docs/releasing.md#whats-new)).
+- **Say what's new.** Every visible change, small ones included, adds its own line in the same pull request: a screen,
+  its copy, or how something behaves. The line is a file in [frontend/src/whatsNew/](frontend/src/whatsNew/) named by
+  the UTC minute it's written (`date -u +%Y%m%d%H%M`, such as `202612011530.txt`), holding one plain sentence saying
+  what someone can now do or will now see. Each iPhone shows the lines it hasn't seen once, after the update that brings
+  them, so an update with no line shows nothing ([docs/releasing.md](docs/releasing.md#whats-new)).
 - **Check your work as a person would.** Run the app, look at screenshots on desktop and phone, and say plainly what you
   didn't verify.
 
@@ -40,11 +41,14 @@ nothing from the package.
 
 ## Tests
 
+[docs/test-strategy.md](docs/test-strategy.md) draws the whole picture: the rules, each layer with its test count, where
+each suite runs, what covers each platform, and the gates from a push to prod.
+
 | Layer | Runs | Command |
 | --- | --- | --- |
 | Local, no deployment | Unit tests; browser e2e at desktop and phone sizes, with each KPI mark measured once and the KPIs' data loaded whole; the Mac app; a Docker stand-in backend for sync; the last release's web bundle beside this one; the iPhone Simulator | `make test`, `make test-e2e`, `make test-compat`, `make test-ios` |
 | Against a deployment | The deployed web app, sync, on staging the last release's web bundle beside this one, the integration suite, smoke, the iPhone signed-in test | `make test-deployed` (staging), `ENV=prod CONFIRM_PROD=yes` |
-| CI | Everything in the local layer, on every PR and every push to main, and the web app's bundle bytes against their budget, which block. A PR runs the iPhone Simulator only when it changes something the iPhone app is built from or runs, as [scripts/ci-changes.sh](scripts/ci-changes.sh) lists, and the run's summary says why it ran or didn't. Main always runs it, and so does a run started by hand from the Actions tab. On each PR, the performance KPIs in the browser beside the base, report-only, in one comment; on each push to main, the fuller set with the Mac app, kept on the `perf-data` branch; each night main moved, every scenario with A/A runs, and sync through Toxiproxy; once a week, the Mac app on macOS; nightly, and with a PR's `perf-ios` label, the iPhone | `.github/workflows/ci.yml`, `perf.yml`, `perf-main.yml`, `perf-nightly.yml`, `perf-mac.yml`, `perf-ios.yml` |
+| CI | Everything in the local layer, on every PR and every push to main, and the web app's bundle bytes against their budget, which block. A PR runs the iPhone Simulator only when its changes reach the iPhone's native code or build, or it has the `ios` label, as [When the iPhone tests run](docs/testing.md#when-the-iphone-tests-run) explains, and the run's summary says why it ran or didn't. Main always runs it, and so does a run started by hand from the Actions tab. On each PR, the performance KPIs in the browser beside the base, report-only, in one comment; on each push to main, the fuller set with the Mac app, kept on the `perf-data` branch; each night main moved, every scenario with A/A runs, and sync through Toxiproxy; once a week, the Mac app on macOS; nightly, and with a PR's `perf-ios` label, the iPhone | `.github/workflows/ci.yml`, `perf.yml`, `perf-main.yml`, `perf-nightly.yml`, `perf-mac.yml`, `perf-ios.yml` |
 | On demand and before releases | The history-scale test: a seeded five-year account timed on the browser, the Mac app and the iPhone Simulator against the budgets in [docs/performance.md](docs/performance.md). Too slow for every PR | `make test-history` (local stack), `ENV=staging`; `make test-deployed` runs it on staging, report-only |
 | On demand | The performance KPIs on the browser at desktop and phone sizes and on the Mac app, against [config/perf.ts](config/perf.ts), report-only; with a base commit, what this checkout made slower | `make test-perf`, `BASE=<commit>`; the iPhone's, `scripts/test-perf-ios.sh` |
 | Release | The release pipeline: staging's suites on each main commit, prod's after its canary, and every night staging's slow ones, after publishing CI's performance results to staging's performance dashboard, the per-route latency targets' request mix, and sync timed against staging. See [docs/releasing.md](docs/releasing.md) | `scripts/pipeline.sh` |
@@ -55,6 +59,28 @@ on that page.
 
 **Anything you check by hand belongs in a layer.** That includes a scratch script, a device check, or a curl. Add it
 to the right layer in the same change, or say why it can't be automated.
+
+## Fuzz and property tests
+
+Code that reads outside input gets property tests. Outside input is anything this code didn't make itself: typed or
+pasted text, shared content, data from the server or another device, files, IPC and deep links, and config.
+
+- **A change that adds or changes such code adds or updates its property test in the same PR:** in TypeScript, a
+  `<module>.fuzz.test.ts` using `fuzz` and the shared inputs in [frontend/src/test/fuzz.ts](frontend/src/test/fuzz.ts);
+  in Go, a `func FuzzX(f *testing.F)` seeded with `f.Add` from the table cases.
+- **Check rules, not examples:** it never throws; it returns null or a valid value; what's written reads back the same;
+  results stay in bounds, such as a range that starts before it ends; sanitising twice gives what sanitising once does;
+  and long input never makes unbounded work.
+- **A failure found becomes a fixed regression example.** Fix the code and keep the input: in the property's `examples`
+  or an `it` of its own in TypeScript, or in `testdata/fuzz/FuzzX/` in Go.
+- **PR CI stays deterministic and fast.** Properties run from a fixed seed at the default count, and a slow one lowers
+  `runs`. Never time a property. Wider searches are the nightly job's.
+- **To reproduce a failure,** set the `FUZZ_SEED` and `FUZZ_PATH` it prints and run the same test file; in Go, run
+  `go test -run 'FuzzX/<input file>'` in the package.
+- **Reviewers check for it.** A PR that reads new outside input without a property test isn't done.
+
+[README.md](README.md#fuzz-tests) has the details: the shared inputs, `FUZZ_RUNS`, long input and searching with Go
+targets.
 
 ## Before you open a PR
 
@@ -85,6 +111,12 @@ For contributors and agents alike. None of this needs a deployment or AWS access
 | Sync, queries or storage speed | `HISTORY_REPORT_ONLY=1 make test-history`, and note the numbers in the PR |
 | A large refactor | `make test`, `make test-e2e` and `make test-ios` |
 
+**Code that touches native APIs** (Capacitor, the storage adapter, notifications, widgets, the keyboard or safe area,
+the app's lifecycle) goes in `frontend/scripts/native-boundary.txt` in the same PR: CI runs the iPhone Simulator on a PR
+only for what reaches it. A PR that changes a flow an iPhone test walks gets the `ios` label. To see how CI will decide,
+with the frontend's packages installed:
+`git diff --name-only --no-renames origin/main... | scripts/ci-changes.sh pull_request`.
+
 **3. Smoke test it as a person.**
 
 - Run the app with `make dev`, the Mac app, or the iPhone Simulator.
@@ -95,8 +127,10 @@ For contributors and agents alike. None of this needs a deployment or AWS access
 **4. Open the PR with:**
 
 - the tests you added, and that they failed first;
+- the property tests or fuzz targets for any outside input it reads or changes;
 - the commands you ran, with their results;
 - screenshots of UI changes;
+- a What's new line for every visible change, small ones included, in the same PR (see "Say what's new" above);
 - compatibility notes for older app versions and stored data;
 - what you didn't verify.
 

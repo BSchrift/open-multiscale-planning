@@ -21,13 +21,15 @@ const GRAPH = 8;
 
 const NOTES: Record<Section, string> = {
   capture:
-    "Each KPI's p50, p95 and p99 from CI: main and nightly runs on Linux, the iPhone nightly and the Mac app weekly, which staging's nightly publishes from the perf-data branch. A day's point is the average of that day's runs. The lines across are the targets in config/perf.ts, starting points until they're calibrated on two weeks of baseline. docs/performance.md defines each KPI.",
+    "Each KPI's p50, p95 and p99 from CI: main and nightly runs on Linux, the iPhone nightly and the Mac app weekly, which staging's nightly publishes from the perf-data branch. A day's point is the average of that day's runs. The lines across are the targets in config/perf.ts: what CI measured from 29 November to 13 December 2026 plus some headroom, and the starting points where nothing measured them yet. docs/performance.md defines each KPI.",
   start: 'From the launch to Today drawn with its data and taking input. Five years may take 250 ms more at p95 than one.',
   screens: "From the tab's tap or click to the screen drawn with its data. The history-scale test times the queries alone.",
   popup: 'From the tap to the popup or the next card drawn; from Save to the change committed and its toast drawn.',
   drag: "Each frame of a drag on Today's timeline or Week, and from the drop to the block drawn, committed and its toast drawn.",
   sync: 'sync.send is the push alone and the one to watch; sync.push includes the 2-second wait before a push, so it is for trends only.',
   other: 'Notification actions, memory and web bytes from CI, then the server, from staging’s own logs.',
+  battery:
+    "Battery's CI runs, report-only: the Mac app's 10-minute idle soak with its window closed, on macOS, and the busy minute (capture, process three items, move a block, Sync now) on the browser and the Mac app, signed in to a stand-in API. The lines across are the budgets, each run's p50 being its one number. Real devices' battery numbers are on each environment's own dashboard, under Battery.",
 };
 
 const LATER =

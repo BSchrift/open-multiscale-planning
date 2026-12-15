@@ -16,9 +16,10 @@ import { colourOf, setTags, tagsOf } from '../../../core/tags';
 import type { TagChange } from '../../../core/tags';
 import type { Memo, Settings } from '../../../core/types';
 import { recorded } from '../../../core/undo';
+import { useLargeText } from '../../app/largeText';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import { Attachments } from '../../components/attachments/Attachments';
-import { useLeave } from '../../components/editors/useLeave';
+import { UNSAVED, useLeave } from '../../components/editors/useLeave';
 import { NotesField } from '../../components/notes/NotesField';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
@@ -26,6 +27,7 @@ import { Button, Icon, TagField, useTagList } from '../../components/ds';
 import '../task/task.css';
 import { HomeList, homeKey, useHomes } from './HomePicker';
 import type { HomeOption } from './HomePicker';
+import { useFieldError } from '../../components/ds/Controls';
 
 const ON_ITS_OWN: HomeOption = { key: 'own', label: 'Notes', type: 'On its own', home: null };
 const INBOX: HomeOption = { key: 'inbox', label: 'Inbox', type: 'Make it a task', home: null, inbox: true };
@@ -51,6 +53,8 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
   const { layout, clock } = useApp();
   const toast = useToast();
   const phone = layout === 'phone';
+  // At the accessibility sizes on phone the whole popup scrolls, as the task popup does (task.css).
+  const big = useLargeText() && phone;
   const [title, setTitle] = useState(memo.title);
   const [renaming, setRenaming] = useState(false);
   const homes = useHomes();
@@ -66,6 +70,7 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
   const tagsReadable = memo.tags == null || Array.isArray(memo.tags);
   const known = useTagList();
   const [error, setError] = useState('');
+  const tie = useFieldError(error !== UNSAVED && error);
   const head = useRef<HTMLHeadingElement>(null);
   const belongsRef = useRef<HTMLButtonElement>(null);
   const ids = { belongs: useId(), value: useId() };
@@ -147,7 +152,7 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
   );
 
   return (
-    <Sheet label={`Note: ${memo.title}`} className="taskpop notepop" onClose={() => (picking ? closePicking() : leave())}>
+    <Sheet label={`Note: ${memo.title}`} className={big ? 'taskpop notepop big' : 'taskpop notepop'} onClose={() => (picking ? closePicking() : leave())}>
       {/* On phone, Belongs to searches in the sheet itself, full height, its field at the top, and Close goes back. */}
       {picking && phone && homes && (
         <div className="nbelongsview stack8">
@@ -167,6 +172,7 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
             {renaming ? (
               <input
                 className="field taskpopnamefield"
+                {...tie.field()}
                 aria-label="Name"
                 autoFocus
                 maxLength={MAX_TITLE}
@@ -246,7 +252,7 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
             for passwords and codes.
           </p>
           {error && (
-            <div className="fielderr" role="alert">
+            <div className="fielderr" {...tie.message} role="alert">
               {error}
             </div>
           )}

@@ -84,7 +84,7 @@ test('the time-spent ring pauses and resumes the block under way, each with a to
     await expect(now.getByRole('timer')).toHaveText('38:00');
     const key = now.getByRole('button', { name: 'What the ring means' });
     await key.click();
-    await expect(now.getByRole('group', { name: 'Key' })).toContainText('Tap the ring or press P to pause the countdown');
+    await expect(now.getByRole('group', { name: 'Key' })).toContainText('Tap the ring or press Alt+P to pause the countdown');
     await shot('ring-key');
     await key.click();
     await expect(now.getByRole('group', { name: 'Key' })).toHaveCount(0);
@@ -124,10 +124,12 @@ test('the time-spent ring pauses and resumes the block under way, each with a to
 
 test("on desktop, P pauses and resumes the block under way, and each toast's Undo takes back what it did", async ({ page }, info) => {
   test.skip(info.project.name === 'phone', 'P is a desktop key');
+  // P alone needs Settings' single keys on (WCAG 2.1.4); Alt+P works without.
+  await page.addInitScript(() => localStorage.setItem('multiscale.processKeys', 'true'));
   const errors = await open(page, [planned, report, block('b1', 't1', '13:38', '14:38', { started_at: at('13:38') })]);
   await page.clock.setFixedTime(NOW);
   const now = page.getByRole('region', { name: 'Current block' });
-  await expect(now.getByRole('button', { name: /^Pause, / })).toHaveAttribute('aria-keyshortcuts', 'P');
+  await expect(now.getByRole('button', { name: /^Pause, / })).toHaveAttribute('aria-keyshortcuts', 'P Alt+P');
 
   await page.keyboard.press('p');
   await expect(now.getByRole('button', { name: /^Resume, / })).toBeVisible();
@@ -319,7 +321,7 @@ test('the current-time line passes behind the block under way, its dot in front,
   if (phone) {
     // The block under way is raised over its lane as a card, and the line passes behind that too. The zoom is in
     // Today's menu, so nothing sits over the day.
-    const line = timeline.getByRole('img', { name: 'Current time' });
+    const line = timeline.getByRole('img', { name: /^Now, \d/ });
     await line.scrollIntoViewIfNeeded();
     await expect(line).toHaveCSS('pointer-events', 'none');
     const card = await nowCard(page, true).boundingBox();
@@ -349,7 +351,7 @@ test('the current-time line passes behind the block under way, its dot in front,
   await zoom.getByRole('button', { name: 'Zoom in' }).click();
 
   const b = timeline.getByRole('button', { name: /^Write the report, 1pm to 3pm/ });
-  const line = timeline.getByRole('img', { name: 'Current time' });
+  const line = timeline.getByRole('img', { name: /^Now, \d/ });
   await line.scrollIntoViewIfNeeded();
   await expect(line).toHaveCSS('pointer-events', 'none');
   const box = (await b.boundingBox())!;

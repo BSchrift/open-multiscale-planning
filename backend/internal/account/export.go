@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -34,8 +35,9 @@ const (
 	// exportDelivered is a ready export whose link has been handed out, which is once.
 	exportDelivered = "delivered"
 
-	// exportKey holds the person's latest export: its state, id and start, and once built, its key in the bucket. It has
-	// no sequence number, so no pull returns it, and it goes with the rest of the partition when the account does.
+	// exportKey holds the person's latest export: its state, id and start, and once built, its key in the bucket and its
+	// size. It has no sequence number, so no pull returns it, and it goes with the rest of the partition when the account
+	// does.
 	exportKey = "meta#export"
 	// ExportLinkLife is how long an export's download link works, as long as an attachment's.
 	ExportLinkLife = 5 * time.Minute
@@ -60,6 +62,7 @@ type ExportState struct {
 type export struct {
 	state, id, key string
 	started        time.Time
+	size           int64
 }
 
 func (e export) stale(now time.Time) bool { return now.After(e.started.Add(exportTimeout)) }
@@ -75,14 +78,25 @@ func (s *Service) readExport(ctx context.Context, sub string) (export, error) {
 		return export{state: ExportNone}, nil
 	}
 	started, _ := time.Parse(time.RFC3339, ddb.StringAttr(out.Item["started_at"]))
-	return export{state: ddb.StringAttr(out.Item["state"]), id: ddb.StringAttr(out.Item["id"]), key: ddb.StringAttr(out.Item["key"]), started: started}, nil
+	// None on an export built before sizes were kept, which counts as nothing.
+	var size int64
+	if n, ok := out.Item["size"].(*types.AttributeValueMemberN); ok {
+		size, _ = strconv.ParseInt(n.Value, 10, 64)
+	}
+	return export{state: ddb.StringAttr(out.Item["state"]), id: ddb.StringAttr(out.Item["id"]), key: ddb.StringAttr(out.Item["key"]), started: started, size: size}, nil
 }
 
 // StartExport starts building an export of everything the caller has. One already building is the one they get: the
-// table decides, so two requests at once start one export, never two.
+// table decides, so two requests at once start one export, never two. Once this hour's downloads are used up, it
+// refuses with the files' *Refusal: each export counts against them as its link is handed out.
 func (s *Service) StartExport(ctx context.Context, sub string) (ExportState, error) {
 	if s.Sign == nil {
 		return ExportState{}, ErrNoFiles
+	}
+	if s.Downloads != nil {
+		if err := s.Downloads.DownloadRoom(ctx, sub); err != nil {
+			return ExportState{}, err
+		}
 	}
 	now := s.Now()
 	random := make([]byte, 16)
@@ -113,7 +127,8 @@ func (s *Service) StartExport(ctx context.Context, sub string) (ExportState, err
 }
 
 // Export says how the caller's latest export stands. A ready one's link is handed out once, and works for
-// ExportLinkLife; asked for again, it's gone, and the person exports again.
+// ExportLinkLife; asked for again, it's gone, and the person exports again. Its size counts against the hour's
+// downloads as it's handed out.
 func (s *Service) Export(ctx context.Context, sub string) (ExportState, error) {
 	if s.Sign == nil {
 		return ExportState{}, ErrNoFiles
@@ -138,6 +153,12 @@ func (s *Service) Export(ctx context.Context, sub string) (ExportState, error) {
 	// Only ever a link to the person's own export, whatever the item says.
 	if !strings.HasPrefix(current.key, exportPrefix(sub)) {
 		return ExportState{}, errors.New("account: the export's key is outside the person's prefix")
+	}
+	// Before it's handed out, so a link never goes uncounted; a request that loses the race below counts it twice.
+	if s.Downloads != nil && current.size > 0 {
+		if err := s.Downloads.CountDownload(ctx, sub, current.size); err != nil {
+			return ExportState{}, err
+		}
 	}
 	expires := now.Add(ExportLinkLife).UTC().Truncate(time.Second)
 	url, err := s.Sign(ctx, current.key, expires)
@@ -182,10 +203,11 @@ func (s *Service) BuildExport(ctx context.Context, sub, id string) error {
 	name := "multiscale-export-" + now.UTC().Format("2006-01-02") + ".zip"
 	reader, writer := io.Pipe()
 	var counts archiveCounts
+	zipped := &countingWriter{w: writer}
 	written := make(chan error, 1)
 	go func() {
 		var err error
-		counts, err = s.writeArchive(ctx, sub, writer, now)
+		counts, err = s.writeArchive(ctx, sub, zipped, now)
 		writer.CloseWithError(err)
 		written <- err
 	}()
@@ -202,11 +224,12 @@ func (s *Service) BuildExport(ctx context.Context, sub, id string) error {
 	_, updateErr := s.DB.UpdateItem(ctx, &dynamodb.UpdateItemInput{
 		TableName:                aws.String(s.Table),
 		Key:                      key(ddb.UserKey(sub), exportKey),
-		UpdateExpression:         aws.String("SET #state = :next, #key = :key"),
+		UpdateExpression:         aws.String("SET #state = :next, #key = :key, #size = :size"),
 		ConditionExpression:      aws.String("#state = :building AND id = :id"),
-		ExpressionAttributeNames: map[string]string{"#state": "state", "#key": "key"},
+		ExpressionAttributeNames: map[string]string{"#state": "state", "#key": "key", "#size": "size"},
 		ExpressionAttributeValues: map[string]types.AttributeValue{
 			":next": ddb.Str(next), ":key": ddb.Str(object), ":building": ddb.Str(ExportBuilding), ":id": ddb.Str(current.id),
+			":size": &types.AttributeValueMemberN{Value: strconv.FormatInt(zipped.n, 10)},
 		},
 	})
 	var refused *types.ConditionalCheckFailedException
@@ -225,22 +248,43 @@ func (s *Service) BuildExport(ctx context.Context, sub, id string) error {
 
 type archiveCounts struct{ records, notes, files int }
 
+// countingWriter counts the bytes of the zip as they go to the bucket: what its link will download.
+type countingWriter struct {
+	w io.Writer
+	n int64
+}
+
+func (c *countingWriter) Write(p []byte) (int, error) {
+	n, err := c.w.Write(p)
+	c.n += int64(n)
+	return n, err
+}
+
 // attachment is what the archive needs of an attachment's record: where it's shown, and what it's called.
 type attachment struct {
 	id, memoID, kind, name, url, contentType string
 	deleted                                  bool
 }
 
-// writeArchive writes the zip: README.md, which lists any photo or file the zip has no copy of; records/<type>.json for
-// each type in the person's partition; notes/<title>.md for each note, with its photos and files in notes/<title>/
-// beside it; and files/<attachment id>/<name> for every other attachment's file in the bucket. Every path is relative,
-// so the whole can nest in a folder of its own. It holds no more than the attachments' names and the files' keys in
-// memory: records and notes go straight into the zip as they're read.
+// writeArchive writes the zip: README.md, with the sign-in's email, which lists any photo or file the zip has no copy
+// of; records/<type>.json for each type in the person's partition; notes/<title>.md for each note, with its photos and
+// files in notes/<title>/ beside it; and files/<attachment id>/<name> for every other attachment's file in the bucket.
+// Every path is relative, so the whole can nest in a folder of its own. It holds no more than the attachments' names and
+// the files' keys in memory: records and notes go straight into the zip as they're read.
 func (s *Service) writeArchive(ctx context.Context, sub string, w io.Writer, at time.Time) (archiveCounts, error) {
 	var counts archiveCounts
 	files, err := s.fileItems(ctx, sub)
 	if err != nil {
 		return counts, err
+	}
+	// The sign-in's email is theirs too, and lives in the user pool rather than the partition.
+	email, err := s.Identity.Email(ctx, sub)
+	if err != nil {
+		return counts, err
+	}
+	account := ""
+	if email != "" {
+		account = "\nAccount: " + email + "\n"
 	}
 	// The files whose upload finished, so a note can say which of its files the zip has no copy of before they're read.
 	keys, err := s.Objects.List(ctx, filePrefixOf(sub))
@@ -318,7 +362,7 @@ func (s *Service) writeArchive(ctx context.Context, sub string, w io.Writer, at 
 	if err != nil {
 		return counts, err
 	}
-	about := strings.ReplaceAll(readmeText, "{at}", at.UTC().Format(time.RFC3339))
+	about := strings.NewReplacer("{at}", at.UTC().Format(time.RFC3339), "{account}", account).Replace(readmeText)
 	var missing []string
 	for _, id := range ids {
 		if a := attachments[id]; !a.deleted && a.kind != "link" && !inZip(id) {
@@ -620,7 +664,7 @@ func bidi(r rune) bool {
 const readmeText = `# Your Multiscale data
 
 Exported {at}. This is everything Multiscale's server held for your account at that time.
-
+{account}
 ## What's here
 
 - ` + "`records/`" + `: one JSON file per kind of record, such as ` + "`task.json`" + `, ` + "`project.json`" + ` and ` + "`time_block.json`" + `. Each

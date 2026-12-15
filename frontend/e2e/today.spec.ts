@@ -321,7 +321,7 @@ test('the current-time line passes behind the block under way, its dot in front,
   if (phone) {
     // The block under way is raised over its lane as a card, and the line passes behind that too. The zoom is in
     // Today's menu, so nothing sits over the day.
-    const line = timeline.getByRole('img', { name: 'Current time' });
+    const line = timeline.getByRole('img', { name: /^Now, \d/ });
     await line.scrollIntoViewIfNeeded();
     await expect(line).toHaveCSS('pointer-events', 'none');
     const card = await nowCard(page, true).boundingBox();
@@ -351,7 +351,7 @@ test('the current-time line passes behind the block under way, its dot in front,
   await zoom.getByRole('button', { name: 'Zoom in' }).click();
 
   const b = timeline.getByRole('button', { name: /^Write the report, 1pm to 3pm/ });
-  const line = timeline.getByRole('img', { name: 'Current time' });
+  const line = timeline.getByRole('img', { name: /^Now, \d/ });
   await line.scrollIntoViewIfNeeded();
   await expect(line).toHaveCSS('pointer-events', 'none');
   const box = (await b.boundingBox())!;

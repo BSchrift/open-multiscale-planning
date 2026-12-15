@@ -1,15 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { fixedClock } from '../../../core/clock';
-import { localToInstant } from '../../../core/dates';
+import { instantAt } from '../../../core/time-testing';
 import type { BlockRow } from '../../../core/queries';
 import { defaultSelection, openMinute, raiseOf, toAnswer } from './selection';
 
 const ZONE = 'America/Chicago';
 const DAY = '2026-11-24';
-const at = (time: string, date = DAY) => {
-  const [h, m] = time.split(':').map(Number);
-  return localToInstant(date, h! * 60 + (m ?? 0), ZONE);
-};
+const at = (time: string, date = DAY) => instantAt(date, time, ZONE);
 const clockAt = (time: string) => fixedClock(at(time), ZONE);
 const block = (id: string, from: string, to: string, extra: Partial<BlockRow> = {}): BlockRow => ({
   id,

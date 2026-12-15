@@ -173,7 +173,18 @@ platform.hotkey?.onCapture(() => log('capture'));
 platform.lifecycle.onForeground(() => log('foreground'));
 platform.notifications.onResponse((r) => log(`response:${r.reminder_id}:${r.action_id}`));
 
-button('Ask', async () => `permission:${await platform.notifications.requestPermission()}`);
+// On CI's iOS 26.2 Simulator a tap on the question's Allow, in the moment after the question appears, now and then
+// reaches the page beneath it instead. While the question is up, the page is covered, so a tap that goes through lands
+// on nothing rather than on another button (allowNotifications in MultiscaleUITests.swift).
+button('Ask', async () => {
+  const cover = document.body.appendChild(document.createElement('div'));
+  cover.style.cssText = 'position: fixed; inset: 0';
+  try {
+    return `permission:${await platform.notifications.requestPermission()}`;
+  } finally {
+    cover.remove();
+  }
+});
 const remind = async (inMs: number) => {
   await platform.notifications.replaceAll([
     {
@@ -312,6 +323,11 @@ button('Diagnostics', async () => {
   log(`previous:${snap.previous?.state ?? 'none'}`);
   return snap.footprint > 0 && snap.peak >= snap.footprint && /^\w+\d/.test(snap.model ?? '') ? 'diagnostics:ok' : `diagnostics:${JSON.stringify(snap)}`;
 });
+// Settings > Export diagnostic log's share sheet. Done once the sheet shows, which the UI test then closes.
+button('Share file', async () => {
+  await platform.saveFile!('multiscale-diagnostics-check.json', '{"file":"multiscale-diagnostic-log"}');
+  return 'sharefile:shown';
+});
 // What MetricKit would deliver, kept by the energy plugin as it keeps a real delivery, through the debug build's hook.
 button('Deliver energy', async () => {
   // After taking any an earlier run left, so the check sees only these.
@@ -373,6 +389,13 @@ button('Seed day list', () =>
     [],
     ['Buy flour', 'Clean the proofing basket', 'Order a baking stone', 'Sharpen the lame'].map((title) => ({ title, inDays: 0 })),
   ),
+);
+// A one off for today, and one dated eight days back, before this week, which waits in Today's row for a new time.
+button('Seed left from last week', () =>
+  seed(platform.db, [], [], [
+    { title: 'Buy flour', inDays: 0 },
+    { title: 'Return the drill', inDays: -8 },
+  ]),
 );
 // A one off dated two weeks out, so its popup has a date field with a date in it, which iOS draws its own way.
 button('Seed dated one off', () => seed(platform.db, [], [], [{ title: 'Return the drill', inDays: 14 }]));

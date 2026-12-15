@@ -1,13 +1,11 @@
 // What the Inbox list's select mode does to many items at once. Each item gets what Process gives one, and the batch is
 // one change with one exact reverse, so a single Undo puts every item back.
 
-import type { Clock } from './clock';
 import { applyPlanChange } from './plan';
 import type { PlanChange, RecordWrite } from './plan';
 import { getRecord } from './records';
 import type { Writer } from './records';
 import { projectDates, setOnceDates } from './schedule';
-import { closeTask } from './tasks';
 import type { Fields } from './types';
 
 /**
@@ -26,12 +24,4 @@ export async function sendInboxItems(w: Writer, ids: readonly string[], projectI
     writes.push({ type: 'task', id, fields });
   }
   return applyPlanChange(w, { writes });
-}
-
-/** Deletes items as Process's Delete does each, freeing what they had picked or placed. */
-export async function deleteInboxItems(w: Writer, ids: readonly string[], clock: Clock): Promise<PlanChange> {
-  const reverse: RecordWrite[] = [];
-  // The last item closed is the first put back.
-  for (const id of ids) reverse.unshift(...(await closeTask(w, id, 'deleted', clock)).writes);
-  return { writes: reverse };
 }

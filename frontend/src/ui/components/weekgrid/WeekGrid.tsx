@@ -9,7 +9,7 @@
 //
 // Everything here is in local dates and minutes after midnight, as core/slots.ts works.
 
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { diffDays, formatMinutes, formatTimeOfDay, formatWeekdayLong, instantMs, weekDates } from '../../../core/dates';
 import type { BlockRow } from '../../../core/queries';
@@ -144,6 +144,8 @@ export interface WeekGridProps {
   onRemove?(id: string): void;
   /** A block let go over To schedule, which takes it off the calendar, or over a day's band, which also gives it that day. */
   onUnschedule?(id: string, date?: LocalDate): void;
+  /** Time ranges, each drawn by `draw` across its hours on its day: blocks across one keep clear of its rail. */
+  ranges?: readonly { key: string; date: LocalDate; from: number; to: number; draw(top: number, height: number): ReactNode }[];
   /** "3 more", on a day whose band has more than its three rows. */
   onMore?(date: LocalDate): void;
   /** A click on a block, or Enter on it. */
@@ -186,9 +188,10 @@ export function WeekGrid(props: WeekGridProps) {
   const live = useRef(props);
   live.current = props;
   // A dropped block stays where it landed until the saved position comes back in blocks. Compared by position, since
-  // callers build a new list on every render, including the one the save itself causes before it lands.
+  // callers build a new list on every render, including the one the save itself causes before it lands. One grabbed
+  // again before that save lands stays lifted: its own drop, cancel or tap puts it down.
   const positions = blocks.map((b) => `${b.id} ${b.date} ${b.start} ${b.end}`).join();
-  useEffect(() => setDrag(null), [positions]);
+  useEffect(() => setDrag((d) => (d?.held ? d : null)), [positions]);
   // Each day draws its own blocks, so a block moved to another day by keyboard is a new element: focus follows it there.
   const grid = useRef<HTMLDivElement>(null);
   const refocus = useRef<{ id: string; slot: Slot } | null>(null);
@@ -413,7 +416,7 @@ export function WeekGrid(props: WeekGridProps) {
                   <div key={`c${i}`} className="ev ev-closed" style={{ top: z.top, height: z.h }} aria-hidden="true" />
                 ))}
                 {/* Over closed time but before what's drawn on the day, so it passes behind events and blocks. */}
-                {props.now?.date === date && props.now.minutes >= FROM && props.now.minutes <= TO && <NowLine top={y(props.now.minutes)} />}
+                {props.now?.date === date && props.now.minutes >= FROM && props.now.minutes <= TO && <NowLine top={y(props.now.minutes)} minutes={props.now.minutes} />}
                 {/* Planning is busy too, but its own block is drawn instead, so the gaps between columns stay clear. */}
                 {ctx.busy
                   .filter((e) => e.date === date && !blocks.some((b) => b.id === e.id))
@@ -429,9 +432,15 @@ export function WeekGrid(props: WeekGridProps) {
                       {e.title}
                     </div>
                   ))}
+                {props.ranges
+                  ?.filter((r) => r.date === date)
+                  .map((r) => (
+                    <Fragment key={r.key}>{r.draw(y(r.from), Math.max(LANE_ROW, y(r.to) - y(r.from)))}</Fragment>
+                  ))}
                 {blocks.map((b) => {
                   const at = drag?.id === b.id ? { ...b, ...drag.slot } : b;
                   if (at.date !== date) return null;
+                  const railed = !!props.ranges?.some((r) => r.date === date && r.from < at.end && at.start < r.to);
                   const h = y(at.end) - y(at.start);
                   const lane = laneOf.get(b.id);
                   const style = { top: y(at.start), height: Math.max(13, h), ...lane?.style };
@@ -444,7 +453,7 @@ export function WeekGrid(props: WeekGridProps) {
                   const state = b.draft ? (b.fixed ? 'drop' : 'placing') : blockState({ result: b.result, ended: !!b.ended, now: b.now });
                   const short = h < 30;
                   const look = blockClass(LOOK[b.kind], state, { short });
-                  const cls = b.draft ? `ev evdrag evdraft${beside ? ' beside' : ''} ${look}` : `ev ${look}${b.clash ? ' clash' : ''}`;
+                  const cls = `${b.draft ? `ev evdrag evdraft${beside ? ' beside' : ''} ${look}` : `ev ${look}${b.clash ? ' clash' : ''}`}${railed ? ' railclear' : ''}`;
                   if (movable(b)) {
                     // One drawn as placing that opens a popup is a placed block chosen to change, as the Schedule step does.
                     const help = b.draft && !b.popup

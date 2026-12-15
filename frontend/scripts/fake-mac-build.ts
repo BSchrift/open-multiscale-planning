@@ -374,8 +374,8 @@ export function zipOf(entries: [string, Entry][]): Buffer {
 
 /** Electron's fuse wire as it ships: nine fuses after the sentinel, version 1. */
 export const UPSTREAM_FUSES = '101100011';
-/** The wire identity.ts's electronFuses make of it: RunAsNode, NODE_OPTIONS and inspect off, asar checks on. */
-export const OUR_FUSES = '000011011';
+/** The wire identity.ts's electronFuses make of it: RunAsNode, NODE_OPTIONS, inspect and file:// privileges off, asar checks on. */
+export const OUR_FUSES = '000011001';
 const fuseWire = (fuses: string) => Buffer.concat([Buffer.from('dL7pKGdnNz796PbbjQWNKmHXBZaB9tsX'), Buffer.from([1, fuses.length]), Buffer.from(fuses, 'latin1')]);
 const plist = (entries: Record<string, string>, more = '') => xml(`<dict>\n${Object.entries(entries).map(([k, v]) => `<key>${k}</key>\n<string>${v}</string>`).join('\n')}${more}\n</dict>`);
 

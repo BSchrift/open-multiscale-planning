@@ -68,11 +68,12 @@ func googleCalendars(t *testing.T, a *account) []googleCalendar {
 	return state.Calendars
 }
 
-// connectCalendar goes through consent as a person does, signing in to their own Google account and following Google's
-// redirect back to the API. Disconnecting afterwards leaves no one connected for a later test's schedule to run.
+// connectCalendar goes through consent as a person does, signing in to their own Google account, following Google's
+// redirect back to the API and the API's back to the app, which finishes it. Disconnecting afterwards leaves no one
+// connected for a later test's schedule to run.
 func connectCalendar(t *testing.T, a *account) {
 	t.Helper()
-	if res := consentAs(t, a, a.googleAccount()); res.status != 200 {
+	if res := consentAs(t, a, a.googleAccount()); res.status != 204 {
 		t.Fatalf("consent: %d %s", res.status, res.body)
 	}
 	t.Cleanup(func() {
@@ -81,21 +82,55 @@ func connectCalendar(t *testing.T, a *account) {
 	})
 }
 
-// consentAs goes through consent as a, signing in to Google as the given account, and returns the callback's page.
+// consentAs goes through consent as a, signing in to Google as the given account, and returns the app's finish's answer.
 func consentAs(t *testing.T, a *account, google string) response {
 	t.Helper()
-	res, err := http.Get(consentURL(t, a) + "&login_hint=" + url.QueryEscape(google))
+	return finishAs(t, a, consentBack(t, consentURL(t, a)+"&login_hint="+url.QueryEscape(google)))
+}
+
+// appReturn is the app's address a consent comes back to: the iPhone app's, which every deployment's sign-in takes.
+const appReturn = "multiscale://auth/callback"
+
+// consentBack agrees to a consent in Google and returns what the callback sends back to the app: the code and state to
+// finish it with.
+func consentBack(t *testing.T, consent string) url.Values {
+	t.Helper()
+	// The app's own scheme is as far as a browser goes.
+	client := &http.Client{CheckRedirect: func(req *http.Request, _ []*http.Request) error {
+		if req.URL.Scheme != "http" && req.URL.Scheme != "https" {
+			return http.ErrUseLastResponse
+		}
+		return nil
+	}}
+	res, err := client.Get(consent)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer res.Body.Close()
 	body, _ := io.ReadAll(res.Body)
-	return response{status: res.StatusCode, body: body}
+	back, err := res.Location()
+	if err != nil || back.Scheme+"://"+back.Host+back.Path != appReturn {
+		t.Fatalf("callback: %d %v %s", res.StatusCode, back, body)
+	}
+	return back.Query()
+}
+
+// finishAs is the app, signed in as a, finishing the consent the callback sent back.
+func finishAs(t *testing.T, a *account, back url.Values) response {
+	t.Helper()
+	return finishOf(t, a, back.Get("calendar_state"), back.Get("calendar_code"))
+}
+
+func finishOf(t *testing.T, a *account, state, code string) response {
+	t.Helper()
+	body, _ := json.Marshal(map[string]string{"state": state, "code": code})
+	return request(t, "POST", "/calendar/finish", a.tokens.access, body)
 }
 
 func consentURL(t *testing.T, a *account) string {
 	t.Helper()
-	res := request(t, "POST", "/calendar/connect", a.tokens.access, nil)
+	ask, _ := json.Marshal(map[string]string{"return": appReturn})
+	res := request(t, "POST", "/calendar/connect", a.tokens.access, ask)
 	var body struct {
 		URL string `json:"url"`
 	}
@@ -810,50 +845,51 @@ func TestWorkerWakesOnBlocksAfterItsWindowAndOnSchedule(t *testing.T) {
 	}
 }
 
-func callbackOf(t *testing.T, consent, code string) response {
+// finishWith is the app finishing the consent a consent URL started, signed in as a, with any code.
+func finishWith(t *testing.T, a *account, consent, code string) response {
 	t.Helper()
 	parsed, err := url.Parse(consent)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return request(t, "GET", "/calendar/callback?"+url.Values{"state": {parsed.Query().Get("state")}, "code": {code}}.Encode(), "", nil)
+	return finishOf(t, a, parsed.Query().Get("state"), code)
 }
 
 func TestConsentStateIsSingleUseAndExpires(t *testing.T) {
 	needs(t, fakeGoogle, fakeClock)
 	clock := holdClock(t)
 	a := signIn(t)
+	t.Cleanup(func() {
+		a.reSignIn()
+		request(t, "POST", "/calendar/disconnect", a.tokens.access, nil)
+	})
 
 	t.Run("a bad code uses it up", func(t *testing.T) {
 		consent := consentURL(t, a)
-		if res := callbackOf(t, consent, "not-a-code"); res.status != 502 {
+		if res := finishWith(t, a, consent, "not-a-code"); res.status != 502 {
 			t.Fatalf("%d %s", res.status, res.body)
 		}
-		if res := callbackOf(t, consent, "not-a-code"); res.status != 400 {
+		if res := finishWith(t, a, consent, "not-a-code"); res.status != 400 {
 			t.Fatalf("%d %s", res.status, res.body)
 		}
 	})
 	t.Run("a newer consent replaces it", func(t *testing.T) {
 		older := consentURL(t, a)
 		newer := consentURL(t, a)
-		if res := callbackOf(t, older, "any"); res.status != 400 {
+		if res := finishWith(t, a, older, "any"); res.status != 400 {
 			t.Fatalf("%d %s", res.status, res.body)
 		}
 		// Refusing the old one must not have cancelled the new one.
-		if res, err := http.Get(newer); err != nil || res.StatusCode != 200 {
-			t.Fatalf("%v %v", res, err)
-		} else {
-			res.Body.Close()
+		if res := finishAs(t, a, consentBack(t, newer)); res.status != 204 {
+			t.Fatalf("%d %s", res.status, res.body)
 		}
 	})
 	t.Run("a used one can't be replayed", func(t *testing.T) {
 		consent := consentURL(t, a)
-		res, err := http.Get(consent)
-		if err != nil || res.StatusCode != 200 {
-			t.Fatalf("%v %v", res, err)
+		if res := finishAs(t, a, consentBack(t, consent)); res.status != 204 {
+			t.Fatalf("%d %s", res.status, res.body)
 		}
-		res.Body.Close()
-		if res := callbackOf(t, consent, "any"); res.status != 400 {
+		if res := finishWith(t, a, consent, "any"); res.status != 400 {
 			t.Fatalf("%d %s", res.status, res.body)
 		}
 	})
@@ -861,10 +897,38 @@ func TestConsentStateIsSingleUseAndExpires(t *testing.T) {
 		consent := consentURL(t, a)
 		clock.advance(10*time.Minute + 2*time.Second)
 		a.reSignIn()
-		if res := callbackOf(t, consent, "any"); res.status != 400 {
+		if res := finishWith(t, a, consent, "any"); res.status != 400 {
 			t.Fatalf("%d %s", res.status, res.body)
 		}
 	})
+}
+
+// The callback only sends the browser back to the app, and the connection is stored for the person signed in there when
+// they finish it, only if they started it. Someone else finishing it is refused, and uses it up.
+func TestAConsentIsStoredOnlyForThePersonWhoStartedIt(t *testing.T) {
+	needs(t, fakeGoogle, secondUser)
+	a := signIn(t)
+	b := signInOther(t)
+	back := consentBack(t, consentURL(t, a)+"&login_hint="+url.QueryEscape(b.googleAccount()))
+	if _, ok := a.get("calendar", "calendar"); ok {
+		t.Fatal("the callback connected")
+	}
+	if res := finishAs(t, b, back); res.status != 400 || !strings.Contains(string(res.body), `"invalid_state"`) {
+		t.Fatalf("someone else finished it: %d %s", res.status, res.body)
+	}
+	if res := finishAs(t, a, back); res.status != 400 {
+		t.Fatalf("not used up: %d %s", res.status, res.body)
+	}
+	for _, who := range []*account{a, b} {
+		if _, ok := who.get("calendar", "calendar"); ok {
+			t.Fatal("connected")
+		}
+	}
+	for _, c := range googleCalendars(t, b) {
+		if c.Summary == "Time blocks" {
+			t.Fatalf("made in their Google: %+v", c)
+		}
+	}
 }
 
 func TestOnlyAConnectedPersonsRefreshRunsTheirWorker(t *testing.T) {
@@ -1023,14 +1087,14 @@ func TestOnePersonsGoogleTroubleLeavesTheOtherSyncing(t *testing.T) {
 	}
 }
 
-// A Google account connects to one person. A second is told so, in words, and the first keeps their connection; once the
-// first disconnects, the second can connect it.
+// A Google account connects to one person. A second is told so, by a code the app has words for, and the first keeps their
+// connection; once the first disconnects, the second can connect it.
 func TestAGoogleAccountConnectsToOnePersonAtATime(t *testing.T) {
 	needs(t, fakeGoogle, secondUser)
 	a := connectedUser(t)
 	b := signInOther(t)
 	res := consentAs(t, b, a.googleAccount())
-	if res.status != 409 || !strings.Contains(string(res.body), "This Google account is connected to another Multiscale account.") {
+	if res.status != 409 || !strings.Contains(string(res.body), `"google_account_taken"`) {
 		t.Fatalf("%d %s", res.status, res.body)
 	}
 	if values := calendarFields(t, a); values["connected"] != true {

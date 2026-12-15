@@ -24,7 +24,7 @@ auth: {cognitoDomainPrefix: multiscale-test, signInCallbackUrls: ["multiscale://
 integration: {testUser: test@example.test, capabilities: [googleClient]}
 `
 
-const goodOutputs = `{"ApiUrl":"https://api.example.test","TestClientId":"abc","AppClientId":"app","Region":"us-west-2"}`
+const goodOutputs = `{"ApiUrl":"https://api.example.test","ApiOrigin":"api-origin.example.test","TestClientId":"abc","AppClientId":"app","Region":"us-west-2"}`
 
 // configFolder writes <env>.yaml and <env>.outputs.json into a fresh config folder, leaving out any that are empty.
 func configFolder(t *testing.T, env, file, outputs string) string {
@@ -128,7 +128,7 @@ func TestConfigAccepted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.APIURL != "https://api.example.test" || cfg.ClientID != "abc" || cfg.Region != "us-west-2" || cfg.SecondUser != nil ||
+	if cfg.APIURL != "https://api.example.test" || cfg.APIOrigin != "api-origin.example.test" || cfg.ClientID != "abc" || cfg.Region != "us-west-2" || cfg.SecondUser != nil ||
 		*cfg.TestUser != (testUser{"test@example.test", "pw"}) || !cfg.has(googleClient) || cfg.has(secondUser) {
 		t.Fatalf("%+v", cfg)
 	}

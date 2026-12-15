@@ -171,6 +171,9 @@ func validateChange(change Change, latestClock int64) error {
 	if err := validateDayFields(change); err != nil {
 		return err
 	}
+	if err := validateLater(change); err != nil {
+		return err
+	}
 	if recordBytes(change.Fields) > MaxRecordBytes {
 		return tooLarge("record_too_large")
 	}
@@ -304,6 +307,25 @@ func validateDayFields(change Change) error {
 		minutes, err := strconv.ParseInt(string(number), 10, 64)
 		if !isNumber || err != nil || minutes < 0 || minutes > minutesPerDay {
 			return rejected("invalid_between")
+		}
+	}
+	return nil
+}
+
+// validateLater checks a task's Later mark: the day it was set and the day it comes back, each none or a calendar day
+// as the apps write one, YYYY-MM-DD.
+func validateLater(change Change) error {
+	if change.Type != "task" {
+		return nil
+	}
+	for _, name := range []string{"later_on", "later_until"} {
+		field, ok := change.Fields[name]
+		if !ok || field.V == nil {
+			continue
+		}
+		day, isText := field.V.(string)
+		if _, err := time.Parse(time.DateOnly, day); !isText || err != nil {
+			return rejected("invalid_later")
 		}
 	}
 	return nil

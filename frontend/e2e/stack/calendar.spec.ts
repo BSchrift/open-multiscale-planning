@@ -1,19 +1,32 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { addDays, localDate, localToInstant, weekStart } from '../../src/core/dates';
 import { go, pane } from '../seed';
 import { closeDevices, device, NETWORK, signIn } from './devices';
 import { target } from './target';
 
 // Google Calendar from Settings, through the local stack's Google stand-in, which a test can act on as the person in
-// Google: Connect opens Google's consent in a tab of its own, Refresh reads the person's calendars, a calendar that
-// blocks time takes it from planning until it's set to Ignore, and Disconnect asks first, then removes the app's
-// calendar from Google. The server's side of each is in backend/integration/calendar_test.go.
+// Google: Connect opens Google's consent in a tab of its own, which comes back to the app to be finished signed in,
+// Refresh reads the person's calendars, a calendar that blocks time takes it from planning until it's set to Ignore, and
+// Disconnect asks first, then removes the app's calendar from Google. The server's side of each is in
+// backend/integration/calendar_test.go.
 
 const t = target();
 const ZONE = 'America/Chicago';
 test.use({ baseURL: `http://localhost:${process.env.STACK_WEB_PORT}` });
 test.afterEach(closeDevices);
+
+/**
+ * Connects from Settings: Google's consent opens in a tab of its own, as sign-in does. The stand-in agrees at once, and
+ * the callback sends the tab back to the app, which hands it to this tab and closes. This tab finishes it, signed in.
+ */
+async function connect(page: Page) {
+  const opened = page.waitForEvent('popup');
+  await pane(page, 'Settings').getByRole('region', { name: 'Google Calendar' }).getByRole('button', { name: 'Connect' }).click();
+  const consent = await opened;
+  await expect.poll(() => consent.isClosed(), NETWORK).toBe(true);
+}
 
 /** The stand-in's own controls, as the person in Google. */
 async function google(path: string, body?: unknown) {
@@ -45,12 +58,8 @@ test('connecting Google Calendar reads its calendars, whose events take time fro
   const hours = settings.getByRole('region', { name: 'Unavailable hours' });
   await expect(calendar.getByText('Not connected.')).toBeVisible();
 
-  // Google's consent opens in a tab of its own, as sign-in does. The stand-in agrees at once, and the server says so there.
-  const opened = a.page.waitForEvent('popup');
-  await calendar.getByRole('button', { name: 'Connect' }).click();
-  const consent = await opened;
-  await expect(consent.getByText('Calendar connected. You can close this window.')).toBeVisible(NETWORK);
-  await consent.close();
+  await connect(a.page);
+  await expect(a.page.getByText('Calendar connected.', { exact: true })).toBeVisible(NETWORK);
   await expect(calendar.getByText('Connected. Blocks go to your Time blocks calendar.')).toBeVisible(NETWORK);
   // The app's own calendar, made in Google for this person.
   await expect.poll(async () => (await timeBlocks()).length).toBe(before.length + 1);
@@ -98,11 +107,7 @@ test('an event added in Google shows in the Week without pressing Refresh, once 
   const a = await device(browser, `e2e-${run}`, { timezoneId: ZONE });
   await signIn(a.page);
   const calendar = pane(a.page, 'Settings').getByRole('region', { name: 'Google Calendar' });
-  const opened = a.page.waitForEvent('popup');
-  await calendar.getByRole('button', { name: 'Connect' }).click();
-  const consent = await opened;
-  await expect(consent.getByText('Calendar connected. You can close this window.')).toBeVisible(NETWORK);
-  await consent.close();
+  await connect(a.page);
   // The stand-in's one Google account connects to one person at a time, so the next test's connect needs this one ended,
   // however this one goes.
   try {
@@ -140,4 +145,31 @@ test('an event added in Google shows in the Week without pressing Refresh, once 
   }
   expect(a.errors).toEqual([]);
   await google(`/calendars/${encodeURIComponent(workId)}/delete`, {});
+});
+
+test("a Google account someone else has connected is refused, and the app says what to do", async ({ browser }) => {
+  test.skip(!t.localApi, 'needs: the local Google stand-in');
+  const run = randomUUID().slice(0, 8);
+  const a = await device(browser, `e2e-${run}-a`, { timezoneId: ZONE });
+  await signIn(a.page);
+  await connect(a.page);
+  const mine = pane(a.page, 'Settings').getByRole('region', { name: 'Google Calendar' });
+  // The stand-in's one Google account connects to one person at a time, so the next test's connect needs this one ended.
+  try {
+    await expect(mine.getByText('Connected. Blocks go to your Time blocks calendar.')).toBeVisible(NETWORK);
+
+    // Someone else, signed in on their own device, agrees in Google as the same Google account.
+    const b = await device(browser, `e2e-${run}-b`, { timezoneId: ZONE });
+    await signIn(b.page);
+    await connect(b.page);
+    const taken = 'Calendar not connected. This Google account is connected to another Multiscale account. Disconnect it there, or connect a different Google account.';
+    await expect(b.page.getByText(taken)).toBeVisible(NETWORK);
+    await expect(pane(b.page, 'Settings').getByRole('region', { name: 'Google Calendar' }).getByText('Not connected.')).toBeVisible();
+    expect(b.errors).toEqual([]);
+  } finally {
+    await mine.getByRole('button', { name: 'Disconnect' }).click();
+    await mine.getByRole('button', { name: 'Disconnect Google Calendar' }).click();
+    await expect(mine.getByText('Not connected.')).toBeVisible(NETWORK);
+  }
+  expect(a.errors).toEqual([]);
 });

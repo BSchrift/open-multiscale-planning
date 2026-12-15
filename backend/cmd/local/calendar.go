@@ -94,6 +94,8 @@ func buildCalendar(ctx context.Context, cfg config, client *dynamodb.Client, sto
 		Trigger:     func(ctx context.Context, sub string) error { return loop.run(ctx, sub, "refresh") },
 		Queue:       loop,
 		Retry:       loop.retryAfter,
+		// The web app at any local port, the iPhone app, and the Mac app built for the local stack.
+		ReturnURLs: []string{"http://localhost/auth/callback", "http://127.0.0.1/auth/callback", "multiscale://auth/callback", "multiscale-local://auth/callback"},
 	}
 	loop.worker = google
 	return google, loop, fakes.NewGoogle(clientID, clientSecret, clock.Now), nil

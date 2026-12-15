@@ -120,19 +120,18 @@ function answers(open: () => Promise<Db>) {
     expect(rows.map((r) => [r.title, r.result, r.remaining_min, r.block_id])).toEqual([['Outline', 'partly', 30, 'b3']]);
   });
 
-  it('finished tasks, with search', async () => {
-    expect((await finishedTasks(db)).map((r) => r.id)).toEqual(['c1']);
-    expect(await finishedTasks(db, { search: 'zzz' })).toEqual([]);
-    expect((await finishedTasks(db, { search: 'window' })).map((r) => r.id)).toEqual(['c1']);
+  it('finished tasks, ten at a time or every one, with what a search finds them by', async () => {
+    expect((await finishedTasks(db)).map((r) => [r.id, r.notes, r.tags])).toEqual([['c1', null, []]]);
+    expect((await finishedTasks(db, { limit: -1 })).map((r) => r.id)).toEqual(['c1']);
+    expect(await finishedTasks(db, { offset: 10 })).toEqual([]);
     expect(await finishedCount(db)).toBe(1);
-    expect(await finishedCount(db, { search: 'zzz' })).toBe(0);
   });
 
   it('one offs to list today, as whole records, and completions since a time', async () => {
-    const tasks = await oneOffTasks(db, { since: '2026-10-02T05:00:00Z' });
+    const tasks = await oneOffTasks(db, { since: '2026-10-02T05:00:00Z', this_week: '2026-10-19', now: '2026-10-21T15:00:00Z' });
     expect(tasks.map((t) => t.title)).toEqual(['Paint the fence', 'Clean the windows']);
     expect(tasks[0]).toMatchObject({ id: 't4', kind: 'one_off', estimate_min: 60 });
-    expect((await oneOffTasks(db, { since: '2026-09-30T05:00:00Z' })).map((t) => t.id)).toContain('t8');
+    expect((await oneOffTasks(db, { since: '2026-09-30T05:00:00Z', this_week: '2026-10-19', now: '2026-10-21T15:00:00Z' })).map((t) => t.id)).toContain('t8');
     expect((await completionsSince(db, { since: '2026-10-01T00:00:00Z' })).map((c) => c.id)).toEqual(['c1']);
     expect(await completionsSince(db, { since: '2026-10-21T00:00:00Z' })).toEqual([]);
   });
@@ -341,7 +340,7 @@ describe('finished tasks by tag', () => {
       }
     });
   });
-  const ids = async (tags: string[], match: 'any' | 'all', search = '') => (await finishedTasks(db, { search, tags: { tags, match } })).map((r) => r.id);
+  const ids = async (tags: string[], match: 'any' | 'all', limit?: number) => (await finishedTasks(db, { limit, tags: { tags, match } })).map((r) => r.id);
 
   it('keeps those whose task has the tag, newest first, and counts them', async () => {
     expect(await ids(['errands'], 'any')).toEqual(['c5', 'c2', 'c1']);
@@ -354,8 +353,8 @@ describe('finished tasks by tag', () => {
     expect(await finishedCount(db, { tags: { tags: ['errands', 'town'], match: 'all' } })).toBe(2);
   });
 
-  it('takes the search with the tags, and no tags as every one', async () => {
-    expect(await ids(['town'], 'any', 'plumber')).toEqual(['c3']);
+  it('reads every one with the tags for a search, and no tags as every one', async () => {
+    expect(await ids(['town'], 'any', -1)).toEqual(['c5', 'c3', 'c1']);
     expect((await finishedTasks(db, { tags: null })).map((r) => r.id)).toEqual(['c5', 'c4', 'c3', 'c2', 'c1']);
     expect(await finishedCount(db, { tags: { tags: [], match: 'any' } })).toBe(5);
   });

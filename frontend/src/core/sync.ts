@@ -474,8 +474,8 @@ export async function apiRequest(deps: ApiDeps, method: 'GET' | 'POST', path: st
 /**
  * The server's codes for one record it refuses, so the request goes again one record at a time and that record is held:
  * one too long, by its text or as a whole once merged with what other devices sent, which this one may not have pulled
- * yet; and one whose tags, picked tag colours, answered link offers, deadline or time range it can't take, which only a
- * changed client sends. And for a request too large as a whole, which no app fills, but whose records each fit alone, so
+ * yet; and one whose tags, picked tag colours, answered link offers, deadline, time range or Later mark it can't take,
+ * which only a changed client sends. And for a request too large as a whole, which no app fills, but whose records each fit alone, so
  * it goes again one at a time like the rest.
  */
 const TOO_LONG: unknown[] = [
@@ -488,6 +488,7 @@ const TOO_LONG: unknown[] = [
   'invalid_link_offers',
   'invalid_deadline',
   'invalid_between',
+  'invalid_later',
 ];
 
 /**

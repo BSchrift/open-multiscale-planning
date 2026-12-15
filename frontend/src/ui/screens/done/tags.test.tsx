@@ -5,10 +5,10 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
-import { localToInstant } from '../../../core/dates';
+import { instantAt } from '../../../core/time-testing';
 import { listRecords, outcomeId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import type { TagFilter } from '../../../core/tags';
+import { filtered, pills, slotButton } from '../tags-testing';
 import type { BlockResult } from '../../../core/types';
 import { renderScreen } from '../../app/testing';
 
@@ -21,10 +21,7 @@ afterEach(() => {
 const ZONE = 'America/Chicago';
 const NOW = '2026-11-12T23:40:00Z';
 const THU = '2026-11-12';
-const at = (time: string) => {
-  const [h, m] = time.split(':').map(Number);
-  return localToInstant(THU, h! * 60 + m!, ZONE);
-};
+const at = (time: string) => instantAt(THU, time, ZONE);
 const block = (w: Writer, id: string, owner: Record<string, string>, from: string, to: string) => w.create('time_block', { ...owner, start: at(from), end: at(to), tz: ZONE }, id);
 const answer = (w: Writer, id: string, result: BlockResult, extra: Record<string, unknown> = {}) => w.create('block_outcome', { result, answered_at: NOW, ...extra }, outcomeId(id));
 
@@ -46,14 +43,10 @@ async function seed(w: Writer) {
   await w.create('memo', { title: 'Gift ideas', saved_on: THU, tags: ['gifts'] }, 'note:n1');
 }
 
-/** The tag filter as the slot keeps it on this device, chosen today. */
-const filtered = (filter: TagFilter) => localStorage.setItem('multiscale.tagFilter', JSON.stringify({ ...filter, day: THU }));
 const open = (layout: 'desktop' | 'phone') => renderScreen('done', { now: NOW, zone: ZONE, layout, seed });
 const section = (name: string) => screen.getByRole('region', { name });
 const titles = (name: string) => within(section(name)).getAllByRole('listitem').map((li) => li.querySelector('.donewhat > span')!.textContent);
 const rowOf = (title: string) => screen.getByText(title).closest('li')!;
-const pills = (el: Element) => [...el.querySelectorAll('.tagpill')].map((p) => p.textContent);
-const slotButton = () => screen.getByRole('button', { name: /^Tags, showing/ });
 
 describe.each(['desktop', 'phone'] as const)('tags in Done, on %s', (layout) => {
   it("shows a finished row's tags at the end of its line, and the slot after the title", async () => {
@@ -89,7 +82,7 @@ describe.each(['desktop', 'phone'] as const)('tags in Done, on %s', (layout) => 
   });
 
   it('says so when nothing that day has the tag', async () => {
-    filtered({ tags: ['gifts'], match: 'any' });
+    filtered({ tags: ['gifts'], match: 'any' }, THU);
     await open(layout);
     expect(await screen.findByText('Nothing in Done is tagged #gifts.')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Done' })).toBeNull();
@@ -97,7 +90,7 @@ describe.each(['desktop', 'phone'] as const)('tags in Done, on %s', (layout) => 
   });
 
   it("starts Add something you did with the filter's tag, which can be removed, and saves the one off with it", async () => {
-    filtered({ tags: ['errands'], match: 'any' });
+    filtered({ tags: ['errands'], match: 'any' }, THU);
     const t = await open(layout);
     await userEvent.click(await screen.findByRole('button', { name: 'Add something you did' }));
     const form = screen.getByRole('form', { name: 'Add something you did' });

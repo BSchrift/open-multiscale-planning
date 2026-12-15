@@ -9,18 +9,15 @@
 import { useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { createPortal } from 'react-dom';
-import { DAY_MS, instantMs, localDate } from '../../../core/dates';
+import { instantMs, localDate } from '../../../core/dates';
 import { nextBlock } from '../../../core/blocks';
-import { checkInDue, missedBlocks, practicesToLog } from '../../../core/reminders';
+import { checkInDue, practicesToLog, recentMissed } from '../../../core/reminders';
 import { PaneShown } from '../../app/nav';
 import { requestPrompt, usePromptRequest, useSnoozes } from '../../app/reminders';
 import { useApp } from '../../app/store';
 import { EndPrompt, StartCheck } from '../../components/blocks/BlockPrompts';
 import { MissedSheet } from '../../components/blocks/MissedSheet';
 import type { TodayData } from './data';
-
-/** Missed work older than this was time away, which Welcome back handles. */
-const MISSED_WINDOW_MS = 7 * DAY_MS;
 
 type Open = { kind: 'end'; id: string } | { kind: 'sheet' } | null;
 
@@ -44,14 +41,7 @@ export function usePrompts(
 
   const now = clock.now();
   const day = localDate(now, clock.zone());
-  const all = [
-    ...missedBlocks(
-      data.recent.filter((b) => instantMs(b.end) > now - MISSED_WINDOW_MS),
-      data.away,
-      clock,
-    ),
-    ...practicesToLog(data.blocks, data.away, clock),
-  ].sort((a, b) => instantMs(a.start) - instantMs(b.start));
+  const all = [...recentMissed(data.recent, data.away, clock), ...practicesToLog(data.blocks, data.away, clock)].sort((a, b) => instantMs(a.start) - instantMs(b.start));
   const missed = opts.onItself ? all.filter((b) => localDate(b.start, clock.zone()) !== day) : all;
   const sheetKey = `missed:${missed.map((b) => b.id).join()}`;
   const starting = checkInDue(data.blocks, data.settings.reminders, data.away, clock, snoozed);

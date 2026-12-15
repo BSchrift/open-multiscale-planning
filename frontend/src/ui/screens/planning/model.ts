@@ -121,6 +121,7 @@ export function weekFit(d: FitData, clock: Clock) {
     blocks: d.blocks,
     clock,
     away: d.away,
+    keptFree: d.weekPlan?.kept_free_days,
   });
   const open = openTime(slot);
   // A pick counts its share, or its task's time placed this week when that's more, as the aim meters count it:

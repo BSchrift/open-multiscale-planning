@@ -148,6 +148,7 @@ export function weekModel(d: WeekData, device: Clock) {
   const clock: Clock = { now: () => device.now(), zone: () => zone };
   const now = clock.now();
   const current = thisWeek(clock);
+  const weekPlan = d.weekPlans.find((p) => p.week_start === week) ?? null;
   const ctx: SlotContext = slotContext({
     week,
     availability: settings.availability,
@@ -157,6 +158,7 @@ export function weekModel(d: WeekData, device: Clock) {
     blocks: d.blocks,
     clock,
     away: records.away,
+    keptFree: weekPlan?.kept_free_days,
   });
   const info: Span[] = infoSpans({ week, calendar, sources, clock });
 
@@ -217,7 +219,6 @@ export function weekModel(d: WeekData, device: Clock) {
 
   // To schedule: picks less what's placed, one offs dated in the week with nothing placed, and practices short of
   // their target. Dated ones wait above their days, the rest above the whole week.
-  const weekPlan = d.weekPlans.find((p) => p.week_start === week) ?? null;
   const skippedSessions = weekPlan?.skipped_sessions ?? [];
   const datesOf = (t: Task) => {
     const s = t.schedule;

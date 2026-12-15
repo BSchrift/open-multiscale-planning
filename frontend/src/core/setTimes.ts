@@ -134,14 +134,25 @@ const weeksOf = (days: readonly LocalDate[]) => [...new Set(days.map(weekStart))
 
 /** A week's free time as slots.ts sees it, with its blocks, the same context Week and planning work from. */
 async function weekContext(sql: Sql, week: LocalDate, clock: Clock): Promise<{ ctx: SlotContext; blocks: BlockRow[] }> {
-  const [settings, sources, calendar, blocks, away] = await Promise.all([
+  const [settings, sources, calendar, blocks, away, plan] = await Promise.all([
     getSettings(sql),
     listRecords(sql, 'calendar_source'),
     getRecord(sql, 'calendar', CALENDAR_ID),
     blocksInRange(sql, weekRange(week, clock.zone())),
     listRecords(sql, 'away_period'),
+    getRecord(sql, 'week_plan', weekPlanId(week)),
   ]);
-  const ctx = slotContext({ week, availability: settings.availability, avoided: settings.avoided_slots, sources, calendar: calendar ?? null, blocks, clock, away });
+  const ctx = slotContext({
+    week,
+    availability: settings.availability,
+    avoided: settings.avoided_slots,
+    sources,
+    calendar: calendar ?? null,
+    blocks,
+    clock,
+    away,
+    keptFree: plan?.kept_free_days,
+  });
   return { ctx, blocks };
 }
 
@@ -213,7 +224,7 @@ export async function placeSetTimes(w: Writer, clock: Clock, only?: Practice | T
       const had = new Set(sessions.filter((s) => s.practice_id === p.id).flatMap((s) => [sessionDay(s.id, p.id) ?? localDate(s.start, zone), localDate(s.start, zone)]));
       for (const date of days.filter((d) => weekStart(d) === week)) {
         const id = practiceSessionId(p.id, date);
-        if (existing.has(id) || had.has(date) || ctx.away?.includes(date) || plan?.skipped_sessions?.includes(skippedSessionKey(p.id, date))) continue;
+        if (existing.has(id) || had.has(date) || ctx.away?.includes(date) || ctx.keptFree?.includes(date) || plan?.skipped_sessions?.includes(skippedSessionKey(p.id, date))) continue;
         const fit = setTimeFit(p, date, ctx);
         if (!fit || !('start' in fit)) continue;
         const span = sessionSpan(p, id, date, fit.start);

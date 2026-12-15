@@ -179,6 +179,16 @@ describe('Needs a new time', () => {
     expect(await within(panel).findByRole('button', { name: /^Place Rake the leaves, \w+ Nov [2-5],/ })).toBeVisible();
   });
 
+  it('offers no time on a day Shift days kept free', async () => {
+    await open(async (w) => {
+      await missed(at('09:00'))(w);
+      await w.create('week_plan', { week_start: DAY, kept_free_days: ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05'] }, weekPlanId(DAY));
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    const panel = screen.getByRole('region', { name: 'Needs a new time' });
+    expect(await within(panel).findByRole('button', { name: /^Place Rake the leaves, \w+ Nov 6,/ })).toBeVisible();
+  });
+
   it('asks Still want this? about work passed over at the last planning, with no Someday', async () => {
     const t = await open(missed(at('10:00', '2026-11-01')));
     await userEvent.click(await screen.findByRole('button', { name: 'Review' }));

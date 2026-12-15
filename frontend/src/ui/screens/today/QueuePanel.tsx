@@ -104,11 +104,12 @@ export function QueueRows(props: { items: readonly QueueItem[] }) {
   const { items } = props;
   const slots = useQuery(async (sql, clock) => {
     const settings = await getSettings(sql);
-    const [projects, milestones, tasks, away] = await Promise.all([
+    const [projects, milestones, tasks, away, weekPlans] = await Promise.all([
       listRecords(sql, 'project'),
       listRecords(sql, 'milestone'),
       listRecords(sql, 'task'),
       listRecords(sql, 'away_period'),
+      listRecords(sql, 'week_plan'),
     ]);
     const plans = gatherPlans(projects, milestones, tasks);
     const workOf: WorkOf = (item, week) => {
@@ -123,7 +124,8 @@ export function QueueRows(props: { items: readonly QueueItem[] }) {
     const out: SlotContext[] = [];
     for (const week of weeks) {
       const blocks = await blocksInRange(sql, weekRange(week, clock.zone()));
-      out.push(slotContext({ week, availability: settings.availability, avoided: settings.avoided_slots, sources, calendar, blocks, clock }));
+      const keptFree = weekPlans.find((p) => p.week_start === week)?.kept_free_days;
+      out.push(slotContext({ week, availability: settings.availability, avoided: settings.avoided_slots, sources, calendar, blocks, clock, keptFree }));
     }
     return { contexts: out, workOf };
   }, []).data;

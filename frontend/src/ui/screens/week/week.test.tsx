@@ -741,6 +741,17 @@ describe('Week on desktop', () => {
     expect(placed[0]!.end > placed[0]!.start).toBe(true);
   });
 
+  it('adds a task: no suggestion falls on a day Shift days kept free', async () => {
+    const kept = ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05'];
+    await open({ seed: (w) => w.create('week_plan', { week_start: MON, finished_at: at('08:00'), kept_free_days: kept }, weekPlanId(MON)) });
+    await userEvent.click(await screen.findByRole('button', { name: "Edit this week's plan" }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Paint the fence/ }));
+    expect(await screen.findByRole('group', { name: /^Paint the fence, (Fri|Sat|Sun) Nov [678], .*Enter places it\.$/ })).toBeVisible();
+    const suggested = screen.getAllByRole('button', { name: /^Suggested .*: use this time$/ });
+    expect(suggested.length).toBeGreaterThan(0);
+    for (const s of suggested) expect(s.getAttribute('aria-label')).toMatch(/(Fri|Sat|Sun)/);
+  });
+
   it('a block gone by says how it went, and is struck through only when done', async () => {
     await open({ seed: morning });
     const named = (name: string) => screen.findByRole('button', { name });

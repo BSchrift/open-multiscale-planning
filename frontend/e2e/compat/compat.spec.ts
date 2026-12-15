@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import type { BrowserContext, Page } from '@playwright/test';
-import { formatDate } from '../../src/core/dates';
+import { addDays, formatDate, weekStart } from '../../src/core/dates';
 import { clearLeftChecks, putPromptsAway, timezoneWithRoom, workJourney } from '../deployed/journey';
 import { goals, openProject, processTo } from '../journeys/journey';
 import { account, go, oneOffRow, openSeeded, pane, readRecord, seed, setDate, syncNow } from '../seed';
@@ -1292,6 +1292,45 @@ test('an old device changing a task keeps the deadline and time range a new devi
 
   // A deployment's test user keeps nothing live.
   await seed(oldDevice.page, [{ type: 'task', id, fields: { deleted_at: new Date().toISOString() } }]);
+  await syncNow(oldDevice.page);
+  await expect(account(oldDevice.page).getByText('Synced', { exact: true })).toBeVisible();
+
+  expect(oldDevice.errors).toEqual([]);
+  expect(newDevice.errors).toEqual([]);
+});
+
+// Days Shift days kept free, as the update stores them on a week plan, reach the server, which checks them, and a device
+// on the last release, which keeps them through its own write to the plan and its sync. The week is years ahead and
+// this run's own, so a deployment's shared test user never has a suggestion kept off a day by another run.
+test('an old device changing a week plan keeps the days a new device kept free', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const run = randomUUID().slice(0, 8);
+  const week = weekStart(daysAhead(7 * (520 + (parseInt(run, 16) % 2000))));
+  const id = `week:${week}`;
+  const kept = [addDays(week, 1), addDays(week, 2)];
+  const skipped = [`e2e-${run}-run:${addDays(week, 4)}`];
+  const oldDevice = await device(browser, `e2e-${run}`, on('old'));
+  const newDevice = await device(browser, `e2e-${run}`, on('new'));
+  consoleErrors(oldDevice.page, oldDevice.errors, 'old');
+  consoleErrors(newDevice.page, newDevice.errors, 'new');
+  await seed(newDevice.page, [{ type: 'week_plan', id, fields: { week_start: week, kept_free_days: kept } }]);
+  await signIn(oldDevice.page);
+  await signIn(newDevice.page);
+  await syncNow(newDevice.page);
+  await expect(account(newDevice.page).getByText('Synced', { exact: true })).toBeVisible();
+  await syncNow(oldDevice.page);
+  expect((await readRecord(oldDevice.page, 'week_plan', id))?.kept_free_days).toEqual(kept);
+
+  // The old device skips a session that week, through its own writer, which changes only the field it writes.
+  await seed(oldDevice.page, [{ type: 'week_plan', id, fields: { skipped_sessions: skipped } }]);
+  await syncNow(oldDevice.page);
+  await syncNow(newDevice.page);
+  await expect.poll(async () => (await readRecord(newDevice.page, 'week_plan', id))?.skipped_sessions).toEqual(skipped);
+  expect((await readRecord(newDevice.page, 'week_plan', id))?.kept_free_days).toEqual(kept);
+  expect((await readRecord(oldDevice.page, 'week_plan', id))?.kept_free_days).toEqual(kept);
+
+  // A deployment's test user keeps nothing live.
+  await seed(oldDevice.page, [{ type: 'week_plan', id, fields: { deleted_at: new Date().toISOString() } }]);
   await syncNow(oldDevice.page);
   await expect(account(oldDevice.page).getByText('Synced', { exact: true })).toBeVisible();
 

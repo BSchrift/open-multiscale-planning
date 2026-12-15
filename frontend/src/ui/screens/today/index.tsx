@@ -191,9 +191,10 @@ export default function Screen(props: ScreenProps) {
   // Re-reads the time often enough for blocks to start and end on screen; the countdown ticks on its own.
   useNow(10_000);
   const { clock, layout } = useApp();
-  // Keyed on the day, so Today turns over at midnight even with nothing written.
+  // Keyed on the day, so Today turns over at midnight even with nothing written. Read while another tab shows, since
+  // its prompts show on every tab (usePrompts.tsx).
   const day = useToday();
-  const { data } = useQuery((sql, c) => loadToday(sql, c), [day]);
+  const { data } = useQuery((sql, c) => loadToday(sql, c), [day], { whileHidden: true });
   const [picking, setPicking] = useState(false);
   const putAway = usePutAway();
   // Whenever this device works out Today, it saves any planning task that's due. It places no time.

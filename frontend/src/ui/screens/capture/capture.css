@@ -315,3 +315,9 @@
     transition: none;
   }
 }
+
+/* The day alone's Deadline switch: a line of its own under Day, its track beside its label. */
+[data-layout='desktop'] .capdeadline {
+  flex-basis: 100%;
+  font-size: var(--fs-label);
+}

@@ -199,6 +199,37 @@ final class CaptureUITests: ShellTestCase {
         exists(app.webButton("Undo"))
     }
 
+    /// A deadline typed in the name is offered, and taken fills Day with Deadline on and no time, the line saying the day
+    /// it's due; Save saves it with no block, its toast saying when it's due, with Undo.
+    func testCaptureOffersADeadlineFoundInTheNameAndSavesIt() {
+        let app = launchApp(seed: "Seed plan")
+        let field = app.captureField
+        app.tapWeb("Capture a task", until: field)
+        app.type("Renew the car insurance by Friday", into: field)
+        // The keyboard goes by its bar's Done, so the offer and the row aren't under it.
+        let keyboard = app.keyboards.element
+        XCTAssertTrue(keyboard.waitForExistence(timeout: patience), "no software keyboard came up, as when the Mac's keyboard is connected. On screen:\n\(app.debugDescription)")
+        app.toolbars.firstMatch.buttons["Done"].tap()
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: patience), "the keyboard is still up. On screen:\n\(app.debugDescription)")
+        let offer = app.webButton(startingWith: "Add this deadline: Due ")
+        exists(offer)
+        // A tap on the page is now and then lost on CI's Simulator, so one that brought nothing is made again.
+        let remove = app.webButton("Clear day")
+        offer.tap()
+        if !remove.waitForExistence(timeout: 5), offer.exists, offer.isHittable { offer.tap() }
+        exists(remove)
+        exists(app.webElement("Deadline"))
+        exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Due '")).firstMatch)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Capture with a deadline found in the name"
+        shot.lifetime = .keepAlways
+        add(shot)
+        app.webButton("Save").tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
+        exists(app.webElement(startingWith: "Saved to Inbox, due "))
+        exists(app.webButton("Undo"))
+    }
+
     /// A real finger in the web view, which the browser tests' made-up pointer events can't be: the sheet's top must take
     /// the drag rather than WebKit scrolling the sheet.
     func testCaptureSpringsBackFromAShortDragAndClosesWhenDraggedDownByItsTop() {

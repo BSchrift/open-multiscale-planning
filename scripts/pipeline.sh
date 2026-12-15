@@ -14,7 +14,6 @@
 #                                    surface serves and the versions kept, or with SURFACE=web|desktop|iphone and
 #                                    VERSION=<version>, switches one surface to a version kept
 #   tag      make release-tag        tags the commit prod last released as release-<date>, and pushes the tag
-# From scripts/release.sh on a Mac, signed in to the environment: upload and switch, the steps a release publishes with.
 # In CodeBuild: install, build, deploy-staging, mac, test-staging, prod-assets, test-prod, check-<env>, nightly and
 # nightly-retention, with the build role; synth, with a role of its own; and publish-<env>, confirm-<env> and
 # nightly-round-trip as publishing.
@@ -528,7 +527,7 @@ app_folder() {
   echo "Published the app's folder, $folder."
 }
 
-# Publishes one environment's build in today's single step, as release.sh does from a Mac: uploads it, then switches
+# Publishes one environment's build in today's single step: uploads it, then switches
 # every surface that can take it, and sets version and feeds to the version and the feeds it switched. The web app
 # always switches. Each feed compares only its own app's native code with what it serves now: the desktop feed switches
 # when the Mac app's is unchanged or a Mac app the MacApp step checked is published first, and the iPhone feed when the
@@ -608,7 +607,7 @@ publish() {
         if [ -n "$mac" ]; then
           echo "The first run whose MacApp step finds a Mac app GitHub Actions built with this native code switches the desktop feed (docs/releasing.md)."
         else
-          echo "Release from the Mac, at this commit, to upload the app and then the feeds: make release ENV=$env_name."
+          echo "Only a Mac app GitHub Actions built can switch it: set up the Mac release (docs/releasing.md)."
         fi
         ;;
     esac
@@ -620,7 +619,7 @@ case "$command" in
   config)
     control
     for file in "${configs[@]}" $(for env_name in "${environments[@]}"; do echo "$env_name.release-key.pem"; done); do
-      [ -f "$MULTISCALE_CONFIG_DIR/$file" ] || { echo "Missing $MULTISCALE_CONFIG_DIR/$file. Release from the Mac first if it's a key." >&2; exit 1; }
+      [ -f "$MULTISCALE_CONFIG_DIR/$file" ] || { echo "Missing $MULTISCALE_CONFIG_DIR/$file. If it's a key, make it with node frontend/scripts/release-files.ts key <file>." >&2; exit 1; }
     done
     for file in "${configs[@]}"; do
       aws ssm put-parameter --name "$parameters/config/$file" --type SecureString --overwrite --value "file://$MULTISCALE_CONFIG_DIR/$file" >/dev/null
@@ -707,21 +706,12 @@ case "$command" in
     done
     git -C "$root" tag -a "$tag" -m "Released to prod by the pipeline.${notes:+ $notes}" "$commit"
     git -C "$root" push --quiet origin "$tag"
-    echo "Tagged $commit as $tag. Build the signed apps from it: git checkout $tag && make release ENV=prod"
+    echo "Tagged $commit as $tag."
     ;;
 
   tree-hash)
     # scripts/pipeline.sh tree-hash <folder>: the hash a step records of what it hands on.
     tree_hash "$2"
-    ;;
-  upload)
-    # scripts/pipeline.sh upload <env> <web build> <signed release>, printing the version.
-    upload "$2" "$3" "$4"
-    version_of "$3"
-    ;;
-  switch)
-    # scripts/pipeline.sh switch <env> web|desktop|iphone <version>.
-    switch "$2" "$3" "$4"
     ;;
 
   install)

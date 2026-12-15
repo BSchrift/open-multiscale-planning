@@ -3,7 +3,7 @@
 // setting that shows Later is on for these (ui/app/laterSetting.ts).
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, pane } from './seed';
+import { expectTapTarget, openSeeded, pane, saved } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -64,6 +64,8 @@ test('Later until a date from the popup folds a one off away, and on that day it
   await expect(fold).toContainText('Later 3 tasks, 4h 30m');
   if (phone) await expectTapTarget(fold);
   await expect(boxes(page)).toHaveCount(1);
+  // Phone's WebKit keeps the database in IndexedDB a moment after the change, so the reload waits for it (seed.ts).
+  await saved(page, '2026-11-05');
 
   // Thursday: back on its day, first among the undated, after the dated one.
   await page.clock.setFixedTime(new Date('2026-11-05T15:00:00Z'));
@@ -71,7 +73,7 @@ test('Later until a date from the popup folds a one off away, and on that day it
   await goToOneOffs(page, phone);
   await expect(pane(page, 'One offs').getByRole('button', { name: 'Later, 2 tasks' })).toBeVisible();
   await expect(boxes(page)).toHaveCount(2);
-  await expect(pane(page, 'One offs').getByText('Back today')).toBeVisible();
+  await expect(pane(page, 'One offs').getByText('Back today', { exact: true })).toBeVisible();
   await expect(boxes(page).nth(0)).toHaveAccessibleName('Pay the gas bill done');
   await expect(boxes(page).nth(1)).toHaveAccessibleName('Tidy the shed done');
 });

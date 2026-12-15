@@ -68,6 +68,11 @@ export function createReminderTimers(show: (reminder: Reminder) => ShownReminder
         close(id);
       }
     },
+    /** Stops every pending reminder and closes every one showing, as when the account's copy is erased. */
+    removeAll() {
+      clear();
+      for (const id of [...showing.keys()]) close(id);
+    },
     scheduled: () => [...pending.values()].map((p) => p.reminder),
     /** Timers stop while the machine sleeps, so call this on waking. */
     rearm() {

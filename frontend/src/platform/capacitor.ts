@@ -174,6 +174,11 @@ function capacitorNotifications(): Notifications {
       await LocalNotifications.cancel({ notifications: native.map((id) => ({ id })) });
       await LocalNotifications.removeDeliveredNotificationsById({ ids: native });
     },
+    async clear() {
+      const { notifications: pending } = await LocalNotifications.getPending();
+      if (pending.length > 0) await LocalNotifications.cancel({ notifications: pending.map(({ id }) => ({ id })) });
+      await LocalNotifications.removeAllDeliveredNotifications();
+    },
     scheduled: async () => (await LocalNotifications.getPending()).notifications.flatMap((n) => (n.extra as { reminder?: Reminder } | null)?.reminder ?? []),
     onResponse: responses.on,
   };

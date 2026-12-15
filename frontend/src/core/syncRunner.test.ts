@@ -1294,6 +1294,7 @@ describe('a deleted account', () => {
     await transact(db, clock, (w) => w.create('task', { kind: 'inbox', title: 'Not sent yet' }));
     await platform.files.put('photo-1', new Blob(['a photo']));
     await platform.notifications.replaceAll([{ id: 'r1', block_id: 'b1', at: NOW, title: 'Write', body: '' } as never]);
+    platform.notifications.showing.push({ id: 'r0', block_id: 'b0', at: NOW, title: 'Paint', body: '' } as never);
     const device = await getMeta(db, META.deviceId);
     return { platform, clock, server, state, sync, db, id, shares, requests, forget, device, fetchFn };
   }
@@ -1304,6 +1305,8 @@ describe('a deleted account', () => {
     expect(t.platform.files.kept.size).toBe(0);
     expect(t.shares).toEqual([]);
     expect(await t.platform.notifications.scheduled()).toEqual([]);
+    // And those already showing, which name tasks.
+    expect(t.platform.notifications.showing).toEqual([]);
     // The widgets' snapshot and anything their buttons queued.
     expect(t.platform.widgets.written.at(-1)).toBe('');
     expect(t.platform.widgets.queued.size).toBe(0);

@@ -19,7 +19,7 @@ export const HISTORY = {
    * Every clock's counter. Raise it when the records change, so a reseed's clocks beat those already on a server.
    * Records a new version no longer makes stay there.
    */
-  version: 3,
+  version: 4,
 } as const;
 
 const DAY_MS = 86_400_000;
@@ -231,7 +231,13 @@ function build(weeks: number, nowMs: number): Draft[] {
       // Sorted since: into a one off or a project, or let go.
       const fate = r.next();
       if (fate < 0.25) task(made, { kind: 'inbox', title: title() }, true);
-      else if (fate < 0.75) task(made, { kind: 'one_off', title: title(), estimate_min: estimate(), schedule: { type: 'once', from: null, to: null } });
+      else if (fate < 0.75) {
+        // One in four set to Later as it was sorted, half of those to come back in three months, chosen without another
+        // random draw, so the rest of the history stays as it was.
+        const parked = (w * 10 + i) % 4 === 1;
+        const later = parked ? { later_on: localDate(made, zone), later_until: (w + i) % 2 ? addDays(localDate(made, zone), 91) : null } : {};
+        task(made, { kind: 'one_off', title: title(), estimate_min: estimate(), schedule: { type: 'once', from: null, to: null }, ...later });
+      }
       else task(made, { kind: 'project', project_id: (live.length ? r.pick(live) : project).id, title: title(), estimate_min: estimate() });
     }
 

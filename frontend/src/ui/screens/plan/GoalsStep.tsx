@@ -35,6 +35,8 @@ import type { Linked } from './GoalPicker';
 import type { Act } from './model';
 import { StepHead } from './StepHead';
 import type { Head } from './StepHead';
+import { useLater } from '../../app/laterSetting';
+import { OneOffsLater } from './LaterReview';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { TagPills } from '../../components/ds/TagPill';
@@ -297,6 +299,7 @@ export function GoalsStep(props: {
   const { data, ctx, st, behind, look, phone, act } = props;
   const on = today(ctx.clock);
   const add = useAdd(act);
+  const later = useLater();
   const land = useFocusLanding();
   const root = useRef<HTMLDivElement>(null);
   const newRef = useRef<HTMLButtonElement>(null);
@@ -519,6 +522,7 @@ export function GoalsStep(props: {
         )}
       </div>
       {goals.map(card)}
+      {later && <OneOffsLater oneOffs={data.oneOffs} touches={data.touches} on={on} act={act} clock={ctx.clock} />}
       {newOpen || goals.length === 0 ? (
         <NewGoalForm
           label="New goal"

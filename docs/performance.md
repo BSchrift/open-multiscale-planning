@@ -21,6 +21,7 @@ reports, as `make test-deployed` does on staging.
 | Notes list (report only) | Web, Mac, iPhone Simulator | 100 ms |
 | Notes search (report only) | Web, Mac, iPhone Simulator | 100 ms |
 | Tag list (report only) | Web, Mac, iPhone Simulator | 100 ms |
+| Untouched tasks query (report only) | Web, Mac, iPhone Simulator | 100 ms |
 | Rename a tag on 700 records (report only) | Web, Mac, iPhone Simulator | 300 ms |
 | Rename a tag, its batched write (report only) | Web, Mac, iPhone Simulator | 300 ms |
 | Search ready, and with FTS5 (report only) | Web, Mac, iPhone Simulator | 100 ms |

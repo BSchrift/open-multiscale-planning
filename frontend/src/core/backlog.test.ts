@@ -281,4 +281,21 @@ describe('untouched backlog tasks', () => {
     await transact(db, clock, (w) => w.set('task', ask!.id, { kept_at: '2026-10-03T12:00:00Z' }));
     expect(untouchedSince((await backlogTouches(db))[ask!.id], '2026-10-03')).toBe(null);
   });
+
+  // A Later one off is parked like a backlog task, so the stretch review asks Keep or Delete of it too. Other one offs
+  // are left out: they're in the live list, and reading them all would read the whole history's.
+  it('counts open Later one offs too, from when the mark was set', async () => {
+    const clock = fixedClock('2026-04-02T12:00:00Z');
+    const db = await openTestDb();
+    await transact(db, clock, async (w) => {
+      await w.create('task', { kind: 'one_off', title: 'Learn to juggle', later_on: '2026-04-02', later_until: null }, 'juggle');
+      await w.create('task', { kind: 'one_off', title: 'Fix the fence', later_on: '2026-04-02', later_until: '2027-03-01' }, 'fence');
+      await w.create('task', { kind: 'one_off', title: 'Pay the gas bill' }, 'gas');
+      await w.create('task', { kind: 'one_off', title: 'Try the ramen place', later_on: '2026-04-02', done_at: '2026-04-03T12:00:00Z' }, 'ramen');
+      await w.create('task', { kind: 'one_off', title: 'Sort the garage', later_on: '2026-04-02', deleted_at: '2026-04-03T12:00:00Z' }, 'garage');
+    });
+    const touches = await backlogTouches(db);
+    expect(Object.keys(touches).sort()).toEqual(['fence', 'juggle']);
+    expect(untouchedSince(touches.juggle, '2026-10-03')).toBe('2026-04-02');
+  });
 });

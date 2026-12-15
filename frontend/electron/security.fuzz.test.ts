@@ -1,6 +1,6 @@
 // Property tests for the checks on what crosses into the main process from the page: SQL and its values, files asked
-// of the app's own scheme, links to open outside the app, and menus to draw. Whatever arrives, each check answers
-// without throwing, and what it lets through can reach nothing else.
+// of the app's own scheme, links to open outside the app, menus to draw, and text to capture. Whatever arrives, each
+// check answers without throwing, and what it lets through can reach nothing else.
 
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -10,8 +10,9 @@ import { describe, expect, it } from 'vitest';
 import { openDb } from '../src/core/db';
 import type { SqlDriver } from '../src/core/db';
 import { nodeSqliteDriver } from '../src/platform/node-sqlite';
-import { appFilePath, isExternalUrl, isOwnDbSql, isSqlValues, isWebUrl, menuItems } from './security';
-import { anyText, fc, fuzz, printableId, urlish } from '../src/test/fuzz';
+import { captureTitle } from '../src/core/captureTitle';
+import { appFilePath, cleanCapture, isExternalUrl, isOwnDbSql, isSqlValues, isWebUrl, menuItems } from './security';
+import { anyText, fc, fuzz, jsonValue, printableId, urlish } from '../src/test/fuzz';
 
 describe('isOwnDbSql', () => {
   // FILE stands for a quoted file in the run's own folder, so a statement that slips through shows there.
@@ -180,5 +181,13 @@ describe('menuItems', () => {
 
   it('refuses a separator with anything else on it', () => {
     expect(menuItems([{ type: 'separator', id: 'x' }])).toBeNull();
+  });
+});
+
+describe('cleanCapture', () => {
+  it('takes only a string from the page, as the capture field makes a title', () => {
+    fuzz(fc.oneof(jsonValue, anyText()), (x) => {
+      expect(cleanCapture(x)).toBe(typeof x === 'string' ? captureTitle(x) : null);
+    });
   });
 });

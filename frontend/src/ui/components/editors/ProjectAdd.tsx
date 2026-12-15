@@ -13,6 +13,7 @@ import { useToast } from '../Toast';
 import { SheetOnPhone } from './SheetOnPhone';
 import { useLeave } from './useLeave';
 import { Button } from '../ds/Button';
+import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../ds/Controls';
 
 // The one error about Ends. Leaving a form with a name typed says something else, which is not about a field.
@@ -90,6 +91,7 @@ export function ProjectAdd(props: {
         <label className="popfield">
           Name
           <input
+            maxLength={MAX_TITLE}
             className="field"
             autoFocus
             {...named}

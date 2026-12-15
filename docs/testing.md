@@ -9,7 +9,7 @@ gets named in it. [test-strategy.md](test-strategy.md) has the strategy and the 
 
 | Suite | Where | Platforms | Runs |
 | --- | --- | --- | --- |
-| Screens | `frontend/e2e/*.spec.ts` | Web desktop (Chromium, 1360 by 1000) and web phone (WebKit, iPhone 13) | `scripts/e2e.sh browser`, CI's e2e-browser, every PR and push to main |
+| Screens | `frontend/e2e/*.spec.ts` | Web desktop (Chromium, 1360 by 1000) and web phone (WebKit, iPhone 13) | `scripts/e2e.sh browser`, CI's e2e-browser, as three shards side by side, every PR and push to main |
 | Journeys | `frontend/e2e/journeys/` | Web desktop, web phone and the Mac app | The browser's in e2e-browser; the Mac app's in e2e-electron (project `journeys`), every PR and push to main |
 | Two devices on the local stack | `frontend/e2e/stack/` | Web desktop | `scripts/e2e.sh stack`, CI's e2e-stack, every PR and push to main |
 | The Mac app's own | `frontend/electron/e2e/` | Mac app (Electron, real main process, preload and SQLite) | `scripts/e2e.sh electron`, CI's e2e-electron (project `mac`), every PR and push to main |
@@ -170,9 +170,9 @@ the frontend installs, pinned by digest. It holds the browsers and every system 
 them from Ubuntu's package mirrors, which stalled and failed runs when a mirror was slow or out of reach.
 `scripts/playwright-image.sh` names the image, and everything else uses that one:
 
-- e2e-browser, and the browser rows of the performance workflows, run whole in the image as a job container, with the
-  runner's shared memory (`--ipc=host`) rather than Docker's 64 MB. e2e-browser's is privileged too: without it, its
-  WebKit tests took about half as long again as on the runner (Dec 2, 2026), and with it the same time.
+- e2e-browser's shards, and the browser rows of the performance workflows, run whole in the image as a job container,
+  with the runner's shared memory (`--ipc=host`) rather than Docker's 64 MB. e2e-browser's is privileged too: without
+  it, its WebKit tests took about half as long again as on the runner (Dec 2, 2026), and with it the same time.
 - e2e-stack, e2e-compat, e2e-staging-retention and the nightly sync timing run the local stack with Docker and Go on the
   runner, so only their browsers run in the image: `scripts/playwright-image.sh serve` starts them as a Playwright
   server on the runner's network, and `PW_TEST_CONNECT_WS_ENDPOINT` points the tests at it. The nightly battery job

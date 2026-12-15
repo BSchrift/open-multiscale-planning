@@ -29,6 +29,8 @@ function testIos({ bootStatus = 0 } = {}) {
   stub('docker', 'exit 1');
   stub('npm');
   stub('npx');
+  // The page's retention, which the throwaway repo has neither the config nor the packages to read.
+  stub('node');
   stub('defaults');
   stub('xcodebuild');
   stub(

@@ -12,9 +12,10 @@ import type { Db } from '../core/db';
 import { dailyAttributes, exceptionAttributes } from '../core/metrickit';
 import { planProblems, seedLarge } from '../core/queries-testing';
 import { nextStretch } from '../core/plan';
-import { historyChanges } from '../core/history-testing';
+import { applyAsLaunched, historyChanges } from '../core/history-testing';
 import { KEEP, KEPT } from '../core/perf';
 import { applyRemote, getSettings, setWeekPick, transact, updateSettings, weekPlanId } from '../core/records';
+import type { Retention } from '../core/retention';
 import type { Reminder } from '../core/types';
 import { writeEverySeen } from '../core/whatsNew';
 import { capacitorSqlDriver, createCapacitorPlatform } from './capacitor';
@@ -158,6 +159,8 @@ const button = (label: string, run: () => Promise<string>) => {
 
 /** The environment the app copy was built for, so Erase clears the database the app itself opens. */
 declare const __CHECKS_ENV__: AppEnv;
+/** The retention the app copy was built with (config/retention.yaml), for Seed year's expiries. */
+declare const __CHECKS_RETENTION__: Retention;
 // So a test that gives up waiting for ready shows a page that never ran apart from one still opening the database, and
 // an open that failed says why.
 log('opening');
@@ -397,10 +400,11 @@ button('Seed left from last week', () =>
 // A one off dated two weeks out, so its popup has a date field with a date in it, which iOS draws its own way.
 button('Seed dated one off', () => seed(platform.db, [], [], [{ title: 'Return the drill', inDays: 14 }]));
 // The performance runner's data and numbers (PerfUITests, scripts/test-perf-ios.sh): a year of history ending now, as a
-// sync would apply it; the app's measures kept from now on; and then what it kept, by name, with the app's peak memory
-// in the run before this page's, the session that was timed.
+// sync would apply it and the app's first launch would then leave it, so no timed launch does that launch's one-off
+// expiry work; the app's measures kept from now on; and then what it kept, by name, with the app's peak memory in the
+// run before this page's, the session that was timed.
 button('Seed year', async () => {
-  await applyRemote(platform.db, historyChanges({ weeks: 52, now: Date.now() }));
+  await applyAsLaunched(platform.db, historyChanges({ weeks: 52, now: Date.now() }), systemClock, __CHECKS_RETENTION__);
   return 'seeded';
 });
 button('Keep measures', async () => {

@@ -4,8 +4,7 @@ import { iphoneRaw } from './perf-ios';
 describe("the iPhone run's numbers", () => {
   it('turns the PERF line into samples: the measures, each launch to Today interactive, and memory', () => {
     const line = `noise\nPERF iphone ${JSON.stringify({
-      launched: [1000, 5000, 9000],
-      measures: { 'capture.save': [60, 70], 'nav.week': [120], 'today:interactive@': [2500, 5900, 9800] },
+      measures: { 'capture.save': [60, 70], 'nav.week': [120], 'today:interactive': [1500, 900, 800] },
       peakMb: 180,
       warnings: 0,
     })}\nmore noise`;

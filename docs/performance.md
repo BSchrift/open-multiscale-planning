@@ -111,8 +111,8 @@ event's own timestamp, a pointer's click from its pointerdown, so time the page 
 | `sync.pull` | A sync starting | A screen drawn with what it brought; dropped when it brought nothing | `core/syncRunner.ts`, `ui/app/store.tsx` |
 | `notify.action` | A notification's answer reaching the app | The answer committed | `ui/app/reminders.ts` |
 
-The start KPIs, `start.cold` and `start.warm`, run from the launch to `today:interactive`: navigation start on the web,
-and the launch time the test records for the Mac app. `sync.first` stays the history-scale test's first sync.
+The start KPIs, `start.cold` and `start.warm`, run from the launch to `today:interactive`: navigation start on the web
+and of the iPhone app's web view, and the launch time the test records for the Mac app. `sync.first` stays the history-scale test's first sync.
 
 Still to mark: `popup.open` and `popup.save` in the task popup, `process.step` in Process, `drag.frame` and `drag.drop`
 on Today's timeline and Week, and `plan.step` in Plan the week, whose screens were being changed when the marks went
@@ -251,8 +251,9 @@ main's baseline fails the run, which GitHub emails.
 
 **The iPhone** (`.github/workflows/perf-ios.yml`, `scripts/test-perf-ios.sh`): nightly at 05:00 UTC when `frontend/`
 changed since the last run, and on a PR when someone adds the `perf-ios` label, never on every PR. `PerfUITests`
-loads a year of history from the test page as a sync would, launches the app 5 times (the first after install cold,
-the rest warm, each from the test's clock to Today interactive on the page's), then captures and goes through the
+loads a year of history from the test page as a sync would and as the first launch leaves it, expiries filled in and
+what has expired removed, as the browser runner does, launches the app 5 times (the first after install cold, the rest
+warm, each from its web view's navigation to Today interactive, as on the web), then captures and goes through the
 screens 30 times each and comes back to the app 5 times. The app keeps its measures where the test page reads them
 back, since XCUITest can't read the app's page: a debug switch the test page sets, which nothing else does. The app's
 peak memory and memory warnings come from the diagnostics plugin's report of that session, and the web view's peak from

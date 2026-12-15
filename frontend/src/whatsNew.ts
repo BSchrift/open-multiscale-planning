@@ -2,7 +2,7 @@
 // Each iPhone shows the lines it hasn't seen once, the first time an update with them runs (docs/releasing.md, "What's
 // new").
 //
-// A pull request that changes what someone can do on the iPhone adds a file named by the UTC minute it was written, from
+// A pull request with a visible change, small ones included, adds a file named by the UTC minute it was written, from
 // `date -u +%Y%m%d%H%M`, such as whatsNew/202612011530.txt. It holds one plain sentence in the app's voice: sentence
 // case, what the person can now do, no jargon, no pull request numbers. The name is the line's id: ids are never reused
 // or changed. The first lines were numbered 1 to 23. core/whatsNew.test.ts checks the rules.

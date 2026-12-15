@@ -28,6 +28,8 @@ const (
 	// costs two per KB, so a transaction far above this is refused however long it waits.
 	maxTransactionBytes = 256 << 10
 	maxReadTries        = 5
+	// maxBatchKeys is the most keys DynamoDB takes in one BatchGetItem.
+	maxBatchKeys = 100
 	// maxThrottleWaits waits out the partition's write rate for about 15 seconds when each throttle comes straight back.
 	// A throttle the SDK retried first has spent its own backoff too, so throttleBudget also stops the waits. Past
 	// either the device tries again later, and what landed stays.
@@ -391,13 +393,15 @@ func (s *Store) mergeAll(changes []Change, stored map[string]Fields, who pusher)
 
 // expiry is when a record expires: its expires_at, which the app works out, or else, for a record deleted by an app
 // from before that or by the calendar worker, its deleted_at plus the deleted period.
-func (s *Store) expiry(fields Fields) (time.Time, bool) {
+func (s *Store) expiry(fields Fields) (time.Time, bool) { return recordExpiry(fields, s.Expiry) }
+
+func recordExpiry(fields Fields, e *Expiry) (time.Time, bool) {
 	if at, ok := instantField(fields, "expires_at"); ok {
 		return at, true
 	}
-	if s.Expiry != nil {
+	if e != nil {
 		if at, ok := instantField(fields, "deleted_at"); ok {
-			return s.Expiry.Deleted.After(at), true
+			return e.Deleted.After(at), true
 		}
 	}
 	return time.Time{}, false
@@ -424,6 +428,14 @@ func clearOvertakenExpiry(change, merged Fields) {
 	if latest != expires.C {
 		merged["expires_at"] = Field{V: nil, C: latest}
 	}
+}
+
+// BlockEnd is when a time block ends: ended_at once it has ended, else end.
+func BlockEnd(fields Fields) (time.Time, bool) {
+	if ended, _ := fields["ended_at"].V.(string); ended != "" {
+		return instantField(fields, "ended_at")
+	}
+	return instantField(fields, "end")
 }
 
 func instantField(fields Fields, name string) (time.Time, bool) {
@@ -638,6 +650,9 @@ func recordItem(table, sub string, record mergedRecord, seq int64) (types.Transa
 	if !record.expires.IsZero() {
 		item[ttlAttribute] = number(record.expires.Unix())
 	}
+	if end, ok := BlockEnd(record.fields); ok && strings.HasPrefix(record.sk, recordKey("time_block", "")) {
+		item[BlockEndAttribute] = number(end.UnixMilli())
+	}
 	return types.TransactWriteItem{Put: &types.Put{TableName: aws.String(table), Item: item}}, nil
 }
 
@@ -811,6 +826,10 @@ const (
 	DeletedKey = "meta#deleted"
 	// ttlAttribute is the table's TTL attribute: when the item expires, in epoch seconds.
 	ttlAttribute = "expires_at"
+	// BlockEndIndex finds a person's time blocks by when they end, on BlockEndAttribute, which only time blocks carry.
+	BlockEndIndex = "by_block_end"
+	// BlockEndAttribute is when a time block ends, as BlockEnd reads it, in epoch milliseconds.
+	BlockEndAttribute = "block_end"
 	// The table's generation is one item for every user, absent until the first restore from backup. The restore's last
 	// step writes a new one, which a counter can't stand in for: other devices may have moved it past an old cursor.
 	generationPK  = "meta"
@@ -940,6 +959,29 @@ func (s *Store) Record(ctx context.Context, sub, recordType, id string) (Fields,
 	}
 	fields, found := state.records[recordKey(recordType, id)]
 	return fields, found, nil
+}
+
+// Fetch reads one type's records by id, as stored, deleted ones included. An id with no record is left out.
+func (s *Store) Fetch(ctx context.Context, sub, recordType string, ids []string) (map[string]Fields, error) {
+	pk := &types.AttributeValueMemberS{Value: ddb.UserKey(sub)}
+	state := storedState{records: map[string]Fields{}, seqs: map[string]int64{}}
+	// DynamoDB refuses a batch that names a key twice.
+	for chunk := range slices.Chunk(slices.Compact(slices.Sorted(slices.Values(ids))), maxBatchKeys) {
+		keys := make([]map[string]types.AttributeValue, 0, len(chunk))
+		for _, id := range chunk {
+			keys = append(keys, map[string]types.AttributeValue{"pk": pk, "sk": &types.AttributeValueMemberS{Value: recordKey(recordType, id)}})
+		}
+		if err := s.readKeys(ctx, keys, &state); err != nil {
+			return nil, err
+		}
+	}
+	out := make(map[string]Fields, len(state.records))
+	for _, id := range ids {
+		if fields, ok := state.records[recordKey(recordType, id)]; ok {
+			out[id] = fields
+		}
+	}
+	return out, nil
 }
 
 // Each calls fn with every record the user has, of every type, in type and id order, and stops at fn's first error. It

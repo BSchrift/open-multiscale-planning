@@ -1,0 +1,1 @@
+A notification offers Do next block instead only when there's a next block that day.

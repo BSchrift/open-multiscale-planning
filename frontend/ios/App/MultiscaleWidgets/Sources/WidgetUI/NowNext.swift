@@ -231,15 +231,22 @@ public struct NowNextView: View {
                         Text("You can undo this for 5 minutes.").font(Type.caption).foregroundStyle(palette.ink2).fixedSize(horizontal: false, vertical: true)
                     }
                 } else if withNext, let up = upcoming {
-                    Eyebrow(text: up.0) { EmptyView() }
-                    MiniBlock(block: up.1, name: name(up.1, current: false))
+                    // The widget's label already reads what's next, so VoiceOver doesn't read it twice.
+                    Group {
+                        Eyebrow(text: up.0) { EmptyView() }
+                        MiniBlock(block: up.1, name: name(up.1, current: false))
+                    }
+                    .accessibilityHidden(true)
                 }
                 Spacer(minLength: 0)
                 if let button = state.button { ActionButton(button: button, name: buttonName(button)) }
             case .tomorrow:
                 if let t = state.tomorrow {
-                    Eyebrow(text: "Tomorrow, \(time(t.start))") { EmptyView() }
-                    if withNext { MiniBlock(block: t, name: name(t, current: false)) }
+                    Group {
+                        Eyebrow(text: "Tomorrow, \(time(t.start))") { EmptyView() }
+                        if withNext { MiniBlock(block: t, name: name(t, current: false)) }
+                    }
+                    .accessibilityHidden(true)
                 }
                 Spacer(minLength: 0)
                 LinkButton(title: "Open Today", url: WidgetLink.today, filled: false)

@@ -1,0 +1,1 @@
+Screens across the app say less, and the hint under To schedule is now Drag to schedule.

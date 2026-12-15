@@ -94,6 +94,7 @@ const spreadOver = 15 * time.Minute
 // Records is the part of the sync store the worker uses.
 type Records interface {
 	List(ctx context.Context, sub, recordType string) ([]sync.Change, error)
+	Fetch(ctx context.Context, sub, recordType string, ids []string) (map[string]sync.Fields, error)
 	Push(ctx context.Context, sub string, cursor int64, changes []sync.Change) (sync.Stats, error)
 }
 
@@ -594,44 +595,65 @@ func fieldString(fields sync.Fields, name string) string {
 
 func isDeleted(fields sync.Fields) bool { return fields["deleted_at"].V != nil }
 
-// desiredEvents returns the event each live block in the window should have, by event id.
+// desiredEvents returns the event each live block in the window should have, by event id. It reads only the tasks and
+// practices those blocks name.
 //
-// shortcut: this reads every block, task and practice record, which is fine for a few thousand; add an index by start
-// date if runs get slow.
+// shortcut: this reads every block record; add an index by start date if runs get slow.
 func (g *Google) desiredEvents(ctx context.Context, sub string, from, to time.Time) (map[string]*calendar.Event, error) {
 	blocks, err := g.Records.List(ctx, sub, "time_block")
 	if err != nil {
 		return nil, err
 	}
-	titles := map[string]string{}
-	for _, recordType := range []string{"task", "practice"} {
-		records, err := g.Records.List(ctx, sub, recordType)
-		if err != nil {
-			return nil, err
-		}
-		for _, record := range records {
-			titles[record.Type+"#"+record.ID] = fieldString(record.Fields, "title")
-		}
+	type windowBlock struct {
+		id         string
+		task       string
+		practice   string
+		start, end time.Time
 	}
-
-	want := map[string]*calendar.Event{}
+	var live []windowBlock
+	named := map[string][]string{}
 	for _, block := range blocks {
 		start, end, ok := blockTimes(block.Fields)
 		if !ok || isDeleted(block.Fields) || block.Fields["cancelled"].V == true || !end.After(from) || !start.Before(to) {
 			continue
 		}
-		title := titles["task#"+fieldString(block.Fields, "task_id")]
+		b := windowBlock{block.ID, fieldString(block.Fields, "task_id"), fieldString(block.Fields, "practice_id"), start, end}
+		live = append(live, b)
+		if b.task != "" {
+			named["task"] = append(named["task"], b.task)
+		}
+		if b.practice != "" {
+			named["practice"] = append(named["practice"], b.practice)
+		}
+	}
+	titles := map[string]string{}
+	for _, recordType := range []string{"task", "practice"} {
+		if len(named[recordType]) == 0 {
+			continue
+		}
+		records, err := g.Records.Fetch(ctx, sub, recordType, named[recordType])
+		if err != nil {
+			return nil, err
+		}
+		for id, fields := range records {
+			titles[recordType+"#"+id] = fieldString(fields, "title")
+		}
+	}
+
+	want := map[string]*calendar.Event{}
+	for _, b := range live {
+		title := titles["task#"+b.task]
 		if title == "" {
-			title = titles["practice#"+fieldString(block.Fields, "practice_id")]
+			title = titles["practice#"+b.practice]
 		}
 		if title == "" {
 			title = fallbackTitle
 		}
-		id := EventID(block.ID)
+		id := EventID(b.id)
 		want[id] = &calendar.Event{
 			Id: id, Summary: truncate(title, maxTitleRunes), Description: eventText, Status: "confirmed",
-			Start:     &calendar.EventDateTime{DateTime: start.UTC().Format(time.RFC3339)},
-			End:       &calendar.EventDateTime{DateTime: end.UTC().Format(time.RFC3339)},
+			Start:     &calendar.EventDateTime{DateTime: b.start.UTC().Format(time.RFC3339)},
+			End:       &calendar.EventDateTime{DateTime: b.end.UTC().Format(time.RFC3339)},
 			Reminders: &calendar.EventReminders{UseDefault: false, ForceSendFields: []string{"UseDefault"}},
 		}
 	}

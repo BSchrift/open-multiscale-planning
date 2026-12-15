@@ -301,6 +301,17 @@ describe('when the week is not planned', () => {
     expect((await listRecords(t.db, 'time_block'))[0]).toMatchObject({ task_id: 't2', start: NOW, started_at: NOW });
   });
 
+  it('leaves a one off set to Later out of Next up', async () => {
+    await unplanned(async (w) => {
+      await work(w);
+      await w.set('task', 't2', { later_on: '2026-10-20', later_until: null });
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Skip for now' }));
+    const next = await screen.findByRole('region', { name: 'Next up' });
+    expect(within(next).getByText('Write the report')).toBeVisible();
+    expect(within(next).queryByText('Paint the fence')).toBeNull();
+  });
+
   it("Next up's task names open the task's popup", async () => {
     await unplanned(work);
     await userEvent.click(await screen.findByRole('button', { name: 'Skip for now' }));

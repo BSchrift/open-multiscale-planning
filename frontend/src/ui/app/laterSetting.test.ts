@@ -5,9 +5,9 @@ import { LATER_KEY, useLater } from './laterSetting';
 afterEach(() => localStorage.clear());
 
 describe('the Later setting', () => {
-  it('is off until this device turns it on', () => {
-    expect(renderHook(() => useLater()).result.current).toBe(false);
-    localStorage.setItem(LATER_KEY, 'true');
+  it('is on unless this device turned it off', () => {
     expect(renderHook(() => useLater()).result.current).toBe(true);
+    localStorage.setItem(LATER_KEY, 'false');
+    expect(renderHook(() => useLater()).result.current).toBe(false);
   });
 });

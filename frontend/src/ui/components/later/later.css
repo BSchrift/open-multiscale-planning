@@ -1,5 +1,5 @@
-/* A list's Later group: its heading is one full-width button, in the list's group-heading ink, with the count quieter
-   and a chevron that grows with the text. */
+/* A list's Later group: its heading is one full-width button on the edge the list's other group headings start from,
+   in their ink, with the count quieter and a chevron that grows with the text. */
 .laterfoldh {
   margin: 0;
 }
@@ -10,7 +10,7 @@
   gap: var(--space-2);
   width: 100%;
   min-height: var(--tap);
-  padding: 0 var(--space-1);
+  padding: 0;
   border: 0;
   background: none;
   color: var(--ink-2);
@@ -26,10 +26,6 @@
   min-height: var(--tap-compact);
   font-size: var(--fs-meta);
   line-height: var(--lh-meta);
-}
-
-[data-layout='phone'] .laterfold {
-  padding: 0;
 }
 
 .laterfold .latern {
@@ -48,4 +44,33 @@
 .laterback {
   color: var(--ink-2);
   font-weight: var(--fw-strong);
+}
+
+/* The phone's sheet of Later's choices: full-width rows, each a whole tap target, a quiet hint at the end. */
+.laterrows {
+  display: flex;
+  flex-direction: column;
+}
+
+.laterrow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-2) 0;
+  border: 0;
+  border-top: var(--border-hairline) solid var(--hairline);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  text-align: left;
+}
+
+.laterrow .quiet {
+  margin-left: auto;
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
 }

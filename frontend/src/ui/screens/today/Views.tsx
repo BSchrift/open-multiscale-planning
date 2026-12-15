@@ -3,7 +3,9 @@
 
 import type { ReactNode } from 'react';
 import { startTaskNow } from '../../../core/blocks';
-import { formatDate, formatMinutes, formatTime, thisWeek } from '../../../core/dates';
+import type { Clock } from '../../../core/clock';
+import { formatDate, formatMinutes, formatTime, thisWeek, today } from '../../../core/dates';
+import { isLater } from '../../../core/later';
 import { minutesLeft } from '../../../core/plan';
 import type { BlockRow } from '../../../core/queries';
 import { returnMissedBlocks, welcomeOptions } from '../../../core/queue';
@@ -36,11 +38,17 @@ export function Welcome(props: { blocks: readonly BlockRow[]; onReturned(): void
 
 const minutesLabel = (t: Task) => (minutesLeft(t) ? formatMinutes(minutesLeft(t)) : '');
 
+/**
+ * Tasks to offer for today, leaving out those set to Later (core/later.ts).
+ * shortcut: read without the clocks laterData compares, as Week's offers are (screens/week/data.ts).
+ */
+const forNow = (tasks: readonly Task[], clock: Clock) => tasks.filter((t) => !isLater(t, today(clock)));
+
 export function PickOne(props: { data: TodayData; onPick(taskId: string): void }) {
   const { data } = props;
   const { clock, layout } = useApp();
   const planning = usePlanningActions();
-  const options = welcomeOptions(data.tasks, data.milestones, data.projects, clock);
+  const options = welcomeOptions(forNow(data.tasks, clock), data.milestones, data.projects, clock);
   return (
     <>
       <div className="stack8">
@@ -69,7 +77,7 @@ export function NextUp(props: { data: TodayData; pick: string | null; onStarted?
   const projects = new Map(data.projects.map((p) => [p.id, p]));
   const picked = pick ? tasks.get(pick) : undefined;
   const open = picked && isOpenTask(picked) ? [picked] : [];
-  const rows = [...open, ...welcomeOptions(data.tasks, data.milestones, data.projects, clock).filter((t) => t.id !== pick)];
+  const rows = [...open, ...welcomeOptions(forNow(data.tasks, clock), data.milestones, data.projects, clock).filter((t) => t.id !== pick)];
   const sub = (t: Task) => {
     if (t.id === pick) return 'Your pick for today';
     const due = t.next_due ?? (t.schedule?.type === 'once' ? t.schedule.from : null);

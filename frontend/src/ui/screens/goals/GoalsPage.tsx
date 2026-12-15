@@ -349,10 +349,10 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
     const key = `backlog:${goal.id}`;
     if (phone) {
       return (
-        <button ref={headRef(key)} className="projbtn backlogbtn" type="button" aria-label={`Backlog, ${summary}`} onClick={() => nav.go('goals', { backlog: goal.id })}>
+        <button ref={headRef(key)} className="projbtn backlogbtn" type="button" aria-label={`No project, ${summary}`} onClick={() => nav.go('goals', { backlog: goal.id })}>
           <span className="kring" aria-hidden="true" />
           <span className="grow">
-            <span className="lineblock">Backlog</span>
+            <span className="lineblock">No project</span>
             <span className="small quiet lineblock">{summary}</span>
           </span>
           <Icon name="chevron-right" className="chev" />
@@ -362,13 +362,13 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
     return (
       <div className="prow backlogrow">
         <div className="prowhead">
-          <button ref={headRef(key)} className="pmain" type="button" aria-expanded={!!open[key]} aria-label={`Backlog, ${summary}`} onClick={() => toggle(key)}>
+          <button ref={headRef(key)} className="pmain" type="button" aria-expanded={!!open[key]} aria-label={`No project, ${summary}`} onClick={() => toggle(key)}>
             <span className="qcaret" aria-hidden="true">
               <Icon name={open[key] ? 'chevron-down' : 'chevron-right'} size={16} />
             </span>
             <span className="kring" aria-hidden="true" />
             <span className="row grow">
-              <span className="strong">Backlog</span>
+              <span className="strong">No project</span>
               <span className="small quiet">{summary}</span>
             </span>
           </button>
@@ -399,7 +399,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
       .sort((a, b) => b.st.rank - a.st.rank);
     const worst = flagged[0];
     const isOpen = !!open[goal.id];
-    const inBacklog = backlogTasks ? `${plural(backlogTasks, 'task')} in backlog` : '';
+    const inBacklog = backlogTasks ? `${plural(backlogTasks, 'task')} with no project` : '';
     const counts = [own.length ? plural(own.length, 'practice') : '', projects.length ? plural(projects.length, 'project') : '', inBacklog].filter(Boolean).join(', ');
     const idle = inBacklog ? `Nothing active. ${inBacklog.charAt(0).toUpperCase()}${inBacklog.slice(1)}.` : 'Nothing active.';
     const line = notNow ? `Not now. Asking again ${formatDate(goal.not_now_until!)}.` : has ? counts : asks ? `${idle} Still a goal?` : idle;

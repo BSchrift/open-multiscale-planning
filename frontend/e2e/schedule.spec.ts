@@ -323,6 +323,8 @@ test('desktop: in a long list the one being placed stays at the top under Now, a
   await expect(page.getByRole('button', { name: /^Email the team/ })).toHaveCount(0);
   await expect(page.getByText('8 to place · 3 at their set times')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused();
+  // Pressed a moment after focus moved there: Undo ignores a second press of the key that removed it, made at once.
+  await page.clock.runFor(600);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: /^Email the team/ })).toBeVisible();
   await expect(page.getByText('9 to place · 3 at their set times')).toBeVisible();

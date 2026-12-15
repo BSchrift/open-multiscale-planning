@@ -1,5 +1,6 @@
 // The form that adds a one off, with all six ways it can repeat. On desktop it sits on the page; on phone it goes
-// inside a Sheet, with Cancel. A one off is changed in its popup, which shows the same repeat fields.
+// inside a Sheet, with Cancel. A one off is changed in its popup, which shows the same repeat fields. Pick's, given a
+// chip for what it finds, makes Title a search of the tasks you have, as Capture's field is.
 
 import { useId, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
@@ -13,6 +14,8 @@ import { hasOneDate } from '../../../core/schedule';
 import type { OneOffDraft, RepeatType, RuleDay, RuleOf, RulePos, TimeOfDayChoice } from './draft';
 import { Segmented, Switch } from '../ds/Controls';
 import './oneoff.css';
+import { FindTitle } from '../../screens/capture/TaskSearch';
+import type { FoundChip } from '../../screens/capture/TaskSearch';
 import { Button } from '../ds/Button';
 import { useFieldError } from '../ds/Controls';
 
@@ -358,6 +361,8 @@ export function OneOffForm(props: {
   onCancel?(): void;
   /** More fields for where it's added from, above the buttons. */
   extra?: ReactNode;
+  /** Makes Title a search of the tasks you have, with this beside what it finds, such as Pick's week chip. */
+  chip?(key: string): FoundChip | undefined;
 }) {
   const { layout } = useApp();
   const today = useToday();
@@ -386,13 +391,28 @@ export function OneOffForm(props: {
   return (
     <form className={phone ? 'stack oneoffform' : 'panel mform oneoffform'} aria-label="Add a one off" onSubmit={submit} noValidate>
       <h2 className={phone ? 'mhead' : undefined}>Add a one off</h2>
-      <div className="stack8">
-        <label className="small quiet" htmlFor={titleId}>
-          Title
-        </label>
-        {/* In a sheet the title takes focus, so typing can start at once. */}
-        <input id={titleId} className="field" {...tie.field(!draft.title.trim())} autoFocus={!!props.onCancel} value={draft.title} onChange={(e) => put({ title: e.target.value })} />
-      </div>
+      {props.chip ? (
+        <FindTitle
+          className="stack8"
+          labelClassName="small quiet"
+          autoFocus={!!props.onCancel}
+          value={draft.title}
+          onChange={(title) => put({ title })}
+          group="One offs"
+          place="oneoffs"
+          newWords="New one off"
+          chip={props.chip}
+          tie={tie.field(!draft.title.trim())}
+        />
+      ) : (
+        <div className="stack8">
+          <label className="small quiet" htmlFor={titleId}>
+            Title
+          </label>
+          {/* In a sheet the title takes focus, so typing can start at once. */}
+          <input id={titleId} className="field" {...tie.field(!draft.title.trim())} autoFocus={!!props.onCancel} value={draft.title} onChange={(e) => put({ title: e.target.value })} />
+        </div>
+      )}
       <RepeatFields draft={draft} put={put} added={added} />
       <div className="oospan">
         <EstimateSlider label="Time" value={draft.estimate} onChange={(estimate) => put({ estimate })} />

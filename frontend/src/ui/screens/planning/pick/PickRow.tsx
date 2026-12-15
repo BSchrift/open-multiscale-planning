@@ -16,6 +16,7 @@ import type { Selection } from './Select';
 import { TimePopover } from './TimePopover';
 import { Icon } from '../../../components/ds/Icon';
 import { TagPills } from '../../../components/ds/TagPill';
+import '../../../components/later/later.css';
 
 /** What a row's time button says, and its name: '1h' after a plus icon, '2h of 4h', '15m on calendar', 'On the calendar'. */
 export function timeWords(r: PickTask) {
@@ -34,7 +35,10 @@ export function timeWords(r: PickTask) {
   return { text: formatMinutes(r.adds), name: `Add ${formatMinutes(r.adds)} to this week: ${r.title}`, opens: false, plus: true };
 }
 
-/** The line under the title: why it's suggested, a date, or that it has no estimate, then its tags. Picked, the tint says so. */
+/**
+ * The line under the title: Back, for a task back from Later, then why it's suggested, a date, or that it has no
+ * estimate, then its tags. Picked, the tint says so.
+ */
 function Why(props: { row: PickTask; selecting: boolean; pills: ReactNode }) {
   const { row: r, pills } = props;
   const t = r.c.task;
@@ -44,9 +48,20 @@ function Why(props: { row: PickTask; selecting: boolean; pills: ReactNode }) {
   const suggested = !r.c.picked && r.hint;
   const rest = r.note.replace(/^Suggested: [^.]*(\. )?/, '');
   const none = t.estimate_min == null && t.remaining_min == null && !r.c.picked;
-  if (!suggested && !rest && !none && !pills) return null;
+  const back = r.back;
+  if (!suggested && !rest && !none && !pills && !back) return null;
   return (
     <Line pills={pills}>
+      {back && (
+        <>
+          {/* Spoken with the whole weekday: 'Back since Monday'. */}
+          <span className="laterback" aria-hidden={back.spoken !== back.text || undefined}>
+            {back.text}
+          </span>
+          {back.spoken !== back.text && <span className="sr">{back.spoken}</span>}
+          {(suggested || rest || none) && '. '}
+        </>
+      )}
       {suggested && (
         <>
           <span className="why">
@@ -165,8 +180,9 @@ export function PickRow(props: PickProps & { row: PickTask; phone: boolean; sele
       {open && !done && (
         <TimePopover
           row={r}
+          week={props.week}
           phone={phone}
-          onSave={(week, estimate) => props.saveTime(r, week, estimate)}
+          onSave={(week, estimate, when) => props.saveTime(r, week, estimate, when)}
           onDone={() => {
             setOpen(false);
             props.markDone(r, true);

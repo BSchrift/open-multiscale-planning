@@ -66,6 +66,24 @@ describe("Today's list on phone", () => {
     await waitFor(() => expect(names(list)[0]).toBe('Pay the electricity bill done'));
   });
 
+  it("clears a ticked row's fade timer when the list goes, so it never fires after", async () => {
+    const t = await open(day, { layout: 'phone' });
+    const list = await band();
+    const set = vi.spyOn(window, 'setTimeout');
+    const clear = vi.spyOn(window, 'clearTimeout');
+    try {
+      await userEvent.click(within(list).getByRole('checkbox', { name: 'Pay the electricity bill done' }));
+      await waitFor(async () => expect((await getRecord(t.db, 'task', 'a1'))?.done_at).toBeTruthy());
+      const fadeTimer = set.mock.results[set.mock.calls.findIndex(([, ms]) => ms === 1000)]?.value;
+      expect(fadeTimer).toBeDefined();
+      cleanup();
+      expect(clear).toHaveBeenCalledWith(fadeTimer);
+    } finally {
+      set.mockRestore();
+      clear.mockRestore();
+    }
+  });
+
   it('ticks a project task and an Inbox item done, folds what is done under "N done", and unticks there', async () => {
     const t = await open(day, { layout: 'phone' });
     const list = await band();

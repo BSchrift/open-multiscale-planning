@@ -1,15 +1,18 @@
 // What can be done to a task from its popup, in the place a calendar's block puts its own section, opened anywhere
 // else: Start now, a block for it from now, as Today's Next up starts one; Mark done, as To schedule's card does, a
 // repeating one off for this time only; and Schedule…, the times To schedule suggests for it this week, then Choose a
-// time… to place it by hand on Week, as a block's Move… offers new times. Each saves at once with Undo, as the popup's
+// time… to place it by hand on Week, as a block's Move… offers new times. A one off without a repeat, or a task in a
+// goal's backlog, has Later, with its choices of when it comes back, and Bring back once it's Later. Each saves at once with Undo, as the popup's
 // attachments do, rather than on Save. An Inbox item has Process, which opens Process on it in the popup's place, and
 // Mark done: it gets a time once it has a home.
 
 import { useContext, useEffect, useRef, useState } from 'react';
-import { addDays, formatTimeOfDay, instantMs, localDate, thisWeek } from '../../../core/dates';
-import { taskBlocks } from '../../../core/queries';
+import { addDays, formatTimeOfDay, instantMs, localDate, nowInstant, thisWeek } from '../../../core/dates';
+import { canBeLater, isLater } from '../../../core/later';
+import { laterTask, taskBlocks } from '../../../core/queries';
 import { isOpenTask } from '../../../core/tasks';
 import type { Task } from '../../../core/types';
+import { useLater } from '../../app/laterSetting';
 import { useNav } from '../../app/nav';
 import { useApp, useQuery } from '../../app/store';
 import { LeavePopup } from '../../components/blocks/BlockSection';
@@ -17,6 +20,7 @@ import { dayName } from '../../components/blocks/describe';
 import { useBlockActions } from '../../components/blocks/useBlockActions';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { LaterDateForm, laterEntries, LaterSheet, UNTIL_A_DATE, useLaterActions, useLaterChoices } from '../../components/later/LaterChoices';
 import { Menu } from '../../components/Menu';
 import type { MenuEntry } from '../../components/Menu';
 import { useToast } from '../../components/Toast';
@@ -29,7 +33,7 @@ const CHOOSE = 'schedule:choose';
 
 export function TaskActions(props: { task: Task }) {
   const { task } = props;
-  const { clock } = useApp();
+  const { clock, layout } = useApp();
   const nav = useNav();
   const toast = useToast();
   const blocks = useBlockActions();
@@ -43,6 +47,18 @@ export function TaskActions(props: { task: Task }) {
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const open = isOpenTask(task);
   const timed = open && task.kind !== 'inbox';
+  const phone = layout === 'phone';
+  const laterable = useLater() && open && canBeLater(task);
+  const asLater = useQuery(
+    (sql, clock) => (laterable ? laterTask(sql, { id: task.id, this_week: thisWeek(clock), now: nowInstant(clock) }) : Promise.resolve(undefined)),
+    [laterable, task.id],
+  ).data;
+  const choices = useLaterChoices();
+  const later = useLaterActions();
+  const laterButton = useRef<HTMLButtonElement>(null);
+  const [laterAt, setLaterAt] = useState<{ x: number; y: number } | null>(null);
+  const [laterSheet, setLaterSheet] = useState(false);
+  const [laterDate, setLaterDate] = useState(false);
   // A block of its own already counting needs no other.
   const counting = useQuery(
     (sql, clock) =>
@@ -92,6 +108,24 @@ export function TaskActions(props: { task: Task }) {
     setMenuAt(null);
     scheduleButton.current?.focus();
   };
+  // Later's choices open as a menu on desktop and a sheet on phone. Saved, the button turns to Bring back, or back to
+  // Later, and keeps focus: it's never disabled while it saves, since a browser takes focus off a disabled button.
+  const openLater = () => {
+    if (phone) return setLaterSheet(true);
+    const r = laterButton.current!.getBoundingClientRect();
+    setLaterAt({ x: r.left, y: r.bottom + MENU_GAP });
+  };
+  const closeLater = () => {
+    setLaterAt(null);
+    setLaterSheet(false);
+    laterButton.current?.focus();
+  };
+  const chooseLater = async (id: string) => {
+    closeLater();
+    if (id === UNTIL_A_DATE) return setLaterDate(true);
+    const choice = choices.find((c) => c.id === id);
+    if (choice) await later.later(task, choice.until);
+  };
   const choose = (id: string) => {
     closeMenu();
     if (id === CHOOSE) {
@@ -135,13 +169,44 @@ export function TaskActions(props: { task: Task }) {
           <Icon name="done" size={16} />
           Mark done
         </Button>
+        {laterable &&
+          asLater &&
+          (isLater(asLater, today) ? (
+            <Button ref={laterButton} size="compact" type="button" onClick={() => void later.bringBack(task)}>
+              Bring back
+            </Button>
+          ) : (
+            <Button
+              ref={laterButton}
+              size="compact"
+              type="button"
+              aria-haspopup={phone ? 'dialog' : 'menu'}
+              aria-expanded={phone ? laterSheet : !!laterAt}
+              onClick={openLater}
+            >
+              Later
+              <Icon name="chevron-down" size={16} />
+            </Button>
+          ))}
         {timed && (
           <Button ref={scheduleButton} size="compact" type="button" aria-haspopup="menu" aria-expanded={!!menuAt} onClick={openMenu}>
             Schedule…
           </Button>
         )}
       </div>
+      {laterDate && (
+        <LaterDateForm
+          title={task.title}
+          onSave={(until) => later.later(task, until)}
+          onClose={() => {
+            setLaterDate(false);
+            laterButton.current?.focus();
+          }}
+        />
+      )}
       {menuAt && entries.length > 0 && <Menu label="Schedule" entries={entries} at={menuAt} onChoose={choose} onClose={closeMenu} />}
+      {laterAt && <Menu label="Later" entries={laterEntries(choices)} at={laterAt} onChoose={(id) => void chooseLater(id)} onClose={closeLater} />}
+      {laterSheet && <LaterSheet choices={choices} onChoose={(id) => void chooseLater(id)} onClose={closeLater} />}
     </section>
   );
 }

@@ -11,7 +11,9 @@ import { useNav } from '../../../app/nav';
 import { MilestoneDiamond } from '../../../components/MilestoneDiamond';
 import { Pill } from '../../../components/Pill';
 import { useToast } from '../../../components/Toast';
+import { LATER_GROUP } from './model';
 import type { PickGroup, PickProject, PickTask } from './model';
+import { LaterGroup } from './LaterGroup';
 import { CardAdder, OneOffAdder } from './Adders';
 import type { AddingState } from './Adders';
 import { AskRow, MilestoneLine } from './Overdue';
@@ -181,13 +183,17 @@ export function OneOffsSection(props: ListProps) {
         <span className="pn">One offs</span>
         <span className="ppr small">Not part of a project or goal</span>
       </h3>
-      {view.oneOffs.groups.map((g) => (
-        <div key={g.key} className="pgroup">
-          <h4 className="gh">{g.head}</h4>
-          <Rows {...props} rows={g.rows} />
-        </div>
-      ))}
-      {!view.oneOffs.rows.length && !props.tags.filter && <p className="small quiet emptyline">Nothing due this week.</p>}
+      {view.oneOffs.groups.map((g) =>
+        g.later ? (
+          <LaterGroup key={g.key} {...props} fold={LATER_GROUP} rows={g.rows} open={g.open ?? 0} counts={g.counts ?? ''} />
+        ) : (
+          <div key={g.key} className="pgroup">
+            <h4 className="gh">{g.head}</h4>
+            <Rows {...props} rows={g.rows} />
+          </div>
+        ),
+      )}
+      {!view.oneOffs.groups.some((g) => !g.later) && !props.tags.filter && <p className="small quiet emptyline">Nothing due this week.</p>}
       {n > 0 && (
         <p className="pinbox small">
           {n} still in your Inbox. Sort them to pick them here.{' '}

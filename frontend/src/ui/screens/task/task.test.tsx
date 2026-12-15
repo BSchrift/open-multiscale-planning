@@ -395,7 +395,7 @@ describe('the same popup wherever a task opens', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Return the drill' }));
     popup = await screen.findByRole('dialog', { name: 'Return the drill' });
     expect(sections(popup)).toEqual(['Actions', ...FIELDS]);
-    expect(buttonsIn(within(popup).getByRole('region', { name: 'Actions' }))).toEqual(['Start now', 'Mark done', 'Schedule…']);
+    expect(buttonsIn(within(popup).getByRole('region', { name: 'Actions' }))).toEqual(['Start now', 'Mark done', 'Later', 'Schedule…']);
     expect(within(popup).getByLabelText('Repeats')).toHaveValue('once');
     expect(filled(popup)).toEqual(['Save']);
     cleanup();
@@ -1022,9 +1022,9 @@ describe("the popup's tags", () => {
     });
     const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
     await userEvent.click(within(popup).getByRole('button', { name: 'Remove tag calls' }));
-    await pickFrom(within(popup).getByLabelText('Belongs to'), 'Run a marathon, Backlog');
+    await pickFrom(within(popup).getByLabelText('Belongs to'), 'Run a marathon, No project');
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
-    await screen.findByText('Moved Draft the summary to the backlog for Run a marathon.');
+    await screen.findByText('Moved Draft the summary to Run a marathon, No project.');
     expect(await tagsOn(t, 't1')).toEqual(['errands']);
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect(await tagsOn(t, 't1')).toEqual(['errands', 'calls']));

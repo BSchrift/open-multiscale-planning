@@ -78,7 +78,7 @@ test('walks every way a task could go unseen, and the toggle shows the rest in p
 
   // 11. One offs always show, and what's still in the Inbox is counted, with a way back.
   const oneOffs = project(page, 'One offs');
-  await expect(oneOffs.getByRole('heading', { level: 4 })).toHaveText(['This week', 'Later or no date']);
+  await expect(oneOffs.getByRole('heading', { level: 4 })).toHaveText(['This week', 'Not picked']);
   await expect(oneOffs).toContainText('2 still in your Inbox. Sort them to pick them here.');
 
   // 12. One number before Continue, and Show lists them by reason.
@@ -154,7 +154,7 @@ test('walk case 3: a milestone added here is tagged to this stretch, reads "by D
   await form.getByRole('textbox', { name: 'Milestone name' }).fill('Print and bind');
   await form.getByRole('button', { name: 'Add' }).click();
   const tasks = page.getByRole('form', { name: /^New task in / });
-  await tasks.getByRole('textbox', { name: 'Title' }).fill('Get a print quote');
+  await tasks.getByRole('combobox', { name: 'Title' }).fill('Get a print quote');
   // The week planned, named by its dates, is on to start: off, the task isn't added to it.
   const planned = tasks.getByRole('group', { name: 'Add to a week' }).getByRole('button').first();
   await expect(planned).toHaveAttribute('aria-pressed', 'true');
@@ -253,4 +253,81 @@ test('until this stretch is planned, every project shows and one line says why',
   await expect(project(page, 'Write a cookbook')).toBeVisible();
   await expect(row(page, 'Ask neighbours for fitter recommendations')).toBeVisible();
   await expect(page.getByRole('button', { name: /outside this stretch$/ })).toHaveCount(0);
+});
+
+test("a task's time popover starts with no day, and Add day and Add time give it one, each with its Clear", async ({ page }, info) => {
+  await openPick(page);
+  const shots = `${process.env.SHOTS_DIR ?? info.outputDir}/${info.project.name}`;
+  const open = () => project(page, 'Write the quarterly report').getByRole('button', { name: '2h this week: Collect the sources' }).click();
+  await open();
+  const pop = page.getByRole('dialog', { name: 'Collect the sources' });
+  const addDay = pop.getByRole('button', { name: 'Add day' });
+  await expect(addDay).toBeVisible();
+  await expect(pop.getByRole('button', { name: 'Add time' })).toHaveCount(0);
+  if (info.project.name === 'phone') await expectTapTarget(addDay);
+  await page.screenshot({ path: `${shots}-pick-day-1-none-light.png` });
+  await addDay.click();
+  // One picker of the week's days, with none chosen yet.
+  const day = pop.getByRole('combobox', { name: 'Day' });
+  await expect(day.getByRole('option')).toHaveCount(8);
+  await expect(day).toBeFocused();
+  await expect(day).toHaveValue('');
+  await pop.getByRole('button', { name: 'Save' }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${shots}-pick-day-2-days-light.png` });
+  await day.selectOption({ label: 'Wed Nov 18' });
+  await pop.getByRole('button', { name: 'Add time' }).click();
+  await pop.getByLabel('Start time').fill('14:00');
+  await pop.getByLabel('End time').fill('16:00');
+  if (info.project.name === 'phone') {
+    await expectTapTarget(day);
+    await expectTapTarget(pop.getByRole('button', { name: 'Clear day' }));
+    await expectTapTarget(pop.getByRole('button', { name: 'Clear time' }));
+  }
+  await page.screenshot({ path: `${shots}-pick-day-3-set-light.png` });
+  if (info.project.name === 'phone') {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.screenshot({ path: `${shots}-pick-day-3-set-dark.png` });
+    await page.emulateMedia({ colorScheme: 'light' });
+  }
+  await pop.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Collect the sources, Wed, 2pm to 4pm.')).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await open();
+  await expect(page.getByRole('dialog', { name: 'Collect the sources' }).getByRole('button', { name: 'Add day' })).toBeVisible();
+});
+
+test('at the largest text the days and times fit the popover', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'the iPhone text sizes');
+  await page.addInitScript(() =>
+    addEventListener('DOMContentLoaded', () => {
+      const style = document.createElement('style');
+      style.textContent = "[data-layout='phone'] { --pt: calc(53px / 17) !important; }";
+      document.head.append(style);
+    }),
+  );
+  // As openPick, less its heading, which this size draws in the step's bar instead.
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, SAMPLE);
+  await startPlanningOnToday(page);
+  await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
+  await project(page, 'Write the quarterly report').getByRole('button', { name: '2h this week: Collect the sources' }).click();
+  const pop = page.getByRole('dialog', { name: 'Collect the sources' });
+  await pop.getByRole('button', { name: 'Add day' }).click();
+  await pop.getByRole('combobox', { name: 'Day' }).selectOption({ label: 'Sun Nov 22' });
+  await pop.getByRole('button', { name: 'Add time' }).click();
+  for (const control of [
+    pop.getByRole('combobox', { name: 'Day' }),
+    pop.getByRole('button', { name: 'Clear day' }),
+    pop.getByRole('button', { name: 'Clear time' }),
+    pop.getByLabel('Start time'),
+    pop.getByLabel('End time'),
+  ]) {
+    await control.scrollIntoViewIfNeeded();
+    await expectTapTarget(control);
+    const [box, popBox] = [(await control.boundingBox())!, (await pop.boundingBox())!];
+    expect(box.x).toBeGreaterThanOrEqual(popBox.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(popBox.x + popBox.width + 1);
+  }
+  await pop.getByLabel('Start time').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${process.env.SHOTS_DIR ?? info.outputDir}/phone-pick-day-largest-text-light.png` });
 });

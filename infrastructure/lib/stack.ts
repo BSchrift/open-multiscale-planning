@@ -35,11 +35,12 @@ import { LambdaInvoke } from 'aws-cdk-lib/aws-scheduler-targets';
 import { Topic } from 'aws-cdk-lib/aws-sns';
 import { Queue, QueueEncryption } from 'aws-cdk-lib/aws-sqs';
 import { EmailSubscription } from 'aws-cdk-lib/aws-sns-subscriptions';
-import { Provider } from 'aws-cdk-lib/custom-resources';
+import { AwsCustomResource, AwsCustomResourcePolicy, PhysicalResourceId, Provider } from 'aws-cdk-lib/custom-resources';
 import { loadRetention } from '../../config/retention.ts';
 import { secondUser } from './config.ts';
 import type { Config, ControlConfig, EnvName } from './config.ts';
 import { DELEGATION_ROLE_NAME } from './control-stack.ts';
+import { securityHeaders } from './headers.ts';
 import { PagingLink } from './paging-link.ts';
 import { PERF_NAMESPACE, perfDashboard, serverWidgets } from './perf-dashboard.ts';
 import { PIPELINE_ROLE_NAME, RELEASE_ROLE_NAME } from './pipeline-stack.ts';
@@ -193,6 +194,15 @@ export class MultiscaleStack extends Stack {
       indexName: 'by_seq',
       sortKey: { name: 'seq', type: AttributeType.NUMBER },
       projectionType: ProjectionType.ALL,
+    });
+    // The calendar worker's window: the blocks that end after it starts, from the block_end the store gives each time
+    // block (internal/sync). Keys only, so each block adds a few bytes and a write; the worker reads the blocks it finds
+    // from the table, strongly consistent. Global, as a table takes a local index only when it is made.
+    table.addGlobalSecondaryIndex({
+      indexName: 'by_block_end',
+      partitionKey: { name: 'pk', type: AttributeType.STRING },
+      sortKey: { name: 'block_end', type: AttributeType.NUMBER },
+      projectionType: ProjectionType.KEYS_ONLY,
     });
 
     // People's Google connections: each one's refresh token, encrypted by this key under a context naming them, in the
@@ -524,14 +534,33 @@ export class MultiscaleStack extends Stack {
     // Raising a mark is an UpdateItem. Cleanup also reads the table and removes what has expired. With attachments, a
     // removed attachment's file goes too: it reads the file# item, then deletes it and takes its bytes off meta#storage
     // in one transaction.
+    // The expiry backfill reads the whole table too, once (below).
     retentionFunction.addToRolePolicy(new PolicyStatement({
       actions: [...new Set([
         'dynamodb:UpdateItem',
-        ...(retention.cleanup ? ['dynamodb:Scan', 'dynamodb:DeleteItem'] : []),
+        'dynamodb:Scan',
+        ...(retention.cleanup ? ['dynamodb:DeleteItem'] : []),
         ...(config.files ? ['dynamodb:GetItem', 'dynamodb:DeleteItem'] : []),
       ])],
       resources: [table.tableArn],
     }));
+    // A record deleted before retention shipped has no TTL attribute, so nothing would ever remove it. The deploy that
+    // creates this resource runs the backfill that gives it one (internal/sync/backfill.go), once per environment: a
+    // later deploy leaves the resource as it is, and so runs nothing. On the function itself, its newest version, not the
+    // alias a canary is still moving. Asynchronous, so the deploy doesn't wait on a scan of the whole table; a failure
+    // shows as the function's errors, and Lambda tries twice more. The backfill is idempotent, so to run it again, bump
+    // the id.
+    new AwsCustomResource(this, 'ExpiryBackfill', {
+      onCreate: {
+        service: 'Lambda',
+        action: 'invoke',
+        parameters: { FunctionName: retentionFunction.functionName, InvocationType: 'Event', Payload: JSON.stringify({ backfill: 'expiry' }) },
+        physicalResourceId: PhysicalResourceId.of('expiry-backfill-1'),
+      },
+      policy: AwsCustomResourcePolicy.fromStatements([new PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [retentionFunction.functionArn] })]),
+      logGroup: functionLogs('ExpiryBackfillLogs'),
+      installLatestAwsSdk: false,
+    });
     if (retention.cleanup) {
       const { days, hours, minutes } = retention.cleanup;
       new Schedule(this, 'CleanupSchedule', {
@@ -1042,6 +1071,7 @@ export class MultiscaleStack extends Stack {
           viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
           responseHeadersPolicy: new ResponseHeadersPolicy(this, 'WebHeaders', {
             securityHeadersBehavior: {
+              ...securityHeaders,
               contentSecurityPolicy: {
                 contentSecurityPolicy: [
                   "default-src 'none'",
@@ -1089,11 +1119,14 @@ export class MultiscaleStack extends Stack {
         region: 'us-east-1',
       });
       releaseCertificate.node.addDependency(delegation);
+      // No CORS here: S3 answers it.
+      const releaseHeaders = new ResponseHeadersPolicy(this, 'ReleaseHeaders', { securityHeadersBehavior: securityHeaders });
       for (const [id, host, folder] of [['Downloads', downloadsHost!, 'downloads'], ['Release', releaseHost!, 'release']] as const) {
         const distribution = new Distribution(this, `${id}Distribution`, {
           defaultBehavior: {
             origin: S3BucketOrigin.withOriginAccessControl(releaseBucket, { originPath: `/${folder}` }),
             viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+            responseHeadersPolicy: releaseHeaders,
             ...(folder === 'release' ? { cachePolicy: byOrigin } : {}),
           },
           domainNames: [host],
@@ -1121,7 +1154,7 @@ export class MultiscaleStack extends Stack {
           // runs no script. The API also uploads anything but a JPEG or PNG as an attachment to save.
           responseHeadersPolicy: new ResponseHeadersPolicy(this, 'FilesHeaders', {
             securityHeadersBehavior: {
-              contentTypeOptions: { override: true },
+              ...securityHeaders,
               contentSecurityPolicy: { contentSecurityPolicy: "default-src 'none'; sandbox", override: true },
             },
           }),

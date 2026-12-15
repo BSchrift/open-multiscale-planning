@@ -8,12 +8,10 @@ import { perf } from '../../core/perf';
 import { getRecord, outcomeId } from '../../core/records';
 import type { Writer } from '../../core/records';
 import { REMINDER_ACTION } from '../../core/reminders';
-import type { AppSync } from '../../core/syncRunner';
 import type { Reminder } from '../../core/types';
 import type { Route } from './nav';
-import { renderApp } from './testing';
+import { fakeSync, renderApp } from './testing';
 import type { HarnessOptions } from './testing';
-import { noFiles } from '../../core/sync-testing';
 
 afterEach(cleanup);
 
@@ -37,29 +35,6 @@ async function open(options: HarnessOptions & { initial?: Route } = {}) {
 }
 
 /** Signed in, where each sync can bring in what another device changed. */
-function fakeSync() {
-  return {
-    signIn: vi.fn(async () => undefined),
-    signOut: vi.fn(async () => undefined),
-    syncNow: vi.fn(async () => undefined),
-    settled: vi.fn(async () => undefined),
-    syncing: () => false,
-    onSyncing: () => () => {},
-    connectCalendar: vi.fn(async () => undefined),
-    refreshCalendar: vi.fn(async () => undefined),
-    disconnectCalendar: vi.fn(async () => undefined),
-    onCalendarConnect: () => () => {},
-    stop: vi.fn(),
-    email: vi.fn(async () => null),
-    eraseAndSignIn: vi.fn(async () => undefined),
-    signedInAt: vi.fn(async (): Promise<number | null> => null),
-    exportData: vi.fn(async () => 'https://files.example.test/export.zip'),
-    deletionTarget: vi.fn(async () => ({ sameAccount: true, email: 'reader@example.com' as string | null })),
-    deleteAccount: vi.fn(async (): Promise<'deleted' | 'sign_in_again' | 'wrong_account'> => 'deleted'),
-    files: noFiles(),
-  } satisfies AppSync;
-}
-
 /** The app open on Week, signed in, with this change made on another device and not yet synced here. */
 async function changedElsewhere(change: (w: Writer) => Promise<unknown>) {
   const sync = fakeSync();

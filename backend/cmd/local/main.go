@@ -204,7 +204,7 @@ func buildAccount(cfg config, client *dynamodb.Client, store *sync.Store, clock 
 		Now: clock.Now, Log: logger, Env: cfg.Env,
 	}
 	if service, ok := server.Files.(*files.Service); ok {
-		svc.Sign = service.SignURL
+		svc.Sign, svc.Downloads = service.SignURL, service
 	}
 	svc.Start = func(_ context.Context, job account.Job) error {
 		go func() {

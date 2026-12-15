@@ -5,7 +5,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Writer } from '../../../core/records';
-import type { TagFilter } from '../../../core/tags';
+import { filtered, pills, slotButton } from '../tags-testing';
 import { renderScreen } from '../../app/testing';
 
 afterEach(() => {
@@ -30,13 +30,8 @@ async function seed(w: Writer) {
   await w.create('task', { kind: 'inbox', title: 'Call the plumber', tags: ['calls'] }, 'i1');
 }
 
-/** The tag filter as the slot keeps it on this device, chosen today. */
-const filtered = (filter: TagFilter) => localStorage.setItem('multiscale.tagFilter', JSON.stringify({ ...filter, day: '2026-11-02' }));
-
 const rowOf = (title: string) => screen.getByRole('checkbox', { name: `${title} done` }).closest<HTMLElement>('.maintrow')!;
-const pills = (el: Element) => [...el.querySelectorAll('.tagpill')].map((p) => p.textContent);
 const titles = (el: Element = document.querySelector('.oneoffs')!) => [...el.querySelectorAll('.maintrow .rowname')].map((n) => n.textContent);
-const slotButton = () => screen.getByRole('button', { name: /^Tags, showing/ });
 
 describe.each(['desktop', 'phone'] as const)('tags in One offs, on %s', (layout) => {
   it("shows each one off's tags at the end of its line, and the slot after the title", async () => {

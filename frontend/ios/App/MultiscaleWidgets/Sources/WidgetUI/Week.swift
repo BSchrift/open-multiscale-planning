@@ -178,7 +178,8 @@ public struct WeekView: View {
 
 @available(iOS 17.0, macOS 14.0, *)
 /// Each day's planned time as a bar, Monday first, under its letter. Today's is the strong one, its letter underlined,
-/// so it survives a tinted Home Screen. A day of 6 hours or more fills its bar, so a light week looks light.
+/// so it survives a tinted Home Screen. The other days are drawn in `line`, 3:1 on the card, since the heights are the
+/// chart's whole message. A day of 6 hours or more fills its bar, so a light week looks light.
 struct DayBars: View {
     let state: WeekState
     @Environment(\.palette) private var palette
@@ -193,7 +194,7 @@ struct DayBars: View {
             ForEach(state.days, id: \.date) { day in
                 VStack(spacing: 4) {
                     UnevenRoundedRectangle(topLeadingRadius: 4, bottomLeadingRadius: 2, bottomTrailingRadius: 2, topTrailingRadius: 4)
-                        .fill(day.isToday ? palette.ink2 : palette.pressed)
+                        .fill(day.isToday ? palette.ink2 : palette.line)
                         .frame(height: max(2, CGFloat(day.minutes) / full * DayBars.height))
                         .frame(height: DayBars.height, alignment: .bottom)
                         .widgetAccentable(day.isToday)

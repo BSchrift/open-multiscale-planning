@@ -381,7 +381,7 @@
 
 [data-layout] .fitring .ffill {
   stroke: var(--accent);
-  transition: stroke-dasharray var(--dur-slow) ease-out, stroke var(--dur-slow);
+  transition: stroke-dasharray var(--dur-slow) var(--ease), stroke var(--dur-slow);
 }
 
 [data-layout] .fitring .fnew {
@@ -401,7 +401,7 @@
 [data-layout] .fitring .flap {
   stroke: var(--card);
   stroke-width: 1.5;
-  transition: stroke-dasharray var(--dur-slow) ease-out;
+  transition: stroke-dasharray var(--dur-slow) var(--ease);
 }
 
 @media (prefers-reduced-motion: reduce) {

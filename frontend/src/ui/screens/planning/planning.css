@@ -18,7 +18,7 @@
 /* Does it fit, as the stretch flow has it: under the steps and kept in view on desktop, in the top bar on phone. */
 :where([data-layout='desktop']) .planning .planpin{position:sticky;top:-24px;z-index:calc(var(--z-raised) + 5);margin:calc(-1 * var(--space-4)) 0;padding:var(--space-2) 0;background:var(--ground)}
 :where([data-layout]) .planning :is(.fitbar,.fitline){display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-3);font-size:var(--fs-label)}
-:where([data-layout]) .planning .fdelta{font-weight:var(--fw-strong);color:var(--project-ink);animation:fitin var(--dur-medium) ease-out}
+:where([data-layout]) .planning .fdelta{font-weight:var(--fw-strong);color:var(--project-ink);animation:fitin var(--dur-medium) var(--ease)}
 :where([data-layout]) .planning :is(.fitbar,.fitline) .over{font-weight:var(--fw-strong);color:var(--danger)}
 @keyframes fitin{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){:where([data-layout]) .planning .fdelta{animation:none}}

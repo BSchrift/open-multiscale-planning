@@ -6,6 +6,7 @@ import { cardWeek, loadTaskPlanning, loadWeekPlanning, planCard, planningId, str
 import type { PlanCardInput } from '../../../core/planning';
 import type { Sql } from '../../../core/db';
 import { activeMilestones, blocksInRange, completionsSince, inboxCount, needsNewTime, shownTasks, todayPlans, weekPicks } from '../../../core/queries';
+import type { QueueRow } from '../../../core/queries';
 import { busyEvents, queueItems } from '../../../core/queue';
 import { backOnList } from '../../../core/dayList';
 import { CALENDAR_ID, getRecord, getSettings, listRecords } from '../../../core/records';
@@ -54,7 +55,7 @@ export async function loadToday(sql: Sql, clock: Clock) {
     sources,
     connected: !!calendar?.connected,
     signedIn: isSignedIn(await syncStatus(sql)),
-    queue: await waitingQueue(sql, plans, picks, tasks, clock),
+    queue: waitingQueue(await needsNewTime(sql), plans, picks, tasks, clock),
     picks,
     inbox: await inboxCount(sql),
     // This week's planning, for the prompt to plan it, and next week's, for its row.
@@ -67,9 +68,9 @@ export async function loadToday(sql: Sql, clock: Clock) {
 }
 
 /** Needs a new time. A missed block of a task on a day's list brings it back there instead (core/dayList.ts). */
-async function waitingQueue(sql: Sql, plans: readonly WeekPlan[], picks: readonly WeekPick[], tasks: readonly Task[], clock: Clock) {
+function waitingQueue(needs: readonly QueueRow[], plans: readonly WeekPlan[], picks: readonly WeekPick[], tasks: readonly Task[], clock: Clock) {
   const taskOf = new Map(tasks.map((t) => [t.id, t]));
-  return queueItems(await needsNewTime(sql), plans, picks, clock).filter((q) => !(taskOf.has(q.id) && backOnList(taskOf.get(q.id)!, q.block_start, clock)));
+  return queueItems(needs, plans, picks, clock).filter((q) => !(taskOf.has(q.id) && backOnList(taskOf.get(q.id)!, q.block_start, clock)));
 }
 
 /** The card to plan, from what Today reads. */
@@ -81,21 +82,23 @@ export function todayCard(data: TodayData, clock: Clock) {
 /** What the card to plan reads on desktop Week, as Today reads it. */
 export async function loadPlanCard(sql: Sql, clock: Clock): Promise<PlanCardInput> {
   const day = dayRange(today(clock), clock.zone());
-  const plans = await todayPlans(sql, thisWeek(clock));
-  const picks = await weekPicks(sql, null);
-  const tasks = await shownTasks(sql, { doneFrom: day.from_utc, blocks: day });
-  return {
-    planning: await loadWeekPlanning(sql, cardWeek(clock)),
-    inbox: await inboxCount(sql),
-    queue: await waitingQueue(sql, plans, picks, tasks, clock),
-    picks,
+  // At once, as Week sends its own reads (screens/week/data.ts): each statement waits its turn behind the other screens'
+  // after every change, so read one after another, the card came 30 seconds after Week on a five-year account slowed
+  // as prod's runner is (e2e/stack/history-journey.spec.ts), with no way to edit the week until then.
+  const [plans, picks, tasks, needs, planning, inbox, blocks, away, practices, settings] = await Promise.all([
+    todayPlans(sql, thisWeek(clock)),
+    weekPicks(sql, null),
+    shownTasks(sql, { doneFrom: day.from_utc, blocks: day }),
+    needsNewTime(sql),
+    loadWeekPlanning(sql, cardWeek(clock)),
+    inboxCount(sql),
     // The missed blocks are the check-in's, of the last week.
-    blocks: await blocksInRange(sql, { from_utc: toInstant(clock.now() - 7 * DAY_MS), to_utc: day.to_utc }),
-    away: await listRecords(sql, 'away_period'),
-    tasks,
-    practices: await listRecords(sql, 'practice'),
-    settings: await getSettings(sql),
-  };
+    blocksInRange(sql, { from_utc: toInstant(clock.now() - 7 * DAY_MS), to_utc: day.to_utc }),
+    listRecords(sql, 'away_period'),
+    listRecords(sql, 'practice'),
+    getSettings(sql),
+  ]);
+  return { planning, inbox, queue: waitingQueue(needs, plans, picks, tasks, clock), picks, blocks, away, tasks, practices, settings };
 }
 
 /** The stretch whose planning is due, with its task and blocks. */

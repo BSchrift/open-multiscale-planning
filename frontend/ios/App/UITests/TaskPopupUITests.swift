@@ -33,8 +33,9 @@ final class TaskPopupUITests: ShellTestCase {
         app.tapWeb("Save")
         // The sessions placed at 7am on the days now dropped come off, which the same toast goes on to say.
         exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Saved Morning run: 30m on Mon, Tue and Fri, around 7am.")).firstMatch)
-        // Undo puts back every day.
-        app.tapWeb("Undo")
+        // Undo puts back every day, which the row's week shows before it's opened. On CI a tap on Undo just after the save
+        // was once lost: the toast stayed, the row still said 1h 30m, and the popup opened on Monday, Tuesday and Friday.
+        app.tapWeb("Undo", until: app.webElement(startingWith: "Morning run 0m of 3h 30m"))
         app.tapWeb(anyStartingWith: "Morning run", until: app.webText("Summary: 30 minutes every day, around 7 AM"))
         app.tapWeb("Cancel")
     }
@@ -78,8 +79,9 @@ final class TaskPopupUITests: ShellTestCase {
     /// body wider than the sheet, so it slid sideways and cut off its left. Every field stays inside the sheet's gutter.
     func testATaskPopupWithADateFitsThePhoneAndNeverSlidesSideways() {
         let app = launchApp(seed: "Seed dated one off")
-        // The first tap after a launch is now and then lost on CI's Simulator, so More is tapped until One offs shows.
-        app.tapWeb("More", until: app.webButton(startingWith: "One offs"))
+        // The first tap after a launch is now and then lost on CI's Simulator, which show(tab:) taps again.
+        app.show(tab: "More")
+        onTab("More", app.webButton(startingWith: "One offs"), in: app)
         app.tapWeb(startingWith: "One offs")
         app.tapWeb("Return the drill", until: app.webButton("Start now"))
         // The field, which holds the date, not its label, which has the same name. iOS calls both the field and Belongs

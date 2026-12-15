@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { ArnFormat, CustomResource, Duration, Stack } from 'aws-cdk-lib';
 import { DnsValidatedCertificate } from 'aws-cdk-lib/aws-certificatemanager';
-import { AllowedMethods, CachePolicy, Distribution, OriginProtocolPolicy, OriginRequestPolicy, PriceClass, ViewerProtocolPolicy } from 'aws-cdk-lib/aws-cloudfront';
+import { AllowedMethods, CachePolicy, Distribution, OriginProtocolPolicy, OriginRequestPolicy, PriceClass, ResponseHeadersPolicy, ViewerProtocolPolicy } from 'aws-cdk-lib/aws-cloudfront';
 import { HttpOrigin } from 'aws-cdk-lib/aws-cloudfront-origins';
 import { Metric } from 'aws-cdk-lib/aws-cloudwatch';
 import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
@@ -11,6 +11,7 @@ import type { IHostedZone } from 'aws-cdk-lib/aws-route53';
 import { AwsCustomResource, AwsCustomResourcePolicy, PhysicalResourceId, Provider } from 'aws-cdk-lib/custom-resources';
 import type { AwsSdkCall } from 'aws-cdk-lib/custom-resources';
 import { Construct } from 'constructs';
+import { securityHeaders } from './headers.ts';
 
 // CloudFront and AWS WAF in front of the API, so that one sign-in token, or one address, is turned away at the edge once
 // it sends too much, before it uses the gateway's throttle, which every person shares, or a Lambda
@@ -171,6 +172,8 @@ export class ApiEdge extends Construct {
         cachePolicy: CachePolicy.CACHING_DISABLED,
         // Every header, Authorization among them, and the query string. Not Host: the gateway finds its domain by it.
         originRequestPolicy: OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+        // Like every CloudFront host. No CORS here: the API answers it.
+        responseHeadersPolicy: new ResponseHeadersPolicy(this, 'Headers', { securityHeadersBehavior: securityHeaders }),
         // The API gzips its own answers.
         compress: false,
       },

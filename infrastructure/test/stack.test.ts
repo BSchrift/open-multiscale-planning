@@ -1358,7 +1358,7 @@ describe('DNS', () => {
     it(`${envName} tells browsers to use HTTPS, not sniff types and send only the origin to other sites, from every host`, () => {
       const z = zoned(envName, zone);
       const distributions = Object.values(z.findResources('AWS::CloudFront::Distribution')).map((d) => d.Properties.DistributionConfig);
-      assert.deepEqual(distributions.map((d) => d.Aliases[0]).sort(), [zone, `downloads.${zone}`, `release.${zone}`].sort());
+      assert.deepEqual(distributions.map((d) => d.Aliases[0]).sort(), [zone, `api.${zone}`, `downloads.${zone}`, `release.${zone}`].sort());
       for (const d of distributions) assertStandardHeaders(z, d);
     });
   }

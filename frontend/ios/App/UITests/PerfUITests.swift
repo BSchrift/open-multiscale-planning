@@ -89,6 +89,8 @@ final class PerfUITests: XCTestCase {
         checks.launchEnvironment["MULTISCALE_START_PAGE"] = "native-checks/index.html"
         checks.launchLoaded()
         exists(checks.webText("ready"), timeout: launchPatience)
+        // Allowed on the test page first, as launchApp does, so the app's question can't land in the busy minute.
+        allowNotifications(on: checks)
         checks.tapWeb("Erase", until: checks.webText("erased"))
         checks.tapWeb("Seed battery", until: checks.webText("battery seeded"))
         checks.terminate()
@@ -96,8 +98,6 @@ final class PerfUITests: XCTestCase {
         app.launchEnvironment["MULTISCALE_BATTERY"] = "YES"
         app.launchLoaded()
         exists(app.webButton("Today"), timeout: launchPatience)
-        // Asked once the block's reminders are set, so the question can't land in the busy minute.
-        allowNotificationsIfAsked()
         // The first syncs after the sign-in send the expiry dates the app fills in on the year's records, thousands of
         // them, a one-off catch-up that neither window is meant to measure. So both start once Sync now has run to the
         // end twice: the second sends whatever the first one's pass left to recheck.

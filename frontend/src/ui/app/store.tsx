@@ -21,6 +21,7 @@ import type { LocalDate } from '../../core/types';
 import type { Updater } from '../../core/updates';
 import type { Platform } from '../../platform/types';
 import { useToast } from '../components/Toast';
+import { PaneShown } from './paneShown';
 import type { Layout } from './registry';
 import { createUndoHistory, UndoHistoryContext } from './undoHistory';
 import type { UndoHistory } from './undoHistory';
@@ -122,14 +123,29 @@ export function sameData(a: unknown, b: unknown): boolean {
   return true;
 }
 
-function queryStore<T>(run: () => Promise<T>, db: Db, seed: T | undefined) {
+/** Per database, how many reads of screens in sight are under way, and the reads of screens out of sight waiting on them. */
+interface Sight {
+  reading: number;
+  waiting: Set<() => void>;
+}
+const inSight = new WeakMap<Db, Sight>();
+
+/** Starts the reads out of sight, once no read in sight is under way. */
+function wake(sight: Sight) {
+  if (sight.reading === 0) for (const start of [...sight.waiting]) start();
+}
+
+function queryStore<T>(run: () => Promise<T>, db: Db, seed: T | undefined, visible: () => boolean) {
   let snapshot: QueryResult<T> = { data: seed, error: undefined };
   let generation = 0;
   let subscribers = 0;
   let stale = true;
   let reading = false;
+  let waiting = false;
   let again = false;
   let mixed = false;
+  const sight: Sight = inSight.get(db) ?? { reading: 0, waiting: new Set() };
+  inSight.set(db, sight);
   // Set by a sync's changes until a read shows them, which ends sync.pull (core/syncRunner.ts) if one is timing.
   let remote = false;
   const notifiers = new Set<() => void>();
@@ -145,6 +161,10 @@ function queryStore<T>(run: () => Promise<T>, db: Db, seed: T | undefined) {
   // app's database, in a worker (platform/web.ts), each wait their turn, so a read for every change in a burst would
   // queue behind the others and leave the screen seconds behind. A read a change landed in may mix before and after,
   // so only the next one is shown. A sync's status changes no record, so the read it lands in is still shown.
+  //
+  // A screen out of sight reads once the screens in sight have, so their reads go first through that queue. Behind
+  // every other mounted screen's, Week's read on a long history took long enough that the next change, landing in it,
+  // had it thrown away and read again: 20 seconds to take a block off in the slowed-down journey.
   const refresh = (change?: DbChange) => {
     if (change?.source === 'remote') remote = true;
     stale = false;
@@ -153,9 +173,25 @@ function queryStore<T>(run: () => Promise<T>, db: Db, seed: T | undefined) {
       if (change?.source !== 'status') mixed = true;
       return;
     }
+    // The read it's waiting to start takes in this change too.
+    if (waiting) return;
+    if (!visible()) {
+      waiting = true;
+      sight.waiting.add(start);
+      // Once every screen has heard of the change, so that those in sight have started reading it.
+      queueMicrotask(() => wake(sight));
+      return;
+    }
+    start();
+  };
+  const start = () => {
+    waiting = false;
+    sight.waiting.delete(start);
     reading = true;
     again = false;
     mixed = false;
+    const counted = visible();
+    if (counted) sight.reading++;
     const mine = generation;
     const current = () => mine === generation && !mixed;
     // A query that throws before its first await still ends its read, as a rejection.
@@ -174,7 +210,12 @@ function queryStore<T>(run: () => Promise<T>, db: Db, seed: T | undefined) {
       )
       .finally(() => {
         reading = false;
+        // Its next read starts before those waiting on it.
         if (again) refresh();
+        if (counted) {
+          sight.reading--;
+          wake(sight);
+        }
       });
   };
   return {
@@ -191,9 +232,15 @@ function queryStore<T>(run: () => Promise<T>, db: Db, seed: T | undefined) {
         if (subscribers === 0) {
           stale = true;
           again = false;
+          waiting = false;
+          sight.waiting.delete(start);
           generation++;
         }
       };
+    },
+    /** Its screen has come into sight: a read waiting on the others starts now. */
+    shown() {
+      if (waiting) start();
     },
   };
 }
@@ -203,9 +250,16 @@ export function useQuery<T>(query: (sql: Sql, clock: Clock) => Promise<T>, deps:
   const latest = useRef(query);
   latest.current = query;
   const previous = useRef<T | undefined>(undefined);
+  // In sight unless in a page's pane that's hidden: outside the panes, as in a flow or the tab bar, it's always shown.
+  const shown = useContext(PaneShown) ?? true;
+  const inView = useRef(shown);
+  inView.current = shown;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const store = useMemo(() => queryStore(() => latest.current(db, clock), db, previous.current), [db, clock, ...deps]);
+  const store = useMemo(() => queryStore(() => latest.current(db, clock), db, previous.current, () => inView.current), [db, clock, ...deps]);
   const result = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  useEffect(() => {
+    if (shown) store.shown();
+  }, [store, shown]);
   previous.current = result.data;
   return result;
 }

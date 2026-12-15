@@ -51,11 +51,7 @@ export interface Nav {
   closeOverlay(): void;
 }
 
-/**
- * Inside a page's pane, whether it's in sight, so what it draws outside itself, such as a sheet, hides with it. Null
- * outside the panes: in a flow or an overlay.
- */
-export const PaneShown = createContext<boolean | null>(null);
+export { PaneShown } from './paneShown';
 
 /**
  * Inside a flow, its frame. A sheet opened in a flow is drawn at the top of the flow's screen, so a sticky bar or column

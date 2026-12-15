@@ -164,6 +164,11 @@ export async function vibrateOnce(): Promise<void> {
   navigator.vibrate?.(10);
 }
 
+/** Downloads a file the server sends as an attachment, such as an export: the browser saves it and the page stays. */
+export async function downloadLink(url: string): Promise<void> {
+  Object.assign(document.createElement('a'), { href: url, rel: 'noopener' }).click();
+}
+
 export async function createWebPlatform(): Promise<Platform> {
   const signInRedirectUri = `${location.origin}/auth/callback`;
   const links = deepLinks();
@@ -189,6 +194,8 @@ export async function createWebPlatform(): Promise<Platform> {
   return {
     kind: 'web',
     db,
+    // The worker can stop later and leave IndexedDB's copy, which the diagnostic log notes as a warning.
+    database: opfs ? 'sqlite-wasm on OPFS' : 'sql.js in IndexedDB',
     notifications: tabNotifications(),
     tokens: {
       get: async (key) => ((await tokenRequest('readonly', (files) => files.get(`token:${key}`))) as string | undefined) ?? null,
@@ -198,6 +205,7 @@ export async function createWebPlatform(): Promise<Platform> {
     lifecycle,
     files: indexedDbFiles,
     openExternal: async (url) => void window.open(url, '_blank', 'noopener'),
+    openDownload: downloadLink,
     signInRedirectUri,
     onDeepLink: links.onDeepLink,
     haptic: vibrateOnce,

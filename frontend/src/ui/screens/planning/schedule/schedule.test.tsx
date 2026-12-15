@@ -92,7 +92,7 @@ describe('Schedule on desktop', () => {
 
   it("marks the current time across today's column only", async () => {
     await open();
-    const line = await screen.findByRole('img', { name: 'Current time' });
+    const line = await screen.findByRole('img', { name: /^Now, \d/ });
     expect(document.querySelectorAll('.nowline')).toHaveLength(1);
     expect(document.querySelectorAll('.colbody')[0]).toContainElement(line);
     // 2pm is 8 hours after 6am, at 40px an hour.
@@ -792,7 +792,7 @@ describe('Schedule on phone', () => {
 
   it('marks the current time on today', async () => {
     await phone();
-    const line = await screen.findByRole('img', { name: 'Current time' });
+    const line = await screen.findByRole('img', { name: /^Now, \d/ });
     expect(line.closest('.dragday')).not.toBeNull();
     // 8 hours after 6am, at 48px an hour.
     expect(line).toHaveStyle({ top: `${8 * 48}px` });

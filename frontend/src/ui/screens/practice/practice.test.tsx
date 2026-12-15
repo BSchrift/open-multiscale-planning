@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { localToInstant } from '../../../core/dates';
+import { instantAt } from '../../../core/time-testing';
 import { getRecord, outcomeId, weekPlanId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { AREAS } from '../../app/registry';
@@ -22,10 +22,7 @@ afterEach(() => {
 const ZONE = 'America/Chicago';
 const MON = '2026-11-02';
 const WED = '2026-11-04';
-const at = (time: string, date = MON) => {
-  const [h, m] = time.split(':').map(Number);
-  return localToInstant(date, h! * 60 + (m ?? 0), ZONE);
-};
+const at = (time: string, date = MON) => instantAt(date, time, ZONE);
 const NOW = at('14:00');
 
 async function piano(w: Writer) {

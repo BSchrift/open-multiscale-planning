@@ -610,7 +610,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         ))}
         {/* Before the blocks, so it passes behind them and never strikes through the one under way. Only its dot is
             drawn in front. */}
-        {isToday && nowMin >= from && nowMin <= to && <NowLine top={y(nowMin)} />}
+        {isToday && nowMin >= from && nowMin <= to && <NowLine top={y(nowMin)} minutes={nowMin} />}
         {nextTagged && nextUp && nowMin >= from && nowMin <= to && (
           <span className="nowfree" style={{ top: y(nowMin) }}>
             Free until {formatTime(nextUp.start, zone)}

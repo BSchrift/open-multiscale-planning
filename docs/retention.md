@@ -78,6 +78,11 @@ A task's day, deadline and time range are fields of the task, kept while it is. 
 From Mon, Overdue and what waits for a new time are read from the tasks, their blocks and their finishes, so an open task
 long past its day stays until it's done or deleted, and a done one goes with its task (`src/core/dayList.ts`).
 
+The diagnostic log that **Settings > Diagnostics** exports is not synced data and none of these periods apply to it. Each
+device keeps its own in the page's local storage, never sent: the newest 2,000 entries from the last 7 days
+(`frontend/src/core/diagnosticLog.ts`). It holds errors, syncs and the app's comings and goings, and nothing anyone
+wrote in a record.
+
 ## The configuration
 
 [config/retention.yaml](../config/retention.yaml) holds a block per environment: `prod`, `staging` and `local`, each
@@ -233,7 +238,7 @@ saves it to Files.
 - The job reads the partition and streams a zip into the files bucket at `exports/<hashed sub>/<random>.zip`, holding no
   more in memory than the attachments' names: records and notes go into the zip as they're read. Every key it reads from
   the person's items, a file's or the export's, must be under the person's own prefix, or it's refused. It holds:
-  - `README.md`, saying what's where;
+  - `README.md`, saying what's where, with the sign-in's email from the user pool;
   - `records/<type>.json`, every record of every type the server holds, read generically, so a new type such as notes
     comes along without a change here. Each record is its id and its fields' values, without sync's clocks. Deleted
     records within their 30 days are included with `deleted_at`, and expired ones that TTL hasn't reached yet aren't;
@@ -247,6 +252,9 @@ saves it to Files.
 - `GET /account/export` says `building`, `failed` (also for one still building after 20 minutes) or `ready` with a
   download link through the files distribution that works for 5 minutes. The link is handed out once; asked for again,
   the answer is `none`, and the person exports again.
+- An export counts against the person's hourly download limit, as an attachment's link does: the zip's size is added
+  as its link is handed out, past the limit if it must, so one export bigger than the room left still goes whole. Once
+  the hour's downloads are used up, `POST /account/export` answers 429 `download_rate` with the hour it lifts.
 - The bucket's lifecycle deletes `exports/` a day after each was made, which S3 does within a day of that, so an export
   lasts up to two days.
 - Settings come with the records, in `records/settings.json`. Choices kept on one device only, such as its appearance,

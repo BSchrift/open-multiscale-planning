@@ -1,12 +1,12 @@
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
-import { localToInstant } from '../../../core/dates';
-import { CALENDAR_ID, getRecord, outcomeId, weekPlanId } from '../../../core/records';
+import { CALENDAR_ID, getRecord, outcomeId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { renderScreen } from '../../app/testing';
 import type { HarnessOptions } from '../../app/testing';
 import { listRows } from './list';
+import { at, block, planned, task, ZONE } from './today-testing';
 
 afterEach(() => {
   cleanup();
@@ -77,14 +77,6 @@ describe("the list's rows", () => {
   });
 });
 
-// Monday, Nov 2 in Chicago.
-const ZONE = 'America/Chicago';
-const DAY = '2026-11-02';
-const at = (time: string) => localToInstant(DAY, m(time), ZONE);
-const task = (w: Writer, id: string, title: string) => w.create('task', { kind: 'project', project_id: 'p', title, estimate_min: 180 }, id);
-const block = (w: Writer, id: string, taskId: string, from: string, to: string, extra: Record<string, unknown> = {}) =>
-  w.create('time_block', { task_id: taskId, start: at(from), end: at(to), tz: ZONE, ...extra }, id);
-
 async function open(seed: (w: Writer) => Promise<unknown>, time: string, options: HarnessOptions = {}) {
   return renderScreen('today', {
     now: at(time),
@@ -92,7 +84,7 @@ async function open(seed: (w: Writer) => Promise<unknown>, time: string, options
     layout: 'phone',
     ...options,
     seed: async (w) => {
-      await w.create('week_plan', { week_start: DAY, finished_at: at('08:00') }, weekPlanId(DAY));
+      await planned(w);
       await seed(w);
     },
   });

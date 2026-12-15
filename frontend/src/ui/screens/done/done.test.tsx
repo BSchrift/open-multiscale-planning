@@ -2,7 +2,8 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { loadAnalyticsData, weekAnalytics } from '../../../core/analytics';
-import { instantMs, localToInstant } from '../../../core/dates';
+import { instantMs } from '../../../core/dates';
+import { instantAt } from '../../../core/time-testing';
 import { getRecord, listRecords, outcomeId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import type { BlockResult } from '../../../core/types';
@@ -17,10 +18,7 @@ const ZONE = 'America/Chicago';
 const NOW = '2026-11-12T23:40:00Z';
 const THU = '2026-11-12';
 const WED = '2026-11-11';
-const at = (time: string, date = THU) => {
-  const [h, m] = time.split(':').map(Number);
-  return localToInstant(date, h! * 60 + m!, ZONE);
-};
+const at = (time: string, date = THU) => instantAt(date, time, ZONE);
 
 const block = (w: Writer, id: string, owner: Record<string, string>, from: string, to: string, date = THU) =>
   w.create('time_block', { ...owner, start: at(from, date), end: at(to, date), tz: ZONE }, id);

@@ -41,7 +41,7 @@ final class TodayUITests: ShellTestCase {
         // usual zoom, where the day is clear of the strip and the Capture button, and let go after the hold. No swipe up
         // first: that swipe, the first gesture after the launch, once moved nothing on CI's Simulator, as the first tap
         // after a launch now and then doesn't land, and the test read the day as if it had moved.
-        let now = day.images["Current time"]
+        let now = day.images.matching(NSPredicate(format: "label BEGINSWITH 'Now, '")).firstMatch
         let (top, bottom) = todaysClearBand(app)
         let holdY = { now.frame.maxY + 108 }
         let clear = NSPredicate { _, _ in now.exists && holdY() >= top() && holdY() <= bottom }
@@ -376,6 +376,23 @@ final class TodayUITests: ShellTestCase {
         heading.tap()
         exists(app.webElement("Buy flour done"))
         XCTAssertLessThanOrEqual(heading.frame.maxX, app.frame.maxX + 0.5, "the heading runs off the screen")
+    }
+
+    /// What's left from before this week is one row above Today's list, counted in its heading, 44pt tall, and it opens
+    /// this week's planning. That planning opens at Pick tasks, with the task under Needs a new time, is
+    /// e2e/day-list.spec.ts's: on iOS 26.2 a page XCUITest reads before its content arrives stays empty in the tree (see
+    /// onTab), and planning, not being a tab, can't be hidden and shown again to bring it in, so this test goes by the
+    /// app's word that planning shows rather than reading it.
+    func testWhatsLeftFromLastWeekIsOneRowThatOpensPlanning() throws {
+        let app = launchApp(seed: "Seed left from last week")
+        allowNotificationsIfAsked()
+        let heading = app.webButton(startingWith: "For today, 2 tasks")
+        onToday(heading, in: app)
+        let row = app.webButton("1 needs a new time. Open Needs a new time in planning")
+        exists(row)
+        XCTAssertGreaterThanOrEqual(row.frame.height, 44, "the row is under 44pt")
+        XCTAssertFalse(app.webElement("Return the drill done").exists, "last week's task is ticked from the list")
+        app.tap(row, showing: "planning")
     }
 
     func testABlocksNotificationActionAnswersItInToday() {

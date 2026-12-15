@@ -6,13 +6,13 @@ import { join } from 'node:path';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { localToInstant } from '../../../core/dates';
-import { CALENDAR_ID, getRecord, listRecords, outcomeId, setWeekPick, updateSettings, weekPickId, weekPlanId } from '../../../core/records';
+import { getRecord, listRecords, outcomeId, setWeekPick, weekPickId, weekPlanId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { holdDown, holdTimers, pass, renderScreen, watchView } from '../../app/testing';
 import type { HarnessOptions } from '../../app/testing';
 import { placePlanningParams } from '../../components/planning/usePlanning';
 import type { PlanningPlace } from '../../components/planning/usePlanning';
+import { at, block, midweek, MON, planned, TUE, week, WED, ZONE } from '../week/week-testing';
 
 afterEach(cleanup);
 afterEach(() => localStorage.clear());
@@ -26,64 +26,8 @@ vi.mock('../../components/planning/usePlanning', async (actual) => {
 });
 afterEach(() => void (estimate.read = true));
 
-// The harness clock reads Monday, Nov 2 at 2pm in Chicago.
-const ZONE = 'America/Chicago';
-const MON = '2026-11-02';
-const TUE = '2026-11-03';
-const WED = '2026-11-04';
-const at = (time: string, date = MON) => {
-  const [h, m] = time.split(':').map(Number);
-  return localToInstant(date, h! * 60 + (m ?? 0), ZONE);
-};
-
-/** The week Week's tests use: closed overnight and on weekday working hours, with a block on Monday to Wednesday. */
-async function week(w: Writer) {
-  await updateSettings(w, {
-    availability: [
-      { days: 'all', from: 22 * 60, to: 7 * 60, projects: true, one_offs: true },
-      { days: 'weekdays', from: 9 * 60, to: 17 * 60, projects: true, one_offs: true },
-    ],
-  });
-  await w.create('project', { title: 'Write the report', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'p');
-  await w.create('task', { kind: 'project', project_id: 'p', title: 'Draft the summary', estimate_min: 120 }, 't1');
-  await w.create('task', { kind: 'one_off', title: 'Paint the fence', estimate_min: 60 }, 't2');
-  await w.create('practice', { title: 'Piano practice', target_min: 30, per: 'day', state: 'active' }, 'pr');
-  await w.create('time_block', { task_id: 't1', start: at('18:00', TUE), end: at('19:00', TUE), tz: ZONE }, 'b1');
-  await w.create('time_block', { practice_id: 'pr', start: at('07:00', WED), end: at('07:30', WED), tz: ZONE }, 'b2');
-  await w.create('time_block', { task_id: 't2', start: at('07:30'), end: at('08:30'), tz: ZONE }, 'b3');
-  await w.create('calendar_source', { google_id: 'family', name: 'Family', mode: 'info' }, 'family');
-  await w.create(
-    'calendar',
-    {
-      connected: true,
-      events: [
-        { id: 'e1', calendar: 'work', title: 'Quiz night', start: at('18:30', TUE), end: at('19:30', TUE) },
-        { id: 'e2', calendar: 'family', title: 'Street fair', start: at('12:00', '2026-11-05'), end: at('13:00', '2026-11-05') },
-      ],
-    },
-    CALENDAR_ID,
-  );
-}
-
 const open = (options: HarnessOptions & { params?: Record<string, string>; close?(): void } = {}) =>
   renderScreen('today', { zone: ZONE, layout: 'phone', ...options, seed: async (w) => { await week(w); await options.seed?.(w); } });
-
-const planned = (w: Writer) => w.create('week_plan', { week_start: '2026-11-02', finished_at: at('08:00', '2026-11-02') }, weekPlanId('2026-11-02'));
-
-const block = (id: string) => (t: { db: Parameters<typeof getRecord>[0] }) => getRecord(t.db, 'time_block', id);
-
-// Wednesday at noon, after Monday's open evening went to a one off, with 5pm to 9:30pm today planned.
-// From now on that leaves 5h today, 7h on Thursday and Friday and 15h each weekend day: 49h, 44h 30m of it free.
-const midweek = (options: Parameters<typeof open>[0] = {}) =>
-  open({
-    now: '2026-11-04T18:00:00Z',
-    ...options,
-    seed: async (w) => {
-      await w.create('time_block', { task_id: 't2', start: at('17:00'), end: at('22:00'), tz: ZONE }, 'b4');
-      await w.create('time_block', { task_id: 't1', start: at('17:00', WED), end: at('21:30', WED), tz: ZONE }, 'b5');
-      await options.seed?.(w);
-    },
-  });
 
 /** Chooses from Today's title menu, which holds the view, the zoom and the week's jobs. */
 const fromMenu = async (name: string) => {
@@ -488,7 +432,7 @@ describe("the week's strip and figures on Today", () => {
   });
 
   it('a day gone by has a row that opens Done on that day; today and a later day have none', async () => {
-    const t = await midweek();
+    const t = await midweek(open);
     await heading('Today');
     expect(screen.queryByRole('button', { name: /^Done on/ })).toBeNull();
     await userEvent.click((await strip())[3]!);
@@ -501,7 +445,7 @@ describe("the week's strip and figures on Today", () => {
   });
 
   it('mid-week, counts only time still ahead: a past day shows what happened, never free or packed', async () => {
-    await midweek({ seed: planned });
+    await midweek(open, { seed: planned });
     const days = await strip();
     expect(screen.getByText('12h planned')).toBeVisible();
     expect(screen.getByText('44h 30m free')).toBeVisible();
@@ -555,7 +499,7 @@ describe("the week's strip and figures on Today", () => {
   });
 
   it('a past week shows no free time, and a future week all of its own', async () => {
-    await midweek();
+    await midweek(open);
     await userEvent.click(await screen.findByRole('button', { name: 'Previous week' }));
     expect(await screen.findByText('Oct 26 to Nov 1')).toBeVisible();
     expect(screen.getByText('0m free')).toBeVisible();
@@ -665,17 +609,17 @@ describe("the week's blocks on Today's day", () => {
   it('marks the current time on today, and not on another day', async () => {
     await open();
     await heading('Today');
-    const line = screen.getByRole('img', { name: 'Current time' });
+    const line = screen.getByRole('img', { name: /^Now, \d/ });
     expect(screen.getByRole('region', { name: "Today's timeline" })).toContainElement(line);
     await userEvent.click((await strip())[1]!);
     await heading('Tomorrow');
-    expect(screen.queryByRole('img', { name: 'Current time' })).toBeNull();
+    expect(screen.queryByRole('img', { name: /^Now, \d/ })).toBeNull();
   });
 
   it('marks the current time while editing too', async () => {
     await open({ seed: planned });
     await edit();
-    const line = await screen.findByRole('img', { name: 'Current time' });
+    const line = await screen.findByRole('img', { name: /^Now, \d/ });
     expect(line.closest('.dragday')).not.toBeNull();
     // 8 hours after 6am, at Today's 72px an hour.
     expect(line).toHaveStyle({ top: `${8 * 72}px` });
@@ -689,7 +633,7 @@ describe("the week's blocks on Today's day", () => {
       },
     });
     await edit();
-    const line = await screen.findByRole('img', { name: 'Current time' });
+    const line = await screen.findByRole('img', { name: /^Now, \d/ });
     const day = [...line.parentElement!.children];
     const before = (e: Element) => !!(e.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING);
     const zones = day.filter((e) => e.matches('.dzone'));

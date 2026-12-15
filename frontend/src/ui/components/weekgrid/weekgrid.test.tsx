@@ -177,7 +177,7 @@ describe('the week grid', () => {
 
     it.each([false, true])("is a line across today's column only, at the time, editing %s", (editing) => {
       const { container } = draw({ now, editing });
-      const line = screen.getByRole('img', { name: 'Current time' });
+      const line = screen.getByRole('img', { name: 'Now, 2pm' });
       expect(container.querySelectorAll('.nowline')).toHaveLength(1);
       expect(line).toHaveClass('nowline');
       expect(container.querySelectorAll('.colbody')[2]).toContainElement(line);
@@ -190,7 +190,7 @@ describe('the week grid', () => {
       const busy = [{ date: '2026-11-04', start: 14 * 60, end: 15 * 60, id: 'e2', title: 'Team call' }];
       const ghosts = [{ date: '2026-11-04', start: 15 * 60, end: 16 * 60, label: 'Wed Nov 4, 3pm', onAccept: vi.fn() }];
       draw({ now, editing, ctx: ctx({ busy }), blocks: [draft], ghosts });
-      const line = screen.getByRole('img', { name: 'Current time' });
+      const line = screen.getByRole('img', { name: /^Now, \d/ });
       const column = line.parentElement!;
       const before = (e: Element) => !!(e.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING);
       const closed = [...column.children].filter((e) => e.matches('.ev-closed'));
@@ -298,7 +298,7 @@ describe('the week grid', () => {
     [true, 2.4, 96],
   ])('zoomed, editing %s, draws its hours taller, labels each one once there is room, and a drag counts by the hour as drawn', (editing, zoom, hr) => {
     const t = draw({ editing, zoom, now: { date: '2026-11-04', minutes: 14 * 60 } });
-    expect(screen.getByRole('img', { name: 'Current time' })).toHaveStyle({ top: `${8 * hr}px` });
+    expect(screen.getByRole('img', { name: /^Now, \d/ })).toHaveStyle({ top: `${8 * hr}px` });
     expect(t.container.querySelector('.colbody')).toHaveStyle({ height: `${17 * hr}px` });
     // A block keeps its time: 5pm is 11 hours below the grid's 6am.
     expect((editing ? block : (n: RegExp) => screen.getByRole('button', { name: n }))(/^Write the report/)).toHaveStyle({ top: `${11 * hr}px`, height: `${hr}px` });

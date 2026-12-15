@@ -43,6 +43,14 @@ export async function closeTask(w: Writer, taskId: string, how: TaskClose, clock
   return applyPlanChange(w, { writes });
 }
 
+/** Deletes tasks as each one's Delete does, freeing what they had picked or placed, in one change with one reverse. */
+export async function deleteTasks(w: Writer, ids: readonly string[], clock: Clock): Promise<PlanChange> {
+  const reverse: RecordWrite[] = [];
+  // The last task closed is the first put back.
+  for (const id of ids) reverse.unshift(...(await closeTask(w, id, 'deleted', clock)).writes);
+  return { writes: reverse };
+}
+
 /**
  * Change the estimate, after a block of a task was made shorter: the task's estimate, and its minutes in that week's
  * plan if it was picked for it, each `by` shorter, never under a quarter hour. Returns the exact reverse, for Undo.

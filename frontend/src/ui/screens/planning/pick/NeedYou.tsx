@@ -13,9 +13,9 @@ import type { PickProps } from './PickStep';
 import { Button } from '../../../components/ds/Button';
 import { Icon } from '../../../components/ds/Icon';
 
-export function needOf(view: PickView) {
+export function needOf(view: PickView, next?: string) {
   const { questions, newTime, due } = view.needYou;
-  return { words: needWords(view.needYou), names: [...questions, ...newTime, ...due].map((i) => i.title).join(', ') };
+  return { words: needWords(view.needYou, next), names: [...questions, ...newTime, ...due].map((i) => i.title).join(', ') };
 }
 
 /** Where an item is in the list: a task's row, or the question asked on a milestone's line or a project past its end. */

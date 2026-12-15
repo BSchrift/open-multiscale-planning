@@ -5,6 +5,7 @@
 
 import { Fragment, useEffect } from 'react';
 import type { ReactNode } from 'react';
+import { marks, readQuery } from '../../core/search';
 import './searchlist.css';
 
 export interface Choice {
@@ -25,17 +26,18 @@ export interface ChoiceGroup {
   choices: readonly Choice[];
 }
 
-/** The letters typed, bold where they match. */
+/** Text with the words typed in bold where they match, as the matcher finds them (core/search.ts). */
 export function mark(text: string, q: string): ReactNode {
-  const i = q ? text.toLowerCase().indexOf(q.toLowerCase()) : -1;
-  if (i < 0) return text;
-  return (
-    <>
-      {text.slice(0, i)}
-      <b>{text.slice(i, i + q.length)}</b>
-      {text.slice(i + q.length)}
-    </>
-  );
+  const ranges = marks(text, readQuery(q));
+  if (!ranges.length) return text;
+  const parts: ReactNode[] = [];
+  let at = 0;
+  for (const [start, end] of ranges) {
+    parts.push(text.slice(at, start), <b key={start}>{text.slice(start, end)}</b>);
+    at = end;
+  }
+  parts.push(text.slice(at));
+  return <>{parts}</>;
 }
 
 export const count = (n: number) => (n === 0 ? 'No matches' : n === 1 ? '1 match' : `${n} matches`);

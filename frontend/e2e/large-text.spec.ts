@@ -12,7 +12,7 @@ import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane, settled, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
-import { openStrip, todayRead } from './today';
+import { openBlock, openStrip, todayRead } from './today';
 
 test.use({ timezoneId: 'America/Chicago' });
 test.beforeEach(({}, info) => test.skip(info.project.name !== 'phone', "the phone's layout"));
@@ -246,7 +246,7 @@ test('at the largest text, each step of weekly planning keeps at least half the 
   await expect(steps).toBeVisible();
   await textSize(page, 53);
   for (const step of ['Inbox', 'Pick', 'Schedule', 'Review']) {
-    const tab = steps.getByRole('button', { name: step, exact: true });
+    const tab = steps.getByRole('button', { name: new RegExp(`^${step}`) });
     await tab.click();
     await expect(tab).toHaveAttribute('aria-current', 'step');
     expect(await scrollingShare(page), `${step}'s share of the screen that scrolls`).toBeGreaterThanOrEqual(0.5);
@@ -315,6 +315,7 @@ test("at the largest text, the task popup's and the note popup's Delete, Cancel 
   await textSize(page, 53);
   await page.getByRole('button', { name: /^Edit task Write chapter two/ }).click();
   const task = page.getByRole('dialog', { name: 'Write chapter two' });
+  expect(await scrollingShareIn(task), "the task popup's share that scrolls").toBeGreaterThanOrEqual(0.5);
   await expectBarApart(task, 'the task popup');
   await page.screenshot({ path: info.outputPath('task-popup-bar-53.png') });
   await task.getByRole('button', { name: 'Cancel' }).click();
@@ -324,8 +325,44 @@ test("at the largest text, the task popup's and the note popup's Delete, Cancel 
   await page.getByRole('button', { name: /^Notes/ }).click();
   await page.getByRole('button', { name: /^Gift ideas for Mum/ }).click();
   const note = page.getByRole('dialog', { name: /^Note: / });
+  expect(await scrollingShareIn(note), "the note popup's share that scrolls").toBeGreaterThanOrEqual(0.5);
   await expectBarApart(note, 'the note popup');
   await page.screenshot({ path: info.outputPath('note-popup-bar-53.png') });
+});
+
+/** The share of a popup's height that shows what scrolls, sampled down its middle, as `scrollingShare` does the screen's. */
+const scrollingShareIn = (popup: Locator) =>
+  popup.evaluate(async (sheet) => {
+    // Measured once it has finished sliding up: partway, most of it is still below the screen.
+    await Promise.all(sheet.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined)));
+    const box = sheet.getBoundingClientRect();
+    let rows = 0;
+    let all = 0;
+    for (let y = Math.max(box.top, 0) + 0.5; y < Math.min(box.bottom, innerHeight); y++, all++) {
+      for (let el = document.elementFromPoint(box.left + box.width / 2, y); el && sheet.contains(el); el = el.parentElement) {
+        const css = getComputedStyle(el);
+        if (/auto|scroll/.test(css.overflowY) && el.scrollHeight > el.clientHeight + 1) {
+          rows++;
+          break;
+        }
+        if (/sticky|fixed/.test(css.position)) break;
+      }
+    }
+    return all ? rows / all : 0;
+  });
+
+test("at the largest text, the task popup and a block's popup scroll whole, the name with the rest, and keep Save in reach", async ({ page }, info) => {
+  await open(page);
+  await textSize(page, 53);
+  await openBlock(page, page.getByRole('button', { name: /^Write chapter two, 1:30pm to 4:45pm/ }), true);
+  const popup = page.getByRole('dialog', { name: 'Write chapter two' });
+  await expect(popup.locator('.blocksec')).toBeVisible();
+  expect(await scrollingShareIn(popup), "the block popup's share that scrolls").toBeGreaterThanOrEqual(0.5);
+  await page.screenshot({ path: info.outputPath('block-popup-53.png') });
+  // Its own section, under the name, and the bar's buttons can each be scrolled to, whole.
+  await inReach(popup.getByRole('button', { name: 'Mark done' }).first());
+  for (const button of await popup.locator('.taskpopbar').getByRole('button').all()) await inReach(button);
+  await page.screenshot({ path: info.outputPath('block-popup-end-53.png') });
 });
 
 test("at the largest text with the keyboard up, the page panned to the name as on iOS: Capture's sheet ends at the keyboard, the name and Save above it", async ({ page }, info) => {

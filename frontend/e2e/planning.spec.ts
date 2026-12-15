@@ -327,7 +327,7 @@ test('marking tasks done in Pick moves no row, until Pick is entered again', asy
   await page.mouse.move(0, 0);
   await page.screenshot({ path: info.outputPath(`pick-after-done-${info.project.name}.png`) });
 
-  await steps(page).getByRole('button', { name: /Schedule$/ }).click();
+  await steps(page).getByRole('button', { name: /^(3\. )?Schedule/ }).click();
   await steps(page).getByRole('button', { name: /^(2\. )?Pick/ }).click();
   await expect.poll(order).toEqual(['b1', 't1', 't2', 'o1']);
 });

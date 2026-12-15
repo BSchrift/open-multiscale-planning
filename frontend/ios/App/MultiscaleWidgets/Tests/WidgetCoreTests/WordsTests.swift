@@ -29,6 +29,15 @@ final class WordsTests: XCTestCase {
                        "Now and next. Now: Write widget spec, 9am to 10:30am, ends at 10:30am. Synced at 7:58am.")
     }
 
+    /// An hour or more of pause is read in words, not as "1h 10m", which VoiceOver reads letter by letter.
+    func testALongPauseIsReadInWords() {
+        var s = Fixtures.snapshot("paused")
+        let i = s.blocks.firstIndex { $0.id == "spec" }!
+        s.blocks[i].pausedAt = Fixtures.instant("2026-11-18T16:54:00Z")
+        XCTAssertTrue(WidgetState(.ok(s), at: Fixtures.moment("paused")).nowNextLabel(medium: false)
+            .hasPrefix("Now and next. Paused for 1 hour 10 minutes: Write widget spec."))
+    }
+
     func testAnEncryptedSpacesBlockIsReadByItsSpace() {
         XCTAssertEqual(state("encrypted").nowNextLabel(medium: false),
                        "Now and next. Now: a block in Acme work, 9am to 10:30am, ends at 10:30am.")

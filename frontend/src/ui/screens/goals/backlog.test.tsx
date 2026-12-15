@@ -214,6 +214,62 @@ describe('A goal backlog on Goals, desktop', () => {
     expect(screen.getByText('2 selected')).toBeVisible();
   });
 
+  it("moves selected tasks to a project with Move to, the goal's own projects first, with one Undo", async () => {
+    const t = await open(async (w) => {
+      // Another goal's project, made first, still lists after this goal's own; one marked done isn't listed.
+      await w.create('project', { objective_id: 'g2', title: 'Couch to 5k', state: 'active', start: '2026-10-01', end: '2026-12-15' }, 'p0');
+      await w.create('project', { objective_id: 'g1', title: 'Sourdough', state: 'finished', start: '2026-01-01', end: '2026-03-01' }, 'p00');
+      await bread(w);
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Backlog, 2 tasks, 1h 20m' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Select tasks in the backlog for Learn to bake bread' }));
+    const move = screen.getByRole('button', { name: 'Move to…' });
+    expect(move).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Select all' }));
+    await userEvent.click(move);
+    const menu = screen.getByRole('menu', { name: 'Move to' });
+    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Rye bread', 'Couch to 5k']);
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Rye bread' }));
+    expect(await screen.findByText('Moved 2 tasks to Rye bread.')).toBeVisible();
+    expect(await backlogTasks(t)).toEqual([]);
+    const inRye = (await listRecords(t.db, 'task')).filter((x) => x.project_id === 'p1');
+    expect(inRye.map((x) => [x.title, x.milestone_id ?? null]).sort()).toEqual([
+      ['Ask Sam for his focaccia recipe', null],
+      ['Feed the starter', null],
+      ['Watch a shaping video', null],
+    ]);
+    // With no task left in the backlog, Undo takes focus.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus());
+
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect((await backlogTasks(t)).map((x) => x.title)).toEqual(['Ask Sam for his focaccia recipe', 'Watch a shaping video']));
+  });
+
+  it('deletes selected tasks after asking, with one Undo, and focus on the next task', async () => {
+    const t = await open();
+    await userEvent.click(screen.getByRole('button', { name: 'Backlog, 2 tasks, 1h 20m' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Select tasks in the backlog for Learn to bake bread' }));
+    expect(screen.getByRole('button', { name: 'Delete…' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select Ask Sam for his focaccia recipe' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete…' }));
+    // Asked first, with focus on the answer that keeps them.
+    const asked = screen.getByRole('alert');
+    expect(asked).toHaveTextContent('Delete 1 task?');
+    await waitFor(() => expect(within(asked).getByRole('button', { name: 'Cancel' })).toHaveFocus());
+    await userEvent.click(within(asked).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Delete…' })).toHaveFocus());
+    expect(await backlogTasks(t)).toHaveLength(2);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete…' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, delete' }));
+    expect(await screen.findByText('Deleted 1 task.')).toBeVisible();
+    expect((await backlogTasks(t)).map((x) => x.title)).toEqual(['Watch a shaping video']);
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Watch a shaping video done' })).toHaveFocus());
+
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect(await backlogTasks(t)).toHaveLength(2));
+  });
+
   it("never makes a goal active: one with only a backlog that has gone quiet is still asked about", async () => {
     await renderScreen('goals', {
       seed: async (w) => {

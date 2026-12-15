@@ -454,6 +454,10 @@ func (r response) errorCode() string {
 
 func request(t *testing.T, method, path, token string, body []byte, headers ...string) response {
 	t.Helper()
+	// CloudFront answers a GET that carries a body with its own 403, before the API sees it, so a local run catches it.
+	if method == http.MethodGet && len(body) > 0 {
+		t.Fatalf("GET %s with a body: the edge refuses it", path)
+	}
 	req, err := http.NewRequest(method, target.APIURL+path, bytes.NewReader(body))
 	if err != nil {
 		t.Fatal(err)

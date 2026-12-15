@@ -345,6 +345,70 @@ describe('when it syncs', () => {
   });
 });
 
+describe('after a rate limit', () => {
+  const limitedFor = (ms: number) => new SyncError('error', null, Date.parse(NOW) + ms);
+
+  it('syncs again by itself when the limit ends, keeping the outbox until then', async () => {
+    let limited = true;
+    const t = await setup(async (req) => {
+      if (limited) throw limitedFor(90 * SECOND);
+      return t.server.send(req);
+    });
+    await transact(t.db, t.clock, (w) => w.create('task', { kind: 'inbox', title: 'Call the bank' }));
+    t.runner.start();
+    await flush();
+    expect(t.send).toHaveBeenCalledTimes(1);
+    expect((await syncStatus(t.db)).lastError).toBe('error');
+    limited = false;
+    await vi.advanceTimersByTimeAsync(90 * SECOND - 1);
+    expect(t.send).toHaveBeenCalledTimes(1);
+    expect(await outboxCount(t.db)).toBe(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(t.send).toHaveBeenCalledTimes(2);
+    expect(await outboxCount(t.db)).toBe(0);
+    expect(await syncStatus(t.db)).toEqual({ lastSyncAt: NOW, lastError: null });
+    t.runner.stop();
+  });
+
+  it('a sync that fails again before then waits for the later time only', async () => {
+    const t = await setup(async () => {
+      throw limitedFor(t.send.mock.calls.length === 1 ? 60 * SECOND : 90 * SECOND);
+    });
+    t.runner.start();
+    await flush();
+    t.lifecycle.foreground();
+    await flush();
+    expect(t.send).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(90 * SECOND - 1);
+    expect(t.send).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(t.send).toHaveBeenCalledTimes(3);
+    t.runner.stop();
+  });
+
+  it('not once stopped', async () => {
+    const t = await setup(async () => {
+      throw limitedFor(90 * SECOND);
+    });
+    t.runner.start();
+    await flush();
+    t.runner.stop();
+    await vi.advanceTimersByTimeAsync(10 * MINUTE);
+    expect(t.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('without a time to wait for, waits for the next edit, return or 5 minutes, as any failure does', async () => {
+    const t = await setup(async () => {
+      throw new SyncError('error');
+    });
+    t.runner.start();
+    await flush();
+    await vi.advanceTimersByTimeAsync(5 * MINUTE - 1);
+    expect(t.send).toHaveBeenCalledTimes(1);
+    t.runner.stop();
+  });
+});
+
 // The sync KPIs in docs/performance.md.
 describe('what it measures', () => {
   const measures = (name: string) => performance.getEntriesByType('measure').filter((m) => m.name === name);
@@ -750,6 +814,58 @@ describe('startAppSync', () => {
         'x-multiscale-device': await getMeta(platform.db, META.deviceId),
       });
       sync.stop();
+    } finally {
+      vi.doUnmock('./telemetry');
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('after a 429 that says how long, sends nothing to the API until then, telemetry neither, and syncs by itself after', async () => {
+    vi.stubGlobal('window', new EventTarget());
+    let headers: (() => Promise<Record<string, string>>) | undefined;
+    vi.doMock('./telemetry', () => ({
+      startTelemetry: async (deps: { headers(): Promise<Record<string, string>> }) => {
+        headers = deps.headers;
+        return { stop: () => undefined };
+      },
+    }));
+    try {
+      const t = await app();
+      await flush();
+      await t.finishSignIn();
+      await vi.waitFor(() => expect(headers).toBeDefined());
+      let limited = true;
+      const original = t.fetchFn.getMockImplementation()!;
+      t.fetchFn.mockImplementation(async (url, init) =>
+        limited && url.startsWith(API) ? new Response('{"error":"rate_limited"}', { status: 429, headers: { 'retry-after': '120' } }) : original(url, init),
+      );
+      const toApi = () => t.fetchFn.mock.calls.filter(([url]) => url.startsWith(API)).length;
+      // The clock keeps pace with the timers, as it does outside tests.
+      const at = (ms: number) => t.clock.set(Date.parse(NOW) + ms);
+      const first = await transact(t.platform.db, t.clock, (w) => w.create('task', { kind: 'inbox', title: 'Call the bank' }));
+      at(2 * SECOND);
+      await vi.advanceTimersByTimeAsync(2 * SECOND);
+      const sent = toApi();
+      expect((await syncStatus(t.platform.db)).lastError).toBe('error');
+      // The edge would take requests again sooner than it said, but none goes before then.
+      limited = false;
+      const second = await transact(t.platform.db, t.clock, (w) => w.create('task', { kind: 'inbox', title: 'Fix the gate' }));
+      at(4 * SECOND);
+      await vi.advanceTimersByTimeAsync(2 * SECOND);
+      await expect(t.sync.refreshCalendar()).rejects.toMatchObject({ code: 'error' });
+      await expect(headers!()).rejects.toThrow();
+      expect(toApi()).toBe(sent);
+      expect((await syncStatus(t.platform.db)).lastError).toBe('error');
+      expect(await outboxCount(t.platform.db)).toBe(4);
+      at(122 * SECOND);
+      await vi.advanceTimersByTimeAsync(118 * SECOND - 1);
+      expect(toApi()).toBe(sent);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(t.server.record(first)!.title!.v).toBe('Call the bank');
+      expect(t.server.record(second)!.title!.v).toBe('Fix the gate');
+      expect((await syncStatus(t.platform.db)).lastError).toBeNull();
+      expect(await headers!()).toMatchObject({ authorization: 'Bearer access-1' });
+      t.sync.stop();
     } finally {
       vi.doUnmock('./telemetry');
       vi.unstubAllGlobals();

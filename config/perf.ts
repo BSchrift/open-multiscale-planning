@@ -265,6 +265,7 @@ export const KPIS: readonly Kpi[] = [
   },
   { name: 'battery.idle.wakeups', label: 'Idle wakeups in an idle soak', section: 'battery', unit: 'per s', kind: 'run', targets: [{ platforms: ['mac'], scenario: 'idle', p50: 85 }] },
   { name: 'battery.idle.syncs', label: 'Syncs in a 10-minute idle soak', section: 'battery', unit: 'count', kind: 'run', targets: [{ platforms: ['mac'], scenario: 'idle', p50: 2 }] },
+  { name: 'battery.idle.timers', label: 'Timer fires in a 10-minute idle soak', section: 'battery', unit: 'count', kind: 'run', targets: [] },
   {
     name: 'battery.busy.cpu', label: 'CPU time in the busy minute', section: 'battery', unit: 'ms', kind: 'run',
     targets: [

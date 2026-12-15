@@ -83,7 +83,9 @@ npm run ios:sync
 # The test page goes into the copied web assets, which the next sync replaces.
 mkdir -p ios/App/App/public/native-checks
 cp ios/harness/index.html ios/App/App/public/native-checks/index.html
-npx esbuild src/platform/capacitor-checks.ts --bundle --format=esm --target=es2022 --outfile=ios/App/App/public/native-checks/checks.js --log-level=warning "--define:__CHECKS_ENV__=\"$ENV\""
+# With the retention the app copy was built with, as vite.config.ts reads it, for the performance seed's expiries.
+retention="$(node --input-type=module -e "import { readFileSync } from 'node:fs'; import { parse } from 'yaml'; import { loadRetention } from '../config/retention.ts'; console.log(JSON.stringify(loadRetention(process.argv[1], { read: (p) => readFileSync(p, 'utf8'), parse })))" "${RETENTION:-$ENV}")"
+npx esbuild src/platform/capacitor-checks.ts --bundle --format=esm --target=es2022 --outfile=ios/App/App/public/native-checks/checks.js --log-level=warning "--define:__CHECKS_ENV__=\"$ENV\"" "--define:__CHECKS_RETENTION__=$retention"
 
 # Something to share that needs no network.
 echo '<!doctype html><title>Share me</title><p>Share me</p>' > "$work/index.html"

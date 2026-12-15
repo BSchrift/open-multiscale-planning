@@ -176,6 +176,8 @@ test('Move to and Delete in Select: each takes the ticked tasks in one change, w
   expect(await readRecord(page, 'task', 'b2')).toMatchObject({ project_id: 'p1', milestone_id: null });
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
   await expect.poll(async () => (await readRecord(page, 'task', 'b2'))?.project_id).toBe('backlog:g1');
+  // The database has it back before the list is read again, and Select all takes only the rows drawn.
+  await expect(ticks(page)).toHaveCount(2);
 
   await toggle.click();
   await page.getByRole('button', { name: 'Select all' }).click();

@@ -1,8 +1,9 @@
 name: Performance on iPhone
 # The iPhone's performance KPIs (docs/performance.md, "In CI"): nightly when frontend/ changed since the last run, and
-# on a PR when someone adds the perf-ios label, never on every PR, since the macOS runners are few and shared. One
-# runner for about 45 minutes, at most 60, at 05:00 UTC, away from midnight UTC when the iPhone tests' seed waits.
-# Report-only. The nightly's results go to the perf-data branch.
+# on a PR when someone adds the perf-ios label, never on every PR, since the macOS runners are few and shared. Then
+# battery's busy minute and 10-minute idle soak (docs/performance.md, Battery). One runner for about 65 minutes, at
+# most 90, at 05:00 UTC, away from midnight UTC when the iPhone tests' seed waits. Report-only. The nightly's results go
+# to the perf-data branch.
 on:
   schedule:
     - cron: "0 5 * * *"
@@ -24,7 +25,7 @@ jobs:
     outputs:
       run: ${{ steps.check.outputs.run }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
       # The newest iPhone run on perf-data names its commit; nothing changed in frontend/ since means nothing to time.
@@ -42,21 +43,21 @@ jobs:
     needs: changed
     if: needs.changed.outputs.run == 'true'
     runs-on: macos-15
-    timeout-minutes: 60
+    timeout-minutes: 90
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 25
+          node-version: 26
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --ignore-scripts
         working-directory: frontend
       # As CI's iPhone job: the Swift packages cached by Package.resolved, and resolved with retries.
       - id: spm
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/Library/Caches/org.swift.swiftpm
@@ -73,7 +74,7 @@ jobs:
           COMMIT: ${{ github.sha }}
           RUNNER: macos-15
         run: scripts/perf-data.sh ios frontend/test-results/perf-ios/summary/this.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: perf-ios

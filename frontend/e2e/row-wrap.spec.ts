@@ -112,8 +112,8 @@ test('Pick tasks: a long name and a long link wrap inside the name, with the che
   const phone = info.project.name === 'phone';
   await page.clock.install({ time: NOW });
   await openSeeded(page, records);
+  // Nothing in the Inbox, so planning opens on Pick tasks.
   await startPlanningOnToday(page);
-  await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
   const row = (name: string) => page.locator('.tk.editrow').filter({ has: page.getByRole('button', { name: `Edit task ${name}`, exact: true }) });
   const parts = (r: Locator) => [r.locator('.checkcircle'), r.locator('.tp')];
   const name = (r: Locator) => r.locator('.tt');

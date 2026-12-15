@@ -250,28 +250,23 @@ hour each, and the widgets job holds one for about seven minutes. So `scripts/ci
 decides whether a PR runs them, and the run's summary says why. Every push to main, every scheduled run and every run
 started by hand runs both.
 
-Today a PR runs the iPhone jobs when a changed path is something the iPhone app is built from or runs: any file under
-`frontend/` except the Mac app, the browser tests, unit tests and scripts the iPhone build doesn't run; the files in
-`config/` the build reads; `make test-ios`'s scripts and the Makefile; and `ci.yml`. The widgets job runs for the
-widgets' Swift package, the widget and share extensions and what they share with the app.
-
-A narrower rule is coming in its own PR: a change under `frontend/src` will run the iPhone jobs only when it reaches the
-iPhone's native code. The native boundary, `frontend/scripts/native-boundary.txt`, lists the files that talk to native
-code (Capacitor's adapter, the native checks, reminders, the widgets' snapshot, the share queue, app links and the like),
-and `frontend/scripts/native-reach.mjs` walks esbuild's import graph from them to see whether a changed file feeds one.
-Everything else in the web app runs in the iPhone's WebKit as it does in the browser suite's phone project, which every
-PR runs. A PR that changes a flow an iPhone test walks can ask for the jobs with the `ios` label.
+A PR runs the iPhone jobs when it has the `ios` label, or when a changed path is the iPhone's native code
+(`frontend/ios/`), its app shell (what the iPhone's shell hash is made of: `frontend/ios/`, `capacitor.config.json` and
+the packages; and Capacitor's adapter and the native checks, which only the iPhone runs), or what builds the app and runs
+its tests (`cap sync`'s and `make test-ios`'s scripts, the Makefile and `ci.yml`). The rest of the web app, its build
+and its config run in the iPhone's WebKit as they do in the browser suite's phone project, which every PR runs, so they
+skip the iPhone jobs, and main runs them after the merge. [testing.md](testing.md#when-the-iphone-tests-run) says which
+changes should carry the label. The widgets job runs for the widgets' Swift package, the widget and share extensions and
+what they share with the app.
 
 ```mermaid
 flowchart TB
   ev{"Which event?"} -->|"push to main, schedule,<br/>run by hand"| run["Run ios-simulator NO and YES"]
-  ev -->|"pull request"| label{"Has the ios label?<br/>(coming)"}
+  ev -->|"pull request"| label{"Has the ios label?"}
   label -->|"yes"| run
-  label -->|"no"| build{"Changes the native project,<br/>the packages, the build's config,<br/>make test-ios or ci.yml?"}
+  label -->|"no"| build{"Changes the native project,<br/>the app shell (capacitor.config.json,<br/>the packages, Capacitor's adapter),<br/>make test-ios or ci.yml?"}
   build -->|"yes"| run
-  build -->|"no"| src{"Today: any file the iPhone build bundles.<br/>Coming: a file in the native boundary,<br/>or one a boundary file imports"}
-  src -->|"yes"| run
-  src -->|"no"| skip["Skip; the summary says why.<br/>Main runs them after the merge"]
+  build -->|"no"| skip["Skip; the summary says why.<br/>Main runs them after the merge"]
 ```
 
 ## Property tests and fuzzing
@@ -424,5 +419,3 @@ Open PRs on 13 December 2026 that change how testing works, not merged yet:
 | #555 | Pipeline runs take turns with staging's shared test users |
 | #652 | The five-year journey runs late on Sunday, where the week still has room |
 | #433 | CI's browser tests run in Playwright's pinned image |
-
-The native-reach rule for the iPhone jobs, described above, is being built and will have its own PR.

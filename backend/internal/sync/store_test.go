@@ -1222,3 +1222,77 @@ func TestATimeBlockCarriesItsEndForTheIndex(t *testing.T) {
 		t.Fatalf("index holds %v", out.Items)
 	}
 }
+
+// firstUpdateDB runs Before ahead of the first UpdateItem.
+type firstUpdateDB struct {
+	msync.DB
+	Before func()
+	done   bool
+}
+
+func (d *firstUpdateDB) UpdateItem(ctx context.Context, in *dynamodb.UpdateItemInput, opts ...func(*dynamodb.Options)) (*dynamodb.UpdateItemOutput, error) {
+	if !d.done {
+		d.done = true
+		d.Before()
+	}
+	return d.DB.UpdateItem(ctx, in, opts...)
+}
+
+// The calendar worker reads only the blocks that reach its window, through by_block_end. Blocks written before that
+// index carry no block_end, so the first read for a person reads them all, once, and gives those that still reach a
+// window theirs.
+func TestBlocksEndingAfterIndexesOlderBlocksOnce(t *testing.T) {
+	s, client := newStore(t)
+	ctx := context.Background()
+	from := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
+	c := clock(1000, "a")
+	block := func(id, end string) msync.Change {
+		return msync.Change{Type: "time_block", ID: id, Fields: msync.Fields{"start": {V: "2026-10-01T09:00:00Z", C: c}, "end": {V: end, C: c}}}
+	}
+	mustSync(t, s, "abc", 0, block("past", "2026-10-01T10:00:00Z"), block("soon", "2026-11-03T10:00:00Z"),
+		block("changed", "2026-11-04T10:00:00Z"), block("no-end", "later"), task("t1", title("Paint the fence", c)))
+	// As a version before the index wrote them.
+	for _, id := range []string{"past", "soon", "changed"} {
+		if _, err := client.UpdateItem(ctx, &dynamodb.UpdateItemInput{
+			TableName:        aws.String(s.Table),
+			Key:              map[string]types.AttributeValue{"pk": &types.AttributeValueMemberS{Value: "user#abc"}, "sk": &types.AttributeValueMemberS{Value: "rec#time_block#" + id}},
+			UpdateExpression: aws.String("REMOVE block_end"),
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A device changes one between the read and its update, to an end the worker can't read: that write stands.
+	db := &firstUpdateDB{DB: client, Before: func() {
+		mustSync(t, s, "abc", 0, msync.Change{Type: "time_block", ID: "changed", Fields: msync.Fields{"end": {V: "later", C: clock(2000, "a")}}})
+	}}
+	first, err := (&msync.Store{DB: db, Table: s.Table}).BlocksEndingAfter(ctx, "abc", from)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := ids(first); !slices.Equal(got, []string{"changed", "no-end", "past", "soon"}) {
+		t.Fatalf("first read %v", got)
+	}
+	if got := num(t, item(t, client, s.Table, "abc", "rec#time_block#soon")["block_end"]); got != time.Date(2026, 11, 3, 10, 0, 0, 0, time.UTC).UnixMilli() {
+		t.Fatalf("soon's block_end %d", got)
+	}
+	for _, id := range []string{"past", "changed"} {
+		if v, has := item(t, client, s.Table, "abc", "rec#time_block#"+id)["block_end"]; has {
+			t.Errorf("%s has block_end %v", id, v)
+		}
+	}
+
+	mustSync(t, s, "abc", 0, block("new", "2026-11-06T10:00:00Z"))
+	second, err := s.BlocksEndingAfter(ctx, "abc", from)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := ids(second); !slices.Equal(got, []string{"new", "soon"}) {
+		t.Fatalf("second read %v", got)
+	}
+	if second[0].Fields["end"].V == nil || second[0].Type != "time_block" {
+		t.Fatalf("%+v", second[0])
+	}
+	if theirs, err := s.BlocksEndingAfter(ctx, "other", from); err != nil || len(theirs) != 0 {
+		t.Fatalf("another person's: %v %v", theirs, err)
+	}
+}

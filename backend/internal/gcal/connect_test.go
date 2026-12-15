@@ -451,6 +451,79 @@ func TestForgetThatCannotReachGoogleKeepsTheConnectionToTryAgain(t *testing.T) {
 	}
 }
 
+// Disconnecting while Google can't be reached, or asks to slow down, shows them unconnected at once. The connection is
+// kept only to remove Time blocks: it's out of what counts as connected, and each scheduled run tries the removal again
+// until Google answers, then revokes the access and deletes the connection.
+func TestDisconnectThatCannotReachGoogleRemovesTimeBlocksOnALaterRun(t *testing.T) {
+	for name, cut := range map[string]func(*world){
+		"no answer":    func(w *world) { w.fake.Outage(fakes.GoogleOutage{Calls: 1}) },
+		"5xx":          func(w *world) { w.fake.Outage(fakes.GoogleOutage{Calls: 1, Status: http.StatusServiceUnavailable}) },
+		"rate limited": func(w *world) { w.fake.RateLimit(1) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			ctx := context.Background()
+			w.connect(testSub)
+			w.block("b1", "Write the report", at(1), at(2))
+			w.run()
+			stored := w.storedToken(testSub)
+			cut(w)
+			if err := w.g.Disconnect(ctx, testSub); err != nil {
+				t.Fatal(err)
+			}
+			rec := w.calendarRecord(testSub)
+			if rec["connected"].V != false || len(rec["events"].V.([]any)) != 0 || rec["last_error"].V != nil {
+				t.Fatalf("not shown unconnected: %+v", rec)
+			}
+			if w.timeBlocks() == "" || w.storedToken(testSub) != stored || !w.refreshWorks(stored) {
+				t.Fatal("the connection went with Time blocks still in Google")
+			}
+			if has, err := w.conns.Has(ctx, testSub); has || err != nil {
+				t.Fatalf("still counts as connected: %v", err)
+			}
+			if err := w.g.Wake(ctx, []string{testSub}, "req-2"); err != nil || len(w.queued) != 0 {
+				t.Fatalf("an edit woke a run: %+v %v", w.queued, err)
+			}
+			if err := w.g.Dispatch(ctx, "schedule", "req-3"); err != nil || len(w.queued) != 1 || w.queued[0].Sub != testSub {
+				t.Fatalf("left out of the schedule: %+v %v", w.queued, err)
+			}
+			w.run()
+			if w.timeBlocks() != "" || w.storedToken(testSub) != "" || w.refreshWorks(stored) {
+				t.Fatal("Time blocks left, or the token kept or still honoured")
+			}
+			if rec := w.calendarRecord(testSub); rec["connected"].V != false || rec["calendar_id"].V != nil {
+				t.Fatalf("%+v", rec)
+			}
+			lines := w.linesFor(testSub)
+			if line := lines[len(lines)-1]; line["outcome"] != "disconnecting" || line["CalendarRunFailures"] != float64(0) {
+				t.Fatalf("%+v", line)
+			}
+		})
+	}
+}
+
+// Connecting again before the removal is done keeps Time blocks, and its runs mirror the plan as usual.
+func TestReconnectingWhileARemovalWaitsKeepsTimeBlocks(t *testing.T) {
+	w := newWorld(t)
+	ctx := context.Background()
+	w.connect(testSub)
+	w.block("b1", "Write the report", at(1), at(2))
+	w.run()
+	calendarID := w.timeBlocks()
+	w.fake.Outage(fakes.GoogleOutage{Calls: 1})
+	if err := w.g.Disconnect(ctx, testSub); err != nil {
+		t.Fatal(err)
+	}
+	w.connect(testSub)
+	w.run()
+	if w.timeBlocks() != calendarID || w.storedToken(testSub) == "" || w.eventFor("b1") == nil {
+		t.Fatal("the removal reached the new connection")
+	}
+	if has, _ := w.conns.Has(ctx, testSub); !has || w.calendarRecord(testSub)["connected"].V != true {
+		t.Fatalf("%+v", w.calendarRecord(testSub))
+	}
+}
+
 func TestDisconnectStillDisconnectsWhenGoogleAccessIsAlreadyGone(t *testing.T) {
 	w := newWorld(t)
 	w.connect(testSub)

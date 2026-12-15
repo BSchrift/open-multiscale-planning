@@ -13,7 +13,8 @@ async function openPick(page: Page, records: readonly Seed[] = SAMPLE, now = NOW
   await page.clock.install({ time: now });
   await openSeeded(page, records);
   await startPlanningOnToday(page);
-  await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
+  // With items in the Inbox planning opens there; with none, on Pick tasks.
+  if (records.some((r) => r.type === 'task' && r.fields.kind === 'inbox')) await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
   await expect(page.getByRole('heading', { name: /^Pick tasks/ })).toBeVisible();
 }
 

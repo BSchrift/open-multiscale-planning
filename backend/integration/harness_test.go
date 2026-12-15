@@ -73,8 +73,10 @@ type testUser struct{ Username, Password string }
 
 // Config says where a run points and what that target can do.
 type Config struct {
-	Env          string
-	APIURL       string
+	Env    string
+	APIURL string
+	// The gateway's own name behind CloudFront, api-origin.<zone>, on a deployment with a zone.
+	APIOrigin    string
 	Region       string
 	ClientID     string
 	TestUser     *testUser
@@ -129,7 +131,7 @@ func loadConfig(env, confirm, dir, localAPI string, secret secretReader) (*Confi
 	if err := json.Unmarshal(raw, &outputs); err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}
-	cfg := &Config{Env: env, APIURL: outputs["ApiUrl"], Region: file.AWS.Region, ClientID: outputs["TestClientId"], Capabilities: file.Integration.Capabilities}
+	cfg := &Config{Env: env, APIURL: outputs["ApiUrl"], APIOrigin: outputs["ApiOrigin"], Region: file.AWS.Region, ClientID: outputs["TestClientId"], Capabilities: file.Integration.Capabilities}
 	if !strings.HasPrefix(cfg.APIURL, "https://") {
 		return nil, fmt.Errorf("%s: ApiUrl must be https", name)
 	}

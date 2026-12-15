@@ -390,6 +390,26 @@ describe('The green check', () => {
     }
   });
 
+  it("stays until a tap in the iPhone tests that ask, as the debug build's XCUITest can take longer to read it", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    window.multiscaleToastsStay = true;
+    try {
+      await inApp(<Host />);
+      fireEvent.click(screen.getByText('done'));
+      fireEvent.click(screen.getByText('add'));
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(check()).not.toHaveClass('leaving');
+      expect(document.querySelector('.toast')).toBeNull();
+      await userEvent.click(check()!.querySelector('.clearcount')!);
+      await act(() => vi.advanceTimersByTimeAsync(200));
+      expect(check()).toBeNull();
+      expect(document.querySelector('.toast')).toHaveTextContent('Added Fix the gate to One offs.');
+    } finally {
+      delete window.multiscaleToastsStay;
+      vi.useRealTimers();
+    }
+  });
+
   it('goes at once on Esc, which goes no further', async () => {
     await inApp(<Host />);
     fireEvent.click(screen.getByText('done'));

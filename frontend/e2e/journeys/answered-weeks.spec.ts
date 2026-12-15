@@ -52,6 +52,11 @@ test('weeks of answered blocks add up in Analytics, and a pattern changes Schedu
   const phone = info.project.name === 'phone';
   const errors = await start(page, chicago(MONDAYS[0]!, '08:00'));
   await firstRun(page, 'Write a novel');
+  // Finish plan would place each next week's planning a week on, Monday morning, which makes Monday the fuller day and
+  // moves the first pick off Monday evening. With the planning reminder off it places none, so each week plans as the
+  // first does.
+  await tab(page, phone, 'Settings');
+  await pane(page, 'Settings').getByRole('checkbox', { name: "Remind me when next week's planning has no time" }).click();
   await tab(page, phone, 'Goals');
   const project = await addProject(page, phone, 'Write a novel', 'Finish the first draft', '2027-03-26');
   await project.getByRole('button', { name: phone ? '+ Task' : 'Add task', exact: true }).click();

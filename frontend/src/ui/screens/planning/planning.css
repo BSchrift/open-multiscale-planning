@@ -40,6 +40,31 @@
 :where([data-layout]) .fitrows dt{display:inline-flex;align-items:center;gap:var(--space-2)}
 :where([data-layout]) .fitrows dd{margin:0 0 0 auto;white-space:nowrap}
 :where([data-layout]) .fitrows i{display:inline-block;width:10px;height:10px;border-radius:var(--radius-block)}
+/* Review: the week by day, the aims, what's still to schedule and the next planning, each a card. */
+:where([data-layout]) .planning .rvhead{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:var(--space-2) var(--space-4)}
+:where([data-layout]) .planning .rvday{display:flex;padding:0;border:0;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+:where([data-layout='desktop']) .planning .rvdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--space-3)}
+:where([data-layout='desktop']) .planning .rvdays .rvday{flex-direction:column;align-items:center;gap:var(--space-2);text-align:center}
+:where([data-layout='desktop']) .planning .rvdays .rvdn{color:var(--accent-text);font-weight:var(--fw-strong);text-decoration:underline;text-underline-offset:3px}
+:where([data-layout='desktop']) .planning .rvbar{display:flex;flex-direction:column-reverse;width:min(100%,var(--space-16));height:160px;border-radius:var(--radius-block);background:var(--wash);overflow:hidden}
+:where([data-layout='desktop']) .planning .rvbar>span{display:block;width:100%}
+:where([data-layout]) .planning .rvdt{display:flex;flex-direction:column;align-items:inherit}
+:where([data-layout]) .planning .rvdt > :first-child{white-space:nowrap}
+:where([data-layout='desktop']) .planning .rvdays .rvdt{align-items:center}
+:where([data-layout='phone']) .planning .rvdayrows .rvday{width:100%;min-height:var(--tap);align-items:center;gap:var(--space-3);border-top:1px solid var(--hairline)}
+:where([data-layout='phone']) .planning .rvdayrows .rvday:first-child{border-top:0}
+:where([data-layout='phone']) .planning .rvdayrows .rvdn{flex:1 1 auto}
+:where([data-layout='phone']) .planning .rvdayrows .rvdt{align-items:flex-end;text-align:right}
+:where([data-layout='phone']) .planning .rvchev{flex:none;color:var(--ink-3)}
+:where([data-layout]) .planning .rvaims{margin:0;padding:0;list-style:none}
+:where([data-layout]) .planning .rvaims>li{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-1) var(--space-3);padding:var(--space-3) 0;border-top:1px solid var(--hairline)}
+:where([data-layout]) .planning .rvaims>li:first-child{border-top:0}
+:where([data-layout]) .planning .rvname{flex:1 1 auto}
+:where([data-layout]) .planning .rvof{color:var(--ink-2);white-space:nowrap}
+:where([data-layout]) .planning .rvmet{display:inline-flex;align-items:center;gap:var(--space-1);white-space:nowrap}
+:where([data-layout='phone']) .planning .rvmet{flex-basis:100%}
+:where([data-layout]) .planning .rvrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);padding:var(--space-3) 0;border-top:1px solid var(--hairline)}
+:where([data-layout]) .planning .rvrow:first-child{padding-top:0;border-top:0}
 /* The steps: a step's count of what waits on it beside its name, and a step with nothing to decide muted. */
 :where([data-layout]) .planning :is(.steptab,.flowstep):not(.on){color:var(--ink-2)}
 :where([data-layout]) .planning :is(.steptab,.flowstep).none:not(.on){color:var(--ink-3)}

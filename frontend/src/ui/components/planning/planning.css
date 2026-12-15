@@ -7,7 +7,6 @@
 .planset{justify-content:space-between;gap:var(--space-2)}
 /* Planning blocks, in grey: busy time rather than project or one-off work. */
 [data-layout] .lanecard.k-planning{border-left:4px solid var(--line)}
-.nextplan .between{align-items:center}
 :where([data-layout='desktop']) .oochip.planchip{border-color:var(--line);background:var(--wash);color:var(--ink-2)}
 /* The card to plan: its counts wrap only between them; at the largest text, they wrap anywhere and each button has a line. */
 [data-layout] .plancard{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-4);border:1px solid var(--hairline);border-radius:var(--radius-card);background:var(--card);box-shadow:var(--shadow-1)}

@@ -58,13 +58,11 @@ test('the card to plan, next week’s planning task, and finishing it', async ({
   await next.getByRole('button', { name: 'Start planning' }).click();
   await expect(page.getByText('Nov 9 to 15', { exact: true })).toBeVisible();
   await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: /Review$/ }).click();
-  // Review offers the next planning time, this session's a week on, in one tap.
+  // Review shows the next planning time, this session's a week on, and Finish plan makes it.
   const nextTime = page.getByRole('region', { name: 'Next planning' });
-  await expect(nextTime.getByText('Same time as today')).toBeVisible();
-  await nextTime.getByRole('button', { name: /^Schedule planning for Friday, Nov 13 at 10/ }).click();
-  await expect(nextTime.getByText(/^Scheduled for Fri Nov 13, 10/)).toBeVisible();
+  await expect(nextTime.getByText(/^Fri Nov 13, 10/)).toBeVisible();
   await page.getByRole('button', { name: 'Finish plan' }).click();
-  await expect(page.getByText('Week planned.')).toBeVisible();
+  await expect(page.getByText(/^Week planned\. Next planning Fri Nov 13, 10/)).toBeVisible();
   await expect(pane(page, 'Today').getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
   await expect(next).toHaveCount(0);
 

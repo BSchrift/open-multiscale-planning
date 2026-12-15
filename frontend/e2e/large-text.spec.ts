@@ -253,6 +253,17 @@ test('at the largest text, each step of weekly planning keeps at least half the 
     await page.screenshot({ path: info.outputPath(`planning-${step}-53.png`) });
     await inReach(page.locator('[data-continue]'));
   }
+  // Review's day rows keep each day's time on one line.
+  const times = page.getByRole('region', { name: 'Week by day' }).locator('.rvdt > :first-child');
+  await expect(times).toHaveCount(7);
+  const lines = await times.evaluateAll((els) =>
+    els.map((el) => {
+      const text = document.createRange();
+      text.selectNodeContents(el);
+      return `${el.textContent} ${new Set([...text.getClientRects()].map((r) => Math.round(r.top))).size}`;
+    }),
+  );
+  expect(lines.filter((l) => !l.endsWith(' 1'))).toEqual([]);
   // Does it fit's sheet keeps to the screen's width, each figure inside its row.
   await page.locator('.flowtop .fitline').click();
   const sheet = page.getByRole('dialog', { name: 'Does it fit?' });
@@ -362,6 +373,8 @@ const scrollingShareIn = (popup: Locator) =>
 test("at the largest text, the task popup and a block's popup scroll whole, the name with the rest, and keep Save in reach", async ({ page }, info) => {
   await open(page);
   await textSize(page, 53);
+  // At this size Today is a list, drawn once it has read the size: a block found before then is the calendar's.
+  await expect(page.locator('.tdlist')).toBeVisible();
   await openBlock(page, page.getByRole('button', { name: /^Write chapter two, 1:30pm to 4:45pm/ }), true);
   const popup = page.getByRole('dialog', { name: 'Write chapter two' });
   await expect(popup.locator('.blocksec')).toBeVisible();

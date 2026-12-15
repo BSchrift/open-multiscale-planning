@@ -17,6 +17,7 @@ import { Popover } from '../../components/Popover';
 import type { Act } from './model';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../../components/ds/Controls';
 
 /** What can be linked: the goal of a project or of a practice. */
@@ -109,6 +110,7 @@ export function NewGoalForm(props: { label: string; submit: string; onAdd(title:
     >
       <div className={layout === 'phone' ? 'row' : 'row nowrap'}>
         <input
+          maxLength={MAX_TITLE}
           {...tie.field()}
           className="field grow"
           aria-label={props.label}

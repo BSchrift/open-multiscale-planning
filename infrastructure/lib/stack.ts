@@ -137,7 +137,7 @@ export class MultiscaleStack extends Stack {
     if (secondUser(config)) {
       const parameter = `${ssmPrefix}/second-test-user-password`;
       const testUserFunction = new LambdaFunction(this, 'TestUserFunction', {
-        runtime: Runtime.NODEJS_24_X,
+        runtime: Runtime.NODEJS_26_X,
         architecture: Architecture.ARM_64,
         code: Code.fromAsset(join(import.meta.dirname, '../test-user')),
         handler: 'index.handler',
@@ -1091,7 +1091,7 @@ export class MultiscaleStack extends Stack {
       apiOrigin = originHost;
       dashboard.addWidgets(new GraphWidget({ title: 'Edge blocks (us-east-1)', width, left: edge.blocked }));
 
-      // Releases, built and signed on a Mac by scripts/release.sh: the Mac app's disk image on downloads.<zone>, the feed
+      // Releases, as the release pipeline publishes them: the Mac app's disk image on downloads.<zone>, the feed
       // the apps update from on release.<zone>, and the web app on the zone itself. One private bucket, a folder per host.
       // The apps fetch the feed from their own origins: app:// on the Mac, capacitor:// on iPhone. S3 answers CORS and
       // Origin is in the release host's cache key, so every cached copy suits the request it's served to. CloudFront's

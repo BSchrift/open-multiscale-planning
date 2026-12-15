@@ -114,10 +114,20 @@ describe('keeping measures for the iPhone runner', () => {
     const [week, interactive] = JSON.parse(stored.get(KEPT)!) as [string, number][];
     expect(week![0]).toBe('nav.week');
     expect(week![1]).toBeGreaterThanOrEqual(12);
-    // The mark as a wall-clock time, since the test measures the launch from its own clock.
-    expect(interactive![0]).toBe('today:interactive@');
-    expect(Math.abs(interactive![1] - Date.now())).toBeLessThan(5000);
+    // The mark as the time from the page's own start, its web view's navigation, as the browser runner times a start.
+    expect(interactive![0]).toBe('today:interactive');
+    expect(interactive![1]).toBe(Math.round(performance.getEntriesByName('today:interactive', 'mark')[0]!.startTime * 10) / 10);
     performance.clearMarks('today:interactive');
+  });
+
+  it('keeps adding to what earlier launches kept, until the test page starts again', () => {
+    const stored = new Map<string, string>([[KEEP, '1'], [KEPT, JSON.stringify([['today:interactive', 900]])]]);
+    vi.stubGlobal('localStorage', { getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => void stored.set(k, v) });
+    // A new launch of the app is a new page.
+    perf.reset();
+    perf.start('nav.week', performance.now() - 12);
+    perf.stop('nav.week');
+    expect((JSON.parse(stored.get(KEPT)!) as [string, number][]).map(([name]) => name)).toEqual(['today:interactive', 'nav.week']);
   });
 });
 

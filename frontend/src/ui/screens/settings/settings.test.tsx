@@ -1027,6 +1027,9 @@ describe('Data retention', () => {
     expect(page.getByRole('heading', { level: 2, name: 'Kept until you delete it' })).toBeVisible();
     expect(page.getByText('Notes: kept until you delete them, even once what they belong to is done or gone.')).toBeVisible();
     expect(page.getByText('Photos and files on notes: kept with the note, and counted in your storage while kept.')).toBeVisible();
+    // What's copied from Google goes with the connection, not when they delete it (docs/retention.md).
+    expect(page.queryByText(/and your calendars\./)).toBeNull();
+    expect(page.getByText('Google Calendar: the calendars and events copied from it, until you disconnect or remove access in Google.')).toBeVisible();
     expect(page.queryAllByRole('button').filter((b) => !/^Back/.test(b.getAttribute('aria-label') ?? ''))).toEqual([]);
     expect(page.queryAllByRole('textbox')).toEqual([]);
     expect(screen.getByRole('button', { name: 'Back to Settings' })).toBeVisible();

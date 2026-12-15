@@ -924,7 +924,7 @@ export async function buildConfig(dir: string): Promise<Record<string, string>> 
     // JSON is YAML too.
     files[`${env}.yaml`] = JSON.stringify(bundleId ? { app: { bundleId } } : {});
     const key = releaseKeyIn(dir, env);
-    if (!key) throw new Error(`${dir} has no ${env}.release-key.pem. Release ${env} from the Mac once first.`);
+    if (!key) throw new Error(`${dir} has no ${env}.release-key.pem. Make one with node scripts/release-files.ts key (docs/releasing.md, The release keys).`);
     files[`${env}.release-key.pub`] = key;
   }
   return files;

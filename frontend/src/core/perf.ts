@@ -9,7 +9,8 @@ export const MEASURE_LIMIT = 500;
 
 /**
  * The iPhone's test page sets KEEP, and then the app also keeps each measure in KEPT, where the page reads them after
- * the session (PerfUITests.swift): XCUITest can't read the app's page itself.
+ * the session (PerfUITests.swift): XCUITest can't read the app's page itself. Each launch adds to what the launches
+ * before it kept, until the test page clears it.
  */
 export const KEEP = 'multiscale.perf.keep';
 export const KEPT = 'multiscale.perf.kept';
@@ -21,7 +22,7 @@ let keeping: [string, number][] | null | undefined;
 
 function keep(name: string, value: number) {
   try {
-    if (keeping === undefined) keeping = localStorage.getItem(KEEP) === '1' ? [] : null;
+    if (keeping === undefined) keeping = localStorage.getItem(KEEP) === '1' ? (JSON.parse(localStorage.getItem(KEPT) ?? '[]') as [string, number][]) : null;
     if (!keeping) return;
     keeping.push([name, Math.round(value * 10) / 10]);
     localStorage.setItem(KEPT, JSON.stringify(keeping));
@@ -115,8 +116,8 @@ export const perf = {
     started.set(`mark:${name}`, 0);
     afterPaint(() => {
       const mark = performance.mark(name);
-      // On the wall clock, which the test's launch time is on too.
-      keep(`${name}@`, performance.timeOrigin + mark.startTime);
+      // From the page's own start, its web view's navigation, as the browser runner times a start.
+      keep(name, mark.startTime);
     });
   },
   /** For tests. */

@@ -19,6 +19,7 @@ import { Button } from '../../../components/ds/Button';
 import { WeekPills } from '../../../components/ds/WeekPills';
 import type { WeekChoice } from '../../../components/ds/WeekPills';
 import { Icon } from '../../../components/ds/Icon';
+import { MAX_TITLE } from '../../../../core/captureTitle';
 import { useFieldError } from '../../../components/ds/Controls';
 
 /** What's being added, and where. */
@@ -148,6 +149,7 @@ function MilestoneForm(props: PickProps & { plan: ProjectPlan; phone: boolean; o
         <span className="small strong">New milestone in {plan.project.title}</span>
         <div className={props.phone ? 'stack8' : 'row'}>
           <input
+            maxLength={MAX_TITLE}
             className="field grow"
             autoFocus
             aria-label="Milestone name"

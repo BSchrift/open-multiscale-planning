@@ -9,6 +9,8 @@ import type { Database, SAHPoolUtil, Sqlite3Static } from '@sqlite.org/sqlite-wa
 import wasmUrl from '@sqlite.org/sqlite-wasm/sqlite3.wasm?url';
 import type { SqlDriver, SqlValue } from '../core/db';
 import { sqliteWasmDriver } from './sqlite-wasm-driver';
+import { quietCopy } from './quiet-copy';
+import type { QuietCopy } from './quiet-copy';
 import { FILE, FILE_HASH, get, put, sha256 } from './web-file';
 
 /** open answers false where this browser can't give SQLite synchronous access to OPFS, and nothing else is sent. */
@@ -23,6 +25,7 @@ let sqlite3: Sqlite3Static;
 let pool: SAHPoolUtil;
 let db: Database;
 let driver: SqlDriver;
+let copier: QuietCopy;
 
 /**
  * Safari before 16.4 has access handles whose methods are async, which the pool can't use, and Safari's private windows
@@ -78,41 +81,19 @@ async function open(): Promise<boolean> {
   }
   db = new pool.OpfsSAHPoolDb(NAME);
   driver = sqliteWasmDriver(db);
-  copied = changes();
+  copier = quietCopy({ changes: () => Number(db.changes(true)), inTransaction: () => !sqlite3.capi.sqlite3_get_autocommit(db), copy });
   return true;
 }
 
-// shortcut: changes are copied, as a whole file, to IndexedDB once QUIET_MS has passed with no change, so the bundle
-// before this one finds them after a rollback; that costs what each save did before OPFS, but in this worker rather than
-// on the page. A first sync's pages come further apart than 200ms on a slow link, and a copy between them held up the
-// next page while it ran, so it waits for 2 seconds without a change: a rollback within 2 seconds of an edit misses that
-// edit.
-// Drop the copy and the FILE_HASH check in a release after OPFS has shipped, once no browser can go back to a bundle from
-// before OPFS, and keep the first import of FILE for browsers that skip this release.
-const QUIET_MS = 2000;
-let copied = 0;
-// The changes the copy waiting to start is timed from. Only a new change starts the wait again: a page that goes on
-// reading, as one busy drawing and loading screens does, would otherwise hold the copy back for as long as it reads.
-let waitingFor = -1;
-let timer: ReturnType<typeof setTimeout> | undefined;
-let copying = Promise.resolve();
-const changes = () => Number(db.changes(true));
-
-function copySoon() {
-  const now = changes();
-  if (now === copied || now === waitingFor) return;
-  waitingFor = now;
-  clearTimeout(timer);
-  timer = setTimeout(() => {
-    waitingFor = -1;
-    copying = copying.then(copy);
-  }, QUIET_MS);
-}
+// shortcut: changes are copied, as a whole file, to IndexedDB once QUIET_MS (quiet-copy.ts) has passed with no change,
+// so the bundle before this one finds them after a rollback; that costs what each save did before OPFS, but in this
+// worker rather than on the page. A first sync's pages come further apart than 200ms on a slow link, and a copy between
+// them held up the next page while it ran, so it waits for 2 seconds without a change: a rollback within 2 seconds of an
+// edit misses that edit.
+// Drop the copy, quiet-copy.ts with it, and the FILE_HASH check in a release after OPFS has shipped, once no browser
+// can go back to a bundle from before OPFS, and keep the first import of FILE for browsers that skip this release.
 
 async function copy() {
-  // Never inside a transaction, when the file can hold pages that aren't committed.
-  if (!sqlite3.capi.sqlite3_get_autocommit(db)) return copySoon();
-  copied = changes();
   const bytes = pool.exportFile(NAME) as Uint8Array<ArrayBuffer>;
   try {
     await put({ [FILE]: bytes, [FILE_HASH]: await sha256(bytes) });
@@ -122,10 +103,7 @@ async function copy() {
 }
 
 async function close() {
-  clearTimeout(timer);
-  waitingFor = -1;
-  await copying;
-  if (changes() !== copied) await copy();
+  await copier.flush();
   await driver.close();
 }
 
@@ -150,7 +128,7 @@ const scope = self as unknown as { onmessage: (event: MessageEvent<OpfsRequest>)
 scope.onmessage = async ({ data }) => {
   try {
     const result = await answer(data);
-    if (data.op !== 'open' && data.op !== 'close') copySoon();
+    if (data.op !== 'open' && data.op !== 'close') copier.changed();
     scope.postMessage({ id: data.id, result });
   } catch (err) {
     const { name, message } = err instanceof Error ? err : new Error(String(err));

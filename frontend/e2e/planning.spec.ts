@@ -315,6 +315,10 @@ test('marking tasks done in Pick moves no row, until Pick is entered again', asy
   const order = () => rows.evaluateAll((els) => els.map((el) => el.getAttribute('data-task')));
   await expect(rows).toHaveCount(4);
   expect(await order()).toEqual(['t1', 't2', 'b1', 'o1']);
+  // A tick shows as soon as Mark done saves, before the week is read again; once it is, a done row loses its Suggested
+  // line. Rows are checked, and Pick entered again, only then: entered sooner, Pick holds the order from before the ticks.
+  const suggested = page.locator('.plist li[data-task="t1"], .plist li[data-task="t2"]').getByText('★ Suggested');
+  await expect(suggested).toHaveCount(2);
   await page.screenshot({ path: info.outputPath(`pick-before-done-${info.project.name}.png`) });
 
   await page.getByRole('checkbox', { name: 'Mark done: Collect the sources' }).click();
@@ -322,6 +326,7 @@ test('marking tasks done in Pick moves no row, until Pick is entered again', asy
   await page.getByRole('checkbox', { name: 'Mark done: Write chapter one' }).click();
   await expect(page.getByText('Write chapter one done.')).toBeVisible();
   await expect(page.getByRole('checkbox', { name: 'Mark done: Write chapter one' })).toBeChecked();
+  await expect(suggested).toHaveCount(0);
   expect(await order()).toEqual(['t1', 't2', 'b1', 'o1']);
   // Off the circle, so its name doesn't cover the row in the screenshot.
   await page.mouse.move(0, 0);

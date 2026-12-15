@@ -91,8 +91,6 @@ final class PlanningUITests: ShellTestCase {
     func testPlanningTheNextStretchTakesAMilestoneInWithUndoTypesAnotherOnesDateFinishesThenChangesTheCadence() {
         // Its toasts stay until a tap, so each is read however long the Simulator takes to find it.
         let app = launchApp(seed: "Seed planning stretch", toastsStay: true)
-        // The seed's block in two hours is the first the app reminds about, before planning's own.
-        allowNotificationsIfAsked()
         let on = appToday()
         // Every six weeks, this stretch planned and ending in four days, so planning the next, 5 to 46 days out, is due.
         // On phone Plan opens on the weeks' cards, with the stretch below them.
@@ -141,8 +139,6 @@ final class PlanningUITests: ShellTestCase {
     func testWithNothingPlannedPlanningIsPlacedByHandThenTheFirstStretchIsPlannedFromTodayWithAGoalAddedAndUndone() {
         // The toast's Undo is tapped, so toasts stay until a tap.
         let app = launchApp(seed: "Seed planning nothing planned", toastsStay: true)
-        // The seed's block in two hours is the first the app reminds about.
-        allowNotificationsIfAsked()
         let on = appToday()
 
         // With this week unplanned, the footer of Today's strip offers Plan this week, whose sheet has Choose a time.
@@ -197,8 +193,6 @@ private extension PlanningUITests {
     /// week, since every one of its days is still ahead whatever weekday the seeded clock lands on.
     func openPlanningNextWeek(toastsStay: Bool = false, file: StaticString = #filePath, line: UInt = #line) -> XCUIApplication {
         let app = launchApp(seed: "Seed planning next week", toastsStay: toastsStay)
-        // The seed's block in two hours is the first the app reminds about, before planning's own.
-        allowNotificationsIfAsked()
         // On phone Plan opens on this week's and next week's cards, which Week's tab had.
         app.open("Plan", file: file, line: line)
         onTab("Plan", app.labeled("Next week"), in: app, file: file, line: line)

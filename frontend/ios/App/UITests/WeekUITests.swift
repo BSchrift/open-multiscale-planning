@@ -9,8 +9,6 @@ final class WeekUITests: ShellTestCase {
         let monday = monday(of: today)
         // The move's toast is read after Move here, so toasts stay until a tap.
         let app = launchApp(seed: "Seed week", toastsStay: true)
-        // The seed's blocks to come are something to remind about.
-        allowNotificationsIfAsked()
 
         // Today opens scrolled down its day, and the week's row, with its arrows, goes up with it: the page goes back up
         // to it first.
@@ -72,7 +70,6 @@ final class WeekUITests: ShellTestCase {
 
     func testEditingThisWeeksPlanASuggestionPlacesPickedWorkWithUndoThenTheDrawerAddsATask() {
         let app = launchApp(seed: "Seed week", toastsStay: true)
-        allowNotificationsIfAsked()
         // Edit this week's plan is in the menu beside Today's title, which goes up with the week as Today opens scrolled
         // down its day. The menu's button opens a menu, so iOS can type it as a pop-up button.
         let menu = app.labeled("View and week")

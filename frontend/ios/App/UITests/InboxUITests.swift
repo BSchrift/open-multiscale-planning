@@ -63,11 +63,13 @@ final class InboxUITests: ShellTestCase {
         exists(app.webText("Water the plants is now a practice."))
 
         // Buy stamps, the last: Delete, under More, asks first. Process closes itself after it, and the toast that waits
-        // for its check still has Undo, which brings the item back.
+        // for its check still has Undo, which brings the item back. This test's toasts stay, so the check does too, until a
+        // tap puts it away.
         app.tapLabeled("More for Buy stamps", until: app.labeled("Delete…"))
         app.tapLabeled("Delete…", until: app.labeled("Yes, delete"))
         app.tapLabeled("Yes, delete")
-        exists(app.webText("Deleted Buy stamps."))
+        let processed = app.page.staticTexts.matching(NSPredicate(format: "label ENDSWITH ' processed'")).firstMatch
+        app.tap(processed, until: app.webText("Deleted Buy stamps."))
         app.tapLabeled("Undo", until: app.webButton("Inbox, 2 to sort"))
 
         // Its › opens Process on it first. Mark done finishes it as any task finishes rather than deleting it, and Process
@@ -77,11 +79,12 @@ final class InboxUITests: ShellTestCase {
         exists(app.webText("Marked Buy stamps done."))
 
         // Fix the gate, the last: A goal's backlog opens a sheet of the goals, and Add files it in the one chosen. Process
-        // closes itself after it, and the Inbox is clear: the item's toast waits until the check over the page has gone.
+        // closes itself after it, and the Inbox is clear: the item's toast waits until the check over the page has gone,
+        // which a tap puts away.
         fromPlaceList("A goal's backlog", in: app)
         app.tapLabeled(startingWith: "Keep the house", until: app.labeled("Add to the backlog for Keep the house"))
         app.tapLabeled("Add to the backlog for Keep the house")
-        exists(app.webText("Added Fix the gate to the backlog for Keep the house."))
+        app.tap(processed, until: app.webText("Added Fix the gate to the backlog for Keep the house."))
         exists(app.webText("Inbox clear"))
 
         // Each landed where it was sent: both goals, the practice under its goal, and the item under its milestone.

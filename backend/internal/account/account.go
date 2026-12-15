@@ -113,6 +113,9 @@ type Service struct {
 	// Sign makes a download link for an export's key that works until expires. Nil where no files are stored, which has
 	// nowhere to put an export, and in the account function.
 	Sign func(ctx context.Context, key string, expires time.Time) (string, error)
+	// Downloads counts an export against the person's hourly downloads, as their attachments' links count. Nil counts
+	// nothing, as in the account function, which hands out no links.
+	Downloads Downloads
 	// Start runs a job in the account function without waiting for it. Nil runs nothing: the schedule carries
 	// deletions on, as tests do by calling Run.
 	Start func(ctx context.Context, job Job) error
@@ -124,6 +127,14 @@ type Service struct {
 	// Protected are the emails of accounts never deleted, whatever a request says: a deployment's integration test
 	// users, whose suite calls the delete route.
 	Protected []string
+}
+
+// Downloads is the person's hourly download limit. *files.Service implements it.
+type Downloads interface {
+	// DownloadRoom refuses, with a *files.Refusal, once this hour's downloads are used up.
+	DownloadRoom(ctx context.Context, sub string) error
+	// CountDownload adds bytes to this hour's downloads, past the limit if it must.
+	CountDownload(ctx context.Context, sub string, bytes int64) error
 }
 
 // ErrProtected refuses deleting one of Protected.

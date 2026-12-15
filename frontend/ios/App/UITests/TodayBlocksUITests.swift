@@ -4,7 +4,6 @@ import XCTest
 final class TodayBlocksUITests: ShellTestCase {
     func testTheBlockUnderWayStartsFromItsCardCountsDownAndMarkDoneNowFreesTheTimeWithUndoAndTheDayShowsAsAList() {
         let app = launchApp(seed: "Seed today now", toastsStay: true)
-        allowNotificationsIfAsked()
 
         // Today selects the block under way, which keeps to its own times, its buttons waiting for a tap that grows it
         // into its card. Its heading, read after Today's title, says it isn't started.
@@ -57,7 +56,6 @@ final class TodayBlocksUITests: ShellTestCase {
 
     func testSkippingABlockNotStartedTakesItOffTheCalendarUntilUndoAndNotDoneWaitsInNeedsANewTimeToBePlaced() {
         let app = launchApp(seed: "Seed today", toastsStay: true)
-        allowNotificationsIfAsked()
 
         // The block that began six minutes ago without a Start asks Have you started in a sheet of its own, whose Skip
         // takes it off the calendar into To schedule. Its Yes, started is TodayUITests'
@@ -90,7 +88,6 @@ final class TodayBlocksUITests: ShellTestCase {
 
     func testTheRingOnTheBlockUnderWayPausesAndResumesItEachWithAToastWhoseUndoTakesItBack() {
         let app = launchApp(seed: "Seed soon", toastsStay: true)
-        allowNotificationsIfAsked()
 
         // The block under way keeps to its own times, its ring small and silent, until a tap grows it into its card, where
         // the ring is Pause or Resume. The key to the ring is on desktop's Now card only.
@@ -115,7 +112,6 @@ final class TodayBlocksUITests: ShellTestCase {
         // Seeded paused 22 minutes into a 50-minute block that ended ten minutes ago, so the pause ran to the end
         // without waiting for it.
         let app = launchApp(seed: "Seed today paused", toastsStay: true)
-        allowNotificationsIfAsked()
 
         // It ended unanswered, so Today selects it within its own times, asking How did it go?, which grows it to its
         // answers and the Resume that gives back what was left.
@@ -214,7 +210,6 @@ final class TodayBlocksUITests: ShellTestCase {
         app.tap(something, until: start)
         let started = app.startedNow("Buy flour")
         app.tap(start, until: started)
-        allowNotificationsIfAsked()
 
         // Planning this week is the strip footer's, at the top of the page. Its sheet's Skip is saved as the week's skip,
         // with Undo, and once skipped the sheet still offers planning, without Skip.

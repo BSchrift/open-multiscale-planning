@@ -18,6 +18,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
+
+	"github.com/BSchrift/open-multiscale-planning/backend/internal/ddb"
 )
 
 // backfillReadUnitsPerSecond paces the backfill's scan of the whole table, as staging's cleanup is paced
@@ -86,7 +88,7 @@ func (b *Backfill) pass(ctx context.Context, dryRun bool) (BackfillStats, error)
 			ProjectionExpression:     aws.String("pk, sk, seq, #fields.#expires, #fields.deleted_at"),
 			ExpressionAttributeNames: map[string]string{"#expires": ttlAttribute, "#fields": "fields"},
 			ExpressionAttributeValues: map[string]types.AttributeValue{
-				":rec": &types.AttributeValueMemberS{Value: recordPrefix},
+				":rec": &types.AttributeValueMemberS{Value: ddb.RecordPrefix},
 			},
 		})
 		if err != nil {

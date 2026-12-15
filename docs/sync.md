@@ -56,7 +56,7 @@ transaction, and a merge or delete drops the colour that goes.
 
 ## The 10 GB cap per user
 
-Each user's records share one partition of the table, and pull reads them in order through `by_seq`, a local secondary index. On a table with a local index, DynamoDB caps each partition's item collection at 10 GB: the items themselves plus their copies in the index. `by_seq` copies every attribute, so a record counts about twice. Sync never removes a row, deletes included, so a user's collection only grows.
+Each user's records share one partition of the table, and pull reads them in order through `by_seq`, a local secondary index. On a table with a local index, DynamoDB caps each partition's item collection at 10 GB: the items themselves plus their copies in the index. `by_seq` copies every attribute, so a record counts about twice. `by_block_end`, a global index the calendar worker reads to find the time blocks in its window, isn't part of the collection. Sync never removes a row, deletes included, so a user's collection only grows.
 
 At the cap, DynamoDB refuses every write that would grow that user's collection. Their syncs fail with a 500, and the API's log line shows `ItemCollectionSizeLimitExceeded` among its `cancellation_reasons`. The calendar worker's writes for them fail too. Nothing stored is lost, and devices keep unsent changes in their outbox to send again, but a device with changes to send gets nothing back either until there is room.
 

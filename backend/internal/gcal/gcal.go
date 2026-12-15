@@ -94,6 +94,8 @@ const spreadOver = 15 * time.Minute
 // Records is the part of the sync store the worker uses.
 type Records interface {
 	List(ctx context.Context, sub, recordType string) ([]sync.Change, error)
+	Fetch(ctx context.Context, sub, recordType string, ids []string) (map[string]sync.Fields, error)
+	BlocksEndingAfter(ctx context.Context, sub string, from time.Time) ([]sync.Change, error)
 	Push(ctx context.Context, sub string, cursor int64, changes []sync.Change) (sync.Stats, error)
 }
 
@@ -186,7 +188,7 @@ func (g *Google) Run(ctx context.Context, sub, trigger, requestID string, calend
 		return nil
 	}
 	if errors.Is(err, errUnreadable) {
-		if peeked, peekErr := g.Connections.Peek(ctx, sub); peekErr == nil && peeked.Revoked {
+		if peeked, peekErr := g.Connections.Peek(ctx, sub); peekErr == nil && (peeked.Revoked || peeked.Disconnected) {
 			conn, err = peeked, nil
 		}
 	}
@@ -201,6 +203,18 @@ func (g *Google) Run(ctx context.Context, sub, trigger, requestID string, calend
 	if err != nil {
 		finish(append(failed(ErrorFailed), awsError(err)...)...)
 		return err
+	}
+	if conn.Disconnected {
+		// They disconnected while Google couldn't remove Time blocks: this run is another try at it, and nothing else. Not a
+		// failure of the worker's while Google still can't: the next run tries again.
+		if err := g.Disconnect(ctx, sub); err != nil {
+			finish(append(failed(ErrorFailed), awsError(err)...)...)
+			return err
+		}
+		finish(append([]any{"outcome", "disconnecting"}, obs.Metrics(g.Env, g.Now(), map[string]int{
+			"CalendarEventsChanged": 0, "CalendarRunFailures": 0,
+		})...)...)
+		return nil
 	}
 	if conn.Revoked {
 		// Already said: Google refused their token, and they've yet to connect again or disconnect. Google isn't asked.
@@ -412,13 +426,19 @@ func (g *Google) pass(ctx context.Context, conn connection, opts passOptions) (r
 		return counts, err
 	}
 	// Written at once: losing the id to a later failure would leave the next run making another calendar.
-	if ensured != calendarID {
+	store := func() error {
+		if ensured == fieldString(stored, "calendar_id") {
+			return nil
+		}
 		if err := g.writeCalendar(ctx, conn.Sub, stored, map[string]any{"calendar_id": ensured}); err != nil {
-			return counts, err
+			return err
 		}
-		if stored, err = g.calendarRecord(ctx, conn.Sub); err != nil {
-			return counts, err
-		}
+		reread, err := g.calendarRecord(ctx, conn.Sub)
+		stored = reread
+		return err
+	}
+	if err := store(); err != nil {
+		return counts, err
 	}
 
 	now := g.Now()
@@ -428,7 +448,18 @@ func (g *Google) pass(ctx context.Context, conn connection, opts passOptions) (r
 		return counts, err
 	}
 	counts.blocks = len(want)
-	if err := reconcile(ctx, svc, ensured, want, now, from, to, &counts); err != nil {
+	err = reconcile(ctx, svc, ensured, want, now, from, to, &counts)
+	// Once a run: a new calendar Google refuses too fails the run, which waits for the next as any failure does.
+	if refused(err) {
+		if ensured, _, err = newCalendar(ctx, svc, ensured); err != nil {
+			return counts, err
+		}
+		if err := store(); err != nil {
+			return counts, err
+		}
+		err = reconcile(ctx, svc, ensured, want, now, from, to, &counts)
+	}
+	if err != nil {
 		return counts, err
 	}
 
@@ -505,20 +536,28 @@ func (g *Google) serviceFor(ctx context.Context, cfg *oauth2.Config, token *oaut
 	return calendar.NewService(ctx, opts...)
 }
 
-// ensureCalendar returns the Time blocks calendar's id, creating it when there is none or the person deleted it. Before
-// creating one it uses a marked one already in the account, which a create whose answer was lost leaves behind. created
-// says whether this call made the calendar.
+// ensureCalendar returns the Time blocks calendar's id, making a new one when there is none, the person deleted it, Google
+// refuses it, or it isn't one the worker made. Devices can write the id, so it can name any calendar the person has. The
+// worker's carry its mark, or for those made before the mark its name; one passing for the worker's without being it is
+// caught by Google refusing the worker's writes there, which the scope the app holds makes it do. created says whether
+// this call made the calendar.
 func ensureCalendar(ctx context.Context, svc *calendar.Service, id string) (_ string, created bool, _ error) {
 	if id != "" {
-		_, err := svc.Calendars.Get(id).Context(ctx).Do()
-		if err == nil {
+		got, err := svc.Calendars.Get(id).Context(ctx).Do()
+		if err == nil && (got.Description == calendarDescription || got.Summary == CalendarName) {
 			return id, false, nil
 		}
-		if !hasStatus(err, http.StatusNotFound) {
+		if err != nil && !unreadable(err) {
 			return "", false, err
 		}
 	}
-	marked, err := markedCalendar(ctx, svc)
+	return newCalendar(ctx, svc, id)
+}
+
+// newCalendar makes Time blocks, or uses a marked one already in the account, which a create whose answer was lost leaves
+// behind. It never picks skip, the calendar being replaced, and never writes to it.
+func newCalendar(ctx context.Context, svc *calendar.Service, skip string) (_ string, created bool, _ error) {
+	marked, err := markedCalendar(ctx, svc, skip)
 	if err != nil || marked != "" {
 		return marked, false, err
 	}
@@ -529,20 +568,26 @@ func ensureCalendar(ctx context.Context, svc *calendar.Service, id string) (_ st
 	return made.Id, true, nil
 }
 
-// markedCalendar returns the id of a Time blocks the worker made in this account, or "". Only the account's own count:
-// someone else's Time blocks shared with this person carries the same mark. Hidden ones count, since hiding a calendar
-// in Google's list keeps it.
-func markedCalendar(ctx context.Context, svc *calendar.Service) (string, error) {
+// markedCalendar returns the id of a Time blocks the worker made in this account, other than skip, or "". Only the
+// account's own count: someone else's Time blocks shared with this person carries the same mark. Hidden ones count, since
+// hiding a calendar in Google's list keeps it.
+func markedCalendar(ctx context.Context, svc *calendar.Service, skip string) (string, error) {
 	var found string
 	err := svc.CalendarList.List().ShowHidden(true).Pages(ctx, func(page *calendar.CalendarList) error {
 		for _, c := range page.Items {
-			if found == "" && c.Description == calendarDescription && c.AccessRole == "owner" {
+			if found == "" && c.Id != skip && c.Description == calendarDescription && c.AccessRole == "owner" {
 				found = c.Id
 			}
 		}
 		return nil
 	})
 	return found, err
+}
+
+// refused reports Google refusing the worker's write in a calendar: one the app didn't make. Not a 403 for the person's
+// quota or rate.
+func refused(err error) bool {
+	return hasStatus(err, http.StatusForbidden) && errorCode(err) == ErrorFailed
 }
 
 func hasStatus(err error, statuses ...int) bool {
@@ -563,44 +608,63 @@ func fieldString(fields sync.Fields, name string) string {
 
 func isDeleted(fields sync.Fields) bool { return fields["deleted_at"].V != nil }
 
-// desiredEvents returns the event each live block in the window should have, by event id.
-//
-// shortcut: this reads every block, task and practice record, which is fine for a few thousand; add an index by start
-// date if runs get slow.
+// desiredEvents returns the event each live block in the window should have, by event id. It reads only the blocks
+// that end after the window starts, and the tasks and practices those in the window name.
 func (g *Google) desiredEvents(ctx context.Context, sub string, from, to time.Time) (map[string]*calendar.Event, error) {
-	blocks, err := g.Records.List(ctx, sub, "time_block")
+	blocks, err := g.Records.BlocksEndingAfter(ctx, sub, from)
 	if err != nil {
 		return nil, err
 	}
-	titles := map[string]string{}
-	for _, recordType := range []string{"task", "practice"} {
-		records, err := g.Records.List(ctx, sub, recordType)
-		if err != nil {
-			return nil, err
-		}
-		for _, record := range records {
-			titles[record.Type+"#"+record.ID] = fieldString(record.Fields, "title")
-		}
+	type windowBlock struct {
+		id         string
+		task       string
+		practice   string
+		start, end time.Time
 	}
-
-	want := map[string]*calendar.Event{}
+	var live []windowBlock
+	named := map[string][]string{}
 	for _, block := range blocks {
 		start, end, ok := blockTimes(block.Fields)
 		if !ok || isDeleted(block.Fields) || block.Fields["cancelled"].V == true || !end.After(from) || !start.Before(to) {
 			continue
 		}
-		title := titles["task#"+fieldString(block.Fields, "task_id")]
+		b := windowBlock{block.ID, fieldString(block.Fields, "task_id"), fieldString(block.Fields, "practice_id"), start, end}
+		live = append(live, b)
+		if b.task != "" {
+			named["task"] = append(named["task"], b.task)
+		}
+		if b.practice != "" {
+			named["practice"] = append(named["practice"], b.practice)
+		}
+	}
+	titles := map[string]string{}
+	for _, recordType := range []string{"task", "practice"} {
+		if len(named[recordType]) == 0 {
+			continue
+		}
+		records, err := g.Records.Fetch(ctx, sub, recordType, named[recordType])
+		if err != nil {
+			return nil, err
+		}
+		for id, fields := range records {
+			titles[recordType+"#"+id] = fieldString(fields, "title")
+		}
+	}
+
+	want := map[string]*calendar.Event{}
+	for _, b := range live {
+		title := titles["task#"+b.task]
 		if title == "" {
-			title = titles["practice#"+fieldString(block.Fields, "practice_id")]
+			title = titles["practice#"+b.practice]
 		}
 		if title == "" {
 			title = fallbackTitle
 		}
-		id := EventID(block.ID)
+		id := EventID(b.id)
 		want[id] = &calendar.Event{
 			Id: id, Summary: truncate(title, maxTitleRunes), Description: eventText, Status: "confirmed",
-			Start:     &calendar.EventDateTime{DateTime: start.UTC().Format(time.RFC3339)},
-			End:       &calendar.EventDateTime{DateTime: end.UTC().Format(time.RFC3339)},
+			Start:     &calendar.EventDateTime{DateTime: b.start.UTC().Format(time.RFC3339)},
+			End:       &calendar.EventDateTime{DateTime: b.end.UTC().Format(time.RFC3339)},
 			Reminders: &calendar.EventReminders{UseDefault: false, ForceSendFields: []string{"UseDefault"}},
 		}
 	}
@@ -614,12 +678,8 @@ func blockTimes(fields sync.Fields) (start, end time.Time, ok bool) {
 	if err != nil {
 		return start, end, false
 	}
-	endField := fieldString(fields, "ended_at")
-	if endField == "" {
-		endField = fieldString(fields, "end")
-	}
-	end, err = time.Parse(time.RFC3339, endField)
-	return start, end, err == nil && end.After(start)
+	end, ok = sync.BlockEnd(fields)
+	return start, end, ok && end.After(start)
 }
 
 func truncate(s string, limit int) string {

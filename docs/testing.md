@@ -3,7 +3,7 @@
 What the end-to-end tests cover on each platform, and where each suite runs. [AGENTS.md](../AGENTS.md) has the test
 layers and the commands; this page and a page for each feature area under [testing/](testing/) map features to tests.
 **Update the feature's page in the same change as the tests:** a new feature gets a row, and a test that covers a cell
-gets named in it.
+gets named in it. [test-strategy.md](test-strategy.md) has the strategy and the whole test landscape in diagrams.
 
 ## The suites
 
@@ -25,7 +25,7 @@ gets named in it.
 still serves, the release before, since the new one is published only once the suite passes. So the suite's desktop
 journey (`frontend/e2e/deployed/journey.ts`) keeps to steps both releases take, and the compat suite takes it on the old
 bundle as well as the new: main's on CI, and prod's web app's on staging. A step only the new web app can take fails
-there, before prod's Test step meets it. Staging's release step also runs the deployed web suite the way prod's Test
+there, before prod's Test step meets it. Staging's Test step also runs the deployed web suite the way prod's Test
 step does, against the web app staging still serves, before it publishes: a step outside the journey that only the new
 suite takes, such as clearing the checks earlier runs left, fails there first too.
 
@@ -106,46 +106,31 @@ Each feature area has its own page, so changes to different areas don't touch th
 ## When the iPhone tests run
 
 CI's iPhone tests (`ios-simulator`, reported as `ios`) hold two of the few macOS runners for about 55 minutes each, so a
-pull request runs them only when its changes can reach the iPhone's native code. The rest of the web app runs in the
-iPhone's WebKit as it does in the browser e2e's phone project (WebKit, iPhone 13), which every pull request runs.
-`scripts/ci-changes.sh` decides, in CI's changes job, and the run's summary says why.
+pull request runs them only when it changes the iPhone's native code, its app shell or what runs its tests. The web app
+runs in the iPhone's WebKit as it does in the browser e2e's phone project (WebKit, iPhone 13), which every pull request
+runs. `scripts/ci-changes.sh` decides, in CI's changes job, and the run's summary says why.
 
 - **Always:** every push to main, a run started by hand, and a pull request with the `ios` label. Adding the label starts
   a new run. Main's runs take every iPhone test, each in its build, never a smoke set with the rest left to a nightly
   run (owner, 13 December): about 110 macOS minutes a merge, two Macs of about 55 minutes each, from the tests' times.
-- **The native project and the build:** a change to `frontend/ios/`, `capacitor.config.json`, the packages,
-  `vite.config.ts`, the files in `config/` the build reads, `make test-ios`'s scripts, the Makefile or `ci.yml`.
-- **The web app's code, `frontend/src`:** only a file in the native boundary, or a file that one listed under
-  `[with imports]` imports at run time, directly or through other files.
+- **The native code:** `frontend/ios/`, the app, its extensions and widgets, its UI tests and the test page.
+- **The app shell:** what the iPhone's shell hash is made of (`frontend/scripts/shell-hash.ts`): `frontend/ios/`,
+  `capacitor.config.json` and the packages, which hold Capacitor's plugins. And the web app's side of it, which only the
+  iPhone runs: Capacitor's adapter, `frontend/src/platform/capacitor.ts`, and the native checks `make test-ios` bundles
+  into the app, `capacitor-checks.ts`.
+- **What runs the tests:** `cap sync`'s scripts, `make test-ios`'s scripts, the Makefile and `ci.yml`.
 
-**The native boundary** is `frontend/scripts/native-boundary.txt`, each entry with why:
+Everything else skips them: the web app's code in `frontend/src`, its styles, its entry, its build (`vite.config.ts`,
+`index.html`) and `config/`. That includes code that branches on the iPhone (the shell, the keyboard, the safe area,
+the phone's text size) and code whose work native code takes in (the database and queries the plugin's SQLite runs,
+reminders, the widgets' snapshot and actions, the share queue, app links and over-the-air updates). Main runs the
+iPhone tests on every push, after the merge.
 
-- `[with imports]`: files whose work native code takes in. Capacitor's adapter (SQLite, the keychain, notifications, the
-  app's lifecycle, haptics and the plugins), the native checks `make test-ios` bundles, the reminders iOS schedules, the
-  widgets' snapshot and actions, the share queue, app links, over-the-air updates and the native telemetry. What they
-  import counts too: it changes what crosses the bridge or runs on the plugin's SQLite, whose version and query plans
-  aren't the browser's.
-- `[file only]`: files that branch on the iPhone or touch what only it has, but import ordinary app code. The entry, the
-  platform picker, the shell, sync's wiring, sign-in, the keyboard, the status bar, the time wheel, attachments' camera,
-  exports, a hold's haptic tap, and the styles for the safe area, the keyboard (`--keyboard`, `--viewport`) and the
-  phone's text size.
-- `[not on the iPhone]`: files the check below finds that the iPhone app never runs, such as the desktop week.
+**A change the iPhone would see.** Give a pull request the `ios` label when it changes a flow an iPhone test walks
+(Capture, Process, Today, the task popup), code that branches on the iPhone, or what native code takes in, and update
+the iPhone test with it. Without the label, main finds such a break after the merge.
 
-**Reachability** is `frontend/scripts/native-reach.mjs`: esbuild bundles the iPhone app's entry (`src/main.tsx`) and
-each listed file as the iPhone build does, leaving packages out, and its metafile gives each file's imports. Type-only
-imports aren't in it. It takes under a second; a failure runs the iPhone tests.
-
-**Keeping it complete.** `infrastructure/test/ci-changes.test.ts` fails when a file in the iPhone app imports
-Capacitor, branches on `kind === 'ios'` or `data-platform`, calls what only the apps provide (`platform.notifications`,
-`lifecycle`, `widgets`, `shareImport`, `pickDuration`, `haptic`, `onAppLink`, `onDeepLink`, `updates`, `diagnostics`,
-`energy`, `setAppearance`, `openDownload` or `tokens`), uses the safe area, the keyboard's variables, `visualViewport` or
-a file input, and isn't listed. List it in the same pull request, which then runs the iPhone tests.
-
-**A flow an iPhone test drives.** The iPhone tests walk flows such as Capture, Process, Today and the task popup, so
-a pull request that changes one of those flows without reaching native code still breaks the iPhone test that walks it,
-and main finds out after the merge. Give such a pull request the `ios` label, and update the iPhone test with it.
-
-**Check a pull request** the way CI will, with the frontend's packages installed:
+**Check a pull request** the way CI will:
 
 ```sh
 git diff --name-only --no-renames origin/main... | scripts/ci-changes.sh pull_request
@@ -157,11 +142,14 @@ browser phone tests of the same flow, or says why only the iPhone can check it.
 ## Where each suite runs in CI, and what it costs
 
 Everything in the local layer runs on every PR and every push to main, one job per part of `scripts/e2e.sh`, except the
-iPhone's and the widgets' tests, which a PR runs only for changes that reach them (above). Replayed over the 150 PRs
-merged from 2 to 13 December, the native boundary would have skipped the iPhone tests on 47 of them, 16 more than the
-paths alone did: about 23 of the 165 hours a week of macOS runner time PRs' finished iPhone jobs took. None of the 16
-broke an iPhone test. Four had a failed iPhone run, each in tests that failed on main that week or met the Simulator's
-slide-to-type introduction (which `scripts/test-ios.sh` now turns off), and each passed later with no change of its own.
+iPhone's and the widgets' tests, which a PR runs only for changes that reach them (above). Replayed over the 217 PRs
+merged from 1 to 14 December, this rule runs the iPhone tests on 57 of them and skips 160; the rule before it, which
+followed the web app's imports to native code, ran them on 138. The 81 PRs it newly skips took about 228 hours of macOS
+runner time in those two weeks, and a PR's iPhone job waited a median of 35 minutes for a Mac (5.3 hours at the 90th
+percentile). One of the 81 broke the iPhone tests: #455 changed how Process shows an item's details, its iPhone runs
+failed, and main's stayed red for four days until #459 caught the iPhone tests up with the new flow. Under this rule its
+PR would have shown nothing, and main would have found it after the merge. The other failures on those PRs were flakes
+or main's own.
 The iPhone's signed-in tests against staging run every night at 06:41 UTC, and by hand with `gh workflow run ios-staging.yml`, on one macos-15 runner: about 30 minutes a night, two builds of about 5 to 7 minutes each, as in CI's ios, and four tests that each sign in and wait up to 3 minutes for the test user's first sync. That's about 15 hours of macOS a month, which costs nothing while the repository is public; on a private one GitHub bills a macOS minute as ten. The Mac app's journeys run inside e2e-electron: that job went from about 2 min 10 s to about 3 min 25 s on Linux (Playwright's own time from 1.3 to 2.3 min, for 23 tests instead of 13). It still ends long before e2e-browser (about 9 to 13 min) and ios (about an hour), so it adds no time to a PR's checks. If e2e-browser grows past ios, split it by project (desktop and phone) into two jobs rather than moving tests off PRs.
 
 ## Playwright's image

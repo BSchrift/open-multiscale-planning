@@ -62,6 +62,17 @@ extension XCUIApplication {
     func webElement(startingWith prefix: String) -> XCUIElement {
         page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
     }
+    /// Taps a control that opens a screen which isn't a tab, such as planning's flow, then waits for the app's word that
+    /// it shows it, without reading the page, as show(tab:) does; a tap lost, with the control still there, goes again.
+    func tap(_ control: XCUIElement, showing screen: String, file: StaticString = #filePath, line: UInt = #line) {
+        for _ in 0..<2 {
+            let shown = XCTDarwinNotificationExpectation(notificationName: measured + "screen." + screen)
+            MultiscaleUITests.exists(control, file: file, line: line)
+            control.tap()
+            if XCTWaiter.wait(for: [shown], timeout: patience) == .completed { return }
+        }
+        XCTFail("\(screen) never showed. On screen:\n\(debugDescription)", file: file, line: line)
+    }
     /// tapWeb(anyStartingWith:) that waits for what the tap brings, and taps again if the tap was lost, as
     /// tapWeb(_:until:) does.
     func tapWeb(anyStartingWith prefix: String, until effect: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
@@ -176,8 +187,9 @@ func exists(_ element: XCUIElement, timeout: TimeInterval = patience, in owner: 
  * runs its clock from the next 10am (BridgeViewController.swift), where the seed's blocks and the test fit in the day
  * at any hour, or from the next `clockAt`, for a test of another time of day. A test that needs the `realClock` has it,
  * and waits out the last minutes of a day instead. An `offline` app starts with no network (`offlineFlag`). A test
- * that taps a toast's Undo has `toastsStay`, so each toast stays until a tap: on CI's Simulator, finding and tapping
- * Undo has taken longer than the five seconds a toast stays by itself. The first launch in a run allows notifications
+ * that taps a toast's Undo, or reads Process's green check, has `toastsStay`, so each toast and the check stay until a
+ * tap: on CI's Simulator, finding and tapping Undo has taken longer than the five seconds a toast stays by itself, and
+ * the first look for the check came after its 1.4 seconds. The first launch in a run allows notifications
  * on the test page, so no test's app asks (`allowNotifications(on:)`), and a seeded app is returned once Today is drawn
  * (`launchToToday()`).
  */

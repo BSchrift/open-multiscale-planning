@@ -9,7 +9,6 @@ import XCTest
 final class RemindersUITests: ShellTestCase {
     func testStartNotificationsTradeThenStartPlanningAndWorkThenAnEndAnswersPartlyAndACheckInSkipsOnceStartsAreOff() {
         let app = launchApp(seed: "Seed reminders start", remindingOnLeave: true)
-        allowNotificationsIfAsked()
         seen(app.labeled(startingWith: "Shape the dough, 10:10am to 10:40am, Project."), in: app)
 
         // Shape the dough's start comes first. Do next block instead trades its work with the next block's, next week's
@@ -58,7 +57,6 @@ final class RemindersUITests: ShellTestCase {
 
     func testTheCheckInDelayDecidesWhenItsNotificationComesThenAskAgainNextBlockYesStartedAndStillGoingTakeEffect() {
         let app = launchApp(seed: "Seed reminders check-in", remindingOnLeave: true)
-        allowNotificationsIfAsked()
 
         // Shape the dough began at 9:54 unstarted, so after the usual 5 minutes the app asks in place, in a sheet. Closed
         // unanswered, by the backdrop above it, it isn't asked again this session.
@@ -117,7 +115,6 @@ final class RemindersUITests: ShellTestCase {
 
     func testAPausedBlocksResumeThenAPracticesAllAndSkipThenResumeFromItsEndOnceCheckInsAreOff() {
         let app = launchApp(seed: "Seed reminders paused", remindingOnLeave: true)
-        allowNotificationsIfAsked()
         // The block under way, paused: its card, which a tap on the block grows it into, has the ring, whose name says a
         // tap resumes it.
         seen(app.startedNow("Proof the loaf"), in: app)

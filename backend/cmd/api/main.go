@@ -68,7 +68,7 @@ func main() {
 	// Nil where the environment stores no files, so the routes say so, and there's nowhere to build an export.
 	if service := files.FromEnvironment(cfg, store, files.LimitsFor(env)); service != nil {
 		server.Files = service
-		accounts.Sign = service.SignURL
+		accounts.Sign, accounts.Downloads = service.SignURL, service
 	}
 	server.Account = accounts
 	handler := adapter(server.Handler())

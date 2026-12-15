@@ -1,0 +1,1 @@
+Reminders close once their block is answered, moved or deleted, and no longer go missing.

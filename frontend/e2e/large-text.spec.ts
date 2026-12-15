@@ -573,3 +573,25 @@ test("at the largest text, Pick's project names keep their words inside them and
   expect(await over(), 'a project name over a task, scrolled').toEqual([]);
   await page.screenshot({ path: info.outputPath('pick-53-scrolled.png') });
 });
+
+test("at the largest text, the Inbox's last row scrolls clear of the Process button docked over the list", async ({ page }, info) => {
+  await openSeeded(page, [
+    { type: 'task', id: 'i1', fields: { kind: 'inbox', title: 'Book the car service', estimate_min: 15, tags: ['errands', 'calls'] } },
+    { type: 'task', id: 'i2', fields: { kind: 'inbox', title: 'Pick up the dry cleaning', tags: ['errands'] } },
+    { type: 'task', id: 'i3', fields: { kind: 'inbox', title: 'Email Dana about the offsite', tags: ['work'] } },
+  ]);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Inbox/ }).click();
+  await textSize(page, 53);
+  const tray = page.getByRole('button', { name: 'Process 3 items' });
+  const last = page.locator('.inboxrow').last();
+  await expect(last).toContainText('Email Dana about the offsite');
+  // Scrolled to the end on each look: the list's room grows a frame after the button does, once the page has measured
+  // it, and a scroll made before that stops short of the end.
+  const room = async () => {
+    await page.locator('.pane:visible').evaluate((pane) => pane.scrollTo(0, pane.scrollHeight));
+    const [row, button] = [(await last.boundingBox())!, (await tray.boundingBox())!];
+    return Math.round(button.y - (row.y + row.height));
+  };
+  await expect.poll(room, { message: "room between the last row's foot and the Process button's top" }).toBeGreaterThanOrEqual(0);
+  await page.screenshot({ path: info.outputPath('inbox-53-end.png') });
+});

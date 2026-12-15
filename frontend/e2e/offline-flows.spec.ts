@@ -247,8 +247,8 @@ test('schedules the week offline: one task by hand, then the rest, with Undo', a
   await startPlanningThenUndo(page);
   await steps(page).getByRole('button', { name: phone ? 'Schedule' : '3. Schedule' }).click();
   // Does it fit reads the week on its own, so it can draw after the step has, as a line above it that moves the step down.
-  // Once it's in, a box measured on the step stays put.
-  await expect(page.getByRole('region', { name: 'Does it fit?' })).toBeVisible();
+  // Once it's in, a box measured on the step stays put. On phone it's the line that opens its sheet.
+  await expect(page.getByRole(phone ? 'button' : 'region', { name: /^Does it fit\?/ })).toBeVisible();
   // Morning stretch's two sessions are at their set times, so they're counted apart: n of the 4 rows placed is 4 - n to place.
   const progress = (n: number) => `${n === 4 ? 'Nothing left' : 4 - n} to place · 2 at their set times`;
   const placed = (n: number) => (phone ? page.getByRole('button', { name: `All picked tasks, ${progress(n)}` }) : page.getByText(progress(n)));

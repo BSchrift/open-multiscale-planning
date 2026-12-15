@@ -3,7 +3,8 @@
 // Capture's list of the tasks you have shows a whole row, between the name and Save; its Time row fits the sheet at every
 // text size; and with the keyboard up at the largest, its sheet ends where the keyboard begins. At the largest, weekly and
 // stretch planning scroll whole, bars and all, so each step keeps most of the screen, as does Process, its card first;
-// Pick's project names stay put rather than spill over the tasks under them; and the task popup's bottom bar wraps
+// Pick's project names stay put rather than spill over the tasks under them, and its time popover's week pills wrap
+// inside it, above Save; and the task popup's bottom bar wraps
 // rather than overlap. A size changed with Today open, as from Control Center, applies at once, so the day row
 // grows with its words. The day's menu at 200% text fits the screen, each item's words inside it.
 
@@ -11,7 +12,7 @@ import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane, settled, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
-import { openStrip, todayRead } from './today';
+import { openBlock, openStrip, todayRead } from './today';
 
 test.use({ timezoneId: 'America/Chicago' });
 test.beforeEach(({}, info) => test.skip(info.project.name !== 'phone', "the phone's layout"));
@@ -352,6 +353,7 @@ test("at the largest text, the task popup's and the note popup's Delete, Cancel 
   await textSize(page, 53);
   await page.getByRole('button', { name: /^Edit task Write chapter two/ }).click();
   const task = page.getByRole('dialog', { name: 'Write chapter two' });
+  expect(await scrollingShareIn(task), "the task popup's share that scrolls").toBeGreaterThanOrEqual(0.5);
   await expectBarApart(task, 'the task popup');
   await page.screenshot({ path: info.outputPath('task-popup-bar-53.png') });
   await task.getByRole('button', { name: 'Cancel' }).click();
@@ -361,8 +363,44 @@ test("at the largest text, the task popup's and the note popup's Delete, Cancel 
   await page.getByRole('button', { name: /^Notes/ }).click();
   await page.getByRole('button', { name: /^Gift ideas for Mum/ }).click();
   const note = page.getByRole('dialog', { name: /^Note: / });
+  expect(await scrollingShareIn(note), "the note popup's share that scrolls").toBeGreaterThanOrEqual(0.5);
   await expectBarApart(note, 'the note popup');
   await page.screenshot({ path: info.outputPath('note-popup-bar-53.png') });
+});
+
+/** The share of a popup's height that shows what scrolls, sampled down its middle, as `scrollingShare` does the screen's. */
+const scrollingShareIn = (popup: Locator) =>
+  popup.evaluate(async (sheet) => {
+    // Measured once it has finished sliding up: partway, most of it is still below the screen.
+    await Promise.all(sheet.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined)));
+    const box = sheet.getBoundingClientRect();
+    let rows = 0;
+    let all = 0;
+    for (let y = Math.max(box.top, 0) + 0.5; y < Math.min(box.bottom, innerHeight); y++, all++) {
+      for (let el = document.elementFromPoint(box.left + box.width / 2, y); el && sheet.contains(el); el = el.parentElement) {
+        const css = getComputedStyle(el);
+        if (/auto|scroll/.test(css.overflowY) && el.scrollHeight > el.clientHeight + 1) {
+          rows++;
+          break;
+        }
+        if (/sticky|fixed/.test(css.position)) break;
+      }
+    }
+    return all ? rows / all : 0;
+  });
+
+test("at the largest text, the task popup and a block's popup scroll whole, the name with the rest, and keep Save in reach", async ({ page }, info) => {
+  await open(page);
+  await textSize(page, 53);
+  await openBlock(page, page.getByRole('button', { name: /^Write chapter two, 1:30pm to 4:45pm/ }), true);
+  const popup = page.getByRole('dialog', { name: 'Write chapter two' });
+  await expect(popup.locator('.blocksec')).toBeVisible();
+  expect(await scrollingShareIn(popup), "the block popup's share that scrolls").toBeGreaterThanOrEqual(0.5);
+  await page.screenshot({ path: info.outputPath('block-popup-53.png') });
+  // Its own section, under the name, and the bar's buttons can each be scrolled to, whole.
+  await inReach(popup.getByRole('button', { name: 'Mark done' }).first());
+  for (const button of await popup.locator('.taskpopbar').getByRole('button').all()) await inReach(button);
+  await page.screenshot({ path: info.outputPath('block-popup-end-53.png') });
 });
 
 test("at the largest text with the keyboard up, the page panned to the name as on iOS: Capture's sheet ends at the keyboard, the name and Save above it", async ({ page }, info) => {
@@ -425,6 +463,36 @@ test('at the largest text, Process keeps at least half the screen for the card, 
   await page.screenshot({ path: info.outputPath('process-53.png') });
   for (const button of await card.locator('.pxthumb').getByRole('button').all()) await inReach(button);
   await page.screenshot({ path: info.outputPath('process-53-end.png') });
+});
+
+test("at the largest text, Pick's time popover keeps its week pills inside it, each whole, above Save and Cancel", async ({ page }, info) => {
+  await page.clock.install({ time: new Date(at(2, '14:10')) });
+  await openSeeded(page, toPlan);
+  await startPlanningOnToday(page);
+  await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: 'Pick', exact: true }).click();
+  await textSize(page, 53);
+  // The first press adds it to the week, and its time button then opens the popover, with the pills of a task in the week.
+  await page.getByRole('button', { name: /^Add .* to this week: Write chapter two$/ }).click();
+  await page.getByRole('button', { name: /^(?!Add ).* this week: Write chapter two$/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Write chapter two' });
+  const pills = sheet.getByRole('group', { name: 'Add to a week' });
+  await expect(pills.getByRole('button')).toHaveCount(2);
+  // Read in one go, so a sheet still sliding up moves them all alike.
+  const [box, group, ...rest] = await sheet.evaluate((el) =>
+    [el, el.querySelector('.weekpills')!, ...el.querySelectorAll('.weekpill'), ...[...el.querySelectorAll('button')].filter((b) => /^(Save|Cancel)$/.test(b.textContent!.trim()))].map(
+      (e) => e.getBoundingClientRect().toJSON() as DOMRect,
+    ),
+  );
+  const [pillBoxes, buttons] = [rest.slice(0, 2), rest.slice(2)];
+  expect(buttons).toHaveLength(2);
+  for (const pill of pillBoxes) {
+    expect(pill.x, 'a pill starts inside the popover').toBeGreaterThanOrEqual(box!.x - 0.5);
+    expect(pill.x + pill.width, 'a pill ends inside the popover').toBeLessThanOrEqual(box!.x + box!.width + 0.5);
+  }
+  for (const button of buttons) expect(group!.y + group!.height, 'the pills end above Save and Cancel').toBeLessThanOrEqual(button.y + 0.5);
+  expect(await spills(pills.getByRole('button')), 'words outside a pill').toEqual([]);
+  for (const pill of await pills.getByRole('button').all()) await inReach(pill);
+  await page.screenshot({ path: info.outputPath('pick-time-pills-53.png') });
 });
 
 test("at the largest text, Pick's project names keep their words inside them and over none of the tasks as the list scrolls", async ({ page }, info) => {

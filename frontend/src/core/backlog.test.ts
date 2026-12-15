@@ -8,7 +8,9 @@ import {
   ensureBacklog,
   fileToBacklog,
   isBacklog,
+  moveFromBacklog,
   orderBetween,
+  projectFromBacklog,
   projectLabel,
   untouchedSince,
 } from './backlog';
@@ -127,6 +129,51 @@ describe('a goal backlog', () => {
     const none = backlogDates({ plan_cadence: null, plan_stretch: {} }, '2026-11-16');
     expect(none.start).toBe('2026-11-16');
     expect(none.end > '2027-01-01').toBe(true);
+  });
+});
+
+describe('a project made from backlog tasks', () => {
+  it('makes the project under the goal and moves the chosen tasks into it, in one change that undoes exactly', async () => {
+    const { clock, db } = await setup();
+    await transact(db, clock, async (w) => {
+      await fileToBacklog(w, 'bread', ['banneton', 'rye'], clock);
+      await addToBacklog(w, 'bread', { title: 'Watch a shaping video' }, clock);
+    });
+    const order = async () => Object.fromEntries(((await listRecords(db, 'task')) as Task[]).map((t) => [t.id, [t.project_id, t.order]]));
+    const before = await order();
+    const { id, reverse } = await transact(db, clock, (w) =>
+      projectFromBacklog(w, ['banneton', 'rye'], { objective_id: 'bread', title: 'Rye bread', state: 'active', start: '2026-11-16', end: '2026-11-29', added_on: '2026-11-16' }, clock),
+    );
+    expect(await getRecord(db, 'project', id)).toMatchObject({ objective_id: 'bread', title: 'Rye bread', state: 'active', start: '2026-11-16', end: '2026-11-29' });
+    for (const t of ['banneton', 'rye']) expect(await getRecord(db, 'task', t)).toMatchObject({ kind: 'project', project_id: id, milestone_id: null });
+    const inBacklog = async () => ((await listRecords(db, 'task')) as Task[]).filter((t) => t.project_id === 'backlog:bread').map((t) => t.title).sort();
+    expect(await inBacklog()).toEqual(['Watch a shaping video']);
+
+    await transact(db, clock, (w) => applyPlanChange(w, reverse));
+    expect((await getRecord(db, 'project', id))?.deleted_at).toBeTruthy();
+    // Back in their places: the same backlog and the same arrival order.
+    expect(await order()).toEqual(before);
+  });
+});
+
+describe('backlog tasks moved to a project', () => {
+  it('moves only the chosen tasks, with no milestone, in one change that undoes exactly', async () => {
+    const { clock, db } = await setup();
+    await transact(db, clock, async (w) => {
+      await w.create('project', { objective_id: 'bread', title: 'Focaccia', state: 'active', start: '2026-11-16', end: '2026-11-29' }, 'focaccia');
+      await fileToBacklog(w, 'bread', ['banneton', 'rye'], clock);
+      await addToBacklog(w, 'bread', { title: 'Watch a shaping video' }, clock);
+    });
+    const order = async () => Object.fromEntries(((await listRecords(db, 'task')) as Task[]).map((t) => [t.id, [t.project_id, t.milestone_id ?? null, t.order]]));
+    const before = await order();
+    const reverse = await transact(db, clock, (w) => moveFromBacklog(w, ['banneton', 'rye'], 'focaccia'));
+    for (const t of ['banneton', 'rye']) expect(await getRecord(db, 'task', t)).toMatchObject({ kind: 'project', project_id: 'focaccia', milestone_id: null });
+    const inBacklog = ((await listRecords(db, 'task')) as Task[]).filter((t) => t.project_id === 'backlog:bread').map((t) => t.title);
+    expect(inBacklog).toEqual(['Watch a shaping video']);
+
+    await transact(db, clock, (w) => applyPlanChange(w, reverse));
+    // Back in their places: the same backlog and the same arrival order.
+    expect(await order()).toEqual(before);
   });
 });
 

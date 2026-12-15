@@ -43,11 +43,11 @@ async function reload(page: Page, phone: boolean) {
   await goSettings(page, phone);
 }
 
-test("the browser's Settings has each section in order, Keyboard on desktop alone, and ends with a link to the source code", async ({ page }, info) => {
+test("the browser's Settings has each section in order, Keyboard and Tags on desktop alone, and ends with a link to the source code", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, phone);
   // Capture shortcut and Updates are the apps'.
-  const sections = ['Account', 'Unavailable hours', 'Planning cadence', 'Google Calendar', 'Away dates', 'Reminders', 'Appearance', ...(phone ? [] : ['Keyboard']), 'Data retention'];
+  const sections = ['Account', 'Unavailable hours', 'Planning cadence', 'Google Calendar', 'Away dates', 'Reminders', 'Appearance', ...(phone ? [] : ['Keyboard', 'Tags']), 'Data retention', 'Diagnostics'];
   await expect(settings(page).getByRole('heading', { level: 2 })).toHaveText(sections);
   const source = settings(page).getByRole('link', { name: 'Source code' });
   await expect(source).toHaveAttribute('href', 'https://github.com/BSchrift/open-multiscale-planning');

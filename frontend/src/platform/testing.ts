@@ -15,12 +15,14 @@ export interface TestPlatform extends Platform {
   openDeepLink(url: string): void;
   /** Acts as a widget opening one of the app's links. */
   openAppLink(link: AppLink): void;
-  /** Every URL passed to openExternal. */
+  /** Every URL passed to openExternal or openDownload. */
   readonly opened: string[];
   /** Every appearance passed to setAppearance. */
   readonly appearances: Appearance[];
   /** Every haptic tap the screens asked for, by its strength, which is always light. */
   readonly haptics: 'light'[];
+  /** Every file passed to saveFile. */
+  readonly saved: { name: string; text: string }[];
 }
 
 export async function createTestPlatform(db?: Db): Promise<TestPlatform> {
@@ -29,6 +31,7 @@ export async function createTestPlatform(db?: Db): Promise<TestPlatform> {
   const opened: string[] = [];
   const appearances: Appearance[] = [];
   const haptics: 'light'[] = [];
+  const saved: { name: string; text: string }[] = [];
   return {
     kind: 'test',
     db: db ?? (await openTestDb()),
@@ -37,6 +40,7 @@ export async function createTestPlatform(db?: Db): Promise<TestPlatform> {
     lifecycle: memoryLifecycle(),
     files: memoryFiles(),
     openExternal: async (url) => void opened.push(url),
+    openDownload: async (url) => void opened.push(url),
     signInRedirectUri: 'multiscale://auth/callback',
     onDeepLink: links.onDeepLink,
     openDeepLink: links.open,
@@ -47,5 +51,7 @@ export async function createTestPlatform(db?: Db): Promise<TestPlatform> {
     appearances,
     haptic: async () => void haptics.push('light'),
     haptics,
+    saveFile: async (name, text) => void saved.push({ name, text }),
+    saved,
   };
 }

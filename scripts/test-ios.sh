@@ -32,11 +32,14 @@ derived="$PWD/ios/DerivedData"
 
 work="$(mktemp -d)"
 device=""
+boot=""
 server=""
 stack=""
 cleanup() {
   [ -n "$server" ] && kill "$server" 2>/dev/null || true
   [ -n "$stack" ] && { kill "$stack" 2>/dev/null; wait "$stack" 2>/dev/null; } || true
+  # A Simulator still booting can't be deleted.
+  [ -n "$boot" ] && wait "$boot" 2>/dev/null || true
   [ -n "$device" ] && xcrun simctl delete "$device" 2>/dev/null || true
   rm -rf "$work"
 }
@@ -125,15 +128,20 @@ EOF
 for extensions in $runs; do
   echo "== Extensions $extensions =="
   device="$(xcrun simctl create "multiscale-test-$$" "$runtime_device")"
+  created=$SECONDS
   # The keyboard tests need the software keyboard, which Simulator hides once it connects the Mac's keyboard.
   defaults write com.apple.iphonesimulator DevicePreferences -dict-add "$device" '<dict><key>ConnectHardwareKeyboard</key><false/></dict>'
   # A new Simulator goes on setting itself up for minutes after it starts, and the first app launches meanwhile can
   # take longer than a test waits for the app. So it boots while the app builds, and the tests wait until it's done.
-  xcrun simctl boot "$device"
+  # On CI its boot and the build each take about three minutes, so the boot runs in the background, and the build is
+  # for any Simulator of this Mac's architecture, so it doesn't depend on this one being up.
+  xcrun simctl boot "$device" &
+  boot=$!
   build_settings=(-project ios/App/App.xcodeproj -scheme App -configuration Debug -derivedDataPath "$derived"
-    -destination "id=$device" "MULTISCALE_EXTENSIONS=$extensions")
+    "ARCHS=$(uname -m)" "MULTISCALE_EXTENSIONS=$extensions")
 
-  xcodebuild build-for-testing "${build_settings[@]}" -quiet
+  xcodebuild build-for-testing "${build_settings[@]}" -destination "generic/platform=iOS Simulator" -quiet
+  built=$((SECONDS - created))
   app="$derived/Build/Products/Debug-iphonesimulator/App.app"
   # A Simulator build carries its entitlements in the executable rather than in a signature.
   if grep -aq com.apple.security.application-groups "$app/App"; then group=YES; else group=NO; fi
@@ -152,7 +160,10 @@ for extensions in $runs; do
     if [ "$group" = NO ]; then echo "App has no App Group with extensions on"; exit 1; fi
     if [ "$widgets" = NO ]; then echo "The widget extension has no App Group with extensions on"; exit 1; fi
   fi
+  wait "$boot"
+  boot=""
   xcrun simctl bootstatus "$device" >/dev/null
+  echo "The app built in $built s, and the Simulator was up $((SECONDS - created)) s after it was created"
   # A new Simulator's keyboard once shows its slide-to-type introduction, at a moment of its own, over the keyboard and
   # its bar of Previous, Next and Done, until its Continue is tapped. A test that then tapped Done failed, so it's marked
   # as already shown.
@@ -165,7 +176,13 @@ for extensions in $runs; do
   warmup=$!
   started=$SECONDS
   until grep -q 'native-checks ready' "$work/warmup.log" || [ $((SECONDS - started)) -ge 120 ]; do sleep 0.5; done
-  echo "The app's test page was ready $((SECONDS - started)) s after its first launch"
+  if grep -q 'native-checks ready' "$work/warmup.log"; then
+    echo "The app's test page was ready $((SECONDS - started)) s after its first launch"
+  else
+    # About one CI run in six, for a reason not yet known: the end of what the app logged is the place to look.
+    echo "The app's test page wasn't ready 120 s after its first launch. The end of its log:"
+    tail -n 40 "$work/warmup.log"
+  fi
   xcrun simctl terminate "$device" "$bundle" 2>/dev/null || true
   kill "$warmup" 2>/dev/null || true
   wait "$warmup" 2>/dev/null || true
@@ -183,7 +200,7 @@ for extensions in $runs; do
     # XCTest logs the start of whatever it types, and against a deployment that includes the test user's password. Line
     # by line (-l), so the log shows where a run is as it happens, rather than when sed's buffer fills.
     TEST_RUNNER_MULTISCALE_EXTENSIONS="$extensions" TEST_RUNNER_MULTISCALE_SHARE_URL="http://127.0.0.1:$port/" \
-      TEST_RUNNER_MULTISCALE_TARGET="$target" TEST_RUNNER_MULTISCALE_HISTORY_INBOX="${MULTISCALE_HISTORY_INBOX:-}" xcodebuild test-without-building "${build_settings[@]}" ${only[@]+"${only[@]}"} ${results[@]+"${results[@]}"} 2>&1 |
+      TEST_RUNNER_MULTISCALE_TARGET="$target" TEST_RUNNER_MULTISCALE_HISTORY_INBOX="${MULTISCALE_HISTORY_INBOX:-}" xcodebuild test-without-building "${build_settings[@]}" -destination "id=$device" ${only[@]+"${only[@]}"} ${results[@]+"${results[@]}"} 2>&1 |
       sed -l -E "s/Type '[^']*'/Type '…'/" | tee "$work/test.log" || status=$?
     if [ "$status" = 0 ] || [ "$attempt" = 2 ] || ! grep -q 'never finished bootstrapping' "$work/test.log"; then break; fi
     echo "The test runner never started, so the run goes again"

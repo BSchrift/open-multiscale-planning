@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/account"
+	"github.com/BSchrift/open-multiscale-planning/backend/internal/files"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/obs"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/sync"
 )
@@ -143,6 +144,11 @@ func TestExportRoutes(t *testing.T) {
 	}
 	a.exportErr = account.ErrNoFiles
 	if rec := do(s, "POST", "/account/export", "", testSub); rec.Code != 501 || !strings.Contains(rec.Body.String(), "export_not_configured") {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	// Once the hour's downloads are used up, as the attachments' download links answer.
+	a.exportErr = &files.Refusal{Status: 429, Code: "download_rate", RetryAt: time.Date(2027, 1, 15, 9, 0, 0, 0, time.UTC)}
+	if rec := do(s, "POST", "/account/export", "", testSub); rec.Code != 429 || strings.TrimSpace(rec.Body.String()) != `{"error":"download_rate","retry_at":"2027-01-15T09:00:00Z"}` {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 	s.Account = nil

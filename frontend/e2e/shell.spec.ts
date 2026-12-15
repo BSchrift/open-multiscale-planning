@@ -70,6 +70,33 @@ test("a tab's page is out of the layout while another tab shows, and comes back 
   expect((await row.boundingBox())!.y).toBe(at);
 });
 
+test('desktop: the first Tab shows Skip to content, which takes focus past the nav to the page', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'The nav to skip is the desktop sidebar; the phone has its tab bar at the bottom.');
+  // A block under way, so Today has controls to land on. The clock is held once the records are in, as Today's specs do.
+  const now = new Date('2026-11-02T20:00:00Z');
+  await page.clock.install({ time: now });
+  await openSeeded(page, [
+    { type: 'week_plan', id: 'week:2026-11-02', fields: { week_start: '2026-11-02', finished_at: '2026-11-02T14:00:00Z' } },
+    { type: 'task', id: 't1', fields: { kind: 'one_off', title: 'Paint the fence', estimate_min: 60 } },
+    { type: 'time_block', id: 'b1', fields: { task_id: 't1', start: '2026-11-02T19:30:00Z', end: '2026-11-02T20:30:00Z', tz: 'America/Chicago', started_at: '2026-11-02T19:30:00Z' } },
+  ]);
+  await page.clock.setFixedTime(now);
+  await expect(page.getByRole('region', { name: 'Current block' })).toBeVisible();
+  const skip = page.getByRole('link', { name: 'Skip to content' });
+  // Out of sight until it has focus. Nothing is focused yet, so Tab starts from the top.
+  await expect(skip).toHaveCSS('clip-path', 'inset(50%)');
+  await page.keyboard.press('Tab');
+  await expect(skip).toBeFocused();
+  await expect(skip).not.toHaveCSS('clip-path', 'inset(50%)');
+  expect((await skip.boundingBox())!.width).toBeGreaterThan(44);
+  await page.screenshot({ path: info.outputPath('skip-link.png') });
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('main')).toBeFocused();
+  // The next Tab is in the page, not the nav.
+  await page.keyboard.press('Tab');
+  expect(await pane(page, 'Today').evaluate((el) => el.contains(document.activeElement))).toBe(true);
+});
+
 // On the iPhone a tab's code loads as it's first tapped. Slow to arrive, and tapped past, each tab still ends drawn.
 test('screens whose code is slow to arrive, tapped through quickly, each end drawn', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', "the phone's tabs");

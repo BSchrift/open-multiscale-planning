@@ -38,8 +38,10 @@ export function createReminderTimers(show: (reminder: Reminder) => ShownReminder
   };
 
   const arm = (reminder: Reminder) => {
+    // A reminder replaces any earlier one for its id, even one that won't show, so no timer is left to fire it.
+    clearTimeout(pending.get(reminder.id)?.timer);
     const delay = Date.parse(reminder.at) - Date.now();
-    if (delay < -LATE_LIMIT_MS) return void pending.delete(reminder.id);
+    if (delay < -LATE_LIMIT_MS || !Number.isFinite(delay)) return void pending.delete(reminder.id);
     const timer = setTimeout(() => (delay > MAX_DELAY_MS ? arm(reminder) : fire(reminder)), Math.min(Math.max(delay, 0), MAX_DELAY_MS));
     pending.set(reminder.id, { reminder, timer });
   };
@@ -53,8 +55,9 @@ export function createReminderTimers(show: (reminder: Reminder) => ShownReminder
 
   return {
     replaceAll(reminders: readonly Reminder[]) {
+      if (!Array.isArray(reminders)) return;
       clear();
-      reminders.forEach(arm);
+      for (const r of reminders as unknown[]) if (typeof r === 'object' && r !== null && typeof (r as Reminder).id === 'string') arm(r as Reminder);
       for (const [id, { at }] of showing) if (at <= Date.now() - SHOWING_LIMIT_MS) close(id);
     },
     cancel(ids: readonly string[]) {

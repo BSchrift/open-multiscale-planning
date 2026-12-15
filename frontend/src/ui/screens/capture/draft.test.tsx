@@ -2,26 +2,19 @@ import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { localToInstant } from '../../../core/dates';
-import { getRecord, listRecords, setWeekPick, weekPlanId } from '../../../core/records';
+import { getRecord, listRecords, setWeekPick } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import type { Slot } from '../../../core/slots';
 import { renderInApp } from '../../app/testing';
 import type { Harness } from '../../app/testing';
+import { at, DAY, planned, ZONE } from '../today/today-testing';
 import { DraftCapture } from './DraftCapture';
 
 afterEach(cleanup);
 
 // Monday, Nov 2 in Chicago, at 2pm. A hold drafted 5:45pm to 6:45pm, with Team sync prep's block at 7pm after it.
-const ZONE = 'America/Chicago';
-const DAY = '2026-11-02';
-const at = (time: string, date = DAY) => {
-  const [h, m] = time.split(':').map(Number);
-  return localToInstant(date, h! * 60 + (m ?? 0), ZONE);
-};
-
 async function seed(w: Writer) {
-  await w.create('week_plan', { week_start: DAY, finished_at: at('08:00') }, weekPlanId(DAY));
+  await planned(w);
   await w.create('project', { title: 'Report', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'p');
   const task = (id: string, title: string, extra: Record<string, unknown>) => w.create('task', { kind: 'project', project_id: 'p', title, ...extra }, id);
   // To schedule: two picks, one longer than the free time, a one off dated Wednesday, Thursday's stretch, and a count

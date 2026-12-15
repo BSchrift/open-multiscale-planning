@@ -32,10 +32,25 @@ final class TodayTests: XCTestCase {
         let finished = state("finished").day(limit: 6)
         XCTAssertNil(finished.earlier)
         XCTAssertEqual(said(finished.rows), [
-            "7am, Run, done", "9am, Write widget spec, done", "10:30am, Standup, calendar event",
+            "7am, Run, did it", "9am, Write widget spec, done", "10:30am, Standup, calendar event",
             "11am, Call the dentist, not done", "1pm, Review pull requests, partly", "5:30pm, Piano, to answer",
         ])
         XCTAssertEqual(finished.rows.map(\.status), [.done, .done, .event, .notDone, .partly, .toAnswer])
+        XCTAssertEqual(finished.rows.map(\.answer), ["Did it", "Done", nil, "Not done", "Partly", nil])
+    }
+
+    /// A practice's session answers in the practice's own words, as the app's do: Did it, Some and Skipped.
+    func testAPracticeAnswersInItsOwnWords() {
+        guard var snapshot = Fixtures.loaded("finished").snapshot,
+              let run = snapshot.blocks.firstIndex(where: { $0.kind == .practice && $0.answer == .done })
+        else { return XCTFail("the finished fixture has a practice answered Did it") }
+        var rows: [DayRow] = []
+        for answer in [Snapshot.Answer.done, .partly, .not] {
+            snapshot.blocks[run].answer = answer
+            rows += WidgetState(.ok(snapshot), at: Fixtures.moment("finished")).day(limit: 6).rows.prefix(1)
+        }
+        XCTAssertEqual(rows.map(\.said), ["7am, Run, did it", "7am, Run, some", "7am, Run, skipped"])
+        XCTAssertEqual(rows.map(\.answer), ["Did it", "Some", "Skipped"])
     }
 
     /// With less room, the day keeps the next rows; a finished day keeps its last ones, the earlier folded.

@@ -31,8 +31,10 @@ import { markDoneNow, placeBlock, startBlock } from './blocks';
 import { applyPlanChange, planningDue, planStretch } from './plan';
 import type { PlanChange, RecordWrite, Stretch } from './plan';
 import { blocksInRange, inboxCount, taskBlocks } from './queries';
+import type { BlockRow } from './queries';
 import { isAway } from './queue';
-import { REMINDER_ACTION } from './reminders';
+import type { QueueItem } from './queue';
+import { recentMissed, REMINDER_ACTION } from './reminders';
 import { getRecord, getSettings, listRecords, SETTINGS_ID, weekPlanId } from './records';
 import type { Writer } from './records';
 import { fits, GRID, offers, slotContext, slotInstants } from './slots';
@@ -52,6 +54,7 @@ import type {
   TimeBlock,
   TimeOfDay,
   Weekday,
+  WeekPick,
   WeekPlan,
 } from './types';
 
@@ -287,6 +290,21 @@ export function weekGate(p: WeekPlanning, clock: Clock): 'gate' | 'set' | null {
   const ahead = blockAhead(p, clock);
   if (!ahead) return 'gate';
   return instantMs(ahead.start) > clock.now() ? 'set' : null;
+}
+
+/**
+ * What waits for a week's plan, as planning's card, the weekly reminder and Today's week-end line name it. need: the
+ * tasks in Needs a new time that weren't passed over at the last planning ("Still want this?") and aren't picked for the
+ * week, the ones Pick tasks lists under Needs a new time. missed: the blocks the check-in asks about. Pass Needs a new
+ * time as queueItems makes it, picks that include the week's, and recent blocks.
+ */
+export function weekWaiting(
+  week: LocalDate,
+  input: { queue: readonly QueueItem[]; picks: readonly WeekPick[]; blocks: readonly BlockRow[]; away: readonly AwayPeriod[]; clock: Clock },
+): { need: number; missed: number } {
+  const picked = new Set(input.picks.filter((k) => k.week_start === week && !k.deleted_at).map((k) => k.task_id));
+  const need = new Set(input.queue.filter((q) => !q.stale && !picked.has(q.id)).map((q) => q.id)).size;
+  return { need, missed: recentMissed(input.blocks, input.away, input.clock).length };
 }
 
 export interface TimesInput {

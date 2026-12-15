@@ -385,7 +385,6 @@ final class TodayUITests: ShellTestCase {
     /// app's word that planning shows rather than reading it.
     func testWhatsLeftFromLastWeekIsOneRowThatOpensPlanning() throws {
         let app = launchApp(seed: "Seed left from last week")
-        allowNotificationsIfAsked()
         let heading = app.webButton(startingWith: "For today, 2 tasks")
         onToday(heading, in: app)
         let row = app.webButton("1 needs a new time. Open Needs a new time in planning")

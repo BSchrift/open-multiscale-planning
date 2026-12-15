@@ -290,8 +290,9 @@ test("swiped past Sunday, the day carries on into next week's Monday, the strip 
   await expect(heading(page)).toHaveText('Monday');
   await expect(marked(page)).toHaveAttribute('aria-label', /^Mon Nov 9/);
   await expect(page.getByRole('slider', { name: /^Sand the deck, 10am to 11am/ })).toBeVisible();
-  // Next week drawn for itself once there, the strip stays where it slid to.
-  expect(await sliding()).toBe('none');
+  // Next week drawn for itself once there, the strip stays where it slid to. What's above already shows while the day
+  // is still drawn as the week beside this one; next week is drawn for itself once its own read lands, a moment later.
+  await expect.poll(sliding).toBe('none');
 
   // And back into this week's Sunday, the strip sliding back.
   await still(page);

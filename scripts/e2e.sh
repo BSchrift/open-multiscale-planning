@@ -8,6 +8,7 @@
 #   The config folder is $MULTISCALE_CONFIG_DIR, or config/ in the repo.
 #   With ENV=local, arguments pick the parts that run, all of them by default, so CI can give each a job of its own.
 #   scripts/e2e.sh [browser] [stack] [electron] [compat]
+#   E2E_SHARD=<n>/<total> runs only that shard of the browser part's tests, as CI's e2e-browser-shard jobs do.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -36,7 +37,7 @@ runs() { case "$parts" in *" $1 "*) ;; *) return 1 ;; esac; }
 if runs browser; then
   # A free port of its own, so a run started alongside this one never reuses, and loses, this run's dev server.
   export E2E_PORT="${E2E_PORT:-$(free_port)}"
-  npx playwright test
+  npx playwright test ${E2E_SHARD:+"--shard=$E2E_SHARD"}
 fi
 runs stack || runs electron || runs compat || exit 0
 

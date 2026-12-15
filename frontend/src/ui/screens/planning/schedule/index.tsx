@@ -52,7 +52,7 @@ import { HoldWeekGrid } from '../../../components/weekgrid/HoldWeekGrid';
 import type { GridBlock, GridGhost, PlacedBlock } from '../../../components/weekgrid';
 import { DayStrip, PackedDay, weekFree } from '../../../components/week/DayStrip';
 import { DragDay } from '../../week/DragDay';
-import { loadPlanning, weekModel } from '../model';
+import type { PlanningData, WeekModel } from '../model';
 import { useNewTask } from '../WeekFit';
 import { pickChange } from '../pick/PickStep';
 import { scheduleModel } from './model';
@@ -64,6 +64,9 @@ import { Icon } from '../../../components/ds/Icon';
 interface ScheduleStepProps {
   /** The Monday being planned. */
   week: LocalDate;
+  /** The week as planning read it for every step. */
+  data: PlanningData | undefined;
+  model: WeekModel | undefined;
   layout: Layout;
   /** Moves on to Review. */
   onContinue(): void;
@@ -75,12 +78,11 @@ const same = (a: Slot, b: Slot) => a.date === b.date && a.start === b.start && a
 const listed = (names: readonly string[]) => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
 export function ScheduleStep(props: ScheduleStepProps) {
-  const { week, layout } = props;
+  const { week, layout, data, model } = props;
   const phone = layout === 'phone';
   const { clock } = useApp();
   const toast = useToast();
   const zone = clock.zone();
-  const data = useQuery((sql) => loadPlanning(sql, clock, week), [week]).data;
   const known = useFilterTags(!!data)?.known;
   const { filter, setFilter, notice } = useTagFilter(known);
   const statusId = useId();
@@ -153,8 +155,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const newTaskRef = useRef<() => void>(() => {});
   useNewTask(phone ? () => newTaskRef.current() : undefined);
 
-  if (!data || !sessions) return null;
-  const model = weekModel(data, clock);
+  if (!data || !model || !sessions) return null;
   const s = scheduleModel(data, model, sessions, clock, filter);
   const ctx = model.slot;
   const blockOf = (id: string | null) => (id ? s.blocks.find((b) => b.id === id) : undefined);

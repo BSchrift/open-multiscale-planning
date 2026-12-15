@@ -4,6 +4,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
 	"log"
@@ -19,6 +20,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	lambdasdk "github.com/aws/aws-sdk-go-v2/service/lambda"
 	lambdatypes "github.com/aws/aws-sdk-go-v2/service/lambda/types"
+	"github.com/aws/aws-sdk-go-v2/service/ssm"
 
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/account"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/api"
@@ -69,7 +71,39 @@ func main() {
 		accounts.Sign, accounts.Downloads = service.SignURL, service
 	}
 	server.Account = accounts
-	lambda.Start(adapter(server.Handler()))
+	handler := adapter(server.Handler())
+	// With a zone the stack puts CloudFront in front, and names the parameter holding the header it adds (lib/edge.ts).
+	// Read once, as the function starts: without it no request could be checked, so none is answered.
+	if name := os.Getenv("ORIGIN_VERIFY_PARAM"); name != "" {
+		out, err := ssm.NewFromConfig(cfg).GetParameter(context.Background(), &ssm.GetParameterInput{Name: aws.String(name), WithDecryption: aws.Bool(true)})
+		if err != nil {
+			log.Fatal(err)
+		}
+		handler = edgeOnly(aws.ToString(out.Parameter.Value), handler)
+	}
+	lambda.Start(handler)
+}
+
+// originHeader is what CloudFront adds to each request it sends the gateway, as API Gateway passes it on, in lower case.
+const originHeader = "x-origin-verify"
+
+// edgeOnly refuses a request that reached the gateway without CloudFront's header, which is one sent to the gateway's
+// own domain to get round the edge's limits. A direct invocation, such as the release canary's, names no gateway: only a
+// role that may invoke the function sends one, and it can already act as anyone. The header goes no further, so no
+// route or log line ever holds it.
+func edgeOnly(secret string, next lambdaHandler) lambdaHandler {
+	return func(ctx context.Context, event events.APIGatewayV2HTTPRequest) (events.APIGatewayV2HTTPResponse, error) {
+		if event.RequestContext.APIID == "" {
+			return next(ctx, event)
+		}
+		if subtle.ConstantTimeCompare([]byte(event.Headers[originHeader]), []byte(secret)) != 1 {
+			return events.APIGatewayV2HTTPResponse{
+				StatusCode: http.StatusForbidden, Headers: map[string]string{"Content-Type": "application/json"}, Body: `{"error":"direct_request"}`,
+			}, nil
+		}
+		delete(event.Headers, originHeader)
+		return next(ctx, event)
+	}
 }
 
 // startJob runs an export or a deletion in the account function without waiting, since either can far outlast this

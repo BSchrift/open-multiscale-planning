@@ -259,7 +259,8 @@ func TestAFailedLookUpOfTimeBlocksMakesNoSecondCalendar(t *testing.T) {
 	}
 }
 
-// Google is best effort when disconnecting, so a disconnect still works with Google out of reach.
+// A disconnect with Google out of reach shows them unconnected at once, and a scheduled run once Google answers removes
+// Time blocks from their Google.
 func TestDisconnectWhileGoogleIsUnreachableStillDisconnects(t *testing.T) {
 	needs(t, fakeGoogle, fakeClock)
 	clock := holdClock(t)
@@ -268,7 +269,7 @@ func TestDisconnectWhileGoogleIsUnreachableStillDisconnects(t *testing.T) {
 	a.pushBlock(fresh("b"), "Write the report", start, start.Add(time.Hour))
 	runWorker(t, a)
 	c, _ := oneEvent(t, a)
-	// Google never hears of the disconnect, which leaves Time blocks there. The record forgets its id, so it's removed here.
+	// Should the test stop before a run removes Time blocks, it's removed here.
 	t.Cleanup(func() { request(t, "POST", "/google/_test/calendars/"+url.PathEscape(c.ID)+"/delete", "", nil) })
 
 	cutGoogle(t, outage{Calls: -1})
@@ -276,15 +277,32 @@ func TestDisconnectWhileGoogleIsUnreachableStillDisconnects(t *testing.T) {
 	if res := request(t, "POST", "/calendar/disconnect", a.tokens.access, nil); res.status != 204 {
 		t.Fatalf("disconnect: %d %s", res.status, res.body)
 	}
-	disconnected := func() {
+	// Time blocks' id stays in the record until a run has removed it from their Google.
+	disconnected := func(calendarID any) {
 		t.Helper()
 		values := calendarFields(t, a)
-		if events, _ := values["events"].([]any); values["connected"] != false || values["calendar_id"] != nil || values["last_error"] != nil || len(events) != 0 {
+		if events, _ := values["events"].([]any); values["connected"] != false || values["calendar_id"] != calendarID || values["last_error"] != nil || len(events) != 0 {
 			t.Fatalf("%+v", values)
 		}
 	}
-	disconnected()
+	disconnected(c.ID)
+	// The schedule's run while Google is still out tries again and records no failure.
+	clock.advance(30 * time.Minute)
+	a.reSignIn()
+	tick(t)
+	disconnected(c.ID)
+
+	liftOutage(t)
+	clock.advance(30 * time.Minute)
+	a.reSignIn()
+	tick(t)
+	disconnected(nil)
+	for _, left := range googleCalendars(t, a) {
+		if left.ID == c.ID {
+			t.Fatalf("Time blocks is still in their Google: %+v", left)
+		}
+	}
 	// With nothing connected, a run doesn't try Google and record a failure.
 	runWorker(t, a)
-	disconnected()
+	disconnected(nil)
 }

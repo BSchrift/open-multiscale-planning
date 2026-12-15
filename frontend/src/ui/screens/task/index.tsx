@@ -235,8 +235,15 @@ function TaskPopup(props: {
   const [place, setPlace] = useState(placeOf(task));
   const [notes, setNotes] = useState(task.notes ?? '');
   // Its dates and repeat, as the one off form holds them; only those fields of the draft are used.
-  const [opened] = useState<OneOffDraft>(() => draftOf(task, today));
+  const [opened, setOpened] = useState<OneOffDraft>(() => draftOf(task, today));
   const [draft, setDraft] = useState(opened);
+  // Later, in the actions above, takes its date off at once, so the dates start again from the task as it is.
+  const [laterOn, setLaterOn] = useState(task.later_on);
+  if ((task.later_on ?? null) !== (laterOn ?? null)) {
+    setLaterOn(task.later_on);
+    setOpened(draftOf(task, today));
+    setDraft(draftOf(task, today));
+  }
   // Its tags as it opened and as they are here. Tags this app can't read, such as an encrypted space's, get no field.
   const [openedTags] = useState(() => tagsOf(task.tags));
   const [tags, setTagsHere] = useState(openedTags);
@@ -259,6 +266,8 @@ function TaskPopup(props: {
   const fields: Fields<'task'> = {
     ...edits,
     ...(moved && !moved.goalId ? moveFields(moved) : {}),
+    // Later is for One offs and a goal's backlog, so going anywhere else clears it, and coming back doesn't bring it back.
+    ...(moved && !moved.goalId && moved.value !== ONE_OFFS && task.later_on ? { later_on: null, later_until: null } : {}),
     ...datesFields(dates, draft, opened, task, props.lastDone, today, !!moved),
     ...(moved?.goalId ? { project_id: moved.value } : {}),
   };

@@ -19,6 +19,8 @@ import { ONE_OFFS_BUCKET } from '../../../../core/types';
 import type { Fields, LocalDate, Milestone, Minutes, Objective, Task } from '../../../../core/types';
 import { recorded } from '../../../../core/undo';
 import type { Recorded } from '../../../../core/undo';
+import { bringBack } from '../../../../core/later';
+import { useLater } from '../../../app/laterSetting';
 import type { WeekChoice } from '../../../components/ds/WeekPills';
 import { placedMessage, placeSetTimes } from '../../../../core/setTimes';
 import type { Layout } from '../../../app/registry';
@@ -126,6 +128,7 @@ export function PickStep(props: { week: LocalDate; data: PlanningData | undefine
   const statusId = useId();
   const toast = useToast();
   const [said, setSaid] = useState('');
+  const later = useLater();
 
   const pickWrite = useMutation((w, id: string, minutes: Minutes) => setWeekPick(w, week, id, minutes));
   const planWrite = useMutation((w, fields: Fields<'week_plan'>) => w.create('week_plan', { week_start: week, ...fields }, weekPlanId(week)));
@@ -148,10 +151,10 @@ export function PickStep(props: { week: LocalDate; data: PlanningData | undefine
   // render: a live region line, a card opening or a save's pending state. On a five-year account it took about 200 ms.
   const view = useMemo(() => {
     if (!data || !model) return null;
-    const live = pickModel(data, model, clock, filter);
+    const live = pickModel(data, model, clock, filter, later);
     entered.current ??= live;
     return holdOrder(live, entered.current);
-  }, [data, model, clock, filter]);
+  }, [data, model, clock, filter, later]);
   if (!data || !model || !view) return null;
   const { open, use, weekPlan } = model;
 
@@ -208,12 +211,15 @@ export function PickStep(props: { week: LocalDate; data: PlanningData | undefine
     });
     return id;
   };
+  /** A pick of a task set to Later brings it back: the mark goes in the same change, so Undo puts back both. */
+  const bringingBack = async (w: Writer, t: Task, picked: PlanChange): Promise<PlanChange> =>
+    later && t.later_on && picked.writes.length ? { writes: [...(await bringBack(w, [t.id])).writes, ...picked.writes] } : picked;
   const inWeekWords = (minutes: Minutes, choice: WeekChoice) => (choice ? `, ${formatMinutes(minutes)} in ${choice === 'next' ? afterName : 'this week'}` : '');
   /** A task's minutes into the week after, on top of any it has there: from the week planned, or what adding it adds. */
   const intoNext = async (w: Writer, r: PickTask): Promise<PlanChange> => {
     const had = await getRecord(w.sql, 'week_pick', weekPickId(after, r.c.task.id));
     const there = had && !had.deleted_at ? had.minutes : 0;
-    const added = await pickChange(w, after, r.c.task.id, there + (r.c.picked ? r.c.week : r.adds), clock);
+    const added = await bringingBack(w, r.c.task, await pickChange(w, after, r.c.task.id, there + (r.c.picked ? r.c.week : r.adds), clock));
     const dropped = r.c.picked ? await pickChange(w, week, r.c.task.id, null, clock) : { writes: [] };
     return { writes: [...dropped.writes, ...added.writes] };
   };
@@ -227,13 +233,19 @@ export function PickStep(props: { week: LocalDate; data: PlanningData | undefine
       ...model.ranked.map((p) => aimSetting(p.project.id, p.project.title, p.project.weekly_aim)),
       aimSetting(ONE_OFFS_BUCKET, 'One offs', data.settings.one_offs_weekly_aim),
     ],
-    add: (row) => {
-      changeBy(row.title, row.adds, 'added');
-      void pickWrite.run(row.c.task.id, row.adds);
+    add: async (row) => {
+      if (!(later && row.c.task.later_on)) {
+        changeBy(row.title, row.adds, 'added');
+        void pickWrite.run(row.c.task.id, row.adds);
+        return;
+      }
+      // Back from Later, which only Undo puts back, so it says so with a toast.
+      const done = await taskWrite.run(async (w) => bringingBack(w, row.c.task, await pickChange(w, week, row.c.task.id, row.adds, clock)));
+      undoable(done, `Added ${row.title}, ${formatMinutes(row.adds)}.`, { name: 'Add to this week', subject: ofTask(row) }, { spoken: `${fitWords(use.used + row.adds)}.` });
     },
     pickMany: async (rows) => {
       const sum = rows.reduce((s, r) => s + r.adds, 0);
-      const done = await many(rows, (w, r) => pickChange(w, week, r.c.task.id, r.adds, clock));
+      const done = await many(rows, async (w, r) => bringingBack(w, r.c.task, await pickChange(w, week, r.c.task.id, r.adds, clock)));
       undoable(done, `Added ${rows.length === 1 ? rows[0]!.title : tasks(rows.length)}, ${formatMinutes(sum)}.`, { name: 'Add to this week', subject: ofTask(rows[0]!) }, {
         spoken: `${fitWords(use.used + sum)}.`,
         focusUndo: true,
@@ -347,7 +359,8 @@ export function PickStep(props: { week: LocalDate; data: PlanningData | undefine
         const back = estChanged
           ? await applyPlanChange(w, { writes: [{ type: 'task', id: t.id, fields: left ? { remaining_min: estimate || null } : { estimate_min: estimate || null } }] })
           : { writes: [] };
-        const picked = weekChanged ? await pickChange(w, week, t.id, minutes, clock) : { writes: [] };
+        const changed = weekChanged ? await pickChange(w, week, t.id, minutes, clock) : { writes: [] };
+        const picked = minutes > 0 ? await bringingBack(w, t, changed) : changed;
         return { writes: [...picked.writes, ...back.writes] };
       });
       const parts = [

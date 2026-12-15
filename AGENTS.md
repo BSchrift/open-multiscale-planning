@@ -44,7 +44,7 @@ nothing from the package.
 | --- | --- | --- |
 | Local, no deployment | Unit tests; browser e2e at desktop and phone sizes, with each KPI mark measured once and the KPIs' data loaded whole; the Mac app; a Docker stand-in backend for sync; the last release's web bundle beside this one; the iPhone Simulator | `make test`, `make test-e2e`, `make test-compat`, `make test-ios` |
 | Against a deployment | The deployed web app, sync, on staging the last release's web bundle beside this one, the integration suite, smoke, the iPhone signed-in test | `make test-deployed` (staging), `ENV=prod CONFIRM_PROD=yes` |
-| CI | Everything in the local layer, on every PR and every push to main, and the web app's bundle bytes against their budget, which block. A PR runs the iPhone Simulator only when it changes something the iPhone app is built from or runs, as [scripts/ci-changes.sh](scripts/ci-changes.sh) lists, and the run's summary says why it ran or didn't. Main always runs it, and so does a run started by hand from the Actions tab. On each PR, the performance KPIs in the browser beside the base, report-only, in one comment; on each push to main, the fuller set with the Mac app, kept on the `perf-data` branch; each night main moved, every scenario with A/A runs, and sync through Toxiproxy; once a week, the Mac app on macOS; nightly, and with a PR's `perf-ios` label, the iPhone | `.github/workflows/ci.yml`, `perf.yml`, `perf-main.yml`, `perf-nightly.yml`, `perf-mac.yml`, `perf-ios.yml` |
+| CI | Everything in the local layer, on every PR and every push to main, and the web app's bundle bytes against their budget, which block. A PR runs the iPhone Simulator only when its changes reach the iPhone's native code or build, or it has the `ios` label, as [When the iPhone tests run](docs/testing.md#when-the-iphone-tests-run) explains, and the run's summary says why it ran or didn't. Main always runs it, and so does a run started by hand from the Actions tab. On each PR, the performance KPIs in the browser beside the base, report-only, in one comment; on each push to main, the fuller set with the Mac app, kept on the `perf-data` branch; each night main moved, every scenario with A/A runs, and sync through Toxiproxy; once a week, the Mac app on macOS; nightly, and with a PR's `perf-ios` label, the iPhone | `.github/workflows/ci.yml`, `perf.yml`, `perf-main.yml`, `perf-nightly.yml`, `perf-mac.yml`, `perf-ios.yml` |
 | On demand and before releases | The history-scale test: a seeded five-year account timed on the browser, the Mac app and the iPhone Simulator against the budgets in [docs/performance.md](docs/performance.md). Too slow for every PR | `make test-history` (local stack), `ENV=staging`; `make test-deployed` runs it on staging, report-only |
 | On demand | The performance KPIs on the browser at desktop and phone sizes and on the Mac app, against [config/perf.ts](config/perf.ts), report-only; with a base commit, what this checkout made slower | `make test-perf`, `BASE=<commit>`; the iPhone's, `scripts/test-perf-ios.sh` |
 | Release | The release pipeline: staging's suites on each main commit, prod's after its canary, and every night staging's slow ones, after publishing CI's performance results to staging's performance dashboard, the per-route latency targets' request mix, and sync timed against staging. See [docs/releasing.md](docs/releasing.md) | `scripts/pipeline.sh` |
@@ -106,6 +106,12 @@ For contributors and agents alike. None of this needs a deployment or AWS access
 | Anything the iPhone draws or does differently: phone CSS, Capacitor, native iOS | `make test-ios` |
 | Sync, queries or storage speed | `HISTORY_REPORT_ONLY=1 make test-history`, and note the numbers in the PR |
 | A large refactor | `make test`, `make test-e2e` and `make test-ios` |
+
+**Code that touches native APIs** (Capacitor, the storage adapter, notifications, widgets, the keyboard or safe area,
+the app's lifecycle) goes in `frontend/scripts/native-boundary.txt` in the same PR: CI runs the iPhone Simulator on a PR
+only for what reaches it. A PR that changes a flow an iPhone test walks gets the `ios` label. To see how CI will decide,
+with the frontend's packages installed:
+`git diff --name-only --no-renames origin/main... | scripts/ci-changes.sh pull_request`.
 
 **3. Smoke test it as a person.**
 

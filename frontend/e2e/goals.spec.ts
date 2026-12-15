@@ -146,15 +146,18 @@ test('Project settings open in a dialog: Esc keeps changes, Cancel drops them, S
   await expect(drop).toHaveCSS('color', 'rgb(179, 38, 30)');
   await expect(dialog.getByRole('button', { name: 'Mark done', exact: true })).not.toHaveCSS('color', 'rgb(179, 38, 30)');
   await drop.click();
-  await expect(dialog.getByText('Drop Bake a sourdough loaf?')).toBeVisible();
+  // Its open tasks need a place, so Drop asks in a dialog that takes the settings' place.
+  const ask = page.getByRole('dialog', { name: 'Drop Bake a sourdough loaf?' });
+  await expect(ask).toBeVisible();
+  await expect(dialog).toBeHidden();
   // Off the button, so desktop's hover colour doesn't count.
   if (!phone) await page.mouse.move(0, 0);
-  await expect(dialog.getByRole('button', { name: 'Yes, drop' })).toHaveCSS('background-color', 'rgb(179, 38, 30)');
+  await expect(ask.getByRole('button', { name: 'Yes, drop' })).toHaveCSS('background-color', 'rgb(179, 38, 30)');
   // Dark mode takes the dark palette's red.
   await page.emulateMedia({ colorScheme: 'dark' });
-  await expect(dialog.getByRole('button', { name: 'Yes, drop' })).toHaveCSS('background-color', 'rgb(240, 138, 128)');
+  await expect(ask.getByRole('button', { name: 'Yes, drop' })).toHaveCSS('background-color', 'rgb(240, 138, 128)');
   await page.emulateMedia({ colorScheme: 'light' });
-  await dialog.getByRole('alert').getByRole('button', { name: 'Cancel' }).click();
+  await ask.getByRole('button', { name: 'Cancel' }).click();
   // Back on Drop, though a tap on WebKit focuses the dialog rather than the button tapped.
   await expect(drop).toBeFocused();
 

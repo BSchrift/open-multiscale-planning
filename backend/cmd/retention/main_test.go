@@ -73,6 +73,8 @@ type work struct {
 	removed                         [][2]string
 	cleanups                        int
 	raiseErr, removeErr, cleanupErr error
+	// The backfill runs, by whether each was a dry run.
+	backfills []bool
 }
 
 func (w *work) handler(logs *bytes.Buffer) handler {
@@ -97,6 +99,10 @@ func (w *work) handler(logs *bytes.Buffer) handler {
 		cleanup: func(context.Context, string) error {
 			w.cleanups++
 			return w.cleanupErr
+		},
+		backfill: func(_ context.Context, _ string, dryRun bool) error {
+			w.backfills = append(w.backfills, dryRun)
+			return nil
 		},
 	}
 }
@@ -194,6 +200,26 @@ func TestTheScheduleRunsTheCleanupOnlyWhereTheEnvironmentHasOne(t *testing.T) {
 	// Prod has no cleanup: TTL alone removes its records, so a run with nothing from the stream is a mistake to report.
 	h.cleanup, h.env = nil, "prod"
 	if err := h.handle(context.Background(), json.RawMessage(`{}`)); err == nil || !strings.Contains(err.Error(), "prod") {
+		t.Fatalf("err %v", err)
+	}
+}
+
+// The deploy invokes the function once with the backfill's payload (infrastructure/lib/stack.ts), on prod too, which
+// has no cleanup.
+func TestTheDeploysPayloadRunsTheExpiryBackfillAndNothingElse(t *testing.T) {
+	var w work
+	h := w.handler(&bytes.Buffer{})
+	h.cleanup, h.env = nil, "prod"
+	for _, payload := range []string{`{"backfill":"expiry"}`, `{"backfill":"expiry","dry_run":true}`} {
+		if err := h.handle(context.Background(), json.RawMessage(payload)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !slices.Equal(w.backfills, []bool{false, true}) || w.cleanups != 0 || len(w.marks) != 0 {
+		t.Fatalf("backfills %v, cleanups %d, marks %v", w.backfills, w.cleanups, w.marks)
+	}
+	// Any other job is a mistake to report, not a cleanup.
+	if err := h.handle(context.Background(), json.RawMessage(`{"backfill":"other"}`)); err == nil || !strings.Contains(err.Error(), "other") {
 		t.Fatalf("err %v", err)
 	}
 }

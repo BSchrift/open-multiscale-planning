@@ -28,7 +28,7 @@ import { recorded } from '../../../core/undo';
 import type { Milestone, Objective, Settings, Task } from '../../../core/types';
 import { useShowCompleted } from '../../app/showCompleted';
 import { useApp, useMutation } from '../../app/store';
-import { CloseProject, diamondFor, doneDiamond, GoalSelect, MilestoneEditor, OverdueFix, TaskEditor, UNSAVED, useLeave, usePlanChange } from '../../components/editors';
+import { CloseProject, diamondFor, doneDiamond, GoalSelect, MilestoneEditor, OverdueFix, TaskEditor, UNSAVED, useCloseProject, useLeave, usePlanChange } from '../../components/editors';
 import { EstimateSlider } from '../../components/EstimateSlider';
 import { LateWarning, lateSaid, lateText } from '../../components/LateWarning';
 import { MilestoneDiamond } from '../../components/MilestoneDiamond';
@@ -413,7 +413,8 @@ export function ProjectBody(props: {
 /**
  * A dialog whose fields change nothing until Save, which writes them in one go, with Undo; Cancel drops them, and Esc
  * or the backdrop does when nothing has changed. Pause, Finish and Drop act at once, as they do elsewhere, each with
- * its Undo.
+ * its Undo. With open tasks, Mark done and Drop's dialog takes this one's place while it's open, rather than opening
+ * over it.
  */
 function ProjectSettings(props: {
   plan: ProjectPlan;
@@ -439,6 +440,7 @@ function ProjectSettings(props: {
   const [edits, setEdits] = useState<Partial<typeof live>>({});
   const form = { ...live, ...edits };
   const [error, setError] = useState('');
+  const closing = useCloseProject(plan, ctx, { onClosed: props.onClosed });
   const tie = useFieldError(error !== UNSAVED && error);
   const st = status(plan, ctx);
   const older = (project.slip_log ?? []).slice(0, -1).reverse();
@@ -470,66 +472,69 @@ function ProjectSettings(props: {
   };
 
   return (
-    <Sheet label="Project settings" tall onClose={leave}>
-      <form className="stack8 editor" onSubmit={save}>
-        <h2>Project settings</h2>
-        <label className="popfield">
-          Name
-          <input className="field" {...tie.field(!form.title.trim())} value={form.title} onChange={(event) => edit({ title: event.target.value })} />
-        </label>
-        <GoalSelect goals={props.goals} value={form.objective_id ?? ''} onChange={(id) => edit({ objective_id: id || null })} />
-        <div className="row nowrap">
-          <label className="popfield grow">
-            Starts
-            <input className="field datefield" type="date" value={form.start} onChange={(event) => edit({ start: event.target.value })} />
+    <>
+      <Sheet label="Project settings" tall hidden={!!closing.dialog} onClose={leave}>
+        <form className="stack8 editor" onSubmit={save}>
+          <h2>Project settings</h2>
+          <label className="popfield">
+            Name
+            <input className="field" {...tie.field(!form.title.trim())} value={form.title} onChange={(event) => edit({ title: event.target.value })} />
           </label>
-          <label className="popfield grow">
-            Ends
-            <input className="field datefield" {...tie.field(!!form.title.trim())} type="date" value={form.end} onChange={(event) => edit({ end: event.target.value })} />
-          </label>
-        </div>
-        {project.state === 'active' && (
-          <EstimateSlider kind="aim" label="Weekly aim" noneLabel="None" value={form.weekly_aim} onChange={(aim) => edit({ weekly_aim: aim || null })} />
-        )}
-        {error && (
-          <div className="fielderr" {...tie.message} role="alert">
-            {error}
+          <GoalSelect goals={props.goals} value={form.objective_id ?? ''} onChange={(id) => edit({ objective_id: id || null })} />
+          <div className="row nowrap">
+            <label className="popfield grow">
+              Starts
+              <input className="field datefield" type="date" value={form.start} onChange={(event) => edit({ start: event.target.value })} />
+            </label>
+            <label className="popfield grow">
+              Ends
+              <input className="field datefield" {...tie.field(!!form.title.trim())} type="date" value={form.end} onChange={(event) => edit({ end: event.target.value })} />
+            </label>
           </div>
-        )}
-        <div className="row">
-          <Button ref={saveRef} {...btn} variant="primary" type="submit">
-            Save
-          </Button>
-          <Button {...btn} type="button" onClick={props.onClose}>
-            Cancel
-          </Button>
-        </div>
-      </form>
-      {(project.state === 'active' || project.state === 'paused') && (
-        <div className="stack8">
-          <div>
-            <Button
-              size="compact"
-              type="button"
-              onClick={() => apply(() => (project.state === 'paused' ? resumeProject(plan, ctx) : pauseProject(plan, ctx)))}
-            >
-              {project.state === 'paused' ? 'Resume' : 'Pause'}
+          {project.state === 'active' && (
+            <EstimateSlider kind="aim" label="Weekly aim" noneLabel="None" value={form.weekly_aim} onChange={(aim) => edit({ weekly_aim: aim || null })} />
+          )}
+          {error && (
+            <div className="fielderr" {...tie.message} role="alert">
+              {error}
+            </div>
+          )}
+          <div className="row">
+            <Button ref={saveRef} {...btn} variant="primary" type="submit">
+              Save
+            </Button>
+            <Button {...btn} type="button" onClick={props.onClose}>
+              Cancel
             </Button>
           </div>
-        </div>
-      )}
-      {!st.ended && <CloseProject plan={plan} ctx={ctx} changeEnd={false} {...(props.onClosed ? { onClosed: props.onClosed } : {})} />}
-      {older.length > 0 && (
-        <div className="stack8">
-          <h3>Earlier changes</h3>
-          {older.map((entry) => (
-            <div key={entry.at + entry.text} className="small">
-              {entry.text}
+        </form>
+        {(project.state === 'active' || project.state === 'paused') && (
+          <div className="stack8">
+            <div>
+              <Button
+                size="compact"
+                type="button"
+                onClick={() => apply(() => (project.state === 'paused' ? resumeProject(plan, ctx) : pauseProject(plan, ctx)))}
+              >
+                {project.state === 'paused' ? 'Resume' : 'Pause'}
+              </Button>
             </div>
-          ))}
-        </div>
-      )}
-    </Sheet>
+          </div>
+        )}
+        {!st.ended && <CloseProject plan={plan} ctx={ctx} changeEnd={false} closing={closing} />}
+        {older.length > 0 && (
+          <div className="stack8">
+            <h3>Earlier changes</h3>
+            {older.map((entry) => (
+              <div key={entry.at + entry.text} className="small">
+                {entry.text}
+              </div>
+            ))}
+          </div>
+        )}
+      </Sheet>
+      {closing.dialog}
+    </>
   );
 }
 

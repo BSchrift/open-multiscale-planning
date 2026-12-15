@@ -1,0 +1,88 @@
+# What in frontend/src reaches the iPhone's native code, so that a pull request runs the iPhone Simulator tests. See
+# "When the iPhone tests run" in docs/testing.md. Everything else in the web app runs the same in the iPhone's WebKit as
+# in the browser e2e's phone project (WebKit, iPhone 13), which every pull request runs; docs/testing/iphone-native.md
+# maps each iPhone test to the browser tests of the same flow.
+#
+# A pull request runs them when it changes a file listed under [with imports] or [file only], or a file one listed
+# under [with imports] imports at run time, directly or through other files (frontend/scripts/native-reach.mjs). Files
+# under [file only] branch on the iPhone or touch what only it has, but what they import is ordinary app code: the
+# app's entry imports every screen. Besides these, the native project itself (frontend/ios/), capacitor.config.json,
+# the packages and what builds the app always run them (scripts/ci-changes.sh).
+#
+# infrastructure/test/ci-changes.test.ts fails when a file in the iPhone app imports Capacitor, branches on the iPhone,
+# calls what only the apps provide, or styles for the keyboard or the screen's safe area, and isn't listed here.
+
+[with imports]
+# Capacitor's adapter: SQLite (SQLCipher), the keychain, notifications, the app's lifecycle, the system browser,
+# haptics, and the widgets', share queue's and time wheel's plugins. What it imports crosses the bridge.
+frontend/src/platform/capacitor.ts
+# The native checks, which make test-ios bundles into the app: the database, queries, search, a history's apply and
+# the plan, on the plugin's SQLite, whose version and query plans aren't the browser's.
+frontend/src/platform/capacitor-checks.ts
+# The reminders iOS schedules, with their actions.
+frontend/src/core/reminders.ts
+# The snapshot the Swift widgets decode, and the actions their buttons queue.
+frontend/src/core/widgetSnapshot.ts
+frontend/src/core/widgetActions.ts
+# What the share extension queues, as captures.
+frontend/src/core/captureShare.ts
+# The links the widgets, Control Center and the URL scheme open the app with.
+frontend/src/core/appLinks.ts
+# Over-the-air web bundles, which the native code checks and installs.
+frontend/src/core/updates.ts
+# Memory, energy and MetricKit's reports, which only native code measures.
+frontend/src/core/telemetry.ts
+frontend/src/core/metrickit.ts
+
+[file only]
+# The entry: the iPhone's viewport, and data-platform, which tokens.css sizes text by.
+frontend/src/main.tsx
+# Picks Capacitor's adapter.
+frontend/src/platform/index.ts
+# App links, widgets, updates, the app's lifecycle and the keyboard.
+frontend/src/ui/app/Shell.tsx
+# The phone layout on the iPhone.
+frontend/src/ui/app/store.tsx
+# Sign-in through the system browser and the URL scheme, the keychain, notifications, widgets, the share queue and the
+# app's lifecycle, wired to sync.
+frontend/src/core/syncRunner.ts
+frontend/src/core/auth.ts
+# Schedules the reminders and answers their notifications' actions.
+frontend/src/ui/app/reminders.ts
+# Writes the widgets' snapshot, applies their queued actions, opens their links, and answers iOS's background refresh.
+frontend/src/ui/app/widgets.ts
+# Takes in what the share extension queued.
+frontend/src/ui/app/shareImport.ts
+# The keyboard over the page (visualViewport), and the status bar's appearance.
+frontend/src/ui/app/keyboard.ts
+frontend/src/ui/app/appearance.ts
+# Brings times up to date when the app returns to the front.
+frontend/src/ui/app/setTimes.ts
+# The system's time wheel.
+frontend/src/ui/components/EstimateSlider.tsx
+# The camera and photo picker, through the file input.
+frontend/src/ui/components/attachments/Attachments.tsx
+# An export, which the iPhone hands to Safari to save to Files.
+frontend/src/ui/screens/settings/AccountData.tsx
+# A hold's haptic tap, through the Taptic Engine.
+frontend/src/ui/components/weekgrid/holdCreate.tsx
+frontend/src/ui/screens/today/DayTimeline.tsx
+frontend/src/ui/screens/week/Phone.tsx
+frontend/src/ui/screens/week/lane.tsx
+# Text that follows the phone's text size, on the iPhone only.
+frontend/src/ui/styles/tokens.css
+# The screen's safe area, and the keyboard's height and the page above it (--keyboard, --viewport).
+frontend/src/ui/styles/shell.css
+frontend/src/ui/styles/phone.css
+frontend/src/ui/components/editors/close.css
+frontend/src/ui/components/searchlist.css
+frontend/src/ui/screens/capture/capture.css
+frontend/src/ui/screens/notes/notes.css
+frontend/src/ui/screens/planning/pick/pick.css
+frontend/src/ui/screens/process/process.css
+frontend/src/ui/screens/task/task.css
+
+[not on the iPhone]
+# Files the check above finds that never run in the iPhone app, so they don't run its tests.
+# The desktop week, which the iPhone never draws: store.tsx gives the iPhone the phone layout.
+frontend/src/ui/screens/week/Desktop.tsx

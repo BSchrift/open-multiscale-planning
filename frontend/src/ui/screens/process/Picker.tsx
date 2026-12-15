@@ -1,8 +1,9 @@
 // Where an item goes: one searchable field, "Where it goes", and its list of every home. One offs first, then every
 // project under its goal, then at the foot the homes that aren't a project: a goal's backlog and a note ("Somewhere
 // else"), and the three new homes ("Make a new home"). Typing narrows the projects to those whose name or goal has the
-// letters, each goal moving beside its project, lights the best match for Enter, and names each new home for what it will
-// be. Picking a project or One offs, by Enter or a tap, only chooses where the item goes: closed, the field shows that
+// words (core/search.ts), each goal moving beside its project, lights the best match for Enter, and names each new home
+// for what it will be. The other kinds of save are found by their names and a few plain words, "note" Save as a note;
+// only when no place matches does one move to the top and take the light. Picking a project or One offs, by Enter or a tap, only chooses where the item goes: closed, the field shows that
 // place and the card's filled button adds the item there. A foot row opens its own chooser or form. The list never opens
 // by itself. On desktop it opens under the field, or above it where there's more room, its foot in view while the
 // projects scroll; with too little room for that, the whole list scrolls as one. On phone the field is a button that opens
@@ -12,6 +13,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, MutableRefObject, ReactNode, RefObject } from 'react';
 import type { HomeKind } from '../../components/editors';
 import { LateWarning, lateSaid } from '../../components/LateWarning';
+import { matcher } from '../../../core/search';
 import { count, mark } from '../../components/SearchList';
 import { Sheet } from '../../components/Sheet';
 import type { Destination, PickGroup } from './data';
@@ -48,6 +50,9 @@ type Row = { key: string; kind: 'one' } | { key: string; kind: 'project'; dest: 
 
 /** What the foot rows that aren't a new home say. */
 const SOMEWHERE = { backlog: "A goal's backlog…", note: 'Save as a note…' } as const;
+/** The words each kind of save is found by besides its name, and One offs' (the full-text search spec). */
+const SAVE_WORDS: Record<Foot, string> = { backlog: SOMEWHERE.backlog, note: `${SOMEWHERE.note} notes`, project: 'New project', practice: 'New practice', goal: 'New goal' };
+const ONE_OFFS_WORDS = 'One offs one off oneoff';
 /** The keys that open a foot row from anywhere on the card. A new project has none: the list is its way in. */
 const FOOT_KEYS: Partial<Record<Foot, string>> = { backlog: 'B', note: 'K', practice: 'P', goal: 'G' };
 
@@ -97,23 +102,28 @@ export function Picker(props: {
   const typed = (q ?? '').trim();
   props.typedRef.current = typed;
   const lq = typed.toLowerCase();
+  const m = matcher(typed);
   const all = groups.flatMap((g) => g.dests);
-  const found = lq ? all.filter((d) => `${d.title} ${d.goal ?? ''}`.toLowerCase().includes(lq)) : all;
-  const oneShown = !lq || 'one offs'.includes(lq);
+  const found = lq ? all.filter((d) => m.test([d.title, d.goal])) : all;
+  const oneShown = !lq || m.test([ONE_OFFS_WORDS]);
+  const saves = (f: Foot) => !!lq && m.test([SAVE_WORDS[f]]);
+  const ways: Foot[] = [...(props.backlogs ? (['backlog'] as const) : []), 'note', 'project', 'practice', 'goal'];
+  // With no place to light, the kinds of save that match go first, the first of them lit: "note" lights Save as a note.
+  const head = lq && !found.length && !oneShown ? ways.filter(saves) : [];
   // On phone, typing leaves only what can be named for it, the projects that match and the new homes, and the other
-  // ways to save whose words it matches, "note" or "notes" Save as a note.
-  const finds = (words: string) => [lq, lq.replace(/s$/, '')].some((w) => w && words.toLowerCase().includes(w));
-  const somewhere = [...(props.backlogs ? (['backlog'] as const) : []), 'note' as const].filter((f) => !(lq && phone) || finds(SOMEWHERE[f]));
-  const foot: Foot[] = [...somewhere, 'project', 'practice', 'goal'];
+  // ways to save whose words it matches.
+  const foot = ways.filter((f) => !head.includes(f) && (!(lq && phone) || (f !== 'backlog' && f !== 'note') || saves(f)));
   const rows: Row[] = [
+    ...head.map((f): Row => ({ key: `foot:${f}`, kind: 'foot', foot: f })),
     ...(oneShown ? [{ key: ONE_OFFS, kind: 'one' as const }] : []),
     ...found.map((dest): Row => ({ key: dest.plan.project.id, kind: 'project', dest })),
     ...foot.map((f): Row => ({ key: `foot:${f}`, kind: 'foot', foot: f })),
   ];
   const index = new Map(rows.map((r, i) => [r.key, i]));
   const lastKey = first?.last !== undefined ? placeKey(first.last) : null;
-  // Typed, the best match, else New project named for it. Not typed, nothing, but for the place last used in a first run.
-  const start = lq ? (found.length ? index.get(found[0]!.plan.project.id)! : oneShown ? 0 : index.get('foot:project')!) : lastKey !== null ? (index.get(lastKey) ?? -1) : -1;
+  // Typed, the best place, else the first kind of save that matches, else New project named for it. Not typed, nothing,
+  // but for the place last used in a first run.
+  const start = lq ? (found.length ? index.get(found[0]!.plan.project.id)! : oneShown || head.length ? 0 : index.get('foot:project')!) : lastKey !== null ? (index.get(lastKey) ?? -1) : -1;
   const lit = at ?? start;
   const name = props.note ?? (value === undefined ? '' : placeName(value));
 
@@ -237,7 +247,7 @@ export function Picker(props: {
         <span className="pkmark" aria-hidden="true">
           {mark_}
         </span>
-        <span>{row.kind === 'project' ? mark(row.dest.title, typed) : said}</span>
+        <span>{row.kind === 'project' ? mark(row.dest.title, typed) : row.kind === 'foot' && row.foot in SOMEWHERE ? mark(said, typed) : said}</span>
         {row.kind === 'project' && lq && row.dest.goal && <span className="pkgoal">{mark(row.dest.goal, typed)}</span>}
         {label && (
           <span id={`${listId}-${i}-label`} className="pklabel">
@@ -256,7 +266,7 @@ export function Picker(props: {
     );
   };
   const footGroup = (label: string, kinds: readonly Foot[]) => {
-    const shown = rows.filter((r): r is Extract<Row, { kind: 'foot' }> => r.kind === 'foot' && kinds.includes(r.foot));
+    const shown = rows.filter((r): r is Extract<Row, { kind: 'foot' }> => r.kind === 'foot' && kinds.includes(r.foot) && !head.includes(r.foot));
     return (
       shown.length > 0 && (
         <div key={label} role="group" aria-label={label}>
@@ -268,9 +278,10 @@ export function Picker(props: {
       )
     );
   };
-  const empty = !lq && !all.length ? 'No projects yet.' : lq && !found.length && !oneShown ? `No project matches “${typed}”.` : null;
+  const empty = !lq && !all.length ? 'No projects yet.' : lq && !found.length && !oneShown && !head.length ? `No project matches “${typed}”.` : null;
   const places = (
     <>
+      {head.map((f) => option({ key: `foot:${f}`, kind: 'foot', foot: f }))}
       {oneShown && option({ key: ONE_OFFS, kind: 'one' })}
       {lq
         ? found.map((dest) => option({ key: dest.plan.project.id, kind: 'project', dest }))
@@ -351,7 +362,7 @@ export function Picker(props: {
       />
       {lq && (
         <span className="sr" aria-live="polite">
-          {count(found.length + (oneShown ? 1 : 0))}
+          {count(found.length + (oneShown ? 1 : 0) + head.length)}
         </span>
       )}
     </>

@@ -141,8 +141,12 @@ function workOf(t: Task, plan: ProjectPlan | null, week: LocalDate, ctx: PlanCon
   return { work: taskWork(t, due, week), label: due.label };
 }
 
-export function weekModel(d: WeekData, clock: Clock) {
+export function weekModel(d: WeekData, device: Clock) {
   const { week, settings, records, calendar, sources } = d;
+  // The device's zone, read once for the model. Reading it builds a formatter, and the day lists below read it for each
+  // task on every draw: on a long history, seconds of each in the slowed-down page of e2e/stack/history-journey.spec.ts.
+  const zone = device.zone();
+  const clock: Clock = { now: () => device.now(), zone: () => zone };
   const now = clock.now();
   const current = thisWeek(clock);
   const ctx: SlotContext = slotContext({

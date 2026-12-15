@@ -1,7 +1,8 @@
-// This week, beside the list on desktop and as a tab on phone: how what's planned splits between projects, practices
-// and One offs against the open time (core/weekNumbers.ts), and each project against its aim. On desktop it holds Add suggested, Change aims, what
-// still needs you, and Continue, named with it; on phone, the week's tasks follow it, each with its time and a way out
-// of the week, and its name opens the task's popup.
+// Planned, beside the list on desktop and as a tab on phone, named apart from This week, which goes back to the current
+// week: how what's planned splits between projects, practices and One offs against the open time (core/weekNumbers.ts),
+// and each project against its aim. On desktop it holds Add suggested, Change aims, what still needs you, and Continue,
+// named with it; on phone, the week's tasks follow it, each with its time and a way out of the week, and its name opens
+// the task's popup.
 
 import { useId, useRef, useState } from 'react';
 import type { AimRow } from '../../../../core/capacity';
@@ -55,8 +56,8 @@ export function WeekShape(props: PickProps & { phone: boolean; preview: { projec
   const segs = KIND_LABELS.map(({ kind, label }) => ({ cls: KIND_SEG[kind], label, min: planned[kind], adds: kind === 'project' ? preview.project : kind === 'one_off' ? preview.oneOff : 0 }));
   // The week's time is Does it fit's, above, so this says only how it splits.
   return (
-    <section className="card wkshape" aria-label="This week">
-      <h3 className="ct">This week</h3>
+    <section className="card wkshape" aria-label="Planned">
+      <h3 className="ct">Planned</h3>
       <div className={`shapebar${over ? ' over' : ''}`}>
         <div className="capbar" role="img" aria-label={`${segs.map((g) => `${g.label} ${formatMinutes(g.min)}`).join(', ')}, of ${formatMinutes(model.open)} open`}>
           {/* What a selection would add shows pale after its kind, before it's added. */}

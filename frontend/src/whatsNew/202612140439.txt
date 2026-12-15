@@ -1,0 +1,1 @@
+On your phone, the page no longer shows beside the tab bar, and a note's tags line up with its date.

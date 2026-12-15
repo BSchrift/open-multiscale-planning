@@ -3,9 +3,10 @@
 // it's on. Each group shows its best five and Show all; a chip, or Show all, shows one kind fifty at a time. Choosing a
 // row opens it where it opens elsewhere: a task in its popup and a note in its, both over Search, which comes back with
 // the same row lit when they close; a goal, project or practice on its page. On desktop it's a dialog near the top,
-// built like Capture's.
+// built like Capture's. On phone it's a page of its own, the tab bar's circle lit, with its field low above the tab bar
+// by the thumb, and nothing lit until a key is used; the keyboard's Search key opens the first row.
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { backlogGoal, isBacklog } from '../../../core/backlog';
 import { today } from '../../../core/dates';
@@ -15,7 +16,7 @@ import { readQuery, searchList } from '../../../core/search';
 import type { Group, Hit, Place, SearchKind } from '../../../core/search';
 import { colourOf } from '../../../core/tags';
 import { AreaScreen } from '../../app/Shell';
-import { useNav } from '../../app/nav';
+import { PaneShown, useNav } from '../../app/nav';
 import { useApp, useQuery } from '../../app/store';
 import type { ScreenProps } from '../../app/registry';
 import { AnswerBadge, Chip, Icon, TagFills, TagPills } from '../../components/ds';
@@ -66,7 +67,10 @@ export default function SearchScreen(props: ScreenProps) {
   const [typed, setTyped] = useState('');
   const [kind, setKind] = useState<Group['kind'] | null>(null);
   const [pages, setPages] = useState(1);
-  const [at, setAt] = useState(0);
+  const phone = props.layout === 'phone';
+  // The lit row; on phone none until a key is used.
+  const [at, setAt] = useState(phone ? -1 : 0);
+  const start = phone ? -1 : 0;
   const [opened, setOpened] = useState<Opened>(null);
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
@@ -122,7 +126,7 @@ export default function SearchScreen(props: ScreenProps) {
     return { key: g.kind, label: HEADINGS[g.kind], choices };
   });
   const choices = groups.flatMap((g) => g.choices);
-  const lit = Math.max(0, Math.min(at, choices.length - 1));
+  const lit = at < 0 ? -1 : Math.min(at, choices.length - 1);
   const empty = !query.words.length && !query.tags.length;
   const none = !empty && data !== undefined && !choices.length;
   const status = data ? countWords(data.counts) : '';
@@ -134,10 +138,20 @@ export default function SearchScreen(props: ScreenProps) {
     return () => clearTimeout(timer);
   }, [status, empty]);
 
-  // Back from a task's or a note's popup, the field has focus again, with the same row lit.
+  // Back from a task's or a note's popup, the field has focus again, with the same row lit; on phone, so it is each time
+  // the page shows, with the keyboard up.
+  const shown = useContext(PaneShown);
   useEffect(() => {
-    if (!opened) input.current?.focus();
-  }, [opened]);
+    if (!opened && shown !== false) input.current?.focus();
+  }, [opened, shown]);
+
+  // On phone the list goes when the app does, so it holds no memory in the background; Search builds it again.
+  useEffect(() => {
+    if (!phone) return;
+    const onHide = () => document.visibilityState === 'hidden' && searchList(db).drop();
+    document.addEventListener('visibilitychange', onHide);
+    return () => document.removeEventListener('visibilitychange', onHide);
+  }, [phone, db]);
 
   // Esc clears what's typed, then closes; never while an input method is composing.
   const typedRef = useRef(typed);
@@ -152,7 +166,7 @@ export default function SearchScreen(props: ScreenProps) {
         event.stopPropagation();
         setTyped('');
         setKind(null);
-        setAt(0);
+        setAt(start);
       }
     };
     field.addEventListener('keydown', onKey);
@@ -166,7 +180,7 @@ export default function SearchScreen(props: ScreenProps) {
       else {
         setKind(choice.key.slice(4) as Group['kind']);
         setPages(1);
-        setAt(0);
+        setAt(phone ? -1 : 0);
       }
       return;
     }
@@ -193,7 +207,8 @@ export default function SearchScreen(props: ScreenProps) {
     else if (event.key === 'PageUp') to(lit - PAGE_ROWS);
     else if (event.key === 'Enter') {
       event.preventDefault();
-      choose(choices[lit]);
+      // With nothing lit, as on phone, the first row.
+      choose(choices[Math.max(0, lit)]);
     }
   };
 
@@ -209,7 +224,7 @@ export default function SearchScreen(props: ScreenProps) {
         aria-expanded={choices.length > 0}
         aria-controls={listId}
         aria-autocomplete="list"
-        aria-activedescendant={choices.length ? optionId(listId, lit) : undefined}
+        aria-activedescendant={choices.length && lit >= 0 ? optionId(listId, lit) : undefined}
         autoComplete="off"
         spellCheck={false}
         enterKeyHint="search"
@@ -218,7 +233,7 @@ export default function SearchScreen(props: ScreenProps) {
         onChange={(event) => {
           setTyped(event.target.value);
           setPages(1);
-          setAt(0);
+          setAt(start);
         }}
         onKeyDown={onKeyDown}
       />
@@ -239,6 +254,44 @@ export default function SearchScreen(props: ScreenProps) {
       />
     ) : null;
 
+  const chips = (
+    <Chips
+      kind={kind && kind !== 'place' ? kind : null}
+      onKind={(k) => {
+        setKind(k);
+        setPages(1);
+        setAt(start);
+        input.current?.focus();
+      }}
+    />
+  );
+  const results = choices.length > 0 && <SearchList id={listId} label="Search results" groups={groups} lit={lit} onChoose={choose} />;
+  const nothing = none && <p className="srnone">{`No matches for “${typed.trim()}”`}</p>;
+  // Mounted empty from the start, as a live region that arrives already filled can go unread.
+  const said = (
+    <span className="sr" role="status">
+      {heard}
+    </span>
+  );
+
+  if (phone) {
+    return (
+      <div className="stack16 srpage">
+        <h1>Search</h1>
+        {chips}
+        {!empty && (results || nothing) && <div className="card srcard">{results || nothing}</div>}
+        <div className="srdock" role="search">
+          <div className="srfield">
+            <Icon name="search" />
+            {field}
+          </div>
+        </div>
+        {said}
+        {popup}
+      </div>
+    );
+  }
+
   return (
     <>
       <div className="capoverlay sroverlay" style={opened ? { display: 'none' } : undefined} onMouseDown={(e) => e.target === e.currentTarget && close()}>
@@ -247,26 +300,18 @@ export default function SearchScreen(props: ScreenProps) {
             <Icon name="search" size={16} />
             {field}
           </div>
-          <Chips kind={kind && kind !== 'place' ? kind : null} onKind={(k) => {
-            setKind(k);
-            setPages(1);
-            setAt(0);
-            input.current?.focus();
-          }} />
+          {chips}
           {!empty && (
             <div className="srresults">
-              {choices.length > 0 && <SearchList id={listId} label="Search results" groups={groups} lit={lit} onChoose={choose} />}
-              {none && <p className="srnone">{`No matches for “${typed.trim()}”`}</p>}
+              {results}
+              {nothing}
             </div>
           )}
           <div className="capfoot">
             <span className="srstatus" aria-hidden="true">
               {!empty && choices.length > 0 ? status : ''}
             </span>
-            {/* Mounted empty from the start, as a live region that arrives already filled can go unread. */}
-            <span className="sr" role="status">
-              {heard}
-            </span>
+            {said}
             <span className="row capkeys">
               <button className="capact" type="button" onClick={close}>
                 <kbd className="keycap" aria-hidden="true">
@@ -275,7 +320,7 @@ export default function SearchScreen(props: ScreenProps) {
                 Close
               </button>
               {choices.length > 0 && (
-                <button className="capact ready" type="button" onClick={() => choose(choices[lit])}>
+                <button className="capact ready" type="button" onClick={() => choose(choices[Math.max(0, lit)])}>
                   <kbd className="keycap" aria-hidden="true">
                     ↵
                   </kbd>

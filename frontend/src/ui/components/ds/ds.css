@@ -285,3 +285,31 @@
   justify-content: space-between;
   gap: var(--space-3);
 }
+
+/* DoneCheck: the clear check, a ring and a tick drawn in --ok, or with the ring quiet. */
+.doneck {
+  display: block;
+  flex: none;
+  width: var(--mark);
+  height: var(--mark);
+}
+
+.doneck circle,
+.doneck path {
+  fill: none;
+  stroke: var(--ok);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.doneck circle {
+  stroke-width: 3;
+}
+
+.doneck path {
+  stroke-width: 3.5;
+}
+
+.doneck.quiet circle {
+  stroke: var(--ink-3);
+}

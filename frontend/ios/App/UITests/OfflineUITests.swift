@@ -92,15 +92,17 @@ final class OfflineUITests: XCTestCase {
         app.tapWeb(anyStartingWith: "Where it goes", until: app.webElement("Places"))
         app.tapWeb(anyStartingWith: "One offs", until: app.webButton("Add to One offs"))
         app.tapWeb("Add to One offs")
+        // Process ends on the Inbox clear card, its message there for VoiceOver, over the page's own "Inbox clear".
+        exists(app.webText("2 items processed"))
         exists(app.webText("Added \(toOneOffs) to One offs."))
         landed(toProject, toOneOffs, in: app)
 
         // Killed and started again, still offline: both are where they were sent, and the Inbox stays empty.
         app.terminate()
-        app.launchLoaded()
+        app.launchToToday()
         landed(toProject, toOneOffs, in: app)
         app.tapWeb("Inbox")
-        exists(app.webText("Inbox is empty. Anything you capture lands here."))
+        exists(app.webText("Inbox clear"))
     }
 
     /// Each where Process sent it: the project's task under its Project end, which opens folded, and the one off on its screen.
@@ -121,7 +123,6 @@ final class OfflineUITests: XCTestCase {
 
     func testOfflineTodayAsksAboutItsBlocksAndTheAnswersOutliveARestart() {
         let app = launchApp(seed: "Seed today", offline: true)
-        allowNotificationsIfAsked()
         // The one that began six minutes ago without a Start asks whether it has, its name a button that opens its popup.
         // The one that ended half an hour ago asks on itself once a tap selects it.
         exists(app.webButton("Shape the dough"))
@@ -131,7 +132,7 @@ final class OfflineUITests: XCTestCase {
         app.tapWeb("Not done", until: app.startedNow("Shape the dough"))
 
         app.terminate()
-        app.launchLoaded()
+        app.launchToToday()
         onToday(app.startedNow("Shape the dough"), in: app)
         // A block gone by says how it went, so the answer was kept. Any kind of element, as iOS types a block by whether
         // it opens a popup.
@@ -145,7 +146,7 @@ final class OfflineUITests: XCTestCase {
         // The week's strip is Today's, over its day, and the week's jobs are Plan's.
         exists(app.webButton("Previous week"))
         app.tapWeb("Plan", until: app.webButton("See this week's analytics"))
-        app.tapWeb("Inbox", until: app.webText("Inbox is empty. Anything you capture lands here."))
+        app.tapWeb("Inbox", until: app.webText("Inbox clear"))
         app.tapWeb("Goals", until: app.webButton(startingWith: "Learn to bake bread"))
         app.tapWeb("More", until: app.webText("More"))
         // More's rows, each with something only it shows, and the way back.

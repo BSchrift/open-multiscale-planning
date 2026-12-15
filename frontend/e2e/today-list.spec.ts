@@ -224,3 +224,23 @@ test('at the largest text size, a block that has ended asks how it went, and its
   }
   expect(await fitsAcross(page)).toBe(true);
 });
+
+test("at the largest text size, the block under way keeps its whole time range in its card, and the cue for earlier blocks stays inside the screen's margin", async ({ page }) => {
+  // A block from this morning was never answered, so the cue for it floats over the list.
+  await open(page, '14:10', [...day, task('t0', 'Plan the chapters'), block('b0', 't0', '09:00', '10:00')]);
+  await textSize(page, 53);
+  await expect(list(page)).toHaveClass(/\bbig\b/);
+  const now = page.getByRole('button', { name: /^Write chapter two, 1:30pm to 3pm/ });
+  if (!(await now.getAttribute('aria-label'))?.endsWith('Selected.')) await now.click();
+  await expect(now).toHaveAccessibleName(/Selected\.$/);
+  const meta = list(page).locator('.cev.raised .rcnow .rcmeta').first();
+  await expect(meta).toContainText('1:30pm to 3pm');
+  // Nothing of the range is cut off: it goes under Now when the two don't fit on one line.
+  expect(await meta.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+  const cue = page.getByRole('button', { name: 'Earlier: 1 to answer. Show it' });
+  await expect(cue).toBeVisible();
+  const box = (await cue.boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width - 16 + 0.5);
+  expect(await wordsFit(cue)).toBe(true);
+  await page.screenshot({ path: test.info().outputPath('today-now-53pt.png') });
+});

@@ -2,8 +2,9 @@
 // strip and the tab bar's buttons keep their words inside themselves, rather than over each other, and keep their targets.
 // Capture's list of the tasks you have shows a whole row, between the name and Save; its Time row fits the sheet at every
 // text size; and with the keyboard up at the largest, its sheet ends where the keyboard begins. At the largest, weekly and
-// stretch planning scroll whole, bars and all, so each step keeps most of the screen, and the task popup's bottom bar
-// wraps rather than overlap. A size changed with Today open, as from Control Center, applies at once, so the day row
+// stretch planning scroll whole, bars and all, so each step keeps most of the screen, as does Process, its card first;
+// Pick's project names stay put rather than spill over the tasks under them; and the task popup's bottom bar wraps
+// rather than overlap. A size changed with Today open, as from Control Center, applies at once, so the day row
 // grows with its words. The day's menu at 200% text fits the screen, each item's words inside it.
 
 import { expect, test } from '@playwright/test';
@@ -168,6 +169,37 @@ for (const width of [390, 375]) {
     await page.screenshot({ path: info.outputPath(`capture-time-${width}-53.png`) });
   });
 }
+
+test("at the largest text, an icon button's icon sits in the middle of its box", async ({ page }, info) => {
+  await open(page);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'More' }).click();
+  await pane(page, 'More').getByRole('button', { name: /^Done/ }).click();
+  const buttons = pane(page, 'Done').getByRole('button', { name: /^(Previous|Next) day$/ });
+  await expect(buttons).toHaveCount(2);
+  await textSize(page, 53);
+  for (const button of await buttons.all()) {
+    const [box, icon] = await button.evaluate((el) => [el.getBoundingClientRect().toJSON(), el.querySelector('svg')!.getBoundingClientRect().toJSON()] as DOMRect[]);
+    expect(Math.abs(icon!.y + icon!.height / 2 - (box!.y + box!.height / 2)), `${await button.getAttribute('aria-label')}: its icon's distance from the middle`).toBeLessThanOrEqual(1);
+    expect(Math.abs(icon!.x + icon!.width / 2 - (box!.x + box!.width / 2))).toBeLessThanOrEqual(1);
+  }
+  await page.screenshot({ path: info.outputPath('done-chevrons-53.png') });
+});
+
+test("at the largest text, a Plan card's dates drop under its heading rather than squeeze beside it", async ({ page }, info) => {
+  await open(page);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
+  const card = pane(page, 'Plan').getByRole('region', { name: 'This week' });
+  await expect(card).toBeVisible();
+  await textSize(page, 53);
+  const heading = (await card.getByRole('heading', { name: 'This week' }).boundingBox())!;
+  const dates = card.getByText('Nov 2 to Nov 8');
+  const box = (await dates.boundingBox())!;
+  expect(box.y, 'the dates start under the heading').toBeGreaterThanOrEqual(heading.y + heading.height - 0.5);
+  // Its own line, at most two: squeezed beside the heading the dates took three.
+  const lines = await dates.evaluate((el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight));
+  expect(lines).toBeLessThanOrEqual(2.1);
+  await page.screenshot({ path: info.outputPath('plan-card-53.png') });
+});
 
 /**
  * The share of the screen's height that shows what scrolls, sampled down its middle. The rest is pinned: a bar outside
@@ -341,4 +373,51 @@ test("at 200% text, the day's menu fits a 390pt screen with each item's words in
   expect(panel.x + panel.width).toBeLessThanOrEqual(390);
   expect(await spills(items)).toEqual([]);
   await page.screenshot({ path: info.outputPath('menu-200.png') });
+});
+
+test('at the largest text, Process keeps at least half the screen for the card, and its buttons in reach', async ({ page }, info) => {
+  await page.clock.install({ time: new Date(at(2, '14:10')) });
+  await openSeeded(page, [...toPlan, { type: 'task', id: 'i2', fields: { kind: 'inbox', title: 'Call the bank' } }]);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Inbox/ }).click();
+  await textSize(page, 53);
+  await page.getByRole('button', { name: 'Process 2 items' }).click();
+  const card = page.getByRole('dialog', { name: 'Process Inbox' });
+  await expect(card.getByRole('heading', { name: 'Rake the leaves', level: 1 })).toBeInViewport();
+  expect(await scrollingShare(page), "the card's share of the screen that scrolls").toBeGreaterThanOrEqual(0.5);
+  await page.screenshot({ path: info.outputPath('process-53.png') });
+  for (const button of await card.locator('.pxthumb').getByRole('button').all()) await inReach(button);
+  await page.screenshot({ path: info.outputPath('process-53-end.png') });
+});
+
+test("at the largest text, Pick's project names keep their words inside them and over none of the tasks as the list scrolls", async ({ page }, info) => {
+  await page.clock.install({ time: new Date(at(2, '14:10')) });
+  await openSeeded(page, toPlan);
+  await startPlanningOnToday(page);
+  await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: 'Pick', exact: true }).click();
+  await textSize(page, 53);
+  const names = page.locator('.planning .pph');
+  await expect(names.first()).toBeVisible();
+  /** The project names, each a box over a task row, by the name. */
+  const over = () =>
+    names.evaluateAll((heads) =>
+      heads.flatMap((head) => {
+        const a = head.getBoundingClientRect();
+        return [...document.querySelectorAll('.planning .tk')].flatMap((row) => {
+          const b = row.getBoundingClientRect();
+          const apart = a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5;
+          return apart ? [] : [`${head.textContent} over ${row.textContent}`];
+        });
+      }),
+    );
+  expect(await spills(names), 'words outside a project name').toEqual([]);
+  expect(await over(), 'a project name over a task').toEqual([]);
+  await page.screenshot({ path: info.outputPath('pick-53.png') });
+  // Scrolled so that the first project's name is at the top of the screen and its tasks go up under where it was.
+  const pane = page.locator('.flowpane');
+  const first = (await names.first().boundingBox())!;
+  await pane.evaluate((el, by) => el.scrollBy(0, by), first.y + first.height / 2);
+  await expect.poll(() => pane.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  expect(await spills(names), 'words outside a project name, scrolled').toEqual([]);
+  expect(await over(), 'a project name over a task, scrolled').toEqual([]);
+  await page.screenshot({ path: info.outputPath('pick-53-scrolled.png') });
 });

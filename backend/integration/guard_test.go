@@ -212,17 +212,20 @@ func TestCommittedExamples(t *testing.T) {
 // The script refuses before it starts anything or sends a request. It runs from an empty copy of the repo, so the
 // missing-file cases still hold once the real files exist on this machine.
 func TestScriptGuards(t *testing.T) {
-	src, err := os.ReadFile("../../scripts/integration.sh")
-	if err != nil {
-		t.Fatal(err)
-	}
 	root := t.TempDir()
 	script := filepath.Join(root, "scripts", "integration.sh")
 	if err := os.Mkdir(filepath.Dir(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(script, src, 0o755); err != nil {
-		t.Fatal(err)
+	// The script and the lib.sh it sources.
+	for _, name := range []string{"integration.sh", "lib.sh"} {
+		src, err := os.ReadFile("../../scripts/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, "scripts", name), src, 0o755); err != nil {
+			t.Fatal(err)
+		}
 	}
 	mine := configFolder(t, "staging", goodStaging, "")
 	cases := []struct {

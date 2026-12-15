@@ -1316,7 +1316,8 @@ describe('Pick tasks on phone: this stretch first', () => {
     const strip = document.querySelector('.needstrip')!;
     expect(strip).toHaveTextContent('3 need you · 1 to answer, 2 due');
     expect(within(strip as HTMLElement).getByRole('button', { name: 'Show the 3 that need you: 1 to answer, 2 due or overdue.' })).toHaveTextContent('Show');
-    expect(screen.getByRole('button', { name: 'Continue to scheduling, 3 need you' })).toHaveAccessibleDescription('Gather notes, Collect the sources, Write chapter one');
+    // Pick names the bar's Continue through planning, in an effect, so the name can come a render after the strip.
+    expect(await screen.findByRole('button', { name: 'Continue to scheduling, 3 need you' })).toHaveAccessibleDescription('Gather notes, Collect the sources, Write chapter one');
     // The lede says how much is outside, and is the toggle.
     expect(document.querySelector('.plede')).toHaveTextContent(/tasks · 3 more outside this stretch/);
     // The bottom bar's + adds to the project under the sticky name.

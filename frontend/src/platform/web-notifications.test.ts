@@ -130,6 +130,17 @@ describe('notifications in a browser tab', () => {
     expect(Stand.made).toHaveLength(1);
   });
 
+  it('clear, at an erase, drops everything to come and closes what is showing', async () => {
+    const n = setup();
+    await n.replaceAll([headsUp('a', 30_000, 5 * MINUTE), headsUp('b', 2 * MINUTE, 6 * MINUTE)]);
+    vi.advanceTimersByTime(30_000);
+    await n.clear();
+    expect(Stand.made[0]!.closed).toBe(true);
+    expect(await n.scheduled()).toEqual([]);
+    vi.advanceTimersByTime(10 * MINUTE);
+    expect(Stand.made).toHaveLength(1);
+  });
+
   it('shows the start, check-in and end reminders too, with no buttons, and drops one more than 5 minutes late', async () => {
     const n = setup();
     const at = (id: string, kind: Reminder['kind'], offset: number, title: string): Reminder => ({

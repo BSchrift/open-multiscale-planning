@@ -95,6 +95,10 @@ export function webNotifications(env: {
       pending = pending.filter((r) => !ids.includes(r.id));
       ids.forEach(close);
     },
+    async clear() {
+      pending = [];
+      [...showing.keys()].forEach(close);
+    },
     scheduled: async () => [...pending],
     onResponse(listener) {
       responses.add(listener);

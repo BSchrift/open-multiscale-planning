@@ -85,6 +85,9 @@ type connection struct {
 	Account string `json:"-"`
 	// Revoked is set once Google refused the token: their runs stop until they connect again or disconnect.
 	Revoked bool `json:"-"`
+	// Disconnected is set once they disconnected while Google couldn't remove Time blocks: the app shows them
+	// unconnected, and the connection is kept only for the schedule's runs to try the removal again (Disconnect).
+	Disconnected bool `json:"-"`
 	// sealed is the stored, encrypted token as read, so a change can be made only to the connection that was read.
 	sealed []byte
 	// legacy marks the deployment's one connection from before, read from SecretRefreshToken.
@@ -107,12 +110,17 @@ type Connections interface {
 	Put(ctx context.Context, conn connection, previous connection) error
 	// MarkRevoked records that Google refused conn's token, if conn is still what's stored.
 	MarkRevoked(ctx context.Context, conn connection) error
+	// MarkDisconnected records that conn's person disconnected with Time blocks still to remove, if conn is still what's
+	// stored.
+	MarkDisconnected(ctx context.Context, conn connection) error
 	// Delete removes conn and releases its account. It succeeds when there's nothing to remove, and returns
 	// errConnectionChanged when conn was replaced since it was read, leaving the new one.
 	Delete(ctx context.Context, conn connection) error
-	// Has reports whether sub has a connection of their own that Google hasn't refused, without opening it.
+	// Has reports whether sub has a connection of their own that Google hasn't refused and they haven't disconnected,
+	// without opening it.
 	Has(ctx context.Context, sub string) (bool, error)
-	// Each calls fn with the sub of every person with a connection of their own that Google hasn't refused.
+	// Each calls fn with the sub of every person with a connection of their own that Google hasn't refused, disconnected
+	// ones included, so the schedule's runs remove their Time blocks.
 	Each(ctx context.Context, fn func(sub string) error) error
 }
 
@@ -188,6 +196,22 @@ type stateClaims struct {
 	Sub     string `json:"sub"`
 	Nonce   string `json:"nonce"`
 	Expires int64  `json:"exp"`
+	// Return is the app's address the consent goes back to, one of ReturnURLs.
+	Return string `json:"ret"`
+}
+
+// returnAllowed reports whether to is one of ReturnURLs, or, for a loopback one listed without a port, the same at any
+// port.
+func (g *Google) returnAllowed(to string) bool {
+	if to != "" && slices.Contains(g.ReturnURLs, to) {
+		return true
+	}
+	u, err := url.Parse(to)
+	if err != nil || u.Scheme != "http" || u.Port() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return false
+	}
+	host := u.Hostname()
+	return (host == "localhost" || host == "127.0.0.1") && slices.Contains(g.ReturnURLs, "http://"+host+u.EscapedPath())
 }
 
 func signState(key, payload string) string {
@@ -196,8 +220,12 @@ func signState(key, payload string) string {
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 
-// Connect returns the consent URL. Starting a new consent cancels any earlier one.
-func (g *Google) Connect(ctx context.Context, sub string) (string, error) {
+// Connect returns the consent URL, whose callback sends the browser back to the app at returnTo to finish it. Starting a
+// new consent cancels any earlier one. A returnTo that isn't one of ReturnURLs is refused with api.ErrInvalidReturn.
+func (g *Google) Connect(ctx context.Context, sub, returnTo string) (string, error) {
+	if !g.returnAllowed(returnTo) {
+		return "", api.ErrInvalidReturn
+	}
 	cfg, err := g.oauthConfig(ctx)
 	if err != nil {
 		return "", err
@@ -214,7 +242,7 @@ func (g *Google) Connect(ctx context.Context, sub string) (string, error) {
 	if err := g.States.Put(ctx, sub, nonce); err != nil {
 		return "", err
 	}
-	claims, err := json.Marshal(stateClaims{sub, nonce, g.Now().Add(StateTTL).Unix()})
+	claims, err := json.Marshal(stateClaims{sub, nonce, g.Now().Add(StateTTL).Unix(), returnTo})
 	if err != nil {
 		return "", err
 	}
@@ -223,26 +251,35 @@ func (g *Google) Connect(ctx context.Context, sub string) (string, error) {
 	return cfg.AuthCodeURL(payload+"."+signState(key, payload), oauth2.AccessTypeOffline, oauth2.ApprovalForce), nil
 }
 
-// verifyState checks the signature and age and uses the state up, in that order so a forged state can't cancel a real one.
-func (g *Google) verifyState(ctx context.Context, state string) (string, error) {
+// readState checks the signature and age, and uses nothing up.
+func (g *Google) readState(ctx context.Context, state string) (stateClaims, error) {
+	var claims stateClaims
 	key, err := g.Secrets.Get(ctx, SecretState)
 	if err != nil {
-		return "", fmt.Errorf("gcal: state key: %w", err)
+		return claims, fmt.Errorf("gcal: state key: %w", err)
 	}
 	payload, signature, ok := strings.Cut(state, ".")
 	if !ok || !hmac.Equal([]byte(signature), []byte(signState(key, payload))) {
-		return "", api.ErrInvalidState
+		return claims, api.ErrInvalidState
 	}
 	decoded, err := base64.RawURLEncoding.DecodeString(payload)
 	if err != nil {
-		return "", api.ErrInvalidState
+		return claims, api.ErrInvalidState
 	}
-	var claims stateClaims
 	if err := json.Unmarshal(decoded, &claims); err != nil || claims.Sub == "" {
-		return "", api.ErrInvalidState
+		return stateClaims{}, api.ErrInvalidState
 	}
 	if g.Now().Unix() > claims.Expires {
-		return "", api.ErrInvalidState
+		return stateClaims{}, api.ErrInvalidState
+	}
+	return claims, nil
+}
+
+// verifyState checks the signature and age and uses the state up, in that order so a forged state can't cancel a real one.
+func (g *Google) verifyState(ctx context.Context, state string) (string, error) {
+	claims, err := g.readState(ctx, state)
+	if err != nil {
+		return "", err
 	}
 	fresh, err := g.States.Consume(ctx, claims.Sub, claims.Nonce)
 	if err != nil {
@@ -254,14 +291,37 @@ func (g *Google) verifyState(ctx context.Context, state string) (string, error) 
 	return claims.Sub, nil
 }
 
-// Callback finishes a consent: it stores the token as this person's connection, makes sure Time blocks exists, and starts
-// a run. A Google account already connected to someone else is refused with api.ErrAccountTaken, before anything is made
-// in it: revoking access, by either person, would end both connections, and each would make its own Time blocks there.
-// The refused token is dropped, not revoked, since revoking it would end the other person's connection too.
-func (g *Google) Callback(ctx context.Context, state, code string) error {
-	sub, err := g.verifyState(ctx, state)
+// Callback takes Google's redirect after a consent and returns where to send the browser: the app's address the consent
+// started from, carrying Google's code and the state for the app to finish it with. It stores nothing and uses nothing
+// up. A state that is forged, expired, or from before consents returned to the app is refused with api.ErrInvalidState.
+func (g *Google) Callback(ctx context.Context, state, code string) (string, error) {
+	claims, err := g.readState(ctx, state)
+	if err != nil {
+		return "", err
+	}
+	back, err := url.Parse(claims.Return)
+	if err != nil || claims.Return == "" {
+		return "", api.ErrInvalidState
+	}
+	// Named apart from sign-in's code and state, which come back to the same address.
+	back.RawQuery = url.Values{"calendar_code": {code}, "calendar_state": {state}}.Encode()
+	return back.String(), nil
+}
+
+// Finish finishes a consent for sub, the person signed in to the app that the callback sent it back to: it stores the
+// token as their connection, makes sure Time blocks exists, and starts a run. A consent someone else started is refused
+// with api.ErrInvalidState, and used up. A Google account already connected to someone else is refused with
+// api.ErrAccountTaken, before anything is made in it: revoking access, by either person, would end both connections, and
+// each would make its own Time blocks there. The refused token is dropped, not revoked, since revoking it would end the
+// other person's connection too.
+func (g *Google) Finish(ctx context.Context, sub, state, code string) error {
+	owner, err := g.verifyState(ctx, state)
 	if err != nil {
 		return err
+	}
+	if owner != sub {
+		g.Log.Info("calendar_connect_refused", "user", obs.HashSub(sub), "reason", "started_by_another")
+		return api.ErrInvalidState
 	}
 	cfg, err := g.oauthConfig(ctx)
 	if err != nil {
@@ -340,46 +400,64 @@ func (g *Google) Refresh(ctx context.Context, sub string) error {
 	return g.Trigger(ctx, sub)
 }
 
-// Disconnect ends this person's connection, as DeleteConnection does, and the app shows it unconnected.
+// Disconnect ends this person's connection, as DeleteConnection does, and the app shows it unconnected. When Google
+// can't be reached, or asks to slow down, to remove Time blocks, the app still shows it unconnected, and the connection
+// is kept, marked, only for the schedule's runs to try the removal again until it's done (Run). Time blocks' id stays in
+// the calendar record for those tries, and for a consent meanwhile to keep it.
 func (g *Google) Disconnect(ctx context.Context, sub string) error {
-	if err := g.DeleteConnection(ctx, sub); err != nil {
+	values := map[string]any{"connected": false, "calendar_id": nil, "events": []any{}, "last_error": nil}
+	if err := g.DeleteConnection(ctx, sub); errors.Is(err, errRemovalWaits) {
+		own, peekErr := g.Connections.Peek(ctx, sub)
+		if peekErr != nil {
+			// Only the legacy connection to remove it with, which isn't kept apart for runs: they try again themselves.
+			return err
+		}
+		if err := g.Connections.MarkDisconnected(ctx, own); err != nil {
+			return err
+		}
+		g.Log.Info("calendar_disconnect", "user", obs.HashSub(sub), "removal", "waiting", "error_type", errorCode(err))
+		delete(values, "calendar_id")
+	} else if err != nil {
 		return err
 	}
 	stored, err := g.calendarRecord(ctx, sub)
 	if err != nil {
 		return err
 	}
-	return g.writeCalendar(ctx, sub, stored, map[string]any{"connected": false, "calendar_id": nil, "events": []any{}, "last_error": nil})
+	return g.writeCalendar(ctx, sub, stored, values)
 }
 
 // DeleteConnection ends this person's connection: Time blocks is removed from their Google, Google's access is revoked,
 // the stored token is deleted, their own and the legacy one if it is theirs, and their Google account's claim released.
 // It succeeds when they have none, so it can run again. A consent finishing at the same moment is ended too, by going
-// round again. Disconnect calls it; deleting an account calls Forget.
+// round again. A delete of Time blocks that Google didn't answer, or asked to slow down for, fails it with errRemovalWaits
+// before the revoke loses the way back to it. Disconnect calls it; deleting an account calls Forget.
 func (g *Google) DeleteConnection(ctx context.Context, sub string) error {
-	return g.endConnection(ctx, sub, false, "calendar_disconnect", "user", obs.HashSub(sub))
+	return g.endConnection(ctx, sub, "calendar_disconnect", "user", obs.HashSub(sub))
 }
 
 // Forget is what deleting an account does with Google (account.Google): DeleteConnection, called before the records go,
 // since it reads Time blocks' id from the calendar record; with the records already gone, it still revokes and deletes.
-// It writes no record, and its log line counts without saying who, since the account is going. A delete of Time blocks
-// that fails for a passing reason fails it with the connection kept, so the deletion's next run removes Time blocks.
+// It writes no record, and its log line counts without saying who, since the account is going. When Time blocks' removal
+// waits, it fails with the connection kept, so the deletion's next run removes Time blocks.
 func (g *Google) Forget(ctx context.Context, sub string) error {
-	return g.endConnection(ctx, sub, true, "calendar_forget")
+	return g.endConnection(ctx, sub, "calendar_forget")
 }
 
-// With untilRemoved, a delete of Time blocks that Google didn't answer, or asked to slow down for, fails the call before
-// the revoke loses the way back to it.
-func (g *Google) endConnection(ctx context.Context, sub string, untilRemoved bool, msg string, attrs ...any) error {
+// errRemovalWaits is what ending a connection returns when Google couldn't remove Time blocks for a passing reason. The
+// connection is kept, to try again with.
+var errRemovalWaits = errors.New("gcal: Time blocks is still to remove")
+
+func (g *Google) endConnection(ctx context.Context, sub string, msg string, attrs ...any) error {
 	for attempt := 0; ; attempt++ {
-		err := g.deleteConnection(ctx, sub, untilRemoved, msg, attrs)
+		err := g.deleteConnection(ctx, sub, msg, attrs)
 		if !errors.Is(err, errConnectionChanged) || attempt == 2 {
 			return err
 		}
 	}
 }
 
-func (g *Google) deleteConnection(ctx context.Context, sub string, untilRemoved bool, msg string, attrs []any) error {
+func (g *Google) deleteConnection(ctx context.Context, sub string, msg string, attrs []any) error {
 	// Read as stored, then opened: one that won't open is still deleted, without the revoke it can't make.
 	own, err := g.Connections.Peek(ctx, sub)
 	if err != nil && !errors.Is(err, ErrNotConnected) {
@@ -413,14 +491,14 @@ func (g *Google) deleteConnection(ctx context.Context, sub string, untilRemoved 
 	if err != nil {
 		return err
 	}
-	// Best effort with Google: access already removed there, or Time blocks already deleted, still disconnects here.
+	// Access already removed there, or Time blocks already deleted, or a lasting refusal, still disconnects here.
 	if id := fieldString(stored, "calendar_id"); id != "" && len(tokens) > 0 {
 		svc, err := g.service(ctx, tokens[0])
 		if err == nil {
 			err = svc.Calendars.Delete(id).Context(ctx).Do()
 		}
-		if untilRemoved && err != nil && (unreachable(err) || errorCode(err) == ErrorRateLimited && !refusedForGood(err)) {
-			return err
+		if err != nil && (unreachable(err) || errorCode(err) == ErrorRateLimited && !refusedForGood(err)) {
+			return fmt.Errorf("%w: %w", errRemovalWaits, err)
 		}
 		if err != nil && !hasStatus(err, http.StatusNotFound, http.StatusGone) && errorCode(err) != ErrorRevoked {
 			failed = append(failed, "delete_calendar")

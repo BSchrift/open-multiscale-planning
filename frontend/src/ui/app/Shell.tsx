@@ -21,6 +21,7 @@ import type { AreaId, Presentation, RouteParams, TabId } from './registry';
 import { lazyScreen, preloadScreens, ScreenBoundary } from './screenLoad';
 import { useApp, useQuery } from './store';
 import { useCaptureShortcut } from './captureShortcut';
+import { useCalendarConnectToast } from '../screens/settings/useCalendarCall';
 import { DEFAULT_SHORTCUT, shortcutLabel } from '../../platform/shortcut';
 import type { Platform } from '../../platform/types';
 import { Icon } from '../components/ds/Icon';
@@ -427,6 +428,12 @@ function OverlayScreen() {
   return <AreaScreen area={overlay.area} params={overlay.params} presentation="overlay" close={nav.closeOverlay} />;
 }
 
+/** The toast for a Google consent finished as the app comes back from Google, at setup too. */
+function CalendarConnected() {
+  useCalendarConnectToast();
+  return null;
+}
+
 /** Setup until first run has finished, then the app. The settings record carries this between devices. */
 export function Shell(props: { initial?: Route }) {
   const { layout, platform } = useApp();
@@ -470,6 +477,7 @@ export function Shell(props: { initial?: Route }) {
           </main>
         )}
         <SwitchAccount />
+        <CalendarConnected />
       </ToastProvider>
     </div>
   );

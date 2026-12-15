@@ -38,6 +38,11 @@ extension DayRow.Status {
     }
 }
 
+extension Snapshot.Kind {
+    /// The kind as a row's words say it, as its edge draws it: "project", "practice", "one off".
+    var said: String { self == .oneoff ? "one off" : rawValue }
+}
+
 extension WidgetState.Counts {
     /// The folded line's words, naming only what happened: "2 done, 1 partly".
     public var earlierSaid: String {
@@ -66,7 +71,7 @@ extension WidgetState {
         let word: [DayRow.Status: String] = [.now: ", now", .paused: ", paused", .notStarted: ", not started", .toAnswer: ", to answer"]
         let said = st.answer(practice: b.kind == .practice).map { ", \($0.lowercased())" } ?? word[st] ?? ""
         return DayRow(id: b.id, blockId: b.id, start: b.start, time: time(b.start), kind: b.kind, shown: name.shown, status: st,
-                      said: "\(time(b.start)), \(name.said)\(said)")
+                      said: "\(time(b.start)), \(name.said), \(b.kind.said)\(said)")
     }
 
     private func row(_ e: Snapshot.Event) -> DayRow {

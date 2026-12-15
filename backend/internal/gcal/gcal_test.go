@@ -1074,6 +1074,59 @@ func TestDeletedTimeBlocksCalendarIsCreatedAgain(t *testing.T) {
 	}
 }
 
+// A calendar the person named Time blocks themselves passes for the worker's until Google refuses the worker's write in
+// it, as it does in any calendar the app didn't make. The run makes a new Time blocks then, and the next run writes there.
+func TestARefusedWriteMakesANewTimeBlocks(t *testing.T) {
+	w := newWorld(t)
+	w.connect(testSub)
+	w.fake.DeleteCalendar(w.timeBlocks())
+	w.fake.AddCalendar("mine@example.test", CalendarName)
+	theirs := w.fake.AddEvent("mine@example.test", &calendar.Event{
+		Summary: "Dentist", Start: &calendar.EventDateTime{DateTime: at(6).Format(time.RFC3339)}, End: &calendar.EventDateTime{DateTime: at(7).Format(time.RFC3339)},
+	})
+	w.write(testSub, "calendar", CalendarRecordID, map[string]any{"calendar_id": "mine@example.test"})
+	w.block("b1", "Paint the fence", at(1), at(2))
+	w.run()
+
+	cal := fieldString(w.calendarRecord(testSub), "calendar_id")
+	has := func(blockID string) bool {
+		return slices.ContainsFunc(w.fake.Events(cal), func(e *calendar.Event) bool { return e.Id == EventID(blockID) })
+	}
+	if cal == "" || cal == "mine@example.test" || !has("b1") || fieldString(w.calendarRecord(testSub), "last_error") != "" {
+		t.Fatalf("%+v", w.calendarRecord(testSub))
+	}
+	w.now = w.now.Add(time.Minute)
+	w.block("b2", "Write the report", at(3), at(4))
+	w.run()
+	if fieldString(w.calendarRecord(testSub), "calendar_id") != cal || !has("b2") || len(w.fake.CalendarsNamed(CalendarName)) != 2 {
+		t.Fatalf("%+v", w.calendarRecord(testSub))
+	}
+	if mine := w.fake.Events("mine@example.test"); len(mine) != 1 || mine[0].Id != theirs || mine[0].Summary != "Dentist" {
+		t.Fatalf("%+v", mine)
+	}
+}
+
+// A Time blocks Google answers every call for with a refusal is put aside for a new one, as a deleted one is.
+func TestARefusedTimeBlocksIsMadeAgain(t *testing.T) {
+	for _, status := range []int{http.StatusForbidden, http.StatusNotFound, http.StatusGone} {
+		t.Run(strconv.Itoa(status), func(t *testing.T) {
+			w := newWorld(t)
+			w.connect(testSub)
+			old := w.timeBlocks()
+			w.fake.Unreadable(old, status)
+			w.block("b1", "Paint the fence", at(1), at(2))
+			w.run()
+			cal := fieldString(w.calendarRecord(testSub), "calendar_id")
+			if cal == "" || cal == old || fieldString(w.calendarRecord(testSub), "last_error") != "" {
+				t.Fatalf("%+v", w.calendarRecord(testSub))
+			}
+			if !slices.ContainsFunc(w.fake.Events(cal), func(e *calendar.Event) bool { return e.Id == EventID("b1") }) {
+				t.Fatal("b1 not written")
+			}
+		})
+	}
+}
+
 // Google can make Time blocks and then lose its answer on the way back, so the app never hears the new calendar's id. The
 // drop lands on each call of the run that makes it again in turn, until it lands after the run's last call; however it
 // lands, once Google is back the person has one Time blocks, holding their block.

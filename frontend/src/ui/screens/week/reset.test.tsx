@@ -1,7 +1,7 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
-import { localToInstant } from '../../../core/dates';
+import { instantAt } from '../../../core/time-testing';
 import { getRecord, listRecords, weekPickId, weekPlanId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { renderScreen } from '../../app/testing';
@@ -14,10 +14,7 @@ afterEach(() => localStorage.clear());
 const ZONE = 'America/Chicago';
 const WEEK = '2026-11-02';
 const NEXT = '2026-11-09';
-const at = (date: string, time: string) => {
-  const [h, m] = time.split(':').map(Number);
-  return localToInstant(date, h! * 60 + (m ?? 0), ZONE);
-};
+const at = (date: string, time: string) => instantAt(date, time, ZONE);
 
 /** Two tasks and a practice, with this morning's block gone by and two blocks still to come, one a practice session. */
 async function base(w: Writer) {

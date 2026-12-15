@@ -96,7 +96,7 @@ test('types 20 as a weekly aim in Pick and gets 20h, with the thumb at the end',
   await expect(page.getByText('Changed the aims for this week.')).toBeVisible();
   if (phone) return;
   // This week's card shows the new aim, and the popover opens on it again.
-  await expect(page.getByRole('region', { name: 'This week' })).toContainText('of 20h');
+  await expect(page.getByRole('region', { name: 'Planned' })).toContainText('of 20h');
   const again = await openAims();
   await expect(again.getByRole('slider', { name: label })).toHaveAttribute('aria-valuetext', '20h');
 });

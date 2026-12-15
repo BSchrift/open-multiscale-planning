@@ -1,0 +1,1 @@
+In dark mode, popups and the tab bar stand out, and a menu's chosen item has an accent edge.

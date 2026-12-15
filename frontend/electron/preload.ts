@@ -56,6 +56,7 @@ const bridge: ElectronBridge = {
       if (undo === listener) undo = undefined;
     };
   },
+  setUndoItem: (item) => ipcRenderer.send('edit:undo-item', item),
   updates: {
     install: (release) => ipcRenderer.invoke('updates:install', release),
     staged: () => ipcRenderer.invoke('updates:staged'),

@@ -26,10 +26,11 @@ function Screen(props: { off?: boolean }) {
 }
 const moved = vi.fn();
 
-async function setup(options: { off?: boolean; onUndo?: Platform['onUndo'] } = {}) {
+async function setup(options: { off?: boolean; onUndo?: Platform['onUndo']; setUndoItem?: Platform['setUndoItem'] } = {}) {
   const h = await renderInApp(<Screen off={!!options.off} />, {
     seed: (w) => w.create('task', { kind: 'inbox', title: 'Paint the fence' }, 't'),
     ...(options.onUndo ? { onUndo: options.onUndo } : {}),
+    ...(options.setUndoItem ? { setUndoItem: options.setUndoItem } : {}),
   });
   const title = async () => ((await getRecord(h.db, 'task', 't')) as { title: string }).title;
   /** Renames it as a screen does, into the undo history, its toast already gone. */
@@ -131,5 +132,36 @@ describe('Cmd+Z', () => {
     await waitFor(async () => expect(await h.title()).toBe('Paint the fence'));
     h.unmount();
     expect(stop).toHaveBeenCalled();
+  });
+
+  it("names the change the Mac app's Edit › Undo would undo, greys it out with none, and leaves a text field's plain", async () => {
+    const item = vi.fn<NonNullable<Platform['setUndoItem']>>();
+    const h = await setup({ setUndoItem: item });
+    const shows = () => item.mock.lastCall?.[0];
+    expect(shows()).toEqual({ label: 'Undo', enabled: false });
+    await h.rename();
+    expect(shows()).toEqual({ label: 'Undo Rename', enabled: true });
+    act(() => h.history.push({ name: 'Remove from this week', words: 'Removed it.', subject: { type: 'task', id: 't' }, reverse: { writes: [{ type: 'task', id: 't', fields: {} }] }, wrote: [] }));
+    expect(shows()).toEqual({ label: 'Undo Remove from This Week', enabled: true });
+
+    act(() => screen.getByLabelText('Title').focus());
+    expect(shows()).toEqual({ label: 'Undo', enabled: true });
+    act(() => screen.getByLabelText('Title').blur());
+    expect(shows()).toEqual({ label: 'Undo Remove from This Week', enabled: true });
+
+    // A toast whose Undo isn't in the history: that's what Cmd+Z undoes, so it's named only as Undo.
+    fireEvent.click(screen.getByText('move'));
+    expect(shows()).toEqual({ label: 'Undo', enabled: true });
+    cmdZ();
+    await settled();
+    expect(shows()).toEqual({ label: 'Undo Remove from This Week', enabled: true });
+
+    cmdZ();
+    await waitFor(() => expect(shows()).toEqual({ label: 'Undo Rename', enabled: true }));
+    cmdZ();
+    await waitFor(() => expect(shows()).toEqual({ label: 'Undo', enabled: false }));
+    // Gone, or while Process keeps its own steps, Edit › Undo is a text field's again.
+    h.unmount();
+    expect(shows()).toEqual({ label: 'Undo', enabled: true });
   });
 });

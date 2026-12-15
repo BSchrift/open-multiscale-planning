@@ -6,6 +6,7 @@
 //   toast.show('Moved Renew passport to Wed 10am.', { step: { name: 'Move', subject: { type: 'task', id }, ...recorded } });
 //   toast.check('Inbox clear', '12 items processed', true, INBOX_CHECK);
 //   toast.undo(); // Cmd+Z
+//   toast.next(); // 'Move': what Cmd+Z would undo, for the Mac's Edit › Undo
 
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -14,6 +15,16 @@ import type { UndoStep } from '../app/undoHistory';
 import { DoneCheck } from './ds/DoneCheck';
 
 const PLAIN_MS = 3500;
+/** What keeps Esc for itself while it's open. Not desktop's corner prompt, which has Esc only with focus inside it. */
+const OPEN = '[role=dialog]:not(.prompt), [role=menu], [role=listbox]';
+/** Inputs that take no typing. */
+const UNTYPED = new Set(['checkbox', 'radio', 'range', 'button', 'submit', 'reset', 'color', 'file', 'image']);
+
+/** Whether focus is where typing goes, which has its own undo and Esc: a text field or area, a select, or anything editable. */
+export function typing(el: Element | null): boolean {
+  if (el instanceof HTMLInputElement) return !UNTYPED.has(el.type);
+  return el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || (el instanceof HTMLElement && el.isContentEditable);
+}
 /** The check draws in half a second and starts to go 1.2s after it shows, fading over --dur-medium, or at once with less motion. */
 const CHECK_MS = 1200;
 const FADE_MS = 200;
@@ -43,8 +54,8 @@ interface ToastOptions {
   /** Said after the message but not shown, such as what the change leaves free. */
   spoken?: string;
   /**
-   * Stays until the next action, such as a tap, rather than going after a few seconds: for a change made out of sight. A
-   * toast with Undo for a change made from the keyboard always does.
+   * Stays until the next action, such as a tap, or Esc, rather than going after a few seconds: for a change made out of
+   * sight. A toast with Undo for a change made from the keyboard always does.
    */
   stay?: boolean;
 }
@@ -58,6 +69,10 @@ interface ToastApi {
   check(title: string, detail: string, done: boolean, anchor?: string): void;
   /** Cmd+Z: the toast's Undo while it shows one, else the newest change in the undo history, saying what it undid. */
   undo(): void;
+  /** The name of the change Cmd+Z would undo; '' for a toast's Undo that isn't in the undo history, null for nothing. */
+  next(): string | null;
+  /** Calls back when what Cmd+Z would undo may have changed. Returns what stops it. */
+  watch(listener: () => void): () => void;
 }
 
 const ToastContext = createContext<ToastApi | null>(null);
@@ -65,7 +80,7 @@ const ToastContext = createContext<ToastApi | null>(null);
 /**
  * Listens for taps that begin while it listens, and calls back as each finishes, on its click. Not the click that ends a
  * press begun before, such as the drag whose drop showed a toast, nor one from Enter or Space, which comes with no press:
- * keys never put a toast away. Returns what stops it.
+ * keys never put a toast away, but for Esc on one that stays. Returns what stops it.
  */
 export function onTaps(tap: (target: Element) => void): () => void {
   let pressed = false;
@@ -100,6 +115,8 @@ export function useToastOr(say?: Say): ToastApi {
 interface Current extends ToastOptions {
   message: string;
   key: number;
+  /** Its step's name, when its Undo is the undo history's. */
+  name?: string;
 }
 
 interface Check {
@@ -127,6 +144,7 @@ export function ToastProvider(props: { children: ReactNode }) {
   // The toast showing, for Cmd+Z: not one waiting for the check.
   const shown = useRef<Current | null>(null);
   shown.current = check ? null : current;
+  const watchers = useRef(new Set<() => void>());
   // Whether the last action came from the keyboard: a key, or a click with no press, as Enter, a screen reader or a switch
   // makes one. A toast's Undo then stays until the next action, since 5 seconds is too short to reach it (WCAG 2.2.1).
   const fromKeys = useRef(false);
@@ -153,7 +171,9 @@ export function ToastProvider(props: { children: ReactNode }) {
 
   const api = useMemo<ToastApi>(() => {
     const show: ToastApi['show'] = (message, { step, ...options } = {}) => {
+      let name: string | undefined;
       if (step && history) {
+        name = step.name;
         history.push({ ...step, words: step.words ?? message });
         // Its change is the newest step, so this is the same as Cmd+Z while it shows.
         options.undo = async () => {
@@ -162,7 +182,7 @@ export function ToastProvider(props: { children: ReactNode }) {
         };
       }
       if (options.undo && fromKeys.current) options.stay = true;
-      setCurrent({ ...options, message, key: ++counter.current });
+      setCurrent({ ...options, ...(name ? { name } : {}), message, key: ++counter.current });
     };
     return {
       show,
@@ -174,8 +194,23 @@ export function ToastProvider(props: { children: ReactNode }) {
           setCurrent(null);
         } else if (history) void history.undo().then((outcome) => show(undoMessage(outcome)));
       },
+      next: () => {
+        const toast = shown.current;
+        if (toast?.undo) return toast.name ?? '';
+        return history?.next().undo ?? null;
+      },
+      watch: (listener) => {
+        watchers.current.add(listener);
+        return () => void watchers.current.delete(listener);
+      },
     };
   }, [history]);
+  // What Cmd+Z would undo changes with the history and with the toast showing.
+  useEffect(() => {
+    const tell = () => watchers.current.forEach((listener) => listener());
+    tell();
+    return history?.subscribe(tell);
+  }, [history, current, !!check]);
 
   // The check holds, then fades. A tap on it or Esc puts it away sooner, and goes no further; it never takes focus.
   const leave = () => setCheck((c) => (c && !c.leaving ? { ...c, leaving: true } : c));
@@ -244,6 +279,47 @@ export function ToastProvider(props: { children: ReactNode }) {
       if (!target.closest?.('.toastact')) setCurrent(null);
     });
   }, [current, !!check]);
+
+  // Esc puts away a toast that stays, once nothing else has taken it: an open dialog, menu or list, or a text field, keeps
+  // Esc for itself, and so does anything that moves focus or changes the page as Esc goes down, such as an inline form
+  // it closes. That's read once the page has drawn what the key did. Focus on Undo goes back to where it came from.
+  const staying = !!current?.stay && !check;
+  useEffect(() => {
+    const toast = toastEl.current;
+    if (!staying || !toast) return;
+    let press: { event: KeyboardEvent; focus: Element | null; changes: MutationObserver } | null = null;
+    const stop = () => {
+      press?.changes.disconnect();
+      press = null;
+    };
+    const pressed = (event: KeyboardEvent) => {
+      stop();
+      const focus = document.activeElement;
+      if (event.key !== 'Escape' || (!toast.contains(focus) && (typing(focus) || document.querySelector(OPEN)))) return;
+      const changes = new MutationObserver(() => {});
+      changes.observe(document.body, { childList: true, subtree: true });
+      press = { event, focus, changes };
+    };
+    // Last, as the key reaches the window: not when something on the way stopped it.
+    const reached = (event: KeyboardEvent) => {
+      const p = press;
+      if (p?.event !== event) return;
+      queueMicrotask(() => {
+        const changed = p.changes.takeRecords().some((record) => !toast.contains(record.target));
+        if (press === p) stop();
+        if (event.defaultPrevented || changed || document.activeElement !== p.focus) return;
+        if (toast.contains(p.focus) && cameFrom.current?.isConnected) cameFrom.current.focus();
+        setCurrent(null);
+      });
+    };
+    window.addEventListener('keydown', pressed, true);
+    window.addEventListener('keydown', reached);
+    return () => {
+      stop();
+      window.removeEventListener('keydown', pressed, true);
+      window.removeEventListener('keydown', reached);
+    };
+  }, [staying]);
 
   // A toast that takes another's place is the same element with a new message, so the mouse resting on it and focus on
   // its Undo go on holding it. Focus is read afresh with each message, since a focused Undo that goes, or the toast

@@ -381,7 +381,8 @@ five runs each. Beside them, the same searches on an FTS5 index of titles, descr
 schema and dropped after, where that SQLite has FTS5: the spec adds FTS5 where the list misses a budget. The five-year
 history gives a third of its tasks a description for these, which took the mean to 449 bytes and `HISTORY.version` to 3. On iPhone they're also
 timed on every CI run, by `NativeUITests.testSearchTimingsOnTheFiveYearHistory`, on the history landed in a database of
-its own, its numbers on one line starting `SEARCH iphone`.
+its own, its numbers on one line starting `SEARCH iphone`, with `search_text_mb`, the folded text the list holds, as its
+memory, since WebKit tells a page no heap size.
 
 **Today and Week** are `loadToday` and `loadWeek`, everything each screen reads, again on every change. **Plan your week** is `loadPlanning`, what its Pick, Schedule and Review steps read, for the account's last week, and
 **the widget snapshot** is `loadWidgetData`, what the iPhone's widgets are written from. Both are report only until

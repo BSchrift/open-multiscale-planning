@@ -64,9 +64,12 @@ const FLUSH_MS = 60_000;
 /** The most the server keeps from one send, from config/protocol.yaml. */
 const MAX_QUEUED = protocol.telemetry.maxBatchEvents;
 
+/** An error's type name, or the fallback for anything not shaped like one, which could be a message. */
+export const typeName = (x: unknown, fallback: string): string => (typeof x === 'string' && /^[A-Za-z_$][\w$]{0,63}$/.test(x) ? x : fallback);
+
 /** Where an error was thrown, as a path in the app's files, never its message. */
 function errorPlace(event: ErrorEvent): Attributes {
-  const place: Attributes = { 'exception.type': (event.error as Error | undefined)?.name ?? 'Error' };
+  const place: Attributes = { 'exception.type': typeName((event.error as { name?: unknown } | null | undefined)?.name, 'Error') };
   try {
     if (event.filename) place['code.file.path'] = new URL(event.filename).pathname.replace(/^\//, '');
   } catch {
@@ -175,7 +178,7 @@ export async function startTelemetry(deps: {
   const onError = (event: Event) => record('exception', errorPlace(event as ErrorEvent));
   const onRejection = (event: Event) => {
     const reason = (event as PromiseRejectionEvent).reason as { name?: unknown } | undefined;
-    record('exception', { 'exception.type': typeof reason?.name === 'string' ? reason.name : 'UnhandledRejection' });
+    record('exception', { 'exception.type': typeName(reason?.name, 'UnhandledRejection') });
   };
   const onVisibility = () => {
     if (target.document?.visibilityState === 'hidden') void memory().then((m) => record('app.hidden', m));

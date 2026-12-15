@@ -461,7 +461,7 @@ describe('the timeline', () => {
       },
       { layout },
     );
-    const line = await screen.findByRole('img', { name: 'Current time' });
+    const line = await screen.findByRole('img', { name: /^Now, \d/ });
     await screen.findByText('Team call');
     const drawn = [...document.querySelectorAll('.day .cev')];
     expect(drawn.length).toBeGreaterThanOrEqual(3);

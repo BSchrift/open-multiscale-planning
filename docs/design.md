@@ -155,6 +155,7 @@ word. Answer badges are round, in ink rather than the kind's colour: 16px on Tod
 | Suggested | No fill, a dashed outline in the kind's colour. |
 | Planning | A wash with an ink-3 edge. |
 | Inbox, not yet sorted | Planning's wash with a dashed ink-3 edge, the inbox icon and the word Inbox. Once Process files it, it takes its kind's look. |
+| Time range (`RangeRail`) | Not a block, since it holds no time: a rail along the lane's trailing edge across its hours, in the kind's colour and edge style (solid, dotted or dashed), and at its top, with no box, the check circle, the name, the clock and the hours. Blocks across it keep clear of the rail; where a block shares the row's time, the row keeps to the rail's side. Missed, the rail takes the line colour and the row shows the dashed-ring badge and the red Overdue pill. On Week's narrow columns the row is the circle and as much of the name as fits, the full name on hover and focus. |
 | Another calendar's event | Grey stripes with a line-coloured edge. |
 | Another calendar's event that has ended, in the phone's list | The card, keeping its line-coloured edge, since no current-time line passes it there. |
 | Information only | No fill, a dashed line-coloured outline. |
@@ -251,13 +252,20 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   the device until Show all or the day changes, drops one no item has any more, and says so when none is left. Screens
   match rows with `matchesFilter`, leave the chosen tags out of rows with `tagsShown`, count "here" with
   `hereCounts`, and say an empty result with `nothingTagged("the Inbox", filter)`.
+- **The plain day row** (`DayRow`, in `components/day`): a task on a day's list with no time, plain as To schedule's cards
+  are: its kind's edge (solid for a project, dotted for a one off, dashed for an Inbox item), the check circle, the name,
+  and a short meta line (an estimate, From Mon, Due Fri, a time range's hours by the clock, or the red Overdue pill with
+  the warning icon). No tint, since a tint is for what holds time. Ticked, it keeps Done's look for a moment and fades.
+  On Week's band it's a chip (`DayChip`): one line above its day, or across a run's days, with the edge, a 24px circle
+  and the name, and Due on a deadline's day. Gone by, it takes a dashed outline as a missed block does. A band shows
+  three rows at most, the third "N more", which opens the day's whole list.
 - **`Pill`**, **`Sheet`** (a dialog on desktop, a bottom sheet on phone) and **`useToast`** were built before the folder
   and are exported from it.
 - **`EstimateSlider`** (`components/EstimateSlider.tsx`), also built before the folder: every time estimate and aim,
   in 5-minute steps to 2h and coarser to 16h, all the way left for none. The value after it is a button named for the
   value and the slider, "5h, edit time estimate", in one column of fixed width: on desktop it looks like text, with a
   wash and a text cursor on hover; on phone it sits in a quiet capsule. It opens a field in its place, the same size,
-  that takes "5h 20m", "5:20", "320m" or "1.5h"; a number on its own is hours up to 9 and minutes from 10, or always
+  that takes "5h 20m", "5:20", "320m" or "1.5h"; a number on its own is hours under 10 and minutes from 10, or always
   hours with `kind="aim"`. Enter, Tab or a click away sets it, rounded to 5 minutes and up to 99h 55m (`max`), with the
   thumb at the end past 16h; Esc puts the old value back. Esc and Enter stop at the field, and focus goes back to the
   slider. Text that isn't a time gets a red edge and "Not a time" laid over the space below, so nothing moves. In the

@@ -266,7 +266,7 @@
   justify-content: center;
   gap: var(--space-3);
   text-align: center;
-  transition: opacity var(--dur-medium) ease-out;
+  transition: opacity var(--dur-medium) var(--ease);
 }
 
 /* While the Inbox clear card is over it, the check and words wait hidden under the card's, and show as it fades. */

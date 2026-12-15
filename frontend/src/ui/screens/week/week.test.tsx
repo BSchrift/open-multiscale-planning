@@ -1,8 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { localToInstant } from '../../../core/dates';
-import { CALENDAR_ID, getRecord, listRecords, outcomeId, setWeekPick, updateSettings, weekPickId, weekPlanId } from '../../../core/records';
+import { getRecord, listRecords, outcomeId, setWeekPick, weekPickId, weekPlanId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { holdDown, holdTimers, pass, renderScreen, watchView } from '../../app/testing';
 import type { HarnessOptions } from '../../app/testing';
@@ -10,6 +9,7 @@ import { placePlanningParams } from '../../components/planning/usePlanning';
 import { GRAB_PX } from '../../components/weekgrid';
 import { NUDGE_KEY } from '../../components/weekgrid/nudge';
 import type { PlanningPlace } from '../../components/planning/usePlanning';
+import { at, block, midweek, MON, planned, TUE, week, WED, ZONE } from './week-testing';
 
 afterEach(cleanup);
 
@@ -21,63 +21,8 @@ vi.mock('../../components/planning/usePlanning', async (actual) => {
 });
 afterEach(() => void (estimate.read = true));
 
-// The harness clock reads Monday, Nov 2 at 2pm in Chicago.
-const ZONE = 'America/Chicago';
-const MON = '2026-11-02';
-const TUE = '2026-11-03';
-const WED = '2026-11-04';
-const at = (time: string, date = MON) => {
-  const [h, m] = time.split(':').map(Number);
-  return localToInstant(date, h! * 60 + (m ?? 0), ZONE);
-};
-
-async function week(w: Writer) {
-  await updateSettings(w, {
-    availability: [
-      { days: 'all', from: 22 * 60, to: 7 * 60, projects: true, one_offs: true },
-      { days: 'weekdays', from: 9 * 60, to: 17 * 60, projects: true, one_offs: true },
-    ],
-  });
-  await w.create('project', { title: 'Write the report', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'p');
-  await w.create('task', { kind: 'project', project_id: 'p', title: 'Draft the summary', estimate_min: 120 }, 't1');
-  await w.create('task', { kind: 'one_off', title: 'Paint the fence', estimate_min: 60 }, 't2');
-  await w.create('practice', { title: 'Piano practice', target_min: 30, per: 'day', state: 'active' }, 'pr');
-  await w.create('time_block', { task_id: 't1', start: at('18:00', TUE), end: at('19:00', TUE), tz: ZONE }, 'b1');
-  await w.create('time_block', { practice_id: 'pr', start: at('07:00', WED), end: at('07:30', WED), tz: ZONE }, 'b2');
-  await w.create('time_block', { task_id: 't2', start: at('07:30'), end: at('08:30'), tz: ZONE }, 'b3');
-  await w.create('calendar_source', { google_id: 'family', name: 'Family', mode: 'info' }, 'family');
-  await w.create(
-    'calendar',
-    {
-      connected: true,
-      events: [
-        { id: 'e1', calendar: 'work', title: 'Quiz night', start: at('18:30', TUE), end: at('19:30', TUE) },
-        { id: 'e2', calendar: 'family', title: 'Street fair', start: at('12:00', '2026-11-05'), end: at('13:00', '2026-11-05') },
-      ],
-    },
-    CALENDAR_ID,
-  );
-}
-
 const open = (options: HarnessOptions & { params?: Record<string, string>; close?(): void } = {}) =>
   renderScreen('week', { zone: ZONE, ...options, seed: async (w) => { await week(w); await options.seed?.(w); } });
-
-const planned = (w: Writer) => w.create('week_plan', { week_start: '2026-11-02', finished_at: at('08:00', '2026-11-02') }, weekPlanId('2026-11-02'));
-
-const block = (id: string) => (t: { db: Parameters<typeof getRecord>[0] }) => getRecord(t.db, 'time_block', id);
-
-// Wednesday at noon, after Monday's open evening went to a one off, with 5pm to 9:30pm today planned.
-// From now on that leaves 5h today, 7h on Thursday and Friday and 15h each weekend day: 49h, 44h 30m of it free.
-const midweek = (options: Parameters<typeof open>[0] = {}) =>
-  open({
-    now: '2026-11-04T18:00:00Z',
-    ...options,
-    seed: async (w) => {
-      await w.create('time_block', { task_id: 't2', start: at('17:00'), end: at('22:00'), tz: ZONE }, 'b4');
-      await w.create('time_block', { task_id: 't1', start: at('17:00', WED), end: at('21:30', WED), tz: ZONE }, 'b5');
-      await options.seed?.(w);
-    },
-  });
 
 // On phone the week is Today's: these are in today/weekOnToday.test.tsx.
 describe('this week before it is planned, on desktop', () => {
@@ -339,7 +284,7 @@ describe('Week on desktop', () => {
   });
 
   it('mid-week, counts only time still ahead: a past day shows what happened, never free or packed', async () => {
-    await midweek();
+    await midweek(open);
     const used = await screen.findByRole('region', { name: "How this week's time is used" });
     expect(within(used).getByText('44h 30m free')).toBeVisible();
     expect(within(used).getByText('of 49h available')).toBeVisible();
@@ -362,7 +307,7 @@ describe('Week on desktop', () => {
   });
 
   it('opens Done from the heading of a day gone by or today, with what was finished; a later day keeps its free time', async () => {
-    const t = await midweek();
+    const t = await midweek(open);
     await t.write(async (w) => {
       await w.create('task', { kind: 'project', project_id: 'p', title: 'Draft the methods', done_at: at('10:00', TUE) }, 't3');
       await w.create('task', { kind: 'one_off', title: 'Renew passport photos', done_at: at('11:00', TUE) }, 't4');
@@ -386,7 +331,7 @@ describe('Week on desktop', () => {
   });
 
   it('a past week shows no free time, and a future week all of its own', async () => {
-    await midweek();
+    await midweek(open);
     await userEvent.click(await screen.findByRole('button', { name: 'Previous week' }));
     expect(await screen.findByText('Oct 26 to Nov 1')).toBeVisible();
     expect(screen.getByText('0m free', { selector: '.capnum' })).toBeVisible();
@@ -817,7 +762,7 @@ describe('Week on desktop', () => {
   it("marks the current time across today's column only", async () => {
     await open();
     const container = document.body;
-    const line = await screen.findByRole('img', { name: 'Current time' });
+    const line = await screen.findByRole('img', { name: /^Now, \d/ });
     expect(container.querySelectorAll('.nowline')).toHaveLength(1);
     expect(container.querySelectorAll('.colbody')[0]).toContainElement(line);
     // 2pm is 8 hours after 6am, at 26px an hour.
@@ -856,19 +801,157 @@ describe('Week on desktop', () => {
     await open({ params: { edit: 'this' } });
     expect(await screen.findByRole('heading', { name: 'Editing this week' })).toBeVisible();
   });
+});
 
-  it('a dated one off with no time yet waits above its days, and Mark done finishes it with Undo', async () => {
-    const t = await open({
-      seed: (w) => w.create('task', { kind: 'one_off', title: 'Renew the passport', estimate_min: 30, schedule: { type: 'once', from: WED, to: '2026-11-06' } }, 't3'),
+// The tasks given a day with no time (core/dayList.ts), on the band above each day: day tasks' proposal, PR 8.
+describe("Week's band", () => {
+  const THU = '2026-11-05';
+  const FRI = '2026-11-06';
+  const pointAt = (el: () => Element | null) => Object.defineProperty(document, 'elementFromPoint', { value: () => el(), configurable: true });
+  const drag = (el: Element, to: { x: number; y: number }) => {
+    holdDown(el, { clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(window, { clientX: to.x, clientY: to.y });
+    fireEvent.pointerUp(window, { clientX: to.x, clientY: to.y });
+  };
+  const band = (date: string) => document.querySelector<HTMLElement>(`[data-band-date="${date}"]`)!;
+  afterEach(() => Reflect.deleteProperty(document, 'elementFromPoint'));
+  const days = async (w: Writer) => {
+    await planned(w);
+    await w.create('task', { kind: 'one_off', title: 'Renew the passport', estimate_min: 30, schedule: { type: 'once', from: WED, to: FRI }, next_due: WED }, 'run');
+    await w.create('task', { kind: 'project', project_id: 'p', title: 'Email Sam the figures', estimate_min: 15, schedule: { type: 'once', from: TUE }, next_due: TUE }, 'email');
+    await w.create('task', { kind: 'inbox', title: 'Pick up the parcel', schedule: { type: 'once', from: WED }, next_due: WED }, 'parcel');
+    await w.create('task', { kind: 'one_off', title: 'Pay the gas bill', schedule: { type: 'once', from: FRI }, next_due: FRI, deadline: true }, 'gas');
+    await setWeekPick(w, MON, 'email', 15);
+  };
+
+  it('every kind given a day waits on its band with its circle, a run across its days, and leaves To schedule', async () => {
+    await open({ seed: days });
+    expect(await screen.findByRole('button', { name: 'Renew the passport, One off, any day Wednesday to Friday' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Email Sam the figures, Project, 15 minutes' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Pick up the parcel, Inbox' })).toBeVisible();
+    const gas = screen.getByRole('button', { name: 'Pay the gas bill, One off, due Friday' });
+    expect(within(gas.parentElement!).getByText('Due')).toBeVisible();
+    for (const title of ['Renew the passport', 'Email Sam the figures', 'Pick up the parcel', 'Pay the gas bill']) {
+      expect(screen.getByRole('checkbox', { name: `${title} done` })).not.toBeChecked();
+    }
+    // One chip from Wednesday, with its words on Thursday and Friday for a screen reader.
+    expect(within(band(WED)).getByRole('checkbox', { name: 'Renew the passport done' })).toBeVisible();
+    expect(within(band(THU)).getByText('Renew the passport, any day Wednesday to Friday')).toHaveClass('sr');
+    expect(within(band(FRI)).getByText('Renew the passport, any day Wednesday to Friday')).toHaveClass('sr');
+    expect(within(band(TUE)).getByRole('checkbox', { name: 'Email Sam the figures done' })).toBeVisible();
+    // A picked task with a day is on its band, not in To schedule.
+    const lane = screen.getByRole('region', { name: 'To schedule' });
+    expect(within(lane).queryByRole('button', { name: /^Email Sam the figures/ })).toBeNull();
+    expect(within(lane).queryByRole('button', { name: /^Renew the passport/ })).toBeNull();
+    expect(screen.getByText('Inbox', { selector: '.wklegend span' })).toBeVisible();
+  });
+
+  it("a time range is a rail across its hours in its day's column, with its circle and its full name on hover", async () => {
+    await open({
+      seed: async (w) => {
+        await planned(w);
+        await w.create('task', { kind: 'inbox', title: 'Pick up the parcel', schedule: { type: 'once', from: WED }, next_due: WED, between_from: 15 * 60, between_to: 17 * 60 }, 'parcel');
+      },
     });
-    const chip = await screen.findByRole('button', { name: 'One off: Renew the passport, Nov 4 to Nov 6, 30m to schedule' });
-    await userEvent.click(chip);
-    const panel = screen.getByRole('group', { name: 'Renew the passport' });
-    await userEvent.click(within(panel).getByRole('button', { name: 'Mark done' }));
-    await waitFor(async () => expect((await getRecord(t.db, 'task', 't3'))?.done_at).toBeTruthy());
-    await waitFor(() => expect(screen.queryByRole('button', { name: /^One off: Renew the passport/ })).toBeNull());
+    const row = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>(`[data-drop-date="${WED}"] .rngrow.narrow`);
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    const wed = row.closest<HTMLElement>('[data-drop-date]')!;
+    expect(within(row).getByRole('checkbox', { name: 'Pick up the parcel done' })).toBeVisible();
+    expect(within(row).getByRole('button', { name: 'Pick up the parcel, Inbox, between 3pm and 5pm' })).toHaveAttribute('title', 'Pick up the parcel');
+    // 26px an hour from 6am: 3pm is 234px down, two hours 52px.
+    const rail = wed.querySelector<HTMLElement>('.rngrail.k-inbox')!;
+    expect([rail.style.top, rail.style.height]).toEqual(['234px', '52px']);
+    expect(screen.getByText('Time range', { selector: '.wklegend span' })).toBeVisible();
+  });
+
+  it('a circle ticks the task done where it is, with Undo', async () => {
+    const t = await open({ seed: days });
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Renew the passport done' }));
+    expect(await screen.findByText('Marked Renew the passport done.')).toBeVisible();
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 'run'))?.done_at).toBeTruthy());
+    await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Renew the passport done' })).toBeNull());
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(await screen.findByRole('button', { name: 'One off: Renew the passport, Nov 4 to Nov 6, 30m to schedule' })).toBeVisible();
+    expect(await screen.findByRole('checkbox', { name: 'Renew the passport done' })).not.toBeChecked();
+    expect((await getRecord(t.db, 'task', 'run'))?.done_at).toBeFalsy();
+  });
+
+  it('shows a task only on its own days: a plan gone by is missed there, and a deadline is Due on its day only', async () => {
+    await open({ seed: days, now: '2026-11-04T18:00:00Z' });
+    expect(await screen.findByRole('button', { name: 'Email Sam the figures, Project, 15 minutes, missed' })).toBeVisible();
+    expect(within(band(TUE)).getByRole('checkbox', { name: 'Email Sam the figures done' }).closest('.dlchip')).toHaveClass('goneby');
+    expect(within(band(WED)).queryByRole('checkbox', { name: 'Email Sam the figures done' })).toBeNull();
+    expect(within(band(WED)).queryByRole('checkbox', { name: 'Pay the gas bill done' })).toBeNull();
+    expect(within(band(FRI)).getByRole('checkbox', { name: 'Pay the gas bill done' })).toBeVisible();
+  });
+
+  it('a day with more than three rows shows two, then "N more", which opens its whole list', async () => {
+    // Thursday's practice session waits on the first row, then Errand 1; the other four are under "4 more".
+    await open({
+      seed: async (w) => {
+        await planned(w);
+        for (const n of [1, 2, 3, 4, 5]) await w.create('task', { kind: 'one_off', title: `Errand ${n}`, schedule: { type: 'once', from: THU }, next_due: THU }, `e${n}`);
+      },
+    });
+    const more = await screen.findByRole('button', { name: '4 more on Thursday' });
+    expect(within(band(THU)).getAllByRole('checkbox', { name: /^Errand/ }).map((c) => c.getAttribute('aria-label'))).toEqual(['Errand 1 done']);
+    expect(within(band(THU)).getByRole('button', { name: /^Piano practice/ })).toBeVisible();
+    await userEvent.click(more);
+    const sheet = await screen.findByRole('dialog', { name: 'For Thu' });
+    expect(within(sheet).getAllByRole('checkbox')).toHaveLength(5);
+    await userEvent.click(within(sheet).getByRole('checkbox', { name: 'Errand 5 done' }));
+    expect(await screen.findByText('Marked Errand 5 done.')).toBeVisible();
+  });
+
+  it("a To schedule card let go over a day's band is given that day, with Undo", async () => {
+    const t = await open({
+      seed: async (w) => {
+        await planned(w);
+        await w.create('task', { kind: 'project', project_id: 'p', title: 'Read the chapter notes', estimate_min: 45 }, 'notes');
+        await setWeekPick(w, MON, 'notes', 45);
+      },
+    });
+    const card = await screen.findByRole('button', { name: 'Read the chapter notes, Project, 45m, to schedule' });
+    pointAt(() => band(FRI));
+    drag(card, { x: 50, y: 20 });
+    expect(await screen.findByText('Moved Read the chapter notes to Friday, no set time')).toBeVisible();
+    expect((await getRecord(t.db, 'task', 'notes'))?.schedule).toEqual({ type: 'once', from: FRI, to: null });
+    expect(await within(band(FRI)).findByRole('checkbox', { name: 'Read the chapter notes done' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Read the chapter notes, Project, 45m, to schedule/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 'notes'))?.schedule ?? null).toBeNull());
+  });
+
+  it("while editing, a block let go over a day's band comes off the calendar and keeps that day, with Undo", async () => {
+    const t = await open({ seed: planned });
+    await userEvent.click(await screen.findByRole('button', { name: "Edit this week's plan" }));
+    pointAt(() => band(THU));
+    drag(await screen.findByRole('group', { name: /^Draft the summary, Tue/ }), { x: 50, y: 0 });
+    await waitFor(async () => expect((await block('b1')(t))?.cancelled).toBe(true));
+    expect((await getRecord(t.db, 'task', 't1'))?.schedule).toEqual({ type: 'once', from: THU, to: null });
+    expect(await within(band(THU)).findByRole('checkbox', { name: 'Draft the summary done' })).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect((await block('b1')(t))?.cancelled).toBeFalsy());
+    expect((await getRecord(t.db, 'task', 't1'))?.schedule ?? null).toBeNull();
+  });
+
+  it("a chip dragged onto a day's hours is placed there, and the list to add from leaves out tasks with a day", async () => {
+    const t = await open({ seed: days });
+    const chip = (await screen.findByRole('checkbox', { name: 'Renew the passport done' })).closest('.dlchip')!;
+    // Thursday's 6am to 11pm drawn 442px tall from y 100, 26px an hour, so y 152 is 8am.
+    const thu = document.querySelector('[data-drop-date="2026-11-05"]')!;
+    vi.spyOn(thu, 'getBoundingClientRect').mockReturnValue({ width: 100, height: 442, top: 100, left: 0, right: 100, bottom: 542, x: 0, y: 100, toJSON: () => ({}) });
+    pointAt(() => thu);
+    drag(chip, { x: 50, y: 152 });
+    expect(await screen.findByText('Placed Renew the passport, Thu Nov 5, 8am')).toBeVisible();
+    expect((await listRecords(t.db, 'time_block')).filter((b) => b.task_id === 'run').map((b) => b.start)).toEqual([at('08:00', THU)]);
+    await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Renew the passport done' })).toBeNull());
+    await userEvent.click(screen.getByRole('button', { name: "Edit this week's plan" }));
+    const add = (await screen.findByText('Add a task to this week')).closest<HTMLElement>('.planleft')!;
+    expect(within(add).getByRole('button', { name: /^Paint the fence/ })).toBeVisible();
+    expect(within(add).queryByRole('button', { name: /^Pay the gas bill/ })).toBeNull();
   });
 });
 

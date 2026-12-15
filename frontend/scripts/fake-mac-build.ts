@@ -172,8 +172,7 @@ function signatureBlob(cd: Buffer, identity: Identity | undefined): Buffer {
 const RESERVED = 16384;
 
 /** A thin arm64 Mach-O executable signed as codesign signs one: Info.plist and CodeResources in slots 1 and 3. */
-export function signedMachO(identity: Identity | undefined, teamId: string, external: { info?: Buffer; resources?: Buffer } = {}): Buffer {
-  const body = randomBytes(10000);
+export function signedMachO(identity: Identity | undefined, teamId: string, external: { info?: Buffer; resources?: Buffer } = {}, body = randomBytes(10000)): Buffer {
   const dataOffset = Math.ceil((48 + body.length) / 16) * 16;
   const header = Buffer.alloc(48);
   header.writeUInt32LE(0xfeedfacf, 0);
@@ -252,8 +251,7 @@ export function signMachO(file: Buffer, identity: Identity | undefined, teamId: 
 }
 
 /** A disk image's bytes with a UDIF trailer and a signature, as codesign signs one. */
-export function signedDmg(identity: Identity | undefined, teamId: string): Buffer {
-  const data = randomBytes(20000);
+export function signedDmg(identity: Identity | undefined, teamId: string, data = randomBytes(20000)): Buffer {
   const trailer = Buffer.alloc(512);
   trailer.write('koly', 0, 'latin1');
   trailer.writeUInt32BE(4, 4);
@@ -376,8 +374,8 @@ export function zipOf(entries: [string, Entry][]): Buffer {
 
 /** Electron's fuse wire as it ships: nine fuses after the sentinel, version 1. */
 export const UPSTREAM_FUSES = '101100011';
-/** The wire identity.ts's electronFuses make of it: RunAsNode, NODE_OPTIONS and inspect off, asar checks on. */
-export const OUR_FUSES = '000011011';
+/** The wire identity.ts's electronFuses make of it: RunAsNode, NODE_OPTIONS, inspect and file:// privileges off, asar checks on. */
+export const OUR_FUSES = '000011001';
 const fuseWire = (fuses: string) => Buffer.concat([Buffer.from('dL7pKGdnNz796PbbjQWNKmHXBZaB9tsX'), Buffer.from([1, fuses.length]), Buffer.from(fuses, 'latin1')]);
 const plist = (entries: Record<string, string>, more = '') => xml(`<dict>\n${Object.entries(entries).map(([k, v]) => `<key>${k}</key>\n<string>${v}</string>`).join('\n')}${more}\n</dict>`);
 

@@ -29,7 +29,6 @@
 [data-layout='phone'] .tlcols { position: relative; }
 /* In a column, a name wraps from the top of its block, rather than being cut to a few letters. */
 [data-layout='phone'] .tlcols > .tlblock { position: absolute; display: flex; flex-direction: column; justify-content: flex-start; }
-[data-layout='phone'] .tlcols .tlname { white-space: normal; overflow-wrap: anywhere; }
 [data-layout='phone'] .tlcols > .tlblock > * { flex-shrink: 0; }
 [data-layout='phone'] .tlmore { grid-column: 2; min-height: 44px; margin-top: var(--space-1); padding: var(--space-1) var(--space-3); border: 1px solid var(--hairline); border-radius: var(--radius-control); background: var(--card); color: var(--project-ink); font: inherit; font-size: var(--fs-caption); font-weight: var(--fw-strong); text-align: left; }
 /* While dragging, the day keeps room below it for the tray. */
@@ -52,6 +51,7 @@
 [data-layout] .wklegend { margin-top: var(--space-2); }
 [data-layout] .legend i.keyinfo { background: transparent; border: 1px dashed var(--line); }
 [data-layout] .legend i.keyclosed { background: var(--wash); border: 1px solid var(--hairline); }
+[data-layout] .legend i.keyrange { width: 0; background: none; border: 0; border-right: var(--edge) dashed var(--ink-3); border-radius: 0; }
 [data-layout] .wktitle { min-width: 0; text-align: center; }
 [data-layout] .wkcenter { text-align: center; }
 [data-layout] .wkday { margin: var(--space-1) 0 var(--space-2); color: var(--ink-2); }

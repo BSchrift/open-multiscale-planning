@@ -42,7 +42,10 @@ esac`);
   // A web build of a checkout that holds a version.json, as a commit the MacApp step builds again does, carries it.
   // It logs the git config a build is given, which the version's stamp reads.
   s.stub('npx', `echo "npx $*\${GIT_CONFIG_COUNT:+ (git -c $GIT_CONFIG_KEY_0=$GIT_CONFIG_VALUE_0)}" >> "$LOG"
-case "$*" in "vite build"*) out="$(echo "$*" | sed -E 's/.*--outDir ([^ ]+).*/\\1/')" && mkdir -p "$out" && { [ ! -f version.json ] || cp version.json "$out/"; };; esac
+case "$*" in
+  "vite build"*) out="$(echo "$*" | sed -E 's/.*--outDir ([^ ]+).*/\\1/')" && mkdir -p "$out" && { [ ! -f version.json ] || cp version.json "$out/"; };;
+  "cdk synth"*) out="$(echo "$*" | sed -E 's/.* -o ([^ ]+).*/\\1/')" && mkdir -p "$out" && echo "$*" >"$out/template.json";;
+esac
 exit 0`);
   s.stub('xvfb-run', 'shift; exec "$@"');
   // The hosts serve what the bucket holds: web/ on the web host and release/ on the release host, or $STALE_HOST's old copy.
@@ -396,6 +399,8 @@ esac`);
 });
 
 describe('scripts/pipeline.sh, in CodeBuild', () => {
+  // A folder's hash as the steps record it.
+  const hash = (s: ReturnType<typeof sandbox>, dir: string) => s.run(['tree-hash', dir]).stdout.trim();
   const configured = () => {
     const s = sandbox();
     for (const file of ['control.yaml', 'staging.yaml', 'prod.yaml']) s.param(`/multiscale/pipeline/config/${file}`, readFileSync(join(s.config, file), 'utf8'));
@@ -412,15 +417,26 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     assert.doesNotMatch(s.log(), /go |cdk synth/);
   });
 
+  it('synthesizes both stacks from Lambdas built once, with none of the web app\'s packages, and records their hash', () => {
+    const s = configured();
+    const r = s.run(['synth'], { RUN: 'hand' });
+    assert.equal(r.status, 0, r.stderr);
+    for (const name of ['api', 'calendar', 'retention', 'canary', 'account']) assert.match(s.log(), new RegExp(`go build .* \\./cmd/${name}`));
+    assert.match(s.log(), /npx cdk synth --quiet -c deploy=staging -o cdk.out\/staging Multiscale-staging/);
+    assert.match(s.log(), /npx cdk synth --quiet -c deploy=prod -o cdk.out\/prod Multiscale-prod/);
+    // Nothing of the web app: no frontend packages, no web build, no stack outputs.
+    assert.doesNotMatch(s.log(), /npm ci|vite build|describe-stacks/);
+    assert.equal(readFileSync(join(s.root, 'exported.env'), 'utf8'), `export CDK_OUT_SHA256=${hash(s, join(s.root, 'infrastructure/cdk.out'))}\n`);
+  });
+
   it('builds a run started by hand while paused, once, for both environments, with no release key', () => {
     const s = configured();
     s.param('/multiscale/pipeline/paused', 'true');
     const r = s.run(['build'], { RUN: 'hand', EXECUTION_ID: 'exec-9' });
     assert.equal(r.status, 0, r.stderr);
     assert.doesNotMatch(s.log(), /stop-pipeline-execution/);
-    for (const name of ['api', 'calendar', 'retention', 'canary', 'account']) assert.match(s.log(), new RegExp(`go build .* \\./cmd/${name}`));
-    assert.match(s.log(), /npx cdk synth --quiet -c deploy=staging -o cdk.out\/staging Multiscale-staging/);
-    assert.match(s.log(), /npx cdk synth --quiet -c deploy=prod -o cdk.out\/prod Multiscale-prod/);
+    // The stacks are the Synth step's.
+    assert.doesNotMatch(s.log(), /go build|cdk synth/);
     // Each environment's web build, from its stack's outputs and its key's public half.
     for (const env of ['staging', 'prod']) assert.match(s.log(), new RegExp(`npx vite build --outDir ${s.root}/web/${env} --emptyOutDir`));
     // And each one's Mac main process, which a Mac app from GitHub Actions must hold.
@@ -431,29 +447,54 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     assert.equal(readFileSync(join(s.root, 'multiscale-config/prod.release-key.pub'), 'utf8'), 'cHVibGlj\n');
   });
 
+  // The Synth step's output, as CodeBuild hands it to the deploy steps, and the hash it recorded.
+  const assemblies = (s: ReturnType<typeof sandbox>) => {
+    const dir = join(s.root, 'assemblies');
+    for (const env of ['staging', 'prod']) {
+      mkdirSync(join(dir, `infrastructure/cdk.out/${env}`), { recursive: true });
+      writeFileSync(join(dir, `infrastructure/cdk.out/${env}/Multiscale-${env}.template.json`), `{"env":"${env}"}`);
+    }
+    return { CODEBUILD_SRC_DIR_Assemblies: dir, CDK_OUT_SHA256: hash(s, join(dir, 'infrastructure/cdk.out')) };
+  };
+
   // Built once: what staging tests is what prod gets.
-  it("deploys staging, and publishes prod's Lambda code, from the Build stage's cloud assembly, never a new synth", () => {
+  it("deploys staging, and publishes prod's Lambda code, from the Synth step's cloud assembly, never a new synth", () => {
     const s = configured();
-    const built = join(s.root, 'built');
+    const env = assemblies(s);
+    const out = join(env.CODEBUILD_SRC_DIR_Assemblies, 'infrastructure/cdk.out');
     for (const [command, line] of [
-      ['deploy-staging', `npx cdk deploy --app ${built}/infrastructure/cdk.out/staging Multiscale-staging --require-approval never`],
-      ['prod-assets', `npx cdk publish-assets --unstable=publish-assets --app ${built}/infrastructure/cdk.out/prod Multiscale-prod`],
+      ['deploy-staging', `npx cdk deploy --app ${out}/staging Multiscale-staging --require-approval never`],
+      ['prod-assets', `npx cdk publish-assets --unstable=publish-assets --app ${out}/prod Multiscale-prod`],
     ]) {
-      const r = s.run([command!], { CODEBUILD_SRC_DIR_Built: built });
+      const r = s.run([command!], env);
       assert.equal(r.status, 0, r.stderr);
       assert.ok(s.log().includes(`${line}\n`), s.log());
     }
     assert.doesNotMatch(s.log(), /cdk synth/);
   });
 
-  it('deploys and publishes nothing without the Build artifact', () => {
+  it('deploys and publishes nothing without the Synth artifact', () => {
     const s = configured();
     for (const command of ['deploy-staging', 'prod-assets']) {
       const r = s.run([command]);
       assert.notEqual(r.status, 0);
-      assert.match(r.stderr, /the Built artifact is missing/);
+      assert.match(r.stderr, /the Assemblies artifact is missing/);
     }
     assert.doesNotMatch(s.log(), /npx cdk/);
+  });
+
+  it("deploys and publishes nothing when the assemblies aren't what the Synth step recorded", () => {
+    for (const change of ['template', 'record'] as const) {
+      const s = configured();
+      const env = assemblies(s);
+      if (change === 'template') writeFileSync(join(env.CODEBUILD_SRC_DIR_Assemblies, 'infrastructure/cdk.out/prod/Multiscale-prod.template.json'), '{"env":"other"}');
+      for (const command of ['deploy-staging', 'prod-assets']) {
+        const r = s.run([command], change === 'record' ? { ...env, CDK_OUT_SHA256: '' } : env);
+        assert.notEqual(r.status, 0);
+        assert.match(r.stderr, /The Synth step's assemblies has hash [0-9a-f]{64}, not .* the step that made it recorded, so nothing is deployed/);
+      }
+      assert.doesNotMatch(s.log(), /npx cdk/);
+    }
   });
 
   it('tries the package downloads again when they fail, logging each retry so they can be counted', () => {
@@ -468,7 +509,7 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
   });
 
   it('fetches the Go modules, trying again when that fails, before building with them or running the suites', () => {
-    for (const [step, then] of [['build', 'go run'], ['test-prod', 'test-deployed']] as const) {
+    for (const [step, then] of [['synth', 'go run'], ['test-prod', 'test-deployed']] as const) {
       const s = configured();
       s.stub('go', `echo "go $*" >> "$LOG"; case "$*" in "mod download") [ "$(grep -c '^go mod download' "$LOG")" -gt 1 ] || exit 1;; esac`);
       const r = s.run([step], { RUN: 'hand' });
@@ -489,7 +530,7 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
 
   it("synthesizes prod with all traffic at once when the run skips the canary, and staging keeps its own", () => {
     const s = configured();
-    assert.equal(s.run(['build'], { RUN: 'hand', CANARY: 'skip' }).status, 0);
+    assert.equal(s.run(['synth'], { RUN: 'hand', CANARY: 'skip' }).status, 0);
     assert.match(s.log(), /cdk synth --quiet -c deploy=prod -c canary=skip -o cdk.out\/prod/);
     assert.match(s.log(), /cdk synth --quiet -c deploy=staging -o cdk.out\/staging/);
   });
@@ -706,11 +747,11 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
 
   it('turns the release alarms off for both environments when the run asks, and only then', () => {
     const s = configured();
-    assert.equal(s.run(['build'], { RUN: 'hand', ALARMS: 'off' }).status, 0);
+    assert.equal(s.run(['synth'], { RUN: 'hand', ALARMS: 'off' }).status, 0);
     assert.match(s.log(), /cdk synth --quiet -c deploy=staging -c alarms=off -o cdk.out\/staging/);
     assert.match(s.log(), /cdk synth --quiet -c deploy=prod -c alarms=off -o cdk.out\/prod/);
     const next = configured();
-    assert.equal(next.run(['build'], { RUN: 'hand' }).status, 0);
+    assert.equal(next.run(['synth'], { RUN: 'hand' }).status, 0);
     assert.doesNotMatch(next.log(), /alarms=off/);
   });
 

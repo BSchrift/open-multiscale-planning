@@ -35,6 +35,8 @@ import type { Config, ControlConfig, EnvName, PipelineConfig } from './config.ts
 export const PIPELINE_ROLE_NAME = 'multiscale-pipeline';
 /** The deploy steps' role: the only one that may use CDK's bootstrap roles in staging and prod. */
 export const DEPLOYER_ROLE_NAME = 'multiscale-pipeline-deployer';
+/** The synthesis step's role, which runs none of the web app's packages: it may only read the config folder's files. */
+export const SYNTH_ROLE_NAME = 'multiscale-pipeline-synth';
 /** The signing step's role: the only one that may read the release keys. */
 export const SIGNER_ROLE_NAME = 'multiscale-pipeline-signer';
 /** The KMS key the release keys' SecureStrings are encrypted with. scripts/pipeline.sh config uploads them with it. */
@@ -92,14 +94,20 @@ export class PipelineStack extends Stack {
       resources: Object.values(environments).map(({ aws }) => `arn:${this.partition}:iam::${aws.account}:role/${RELEASE_ROLE_NAME}`),
     }));
     // Only the two deploy steps use CDK's bootstrap roles in staging and prod, which trust this account once they are
-    // bootstrapped with --trust. They run the CDK command line on the Build output's assemblies, and nothing of the app's.
+    // bootstrapped with --trust. They run the CDK command line on the Synth step's assemblies, and nothing of the app's.
+    // Deploying an assembly and publishing its assets take the deploy and file-publishing roles. Not the lookup role,
+    // which may read the whole account: the CDK command line reads with the deploy role when it can't take it.
     const deployerRole = new Role(this, 'DeployerRole', { roleName: DEPLOYER_ROLE_NAME, assumedBy: new ServicePrincipal('codebuild.amazonaws.com') });
     deployerRole.addToPolicy(new PolicyStatement({
       actions: ['sts:AssumeRole'],
       resources: Object.values(environments).flatMap(({ aws }) =>
-        ['deploy', 'file-publishing', 'lookup'].map((kind) => `arn:${this.partition}:iam::${aws.account}:role/cdk-hnb659fds-${kind}-role-${aws.account}-${aws.region}`)),
+        ['deploy', 'file-publishing'].map((kind) => `arn:${this.partition}:iam::${aws.account}:role/cdk-hnb659fds-${kind}-role-${aws.account}-${aws.region}`)),
     }));
     const parameter = (name: string) => this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: `${PIPELINE_PARAMETERS.slice(1)}/${name}` });
+    // Synthesis: the Lambdas' binaries and both stacks' templates, in a container of its own, beside the web build, with
+    // the infrastructure's packages and Go's modules only. It signs in nowhere and reads only the config folder's files.
+    const synthRole = new Role(this, 'SynthRole', { roleName: SYNTH_ROLE_NAME, assumedBy: new ServicePrincipal('codebuild.amazonaws.com') });
+    synthRole.addToPolicy(new PolicyStatement({ actions: ['ssm:GetParameter'], resources: [parameter('config/*')] }));
     // The config folder's files with the keys' public halves, the pause switch, and the commits each nightly build had.
     // Never the keys themselves, under signing/.
     const commits = [parameter('nightly'), parameter('nightly-retention')];
@@ -124,6 +132,7 @@ export class PipelineStack extends Stack {
 
     const logGroup = new LogGroup(this, 'Logs', { retention: RetentionDays.ONE_MONTH });
     const source = new Artifact('Source');
+    const assemblies = new Artifact('Assemblies');
     const built = new Artifact('Built');
     const signedStaging = new Artifact('SignedStaging');
     const signedProd = new Artifact('SignedProd');
@@ -161,11 +170,13 @@ export class PipelineStack extends Stack {
         ...(artifacts ? { artifacts } : {}),
       }),
     });
-    // The assemblies hold copies of the Lambdas' binaries, so staging and prod deploy the same files. web/ holds each
-    // environment's web build and the script that signs it.
-    // mac/ holds each environment's main process, to check a Mac app GitHub Actions built against.
-    // It records each web build's hash, which publishing checks its copy against.
-    const builder = project('Build', { files: ['infrastructure/cdk.out/**/*', 'web/**/*', 'mac/**/*'] }, undefined, role, environment, ['STAGING_WEB_SHA256', 'PROD_WEB_SHA256']);
+    // The assemblies hold copies of the Lambdas' binaries, so staging and prod deploy the same files. The step records
+    // their hash, which the deploy steps check their copy against: every step with the build role may write the
+    // pipeline's artifacts, and CodePipeline keeps a step's variables where no later step can change them.
+    const synthesizer = project('Synth', { files: ['infrastructure/cdk.out/**/*'] }, undefined, synthRole, environment, ['CDK_OUT_SHA256']);
+    // web/ holds each environment's web build, and mac/ each environment's main process, to check a Mac app GitHub
+    // Actions built against. It records each web build's hash, which publishing checks its copy against.
+    const builder = project('Build', { files: ['web/**/*', 'mac/**/*'] }, undefined, role, environment, ['STAGING_WEB_SHA256', 'PROD_WEB_SHA256']);
     // The releases switch the iPhone feed to a build with new native code once the TestFlight review's record in the
     // inbox says testers can install an iPhone app with it (scripts/pipeline.sh, publish). They run the suites, browsers
     // and all, so in Playwright's image.
@@ -279,11 +290,11 @@ export class PipelineStack extends Stack {
       // Not 'Source': CodePipeline refuses a namespace named like an artifact.
       variablesNamespace: 'GitHub',
     });
-    const step = (actionName: string, name: string, runOrder = 1, outputs: Artifact[] = [], more: Artifact[] = [], stepProject?: Project, variables: Record<string, string> = {}, variablesNamespace?: string) => new CodeBuildAction({
+    const step = (actionName: string, name: string, runOrder = 1, outputs: Artifact[] = [], more: Artifact[] = [], stepProject?: Project, variables: Record<string, string> = {}, variablesNamespace?: string, inputs = [built, ...more]) => new CodeBuildAction({
       actionName,
       project: stepProject ?? (outputs.length > 0 ? builder : releaser),
       input: source,
-      extraInputs: name === 'build' ? [] : [built, ...more],
+      extraInputs: inputs,
       outputs,
       runOrder,
       variablesNamespace,
@@ -294,9 +305,12 @@ export class PipelineStack extends Stack {
         RUN: { value: run.reference() },
         EXECUTION_ID: { value: GlobalVariables.executionId },
         COMMIT: { value: sourceAction.variables.commitId },
-        ...Object.fromEntries(Object.entries(variables).map(([name, value]) => [name, { value }])),
+        ...Object.fromEntries(Object.entries(variables).map(([key, value]) => [key, { value }])),
       },
     });
+    const synth = step('Synth', 'synth', 1, [assemblies], [], synthesizer, {}, 'SynthStep', []);
+    // The deploy steps read only the Synth step's assemblies, which they check against its record first.
+    const deploy = (actionName: string, name: string) => step(actionName, name, 1, [], [], deployer, { CDK_OUT_SHA256: synth.variable('CDK_OUT_SHA256') }, undefined, [assemblies]);
 
     // "Promote now", the email's link: a page whose button sends the run's task token back, which ends its window at
     // once. Anyone with the link may open it; the token is what promotes, and only its own run.
@@ -398,7 +412,7 @@ export class PipelineStack extends Stack {
     const deployRole = prodRole('deploy');
     const changeSet = { stackName: 'Multiscale-prod', changeSetName: 'release' };
 
-    const build = step('Build', 'build', 1, [built], [], undefined, {}, 'BuildStep');
+    const build = step('Build', 'build', 1, [built], [], undefined, {}, 'BuildStep', []);
     const macApp = macProject ? step('MacApp', 'mac', 1, macApps, [], macProject, {}, 'MacAppStep') : undefined;
     const signStaging = sign('staging', signedStaging, 2);
     const signProd = sign('prod', signedProd, 5);
@@ -426,11 +440,12 @@ export class PipelineStack extends Stack {
       variables: [canary, alarms, run],
       stages: [
         { stageName: 'Source', actions: [sourceAction] },
-        { stageName: 'Build', actions: [build] },
+        // Side by side: the templates and the Lambdas apart from the web app's packages, which only the web build installs.
+        { stageName: 'Build', actions: [synth, build] },
         {
           stageName: 'Staging',
           actions: [
-            step('Deploy', 'deploy-staging', 1, [], [], deployer),
+            deploy('Deploy', 'deploy-staging'),
             // Beside staging's deploy, since it may wait a while for GitHub Actions' build. A failed check stops the run.
             ...(macApp ? [macApp] : []),
             signStaging,
@@ -458,11 +473,11 @@ export class PipelineStack extends Stack {
         {
           stageName: 'Prod',
           actions: [
-            step('PublishAssets', 'prod-assets', 1, [], [], deployer),
+            deploy('PublishAssets', 'prod-assets'),
             new CloudFormationCreateReplaceChangeSetAction({
               actionName: 'Prepare',
               ...changeSet,
-              templatePath: built.atPath('infrastructure/cdk.out/prod/Multiscale-prod.template.json'),
+              templatePath: assemblies.atPath('infrastructure/cdk.out/prod/Multiscale-prod.template.json'),
               adminPermissions: false,
               // Prod's stack names IAM roles, such as multiscale-release.
               cfnCapabilities: [CfnCapabilities.NAMED_IAM],

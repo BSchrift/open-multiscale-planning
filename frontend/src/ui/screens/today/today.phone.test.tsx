@@ -24,6 +24,8 @@ describe('Today on phone', () => {
     expect(card).toHaveTextContent(/^Write the report\s*Start early$/);
     expect(screen.getByRole('heading', { name: 'Next: Write the report, at 9am' })).toBeInTheDocument();
     expect(screen.getByText('Free until 9am')).toBeVisible();
+    // One text, which VoiceOver, and the iPhone's tests, read whole: WebKit on iOS gives each text node an element.
+    expect(screen.getByText('Free until 9am').childNodes).toHaveLength(1);
     await userEvent.click(within(card).getByRole('button', { name: 'Start early' }));
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.started_at).toBeTruthy());
   });
@@ -305,6 +307,8 @@ describe("Today on phone, with the week's strip over the day", () => {
     expect(await screen.findByText('Moving Paint the fence, 1h, from Wed 9am')).toBeVisible();
     await userEvent.click(within(await strip()).getByRole('button', { name: /^Thu Nov 5/ }));
     await heading('Thursday');
+    // One text, which VoiceOver, and the iPhone's tests, read whole.
+    expect(screen.getByText('Thu Nov 5, 9am to 10am').childNodes).toHaveLength(1);
     await userEvent.click(screen.getByRole('button', { name: 'Move here' }));
     await waitFor(async () => expect(await getRecord(t.db, 'time_block', 'b2')).toMatchObject({ start: at('09:00', '2026-11-05'), end: at('10:00', '2026-11-05') }));
   });

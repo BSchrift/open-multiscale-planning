@@ -46,21 +46,23 @@ final class RemindersUITests: ShellTestCase {
         seen(app.labeled(startingWith: "Shape the dough, 10:50am to 11:20am, Project. Partly."), in: app)
 
         // Bake the loaf's check-in, with no block after it that day to trade with. Skip takes its block off the day, and
-        // the task waits in To schedule for a new time: the sheet behind the count at the foot of the week's strip.
+        // the task waits in To schedule for a new time: the sheet behind the count at the foot of the week's strip. The
+        // count is 2, as it takes in Needs a new time, where Shape the dough's Partly waits.
         answer("Skip, choose a new time later", alsoOffering: ["Yes, started", "Ask again in 10 minutes"], notOffering: ["Start", "Do next block instead"], in: app)
         app.activate()
         goneFromToday(app.labeled(startingWith: "Bake the loaf, 11:30am to 12pm, Project."), in: app)
         scrollTodayToTop(app)
         let waiting = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Bake the loaf, ' AND label ENDSWITH ', to schedule'")).firstMatch
-        app.tapWeb(anyStartingWith: "1 to schedule", until: waiting)
+        app.tapWeb(anyStartingWith: "2 to schedule", until: waiting)
     }
 
     func testTheCheckInDelayDecidesWhenItsNotificationComesThenAskAgainNextBlockYesStartedAndStillGoingTakeEffect() {
         let app = launchApp(seed: "Seed reminders check-in", remindingOnLeave: true)
 
         // Shape the dough began at 9:54 unstarted, so after the usual 5 minutes the app asks in place, in a sheet. Closed
-        // unanswered, by the backdrop above it, it isn't asked again this session.
-        let asked = app.labeled("Have you started?")
+        // unanswered, by the backdrop above it, it isn't asked again this session. The sheet is named for the question,
+        // which iOS reads on with ", web dialog"; its heading names the block.
+        let asked = app.labeled(startingWith: "Have you started?")
         exists(asked)
         exists(app.webButton("Yes, started"))
         let backdrop = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))

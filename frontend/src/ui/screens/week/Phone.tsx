@@ -439,9 +439,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
   const placingTray = placing && at && (
     <div className="tray dragbar">
       <div role="status">
-        <div className="strong">
-          {dayName(at.date)}, {slotRange(at)}
-        </div>
+        <div className="strong">{`${dayName(at.date)}, ${slotRange(at)}`}</div>
         <div className="small">{placingText}</div>
         {placingNote && <div className="small">{placingNote}</div>}
       </div>

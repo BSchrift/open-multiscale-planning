@@ -195,6 +195,17 @@ describe('block prompts', () => {
     expect(await screen.findByRole('dialog', { name: 'Block ended' })).toBeVisible();
   });
 
+  // Screens out of sight don't read changes, but Today's prompts show on every tab, so what they ask from is read.
+  it('on desktop, asks when a block made while another tab is showing ends', async () => {
+    const t = await renderApp({ layout: 'desktop' });
+    await showsPane('Today');
+    await userEvent.click(tab('Week'));
+    await showsPane('Week');
+    await act(() => t.write(running));
+    await blockEnds(t);
+    expect(await screen.findByRole('dialog', { name: 'Block ended' })).toBeVisible();
+  });
+
   it("on phone, a block that ends asks on itself on Today's day, with no sheet over another tab", async () => {
     const t = await renderApp({ layout: 'phone', seed: running });
     await screen.findByRole('button', { name: /^Now, Write the report, 1pm to 2:05pm/ });

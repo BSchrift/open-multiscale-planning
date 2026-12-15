@@ -172,20 +172,38 @@ browsers() {
   return 1
 }
 
-# Go and the AWS CLI where the image lacks them, as Playwright's does (pipeline-stack.ts): Go at the version go.mod
-# names, which GOTOOLCHAIN=auto would otherwise fetch, and the AWS CLI's latest version 2. Neither from apt.
+# Go and the AWS CLI where the image lacks them, as Playwright's does (pipeline-stack.ts), and Node, as CI has it, over
+# the image's own. Go at the toolchain go.mod names, which GOTOOLCHAIN=auto would otherwise fetch. None from apt, and
+# each a pinned release checked against its hash before it's unpacked, as 7-Zip is: Go's and Node's as go.dev and
+# nodejs.org publish them, the AWS CLI's taken from the zip.
+go_version=1.26.12
+aws_version=2.42.4
+node_version=24.24.0
 tools() {
-  local arch dir version
-  case "$(uname -m)" in x86_64) arch=amd64 ;; aarch64 | arm64) arch=arm64 ;; *) echo "No Go for $(uname -m)" >&2; return 1 ;; esac
+  local arch go_sum aws_arch aws_sum node_arch node_sum dir
+  case "$(uname -m)" in
+    x86_64)
+      arch=amd64 go_sum=625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f
+      aws_arch=x86_64 aws_sum=8998885d7fc32370c50efc2e44746c34b222a03d70015113a5554f98be79165c
+      node_arch=x64 node_sum=dde10a3a9dc4b3a942ecd0aef322dd9ed3ad869eebe7988cfba8101efd6ea937
+      ;;
+    aarch64 | arm64)
+      arch=arm64 go_sum=f9d17b1a3568a74cf5ff519f43de64dd6b90460fb0fc875324b3df8aba991428
+      aws_arch=aarch64 aws_sum=d0203a83caa162118c128ad16bc6c11835e998bd23763a3b195aeb323c78d010
+      node_arch=arm64 node_sum=b6f6681e3560e4d61ffbcd6686e25640624276f4b6b28015647bbeee0fb9a5a8
+      ;;
+    *) echo "No Go for $(uname -m)" >&2; return 1 ;;
+  esac
   dir="$(mktemp -d)"
-  if ! command -v go >/dev/null; then
-    version="$(sed -n 's/^go //p' "$root/backend/go.mod")"
-    retry "Go $version" curl -fsSL -o "$dir/go.tar.gz" "https://go.dev/dl/go$version.linux-$arch.tar.gz"
+  if ! go version >/dev/null 2>&1; then
+    retry "Go $go_version" curl -fsSL -o "$dir/go.tar.gz" "https://go.dev/dl/go$go_version.linux-$arch.tar.gz"
+    echo "$go_sum  $dir/go.tar.gz" | sha256sum -c --quiet >&2
     tar -xzf "$dir/go.tar.gz" -C /usr/local
     ln -sf /usr/local/go/bin/go /usr/local/go/bin/gofmt /usr/local/bin/
   fi
-  if ! command -v aws >/dev/null; then
-    retry "the AWS CLI" curl -fsSL -o "$dir/aws.zip" "https://awscli.amazonaws.com/awscli-exe-linux-$(uname -m).zip"
+  if ! aws --version >/dev/null 2>&1; then
+    retry "the AWS CLI $aws_version" curl -fsSL -o "$dir/aws.zip" "https://awscli.amazonaws.com/awscli-exe-linux-$aws_arch-$aws_version.zip"
+    echo "$aws_sum  $dir/aws.zip" | sha256sum -c --quiet >&2
     # The image has no unzip, so Python's zipfile, keeping each file's mode, which the installer's files need.
     python3 -c 'import os, sys, zipfile
 z = zipfile.ZipFile(sys.argv[1])
@@ -195,6 +213,10 @@ for info in z.infolist():
         os.chmod(path, info.external_attr >> 16 & 0o777)' "$dir/aws.zip" "$dir"
     "$dir/aws/install" >/dev/null
   fi
+  retry "Node $node_version" curl -fsSL -o "$dir/node.tar.gz" "https://nodejs.org/dist/v$node_version/node-v$node_version-linux-$node_arch.tar.gz"
+  echo "$node_sum  $dir/node.tar.gz" | sha256sum -c --quiet >&2
+  # Where n put it, ahead of the image's own on the PATH.
+  tar -xzf "$dir/node.tar.gz" -C /usr/local --strip-components=1 "node-v$node_version-linux-$node_arch"/{bin,include,lib,share}
   rm -rf "$dir"
 }
 
@@ -703,11 +725,8 @@ case "$command" in
     ;;
 
   install)
-    # The browser steps' image has no Go or AWS CLI (pipeline-stack.ts).
+    # The browser steps' image has no Go or AWS CLI (pipeline-stack.ts), and Node as CI has it.
     tools
-    # Node and Go as CI has them. Go fetches go.mod's toolchain itself.
-    command -v n >/dev/null || retry "n, the Node version manager" npm install --global --silent n@10.2.0
-    retry "Node 25" n 25 >/dev/null
     # No install scripts, as the frontend's: none of these packages needs one, and the deploy steps run this too.
     (cd "$root/infrastructure" && retry "the infrastructure's packages" npm ci --ignore-scripts --no-audit --no-fund)
     ;;

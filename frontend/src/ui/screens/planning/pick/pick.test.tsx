@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -1569,5 +1571,22 @@ describe('Pick tasks: adding while you pick', () => {
     ]);
     await userEvent.click(within(sheet).getByRole('button', { name: 'Task in Write the report' }));
     expect(screen.getByRole('dialog', { name: 'New task in Write the report' })).toBeInTheDocument();
+  });
+});
+
+// The owner's report: at the largest text, the time button squeezed the name beside it until short words broke mid-word.
+// jsdom lays nothing out, so this reads the sheet; e2e/large-text.spec.ts measures the row as drawn.
+describe("a row's time button at the accessibility text sizes", () => {
+  const css = readFileSync(join(import.meta.dirname, 'pick.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rule = (selector: string) => new RegExp(`(^|\\n)${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\{([^}]*)\\}`).exec(css)?.[2] ?? '';
+
+  it('goes on its own line under the name, the name given the whole width, as the flow scrolls whole (shell.css)', () => {
+    expect(rule(":where([data-layout]) .flowpane.big .planning .tk.editrow")).toContain('grid-template-columns:44px minmax(0,1fr)');
+    expect(rule(":where([data-layout]) .flowpane.big .planning .tk.editrow>:is(.tq,.tpw)")).toContain('grid-column:2');
+  });
+
+  it('stays beside the name at the usual sizes', () => {
+    expect(rule(':where([data-layout]) .planning .tk')).toContain('grid-template-columns:44px minmax(0,1fr) auto');
+    expect(rule(':where([data-layout]) .planning .tk.editrow>:is(.tq,.tpw)')).not.toContain('grid-column');
   });
 });

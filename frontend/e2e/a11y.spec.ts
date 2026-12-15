@@ -157,8 +157,8 @@ for (const scheme of ['light', 'dark'] as const) {
     await dialog(page, 'Book the car service', () => pane.getByRole('button', { name: 'Book the car service', exact: true }).first().click(), 'Task popup');
     // A sheet on phone, a popover under the button on desktop.
     await dialog(page, phone ? 'Tags' : 'Show only a tag', () => pane.getByRole('button', { name: /^Tags/ }).first().click(), 'Tag filter');
-    // On phone each row's Process is for a screen reader, and the docked Process button is the one to press.
-    await pane.getByRole('button', { name: /^Process/ }).filter({ visible: true }).first().click();
+    // The Inbox's own Process button, docked on phone, where each row's Process is for a screen reader only.
+    await pane.getByRole('button', { name: /^Process (\d+ items?|th(is|ese) \d+)/ }).click();
     await expect(page.getByRole('dialog').first()).toBeVisible();
     await check(page, 'Process');
     expect(errors).toEqual([]);

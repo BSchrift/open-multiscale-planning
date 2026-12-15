@@ -413,7 +413,8 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
       {planningFor && <PlanningTimes for={planningFor} name={planningFor === model.current ? 'this week' : 'next week'} onClose={() => setPlanningFor(null)} />}
       {offset < 0 && <p className="small quiet">Past weeks can be viewed but not changed.</p>}
 
-      {!placing && <TimeUse open={model.open} planned={model.planned} free={model.free} alerts={model.alerts} />}
+      {/* A week gone by has no time ahead to count: its analytics say what happened. */}
+      {!placing && offset >= 0 && <TimeUse numbers={model.numbers} alerts={model.alerts} />}
 
       <div className="planlay">
         <div className="planright" ref={right}>

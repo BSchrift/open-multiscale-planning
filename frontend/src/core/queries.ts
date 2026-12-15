@@ -86,18 +86,6 @@ export const SQL = {
     WHERE b.id = :id
       AND b.cancelled IS NOT 1 AND b.deleted_at IS NULL`,
 
-  placed: `
-    SELECT ROUND(COALESCE(SUM(
-             (julianday(b.end) - MAX(julianday(b.start), julianday(:now))) * 1440), 0)) AS placed_min
-    FROM time_block b
-    WHERE b.start >= :from_utc AND b.start < :to_utc
-      AND julianday(b.end) > julianday(:now)
-      AND b.cancelled IS NOT 1 AND b.deleted_at IS NULL
-      AND NOT EXISTS (
-        SELECT 1 FROM week_pick k
-        WHERE k.week_start = :week_start AND k.task_id = b.task_id
-          AND k.deleted_at IS NULL)`,
-
   // The join names an answer by its block both ways, so whichever SQLite starts from, the other is found by its id. With
   // only b.id = o.block_id, starting from open tasks, as the statistics of a long history lead it to, read every answer
   // again for each block.
@@ -418,7 +406,6 @@ export const QUERY_INDEX = {
   inboxCount: ['task_kind'],
   blocks: ['block_start'],
   block: [],
-  placed: ['block_start', 'pick_week'],
   // Which side it starts from is the planner's choice, by the statistics: answers by their result, or blocks, or open tasks.
   queue: ['block_task', 'completion_task'],
   finished: [],
@@ -704,17 +691,6 @@ export function blocksInRange(sql: Sql, range: UtcRange): Promise<BlockRow[]> {
 /** One block, as blocksInRange has it, for a popup opened from somewhere that names it, such as the Now card. */
 export async function blockRow(sql: Sql, id: string): Promise<BlockRow | undefined> {
   return (await sql.all<BlockRow>(SQL.block, { id }))[0];
-}
-
-/** Time placed this week that wasn't picked, from now on: practices and repeating work. Add picks and divide by open time. */
-export async function placedMinutes(sql: Sql, params: UtcRange & { week_start: LocalDate; now: Instant }): Promise<Minutes> {
-  const row = await sql.get<{ placed_min: Minutes }>(SQL.placed, {
-    from_utc: params.from_utc,
-    to_utc: params.to_utc,
-    week_start: params.week_start,
-    now: params.now,
-  });
-  return row?.placed_min ?? 0;
 }
 
 export interface QueueRow {

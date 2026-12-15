@@ -1,12 +1,15 @@
 // Planned, beside the list on desktop and as a tab on phone, named apart from This week, which goes back to the current
-// week: how the open time splits between projects, One offs and practices, amber past it, and each project against its
-// aim. On desktop it holds Add suggested, Change aims, what still needs you, and Continue, named with it; on phone, the
-// week's tasks follow it, each with its time and a way out of the week, and its name opens the task's popup.
+// week: how what's planned splits between projects, practices and One offs against the open time (core/weekNumbers.ts),
+// and each project against its aim. On desktop it holds Add suggested, Change aims, what still needs you, and Continue,
+// named with it; on phone, the week's tasks follow it, each with its time and a way out of the week, and its name opens
+// the task's popup.
 
 import { useId, useRef, useState } from 'react';
 import type { AimRow } from '../../../../core/capacity';
 import { formatMinutes } from '../../../../core/dates';
 import type { Minutes } from '../../../../core/types';
+import { KIND_LABELS } from '../../../../core/weekNumbers';
+import { KIND_SEG } from '../../../components/week/TimeUse';
 import { TaskName } from '../../../components/task/TaskName';
 import { AimsPopover } from './Aims';
 import { aimWords, weekText } from './model';
@@ -41,38 +44,27 @@ export function WeekShape(props: PickProps & { phone: boolean; preview: { projec
   const aimsRef = useRef<HTMLButtonElement>(null);
   const namesId = useId();
   const need = needOf(view, props.next);
-  const { used, free } = model.use;
-  const over = free < 0;
-  const proj = view.projects.reduce((sum, p) => sum + p.planned, 0);
+  const over = model.use.free < 0;
   const oo = view.oneOffs.planned;
-  const pr = model.repeating;
   const { preview } = props;
-  const scale = Math.max(proj + oo + pr + preview.project + preview.oneOff, model.open, 1);
+  const planned = model.numbers.planned;
+  const scale = Math.max(planned.total + preview.project + preview.oneOff, model.open, 1);
   const close = (back: HTMLButtonElement | null) => () => {
     setOpen(null);
     back?.focus();
   };
-  const segs = [
-    { cls: 'seg-project', label: 'Projects', min: proj },
-    { cls: 'seg-maint', label: 'One offs', min: oo },
-    { cls: 'seg-practice', label: 'Practices and repeating work', min: pr },
-  ];
+  const segs = KIND_LABELS.map(({ kind, label }) => ({ cls: KIND_SEG[kind], label, min: planned[kind], adds: kind === 'project' ? preview.project : kind === 'one_off' ? preview.oneOff : 0 }));
+  // The week's time is Does it fit's, above, so this says only how it splits.
   return (
     <section className="card wkshape" aria-label="Planned">
-      <div className="between">
-        <h3 className="ct">Planned</h3>
-        <span className={over ? 'small strong overtext' : 'small quiet'}>
-          {formatMinutes(used)} of {formatMinutes(model.open)}, {over ? `${formatMinutes(-free)} over` : `${formatMinutes(free)} free`}
-        </span>
-      </div>
+      <h3 className="ct">Planned</h3>
       <div className={`shapebar${over ? ' over' : ''}`}>
         <div className="capbar" role="img" aria-label={`${segs.map((g) => `${g.label} ${formatMinutes(g.min)}`).join(', ')}, of ${formatMinutes(model.open)} open`}>
           {/* What a selection would add shows pale after its kind, before it's added. */}
-          <span className="seg-project" style={{ width: pct(proj / scale) }} />
-          {preview.project > 0 && <span className="seg-project pale" style={{ width: pct(preview.project / scale) }} />}
-          <span className="seg-maint" style={{ width: pct(oo / scale) }} />
-          {preview.oneOff > 0 && <span className="seg-maint pale" style={{ width: pct(preview.oneOff / scale) }} />}
-          <span className="seg-practice" style={{ width: pct(pr / scale) }} />
+          {segs.map((g) => [
+            <span key={g.cls} className={g.cls} style={{ width: pct(g.min / scale) }} />,
+            g.adds > 0 && <span key={`${g.cls}-adds`} className={`${g.cls} pale`} style={{ width: pct(g.adds / scale) }} />,
+          ])}
         </div>
         <span className="mtick" style={{ left: pct(model.open / scale) }} />
       </div>

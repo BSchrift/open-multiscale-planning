@@ -394,7 +394,7 @@ describe("on phone, Week's tab is Today's strip, and Plan has the week's cards",
     await userEvent.click(within(main()).getByRole('button', { name: 'Plan' }));
     const thisWeek = await screen.findByRole('region', { name: 'This week' });
     expect(within(thisWeek).getByText('Nov 2 to Nov 8')).toBeVisible();
-    expect(within(thisWeek).getByText('1h planned, 97h free, 1 to schedule.')).toBeVisible();
+    expect(within(thisWeek).getByText('2h planned, 96h free of 98h, 1 to schedule.')).toBeVisible();
     // Change lands on Schedule, so it's the one way in from here.
     expect(within(thisWeek).queryByRole('button', { name: 'Schedule one at a time' })).toBeNull();
     expect(within(thisWeek).getByRole('button', { name: "See this week's analytics" })).toBeVisible();

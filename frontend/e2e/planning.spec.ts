@@ -103,8 +103,17 @@ test('plans a week: Inbox, pick with Does it fit, then finish at Review', async 
   await page.screenshot({ path: info.outputPath(`pick-${info.project.name}.png`) });
 
   if (phone) {
-    // Does it fit shows This week: the week's shape, then its tasks.
-    await page.getByRole('button', { name: /^Does it fit\? .* Show Planned$/ }).click();
+    // Does it fit opens what it's worked out from, the same words as its line.
+    await page.getByRole('button', { name: /^Does it fit\? .* planned, .*free of / }).click();
+    const sheet = page.getByRole('dialog', { name: 'Does it fit?' });
+    await expect(sheet.getByRole('term')).toHaveText(['Available', 'Events', 'Free', 'Projects', 'Practices', 'One offs']);
+    await page.screenshot({ path: info.outputPath(`fit-sheet-${info.project.name}.png`) });
+    await expectTapTarget(sheet.getByRole('button', { name: 'Close' }));
+    await sheet.getByRole('button', { name: 'Close' }).click();
+    await expect(sheet).toHaveCount(0);
+
+    // Planned: the week's shape, then its tasks.
+    await page.getByRole('button', { name: /^Planned, / }).click();
     await expect(page.getByRole('region', { name: 'Planned', exact: true })).toBeVisible();
     await expect(page.getByRole('region', { name: 'In this week' }).getByText('Paint the fence', { exact: true })).toBeVisible();
     await expectTapTarget(page.getByRole('button', { name: 'Remove Paint the fence from this week' }));

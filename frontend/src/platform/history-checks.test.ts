@@ -9,7 +9,7 @@ import type { Db, Sql } from '../core/db';
 import { historyChanges, historyFacts, HISTORY, keptHistory } from '../core/history-testing';
 import { parsePeriod } from '../../../config/retention';
 import { gatherPlans, oneOffCandidates, plannable, projectCandidates, taskDue } from '../core/plan';
-import { blocksInRange, goalChanges, needsNewTime, SQL, tagList, weekPractices } from '../core/queries';
+import { blocksInRange, doneTasks, goalChanges, needsNewTime, SQL, tagList, weekPractices } from '../core/queries';
 import { queueItems, welcomeOptions } from '../core/queue';
 import { applyRemote, getSettings, listRecords } from '../core/records';
 import { tagsOf } from '../core/tags';
@@ -167,8 +167,8 @@ describe('the history on a device', () => {
       expect(scheduleModel(data, model, sessions, clock)).toEqual(scheduleModel(whole, wholeModel, sessions, clock));
       expect(model.aimRows(model.placedBy)).toEqual(wholeModel.aimRows(wholeModel.placedBy));
       expect(model.aimRows(model.planned)).toEqual(wholeModel.aimRows(wholeModel.planned));
-      const figures = ({ ctx, ranked, backlogs, weekPlan, queue, picks, open, repeating, use, input, hints, pushback, planned, placedBy }: typeof model) =>
-        ({ ctx, ranked, backlogs, weekPlan, queue, picks, open, repeating, use, input, hints, pushback, planned, placedBy });
+      const figures = ({ ctx, ranked, backlogs, weekPlan, queue, picks, numbers, open, use, input, hints, pushback, planned, placedBy }: typeof model) =>
+        ({ ctx, ranked, backlogs, weekPlan, queue, picks, numbers, open, use, input, hints, pushback, planned, placedBy });
       expect(figures(model)).toEqual(figures(wholeModel));
     }
   }, 120_000);
@@ -187,6 +187,8 @@ describe('the history on a device', () => {
       tasks: await listRecords(db, 'task'),
       practices: await listRecords(db, 'practice'),
       away: await listRecords(db, 'away_period'),
+      done: await doneTasks(db, weekRange(week, clock.zone())),
+      completions: await listRecords(db, 'task_completion'),
     };
     expect(data.week).toEqual(widgetWeek(records, clock, await listRecords(db, 'week_plan')));
   }, 60_000);

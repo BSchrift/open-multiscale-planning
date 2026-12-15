@@ -83,9 +83,8 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
   // Set when Process has filed the last item, so the step moved to takes focus at its heading, which names it.
   const arrived = useRef(false);
   const root = useRef<HTMLDivElement>(null);
-  // What the current step previews on Does it fit, and what the phone's fit line opens there.
+  // What the current step previews on Does it fit.
   const [preview, setPreview] = useState<FitPreview | null>(null);
-  const [onShow, setOnShow] = useState<(() => void) | null>(null);
   // What + Add offers on this step, and whether its menu is open.
   const [addItems, setAddItems] = useState<readonly AddItem[] | null>(null);
   const [menu, setMenu] = useState(false);
@@ -97,7 +96,6 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
   const fitHooks = useMemo(
     () => ({
       preview: setPreview,
-      show: (open: (() => void) | null) => setOnShow(() => open),
       add: setAddItems,
       newTask: (open: (() => void) | null) => setNewTask(() => open),
       next: setNextName,
@@ -171,7 +169,7 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
       }
     </FitContext.Provider>
   );
-  const fit = <WeekFit week={week} phone={layout === 'phone'} preview={preview} onShow={onShow} />;
+  const fit = <WeekFit week={week} phone={layout === 'phone'} preview={preview} />;
   // The menu item that was picked goes with the menu, so focus goes back to + Add once its form closes.
   const menuEl = menu && addItems && (
     <AddMenu

@@ -8,6 +8,7 @@ import type { ReactNode } from 'react';
 import type { Clock } from '../../../../core/clock';
 import { addWeeks, blockMinutes, formatDate, formatMinutes, formatWeekRange, instantMs, nowInstant, today } from '../../../../core/dates';
 import { removeBlock } from '../../../../core/blocks';
+import { numbersWords } from '../../../../core/weekNumbers';
 import { applyPlanChange, dropMilestone, markMilestoneDone, minutesLeft, moveMilestone } from '../../../../core/plan';
 import type { PlanChange, ProjectPlan, RecordWrite } from '../../../../core/plan';
 import { getRecord, newId, setWeekPick, weekPickId, weekPlanId } from '../../../../core/records';
@@ -156,14 +157,15 @@ export function PickStep(props: { week: LocalDate; data: PlanningData | undefine
     return holdOrder(live, entered.current);
   }, [data, model, clock, filter]);
   if (!data || !model || !view) return null;
-  const { open, use, weekPlan } = model;
+  const { open, use, weekPlan, numbers } = model;
 
-  // The week's time once a change is made, ending with how far over it goes: '7h 5m of 30h', '25h 20m of 24h, 1h 20m over'.
-  const fitWords = (after: Minutes) => `${formatMinutes(after)} of ${formatMinutes(open)}${after > open ? `, ${formatMinutes(after - open)} over` : ''}`;
+  // The week's time once a change is made, as Does it fit says it: '7h 5m planned, 22h 55m free of 30h', '25h 20m
+  // planned, 1h 20m over'.
+  const fitWords = (after: Minutes) => Object.values(numbersWords({ planned: { total: after }, free: open - after, available: numbers.available })).join(', ');
   // Adding and removing are said aloud, from the time used before. A slider's steps aren't, since the slider says its
   // own value, and a change with a toast isn't, since the toast says it.
   const changeBy = (title: string, delta: Minutes, verb: 'added' | 'removed') => setSaid(`${title} ${verb}. ${fitWords(use.used + delta)}.`);
-  const freeWords = (free: Minutes) => (free < 0 ? `${formatMinutes(-free)} over` : `${formatMinutes(free)} free`);
+  const freeWords = (free: Minutes) => numbersWords({ planned: { total: open - free }, free, available: numbers.available }).rest;
   const undoable = (
     done: Recorded | undefined,
     message: string,

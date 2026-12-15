@@ -50,7 +50,7 @@ import { useFocusLanding } from '../../../components/useFocusLanding';
 import { dayName, slotRange } from '../../../components/weekgrid';
 import { HoldWeekGrid } from '../../../components/weekgrid/HoldWeekGrid';
 import type { GridBlock, GridGhost, PlacedBlock } from '../../../components/weekgrid';
-import { DayStrip, PackedDay, weekFree } from '../../../components/week/DayStrip';
+import { DayStrip, PackedDay } from '../../../components/week/DayStrip';
 import { DragDay } from '../../week/Phone';
 import type { PlanningData, WeekModel } from '../model';
 import { useNewTask } from '../WeekFit';
@@ -754,7 +754,6 @@ export function ScheduleStep(props: ScheduleStepProps) {
 
   // Phone
   const kind = work.kind;
-  const planned = ctx.placed.reduce((sum, p) => sum + p.end - p.start, 0);
   const floorOf = (date: LocalDate) =>
     date > ctx.earliest.date ? DAY_FROM : date < ctx.earliest.date ? DAY_TO : Math.max(DAY_FROM, Math.ceil(ctx.earliest.minutes / GRID) * GRID);
   const away = !!b && b.date !== day;
@@ -792,11 +791,6 @@ export function ScheduleStep(props: ScheduleStepProps) {
           {slot}
           <div className="weektop">
             <div className="card stack8">
-              <div className="small">
-                <span className="strong">{formatMinutes(weekFree(week, ctx))} free</span>
-                <span className="quiet"> of {formatMinutes(model.open)} available, </span>
-                {formatMinutes(planned)} planned
-              </div>
               {/* Each key keeps its words together when the legend wraps. */}
               <div className="small wkkeys" aria-hidden="true">
                 {[

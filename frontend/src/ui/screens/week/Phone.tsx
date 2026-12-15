@@ -9,6 +9,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { addDays, diffDays, formatDate, formatMinutes, formatTimeOfDay, formatWeekday, localMinutes, today, weekday, weekStart } from '../../../core/dates';
+import { numbersWords } from '../../../core/weekNumbers';
 import { FIRST_BLOCK_MIN } from '../../../core/plan';
 import { closestFit, defaultSlot, dragResult, DRAWN_DAY, GRID, isOpen, offers, slotNotes } from '../../../core/slots';
 import { SLIDER_STEP } from '../../components/EstimateSlider';
@@ -19,7 +20,7 @@ import { useApp, useQuery } from '../../app/store';
 import { usePlanningActions } from '../../components/planning/usePlanning';
 import { DayPager } from '../../components/week/DayPager';
 import type { KeptTime } from '../../components/week/DayPager';
-import { DayStrip, PackedDay, weekFree } from '../../components/week/DayStrip';
+import { DayStrip, PackedDay } from '../../components/week/DayStrip';
 import { StripFold } from '../../components/week/StripFold';
 import type { Dot } from '../../components/week/StripFold';
 import type { MenuEntry } from '../../components/Menu';
@@ -511,10 +512,13 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
           }
           foot={
             <div className="sffootrow">
-              <span className="sfsum">
-                <span className="strong">{gated ? 'Not planned yet' : `${formatMinutes(stripModel.planned.total)} planned`}</span>{' '}
-                <span className="quiet">{formatMinutes(weekFree(stripWeek, stripCtx))} free</span>
-              </span>
+              {/* A week gone by has no time ahead to count. */}
+              {stripWeek >= stripModel.current && (
+                <span className="sfsum">
+                  <span className="strong">{gated ? 'Not planned yet' : numbersWords(stripModel.numbers).planned}</span>{' '}
+                  <span className={stripModel.numbers.free < 0 ? 'weekover' : 'quiet'}>{numbersWords(stripModel.numbers).rest}</span>
+                </span>
+              )}
               {!placing && host.foot(w)}
             </div>
           }

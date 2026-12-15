@@ -262,8 +262,8 @@ describe('Week on desktop', () => {
     expect(screen.getByRole('button', { name: /^Paint the fence/ })).toHaveClass('k-oneoff');
     expect(screen.getByText('Quiz night')).toHaveClass('k-event');
     expect(screen.getByText('Street fair')).toHaveClass('k-info');
-    expect(screen.getByText(/ free$/, { selector: '.capnum' })).toBeVisible();
-    expect(screen.getByText(/^of \d+h( \d+m)? available$/)).toBeVisible();
+    expect(screen.getByText(/ planned$/, { selector: '.capnum' })).toBeVisible();
+    expect(screen.getByText(/^\d+h( \d+m)? free of \d+h( \d+m)?$/)).toBeVisible();
   });
 
   it("zooms the grid with Today's buttons a step at a time, each stopping at its end, and keeps the level across weeks and moving a block", async () => {
@@ -308,12 +308,11 @@ describe('Week on desktop', () => {
   it('mid-week, counts only time still ahead: a past day shows what happened, never free or packed', async () => {
     await midweek(open);
     const used = await screen.findByRole('region', { name: "How this week's time is used" });
-    expect(within(used).getByText('44h 30m free')).toBeVisible();
-    expect(within(used).getByText('of 49h available')).toBeVisible();
-    // What's planned is the whole week's, past days included, as they show what happened.
-    expect(within(used).getByRole('img', { name: '5h 30m projects, 30m practices, 6h one offs, 44h 30m free' })).toBeVisible();
-    expect(within(used).getByText('Free 44h 30m')).toBeVisible();
-    expect(within(used).getByText('Free 44h 30m').querySelector('.seg-free')).toBeInTheDocument();
+    expect(within(used).getByText('6h 30m planned')).toBeVisible();
+    expect(within(used).getByText('42h 30m free of 49h')).toBeVisible();
+    // Only what's still ahead: Monday's one off and this morning's piano session have gone by.
+    expect(within(used).getByRole('img', { name: 'Projects 4h 30m, Practices 2h, One offs 0m, 42h 30m free of 49h' })).toBeVisible();
+    expect(within(used).getByText('Practices 2h').querySelector('.seg-practice')).toBeInTheDocument();
     // Today has only its evening left, so it's packed; Monday was full, but it has gone by.
     expect(within(used).getByText('Wed Nov 4 is packed')).toBeVisible();
     expect(within(used).getByText('30m free of 5h available that day.')).toBeVisible();
@@ -343,28 +342,27 @@ describe('Week on desktop', () => {
     expect(t.nav().route).toMatchObject({ area: 'done', params: { day: TUE } });
   });
 
-  it('a past week still shows what was planned in it', async () => {
+  it('a past week has no time card, since none of its time is ahead, and still shows its blocks', async () => {
     await open({ now: '2026-11-09T20:00:00Z' });
     await userEvent.click(await screen.findByRole('button', { name: 'Previous week' }));
     expect(await screen.findByText('Nov 2 to Nov 8')).toBeVisible();
-    const used = screen.getByRole('region', { name: "How this week's time is used" });
-    expect(within(used).getByRole('img', { name: '1h projects, 30m practices, 1h one offs, 0m free' })).toBeVisible();
-    expect(within(used).getByText('One offs 1h')).toBeVisible();
+    expect(screen.queryByRole('region', { name: "How this week's time is used" })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Paint the fence, Mon Nov 2/ })).toBeVisible();
   });
 
   it('a past week shows no free time, and a future week all of its own', async () => {
     await midweek(open);
     await userEvent.click(await screen.findByRole('button', { name: 'Previous week' }));
     expect(await screen.findByText('Oct 26 to Nov 1')).toBeVisible();
-    expect(screen.getByText('0m free', { selector: '.capnum' })).toBeVisible();
-    expect(screen.getByText('of 0m available')).toBeVisible();
+    expect(screen.queryByRole('region', { name: "How this week's time is used" })).toBeNull();
     expect([...document.querySelectorAll('.colhead .free')].map((el) => el.textContent!.trim())).toEqual(Array(7).fill('Nothing done'));
 
     await userEvent.click(screen.getByRole('button', { name: 'This week' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Next week' }));
     expect(await screen.findByText('Nov 9 to Nov 15')).toBeVisible();
-    expect(screen.getByText('65h free', { selector: '.capnum' })).toBeVisible();
-    expect(screen.getByText('of 65h available')).toBeVisible();
+    // Its seven piano sessions are still to place.
+    expect(screen.getByText('3h 30m planned', { selector: '.capnum' })).toBeVisible();
+    expect(screen.getByText('61h 30m free of 65h')).toBeVisible();
   });
 
   it('arrows reach any week, This week comes back, and a past week is read only with its analytics', async () => {

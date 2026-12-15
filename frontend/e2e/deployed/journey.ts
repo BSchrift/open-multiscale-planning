@@ -205,6 +205,8 @@ export async function clearLeftChecks(page: Page, checks = '(Deployed|Staging|Co
     await expect(row).toHaveCount(0);
   }
   await nav.getByRole('button', { name: 'Week' }).click();
+  // Week draws its heading with its blocks, once it has read the week. Read before then, there's nothing to take off.
+  await expect(page.getByRole('heading', { name: 'This week', level: 1 })).toBeVisible();
   // Remove from calendar in its popup takes a block from now on off the calendar, and puts a one off picked for the week
   // back in To schedule. One that has begun or ended has no Remove there, and stays.
   const blocks = page.getByRole('button', { name: new RegExp(`^${checks}.*, One off\\.`) });

@@ -6,7 +6,7 @@
 //   toast.show('Moved Renew passport to Wed 10am.', { step: { name: 'Move', subject: { type: 'task', id }, ...recorded } });
 //   toast.check('Inbox clear', '12 items processed', true, INBOX_CHECK);
 
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { TOAST_UNDO_MS, undoMessage, useUndoHistory } from '../app/undoHistory';
 import type { UndoStep } from '../app/undoHistory';
@@ -16,6 +16,8 @@ const PLAIN_MS = 3500;
 /** The check draws in half a second and starts to go 1.2s after it shows, fading over --dur-medium, or at once with less motion. */
 const CHECK_MS = 1200;
 const FADE_MS = 200;
+/** How long Undo, given focus by the change it undoes, ignores keys: a second press of the key that saved, from habit. */
+const KEY_GUARD_MS = 500;
 
 /** A change for the undo history. Its words are the toast's message unless given. */
 export type ToastStep = Omit<UndoStep, 'words'> & { words?: string };
@@ -112,6 +114,8 @@ export function ToastProvider(props: { children: ReactNode }) {
   const cameFrom = useRef<HTMLElement | null>(null);
   const toastEl = useRef<HTMLDivElement>(null);
   const undoEl = useRef<HTMLButtonElement>(null);
+  const focusedAt = useRef(0);
+  const messageId = useId();
   const cardEl = useRef<HTMLDivElement>(null);
   const history = useUndoHistory();
 
@@ -210,7 +214,10 @@ export function ToastProvider(props: { children: ReactNode }) {
       setHeld((h) => (h.focus || h.hover ? { focus: false, hover: false } : h));
       return;
     }
-    if (current.focusUndo) undoEl.current?.focus();
+    if (current.focusUndo) {
+      undoEl.current?.focus();
+      focusedAt.current = Date.now();
+    }
     const focus = !!toastEl.current?.contains(document.activeElement);
     setHeld((h) => (h.focus === focus ? h : { ...h, focus }));
   }, [current, showing]);
@@ -290,24 +297,31 @@ export function ToastProvider(props: { children: ReactNode }) {
             }}
           >
             {/* A new element for each message, so screen readers announce it even when it repeats the last. */}
-            <span key={current.key}>
+            <span key={current.key} id={messageId}>
               {current.message}
-              {current.spoken && <span className="sr"> {current.spoken}</span>}
+              {current.spoken && <span className="sr">{`${/[.!?]$/.test(current.message) ? '' : '.'} ${current.spoken}`}</span>}
             </span>
             {current.undo && (
               <button
                 className="toastact"
                 type="button"
                 ref={undoEl}
+                // Given focus by the change, it reads what it undoes, as the polite message can go unheard under focus.
+                {...(current.focusUndo ? { 'aria-describedby': messageId } : {})}
                 // Reached by Tab from a dialog's last control, Tab goes back there, either way. Not for desktop's corner
                 // prompt, which doesn't keep Tab in.
                 onFocus={(e) => void (cameFrom.current = e.relatedTarget as HTMLElement | null)}
                 onKeyDown={(e) => {
+                  // An Enter held down to save repeats onto Undo once focus moves there, which would undo the save.
+                  if (e.key === 'Enter' && e.repeat) return e.preventDefault();
                   if (e.key !== 'Tab' || !cameFrom.current?.isConnected || !cameFrom.current.closest('[role=dialog]:not(.prompt)')) return;
                   e.preventDefault();
                   cameFrom.current.focus();
                 }}
-                onClick={() => {
+                onClick={(e) => {
+                  // A click from a key, Enter or Space, just after focus was moved here, is the key that saved pressed
+                  // again; a pointer's click always counts.
+                  if (current.focusUndo && e.detail === 0 && Date.now() - focusedAt.current < KEY_GUARD_MS) return;
                   void current.undo?.();
                   setCurrent(null);
                 }}

@@ -1,6 +1,5 @@
 // What a person can do to a block, as one transaction each with the message that follows. Today and Week share it.
 
-import { useCallback } from 'react';
 import {
   answerBlock,
   answerBlocks,
@@ -20,17 +19,16 @@ import type { BlockAnswer, BlockAnswerFor } from '../../../core/blocks';
 import { formatMinutes, formatTime, formatWeekday, instantMs, localDate, weekStart } from '../../../core/dates';
 import { applyPlanChange } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
-import { recorded } from '../../../core/undo';
 import type { BlockRow } from '../../../core/queries';
 import type { Db } from '../../../core/db';
-import type { Writer } from '../../../core/records';
 import { snoozeUntil } from '../../../core/reminders';
 import { closeTask, tickOneOff } from '../../../core/tasks';
 import { snoozeBlock, STILL_GOING_MIN } from '../../app/reminders';
 import { saidOf } from './MissedSheet';
-import { useApp, useMutation } from '../../app/store';
+import { useApp } from '../../app/store';
 import { useToastOr } from '../Toast';
 import type { Say } from '../Toast';
+import { useUndoable } from '../useUndoable';
 
 const QUEUED = 'Added to Needs a new time. No need to decide now.';
 
@@ -50,20 +48,8 @@ export function useBlockActions(say?: Say) {
   // On phone, To schedule is Today's: the strip's count opens it. Desktop's is on Week.
   const where = layout === 'phone' ? 'To schedule' : 'To schedule on Week';
   // Each change comes back with what it wrote, for the undo history.
-  const write = useMutation(async (w, fn: (w: Writer) => Promise<PlanChange | void>) => {
-    const reverse = await fn(w);
-    return reverse ? recorded(w.sql, reverse) : undefined;
-  });
-  const { run } = write;
+  const { run, pending, withUndo } = useUndoable(say);
   const of = (block: BlockRow) => ({ type: 'time_block' as const, id: block.id });
-
-  const withUndo = useCallback(
-    async (fn: (w: Writer) => Promise<PlanChange>, message: string, step: { name: string; words?: string }, block: BlockRow, focusUndo = false) => {
-      const done = await run(fn);
-      if (done) toast.show(message, { step: { ...step, subject: of(block), ...done }, focusUndo });
-    },
-    [run, toast],
-  );
   /** What a start says of the blocks it stopped, at now. */
   const stoppedAt = (stopped: readonly BlockRow[], now: number) => stopped.map((b) => ` Stopped ${b.title ?? 'a block'} at ${formatTime(now, clock.zone())}.`).join('');
   /**
@@ -93,7 +79,7 @@ export function useBlockActions(say?: Say) {
   };
 
   return {
-    pending: write.pending,
+    pending,
     /**
      * The end-of-block answer, with Undo. Done on work says so, as the day's Done does; Partly or Not done says where it
      * went; a practice says what was logged.
@@ -145,10 +131,9 @@ export function useBlockActions(say?: Say) {
       withUndo(
         (w) => markDoneNow(w, block.id, clock),
         `Marked done${after(block)}. ${next ? `You're free until ${formatTime(next.start, clock.zone())}.` : 'Nothing else planned today.'}`,
-        { name: 'Mark done now', words: `Marked done${after(block)}.` },
-        block,
+        { name: 'Mark done now', words: `Marked done${after(block)}.`, subject: of(block) },
         // The Mark done now button unmounts with its block, so focus would otherwise fall to the page.
-        true,
+        { focusUndo: true },
       ),
     /**
      * Stop for now: the block ends now, as Mark done now ends it, answered Partly with the time left or Not done, so the
@@ -156,7 +141,7 @@ export function useBlockActions(say?: Say) {
      */
     stopForNow: (block: BlockRow, answer: BlockAnswer) =>
       // Its question closes and the Stop for now button goes with the block, so focus would otherwise fall to the page.
-      withUndo((w) => endNow(w, block.id, answer, clock), `Stopped${after(block)}. ${QUEUED}`, { name: 'Stop for now', words: `Stopped${after(block)}.` }, block, true),
+      withUndo((w) => endNow(w, block.id, answer, clock), `Stopped${after(block)}. ${QUEUED}`, { name: 'Stop for now', words: `Stopped${after(block)}.`, subject: of(block) }, { focusUndo: true }),
     /**
      * Pause and Resume each say so, with Undo, and each toast takes the place of the other's, so the one showing always
      * matches the ring. Pause's Undo takes the pause away with the end where it was; Resume's puts the pause back, with
@@ -211,9 +196,9 @@ export function useBlockActions(say?: Say) {
           words: block.practice_id
             ? `Removed ${block.title ?? 'it'} from ${formatWeekday(localDate(block.start, clock.zone()))} ${formatTime(block.start, clock.zone())}.`
             : `Removed ${block.title ?? 'it'} from the calendar.`,
+          subject: of(block),
         },
-        block,
-        true,
+        { focusUndo: true },
       ),
     start: (block: BlockRow) => begin(block, false, false),
     // Says where it now runs, as Start now does, so its Undo is there to put the block's times back.
@@ -234,7 +219,7 @@ export function useBlockActions(say?: Say) {
       });
       if (done) toast.show(`Started ${task.title}.${stoppedAt(stopped, now)}`, { step: { name: 'Start', words: `Started ${task.title}.`, subject: { type: 'task', id: task.id }, ...done } });
     },
-    swap: (block: BlockRow, next: BlockRow) => withUndo((w) => swapBlocks(w, block.id, next.id), 'Swapped with your next block', { name: 'Swap' }, block),
+    swap: (block: BlockRow, next: BlockRow) => withUndo((w) => swapBlocks(w, block.id, next.id), 'Swapped with your next block', { name: 'Swap', subject: of(block) }),
     stillGoing: async (block: BlockRow) => {
       const done = await run((w) => extendBlock(w, block.id, STILL_GOING_MIN));
       if (done) toast.show(`Added ${STILL_GOING_MIN} minutes to ${block.title ?? 'the block'}.`, { step: { name: 'Still going', subject: of(block), ...done } });

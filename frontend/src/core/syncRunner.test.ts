@@ -9,6 +9,7 @@ import { SyncError, syncStatus, unsyncedChanges } from './sync';
 import type { SyncSend } from './sync';
 import { fakeSyncServer } from './sync-testing';
 import { createSyncRunner, startAppSync } from './syncRunner';
+import { createDiagnosticLog, watchErrors } from './diagnosticLog';
 import { perf } from './perf';
 import { memoryLifecycle, memoryWidgets } from '../platform/memory';
 import { openTestDb } from '../platform/node-sqlite';
@@ -144,6 +145,48 @@ describe('when it syncs', () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(t.send).toHaveBeenCalledTimes(1);
     expect(t.send.mock.calls[0]![0].changes).toHaveLength(2);
+    t.runner.stop();
+  });
+
+  it('10 seconds after the first edit it has not sent, while edits keep coming less than 2 seconds apart', async () => {
+    const t = await setup();
+    t.runner.start();
+    await flush();
+    t.send.mockClear();
+
+    // An edit a second, as processing the Inbox or dragging the estimate slider makes them.
+    const edit = (n: number) => transact(t.db, t.clock, (w) => w.create('task', { kind: 'inbox', title: `Task ${n}` }));
+    await edit(0);
+    for (let n = 1; n < 10; n++) {
+      await vi.advanceTimersByTimeAsync(SECOND);
+      await edit(n);
+    }
+    await vi.advanceTimersByTimeAsync(SECOND - 1);
+    expect(t.send).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(t.send).toHaveBeenCalledTimes(1);
+    expect(t.send.mock.calls[0]![0].changes).toHaveLength(10);
+
+    // The next 10 seconds start from the first edit after that sync.
+    for (let n = 10; n < 20; n++) {
+      await vi.advanceTimersByTimeAsync(SECOND);
+      await edit(n);
+    }
+    await vi.advanceTimersByTimeAsync(SECOND - 1);
+    expect(t.send).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(t.send).toHaveBeenCalledTimes(2);
+    expect(t.send.mock.calls[1]![0].changes).toHaveLength(10);
+
+    // Once they stop, the last goes 2 seconds after it, as always.
+    await edit(20);
+    await vi.advanceTimersByTimeAsync(2 * SECOND - 1);
+    expect(t.send).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(t.send).toHaveBeenCalledTimes(3);
+    expect(t.send.mock.calls[2]![0].changes).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(10 * SECOND);
+    expect(t.send).toHaveBeenCalledTimes(3);
     t.runner.stop();
   });
 
@@ -496,6 +539,37 @@ describe('what Settings shows', () => {
   });
 });
 
+describe('what the diagnostic log keeps', () => {
+  it('each sync and how it ended: what it brought, or why it failed, with an unexpected failure’s stack', async () => {
+    const db = await openTestDb();
+    const clock = fixedClock(NOW);
+    const server = fakeSyncServer({ now: () => clock.now() });
+    const log = createDiagnosticLog({ store: null, now: () => clock.now() });
+    const send = vi.fn<SyncSend>((req) => server.send(req));
+    const runner = createSyncRunner({ db, clock, lifecycle: memoryLifecycle(), send, log });
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const stop = watchErrors(log, new EventTarget(), console);
+    const c = `${Date.parse(NOW) - MINUTE}-000000-other`;
+    await server.send({ cursor: 0, changes: [{ type: 'task', id: 't1', fields: { kind: { v: 'inbox', c }, title: { v: 'Buy milk', c } } }] });
+    await runner.syncNow();
+    await runner.syncNow();
+    send.mockRejectedValueOnce(new SyncError('offline'));
+    await runner.syncNow();
+    const odd = new TypeError('x is undefined');
+    send.mockRejectedValueOnce(odd);
+    await runner.syncNow();
+    stop();
+    quiet.mockRestore();
+    expect(log.entries().map(({ level, source, message, stack }) => ({ level, source, message, ...(stack ? { stack } : {}) }))).toEqual([
+      { level: 'info', source: 'sync', message: 'Synced, 1 change pulled' },
+      { level: 'info', source: 'sync', message: 'Synced, nothing new' },
+      { level: 'warn', source: 'sync', message: 'Sync failed: offline' },
+      { level: 'error', source: 'console', message: 'Sync failed: TypeError: x is undefined', stack: odd.stack },
+    ]);
+    expect(JSON.stringify(log.entries())).not.toContain('milk');
+  });
+});
+
 describe('a refused clock', () => {
   const DAY = 24 * 60 * MINUTE;
 
@@ -699,17 +773,22 @@ describe('startAppSync', () => {
       const platform = await createTestPlatform();
       const clock = fixedClock(NOW);
       const tokens = { access_token: 'access-1', refresh_token: 'refresh-1', expires_in: 3600 };
-      const fetchFn = vi.fn(async () => new Response(JSON.stringify(tokens)));
+      // The sign-in's tokens come only once telemetry has started, as in the app, where it starts before anyone signs in.
+      // Left to timing, either could come first, and headers read too soon found no session.
+      let answer!: () => void;
+      const answered = new Promise<void>((resolve) => (answer = resolve));
+      const fetchFn = vi.fn(async (url: string) => {
+        if (url.startsWith(AUTH)) await answered;
+        return new Response(JSON.stringify(tokens));
+      });
       const sync = startAppSync(platform, clock, { env: 'local', apiUrl: API, authUrl: AUTH, authClientId: 'client-1', release: 512 }, { fetch: fetchFn });
       await sync.signIn();
       const state = new URL(platform.opened.at(-1)!).searchParams.get('state');
       platform.openDeepLink(`${platform.signInRedirectUri}?code=c&state=${state}`);
-      // Telemetry starts with the app, not with the sign-in, so wait for both: the sync that follows the sign-in asks the
-      // API only once its tokens are kept.
-      await vi.waitFor(() => {
-        expect(headers).toBeDefined();
-        expect(fetchFn).toHaveBeenCalledWith(expect.stringContaining(API), expect.anything());
-      });
+      await vi.waitFor(() => expect(headers).toBeDefined());
+      answer();
+      // The sync that follows the sign-in asks the API only once its tokens are kept.
+      await vi.waitFor(() => expect(fetchFn).toHaveBeenCalledWith(expect.stringContaining(API), expect.anything()));
       expect(await headers!()).toEqual({
         authorization: 'Bearer access-1',
         'x-multiscale-build': '512',

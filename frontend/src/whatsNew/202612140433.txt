@@ -1,0 +1,1 @@
+On Week, a block you grab again right after dropping it stays lifted.

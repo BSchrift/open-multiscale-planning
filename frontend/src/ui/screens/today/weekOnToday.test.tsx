@@ -323,7 +323,7 @@ describe("To schedule, from Today's strip footer", () => {
   const rect = (el: Element, height: number, top = 0) =>
     vi.spyOn(el, 'getBoundingClientRect').mockReturnValue({ width: 100, height, top, left: 0, right: 100, bottom: top + height, x: 0, y: top, toJSON: () => ({}) });
   const waitingSheet = async () => {
-    await userEvent.click(await screen.findByRole('button', { name: /^\d+ to schedule/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^(This|Next) week: \d+ to schedule/ }));
     return screen.findByRole('dialog', { name: 'To schedule' });
   };
   afterEach(() => Reflect.deleteProperty(document, 'elementFromPoint'));
@@ -332,11 +332,11 @@ describe("To schedule, from Today's strip footer", () => {
     const t = await open({ seed: picks });
     // Today is Monday, so the sheet shows Monday's session first.
     const waiting = within(await waitingSheet()).getByRole('region', { name: 'Waiting for today, Nov 2' });
-    await userEvent.click(within(waiting).getByRole('button', { name: 'Piano practice, Practice, 30 minutes on Monday, to schedule' }));
+    await userEvent.click(within(waiting).getByRole('button', { name: 'Piano practice, 30m, Practice on Monday, to schedule' }));
     const sheet = await screen.findByRole('dialog', { name: 'Piano practice' });
     await userEvent.click(within(within(sheet).getByRole('group', { name: 'Suggested times for Piano practice' })).getAllByRole('button')[0]!);
     await waitFor(async () => expect(await live(t, (b) => b.practice_id === 'pr')).toHaveLength(2));
-    await waitFor(() => expect(screen.queryByRole('button', { name: /^Piano practice, Practice, 30 minutes on Monday/ })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Piano practice, (Practice, 30 minutes|30m.*, Practice) on Monday/ })).toBeNull());
   });
 
   it("Choose a time from a card places a set day's session by hand, for its own day", async () => {
@@ -354,7 +354,7 @@ describe("To schedule, from Today's strip footer", () => {
     try {
       const t = await open({ seed: picks });
       // Monday's, the day shown, which drags onto it.
-      const card = within(within(await waitingSheet()).getByRole('region', { name: 'Waiting for today, Nov 2' })).getByRole('button', { name: /^Piano practice, Practice/ });
+      const card = within(within(await waitingSheet()).getByRole('region', { name: 'Waiting for today, Nov 2' })).getByRole('button', { name: /^Piano practice, .*, Practice/ });
       // jsdom has no layout: the day is drawn 450px tall from the minute it opens at to the one it ends at.
       const day = document.querySelector<HTMLElement>('.day[data-drop-date="2026-11-02"]')!;
       const [from, to] = [Number(day.dataset.dropFrom), Number(day.dataset.dropTo)];
@@ -417,13 +417,13 @@ describe("the week's strip and figures on Today", () => {
     expect(screen.getByText('6h 30m planned').closest('.sfsum')!.querySelector('.fitring')).toHaveClass('calm');
     // Today has only its evening left, so it's packed. Under each day, its hours planned.
     expect(days[2]).toHaveAttribute('aria-pressed', 'true');
-    expect(days[2]).toHaveAccessibleName('Wed Nov 4, 30m free, packed, 5h planned');
+    expect(days[2]).toHaveAccessibleName('Wed Nov 4, W 4, 5h planned, 30m free, packed');
     expect(days[2]).toHaveClass('tight');
     expect(screen.getByText('Wed Nov 4 is packed')).toBeVisible();
     expect(screen.getByText('30m free of 5h available that day.')).toBeVisible();
-    expect(days[3]).toHaveAccessibleName('Thu Nov 5, 7h free');
+    expect(days[3]).toHaveAccessibleName('Thu Nov 5, T 5, 7h free');
     // Monday was full, but it has gone by, so it says only what was planned.
-    expect(days[0]).toHaveAccessibleName('Mon Nov 2, 6h planned');
+    expect(days[0]).toHaveAccessibleName('Mon Nov 2, M 2, 6h planned');
     expect(days[0]).not.toHaveClass('tight');
     // The strip draws open time gone by like closed time, never in the free colour; Thursday's is still free.
     const freeLook = (day: Element) => day.querySelectorAll('.wshape .sl.free').length;
@@ -470,7 +470,7 @@ describe("the week's strip and figures on Today", () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Previous week' }));
     expect(await screen.findByText('Oct 26 to Nov 1')).toBeVisible();
     expect(screen.queryByText(/ free of /)).toBeNull();
-    expect((await strip())[0]).toHaveAccessibleName('Mon Oct 26');
+    expect((await strip())[0]).toHaveAccessibleName('Mon Oct 26, M 26');
 
     await userEvent.click(screen.getByRole('button', { name: 'Today' }));
     await heading('Today');
@@ -535,7 +535,7 @@ const fenceAt5 = async (w: Writer) => {
 describe("the week's blocks on Today's day", () => {
   it('a block in progress opens its popup with Start, and only a finished one reads as ended', async () => {
     await open({ seed: async (w) => { await planned(w); await w.create('time_block', { task_id: 't1', start: at('13:30'), end: at('15:00'), tz: ZONE }, 'b4'); } });
-    const now = await screen.findByRole('button', { name: /^Draft the summary, 1:30pm to 3pm, Project\. Now\./ }, FIRST);
+    const now = await screen.findByRole('button', { name: /^Now, Draft the summary, 1:30pm to 3pm, Project\./ }, FIRST);
     expect(now).toHaveClass('s-now');
     await openFromDay(now);
     const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
@@ -974,7 +974,7 @@ describe("hold to create on Today's day", () => {
     await userEvent.keyboard('{Enter}');
     expect(await screen.findByText(/^Saved to Inbox, /)).toBeVisible();
     await waitFor(() => expect(draft()).toBeNull());
-    expect(await screen.findByRole('slider', { name: /^Book dentist, 7pm to 8pm/ })).toBeVisible();
+    expect(await screen.findByRole('slider', { name: /^Book dentist, Inbox, 7pm to 8pm/ })).toBeVisible();
     expect(screen.getByRole('heading', { level: 1, name: 'Thursday' })).toBeVisible();
     // Focus isn't sent back to today on the strip, which would scroll the page to it.
     expect(document.activeElement).not.toBe(monday);

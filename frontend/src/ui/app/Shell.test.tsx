@@ -197,7 +197,7 @@ describe('block prompts', () => {
 
   it("on phone, a block that ends asks on itself on Today's day, with no sheet over another tab", async () => {
     const t = await renderApp({ layout: 'phone', seed: running });
-    await screen.findByRole('button', { name: /^Write the report, 1pm to 2:05pm/ });
+    await screen.findByRole('button', { name: /^Now, Write the report, 1pm to 2:05pm/ });
     await userEvent.click(tab('Goals'));
     await showsPane('Goals');
     await blockEnds(t);
@@ -251,7 +251,7 @@ describe('shell on phone', () => {
   it('has exactly five tabs and a Capture button, and no side navigation', async () => {
     await renderApp({ layout: 'phone' });
     await showsPane('Today');
-    expect(within(main()).getAllByRole('button').map((b) => b.textContent)).toEqual(['Today', 'Plan', 'Inbox', 'Goals', 'More']);
+    expect(within(main()).getAllByRole('button').map((b) => b.textContent!.trim())).toEqual(['Today', 'Plan', 'Inbox', 'Goals', 'More']);
     expect(screen.getByRole('button', { name: 'Capture a task' })).toBeInTheDocument();
   });
 

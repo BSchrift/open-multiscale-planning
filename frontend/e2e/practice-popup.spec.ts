@@ -91,7 +91,7 @@ test("Today: a session opens its popup from the calendar, the list and the Now c
   await popup.getByRole('button', { name: 'Cancel' }).click();
 
   // The Now card's name opens it with the session under way; on phone, the block under way does.
-  if (phone) await openBlock(page, timeline.getByRole('button', { name: /^Piano practice, 1:45pm to 2:30pm/ }), true);
+  if (phone) await openBlock(page, timeline.getByRole('button', { name: /^Now, Piano practice, 1:45pm to 2:30pm/ }), true);
   else await page.getByRole('region', { name: 'Current block' }).getByRole('button', { name: 'Piano practice' }).click();
   await expectFrame(popup, 'Time block', phone);
   await expect(popup.getByRole('region', { name: 'Time block' }).getByRole('button')).toHaveText(['Mark done', 'Pause']);
@@ -123,7 +123,7 @@ test("To schedule and Done: a practice's name opens the same popup, with Pause p
   const shot = (name: string) => (theme: string) => info.outputPath(`practice-popup-${name}-${info.project.name}-${theme}.png`);
   const errors = await open(page);
   // On phone, To schedule is in the sheet behind the strip's count, today's cards first.
-  await (phone ? (await waitingSheet(page)).getByRole('region', { name: 'Waiting for today' }) : page.getByRole('region', { name: 'To schedule' })).getByRole('button', { name: /^Stretch, Practice/ }).click();
+  await (phone ? (await waitingSheet(page)).getByRole('region', { name: 'Waiting for today' }) : page.getByRole('region', { name: 'To schedule' })).getByRole('button', { name: /^Stretch, .*, Practice/ }).click();
   const card = phone ? page.getByRole('dialog', { name: 'Stretch' }) : page.getByRole('group', { name: 'Stretch' });
   await card.getByRole('button', { name: 'Stretch', exact: true }).click();
   const stretch = page.getByRole('dialog', { name: 'Stretch' }).and(page.locator('.taskpop'));

@@ -106,7 +106,7 @@ test('Today: a click that wobbles opens any block, one that moves included; a mo
   const blocks: [string, Locator][] = [
     ['Write the report', report],
     ['Paint the fence', day.getByRole('button', { name: /^Paint the fence, 9am to 10am/ })],
-    ['Check the figures', day.getByRole('button', { name: /^Check the figures, 1:30pm to 2:30pm/ })],
+    ['Check the figures', day.getByRole('button', { name: /^Now, Check the figures, 1:30pm to 2:30pm/ })],
   ];
   // On phone a tap selects a block, and a second, on the card it's raised as, opens it.
   for (const [title, block] of blocks) await opens(page, title, () => (phone ? openBlock(page, block, true) : wobblyClick(page, block)));
@@ -206,7 +206,7 @@ test("Today: a block's quick menu opens on a right-click or Shift-F10 on desktop
   await todayRead(page, phone);
   const day = page.getByRole('region', { name: "Today's timeline" });
   const report = day.getByRole(phone ? 'slider' : 'button', { name: /^Write the report, 4pm to 5pm/ });
-  const figures = day.getByRole('button', { name: /^Check the figures, 1:30pm to 2:30pm/ });
+  const figures = day.getByRole('button', { name: /^Now, Check the figures, 1:30pm to 2:30pm/ });
   const menu = (name: string) => page.getByRole('menu', { name });
 
   if (phone) {

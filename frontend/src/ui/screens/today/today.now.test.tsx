@@ -386,7 +386,7 @@ describe('the Now card', () => {
     let now = await raisedCard();
     // Not tapped: drawn exactly at its block's times, one line, with no actions, and not yet "Selected" to a screen reader.
     expect(now).toHaveClass('inlane');
-    const block = await screen.findByRole('button', { name: /^Write the report, 1pm to 3pm, Project\. Now\./ });
+    const block = await screen.findByRole('button', { name: /^Now, Write the report, 1pm to 3pm, Project\./ });
     expect(block).not.toHaveAccessibleName(/Selected\./);
     expect(now.style.top).toBe(block.style.top);
     expect(now.style.height).toBe(block.style.height);

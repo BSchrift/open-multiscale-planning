@@ -113,12 +113,12 @@ test('the current time passes behind the block under way, with only its dot in f
     const card = (await nowCard(page, true).boundingBox())!;
     expect((await overNowLine(line, card.x + card.width / 2)).at).not.toBe('line');
   } else {
-    const b = page.getByRole('button', { name: /^Draft the summary, Mon Nov 2, 1pm to 3pm/ });
+    const b = page.getByRole('button', { name: /^Now, Draft the summary, Mon Nov 2, 1pm to 3pm/ });
     const box = (await b.boundingBox())!;
-    expect(await overNowLine(line, box.x + box.width / 2)).toEqual({ at: expect.stringMatching(/^Draft the summary, Mon Nov 2, 1pm to 3pm/), dotOnTop: true });
-    const other = (await page.getByRole('button', { name: /^Paint the fence, Mon Nov 2, 1:30pm to 2:30pm/ }).boundingBox())!;
+    expect(await overNowLine(line, box.x + box.width / 2)).toEqual({ at: expect.stringMatching(/^Now, Draft the summary, Mon Nov 2, 1pm to 3pm/), dotOnTop: true });
+    const other = (await page.getByRole('button', { name: /^Now, Paint the fence, Mon Nov 2, 1:30pm to 2:30pm/ }).boundingBox())!;
     expect(other.x).toBeGreaterThanOrEqual(box.x + box.width - 1);
-    expect((await overNowLine(line, other.x + other.width / 2)).at).toMatch(/^Paint the fence, Mon Nov 2, 1:30pm to 2:30pm/);
+    expect((await overNowLine(line, other.x + other.width / 2)).at).toMatch(/^Now, Paint the fence, Mon Nov 2, 1:30pm to 2:30pm/);
   }
   expect(errors).toEqual([]);
 });
@@ -434,7 +434,7 @@ test("phone: each day in Today's strip draws its free, planned and busy time, ea
   ];
   const errors = await openWeek(page, week, new Date('2026-11-24T19:00:00Z'));
   const days = await openStrip(page);
-  const wed = days.getByRole('button', { name: 'Wed Nov 25, 13h free' });
+  const wed = days.getByRole('button', { name: 'Wed Nov 25, W 25, 13h free' });
   await expect(wed).toBeVisible();
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
@@ -631,7 +631,7 @@ test('to schedule: picked work waits above the week, a suggestion places it, Und
   const lane = phone ? await waitingSheet(page) : page.getByRole('region', { name: 'To schedule' });
   // Piano practice counts a session for each day still without one, the week's, on phone too.
   await expect(lane.getByText('7 · 5h')).toBeVisible();
-  const card = lane.getByRole('button', { name: 'Draft the summary, Project, 2h of 3h left, to schedule' });
+  const card = lane.getByRole('button', { name: 'Draft the summary, 2h of 3h left, Project, to schedule' });
   if (phone) await expectTapTarget(card);
   await page.screenshot({ path: info.outputPath(`to-schedule-${info.project.name}.png`) });
 
@@ -693,7 +693,7 @@ test("phone: a card held in Today's sheet of what's waiting, then dragged down o
   test.skip(info.project.name !== 'phone', 'Holding first is for touch');
   const errors = await openWeek(page);
   // Today, Monday, has its session waiting, in the sheet behind the strip's count of what's waiting for a time.
-  const card = (await waitingSheet(page)).getByRole('button', { name: 'Piano practice, Practice, 30 minutes on Monday, to schedule' });
+  const card = (await waitingSheet(page)).getByRole('button', { name: 'Piano practice, 30m, Practice on Monday, to schedule' });
   await expect(card).toBeVisible();
   // The sheet lists the whole week, taller than the screen here, so it scrolls its own cards: dragged to the edge, the
   // card must scroll the day under it, not the sheet.
@@ -745,7 +745,8 @@ test("a set-day practice taken off its set times waits above its own days: Frida
     fields: { practice_id: 'run', start: at(day, start), end: at(day, end), tz: 'America/Chicago', cancelled: true },
   });
   const errors = await openWeek(page, [...records.filter((r) => r.id !== 'pr' && r.id !== 'b2'), run, off(3, '07:00', '07:30'), off(6, '09:30', '10:00')]);
-  const friday = 'Morning run, Practice, 30 minutes on Friday around 9:30 AM, to schedule';
+  // A card in the sheet on phone; on desktop, a chip on Friday above the calendar.
+  const friday = phone ? 'Morning run, 30m, usually 9:30am, Practice on Friday, to schedule' : 'Morning run, Practice, 30 minutes on Friday around 9:30 AM, to schedule';
   // On phone, Friday on the strip, whose sheet of what's waiting holds Friday's session.
   if (phone) await (await openStrip(page)).getByRole('button', { name: /^Fri Nov 6/ }).tap();
   const lane = phone ? await waitingSheet(page) : page;

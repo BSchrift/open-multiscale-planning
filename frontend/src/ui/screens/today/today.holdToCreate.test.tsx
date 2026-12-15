@@ -57,7 +57,7 @@ describe('hold to create on the timeline', () => {
         await userEvent.keyboard('{Enter}');
         expect(await screen.findByText('Saved to Inbox, 5:45pm to 6:45pm')).toBeVisible();
         expect(draft()).toBeNull();
-        const saved = await screen.findByRole(layout === 'phone' ? 'slider' : 'button', { name: 'Book dentist, 5:45pm to 6:45pm, Inbox.' });
+        const saved = await screen.findByRole(layout === 'phone' ? 'slider' : 'button', { name: 'Book dentist, Inbox, 5:45pm to 6:45pm.' });
         expect(saved).toHaveClass('k-inbox');
         expect(await listRecords(t.db, 'task')).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'inbox', title: 'Book dentist', estimate_min: 60 })]));
       });

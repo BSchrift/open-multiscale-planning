@@ -373,7 +373,7 @@ test('a press held on empty time on Week drafts an hour there, and Capture saves
 
   await expect(page.locator('.toast')).toContainText(phone ? 'Saved to Inbox, 5:45pm to 6:45pm' : 'Saved to Inbox, Wed Nov 4, 5:45pm to 6:45pm');
   await expect(draft).toHaveCount(0);
-  const saved = phone ? page.getByRole('slider', { name: 'Book dentist, 5:45pm to 6:45pm, Inbox.' }) : page.getByRole('button', { name: 'Book dentist, Wed Nov 4, 5:45pm to 6:45pm, Inbox.' });
+  const saved = phone ? page.getByRole('slider', { name: 'Book dentist, Inbox, 5:45pm to 6:45pm.' }) : page.getByRole('button', { name: 'Book dentist, Wed Nov 4, 5:45pm to 6:45pm, Inbox.' });
   await expect(saved).toHaveClass(/\bk-inbox\b/);
   await page.screenshot({ path: info.outputPath('week-hold-saved.png') });
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();

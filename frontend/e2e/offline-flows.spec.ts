@@ -258,7 +258,7 @@ test('schedules the week offline: one task by hand, then the rest, with Undo', a
   // desktop, one column right and 40px down at 40px an hour.
   let start: string;
   if (phone) {
-    await page.getByRole('group', { name: 'Compare days' }).getByRole('button', { name: /^Tue Nov 3, .*suggested 7:30am$/ }).click();
+    await page.getByRole('group', { name: 'Compare days' }).getByRole('button', { name: /^Tue Nov 3, .*, 7:30am suggested(,|$)/ }).click();
     await page.getByRole('button', { name: 'Move to Tue Nov 3' }).click();
     const handle = page.getByRole('slider', { name: /^Time for Collect the sources/ });
     // Moved to Tuesday's suggested time first: a key pressed before that moves the block from Monday.

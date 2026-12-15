@@ -49,7 +49,7 @@ async function open(page: Page) {
 }
 
 const strip = (page: Page) => page.getByRole('group', { name: 'Choose a day' });
-const slim = (page: Page) => page.getByRole('button', { name: 'Today, Monday 2. Show the week' });
+const slim = (page: Page) => page.getByRole('button', { name: 'Today, Mon 2. Show the week' });
 const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 
 /** Where the day row docks: the bottom of the week row, in the page's scroll. */
@@ -343,7 +343,7 @@ test('a new day that starts while Today is out of sight opens where it opens onc
   await page.clock.fastForward('00:20:00');
   await todayTab(page).tap();
   await expect(heading(page)).toHaveText('Today');
-  await expect(page.getByRole('button', { name: 'Today, Tuesday 3. Show the week' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Today, Tue 3. Show the week' })).toBeVisible();
   await atBand(page, '07:00');
 });
 
@@ -357,7 +357,7 @@ test('Today opens on the block under way an hour down, and keeps the time being 
   await todayRead(page, true);
   // Draft the letter, under way since 11am, opens an hour down the day, at 10am.
   await atBand(page, '10:00');
-  await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: /^Draft the letter, 11am to 12pm/ })).toBeInViewport();
+  await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: /^Now, Draft the letter, 11am to 12pm/ })).toBeInViewport();
 
   // An event at 6am comes in, as a sync brings one: the day is drawn from 6am now, an hour more above, and the time being
   // read stays where it was.
@@ -384,7 +384,7 @@ test('late in the day, with little of it left, Today opens folded at the end of 
   await expect(slim(page)).toBeVisible();
   await expect.poll(() => band(page)).toBeCloseTo(56, 0);
   expect(await yOf(page, '19:00')).toBeGreaterThan(await bandBottom(page));
-  await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: /^Read a chapter, 8:30pm to 9:30pm/ })).toBeInViewport();
+  await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: /^Now, Read a chapter, 8:30pm to 9:30pm/ })).toBeInViewport();
   // It stays folded: nothing settles it back open.
   await page.clock.runFor(1000);
   await expect(slim(page)).toBeVisible();

@@ -38,7 +38,7 @@ async function answer(page: Page, phone: boolean, title: string, result: 'Done' 
   if (phone) {
     await tab(page, phone, 'Today');
     await (await askOnBlock(page, new RegExp(`^${title}, `))).getByRole('button', { name: result, exact: true }).click();
-    await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: new RegExp(`^${title}, .*${result}\\.`) })).toBeVisible();
+    await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('button', { name: new RegExp(result === 'Done' ? `^${title}, .*Done\\.` : `^Not done, ${title}, `) })).toBeVisible();
     return;
   }
   const prompt = page.getByRole('dialog', { name: 'Block ended' });
@@ -121,7 +121,7 @@ test('weeks of answered blocks add up in Analytics, and a pattern changes Schedu
     await expect(pane(page, 'Today').getByRole('region', { name: /^This week, / })).toBeVisible();
     // Placed on some day, which the strip says has an hour planned, and not on Monday evening: today, which Today shows.
     const strip = await openStrip(page);
-    await expect(strip.getByRole('button', { name: /, 1h planned$/ })).toHaveCount(1);
+    await expect(strip.getByRole('button', { name: /, 1h planned(, |$)/ })).toHaveCount(1);
     await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
     await expect(page.getByRole('region', { name: "Today's timeline" }).getByRole('slider', { name: /^Draft chapter six, ([5-9]|1[01])(:\d\d)?pm to/ })).toHaveCount(0);
   } else {

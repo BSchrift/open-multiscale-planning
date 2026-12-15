@@ -400,7 +400,8 @@ export function Picker(props: {
             className="pkfield"
             type="button"
             aria-haspopup="dialog"
-            aria-label={!name ? LABEL : `${LABEL}: ${name}`}
+            // What it shows follows its label, in order (WCAG 2.5.3 Label in Name).
+            aria-label={`${LABEL}: ${!name ? PLACEHOLDER : value?.goal ? `${name}, ${value.goal}` : name}`}
             aria-describedby={carriedSaid ? `${listId}-same` : undefined}
             onClick={openList}
           >

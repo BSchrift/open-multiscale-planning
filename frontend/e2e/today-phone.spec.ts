@@ -52,7 +52,7 @@ test('the block in progress stays within its own times and right of the hour lab
   await expect(now).toContainText('Write chapter two');
   await expect(now).toContainText('50 min left');
   // Not tapped: exactly its block's times, its left edge clear of the hour labels and ticks, a little wider to the right.
-  const lane = (await page.getByRole('button', { name: /^Write chapter two, 1:30pm to 3pm/ }).boundingBox())!;
+  const lane = (await page.getByRole('button', { name: /^Now, Write chapter two, 1:30pm to 3pm/ }).boundingBox())!;
   const gutter = (await page.locator('.day').boundingBox())!;
   let raised = (await now.boundingBox())!;
   expect(Math.abs(raised.y - lane.y)).toBeLessThan(1);
@@ -174,7 +174,7 @@ test("a next block beside another calendar's event keeps to its own lane, drawn 
     block('b4', 't4', '14:00', '14:30'),
     { type: 'calendar', id: 'calendar', fields: { connected: true, events: [{ id: 'e1', calendar: 'work', title: 'Team sync', start: at('14:00'), end: at('15:00') }] } },
   ]);
-  const lane = page.getByRole('slider', { name: /^Call the bank, 2pm to 2:30pm/ });
+  const lane = page.getByRole('slider', { name: /^Call the bank, Inbox, 2pm to 2:30pm/ });
   const early = card(page).getByRole('button', { name: 'Start early' });
   // Scrolled to 2pm: the conflict's banner above the day holds it below the tab bar as Today opens.
   await lane.scrollIntoViewIfNeeded();
@@ -234,7 +234,7 @@ test("what's waiting for a time is one row and one sheet; a card held there lift
   ]);
   await page.getByRole('button', { name: '1 to schedule' }).click();
   const sheet = page.getByRole('dialog', { name: 'To schedule' });
-  const report = sheet.getByRole('button', { name: /^Read the Q4 report, Project/ });
+  const report = sheet.getByRole('button', { name: /^Read the Q4 report, .*, Project/ });
   await expect(report).toBeVisible();
   // Held and dragged over the day at 7pm, where nothing is.
   const hour = page.locator('.dayhr', { hasText: /^7pm$/ });

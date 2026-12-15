@@ -9,7 +9,7 @@ Two environments exist, `staging` and `prod`. Each has its own AWS account, tabl
 ## 1. Tools
 
 - Node 25 and Go 1.25.
-- Xcode 16 or later, for iPhone.
+- Xcode 16 or later, for iPhone. TestFlight uploads need Xcode 26, or [GitHub Actions](#testflight-from-github-actions) makes them.
 - Docker, only for the local test suite.
 - Git, for your config folder.
 - AWS CLI v2, which `make deploy` also uses. **Update it first** if `aws --version` shows anything older than 2.20 or `exe/x86_64` on an Apple silicon Mac. Old versions can't read the `sso-session` profiles created in step 2, and x86 builds need Rosetta.
@@ -147,6 +147,15 @@ To add a zone to staging or prod later, set its `dns.zone`, run `make deploy ENV
 
 ## 7. Deploy staging
 
+With a domain, first give the API's edge its header. CloudFront adds it to every request it sends the API, and the API refuses a request that comes without it, so nothing gets round the edge's limits ([releasing.md](releasing.md#the-edge-limit)). It's a String parameter, not a SecureString, because CloudFormation can only put a String into CloudFront's settings. Make it once per environment, before that environment's first deploy with a domain:
+
+```sh
+aws ssm put-parameter --profile multiscale-staging --region us-west-2 --name /multiscale/staging/origin-verify \
+  --type String --value "$(openssl rand -hex 32)"
+```
+
+Then:
+
 ```sh
 make files-key
 make deploy
@@ -162,7 +171,7 @@ To turn attachments on for an environment that's already deployed, run `make fil
 
 Then:
 
-- Open the email from AWS Notifications and choose **Confirm subscription**, or alarms won't reach you.
+- Open the email from AWS Notifications and choose **Confirm subscription**, or alarms won't reach you. With a domain there are two: the second is the edge's alarm topic, in us-east-1 beside its metrics.
 - Commit the config folder, as in step 4.
 - Load the outputs into your shell. Later steps use these:
 
@@ -264,14 +273,18 @@ You can do this from **Settings > Google Calendar > Connect** in the app once it
 TOKEN=$(aws cognito-idp initiate-auth --client-id "$(out staging TestClientId)" --auth-flow USER_PASSWORD_AUTH \
   --auth-parameters "{\"USERNAME\":\"$EMAIL\",\"PASSWORD\":\"$PASSWORD\"}" \
   --query AuthenticationResult.AccessToken --output text)
-curl -s -X POST -H "Authorization: Bearer $TOKEN" "$(out staging ApiUrl)/calendar/connect" |
+curl -s -X POST -H "Authorization: Bearer $TOKEN" -d '{"return":"multiscale://auth/callback"}' "$(out staging ApiUrl)/calendar/connect" |
   node -p 'const b = require("fs").readFileSync(0, "utf8"); try { JSON.parse(b).url ?? b } catch { b }'
-unset PASSWORD TOKEN
+# Paste the multiscale:// address the browser was sent to after Google.
+read -r BACK
+node -p 'const q = new URL(process.argv[1]).searchParams; JSON.stringify({ code: q.get("calendar_code"), state: q.get("calendar_state") })' "$BACK" |
+  curl -s -X POST -H "Authorization: Bearer $TOKEN" -d @- "$(out staging ApiUrl)/calendar/finish"
+unset PASSWORD TOKEN BACK
 ```
 
 `$EMAIL` and `$PASSWORD` are your own from step 8.
 
-It prints the consent URL, decoded from the JSON response so its `&`s are intact, or the error if there's no URL. Open the URL within a few minutes. Google warns that it hasn't verified the app, which is expected for your own client: choose **Advanced**, then **Go to (app name)**, and allow the three scopes. Afterwards a **Time blocks** calendar appears in that Google account, and the worker keeps it matching your plan, running for each connected person every 30 minutes.
+It prints the consent URL, decoded from the JSON response so its `&`s are intact, or the error if there's no URL. Open the URL within a few minutes. Google warns that it hasn't verified the app, which is expected for your own client: choose **Advanced**, then **Go to (app name)**, and allow the three scopes. Google then sends the browser back to the app's address, `multiscale://auth/callback?calendar_code=…&calendar_state=…`, where the app would finish it signed in. With no app installed the browser can't open it: copy it from the address bar, or from the network panel of the browser's developer tools, and paste it for the second request, which finishes it as you. It answers nothing when it worked, or the error. Afterwards a **Time blocks** calendar appears in that Google account, and the worker keeps it matching your plan, running for each connected person every 30 minutes.
 
 ## 11. Run the integration suite against staging
 
@@ -335,7 +348,7 @@ On staging it signs in through the hosted sign-in page as the history user: the 
 
 ## 12. Deploy prod
 
-Prod always takes an explicit `ENV=prod`, for its own files key too:
+Prod always takes an explicit `ENV=prod`, for its own files key too. With a domain, make `/multiscale/prod/origin-verify` first, as in step 7, with `--profile multiscale-prod` and a value of its own:
 
 ```sh
 make files-key ENV=prod
@@ -344,7 +357,7 @@ make deploy ENV=prod
 
 Then repeat for prod, replacing `staging` with `prod` everywhere, starting with `export AWS_PROFILE=multiscale-prod AWS_REGION=us-west-2` for plain `aws` commands:
 
-1. Confirm the second alarm subscription email, and commit the config folder.
+1. Confirm prod's alarm subscription emails, two with a domain, and commit the config folder.
 2. Step 8: create your user and the test user in the prod pool, with the password at `/multiscale/prod/test-user-password`.
 3. Step 9: a new Google project and client `multiscale-prod`, with prod's redirect URI, moved to **In production**, and the four `/multiscale/prod/google/*` parameters.
 4. Step 10: connect your real Google account.
@@ -593,7 +606,7 @@ How the apps update:
 - **A release that changes native code**, such as Electron's main process, a Swift plugin or a Capacitor plugin, can't reach older apps this way. Each bundle names the native code it was built for, and an app skips a bundle that doesn't match. For the Mac app that includes the API, sign-in and release addresses its main process allows the page to reach, so moving any of them also needs a new Mac app. A Mac app with the updater downloads the new app by itself and installs it when it quits or the Mac restarts, or on **Restart to update** ([docs/releasing.md](releasing.md#how-a-mac-app-updates-itself)). On an older Mac app, Settings and a notice at the foot of the sidebar say the update needs the new Mac app, and **How to update** gives the four steps with a link to the disk image, which is why the disk image goes up before the feed. **Later** hides the notice until the app next opens. On the phone, Settings says the update needs a new version of the app: run it from Xcode again. How the Mac app is signed doesn't count, since a signature changes nothing a bundle can call: apps signed ad hoc keep taking bundles released with a Developer ID.
 - **A bundle that doesn't start** within 20 seconds is rolled back to the one before it and never tried again.
 
-Releases are only as safe as the key: the apps check every bundle's signature and every file's hash before installing it, so someone who got into the bucket still couldn't change what runs.
+Releases are only as safe as the key: the apps check every bundle's signature and every file's hash before installing it, and the Mac app checks them again each time it loads it, so someone who got into the bucket still couldn't change what runs.
 
 ### What the apps report
 
@@ -608,7 +621,9 @@ Then `aws logs get-query-results --query-id <the id it printed>`. The app speaks
 
 The dashboard's **Battery** section reads the same lines, report-only and split by version so a release's change shows as a step: syncs per active hour on every platform, the Mac app's idle wakeups and CPU with its window closed on battery, and the iPhone's MetricKit totals per device per day and its CPU and disk exceptions. [performance.md](performance.md) lists the events.
 
-Costs should stay under $1 a month per environment. Attachments add about $0.006 a person a month at typical use, nearly all of it S3 storage. A domain adds its yearly fee and $0.50 a month for each hosted zone, three in all. An AWS Budget emails `alarmEmail` above $5 a month. It covers the whole account, so with both environments in one account you may get two alerts for one overrun.
+Telemetry says how often each error happens and where, never its message. To see why, ask for the device's diagnostic log: **Settings > Diagnostics > Export diagnostic log** saves a JSON file, through the share sheet on iPhone, a save dialog on the Mac, and a download in a browser. It holds the device's last 7 days of errors with their messages and stacks, warnings, each sync and how it ended, and the page hiding, showing and going offline, with the build, the platform, the database, the sync state and what waits to sync. Each device keeps its own and never sends it; sign-in tokens, cookies and signed links are scrubbed from it, and it names records only by id. Its `device.deviceId` is the `device.id` in `client_event` lines, so the two can be read together.
+
+Costs should stay under $1 a month per environment. Attachments add about $0.006 a person a month at typical use, nearly all of it S3 storage. A domain adds its yearly fee and $0.50 a month for each hosted zone, three in all, and the API's edge, about $8 a month per environment: AWS WAF's $5 web ACL and $1 for each of its three rules, plus $0.60 per million requests, and CloudFront's requests past its free tier, about $1 per million ([releasing.md](releasing.md#the-edge-limit)). An AWS Budget emails `alarmEmail` above $15 a month. It covers the whole account, so with both environments in one account you may get two alerts for one overrun.
 
 ## Restoring the table from a backup
 

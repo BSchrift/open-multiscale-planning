@@ -1,16 +1,20 @@
 // What screens keep in this device's local storage, such as a plan in progress, belongs to the account signed in here.
 // Erasing it keeps the device's own choices.
 
+import { diagnosticLog } from '../../core/diagnosticLog';
 import { WHATS_NEW_IDS_KEY, WHATS_NEW_KEY } from '../../core/whatsNew';
 import { APPEARANCE_KEY } from './appearance';
+import { LATER_KEY } from './laterSetting';
 import { PROCESS_KEYS_KEY } from './processKeys';
 import { SHOW_COMPLETED_KEY } from './showCompleted';
 
 /** Choices about this device rather than the account, so an account switch or deletion keeps them. */
-const DEVICE_KEYS = [APPEARANCE_KEY, SHOW_COMPLETED_KEY, PROCESS_KEYS_KEY, WHATS_NEW_KEY, WHATS_NEW_IDS_KEY];
+const DEVICE_KEYS = [APPEARANCE_KEY, SHOW_COMPLETED_KEY, PROCESS_KEYS_KEY, WHATS_NEW_KEY, WHATS_NEW_IDS_KEY, LATER_KEY];
 
 /** Erases what screens keep for the account, as when another account signs in here or this one is deleted. */
 export function forgetScreenState(): void {
+  // Its entries name the account's records by id, and those still in memory would be saved again.
+  diagnosticLog.clear();
   try {
     const kept = DEVICE_KEYS.map((key) => [key, localStorage.getItem(key)] as const);
     localStorage.clear();

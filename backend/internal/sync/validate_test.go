@@ -517,6 +517,45 @@ func TestDeadlineAndTimeRangeLimits(t *testing.T) {
 	}
 }
 
+// A task's Later mark: the day it was set and the day it comes back, each none or a calendar day. Released apps never
+// send them.
+func TestLaterLimits(t *testing.T) {
+	send := func(recordType, name, value string) error {
+		_, err := ParseRequest([]byte(change(recordType, "a", field(name, value, goodClock))), testNow)
+		return err
+	}
+	for _, name := range []string{"later_on", "later_until"} {
+		for _, value := range []string{`"2026-12-09"`, `"2027-02-28"`, "null"} {
+			if err := send("task", name, value); err != nil {
+				t.Errorf("%s %s: %v", name, value, err)
+			}
+		}
+	}
+	for name, c := range map[string]struct{ field, value string }{
+		"a time":          {"later_on", `"2026-12-09T10:00:00Z"`},
+		"no such day":     {"later_until", `"2027-02-30"`},
+		"a month":         {"later_until", `"2027-01"`},
+		"text":            {"later_on", `"next week"`},
+		"empty":           {"later_until", `""`},
+		"a number":        {"later_on", "20261209"},
+		"true":            {"later_until", "true"},
+		"a list of a day": {"later_on", `["2026-12-09"]`},
+	} {
+		var rejection *Rejection
+		if err := send("task", c.field, c.value); !errors.As(err, &rejection) || rejection.Code != "invalid_later" || rejection.Status != 400 {
+			t.Errorf("%s: got %v, want invalid_later", name, err)
+		}
+	}
+	// Only tasks have them, so the names mean nothing on other types yet.
+	for _, recordType := range []string{"memo", "project", "a_type_no_app_has_yet"} {
+		for _, name := range []string{"later_on", "later_until"} {
+			if err := send(recordType, name, `"x"`); err != nil {
+				t.Errorf("%s on a %s: %v", name, recordType, err)
+			}
+		}
+	}
+}
+
 // The days Shift days keeps free on a week plan: none, or a list of at most seven dates, each a real day written as the
 // apps write a date. Released apps never send them.
 func TestKeptFreeDaysLimits(t *testing.T) {
@@ -566,8 +605,8 @@ var refusalCodes = map[string]bool{
 	"invalid_json": true, "invalid_snapshot": true, "invalid_cursor": true, "too_many_changes": true, "unknown_type": true,
 	"invalid_id": true, "invalid_field": true, "invalid_clock": true, "clock_ahead": true, "invalid_value": true,
 	"notes_too_long": true, "memo_too_long": true, "invalid_tags": true, "invalid_tag_colours": true,
-	"invalid_link_offers": true, "invalid_deadline": true, "invalid_between": true, "invalid_kept_free_days": true,
-	"record_too_large": true,
+	"invalid_link_offers": true, "invalid_deadline": true, "invalid_between": true, "invalid_later": true,
+	"invalid_kept_free_days": true, "record_too_large": true,
 }
 
 func FuzzParseRequest(f *testing.F) {

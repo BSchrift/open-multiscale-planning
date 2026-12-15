@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -48,20 +50,53 @@ func (c *calendarStack) advance(by time.Duration) {
 	c.token = c.signIn(c.t, "one")["access_token"].(string)
 }
 
-func (c *calendarStack) connect() {
+// appReturn is where a consent comes back to in the Mac and iPhone apps: one of the app addresses the local stack takes.
+const appReturn = "multiscale://auth/callback"
+
+// noRedirects stops at each redirect, so a test sees where the browser goes next, the app's own scheme included.
+var noRedirects = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+
+// redirect follows one step as the browser would, and returns where it goes next.
+func redirect(t *testing.T, from string) *url.URL {
+	t.Helper()
+	res, err := noRedirects.Get(from)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	body, _ := io.ReadAll(res.Body)
+	to, err := res.Location()
+	if err != nil {
+		t.Fatalf("%s: %d %s", from, res.StatusCode, body)
+	}
+	return to
+}
+
+// consent starts a consent as token's person and agrees to it in Google, and returns where the callback sends the
+// browser: the app, with the code and state to finish it with.
+func (c *calendarStack) consent(token string) url.Values {
 	c.t.Helper()
-	status, res := c.post(c.t, "/calendar/connect", c.token, ``)
+	status, res := c.post(c.t, "/calendar/connect", token, fmt.Sprintf(`{"return":%q}`, appReturn))
 	if status != 200 {
 		c.t.Fatalf("connect: %d %v", status, res)
 	}
-	page, err := http.Get(res["url"].(string))
-	if err != nil {
-		c.t.Fatal(err)
+	back := redirect(c.t, redirect(c.t, res["url"].(string)).String())
+	if back.Scheme+"://"+back.Host+back.Path != appReturn {
+		c.t.Fatalf("callback went to %s", back)
 	}
-	defer page.Body.Close()
-	body, _ := io.ReadAll(page.Body)
-	if page.StatusCode != 200 || !strings.Contains(string(body), "Calendar connected") {
-		c.t.Fatalf("callback: %d %s", page.StatusCode, body)
+	return back.Query()
+}
+
+// finish is the app finishing a consent, signed in with token.
+func (c *calendarStack) finish(token string, back url.Values) (int, map[string]any) {
+	c.t.Helper()
+	return c.post(c.t, "/calendar/finish", token, fmt.Sprintf(`{"code":%q,"state":%q}`, back.Get("calendar_code"), back.Get("calendar_state")))
+}
+
+func (c *calendarStack) connect() {
+	c.t.Helper()
+	if status, res := c.finish(c.token, c.consent(c.token)); status != 204 {
+		c.t.Fatalf("finish: %d %v", status, res)
 	}
 }
 
@@ -90,23 +125,29 @@ func (c *calendarStack) tick() string {
 	return res["ran"].(string)
 }
 
-// googleEvents returns the titles on a calendar, by the fake's own view of it.
-func (c *calendarStack) googleEvents(name string) []string {
+type googleCalendar struct {
+	Summary string
+	Events  []struct{ Summary string }
+}
+
+// googleCalendars returns the calendars in Google, by the fake's own view.
+func (c *calendarStack) googleCalendars() []googleCalendar {
 	c.t.Helper()
 	res, err := http.Get(c.srv.URL + "/google/_test/calendars")
 	if err != nil {
 		c.t.Fatal(err)
 	}
 	defer res.Body.Close()
-	var state struct {
-		Calendars []struct {
-			Summary string
-			Events  []struct{ Summary string }
-		}
-	}
+	var state struct{ Calendars []googleCalendar }
 	decodeJSON(c.t, res.Body, &state)
+	return state.Calendars
+}
+
+// googleEvents returns the titles on a calendar, by the fake's own view of it.
+func (c *calendarStack) googleEvents(name string) []string {
+	c.t.Helper()
 	titles := []string{}
-	for _, cal := range state.Calendars {
+	for _, cal := range c.googleCalendars() {
 		if cal.Summary == name {
 			for _, e := range cal.Events {
 				titles = append(titles, e.Summary)
@@ -242,36 +283,58 @@ func TestCalendarThroughTheLocalStack(t *testing.T) {
 	}
 }
 
-func TestCallbackThroughTheLocalStackRefusesReplayAndForgery(t *testing.T) {
+func TestFinishThroughTheLocalStackRefusesReplayAndForgery(t *testing.T) {
 	c := startCalendarStack(t)
-	status, res := c.post(t, "/calendar/connect", c.token, ``)
-	if status != 200 {
-		t.Fatalf("%d %v", status, res)
-	}
-	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	consent, err := client.Get(res["url"].(string))
+	res, err := http.Get(c.srv.URL + "/calendar/callback?state=forged.sig&code=c")
 	if err != nil {
 		t.Fatal(err)
 	}
-	consent.Body.Close()
-	back := consent.Header.Get("Location")
-	get := func(target string) int {
-		t.Helper()
-		page, err := http.Get(target)
-		if err != nil {
-			t.Fatal(err)
+	res.Body.Close()
+	if res.StatusCode != 400 {
+		t.Fatalf("forged: %d", res.StatusCode)
+	}
+	back := c.consent(c.token)
+	if status, res := c.finish(c.token, url.Values{"calendar_code": {"c"}, "calendar_state": {"forged.sig"}}); status != 400 || res["error"] != "invalid_state" {
+		t.Fatalf("forged: %d %v", status, res)
+	}
+	if status, res := c.finish(c.token, back); status != 204 {
+		t.Fatalf("first: %d %v", status, res)
+	}
+	if status, res := c.finish(c.token, back); status != 400 || res["error"] != "invalid_state" {
+		t.Fatalf("replay: %d %v", status, res)
+	}
+}
+
+// The callback only sends the browser back to the app: the connection is stored when the person signed in there
+// finishes it, and only if they started it. A consent someone else finishes is refused and used up.
+func TestAConsentIsStoredOnlyForThePersonWhoStartedItWhenTheyFinishIt(t *testing.T) {
+	c := startCalendarStack(t)
+	other := c.signIn(t, "two")["access_token"].(string)
+	madeInGoogle := func() bool {
+		return slices.ContainsFunc(c.googleCalendars(), func(cal googleCalendar) bool { return cal.Summary == gcal.CalendarName })
+	}
+	back := c.consent(c.token)
+	if fieldValue(c.calendarFields(), "connected") == true || madeInGoogle() {
+		t.Fatalf("the callback connected: %+v", c.calendarFields())
+	}
+	if status, res := c.finish(other, back); status != 400 || res["error"] != "invalid_state" {
+		t.Fatalf("someone else finished it: %d %v", status, res)
+	}
+	if status, res := c.finish(c.token, back); status != 400 || res["error"] != "invalid_state" {
+		t.Fatalf("used up: %d %v", status, res)
+	}
+	if fieldValue(c.calendarFields(), "connected") == true || madeInGoogle() {
+		t.Fatalf("connected: %+v", c.calendarFields())
+	}
+	if status, _ := c.post(t, "/calendar/refresh", other, ``); status != 204 || strings.Contains(c.logs.String(), `"msg":"calendar_run"`) {
+		t.Fatal("someone else is connected")
+	}
+
+	// A consent that comes back anywhere but the app is refused at the start.
+	for _, body := range []string{``, `{}`, `{"return":"https://elsewhere.example.test/auth/callback"}`} {
+		if status, res := c.post(t, "/calendar/connect", c.token, body); status != 400 || res["error"] != "invalid_return" {
+			t.Fatalf("%s: %d %v", body, status, res)
 		}
-		page.Body.Close()
-		return page.StatusCode
-	}
-	if got := get(c.srv.URL + "/calendar/callback?state=forged.sig&code=c"); got != 400 {
-		t.Fatalf("forged: %d", got)
-	}
-	if got := get(back); got != 200 {
-		t.Fatalf("first: %d", got)
-	}
-	if got := get(back); got != 400 {
-		t.Fatalf("replay: %d", got)
 	}
 }
 

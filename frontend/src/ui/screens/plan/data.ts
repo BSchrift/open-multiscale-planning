@@ -6,7 +6,7 @@
 import { loadAnalyticsData, recentPace, stretchAnalytics } from '../../../core/analytics';
 import type { Pace, TimeRow } from '../../../core/analytics';
 import type { Clock } from '../../../core/clock';
-import { dayRange, today } from '../../../core/dates';
+import { dayRange, nowInstant, thisWeek, today } from '../../../core/dates';
 import type { Sql } from '../../../core/db';
 import { backlogTouches } from '../../../core/backlog';
 import { gatherBacklogs, gatherPlans } from '../../../core/plan';
@@ -44,7 +44,7 @@ export async function loadPlan(sql: Sql, clock: Clock, flow = false): Promise<Pl
     listRecords(sql, 'project'),
     listRecords(sql, 'milestone'),
     projectTasks(sql),
-    oneOffTasks(sql, { since: dayRange(today(clock), clock.zone()).from_utc }),
+    oneOffTasks(sql, { since: dayRange(today(clock), clock.zone()).from_utc, this_week: thisWeek(clock), now: nowInstant(clock) }),
     listRecords(sql, 'practice'),
     listRecords(sql, 'away_period'),
     goalChanges(sql),

@@ -249,6 +249,8 @@ export function dragCard(
     put?(): void;
     /** Let go over a day's band, on Week: it's given that day, with no time. */
     band?(date: string): void;
+    /** The ghost says the hours it would take, '3pm to 3:30pm', rather than when it starts. */
+    range?: boolean;
   },
 ) {
   const card = event.currentTarget;
@@ -281,7 +283,7 @@ export function dragCard(
     const slot = slotAt(x, y, item.length, ctx, item.offers);
     if (slot?.date !== last?.date || slot?.start !== last?.start) on.preview(slot);
     last = slot;
-    when!.textContent = slot ? formatTimeOfDay(slot.start) : '';
+    when!.textContent = !slot ? '' : on.range ? `${formatTimeOfDay(slot.start)} to ${formatTimeOfDay(slot.end)}` : formatTimeOfDay(slot.start);
   };
   const put = () => {
     edges.stop();

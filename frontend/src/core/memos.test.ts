@@ -6,7 +6,7 @@ import { MAX_TITLE } from './captureTitle';
 import { fixedClock, formatClock } from './clock';
 import type { Db } from './db';
 import { backfillExpiry } from './expiry';
-import { clampText, deleteNote, editNote, foldMatches, noteId, readSearch, restore, saveAsNote, searchNotes, toTask } from './memos';
+import { clampText, deleteNote, editNote, noteId, restore, saveAsNote, toTask } from './memos';
 import { MAX_NOTES } from './notes';
 import { applyPlanChange } from './plan';
 import { applyRemote, getRecord, transact } from './records';
@@ -260,53 +260,6 @@ describe('the notes list', () => {
     await transact(db, clock, (w) => applyPlanChange(w, undone));
     expect((await notesList(db)).map((n) => n.id)).toEqual([noteId('paint')]);
     expect(await deletedNotes(db)).toEqual([]);
-  });
-
-  it('finds words in titles and descriptions, ignoring case and accents', () => {
-    const notes = [
-      { id: 'a', title: 'Émile’s café', body: null },
-      { id: 'b', title: 'Bike tyres', body: '700x28c, 85 psi' },
-      { id: 'c', title: 'Gate code', body: 'Ask EMILE for the new one' },
-    ];
-    expect(searchNotes(notes, 'emile').map((n) => n.id)).toEqual(['a', 'c']);
-    expect(searchNotes(notes, 'CAFE').map((n) => n.id)).toEqual(['a']);
-    expect(searchNotes(notes, '85 PSI').map((n) => n.id)).toEqual(['b']);
-    expect(searchNotes(notes, '  ').map((n) => n.id)).toEqual(['a', 'b', 'c']);
-    expect(searchNotes(notes, 'nothing')).toEqual([]);
-  });
-
-  it('reads a #word for a tag someone has as that tag, and finds other words in tag names too', () => {
-    const notes = [
-      { id: 'a', title: 'Gift ideas for Mum', body: 'A scarf', tags: ['gifts', 'family'] },
-      { id: 'b', title: 'Mum’s birthday', body: null, tags: ['family'] },
-      { id: 'c', title: 'Wine for the party', body: 'Ask Mum', tags: ['gifts'] },
-      { id: 'd', title: 'C# notes', body: 'Use #region sparingly', tags: null },
-      { id: 'e', title: 'Café list', body: null, tags: ['café'] },
-    ];
-    const known = ['gifts', 'family', 'café'];
-    const ids = (q: string) => searchNotes(notes, q, known).map((n) => n.id);
-    expect(ids('#gifts')).toEqual(['a', 'c']);
-    // With two, the notes with both; with words, the notes with the tag that have them.
-    expect(ids('#gifts #family')).toEqual(['a']);
-    expect(ids('#GIFTS mum')).toEqual(['a', 'c']);
-    expect(ids('mum #family')).toEqual(['a', 'b']);
-    // A plain word finds a tag's name, ignoring case and accents, as it finds a title.
-    expect(ids('FAMIL')).toEqual(['a', 'b']);
-    expect(ids('cafe')).toEqual(['e']);
-    expect(ids('#gift')).toEqual(['a', 'c']);
-    // A #word for no tag is text.
-    expect(ids('#region')).toEqual(['d']);
-    expect(ids('#cabin')).toEqual([]);
-    expect(readSearch('#gifts  mum #family', known)).toEqual({ tags: ['gifts', 'family'], text: 'mum' });
-    expect(readSearch('C# #region', known)).toEqual({ tags: [], text: 'C# #region' });
-  });
-
-  it('says where a search matched in the text as written, for the underline', () => {
-    expect(foldMatches('Émile’s café', 'emile')).toEqual([[0, 5]]);
-    expect(foldMatches('Cafe or CAFÉ', 'café')).toEqual([[0, 4], [8, 12]]);
-    // Accents typed as separate marks, as NFD text has them.
-    expect(foldMatches('E\u0301mile', 'emile')).toEqual([[0, 6]]);
-    expect(foldMatches('Bike', '')).toEqual([]);
   });
 });
 

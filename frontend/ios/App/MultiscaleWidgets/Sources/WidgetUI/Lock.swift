@@ -141,7 +141,7 @@ public struct LockView: View {
             .padding(3)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(state.ringLabel)
+        .accessibilityLabel(state.ringLabel(redacted: redacted))
     }
 
     /// Inside the ring: the figure and a word, then the figure alone, and only then figures that stop growing.

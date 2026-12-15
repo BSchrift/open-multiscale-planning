@@ -8,6 +8,7 @@ import { setAppearance } from './appearance';
 import { AREAS, DESKTOP_TABS, PHONE_TABS, tabForArea } from './registry';
 import type { AreaId } from './registry';
 import { fakeUpdater, renderApp, renderScreen } from './testing';
+import type { AppSync } from '../../core/syncRunner';
 
 afterEach(cleanup);
 
@@ -514,5 +515,47 @@ describe('registry', () => {
       await waitFor(() => expect(t.container.querySelector(`[data-layout='${layout}']`)?.childElementCount ?? 0).toBeGreaterThan(1));
       cleanup();
     }
+  });
+});
+
+describe('a Google consent finished in the browser', () => {
+  /** Sync as the app has it, and the person coming back from Google with what finishing their consent came to. */
+  function consents() {
+    const listeners = new Set<(outcome: string) => void>();
+    const sync = {
+      syncNow: vi.fn(async () => undefined),
+      onCalendarConnect: (listener: (outcome: string) => void) => {
+        listeners.add(listener);
+        return () => void listeners.delete(listener);
+      },
+    } as unknown as AppSync;
+    return { sync, finish: (outcome: string) => act(() => listeners.forEach((listener) => listener(outcome))) };
+  }
+
+  it('says what it came to on the screen showing, in words that say what to do', async () => {
+    const { sync, finish } = consents();
+    await renderApp({ sync });
+    await showsPane('Today');
+    finish('connected');
+    expect(await screen.findByText('Calendar connected.')).toBeVisible();
+    const said: [string, string][] = [
+      ['google_account_taken', 'Calendar not connected. This Google account is connected to another Multiscale account. Disconnect it there, or connect a different Google account.'],
+      ['google_scopes_missing', 'Calendar not connected. Leave every permission Google asks for ticked, then connect again.'],
+      ['invalid_state', 'Calendar not connected.'],
+      ['calendar_failed', 'Calendar not connected.'],
+      ['offline', "Couldn't reach the server. Try again when you're online."],
+    ];
+    for (const [outcome, words] of said) {
+      finish(outcome);
+      expect(await screen.findByText(words)).toBeVisible();
+    }
+  });
+
+  it('says so at setup too', async () => {
+    const { sync, finish } = consents();
+    await renderApp({ sync, firstRun: true });
+    await screen.findByRole('heading', { level: 1 });
+    finish('google_account_taken');
+    expect(await screen.findByText(/This Google account is connected to another Multiscale account/)).toBeVisible();
   });
 });

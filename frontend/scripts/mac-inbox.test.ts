@@ -232,7 +232,7 @@ describe('verifyInbox', () => {
         data.write('1', data.indexOf(OUR_FUSES, 0, 'latin1'), 'latin1');
         return signMachO(data, identity, TEAM);
       });
-      expect(await verify(b)).toEqual([`${FRAMEWORK} has the fuses 100011011, not 000011011 as the build sets them`]);
+      expect(await verify(b)).toEqual([`${FRAMEWORK} has the fuses 100011001, not 000011001 as the build sets them`]);
     });
 
     it("refuses better-sqlite3 binaries that aren't the installed package's", async () => {

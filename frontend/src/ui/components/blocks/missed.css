@@ -42,16 +42,14 @@
 [data-layout] .missed .missnote { flex: 1 1 100%; margin: 0; }
 
 [data-layout='desktop'] .overlay:has(> .sheet.missed) { align-items: center; padding: var(--space-6); }
-[data-layout='desktop'] .sheet.missed { width: min(440px, calc(100vw - 48px)); max-width: none; max-height: 70vh; animation: missed-in var(--dur-medium) ease-out; }
-/* Its answers' toasts, with Undo, sit over the dimmed page rather than under it. */
-[data-layout='desktop']:has(.sheet.missed) .toast { z-index: calc(var(--z-overlay) + 1); }
+[data-layout='desktop'] .sheet.missed { width: min(440px, calc(100vw - 48px)); max-width: none; max-height: 70vh; animation: missed-in var(--dur-medium) var(--ease); }
 
 /* On phone, as tall as its rows up to about 60% of the screen, above the keyboard; the top strip takes the swipe. */
 [data-layout='phone'] .sheet.missed {
   max-height: min(60vh, var(--sheet-room));
   max-height: min(60dvh, var(--sheet-room));
   padding-top: 0;
-  animation: missed-up var(--dur-slow) ease-out;
+  animation: missed-up var(--dur-slow) var(--ease);
 }
 [data-layout='phone'] .missed .misstop { touch-action: none; }
 [data-layout='phone'] .missed .missgrab { width: 36px; height: 5px; margin: var(--space-2) auto var(--space-1); border-radius: var(--radius-block); background: var(--line); }

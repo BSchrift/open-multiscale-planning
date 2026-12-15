@@ -63,10 +63,10 @@ describe('Inbox on desktop', () => {
     const t = await renderScreen('inbox', { seed });
     expect(await screen.findByRole('heading', { name: 'Inbox', level: 1 })).toBeInTheDocument();
     await screen.findByText('Call the bank');
-    expect(rows()).toEqual(['Call the bankAssign', 'Fix the gate2h estimateAssign']);
+    expect(rows()).toEqual(['Call the bankProcess', 'Fix the gate2h estimateProcess']);
     await act(() => t.write((w) => w.create('task', { kind: 'inbox', title: 'Buy stamps' }, 'i3')));
     expect(await screen.findByRole('button', { name: 'Process 3 items' })).toHaveClass('pxstart');
-    expect(rows()[2]).toBe('Buy stampsAssign');
+    expect(rows()[2]).toBe('Buy stampsProcess');
     // With items there's no clear check.
     expect(screen.queryByText('Inbox clear')).toBeNull();
     expect(document.querySelector('.doneck')).toBeNull();
@@ -76,7 +76,7 @@ describe('Inbox on desktop', () => {
     const t = await renderScreen('inbox', { seed });
     await userEvent.click(await screen.findByRole('button', { name: 'Process 2 items' }));
     expect(t.nav().overlay).toEqual({ area: 'process', params: {} });
-    await userEvent.click(screen.getByRole('button', { name: 'Assign Fix the gate' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Process Fix the gate' }));
     expect(t.nav().overlay).toEqual({ area: 'process', params: { item: 'i2' } });
   });
 
@@ -213,9 +213,9 @@ describe('Inbox rows', () => {
     expect((await getRecord(t.db, 'task', 'i2'))?.title).toBe('Fix the gate');
   });
 
-  it('keeps Assign on desktop and › on phone for Process, and hides the pencil while selecting', async () => {
+  it("names the row's button Process on desktop and phone, and hides the pencil while selecting", async () => {
     let t = await renderScreen('inbox', { seed });
-    await userEvent.click(await screen.findByRole('button', { name: 'Assign Fix the gate' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Process Fix the gate' }));
     expect(t.nav().overlay).toEqual({ area: 'process', params: { item: 'i2' } });
     cleanup();
     t = await renderScreen('inbox', { seed, layout: 'phone' });
@@ -294,7 +294,7 @@ describe('Inbox select mode', () => {
     expect(await screen.findByText('Added 2 items to Japan trip.')).toBeVisible();
     expect(await where(t)).toEqual(['project', 'project', 'inbox', 'inbox']);
     expect(await getRecord(t.db, 'task', 'i1')).toMatchObject({ project_id: 'p1' });
-    await waitFor(() => expect(rows()).toEqual(['Call the bankAssign', 'Buy stampsAssign']));
+    await waitFor(() => expect(rows()).toEqual(['Call the bankProcess', 'Buy stampsProcess']));
     // Select mode ends with the action, and focus lands on the item after the first one sent.
     expect(screen.queryByRole('checkbox')).toBeNull();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Call the bank' })).toHaveFocus());

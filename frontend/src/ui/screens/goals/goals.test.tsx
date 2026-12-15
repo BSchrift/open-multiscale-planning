@@ -429,7 +429,7 @@ describe('Goals', () => {
     it('adds a goal, then a project that needs a name and an end date', async () => {
       const t = await renderScreen('goals', { layout, seed: bread });
       await screen.findByRole('heading', { level: 1, name: 'Goals' });
-      if (layout === 'phone') await userEvent.click(screen.getByRole('button', { name: '+ New goal' }));
+      if (layout === 'phone') await userEvent.click(screen.getByRole('button', { name: 'New goal' }));
       await userEvent.type(screen.getByRole('textbox', { name: 'New goal' }), '   {Enter}');
       expect((await t.db.all('SELECT id FROM objective')).length).toBe(2);
       await userEvent.clear(screen.getByRole('textbox', { name: 'New goal' }));
@@ -440,11 +440,11 @@ describe('Goals', () => {
       await waitFor(() => expect(screen.queryByRole('button', { name: /^Read more/ })).toBeNull());
       expect((await t.db.all('SELECT id FROM objective WHERE deleted_at IS NULL')).length).toBe(2);
 
-      if (layout === 'phone') await userEvent.click(screen.getByRole('button', { name: '+ New goal' }));
+      if (layout === 'phone') await userEvent.click(screen.getByRole('button', { name: 'New goal' }));
       await userEvent.type(screen.getByRole('textbox', { name: 'New goal' }), 'Write a book{Enter}');
       await userEvent.click(await screen.findByRole('button', { name: /Write a book/ }));
 
-      await userEvent.click(screen.getByRole('button', { name: layout === 'phone' ? '+ Project' : 'Add project' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Add project' }));
       const form = screen.getByRole('form', { name: 'Add project' });
       // Ends with the current stretch: the default cadence's quarter.
       expect(within(form).getByLabelText('Ends')).toHaveValue('2026-12-31');
@@ -470,7 +470,7 @@ describe('Goals', () => {
     it('ends a new project in 3 months when planning has no cadence', async () => {
       await renderScreen('goals', { layout, seed: async (w) => (await bread(w), updateSettings(w, { plan_cadence: null })) });
       await userEvent.click(await screen.findByRole('button', { name: /Learn to bake bread/ }));
-      await userEvent.click(screen.getByRole('button', { name: layout === 'phone' ? '+ Project' : 'Add project' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Add project' }));
       expect(within(screen.getByRole('form', { name: 'Add project' })).getByLabelText('Ends')).toHaveValue('2027-02-02');
     });
 
@@ -483,7 +483,7 @@ describe('Goals', () => {
       const planned = async (w: Writer) => (await bread(w), updateSettings(w, { plan_stretch: { last_planned: lastPlanned } }));
       await renderScreen('goals', { layout, now, seed: planned });
       await userEvent.click(await screen.findByRole('button', { name: /Learn to bake bread/ }));
-      await userEvent.click(screen.getByRole('button', { name: layout === 'phone' ? '+ Project' : 'Add project' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Add project' }));
       expect(within(screen.getByRole('form', { name: 'Add project' })).getByLabelText('Ends')).toHaveValue(end);
     });
 
@@ -586,6 +586,11 @@ describe('Goals', () => {
     expect(within(done).getByText('Clean the oven')).toBeVisible();
     expect(screen.queryByText('Tasks with no milestone')).toBeNull();
     expect(screen.getByRole('img', { name: /Milestone Share a loaf, due Dec 10, in the plan\. Project end, due Dec 15, in the plan\.$/ })).toBeInTheDocument();
+    // The diamond says milestone, so the timeline's labels are the names alone, and Project end is never a milestone.
+    const labels = [...document.querySelectorAll('.gantt .glabel > span:first-child')].map((l) => l.textContent);
+    expect(labels.at(-1)).toBe('Project end');
+    expect(labels).toContain('Share a loaf');
+    expect(labels.filter((l) => l?.startsWith('Milestone'))).toEqual([]);
   });
 
   it("shows a task's date beside its estimate, and warns, blocking nothing, when it falls after its milestone or the project's end", async () => {
@@ -684,7 +689,7 @@ describe('Goals', () => {
     });
 
     const addOutsideMilestones = async (title: string) => {
-      await userEvent.click(await screen.findByRole('button', { name: layout === 'phone' ? '+ Task' : 'Add task' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Add task' }));
       const editor = screen.getByRole('dialog', { name: 'Add task' });
       expect(within(editor).getByLabelText('Milestone')).toHaveValue('');
       await userEvent.type(within(editor).getByLabelText('Title'), title);
@@ -931,7 +936,7 @@ describe('Goals', () => {
 
     it('holds a new task with no milestone out of Done onto a milestone', async () => {
       const t = await project('phone');
-      await userEvent.click(await screen.findByRole('button', { name: '+ Task' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Add task' }));
       const editor = screen.getByRole('dialog', { name: 'Add task' });
       await userEvent.type(within(editor).getByLabelText('Title'), 'Buy a proofing basket');
       await userEvent.click(within(editor).getByRole('button', { name: 'Add' }));
@@ -1178,7 +1183,7 @@ describe('Goals', () => {
       await waitFor(async () => expect((await record(t, 'practice', 'pr1'))?.state).toBe('active'));
       expect((await getRecord(t.db, 'time_block', 'later'))?.cancelled).toBeNull();
 
-      await userEvent.click(screen.getByRole('button', { name: '+ Practice' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Add practice' }));
       const form = screen.getByRole('form', { name: 'Add practice' });
       await userEvent.click(within(form).getByRole('button', { name: 'Add practice' }));
       expect(within(form).getByRole('alert')).toHaveTextContent('Give it a name.');

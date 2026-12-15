@@ -315,19 +315,19 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
 
   const addButtons = (goal: string | null, withProject: boolean, backlogGoal?: Objective) => (
     <div className="row">
-      {/* On desktop Add task lives inside the backlog; on phone the backlog is a page away, so the card keeps + Task. */}
+      {/* On desktop Add task lives inside the backlog; on phone the backlog is a page away, so the card keeps Add task. */}
       {phone && backlogGoal && (
-        <Button variant="quiet" type="button" aria-label={`Add task to ${backlogFor(backlogGoal)}`} onClick={() => setAddingTo(backlogGoal)}>
-          + Task
+        <Button variant="quiet" icon="plus" type="button" aria-label={`Add task to ${backlogFor(backlogGoal)}`} onClick={() => setAddingTo(backlogGoal)}>
+          Add task
         </Button>
       )}
       {withProject && (
-        <Button variant={phone ? 'quiet' : 'secondary'} size="compact" type="button" onClick={() => setAdding({ kind: 'project', goal })}>
-          {phone ? '+ Project' : 'Add project'}
+        <Button variant={phone ? 'quiet' : 'secondary'} size="compact" icon="plus" type="button" onClick={() => setAdding({ kind: 'project', goal })}>
+          Add project
         </Button>
       )}
-      <Button variant={phone ? 'quiet' : 'secondary'} size="compact" type="button" onClick={() => setAdding({ kind: 'practice', goal })}>
-        {phone ? '+ Practice' : 'Add practice'}
+      <Button variant={phone ? 'quiet' : 'secondary'} size="compact" icon="plus" type="button" onClick={() => setAdding({ kind: 'practice', goal })}>
+        Add practice
       </Button>
     </div>
   );
@@ -550,12 +550,12 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
       {phone && (
         <>
           <div className="row">
-            <Button variant="quiet" type="button" aria-expanded={newGoalOpen} onClick={() => setNewGoalOpen(!newGoalOpen)}>
-              + New goal
+            <Button variant="quiet" icon="plus" type="button" aria-expanded={newGoalOpen} onClick={() => setNewGoalOpen(!newGoalOpen)}>
+              New goal
             </Button>
             {!loosePractices.length && !looseProjects.length && (
-              <Button variant="quiet" type="button" onClick={() => setAdding({ kind: 'practice', goal: null })}>
-                + Practice
+              <Button variant="quiet" icon="plus" type="button" onClick={() => setAdding({ kind: 'practice', goal: null })}>
+                Add practice
               </Button>
             )}
           </div>

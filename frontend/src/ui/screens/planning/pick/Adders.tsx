@@ -18,6 +18,7 @@ import type { PickProps } from './PickStep';
 import { Button } from '../../../components/ds/Button';
 import { WeekPills } from '../../../components/ds/WeekPills';
 import type { WeekChoice } from '../../../components/ds/WeekPills';
+import { Icon } from '../../../components/ds/Icon';
 import { useFieldError } from '../../../components/ds/Controls';
 
 /** What's being added, and where. */
@@ -108,13 +109,15 @@ export function CardAdder(
   return (
     <div className="pkadd">
       <button id={taskId} className="addlink" type="button" aria-label={`Add task to ${project.title}`} onClick={() => add.setAdding({ kind: 'task', project: project.id })}>
-        + Task
+        <Icon name="plus" size={16} />
+        Add task
       </button>
       <span className="dot" aria-hidden="true">
         ·
       </span>
       <button id={msId} className="addlink" type="button" aria-label={`Add milestone to ${project.title}`} onClick={() => add.setAdding({ kind: 'milestone', project: project.id })}>
-        + Milestone
+        <Icon name="plus" size={16} />
+        Add milestone
       </button>
     </div>
   );
@@ -201,7 +204,8 @@ export function OneOffAdder(props: PickProps & { phone: boolean; adder: AddingSt
   return (
     <div className="pkadd">
       <button id="addoneoff" className="addlink oo" type="button" aria-label="Add one off" onClick={() => add.setAdding({ kind: 'oneoff' })}>
-        + One off
+        <Icon name="plus" size={16} />
+        Add one off
       </button>
     </div>
   );
@@ -240,7 +244,8 @@ export function ProjectAdder(props: PickProps & { adder: AddingState; onAdded(id
         add.setAdding({ kind: 'project' });
       }}
     >
-      + Add project
+      <Icon name="plus" />
+      Add project
     </Button>
   );
 }

@@ -294,8 +294,8 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
         <div className="row">
           {addItems && (
             <div className="editrow addwrap">
-              <Button ref={addRef} type="button" aria-haspopup="dialog" aria-expanded={menu} onClick={() => setMenu(!menu)}>
-                + Add <Icon name="chevron-down" size={16} />
+              <Button ref={addRef} icon="plus" type="button" aria-haspopup="dialog" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+                Add <Icon name="chevron-down" size={16} />
               </Button>
               {menuEl}
             </div>

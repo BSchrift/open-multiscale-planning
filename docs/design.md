@@ -169,7 +169,7 @@ Only Done is ever struck through. The current-time line passes behind blocks, wi
 
 One SVG set on a 24px grid, stroked in `currentColor` at `--icon-stroke` with round caps and joins, drawn at 16, 20 or
 24px in a fixed slot so icons line up with each other and with text. Filled only where a state needs it: the selected
-tab, the live dot, the Done badge. No text glyph is ever an icon: not ›, ‹, ▾, ▸, ✓, × or ✕. An icon-only button is
+tab, the live dot, the Done badge. No text glyph is ever an icon: not ›, ‹, ▾, ▸, ✓, ×, ✕, • or ★, and not a + typed before a button's words. An icon-only button is
 named in full for screen readers.
 
 A project's mark is the filled `--project` dot Process picks a project by: `<span className="projmark" aria-hidden="true" />`

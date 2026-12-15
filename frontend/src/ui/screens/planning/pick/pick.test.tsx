@@ -933,7 +933,10 @@ describe('Pick tasks: quick fixes', () => {
     const tasks = await screen.findByRole('region', { name: 'Write the report' });
     expect(within(tasks).getByRole('heading', { name: /^Milestone: Gather notes, overdue since Oct 18/ })).toBeInTheDocument();
     expect(firstButtons(tasks, 'text')).toEqual(['Collect the sources', 'Read the old reports', 'Write chapter one']);
-    expect(within(tasks).getByRole('button', { name: 'Add 2h to this week: Collect the sources' })).toHaveTextContent('+ 2h');
+    // The plus is an icon, never a + typed before the time (docs/design.md, Icons).
+    const add = within(tasks).getByRole('button', { name: 'Add 2h to this week: Collect the sources' });
+    expect(add).toHaveTextContent(/^2h$/);
+    expect(add.querySelector('svg')).not.toBeNull();
   });
 
   it('keeps a finished row where it was, says what it freed, and names it done', async () => {
@@ -1005,9 +1008,9 @@ describe('Pick tasks: the row', () => {
     const row = circle.closest('li')!;
     expect(within(row).getByText(/milestone overdue/)).toBeInTheDocument();
     const add = within(row).getByRole('button', { name: 'Add 2h to this week: Collect the sources' });
-    expect(add).toHaveTextContent('+ 2h');
+    expect(add).toHaveTextContent(/^2h$/);
     // Only the part the aim needs is suggested, so that's what it adds.
-    expect(screen.getByRole('button', { name: 'Add 2h to this week: Bake a test loaf' })).toHaveTextContent('+ 2h');
+    expect(screen.getByRole('button', { name: 'Add 2h to this week: Bake a test loaf' })).toHaveTextContent(/^2h$/);
 
     await userEvent.click(add);
     await waitFor(async () => expect(await minutesOf(t, 't1')).toBe(120));
@@ -1171,7 +1174,7 @@ describe('Pick tasks: the row', () => {
     const t = await openPlanning({ step: 1, seed: seedUnestimated });
     await openReport();
     const add = screen.getByRole('button', { name: 'Add to this week: Outline chapter two' });
-    expect(add).toHaveTextContent('+ Add');
+    expect(add).toHaveTextContent('Add');
     expect(add).toHaveAttribute('aria-haspopup', 'dialog');
     await userEvent.click(add);
     const pop = screen.getByRole('dialog', { name: 'Outline chapter two' });
@@ -1513,7 +1516,7 @@ describe('Pick tasks: adding while you pick', () => {
         await w.create('objective', { title: 'Make a home we love', state: 'active' }, 'g1');
       },
     });
-    await userEvent.click(await screen.findByRole('button', { name: '+ Add project' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Add project' }));
     const form = screen.getByRole('form', { name: 'Add project' });
     await userEvent.type(within(form).getByRole('textbox', { name: 'Name' }), 'Plan the trip');
     await userEvent.selectOptions(within(form).getByRole('combobox', { name: 'Goal' }), 'Make a home we love');
@@ -1530,7 +1533,7 @@ describe('Pick tasks: adding while you pick', () => {
 
   it('+ Add ▾ by Save and exit adds a task to the open card, a one off in this week, a milestone or a project', async () => {
     const t = await openPlanning({ step: 1, seed: seedWeek });
-    const add = await screen.findByRole('button', { name: '+ Add' });
+    const add = await screen.findByRole('button', { name: 'Add' });
     await userEvent.click(add);
     const menu = screen.getByRole('dialog', { name: 'Add' });
     expect(within(menu).getAllByRole('button').map((b) => b.textContent)).toEqual(['Task in Write the report', 'One off', 'Milestone in Write the report', 'Project', 'Task to Inbox']);

@@ -1,5 +1,5 @@
 // What's waiting in the Inbox, in added order with those given a day first, as rows of one card. The whole row opens the item's popup, to change it
-// or write its description; its pencil renames it in the row; and Assign on desktop, or › on phone, opens Process on it. Select ticks many
+// or write its description; its pencil renames it in the row; and its Process button on desktop, or › on phone, opens Process on it. Select ticks many
 // items and gives them all a home at once, so a long Inbox takes a few actions rather than a card each. The Inbox and
 // planning's Inbox step show it. Given colourOf, each row's tags show at the end of its meta line; with the tag filter on,
 // the rows given are the ones shown, so Select all reaches only those, and says so.
@@ -193,8 +193,8 @@ export function InboxList(props: {
                 {estimate}
                 {pencil}
               </div>
-              <Button size="compact" type="button" aria-label={`Assign ${i.title}`} onClick={() => onOpen(i.id)}>
-                Assign
+              <Button size="compact" type="button" aria-label={`Process ${i.title}`} onClick={() => onOpen(i.id)}>
+                Process
               </Button>
             </div>
           );

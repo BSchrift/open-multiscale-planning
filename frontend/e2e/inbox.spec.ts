@@ -468,7 +468,7 @@ test('an Inbox row opens its popup from anywhere on it, and its pencil renames i
   await expect(row.getByRole('button', { name: 'Fix the gate', exact: true })).toBeVisible();
 });
 
-// The owner's report: the pencil and › were different sizes and sat at different heights. Desktop has Assign in place of ›.
+// The owner's report: the pencil and › were different sizes and sat at different heights. Desktop has a Process button in place of ›.
 test("an Inbox row's pencil and › are one pair, the same size and centred on the title's line", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await open(page, phone);
@@ -562,7 +562,7 @@ test('select mode adds, deletes and makes one offs of many items at once', async
 test('keyboard shortcuts on the desktop card: with Option or Alt, or alone once Settings turns them on', async ({ page }, info) => {
   test.skip(info.project.name === 'phone', 'Keyboard shortcuts are for the desktop card.');
   await open(page, false);
-  await inboxPane(page).getByRole('button', { name: 'Assign Fix the gate' }).click();
+  await inboxPane(page).getByRole('button', { name: 'Process Fix the gate' }).click();
   await expect(card(page).getByRole('heading', { name: 'Fix the gate', level: 1 })).toBeVisible();
   const picker = page.getByRole('combobox', { name: 'Where it goes' });
   await expect(picker).toBeFocused();
@@ -594,7 +594,7 @@ test('keyboard shortcuts on the desktop card: with Option or Alt, or alone once 
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('checkbox', { name: 'Single-key shortcuts' }).check();
   await nav(page).getByRole('button', { name: /^Inbox/ }).click();
-  await inboxPane(page).getByRole('button', { name: 'Assign Fix the gate' }).click();
+  await inboxPane(page).getByRole('button', { name: 'Process Fix the gate' }).click();
   await expect(picker).toBeFocused();
   // Single keys work once focus leaves the field.
   await page.keyboard.press('Escape');

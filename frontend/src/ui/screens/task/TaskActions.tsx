@@ -105,8 +105,8 @@ export function TaskActions(props: { task: Task }) {
     <section ref={ref} className="taskacts" aria-label="Actions" tabIndex={-1}>
       <div className="row blocksecacts">
         {timed && !counting && (
+          // Outlined, as the other actions are: Save is the popup's one filled button.
           <Button
-            variant="primary"
             size="compact"
             type="button"
             disabled={blocks.pending}

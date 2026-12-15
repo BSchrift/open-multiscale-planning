@@ -69,7 +69,7 @@ export async function workJourney(page: Page, title: string): Promise<void> {
   // Process: a practice made from the card takes the item with it, in one change that one Undo takes back. The release
   // before, which the prod Test step meets, has had the picker since Nov 13, so both take the same steps.
   await nav.getByRole('button', { name: /Inbox/ }).click();
-  await page.getByRole('button', { name: `Assign ${title}`, exact: true }).click();
+  await page.getByRole('button', { name: rowButton(title) }).click();
   // New practice is at the foot of the place list now; the release before has it on the card.
   await expect(page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('heading', { level: 1 })).toBeVisible();
   const onCard = page.getByRole('button', { name: 'New practice from this item' });
@@ -154,6 +154,9 @@ async function removeFromCalendar(page: Page, block: Locator, title: string): Pr
   await expect(popup).toHaveCount(0);
 }
 
+/** An Inbox row's button to Process: "Process" now, "Assign" on the release before, which compat runs this on. */
+const rowButton = (title: string) => new RegExp(`^(Assign|Process) ${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
+
 /**
  * Takes away the checks a journey leaves, which a run that fails part way leaves for the next: Inbox items are
  * deleted, a check on the calendar from now on is taken off it, and a one off still waiting in this week's To schedule
@@ -167,9 +170,9 @@ export async function clearLeftChecks(page: Page, checks = '(Deployed|Staging|Co
   const nav = page.getByRole('navigation', { name: 'Main' });
   await nav.getByRole('button', { name: /Inbox/ }).click();
   const process = page.getByRole('dialog', { name: 'Process Inbox' });
-  for (let left = page.getByRole('button', { name: new RegExp(`^Assign ${checks}`) }); await left.count(); ) {
-    const name = (await left.first().getAttribute('aria-label'))!.replace(/^Assign /, '');
-    const row = page.getByRole('button', { name: `Assign ${name}`, exact: true });
+  for (let left = page.getByRole('button', { name: new RegExp(`^(Assign|Process) ${checks}`) }); await left.count(); ) {
+    const name = (await left.first().getAttribute('aria-label'))!.replace(/^(Assign|Process) /, '');
+    const row = page.getByRole('button', { name: rowButton(name) });
     await left.first().click();
     // Delete is in More now; it was on the card before, as "Delete/done" before that, which a deployment may still be
     // serving. Process can open with its delete question already showing, so answer it if it's there.
@@ -181,7 +184,7 @@ export async function clearLeftChecks(page: Page, checks = '(Deployed|Staging|Co
     // Process open). Process then opens on the rest of the Inbox, or not at all on an Inbox left empty, so only the
     // item's own card is answered, and Process is closed wherever it opened.
     const card = process.getByRole('heading', { name, exact: true });
-    const elsewhere = async () => !(await row.count()) && ((await process.isVisible()) || !(await page.getByRole('button', { name: /^Assign / }).count()));
+    const elsewhere = async () => !(await row.count()) && ((await process.isVisible()) || !(await page.getByRole('button', { name: /^(Assign |Process (?!\d+ items?$))/ }).count()));
     await expect.poll(async () => (await card.isVisible()) || (await elsewhere()), { timeout: 15_000 }).toBe(true);
     if (await card.isVisible()) {
       if (await more.isVisible()) {

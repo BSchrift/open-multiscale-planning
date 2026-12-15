@@ -146,7 +146,7 @@ test('a tall Add a one off keeps Add above the keyboard', async ({ page }, info)
 test('Add practice and Capture with its details open keep their buttons above the keyboard', async ({ page }, info) => {
   await nav(page).getByRole('button', { name: 'Goals' }).click();
   await page.getByRole('button', { name: /^Learn to bake bread/ }).click();
-  await page.getByRole('button', { name: '+ Practice' }).first().click();
+  await page.getByRole('button', { name: 'Add practice', exact: true }).first().click();
   const practice = page.getByRole('dialog', { name: 'Add practice' });
   const top = await keyboardUp(page);
   await page.screenshot({ path: info.outputPath('add-practice.png') });

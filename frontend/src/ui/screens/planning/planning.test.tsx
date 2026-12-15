@@ -255,7 +255,7 @@ describe('the Inbox step', () => {
     expect(screen.getByText('30m estimate')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Process 2 items' }));
     expect(t.nav().overlay).toEqual({ area: 'process', params: { planning: '2026-11-02' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Assign Paint the fence' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Process Paint the fence' }));
     expect(t.nav().overlay).toEqual({ area: 'process', params: { planning: '2026-11-02', item: 'i2' } });
     await userEvent.click(screen.getByRole('button', { name: 'Continue to picking tasks' }));
     expect(await screen.findByRole('heading', { name: 'Pick tasks for the week' })).toBeInTheDocument();

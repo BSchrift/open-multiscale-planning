@@ -420,7 +420,7 @@ describe('Planning ahead', () => {
 
     it('adds and renames goals, puts one off until after this plan and archives another, each with Undo', async () => {
       const { t } = await flow(layout);
-      await userEvent.click(await screen.findByRole('button', { name: '+ New goal' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'New goal' }));
       await userEvent.type(screen.getByRole('textbox', { name: 'New goal' }), 'Bake for friends{Enter}');
       expect(await screen.findByRole('region', { name: 'Bake for friends' })).toBeVisible();
       expect(undoButton('Added goal Bake for friends.')).toBeVisible();
@@ -469,7 +469,7 @@ describe('Planning ahead', () => {
       await waitFor(async () => expect((await record(t, 'practice', 'pr1'))?.objective_id).toBeTruthy());
       expect(undoButton('Stretch now under Keep fit.')).toBeVisible();
       // Its row has gone, and focus with it, so focus moves on to + New goal.
-      await waitFor(() => expect(screen.getByRole('button', { name: '+ New goal' })).toHaveFocus());
+      await waitFor(() => expect(screen.getByRole('button', { name: 'New goal' })).toHaveFocus());
       cleanup();
       await flow(layout, 'goals', { seed: (w) => updateSettings(w, { plan_stretch: { last_planned: '2026-10-01' } }) });
       expect(await screen.findByRole('textbox', { name: 'New goal' })).toBeVisible();
@@ -670,7 +670,7 @@ describe('Planning ahead', () => {
 
       await userEvent.click(await screen.findByRole('button', { name: 'Goal for Bake a sourdough loaf: Learn to bake bread. Change' }));
       picker = screen.getByRole('dialog', { name: 'Goal for Bake a sourdough loaf' });
-      await userEvent.click(within(picker).getByRole('button', { name: '+ New goal' }));
+      await userEvent.click(within(picker).getByRole('button', { name: 'New goal' }));
       await userEvent.type(within(picker).getByRole('textbox', { name: 'New goal name' }), 'Feed friends');
       await userEvent.click(within(picker).getByRole('button', { name: 'Add and link' }));
       expect(await screen.findByRole('button', { name: 'Goal for Bake a sourdough loaf: Feed friends. Change' })).toBeVisible();
@@ -680,7 +680,7 @@ describe('Planning ahead', () => {
 
     it('adds a project at the end of the list, ending with the stretch being planned', async () => {
       const { t } = await flow(layout, 'projects');
-      await userEvent.click(await screen.findByRole('button', { name: '+ Add project' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Add project' }));
       const form = screen.getByRole('form', { name: 'Add project' });
       expect(within(form).getByLabelText('Ends')).toHaveValue('2027-03-31');
       await userEvent.type(within(form).getByRole('textbox', { name: 'Name' }), 'Bake rye');
@@ -718,7 +718,7 @@ describe('Planning ahead', () => {
       await userEvent.click(date);
       const form = screen.getByRole('form', { name: 'Dates for Clean the windows' });
       fireEvent.change(within(form).getByLabelText('Date'), { target: { value: '2027-01-12' } });
-      await userEvent.click(within(form).getByRole('button', { name: '+ End date' }));
+      await userEvent.click(within(form).getByRole('button', { name: 'Add end date' }));
       fireEvent.change(within(form).getByLabelText('End date'), { target: { value: '2027-01-11' } });
       await userEvent.click(within(form).getByRole('button', { name: 'Set date' }));
       expect(within(form).getByRole('alert')).toHaveTextContent('The end date is before the start date.');
@@ -1252,7 +1252,7 @@ describe('Planning ahead', () => {
     it('adds a goal, practice, project or Inbox task from Add, with the step’s own kind first', async () => {
       const { t } = await flow(layout, 'projects');
       const open = () =>
-        userEvent.click(screen.getByRole('button', layout === 'phone' ? { name: 'Add a goal, practice, project or Inbox task' } : { name: '+ Add' }));
+        userEvent.click(screen.getByRole('button', layout === 'phone' ? { name: 'Add a goal, practice, project or Inbox task' } : { name: 'Add' }));
       await screen.findByRole('heading', { name: /^Step 3 of 5/ });
       await open();
       let menu = screen.getByRole('dialog', { name: 'Add' });

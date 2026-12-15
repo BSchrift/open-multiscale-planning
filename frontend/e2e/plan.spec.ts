@@ -269,7 +269,7 @@ test('Add makes a goal from any step, Esc gives focus back to it, and Undo takes
   await page.getByRole('button', { name: 'Plan now' }).click();
   const steps = page.getByRole('navigation', { name: 'Planning steps' });
   await steps.getByRole('button', { name: /Practices/ }).click();
-  const add = page.getByRole('button', phone ? { name: 'Add a goal, practice, project or Inbox task' } : { name: '+ Add', exact: true });
+  const add = page.getByRole('button', phone ? { name: 'Add a goal, practice, project or Inbox task' } : { name: 'Add', exact: true });
   if (phone) await expectTapTarget(add);
   await add.click();
   const menu = page.getByRole('dialog', { name: 'Add' });
@@ -293,7 +293,7 @@ test('Add opens over the pinned Does it fit line, so every kind can be picked wh
   await openPlan(page);
   await page.getByRole('button', { name: 'Plan now' }).click();
   await expect(page.getByRole('region', { name: 'Does it fit?' })).toBeVisible();
-  await page.getByRole('button', phone ? { name: 'Add a goal, practice, project or Inbox task' } : { name: '+ Add', exact: true }).click();
+  await page.getByRole('button', phone ? { name: 'Add a goal, practice, project or Inbox task' } : { name: 'Add', exact: true }).click();
   const kinds = page.getByRole('dialog', { name: 'Add' }).locator('.addmenu').getByRole('button');
   await expect(kinds).toHaveText(['Goal', 'Task to Inbox', 'Project', 'Practice']);
   // What's drawn at each button's centre is that button, not the pinned line over it, so a click there picks it.

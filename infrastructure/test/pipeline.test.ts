@@ -276,9 +276,10 @@ describe('the release pipeline', () => {
       const project = projectOf(signAction);
       assert.deepEqual(project.Properties.ServiceRole, { 'Fn::GetAtt': [roleNamed('multiscale-pipeline-signer'), 'Arn'] });
       const spec = JSON.parse(project.Properties.Source.BuildSpec);
-      // It installs nothing and runs nothing but the signing script, on the image's own Node, and records its output's
-      // hash with the checkout's pipeline.sh.
-      assert.deepEqual(Object.keys(spec.phases), ['build']);
+      // It installs nothing and runs nothing but the signing script, on the image's own Node 26, as CI has it, and records
+      // its output's hash with the checkout's pipeline.sh.
+      assert.deepEqual(Object.keys(spec.phases), ['install', 'build']);
+      assert.deepEqual(spec.phases.install, { 'runtime-versions': { nodejs: 26 } });
       // With the MacApp step's record of the app that runs the build, where the pipeline checks Mac apps (below).
       assert.deepEqual(spec.phases.build.commands, [
         'node frontend/scripts/sign-release.mjs "$CODEBUILD_SRC_DIR_Built/web/$ENV_NAME" signed "$CODEBUILD_SRC_DIR_MacApps/app-record/$ENV_NAME.json"',
@@ -358,7 +359,7 @@ describe('the release pipeline', () => {
     assert.equal(url.Properties.AuthType, 'NONE');
     const [[functionId, fn]] = ofType('AWS::Lambda::Function');
     assert.deepEqual(url.Properties.TargetFunctionArn, { 'Fn::GetAtt': [functionId, 'Arn'] });
-    assert.match(fn.Properties.Runtime, /^nodejs/);
+    assert.equal(fn.Properties.Runtime, 'nodejs26.x');
     assert.equal(fn.Properties.Handler, 'index.handler');
   });
 

@@ -12,6 +12,7 @@ class BridgeViewController: CAPBridgeViewController {
     var rolledBack: Int?
     #if DEBUG
     private var loading: NSKeyValueObservation?
+    private var battery: BatteryMarks?
     #endif
 
     override func capacitorDidLoad() {
@@ -63,6 +64,12 @@ class BridgeViewController: CAPBridgeViewController {
         }
         // An XCUITest that taps a toast's Undo has the page's toasts stay until a tap (Toast.tsx): on CI's Simulator,
         // finding and tapping Undo has taken longer than a toast stays by itself.
+        // PerfUITests' battery run has the app note its CPU time, and the page's timer fires and syncs, each time it
+        // leaves the screen and comes back, for the test page to hand back.
+        if ProcessInfo.processInfo.environment["MULTISCALE_BATTERY"] != nil, let webView {
+            content?.addUserScript(WKUserScript(source: BatteryMarks.counting, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            battery = BatteryMarks(webView)
+        }
         if ProcessInfo.processInfo.environment["MULTISCALE_TOASTS_STAY"] != nil {
             content?.addUserScript(WKUserScript(source: "window.multiscaleToastsStay = true;", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
@@ -459,6 +466,7 @@ class ChecksPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "openCapture", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "deliverEnergy", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "batteryMarks", returnType: CAPPluginReturnPromise),
     ]
 
     /// The Control Center button's intent, which iOS runs in the app's process when the button is tapped.
@@ -495,6 +503,11 @@ class ChecksPlugin: CAPPlugin, CAPBridgedPlugin {
             call.resolve()
         }
     }
+
+    /// What BatteryMarks noted in the battery run, before this page's launch.
+    @objc func batteryMarks(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { call.resolve(["marks": UserDefaults.standard.array(forKey: BatteryMarks.key) ?? []]) }
+    }
 }
 #endif
 
@@ -527,6 +540,81 @@ private final class MeasureRelay: NSObject, WKScriptMessageHandler {
         guard let name = message.body as? String else { return }
         let note = CFNotificationName("io.github.bschrift.multiscale.measured.\(name)" as CFString)
         CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), note, nil, nil, true)
+    }
+}
+#endif
+
+#if DEBUG
+/**
+ * For PerfUITests' battery run only (docs/performance.md, Battery): each time the app leaves the screen or comes back, its
+ * CPU time so far from task_info, and the page's timer fires, syncs and sync bytes so far, kept in order for the test
+ * page to hand back. The page's own work runs in WebKit's processes, outside the app's, so the Mac's side times that.
+ */
+final class BatteryMarks {
+    static let key = "multiscale.battery.marks"
+    /// Counts each setTimeout and setInterval callback the page runs, and each sync answered with its bytes, as
+    /// app.sync.count counts them (src/core/sync.ts): the request's JSON and the answer's text.
+    static let counting = """
+    (() => {
+      const counts = { timers: 0, syncs: 0, bytes: 0 };
+      window.multiscaleBattery = counts;
+      for (const name of ['setTimeout', 'setInterval']) {
+        const set = window[name].bind(window);
+        window[name] = (callback, ...rest) => set(typeof callback === 'function' ? function (...args) { counts.timers++; return callback.apply(this, args); } : callback, ...rest);
+      }
+      const send = window.fetch.bind(window);
+      window.fetch = async (input, init) => {
+        const response = await send(input, init);
+        const url = input instanceof Request ? input.url : String(input);
+        if (url.endsWith('/sync')) {
+          counts.syncs++;
+          counts.bytes += (typeof init?.body === 'string' ? init.body.length : 0) + (await response.clone().text().catch(() => '')).length;
+        }
+        return response;
+      };
+    })();
+    """
+    private weak var webView: WKWebView?
+
+    init(_ webView: WKWebView) {
+        self.webView = webView
+        UserDefaults.standard.removeObject(forKey: Self.key)
+        let center = NotificationCenter.default
+        center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in self?.mark("background") }
+        center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in self?.mark("foreground") }
+    }
+
+    /// The app's user and system CPU time in ms: its threads that ended, and those still running.
+    static func cpuMilliseconds() -> Double {
+        var basic = mach_task_basic_info()
+        var basicCount = mach_msg_type_number_t(MemoryLayout<mach_task_basic_info>.size / MemoryLayout<natural_t>.size)
+        let basicResult = withUnsafeMutablePointer(to: &basic) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(basicCount)) { task_info(mach_task_self_, task_flavor_t(MACH_TASK_BASIC_INFO), $0, &basicCount) }
+        }
+        var threads = task_thread_times_info()
+        var threadsCount = mach_msg_type_number_t(MemoryLayout<task_thread_times_info>.size / MemoryLayout<natural_t>.size)
+        let threadsResult = withUnsafeMutablePointer(to: &threads) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(threadsCount)) { task_info(mach_task_self_, task_flavor_t(TASK_THREAD_TIMES_INFO), $0, &threadsCount) }
+        }
+        guard basicResult == KERN_SUCCESS, threadsResult == KERN_SUCCESS else { return -1 }
+        let ms = { (time: time_value_t) in Double(time.seconds) * 1000 + Double(time.microseconds) / 1000 }
+        return ms(basic.user_time) + ms(basic.system_time) + ms(threads.user_time) + ms(threads.system_time)
+    }
+
+    /// The CPU time now, then the page's counts, which come back a moment later: as the app leaves, a background task
+    /// lets that moment pass before iOS suspends it.
+    private func mark(_ state: String) {
+        let noted: [String: Any] = ["state": state, "at": Date().timeIntervalSince1970 * 1000, "cpuMs": Self.cpuMilliseconds()]
+        guard let webView else { return }
+        let task = UIApplication.shared.beginBackgroundTask()
+        webView.evaluateJavaScript("JSON.stringify(window.multiscaleBattery)") { result, _ in
+            var mark = noted
+            if let json = result as? String, let counts = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any] {
+                mark.merge(counts) { $1 }
+            }
+            UserDefaults.standard.set((UserDefaults.standard.array(forKey: Self.key) ?? []) + [mark], forKey: Self.key)
+            UIApplication.shared.endBackgroundTask(task)
+        }
     }
 }
 #endif

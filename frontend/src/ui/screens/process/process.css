@@ -328,7 +328,6 @@
 }
 
 [data-layout='desktop']:has(.pxwrap) .toast {
-  z-index: calc(var(--z-dialog) + 1);
   box-shadow: var(--shadow-2);
 }
 

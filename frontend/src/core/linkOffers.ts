@@ -84,5 +84,6 @@ export async function answerOffer(answered: readonly string[] | null | undefined
 
 /** The name with the site in place of the address, once taken. A name without it, such as one changed since, stays. */
 export function tidyTitle(title: string, found: FoundLink): string {
-  return found.inTitle ? title.replace(found.inTitle, found.site) : title;
+  // A function, so a $ in the site is taken as written, never as a replacement pattern.
+  return found.inTitle ? title.replace(found.inTitle, () => found.site) : title;
 }

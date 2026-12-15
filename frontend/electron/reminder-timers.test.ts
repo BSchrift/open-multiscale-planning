@@ -69,6 +69,17 @@ describe('reminder timers', () => {
     expect(shown).toEqual(['a', 'c']);
   });
 
+  it('removeAll stops every pending reminder and closes every one showing', () => {
+    const timers = setup();
+    timers.replaceAll([reminder('a', MINUTE), reminder('b', 2 * MINUTE), reminder('c', 3 * MINUTE)]);
+    vi.advanceTimersByTime(2 * MINUTE);
+    timers.removeAll();
+    expect(closed).toEqual(['a', 'b']);
+    expect(timers.scheduled()).toEqual([]);
+    vi.advanceTimersByTime(DAY);
+    expect(shown).toEqual(['a', 'b']);
+  });
+
   it('closes one still showing a day after its time, which a reloaded page no longer knows to close', () => {
     const timers = setup();
     timers.replaceAll([reminder('a', MINUTE)]);

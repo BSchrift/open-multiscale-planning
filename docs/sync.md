@@ -54,6 +54,30 @@ The colours picked for tags, `tag_colours` on the settings record, are one field
 before either syncs end with the map written later. Picks are rare. A rename moves its tag's colour in the same
 transaction, and a merge or delete drops the colour that goes.
 
+## Later
+
+A task's Later mark is two fields, `later_on` and `later_until`, written together. Setting it takes off the task's date,
+its picks from this week on and its blocks not yet started in the same change, so whichever device syncs first, a
+date written before the mark loses to it. What's written after the mark wins over it: a date or a repeat on the task, or
+a pick or a block, from this app on another device or from a released app, which keeps the fields without reading them.
+Taking that date off again doesn't bring the mark back. A date shows on the task, but whether it came after the mark is
+told by the field clocks: giving a date or taking one off writes `next_due`, so its clock passes the mark's. The reads
+that list Later tasks take their data through `laterData` in `src/core/queries.ts`, which leaves the mark out when
+`next_due`'s clock is newer or a pick or block says the task is for now, and `isLater` in `src/core/later.ts` does the
+rest. Setting the mark writes `next_due` even when it's already empty, so a released app's edit that leaves it empty
+sends nothing for it and the mark stands. `src/core/later.test.ts` and `src/core/sync.stack.test.ts` pin both orders.
+
+## When the API says to slow down
+
+The edge in front of the API limits each sign-in token's requests, and answers one over the limit with a 429 and a
+`Retry-After` header. The apps share one hold across every request to the API: sync, files,
+calendar, export and telemetry (`createRateLimit` in `src/core/sync.ts`). After a 429 that says when to send again, by
+`Retry-After`, or else `RateLimit-Reset` or `RateLimit`'s reset, in seconds or as an HTTP date, nothing goes until then,
+an hour at most. Each request meanwhile gets the same 429 without being sent, so it fails as it would have. A sync keeps
+its outbox, Settings says it didn't work and will try again, as for any failed sync, and the app syncs again by itself
+once the hold ends. Telemetry drops its batches meanwhile. A 429 that doesn't say when, as the gateway's own throttle
+sends, holds nothing: each request is tried again as after any other failure.
+
 ## The 10 GB cap per user
 
 Each user's records share one partition of the table, and pull reads them in order through `by_seq`, a local secondary index. On a table with a local index, DynamoDB caps each partition's item collection at 10 GB: the items themselves plus their copies in the index. `by_seq` copies every attribute, so a record counts about twice. `by_block_end`, a global index the calendar worker reads to find the time blocks in its window, isn't part of the collection. Sync never removes a row, deletes included, so a user's collection only grows.

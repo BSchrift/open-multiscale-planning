@@ -26,6 +26,7 @@ const bridge: ElectronBridge = {
     requestPermission: () => ipcRenderer.invoke('notifications:permission'),
     replaceAll: (reminders) => ipcRenderer.invoke('notifications:replace', reminders),
     cancel: (ids) => ipcRenderer.invoke('notifications:cancel', ids),
+    clear: () => ipcRenderer.invoke('notifications:clear'),
     scheduled: () => ipcRenderer.invoke('notifications:scheduled'),
     onResponse: (listener) => subscribe('notification:response', listener),
   },

@@ -127,7 +127,7 @@ describe('the second test user', () => {
     const resources = withSecond('staging', ['googleClient', 'secondUser']);
     const fn = Object.keys(resources).find((id) => id.startsWith('TestUserFunction') && resources[id].Type === 'AWS::Lambda::Function')!;
     assert.ok(fn);
-    assert.equal(resources[fn].Properties.Runtime, 'nodejs24.x');
+    assert.equal(resources[fn].Properties.Runtime, 'nodejs26.x');
     assert.deepEqual(resources[fn].Properties.Architectures, ['arm64']);
     const role = resources[fn].Properties.Role['Fn::GetAtt'][0];
     const statements = ids(resources, 'AWS::IAM::Policy')
@@ -159,19 +159,19 @@ describe('API', () => {
     return hit[1].Properties;
   };
 
-  it('has exactly the fourteen routes, the files ones whether or not the environment stores files', () => {
+  it('has exactly the fifteen routes, the files ones whether or not the environment stores files', () => {
     const keys = ofType('AWS::ApiGatewayV2::Route').map(([, r]) => r.Properties.RouteKey).sort();
     assert.deepEqual(keys, [
       'GET /account/export', 'GET /calendar/callback', 'GET /files/usage', 'POST /account/delete', 'POST /account/export', 'POST /account/status',
-      'POST /calendar/connect', 'POST /calendar/disconnect', 'POST /calendar/notify', 'POST /calendar/refresh', 'POST /files/download', 'POST /files/upload',
-      'POST /sync', 'POST /v1/logs',
+      'POST /calendar/connect', 'POST /calendar/disconnect', 'POST /calendar/finish', 'POST /calendar/notify', 'POST /calendar/refresh',
+      'POST /files/download', 'POST /files/upload', 'POST /sync', 'POST /v1/logs',
     ]);
   });
 
   it("protects every route with the JWT authorizer except Google's callback and notifications and a lapsed token's account status", () => {
     for (const key of [
-      'POST /sync', 'POST /calendar/connect', 'POST /calendar/refresh', 'POST /calendar/disconnect', 'POST /v1/logs', 'POST /files/upload',
-      'POST /files/download', 'GET /files/usage', 'POST /account/export', 'GET /account/export', 'POST /account/delete',
+      'POST /sync', 'POST /calendar/connect', 'POST /calendar/finish', 'POST /calendar/refresh', 'POST /calendar/disconnect', 'POST /v1/logs',
+      'POST /files/upload', 'POST /files/download', 'GET /files/usage', 'POST /account/export', 'GET /account/export', 'POST /account/delete',
     ]) {
       assert.equal(route(key).AuthorizationType, 'JWT', key);
       assert.ok(route(key).AuthorizerId, key);
@@ -256,9 +256,11 @@ describe('Lambdas', () => {
     assert.equal(env.SSM_PREFIX, '/multiscale/staging');
     // Exactly what the Go code reads: the metric namespace comes from ENV_NAME there, so it isn't passed twice.
     assert.deepEqual(Object.keys(env).sort(), [
-      'ACCOUNT_FUNCTION_NAME', 'API_URL', 'CALENDAR_QUEUE_URL', 'ENV_NAME', 'GOOGLE_TOKEN_KEY', 'SSM_PREFIX', 'TABLE_NAME',
+      'ACCOUNT_FUNCTION_NAME', 'API_URL', 'APP_RETURN_URLS', 'CALENDAR_QUEUE_URL', 'ENV_NAME', 'GOOGLE_TOKEN_KEY', 'SSM_PREFIX', 'TABLE_NAME',
       'USER_POOL_CLIENT_IDS', 'USER_POOL_ID',
     ]);
+    // A Google consent goes back only to where sign-in does.
+    assert.equal(env.APP_RETURN_URLS, 'multiscale://auth/callback');
     // The app's client and the integration suite's, which a lapsed token may be from.
     assert.equal(env.USER_POOL_CLIENT_IDS['Fn::Join'][1].length, 3);
     assert.ok(env.API_URL);
@@ -670,7 +672,7 @@ describe('least privilege', () => {
 describe('the backend canary', () => {
   const functions = ['Api', 'Calendar', 'Retention', 'Account'];
   // Staging's: its test load goes through the API, so a throttle there isn't a release's doing. Prod adds DynamoThrottles.
-  const releaseAlarms = ['Api5xxRate', 'ApiLatency', 'LambdaErrors', 'CalendarFailures', 'RetentionBehind', 'CanaryFailures'];
+  const releaseAlarms = ['Api5xxRate', 'ApiLatency', 'LambdaErrorRate', 'CalendarFailures', 'RetentionBehind', 'CanaryFailures'];
   const prodReleaseAlarms = [...releaseAlarms, 'DynamoThrottles'];
   const resources = (template: Template) => template.toJSON().Resources as Record<string, Resource & { UpdatePolicy?: any }>;
   const groups = (template: Template) => Object.values(resources(template)).filter((r) => r.Type === 'AWS::CodeDeploy::DeploymentGroup');
@@ -917,16 +919,10 @@ describe('observability', () => {
     assert.equal(a.TreatMissingData, 'notBreaching');
   });
 
-  it('Lambda errors alarm covers every function', () => {
-    const body = JSON.stringify(alarm('LambdaErrors').Metrics);
-    for (const fn of ['Api', 'Calendar', 'Retention']) assert.ok(body.includes(logicalId(fn)), fn);
-    // One person's export or deletion says little about a release, so the account function has its own alarm.
-    assert.ok(!body.includes(logicalId('Account')));
-  });
-
-  // What pages: a single timeout or passing SQS error is what the count above catches, and it emails. Paging takes at
-  // least three errors that are also at least 1% of the functions' invocations in five minutes.
-  it('Lambda error rate alarm fires on three errors that are also 1% of invocations, across the same functions', () => {
+  // A single timeout or passing SQS error neither rolls a release back nor pages: at least three errors that are also at
+  // least 1% of the functions' invocations in five minutes do both. No alarm counts single errors.
+  it('Lambda error rate alarm fires on three errors that are also 1% of invocations, across every function but one', () => {
+    assert.ok(!ofType('AWS::CloudWatch::Alarm').some(([id]) => id.startsWith('LambdaErrors')));
     const a = alarm('LambdaErrorRate');
     assert.equal(a.Threshold, 1);
     assert.equal(a.TreatMissingData, 'notBreaching');
@@ -937,8 +933,21 @@ describe('observability', () => {
     assert.ok(!body.includes(logicalId('Account')));
     const names = a.Metrics.filter((m: any) => m.MetricStat).map((m: any) => m.MetricStat.Metric.MetricName).sort();
     assert.deepEqual(names, ['Errors', 'Errors', 'Errors', 'Invocations', 'Invocations', 'Invocations']);
-    // The count still rolls a release back; the rate only decides what pages.
-    const [[id]] = ofType('AWS::CloudWatch::Alarm').filter(([id]) => id.startsWith('LambdaErrorRate'));
+  });
+
+  // The API never answers 429 on /sync, so each is the gateway's throttle turning someone's sync away.
+  it('alarms on the gateway refusing syncs, from the access log, without holding back a release', () => {
+    const [[, filter]] = ofType('AWS::Logs::MetricFilter').filter(([, f]) => f.Properties.MetricTransformations[0].MetricName === 'ThrottledSyncs');
+    assert.equal(filter.Properties.FilterPattern, '{ ($.route = "POST /sync") && ($.status = "429") }');
+    assert.match(filter.Properties.LogGroupName.Ref, /^AccessLogs/);
+    assert.equal(filter.Properties.MetricTransformations[0].MetricNamespace, 'Multiscale/staging');
+    const a = alarm('ThrottledSyncs');
+    assert.equal(a.MetricName, 'ThrottledSyncs');
+    assert.equal(a.Statistic, 'Sum');
+    assert.equal(a.Threshold, 1);
+    assert.equal(a.TreatMissingData, 'notBreaching');
+    assert.ok(a.AlarmActions?.length);
+    const [[id]] = ofType('AWS::CloudWatch::Alarm').filter(([id]) => id.startsWith('ThrottledSyncs'));
     assert.ok(!JSON.stringify(ofType('AWS::CodeDeploy::DeploymentGroup')).includes(id));
   });
 
@@ -1360,6 +1369,8 @@ describe('DNS', () => {
       // The zone's own name, which Cognito needs to resolve, is the app.
       z.hasResourceProperties('AWS::Route53::RecordSet', { Name: `${zone}.`, Type: 'A', AliasTarget: Match.objectLike({}) });
       z.hasResourceProperties('AWS::Cognito::UserPoolClient', { ClientName: 'app', CallbackURLs: Match.arrayWith([`https://${zone}/auth/callback`]) });
+      // And a Google consent started there goes back there.
+      z.hasResourceProperties('AWS::Lambda::Function', { Environment: { Variables: Match.objectLike({ APP_RETURN_URLS: `multiscale://auth/callback,https://${zone}/auth/callback` }) } });
       z.hasOutput('WebUrl', { Value: `https://${zone}` });
     });
 
@@ -1467,6 +1478,7 @@ describe("the API's edge", () => {
     const { id, name } = acl();
     assert.equal(name, 'Multiscale-staging-api');
     assert.deepEqual(distribution().config.WebACLId, { 'Fn::GetAtt': [id, 'Arn'] });
+    assert.equal(resources[functionId('ApiEdgeAclFunction')].Properties.Runtime, 'nodejs26.x');
     const handler = statementsFor('ApiEdgeAclFunction');
     const waf = handler.filter((s) => s.Action.some((a) => a.startsWith('wafv2:')));
     assert.deepEqual(waf.flatMap((s) => s.Action).sort(), ['wafv2:CreateWebACL', 'wafv2:DeleteWebACL', 'wafv2:GetWebACL', 'wafv2:ListWebACLs', 'wafv2:UpdateWebACL']);

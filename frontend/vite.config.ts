@@ -39,7 +39,8 @@ const shell = shellHashes(import.meta.dirname, macBuild(appConfig, appIdentity(a
 // runs with staging's minutes rather than local's years.
 const retention: Retention = loadRetention(process.env.RETENTION || appConfig.env, { read: (path) => readFileSync(path, 'utf8'), parse });
 const config = { ...appConfig, version, build, release, shell, settings: forEnv(appConfig.env), retention };
-// The public half of the key releases are signed with, made by scripts/release.sh. Without it the apps take no updates.
+// The public half of the key releases are signed with (docs/releasing.md, The release keys). Without it the apps take no
+// updates.
 const releaseKey = releaseKeyIn(configDir, config.env);
 
 export default defineConfig({

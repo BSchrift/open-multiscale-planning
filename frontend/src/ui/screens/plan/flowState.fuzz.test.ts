@@ -151,7 +151,9 @@ describe('the note', () => {
       const note = savedNote(before + typed + after);
       expect(note).toBe(savedNote(typed));
       expect(note).toMatch(/^[^\s\p{White_Space}]/u);
-      expect(note).toMatch(/[^\s\p{White_Space}]$/u);
+      // Node 26's V8 (14.6) fails a lone [class] before $ with the u flag when the last character is outside the BMP,
+      // so the class takes a +, which asks the same of the last character.
+      expect(note).toMatch(/[^\s\p{White_Space}]+$/u);
       expect(typed).toContain(note);
       expect(progressOf(begun(before + typed + after))!.note).toBe(note);
     });

@@ -265,10 +265,14 @@ export const KPIS: readonly Kpi[] = [
   },
   { name: 'battery.idle.wakeups', label: 'Idle wakeups in an idle soak', section: 'battery', unit: 'per s', kind: 'run', targets: [{ platforms: ['mac'], scenario: 'idle', p50: 85 }] },
   { name: 'battery.idle.syncs', label: 'Syncs in a 10-minute idle soak', section: 'battery', unit: 'count', kind: 'run', targets: [{ platforms: ['mac'], scenario: 'idle', p50: 2 }] },
+  { name: 'battery.idle.timers', label: 'Timer fires in a 10-minute idle soak', section: 'battery', unit: 'count', kind: 'run', targets: [] },
   {
     name: 'battery.busy.cpu', label: 'CPU time in the busy minute', section: 'battery', unit: 'ms', kind: 'run',
-    // shortcut: the phone's and the Mac app's have no budget until their first nightly runs, which can set them.
-    targets: [{ platforms: ['web-desktop'], scenario: 'busy', p50: 4_000 }],
+    targets: [
+      { platforms: ['web-desktop'], scenario: 'busy', p50: 4_000 },
+      { platforms: ['web-phone'], scenario: 'busy', p50: 22_000 },
+      { platforms: ['mac'], scenario: 'busy', p50: 4_000 },
+    ],
   },
   {
     name: 'battery.busy.bytes', label: "The busy minute's sync bytes", section: 'battery', unit: 'KB', kind: 'run',

@@ -111,8 +111,8 @@ event's own timestamp, a pointer's click from its pointerdown, so time the page 
 | `sync.pull` | A sync starting | A screen drawn with what it brought; dropped when it brought nothing | `core/syncRunner.ts`, `ui/app/store.tsx` |
 | `notify.action` | A notification's answer reaching the app | The answer committed | `ui/app/reminders.ts` |
 
-The start KPIs, `start.cold` and `start.warm`, run from the launch to `today:interactive`: navigation start on the web,
-and the launch time the test records for the Mac app. `sync.first` stays the history-scale test's first sync.
+The start KPIs, `start.cold` and `start.warm`, run from the launch to `today:interactive`: navigation start on the web
+and of the iPhone app's web view, and the launch time the test records for the Mac app. `sync.first` stays the history-scale test's first sync.
 
 Still to mark: `popup.open` and `popup.save` in the task popup, `process.step` in Process, `drag.frame` and `drag.drop`
 on Today's timeline and Week, and `plan.step` in Plan the week, whose screens were being changed when the marks went
@@ -251,14 +251,16 @@ main's baseline fails the run, which GitHub emails.
 
 **The iPhone** (`.github/workflows/perf-ios.yml`, `scripts/test-perf-ios.sh`): nightly at 05:00 UTC when `frontend/`
 changed since the last run, and on a PR when someone adds the `perf-ios` label, never on every PR. `PerfUITests`
-loads a year of history from the test page as a sync would, launches the app 5 times (the first after install cold,
-the rest warm, each from the test's clock to Today interactive on the page's), then captures and goes through the
+loads a year of history from the test page as a sync would and as the first launch leaves it, expiries filled in and
+what has expired removed, as the browser runner does, launches the app 5 times (the first after install cold, the rest
+warm, each from its web view's navigation to Today interactive, as on the web), then captures and goes through the
 screens 30 times each and comes back to the app 5 times. The app keeps its measures where the test page reads them
 back, since XCUITest can't read the app's page: a debug switch the test page sets, which nothing else does. The app's
 peak memory and memory warnings come from the diagnostics plugin's report of that session, and the web view's peak from
 the Mac's side, where the Simulator's processes run (its resident size, near enough its footprint). Then the same on
 an iPhone SE (3rd generation) Simulator, for its small screen and older WebKit; a Simulator runs at the Mac's speed,
-so it's not a slow phone. The nightly's results go to `perf-data`.
+so it's not a slow phone. Then battery's busy minute and idle soak on an iPhone 16 (Battery, below). The nightly's results go to
+`perf-data`.
 
 **Once a week** (`.github/workflows/perf-mac.yml`, Sunday at 06:00 UTC): the Mac app's KPIs on a macOS runner, 200
 samples and 20 cold and warm starts after emptying the file cache, set beside the Linux numbers in main's baseline in
@@ -452,6 +454,10 @@ carry both ways. Their numbers go to `perf-data` and the performance dashboard's
   next, as when someone pauses between them. It counts the CPU time (the browser's page and GPU processes, or all the
   Mac app's), the sync bytes and the syncs: six.
 
+Both runs put the app in a time zone where it's about noon (`BATTERY_ZONE`), so the busy minute's block, two hours on,
+stays on today, and no new day starts during a run, whatever hour the nightly starts: GitHub can start a scheduled run
+hours late, and a run after 10 pm UTC once waited for midnight to find the block, syncing every 5 minutes meanwhile.
+
 A history from before retention fills in every record's expiry at its first launch and pushes them a few hundred
 records a request, about 60 requests for a year; both runs press Sync now until a sync pushes nothing before they
 measure, so that setup isn't counted. `gh workflow run perf-nightly.yml --ref <branch> -f battery=true` runs just these
@@ -475,16 +481,48 @@ the soak on `macos-15`, the busy minute on `ubuntu-latest`.
 | `battery.idle.wakeups` | Mac app | the same 7: 67.0 to 67.3 a second | 85 a second |
 | `battery.idle.syncs` | Mac app | the same 7: 2 each | 2 |
 | `battery.busy.cpu` | Web desktop | 7 runs: 1,860 to 3,050 ms, p90 3,050 | 4,000 ms |
-| `battery.busy.cpu` | Web phone | none finished in CI yet | none yet |
-| `battery.busy.cpu` | Mac app | 1 run: 2,940 ms | none yet |
+| `battery.busy.cpu` | Web phone | 3 runs: 16,640 to 17,150 ms, p90 17,150 | 22,000 ms |
+| `battery.busy.cpu` | Mac app | 4 runs: 2,130 to 2,940 ms, p90 2,940 | 4,000 ms |
 | `battery.busy.bytes` | All three | every run: 1.7 KB | 2 KB |
 | `battery.busy.syncs` | All three | every run: 6 | 6 |
 
 The soaks are runs 49002880696, 49004999622, 49005005405, 49005011533, 49009189671, 49009196110 and 49009202492; the
 busy minutes are the same runs' battery jobs, whose phone runs stopped at a fault in the test, since fixed, before the
-Mac app's turn. The phone's and the Mac app's busy-minute CPU get budgets from their first week of nightly runs. The idle soak's wakeups are steady at about 67 a second with
+Mac app's turn. The phone's and the Mac app's busy-minute CPU are from runs 49026528715, 49026534056 and 49026539608,
+after that fix, and the Mac app's also from 49002880696; those three runs' desktop numbers waited for midnight (In CI,
+above) and aren't counted. The idle soak's wakeups are steady at about 67 a second with
 the window closed: what a macOS runner's virtual machine shows, not yet compared with a real Mac's.
 
 Real devices' numbers (the environments' dashboards, Battery) get budgets the same way once someone reads two weeks of
 them: they're in staging's and prod's own CloudWatch logs, which this was set without.
+
+### The iPhone's battery run in CI
+
+Each night, after the iPhone's other KPIs, `PerfUITests` times two windows on an iPhone 16 Simulator
+(`scripts/test-perf-ios.sh`, `.github/workflows/perf-ios.yml`), report-only, its results on `perf-data` with the rest.
+The app has a year of history and a block half an hour out, and is signed in from the test page to a stand-in API
+(`frontend/scripts/stand-in-api.ts`) that answers every sync with nothing new, as the browser's battery run's does.
+GitHub's macOS runners have no Docker, so the local stack can't run there; the app's syncs are real requests, only
+their answers are empty. As in the runs above, the test presses Sync now to the end twice before either window, so the
+expiry backfill of the seeded year isn't counted.
+
+- **The busy minute,** scenario `busy`: from coming back to the app to leaving it, capture, process three Inbox items
+  (Mark done), move a block (Move, then the next free time), and Sync now. `battery.busy.cpu`, `battery.busy.bytes` and
+  `battery.busy.syncs`.
+- **The idle soak,** scenario `idle`: the app left in the background for 10 minutes (`PERF_SOAK_MINUTES`), the one fixed
+  wait in the tests, since the time is what's measured. `battery.idle.cpu`, `battery.idle.syncs` and
+  `battery.idle.timers`.
+
+The debug build, with the switch only this test sets, notes each time the app leaves the screen or comes back: the
+app's CPU time from `task_info` (its threads that ended and those still running), and the page's counts so far, its
+timer fires (each `setTimeout` and `setInterval` callback), and the syncs it was answered and their bytes, counted as
+`app.sync.count` counts them (`BatteryMarks` in `BridgeViewController.swift`; a release build never compiles it). The
+test page hands the marks back. The page's JavaScript runs in WebKit's own processes, outside the app's, so their CPU
+time comes from the Mac, where the Simulator's processes run, sampled each second with `ps`: each end of a window can be
+up to a second early. A window's CPU time is the app's and WebKit's together.
+
+A Simulator runs at the Mac's speed, and XCUITest reading the screen costs the app CPU in the busy minute, so these
+numbers compare only with earlier runs on the same runner type, which `perf-data` keeps with each run (`macos-15`),
+never with a phone. Only a real iPhone shows what the radio costs when a sync wakes it, how soon iOS suspends the app,
+and the energy it all takes: those come from the telemetry above.
 

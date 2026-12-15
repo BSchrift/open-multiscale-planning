@@ -13,10 +13,11 @@ import { dailyAttributes, exceptionAttributes } from '../core/metrickit';
 import { planProblems, seedLarge } from '../core/queries-testing';
 import { nextStretch } from '../core/plan';
 import { weekPlanningId, weekPlanningTitle } from '../core/planning';
-import { historyChanges } from '../core/history-testing';
+import { applyAsLaunched, historyChanges } from '../core/history-testing';
 import { KEEP, KEPT } from '../core/perf';
 import { applyRemote, getSettings, outcomeId, setWeekPick, transact, updateSettings, weekPlanId } from '../core/records';
 import type { Writer } from '../core/records';
+import type { Retention } from '../core/retention';
 import type { Fields, LocalDate, Reminder } from '../core/types';
 import { writeEverySeen } from '../core/whatsNew';
 import { capacitorSqlDriver, createCapacitorPlatform } from './capacitor';
@@ -24,7 +25,12 @@ import { timeHistoryQueries, timeSearch } from './history-checks';
 import type { Platform } from './types';
 
 /** The debug build's hooks for this page (ChecksPlugin in BridgeViewController.swift). */
-const Checks = registerPlugin<{ openCapture(): Promise<void>; share(options: { text: string }): Promise<void>; deliverEnergy(): Promise<void> }>('MultiscaleChecks');
+const Checks = registerPlugin<{
+  openCapture(): Promise<void>;
+  share(options: { text: string }): Promise<void>;
+  deliverEnergy(): Promise<void>;
+  batteryMarks(): Promise<{ marks: unknown[] }>;
+}>('MultiscaleChecks');
 /** The widgets plugin's debug-only hooks (WidgetsPlugin.swift): what the snapshot holds, a widget button's tap, a refresh. */
 const WidgetChecks = registerPlugin<{
   snapshotForTest(): Promise<{ snapshot: string | null }>;
@@ -184,6 +190,8 @@ const button = (label: string, run: () => Promise<string>) => {
 
 /** The environment the app copy was built for, so Erase clears the database the app itself opens. */
 declare const __CHECKS_ENV__: AppEnv;
+/** The retention the app copy was built with (config/retention.yaml), for Seed year's expiries. */
+declare const __CHECKS_RETENTION__: Retention;
 // So a test that gives up waiting for ready shows a page that never ran apart from one still opening the database, and
 // an open that failed says why.
 log('opening');
@@ -654,10 +662,11 @@ button('Seed planning stretch', () =>
 // (PlanningUITests.swift).
 button('Seed planning nothing planned', () => seed(platform.db, [{ title: 'Feed the starter', from: 120, to: 150 }], [], [], { unplanned: true }));
 // The performance runner's data and numbers (PerfUITests, scripts/test-perf-ios.sh): a year of history ending now, as a
-// sync would apply it; the app's measures kept from now on; and then what it kept, by name, with the app's peak memory
-// in the run before this page's, the session that was timed.
+// sync would apply it and the app's first launch would then leave it, so no timed launch does that launch's one-off
+// expiry work; the app's measures kept from now on; and then what it kept, by name, with the app's peak memory in the
+// run before this page's, the session that was timed.
 button('Seed year', async () => {
-  await applyRemote(platform.db, historyChanges({ weeks: 52, now: Date.now() }));
+  await applyAsLaunched(platform.db, historyChanges({ weeks: 52, now: Date.now() }), systemClock, __CHECKS_RETENTION__);
   return 'seeded';
 });
 button('Keep measures', async () => {
@@ -672,6 +681,17 @@ button('Measures', async () => {
   const previous = (await platform.diagnostics?.snapshot())?.previous;
   return `measures:${JSON.stringify({ measures: byName, peakMb: previous ? Math.round(previous.peak / 1048576) : null, warnings: previous?.warnings ?? null })}`;
 });
+// The battery run's data (PerfUITests, scripts/test-perf-ios.sh): a year of history, a block half an hour out for the
+// busy minute to move, and a sign-in, as auth.ts keeps one, to the stand-in API the script starts, which takes any token.
+// Then what the app noted as it left the screen and came back, in the run before this page's.
+button('Seed battery', async () => {
+  await applyRemote(platform.db, historyChanges({ weeks: 52, now: Date.now() }));
+  await seed(platform.db, [{ title: 'Shape the loaf', from: 30, to: 90 }]);
+  const token = ['e30', btoa(JSON.stringify({ sub: 'battery-user' })).replace(/=+$/, ''), 'signature'].join('.');
+  await platform.tokens.set('auth.session', JSON.stringify({ access_token: token, refresh_token: null, expires_at: Date.now() + 86_400_000 }));
+  return 'battery seeded';
+});
+button('Battery', async () => `battery:${JSON.stringify(await Checks.batteryMarks())}`);
 // Today and Week on what the app synced, for the history-scale test (scripts/test-history.sh).
 button('History', async () => `history:${JSON.stringify(await timeHistoryQueries(platform.db))}`);
 // Search's list and an FTS5 index timed on the five-year history in a database of its own, landed in pages as a first

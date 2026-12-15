@@ -485,6 +485,7 @@ function start() {
   handleFrom(main, 'notifications:permission', () => Notification.isSupported());
   handleFrom(main, 'notifications:replace', (reminders: Reminder[]) => timers.replaceAll(reminders));
   handleFrom(main, 'notifications:cancel', (ids: string[]) => timers.cancel(ids));
+  handleFrom(main, 'notifications:clear', () => timers.removeAll());
   handleFrom(main, 'notifications:scheduled', () => timers.scheduled());
 
   // The page's Settings > Appearance. The theme source also sets the menus, the capture window and the page's

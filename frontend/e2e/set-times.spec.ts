@@ -169,8 +169,11 @@ test('a one off added with a date and a time of day lands then, said with Undo, 
     form = page.getByRole('dialog', { name: 'Add a one off' });
   }
   await form.getByLabel('Title').fill('Renew passport');
-  await form.getByLabel('Date (optional)').fill('2026-12-02');
-  await form.getByLabel('At a time of day (optional)').fill('09:00');
+  await form.getByRole('button', { name: 'Add day' }).click();
+  await form.getByLabel('Day', { exact: true }).fill('2026-12-02');
+  await form.getByRole('button', { name: 'Add time' }).click();
+  await form.getByRole('button', { name: 'Set time' }).click();
+  await form.getByLabel('Set time', { exact: true }).fill('09:00');
   await shoot(page, info, 'oneoff-form');
   await form.getByRole('button', { name: 'Add one off' }).click();
   await expect(page.getByText('Placed Renew passport at its set time, Wed 9am.')).toBeVisible();

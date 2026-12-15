@@ -21,6 +21,7 @@ import { Button } from '../ds/Button';
 import { WeekPills } from '../ds/WeekPills';
 import type { WeekChoice } from '../ds/WeekPills';
 import { useLeave } from './useLeave';
+import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../ds/Controls';
 
 /** A goal's backlog to add to, in place of a project. */
@@ -115,6 +116,7 @@ export function TaskEditor(props: {
       <label className="popfield">
         Title
         <input
+          maxLength={MAX_TITLE}
           ref={titleRef}
           {...tie.field()}
           className="field"

@@ -30,7 +30,6 @@ no long-lived key.
 | **Promote** | Nothing | An email: the commit passed staging and goes to prod at a time it gives, unless the owner stops it, with a link to promote it now. Then a wait until that time, or until the link's button is pressed, two hours unless `control.yaml`'s `pipeline.promoteAfter` says otherwise | `make pipeline-stop` during the window |
 | **Prod** | Prod | Deploys the backend by prod's canary, 10% for 5 minutes. Runs the web app, integration and smoke suites against the apps people already have. Then signs prod's feed in the signing step, and publishing uploads the version and switches the web app, any new Mac app the Staging stage checked, and each feed that can take the build. The Check step checks them, and the Confirm step switches them back if a suite failed | A release alarm rolls the canary back, or a suite fails |
 | **Nightly** | Staging | Each surface switched back one version and forward again, read back from its host, as publishing, in a build of its own. An hour later, CI's performance results published to staging's performance dashboard ([docs/performance.md](performance.md)), then the full deployed suite with the history-scale test, so slow suites never hold up a release. An hour later, the retention suite in a build of its own: it takes about 35 minutes, and with the rest it would pass the 45 the control account allows a build until its limit is raised. Each runs only when main has moved since it last passed | Nothing. A failure is emailed |
-| **On the Mac** | Prod | `make release-tag`, then the signed apps from that tag, until the Mac release and TestFlight from GitHub Actions are set up | — |
 
 Two suites stay off prod on purpose. Sync, because prod's sign-in only returns to the deployed app. The 4.5 MB load test,
 because it sets off prod's throttle alarm. The iPhone's signed-in test needs a Mac, so it runs there: `make test-ios`,
@@ -77,7 +76,7 @@ that changes one of those outputs, such as a new sign-in client, reaches the web
 
 Every release keeps its version in the environment's release bucket, and each surface serves one: the web app, and a
 feed each for the Mac and iPhone apps. A release first uploads the version, which changes nothing anyone sees, then
-switches each surface to it (`upload` and `switch` in `scripts/pipeline.sh`, which `scripts/release.sh` uses too).
+switches each surface to it (`upload` and `switch` in `scripts/pipeline.sh`).
 
 | Path | Holds | Served |
 | --- | --- | --- |
@@ -142,10 +141,10 @@ it. A deploy that changes a Lambda publishes a new version, and CodeDeploy moves
 3. **All of it,** once no release alarm has fired.
 
 Any release alarm on the way moves the alias back at once, with no one watching. The alarms are API 5xx rate, API p99
-latency, Lambda errors, calendar run failures, the retention consumer falling behind, a failed canary run, and on prod,
-DynamoDB throttling the API's own requests. They watch both versions together. A calendar run that couldn't reach Google
-counts as failed only when its follow-up a minute later can't either, so one passing Google 5xx or dropped connection
-before a deploy doesn't roll it back.
+latency, Lambda errors (at least 3 that are also at least 1% of invocations), calendar run failures, the retention
+consumer falling behind, a failed canary run, and on prod, DynamoDB throttling the API's own requests. They watch both
+versions together. A calendar run that couldn't reach Google counts as failed only when its follow-up a minute later
+can't either, so one passing Google 5xx or dropped connection before a deploy doesn't roll it back.
 
 **Throttles stop releases on prod only.** The throttle alarm counts the operations the API and the worker make
 (`Query`, `BatchGetItem`, `TransactWriteItems`, `PutItem`, `UpdateItem`), by DynamoDB's `ThrottledRequests` for each,
@@ -155,6 +154,11 @@ and can throttle at any time, so a throttle there says nothing about the release
 `config/env/<env>.yaml` sets it. To see which keys were throttled, open the table's Contributor Insights tab in the
 DynamoDB console: on both environments it records the most throttled partition keys, and partition and sort keys, for
 throttled requests only.
+
+**Refused syncs email, and stop nothing.** The API's gateway takes 50 requests a second on each route, with bursts to
+100, and answers 429 to the rest before the API runs. The `ThrottledSyncs` alarm fires on any refused `POST /sync` in 5
+minutes, counted from the access log. The app shows a refused sync only as a failed one, so this alarm is how anyone
+hears that traffic, or one client, has outgrown the limit. It isn't a release alarm.
 
 **An alarm already firing stops a release before it starts.** CodeDeploy checks the release alarms as a deployment
 begins, not only during it, and refuses to start while any is in ALARM, however long it has been. Usually that's right:
@@ -210,8 +214,8 @@ The release records it: the email before prod shows the run's canary and alarm s
 Four of prod's alarms page someone as well as emailing: `Api5xxRate`, `ApiLatency`, `LambdaErrorRate` and
 `CanaryFailures`, the ones people would notice. `paging.alarms` in `config/env/prod.yaml` lists them. `LambdaErrorRate`
 fires on at least 3 crashes or timeouts of the API, calendar and retention functions that are also at least 1% of their
-invocations in 5 minutes. The release alarm `LambdaErrors` still fires on a single one, and still rolls a canary back,
-but only emails. Staging's and local's list none, so nothing on staging pages. Every other alarm only emails, as before.
+invocations in 5 minutes. It is also the release alarm for those errors, so a single one neither pages nor rolls a
+canary back. Staging's and local's list none, so nothing on staging pages. Every other alarm only emails, as before.
 
 The pager runs in a separate ops account, the only one that holds the on-call service's address. Prod reaches it
 through `infrastructure/lib/paging-link.ts`, a copy of that account's construct:
@@ -268,7 +272,7 @@ the pager pages.
 ### One surface at a time
 
 `make release-surface ENV=prod SURFACE=web|desktop|iphone VERSION=<version>` switches one surface to a version the
-bucket keeps, signed in with the environment's profile as `make release` is. Without `VERSION`, it lists what each
+bucket keeps, signed in with the environment's profile. Without `VERSION`, it lists what each
 surface serves, each one's last versions with their times, and the versions kept. The pipeline switches with the same
 code (`scripts/pipeline.sh`).
 
@@ -331,10 +335,6 @@ older app that can't take the new bundle is offered the new app instead
 the iPhone feed once testers can install a TestFlight build with the new native code, which GitHub Actions uploads, so
 an older app is told to update from TestFlight ([iPhone apps from TestFlight](#iphone-apps-from-testflight)). Until
 then, and when the Mac app's changed without the Mac release set up, the pipeline leaves the feed alone and says so.
-For the Mac app, after the release reaches prod, run `make release-tag`, then `git checkout <tag>` and
-`make release ENV=prod`. That builds and signs the Mac app on the Mac and uploads it, then the feed. Once its tests
-pass, it uploads the iPhone app from the same commit to TestFlight; `SKIP_TESTFLIGHT=1` leaves that out, as it may once
-GitHub Actions uploads them ([setup.md](setup.md#testflight)).
 
 ## Retries
 
@@ -468,7 +468,7 @@ often that happens before prod relies on it: its schedule still reads everything
 calendar whose events changed though no notification read them, as `CalendarMissedChanges`, beside
 `CalendarNotifications`.
 
-Local and staging run `on`. Prod is `off` until the owner turns it on, in two releases of `config/env/prod.yaml`:
+Local and staging run `on`. Prod turns it on in two releases of `config/env/prod.yaml`, and runs `shadow` now:
 
 1. Put prod's channel key in SSM, as in [setup.md](setup.md#9-create-the-google-oauth-client), then set `push:
    "shadow"`. Leave it a week: `CalendarMissedChanges` under 5% of `CalendarNotifications`, no
@@ -560,10 +560,10 @@ before publishing it. The pipeline never trusts GitHub's word for any of it.
      environment, and has no AWS token.
    - **sign**, in the `release` environment, installs nothing. It imports the Developer ID into a keychain of its own
      and runs `scripts/mac-sign.sh` on each app, Apple's tools alone: `codesign` on every binary and nested bundle
-     inside out, then the app, with the same entitlements and hardened runtime as `make release`; `notarytool` and
+     inside out, then the app, with the same entitlements and hardened runtime as `scripts/mac-app.sh`; `notarytool` and
      `stapler`; a zip of the stapled app; and electron-builder's disk image with its app swapped for the signed one,
      so its window keeps its layout, signed, notarized and stapled too. It deletes the keychain and the notary key.
-   - **package**, with no secrets, checks each app as `make release` does (`scripts/mac-app.sh check`: the zip
+   - **package**, with no secrets, checks each app as a build on the Mac does (`scripts/mac-app.sh check`: the zip
      unpacked with `ditto` and that copy checked by `codesign`, opened by `spctl`, its ticket validated and started),
      writes the zip's blockmap with electron-builder's code, and writes a manifest beside each: the commit, the
      versions, the app's version, the shell hash, SHA-256s and the notary submissions.
@@ -779,7 +779,7 @@ and a fork's runs stop before any job.
 
 ### Setting up the Mac release
 
-Once, after `make release` has notarized a Mac app from your Mac ([setup, step 15](setup.md)). Run these on the Mac,
+Once, after `scripts/mac-app.sh` has notarized a Mac app on your Mac ([setup, step 15](setup.md)). Run these on the Mac,
 with `MULTISCALE_CONFIG_DIR` set and signed in to `gh` as the owner.
 
 1. **The config.** In `control.yaml`, under `pipeline`, add `mac` with your team id, as `config/control.example.yaml`
@@ -1005,7 +1005,8 @@ pipeline (`make pipeline-pause`), merge, `make deploy ENV=pipeline`, then `make 
 ## The release keys
 
 The apps install only bundles signed with their environment's release key. On the Mac it is `<env>.release-key.pem` in
-the config folder, made by the first `make release`. Keep it backed up.
+the config folder, made once with `node frontend/scripts/release-files.ts key "$MULTISCALE_CONFIG_DIR/<env>.release-key.pem"`
+before `make pipeline-config` first uploads it. Keep it backed up.
 
 The pipeline signs with a copy in SSM in the control account: the SecureString
 `/multiscale/pipeline/signing/<env>.release-key.pem`, encrypted with the KMS key `alias/multiscale-release-signing`.
@@ -1015,7 +1016,7 @@ Only the signing step may read it:
   the two key parameters and decrypt with only their KMS key, besides reading and writing its artifacts. No other
   role in the pipeline may do either, and an infrastructure test checks that.
 - **It runs as little as it can.** It installs nothing. It runs `sign-release.mjs`, which uses Node's standard library
-  alone, on the image's own Node, over the web builds in the tested Build output. The script comes from this commit's
+  alone, on the image's own Node 26, over the web builds in the tested Build output. The script comes from this commit's
   checkout rather than the Build output, which the build's npm packages could rewrite. CodeBuild hands it the key in an
   environment variable and keeps it out of the log. Its output, the feed's `release.json` and files, is all the
   publishing step gets.
@@ -1030,12 +1031,15 @@ Any principal there but the signer role is worth looking into. So is a read when
 with a new Mac or iPhone app:
 
 1. On the Mac, move `<env>.release-key.pem` out of the config folder, keeping it.
-2. Run `make release ENV=<env>`. It makes a new key, builds the Mac app carrying its public half, and publishes the app
-   and a feed signed with it. Apps already installed won't take that feed: each keeps its bundle until it gets the new
-   app, from the downloads page on the Mac and from Xcode or TestFlight on the iPhone.
+2. Make the new key: `node frontend/scripts/release-files.ts key "$MULTISCALE_CONFIG_DIR/<env>.release-key.pem"`.
 3. Run `make pipeline-config`. It replaces the key in SSM, deleting the old parameter first so its history keeps no copy,
-   and replaces the public half.
-4. Back up the new key. Destroy the old one once every device runs the new app.
+   and replaces the public half. Then make `MAC_BUILD_CONFIG` again
+   ([Setting up the Mac release](#setting-up-the-mac-release), step 6), which carries the public half to GitHub's Mac
+   build.
+4. Release a commit that changes the Mac and iPhone apps' native code, so the pipeline waits for new apps, which carry
+   the new key's public half, and publishes them. Apps already installed won't take a feed signed with the new key: each
+   keeps its bundle until it gets the new app, from the downloads page on the Mac and from TestFlight on the iPhone.
+5. Back up the new key. Destroy the old one once every device runs the new app.
 
 If a key may have leaked, rotate it at once. A leaked key can still sign updates that apps carrying it will install, so
 install the new app on every device.

@@ -43,8 +43,9 @@ export function checkFile(bundle: Bundle, path: string, data: Uint8Array): 'ok' 
 /** Refused, with why as a code in brackets, which the page reports: see failure in src/core/updates.ts. */
 const refused = (code: string, message: string) => new Error(`[${code}] ${message}`);
 
-/** Each segment starts with a letter, digit or _, so no path climbs out or hides. */
-const safePath = (path: string) => path.split('/').every((segment) => /^[A-Za-z0-9_][A-Za-z0-9._-]*$/.test(segment));
+/** Each segment starts with a letter, digit or _, so no path climbs out or hides, and fits in a file name. */
+const safePath = (path: string) => path.split('/').every((segment) => /^[A-Za-z0-9_][A-Za-z0-9._-]*$/.test(segment) && segment.length <= 255);
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 
 function readInfo(root: string): BundleInfo | null {
   try {
@@ -54,9 +55,11 @@ function readInfo(root: string): BundleInfo | null {
   }
 }
 
+/** Builds, from bad.json or good.json: a file anything else wrote, or cut short, reads as none. */
 function readNumbers(file: string): number[] {
   try {
-    return JSON.parse(readFileSync(file, 'utf8')) as number[];
+    const value: unknown = JSON.parse(readFileSync(file, 'utf8'));
+    return Array.isArray(value) ? value.filter((n): n is number => Number.isSafeInteger(n) && n > 0) : [];
   } catch {
     return [];
   }
@@ -114,16 +117,36 @@ export function webBundles(dir: string, embeddedRoot: string) {
       if (!embedded.releaseKey) throw refused('key', 'This app was built without a release key, so it takes no updates');
       if (typeof release.manifest !== 'string' || typeof release.signature !== 'string') throw refused('release', 'Bad release');
       if (!signed(release, embedded.releaseKey)) throw refused('signature', 'The release signature does not match');
-      const manifest = JSON.parse(release.manifest) as Manifest;
+      let manifest: Manifest;
+      try {
+        manifest = JSON.parse(release.manifest) as Manifest;
+      } catch {
+        throw refused('release', 'Bad release');
+      }
+      const files = isObject(manifest) && Array.isArray(manifest.files) ? manifest.files : null;
+      if (!isObject(manifest) || !isObject(manifest.shell) || typeof manifest.build !== 'number' || !files?.every((f) => isObject(f) && typeof f.path === 'string') || !isObject(release.files)) {
+        throw refused('release', 'Bad release');
+      }
       const reason = cannotRun(manifest);
       if (reason === 'rolled-back') throw refused(reason, `Build ${manifest.build} was rolled back on this device`);
       if (reason) throw refused(reason, `Build ${manifest.build} is not newer, or not for this app's native code`);
 
       const target = join(dir, String(manifest.build));
       const partial = `${target}.partial`;
+      // A path listed twice, or as a file and a folder, would write one file over another, as would two that differ only
+      // in case on the Mac's file system.
+      const paths = new Set<string>();
+      const folders = new Set<string>();
+      for (const { path } of files) {
+        const parts = path.toLowerCase().split('/');
+        const parents = parts.slice(0, -1).map((_, i) => parts.slice(0, i + 1).join('/'));
+        if (paths.has(parts.join('/')) || folders.has(parts.join('/')) || parents.some((p) => paths.has(p))) throw refused('file', `The release lists ${path} twice`);
+        paths.add(parts.join('/'));
+        for (const p of parents) folders.add(p);
+      }
       rmSync(partial, { recursive: true, force: true });
       try {
-        for (const file of manifest.files) {
+        for (const file of files) {
           const data = release.files[file.path];
           if (!safePath(file.path)) throw refused('file', `Unsafe path in the release: ${file.path}`);
           if (!(data instanceof Uint8Array) || createHash('sha256').update(data).digest('hex') !== file.sha256) throw refused('file', `${file.path} does not match the release`);

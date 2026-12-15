@@ -10,7 +10,7 @@ Actions, and the pipeline switches the iPhone feed once testers can install it
 ([iPhone apps from TestFlight](#iphone-apps-from-testflight)).
 
 The pipeline is AWS CodePipeline and CodeBuild in the control account (`infrastructure/lib/pipeline-stack.ts`), and its
-steps are `scripts/pipeline.sh`. The steps that drive browsers, the releases with their suites and the nightly suites,
+steps are `scripts/pipeline.sh`. The steps that drive browsers, the suites and the nightly suites,
 run in Playwright's own image, pinned by digest, as CI's browser jobs do, so they install nothing from Ubuntu's package
 mirrors; their install step adds Go and the AWS CLI. The rest run on CodeBuild's standard image. The builds' log group
 counts each retry of an outside call (`scripts/retry.sh`) as the metric `Retries` in `Multiscale/Pipeline`. Deploy
@@ -26,10 +26,10 @@ no long-lived key.
 | **Mac release** | Nothing: GitHub Actions on macOS, once the owner approves if the `release` environment asks | For each main commit, builds, signs and notarizes the staging and prod Mac apps, and uploads them to the pipeline's inbox | Nothing. Until a Mac app with a release's Mac native code reaches the inbox, the desktop feed waits |
 | **TestFlight** | Nothing: GitHub Actions, on macOS to upload and on Linux every hour | For a main commit whose iPhone native code differs from TestFlight's latest build's, uploads the iPhone app to TestFlight for Beta App Review. Every hour, records in the pipeline's inbox the newest build testers can install | Nothing. Until testers can install a build with a release's iPhone native code, the iPhone and shared feeds wait |
 | **Build** | Nothing | Two steps side by side. Synth builds the Lambdas once and synthesizes staging's and prod's stacks from them, with the infrastructure's packages and Go's modules only. Build builds each environment's web app and Mac main process from the same commit, with the web app's packages | A build or config check fails |
-| **Staging** | Staging | Deploys the backend, which takes traffic by staging's canary, 5% for 10 minutes. Beside it, when the build needs a new Mac app, or the downloads host serves none the pipeline checked, waits for GitHub's, of this commit or an earlier one with the same Mac native code, and checks it, or goes on without one when none arrives in time. Signs staging's feed in the signing step. Runs this commit's web app suite against the web app staging still serves, as prod's Test step does. Then uploads the [version](#versions-and-feeds), switches the web app, publishes any new Mac app, switches each feed that can take the build, and runs the web app, feed, sync, cross-version, integration and smoke suites, and the same web app checks and journey as the history user, on its five-year account, switching what it switched back if a suite fails | A suite fails, a release alarm rolls the canary back, or this commit's own Mac app fails its checks |
+| **Staging** | Staging | Deploys the backend, which takes traffic by staging's canary, 5% for 10 minutes. Beside it, when the build needs a new Mac app, or the downloads host serves none the pipeline checked, waits for GitHub's, of this commit or an earlier one with the same Mac native code, and checks it, or goes on without one when none arrives in time. Signs staging's feed in the signing step, and beside it runs this commit's web app suite against the web app staging still serves, as prod's Test step does. Then [publishing](#publishing) uploads the [version](#versions-and-feeds), switches the web app, publishes any new Mac app, and switches each feed that can take the build. The Check step runs the web app, feed, sync, cross-version, integration and smoke suites, and the same web app checks and journey as the history user, on its five-year account, and the Confirm step switches what publishing switched back if a suite failed | A suite fails, a release alarm rolls the canary back, or this commit's own Mac app fails its checks |
 | **Promote** | Nothing | An email: the commit passed staging and goes to prod at a time it gives, unless the owner stops it, with a link to promote it now. Then a wait until that time, or until the link's button is pressed, two hours unless `control.yaml`'s `pipeline.promoteAfter` says otherwise | `make pipeline-stop` during the window |
-| **Prod** | Prod | Deploys the backend by prod's canary, 10% for 5 minutes. Runs the web app, integration and smoke suites against the apps people already have. Then signs prod's feed in the signing step, uploads the version and switches the web app, any new Mac app the Staging stage checked, and each feed that can take the build, and checks them, switching them back if a suite fails | A release alarm rolls the canary back, or a suite fails |
-| **Nightly** | Staging | CI's performance results published to staging's performance dashboard ([docs/performance.md](performance.md)). Each surface switched back one version and forward again, read back from its host. Then the full deployed suite with the history-scale test, so slow suites never hold up a release. An hour later, the retention suite in a build of its own: it takes about 35 minutes, and with the rest it would pass the 45 the control account allows a build until its limit is raised. Each runs only when main has moved since it last passed | Nothing. A failure is emailed |
+| **Prod** | Prod | Deploys the backend by prod's canary, 10% for 5 minutes. Runs the web app, integration and smoke suites against the apps people already have. Then signs prod's feed in the signing step, and publishing uploads the version and switches the web app, any new Mac app the Staging stage checked, and each feed that can take the build. The Check step checks them, and the Confirm step switches them back if a suite failed | A release alarm rolls the canary back, or a suite fails |
+| **Nightly** | Staging | Each surface switched back one version and forward again, read back from its host, as publishing, in a build of its own. An hour later, CI's performance results published to staging's performance dashboard ([docs/performance.md](performance.md)), then the full deployed suite with the history-scale test, so slow suites never hold up a release. An hour later, the retention suite in a build of its own: it takes about 35 minutes, and with the rest it would pass the 45 the control account allows a build until its limit is raised. Each runs only when main has moved since it last passed | Nothing. A failure is emailed |
 | **On the Mac** | Prod | `make release-tag`, then the signed apps from that tag, until the Mac release and TestFlight from GitHub Actions are set up | — |
 
 Two suites stay off prod on purpose. Sync, because prod's sign-in only returns to the deployed app. The 4.5 MB load test,
@@ -253,7 +253,9 @@ the pager pages.
   The Test step runs the same suites before each release publishes, so a release left live after failing them would
   fail every later run there, the fix's too: on 16 November prod's desktop feed named a Mac app its downloads host
   didn't have, and every run stopped at Test until the feed was switched back by hand. Staging does the same, since its
-  step runs the web app suite against what staging serves before each release publishes there.
+  Test step runs the web app suite against what staging serves before each release publishes there. The suites run in
+  the Check step, which records whether they passed and never fails itself, so the Confirm step after it, as
+  publishing, switches back even when the suites couldn't install.
 
 ### One surface at a time
 
@@ -444,9 +446,10 @@ Once. The steps marked **by hand** need the AWS console or your own credentials.
    assemblies' hash as a CodePipeline variable, which no later step can change, and each deploy step checks its copy
    against it before it deploys anything. The steps that install and run the app's npm packages, the
    build, the suites and the Mac check, sign in as `multiscale-pipeline`, which may assume only each environment's
-   release role.
-3. **Each environment's release role.** `make deploy ENV=staging`, then `make deploy ENV=prod`. With the `pipeline`
-   section in place, each gets the `multiscale-release` role the pipeline tests and publishes as.
+   release role, and that writes nothing. Only [publishing](#publishing) may assume each environment's publish role.
+3. **Each environment's release roles.** `make deploy ENV=staging`, then `make deploy ENV=prod`. With the `pipeline`
+   section in place, each gets the `multiscale-release` role the pipeline builds and tests as, and the
+   `multiscale-publish` role it publishes as.
 4. **The pipeline.** `make deploy ENV=pipeline`. It makes the KMS key the release keys are uploaded with.
 5. **The pipeline's config.** `make pipeline-config`.
 6. **Authorise GitHub (by hand).** In the control account, open Developer Tools > Settings > Connections. Choose
@@ -893,6 +896,29 @@ Once, after [Setting up the Mac release](#setting-up-the-mac-release), whose inb
 - **Apple refused or rejected the build.** A push with the same native code doesn't upload again. Fix what Apple said,
   or for a passing reason, upload by hand: `gh workflow run testflight.yml --ref main`.
 - **The record has no native code.** The newest build came from a commit that isn't on main. Upload one from main.
+
+## Publishing
+
+Only one kind of step writes what the web, release and downloads hosts serve: publishing, the `Publish` and `Confirm`
+steps of each release and the nightly round trip. It has its own CodeBuild project and role,
+`multiscale-pipeline-publisher`, the only role that may assume each environment's `multiscale-publish` role. That role
+may read the stack's outputs and read and write the release bucket, and delete nothing. Every other step that signs in
+to an environment does so as its `multiscale-release` role, which may read the release bucket but write nothing there,
+and may read the passwords of the suites' own test users by name, and no other.
+
+- **It runs as little as it can.** It installs nothing, so it runs no npm package. It runs `scripts/pipeline.sh` from
+  this commit's checkout on the image's own Node and AWS CLI, and takes each environment's account, region and profile
+  from the stack, in `TARGETS`, rather than from the config folder's YAML, which needs the infrastructure's packages.
+- **It publishes only what the steps before it made.** The Build step records each web build's hash, the MacApp step
+  the hash of what it hands on, and the signing step its output's, as CodePipeline variables, which no later step can
+  change. Publishing hashes its copy of each artifact and stops before uploading anything when one differs.
+- **The suites run between its two steps.** `publish-<env>` uploads and switches, and hands the version and the surfaces
+  it switched to the Check step, whose suites record `PASSED`, and to `confirm-<env>`, which keeps the release, and on
+  prod records it for `make release-tag`, or switches back what it switched.
+
+Changing the publishing roles changes both the pipeline stack and the environments' stacks. The pipeline deploys the
+environments' stacks itself, so deploy the pipeline stack with the change before the first run that has it: pause the
+pipeline (`make pipeline-pause`), merge, `make deploy ENV=pipeline`, then `make pipeline-resume` and `make promote`.
 
 ## The release keys
 

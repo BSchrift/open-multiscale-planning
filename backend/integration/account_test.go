@@ -176,7 +176,11 @@ func TestAnExportHoldsOnlyItsOwnersData(t *testing.T) {
 func TestTheAccountRoutesNeedTheirOwnersToken(t *testing.T) {
 	needs(t)
 	for _, route := range [][2]string{{"POST", "/account/export"}, {"GET", "/account/export"}, {"POST", "/account/delete"}} {
-		if res := request(t, route[0], route[1], "", []byte(`{"confirm":"DELETE","sub":"x"}`)); res.status != 401 {
+		var body []byte
+		if route[0] == "POST" {
+			body = []byte(`{"confirm":"DELETE","sub":"x"}`)
+		}
+		if res := request(t, route[0], route[1], "", body); res.status != 401 {
 			t.Errorf("%v without a token: %d", route, res.status)
 		}
 	}

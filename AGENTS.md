@@ -111,10 +111,11 @@ For contributors and agents alike. None of this needs a deployment or AWS access
 | Sync, queries or storage speed | `HISTORY_REPORT_ONLY=1 make test-history`, and note the numbers in the PR |
 | A large refactor | `make test`, `make test-e2e` and `make test-ios` |
 
-**Code that touches native APIs** (Capacitor, the storage adapter, notifications, widgets, the keyboard or safe area,
-the app's lifecycle) goes in `frontend/scripts/native-boundary.txt` in the same PR: CI runs the iPhone Simulator on a PR
-only for what reaches it. A PR that changes a flow an iPhone test walks gets the `ios` label. To see how CI will decide,
-with the frontend's packages installed:
+**CI runs the iPhone Simulator on a PR only for the iPhone's native code, its app shell and what runs its tests**
+(`frontend/ios/`, `capacitor.config.json`, the packages, Capacitor's adapter, `make test-ios` and `ci.yml`). A PR whose
+web change the iPhone would see differently gets the `ios` label: one that changes a flow an iPhone test walks, code that
+branches on the iPhone (the keyboard, the safe area, the phone's text size), or what native code takes in (the database
+and queries, reminders, the widgets' snapshot, the share queue, app links, updates). To see how CI will decide:
 `git diff --name-only --no-renames origin/main... | scripts/ci-changes.sh pull_request`.
 
 **3. Smoke test it as a person.**

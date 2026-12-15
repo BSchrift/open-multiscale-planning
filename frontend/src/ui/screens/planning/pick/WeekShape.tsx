@@ -43,7 +43,7 @@ export function WeekShape(props: PickProps & { phone: boolean; preview: { projec
   const suggestRef = useRef<HTMLButtonElement>(null);
   const aimsRef = useRef<HTMLButtonElement>(null);
   const namesId = useId();
-  const need = needOf(view);
+  const need = needOf(view, props.next);
   const oo = view.oneOffs.planned;
   const { preview } = props;
   const planned = model.numbers.planned;
@@ -109,7 +109,7 @@ export function WeekShape(props: PickProps & { phone: boolean; preview: { projec
             {need.names}
           </span>
           <Button variant="primary" type="button" data-continue aria-label={need.words.next} aria-describedby={need.words.n ? namesId : undefined} onClick={props.onNext}>
-            Continue to scheduling
+            {props.next}
           </Button>
         </>
       )}

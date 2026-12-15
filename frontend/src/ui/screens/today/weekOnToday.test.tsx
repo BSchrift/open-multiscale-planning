@@ -461,7 +461,7 @@ describe("the week's strip and figures on Today", () => {
     await open({ now: '2026-11-09T20:00:00Z', seed: (w) => w.set('time_block', 'b1', { started_at: at('18:00', TUE) }) });
     await userEvent.click(await screen.findByRole('button', { name: 'Previous week' }));
     expect(await screen.findByText('Nov 2 to Nov 8')).toBeVisible();
-    expect((await strip())[0]).toHaveAccessibleName('Mon Nov 2, 1h planned');
+    expect((await strip())[0]).toHaveAccessibleName('Mon Nov 2, M 2, 1h planned');
     expect(screen.queryByText(/ free of /)).toBeNull();
   });
 
@@ -658,7 +658,7 @@ describe("the week's blocks on Today's day", () => {
 describe("adding a task to this week on Today", () => {
   it("Add a task in the footer's sheet places one at a suggested time", async () => {
     const t = await open({ seed: async (w) => { await planned(w); await setWeekPick(w, MON, 't1', 180); } });
-    await userEvent.click(await screen.findByRole('button', { name: /^\d+ to schedule/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^(This|Next) week: \d+ to schedule/ }));
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'To schedule' })).getByRole('button', { name: 'Add a task' }));
     const drawer = await screen.findByRole('dialog', { name: 'Add to this week' });
     await userEvent.click(within(drawer).getByRole('button', { name: /^Paint the fence/ }));

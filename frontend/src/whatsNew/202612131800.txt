@@ -1,1 +1,1 @@
-Shift days, on Week and under Today's week strip on phone, moves the plan off the days you choose and keeps them free for the rest of the week. Reset this week's plan is now in Week's ⋯.
+Shift days moves the plan off the days you choose and keeps them free, and Reset is now in Week's ⋯.

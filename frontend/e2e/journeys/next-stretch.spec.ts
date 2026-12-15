@@ -1,5 +1,5 @@
 import { expect, test } from '../platform';
-import { skipPlanningOnToday, startPlanningThenUndo } from '../seed';
+import { startPlanningThenUndo } from '../seed';
 import { askOnBlock } from '../today';
 import { addMilestones, addProject, addTasks, chicago, firstRun, goals, jumpTo, openProject, pane, processTo, start, tab, TZ } from './journey';
 
@@ -16,7 +16,6 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   const goal = 'Learn to bake bread';
   const errors = await start(page, chicago('2026-12-07', '09:00')); // Monday, in the last quarter of 2026.
   await firstRun(page, goal);
-  await skipPlanningOnToday(page);
 
   // The first plan is for this stretch, from today to the quarter's end.
   await tab(page, phone, 'Plan');
@@ -68,7 +67,10 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   // The Saturday after Christmas: the stretch ends Dec 31, so it's time to plan Jan 1 to Mar 31.
   await jumpTo(page, chicago('2026-12-26', '10:00'));
   await tab(page, phone, 'Plan');
-  await plan.getByRole('button', { name: /^(Plan now|Plan the next stretch)/ }).first().click();
+  // On phone a finger presses it, as a person's does. A mouse left resting where the button was holds the toast that
+  // starting brings over that spot, and over + New goal under it.
+  const planNow = plan.getByRole('button', { name: /^(Plan now|Plan the next stretch)/ }).first();
+  await (phone ? planNow.tap() : planNow.click());
   const steps = page.getByRole('navigation', { name: 'Planning steps' });
   const next = (name: string) => (phone ? page.locator('.flowbot').getByRole('button', { name }) : page.getByRole('button', { name, exact: true })).click();
 

@@ -192,10 +192,13 @@ test('an Inbox item opens in its popup to be renamed and described, and still go
   await expect(popupOf(page, 'Fix the side gate').locator('.notes strong')).toHaveText('shed');
   await page.keyboard.press('Escape');
 
-  // Process is still reached from the row: its Process button on desktop, › on phone.
-  const process = inbox.getByRole('button', { name: 'Process Fix the side gate' });
-  if (phone) await expectTapTarget(process);
-  await process.click();
+  // Process is still reached from the popup, and on desktop from the row's own Process.
+  if (phone) {
+    await renamed.click();
+    await popupOf(page, 'Fix the side gate').getByRole('region', { name: 'Actions' }).getByRole('button', { name: 'Process' }).click();
+  } else {
+    await inbox.getByRole('button', { name: 'Process Fix the side gate' }).click();
+  }
   await expect(page.getByText('Fix the side gate', { exact: true }).last()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Choose where it goes' })).toBeVisible();
 });

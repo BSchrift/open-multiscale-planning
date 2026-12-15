@@ -270,7 +270,7 @@ describe('the Inbox step', () => {
     expect(screen.queryByText(/Inbox is empty/)).toBeNull();
   });
 
-  it('on phone lists rows as the Inbox does, each name opening its popup and each › the cards on it', async () => {
+  it('on phone lists rows as the Inbox does, each name opening its popup and its Process button the cards on it', async () => {
     const t = await openPlanning({
       layout: 'phone',
       seed: (w) => w.create('task', { kind: 'inbox', title: 'Return the library books', estimate_min: 30 }, 'i1'),

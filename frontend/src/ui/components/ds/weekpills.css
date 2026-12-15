@@ -21,11 +21,15 @@
   line-height: var(--lh-label);
 }
 
-/* In a form whose labels sit above their fields, "Add to" sits above the pills in the same label style. */
+/* In a form whose labels sit above their fields, "Add to" sits above the pills in the same label style. It's never
+   shorter than what it holds: in a sheet with more than fits, as Pick's time popover at the largest text, a min-height
+   let it shrink to one row, and its pills then wrapped into a column beside "Add to", off the sheet's edge and under
+   Save. */
 .weekpills.stacked {
   flex-direction: column;
   align-items: flex-start;
   gap: 0;
+  min-height: auto;
 }
 
 .weekpills.stacked > .weeklbl {
@@ -59,6 +63,11 @@
 
 [data-layout='phone'] .weekpill {
   min-height: var(--tap);
+}
+/* Under its label a pill has the form's whole width, so one wider than that, as a week's dates at the accessibility
+   text sizes, wraps its words inside it. */
+.weekpills.stacked .weekpill {
+  white-space: normal;
 }
 
 .weekface {

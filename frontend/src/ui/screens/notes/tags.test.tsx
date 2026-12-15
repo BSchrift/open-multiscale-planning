@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { inboxTasks } from '../../../core/queries';
 import { getRecord } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import type { TagFilter } from '../../../core/tags';
+import { filtered, pills, slotButton } from '../tags-testing';
 import { renderScreen } from '../../app/testing';
 
 afterEach(() => {
@@ -24,13 +24,8 @@ async function seed(w: Writer) {
   await w.create('task', { kind: 'inbox', title: 'Pick up the dry cleaning', tags: ['errands'] }, 'i1');
 }
 
-/** The tag filter as the slot keeps it on this device, chosen today. */
-const filtered = (filter: TagFilter) => localStorage.setItem('multiscale.tagFilter', JSON.stringify({ ...filter, day: '2026-11-02' }));
-
 const titles = () => [...document.querySelectorAll('.nrow .ntitle')].map((n) => n.textContent);
 const row = (title: string) => screen.getByRole('button', { name: title });
-const pills = (el: Element) => [...el.querySelectorAll('.tagpill')].map((p) => p.textContent);
-const slotButton = () => screen.getByRole('button', { name: /^Tags, showing/ });
 const heading = () => screen.getByRole('heading', { name: 'Notes', level: 1 });
 const status = () => document.getElementById(heading().getAttribute('aria-describedby')!);
 const search = () => screen.getByRole('searchbox', { name: 'Search notes' });

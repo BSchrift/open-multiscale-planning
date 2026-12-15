@@ -227,6 +227,9 @@ describe('the timeline', () => {
       await userEvent.click(within(await screen.findByRole('menu', { name: 'Move to' })).getByRole('menuitem', { name: 'Tomorrow, 4pm' }));
       const ask = await screen.findByRole('dialog', { name: 'Schedule both at the same time?' });
       expect(ask).toHaveTextContent('Write the report overlaps Paint the fence.');
+      // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+      expect(within(ask).getByText('Write the report overlaps Paint the fence.').childNodes).toHaveLength(1);
+      expect(within(ask).getByText('Replace takes Paint the fence off the calendar, to place again.').childNodes).toHaveLength(1);
       await waitFor(() => expect(within(ask).getByRole('button', { name: 'Keep both' })).toHaveFocus());
       return ask;
     };
@@ -585,13 +588,17 @@ describe.each(['desktop', 'phone'] as const)('blocks at the same time on the tim
       const more = screen.getByRole('button', { name: '+2 more: Piano practice and Call the editor' });
       await userEvent.click(more);
       const list = await dialog('Blocks from 4pm to 5pm');
+      expect(within(list).getByText('Practice, 4pm to 4:30pm').childNodes).toHaveLength(1);
       await userEvent.click(within(list).getByRole('button', { name: /^Piano practice, 4pm to 4:30pm, Practice\. Overlaps Write the report and Call the editor\.$/ }));
       // A task's block in the list opens the task's popup, with its section.
       await userEvent.click(within(await dialog('Piano practice')).getByRole('button', { name: 'Cancel' }));
       await userEvent.click(screen.getByRole('button', { name: '+2 more: Piano practice and Call the editor' }));
       await userEvent.click(within(await dialog('Blocks from 4pm to 5pm')).getByRole('button', { name: /^Call the editor, 4:15pm to 4:45pm/ }));
       const popup = await taskPopup('Call the editor');
-      expect(within(within(popup).getByRole('region', { name: 'Time block' })).getByText('Mon Nov 2, 4:15pm to 4:45pm')).toBeVisible();
+      const section = within(popup).getByRole('region', { name: 'Time block' });
+      expect(within(section).getByText('Mon Nov 2, 4:15pm to 4:45pm')).toBeVisible();
+      expect(within(section).getByText('Mon Nov 2, 4:15pm to 4:45pm').childNodes).toHaveLength(1);
+      expect((await within(section).findByText(/^(Goal|Project):$/)).childNodes).toHaveLength(1);
     } finally {
       measure.mockRestore();
     }

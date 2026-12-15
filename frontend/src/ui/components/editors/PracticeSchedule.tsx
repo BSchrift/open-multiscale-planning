@@ -227,8 +227,7 @@ export function ScheduleFields(props: { value: ScheduleDraft; onChange(s: Schedu
           </div>
           {chips('Preferred days')}
           <div className="small quiet">
-            {isAll(s.days) || !s.days.length ? 'On any days.' : `${list(s.days.map((d) => dayWord(d, false)))} first.`} Planning spreads them out, one a day at
-            most.
+            {`${isAll(s.days) || !s.days.length ? 'On any days.' : `${list(s.days.map((d) => dayWord(d, false)))} first.`} Planning spreads them out, one a day at most.`}
           </div>
         </div>
       )}
@@ -253,7 +252,7 @@ export function ScheduleFields(props: { value: ScheduleDraft; onChange(s: Schedu
           onChange={(event) => set({ length: Number(event.target.value) })}
         />
         <div className="small quiet">
-          {sessions} {sessions === 1 ? 'session' : 'sessions'}, {formatMinutes(sessions * s.length)} a week
+          {`${sessions} ${sessions === 1 ? 'session' : 'sessions'}, ${formatMinutes(sessions * s.length)} a week`}
         </div>
       </div>
       <fieldset className="plainset stack8">

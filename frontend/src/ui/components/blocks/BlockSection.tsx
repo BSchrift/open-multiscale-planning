@@ -144,9 +144,7 @@ export function BlockSection(props: {
 
   return (
     <section ref={ref} className="blocksec stack8" aria-label="Time block" tabIndex={-1}>
-      <div className="strong">
-        {dayName(date)}, {formatRange(block.start, block.end, zone)}
-      </div>
+      <div className="strong">{`${dayName(date)}, ${formatRange(block.start, block.end, zone)}`}</div>
       <div className="stack8 small">
         <BlockDetailBody block={block} />
       </div>

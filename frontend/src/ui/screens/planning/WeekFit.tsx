@@ -136,9 +136,7 @@ export function WeekFit(props: { week: LocalDate; phone: boolean; preview: FitPr
         {freed > 0 && <span className="mgone" style={{ left: pct(fill / scale), width: pct(freed / scale) }} />}
         <span className="mtick" style={{ left: pct(open / scale) }} />
       </span>
-      <span className={over ? 'over' : undefined}>
-        {words} · {left}
-      </span>
+      <span className={over ? 'over' : undefined}>{`${words} · ${left}`}</span>
       {note && (
         <span key={note} className="fdelta" aria-hidden="true">
           {note}

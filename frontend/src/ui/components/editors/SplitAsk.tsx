@@ -108,7 +108,7 @@ export function SplitAsk(props: { ask: Shortened; sheet?: boolean; onDone(): voi
           Change the estimate
         </Button>
       </div>
-      <div className="small quiet">Split it keeps {rest} to schedule. Change the estimate takes it off the task.</div>
+      <div className="small quiet">{`Split it keeps ${rest} to schedule. Change the estimate takes it off the task.`}</div>
       <div className="sr" role="status">
         {said}
       </div>

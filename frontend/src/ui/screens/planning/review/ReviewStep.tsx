@@ -47,10 +47,10 @@ export function ReviewStep(props: { week: LocalDate; data: PlanningData | undefi
           {!unmet.length && <p className="quiet">All weekly aims are reached.</p>}
           {unmet.map((r) => (
             <div key={r.bucket} className="small">
-              {name(r.bucket)}: {formatMinutes(r.got)} of {formatMinutes(r.aim)} aim
+              {`${name(r.bucket)}: ${formatMinutes(r.got)} of ${formatMinutes(r.aim)} aim`}
             </div>
           ))}
-          {left > 0 && <p className="quiet">{formatMinutes(left)} of what you picked isn't scheduled.</p>}
+          {left > 0 && <p className="quiet">{`${formatMinutes(left)} of what you picked isn't scheduled.`}</p>}
           {data.calendar?.connected && <p className="quiet">Finishing pushes these blocks to the Time blocks calendar.</p>}
         </div>
       </div>

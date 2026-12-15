@@ -114,6 +114,9 @@ describe('the practice editor', () => {
     await userEvent.click(within(e.days()).getByRole('button', { name: 'Every day' }));
     expect(within(e.editor).getByText(/^On any days\. Planning spreads them out, one a day at most\.$/)).toBeVisible();
     expect(within(e.editor).getByText('3 sessions, 1h 30m a week')).toBeVisible();
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(within(e.editor).getByText(/^On any days\. Planning spreads them out, one a day at most\.$/).childNodes).toHaveLength(1);
+    expect(within(e.editor).getByText('3 sessions, 1h 30m a week').childNodes).toHaveLength(1);
     await e.save();
     expect(await e.read()).toMatchObject({ per: 'week', target_min: 90, sessions: 3, days: [0, 1, 2, 3, 4, 5, 6] });
   });

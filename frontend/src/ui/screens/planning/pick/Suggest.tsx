@@ -25,9 +25,7 @@ export function SuggestPreview(props: PickProps & { phone: boolean; onClose(): v
   return (
     <Popover label="Add suggested" onClose={props.onClose}>
       <h2>Add suggested</h2>
-      <p className="small quiet">
-        {rows.length} {rows.length === 1 ? 'task' : 'tasks'}, {formatMinutes(total)}. Untick any you don’t want.
-      </p>
+      <p className="small quiet">{`${rows.length} ${rows.length === 1 ? 'task' : 'tasks'}, ${formatMinutes(total)}. Untick any you don’t want.`}</p>
       <ul className="picklist sugglist">
         {rows.map(({ r, where }) => (
           <li key={r.c.task.id}>

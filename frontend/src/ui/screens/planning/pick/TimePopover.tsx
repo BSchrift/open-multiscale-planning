@@ -53,7 +53,7 @@ export function TimePopover(props: {
     <Popover label={row.title} onClose={leave}>
       <h2>{row.title}</h2>
       {full ? (
-        <p className="small">{estimate ? `All ${formatMinutes(estimate)} is` : `${ahead} is`} on your calendar this week.</p>
+        <p className="small">{`${estimate ? `All ${formatMinutes(estimate)} is` : `${ahead} is`} on your calendar this week.`}</p>
       ) : (
         <>
           <div className="estslider">
@@ -79,7 +79,7 @@ export function TimePopover(props: {
           </div>
           {row.c.ahead > 0 && (
             <p id={`${id}-ahead`} className="small quiet">
-              {ahead} already on your calendar
+              {`${ahead} already on your calendar`}
             </p>
           )}
         </>

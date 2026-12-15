@@ -21,6 +21,9 @@ describe('the planning frame', () => {
     expect(screen.getByRole('button', { name: 'Previous step' })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Next step' }));
     expect(within(steps).getByRole('button', { name: '2. Pick tasks' })).toHaveAttribute('aria-current', 'step');
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element. Its link is the other child.
+    const inbox = await screen.findByText('1 still in your Inbox. Sort them to pick them here.');
+    expect([...inbox.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE)).toHaveLength(1);
     await userEvent.click(within(steps).getByRole('button', { name: '4. Review' }));
     expect(screen.getByRole('button', { name: 'Next step' })).toBeDisabled();
   });
@@ -185,6 +188,7 @@ describe('Does it fit?', () => {
     await openPlanning({ step: 1, seed: seedWeek });
     // Paint the fence is dated this week, so it starts picked: 1h 30m of the 98h left.
     await waitFor(() => expect(fit()).toHaveTextContent('1h 30m of 98h · 96h 30m free'));
+    expect(within(fit()).getByText('1h 30m of 98h · 96h 30m free').childNodes).toHaveLength(1);
     await userEvent.click(screen.getByRole('button', { name: 'Add 2h to this week: Collect the sources' }));
     await waitFor(() => expect(fit()).toHaveTextContent('3h 30m of 98h · 94h 30m free'));
     const delta = within(fit()).getByText('+2h');
@@ -287,9 +291,9 @@ describe('the Review step', () => {
     const close = vi.fn();
     const t = await openPlanning({ step: 3, seed: seedWeek, close });
     expect(await screen.findByRole('heading', { name: '2 aims not reached' })).toBeInTheDocument();
-    expect(screen.getByText('Write the report: 0m of 4h aim')).toBeInTheDocument();
+    expect(screen.getByText('Write the report: 0m of 4h aim').childNodes).toHaveLength(1);
     expect(screen.getByText('Learn to bake bread: 0m of 2h aim')).toBeInTheDocument();
-    expect(await screen.findByText("1h 30m of what you picked isn't scheduled.")).toBeInTheDocument();
+    expect((await screen.findByText("1h 30m of what you picked isn't scheduled.")).childNodes).toHaveLength(1);
     expect(screen.getByText('98h free')).toBeInTheDocument();
     // The same card as Week's, with each part of the bar named on hover.
     const used = screen.getByRole('region', { name: "How this week's time is used" });
@@ -364,6 +368,7 @@ describe('the Review step', () => {
       expect(within(next).getByText('Same time as today')).toBeVisible();
       await userEvent.click(within(next).getByRole('button', { name: 'Schedule planning for Sunday, Nov 15 at 5pm' }));
       expect(await within(next).findByText('Scheduled for Sun Nov 15, 5pm.')).toBeVisible();
+      expect(within(next).getByText('Scheduled for Sun Nov 15, 5pm.').childNodes).toHaveLength(1);
       const blocks = async () => (await listRecords(t.db, 'time_block')).filter((b) => b.task_id === 'planning:week:2026-11-16' && !b.deleted_at);
       expect(await blocks()).toMatchObject([{ start: '2026-11-15T23:00:00Z', end: '2026-11-15T23:30:00Z' }]);
       await userEvent.click(within(next).getByRole('button', { name: 'Undo' }));

@@ -43,6 +43,8 @@ describe('Capture on desktop', () => {
     expect(await screen.findByRole('combobox', { name: 'Capture to Inbox' })).toHaveFocus();
     expect(screen.getByRole('slider', { name: 'Time' })).toHaveAttribute('aria-valuetext', 'No estimate');
     expect(screen.getByText('Saves to Inbox')).toBeInTheDocument();
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(screen.getByText('Saves to Inbox').childNodes).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Add details' })).toHaveAttribute('aria-expanded', 'false');
     expect(field()).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('listbox')).toBeNull();
@@ -235,6 +237,7 @@ describe('Capture on phone', () => {
     const t = await open('phone');
     expect(screen.getByRole('dialog', { name: 'Capture' })).toBeInTheDocument();
     expect(await screen.findByRole('combobox', { name: 'Capture to Inbox' })).toHaveFocus();
+    expect(screen.getByText('Capture to Inbox').childNodes).toHaveLength(1);
     await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'Paint the fence');
     expect(screen.getByRole('combobox', { name: 'Capture to Paint the fence' })).toBeInTheDocument();

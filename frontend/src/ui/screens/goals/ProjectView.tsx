@@ -366,7 +366,7 @@ export function ProjectBody(props: {
                 <MilestoneDiamond state={doneDiamond(plan, ctx)} />
                 Project end
               </span>
-              <span className="small quiet">due {formatDate(plan.project.end)}</span>
+              <span className="small quiet">{`due ${formatDate(plan.project.end)}`}</span>
             </div>
           </div>
           {isOpen(LOOSE) && <div className="mstasks">{taskRows(loose, false, 'Project end')}</div>}

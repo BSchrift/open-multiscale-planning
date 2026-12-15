@@ -54,7 +54,7 @@ export function TagPills(props: { tags: readonly string[]; colourOf(tag: string)
         ))}
         {more > 0 && <span className="tagmore">+{more}</span>}
       </span>
-      <span className="sr">tags: {tags.join(', ')}</span>
+      <span className="sr">{`tags: ${tags.join(', ')}`}</span>
     </span>
   );
 }

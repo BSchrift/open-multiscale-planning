@@ -68,7 +68,8 @@ export function ShiftPanel(props: { plan: ShiftPlan; connected: boolean; onClose
         {plan.moves.map((m) => {
           const times = (
             <>
-              <span className="done">{formatRange(m.block.start, m.block.end, zone)}</span> now {formatRange(m.start, m.end, zone)}
+              <span className="done">{formatRange(m.block.start, m.block.end, zone)}</span>
+              {` now ${formatRange(m.start, m.end, zone)}`}
             </>
           );
           return phone ? (
@@ -84,7 +85,7 @@ export function ShiftPanel(props: { plan: ShiftPlan; connected: boolean; onClose
           );
         })}
       </ul>
-      {plan.runs_past !== null && <p className="small">That runs past {formatTimeOfDay(plan.runs_past)}.</p>}
+      {plan.runs_past !== null && <p className="small">{`That runs past ${formatTimeOfDay(plan.runs_past)}.`}</p>}
       <div className="row">
         <Button variant="primary" className={phone ? ' grow' : ''} type="button" disabled={write.pending} onClick={() => void apply()}>
           Apply

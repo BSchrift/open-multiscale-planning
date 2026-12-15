@@ -113,7 +113,7 @@ function AddAttachment(props: { count: number; onAdd(a: NewAttachment): Promise<
         </p>
       )}
       {props.count >= MAX_PER_TASK ? (
-        <p className="small quiet">A task can have up to {MAX_PER_TASK} attachments.</p>
+        <p className="small quiet">{`A task can have up to ${MAX_PER_TASK} attachments.`}</p>
       ) : linking ? (
         <LinkForm onAdd={addLink} onCancel={() => setLinking(false)} />
       ) : (

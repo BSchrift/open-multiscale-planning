@@ -370,9 +370,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
             {split && <SplitAsk ask={split} onDone={() => setSplit(null)} />}
             {lastMoved && !drafted && (
               <div className="stack8" role="status" aria-label="Last change">
-                <div className="small strong">
-                  {lastMoved.title}, {dayName(lastMoved.date)}, {slotRange(lastMoved)}
-                </div>
+                <div className="small strong">{`${lastMoved.title}, ${dayName(lastMoved.date)}, ${slotRange(lastMoved)}`}</div>
                 {slotNotes(lastMoved, { kind: lastMoved.kind === 'one_off' ? 'one_off' : 'project' }, model.ctx).map((n) => (
                   <div key={n} className="small wknote">
                     {n}
@@ -677,10 +675,8 @@ function Placing(props: {
   return (
     <div className="scheddetail stack8">
       <div className="small quiet">{props.context}</div>
-      <div className="strong">
-        {dayName(draft.date)}, {slotRange(draft)} ({formatMinutes(len)})
-      </div>
-      {left !== undefined && len < left && <div className="small">{formatMinutes(left - len)} more of this task stays to place</div>}
+      <div className="strong">{`${dayName(draft.date)}, ${slotRange(draft)} (${formatMinutes(len)})`}</div>
+      {left !== undefined && len < left && <div className="small">{`${formatMinutes(left - len)} more of this task stays to place`}</div>}
       {notes.map((n) => (
         <div key={n} className="small wknote">
           {n}

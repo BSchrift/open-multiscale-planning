@@ -490,7 +490,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
           <div className="capgrab" onPointerDown={(e) => dragToClose(e, close)}>
             <div className="capgrabber" aria-hidden="true" />
             <label className="strong" htmlFor={ids.field}>
-              Capture to {place}
+              {`Capture to ${place}`}
             </label>
           </div>
           {when}
@@ -608,7 +608,7 @@ export function Capture(props: { layout: Layout; close(): void; slot?: CaptureSl
             {!saved && (
               <>
                 <span className="row">
-                  <span>Saves to {savesTo}</span>
+                  <span>{`Saves to ${savesTo}`}</span>
                   {detailsToggle('capact')}
                 </span>
                 <span className="row capkeys">

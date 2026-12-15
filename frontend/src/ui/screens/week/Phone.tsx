@@ -459,9 +459,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
     <div className="tray dragbar">
       <div role="status">
         {edBlock && (
-          <div className="small strong">
-            {edBlock.title}, {dayName(edBlock.date)}, {slotRange(edBlock)}
-          </div>
+          <div className="small strong">{`${edBlock.title}, ${dayName(edBlock.date)}, ${slotRange(edBlock)}`}</div>
         )}
         {edBlock && <div className="small">{slotNotes(edBlock, { kind: edBlock.kind === 'one_off' ? 'one_off' : 'project' }, model.ctx).join(' ')}</div>}
       </div>
@@ -640,7 +638,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
             <div className="sffootrow">
               <span className="sfsum">
                 <span className="strong">{gated ? 'Not planned yet' : `${formatMinutes(stripModel.planned.total)} planned`}</span>{' '}
-                <span className="quiet">{formatMinutes(weekFree(stripWeek, stripCtx))} free</span>
+                <span className="quiet">{`${formatMinutes(weekFree(stripWeek, stripCtx))} free`}</span>
               </span>
               {!placing && host.foot(w)}
             </div>
@@ -1104,9 +1102,7 @@ function AddChoice(props: { row: AddRow; len: Minutes; model: WeekModel; onLengt
         Choose another time
       </Button>
       {row.left > len && (
-        <p className="small quiet">
-          {formatMinutes(row.left - len)} of {formatMinutes(row.left)} stays unslotted after this block.
-        </p>
+        <p className="small quiet">{`${formatMinutes(row.left - len)} of ${formatMinutes(row.left)} stays unslotted after this block.`}</p>
       )}
     </div>
   );

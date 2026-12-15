@@ -58,9 +58,7 @@ export function MoreButton<T extends Listed>(props: {
               const body = (
                 <>
                   <span>{item.title}</span>
-                  <span className="small quiet">
-                    {KIND_WORD[item.kind]}, {range(item)}
-                  </span>
+                  <span className="small quiet">{`${KIND_WORD[item.kind]}, ${range(item)}`}</span>
                 </>
               );
               return (

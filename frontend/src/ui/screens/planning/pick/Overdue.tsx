@@ -50,7 +50,7 @@ function UpdateDate(props: ListProps & { plan: ProjectPlan; milestone: Milestone
               Add its open {add.length === 1 ? 'task' : 'tasks'}, {listed(add)}, to this week
             </label>
           )}
-          {joins(date) && <p className="small keepnote">{formatDate(date)} is inside this stretch, so the project joins it and its tag goes.</p>}
+          {joins(date) && <p className="small keepnote">{`${formatDate(date)} is inside this stretch, so the project joins it and its tag goes.`}</p>}
         </>
       )}
       onSet={(date) => {
@@ -159,10 +159,7 @@ export function AskRow(props: ListProps & { row: PickTask }) {
         <button className="tt" type="button" aria-haspopup="dialog" aria-label={`Edit task ${r.title}`} onClick={() => openTask(r.c.task.id, r.note)}>
           {r.title}
         </button>
-        <span className="tm late">
-          Needs a new time: {r.reason ? `${r.reason.charAt(0).toLowerCase()}${r.reason.slice(1)}, ` : ''}
-          {formatMinutes(r.c.left)}
-        </span>
+        <span className="tm late">{`Needs a new time: ${r.reason ? `${r.reason.charAt(0).toLowerCase()}${r.reason.slice(1)}, ` : ''}${formatMinutes(r.c.left)}`}</span>
       </span>
       {phone ? <Answer name={`${r.title}, needs a new time`} open={open} onToggle={() => setOpen(!open)} /> : choices}
       {phone && open && choices}

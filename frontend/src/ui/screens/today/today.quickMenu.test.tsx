@@ -211,6 +211,8 @@ describe("a block's quick menu", () => {
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Delete task…' }));
     const ask = await screen.findByRole('dialog', { name: 'Delete Write the report?' });
     expect(within(ask).getByText('Its blocks come off the calendar.')).toBeVisible();
+    // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+    expect(within(ask).getByRole('heading', { name: 'Delete Write the report?' }).childNodes).toHaveLength(1);
     await userEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
     expect((await getRecord(t.db, 'task', 't1'))?.deleted_at).toBeFalsy();
     rightClick(await report());

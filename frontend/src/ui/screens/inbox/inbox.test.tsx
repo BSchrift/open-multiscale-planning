@@ -257,6 +257,8 @@ describe('Inbox select mode', () => {
       // While selecting, a row ticks its box rather than opening Process or the popup.
       expect(screen.queryByRole('button', { name: /Call the bank/ })).toBeNull();
       count('0 selected');
+      // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
+      expect(screen.getByText('0 selected').childNodes).toHaveLength(1);
       for (const name of ['Add', 'Make one offs', 'Delete…']) expect(screen.getByRole('button', { name })).toBeDisabled();
 
       await userEvent.click(box('Renew the passport'));
@@ -329,6 +331,7 @@ describe('Inbox select mode', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Select all' }));
     await userEvent.click(screen.getByRole('button', { name: 'Delete…' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Delete 4 items?');
+    expect(within(screen.getByRole('alert')).getByText('Delete 4 items?').childNodes).toHaveLength(1);
     await userEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('button', { name: 'Delete…' })).toHaveFocus();

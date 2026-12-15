@@ -115,8 +115,7 @@ export function DeleteAccountPage(props: { layout: Layout }) {
         Delete my account and data
       </h1>
       <p className={text}>
-        {target?.sameAccount && target.email ? `This deletes the account ${target.email}` : 'This deletes your account'} and everything in it, from Multiscale's servers and
-        from every device you're signed in on. It can't be undone.
+        {`${target?.sameAccount && target.email ? `This deletes the account ${target.email}` : 'This deletes your account'} and everything in it, from Multiscale's servers and from every device you're signed in on. It can't be undone.`}
       </p>
       <section className="stack8" aria-labelledby={`${id}what`}>
         <h2 id={`${id}what`}>What's deleted</h2>
@@ -128,7 +127,7 @@ export function DeleteAccountPage(props: { layout: Layout }) {
             <li>Your sign-in. You can't sign in to this account again.</li>
           </ul>
           <p className={text}>
-            Copies in Multiscale's backups are kept for {BACKUP_DAYS} days, then they're gone too. Nothing is restored from them into an account.
+            {`Copies in Multiscale's backups are kept for ${BACKUP_DAYS} days, then they're gone too. Nothing is restored from them into an account.`}
           </p>
         </div>
       </section>
@@ -154,7 +153,7 @@ export function DeleteAccountPage(props: { layout: Layout }) {
             <p className={text}>You've signed in recently enough to delete.</p>
           ) : (
             <>
-              <p className={text}>To make sure it's you, sign in again. You then have {protocol.account.maxSignInAgeMinutes} minutes to delete.</p>
+              <p className={text}>{`To make sure it's you, sign in again. You then have ${protocol.account.maxSignInAgeMinutes} minutes to delete.`}</p>
               <div className="row">
                 <Button {...btn} variant="primary" type="button" disabled={!sync} onClick={() => void sync?.signIn({ again: true })}>
                   Sign in again

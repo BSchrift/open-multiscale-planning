@@ -437,6 +437,25 @@ describe('picked tag colours', () => {
   });
 });
 
+describe('list entries past the scheduling period', () => {
+  afterEach(() => configureRetention(null));
+
+  // Retention: a project's slip log and the pinned stretches lose them though no one writes the record again.
+  it('go after a sync that pulled to the end, and never at launch or after a sync that failed', async () => {
+    const t = await setup();
+    // Written before retention, so the write trimmed nothing.
+    await transact(t.db, t.clock, (w) =>
+      w.create('project', { title: 'Shed', state: 'active', start: '2024-01-01', end: '2027-06-01', slip_log: [{ at: '2024-02-01T00:00:00Z', kind: 'move', text: 'Moved.' }] }, 'shed'),
+    );
+    configureRetention({ scheduling: parsePeriod('P2Y'), closed: parsePeriod('P5Y'), deleted: parsePeriod('P30D') });
+    t.send.mockRejectedValueOnce(new SyncError('offline'));
+    await t.runner.syncNow();
+    expect((await getRecord(t.db, 'project', 'shed'))!.slip_log).toHaveLength(1);
+    await t.runner.syncNow();
+    expect((await getRecord(t.db, 'project', 'shed'))!.slip_log).toEqual([]);
+  });
+});
+
 describe('what Settings shows', () => {
   it('records the last sync time on success and clears any old error', async () => {
     const t = await setup();

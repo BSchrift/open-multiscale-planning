@@ -25,7 +25,7 @@ import type { Clock } from './clock';
 import { nowInstant } from './dates';
 import { getMeta, META, refreshStatistics, setMeta } from './db';
 import type { Db } from './db';
-import { backfillExpiry, expireLocal } from './expiry';
+import { backfillExpiry, expireLocal, trimLists } from './expiry';
 import { createFiles } from './files';
 import { perf } from './perf';
 import type { FileBytes, FilesApi } from './files';
@@ -164,6 +164,8 @@ export function createSyncRunner(deps: {
     await expire(removeExpired);
     // After that pass, and only after a pull that reached the end, which could have brought an item with the tag.
     await expire(() => pruneTagColours(db, clock));
+    // Likewise: a trim writes the list as this device holds it.
+    await expire(() => trimLists(db, clock));
     await deps.afterSync?.().catch((err: unknown) => console.error('After sync failed', err));
   }
 

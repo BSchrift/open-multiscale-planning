@@ -14,20 +14,23 @@ import { KIND_LABELS } from '../../../../core/weekNumbers';
 import type { DayNumbers, WeekNumbers } from '../../../../core/weekNumbers';
 import type { Layout } from '../../../app/registry';
 import { useApp, useQuery } from '../../../app/store';
+import type { PlanningData, WeekModel } from '../model';
 import { Button } from '../../../components/ds/Button';
 import { Icon } from '../../../components/ds/Icon';
 import { PlanningTimes } from '../../../components/planning/PlanningTimes';
 import { usePlanningTimes } from '../../../components/planning/usePlanning';
 import { KIND_SEG } from '../../../components/week/TimeUse';
 import { dayName, placedBlocks } from '../../../components/weekgrid';
-import { loadPlanning, weekModel } from '../model';
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 /** "Sun Nov 22, 4pm", as the row and Finish's toast say it. */
 export const planningWhen = (slot: Slot) => `${dayName(slot.date)}, ${formatTimeOfDay(slot.start)}`;
 
+/** data and model: the week as planning read it for every step. */
 export function ReviewStep(props: {
   week: LocalDate;
+  data: PlanningData | undefined;
+  model: WeekModel | undefined;
   began: Instant;
   layout: Layout;
   onFinish(): void;
@@ -36,10 +39,9 @@ export function ReviewStep(props: {
   /** Opens Schedule, on a day when one is given. */
   onSchedule(day?: LocalDate): void;
 }) {
-  const { week, layout } = props;
+  const { week, layout, data } = props;
   const phone = layout === 'phone';
   const { clock } = useApp();
-  const data = useQuery((sql) => loadPlanning(sql, clock, week), [week]).data;
   // Next planning's row sits above Finish plan and has reads of its own, which can come after the rest. Both wait for
   // them, so Finish plan never moves down from under the pointer.
   const next = addWeeks(week, 1);
@@ -59,8 +61,8 @@ export function ReviewStep(props: {
   const { onNextPlanning } = props;
   useEffect(() => onNextPlanning(makes), [onNextPlanning, makes?.date, makes?.start, makes?.end]);
 
-  if (!data) return null;
-  const m = weekModel(data, clock);
+  const m = props.model;
+  if (!data || !m) return null;
   const aims = m.aimRows(m.placedBy).filter((r) => r.aim > 0 && !r.skipped);
   const name = (bucket: string) => (bucket === ONE_OFFS_BUCKET ? 'One offs' : (data.records.projects.find((p) => p.id === bucket)?.title ?? ''));
   // What's picked and not yet placed, from the blocks as drawn on the week, as Week and Schedule count them: one running

@@ -246,7 +246,7 @@ test('at the largest text, each step of weekly planning keeps at least half the 
   await expect(steps).toBeVisible();
   await textSize(page, 53);
   for (const step of ['Inbox', 'Pick', 'Schedule', 'Review']) {
-    const tab = steps.getByRole('button', { name: step, exact: true });
+    const tab = steps.getByRole('button', { name: new RegExp(`^${step}`) });
     await tab.click();
     await expect(tab).toHaveAttribute('aria-current', 'step');
     expect(await scrollingShare(page), `${step}'s share of the screen that scrolls`).toBeGreaterThanOrEqual(0.5);

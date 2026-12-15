@@ -15,17 +15,17 @@ import type { Slot, Work } from '../../../core/slots';
 import { onceWhen } from '../../../core/schedule';
 import type { Minutes } from '../../../core/types';
 import { useNav } from '../../app/nav';
-import { useApp } from '../../app/store';
+import { useApp, useQuery } from '../../app/store';
 import { opensPopup, popFor } from '../../components/blocks/BlockName';
 import type { PopFor } from '../../components/blocks/BlockName';
 import { BlockSection } from '../../components/blocks/BlockSection';
-import { PlanPrompt } from '../../components/PlanPrompt';
-import { PlanningSet } from '../../components/planning/PlanningRow';
+import { PlanCard } from '../../components/planning/PlanCard';
 import { PlanningTimes } from '../../components/planning/PlanningTimes';
-import { planningWeekOf } from '../../../core/planning';
+import { cardWeek, planCard, planningWeekOf } from '../../../core/planning';
 import { isTaskBlock, KIND_WORD } from '../../components/blocks/describe';
 import { usePlanningActions } from '../../components/planning/usePlanning';
 import { TimeUse } from '../../components/week/TimeUse';
+import { loadPlanCard } from '../today/data';
 import { dayName, dragCard, slotRange } from '../../components/weekgrid';
 import { HoldWeekGrid } from '../../components/weekgrid/HoldWeekGrid';
 import type { GridBlock, GridGhost } from '../../components/weekgrid';
@@ -66,6 +66,8 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
   const nav = useNav();
   const act = useWeekActions();
   const planning = usePlanningActions();
+  // What the card to plan reads, as Today has it.
+  const cardInput = useQuery((sql, c) => loadPlanCard(sql, c), []).data;
   /** A block opened in its popup. */
   const [pop, setPop] = useState<PopFor | null>(null);
   /** A block being moved by hand, from Move…'s Choose a time, and where it waits; nothing is saved until Move here. */
@@ -237,6 +239,8 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
   // One thing is placed or moved at a time, and the rest of the week holds still meanwhile.
   const placing = !!plan || !!drafted || !!movingBlock;
   const shiftOpen = shifting && isThis && !placing && !props.planning;
+  // The card to plan, over this week or the week it plans.
+  const card = cardInput && !placing && !props.planning && (offset === 0 || data.week === cardWeek(clock)) ? planCard(cardInput, clock) : null;
   // While Shift days is open, what it would move is drawn dashed where it would go, and what leaves its days isn't drawn.
   const preview = shiftOpen ? shown?.preview : undefined;
   const leaving = new Set(preview ? [...preview.moves, ...preview.stuck].map((x) => x.block.id).concat(preview.sessions.map((s) => s.id)) : []);
@@ -363,7 +367,8 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
             </Button>
           )}
           {/* On next week it plans next week, even with this week's plan left part-way, which waits as it was. */}
-          {(offset === 0 || offset === 1) && !props.gated && !placing && (
+          {/* The card's Start planning stands in for it, except while its planning is set for later. */}
+          {(offset === 0 || offset === 1) && (!card || card.state === 'set') && !placing && (
             <Button type="button" onClick={() => void planning.start(isThis && !model.thisPlanned ? model.current : addWeeks(model.current, 1))}>
               {model.thisPlanned ? 'Plan next week' : 'Start planning'}
             </Button>
@@ -404,8 +409,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
           {!placing && <ResetWeek data={data} offset={offset} asking={{ open: resetAsking, set: setResetAsking }} menu={moreBtn} />}
         </div>
       </div>
-      {props.gated && <PlanPrompt week={data.week} />}
-      {props.planningSet && <PlanningSet week={data.week} block={props.planningSet} />}
+      {card && <PlanCard card={card} />}
       {planningFor && <PlanningTimes for={planningFor} name={planningFor === model.current ? 'this week' : 'next week'} onClose={() => setPlanningFor(null)} />}
       {offset < 0 && <p className="small quiet">Past weeks can be viewed but not changed.</p>}
 

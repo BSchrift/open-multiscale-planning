@@ -1,6 +1,6 @@
-// Today: the block in progress or next, what needs attention, one offs due today and the day's timeline, then a line
-// into Done. When the week isn't planned it opens on a prompt to plan, and after time away on Welcome back. Phone has
-// its own Today, the day's calendar first (Phone.tsx), where the prompt to plan is a row above the day.
+// Today: the card to plan while the week isn't planned, the block in progress or next, what needs attention, one offs
+// due today and the day's timeline, then a line into Done. After time away it opens on Welcome back. Phone has its own
+// Today, the day's calendar first (Phone.tsx), with the same card above the day.
 
 import { useEffect, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
@@ -10,14 +10,13 @@ import { perf } from '../../../core/perf';
 import { useDrawn } from '../../app/drawn';
 import type { ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useNow, useQuery, useStickyState, useToday } from '../../app/store';
-import { PlanningRow, PlanningSet } from '../../components/planning/PlanningRow';
+import { PlanCard } from '../../components/planning/PlanCard';
 import { StretchRow } from '../../components/planning/StretchRow';
-import { BothRows } from '../../components/planning/BothRow';
 import { useFocusLanding } from '../../components/useFocusLanding';
-import { blockAhead, coveredWeek, makeDuePlanningTasks, skipWeek, stretchRow, weekGate, weekRow } from '../../../core/planning';
+import { blockAhead, coveredWeek, makeDuePlanningTasks, skipWeek, stretchRow } from '../../../core/planning';
 import { DoneLine } from '../done/DoneLine';
 import { useCalendarCall } from '../settings/useCalendarCall';
-import { loadToday } from './data';
+import { loadToday, todayCard } from './data';
 import type { TodayData } from './data';
 import { DayTimeline } from './DayTimeline';
 import { NowCard } from './NowCard';
@@ -29,7 +28,7 @@ import { ToSchedule } from './ToSchedule';
 import { ShiftPanel, useConflict } from './ShiftPanel';
 import { usePrompts, usePutAway } from './usePrompts';
 import type { PutAway } from './usePrompts';
-import { Banner, Gate, NextUp, PickOne, Welcome } from './Views';
+import { NextUp, PickOne, Welcome } from './Views';
 import { firstControl, PhoneToday } from './Phone';
 import './today.css';
 import { Button } from '../../components/ds/Button';
@@ -134,19 +133,15 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
     });
   }
 
-  // One planning row at a time: this week's set time, else next week's row, which also takes the place of a skipped
-  // week's banner, since that week is nearly over.
-  const set = weekGate(data.planning.this, clock) === 'set' ? blockAhead(data.planning.this, clock) : undefined;
-  const stretchPlan = data.planning.stretch;
-  // A stretch's block shared with next week covers the week's own row.
-  const covered = !!stretchPlan && coveredWeek(stretchPlan.task) === data.planning.next.week && !!blockAhead(stretchPlan, clock);
-  const nextRow = !set && !covered && weekRow(data.planning.next, clock);
-  // The stretch's row waits behind next week's.
+  // One card to plan at a time. A stretch's block shared with the card's week, from an older app, covers it, and the
+  // stretch's own row waits behind it.
   const stretch = data.planning.stretch;
-  const stretchShown = !set && !nextRow && !!stretch && stretchRow(stretch, clock);
+  const covered = !!stretch && !!blockAhead(stretch, clock) && coveredWeek(stretch.task) === data.planning.next.week;
+  const card = todayCard(data, clock);
+  const shown = card && !(covered && card.planning.week === data.planning.next.week) ? card : null;
+  const stretchShown = !shown && !!stretch && stretchRow(stretch, clock);
   // An unplanned day with nothing on it but planning that's over offers Next up, as an empty day does.
   const work = data.blocks.some((b) => b.task_kind !== 'planning' || (!b.ended_at && instantMs(b.end) > clock.now()));
-  const skipped = unplanned && !!data.planning.this.plan?.planning_skipped_at;
 
   // The day's tasks with no time, in a column beside the day.
   const listRows = dayList(data.tasks, [...data.recent, ...data.ahead], data.completions, data.date, clock);
@@ -155,7 +150,7 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
     <div className={`wrap stack24 today${listRows.length || before.length ? ' dlgrid' : ''}`}>
       <Head date={data.date} title="Today" />
       <DayListColumn rows={listRows} before={before} today={data.date} />
-      {skipped && !nextRow && <Banner />}
+      {shown && <PlanCard card={shown} />}
       <Alerts alerts={alerts} />
       {panel === 'shift' && shift && <ShiftPanel plan={shift} connected={data.connected} onClose={() => setPanel(null)} />}
       {panel === 'queue' && <QueuePanel items={data.queue} onClose={() => setPanel(null)} />}
@@ -163,13 +158,6 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
         <NextUp data={data} pick={props.pick} />
       ) : (
         <NowCard blocks={data.blocks} layout={layout} />
-      )}
-      {set && <PlanningSet week={data.planning.this.week} block={set} />}
-      {/* A first plan, due until it's made, waits behind the week's rather than joining it. */}
-      {nextRow && stretchPlan && !stretchPlan.first && stretchRow(stretchPlan, clock) ? (
-        <BothRows week={data.planning.next} stretch={stretchPlan.stretch} first={stretchPlan.first} onGone={(after) => land(() => firstControl(after))} />
-      ) : (
-        nextRow && <PlanningRow planning={data.planning.next} onGone={(after) => land(() => firstControl(after))} />
       )}
       {stretchShown && <StretchRow stretch={stretch.stretch} first={stretch.first} onGone={(after) => land(() => firstControl(after))} />}
       <ToSchedule date={data.date} />
@@ -180,11 +168,6 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
       {prompt}
     </div>
   );
-}
-
-/** Every block still gets its prompts while Today asks to plan the week. */
-function Prompts(props: { data: TodayData; putAway: PutAway }) {
-  return <>{usePrompts(props.data, props.putAway).prompt}</>;
 }
 
 export default function Screen(props: ScreenProps) {
@@ -236,14 +219,5 @@ export default function Screen(props: ScreenProps) {
   if (welcome) return frame('Welcome back', <Welcome blocks={welcome.blocks} onReturned={() => setPicking(true)} />);
   const todaysPick = pick?.date === data.date ? pick.id : null;
   if (layout === 'phone') return <PhoneToday screen={props} data={data} unplanned={!data.planned} pick={todaysPick} putAway={putAway} />;
-  if (weekGate(data.planning.this, clock) === 'gate') {
-    return frame(
-      'Plan your week',
-      <>
-        <Gate data={data} />
-        <Prompts data={data} putAway={putAway} />
-      </>,
-    );
-  }
   return <TodayView data={data} unplanned={!data.planned} pick={todaysPick} putAway={putAway} />;
 }

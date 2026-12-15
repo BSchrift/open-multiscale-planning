@@ -56,7 +56,7 @@ describe("Reset this week's plan, on desktop", () => {
 
   it('is not there with nothing planned: only what has already happened', async () => {
     await open({ seed: async (w) => w.create('task', { kind: 'one_off', title: 'Paint the fence' }, 't1').then(() => w.create('time_block', { task_id: 't1', start: at(WEEK, '07:30'), end: at(WEEK, '08:30'), tz: ZONE })) });
-    await screen.findByText(/This week isn't planned yet/);
+    await screen.findByRole('region', { name: 'Plan Nov 2 to 8' });
     expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
   });
 
@@ -93,7 +93,7 @@ describe("Reset this week's plan, on desktop", () => {
     expect((await getRecord(t.db, 'time_block', 'past'))?.deleted_at ?? null).toBeNull();
     expect((await getRecord(t.db, 'week_plan', weekPlanId(WEEK)))?.finished_at ?? null).toBeNull();
     // The week asks to be planned again, and planning opens on its first step.
-    expect((await screen.findAllByText(/This week isn't planned yet/))[0]).toBeVisible();
+    expect(await screen.findByRole('region', { name: 'Plan Nov 2 to 8' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
     expect(localStorage.getItem(`multiscale.planning.step.${WEEK}`)).toBe('0');
 

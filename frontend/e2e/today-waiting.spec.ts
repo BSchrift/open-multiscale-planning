@@ -191,7 +191,7 @@ test('after a week away Today opens on Welcome back; returning the missed blocks
   // Picking skips planning this week, and the pick leads Next up: on phone, Start something's in the free time.
   await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
   if (phone) await page.getByRole('button', { name: 'Start something' }).click();
-  else await expect(page.getByText("This week isn't planned", { exact: true })).toBeVisible();
+  else await expect(page.getByRole('region', { name: / not planned$/ })).toBeVisible();
   const next = page.getByRole('region', { name: 'Next up' });
   await expect(next.getByText('Your pick for today')).toBeVisible();
   await expect(next.getByRole('button', { name: /^Start / }).first()).toHaveAccessibleName('Start Paint the fence');

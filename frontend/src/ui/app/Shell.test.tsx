@@ -76,7 +76,8 @@ describe('shell on desktop', () => {
   });
 
   it('names the page showing, and a flow over it, as regions, which the hidden pages are not', async () => {
-    await renderApp();
+    // Something to plan, so Today has its card to plan.
+    await renderApp({ seed: (w) => w.create('task', { kind: 'inbox', title: 'Paint the fence' }) });
     expect(await screen.findByRole('region', { name: 'Today' })).toBe(paneOf('Today'));
     await userEvent.click(tab('Goals'));
     expect(await screen.findByRole('region', { name: 'Goals' })).toBe(paneOf('Goals'));
@@ -94,7 +95,7 @@ describe('shell on desktop', () => {
   });
 
   it('lights the tab a flow belongs to: Week while planning the week, Plan while planning ahead', async () => {
-    await renderApp();
+    await renderApp({ seed: (w) => w.create('task', { kind: 'inbox', title: 'Paint the fence' }) });
     await showsPane('Today');
     await userEvent.click(await screen.findByRole('button', { name: 'Start planning' }));
     await waitFor(() => expect(tab('Week')).toHaveAttribute('aria-current', 'page'));

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { formatClock } from '../src/core/clock';
-import { expectTapTarget, grabMouse, openSeeded, overNowLine, saved, settled, skipPlanningOnToday, touchDrag, wobblyClick } from './seed';
+import { expectTapTarget, grabMouse, openSeeded, overNowLine, planCard, saved, settled, skipPlanningOnToday, touchDrag, wobblyClick } from './seed';
 import type { Seed } from './seed';
 import { askOnBlock, nowCard, openBlock, phoneView, showNow, todayRead, waitingSheet } from './today';
 
@@ -253,17 +253,14 @@ test('a finished block asks how it went; Partly sets the time left and it waits 
   expect(errors).toEqual([]);
 });
 
-test('an unplanned week opens on the prompt to plan; skipping leaves a banner and Next up, or on phone, Start something in the free time', async ({ page }, info) => {
+test('an unplanned week has the card to plan over the day; skipping leaves one line and Next up, or on phone, Start something in the free time', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page, [fence]);
-  // On phone the prompt is the strip's footer, with today's calendar under it.
-  await expect(phone ? page.getByText('Not planned yet') : page.getByRole('heading', { name: 'Plan your week' })).toBeVisible();
-  await expect(page.getByText('1 one off due.')).toHaveCount(0);
+  await expect(planCard(page)).toHaveAccessibleName('Plan Nov 2 to 8');
   await skipPlanningOnToday(page);
-  if (phone) {
-    await expect(page.getByText('Skipped planning this week.')).toBeVisible();
-    await page.getByRole('button', { name: 'Start something' }).click();
-  } else await expect(page.getByText("This week isn't planned", { exact: true })).toBeVisible();
+  await expect(page.getByText('Skipped planning this week.')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Nov 2 to 8 not planned' })).toBeVisible();
+  if (phone) await page.getByRole('button', { name: 'Start something' }).click();
   const next = page.getByRole('region', { name: 'Next up' });
   if (phone) await expectTapTarget(next.getByRole('button', { name: 'Paint the fence', exact: true }));
   await next.getByRole('button', { name: 'Start Paint the fence' }).click();

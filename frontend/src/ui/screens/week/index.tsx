@@ -16,8 +16,7 @@ import { useDrawn } from '../../app/drawn';
 import { useNav } from '../../app/nav';
 import type { ScreenProps } from '../../app/registry';
 import { useApp, useQuery, useToday } from '../../app/store';
-import { blockAhead, bothPlanningTitle, isWeek, stretchPlanningTitle, weekGate, weekPlanningTitle } from '../../../core/planning';
-import type { TimeBlock } from '../../../core/types';
+import { blockAhead, bothPlanningTitle, cardWeek, isWeek, stretchPlanningTitle, weekGate, weekPlanningTitle } from '../../../core/planning';
 import { loadDoneWeek } from '../done/data';
 import { loadWeek, weekModel } from './data';
 import type { WeekData, WeekModel } from './data';
@@ -38,10 +37,8 @@ export interface WeekProps {
   offset: number;
   title: string;
   label: string;
-  /** This week, before it's planned and unless skipped: it asks to plan instead, as Today does. */
+  /** This week, before it's planned and unless skipped, until Friday: it asks to plan instead, as Today does. */
   gated: boolean;
-  /** This week's planning block, when it's set for later: said in place of the prompt. */
-  planningSet: TimeBlock | null;
   /** 'Planning: Sun Nov 8, 5pm', when this week's planning has a time still to come. */
   planningAt: string | null;
   /**
@@ -161,9 +158,9 @@ export function useWeekScreen(props: ScreenProps, tab: 'week' | 'today', start?:
     offset,
     title: weekTitle(offset),
     label: `${formatDate(data.week)} to ${formatDate(addDays(data.week, 6))}`,
-    gated: asks && weekGate(data.planning, clock) === 'gate',
+    // From Friday the card to plan is next week's, and this week no longer asks.
+    gated: asks && weekGate(data.planning, clock) === 'gate' && cardWeek(clock) === data.week,
     planningAt,
-    planningSet: asks && weekGate(data.planning, clock) === 'set' ? (blockAhead(data.planning, clock) ?? null) : null,
     goWeek: (to, slot, open) => {
       setWeek(weekStart(to));
       if (slot) setCarry(slot);

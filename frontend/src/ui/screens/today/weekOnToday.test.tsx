@@ -62,15 +62,13 @@ const moveByHand = async (block: RegExp, title: string) => {
 };
 
 describe('this week before it is planned, on Today', () => {
-  it('asks to plan from the strip footer instead of offering to edit, and Start planning opens planning', async () => {
+  it('asks to plan with the card over the day instead of offering to edit, and Start planning opens planning', async () => {
     const t = await open();
-    expect(await screen.findByText('Not planned yet')).toBeVisible();
+    const card = await screen.findByRole('region', { name: 'Plan Nov 2 to 8' }, FIRST);
+    expect(screen.getByText('Not planned yet')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Plan this week' })).toBeNull();
     expect(await menuItems()).not.toContain("Edit this week's plan");
-    await userEvent.click(screen.getByRole('button', { name: 'Plan this week' }));
-    const sheet = await screen.findByRole('dialog', { name: 'Plan this week' });
-    expect(within(sheet).getByText("This week isn't planned yet")).toBeVisible();
-    expect(await within(sheet).findByText('About 30m to plan')).toBeVisible();
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Start planning' }));
+    await userEvent.click(within(card).getByRole('button', { name: 'Start planning' }));
     await waitFor(() => expect(t.nav().flow).toMatchObject({ area: 'planning' }));
   });
 
@@ -79,19 +77,17 @@ describe('this week before it is planned, on Today', () => {
     // after To schedule, and the question it brought moved a card from under the finger.
     estimate.read = false;
     await open();
-    await userEvent.click(await screen.findByRole('button', { name: 'Plan this week' }));
-    const sheet = await screen.findByRole('dialog', { name: 'Plan this week' });
-    expect(within(sheet).getByText("This week isn't planned yet")).toBeVisible();
-    expect(within(sheet).getByRole('button', { name: 'Start planning' })).toBeDisabled();
-    expect(within(sheet).getByRole('button', { name: 'Choose a time to plan this week' })).toBeVisible();
+    const card = await screen.findByRole('region', { name: 'Plan Nov 2 to 8' }, FIRST);
+    expect(within(card).getByRole('button', { name: 'Start planning' })).toBeDisabled();
+    expect(within(card).getByRole('button', { name: 'Skip for now' })).toBeEnabled();
   });
 
   it('Skip puts it away for the week on every device', async () => {
     const t = await open();
-    await userEvent.click(await screen.findByRole('button', { name: 'Plan this week' }));
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Plan this week' })).getByRole('button', { name: 'Skip planning this week' }));
+    await userEvent.click(within(await screen.findByRole('region', { name: 'Plan Nov 2 to 8' }, FIRST)).getByRole('button', { name: 'Skip for now' }));
     await waitFor(async () => expect((await getRecord(t.db, 'week_plan', weekPlanId(MON)))?.planning_skipped_at).toBeTruthy());
     await waitFor(() => expect(screen.queryByText('Not planned yet')).toBeNull());
+    expect(screen.getByRole('region', { name: 'Nov 2 to 8 not planned' })).toBeVisible();
     // Not planned, so there's no plan to change.
     expect(await menuItems()).not.toContain("Change this week's plan");
   });
@@ -109,10 +105,10 @@ describe('this week before it is planned, on Today', () => {
     expect(t.nav().flow).toEqual({ area: 'planning', params: { week: '2026-11-02' } });
   });
 
-  it("Plan next week, on the Plan tab's Next week, starts planning it, with a block from now", async () => {
+  it("Start planning, on the Plan tab's Next week, starts planning it, with a block from now", async () => {
     const t = await renderScreen('plan', { zone: ZONE, layout: 'phone', seed: async (w) => { await week(w); await planned(w); } });
     // The Plan page is a module of its own, loaded on its first render in a run.
-    await userEvent.click(within(await screen.findByRole('region', { name: 'Next week' }, FIRST)).getByRole('button', { name: 'Plan next week' }));
+    await userEvent.click(within(await screen.findByRole('region', { name: 'Next week' }, FIRST)).getByRole('button', { name: 'Start planning' }));
     await waitFor(() => expect(t.nav().flow).toEqual({ area: 'planning', params: { week: '2026-11-09' } }));
     await waitFor(async () =>
       expect((await listRecords(t.db, 'time_block')).filter((b) => b.task_id === 'planning:week:2026-11-09')).toMatchObject([{ started_at: '2026-11-02T20:00:00Z' }]),

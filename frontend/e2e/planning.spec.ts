@@ -294,14 +294,12 @@ test('week arrows have no limit, with This week to come back, and the step is ke
   for (let i = 0; i < 6; i++) await next.click();
   await expect(page.getByText('Dec 14 to 20')).toBeVisible();
   await page.getByRole('button', { name: 'This week' }).click();
-  await expect(page.getByText('Nov 2 to 8')).toBeVisible();
+  await expect(page.getByText('Nov 2 to 8', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'This week' })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
   await page.getByRole('button', { name: 'Save and exit' }).click();
   await expect(steps(page)).toHaveCount(0);
-  // On phone, Today's prompt is the strip footer's Plan this week, which offers it.
-  if (await page.getByRole('button', { name: 'Plan this week', exact: true }).isVisible()) await page.getByRole('button', { name: 'Plan this week', exact: true }).click();
   await page.getByRole('button', { name: /Start planning|Continue planning/ }).first().click();
   await expect(steps(page).locator('[aria-current="step"]')).toHaveText(/Pick/);
 });
@@ -350,7 +348,7 @@ test("Start planning on next week plans next week, and this week's plan waits wh
     await page.getByRole('button', { name: 'Start planning' }).click();
   }
   await expect(steps(page)).toBeVisible();
-  await expect(page.getByText('Nov 9 to 15')).toBeVisible();
+  await expect(page.getByText('Nov 9 to 15', { exact: true })).toBeVisible();
   await expect(steps(page).locator('[aria-current="step"]')).toHaveText(/Inbox/);
   await expect(page.getByRole('heading', { name: 'Inbox' })).toBeVisible();
   await page.screenshot({ path: info.outputPath(`next-week-plan-${info.project.name}.png`) });
@@ -358,9 +356,8 @@ test("Start planning on next week plans next week, and this week's plan waits wh
   await page.getByRole('button', { name: 'Save and exit' }).click();
   await expect(steps(page)).toHaveCount(0);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Today' }).click();
-  if (phone) await page.getByRole('button', { name: 'Plan this week', exact: true }).click();
   await page.getByRole('button', { name: 'Start planning' }).first().click();
-  await expect(page.getByText('Nov 2 to 8')).toBeVisible();
+  await expect(page.getByText('Nov 2 to 8', { exact: true })).toBeVisible();
   await expect(steps(page).locator('[aria-current="step"]')).toHaveText(/Pick/);
 });
 

@@ -84,8 +84,9 @@ test("Reset this week's plan asks first, takes out what's to come, and Undo puts
   await dialog.getByRole('button', { name: 'Reset plan' }).click();
   await expect(page.getByText("Reset this week's plan: 2 tasks and 2 blocks removed.")).toBeVisible();
   await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused();
-  // The week asks to be planned again.
-  await expect(week.getByText(/This week isn't planned yet/).first()).toBeVisible();
+  // The week asks to be planned again: Week's card to plan, or on phone the This week card's Start planning.
+  const asks = phone ? week.getByText('Not planned yet.') : week.getByRole('region', { name: 'Plan Nov 2 to 8' });
+  await expect(asks).toBeVisible();
   await expect(opener).toBeHidden();
   expect(await deleted(page, 'week_pick', 'pick:2026-11-02:t1')).toBe(true);
   expect(await deleted(page, 'time_block', 'b1')).toBe(true);
@@ -95,7 +96,7 @@ test("Reset this week's plan asks first, takes out what's to come, and Undo puts
 
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(opener).toBeFocused();
-  await expect(week.getByText(/This week isn't planned yet/)).toHaveCount(0);
+  await expect(asks).toHaveCount(0);
   expect(await deleted(page, 'week_pick', 'pick:2026-11-02:t1')).toBe(false);
   expect(await deleted(page, 'time_block', 'b1')).toBe(false);
   expect(await deleted(page, 'time_block', 'b2')).toBe(false);

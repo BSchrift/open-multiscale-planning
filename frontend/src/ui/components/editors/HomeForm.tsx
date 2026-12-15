@@ -14,6 +14,7 @@ import { Sheet } from '../Sheet';
 import { GoalSelect, TargetSlider, targetMax } from './PracticeEditor';
 import { Button } from '../ds/Button';
 import { Icon } from '../ds/Icon';
+import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../ds/Controls';
 
 export type HomeKind = Home['kind'];
@@ -159,7 +160,7 @@ export function HomeForm(props: {
       <div className="popfield">
         <label htmlFor={nameId}>Name</label>
         <div className="row nowrap">
-          <input id={nameId} ref={nameRef} className="field grow" {...tie.field(!title.trim())} value={title} onChange={(event) => change(setTitle)(event.target.value)} />
+          <input maxLength={MAX_TITLE} id={nameId} ref={nameRef} className="field grow" {...tie.field(!title.trim())} value={title} onChange={(event) => change(setTitle)(event.target.value)} />
           <Button
             {...btn} className="iconbtn"
             type="button"
@@ -189,7 +190,7 @@ export function HomeForm(props: {
           <div className="popfield">
             <label htmlFor={goalId}>New goal name</label>
             <div className="row nowrap">
-              <input id={goalId} ref={goalRef} className="field grow" {...tie.field(!!title.trim() && !newGoal.trim())} autoFocus value={newGoal} onChange={(event) => change(setNewGoal)(event.target.value)} />
+              <input maxLength={MAX_TITLE} id={goalId} ref={goalRef} className="field grow" {...tie.field(!!title.trim() && !newGoal.trim())} autoFocus value={newGoal} onChange={(event) => change(setNewGoal)(event.target.value)} />
               <Button {...btn} className="iconbtn" type="button" aria-label="Cancel new goal" onClick={() => setNewGoal(null)}>
                 <Icon name="close" />
               </Button>

@@ -2349,6 +2349,23 @@ describe('Dates on the card', () => {
     expect(within(card()).queryByRole('combobox', { name: /^Milestone for/ })).toBeNull();
   });
 
+  it('takes the time range or deadline an item came with on its day to One offs', async () => {
+    const t = await open({
+      seed: async (w) => {
+        await seed(w);
+        await w.set('task', 'i1', { schedule: { type: 'once', from: '2026-11-13', to: null }, next_due: '2026-11-13', between_from: 900, between_to: 1020 });
+        await w.set('task', 'i2', { schedule: { type: 'once', from: '2026-11-16', to: null }, next_due: '2026-11-16', deadline: true });
+      },
+    });
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await addTo('One offs');
+    await screen.findByRole('heading', { name: 'Fix the gate' });
+    expect(await task(t.db, 'i1')).toMatchObject({ kind: 'one_off', schedule: { type: 'once', from: '2026-11-13', to: null }, between_from: 900, between_to: 1020 });
+    await addTo('One offs');
+    await screen.findByRole('heading', { name: 'Read the article' });
+    expect(await task(t.db, 'i2')).toMatchObject({ kind: 'one_off', schedule: { type: 'once', from: '2026-11-16', to: null }, deadline: true });
+  });
+
   it('keeps a date set the moment before the item is added, though the card has yet to show it', async () => {
     const t = await open();
     await screen.findByRole('heading', { name: 'Call the bank' });

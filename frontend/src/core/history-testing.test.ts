@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { isClock, parseClock } from './clock';
+import { fixedClock, isClock, parseClock } from './clock';
 import { RECORD_FIELDS } from './db';
-import { emptyAccount, historyBatches, historyChanges, historyFacts, HISTORY, keptHistory, seedHistory } from './history-testing';
+import { backfillExpiry, expireLocal } from './expiry';
+import { activeRetention, configureRetention } from './retention';
+import { openTestDb } from '../platform/node-sqlite';
+import { applyAsLaunched, emptyAccount, historyBatches, historyChanges, historyFacts, HISTORY, keptHistory, seedHistory } from './history-testing';
 import { parsePeriod } from '../../../config/retention';
 import { ID_PATTERN, outcomeId } from './records';
 import { fakeSyncServer } from './sync-testing';
@@ -206,6 +209,35 @@ describe('keptHistory', () => {
     expect(kept.some((c) => typeof value(c, 'deleted_at') === 'string')).toBe(true);
     // An hour on, staging's minutes leave none deleted.
     expect(keptHistory(parsePeriod('PT5M'), nowMs + 3_600_000, changes).filter((c) => value(c, 'deleted_at') != null)).toEqual([]);
+  });
+});
+
+describe('applyAsLaunched', () => {
+  it("lands a year as a device's first launch leaves it, so the next launch has no expiry to fill in or remove", async () => {
+    const db = await openTestDb();
+    const at = Date.parse('2026-11-30T12:00:00Z');
+    const clock = fixedClock(at);
+    const year = historyChanges({ weeks: 52, now: at });
+    const retention = { scheduling: parsePeriod('P2Y'), closed: parsePeriod('P5Y'), deleted: parsePeriod('P30D') };
+    await applyAsLaunched(db, year, clock, retention);
+    // The policy the device follows is left as it was.
+    expect(activeRetention()).toBeNull();
+    const held = (await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM records'))!.n;
+    // What was deleted over 30 days ago went, as the launch removes it.
+    expect(held).toBeLessThan(year.length);
+    expect(held).toBeGreaterThan(year.length / 2);
+    // The next launch's pass changes nothing: a milestone or an answer whose expiry stays empty is looked at again on
+    // every launch, and left as it is.
+    const rows = () => db.all('SELECT id, data, clocks FROM records ORDER BY id');
+    const before = await rows();
+    configureRetention(retention);
+    try {
+      await backfillExpiry(db, clock);
+      expect(await expireLocal(db, clock)).toBe(0);
+      expect(await rows()).toEqual(before);
+    } finally {
+      configureRetention(null);
+    }
   });
 });
 

@@ -1,6 +1,6 @@
 // Decides when to sync: at launch, on returning to the foreground, on coming back online, 2 seconds after an edit (or
-// 10 seconds after the first edit it hasn't sent, while edits keep coming), every 5 minutes while open, and every 5
-// seconds for 2 minutes after Google's consent page opens. The result goes in the meta table, so Settings reads it with syncStatus like any other query, and it survives a restart. A failed sync changes nothing but that status: the outbox keeps everything for next time.
+// 10 seconds after the first edit it hasn't sent, while edits keep coming), every 5 minutes while open, every 5 seconds
+// for 2 minutes after Google's consent page opens, and when a rate limit that held it ends. The result goes in the meta table, so Settings reads it with syncStatus like any other query, and it survives a restart. A failed sync changes nothing but that status: the outbox keeps everything for next time.
 //
 // There's no paused state to manage. Once a sign-in has expired the tokens are gone, so each trigger fails at once
 // without any network traffic, and the next sync after signing in again carries on from the outbox.
@@ -31,7 +31,7 @@ import { perf } from './perf';
 import type { FileBytes, FilesApi } from './files';
 import { CALENDAR_ID, getRecord, listRecords, rebaseClocks } from './records';
 import type { Diagnostics, Energy } from './telemetry';
-import { apiPost, apiRequest, createHttpSend, runSync, SyncError } from './sync';
+import { apiPost, apiRequest, createHttpSend, createRateLimit, runSync, SyncError } from './sync';
 import type { FetchFn, SyncErrorCode, SyncSend } from './sync';
 import { pruneTagColours } from './tags';
 import type { Updater } from './updates';
@@ -102,6 +102,8 @@ export function createSyncRunner(deps: {
     clearTimeout(editMaxTimer);
     editMaxTimer = undefined;
   };
+  // The sync when a rate limit ends, which says when (sync.ts), so the outbox goes then rather than at the next trigger.
+  let limitTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** Expiry never stops a sync: what it misses now, it does next time. */
   const expire = (work: () => Promise<unknown>) => work().catch((err: unknown) => console.error('Expiry failed', err));
@@ -139,6 +141,10 @@ export function createSyncRunner(deps: {
       // An unexpected failure reaches the diagnostic log through the console, with its stack (watchErrors).
       if (err instanceof SyncError) log.add('warn', 'sync', `Sync failed: ${err.code}`);
       else console.error('Sync failed', err);
+      if (err instanceof SyncError && err.retryAt !== null && cleanup) {
+        clearTimeout(limitTimer);
+        limitTimer = setTimeout(() => void syncNow(), err.retryAt - clock.now());
+      }
       let code = err instanceof SyncError ? err.code : 'error';
       if (code === 'account_deleted' && deps.onAccountDeleted) {
         const erased = await deps.onAccountDeleted((err as SyncError).account).catch((e: unknown) => (console.error('Erasing a deleted account failed', e), true));
@@ -213,6 +219,7 @@ export function createSyncRunner(deps: {
       const stopWake = deps.onWake?.(() => void syncNow()) ?? (() => {});
       cleanup = () => {
         clearEditTimers();
+        clearTimeout(limitTimer);
         clearInterval(period);
         stopForeground();
         stopOnline();
@@ -332,7 +339,8 @@ export function startAppSync(
       return res.ok && ((await res.json().catch(() => null)) as { deleted?: unknown } | null)?.deleted === true;
     },
   });
-  const api = { apiUrl: config.apiUrl, auth, fetch: fetchFn, headers: named };
+  const limit = createRateLimit(clock);
+  const api = { apiUrl: config.apiUrl, auth, fetch: fetchFn, headers: named, limit };
   // What telemetry's app.sync.count takes each minute.
   let synced = { count: 0, bytes: 0 };
   const httpSend = createHttpSend(api, (bytes) => {
@@ -490,7 +498,12 @@ export function startAppSync(
         if (stopped) return;
         const started = await startTelemetry({
           url: `${config.apiUrl}/v1/logs`,
-          headers: async () => ({ ...(await named()), authorization: `Bearer ${await auth.accessToken()}` }),
+          // A batch sent while the rate limit holds requests is dropped: the exporter sends nothing, and never retries,
+          // when this throws. Its own 429s it waits out within the send, or drops the batch.
+          headers: async () => {
+            if (limit.heldUntil() !== null) throw new SyncError('error');
+            return { ...(await named()), authorization: `Bearer ${await auth.accessToken()}` };
+          },
           now: () => clock.now(),
           resource: {
             'service.name': 'multiscale-app',

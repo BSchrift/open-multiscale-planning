@@ -226,6 +226,7 @@ export interface FindTitleProps {
   value: string;
   onChange(value: string): void;
   autoFocus?: boolean;
+  maxLength?: number;
   /** The place the form adds to: its heading in the list, and its value in Belongs to. */
   group: string;
   place: string;
@@ -262,6 +263,7 @@ export function FindTitle(props: FindTitleProps) {
         id={id}
         className="field"
         autoFocus={props.autoFocus}
+        maxLength={props.maxLength}
         value={props.value}
         {...props.tie}
         {...field}

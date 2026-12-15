@@ -90,6 +90,7 @@ OfflineUITests.swift also extends SignedInUITests with three sync tests, the las
 | iPhone test | Browser phone tests of the same flow | What only the iPhone checks |
 | --- | --- | --- |
 | `testLaunchesCaptureScreensAndResumeOnAYearOfHistory` | `e2e/perf-marks.spec.ts` "each action makes one…"; `e2e/perf-seeds.spec.ts` "a year of history…" | The iOS timings of cold launches, captures, screen changes and Home Screen resumes over a year of history in the SQLite plugin, run only by scripts/test-perf-ios.sh, where the browser tests check only that each mark is made once and the seed is whole. |
+| `testBatteryBusyMinuteThenIdleSoak` | none | The app's CPU time, bytes sent, syncs and timers over battery's busy minute and an idle soak on the Home Screen, on a year of history in the SQLite plugin, run only by scripts/test-perf-ios.sh, report only; the browser's busy minute, perf/web.spec.ts "busy: the busy minute", runs in its own config. |
 
 ### SeedTimeTests
 

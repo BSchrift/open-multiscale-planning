@@ -112,8 +112,10 @@ test('Pick tasks: a long name and a long link wrap inside the name, with the che
   const phone = info.project.name === 'phone';
   await page.clock.install({ time: NOW });
   await openSeeded(page, records);
-  // Nothing in the Inbox, so planning opens on Pick tasks.
+  // Nothing in the Inbox, so planning opens on Pick tasks. Does it fit reads the week on its own, so it can draw after
+  // the step has, as a line above it that moves the rows down; once it's in, a row measured stays put.
   await startPlanningOnToday(page);
+  await expect(page.getByText('Does it fit?', { exact: true })).toBeVisible();
   const row = (name: string) => page.locator('.tk.editrow').filter({ has: page.getByRole('button', { name: `Edit task ${name}`, exact: true }) });
   const parts = (r: Locator) => [r.locator('.checkcircle'), r.locator('.tp')];
   const name = (r: Locator) => r.locator('.tt');

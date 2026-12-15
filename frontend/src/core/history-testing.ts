@@ -4,10 +4,13 @@
 
 import { protocol } from '@multiscale/config';
 import { formatClock } from './clock';
+import type { Clock } from './clock';
 import { addDays, localDate, localToMs, toInstant, weekStart } from './dates';
-import { noteId, occurrenceId, outcomeId, practiceSessionId, SETTINGS_ID, weekPickId, weekPlanId } from './records';
-import { addPeriod } from './retention';
-import type { Period } from './retention';
+import type { Db } from './db';
+import { backfillExpiry, expireLocal } from './expiry';
+import { applyRemote, noteId, occurrenceId, outcomeId, practiceSessionId, SETTINGS_ID, weekPickId, weekPlanId } from './records';
+import { activeRetention, addPeriod, configureRetention } from './retention';
+import type { Period, Retention } from './retention';
 import type { BlockResult, LocalDate, Practice, RecordChange, RecordMap, RecordType, TaskSchedule, Weekday } from './types';
 
 export const HISTORY = {
@@ -393,6 +396,24 @@ export function keptHistory(deleted: Period, at: number, changes = historyChange
     const when = c.fields.deleted_at?.v;
     return typeof when !== 'string' || addPeriod(Date.parse(when), deleted) > at;
   });
+}
+
+/**
+ * The history on a device as its first launch leaves it: applied as a sync would, then given the expiries its records
+ * lack and rid of what has expired, which a launch does before its first sync (syncRunner.ts) and which takes the
+ * first launch on a long history minutes. A device does that once, so a launch timed from here leaves it out, as the
+ * browser runner's openLaunched does (e2e/perf/harness.ts). The retention is the build's, which the caller passes.
+ */
+export async function applyAsLaunched(db: Db, changes: readonly RecordChange[], clock: Clock, retention: Retention): Promise<void> {
+  const before = activeRetention();
+  configureRetention(retention);
+  try {
+    await applyRemote(db, changes);
+    await backfillExpiry(db, clock);
+    await expireLocal(db, clock);
+  } finally {
+    configureRetention(before);
+  }
 }
 
 /** What the tests check the apps against. */

@@ -24,6 +24,7 @@ import type { WeekChoice } from '../ds/WeekPills';
 import { useLeave } from './useLeave';
 import { FindTitle } from '../../screens/capture/TaskSearch';
 import type { FoundChip } from '../../screens/capture/TaskSearch';
+import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../ds/Controls';
 
 /** A goal's backlog to add to, in place of a project. */
@@ -121,6 +122,7 @@ export function TaskEditor(props: {
         className="popfield"
         inputRef={titleRef}
         autoFocus
+        maxLength={MAX_TITLE}
         value={title}
         onChange={(value) => {
           setTitle(value);

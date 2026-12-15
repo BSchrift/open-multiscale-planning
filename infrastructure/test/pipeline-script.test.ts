@@ -381,7 +381,8 @@ esac`);
     assert.match(s.log(), /git -C \S+ fetch --quiet origin abc1234def\n/);
     assert.match(s.log(), /git -C \S+ tag -a release-2026-11-13 -m Released to prod by the pipeline\. Canary skipped\. Release alarms off\. abc1234def\n/);
     assert.match(s.log(), /git -C \S+ push --quiet origin release-2026-11-13\n/);
-    assert.match(r.stdout, /Tagged abc1234def as release-2026-11-13\. Build the signed apps from it: git checkout release-2026-11-13 && make release ENV=prod/);
+    assert.match(r.stdout, /Tagged abc1234def as release-2026-11-13\.\n/);
+    assert.doesNotMatch(r.stdout, /make release/);
   });
 
   it("numbers a second release on the same day, whether the day's tag is in this clone or only on GitHub", () => {
@@ -500,9 +501,21 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     }
   });
 
+  // install's downloads: each URL comes back as $DOWNLOAD's text, and tar only logs, so nothing is unpacked on the
+  // machine running the tests. sha256sum logs the line it's given and passes it, unless it compares, as GNU's -c does
+  // (macOS's takes no --quiet): then a file whose hash isn't the line's fails.
+  const downloads = (s: ReturnType<typeof sandbox>, compare = false) => {
+    s.stub('curl', `echo "curl $*" >> "$LOG"; while [ $# -gt 0 ]; do [ "$1" = -o ] && printf '%s' "\${DOWNLOAD:-download}" > "$2"; shift; done`);
+    s.stub('tar', `echo "tar $*" >> "$LOG"`);
+    const check = `exec node -e 'const [sum, file] = process.argv[1].split("  "); if (require("node:crypto").createHash("sha256").update(require("node:fs").readFileSync(file)).digest("hex") !== sum) { console.log(file + ": FAILED"); process.exit(1); }' "$line"`;
+    s.stub('sha256sum', `line="$(cat)"; echo "sha256sum $* $line" >> "$LOG"${compare ? `\n${check}` : ''}`);
+  };
+  // The toolchain line of a go.mod in this repo.
+  const toolchain = (module: string) => readFileSync(join(import.meta.dirname, `../../${module}/go.mod`), 'utf8').match(/^toolchain go(\S+)$/m)?.[1];
+
   it('tries the package downloads again when they fail, logging each retry so they can be counted', () => {
     const s = configured();
-    s.stub('n', `echo "n $*" >> "$LOG"`);
+    downloads(s);
     // The registry fails the infrastructure's install once.
     s.stub('npm', `echo "npm $*" >> "$LOG"; case "$*" in ci*) [ "$(grep -c '^npm ci' "$LOG")" -gt 1 ] || exit 1;; esac`);
     const r = s.run(['install']);
@@ -525,10 +538,53 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
 
   it("installs the infrastructure's packages without running their install scripts, as the deploy steps do", () => {
     const s = configured();
-    s.stub('n', `echo "n $*" >> "$LOG"`);
+    downloads(s);
     const r = s.run(['install']);
     assert.equal(r.status, 0, r.stderr);
     assert.match(s.log(), /^npm ci --ignore-scripts /m);
+    // Node as CI has it.
+    assert.match(s.log(), /^curl .* https:\/\/nodejs\.org\/dist\/v26\./m);
+  });
+
+  it("installs a pinned Node release over the image's own, unpacked only after its hash checks out", () => {
+    const s = configured();
+    downloads(s);
+    const r = s.run(['install']);
+    assert.equal(r.status, 0, r.stderr);
+    const log = s.log();
+    assert.match(log, /^curl -fsSL -o \S+ https:\/\/nodejs\.org\/dist\/v26\.\d+\.\d+\/node-v26\.\d+\.\d+-linux-(x64|arm64)\.tar\.gz$/m);
+    const file = log.match(/^curl -fsSL -o (\S+\/node\.tar\.gz) /m)?.[1];
+    assert.ok(file, log);
+    const check = log.indexOf(`sha256sum -c --quiet `);
+    assert.match(log, new RegExp(`^sha256sum -c --quiet [0-9a-f]{64}  ${file}$`, 'm'));
+    assert.ok(check >= 0 && check < log.indexOf(`tar -xzf ${file} -C /usr/local --strip-components=1 `), log);
+    // No version manager: n fetched Node unchecked.
+    assert.doesNotMatch(log, /^n |npm install --global/m);
+  });
+
+  it('refuses a download whose hash differs from the one recorded, before unpacking or running it', () => {
+    const go = toolchain('backend');
+    assert.ok(go);
+    assert.equal(toolchain('config'), go);
+    // Go and the AWS CLI where the image lacks them, and Node always. A stand-in that fails is a tool the image lacks.
+    const cases = [
+      { missing: ['go'], url: `https://go.dev/dl/go${go}.linux-` },
+      { missing: ['aws'], url: 'https://awscli.amazonaws.com/awscli-exe-linux-' },
+      { missing: [], url: 'https://nodejs.org/dist/v26.' },
+    ];
+    for (const { missing, url } of cases) {
+      const s = configured();
+      downloads(s, true);
+      for (const name of missing) s.stub(name, 'exit 127');
+      const r = s.run(['install'], { DOWNLOAD: 'not the release' });
+      assert.notEqual(r.status, 0, url);
+      const log = s.log();
+      assert.ok(log.includes(`curl -fsSL -o `) && log.includes(url), log);
+      // The AWS CLI's zip is the version recorded, not whichever is latest.
+      if (missing[0] === 'aws') assert.match(log, /awscli-exe-linux-(x86_64|aarch64)-2\.\d+\.\d+\.zip$/m);
+      assert.match(r.stderr, /FAILED/, url);
+      assert.doesNotMatch(log, /^tar |^npm ci/m, url);
+    }
   });
 
   it("synthesizes prod with all traffic at once when the run skips the canary, and staging keeps its own", () => {
@@ -702,7 +758,7 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
       if (feed) for (const key of Object.values(FEEDS)) s.put(key, feed);
       const r = s.release('staging', artifacts(s));
       assert.equal(r.status, 0, r.stderr);
-      assert.match(r.stdout, /needs a newer Mac and iPhone app than staging's feeds serve(.*\n)*.*make release ENV=staging/);
+      assert.match(r.stdout, /needs a newer Mac and iPhone app than staging's feeds serve(.*\n)*.*set up the Mac release/);
       assert.equal(s.get(FEEDS.desktop), feed || null);
       assert.equal(s.get(FEEDS.iphone), feed || null);
       assert.equal(s.get('s3://bucket/web/index.html'), '<html>new</html>');
@@ -732,27 +788,6 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     assert.match(r.stdout, /needs a newer Mac app than staging's feeds serve/);
     assert.equal(s.get(FEEDS.desktop), feedWith(shell));
     assert.equal(s.get(FEEDS.iphone), release);
-  });
-
-  it('uploads and switches for release.sh on a Mac, as the profile it signed in with, and refuses a version not uploaded', () => {
-    const s = sandbox();
-    writeFileSync(join(s.config, 'staging.outputs.json'), JSON.stringify({ ReleaseBucket: 'bucket' }));
-    const a = artifacts(s);
-    const mac = { AWS_PROFILE: 'ms-staging' };
-    const up = s.run(['upload', 'staging', join(a.CODEBUILD_SRC_DIR_Built!, 'web/staging'), a.CODEBUILD_SRC_DIR_SignedStaging!], mac);
-    assert.equal(up.status, 0, up.stderr);
-    assert.equal(up.stdout, `${VERSION}\n`);
-    assert.equal(s.get('s3://bucket/web/index.html'), null);
-    for (const surface of ['web', 'desktop', 'iphone']) assert.equal(s.run(['switch', 'staging', surface, VERSION], mac).status, 0);
-    assert.equal(s.get('s3://bucket/web/index.html'), '<html>new</html>');
-    for (const feed of Object.values(FEEDS)) assert.equal(s.get(feed), release);
-    assert.match(s.log(), /aws AWS_PROFILE=ms-staging s3 cp s3:\/\/bucket\/versions\/0\.1\.0-abc\/release\.json s3:\/\/bucket\/release\/iphone\/release\.json/);
-    const missing = s.run(['switch', 'staging', 'web', '0.1.0-zzz'], mac);
-    assert.notEqual(missing.status, 0);
-    assert.match(missing.stderr, /staging has no version 0\.1\.0-zzz uploaded/);
-    for (const surface of ['watch', 'shared']) assert.notEqual(s.run(['switch', 'staging', surface, VERSION], mac).status, 0);
-    assert.equal(s.get(ROOT_FEED), null);
-    assert.deepEqual(history(s).web!.map((l) => l.version), [VERSION]);
   });
 
   it('turns the release alarms off for both environments when the run asks, and only then', () => {
@@ -1194,7 +1229,7 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     const r = s.release('staging', withMac(s, { electron: 'e2', ios: 'i1' }, false));
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /needs a newer Mac app than staging's feeds serve, so those feeds stay as they are(.*\n)*.*The first run whose MacApp step finds/);
-    assert.doesNotMatch(r.stdout, /make release ENV=staging/);
+    assert.doesNotMatch(r.stdout, /set up the Mac release/);
     assert.doesNotMatch(s.log(), /downloads/);
     assert.equal(s.get(FEEDS.desktop), feedWith(shell));
     assert.equal(s.get(FEEDS.iphone), release);
@@ -1260,7 +1295,7 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
       assert.equal(r.status, 0, r.stderr);
       assert.match(r.stdout, /needs a newer iPhone app than staging's feeds serve, so those feeds stay as they are/);
       assert.match(r.stdout, /The first run once the newest TestFlight build testers can install has this native code switches the iPhone feed/);
-      assert.doesNotMatch(r.stdout, /make release ENV=staging/);
+      assert.doesNotMatch(r.stdout, /set up the Mac release/);
       assert.equal(s.get(FEEDS.desktop), release);
       assert.equal(s.get(FEEDS.iphone), feedWith(shell));
       assert.match(s.log(), /EXPECT_FEEDS=desktop SKIP_IOS/);
@@ -1273,7 +1308,7 @@ describe('scripts/pipeline.sh, in CodeBuild', () => {
     testflight(s, out);
     const r = s.release('staging', { ...artifacts(s, { electron: 'e2', ios: 'i2' }), MAC_INBOX_BUCKET: 'inbox-bucket' });
     assert.equal(r.status, 0, r.stderr);
-    assert.match(r.stdout, /needs a newer Mac app than staging's feeds serve(.*\n)*.*make release ENV=staging/);
+    assert.match(r.stdout, /needs a newer Mac app than staging's feeds serve(.*\n)*.*set up the Mac release/);
     assert.equal(s.get(FEEDS.desktop), feedWith(shell));
     assert.equal(s.get(FEEDS.iphone), release);
     assert.match(s.log(), /EXPECT_FEEDS= iphone SKIP_IOS/);

@@ -167,7 +167,7 @@ describe('the release pipeline', () => {
       const vars = (name: string) => Object.fromEntries(envOf(list.find((a) => a.Name === name)).map((v) => [v.name, v.value]));
       const sign = list.find((a) => a.Name === 'Sign');
       assert.equal(sign.Namespace, signNamespace);
-      assert.equal(actions('Build')[0].Namespace, 'BuildStep');
+      assert.equal(actions('Build').find((a) => a.Name === 'Build').Namespace, 'BuildStep');
       assert.equal(vars('Publish').WEB_SHA256, `#{BuildStep.${env.toUpperCase()}_WEB_SHA256}`);
       assert.equal(vars('Publish').SIGNED_SHA256, `#{${signNamespace}.SIGNED_SHA256}`);
       assert.equal(vars('Publish').MAC_SHA256, undefined);
@@ -179,7 +179,7 @@ describe('the release pipeline', () => {
       assert.equal(vars('Confirm').PASSED, `#{Check${named}.PASSED}`);
     }
     // The Build step records each web build's hash.
-    const build = JSON.parse(projectOf(actions('Build')[0]).Properties.Source.BuildSpec);
+    const build = JSON.parse(projectOf(actions('Build').find((a) => a.Name === 'Build')).Properties.Source.BuildSpec);
     assert.deepEqual(build.env['exported-variables'], ['STAGING_WEB_SHA256', 'PROD_WEB_SHA256']);
     assert.deepEqual(build.phases.build.commands, ['scripts/pipeline.sh "$STEP"', '[ ! -f exported.env ] || . ./exported.env']);
   });

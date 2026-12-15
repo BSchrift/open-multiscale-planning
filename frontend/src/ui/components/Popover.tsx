@@ -7,6 +7,9 @@ import { useApp } from '../app/store';
 import { Sheet } from './Sheet';
 import { useDialogFocus } from './useDialogFocus';
 
+/** The gap it keeps from the window's edge. */
+const EDGE = 16;
+
 function Anchored(props: { label: string; onClose(): void; children: ReactNode }) {
   const ref = useDialogFocus<HTMLDivElement>(props.onClose);
   const { onClose } = props;
@@ -18,12 +21,25 @@ function Anchored(props: { label: string; onClose(): void; children: ReactNode }
     return () => document.removeEventListener('pointerdown', onPointerDown);
   }, [ref, onClose]);
   // The room left below it in the window, for one that must fit there, such as Pick's in the sticky This week column,
-  // which the page can't scroll into view.
-  // shortcut: measured once, as it opens, so resizing the window while it's open keeps the old room; measure on resize
-  // if someone hits that.
+  // which the page can't scroll into view. One that doesn't fit below but fits above its anchor opens above it instead,
+  // so its Save is never off the bottom of the window. Measured again as its contents grow, such as once what it edits
+  // has loaded; the room is the anchor's, so opening above doesn't change it.
+  // shortcut: resizing the window while it's open keeps the old room; measure on resize if someone hits that.
   useLayoutEffect(() => {
     const el = ref.current;
-    if (el) el.style.setProperty('--room', `${Math.max(0, window.innerHeight - el.getBoundingClientRect().top - 16)}px`);
+    if (!el) return;
+    const measure = () => {
+      const anchor = el.offsetParent?.getBoundingClientRect();
+      const below = Math.max(0, window.innerHeight - (anchor?.bottom ?? 0) - EDGE);
+      const above = Math.max(0, (anchor?.top ?? 0) - EDGE);
+      const up = el.offsetHeight > below && el.offsetHeight <= above;
+      el.classList.toggle('up', up);
+      el.style.setProperty('--room', `${up ? above : below}px`);
+    };
+    measure();
+    const sized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    sized?.observe(el);
+    return () => sized?.disconnect();
   }, [ref]);
   return (
     <div ref={ref} className="panel stack8 qpop popover" role="dialog" aria-label={props.label} tabIndex={-1}>

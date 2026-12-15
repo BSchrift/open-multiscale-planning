@@ -266,10 +266,11 @@ type attachment struct {
 	deleted                                  bool
 }
 
-// writeArchive writes the zip: README.md, with the sign-in's email; records/<type>.json for each type in the person's partition; notes/<title>.md
-// for each note, with its photos and files in notes/<title>/ beside it; and files/<attachment id>/<name> for every other
-// attachment's file in the bucket. Every path is relative, so the whole can nest in a folder of its own. It holds no
-// more than the attachments' names in memory: records and notes go straight into the zip as they're read.
+// writeArchive writes the zip: README.md, with the sign-in's email, which lists any photo or file the zip has no copy
+// of; records/<type>.json for each type in the person's partition; notes/<title>.md for each note, with its photos and
+// files in notes/<title>/ beside it; and files/<attachment id>/<name> for every other attachment's file in the bucket.
+// Every path is relative, so the whole can nest in a folder of its own. It holds no more than the attachments' names and
+// the files' keys in memory: records and notes go straight into the zip as they're read.
 func (s *Service) writeArchive(ctx context.Context, sub string, w io.Writer, at time.Time) (archiveCounts, error) {
 	var counts archiveCounts
 	files, err := s.fileItems(ctx, sub)
@@ -285,16 +286,19 @@ func (s *Service) writeArchive(ctx context.Context, sub string, w io.Writer, at 
 	if email != "" {
 		account = "\nAccount: " + email + "\n"
 	}
-	archive := zip.NewWriter(w)
-	create := func(name string, method uint16) (io.Writer, error) {
-		return archive.CreateHeader(&zip.FileHeader{Name: name, Method: method, Modified: at})
-	}
-	readme, err := create("README.md", zip.Deflate)
+	// The files whose upload finished, so a note can say which of its files the zip has no copy of before they're read.
+	keys, err := s.Objects.List(ctx, filePrefixOf(sub))
 	if err != nil {
 		return counts, err
 	}
-	if _, err := strings.NewReplacer("{at}", at.UTC().Format(time.RFC3339), "{account}", account).WriteString(readme, readmeText); err != nil {
-		return counts, err
+	uploaded := map[string]bool{}
+	for _, key := range keys {
+		uploaded[key] = true
+	}
+	inZip := func(id string) bool { return uploaded[files[id].key] }
+	archive := zip.NewWriter(w)
+	create := func(name string, method uint16) (io.Writer, error) {
+		return archive.CreateHeader(&zip.FileHeader{Name: name, Method: method, Modified: at})
 	}
 	// Records come in type order, so each type's file is written whole before the next opens.
 	var out io.Writer
@@ -343,7 +347,6 @@ func (s *Service) writeArchive(ctx context.Context, sub string, w io.Writer, at 
 		}
 	}
 
-	// Each note again as Markdown, read a second time so no note's body waits in memory for another's.
 	paths := map[string]string{}
 	byNote := map[string][]attachment{}
 	ids := make([]string, 0, len(attachments))
@@ -354,6 +357,26 @@ func (s *Service) writeArchive(ctx context.Context, sub string, w io.Writer, at 
 		}
 	}
 	slices.Sort(ids)
+
+	readme, err := create("README.md", zip.Deflate)
+	if err != nil {
+		return counts, err
+	}
+	about := strings.NewReplacer("{at}", at.UTC().Format(time.RFC3339), "{account}", account).Replace(readmeText)
+	var missing []string
+	for _, id := range ids {
+		if a := attachments[id]; !a.deleted && a.kind != "link" && !inZip(id) {
+			missing = append(missing, "- "+missingName(a.name))
+		}
+	}
+	if len(missing) > 0 {
+		about += "\n## Missing files\n\n" + strings.Join(missing, "\n") + "\n"
+	}
+	if _, err := io.WriteString(readme, about); err != nil {
+		return counts, err
+	}
+
+	// Each note again as Markdown, read a second time so no note's body waits in memory for another's.
 	used := map[string]bool{}
 	err = s.Records.EachOf(ctx, sub, memoType, func(c sync.Change) error {
 		if c.Fields["deleted_at"].V != nil {
@@ -372,7 +395,7 @@ func (s *Service) writeArchive(ctx context.Context, sub string, w io.Writer, at 
 		var links []string
 		for _, a := range own {
 			label := markdownLabel(a.name)
-			if _, stored := files[a.id]; stored {
+			if inZip(a.id) {
 				name := unique(fileName(a.name, "file"), extension(fileName(a.name, "file")), usedFiles)
 				paths[a.id] = "notes/" + stem + "/" + name
 				link := "[" + label + "](<" + linkPath(stem+"/"+name) + ">)"
@@ -380,7 +403,9 @@ func (s *Service) writeArchive(ctx context.Context, sub string, w io.Writer, at 
 					link = "!" + link
 				}
 				links = append(links, link)
-			} else if a.kind == "link" && a.url != "" {
+			} else if a.kind != "link" {
+				links = append(links, missingName(a.name)+" (missing)")
+			} else if a.url != "" {
 				links = append(links, "["+label+"]("+markdownURL(a.url)+")")
 			}
 		}
@@ -399,15 +424,15 @@ func (s *Service) writeArchive(ctx context.Context, sub string, w io.Writer, at 
 	}
 
 	for _, id := range ids {
-		stored, ok := files[id]
-		if !ok {
+		stored := files[id]
+		if !inZip(id) {
 			continue
 		}
 		body, err := s.Objects.Get(ctx, stored.key)
 		if err != nil {
 			return counts, err
 		}
-		// Granted, but its upload never finished.
+		// Gone since the listing, as when the account is being deleted.
 		if body == nil {
 			continue
 		}
@@ -471,6 +496,14 @@ func extension(name string) string {
 // markdownLabel escapes what would end a link's text early, or start a code span or tag that would swallow its end.
 func markdownLabel(s string) string {
 	return strings.NewReplacer(`\`, `\\`, "[", `\[`, "]", `\]`, "`", "\\`", "<", `\<`, ">", `\>`, "\n", " ", "\r", " ").Replace(s)
+}
+
+// missingName is a file's name as the export lists it when the zip has no copy of it.
+func missingName(name string) string {
+	if strings.TrimSpace(name) == "" {
+		return "file"
+	}
+	return markdownLabel(name)
 }
 
 // markdownURL escapes what would end a link's address early: spaces and control characters, brackets, and a backslash,

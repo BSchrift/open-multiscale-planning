@@ -28,6 +28,8 @@ const (
 	// costs two per KB, so a transaction far above this is refused however long it waits.
 	maxTransactionBytes = 256 << 10
 	maxReadTries        = 5
+	// maxBatchKeys is the most keys DynamoDB takes in one BatchGetItem.
+	maxBatchKeys = 100
 	// maxThrottleWaits waits out the partition's write rate for about 15 seconds when each throttle comes straight back.
 	// A throttle the SDK retried first has spent its own backoff too, so throttleBudget also stops the waits. Past
 	// either the device tries again later, and what landed stays.
@@ -957,6 +959,29 @@ func (s *Store) Record(ctx context.Context, sub, recordType, id string) (Fields,
 	}
 	fields, found := state.records[recordKey(recordType, id)]
 	return fields, found, nil
+}
+
+// Fetch reads one type's records by id, as stored, deleted ones included. An id with no record is left out.
+func (s *Store) Fetch(ctx context.Context, sub, recordType string, ids []string) (map[string]Fields, error) {
+	pk := &types.AttributeValueMemberS{Value: ddb.UserKey(sub)}
+	state := storedState{records: map[string]Fields{}, seqs: map[string]int64{}}
+	// DynamoDB refuses a batch that names a key twice.
+	for chunk := range slices.Chunk(slices.Compact(slices.Sorted(slices.Values(ids))), maxBatchKeys) {
+		keys := make([]map[string]types.AttributeValue, 0, len(chunk))
+		for _, id := range chunk {
+			keys = append(keys, map[string]types.AttributeValue{"pk": pk, "sk": &types.AttributeValueMemberS{Value: recordKey(recordType, id)}})
+		}
+		if err := s.readKeys(ctx, keys, &state); err != nil {
+			return nil, err
+		}
+	}
+	out := make(map[string]Fields, len(state.records))
+	for _, id := range ids {
+		if fields, ok := state.records[recordKey(recordType, id)]; ok {
+			out[id] = fields
+		}
+	}
+	return out, nil
 }
 
 // Each calls fn with every record the user has, of every type, in type and id order, and stops at fn's first error. It

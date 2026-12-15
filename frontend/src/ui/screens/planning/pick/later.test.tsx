@@ -36,7 +36,7 @@ async function seed(w: Writer) {
 
 describe.each(['desktop', 'phone'] as const)('Pick tasks with Later, on %s', (layout) => {
   const open = (later = true) => {
-    if (later) localStorage.setItem(LATER_KEY, 'true');
+    localStorage.setItem(LATER_KEY, later ? 'true' : 'false');
     return openPlanning({ layout, seed, step: 1 });
   };
 

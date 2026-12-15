@@ -219,6 +219,11 @@ export const SQL = {
       AND (json_extract(data, '$.done_at') IS NULL OR json_extract(data, '$.done_at') >= :since)
     ORDER BY id`,
 
+  laterOfProject: `
+    SELECT id, ${laterData('records')} AS data
+    FROM records
+    WHERE type = 'task' AND json_extract(data, '$.project_id') = :project_id AND json_extract(data, '$.later_on') IS NOT NULL`,
+
   laterTask: `
     SELECT id, ${laterData('records')} AS data
     FROM records
@@ -460,6 +465,7 @@ export const QUERY_INDEX = {
   heldTags: ['records_by_type'],
   noteAttachments: [],
   oneOffs: ['task_kind', 'pick_week', 'block_task'],
+  laterOfProject: ['task_project', 'pick_week', 'block_task'],
   laterTask: ['pick_week', 'block_task'],
   completionsSince: [],
   doneTasks: ['task_done'],
@@ -798,6 +804,11 @@ export async function finishedCount(sql: Sql, params: { tags?: TagFilter | null 
 export async function oneOffTasks(sql: Sql, params: { since: Instant; this_week: LocalDate; now: Instant }): Promise<Task[]> {
   const rows = await sql.all<{ id: string; data: string }>(SQL.oneOffs, { since: params.since, this_week: params.this_week, now: params.now });
   return rows.map(({ id, data }) => ({ ...(JSON.parse(data) as Omit<Task, 'id'>), id }));
+}
+
+/** A project's marked tasks, such as a goal's backlog's, as Later reads them as of this week's start and now (later.ts). */
+export async function laterOfProject(sql: Sql, params: { project_id: string; this_week: LocalDate; now: Instant }): Promise<Task[]> {
+  return wholeRecords<Task>(await sql.all(SQL.laterOfProject, params));
 }
 
 /** One task as Later reads it as of this week's start and now (later.ts), as a task's popup shows it. */

@@ -31,7 +31,7 @@ async function seed(w: Writer) {
 }
 
 const goals = async (layout: 'desktop' | 'phone', on = true) => {
-  if (on) localStorage.setItem(LATER_KEY, 'true');
+  localStorage.setItem(LATER_KEY, on ? 'true' : 'false');
   writeFlow({ begun: true, step: 0, stepKey: 'goals' });
   return renderScreen('plan', { layout, seed, presentation: 'flow', close: vi.fn() });
 };

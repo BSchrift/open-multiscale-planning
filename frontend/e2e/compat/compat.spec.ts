@@ -944,11 +944,14 @@ test.describe('one device', () => {
     expect(await readRecord(page, 'task', 'ramen')).toMatchObject({ title: 'Try the new ramen place', next_due: null, ...mark });
     expect(await readRecord(page, 'task', 'gym')).toMatchObject({ next_due: '2026-11-20', ...mark });
 
-    // Updated again, the update finds them as it left them.
+    // Updated again, the update finds them as it left them: the renamed one still Later, the dated one live on its day.
     page = await relaunch(page, 'new', errors);
     await everyScreen(page);
     expect(await readRecord(page, 'task', 'ramen')).toMatchObject({ title: 'Try the new ramen place', ...mark });
     expect(await readRecord(page, 'task', 'gym')).toMatchObject({ next_due: '2026-11-20', ...mark });
+    await go(page, 'One offs');
+    await expect(pane(page, 'One offs').getByRole('button', { name: 'Later, 1 task' })).toBeVisible();
+    await expect(oneOffRow(page, 'Try the climbing gym').getByText(/^Nov 20/)).toBeVisible();
     expect(errors).toEqual([]);
   });
 });

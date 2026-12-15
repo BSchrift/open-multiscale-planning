@@ -1,10 +1,12 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getRecord } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { renderScreen } from '../../app/testing';
 
+// Off unless a test turns it on, so the tests of Process without Later still see it as it was.
+beforeEach(() => localStorage.setItem('multiscale.later', 'false'));
 afterEach(() => {
   cleanup();
   localStorage.clear();

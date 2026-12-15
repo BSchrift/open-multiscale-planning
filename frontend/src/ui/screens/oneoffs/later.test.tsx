@@ -29,6 +29,8 @@ const laterGroup = () => screen.getByRole('region', { name: 'Later' });
 const fold = () => screen.getByRole('button', { name: /^Later, / });
 
 describe('One offs with Later off', () => {
+  beforeEach(() => localStorage.setItem(LATER_KEY, 'false'));
+
   it('lists Later tasks as ordinary undated one offs, with no Later group', async () => {
     await renderScreen('oneoffs', { seed: seedLater });
     await screen.findByText('Fix the fence');
@@ -172,7 +174,7 @@ describe("Later in a one off's popup", () => {
     const popup = await screen.findByRole('dialog', { name: /Water the plants/ });
     expect(within(popup).queryByRole('button', { name: 'Later' })).toBeNull();
     cleanup();
-    localStorage.clear();
+    localStorage.setItem(LATER_KEY, 'false');
     await renderScreen('oneoffs', { seed: seedLater });
     await userEvent.click(await screen.findByRole('button', { name: 'Buy a rain jacket' }));
     expect(within(await screen.findByRole('dialog', { name: /Buy a rain jacket/ })).queryByRole('button', { name: 'Later' })).toBeNull();

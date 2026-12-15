@@ -10,6 +10,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { addDays, formatDate, formatMinutes, localDate, nowInstant, today } from '../../../core/dates';
 import { backlogId, projectFromBacklog, untouchedSince } from '../../../core/backlog';
+import { bringBack, isLater } from '../../../core/later';
 import { applyPlanChange, cadenceBefore, lateMilestone, minutesLeft } from '../../../core/plan';
 import type { PlanContext, ProjectPlan, Stretch } from '../../../core/plan';
 import { shortWord, status } from '../../../core/status';
@@ -125,8 +126,10 @@ function ProjectPreview(props: { plan: ProjectPlan; goal: string; ctx: PlanConte
 }
 
 /**
- * A goal's backlog over the step: untouched tasks first, each with Keep and Drop, then the rest, each with its tags.
- * Make a project from these ticks tasks for a new project under the goal, as Select does on Goals.
+ * A goal's backlog over the step: untouched tasks first, each with Keep and Drop, then its Later tasks with no date, each
+ * with Bring back and Drop, as the stretch reviews One offs' (LaterReview.tsx), then the rest, each with its tags. A Later
+ * task with a day comes back on it, so it isn't listed. Make a project from these ticks tasks for a new project under the
+ * goal, as Select does on Goals.
  */
 function BacklogPreview(props: {
   goal: Objective;
@@ -139,6 +142,8 @@ function BacklogPreview(props: {
   phone: boolean;
   act: Act;
   clock: PlanContext['clock'];
+  /** Whether this device shows Later (ui/app/laterSetting.ts). */
+  later: boolean;
   onOpen(): void;
   onClose(): void;
   /** Once a project is made: the preview goes, for focus on the project's block. */
@@ -157,18 +162,25 @@ function BacklogPreview(props: {
   // Only tasks still open here count, so one moved or finished elsewhere meanwhile drops out.
   const selected = open.filter((t) => picked.has(t.id));
   const since = (t: Task) => untouchedSince(props.touches[t.id], props.on);
+  const parked = (t: Task) => props.later && isLater(t, props.on);
   const untouched = open.filter(since);
-  const rest = open.filter((t) => !since(t));
+  const undated = open.filter((t) => !since(t) && parked(t) && !t.later_until);
+  const rest = open.filter((t) => !since(t) && !parked(t));
   const oldest = untouched.map((t) => since(t)!).sort()[0];
   const pills = (t: Task) => <TagPills tags={tagsOf(t.tags)} colourOf={props.colourOf} size="meta" />;
-  // Each Keep or Drop takes its row away, so focus moves to the next untouched row's Keep, else to Open backlog.
-  const answer = (t: Task, keep: boolean) => {
-    const at = untouched.indexOf(t);
-    land(() => root.current?.querySelectorAll<HTMLElement>('[data-keep]')[at] ?? root.current?.querySelector<HTMLElement>('[data-open]'));
+  // Each answer takes its row away, so focus moves to the next row's first button in its group, else to Open backlog.
+  const answer = (t: Task, how: 'keep' | 'back' | 'drop') => {
+    const group = untouched.includes(t) ? 'keep' : 'back';
+    const at = (group === 'keep' ? untouched : undated).indexOf(t);
+    land(() => root.current?.querySelectorAll<HTMLElement>(`[data-${group}]`)[at] ?? root.current?.querySelector<HTMLElement>('[data-open]'));
     void act(
       `backlog-${t.id}`,
-      keep ? `Kept ${t.title}.` : `Dropped ${t.title}.`,
-      keep ? (w) => applyPlanChange(w, { writes: [{ type: 'task', id: t.id, fields: { kept_at: nowInstant(props.clock) } }] }) : (w) => closeTask(w, t.id, 'cancelled', props.clock),
+      how === 'keep' ? `Kept ${t.title}.` : how === 'back' ? `Brought back ${t.title}.` : `Dropped ${t.title}.`,
+      how === 'keep'
+        ? (w) => applyPlanChange(w, { writes: [{ type: 'task', id: t.id, fields: { kept_at: nowInstant(props.clock) } }] })
+        : how === 'back'
+          ? (w) => bringBack(w, [t.id])
+          : (w) => closeTask(w, t.id, 'cancelled', props.clock),
     );
   };
   /** Makes the project with the ticked tasks in it, in one change, under planning's Undo as every change here is. */
@@ -238,10 +250,31 @@ function BacklogPreview(props: {
                   </span>
                 </span>
                 <span className="row">
-                  <Button {...btn} type="button" data-keep={t.id} aria-label={`Keep ${t.title}`} onClick={() => answer(t, true)}>
+                  <Button {...btn} type="button" data-keep={t.id} aria-label={`Keep ${t.title}`} onClick={() => answer(t, 'keep')}>
                     Keep
                   </Button>
-                  <Button {...btn} type="button" aria-label={`Drop ${t.title}`} onClick={() => answer(t, false)}>
+                  <Button {...btn} type="button" aria-label={`Drop ${t.title}`} onClick={() => answer(t, 'drop')}>
+                    Drop
+                  </Button>
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+        {!selecting && undated.length > 0 && (
+          <div className="stack8" role="group" aria-label="Later, no date">
+            <h3 className="small strong">Later, no date</h3>
+            {undated.map((t) => (
+              <div key={t.id} className="between strow">
+                <span className="grow">
+                  {t.title}
+                  {tagsOf(t.tags).length > 0 && <span className="lineblock bltags">{pills(t)}</span>}
+                </span>
+                <span className="row">
+                  <Button {...btn} type="button" data-back={t.id} aria-label={`Bring back ${t.title}`} onClick={() => answer(t, 'back')}>
+                    Bring back
+                  </Button>
+                  <Button {...btn} type="button" aria-label={`Drop ${t.title}`} onClick={() => answer(t, 'drop')}>
                     Drop
                   </Button>
                 </span>
@@ -250,7 +283,7 @@ function BacklogPreview(props: {
           </div>
         )}
         {!selecting && rest.length > 0 && (
-          <ul className="stack8 bltasks" aria-label={untouched.length ? 'The rest' : 'Tasks'}>
+          <ul className="stack8 bltasks" aria-label={untouched.length || undated.length ? 'The rest' : 'Tasks'}>
             {rest.map((t) => (
               <li key={t.id} className="between">
                 <span>
@@ -377,9 +410,10 @@ export function GoalsStep(props: {
     const open = plan?.tasks.filter(isOpenTask) ?? [];
     if (!plan || !open.length) return null;
     const minutes = open.reduce((sum, t) => sum + minutesLeft(t), 0);
+    const parked = later ? open.filter((t) => isLater(t, on)).length : 0;
     const untouched = open.map((t) => untouchedSince(data.touches[t.id], on)).filter((d): d is string => !!d).sort();
     // A card already asking "Still a goal?" says enough.
-    const parts = [plural(open.length, 'task'), minutes ? formatMinutes(minutes) : '', untouched.length && !asks ? `${untouched.length} untouched since ${formatDate(untouched[0]!)}` : ''];
+    const parts = [plural(open.length, 'task'), minutes ? formatMinutes(minutes) : '', parked ? `${parked} Later` : '', untouched.length && !asks ? `${untouched.length} untouched since ${formatDate(untouched[0]!)}` : ''];
     const descId = `blst-${g.id}`;
     return (
       <button
@@ -584,6 +618,7 @@ export function GoalsStep(props: {
           touches={data.touches}
           on={on}
           end={st.end}
+          later={later}
           phone={phone}
           act={act}
           clock={ctx.clock}

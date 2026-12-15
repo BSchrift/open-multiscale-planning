@@ -6,7 +6,7 @@
 
 import { parseClock } from './clock';
 import type { Clock } from './clock';
-import { addMonths, today } from './dates';
+import { addMonths, nowInstant, today } from './dates';
 import type { Sql } from './db';
 import { applyPlanChange, currentStretch, nextStretch } from './plan';
 import type { CadenceSettings, PlanChange, RecordWrite } from './plan';
@@ -87,6 +87,21 @@ export async function fileToBacklog(w: Writer, goalId: string, taskIds: readonly
     }),
   );
   return applyPlanChange(w, { writes });
+}
+
+/** Moves tasks from a backlog into a project, with no milestone. Its reverse puts them back where they were in the backlog. */
+export function moveFromBacklog(w: Writer, taskIds: readonly string[], projectId: string): Promise<PlanChange> {
+  return applyPlanChange(w, { writes: taskIds.map((t): RecordWrite => ({ type: 'task', id: t, fields: { project_id: projectId, milestone_id: null } })) });
+}
+
+/**
+ * Makes a project from tasks in a backlog, with the fields given, and moves the tasks into it, with no milestone.
+ * Resolves to its id and the exact reverse: the tasks back where they were in the backlog, and the project gone.
+ */
+export async function projectFromBacklog(w: Writer, taskIds: readonly string[], fields: Fields<'project'>, clock: Clock): Promise<{ id: string; reverse: PlanChange }> {
+  const id = await w.create('project', fields);
+  const moved = await moveFromBacklog(w, taskIds, id);
+  return { id, reverse: { writes: [...moved.writes, { type: 'project', id, fields: { deleted_at: nowInstant(clock) } }] } };
 }
 
 /** Adds a new task at the end of a goal's backlog, making the backlog if it's new. Resolves to the task's id. */

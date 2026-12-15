@@ -85,6 +85,9 @@ type connection struct {
 	Account string `json:"-"`
 	// Revoked is set once Google refused the token: their runs stop until they connect again or disconnect.
 	Revoked bool `json:"-"`
+	// Disconnected is set once they disconnected while Google couldn't remove Time blocks: the app shows them
+	// unconnected, and the connection is kept only for the schedule's runs to try the removal again (Disconnect).
+	Disconnected bool `json:"-"`
 	// sealed is the stored, encrypted token as read, so a change can be made only to the connection that was read.
 	sealed []byte
 	// legacy marks the deployment's one connection from before, read from SecretRefreshToken.
@@ -107,12 +110,17 @@ type Connections interface {
 	Put(ctx context.Context, conn connection, previous connection) error
 	// MarkRevoked records that Google refused conn's token, if conn is still what's stored.
 	MarkRevoked(ctx context.Context, conn connection) error
+	// MarkDisconnected records that conn's person disconnected with Time blocks still to remove, if conn is still what's
+	// stored.
+	MarkDisconnected(ctx context.Context, conn connection) error
 	// Delete removes conn and releases its account. It succeeds when there's nothing to remove, and returns
 	// errConnectionChanged when conn was replaced since it was read, leaving the new one.
 	Delete(ctx context.Context, conn connection) error
-	// Has reports whether sub has a connection of their own that Google hasn't refused, without opening it.
+	// Has reports whether sub has a connection of their own that Google hasn't refused and they haven't disconnected,
+	// without opening it.
 	Has(ctx context.Context, sub string) (bool, error)
-	// Each calls fn with the sub of every person with a connection of their own that Google hasn't refused.
+	// Each calls fn with the sub of every person with a connection of their own that Google hasn't refused, disconnected
+	// ones included, so the schedule's runs remove their Time blocks.
 	Each(ctx context.Context, fn func(sub string) error) error
 }
 
@@ -341,46 +349,63 @@ func (g *Google) Refresh(ctx context.Context, sub string) error {
 }
 
 // Disconnect ends this person's connection, as DeleteConnection does, and the app shows it unconnected, with what it
-// copied from Google deleted.
+// copied from Google deleted. When Google can't be reached, or asks to slow down, to remove Time blocks, the app still
+// shows it unconnected, and the connection is kept, marked, only for the schedule's runs to try the removal again until
+// it's done (Run). Time blocks' id stays in the calendar record for those tries, and for a consent meanwhile to keep it.
 func (g *Google) Disconnect(ctx context.Context, sub string) error {
-	if err := g.DeleteConnection(ctx, sub); err != nil {
+	values := map[string]any{"connected": false, "calendar_id": nil, "last_error": nil}
+	if err := g.DeleteConnection(ctx, sub); errors.Is(err, errRemovalWaits) {
+		own, peekErr := g.Connections.Peek(ctx, sub)
+		if peekErr != nil {
+			// Only the legacy connection to remove it with, which isn't kept apart for runs: they try again themselves.
+			return err
+		}
+		if err := g.Connections.MarkDisconnected(ctx, own); err != nil {
+			return err
+		}
+		g.Log.Info("calendar_disconnect", "user", obs.HashSub(sub), "removal", "waiting", "error_type", errorCode(err))
+		delete(values, "calendar_id")
+	} else if err != nil {
 		return err
 	}
 	stored, err := g.calendarRecord(ctx, sub)
 	if err != nil {
 		return err
 	}
-	return g.dropCopies(ctx, sub, stored, map[string]any{"connected": false, "calendar_id": nil, "last_error": nil})
+	return g.dropCopies(ctx, sub, stored, values)
 }
 
 // DeleteConnection ends this person's connection: Time blocks is removed from their Google, Google's access is revoked,
 // the stored token is deleted, their own and the legacy one if it is theirs, and their Google account's claim released.
 // It succeeds when they have none, so it can run again. A consent finishing at the same moment is ended too, by going
-// round again. Disconnect calls it; deleting an account calls Forget.
+// round again. A delete of Time blocks that Google didn't answer, or asked to slow down for, fails it with errRemovalWaits
+// before the revoke loses the way back to it. Disconnect calls it; deleting an account calls Forget.
 func (g *Google) DeleteConnection(ctx context.Context, sub string) error {
-	return g.endConnection(ctx, sub, false, "calendar_disconnect", "user", obs.HashSub(sub))
+	return g.endConnection(ctx, sub, "calendar_disconnect", "user", obs.HashSub(sub))
 }
 
 // Forget is what deleting an account does with Google (account.Google): DeleteConnection, called before the records go,
 // since it reads Time blocks' id from the calendar record; with the records already gone, it still revokes and deletes.
-// It writes no record, and its log line counts without saying who, since the account is going. A delete of Time blocks
-// that fails for a passing reason fails it with the connection kept, so the deletion's next run removes Time blocks.
+// It writes no record, and its log line counts without saying who, since the account is going. When Time blocks' removal
+// waits, it fails with the connection kept, so the deletion's next run removes Time blocks.
 func (g *Google) Forget(ctx context.Context, sub string) error {
-	return g.endConnection(ctx, sub, true, "calendar_forget")
+	return g.endConnection(ctx, sub, "calendar_forget")
 }
 
-// With untilRemoved, a delete of Time blocks that Google didn't answer, or asked to slow down for, fails the call before
-// the revoke loses the way back to it.
-func (g *Google) endConnection(ctx context.Context, sub string, untilRemoved bool, msg string, attrs ...any) error {
+// errRemovalWaits is what ending a connection returns when Google couldn't remove Time blocks for a passing reason. The
+// connection is kept, to try again with.
+var errRemovalWaits = errors.New("gcal: Time blocks is still to remove")
+
+func (g *Google) endConnection(ctx context.Context, sub string, msg string, attrs ...any) error {
 	for attempt := 0; ; attempt++ {
-		err := g.deleteConnection(ctx, sub, untilRemoved, msg, attrs)
+		err := g.deleteConnection(ctx, sub, msg, attrs)
 		if !errors.Is(err, errConnectionChanged) || attempt == 2 {
 			return err
 		}
 	}
 }
 
-func (g *Google) deleteConnection(ctx context.Context, sub string, untilRemoved bool, msg string, attrs []any) error {
+func (g *Google) deleteConnection(ctx context.Context, sub string, msg string, attrs []any) error {
 	// Read as stored, then opened: one that won't open is still deleted, without the revoke it can't make.
 	own, err := g.Connections.Peek(ctx, sub)
 	if err != nil && !errors.Is(err, ErrNotConnected) {
@@ -414,14 +439,14 @@ func (g *Google) deleteConnection(ctx context.Context, sub string, untilRemoved 
 	if err != nil {
 		return err
 	}
-	// Best effort with Google: access already removed there, or Time blocks already deleted, still disconnects here.
+	// Access already removed there, or Time blocks already deleted, or a lasting refusal, still disconnects here.
 	if id := fieldString(stored, "calendar_id"); id != "" && len(tokens) > 0 {
 		svc, err := g.service(ctx, tokens[0])
 		if err == nil {
 			err = svc.Calendars.Delete(id).Context(ctx).Do()
 		}
-		if untilRemoved && err != nil && (unreachable(err) || errorCode(err) == ErrorRateLimited && !refusedForGood(err)) {
-			return err
+		if err != nil && (unreachable(err) || errorCode(err) == ErrorRateLimited && !refusedForGood(err)) {
+			return fmt.Errorf("%w: %w", errRemovalWaits, err)
 		}
 		if err != nil && !hasStatus(err, http.StatusNotFound, http.StatusGone) && errorCode(err) != ErrorRevoked {
 			failed = append(failed, "delete_calendar")

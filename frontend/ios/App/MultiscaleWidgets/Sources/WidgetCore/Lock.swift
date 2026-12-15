@@ -161,13 +161,15 @@ extension WidgetState {
         }
     }
 
-    /// With the end time rather than minutes left, since a label can't tick.
-    public var ringLabel: String {
+    /// With the end time rather than minutes left, since a label can't tick, and the block's name, which a locked phone
+    /// hiding names reads as its placeholder.
+    public func ringLabel(redacted: Bool = false) -> String {
+        func name(_ b: Snapshot.Block, current: Bool) -> String { lockName(b, current: current, redacted: redacted).said }
         switch mode {
-        case .now: return "Countdown, ends at \(time(current!.end))."
-        case .paused: return "Countdown, paused. Ends at \(time(endsIfResumed ?? current!.end)) unless you resume."
-        case .start: return "Countdown, not started."
-        case .free: return "Next block starts at \(time(nextToday!.start))."
+        case .now: return "Countdown for \(name(current!, current: true)), ends at \(time(current!.end))."
+        case .paused: return "Countdown for \(name(current!, current: true)), paused. Ends at \(time(endsIfResumed ?? current!.end)) unless you resume."
+        case .start: return "Countdown for \(name(current!, current: true)), not started."
+        case .free: return "Next: \(name(nextToday!, current: false)), starts at \(time(nextToday!.start))."
         case .empty: return "Nothing planned today."
         case .finished: return "Nothing else today."
         case .signedOut: return "Sign in to Multiscale."

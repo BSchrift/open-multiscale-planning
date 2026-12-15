@@ -47,7 +47,9 @@ import { DayChip } from '../../components/day/DayRow';
 import { DaySheet } from '../../components/day/DaySheet';
 import { useDayTick } from '../../components/day/useDayTick';
 import { useFocusLanding } from '../../components/useFocusLanding';
+import { rangesOn } from '../../../core/dayList';
 import type { DayListRow } from '../../../core/dayList';
+import { RangeRail } from '../../components/day/RangeRail';
 import { rowWords } from '../../../core/dayWords';
 import type { LocalDate } from '../../../core/types';
 
@@ -273,6 +275,24 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
     land(() => (title ? right.current?.querySelector<HTMLElement>(`[data-band-date="${date}"] input[aria-label="${CSS.escape(title)}"]`) : right.current?.querySelector<HTMLElement>('.collane .dlchip input')));
     void ticks.tick(row);
   };
+  // Each day's time ranges, as rails across their hours; a row whose first half hour a block shares keeps to the rail's
+  // side.
+  const ranges = [0, 1, 2, 3, 4, 5, 6].flatMap((n) => {
+    const date = addDays(data.week, n);
+    return rangesOn(data.records.tasks, date, clock).map((r) => {
+      const [start, end] = [r.between.from ?? DRAWN_DAY.from, r.between.to ?? DRAWN_DAY.to];
+      const beside = model.blocks.some((b) => b.date === date && b.start < start + 30 && start < b.end);
+      return {
+        key: r.task.id,
+        date,
+        from: start,
+        to: end,
+        draw: (top: number, height: number) => (
+          <RangeRail range={r} day={date} today={on} top={top} height={height} beside={beside} narrow onToggle={(row, box) => (row.done ? void ticks.untick(row) : tick(row, box))} />
+        ),
+      };
+    });
+  });
   // Each task given a day once, across a run's days, after planning's and practices' cards.
   const seen = new Set<string>();
   const chips = Object.values(model.days)
@@ -544,6 +564,7 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
                 })),
               ]}
               onMore={setMoreDay}
+              ranges={ranges}
               onChange={onChange}
               onUnschedule={(id, date) => {
                 const b = model.blocks.find((x) => x.id === id);
@@ -596,6 +617,10 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
                 <span>
                   <i className="blk k-inbox" />
                   Inbox
+                </span>
+                <span>
+                  <i className="keyrange" />
+                  Time range
                 </span>
               </div>
             )}

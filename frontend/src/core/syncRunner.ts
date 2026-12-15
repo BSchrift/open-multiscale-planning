@@ -1,6 +1,6 @@
-// Decides when to sync: at launch, on returning to the foreground, on coming back online, 2 seconds after an edit,
-// every 5 minutes while open, and every 5 seconds for 2 minutes after Google's consent page opens. The result goes in
-// the meta table, so Settings reads it with syncStatus like any other query, and it survives a restart. A failed sync changes nothing but that status: the outbox keeps everything for next time.
+// Decides when to sync: at launch, on returning to the foreground, on coming back online, 2 seconds after an edit (or
+// 10 seconds after the first edit it hasn't sent, while edits keep coming), every 5 minutes while open, and every 5
+// seconds for 2 minutes after Google's consent page opens. The result goes in the meta table, so Settings reads it with syncStatus like any other query, and it survives a restart. A failed sync changes nothing but that status: the outbox keeps everything for next time.
 //
 // There's no paused state to manage. Once a sign-in has expired the tokens are gone, so each trigger fails at once
 // without any network traffic, and the next sync after signing in again carries on from the outbox.
@@ -15,10 +15,12 @@
 // A sync refused because the account was deleted, on this device or another, erases this device's copy and signs it
 // out, and Settings says so until someone signs in.
 
-import { deleteAccount, exportData } from './account';
+import { deleteAccount, exportData, isFilesLink } from './account';
 import type { AppConfig } from './appConfig';
 import { sweepOrphans } from './attachments';
 import { createAuth, tokenSubject } from './auth';
+import { diagnosticLog } from './diagnosticLog';
+import type { DiagnosticLog } from './diagnosticLog';
 import type { Clock } from './clock';
 import { nowInstant } from './dates';
 import { getMeta, META, refreshStatistics, setMeta } from './db';
@@ -36,6 +38,8 @@ import type { Reminder } from './types';
 import type { Updater } from './updates';
 
 const EDIT_DELAY_MS = 2000;
+/** The longest an edit waits for edits after it to stop, so steady editing still reaches other devices. */
+const EDIT_MAX_WAIT_MS = 10_000;
 const PERIOD_MS = 5 * 60_000;
 const CONNECT_POLL_MS = 5000;
 const CONNECT_POLLS = 24;
@@ -77,8 +81,10 @@ export function createSyncRunner(deps: {
    * account's. Resolves to whether it erased.
    */
   onAccountDeleted?(account: string | null): Promise<boolean>;
+  /** Where each sync's result goes, for Settings > Export diagnostic log. The app's own log unless a test gives one. */
+  log?: DiagnosticLog;
 }) {
-  const { db, clock, lifecycle, send } = deps;
+  const { db, clock, lifecycle, send, log = diagnosticLog } = deps;
   let running: Promise<void> | null = null;
   let again = false;
   const watchers = new Set<() => void>();
@@ -88,9 +94,15 @@ export function createSyncRunner(deps: {
   };
   let cleanup: (() => void) | null = null;
   let launched = false;
-  // The sync 2 seconds after the last edit. Any sync that starts sends what was edited before it, so it takes this one's
-  // place; an edit made during it sets another.
+  // The sync 2 seconds after the last edit, and the one 10 seconds after the first edit no sync has sent. Any sync that
+  // starts sends what was edited before it, so it takes both their places; an edit made during it sets them again.
   let editTimer: ReturnType<typeof setTimeout> | undefined;
+  let editMaxTimer: ReturnType<typeof setTimeout> | undefined;
+  const clearEditTimers = () => {
+    clearTimeout(editTimer);
+    clearTimeout(editMaxTimer);
+    editMaxTimer = undefined;
+  };
 
   /** Expiry never stops a sync: what it misses now, it does next time. */
   const expire = (work: () => Promise<unknown>) => work().catch((err: unknown) => console.error('Expiry failed', err));
@@ -122,9 +134,12 @@ export function createSyncRunner(deps: {
         await tx.run('DELETE FROM meta WHERE key = :key', { key: META.lastSyncError });
       });
       db.notifyChanged({ source: 'status' });
+      log.add('info', 'sync', pulled === 0 ? 'Synced, nothing new' : `Synced, ${pulled} ${pulled === 1 ? 'change' : 'changes'} pulled`);
     } catch (err) {
       perf.cancel('sync.pull');
-      if (!(err instanceof SyncError)) console.error('Sync failed', err);
+      // An unexpected failure reaches the diagnostic log through the console, with its stack (watchErrors).
+      if (err instanceof SyncError) log.add('warn', 'sync', `Sync failed: ${err.code}`);
+      else console.error('Sync failed', err);
       let code = err instanceof SyncError ? err.code : 'error';
       if (code === 'account_deleted' && deps.onAccountDeleted) {
         const erased = await deps.onAccountDeleted((err as SyncError).account).catch((e: unknown) => (console.error('Erasing a deleted account failed', e), true));
@@ -161,7 +176,7 @@ export function createSyncRunner(deps: {
     const sync = (async () => {
       do {
         again = false;
-        clearTimeout(editTimer);
+        clearEditTimers();
         await syncOnce();
       } while (again);
       setRunning(null);
@@ -192,10 +207,11 @@ export function createSyncRunner(deps: {
         if (perf.pending('sync.push') === undefined) perf.start('sync.push');
         clearTimeout(editTimer);
         editTimer = setTimeout(() => void syncNow(), EDIT_DELAY_MS);
+        editMaxTimer ??= setTimeout(() => void syncNow(), EDIT_MAX_WAIT_MS);
       });
       const stopWake = deps.onWake?.(() => void syncNow()) ?? (() => {});
       cleanup = () => {
-        clearTimeout(editTimer);
+        clearEditTimers();
         clearInterval(period);
         stopForeground();
         stopOnline();
@@ -381,7 +397,7 @@ export function startAppSync(
   };
   // An export's link is only ever to the files host: https, except the local stack's stand-in.
   const filesBase = config.filesUrl ?? `${config.apiUrl}/edge`;
-  const isFilesLink = (url: string) => url.startsWith(`${filesBase}/`) && (url.startsWith('https://') || config.env === 'local');
+  const filesLink = (url: string) => isFilesLink(url, filesBase, config.env === 'local');
   const runner = createSyncRunner({
     db: platform.db,
     clock,
@@ -513,7 +529,7 @@ export function startAppSync(
      */
     settled: runner.settled,
     /** The link to an export of everything the account has, once the server has built it. Throws ExportError or SyncError. */
-    exportData: () => exportData({ request: accountRequest, wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)), isFilesLink }),
+    exportData: () => exportData({ request: accountRequest, wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)), isFilesLink: filesLink }),
     /**
      * The account Delete would delete: whether the sign-in is the account this device's data belongs to, and then its
      * email. Signed in again as another, it's not, nothing may be deleted here, and the other account isn't named.

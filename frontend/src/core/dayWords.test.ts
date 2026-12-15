@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DayListRow } from './dayList';
-import { dayListTitle, listCount, minutesSaid, rowWords } from './dayWords';
+import { dayListTitle, listCount, minutesSaid, rowWords, whenWords } from './dayWords';
 import type { Task } from './types';
 
 const WED = '2026-12-09';
@@ -72,5 +72,29 @@ describe('minutesSaid', () => {
     expect(minutesSaid(1)).toBe('1 minute');
     expect(minutesSaid(60)).toBe('1 hour');
     expect(minutesSaid(150)).toBe('2 hours 30 minutes');
+  });
+});
+
+describe('whenWords', () => {
+  const once = (from: string, to?: string) => ({ schedule: { type: 'once' as const, from, ...(to ? { to } : {}) } });
+  it("says a task's day: today, tomorrow, a weekday this week, else the date", () => {
+    expect(whenWords(once(WED), WED)).toEqual({ shown: 'Today', said: 'today', clock: false });
+    expect(whenWords(once('2026-12-10'), WED)).toEqual({ shown: 'Tomorrow', said: 'tomorrow', clock: false });
+    expect(whenWords(once('2026-12-11'), WED)).toEqual({ shown: 'Fri', said: 'Friday', clock: false });
+    expect(whenWords(once('2026-12-18'), WED)).toEqual({ shown: 'Fri Dec 18', said: 'Friday Dec 18', clock: false });
+    expect(whenWords(once('2026-12-07'), WED)).toEqual({ shown: 'Mon Dec 7', said: 'Monday Dec 7', clock: false });
+  });
+
+  it('says a run of days, a deadline and a time range', () => {
+    expect(whenWords(once(WED, '2026-12-11'), WED)).toMatchObject({ shown: 'Today to Fri', said: 'today to Friday' });
+    expect(whenWords({ ...once('2026-12-11'), deadline: true }, WED)).toMatchObject({ shown: 'Due Fri', said: 'due Friday' });
+    expect(whenWords({ ...once(WED), deadline: true }, WED)).toMatchObject({ shown: 'Due today', said: 'due today' });
+    expect(whenWords({ ...once(WED), between_from: 900, between_to: 1020 }, WED)).toEqual({ shown: 'Today, 3pm to 5pm', said: 'today, between 3pm and 5pm', clock: true });
+    expect(whenWords({ ...once('2026-12-11'), between_to: 960 }, WED)).toMatchObject({ shown: 'Fri, before 4pm', clock: true });
+  });
+
+  it('says nothing for no day or a repeat', () => {
+    expect(whenWords({}, WED)).toBeNull();
+    expect(whenWords({ schedule: { type: 'recurring', every: 1, unit: 'week', anchor: WED } }, WED)).toBeNull();
   });
 });

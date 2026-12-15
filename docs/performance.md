@@ -452,6 +452,10 @@ carry both ways. Their numbers go to `perf-data` and the performance dashboard's
   next, as when someone pauses between them. It counts the CPU time (the browser's page and GPU processes, or all the
   Mac app's), the sync bytes and the syncs: six.
 
+Both runs put the app in a time zone where it's about noon (`BATTERY_ZONE`), so the busy minute's block, two hours on,
+stays on today, and no new day starts during a run, whatever hour the nightly starts: GitHub can start a scheduled run
+hours late, and a run after 10 pm UTC once waited for midnight to find the block, syncing every 5 minutes meanwhile.
+
 A history from before retention fills in every record's expiry at its first launch and pushes them a few hundred
 records a request, about 60 requests for a year; both runs press Sync now until a sync pushes nothing before they
 measure, so that setup isn't counted. `gh workflow run perf-nightly.yml --ref <branch> -f battery=true` runs just these
@@ -475,14 +479,16 @@ the soak on `macos-15`, the busy minute on `ubuntu-latest`.
 | `battery.idle.wakeups` | Mac app | the same 7: 67.0 to 67.3 a second | 85 a second |
 | `battery.idle.syncs` | Mac app | the same 7: 2 each | 2 |
 | `battery.busy.cpu` | Web desktop | 7 runs: 1,860 to 3,050 ms, p90 3,050 | 4,000 ms |
-| `battery.busy.cpu` | Web phone | none finished in CI yet | none yet |
-| `battery.busy.cpu` | Mac app | 1 run: 2,940 ms | none yet |
+| `battery.busy.cpu` | Web phone | 3 runs: 16,640 to 17,150 ms, p90 17,150 | 22,000 ms |
+| `battery.busy.cpu` | Mac app | 4 runs: 2,130 to 2,940 ms, p90 2,940 | 4,000 ms |
 | `battery.busy.bytes` | All three | every run: 1.7 KB | 2 KB |
 | `battery.busy.syncs` | All three | every run: 6 | 6 |
 
 The soaks are runs 49002880696, 49004999622, 49005005405, 49005011533, 49009189671, 49009196110 and 49009202492; the
 busy minutes are the same runs' battery jobs, whose phone runs stopped at a fault in the test, since fixed, before the
-Mac app's turn. The phone's and the Mac app's busy-minute CPU get budgets from their first week of nightly runs. The idle soak's wakeups are steady at about 67 a second with
+Mac app's turn. The phone's and the Mac app's busy-minute CPU are from runs 49026528715, 49026534056 and 49026539608,
+after that fix, and the Mac app's also from 49002880696; those three runs' desktop numbers waited for midnight (In CI,
+above) and aren't counted. The idle soak's wakeups are steady at about 67 a second with
 the window closed: what a macOS runner's virtual machine shows, not yet compared with a real Mac's.
 
 Real devices' numbers (the environments' dashboards, Battery) get budgets the same way once someone reads two weeks of

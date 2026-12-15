@@ -93,7 +93,7 @@ test('capture, process each item to its place, then one offs across the week', a
   // Process closes itself, and a check over the Inbox says it's clear.
   await expect(card).toHaveCount(0);
   await expect(page.locator('.clearveil')).toHaveText('Inbox clear5 items processed');
-  await expect(inbox.getByText(/^Inbox is empty\./)).toBeVisible();
+  await expect(inbox.locator('.inboxclear')).toHaveText('Inbox clear');
 
   // Each landed where it was sent.
   // A project task keeps its date, shown on its row under its milestone.
@@ -129,18 +129,12 @@ test('capture, process each item to its place, then one offs across the week', a
   // Friday: the dated one is on Today with its tick, and ticking it there counts.
   await jumpTo(page, chicago('2026-11-06', '09:00'));
   await tab(page, phone, 'Today');
-  if (phone) {
-    // A chip in the row of what's due today, which opens its tick.
-    const due = page.getByRole('group', { name: 'Due today' });
-    await due.getByRole('button', { name: 'Return the library books, one off due today' }).click();
-    await page.getByRole('dialog', { name: 'Return the library books' }).getByRole('checkbox', { name: 'Return the library books done' }).click();
-    await expect(due.getByRole('button', { name: 'Return the library books, one off due today, done' })).toBeVisible();
-    await page.keyboard.press('Escape');
-  } else {
-    const today = page.getByRole('region', { name: 'One offs today' });
-    await today.getByRole('checkbox', { name: 'Return the library books done' }).click();
-    await expect(today.getByRole('button', { name: 'Show 1 done in One offs today' })).toBeVisible();
-  }
+  // A row of the day's list, under the day row on phone and beside the day on desktop, ticked in place, which folds it
+  // away with the rest that are done.
+  const list = page.getByRole('region', { name: 'For today' });
+  await list.getByRole('checkbox', { name: 'Return the library books done' }).click();
+  await expect(page.getByText('Marked Return the library books done.')).toBeVisible();
+  await expect(list.getByRole('checkbox', { name: 'Return the library books done', checked: false })).toHaveCount(0);
 
   await tab(page, phone, 'One offs');
   // Wednesday's ticks have cleared from the list, and today's waits behind Show done; the repeating one waits for

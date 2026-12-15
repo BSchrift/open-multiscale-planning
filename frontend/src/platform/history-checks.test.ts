@@ -1,13 +1,15 @@
+import { RRule } from 'rrule';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadAnalyticsData, weekAnalytics } from '../core/analytics';
-import { fixedClock } from '../core/clock';
+import { fixedClock, parseClock } from '../core/clock';
 import { addDays, addWeeks, dayRange, formatMinutes, localDate, thisWeek, today, weekRange, weekStart } from '../core/dates';
+import { backOnList, dayList } from '../core/dayList';
 import { META, refreshStatistics } from '../core/db';
 import type { Db, Sql } from '../core/db';
 import { historyChanges, historyFacts, HISTORY, keptHistory } from '../core/history-testing';
 import { parsePeriod } from '../../../config/retention';
 import { gatherPlans, oneOffCandidates, plannable, projectCandidates, taskDue } from '../core/plan';
-import { blocksInRange, needsNewTime, SQL, tagList, weekPractices } from '../core/queries';
+import { blocksInRange, goalChanges, needsNewTime, SQL, tagList, weekPractices } from '../core/queries';
 import { queueItems, welcomeOptions } from '../core/queue';
 import { applyRemote, getSettings, listRecords } from '../core/records';
 import { tagsOf } from '../core/tags';
@@ -16,7 +18,7 @@ import type { Task } from '../core/types';
 import { loadWidgetData, widgetWeek } from '../core/widgetSnapshot';
 import { moreLine } from '../ui/screens/analytics/moreLine';
 import { findable } from '../ui/screens/capture/existing';
-import { loadDoneDay } from '../ui/screens/done/data';
+import { loadDoneScreen } from '../ui/screens/done/data';
 import { loadPlanning, weekModel as planningModel } from '../ui/screens/planning/model';
 import type { PlanningData } from '../ui/screens/planning/model';
 import { pickModel } from '../ui/screens/planning/pick/model';
@@ -79,7 +81,7 @@ describe('the history on a device', () => {
     expect(counted.rows).toBeLessThan(6000);
 
     // What Today draws from its tasks: the One offs list, Pick one thing and Next up, the timeline's blocks, the queue's
-    // rows, and the line under the prompt to plan (gateLine in Views.tsx).
+    // rows, the day's list, and the line under the prompt to plan (gateLine in Views.tsx).
     const byId = (data: TodayData) => new Map(data.tasks.map((t) => [t.id, t]));
     expect(oneOffRows(today.tasks, today.completions, clock)).toEqual(oneOffRows(all, today.completions, clock));
     expect(welcomeOptions(today.tasks, today.milestones, today.projects, clock)).toEqual(welcomeOptions(all, whole.milestones, whole.projects, clock));
@@ -97,7 +99,14 @@ describe('the history on a device', () => {
     expect(today.queue.length).toBeGreaterThan(0);
     // The weeks of plans and picks it reads are the ones the queue looks at.
     const plans = await listRecords(db, 'week_plan');
-    expect(today.queue).toEqual(queueItems(await needsNewTime(db), plans, await listRecords(db, 'week_pick'), clock));
+    // Less what a day's list shows, which comes back there rather than to Needs a new time.
+    const taskOf = byId(whole);
+    expect(today.queue).toEqual(
+      queueItems(await needsNewTime(db), plans, await listRecords(db, 'week_pick'), clock).filter((q) => !backOnList(taskOf.get(q.id)!, q.block_start, clock)),
+    );
+    // The day's list, from what Today reads, is the one every task would make.
+    const blocks = [...today.recent, ...today.ahead];
+    expect(dayList(today.tasks, blocks, today.completions, today.date, clock)).toEqual(dayList(all, blocks, today.completions, today.date, clock));
     expect(today.planned).toBe(plans.some((p) => p.week_start === thisWeek(clock) && !!p.finished_at));
   }, 60_000);
 
@@ -113,9 +122,10 @@ describe('the history on a device', () => {
       expect(data.records.blocks.length).toBeLessThan(records.blocks.length / 10);
       expect(counted.rows).toBeLessThan(6000);
 
-      const { itemFor, canChoose, ...model } = weekModel(data, clock);
-      const { itemFor: wholeItemFor, canChoose: wholeCanChoose, ...wholeModel } = weekModel(whole, clock);
+      const { itemFor, canChoose, addList, ...model } = weekModel(data, clock);
+      const { itemFor: wholeItemFor, canChoose: wholeCanChoose, addList: wholeAddList, ...wholeModel } = weekModel(whole, clock);
       expect(model).toEqual(wholeModel);
+      expect(addList()).toEqual(wholeAddList());
       const open = records.tasks.filter((t: Task) => !t.done_at && !t.cancelled_at);
       for (const t of open) {
         expect(canChoose(t.id)).toBe(wholeCanChoose(t.id));
@@ -235,7 +245,7 @@ describe('the history on a device', () => {
       },
       run: (query, params) => db.run(query, params),
     };
-    const done = await loadDoneDay(counted, clock, addDays(localDate(clock.now(), HISTORY.zone), -1));
+    const { done } = await loadDoneScreen(counted, clock, addDays(localDate(clock.now(), HISTORY.zone), -1));
     expect(done.total.finished).toBeGreaterThan(0);
     expect(done.total.worked_min).toBeGreaterThan(0);
     expect(rows).toBeLessThan(300);
@@ -253,6 +263,43 @@ describe('the history on a device', () => {
       expect(toLocal.mock.calls.length).toBeLessThan(blocks);
     } finally {
       toLocal.mockRestore();
+    }
+  }, 60_000);
+
+  it('works out when each goal last changed in the database, bringing back a row a goal, as every record’s clocks would', async () => {
+    // Goals and Plan read this again on every change while open. Bringing back every record's clocks to find the newest
+    // in the page took 84 to 110 ms in Node and 26,089 rows, each crossing the iPhone's bridge.
+    const counted = counting();
+    const changed = await goalChanges(counted.sql);
+    // Deleted goals too, as a goal's records outlive it.
+    const goals = (await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM records WHERE type = 'objective'"))!.n;
+    expect(Object.keys(changed).length).toBe(goals);
+    expect(counted.rows).toBeLessThanOrEqual(goals);
+
+    // As goalChanges worked it out before, from each record under a goal.
+    const fromEveryRecord: Record<string, number> = {};
+    for (const { goal, own, clocks } of await db.all<{ goal: string | null; own: number; clocks: string }>(EVERY_GOAL_CLOCK)) {
+      if (!goal) continue;
+      for (const [field, clock] of Object.entries(JSON.parse(clocks) as Record<string, string>)) {
+        if (own && (field === 'state' || field === 'not_now_until' || field === 'expires_at')) continue;
+        fromEveryRecord[goal] = Math.max(fromEveryRecord[goal] ?? 0, parseClock(clock).wall);
+      }
+    }
+    expect(changed).toEqual(fromEveryRecord);
+  }, 60_000);
+
+  it("works out Week again after a change without counting each repeat's dates from its first again, for each day", async () => {
+    const week = weekStart(localDate(clock.now(), HISTORY.zone));
+    weekModel(await loadWeek(db, clock, week), clock);
+    // Each day's band asks where a missed repeat is as of that day, and rrule counts that from the repeat's first date.
+    // Seven days of it for every repeat, on every change, was most of Week's work after one, and with Week's other new
+    // reads took the slowed-down page in the history journey (e2e/stack) past 15 seconds to take a block off.
+    const counted = vi.spyOn(RRule.prototype, 'before');
+    try {
+      weekModel(await loadWeek(db, clock, week), clock);
+      expect(counted).not.toHaveBeenCalled();
+    } finally {
+      counted.mockRestore();
     }
   }, 60_000);
 
@@ -317,3 +364,19 @@ describe('the history as a server with retention keeps it, on a device that has 
     expect(await queue()).toEqual(before);
   }, 120_000);
 });
+
+/** Each goal with the clocks of every record under it, deleted ones too: the statement goalChanges read before it worked
+ * out the newest in the database. */
+const EVERY_GOAL_CLOCK = `
+    SELECT id AS goal, 1 AS own, clocks FROM records WHERE type = 'objective'
+    UNION ALL SELECT json_extract(data, '$.objective_id'), 0, clocks FROM records WHERE type IN ('project', 'practice')
+    UNION ALL SELECT p.objective_id, 0, r.clocks FROM records r JOIN project p ON p.id = json_extract(r.data, '$.project_id')
+      WHERE r.type IN ('milestone', 'task')
+    UNION ALL SELECT p.objective_id, 0, r.clocks FROM records r JOIN task t ON t.id = json_extract(r.data, '$.task_id')
+      JOIN project p ON p.id = t.project_id WHERE r.type = 'task_completion'
+    UNION ALL SELECT COALESCE(p.objective_id, pr.objective_id), 0, r.clocks FROM records r
+      LEFT JOIN task t ON t.id = json_extract(r.data, '$.task_id') LEFT JOIN project p ON p.id = t.project_id
+      LEFT JOIN practice pr ON pr.id = json_extract(r.data, '$.practice_id') WHERE r.type = 'time_block'
+    UNION ALL SELECT COALESCE(p.objective_id, pr.objective_id), 0, r.clocks FROM records r JOIN time_block b ON b.id = substr(r.id, 9)
+      LEFT JOIN task t ON t.id = b.task_id LEFT JOIN project p ON p.id = t.project_id
+      LEFT JOIN practice pr ON pr.id = b.practice_id WHERE r.type = 'block_outcome'`;

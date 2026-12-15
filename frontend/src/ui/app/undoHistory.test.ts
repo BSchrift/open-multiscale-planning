@@ -1,12 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fixedClock, formatClock } from '../../core/clock';
-import { openDb } from '../../core/db';
 import { applyPlanChange } from '../../core/plan';
 import type { RecordWrite } from '../../core/plan';
 import { applyRemote, getRecord, transact } from '../../core/records';
 import type { Writer } from '../../core/records';
 import { readWrote } from '../../core/undo';
-import { nodeSqliteDriver } from '../../platform/node-sqlite';
+import { openTestDb } from '../../platform/node-sqlite';
 import { createUndoHistory, undoMessage, UNDO_STEPS } from './undoHistory';
 import type { UndoStep } from './undoHistory';
 
@@ -14,7 +13,7 @@ const NOW = '2026-11-04T12:00:00Z';
 
 async function setup() {
   const clock = fixedClock(NOW);
-  const db = await openDb(nodeSqliteDriver());
+  const db = await openTestDb();
   await transact(db, clock, async (w) => {
     await w.create('task', { kind: 'project', title: 'Paint the fence', estimate_min: 60 }, 't');
     await w.create('time_block', { task_id: 't', start: '2026-11-05T09:00:00Z', end: '2026-11-05T10:00:00Z', tz: 'UTC' }, 'b');
@@ -167,6 +166,20 @@ describe('the undo history', () => {
     clock.set(clock.now() + 60_000);
     sync.mockRejectedValueOnce(new Error('offline'));
     expect(undoMessage(await history.undo())).toBe('Undid: Set Paint the fence to 30 min.');
+  });
+
+  it('leaves no redo from an undo still waiting for its sync when a new change comes', async () => {
+    const { history, estimate, rename, clock, sync } = await setup();
+    await estimate(30);
+    clock.set(clock.now() + 60_000);
+    let synced = () => {};
+    sync.mockImplementationOnce(() => new Promise<void>((resolve) => (synced = resolve)));
+    const undone = history.undo();
+    await vi.waitFor(() => expect(sync).toHaveBeenCalledTimes(1));
+    await rename('Paint the gate');
+    synced();
+    expect((await undone).kind).toBe('done');
+    expect(history.next()).toEqual({ undo: 'Rename', redo: null });
   });
 
   it('undoes at once from a toast still showing, however long the mouse or focus has held it', async () => {

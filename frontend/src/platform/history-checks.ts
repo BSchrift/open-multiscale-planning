@@ -7,13 +7,12 @@ import { localDate, weekStart } from '../core/dates';
 import type { Db } from '../core/db';
 import { HISTORY } from '../core/history-testing';
 import { loadWidgetData } from '../core/widgetSnapshot';
-import { searchNotes } from '../core/memos';
 import { notesList, SQL, tagList } from '../core/queries';
 import { transact } from '../core/records';
 import type { Writer } from '../core/records';
-import { searchList } from '../core/search';
+import { matcher, searchList } from '../core/search';
 import { retag } from '../core/tags';
-import { loadDoneDay } from '../ui/screens/done/data';
+import { loadDoneScreen } from '../ui/screens/done/data';
 import { loadPlanning } from '../ui/screens/planning/model';
 import { loadToday } from '../ui/screens/today/data';
 import { loadWeek, weekModel } from '../ui/screens/week/data';
@@ -70,12 +69,16 @@ export async function timeHistoryQueries(db: Db, now: () => number = () => perfo
     planning_query_ms: await time(() => loadPlanning(db, clock, week)),
     // What the iPhone's widgets are written from, again on every change while the app is open.
     widget_data_ms: await time(() => loadWidgetData(db, clock)),
-    done_query_ms: await time(() => loadDoneDay(db, clock, localDate(clock.now(), HISTORY.zone))),
+    // Everything Done waits for before it draws, as the screen reads it.
+    done_query_ms: await time(() => loadDoneScreen(db, clock, localDate(clock.now(), HISTORY.zone))),
     notes_list_ms: await time(() => notesList(db)),
     // A keystroke's work: the list is loaded once, and each one filters it.
     notes_search_ms: await (async () => {
       const notes = await notesList(db);
-      return time(async () => searchNotes(notes, 'émile'));
+      return time(async () => {
+        const m = matcher('émile');
+        return notes.filter((n) => m.test([n.title, n.body], n.tags));
+      });
     })(),
     // Read when something lists tags, such as the filter's picker, never as a screen changes.
     tag_list_ms: await time(() => tagList(db)),

@@ -2,7 +2,8 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { loadAnalyticsData, weekAnalytics } from '../../../core/analytics';
-import { instantMs, localToInstant } from '../../../core/dates';
+import { instantMs } from '../../../core/dates';
+import { instantAt } from '../../../core/time-testing';
 import { getRecord, listRecords, outcomeId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import type { BlockResult } from '../../../core/types';
@@ -17,10 +18,7 @@ const ZONE = 'America/Chicago';
 const NOW = '2026-11-12T23:40:00Z';
 const THU = '2026-11-12';
 const WED = '2026-11-11';
-const at = (time: string, date = THU) => {
-  const [h, m] = time.split(':').map(Number);
-  return localToInstant(date, h! * 60 + m!, ZONE);
-};
+const at = (time: string, date = THU) => instantAt(date, time, ZONE);
 
 const block = (w: Writer, id: string, owner: Record<string, string>, from: string, to: string, date = THU) =>
   w.create('time_block', { ...owner, start: at(from, date), end: at(to, date), tz: ZONE }, id);
@@ -66,6 +64,8 @@ describe('Done', () => {
   it('opens on today: its totals, what was finished with its blocks under it, time worked, and what is not marked yet', async () => {
     await open();
     expect(await screen.findByRole('heading', { name: 'Thursday, Nov 12', level: 1 })).toBeVisible();
+    // Each group one level under the page's heading, skipping none.
+    for (const name of ['Done', 'Time worked', 'Not marked yet']) expect(screen.getByRole('heading', { name, level: 2 })).toBeVisible();
     expect(screen.getByText('4 done')).toBeVisible();
     expect(screen.getByRole('region', { name: 'Totals' })).toHaveTextContent('4 done · 4h 30m worked');
     expect(screen.getByRole('img', { name: '3h projects, 30m practices, 30m one offs, 30m planning' })).toBeVisible();
@@ -90,6 +90,7 @@ describe('Done', () => {
   it('on phone, keeps its lines short, as the mockups draw them', async () => {
     await open('phone');
     expect(await screen.findByRole('heading', { name: 'Thursday, Nov 12', level: 2 })).toBeVisible();
+    for (const name of ['Done', 'Time worked', 'Not marked yet']) expect(screen.getByRole('heading', { name, level: 3 })).toBeVisible();
     expect(rows('Time worked')[0]).toBe('8:30amPiano practicePractice30m');
     expect(rows('Not marked yet')).toEqual(['3:30pmFix the login redirectWebsite refresh, until 4:30pmMark how it went']);
   });
@@ -209,6 +210,18 @@ describe('Done', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Add' }));
       expect(await screen.findByText('Added Fixed the gate to Done on Wednesday, Nov 11.')).toBeVisible();
       await waitFor(() => expect(rows('Done')).toContain('11:59pmFixed the gateOne off10:44pm to 11:59pm · 1h 15m'));
+    });
+
+    it('opened before the day stepped to has drawn, stays open for that day once it has', async () => {
+      await open('desktop', { day: WED });
+      await screen.findByRole('heading', { name: 'Wednesday, Nov 11' });
+      // Both clicks land while Wednesday still shows, as a quick hand or a slow device does.
+      fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Add something you did' }));
+      expect(await screen.findByRole('heading', { name: 'Thursday, Nov 12' })).toBeVisible();
+      expect(field()).toHaveFocus();
+      await userEvent.type(field(), 'Booked the dentist{Enter}');
+      expect(await screen.findByText('Added Booked the dentist to Done on Thursday, Nov 12.')).toBeVisible();
     });
 
     it('on a day gone by, with the time it took: finished at the end of that day, after a block that long answered Done', async () => {

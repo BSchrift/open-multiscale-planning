@@ -27,6 +27,18 @@ describe('the stylesheet rules', () => {
     expect(rules(cssViolations('a.css', css))).toEqual([]);
   });
 
+  // design.md: one curve. A keyword or a curve of its own moves differently from everything else.
+  it('report a timing function other than the curve token, and pass linear and the token', () => {
+    const css = `.a { animation: pop var(--dur-medium) ease-out; } .b { transition: opacity var(--dur-fast) ease; }
+      .c { animation-timing-function: cubic-bezier(0.4, 0, 1, 1); } .d { transition: opacity var(--dur-fast) var(--ease); }
+      .e { animation: spin .8s linear infinite; }`;
+    expect(rules(cssViolations('a.css', css))).toEqual([
+      'motion: animation: pop var(--dur-medium) ease-out',
+      'motion: transition: opacity var(--dur-fast) ease',
+      'motion: animation-timing-function: cubic-bezier(0.4, 0, 1, 1)',
+    ]);
+  });
+
   it('report each raw colour, size, space, radius, shadow, layer and duration', () => {
     const css = `.a { color: #fff; background: rgba(0, 0, 0, 0.3); border-color: white; font-size: 13px; font-weight: 600;
       padding: 6px var(--space-2); gap: 10px; border-radius: 10px; box-shadow: 0 2px 8px var(--scrim); z-index: 12;
@@ -45,6 +57,12 @@ describe('the stylesheet rules', () => {
       'motion: transition: transform 0.3s ease',
       'motion: animation: pop 200ms both',
     ]);
+  });
+
+  // A line height in px stays put as the phone's text grows, so the words spill out of their box at the larger sizes.
+  it('report a line height in px, and pass one from the tokens or as a multiple of the size', () => {
+    const css = `.a { line-height: 16px; } .b { line-height: var(--lh-caption); } .c { line-height: 1.25; } .d { line-height: 1; }`;
+    expect(rules(cssViolations('a.css', css))).toEqual(['type: line-height: 16px']);
   });
 
   it('say where each one is', () => {
@@ -77,13 +95,19 @@ describe('the component rules', () => {
     expect(tsxViolations('components/ds/Button.tsx', tsx)).toEqual([]);
   });
 
+  it("report a field's error with no id for its field to name", () => {
+    const tsx = `export const A = () => <><div className="fielderr" role="alert">No</div><p className="fielderr" id={id}>Ok</p><p className="fielderr" {...err.message}>Ok</p></>;`;
+    expect(rules(tsxViolations('screens/a.tsx', tsx))).toEqual(['fielderr: className="fielderr"']);
+  });
+
   it('pass text and buttons that use the shared components', () => {
     const tsx = `export const A = () => <Button variant="primary">Save <Icon name="chevron-right" /></Button>;`;
     expect(tsxViolations('screens/a.tsx', tsx)).toEqual([]);
   });
 });
 
-// Nothing in the app breaks them: a raw value, a glyph icon or a hand-built button fails here, saying where it is.
+// Nothing in the app breaks them: a raw value, a glyph icon, a hand-built button or an untied field error fails here,
+// saying where it is.
 describe('the app', () => {
   const ui = join(import.meta.dirname, '..');
   const files = readdirSync(ui, { recursive: true, encoding: 'utf8' }).filter((file) => !/\.test\.tsx?$/.test(file));

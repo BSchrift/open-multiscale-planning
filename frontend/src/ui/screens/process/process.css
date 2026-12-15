@@ -855,6 +855,21 @@
   box-shadow: var(--shadow-2);
 }
 
+/* At the accessibility text sizes the pinned bar would leave the card about a quarter of the screen, so the whole of
+   Process scrolls, the bar after the card and at the foot when the card is short. */
+[data-layout='phone'] .pxflow.big:has(.pxthumb) {
+  overflow-y: auto;
+}
+
+[data-layout='phone'] .pxflow.big .pxscroll {
+  flex: none;
+  overflow: visible;
+}
+
+[data-layout='phone'] .pxflow.big .pxthumb {
+  margin-top: auto;
+}
+
 [data-layout='phone'] .pxdecide {
   display: flex;
   flex-direction: column;

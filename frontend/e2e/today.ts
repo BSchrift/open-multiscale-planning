@@ -81,6 +81,11 @@ export async function phoneView(
  */
 export async function openStrip(page: Page): Promise<Locator> {
   const days = page.getByRole('group', { name: 'Choose a day' });
+  const bar = page.getByRole('button', { name: /\. Show the week$/ });
+  // The app draws nothing until it has read its settings, which can be after the seed, so the strip, open or folded
+  // into its bar, is waited for before the page it's in is read. The fold hides one from screen readers as it shows the
+  // other, so one of them is found.
+  await expect(days.or(bar)).toBeVisible();
   // A day just chosen keeps its time of day, which can scroll the page and fold the strip, and a half fold then springs
   // to an end: so the page is let rest first, for longer than the spring waits before it starts (140ms). A scroll, such
   // as focus going to a block, reaches the strip only at the browser's next rendering update, which a test's clock
@@ -110,8 +115,8 @@ export async function openStrip(page: Page): Promise<Locator> {
       }),
   );
   if (!(await days.isVisible())) {
-    const bar = (await page.getByRole('button', { name: /\. Show the week$/ }).boundingBox())!;
-    await page.touchscreen.tap(bar.x + bar.width / 2, bar.y + bar.height / 2);
+    const box = (await bar.boundingBox())!;
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
     await expect(days.locator('[aria-pressed="true"]')).toBeFocused();
   }
   await expect(days).toBeVisible();

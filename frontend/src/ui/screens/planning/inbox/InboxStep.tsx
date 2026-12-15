@@ -3,31 +3,34 @@
 // only the items with the chosen tags, and Process then walks only those.
 
 import { useId, useRef } from 'react';
-import { inboxTasks, tagList } from '../../../../core/queries';
+import { inboxTasks } from '../../../../core/queries';
 import { getSettings } from '../../../../core/records';
 import { colourOf, hereCounts, matchesFilter } from '../../../../core/tags';
 import type { LocalDate } from '../../../../core/types';
 import { useNav } from '../../../app/nav';
 import type { Layout } from '../../../app/registry';
 import { useQuery } from '../../../app/store';
+import { InboxClear } from '../../../components/inbox/InboxClear';
 import { InboxList, processWords } from '../../../components/inbox/InboxList';
 import { useHeadingAfterProcess } from '../../../components/inbox/useHeadingAfterProcess';
-import { Button, nothingTagged, TagFilter, useTagFilter } from '../../../components/ds';
+import { Button, nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../../components/ds';
 
 export function InboxStep(props: { week: LocalDate; layout: Layout; onNext(): void }) {
   const { week, layout } = props;
   const nav = useNav();
   const data = useQuery(async (sql) => {
-    const [rows, tags, settings] = await Promise.all([inboxTasks(sql), tagList(sql), getSettings(sql)]);
-    return { rows, known: tags.map((t) => t.tag), settings };
+    const [rows, settings] = await Promise.all([inboxTasks(sql), getSettings(sql)]);
+    return { rows, settings };
   }, []).data;
-  const { filter, setFilter, notice } = useTagFilter(data?.known);
+  const tags = useFilterTags(!!data)?.known;
+  const { filter, setFilter, notice } = useTagFilter(tags);
   const statusId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const shown = data?.rows.filter((r) => matchesFilter(r.tags, filter));
   useHeadingAfterProcess(heading, shown?.length === 0);
   if (!data || !shown) return null;
-  const { rows, known, settings } = data;
+  const { rows, settings } = data;
+  const known = tags ?? [];
   const process = (item?: string) => nav.openOverlay('process', item ? { planning: week, item } : { planning: week });
   const phone = layout === 'phone';
   const tagColour = (tag: string) => colourOf(tag, settings);
@@ -66,7 +69,7 @@ export function InboxStep(props: { week: LocalDate; layout: Layout; onNext(): vo
           </div>
         )}
         {rows.length === 0 ? (
-          <p className="quiet">Inbox is empty.</p>
+          <InboxClear inline />
         ) : filter && shown.length === 0 ? (
           <p className="quiet">{nothingTagged('the Inbox', filter)}</p>
         ) : (

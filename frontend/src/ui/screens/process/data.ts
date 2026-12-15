@@ -7,7 +7,7 @@ import type { Sql } from '../../../core/db';
 import { currentStretch, gatherBacklogs, gatherPlans, plannedIds } from '../../../core/plan';
 import { backlogId } from '../../../core/backlog';
 import type { ProjectPlan, Stretch } from '../../../core/plan';
-import { inboxTasks, projectTasks, tagList } from '../../../core/queries';
+import { inboxTasks, projectTasks } from '../../../core/queries';
 import type { InboxRow } from '../../../core/queries';
 import { getSettings, listRecords } from '../../../core/records';
 import type { LocalDate, Objective, Settings } from '../../../core/types';
@@ -36,19 +36,16 @@ export interface ProcessData {
   end: LocalDate;
   /** For a milestone's date, when it has none of its own, and a tag's colour. */
   settings: Settings;
-  /** Every tag on this device, with how many items have it: the card's Tags field and the tag filter's slot list them. */
-  tags: { tag: string; n: number }[];
 }
 
 export async function loadProcess(sql: Sql, clock: Clock, stretch?: Stretch): Promise<ProcessData> {
-  const [inbox, projects, milestones, tasks, settings, objectives, tags] = await Promise.all([
+  const [inbox, projects, milestones, tasks, settings, objectives] = await Promise.all([
     inboxTasks(sql),
     listRecords(sql, 'project'),
     listRecords(sql, 'milestone'),
     projectTasks(sql),
     getSettings(sql),
     listRecords(sql, 'objective'),
-    tagList(sql),
   ]);
   const dests = gatherPlans(projects, milestones, tasks)
     .filter((plan) => plan.project.state === 'active' || plan.project.state === 'paused')
@@ -71,12 +68,13 @@ export async function loadProcess(sql: Sql, clock: Clock, stretch?: Stretch): Pr
     open: held.find((b) => b.project.id === backlogId(o.id))?.tasks.filter((t) => !t.done_at && !t.cancelled_at).length ?? 0,
   }));
   return {
-    inbox,
+    // The card reads an item's dates from its record. Left on the rows, a date set on the card would change them a moment
+    // before the record shows it, and that render would put focus where the date's chip isn't drawn yet.
+    inbox: inbox.map((i) => ({ ...i, schedule: null, deadline: null, between_from: null, between_to: null })),
     groups,
     goals: objectives,
     backlogs,
     settings,
-    tags,
     end: stretch?.end ?? currentStretch(settings, on)?.end ?? addMonths(on, 3),
   };
 }

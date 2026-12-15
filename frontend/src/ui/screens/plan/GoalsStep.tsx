@@ -3,12 +3,13 @@
 // them, what has no goal yet, and the goals put off for now. Every change goes through act, so each has Undo.
 // Each project under a goal is a block that opens a preview over the step, since opening the project itself leaves
 // planning; the preview offers that too, saving planning first. A goal's backlog is a block after its projects, and its
-// preview is where untouched tasks get Keep or Delete, so tidying happens inside planning.
+// preview is where untouched tasks get Keep or Drop, so tidying happens inside planning, and where ticked tasks can
+// make a project.
 
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { addDays, formatDate, formatMinutes, localDate, nowInstant, today } from '../../../core/dates';
-import { backlogId, untouchedSince } from '../../../core/backlog';
+import { backlogId, projectFromBacklog, untouchedSince } from '../../../core/backlog';
 import { applyPlanChange, cadenceBefore, lateMilestone, minutesLeft } from '../../../core/plan';
 import type { PlanContext, ProjectPlan, Stretch } from '../../../core/plan';
 import { shortWord, status } from '../../../core/status';
@@ -17,11 +18,13 @@ import type { TagColour } from '../../../core/tags';
 import { closeTask, isOpenTask } from '../../../core/tasks';
 import type { Fields, Objective, Task } from '../../../core/types';
 import { plural } from '../../../core/words';
+import { newId } from '../../../core/records';
 import { PracticeAdd, ProjectAdd } from '../../components/editors';
 import { Pill } from '../../components/Pill';
 import { Popover } from '../../components/Popover';
 import { Sheet } from '../../components/Sheet';
 import { useFocusLanding } from '../../components/useFocusLanding';
+import { SelectRow, SelectToggleBar, toggled } from '../goals/BacklogView';
 import { ProjectProgress } from '../goals/ProjectTimeline';
 // The project timeline's finer points live with the Goals screen, which may not have loaded yet.
 import '../goals/goals.css';
@@ -35,6 +38,7 @@ import type { Head } from './StepHead';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 import { TagPills } from '../../components/ds/TagPill';
+import { useFieldError } from '../../components/ds/Controls';
 
 const resting = (g: Objective, on: string) => g.state === 'not_now' && !!g.not_now_until && g.not_now_until > on;
 const kept = (objectives: readonly Objective[]) =>
@@ -56,6 +60,7 @@ export function metLine({ met, total, early }: LookBack['met']): string {
 function Rename(props: { goal: Objective; phone: boolean; onSave(title: string): Promise<boolean>; onDone(): void }) {
   const [name, setName] = useState(props.goal.title);
   const [error, setError] = useState('');
+  const tie = useFieldError(error);
   const btn = { size: 'compact' as const };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -66,7 +71,7 @@ function Rename(props: { goal: Objective; phone: boolean; onSave(title: string):
   return (
     <form className="stack8 grow" aria-label={`Rename ${props.goal.title}`} onSubmit={submit} onKeyDown={(event) => event.key === 'Escape' && props.onDone()}>
       <div className="row">
-        <input className="field grow" aria-label="Goal name" autoFocus value={name} onChange={(event) => (setName(event.target.value), setError(''))} />
+        <input className="field grow" aria-label="Goal name" {...tie.field()} autoFocus value={name} onChange={(event) => (setName(event.target.value), setError(''))} />
         <Button {...btn} variant="primary" type="submit">
           Save
         </Button>
@@ -75,7 +80,7 @@ function Rename(props: { goal: Objective; phone: boolean; onSave(title: string):
         </Button>
       </div>
       {error && (
-        <div className="fielderr" role="alert">
+        <div className="fielderr" {...tie.message} role="alert">
           {error}
         </div>
       )}
@@ -117,25 +122,38 @@ function ProjectPreview(props: { plan: ProjectPlan; goal: string; ctx: PlanConte
   );
 }
 
-/** A goal's backlog over the step: untouched tasks first, each with Keep and Drop, then the rest, each with its tags. */
+/**
+ * A goal's backlog over the step: untouched tasks first, each with Keep and Drop, then the rest, each with its tags.
+ * Make a project from these ticks tasks for a new project under the goal, as Select does on Goals.
+ */
 function BacklogPreview(props: {
   goal: Objective;
   colourOf(tag: string): TagColour;
   plan: ProjectPlan;
   touches: Record<string, number>;
   on: string;
+  /** The end of the stretch being planned, where a project made here ends unless changed. */
+  end: string;
   phone: boolean;
   act: Act;
   clock: PlanContext['clock'];
   onOpen(): void;
   onClose(): void;
+  /** Once a project is made: the preview goes, for focus on the project's block. */
+  onMade(id: string): void;
 }) {
   const { goal, plan, act } = props;
   const land = useFocusLanding();
   const root = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const noteId = useId();
   const btn = { size: 'compact' as const };
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [making, setMaking] = useState(false);
   const open = plan.tasks.filter(isOpenTask);
+  // Only tasks still open here count, so one moved or finished elsewhere meanwhile drops out.
+  const selected = open.filter((t) => picked.has(t.id));
   const since = (t: Task) => untouchedSince(props.touches[t.id], props.on);
   const untouched = open.filter(since);
   const rest = open.filter((t) => !since(t));
@@ -151,6 +169,18 @@ function BacklogPreview(props: {
       keep ? (w) => applyPlanChange(w, { writes: [{ type: 'task', id: t.id, fields: { kept_at: nowInstant(props.clock) } }] }) : (w) => closeTask(w, t.id, 'cancelled', props.clock),
     );
   };
+  /** Makes the project with the ticked tasks in it, in one change, under planning's Undo as every change here is. */
+  const makeProject = async (fields: Fields<'project'> & { title: string }) => {
+    const ids = selected.map((t) => t.id);
+    let id = '';
+    const made = await act(`made-${newId(props.clock)}`, `Made ${fields.title} with ${plural(ids.length, 'task')} from the backlog.`, async (w) => {
+      const done = await projectFromBacklog(w, ids, fields, props.clock);
+      id = done.id;
+      return done.reverse;
+    });
+    if (made) props.onMade(id);
+    return made;
+  };
   return (
     <Sheet label={`The backlog for ${goal.title}`} onClose={props.onClose}>
       <div ref={root} className="stack8">
@@ -158,7 +188,42 @@ function BacklogPreview(props: {
           <div className="small quiet">{goal.title}</div>
           <h2>Backlog</h2>
         </div>
-        {untouched.length > 0 && (
+        {open.length > 0 && (
+          <SelectToggleBar selecting={selecting} count={selected.length} onAll={() => setPicked(new Set(open.map((t) => t.id)))}>
+            {/* One button that changes its words, so focus stays on it either way. */}
+            <button
+              ref={toggleRef}
+              className="link inboxtoggle"
+              type="button"
+              onClick={() => {
+                land(() => toggleRef.current);
+                setSelecting(!selecting);
+                setPicked(new Set());
+                setMaking(false);
+              }}
+            >
+              {selecting ? 'Cancel' : 'Make a project from these'}
+            </button>
+          </SelectToggleBar>
+        )}
+        {selecting && (
+          <>
+            <div className="editrow">
+              <Button variant="primary" {...btn} type="button" disabled={!selected.length} onClick={() => setMaking(true)}>
+                Make a project
+              </Button>
+              {making && <ProjectAdd objectiveId={goal.id} goalTitle={goal.title} end={props.end} fromTasks={selected.length} save={makeProject} onClose={() => setMaking(false)} />}
+            </div>
+            <div className="stack8" role="group" aria-label={`Tasks in the backlog for ${goal.title}`}>
+              {open.map((t) => (
+                <SelectRow key={t.id} task={t} picked={picked.has(t.id)} onPick={() => setPicked((now) => toggled(now, t.id))}>
+                  <span className="small quiet">{t.estimate_min ? formatMinutes(t.estimate_min) : 'No estimate'}</span>
+                </SelectRow>
+              ))}
+            </div>
+          </>
+        )}
+        {!selecting && untouched.length > 0 && (
           <div className="stack8" role="group" aria-label={`Untouched since ${formatDate(oldest!)}`}>
             <h3 className="small strong">Untouched since {formatDate(oldest!)}</h3>
             {untouched.map((t) => (
@@ -182,7 +247,7 @@ function BacklogPreview(props: {
             ))}
           </div>
         )}
-        {rest.length > 0 && (
+        {!selecting && rest.length > 0 && (
           <ul className="stack8 bltasks" aria-label={untouched.length ? 'The rest' : 'Tasks'}>
             {rest.map((t) => (
               <li key={t.id} className="between">
@@ -243,7 +308,16 @@ export function GoalsStep(props: {
   const [notNowOpen, setNotNowOpen] = useState(false);
   const [preview, setPreview] = useState<{ id: string; goal: string } | null>(null);
   const [backlogOpen, setBacklogOpen] = useState<string | null>(null);
+  const [made, setMade] = useState<string | null>(null);
   const btn = { size: 'compact' as const };
+  // A project made in the backlog's preview takes focus once its block is drawn, over the preview handing focus back to
+  // the backlog's block as it closes.
+  useEffect(() => {
+    const block = made && root.current?.querySelector<HTMLElement>(`[aria-describedby="projst-${made}"]`);
+    if (!block) return;
+    setMade(null);
+    block.focus();
+  });
 
   const goals = shownGoals(data.objectives, on);
   const notNow = kept(data.objectives).filter((g) => resting(g, on));
@@ -505,10 +579,15 @@ export function GoalsStep(props: {
           plan={backlogPlan}
           touches={data.touches}
           on={on}
+          end={st.end}
           phone={phone}
           act={act}
           clock={ctx.clock}
           onOpen={() => props.onOpenGoal(backlogGoal.id)}
+          onMade={(id) => {
+            setBacklogOpen(null);
+            setMade(id);
+          }}
           onClose={() => {
             const id = backlogGoal.id;
             setBacklogOpen(null);

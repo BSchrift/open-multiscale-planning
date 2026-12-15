@@ -51,6 +51,9 @@ export interface PlanFlow {
   at: Instant | null;
 }
 
+// Own keys only: a step synced from another device could be named like one of an object's own, such as toString.
+const isStep = (s: unknown): s is StepKey => typeof s === 'string' && Object.hasOwn(OLD_NUMBER, s);
+
 const KEY = 'multiscale.plan.flow';
 const EMPTY: PlanFlow = {
   begun: false,
@@ -79,15 +82,43 @@ function raw(): string | null {
   }
 }
 
+const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const textOrNull = (v: unknown) => (typeof v === 'string' ? v : null);
+
+/**
+ * The flow as stored, field by field: a field of another type, from another version or a cut-short write, reads as
+ * nothing begun for that field. Fields this version doesn't know are kept, for the versions that wrote them.
+ */
+export function flowOf(stored: string | null): PlanFlow {
+  let parsed: unknown = null;
+  try {
+    parsed = stored ? JSON.parse(stored) : null;
+  } catch {
+    // Unreadable: nothing begun.
+  }
+  const f: Record<string, unknown> = { ...EMPTY, ...(isObject(parsed) ? parsed : {}) };
+  return {
+    ...f,
+    begun: typeof f.begun === 'boolean' ? f.begun : EMPTY.begun,
+    step: typeof f.step === 'number' && Number.isFinite(f.step) ? f.step : EMPTY.step,
+    stepKey: isStep(f.stepKey) ? f.stepKey : null,
+    done: Array.isArray(f.done) ? f.done.filter(isStep) : [],
+    seen: Array.isArray(f.seen) ? f.seen.filter(isStep) : [],
+    note: typeof f.note === 'string' ? f.note : EMPTY.note,
+    changes: Array.isArray(f.changes) ? f.changes.filter((c): c is Change => isObject(c) && typeof c.key === 'string' && typeof c.text === 'string') : [],
+    restart: typeof f.restart === 'boolean' ? f.restart : EMPTY.restart,
+    begunOn: textOrNull(f.begunOn),
+    inbox: Array.isArray(f.inbox) && f.inbox.every((id) => typeof id === 'string') ? (f.inbox as string[]) : null,
+    for: textOrNull(f.for),
+    at: textOrNull(f.at),
+  };
+}
+
 export function readFlow(): PlanFlow {
   const now = raw();
   if (now !== lastRaw) {
     lastRaw = now;
-    try {
-      last = { ...EMPTY, ...(now ? (JSON.parse(now) as Partial<PlanFlow>) : {}) };
-    } catch {
-      last = EMPTY;
-    }
+    last = flowOf(now);
   }
   return last;
 }
@@ -150,13 +181,18 @@ export function unlogChange(key: string): void {
 /** The note, as you leave the field, when it's shared. */
 export const settleNote = () => writeFlow({ at: now() });
 
+// Space of any kind, including U+0085, which trim() leaves.
+const AROUND = /^[\s\p{White_Space}]+|[\s\p{White_Space}]+$/gu;
+
+/** The note as it's saved and shared: without the space around it, or null when it holds nothing else. */
+export const savedNote = (note: string): string | null => note.replace(AROUND, '') || null;
+
 /** What's shared of planning with your other devices, or null until it knows the stretch it's for. */
 export function progressOf(flow: PlanFlow): PlanProgress | null {
   if (!flow.begun || !flow.for || !flow.stepKey || !flow.at) return null;
-  return { for: flow.for, step: flow.stepKey, done: flow.done, seen: flow.seen, begun_on: flow.begunOn, note: flow.note || null, at: flow.at };
+  return { for: flow.for, step: flow.stepKey, done: flow.done, seen: flow.seen, begun_on: flow.begunOn, note: savedNote(flow.note), at: flow.at };
 }
 
-const isStep = (s: unknown): s is StepKey => typeof s === 'string' && s in OLD_NUMBER;
 
 /**
  * This device's planning with another device's progress brought in: the newer of the two. Planning whose stretch is
@@ -167,7 +203,9 @@ export function withProgress(flow: PlanFlow, settings: CadenceSettings & { plan_
   const planned = (start: LocalDate | null) => !!start && !!last && last >= start;
   const own = flow.begun && planned(flow.for) ? EMPTY : flow;
   const p = settings.plan_progress;
-  if (!p || !isStep(p.step) || planned(p.for) || p.for < (currentStretch(settings, on)?.start ?? '')) return own;
+  // Another device's, as synced: progress of another shape is left behind rather than read.
+  if (typeof p?.for !== 'string' || typeof p.at !== 'string' || !isStep(p.step)) return own;
+  if (planned(p.for) || p.for < (currentStretch(settings, on)?.start ?? '')) return own;
   if (own.begun && (own.at ?? '') >= p.at) return own;
   return {
     ...own,
@@ -175,10 +213,10 @@ export function withProgress(flow: PlanFlow, settings: CadenceSettings & { plan_
     for: p.for,
     stepKey: p.step,
     step: OLD_NUMBER[p.step],
-    done: p.done.filter(isStep),
-    seen: p.seen.filter(isStep),
-    begunOn: p.begun_on ?? own.begunOn,
-    note: p.note ?? own.note,
+    done: Array.isArray(p.done) ? p.done.filter(isStep) : [],
+    seen: Array.isArray(p.seen) ? p.seen.filter(isStep) : [],
+    begunOn: typeof p.begun_on === 'string' ? p.begun_on : own.begunOn,
+    note: typeof p.note === 'string' ? p.note : own.note,
     at: p.at,
     // Another stretch's changes and Inbox aren't this one's.
     ...(own.for !== p.for ? { changes: [], inbox: null, restart: false } : {}),

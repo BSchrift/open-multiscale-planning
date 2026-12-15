@@ -31,7 +31,7 @@ let historyUnsaved = false;
 export function readWidgetHistory(): AppliedWidgetAction[] {
   try {
     const raw = localStorage.getItem(HISTORY_KEY);
-    if (raw) historyCache = JSON.parse(raw) as AppliedWidgetAction[];
+    if (raw) historyCache = entriesOf(JSON.parse(raw));
     // Nothing kept: none applied yet, or storage cleared, unless this session's last save didn't go through.
     else if (!historyUnsaved) historyCache = [];
   } catch {
@@ -39,6 +39,12 @@ export function readWidgetHistory(): AppliedWidgetAction[] {
   }
   return historyCache;
 }
+
+// Only entries the queue can read: a stored copy of another shape would stop every widget action applying.
+const entriesOf = (parsed: unknown): AppliedWidgetAction[] =>
+  Array.isArray(parsed)
+    ? parsed.filter((h) => h && typeof h === 'object' && typeof h.at === 'string' && (h.before === null || h.before === undefined || typeof h.before === 'object'))
+    : [];
 
 function writeWidgetHistory(history: AppliedWidgetAction[]): void {
   historyCache = history;

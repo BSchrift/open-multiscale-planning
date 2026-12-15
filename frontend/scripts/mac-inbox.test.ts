@@ -13,6 +13,8 @@ import type { Manifest } from './mac-inbox';
 const TEAM = 'TEAMID0001';
 const COMMIT = 'c0ffee'.padEnd(40, '0');
 const identity = makeIdentity(TEAM);
+// A chain of the same shape that the verifier doesn't trust, made once for the file like identity.
+const stranger = makeIdentity(TEAM);
 
 const manifest: Manifest = {
   commit: COMMIT,
@@ -123,7 +125,6 @@ describe('verifyInbox', () => {
   });
 
   it('refuses a signature from outside the trusted Developer ID chain, or for another team', async () => {
-    const stranger = makeIdentity(TEAM);
     const b = fakeBuild(stranger, TEAM, COMMIT, 'staging');
     expect(await verify(b)).toEqual([
       "The disk image: The signing certificate isn't issued by Apple's Developer ID CA",
@@ -231,7 +232,7 @@ describe('verifyInbox', () => {
         data.write('1', data.indexOf(OUR_FUSES, 0, 'latin1'), 'latin1');
         return signMachO(data, identity, TEAM);
       });
-      expect(await verify(b)).toEqual([`${FRAMEWORK} has the fuses 100011011, not 000011011 as the build sets them`]);
+      expect(await verify(b)).toEqual([`${FRAMEWORK} has the fuses 100011001, not 000011001 as the build sets them`]);
     });
 
     it("refuses better-sqlite3 binaries that aren't the installed package's", async () => {

@@ -79,6 +79,8 @@ export interface FileStore {
   get(id: string): Promise<Blob | null>;
   put(id: string, file: Blob): Promise<void>;
   remove(id: string): Promise<void>;
+  /** The ids of every file kept. */
+  ids(): Promise<string[]>;
   /** Everything, as when another account signs in here. */
   clear(): Promise<void>;
 }
@@ -97,10 +99,10 @@ export interface Platform {
   /** Opens a URL in the system browser. Sign-in starts here and returns through onDeepLink. */
   openExternal(url: string): Promise<void>;
   /**
-   * Only where the page can't download a file itself: the Mac app, whose default browser downloads it, and the iPhone,
-   * whose Safari saves it to Files. Elsewhere screens download it (openDownload.ts).
+   * Downloads a file the server sends as an attachment, such as an export. The browser saves it in place, the Mac app
+   * hands it to the default browser, and the iPhone to Safari, which saves it to Files.
    */
-  openDownload?(url: string): Promise<void>;
+  openDownload(url: string): Promise<void>;
   /** The URL the identity provider sends the browser back to. */
   readonly signInRedirectUri: string;
   /** A deep link opened the app, such as the sign-in callback. Returns an unsubscribe function. */
@@ -137,6 +139,13 @@ export interface Platform {
   showMenu?(items: readonly NativeMenuItem[]): Promise<string | null>;
   /** Only where native code can measure the app: memory, and memory warnings. */
   readonly diagnostics?: Diagnostics;
+  /** The SQLite build the database runs on, for the diagnostic log. */
+  readonly database?: string;
+  /**
+   * Only where the page can't download a file: the iPhone, which offers it in the share sheet, for Files, Mail or
+   * AirDrop. Elsewhere screens download it (download.ts), and the Mac app asks where to save it.
+   */
+  saveFile?(name: string, text: string): Promise<void>;
   /** Only where native code can read the battery, and on the Mac each process's CPU (docs/performance.md, Battery). */
   readonly energy?: Energy;
   /** Only in the apps, whose native code checks and installs a downloaded web bundle. */

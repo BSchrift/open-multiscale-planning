@@ -655,6 +655,8 @@ export class MultiscaleStack extends Stack {
       return alarm;
     };
 
+    const fns = { api: apiFunction, calendar: calendarFunction, retention: retentionFunction };
+    const sum = (prefix: string) => Object.keys(fns).map((id) => `FILL(${prefix}${id}, 0)`).join(' + ');
     const settings = forEnv(envName).stack;
     const throttleAlarm = anyFailure('DynamoThrottles', "DynamoDB throttled the API's requests", dynamoThrottles);
     // These also roll a new backend version back while it takes traffic. They watch both versions together. Throttles
@@ -663,7 +665,18 @@ export class MultiscaleStack extends Stack {
       anyFailure('Api5xxRate', 'At least 10% of API requests failed with a 5xx', apiErrorRate, 10),
       // Over two periods, since with one user a single slow push is the whole p99.
       anyFailure('ApiLatency', 'API p99 latency was 10 seconds or more for 10 minutes', httpApi.metricLatency({ statistic: 'p99', period: fiveMinutes }), 10_000, 2),
-      anyFailure('LambdaErrors', 'A Lambda crashed or timed out', lambdaErrors),
+      // At least 3 crashes or timeouts of these functions that are also at least 1% of their invocations, in 5 minutes,
+      // so one heavy account's timeout, or one passing SQS or DynamoDB error, rolls nothing back as traffic grows. A new
+      // version failing on its whole share is well over 1%. It also pages (config/env/prod.yaml).
+      anyFailure('LambdaErrorRate', 'At least 3 Lambda crashes or timeouts that were also 1% of invocations, in 5 minutes', new MathExpression({
+        label: 'Lambda errors over the floor and rate',
+        expression: 'IF(errors >= 3 AND 100 * errors / invocations >= 1, 1, 0)',
+        usingMetrics: {
+          errors: new MathExpression({ expression: sum('e'), usingMetrics: Object.fromEntries(Object.entries(fns).map(([id, fn]) => [`e${id}`, fn.metricErrors({ period: fiveMinutes })])), period: fiveMinutes }),
+          invocations: new MathExpression({ expression: sum('i'), usingMetrics: Object.fromEntries(Object.entries(fns).map(([id, fn]) => [`i${id}`, fn.metricInvocations({ period: fiveMinutes })])), period: fiveMinutes }),
+        },
+        period: fiveMinutes,
+      })),
       ...(settings.throttleReleaseAlarm ? [throttleAlarm] : []),
       // While there are fewer than 10 runs in five minutes, any failed run, so a deployment with a few people still rolls
       // back a broken worker. Beyond that, at least three that are also at least 2% of them all: one person's lasting
@@ -684,20 +697,6 @@ export class MultiscaleStack extends Stack {
         namespace: 'AWS/Lambda', metricName: 'Errors', dimensionsMap: { FunctionName: canaryName }, statistic: 'Sum', period: fiveMinutes,
       })),
     ];
-    // What pages for Lambda errors (config/env/prod.yaml), rather than the count above: at least 3 errors that are also
-    // at least 1% of the functions' invocations, in 5 minutes. One heavy account's timeout, or one passing SQS or DynamoDB
-    // error, still emails and can roll a canary back through LambdaErrors, but wakes no one.
-    const fns = { api: apiFunction, calendar: calendarFunction, retention: retentionFunction };
-    const sum = (prefix: string) => Object.keys(fns).map((id) => `FILL(${prefix}${id}, 0)`).join(' + ');
-    anyFailure('LambdaErrorRate', 'At least 3 Lambda crashes or timeouts that were also 1% of invocations, in 5 minutes', new MathExpression({
-      label: 'Lambda errors over the floor and rate',
-      expression: 'IF(errors >= 3 AND 100 * errors / invocations >= 1, 1, 0)',
-      usingMetrics: {
-        errors: new MathExpression({ expression: sum('e'), usingMetrics: Object.fromEntries(Object.entries(fns).map(([id, fn]) => [`e${id}`, fn.metricErrors({ period: fiveMinutes })])), period: fiveMinutes }),
-        invocations: new MathExpression({ expression: sum('i'), usingMetrics: Object.fromEntries(Object.entries(fns).map(([id, fn]) => [`i${id}`, fn.metricInvocations({ period: fiveMinutes })])), period: fiveMinutes }),
-      },
-      period: fiveMinutes,
-    }));
     // On a message arriving, not on one being there, which it is for 14 days.
     anyFailure('CalendarDeadLetterAlarm', "A person's calendar run failed three times without recording why", new MathExpression({
       label: 'Dead letters arrived',
@@ -749,6 +748,17 @@ export class MultiscaleStack extends Stack {
     // The webhook itself never answers a 4xx, so any is the gateway's throttle: a flood crowding Google out, and since
     // Google doesn't retry a 429, notifications lost. A resync makes them up once it stops (docs/releasing.md).
     anyFailure('CalendarNotifyThrottled', 'The gateway turned away push notifications in the last 5 minutes', notifyRoute('4xx'));
+    // The API never answers 429 on /sync, so each is the stage's throttle turning someone's sync away, which the app
+    // shows only as a failed sync. From the access log: the route's own 4xx would count expired sign-ins too. Not a
+    // release alarm: it's traffic, or one client's flood, outgrowing the throttle, not a release's doing.
+    new MetricFilter(this, 'ThrottledSyncsFilter', {
+      logGroup: accessLogs,
+      filterPattern: FilterPattern.all(FilterPattern.stringValue('$.route', '=', 'POST /sync'), FilterPattern.stringValue('$.status', '=', '429')),
+      metricNamespace: namespace,
+      metricName: 'ThrottledSyncs',
+      metricValue: '1',
+    });
+    anyFailure('ThrottledSyncs', "The gateway's throttle turned away syncs in the last 5 minutes. See docs/releasing.md.", custom('ThrottledSyncs'));
     // The worker emits CalendarEventsChanged once per successful run, including runs that change nothing, so the
     // sample count is the number of successes. With push on, a person's half-hourly run that asks Google nothing still
     // counts, so this needs no longer period for them.

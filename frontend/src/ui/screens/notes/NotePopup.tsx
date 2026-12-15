@@ -16,6 +16,7 @@ import { colourOf, setTags, tagsOf } from '../../../core/tags';
 import type { TagChange } from '../../../core/tags';
 import type { Memo, Settings } from '../../../core/types';
 import { recorded } from '../../../core/undo';
+import { useLargeText } from '../../app/largeText';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import { Attachments } from '../../components/attachments/Attachments';
 import { UNSAVED, useLeave } from '../../components/editors/useLeave';
@@ -52,6 +53,8 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
   const { layout, clock } = useApp();
   const toast = useToast();
   const phone = layout === 'phone';
+  // At the accessibility sizes on phone the whole popup scrolls, as the task popup does (task.css).
+  const big = useLargeText() && phone;
   const [title, setTitle] = useState(memo.title);
   const [renaming, setRenaming] = useState(false);
   const homes = useHomes();
@@ -149,7 +152,7 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
   );
 
   return (
-    <Sheet label={`Note: ${memo.title}`} className="taskpop notepop" onClose={() => (picking ? closePicking() : leave())}>
+    <Sheet label={`Note: ${memo.title}`} className={big ? 'taskpop notepop big' : 'taskpop notepop'} onClose={() => (picking ? closePicking() : leave())}>
       {/* On phone, Belongs to searches in the sheet itself, full height, its field at the top, and Close goes back. */}
       {picking && phone && homes && (
         <div className="nbelongsview stack8">

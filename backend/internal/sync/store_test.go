@@ -1149,6 +1149,36 @@ func TestRecordReadsOneRecordFromItsOwnersPartition(t *testing.T) {
 	}
 }
 
+// The calendar worker reads the tasks its window's blocks name, which can be more than one batch read takes, and blocks
+// share tasks, so ids repeat.
+func TestFetchReadsOneTypesRecordsByID(t *testing.T) {
+	s, _ := newStore(t)
+	ctx := context.Background()
+	var changes []msync.Change
+	var ids []string
+	for i := range 150 {
+		id := fmt.Sprintf("t%03d", i)
+		changes = append(changes, msync.Change{Type: "task", ID: id, Fields: msync.Fields{"title": {V: "Task " + id, C: clock(1000, "a")}}})
+		ids = append(ids, id, id)
+	}
+	changes = append(changes, msync.Change{Type: "practice", ID: "t000", Fields: msync.Fields{"title": {V: "Practice", C: clock(1000, "a")}}})
+	for batch := range slices.Chunk(changes, msync.MaxChanges) {
+		mustSync(t, s, "abc", 0, batch...)
+	}
+	mustSync(t, s, "other", 0, msync.Change{Type: "task", ID: "elsewhere", Fields: msync.Fields{"title": {V: "Theirs", C: clock(1000, "a")}}})
+
+	got, err := s.Fetch(ctx, "abc", "task", append(ids, "missing", "elsewhere"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 150 || got["t149"]["title"].V != "Task t149" || got["t000"]["title"].V != "Task t000" {
+		t.Fatalf("%d records, t149 %+v, t000 %+v", len(got), got["t149"], got["t000"])
+	}
+	if none, err := s.Fetch(ctx, "abc", "task", nil); err != nil || len(none) != 0 {
+		t.Fatalf("%v %v", none, err)
+	}
+}
+
 // The calendar worker will find the blocks that reach its window through the by_block_end index, so each time block
 // carries when it ends as the worker reads it: ended_at once the block has ended, else end, in milliseconds.
 func TestATimeBlockCarriesItsEndForTheIndex(t *testing.T) {

@@ -24,6 +24,7 @@ import {
   weekMinutesByTask,
 } from '../../../../core/plan';
 import type { Candidate, ProjectPlan } from '../../../../core/plan';
+import type { DayListRow } from '../../../../core/dayList';
 import { status } from '../../../../core/status';
 import type { ProjectStatus } from '../../../../core/status';
 import { backlogId } from '../../../../core/backlog';
@@ -137,11 +138,11 @@ function counted(rows: readonly PickTask[]) {
   return { open: open.length, counts: [plural(open.length, 'task'), minutes ? formatMinutes(minutes) : '', none ? `${none} with no estimate` : ''].filter(Boolean).join(', ') };
 }
 
-/** The words for everything that needs you, by Continue: at 0 they say so, so the line is never just missing. */
-export function needWords(need: NeedYou) {
+/** The words for everything that needs you, by Continue: at 0 they say so, so the line is never just missing. next: what Continue says. */
+export function needWords(need: NeedYou, next = 'Continue to scheduling') {
   const { questions: q, newTime: t, due: d } = need;
   const n = q.length + t.length + d.length;
-  if (!n) return { n, line: 'Everything due or overdue is in the week, and nothing is waiting for an answer.', short: 'Everything due or overdue is in the week.', link: '', next: 'Continue to scheduling' };
+  if (!n) return { n, line: 'Everything due or overdue is in the week, and nothing is waiting for an answer.', short: 'Everything due or overdue is in the week.', link: '', next };
   const parts = (words: [number, string][]) => words.filter(([k]) => k > 0).map(([, w]) => w).join(', ');
   return {
     n,
@@ -160,7 +161,7 @@ export function needWords(need: NeedYou) {
       [t.length, `${t.length} ${t.length === 1 ? 'needs' : 'need'} a new time`],
       [d.length, `${d.length} due or overdue`],
     ])}.`,
-    next: `Continue to scheduling, ${n} need you`,
+    next: `${next}, ${n} need you`,
   };
 }
 
@@ -187,7 +188,9 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: Tag
   const filter = stretches.length > 0;
   const from = stretches[0]?.start ?? '';
   const counts = filter ? stretches : [st];
-  const reasonOf = new Map(queue.map((q) => [q.id, q.reason]));
+  // A missed block says how it went; a task left from before the week says the day it had.
+  const leftReason = (r: DayListRow) => `${r.reason === 'overdue' ? 'Was due' : 'Was for'} ${formatWeekday(r.day)} ${formatDate(r.day)}`;
+  const reasonOf = new Map([...m.left.map((r) => [r.task.id, leftReason(r)] as const), ...queue.map((q) => [q.id, q.reason] as const)]);
 
   const task = (c: Candidate, plan: ProjectPlan | null): PickTask => {
     const hint = hints[c.task.id];

@@ -54,8 +54,8 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
   // Under the project's next milestone, which Process chooses unless another is picked.
   const added = page.getByText('Added Find a title for the novel to Finish the first draft, under Outline done.');
   await expect(added).toBeVisible();
-  await expect(steps.locator('[aria-current="step"]')).toHaveText(/Inbox/);
-  await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
+  // The only item filed, planning has moved on to Pick tasks.
+  await expect(steps.locator('[aria-current="step"]')).toHaveText(/Pick/);
 
   const picks = ['Sketch the chapter list', 'Write the opening scene', 'Draft chapter one'];
   if (phone) {

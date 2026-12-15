@@ -4,13 +4,14 @@
 // A reworded query can silently fall back to a scan. queries.test.ts runs EXPLAIN QUERY PLAN on each one in
 // QUERY_INDEX and fails if an index it lists is no longer used, or if it scans a whole table.
 
-import { parseClock } from './clock';
 import { tagsVersion } from './db';
 import type { Sql } from './db';
 import { tagsOf } from './tags';
 import type { TagFilter } from './tags';
-import type { Attachment, BlockOutcome, BlockResult, Instant, LocalDate, Memo, MemoHome, Milestone, Minutes, Task, TaskCompletion, TaskKind, TimeBlock, WeekPick, WeekPlan } from './types';
+import type { Attachment, BlockOutcome, BlockResult, Instant, LocalDate, Memo, MemoHome, Milestone, Minutes, Task, TaskCompletion, TaskKind, TaskSchedule, TimeBlock, TimeOfDay, WeekPick, WeekPlan } from './types';
 import type { UtcRange } from './dates';
+import { isDay } from './dates';
+import { betweenOf } from './dayList';
 
 /** A block as Today and Week draw it, with its task's or practice's title and its answer. */
 const BLOCK_ROW = `
@@ -50,7 +51,7 @@ const FINISHED_TAGS = `(:tags IS NULL OR (
 
 export const SQL = {
   inbox: `
-    SELECT id, title, estimate_min, notes IS NOT NULL AND notes != '' AS has_notes, tags,
+    SELECT id, title, estimate_min, notes IS NOT NULL AND notes != '' AS has_notes, tags, schedule, deadline, between_from, between_to,
       (SELECT b.start FROM time_block b WHERE b.task_id = task.id AND b.cancelled IS NOT 1 AND b.deleted_at IS NULL ORDER BY b.start LIMIT 1) AS block_start,
       (SELECT b.end FROM time_block b WHERE b.task_id = task.id AND b.cancelled IS NOT 1 AND b.deleted_at IS NULL ORDER BY b.start LIMIT 1) AS block_end
     FROM task
@@ -107,23 +108,22 @@ export const SQL = {
         WHERE c.task_id = t.id AND c.deleted_at IS NULL
           AND julianday(c.done_at) >= julianday(b.start))`,
 
+  // A search reads them all, LIMIT -1, and matches in JavaScript (core/search.ts), as SQL can't fold accents.
   finished: `
-    SELECT c.id, c.task_id, t.title, c.done_at, t.tags,
+    SELECT c.id, c.task_id, t.title, t.notes, t.tags, c.done_at,
            json_extract(t.became, '$.type') AS became_type, json_extract(t.became, '$.id') AS became_id
     FROM task_completion c
     JOIN task t ON t.id = c.task_id
     WHERE c.deleted_at IS NULL
-      AND t.title LIKE '%' || :search || '%'
       AND ${FINISHED_TAGS}
     ORDER BY c.done_at DESC
-    LIMIT 10 OFFSET :offset`,
+    LIMIT :limit OFFSET :offset`,
 
   finishedCount: `
     SELECT COUNT(*) AS n
     FROM task_completion c
     JOIN task t ON t.id = c.task_id
     WHERE c.deleted_at IS NULL
-      AND t.title LIKE '%' || :search || '%'
       AND ${FINISHED_TAGS}`,
 
   taskAttachments: `
@@ -359,9 +359,15 @@ export const SQL = {
     WHERE start >= :from_utc AND start < :to_utc
       AND practice_id IS NOT NULL AND deleted_at IS NULL`,
 
-  // Each goal with every record under it, deleted ones too: the goal, its projects with their milestones, tasks and
-  // completions, its practices, and the blocks of those tasks and practices with their answers.
-  goalClocks: `
+  // When each goal last changed: the newest wall time among the field clocks of every record under it, deleted ones
+  // too. That is the goal, its projects with their milestones, tasks and completions, its practices, and the blocks of
+  // those tasks and practices with their answers. Answering Still a goal? (or undoing that) writes only the goal's own
+  // state and its expiry, which follows the state, so those fields don't count. A clock starts with its wall time,
+  // zero-padded to 13 digits (formatClock), so the newest sorts last as text. Worked out here, so a row a goal crosses
+  // to the page, not every record's clocks; and each record's newest first, so the grouping sorts a row a record.
+  goalChanges: `
+    SELECT goal, substr(MAX((SELECT MAX(value) FROM json_each(g.clocks) WHERE NOT (g.own AND key IN ('state', 'not_now_until', 'expires_at')))), 1, 13) AS wall
+    FROM (
     SELECT id AS goal, 1 AS own, clocks FROM records WHERE type = 'objective'
     UNION ALL SELECT json_extract(data, '$.objective_id'), 0, clocks FROM records WHERE type IN ('project', 'practice')
     UNION ALL SELECT p.objective_id, 0, r.clocks FROM records r JOIN project p ON p.id = json_extract(r.data, '$.project_id')
@@ -373,7 +379,10 @@ export const SQL = {
       LEFT JOIN practice pr ON pr.id = json_extract(r.data, '$.practice_id') WHERE r.type = 'time_block'
     UNION ALL SELECT COALESCE(p.objective_id, pr.objective_id), 0, r.clocks FROM records r JOIN time_block b ON b.id = substr(r.id, 9)
       LEFT JOIN task t ON t.id = b.task_id LEFT JOIN project p ON p.id = t.project_id
-      LEFT JOIN practice pr ON pr.id = b.practice_id WHERE r.type = 'block_outcome'`,
+      LEFT JOIN practice pr ON pr.id = b.practice_id WHERE r.type = 'block_outcome'
+    ) g
+    WHERE goal IS NOT NULL
+    GROUP BY goal HAVING wall IS NOT NULL`,
 
   // Everything Search finds, and the names of the places they live in, live ones only.
   // Tasks are most of these, so the planner can judge a scan as quick, which it isn't once blocks outnumber them.
@@ -433,7 +442,7 @@ export const QUERY_INDEX = {
   taskBlocks: ['block_task'],
   futurePicks: ['pick_week'],
   weekPractices: ['block_start'],
-  goalClocks: [],
+  goalChanges: [],
   searchList: ['records_by_type'],
   searchChanged: [],
 } as const satisfies Record<keyof typeof SQL, readonly string[]>;
@@ -448,6 +457,11 @@ export interface InboxRow {
   /** Its first block still on the calendar, which hold to create gives it. */
   block_start: Instant | null;
   block_end: Instant | null;
+  /** Its day, deadline or time range, from Capture: the row says it, and those rows come first. */
+  schedule: TaskSchedule | null;
+  deadline: true | null;
+  between_from: TimeOfDay | null;
+  between_to: TimeOfDay | null;
 }
 
 /** A task's attachments, in the order they were added. */
@@ -512,7 +526,7 @@ async function withAttachments(sql: Sql, memos: Promise<Memo[]>): Promise<NoteRo
   });
 }
 
-/** Every note, newest first. Search filters these in JavaScript (memos.searchNotes). */
+/** Every note, newest first. Search filters these in JavaScript (core/search.ts). */
 export function notesList(sql: Sql): Promise<NoteRow[]> {
   return withAttachments(sql, sql.all<Memo>(SQL.notes));
 }
@@ -527,8 +541,38 @@ export function deletedNotes(sql: Sql): Promise<NoteRow[]> {
   return withAttachments(sql, sql.all<Memo>(SQL.deletedNotes));
 }
 
+/** A JSON object column, or null for anything else, such as an encrypted space's ciphertext. */
+const readObject = <T>(column: unknown): T | null => {
+  if (typeof column !== 'string') return null;
+  try {
+    const value: unknown = JSON.parse(column);
+    return value && typeof value === 'object' && !Array.isArray(value) ? (value as T) : null;
+  } catch {
+    return null;
+  }
+};
+
 export async function inboxTasks(sql: Sql): Promise<InboxRow[]> {
-  return (await sql.all<InboxRow>(SQL.inbox)).map((row) => ({ ...row, tags: readTags(row.tags) }));
+  return (await sql.all<InboxRow>(SQL.inbox)).map((row) => ({
+    ...row,
+    tags: readTags(row.tags),
+    schedule: readObject<TaskSchedule>(row.schedule),
+    deadline: row.deadline ? (true as const) : null,
+  }));
+}
+
+/**
+ * The Inbox as its list shows it: the items given a day first, by day, a time range before the day's others by its
+ * start, then the rest in their own order. Process keeps the Inbox's own order, so an item given a day there stays put.
+ */
+export function datedFirst(rows: readonly InboxRow[]): InboxRow[] {
+  const key = (r: InboxRow) => {
+    const day = r.schedule?.type === 'once' && isDay(r.schedule.from) ? r.schedule.from : null;
+    const between = betweenOf(r);
+    return day ? `${day} ${String(between ? (between.from ?? 0) : 24 * 60).padStart(4, '0')}` : '~';
+  };
+  // Array sort is stable, so each part keeps the Inbox's own order.
+  return [...rows].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
 }
 
 /** Each tag on a live task or note, with how many have it, by name. Read when something lists tags, never as a screen changes. */
@@ -683,6 +727,8 @@ export interface FinishedRow {
   id: string;
   task_id: string;
   title: string;
+  /** Its task's description, which a search finds it by, with its tags. */
+  notes: string | null;
   done_at: Instant;
   /** What an Inbox item became, as Task.became has it. */
   became_type: 'project' | 'practice' | 'objective' | null;
@@ -695,14 +741,14 @@ export interface FinishedRow {
 const tagParams = (filter: TagFilter | null | undefined) =>
   filter?.tags.length ? { tags: JSON.stringify(filter.tags), match: filter.match } : { tags: null, match: 'any' };
 
-/** Completions newest first, ten at a time; with tags chosen, those whose task has them. */
-export async function finishedTasks(sql: Sql, params: { search?: string; offset?: number; tags?: TagFilter | null } = {}): Promise<FinishedRow[]> {
-  const rows = await sql.all<FinishedRow>(SQL.finished, { search: params.search ?? '', offset: params.offset ?? 0, ...tagParams(params.tags) });
+/** Completions newest first, ten at a time, or every one with limit -1; with tags chosen, those whose task has them. */
+export async function finishedTasks(sql: Sql, params: { offset?: number; limit?: number; tags?: TagFilter | null } = {}): Promise<FinishedRow[]> {
+  const rows = await sql.all<FinishedRow>(SQL.finished, { limit: params.limit ?? 10, offset: params.offset ?? 0, ...tagParams(params.tags) });
   return rows.map((row) => ({ ...row, tags: readTags(row.tags) }));
 }
 
-export async function finishedCount(sql: Sql, params: { search?: string; tags?: TagFilter | null } = {}): Promise<number> {
-  return (await sql.get<{ n: number }>(SQL.finishedCount, { search: params.search ?? '', ...tagParams(params.tags) }))?.n ?? 0;
+export async function finishedCount(sql: Sql, params: { tags?: TagFilter | null } = {}): Promise<number> {
+  return (await sql.get<{ n: number }>(SQL.finishedCount, tagParams(params.tags)))?.n ?? 0;
 }
 
 /** One offs still open, or finished since the start of today, as whole records for schedule.oneOffRows. */
@@ -828,19 +874,8 @@ export function weekPractices(sql: Sql, range: UtcRange): Promise<TimeBlock[]> {
   return sql.all<TimeBlock>(SQL.weekPractices, { from_utc: range.from_utc, to_utc: range.to_utc });
 }
 
-/**
- * When each goal last changed, in epoch ms: its newest field write, from any device, to it or anything under it.
- * Answering Still a goal? (or undoing that) only writes the goal's own state and expiry, so those fields don't count.
- */
+/** When each goal last changed, in epoch ms: its newest field write, from any device, to it or anything under it. */
 export async function goalChanges(sql: Sql): Promise<Record<string, number>> {
-  const changed: Record<string, number> = {};
-  for (const { goal, own, clocks } of await sql.all<{ goal: string | null; own: number; clocks: string }>(SQL.goalClocks)) {
-    if (!goal) continue;
-    for (const [field, clock] of Object.entries(JSON.parse(clocks) as Record<string, string>)) {
-      // A goal's expiry follows its state, so archiving it, or undoing that, writes both.
-      if (own && (field === 'state' || field === 'not_now_until' || field === 'expires_at')) continue;
-      changed[goal] = Math.max(changed[goal] ?? 0, parseClock(clock).wall);
-    }
-  }
-  return changed;
+  const rows = await sql.all<{ goal: string; wall: string }>(SQL.goalChanges);
+  return Object.fromEntries(rows.map((r) => [r.goal, Number(r.wall)]));
 }

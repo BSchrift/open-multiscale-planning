@@ -1,11 +1,11 @@
 import { generateKeyPairSync, sign } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { packRelease } from '../scripts/release-files';
 import type { DownloadedRelease } from '../src/core/updates';
-import { webBundles } from './updates';
+import { checkFile, webBundles } from './updates';
 
 const pair = () => generateKeyPairSync('ed25519');
 const publicOf = (key: ReturnType<typeof pair>) => key.publicKey.export({ format: 'der', type: 'spki' }).subarray(-32).toString('base64');
@@ -46,8 +46,47 @@ describe('webBundles', () => {
     const { embedded, bundles } = setup();
     expect(bundles.newest()).toEqual({ root: embedded, build: 100 });
     bundles.install(release(200), embedded);
-    expect(bundles.newest()).toEqual({ root: join(tmp, 'web', '200'), build: 200 });
+    expect(bundles.newest()).toMatchObject({ root: join(tmp, 'web', '200'), build: 200 });
     expect(readFileSync(join(tmp, 'web', '200', 'assets', 'app.js'), 'utf8')).toBe('dist-200');
+  });
+
+  it('runs an installed bundle only while the signed release kept with it verifies and names its folder', () => {
+    const { embedded, bundles } = setup();
+    // A folder with no release, as an older app installed it or as anything else could write it.
+    build(join('web', '300'), { version: 'x', build: 300, shell, releaseKey: publicOf(key) });
+    expect(bundles.newest().build).toBe(100);
+
+    bundles.install(release(200), embedded);
+    expect(bundles.newest().build).toBe(200);
+    // A copy under a higher build, whose release still names 200.
+    cpSync(join(tmp, 'web', '200'), join(tmp, 'web', '900'), { recursive: true });
+    writeFileSync(join(tmp, 'web', '900', 'version.json'), JSON.stringify({ version: 'x', build: 900, shell }));
+    // A release signed with another key.
+    const other = pair();
+    const forged = download(build('forged', { version: 'x', build: 950, shell, releaseKey: publicOf(other) }), other);
+    cpSync(join(tmp, 'forged'), join(tmp, 'web', '950'), { recursive: true });
+    writeFileSync(join(tmp, 'web', '950', 'release.json'), JSON.stringify({ manifest: forged.manifest, signature: forged.signature }));
+    // A release changed after signing.
+    cpSync(join(tmp, 'web', '200'), join(tmp, 'web', '990'), { recursive: true });
+    const kept = readFileSync(join(tmp, 'web', '990', 'release.json'), 'utf8');
+    writeFileSync(join(tmp, 'web', '990', 'release.json'), kept.replaceAll('200', '990'));
+    expect(bundles.newest().build).toBe(200);
+  });
+
+  it("serves a downloaded bundle's file only as its signed release lists it, and tells a changed file from an unlisted one", () => {
+    const { embedded, bundles } = setup();
+    const bytes = (text: string) => new TextEncoder().encode(text);
+    // The bundle inside the app is signed with the app.
+    expect(checkFile(bundles.newest(), 'assets/app.js', bytes('anything'))).toBe('ok');
+    bundles.install(release(200), embedded);
+    const web = bundles.newest();
+    expect(checkFile(web, 'assets/app.js', bytes('dist-200'))).toBe('ok');
+    expect(checkFile(web, 'index.html', readFileSync(join(web.root, 'index.html')))).toBe('ok');
+    // A listed file whose bytes differ, which rolls the bundle back (main.ts).
+    expect(checkFile(web, 'assets/app.js', bytes('changed'))).toBe('changed');
+    // Not in the release, which is only refused.
+    expect(checkFile(web, 'release.json', readFileSync(join(web.root, 'release.json')))).toBe('unlisted');
+    expect(checkFile(web, 'added.js', bytes('x'))).toBe('unlisted');
   });
 
   it('refuses a release signed with another key, or changed after signing', () => {

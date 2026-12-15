@@ -13,20 +13,20 @@ import { useApp, useQuery } from '../../../app/store';
 import { usePlanningTimes } from '../../../components/planning/usePlanning';
 import { TimeUse } from '../../../components/week/TimeUse';
 import { placedBlocks } from '../../../components/weekgrid';
-import { loadPlanning, weekModel } from '../model';
+import type { PlanningData, WeekModel } from '../model';
 import { Button } from '../../../components/ds/Button';
 
-export function ReviewStep(props: { week: LocalDate; began: Instant; layout: Layout; onFinish(): void }) {
-  const { week, layout } = props;
+/** data and model: the week as planning read it for every step. */
+export function ReviewStep(props: { week: LocalDate; data: PlanningData | undefined; model: WeekModel | undefined; began: Instant; layout: Layout; onFinish(): void }) {
+  const { week, layout, data } = props;
   const { clock } = useApp();
-  const data = useQuery((sql) => loadPlanning(sql, clock, week), [week]).data;
   // Next planning's row sits above Finish plan and has reads of its own, which can come after the rest. Both wait for
   // them, so Finish plan never moves down from under the pointer.
   const next = addWeeks(week, 1);
   const planning = usePlanningTimes(next);
   const ahead = useQuery((sql) => loadWeekPlanning(sql, next), [next]).data;
-  if (!data) return null;
-  const m = weekModel(data, clock);
+  const m = props.model;
+  if (!data || !m) return null;
   const aims = m.aimRows(m.placedBy);
   const unmet = aims.filter((r) => r.short > 0);
   const name = (bucket: string) => (bucket === ONE_OFFS_BUCKET ? 'One offs' : (data.records.projects.find((p) => p.id === bucket)?.title ?? ''));

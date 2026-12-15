@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SQL } from '../../../core/queries';
 import { getRecord } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import type { TagFilter } from '../../../core/tags';
+import { filtered, pills, slotButton } from '../tags-testing';
 import { renderScreen } from '../../app/testing';
 
 afterEach(() => {
@@ -27,13 +27,8 @@ async function seed(w: Writer) {
   await w.create('memo', { title: 'Gift ideas', saved_on: '2026-11-02', tags: ['gifts'] }, 'note:n1');
 }
 
-/** The tag filter as the slot keeps it on this device, chosen today (the harness's Monday). */
-const filtered = (filter: TagFilter) => localStorage.setItem('multiscale.tagFilter', JSON.stringify({ ...filter, day: '2026-11-02' }));
-
 const names = () => [...document.querySelectorAll('.inboxlist .rowname')].map((n) => n.textContent);
 const row = (title: string) => screen.getByText(title).closest<HTMLElement>('[data-id]')!;
-const pills = (el: Element) => [...el.querySelectorAll('.tagpill')].map((p) => p.textContent);
-const slotButton = () => screen.getByRole('button', { name: /^Tags, showing/ });
 const status = () => document.getElementById(screen.getByRole('heading', { name: 'Inbox', level: 1 }).getAttribute('aria-describedby')!);
 
 describe.each(['desktop', 'phone'] as const)('tags in the Inbox, on %s', (layout) => {

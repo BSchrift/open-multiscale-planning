@@ -387,7 +387,7 @@ describe("on phone, Week's tab is Today's strip, and Plan has the week's cards",
     expect(within(await screen.findByRole('region', { name: 'Next week' })).getByText('Not planned yet.')).toBeVisible();
     await userEvent.click(within(thisWeek).getByRole('button', { name: "Change this week's plan" }));
     const steps = await screen.findByRole('navigation', { name: 'Planning steps' });
-    expect(within(steps).getByRole('button', { name: 'Schedule' })).toHaveAttribute('aria-current', 'step');
+    expect(within(steps).getByRole('button', { name: /^Schedule/ })).toHaveAttribute('aria-current', 'step');
   });
 
   it('More no longer has a Plan row', async () => {

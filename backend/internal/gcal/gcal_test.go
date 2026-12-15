@@ -87,6 +87,15 @@ func (m *memRecords) Push(ctx context.Context, sub string, _ int64, changes []sy
 	return sync.Stats{}, nil
 }
 
+// BlocksEndingAfter is the index's answer: the blocks with an end that end at or after from.
+func (m *memRecords) BlocksEndingAfter(ctx context.Context, sub string, from time.Time) ([]sync.Change, error) {
+	blocks, err := m.List(ctx, sub, "time_block")
+	return slices.DeleteFunc(blocks, func(block sync.Change) bool {
+		end, ok := sync.BlockEnd(block.Fields)
+		return !ok || end.Before(from)
+	}), err
+}
+
 func (m *memRecords) Fetch(ctx context.Context, sub, recordType string, ids []string) (map[string]sync.Fields, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -550,8 +559,9 @@ func (c *countingRecords) Fetch(ctx context.Context, sub, recordType string, ids
 	return c.memRecords.Fetch(ctx, sub, recordType, ids)
 }
 
-// A five-year account has about 10,000 tasks, and a run needs the few hundred its window's blocks name, so it reads only
-// those, by id. A deleted task still names its block, as it did when every task was listed.
+// A five-year account has about 9,100 blocks and 10,400 tasks, and a run needs the few hundred that reach its window, so
+// it reads only the blocks that end after the window starts, and the tasks and practices they name, by id. A deleted
+// task still names its block, as it did when every task was listed.
 func TestARunReadsOnlyTheTasksAndPracticesItsBlocksName(t *testing.T) {
 	w := newWorld(t)
 	w.connect(testSub)
@@ -567,7 +577,7 @@ func TestARunReadsOnlyTheTasksAndPracticesItsBlocksName(t *testing.T) {
 	w.g.Records = counting
 	w.run()
 
-	if slices.Contains(counting.listed, "task") || slices.Contains(counting.listed, "practice") {
+	if slices.Contains(counting.listed, "time_block") || slices.Contains(counting.listed, "task") || slices.Contains(counting.listed, "practice") {
 		t.Fatalf("listed %v", counting.listed)
 	}
 	slices.Sort(counting.fetched)
@@ -1253,7 +1263,7 @@ func TestRunEmitsEMFAndNoValues(t *testing.T) {
 	}
 }
 
-// hookedRecords calls before ahead of each List, so a test can act at a set point inside a run.
+// hookedRecords calls before ahead of each List, and of the read of blocks, so a test can act at a set point inside a run.
 type hookedRecords struct {
 	*memRecords
 	before func(recordType string)
@@ -1262,6 +1272,11 @@ type hookedRecords struct {
 func (h hookedRecords) List(ctx context.Context, sub, recordType string) ([]sync.Change, error) {
 	h.before(recordType)
 	return h.memRecords.List(ctx, sub, recordType)
+}
+
+func (h hookedRecords) BlocksEndingAfter(ctx context.Context, sub string, from time.Time) ([]sync.Change, error) {
+	h.before("time_block")
+	return h.memRecords.BlocksEndingAfter(ctx, sub, from)
 }
 
 // A run reads the connection when it starts. The person can disconnect before the run's last writes, which has already

@@ -567,6 +567,14 @@ describe('least privilege', () => {
       for (const s of dynamo) assert.notEqual(s.Resource, '*');
     });
 
+    it(`${fn} may read the table's two indexes, and no other table's`, () => {
+      const general = policyFor(fn).filter((s) => !s.Condition && s.Action.includes('dynamodb:Query'));
+      assert.equal(general.length, 1);
+      const resources = JSON.stringify(general[0].Resource);
+      for (const index of ['by_seq', 'by_block_end']) assert.match(resources, new RegExp(`/index/${index}"`));
+      assert.doesNotMatch(resources, /index\/\*/);
+    });
+
     it(`${fn} may only send to the worker's queue`, () => {
       const send = policyFor(fn).filter((s) => s.Action.includes('sqs:SendMessage'));
       assert.equal(send.length, 1);

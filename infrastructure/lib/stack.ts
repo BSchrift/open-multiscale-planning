@@ -396,7 +396,7 @@ export class MultiscaleStack extends Stack {
 
     const dataAccess = new PolicyStatement({
       actions: ['dynamodb:BatchGetItem', 'dynamodb:PutItem', 'dynamodb:Query', 'dynamodb:UpdateItem'],
-      resources: [table.tableArn, `${table.tableArn}/index/by_seq`],
+      resources: [table.tableArn, `${table.tableArn}/index/by_seq`, `${table.tableArn}/index/by_block_end`],
     });
     // Only the Google secrets: the test users' passwords sit beside them, for the integration suite alone. The worker
     // never starts a consent, so it doesn't get the key that signs them. The legacy connection is read and deleted only

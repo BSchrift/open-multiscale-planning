@@ -400,12 +400,12 @@ func (g *Google) Refresh(ctx context.Context, sub string) error {
 	return g.Trigger(ctx, sub)
 }
 
-// Disconnect ends this person's connection, as DeleteConnection does, and the app shows it unconnected. When Google
-// can't be reached, or asks to slow down, to remove Time blocks, the app still shows it unconnected, and the connection
-// is kept, marked, only for the schedule's runs to try the removal again until it's done (Run). Time blocks' id stays in
-// the calendar record for those tries, and for a consent meanwhile to keep it.
+// Disconnect ends this person's connection, as DeleteConnection does, and the app shows it unconnected, with what it
+// copied from Google deleted. When Google can't be reached, or asks to slow down, to remove Time blocks, the app still
+// shows it unconnected, and the connection is kept, marked, only for the schedule's runs to try the removal again until
+// it's done (Run). Time blocks' id stays in the calendar record for those tries, and for a consent meanwhile to keep it.
 func (g *Google) Disconnect(ctx context.Context, sub string) error {
-	values := map[string]any{"connected": false, "calendar_id": nil, "events": []any{}, "last_error": nil}
+	values := map[string]any{"connected": false, "calendar_id": nil, "last_error": nil}
 	if err := g.DeleteConnection(ctx, sub); errors.Is(err, errRemovalWaits) {
 		own, peekErr := g.Connections.Peek(ctx, sub)
 		if peekErr != nil {
@@ -424,7 +424,7 @@ func (g *Google) Disconnect(ctx context.Context, sub string) error {
 	if err != nil {
 		return err
 	}
-	return g.writeCalendar(ctx, sub, stored, values)
+	return g.dropCopies(ctx, sub, stored, values)
 }
 
 // DeleteConnection ends this person's connection: Time blocks is removed from their Google, Google's access is revoked,

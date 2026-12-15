@@ -414,6 +414,8 @@ function showReminder(reminder: Reminder) {
     title: reminder.title,
     body: reminder.body ?? '',
     actions: reminder.actions.map((action) => ({ type: 'button' as const, text: action.title })),
+    // A heads-up's softer sound, one of macOS's own, tells "soon" from the reminder's "now".
+    ...(reminder.until ? { sound: 'Tink' } : {}),
   });
   const respond = (action_id: string | null) => {
     const response: ReminderResponse = { reminder_id: reminder.id, block_id: reminder.block_id, action_id };

@@ -20,7 +20,9 @@ import type { Recorded } from '../../core/undo';
 import type { ReminderResponse } from '../../platform/types';
 import { requestPlanningTimes } from '../components/planning/usePlanning';
 import { useToast } from '../components/Toast';
+import { useHeadsUp } from './headsUp';
 import { useNav } from './nav';
+import { requestShowBlock } from './showBlock';
 import { useApp, useMutation, useQuery } from './store';
 
 /** What Still going adds, from a notification or the end-of-block prompt. */
@@ -93,8 +95,14 @@ function changedSince(reminderId: string, block: Pick<TimeBlock, 'start' | 'end'
   const [, kind, start, end, work] = reminderId.split(' ');
   if (work === undefined) return true;
   const moved = start !== block.start || end !== block.end || work !== workOf(block);
-  return moved || (kind === 'still_paused' ? !block.paused_at : kind !== 'block_end' && !!block.started_at);
+  if (moved) return true;
+  if (kind === 'still_paused') return !block.paused_at;
+  // The heads-up before an end is for a block under way, so a pause makes it stale.
+  if (kind === 'before_end') return !!block.paused_at;
+  return kind !== 'block_end' && !!block.started_at;
 }
+
+const isHeadsUp = (reminderId: string) => ['before_start', 'before_end'].includes(reminderId.split(' ')[1] ?? '');
 
 const STALE = 'stale';
 /** Mark done from a notification: what the toast says, and what its Undo puts back. */
@@ -129,8 +137,11 @@ export function useReminders(): void {
   const nav = useNav();
   const toast = useToast();
   const snoozed = useSnoozes();
+  const headsUp = useHeadsUp();
   const [wake, setWake] = useState(0);
   useEffect(() => platform.lifecycle.onForeground(() => setWake((n) => n + 1)), [platform]);
+  // A Mac keeps running closed, and waking is when it has most likely moved time zone: the words then say the new times.
+  useEffect(() => platform.onWake?.(() => setWake((n) => n + 1)), [platform]);
 
   const { data } = useQuery(
     async (sql, c) => ({
@@ -164,13 +175,15 @@ export function useReminders(): void {
     const weeklyId = weekly && `${weekly.id} ${weekly.kind}`;
     const stale = (r: Reminder) => {
       if (planningWeekOf(r.block_id)) return r.id !== weeklyId;
+      // A heads-up goes once the start or end it came before has come, as the reminder then takes its place.
+      if (r.until && instantMs(r.until) <= clock.now()) return true;
       const block = blocks.get(r.block_id);
       return !block || !!block.result || changedSince(r.id, block);
     };
     const due = sent.current.filter((r) => instantMs(r.at) <= clock.now());
     const closing = due.filter(stale).map((r) => r.id);
     const list = [
-      ...remindersToSchedule(asking, data.settings.reminders, data.away, clock, snoozed, data.inbox).map((r) => withBlock(r, blocks.get(r.block_id)!)),
+      ...remindersToSchedule(asking, data.settings.reminders, data.away, clock, snoozed, data.inbox, headsUp).map((r) => withBlock(r, blocks.get(r.block_id)!)),
       ...(weekly && instantMs(weekly.at) > clock.now() ? [{ ...weekly, id: `${weekly.id} ${weekly.kind}` }] : []),
     ].sort((a, b) => instantMs(a.at) - instantMs(b.at));
     chain.current = chain.current
@@ -185,7 +198,8 @@ export function useReminders(): void {
       })
       .catch((error: unknown) => console.error('Scheduling reminders failed', error));
     sent.current = [...due.filter((r) => !closing.includes(r.id)), ...list];
-  }, [data, snoozed, platform, clock]);
+    // wake too, since a read that finds the same rows keeps them, and the words follow the device's time zone.
+  }, [data, snoozed, headsUp, platform, clock, wake]);
 
   // tap is the clock as of the answer, which a sync came between.
   const answer = useMutation(async (w, { reminder_id, block_id: id, action_id: action }: ReminderResponse, tap: Clock) => {
@@ -255,6 +269,7 @@ export function useReminders(): void {
     if (response.action_id === null || response.action_id === REMINDER_ACTION.partly || response.action_id === REMINDER_ACTION.done) {
       nav.go('today');
       if (response.action_id === REMINDER_ACTION.partly) requestPrompt(response.block_id);
+      if (isHeadsUp(response.reminder_id)) requestShowBlock(response.block_id);
       return;
     }
     const at = clock.now();

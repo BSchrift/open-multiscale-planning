@@ -303,6 +303,38 @@ test('a reminder fires from the main process, its action reaches the page, and t
   expect(await running.evaluate(() => globalThis.closedNotifications)).toEqual(['Paint the fence']);
 });
 
+test('a heads-up shows with no buttons and a softer sound, and closes at the start it came before', async () => {
+  const { app: running, page } = await launch();
+  await running.evaluate(({ Notification }) => {
+    globalThis.firedNotifications = [];
+    globalThis.closedNotifications = [];
+    const shared = (new Notification({ title: '' }) as unknown as { __proto__: Electron.Notification }).__proto__;
+    const show = shared.show;
+    shared.show = function (this: Electron.Notification) {
+      globalThis.firedNotifications.push(this);
+      show.call(this);
+    };
+    const close = shared.close;
+    shared.close = function (this: Electron.Notification) {
+      globalThis.closedNotifications.push(this.title);
+      close.call(this);
+    };
+  });
+  // As core/reminders.ts writes it: the block's name, then the time it starts.
+  await page.evaluate(
+    ([at, until]) =>
+      (window.multiscaleElectron as ElectronBridge).notifications.replaceAll([
+        { id: 'h1', kind: 'before_start', block_id: 'b1', at: at!, until, title: 'Write chapter one', body: 'Starts at 2pm', actions: [] },
+      ]),
+    [new Date(Date.now() + 500).toISOString(), new Date(Date.now() + 2500).toISOString()],
+  );
+  await expect
+    .poll(() => running.evaluate(() => globalThis.firedNotifications.map((n) => [n.title, n.body, n.actions.length, n.sound])))
+    .toEqual([['Write chapter one', 'Starts at 2pm', 0, 'Tink']]);
+  expect(await running.evaluate(() => globalThis.closedNotifications)).toEqual([]);
+  await expect.poll(() => running.evaluate(() => globalThis.closedNotifications)).toEqual(['Write chapter one']);
+});
+
 test("a block's end reminder keeps Mark done off the button beside Close, and answering it leaves the window shut", async () => {
   const { app: running, page } = await launch();
   await running.evaluate(({ Notification }) => {

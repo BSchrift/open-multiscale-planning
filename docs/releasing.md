@@ -347,6 +347,80 @@ Each retry logs a line starting `Retrying:`, naming the call, its exit status an
 a warning in the run's summary. Count them with a search for `Retrying:` in the step logs, and fix a call that keeps
 needing them rather than letting the retries hide it.
 
+## The edge limit
+
+With a domain, `api.<zone>` is CloudFront, with AWS WAF on it, in front of the gateway (`infrastructure/lib/edge.ts`).
+The gateway's throttle, 50 requests a second with bursts to 100, is shared by everyone, so one client sending too much
+slows everyone down. WAF turns such a client away before it reaches the gateway or runs a Lambda, by three rate rules:
+
+| Rule | Counts | Limit |
+| --- | --- | --- |
+| `PerSignInToken` | Requests with the same `Authorization` header, so each sign-in token: a device's token lasts an hour | 3,000 in 5 minutes |
+| `PerAddressWithoutSignIn` | Requests with no `Authorization` header, by address: CORS preflights, Google's calendar notifications and callback, probes | 1,500 in 5 minutes |
+| `PerAddress` | Every request, by address, so a client that sends a made-up `Authorization` value each time, which neither rule above counts, is still limited | 10,000 in 5 minutes |
+
+The token limit is 10 requests a second on average, a fifth of the gateway's throttle. It's about nine times the
+heaviest burst one token sends in the deployed suites, the staging history user's reseed of about 340 requests in 17 seconds, and twenty times a device
+syncing every 2 seconds without a break. The integration suite signs in afresh for each test, so its 2,825 requests a
+run are spread over many tokens. The address limit is several times what a test runner's CORS preflights come to, and
+caps one address at about 5 requests a second, a tenth of the gateway's throttle. The limit on every request by address,
+about 33 a second, leaves room for many people behind one shared address, and is about three times what a test runner
+sends while the integration suite runs. Each limit holds while the count over
+the last 5 minutes is above it. WAF acts on its counts some seconds late, so a flood gets a little past a limit first.
+
+Every rule answers 429 with `{"error":"rate_limited"}` and `Retry-After: 300`, the rule's whole window, which is how
+long the apps wait before trying again. It also carries `access-control-allow-origin: *` and
+`access-control-expose-headers: retry-after`, so the apps' pages can read the answer and its Retry-After rather than see
+a failed request. An app that doesn't read Retry-After treats it as any failed request and tries again at its next
+sync.
+
+CloudFront takes IPv4 only. One IPv6 client holds many addresses, and each would get the per-address limit.
+
+**Nothing goes round it.** CloudFront sends each request to the gateway on a name of its own, `api-origin.<zone>`, and
+adds `x-origin-verify`, with the value of the String parameter `/multiscale/<env>/origin-verify`, which the owner makes
+once per environment ([setup.md](setup.md#7-deploy-staging)). The API reads it as it starts and answers 403
+`{"error":"direct_request"}` to any request the gateway hands it without it, whichever of the gateway's names it was sent
+to (`cmd/api`). The gateway's execute-api address is off. Its domain for `api.<zone>` stays, unused, so its certificate
+and the validation record that CloudFront's certificate for the same name renews by don't change. The release canary
+invokes the function directly, which no request from outside can, and passes. The integration suite checks both, on
+every deployment with a domain: that the API answers through CloudFront, and that a request sent to `api-origin.<zone>`
+is refused.
+
+**Seeing blocks.** The dashboard's **Edge blocks (us-east-1)** graph shows each rule's blocked requests. WAF for
+CloudFront lives in us-east-1 whatever the stack's region: in the WAF console, choose **Global (CloudFront)** and the
+web ACL `Multiscale-<env>-api`, whose **Sampled requests** show recent blocks with their headers. Any block by the token
+rule fires the alarm `Multiscale-<env>-edge-token-blocked`, in us-east-1, which emails `alarmEmail` through its own topic
+there: an alarm can only notify a topic in its own region, so its subscription is confirmed once, apart from the
+stack's. It isn't a release alarm and doesn't page. A token blocked is a client sending far more than any app should,
+so look at the API's log lines for that hour.
+
+**Changing a limit.** Change `TOKEN_LIMIT`, `ADDRESS_LIMIT` or `ANY_ADDRESS_LIMIT` in `infrastructure/lib/edge.ts`, and the numbers its
+tests check in `infrastructure/test/stack.test.ts`, and release as usual: the web ACL changes in place, and each rule's
+Retry-After follows its window. Keep the token limit well above the heaviest load one test user's token sends. WAF takes
+windows of 1, 2, 5 or 10 minutes, and limits from 10 up.
+
+**How it's made.** WAF for CloudFront, its metrics and so its alarm are in us-east-1, and the stack isn't, so custom
+resources make them there, as CloudFront's certificates are made, and the pipeline deploys one stack in one region as
+before.
+
+**Don't change the value of `origin-verify`.** CloudFront keeps the value it had until a deploy changes its settings,
+while each API function reads the parameter as it starts, so a new value refuses every request through CloudFront as
+functions restart. Changing it safely needs the API to accept both values for a release first, which isn't built.
+
+**The first release with the edge**, and taking it out:
+
+- The parameter must exist in each account before the release reaches it, or that environment's deploy fails as
+  CloudFormation reads it, and nothing changes.
+- The release makes the certificate, the web ACL and the distribution, which takes CloudFront 5 to 15 minutes, then points
+  `api.<zone>` at CloudFront. The name keeps its address, so every released app keeps working with no new build. The
+  record's 60-second lifetime passes before the API version that refuses direct requests starts: its function waits for
+  the record. A resolver that holds the old answer longer sends a few requests straight to the gateway, which fail once
+  and are sent again.
+- Staging gets it first, as every release does, and its suites run through the edge before prod's deploy starts.
+- To take the edge out, release twice: first stop the API checking the header (drop `ORIGIN_VERIFY_PARAM`), then remove
+  the distribution and point the name back at the gateway. In one release, the name could move back while API versions
+  still refuse what comes straight to the gateway.
+
 ## Google calendar push
 
 Google tells the API when a connected calendar changes, so the calendar worker can read that calendar then instead of
@@ -964,6 +1038,7 @@ install the new app on every device.
 | Ten or so more CloudWatch alarms | About $1 |
 | Paging on prod: the link's three alarms and the events it forwards | About $0.30 |
 | The release canary, about 8,600 short Lambda runs | Under $0.10 |
+| The API's edge, in each environment with a domain: WAF's web ACL and three rules, $0.60 per million requests, and CloudFront's requests past its free tier, about $1 per million | About $8 |
 | The window before prod, a three-state Step Functions run each release, and its link's Lambda | Under $0.01 |
 | The nightly suites, about 55 small build minutes on each day main moved, 35 of them the retention suite's build | About $0.30 a night |
 | The Mac app's check, a small build that waits for GitHub's build, only for a run that needs a new Mac app | Up to $0.60 a time, for a two-hour wait |

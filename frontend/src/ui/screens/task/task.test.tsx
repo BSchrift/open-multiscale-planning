@@ -297,7 +297,8 @@ describe('the task popup', () => {
     await pickFrom(within(popup).getByLabelText('Belongs to'), 'Inbox');
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     await screen.findByText('Moved Return the drill to Inbox.');
-    expect(await record(second.t, 'o1')).toMatchObject({ kind: 'inbox', schedule: null, next_due: null });
+    // An Inbox item can have a day, so it keeps its own.
+    expect(await record(second.t, 'o1')).toMatchObject({ kind: 'inbox', schedule: { type: 'once', from: '2026-11-07', to: null }, next_due: '2026-11-07' });
   });
 
   it('keeps a one off’s date as it moves to a project, but not a repeat, and says so', async () => {
@@ -382,9 +383,9 @@ describe('the same popup wherever a task opens', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Call the bank' }));
     let popup = await screen.findByRole('dialog', { name: 'Call the bank' });
     expect(sections(popup)).toEqual(['Actions', ...FIELDS]);
-    // An Inbox item gets a time once it has a home, and says how to give it a date.
+    // An Inbox item gets a time once it has a home, and can have a day already.
     expect(buttonsIn(within(popup).getByRole('region', { name: 'Actions' }))).toEqual(['Mark done']);
-    expect(within(popup).getByText('Inbox items have no date. To give it one, choose One offs or a project under Belongs to.')).toBeVisible();
+    expect(within(popup).getByRole('button', { name: 'Add day' })).toBeInTheDocument();
     cleanup();
 
     await renderScreen('oneoffs', { seed: everywhere });
@@ -402,7 +403,7 @@ describe('the same popup wherever a task opens', () => {
     expect(buttonsIn(within(popup).getByRole('region', { name: 'Actions' }))).toEqual(['Start now', 'Mark done', 'Schedule…']);
     // A project's task can have a date, but never repeats.
     expect(within(popup).queryByLabelText('Repeats')).toBeNull();
-    expect(within(popup).getByLabelText('Date (optional)')).toHaveValue('');
+    expect(within(popup).getByRole('button', { name: 'Add day' })).toBeInTheDocument();
     cleanup();
 
     await renderScreen('today', { seed: everywhere });
@@ -550,11 +551,159 @@ describe("the popup's actions", () => {
   });
 });
 
+describe("the popup's day, deadline and time of day", () => {
+  it('opens with no day and no time; Add day shows the day and the deadline, and Clear day takes them away', async () => {
+    const { t, close } = await open('i1');
+    const popup = await screen.findByRole('dialog', { name: 'Call the bank' });
+    expect(within(popup).queryByLabelText('Day')).toBeNull();
+    expect(within(popup).queryByRole('switch', { name: 'Deadline' })).toBeNull();
+    // A time goes on a day, so Add time waits for one.
+    expect(within(popup).queryByRole('button', { name: 'Add time' })).toBeNull();
+    await userEvent.click(within(popup).getByRole('button', { name: 'Add day' }));
+    expect(within(popup).getByLabelText('Day')).toHaveFocus();
+    expect(within(popup).getByLabelText('Day')).toHaveValue('');
+    expect(within(popup).getByRole('switch', { name: 'Deadline' })).not.toBeChecked();
+    expect(within(popup).queryByRole('button', { name: 'Add day' })).toBeNull();
+    fireEvent.change(within(popup).getByLabelText('Day'), { target: { value: '2026-11-04' } });
+    expect(within(popup).getByRole('button', { name: 'Add time' })).toBeInTheDocument();
+    await userEvent.click(within(popup).getByRole('button', { name: 'Clear day' }));
+    expect(within(popup).queryByLabelText('Day')).toBeNull();
+    expect(within(popup).queryByRole('switch', { name: 'Deadline' })).toBeNull();
+    expect(within(popup).queryByRole('button', { name: 'Add time' })).toBeNull();
+    expect(within(popup).getByRole('button', { name: 'Add day' })).toHaveFocus();
+    // Saved with neither, nothing is written.
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    expect(close).toHaveBeenCalled();
+    expect((await record(t, 'i1'))?.schedule ?? null).toBeNull();
+  });
+
+  it('saves with Add day pressed and no day chosen, changing nothing', async () => {
+    const { t, close } = await open('i1');
+    const popup = await screen.findByRole('dialog', { name: 'Call the bank' });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Add day' }));
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    expect(close).toHaveBeenCalled();
+    expect((await record(t, 'i1'))?.schedule ?? null).toBeNull();
+  });
+
+  it("gives a one off's day a deadline, then a time range in its place, saved with Undo", async () => {
+    const { t } = await open('o1');
+    const popup = await screen.findByRole('dialog', { name: 'Return the drill' });
+    expect(within(popup).getByLabelText('Day')).toHaveValue('2026-11-07');
+    const deadline = within(popup).getByRole('switch', { name: 'Deadline' });
+    expect(deadline).not.toBeChecked();
+    await userEvent.click(deadline);
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Saved Return the drill.')).toBeVisible();
+    expect(await record(t, 'o1')).toMatchObject({ deadline: true });
+    cleanup();
+
+    // Opened again with its deadline.
+    const again = {
+      t: await renderScreen('task', {
+        seed: (w) => w.create('task', { kind: 'one_off', title: 'Return the drill', schedule: { type: 'once', from: '2026-11-07' }, next_due: '2026-11-07', deadline: true }, 'o1'),
+        presentation: 'overlay',
+        params: { task: 'o1' },
+        close: vi.fn(),
+      }),
+    };
+    const popup2 = await screen.findByRole('dialog', { name: 'Return the drill' });
+    expect(within(popup2).getByRole('switch', { name: 'Deadline' })).toBeChecked();
+    expect(within(popup2).queryByLabelText('Start time')).toBeNull();
+    await userEvent.click(within(popup2).getByRole('button', { name: 'Add time' }));
+    // A one off's time is a time range unless it's set to a set time.
+    expect(within(popup2).getByRole('button', { name: 'Time range' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(popup2).getByLabelText('Start time')).toHaveFocus();
+    // A time range is a must already, so the switch goes.
+    expect(within(popup2).queryByRole('switch', { name: 'Deadline' })).toBeNull();
+    fireEvent.change(within(popup2).getByLabelText('Start time'), { target: { value: '15:00' } });
+    fireEvent.change(within(popup2).getByLabelText('End time'), { target: { value: '17:00' } });
+    await userEvent.click(within(popup2).getByRole('button', { name: 'Save' }));
+    await screen.findByText('Saved Return the drill.');
+    expect(await record(again.t, 'o1')).toMatchObject({ between_from: 900, between_to: 1020, deadline: null });
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect(await record(again.t, 'o1')).toMatchObject({ deadline: true }));
+    expect((await record(again.t, 'o1'))?.between_from ?? null).toBeNull();
+  });
+
+  it('opens on the time range a task has, and Clear time takes it away', async () => {
+    const seed = async (w: Writer) => {
+      await report(w);
+      await w.set('task', 'o1', { between_from: 900, between_to: 1020 });
+    };
+    const { t } = await open('o1', { seed });
+    const popup = await screen.findByRole('dialog', { name: 'Return the drill' });
+    expect(within(popup).getByLabelText('Start time')).toHaveValue('15:00');
+    expect(within(popup).queryByRole('button', { name: 'Add time' })).toBeNull();
+    await userEvent.click(within(popup).getByRole('button', { name: 'Clear time' }));
+    expect(within(popup).queryByLabelText('Start time')).toBeNull();
+    expect(within(popup).getByRole('button', { name: 'Add time' })).toHaveFocus();
+    expect(within(popup).getByRole('switch', { name: 'Deadline' })).toBeInTheDocument();
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    await screen.findByText('Saved Return the drill.');
+    expect(await record(t, 'o1')).toMatchObject({ between_from: null, between_to: null, schedule: { type: 'once', from: '2026-11-07' } });
+  });
+
+  it("gives a one off's day a set time instead of a range", async () => {
+    const { t } = await open('o1');
+    const popup = await screen.findByRole('dialog', { name: 'Return the drill' });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Add time' }));
+    await userEvent.click(within(popup).getByRole('button', { name: 'Set time' }));
+    expect(within(popup).queryByLabelText('Start time')).toBeNull();
+    fireEvent.change(within(popup).getByLabelText('Set time'), { target: { value: '09:30' } });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    await screen.findByText(/^Saved Return the drill\./);
+    expect(await record(t, 'o1')).toMatchObject({ time: 570 });
+  });
+
+  it('refuses an end time before the start', async () => {
+    const { t } = await open('o1');
+    const popup = await screen.findByRole('dialog', { name: 'Return the drill' });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Add time' }));
+    fireEvent.change(within(popup).getByLabelText('Start time'), { target: { value: '17:00' } });
+    fireEvent.change(within(popup).getByLabelText('End time'), { target: { value: '15:00' } });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    expect(within(popup).getByRole('alert')).toHaveTextContent('The end time must be after the start time.');
+    expect((await record(t, 'o1'))?.between_from).toBeUndefined();
+  });
+
+  it('keeps a time range and the deadline to one day: neither with an end date, and a repeat takes only a set time', async () => {
+    await open('o1');
+    const popup = await screen.findByRole('dialog', { name: 'Return the drill' });
+    await userEvent.click(within(popup).getByRole('button', { name: '+ End date' }));
+    fireEvent.change(within(popup).getByLabelText('End date'), { target: { value: '2026-11-09' } });
+    expect(within(popup).queryByRole('switch', { name: 'Deadline' })).toBeNull();
+    expect(within(popup).queryByRole('button', { name: 'Add time' })).toBeNull();
+    cleanup();
+    await open('o2');
+    const repeat = await screen.findByRole('dialog', { name: 'Water the plants' });
+    expect(within(repeat).queryByRole('button', { name: 'Add day' })).toBeNull();
+    await userEvent.click(within(repeat).getByRole('button', { name: 'Add time' }));
+    expect(within(repeat).queryByRole('button', { name: 'Time range' })).toBeNull();
+    expect(within(repeat).getByLabelText('Set time')).toHaveFocus();
+  });
+
+  it('gives an Inbox item a day and a time range, keeping it in the Inbox', async () => {
+    const { t } = await open('i1');
+    const popup = await screen.findByRole('dialog', { name: 'Call the bank' });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Add day' }));
+    fireEvent.change(within(popup).getByLabelText('Day'), { target: { value: '2026-11-04' } });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Add time' }));
+    // Only a one off has a set time.
+    expect(within(popup).queryByRole('button', { name: 'Set time' })).toBeNull();
+    fireEvent.change(within(popup).getByLabelText('End time'), { target: { value: '16:00' } });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    await screen.findByText('Saved Call the bank.');
+    expect(await record(t, 'i1')).toMatchObject({ kind: 'inbox', schedule: { type: 'once', from: '2026-11-04' }, next_due: '2026-11-04', between_to: 960 });
+    expect((await record(t, 'i1'))?.between_from ?? null).toBeNull();
+  });
+});
+
 describe("the popup's dates", () => {
   it("sets a one off's date range, with the rules One offs uses, saved with Undo", async () => {
     const { t } = await open('o1');
     const popup = await screen.findByRole('dialog', { name: 'Return the drill' });
-    fireEvent.change(within(popup).getByLabelText('Date (optional)'), { target: { value: '2026-11-10' } });
+    fireEvent.change(within(popup).getByLabelText('Day'), { target: { value: '2026-11-10' } });
     await userEvent.click(within(popup).getByRole('button', { name: '+ End date' }));
     fireEvent.change(within(popup).getByLabelText('End date'), { target: { value: '2026-11-08' } });
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
@@ -617,18 +766,20 @@ describe("the popup's dates", () => {
   it("gives a project's task a date, saved with the rest", async () => {
     const { t } = await open('t1');
     const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
-    fireEvent.change(within(popup).getByLabelText('Date (optional)'), { target: { value: '2026-11-18' } });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Add day' }));
+    fireEvent.change(within(popup).getByLabelText('Day'), { target: { value: '2026-11-18' } });
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Saved Draft the summary.')).toBeVisible();
     expect(await record(t, 't1')).toMatchObject({ schedule: { type: 'once', from: '2026-11-18', to: null }, next_due: '2026-11-18', milestone_id: 'm1' });
   });
 
-  it('shows an Inbox item its dates once Belongs to gives it a home', async () => {
+  it("gives an Inbox item a day, which it keeps as Belongs to gives it a home", async () => {
     const { t } = await open('i1');
     const popup = await screen.findByRole('dialog', { name: 'Call the bank' });
-    expect(within(popup).queryByLabelText('Date (optional)')).toBeNull();
+    await userEvent.click(within(popup).getByRole('button', { name: 'Add day' }));
+    fireEvent.change(within(popup).getByLabelText('Day'), { target: { value: '2026-11-05' } });
     await pickFrom(within(popup).getByLabelText('Belongs to'), 'One offs');
-    fireEvent.change(within(popup).getByLabelText('Date (optional)'), { target: { value: '2026-11-05' } });
+    expect(within(popup).getByLabelText('Day')).toHaveValue('2026-11-05');
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     await screen.findByText('Moved Call the bank to One offs.');
     expect(await record(t, 'i1')).toMatchObject({ kind: 'one_off', schedule: { type: 'once', from: '2026-11-05', to: null }, next_due: '2026-11-05' });

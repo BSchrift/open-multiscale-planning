@@ -50,7 +50,8 @@ test('adds one offs over a date range, monthly, a set time after last done and w
 
   let form = await addForm(page, phone);
   await form.getByLabel('Title').fill('Paint the shed');
-  await form.getByLabel('Date (optional)').fill('2026-11-10');
+  await form.getByRole('button', { name: 'Add day' }).click();
+  await form.getByLabel('Day', { exact: true }).fill('2026-11-10');
   const end = form.getByRole('button', { name: '+ End date' });
   if (phone) await expectTapTarget(end);
   await end.click();
@@ -148,6 +149,7 @@ test('the add form says what it is missing, and its popup deletes a one off with
   await form.getByRole('button', { name: 'Add one off' }).click();
   await expect(form.getByRole('alert')).toHaveText('Give it a title.');
   await form.getByLabel('Title').fill('Paint the shed');
+  await form.getByRole('button', { name: 'Add day' }).click();
   await form.getByRole('button', { name: '+ End date' }).click();
   await form.getByLabel('End date').fill('2026-11-13');
   await form.getByRole('button', { name: 'Add one off' }).click();

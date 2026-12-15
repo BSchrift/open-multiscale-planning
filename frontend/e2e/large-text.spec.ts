@@ -373,6 +373,8 @@ const scrollingShareIn = (popup: Locator) =>
 test("at the largest text, the task popup and a block's popup scroll whole, the name with the rest, and keep Save in reach", async ({ page }, info) => {
   await open(page);
   await textSize(page, 53);
+  // At this size Today is a list, drawn once it has read the size: a block found before then is the calendar's.
+  await expect(page.locator('.tdlist')).toBeVisible();
   await openBlock(page, page.getByRole('button', { name: /^Write chapter two, 1:30pm to 4:45pm/ }), true);
   const popup = page.getByRole('dialog', { name: 'Write chapter two' });
   await expect(popup.locator('.blocksec')).toBeVisible();

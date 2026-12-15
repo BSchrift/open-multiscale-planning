@@ -72,7 +72,7 @@ final class OfflineUITests: XCTestCase {
     }
 
     func testOfflineCaptureThenProcessToAProjectAndAOneOffAndBothOutliveARestart() {
-        let app = launchApp(seed: "Seed plan", offline: true)
+        let app = launchApp(seed: "Seed plan", offline: true, toastsStay: true)
         let toProject = titled("Buy a proofing basket")
         let toOneOffs = titled("Return the library books")
         for title in [toProject, toOneOffs] { app.capture(title) }
@@ -92,9 +92,11 @@ final class OfflineUITests: XCTestCase {
         app.tapWeb(anyStartingWith: "Where it goes", until: app.webElement("Places"))
         app.tapWeb(anyStartingWith: "One offs", until: app.webButton("Add to One offs"))
         app.tapWeb("Add to One offs")
-        // Process ends on the Inbox clear card, its message there for VoiceOver, over the page's own "Inbox clear".
+        // Process ends on the Inbox clear card, its message there for VoiceOver, over the page's own "Inbox clear". By
+        // itself it goes 1.4 s after it shows, which on CI has been before XCUITest's first look, so this test's toasts
+        // stay: a tap puts it away, and the last item's toast, waiting behind it, shows.
         exists(app.webText("2 items processed"))
-        exists(app.webText("Added \(toOneOffs) to One offs."))
+        app.tapWeb(anyStartingWith: "2 items processed", until: app.webText("Added \(toOneOffs) to One offs."))
         landed(toProject, toOneOffs, in: app)
 
         // Killed and started again, still offline: both are where they were sent, and the Inbox stays empty.

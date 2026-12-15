@@ -1,5 +1,5 @@
-// Notifications from the open tab: Settings' Turn on, the only thing that asks the browser, and a heads-up firing from
-// the tab with this site allowed (platform/web-notifications.ts).
+// Notifications from the open tab: Settings' Turn on, the only thing that asks the browser, and with this site allowed,
+// a heads-up and the reminders firing from the tab, each opening the app when clicked (platform/web-notifications.ts).
 
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
@@ -93,4 +93,22 @@ test('with this site allowed, a heads-up comes from the open tab, and clicking i
   await goSettings(page, info.project.name === 'phone');
   await page.evaluate(() => (window as unknown as { shown: Notification[] }).shown[0]!.onclick?.(new Event('click')));
   await expect(pane(page, 'Today').locator('[data-block="b1"]')).toBeFocused();
+});
+
+test('the start and check-in come from the tab too, and clicking the check-in opens Today on its question', async ({ page }, info) => {
+  await notifications(page, 'granted');
+  // 2:09pm, a minute before the block.
+  await page.clock.install({ time: new Date(NOW.getTime() + 9 * 60_000) });
+  await openSeeded(page, records);
+  await expect(page.getByText('Write chapter one').first()).toBeVisible();
+  await goSettings(page, info.project.name === 'phone');
+
+  await page.clock.fastForward('01:30');
+  await expect.poll(() => shown(page)).toEqual([{ title: 'Write chapter one', body: '', tag: 'reminder:b1:start' }]);
+  // 2:15pm, the check-in five minutes in.
+  await page.clock.fastForward('05:00');
+  await expect.poll(async () => (await shown(page)).at(-1)).toEqual({ title: 'Have you started?', body: 'Write chapter one', tag: 'reminder:b1:check_in' });
+
+  await page.evaluate(() => (window as unknown as { shown: Notification[] }).shown.at(-1)!.onclick?.(new Event('click')));
+  await expect(page.getByRole('dialog', { name: 'Have you started?' })).toBeVisible();
 });

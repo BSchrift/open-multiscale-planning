@@ -130,10 +130,23 @@ describe('notifications in a browser tab', () => {
     expect(Stand.made).toHaveLength(1);
   });
 
-  it('keeps only heads-ups: the reminders with buttons stay on the apps', async () => {
+  it('shows the start, check-in and end reminders too, with no buttons, and drops one more than 5 minutes late', async () => {
     const n = setup();
-    const start: Reminder = { id: 's', kind: 'block_start', block_id: 'b', at: iso(MINUTE), title: 'Write chapter one', actions: [{ id: 'start', title: 'Start' }] };
-    await n.replaceAll([start, headsUp('h', MINUTE, 5 * MINUTE)]);
-    expect((await n.scheduled()).map((r) => r.id)).toEqual(['h']);
+    const at = (id: string, kind: Reminder['kind'], offset: number, title: string): Reminder => ({
+      id,
+      kind,
+      block_id: 'b',
+      at: iso(offset),
+      title,
+      body: 'Write chapter one',
+      actions: [{ id: 'x', title: 'A button' }],
+    });
+    await n.replaceAll([at('s', 'block_start', 30_000, 'Write chapter one'), at('c', 'check_in', 2 * MINUTE, 'Have you started?'), at('e', 'block_end', 4 * MINUTE, 'Block ended')]);
+    vi.advanceTimersByTime(30_000);
+    expect(Stand.made.map((s) => [s.title, s.options])).toEqual([['Write chapter one', { body: 'Write chapter one', tag: 's' }]]);
+    // Asleep from then until well past the check-in, and just past the end.
+    vi.setSystemTime(NOW + 8 * MINUTE);
+    visible();
+    expect(Stand.made.map((s) => s.options.tag)).toEqual(['s', 'e']);
   });
 });

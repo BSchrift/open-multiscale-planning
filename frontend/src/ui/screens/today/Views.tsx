@@ -16,6 +16,10 @@ import { usePlanningActions } from '../../components/planning/usePlanning';
 import { TaskName } from '../../components/task/TaskName';
 import type { TodayData } from './data';
 import { Button } from '../../components/ds/Button';
+import { TagPills } from '../../components/ds/TagPill';
+import { nothingTagged } from '../../components/ds/TagFilter';
+import type { CalendarTags } from '../../components/blocks/BlockTags';
+import { matchesFilter, tagsOf, tagsShown } from '../../../core/tags';
 
 /** 'a, b, and c.' */
 function sentence(parts: readonly string[]): string {
@@ -102,7 +106,8 @@ export function Banner() {
 }
 
 /** With nothing on the calendar: a few things to start, one from each project or One offs, soonest first. */
-export function NextUp(props: { data: TodayData; pick: string | null; onStarted?(): void }) {
+/** tags: the tag filter, which leaves only the tasks with its tags, and the rows' pills. */
+export function NextUp(props: { data: TodayData; pick: string | null; onStarted?(): void; tags?: CalendarTags }) {
   const { data, pick } = props;
   const { clock, layout } = useApp();
   const start = useMutation((w, taskId: string) => startTaskNow(w, taskId, clock));
@@ -110,7 +115,12 @@ export function NextUp(props: { data: TodayData; pick: string | null; onStarted?
   const projects = new Map(data.projects.map((p) => [p.id, p]));
   const picked = pick ? tasks.get(pick) : undefined;
   const open = picked && isOpenTask(picked) ? [picked] : [];
-  const rows = [...open, ...welcomeOptions(data.tasks, data.milestones, data.projects, clock).filter((t) => t.id !== pick)];
+  const filter = props.tags?.filter ?? null;
+  const rows = [...open, ...welcomeOptions(data.tasks, data.milestones, data.projects, clock).filter((t) => t.id !== pick)].filter((t) => matchesFilter(tagsOf(t.tags), filter));
+  const pills = (t: Task) => {
+    const shown = props.tags ? tagsShown(tagsOf(t.tags), filter) : [];
+    return shown.length > 0 && <TagPills tags={shown} colourOf={props.tags!.colourOf} size="meta" />;
+  };
   const sub = (t: Task) => {
     if (t.id === pick) return 'Your pick for today';
     const due = t.next_due ?? (t.schedule?.type === 'once' ? t.schedule.from : null);
@@ -123,7 +133,7 @@ export function NextUp(props: { data: TodayData; pick: string | null; onStarted?
   return (
     <section className="stack8" aria-label="Next up">
       <h3>Next up</h3>
-      {rows.length === 0 && <p className="quiet">Nothing to start.</p>}
+      {rows.length === 0 && <p className="quiet">{filter ? nothingTagged('Next up', filter) : 'Nothing to start.'}</p>}
       <div className="card">
         {rows.map((t) => (
           <div key={t.id} className={phone ? 'rowline' : 'qrow'}>
@@ -132,7 +142,10 @@ export function NextUp(props: { data: TodayData; pick: string | null; onStarted?
                 <div>
                   <TaskName className="rowname" id={t.id} title={t.title} details={!!t.notes} />
                 </div>
-                <div className="small quiet">{sub(t)}</div>
+                <div className="small quiet rowmeta">
+                  {sub(t)}
+                  {pills(t)}
+                </div>
               </div>
               {phone && (
                 <Button type="button" aria-label={`Start ${t.title}`} disabled={start.pending} onClick={() => void start.run(t.id).then(props.onStarted)}>

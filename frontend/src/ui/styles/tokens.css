@@ -78,6 +78,8 @@
   --ok-tint: #1e6b3e24;
   /* Placing at 16%: the block being placed. */
   --placing-tint: #c2410c29;
+  /* The ground at 70%: the veil over a calendar block outside the tag filter. */
+  --veil: #efefeab3;
 
   /* Elevation: three shadows and the scrim. */
   /* Cards. */
@@ -241,6 +243,7 @@
     --ok-tint: #6fcf9724;
     /* Placing at 16%: the block being placed. */
     --placing-tint: #f5944d29;
+    --veil: #0d0e10b3;
 
     /* Elevation: three shadows and the scrim. */
     /* Cards. */
@@ -329,6 +332,7 @@
   --ok-tint: #6fcf9724;
   /* Placing at 16%: the block being placed. */
   --placing-tint: #f5944d29;
+  --veil: #0d0e10b3;
 
   /* Elevation: three shadows and the scrim. */
   /* Cards. */

@@ -246,6 +246,14 @@
   overflow-anchor: none;
 }
 
+/* The tag filter's slot. Desktop: after the title, on its line. Phone: at rest the quiet Tags button on the title's line
+   before ⋯; once a tag is chosen, a row of its own under the title, the date and ⋯. */
+[data-layout='desktop'] .tdtitle { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
+[data-layout='phone'] .tdslot { display: flex; min-width: 0; margin-left: auto; align-self: center; }
+[data-layout='phone'] .tdslot + .tdacts { margin-left: 0; }
+[data-layout='phone'] .tdslot.on { order: 1; flex-basis: 100%; margin-left: 0; }
+[data-layout='phone'] .tdslot.on + .tdacts { margin-left: auto; }
+
 /* The day's list under the strip's day row (DayListBand.tsx), stuck there while the two fit in a third of the screen,
    which sets --day-list on the page to its height for what's placed under it. What the day brings into view stops clear
    of it too, by a scroll margin of its height rather than the page's scroll padding, since the list's own controls are in

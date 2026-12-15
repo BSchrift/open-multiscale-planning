@@ -54,6 +54,8 @@ import { useWeekActions } from './useWeekActions';
 import { BlockPopup } from '../practice';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { useTagFilter } from '../../components/ds/TagFilter';
+import { matchesFilter, tagsOf } from '../../../core/tags';
 
 const { from: DAY_FROM, to: DAY_TO } = DRAWN_DAY;
 const HOUR_PX = 48;
@@ -337,6 +339,17 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
   // beside as the day passes halfway, sliding in from the side the day comes from; with reduced motion it switches.
   const stripModel = besideModel && weekStart(near ?? selDay) === besideWeek ? besideModel : model;
   const stripWeek = stripModel === model ? data.week : weekStart(near ?? selDay);
+  // With the tag filter on, the strip draws the time of blocks without its tags as busy, and each day says how many have them.
+  const { filter: tagFilter } = useTagFilter();
+  const stripTags = useMemo(() => {
+    if (!tagFilter) return null;
+    const records = (stripModel === model ? data : besideData ?? data).records;
+    const taskTags = new Map(records.tasks.map((t) => [t.id, tagsOf(t.tags)]));
+    const matching = stripModel.blocks.filter((b) => matchesFilter(taskTags.get(b.task_id ?? '') ?? [], tagFilter));
+    const veiled = new Set(stripModel.blocks.filter((b) => !b.now && !matching.includes(b)).map((b) => b.id));
+    const named = tagFilter.tags.join(tagFilter.match === 'all' ? ' and ' : ' or ');
+    return { veiled, say: (date: LocalDate) => `${matching.filter((b) => b.date === date).length} tagged ${named}` };
+  }, [tagFilter, stripModel, model, data, besideData]);
   const [slid, setSlid] = useState<{ week: LocalDate; from: 'next' | 'previous' | null }>({ week: stripWeek, from: null });
   if (slid.week !== stripWeek) {
     const reduced = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -592,7 +605,8 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
     // Under each day, its hours planned; before the week's planned, its hours free, as Week says.
     const plannedOn = (date: LocalDate) => {
       const mins = stripModel.blocks.filter((b) => b.date === date && b.kind !== 'planning').reduce((sum, b) => sum + b.end - b.start, 0);
-      return { text: mins ? formatMinutes(mins) : '', say: mins ? `${formatMinutes(mins)} planned` : '' };
+      const tagged = stripTags ? stripTags.say(date) : '';
+      return { text: mins ? formatMinutes(mins) : '', say: [mins ? `${formatMinutes(mins)} planned` : '', tagged].filter(Boolean).join(', ') };
     };
     const beside = stripModel !== model;
     const gated = props.gated && !beside;
@@ -631,6 +645,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
                 draft={placing ? at : null}
                 hint={(date) => ({ noFit: noFit(date), waiting: 0 })}
                 {...(gated ? {} : { under: plannedOn })}
+                {...(stripTags ? { veiled: stripTags.veiled } : {})}
                 {...(host.count ? { tasks: host.count } : {})}
                 onPick={pickDay}
               />

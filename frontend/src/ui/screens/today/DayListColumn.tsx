@@ -8,17 +8,26 @@ import { listCount } from '../../../core/dayWords';
 import type { LocalDate } from '../../../core/types';
 import { useDayRows } from '../../components/day/useDayRows';
 import { Button } from '../../components/ds/Button';
+import { TagPills } from '../../components/ds/TagPill';
+import type { CalendarTags } from '../../components/blocks/BlockTags';
+import { tagsOf, tagsShown } from '../../../core/tags';
 import { NewTimeRow } from './NewTimeRow';
 import { useRowActions } from './useRowActions';
 
-export function DayListColumn(props: { rows: DayListRow[]; before: DayListRow[]; today: LocalDate }) {
+/** tags: the tag filter, for each row's pills, less the tags it chose. */
+export function DayListColumn(props: { rows: DayListRow[]; before: DayListRow[]; today: LocalDate; tags?: CalendarTags }) {
   const { rows, before, today } = props;
   const titleId = useId();
   const column = useRef<HTMLElement>(null);
   const head = useRef<HTMLHeadingElement>(null);
   const [showDone, setShowDone] = useState(false);
+  const cal = props.tags;
+  const pills = (row: DayListRow) => {
+    const shown = cal ? tagsShown(tagsOf(row.task.tags), cal.filter) : [];
+    return shown.length > 0 && <TagPills tags={shown} colourOf={cal!.colourOf} size="meta" />;
+  };
   const actions = useRowActions(today);
-  const { listed, done, draw } = useDayRows(rows, today, column, head, actions);
+  const { listed, done, draw } = useDayRows(rows, today, column, head, actions, pills);
   const count = listCount([...rows, ...before]);
   if (!rows.length && !before.length) return null;
   return (

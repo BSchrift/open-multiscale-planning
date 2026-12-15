@@ -32,6 +32,9 @@ import { describeBlock, formatRange, isTaskBlock, KIND_WORD, OUTCOME_WORD } from
 import type { BlockKind } from '../../components/blocks/describe';
 import { OutcomeTag } from '../../components/blocks/Outcome';
 import { blockClass, BlockMarks, blockState, LOOK } from '../../components/ds/Block';
+import { BlockTags, blockTagLook } from '../../components/blocks/BlockTags';
+import type { BlockTagLook, CalendarTags } from '../../components/blocks/BlockTags';
+import { tagsOf } from '../../../core/tags';
 import { shortened, SplitAsk } from '../../components/editors/SplitAsk';
 import type { Shortened } from '../../components/editors/SplitAsk';
 import { Menu, nativeMenu } from '../../components/Menu';
@@ -127,12 +130,17 @@ interface Item {
   note?: string;
   clash?: boolean;
   cur?: boolean;
+  /** Its task's tags, how the tag filter draws it, and what its name says of them. */
+  tags?: BlockTagLook;
 }
 
 const touchGap = (e: TouchEvent) => Math.hypot(e.touches[0]!.clientX - e.touches[1]!.clientX, e.touches[0]!.clientY - e.touches[1]!.clientY);
 
-export function DayTimeline(props: { data: DayData; events: readonly CalendarEvent[]; phoneDay?: PhoneDay }) {
+/** tags: the tag filter, which veils the blocks without its tags, and each tag's colour, for the blocks' pills. */
+export function DayTimeline(props: { data: DayData; events: readonly CalendarEvent[]; phoneDay?: PhoneDay; tags?: CalendarTags }) {
   const { data, events } = props;
+  const cal = props.tags;
+  const filtering = !!cal?.filter?.tags.length;
   const { clock, layout, platform } = useApp();
   const zone = clock.zone();
   const phone = layout === 'phone';
@@ -241,6 +249,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
       path: info.path,
       clash: !!clash,
       cur: isCur,
+      tags: blockTagLook(tagsOf(task?.tags), cal, isCur),
       note: b.result ? OUTCOME_WORD[b.result] : clash ? `Conflicts with ${clash.title}` : isCur ? 'Now' : answering.includes(b.id) ? 'Ended, to answer' : '',
     };
   });
@@ -264,7 +273,10 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   const hours: number[] = [];
   for (let h = from / 60; h < to / 60; h += hourLabelStep(ph)) hours.push(h);
   const others = (i: Item) => laneOf.get(i.id)?.with ?? [];
-  const alt = (i: Item) => `${i.title}, ${i.time}, ${KIND_WORD[i.kind!]}.${i.note ? ` ${i.note}.` : ''}${overlapNote(others(i))}`;
+  const alt = (i: Item) => `${i.title}, ${i.time}, ${KIND_WORD[i.kind!]}${i.tags?.said ?? ''}.${i.note ? ` ${i.note}.` : ''}${overlapNote(others(i))}`;
+  /** A block's classes for its tags: veiled outside the filter, and tagged when it has pills to show. */
+  const tagCls = (i: Item) => `${i.tags?.veiled ? ' veiled' : ''}${i.tags?.shown.length ? ' tagged' : ''}`;
+  const pills = (i: Item) => cal && i.tags && <BlockTags tags={i.tags.shown} colourOf={cal.colourOf} />;
   const overlaps = (i: Item) => items.some((o) => o !== i && !o.block !== !i.block && o.from < i.to && i.from < o.to);
   // The day's time ranges, as rails across their hours with a row at the top; blocks across one keep clear of its rail,
   // and a row whose time a block shares keeps to the rail's side.
@@ -672,7 +684,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           const time = (pd ? height >= SECOND_LINE[layout] : !phone && height >= 24) && <span className="time">{i.time}</span>;
           if (!i.block) {
             return (
-              <div key={i.id} className={`cev ${blockClass('event', 'planned', { short: !!compact })}${compact}${railed(i) ? ' railclear' : ''}`} title={i.time} style={style}>
+              <div key={i.id} className={`cev ${blockClass('event', 'planned', { short: !!compact })}${compact}${filtering ? ' veiled' : ''}${railed(i) ? ' railclear' : ''}`} title={i.time} style={style}>
                 <span>{i.title}</span>
                 {time}
               </div>
@@ -693,7 +705,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           const drawn = (
             <Tag
               key={i.id}
-              className={`cev ${cls}${compact}${phone ? (resize ? ' tlhold' : '') : move ? ' evdrag' : ''}${lifted ? ' lifted' : ''}${railed(i) ? ' railclear' : ''}`}
+              className={`cev ${cls}${compact}${tagCls(i)}${phone ? (resize ? ' tlhold' : '') : move ? ' evdrag' : ''}${lifted ? ' lifted' : ''}${railed(i) ? ' railclear' : ''}`}
               {...(slider
                 ? {
                     role: 'slider',
@@ -729,6 +741,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
                 <span className="blktitle">{phone && lifted ? `${i.time}, ${i.title}` : i.title}</span>
               </span>
               {said}
+              {pills(i)}
               {resize && !phone && !compact && <span className="evh" aria-hidden="true" onPointerDown={press(i, 'resize')} />}
               {resize && phone && !compact && (
                 <span className="rz" aria-hidden="true" onPointerDown={press(i, 'resize')}>
@@ -958,7 +971,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           return (
             <div key={i.id} className={`tlrow${sel ? (lane ? ' tlsel tlin' : ' tlsel') : ''}`} {...mark(k)}>
               {timeCol(formatTime(i.start, zone), true)}
-              <div className={`tlcard ${blockClass(look, state)}${sel ? ` cev raised r-${raise}${lane ? ' inlane' : ''}` : ''}`} data-raised={sel ? b.id : undefined}>
+              <div className={`tlcard ${blockClass(look, state)}${i.tags?.veiled ? ' veiled' : ''}${sel ? ` cev raised r-${raise}${lane ? ' inlane' : ''}` : ''}`} data-raised={sel ? b.id : undefined}>
                 <button
                   className="tlbtn"
                   type="button"
@@ -977,6 +990,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
                         <span className={`blktitle${titleCls ? ` ${titleCls}` : ''}`}>{i.title}</span>
                       </span>
                       <span className="time">{line}</span>
+                      {pills(i)}
                     </>
                   )}
                 </button>

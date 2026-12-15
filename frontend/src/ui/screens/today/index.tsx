@@ -24,6 +24,7 @@ import { NowCard } from './NowCard';
 import { NotesToday } from '../notes/NoteList';
 import { DayListColumn } from './DayListColumn';
 import { beforeThisWeek, dayList } from '../../../core/dayList';
+import type { DayListRow } from '../../../core/dayList';
 import { QueuePanel } from './QueuePanel';
 import { ToSchedule } from './ToSchedule';
 import { ShiftPanel, useConflict } from './ShiftPanel';
@@ -33,6 +34,10 @@ import { Banner, Gate, NextUp, PickOne, Welcome } from './Views';
 import { firstControl, PhoneToday } from './Phone';
 import './today.css';
 import { Button } from '../../components/ds/Button';
+import { TagFilter } from '../../components/ds/TagFilter';
+import { calendarCounts } from '../../components/blocks/BlockTags';
+import { useCalendarTags } from '../../components/blocks/useCalendarTags';
+import { matchesFilter, tagsOf } from '../../../core/tags';
 
 interface Alert {
   key: string;
@@ -85,12 +90,20 @@ function Alerts(props: { alerts: readonly Alert[] }) {
   );
 }
 
-function Head(props: { date: string; title: string }) {
+function Head(props: { date: string; title: string; slot?: ReactNode; statusId?: string | undefined }) {
   const { layout } = useApp();
+  const h1 = <h1 aria-describedby={props.statusId}>{props.title}</h1>;
   return (
     <div>
       <div className={layout === 'phone' ? 'small quiet' : 'date'}>{formatDayLong(props.date)}</div>
-      <h1>{props.title}</h1>
+      {props.slot ? (
+        <div className="tdtitle">
+          {h1}
+          {props.slot}
+        </div>
+      ) : (
+        h1
+      )}
     </div>
   );
 }
@@ -105,6 +118,8 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
   const [panel, setPanel] = useState<'shift' | 'queue' | null>(null);
   const [skippedCalendar, setSkippedCalendar] = useStickyState<string | null>('today.skippedCalendar', null);
 
+  const tagUi = useCalendarTags(data.settings);
+  const { cal } = tagUi;
   const [shift, dismissShift, dismissRef] = useConflict(data);
   const clash = shift && `${shift.conflict.block.title} conflicts with ${'event' in shift.conflict ? shift.conflict.event.title : shift.conflict.running.title}.`;
   const queued = data.queue.length;
@@ -148,19 +163,45 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
   const work = data.blocks.some((b) => b.task_kind !== 'planning' || (!b.ended_at && instantMs(b.end) > clock.now()));
   const skipped = unplanned && !!data.planning.this.plan?.planning_skipped_at;
 
-  // The day's tasks with no time, in a column beside the day.
-  const listRows = dayList(data.tasks, [...data.recent, ...data.ahead], data.completions, data.date, clock);
-  const before = beforeThisWeek(data.tasks, [...data.recent, ...data.ahead], clock);
+  // The slot's figures: the day's blocks with the filter's tags, of every block and event on it.
+  const taskTags = new Map(data.tasks.map((t) => [t.id, tagsOf(t.tags)]));
+  const counts = calendarCounts(
+    data.blocks.map((b) => taskTags.get(b.task_id ?? '') ?? []),
+    data.events.length,
+    // shortcut: To schedule's cards, which it reads for itself, aren't in the picker's here counts; lift its read here if
+    // people miss them.
+    [],
+    tagUi.filter,
+  );
+  const slotted = tagUi.known.length > 0 || !!tagUi.filter;
+  const slot = slotted && (
+    <TagFilter
+      filter={tagUi.filter}
+      onChange={tagUi.setFilter}
+      known={tagUi.known}
+      {...counts}
+      unit="blocks"
+      colourOf={cal.colourOf}
+      phone={false}
+      statusId={tagUi.statusId}
+      notice={tagUi.notice}
+    />
+  );
+
+  // The day's tasks with no time, in a column beside the day, with the filter's tags.
+  const tagged = (r: DayListRow) => matchesFilter(tagsOf(r.task.tags), tagUi.filter);
+  const listRows = dayList(data.tasks, [...data.recent, ...data.ahead], data.completions, data.date, clock).filter(tagged);
+  const before = beforeThisWeek(data.tasks, [...data.recent, ...data.ahead], clock).filter(tagged);
   return (
     <div className={`wrap stack24 today${listRows.length || before.length ? ' dlgrid' : ''}`}>
-      <Head date={data.date} title="Today" />
-      <DayListColumn rows={listRows} before={before} today={data.date} />
+      <Head date={data.date} title="Today" slot={slot} statusId={slotted ? tagUi.statusId : undefined} />
+      <DayListColumn rows={listRows} before={before} today={data.date} tags={cal} />
       {skipped && !nextRow && <Banner />}
       <Alerts alerts={alerts} />
       {panel === 'shift' && shift && <ShiftPanel plan={shift} connected={data.connected} onClose={() => setPanel(null)} />}
       {panel === 'queue' && <QueuePanel items={data.queue} onClose={() => setPanel(null)} />}
       {unplanned && !work ? (
-        <NextUp data={data} pick={props.pick} />
+        <NextUp data={data} pick={props.pick} tags={cal} />
       ) : (
         <NowCard blocks={data.blocks} layout={layout} />
       )}
@@ -172,9 +213,9 @@ function TodayView(props: { data: TodayData; unplanned: boolean; pick: string | 
         nextRow && <PlanningRow planning={data.planning.next} onGone={(after) => land(() => firstControl(after))} />
       )}
       {stretchShown && <StretchRow stretch={stretch.stretch} first={stretch.first} onGone={(after) => land(() => firstControl(after))} />}
-      <ToSchedule date={data.date} />
+      <ToSchedule date={data.date} tags={cal} />
       <NotesToday />
-      {(work || !unplanned) && <DayTimeline data={data} events={data.events} />}
+      {(work || !unplanned) && <DayTimeline data={data} events={data.events} tags={cal} />}
       <DoneLine />
       {data.connected && <p className="small quiet">Blocks mirror to the Time blocks calendar in Google, one-way. Edit them here.</p>}
       {prompt}

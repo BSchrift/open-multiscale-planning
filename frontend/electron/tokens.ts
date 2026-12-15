@@ -10,9 +10,12 @@ export interface TokenCrypt {
 }
 
 export function fileTokens(path: string, crypt: TokenCrypt): SecureTokens {
+  // Anything but an object of tokens, such as a file cut short or another app's, reads as none, so signing in again
+  // writes a good one.
   const read = (): Record<string, string> => {
     try {
-      return JSON.parse(readFileSync(path, 'utf8')) as Record<string, string>;
+      const values: unknown = JSON.parse(readFileSync(path, 'utf8'));
+      return typeof values === 'object' && values !== null && !Array.isArray(values) ? (values as Record<string, string>) : {};
     } catch {
       return {};
     }

@@ -181,10 +181,16 @@ export function unlogChange(key: string): void {
 /** The note, as you leave the field, when it's shared. */
 export const settleNote = () => writeFlow({ at: now() });
 
+// Space of any kind, including U+0085, which trim() leaves.
+const AROUND = /^[\s\p{White_Space}]+|[\s\p{White_Space}]+$/gu;
+
+/** The note as it's saved and shared: without the space around it, or null when it holds nothing else. */
+export const savedNote = (note: string): string | null => note.replace(AROUND, '') || null;
+
 /** What's shared of planning with your other devices, or null until it knows the stretch it's for. */
 export function progressOf(flow: PlanFlow): PlanProgress | null {
   if (!flow.begun || !flow.for || !flow.stepKey || !flow.at) return null;
-  return { for: flow.for, step: flow.stepKey, done: flow.done, seen: flow.seen, begun_on: flow.begunOn, note: flow.note || null, at: flow.at };
+  return { for: flow.for, step: flow.stepKey, done: flow.done, seen: flow.seen, begun_on: flow.begunOn, note: savedNote(flow.note), at: flow.at };
 }
 
 

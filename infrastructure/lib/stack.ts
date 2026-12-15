@@ -35,14 +35,15 @@ import { LambdaInvoke } from 'aws-cdk-lib/aws-scheduler-targets';
 import { Topic } from 'aws-cdk-lib/aws-sns';
 import { Queue, QueueEncryption } from 'aws-cdk-lib/aws-sqs';
 import { EmailSubscription } from 'aws-cdk-lib/aws-sns-subscriptions';
-import { Provider } from 'aws-cdk-lib/custom-resources';
+import { AwsCustomResource, AwsCustomResourcePolicy, PhysicalResourceId, Provider } from 'aws-cdk-lib/custom-resources';
 import { loadRetention } from '../../config/retention.ts';
 import { secondUser } from './config.ts';
 import type { Config, ControlConfig, EnvName } from './config.ts';
 import { DELEGATION_ROLE_NAME } from './control-stack.ts';
+import { securityHeaders } from './headers.ts';
 import { PagingLink } from './paging-link.ts';
 import { PERF_NAMESPACE, perfDashboard, serverWidgets } from './perf-dashboard.ts';
-import { PIPELINE_ROLE_NAME, RELEASE_ROLE_NAME } from './pipeline-stack.ts';
+import { PIPELINE_ROLE_NAME, PUBLISH_ROLE_NAME, PUBLISHER_ROLE_NAME, RELEASE_ROLE_NAME } from './pipeline-stack.ts';
 
 export interface MultiscaleStackProps {
   envName: EnvName;
@@ -530,14 +531,33 @@ export class MultiscaleStack extends Stack {
     // Raising a mark is an UpdateItem. Cleanup also reads the table and removes what has expired. With attachments, a
     // removed attachment's file goes too: it reads the file# item, then deletes it and takes its bytes off meta#storage
     // in one transaction.
+    // The expiry backfill reads the whole table too, once (below).
     retentionFunction.addToRolePolicy(new PolicyStatement({
       actions: [...new Set([
         'dynamodb:UpdateItem',
-        ...(retention.cleanup ? ['dynamodb:Scan', 'dynamodb:DeleteItem'] : []),
+        'dynamodb:Scan',
+        ...(retention.cleanup ? ['dynamodb:DeleteItem'] : []),
         ...(config.files ? ['dynamodb:GetItem', 'dynamodb:DeleteItem'] : []),
       ])],
       resources: [table.tableArn],
     }));
+    // A record deleted before retention shipped has no TTL attribute, so nothing would ever remove it. The deploy that
+    // creates this resource runs the backfill that gives it one (internal/sync/backfill.go), once per environment: a
+    // later deploy leaves the resource as it is, and so runs nothing. On the function itself, its newest version, not the
+    // alias a canary is still moving. Asynchronous, so the deploy doesn't wait on a scan of the whole table; a failure
+    // shows as the function's errors, and Lambda tries twice more. The backfill is idempotent, so to run it again, bump
+    // the id.
+    new AwsCustomResource(this, 'ExpiryBackfill', {
+      onCreate: {
+        service: 'Lambda',
+        action: 'invoke',
+        parameters: { FunctionName: retentionFunction.functionName, InvocationType: 'Event', Payload: JSON.stringify({ backfill: 'expiry' }) },
+        physicalResourceId: PhysicalResourceId.of('expiry-backfill-1'),
+      },
+      policy: AwsCustomResourcePolicy.fromStatements([new PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [retentionFunction.functionArn] })]),
+      logGroup: functionLogs('ExpiryBackfillLogs'),
+      installLatestAwsSdk: false,
+    });
     if (retention.cleanup) {
       const { days, hours, minutes } = retention.cleanup;
       new Schedule(this, 'CleanupSchedule', {
@@ -1048,6 +1068,7 @@ export class MultiscaleStack extends Stack {
           viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
           responseHeadersPolicy: new ResponseHeadersPolicy(this, 'WebHeaders', {
             securityHeadersBehavior: {
+              ...securityHeaders,
               contentSecurityPolicy: {
                 contentSecurityPolicy: [
                   "default-src 'none'",
@@ -1095,11 +1116,14 @@ export class MultiscaleStack extends Stack {
         region: 'us-east-1',
       });
       releaseCertificate.node.addDependency(delegation);
+      // No CORS here: S3 answers it.
+      const releaseHeaders = new ResponseHeadersPolicy(this, 'ReleaseHeaders', { securityHeadersBehavior: securityHeaders });
       for (const [id, host, folder] of [['Downloads', downloadsHost!, 'downloads'], ['Release', releaseHost!, 'release']] as const) {
         const distribution = new Distribution(this, `${id}Distribution`, {
           defaultBehavior: {
             origin: S3BucketOrigin.withOriginAccessControl(releaseBucket, { originPath: `/${folder}` }),
             viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+            responseHeadersPolicy: releaseHeaders,
             ...(folder === 'release' ? { cachePolicy: byOrigin } : {}),
           },
           domainNames: [host],
@@ -1127,7 +1151,7 @@ export class MultiscaleStack extends Stack {
           // runs no script. The API also uploads anything but a JPEG or PNG as an attachment to save.
           responseHeadersPolicy: new ResponseHeadersPolicy(this, 'FilesHeaders', {
             securityHeadersBehavior: {
-              contentTypeOptions: { override: true },
+              ...securityHeaders,
               contentSecurityPolicy: { contentSecurityPolicy: "default-src 'none'; sandbox", override: true },
             },
           }),
@@ -1189,20 +1213,21 @@ export class MultiscaleStack extends Stack {
       alarmAction,
     }) : undefined;
 
-    // What the release pipeline (lib/pipeline-stack.ts) signs in as to test this environment and publish to it: the
-    // deployed suites' reads, and the release bucket. It deploys through CDK's bootstrap roles instead.
+    // What the release pipeline (lib/pipeline-stack.ts) signs in as to test this environment: the deployed suites' reads,
+    // and the release bucket's, to see what each surface serves. The steps that sign in as it install and run npm
+    // packages, so it writes nothing. Only the publishing step, which runs none, writes the release bucket, as the publish
+    // role below. The pipeline deploys through CDK's bootstrap roles instead.
+    // By account and name rather than by the role itself, which IAM would need to exist before this.
+    const pipelineRole = (name: string) => new AccountPrincipal(pipelineAccount).withConditions({
+      ArnEquals: { 'aws:PrincipalArn': `arn:${this.partition}:iam::${pipelineAccount}:role/${name}` },
+    });
     if (pipelineAccount && releaseBucket) {
-      const release = new Role(this, 'ReleaseRole', {
-        roleName: RELEASE_ROLE_NAME,
-        // By account and name rather than by the role itself, which IAM would need to exist before this.
-        assumedBy: new AccountPrincipal(pipelineAccount).withConditions({
-          ArnEquals: { 'aws:PrincipalArn': `arn:${this.partition}:iam::${pipelineAccount}:role/${PIPELINE_ROLE_NAME}` },
-        }),
-      });
-      // The test users' passwords, beside the Google secrets the Lambdas read.
+      const release = new Role(this, 'ReleaseRole', { roleName: RELEASE_ROLE_NAME, assumedBy: pipelineRole(PIPELINE_ROLE_NAME) });
+      // The suites' users' passwords by name, beside the Google secrets the Lambdas read: not every password under the
+      // environment's path, which holds the App Store reviewer's too.
       release.addToPolicy(new PolicyStatement({
         actions: ['ssm:GetParameter'],
-        resources: [this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: `multiscale/${envName}/*-user-password` })],
+        resources: ['test', 'second-test', 'history'].map((user) => this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: `multiscale/${envName}/${user}-user-password` })),
       }));
       // Smoke: that logs and metrics arrive. GetMetricStatistics has no resource to scope it to.
       release.addToPolicy(new PolicyStatement({ actions: ['logs:FilterLogEvents'], resources: [apiLogs.logGroupArn, calendarLogs.logGroupArn] }));
@@ -1216,7 +1241,14 @@ export class MultiscaleStack extends Stack {
       if (paging) release.addToPolicy(new PolicyStatement({ actions: ['cloudwatch:SetAlarmState'], resources: [paging.smoke.alarmArn] }));
       // The outputs the app builds and suites read.
       release.addToPolicy(new PolicyStatement({ actions: ['cloudformation:DescribeStacks'], resources: [this.stackId] }));
-      releaseBucket.grantReadWrite(release);
+      releaseBucket.grantRead(release);
+
+      // What the publishing step signs in as: the outputs, which name the bucket and hosts, and the release bucket, to
+      // upload a version and switch each surface to it. Nothing it does deletes anything, so it may not.
+      const publish = new Role(this, 'PublishRole', { roleName: PUBLISH_ROLE_NAME, assumedBy: pipelineRole(PUBLISHER_ROLE_NAME) });
+      publish.addToPolicy(new PolicyStatement({ actions: ['cloudformation:DescribeStacks'], resources: [this.stackId] }));
+      releaseBucket.grantRead(publish);
+      releaseBucket.grantPut(publish);
     }
 
     // Read by scripts/deploy.sh, scripts/smoke.sh and the setup guide.

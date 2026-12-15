@@ -172,6 +172,33 @@ final class CaptureUITests: ShellTestCase {
         exists(app.webButton("Undo"))
     }
 
+    /// Capture's Time, chosen in the select iOS opens as a menu: a day and time taken from the name fills Day and Starts
+    /// at, Between two times takes Starts at away for a range starting on its hours, the line says the range, and Save
+    /// saves the task with that day and range and no block, its toast saying so, with Undo.
+    func testCaptureWithBetweenTwoTimesSavesARangeWithNoBlock() {
+        let app = launchApp(seed: "Seed plan")
+        let field = app.captureField
+        app.tapWeb("Capture a task", until: field)
+        app.type("Buy a birthday card tomorrow 4pm", into: field)
+        // The keyboard goes by its bar's Done, so the row and its menu aren't under it.
+        let keyboard = app.keyboards.element
+        XCTAssertTrue(keyboard.waitForExistence(timeout: patience), "no software keyboard came up, as when the Mac's keyboard is connected. On screen:\n\(app.debugDescription)")
+        app.toolbars.firstMatch.buttons["Done"].tap()
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: patience), "the keyboard is still up. On screen:\n\(app.debugDescription)")
+        app.tapWeb("Add this day and time: Tomorrow, 4pm", until: app.webButton("Clear day"))
+        app.choose("Between two times", in: "Time")
+        exists(app.webElement(startingWith: "Tomorrow, between 4pm and "))
+        XCTAssertFalse(app.webElement("Starts at").exists, "Starts at is still there with Between two times")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Capture with Between two times"
+        shot.lifetime = .keepAlways
+        add(shot)
+        app.webButton("Save").tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
+        exists(app.webElement(startingWith: "Saved to Inbox, tomorrow, between 4pm and "))
+        exists(app.webButton("Undo"))
+    }
+
     /// A real finger in the web view, which the browser tests' made-up pointer events can't be: the sheet's top must take
     /// the drag rather than WebKit scrolling the sheet.
     func testCaptureSpringsBackFromAShortDragAndClosesWhenDraggedDownByItsTop() {

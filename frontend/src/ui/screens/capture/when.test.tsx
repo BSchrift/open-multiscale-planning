@@ -9,7 +9,7 @@ import { EST_STEPS } from '../../components/EstimateSlider';
 
 // Capture's own day and time: it opens with neither, Add day shows Day and, once a day is chosen, Add time shows Starts
 // at, a line says when the block will be and what it overlaps, and Save places it as a hold does, with Undo. A day alone
-// saves with the task and places nothing.
+// saves with the task and places nothing, and Time's Between two times saves a time range on it.
 
 afterEach(() => {
   cleanup();
@@ -46,7 +46,10 @@ const blocks = (db: Parameters<typeof listRecords>[0]) => listRecords(db, 'time_
 const field = () => screen.getByRole('combobox', { name: /^Capture to/ });
 const day = () => screen.getByLabelText<HTMLInputElement>('Day');
 const starts = () => screen.getByLabelText<HTMLInputElement>('Starts at');
-const slider = () => screen.getByRole('slider', { name: 'Time' });
+const timeChoice = () => screen.getByRole<HTMLSelectElement>('combobox', { name: 'Time' });
+const startTime = () => screen.getByLabelText<HTMLInputElement>('Start time');
+const endTime = () => screen.getByLabelText<HTMLInputElement>('End time');
+const slider = () => screen.getByRole('slider', { name: 'Estimate' });
 const addDay = () => screen.getByRole('button', { name: 'Add day' });
 const addTime = () => screen.getByRole('button', { name: 'Add time' });
 const clearDay = () => screen.getByRole('button', { name: 'Clear day' });
@@ -259,6 +262,110 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
     await userEvent.click(save());
     await waitFor(async () => expect(await tasks(t.db)).toMatchObject([{ kind: 'inbox', title: 'Call the bank', next_due: '2026-12-01' }]));
     expect(await blocks(t.db)).toEqual([]);
+  });
+
+  describe('Time', () => {
+    it('opens on Starts at once Add time is pressed, offers Starts at and Between two times, and goes back to the time it had', async () => {
+      await opened();
+      expect(timeChoice()).toHaveValue('at');
+      expect(within(timeChoice()).getAllByRole('option').map((o) => o.textContent)).toEqual(['Starts at', 'Between two times']);
+      await userEvent.selectOptions(timeChoice(), 'Between two times');
+      await userEvent.selectOptions(timeChoice(), 'Starts at');
+      expect(starts().value).toBe('15:00');
+      expect(slider()).toHaveAttribute('aria-valuetext', '30m');
+      expect(screen.getByText('Today, 3pm to 3:30pm')).toBeVisible();
+    });
+
+    it('waits for Add time: with a day alone there is no Time to choose', async () => {
+      await open();
+      await userEvent.click(addDay());
+      set(day(), '2026-12-04');
+      expect(screen.queryByRole('combobox', { name: 'Time' })).toBeNull();
+      await userEvent.click(addTime());
+      await userEvent.click(clearTime());
+      expect(screen.queryByRole('combobox', { name: 'Time' })).toBeNull();
+    });
+
+    it('Between two times starts on the block’s hours and saves a time range on the day, with no block', async () => {
+      const t = await opened();
+      await userEvent.selectOptions(timeChoice(), 'Between two times');
+      expect(screen.queryByLabelText('Starts at')).toBeNull();
+      expect([startTime().value, endTime().value]).toEqual(['15:00', '15:30']);
+      expect(screen.getByText('Today, between 3pm and 3:30pm')).toBeVisible();
+      // The 30m was only the block's length, so No estimate comes back.
+      expect(slider()).toHaveAttribute('aria-valuetext', 'No estimate');
+      set(endTime(), '17:00');
+      expect(screen.getByText('Today, between 3pm and 5pm')).toBeVisible();
+      await userEvent.type(field(), 'Pick up the parcel');
+      await userEvent.click(save());
+      expect(await screen.findByText('Saved to Inbox, today, between 3pm and 5pm')).toBeVisible();
+      const [task] = await tasks(t.db);
+      expect(task).toMatchObject({ kind: 'inbox', schedule: { type: 'once', from: '2026-12-01' }, between_from: 900, between_to: 1020 });
+      expect(task!.time ?? null).toBeNull();
+      expect(await blocks(t.db)).toEqual([]);
+    });
+
+    it('one end alone reads as before or after, and both emptied is the day alone', async () => {
+      const t = await opened();
+      await userEvent.selectOptions(timeChoice(), 'Between two times');
+      set(startTime(), '');
+      expect(screen.getByText('Today, before 3:30pm')).toBeVisible();
+      set(startTime(), '14:00');
+      set(endTime(), '');
+      expect(screen.getByText('Today, after 2pm')).toBeVisible();
+      set(startTime(), '');
+      // The line goes; the status line a screen reader hears it through is apart from it.
+      expect(screen.queryByText(/^Today,/, { ignore: '.sr, script, style' })).toBeNull();
+      await userEvent.type(field(), 'Pick up the parcel');
+      await userEvent.click(save());
+      expect(await screen.findByText('Saved to Inbox, today')).toBeVisible();
+      const [task] = await tasks(t.db);
+      expect([task!.between_from, task!.between_to].map((v) => v ?? null)).toEqual([null, null]);
+    });
+
+    it('an end before the start is said under the fields, and Save waits with focus on End time', async () => {
+      const t = await opened();
+      await userEvent.selectOptions(timeChoice(), 'Between two times');
+      set(endTime(), '14:00');
+      expect(screen.getByText('The end time must be after the start time.')).toBeVisible();
+      expect(save()).toHaveAccessibleDescription('The end time must be after the start time.');
+      await userEvent.type(field(), 'Pick up the parcel');
+      await userEvent.click(save());
+      expect(endTime()).toHaveFocus();
+      expect(await tasks(t.db)).toEqual([]);
+    });
+
+    it('Clear time takes a range away too', async () => {
+      await opened();
+      await userEvent.selectOptions(timeChoice(), 'Between two times');
+      await userEvent.click(clearTime());
+      expect(screen.queryByLabelText('Start time')).toBeNull();
+      expect(screen.queryByText(/between/)).toBeNull();
+      await waitFor(() => expect(addTime()).toHaveFocus());
+    });
+
+    it('gives a one off its day with no time of day', async () => {
+      const t = await open();
+      await userEvent.click(addDay());
+      set(day(), '2026-12-02');
+      await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
+      await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'One offs');
+      await userEvent.type(field(), 'Renew passport');
+      await userEvent.click(save());
+      expect(await screen.findByText('Saved to One offs, tomorrow')).toBeVisible();
+      const [task] = await tasks(t.db);
+      expect(task).toMatchObject({ kind: 'one_off', schedule: { type: 'once', from: '2026-12-02' }, next_due: '2026-12-02' });
+      expect(task!.time ?? null).toBeNull();
+      expect(await blocks(t.db)).toEqual([]);
+    });
+
+    it('a day gone by moves to today once the field is left', async () => {
+      await open();
+      await userEvent.click(addDay());
+      set(day(), '2026-11-30');
+      expect(day().value).toBe('2026-12-01');
+      expect(screen.getByText('Moved to today, the earliest day.')).toBeVisible();
+    });
   });
 
   it('Save makes the task and places its block, closes, says when in a toast with Undo focused, and Undo leaves nothing', async () => {

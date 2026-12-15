@@ -576,7 +576,7 @@ describe('Pick tasks on phone', () => {
         await w.create('time_block', { task_id: 'o1', start: localToInstant('2026-11-04', 9 * 60, 'America/Chicago'), end: localToInstant('2026-11-04', 10 * 60, 'America/Chicago'), tz: 'America/Chicago' }, 'k1');
       },
     });
-    await userEvent.click(await screen.findByRole('button', { name: 'This week, 1 task' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Planned, 1 task' }));
     await userEvent.click(screen.getByRole('button', { name: 'Remove Paint the fence from this week' }));
     const ask = await screen.findByRole('dialog', { name: 'Remove Paint the fence from this week' });
     expect(ask).toHaveClass('sheet');

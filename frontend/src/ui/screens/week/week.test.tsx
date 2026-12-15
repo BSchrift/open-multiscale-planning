@@ -1,13 +1,13 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { localToInstant } from '../../../core/dates';
-import { CALENDAR_ID, getRecord, listRecords, outcomeId, setWeekPick, updateSettings, weekPickId, weekPlanId } from '../../../core/records';
+import { getRecord, listRecords, outcomeId, setWeekPick, weekPickId, weekPlanId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { holdDown, holdTimers, pass, renderScreen } from '../../app/testing';
 import type { HarnessOptions } from '../../app/testing';
 import { placePlanningParams } from '../../components/planning/usePlanning';
 import type { PlanningPlace } from '../../components/planning/usePlanning';
+import { at, block, midweek, MON, planned, TUE, week, WED, ZONE } from './week-testing';
 
 afterEach(cleanup);
 
@@ -19,50 +19,8 @@ vi.mock('../../components/planning/usePlanning', async (actual) => {
 });
 afterEach(() => void (estimate.read = true));
 
-// The harness clock reads Monday, Nov 2 at 2pm in Chicago.
-const ZONE = 'America/Chicago';
-const MON = '2026-11-02';
-const TUE = '2026-11-03';
-const WED = '2026-11-04';
-const at = (time: string, date = MON) => {
-  const [h, m] = time.split(':').map(Number);
-  return localToInstant(date, h! * 60 + (m ?? 0), ZONE);
-};
-
-async function week(w: Writer) {
-  await updateSettings(w, {
-    availability: [
-      { days: 'all', from: 22 * 60, to: 7 * 60, projects: true, one_offs: true },
-      { days: 'weekdays', from: 9 * 60, to: 17 * 60, projects: true, one_offs: true },
-    ],
-  });
-  await w.create('project', { title: 'Write the report', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'p');
-  await w.create('task', { kind: 'project', project_id: 'p', title: 'Draft the summary', estimate_min: 120 }, 't1');
-  await w.create('task', { kind: 'one_off', title: 'Paint the fence', estimate_min: 60 }, 't2');
-  await w.create('practice', { title: 'Piano practice', target_min: 30, per: 'day', state: 'active' }, 'pr');
-  await w.create('time_block', { task_id: 't1', start: at('18:00', TUE), end: at('19:00', TUE), tz: ZONE }, 'b1');
-  await w.create('time_block', { practice_id: 'pr', start: at('07:00', WED), end: at('07:30', WED), tz: ZONE }, 'b2');
-  await w.create('time_block', { task_id: 't2', start: at('07:30'), end: at('08:30'), tz: ZONE }, 'b3');
-  await w.create('calendar_source', { google_id: 'family', name: 'Family', mode: 'info' }, 'family');
-  await w.create(
-    'calendar',
-    {
-      connected: true,
-      events: [
-        { id: 'e1', calendar: 'work', title: 'Quiz night', start: at('18:30', TUE), end: at('19:30', TUE) },
-        { id: 'e2', calendar: 'family', title: 'Street fair', start: at('12:00', '2026-11-05'), end: at('13:00', '2026-11-05') },
-      ],
-    },
-    CALENDAR_ID,
-  );
-}
-
 const open = (options: HarnessOptions & { params?: Record<string, string>; close?(): void } = {}) =>
   renderScreen('week', { zone: ZONE, ...options, seed: async (w) => { await week(w); await options.seed?.(w); } });
-
-const planned = (w: Writer) => w.create('week_plan', { week_start: '2026-11-02', finished_at: at('08:00', '2026-11-02') }, weekPlanId('2026-11-02'));
-
-const block = (id: string) => (t: { db: Parameters<typeof getRecord>[0] }) => getRecord(t.db, 'time_block', id);
 
 /**
  * Move…'s Choose a time in a block's popup: the popup goes, and the block waits where it was, on its own, with focus on
@@ -77,19 +35,6 @@ const chooseTime = async (name: RegExp) => {
   await waitFor(() => expect(moving).toHaveFocus());
   return moving;
 };
-
-// Wednesday at noon, after Monday's open evening went to a one off, with 5pm to 9:30pm today planned.
-// From now on that leaves 5h today, 7h on Thursday and Friday and 15h each weekend day: 49h, 44h 30m of it free.
-const midweek = (options: Parameters<typeof open>[0] = {}) =>
-  open({
-    now: '2026-11-04T18:00:00Z',
-    ...options,
-    seed: async (w) => {
-      await w.create('time_block', { task_id: 't2', start: at('17:00'), end: at('22:00'), tz: ZONE }, 'b4');
-      await w.create('time_block', { task_id: 't1', start: at('17:00', WED), end: at('21:30', WED), tz: ZONE }, 'b5');
-      await options.seed?.(w);
-    },
-  });
 
 // On phone the week is Today's: these are in today/weekOnToday.test.tsx.
 describe('this week before it is planned, on desktop', () => {
@@ -352,7 +297,7 @@ describe('Week on desktop', () => {
   });
 
   it('mid-week, counts only time still ahead: a past day shows what happened, never free or packed', async () => {
-    await midweek();
+    await midweek(open);
     const used = await screen.findByRole('region', { name: "How this week's time is used" });
     expect(within(used).getByText('44h 30m free')).toBeVisible();
     expect(within(used).getByText('of 49h available')).toBeVisible();
@@ -375,7 +320,7 @@ describe('Week on desktop', () => {
   });
 
   it('opens Done from the heading of a day gone by or today, with what was finished; a later day keeps its free time', async () => {
-    const t = await midweek();
+    const t = await midweek(open);
     await t.write(async (w) => {
       await w.create('task', { kind: 'project', project_id: 'p', title: 'Draft the methods', done_at: at('10:00', TUE) }, 't3');
       await w.create('task', { kind: 'one_off', title: 'Renew passport photos', done_at: at('11:00', TUE) }, 't4');
@@ -399,7 +344,7 @@ describe('Week on desktop', () => {
   });
 
   it('a past week shows no free time, and a future week all of its own', async () => {
-    await midweek();
+    await midweek(open);
     await userEvent.click(await screen.findByRole('button', { name: 'Previous week' }));
     expect(await screen.findByText('Oct 26 to Nov 1')).toBeVisible();
     expect(screen.getByText('0m free', { selector: '.capnum' })).toBeVisible();
@@ -679,7 +624,7 @@ describe('Week on desktop', () => {
   it("marks the current time across today's column only", async () => {
     await open();
     const container = document.body;
-    const line = await screen.findByRole('img', { name: 'Current time' });
+    const line = await screen.findByRole('img', { name: /^Now, \d/ });
     expect(container.querySelectorAll('.nowline')).toHaveLength(1);
     expect(container.querySelectorAll('.colbody')[0]).toContainElement(line);
     // 2pm is 8 hours after 6am, at 26px an hour.

@@ -78,7 +78,7 @@ test('week arrows reach any week and This week comes back', async ({ page }, inf
 
 test('the current time is a line on today only, which moves with the time and lets drops through', async ({ page }, info) => {
   const errors = await openWeek(page);
-  const line = page.getByRole('img', { name: 'Current time' });
+  const line = page.getByRole('img', { name: /^Now, \d/ });
   await expect(line).toHaveCount(1);
   await expect(line).toHaveCSS('pointer-events', 'none');
   if (info.project.name === 'desktop') {
@@ -104,7 +104,7 @@ test('the current time passes behind the block under way, with only its dot in f
   // With another block at the same time, so the two are drawn side by side.
   const beside: Seed = { type: 'time_block', id: 'b10', fields: { task_id: 't2', start: at(2, '13:30'), end: at(2, '14:30'), tz: 'America/Chicago', started_at: at(2, '13:30') } };
   const errors = await openWeek(page, [...records, under, beside]);
-  const line = page.getByRole('img', { name: 'Current time' });
+  const line = page.getByRole('img', { name: /^Now, \d/ });
   await line.scrollIntoViewIfNeeded();
   await expect(line).toHaveCSS('pointer-events', 'none');
   if (phone) {

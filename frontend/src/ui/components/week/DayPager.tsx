@@ -30,7 +30,7 @@ export interface KeptTime {
 export interface DaySwipe {
   /** The day shown. */
   day: LocalDate;
-  /** Off while something else owns a sideways drag on the day, such as editing or placing. */
+  /** Off while something else owns a sideways drag on the day, such as placing or a hold to draft. */
   enabled: boolean;
   /**
    * The swipe settled on the day before or after, which the caller makes `day`. `time` is the time of day to keep, for
@@ -292,7 +292,7 @@ export function useDaySwipe(o: DaySwipe) {
       end();
       stopAnim();
       cancelAnimationFrame(s.glide);
-      // Turned off mid-swipe, as editing starts: the day stays where it was.
+      // Turned off mid-swipe, as placing starts: the day stays where it was.
       s.pos = 0;
       paint();
       setSwiping(false);

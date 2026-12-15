@@ -4,8 +4,7 @@
 // the block's section at its top, its length among it. Holding a block still to come lifts it, to be let
 // go on another row of the day at the time under the finger. Move, or Choose another time for a
 // task or for planning, makes the block draggable on the day, the strip carries it to another day, and planning's
-// week arrows to another week. To schedule sits above the
-// day: a card opens its suggested times, and while editing, cards drag onto the day and blocks drag back up to it.
+// week arrows to another week. A planned week's plan changes in planning, opened on Schedule.
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
@@ -17,8 +16,6 @@ import type { Slot, SlotContext, Work } from '../../../core/slots';
 import type { LocalDate, Minutes } from '../../../core/types';
 import { useNav } from '../../app/nav';
 import { useApp, useQuery } from '../../app/store';
-import { PlanningTimes } from '../../components/planning/PlanningTimes';
-import { planningWeekOf } from '../../../core/planning';
 import { usePlanningActions } from '../../components/planning/usePlanning';
 import { DayPager } from '../../components/week/DayPager';
 import type { KeptTime } from '../../components/week/DayPager';
@@ -38,11 +35,9 @@ import { clearLane, columnStyle, dayName, finishedCount, holdToDrag, MORE_INSET,
 import type { GridGhost, PlacedBlock } from '../../components/weekgrid';
 import { MoreButton } from '../../components/weekgrid/MoreButton';
 import { DraftBlock, HoldRing, overlapWords, useHoldToCreate } from '../../components/weekgrid/holdCreate';
-import { useNudge } from '../../components/weekgrid/nudge';
 import { DraftCapture } from '../capture/DraftCapture';
 import { landOn, loadWeek, rowItem, weekModel } from './data';
 import type { AddRow, LaneItem, Placeable, WeekData, WeekModel } from './data';
-import { LaneActions, LaneCard, laneCount } from './lane';
 import { weekTitle } from './index';
 import type { PlacingPlanning, WeekProps } from './index';
 import { PracticeAsk } from './parts';
@@ -65,7 +60,7 @@ type Placing =
   | { mode: 'place'; item: Placeable; length: Minutes; fromDrawer: boolean }
   | { mode: 'planning'; plan: PlacingPlanning; length: Minutes };
 
-type Open = { kind: 'pop'; pop: PopFor } | { kind: 'add' } | { kind: 'item'; id: string } | null;
+type Open = { kind: 'pop'; pop: PopFor } | { kind: 'add' } | null;
 
 const isTask = (b: PlacedBlock) => isTaskBlock(b.kind);
 
@@ -82,7 +77,7 @@ export function dayHeading(date: LocalDate, today: LocalDate): { name: string; d
 
 /**
  * The phone's Today draws a week as Week does, with its own pieces in it (today/Phone.tsx): its title, its rows on
- * today, and each day as it draws one, in place of Week's rows. Week's own jobs, placing and editing, stay Week's.
+ * today, and each day as it draws one, in place of Week's rows. Week's own job, placing, stays Week's.
  */
 export interface WeekHost {
   className: string;
@@ -102,7 +97,7 @@ export interface WeekHost {
   day(date: LocalDate, shown: boolean, week: WeekData | null, w: HostWeek): ReactNode;
   /** Sheets, menus and prompts. */
   extra: ReactNode;
-  /** An hour's height while editing or placing, as Today draws its own day. */
+  /** An hour's height while placing, as Today draws its own day. */
   hourPx: number;
 }
 
@@ -124,7 +119,7 @@ export interface HostWeek {
 }
 
 export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
-  const { data, model, offset, editing } = props;
+  const { data, model, offset } = props;
   const { clock } = useApp();
   const nav = useNav();
   const act = useWeekActions();
@@ -146,7 +141,6 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
   const [open, setOpen] = useState<Open>(null);
   const [placing, setPlacing] = useState<Placing | null>(null);
   const [at, setAt] = useState<Slot | null>(null);
-  const [edSel, setEdSel] = useState<string | null>(null);
   const [ask, setAsk] = useState<{ blockId: string; wasMin: Minutes } | null>(null);
   // Landing on placed blocks asks first: keep both, replace them, or leave it.
   const { landing, takeOff, asking } = useLanding(model.blocks, data.week);
@@ -238,17 +232,11 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
     if (!go) return undefined;
     const saved = await act.move(b.id, slot);
     if (!saved) return undefined;
-    setEdSel(b.id);
     setAsk(b.practice_id ? { blockId: b.id, wasMin: ask?.blockId === b.id ? ask.wasMin : b.end - b.start } : null);
     setSplit(shortened(b, slot, { task: isTask(b), underWay: !!b.now, week: data.week, title: b.title, open: split }));
     takeOff(off);
     return saved;
   };
-  const dropCard = async (item: LaneItem, slot: Slot) => {
-    const { go, off } = await landing(item.title, slot);
-    if (go && (await act.place(item, slot))) takeOff(off);
-  };
-
   const cancelPlacing = () => {
     const was = placing;
     setPlacing(null);
@@ -308,25 +296,9 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
   const popRow = popped && data.blocks.find((b) => b.id === popped.block);
   const popPlaced = popped && model.blocks.find((b) => b.id === popped.block);
   const popEdit = !!popPlaced && offset >= 0 && !popPlaced.past;
-  const item = open?.kind === 'item' ? model.unscheduled.find((x) => x.id === open.id) : undefined;
-  const [dropAt, setDropAt] = useState<{ item: LaneItem; slot: Slot } | null>(null);
-  const [planningFor, setPlanningFor] = useState<string | null>(null);
-  const laneItems = model.cards.filter((x) => !x.dates || (x.dates.from <= selDay && selDay <= x.dates.to));
-  const card = (x: LaneItem) => (
-    <LaneCard
-      key={x.id}
-      item={x}
-      ctx={model.ctx}
-      open={false}
-      draggable={isThis && !placing}
-      onToggle={() => (planningWeekOf(x.id) ? setPlanningFor(planningWeekOf(x.id)) : setOpen({ kind: 'item', id: x.id }))}
-      onPreview={(slot) => setDropAt(slot && { item: x, slot })}
-      onDrop={(slot) => void dropCard(x, slot)}
-    />
-  );
   const dayIndex = diffDays(data.week, selDay);
   const dayTitle = dayName(selDay);
-  const showDrag = !!placing || editing;
+  const showDrag = !!placing;
 
   // The week beside this one, on its first or last day or once a swipe has gone past them, so a swipe past the end draws
   // the day there and carries on into that week.
@@ -364,27 +336,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
           : slotNotes({ ...at, id: placing.mode === 'move' ? placing.block.id : 'draft' }, workOf(placing), ctx).join(' ');
   const noFit = (date: LocalDate) => !!placing && !!at && closestFit(date, at.start, at.end - at.start, kindOf(placing), ctx) === null;
   const nextFit = noFit(selDay) ? [1, 2, 3, 4, 5, 6].map((n) => addDays(data.week, (dayIndex + n) % 7)).find((d) => !noFit(d)) : undefined;
-  const edBlock = edSel ? model.blocks.find((b) => b.id === edSel) : undefined;
 
-  const toSchedule = (
-    <section className="card stack8 tosched" aria-label="To schedule" data-unscheduled>
-      <div className="small">
-        <span className="strong">To schedule</span>{' '}
-        <span className="quiet">{model.cards.length ? laneCount(model.cards) : 'Everything this week is on the calendar.'}</span>
-      </div>
-      {laneItems.length > 0 && <div className="lanerow">{laneItems.map(card)}</div>}
-      {isThis && laneItems.length > 0 && (
-        <p className="small quiet">
-          Drag to schedule
-        </p>
-      )}
-      {model.cards.length > 0 && (
-        <Button type="button" onClick={() => nav.openFlow('planning', { week: data.week, step: 'schedule' })}>
-          Schedule one at a time
-        </Button>
-      )}
-    </section>
-  );
   const dragDay = (
     <div className="wkdrag">
       <h3 className="wkday">{dayTitle}</h3>
@@ -394,42 +346,22 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
           {nextFit ? `. Next: ${formatWeekday(nextFit)}` : ' or any other day.'}
         </button>
       )}
-      {/* While editing, no sentence: each block that can change shows its grip and its bottom handle, and a press shows
-          it's held before it lifts. With reduced motion the first block doesn't lift by itself, so three words say it
-          instead (week.css). */}
-      {placing ? (
-        <p className="small quiet wkhint holdhint">Hold the block, then drag it to any time, or pick another day above. Hold its bottom edge and drag to change its length.</p>
-      ) : (
-        <p className="small quiet wkhint wkhold">Hold and drag</p>
-      )}
+      <p className="small quiet wkhint holdhint">Hold the block, then drag it to any time, or pick another day above. Hold its bottom edge and drag to change its length.</p>
       <div className="card wkdaycard">
         <DragDay
           date={selDay}
-          nudge={editing}
           hour={props.host.hourPx}
           ctx={ctx}
           info={model.info}
           floor={floorOf(selDay)}
           blocks={blocksOn(selDay).filter((b) => !(placing?.mode === 'move' && placing.block.id === b.id))}
-          moving={
-            placing && at && at.date === selDay && !locked
-              ? { title: drawnOf(placing).title, kind: drawnOf(placing).kind, slot: at }
-              : dropAt && dropAt.slot.date === selDay
-                ? { title: dropAt.item.title, kind: dropAt.item.kind, slot: dropAt.slot }
-                : null
-          }
-          editing={editing && !placing}
-          holdToCreate={!placing}
+          moving={placing && at && at.date === selDay && !locked ? { title: drawnOf(placing).title, kind: drawnOf(placing).kind, slot: at } : null}
+          editing={false}
           onMoving={setAt}
           onDone={() => void finishPlacing()}
           onChange={changeBlock}
-          onUnschedule={(b) => {
-            setEdSel(null);
-            void act.unschedule(b.id, b.title, data.week);
-          }}
           onOpen={(id) => {
             if (split?.blockId !== id) setSplit(null);
-            setEdSel(id);
             openBlock(id);
           }}
         />
@@ -455,34 +387,6 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
       </div>
     </div>
   );
-  const editTray = (
-    <div className="tray dragbar">
-      <div role="status">
-        {edBlock && (
-          <div className="small strong">
-            {edBlock.title}, {dayName(edBlock.date)}, {slotRange(edBlock)}
-          </div>
-        )}
-        {edBlock && <div className="small">{slotNotes(edBlock, { kind: edBlock.kind === 'one_off' ? 'one_off' : 'project' }, model.ctx).join(' ')}</div>}
-      </div>
-      <div className="row">
-        <Button
-          variant="primary" size="compact" className="grow"
-          type="button"
-          onClick={() => {
-            setEdSel(null);
-            props.donePlacing();
-            props.setEditing(false);
-          }}
-        >
-          Done editing
-        </Button>
-        <Button size="compact" type="button" onClick={() => setOpen({ kind: 'add' })}>
-          Add a task
-        </Button>
-      </div>
-    </div>
-  );
   const sheets = (
     <>
     {asking}
@@ -497,10 +401,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
               {...(popEdit && popPlaced
                 ? {
                     move: { ctx: model.ctx, choose: () => startPlacing({ mode: 'move', block: popPlaced, length: popPlaced.end - popPlaced.start }, popPlaced) },
-                    onRemove: () => {
-                      setEdSel(null);
-                      void act.remove(popPlaced.id, popPlaced.title);
-                    },
+                    onRemove: () => void act.remove(popPlaced.id, popPlaced.title),
                   }
                 : {})}
             >
@@ -509,33 +410,6 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
           )
         }
       />
-    )}
-    {item && (
-      <Sheet label={item.title} onClose={() => setOpen(null)}>
-        <LaneActions
-          item={item}
-          canPlace={isThis}
-          onPlace={(slot) => {
-            setOpen(null);
-            setSelDay(slot.date);
-            void act.place(item, slot);
-          }}
-          onChoose={() => chooseTime(item)}
-          onSkipDay={() => {
-            setOpen(null);
-            void act.skipDay(item, data.week);
-          }}
-          onTakeOut={() => {
-            setOpen(null);
-            void act.takeOut(item, data.week);
-          }}
-          onDone={() => {
-            setOpen(null);
-            void act.markDone(item.task!);
-          }}
-          onClose={() => setOpen(null)}
-        />
-      </Sheet>
     )}
     {open?.kind === 'add' && (
       <AddDrawer
@@ -561,15 +435,14 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
       offset,
       heading: words,
       menu: [
-        ...(isThis && !props.gated && !editing && !placing ? [{ id: 'week.edit', label: "Edit this week's plan", icon: 'pen' as const }] : []),
+        // A planned week changes in planning, on Schedule, which places nothing for planning itself.
+        ...(isThis && model.thisPlanned && !placing ? [{ id: 'week.change', label: "Change this week's plan", icon: 'pen' as const }] : []),
         ...(!placing && resetShown(data, offset, now) ? [{ id: 'week.reset', label: `Reset ${offset === 0 ? 'this' : 'next'} week's plan`, icon: 'undo' as const }] : []),
         ...(offset <= 0 ? [{ id: 'week.analytics', label: isThis ? "See this week's analytics" : "See that week's analytics", icon: 'week' as const }] : []),
       ],
       choose: (id) => {
-        if (id === 'week.edit') {
-          if (selDay < day0) setSelDay(day0);
-          props.setEditing(true);
-        } else if (id === 'week.reset') setResetAsking(true);
+        if (id === 'week.change') nav.openFlow('planning', { week: data.week, step: 'schedule' });
+        else if (id === 'week.reset') setResetAsking(true);
         else if (id === 'week.analytics') nav.go('analytics', { week: data.week });
       },
       goToday: () => {
@@ -597,7 +470,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
     const beside = stripModel !== model;
     const gated = props.gated && !beside;
     const stripCtx = beside ? stripModel.ctx : ctx;
-    const stripTitle = beside ? weekTitle(offset + diffDays(data.week, stripWeek) / 7, false) : props.title;
+    const stripTitle = beside ? weekTitle(offset + diffDays(data.week, stripWeek) / 7) : props.title;
     const stripLabel = beside ? `${formatDate(stripWeek)} to ${formatDate(addDays(stripWeek, 6))}` : props.label;
     const dots: Dot[] = [0, 1, 2, 3, 4, 5, 6].map((i) => {
       const date = addDays(stripWeek, i);
@@ -659,7 +532,6 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
         {ask && <PracticeAsk ask={ask} model={model} onDone={() => setAsk(null)} />}
         {split && <SplitAsk ask={split} onDone={() => setSplit(null)} />}
         {selDay === day0 && !showDrag && host.rows}
-        {editing && !placing && toSchedule}
         {showDrag ? (
           dragDay
         ) : (
@@ -694,8 +566,7 @@ export function PhoneWeek(props: WeekProps & { host: WeekHost }) {
             />
           </div>
         )}
-        {planningFor && <PlanningTimes for={planningFor} name={planningFor === model.current ? 'this week' : 'next week'} onClose={() => setPlanningFor(null)} />}
-        {placingTray || (editing && editTray)}
+        {placingTray}
         {sheets}
         <ResetWeek data={data} offset={offset} asking={{ open: resetAsking, set: setResetAsking }} />
         {host.extra}
@@ -748,8 +619,6 @@ export function DragDay(props: {
   holdToCreate?: boolean;
   /** New task, from the caller: an hour from this minute, with Capture open on it, as a hold drafts one, hold on or off. */
   newAt?: { date: LocalDate; minute: number } | null;
-  /** Week's edit mode: as it starts, the first block that can change lifts once and settles, showing that blocks move now. */
-  nudge?: boolean;
 }) {
   const { date, ctx, floor, moving, ghosts = [], hour = HOUR_PX } = props;
   const y = (m: number) => ((m - DAY_FROM) * hour) / 60;
@@ -763,7 +632,6 @@ export function DragDay(props: {
   const groups = overlapGroups(props.blocks).map((group) => ({ group, shown: shownColumns(group.cols, width && width - 4, MORE_PX) }));
   const live = (b: PlacedBlock) => props.editing && b.start >= floor && !b.past;
   const bounds = { from: floor, to: DAY_TO };
-  const nudge = useNudge(props.nudge, props.blocks.filter(live).sort((a, b) => a.start - b.start)[0]?.id);
   const zones: { top: number; h: number; lock?: boolean }[] = [];
   for (let m = DAY_FROM; m < DAY_TO; m += 30) {
     if (isOpen(ctx.availability, date, m, 'project')) continue;
@@ -798,10 +666,7 @@ export function DragDay(props: {
     const perPx = (DAY_TO - DAY_FROM) / (day?.getBoundingClientRect().height || y(DAY_TO));
     const leaving = (e: PointerEvent) => !!off && overLane(e.clientX, e.clientY);
     holdToDrag(event, {
-      lift: () => {
-        nudge.held();
-        setLifted(key);
-      },
+      lift: () => setLifted(key),
       drag: (_dx, dy, e) => {
         if (!leaving(e)) apply(dy * perPx);
       },
@@ -874,7 +739,7 @@ export function DragDay(props: {
     return (
       <div
         key={key}
-        className={`cev dragblock ${blockClass(LOOK[kind], chosen ? 'placing' : 'planned')}${calm ? ' calm' : ''}${chosen ? ' draft' : ''}${beside ? ' beside' : ''}${lifted === key ? ' lifted' : ''}${nudge.cls(key)}`}
+        className={`cev dragblock ${blockClass(LOOK[kind], chosen ? 'placing' : 'planned')}${calm ? ' calm' : ''}${chosen ? ' draft' : ''}${beside ? ' beside' : ''}${lifted === key ? ' lifted' : ''}`}
         role="slider"
         tabIndex={0}
         aria-label={(on.commit ? title : `Time for ${title}, being placed`) + '.' + overlapNote(column?.others ?? []) + help}
@@ -888,7 +753,6 @@ export function DragDay(props: {
         style={{ top: y(shown.start), height: Math.max(24, y(shown.end) - y(shown.start)), ...column?.style }}
         onPointerDown={drag('move')}
         onKeyDown={step}
-        {...nudge.bind(key)}
       >
         {/* Shown rather than said: a grip to hold it by, and the handle on its bottom edge, a whole tap target. Its name
             says the same, since a slider's insides aren't read out. */}

@@ -126,15 +126,10 @@ export async function workJourney(page: Page, title: string): Promise<void> {
   const placed = page.getByRole('button', { name: new RegExp(`^${title}, .* One off\\.`) });
   await expect(placed).toBeVisible();
 
-  // While editing, dragged back onto To schedule, it comes off the calendar.
-  await editWeek(page);
-  const block = page.getByRole('group', { name: new RegExp(`^${title}, `) });
-  // Pressed near its left end: its × to take it off sits at the top right, and takes a press for itself. Beside another
-  // block at the same time, it's half as wide, and its middle is under the ×.
-  await dragTo(page, block, () => ({ x: 8, y: 6 }), lane, (l) => ({ x: l.x + l.width / 2, y: l.y + 12 }));
-  await expect(block).toHaveCount(0);
+  // Remove from calendar in its popup takes it off, back to To schedule.
+  await removeFromCalendar(page, placed, title);
+  await expect(placed).toHaveCount(0);
   await expect(card).toBeVisible();
-  await page.getByRole('button', { name: 'Done editing' }).click();
 
   // Marked done, it leaves.
   await card.click();
@@ -142,16 +137,19 @@ export async function workJourney(page: Page, title: string): Promise<void> {
   await expect(card).toHaveCount(0);
 }
 
-/** Week's editing, from this week: Skip for now first, while the week still asks to be planned. */
-async function editWeek(page: Page): Promise<void> {
-  const edit = page.getByRole('button', { name: "Edit this week's plan" });
-  // Skip for now is × on desktop, and is kept on the week's plan for every device.
-  const skip = page.getByRole('button', { name: /^Skip (for now|planning this week)$/ });
-  // Week draws one or the other once it has loaded. Counted before then, it has neither, and waiting on Skip for now
-  // waits for good on a week that doesn't ask: every staging run from 19 November did, as staging's Week drew late.
-  await expect(edit.or(skip).first()).toBeVisible();
-  if (!(await edit.count())) await skip.click();
-  await edit.click();
+/**
+ * Remove from calendar in a block's popup on Week, which both releases have: the block comes off the calendar, and a one
+ * off picked for the week goes back to To schedule. The popup stays open, with the block's section gone, so it's closed.
+ * Its click event is sent to the block itself: blocks at the same time are drawn side by side, each half as wide, and a
+ * real click can land on the one beside it.
+ */
+async function removeFromCalendar(page: Page, block: Locator, title: string): Promise<void> {
+  await block.dispatchEvent('click');
+  const popup = page.getByRole('dialog', { name: title });
+  await popup.getByRole('region', { name: 'Time block' }).getByRole('button', { name: 'Remove from calendar', exact: true }).click();
+  await expect(popup.getByRole('region', { name: 'Time block' })).toHaveCount(0);
+  await popup.getByRole('button', { name: 'Cancel' }).click();
+  await expect(popup).toHaveCount(0);
 }
 
 /**
@@ -202,18 +200,26 @@ export async function clearLeftChecks(page: Page, checks = '(Deployed|Staging|Co
     await expect(row).toHaveCount(0);
   }
   await nav.getByRole('button', { name: 'Week' }).click();
-  // Its × takes a block off the calendar while editing, and puts a one off picked for the week back in To schedule.
-  await editWeek(page);
-  for (let left = page.getByRole('button', { name: new RegExp(`^Remove ${checks}`) }); await left.count(); ) {
-    const name = (await left.first().getAttribute('aria-label'))!;
-    // Its click event, sent to the × itself: this is clean-up, not the journey under test. Checks left at the same time are
-    // drawn side by side, and each one's × sits under the next block, which takes a real click (prod's Test, 20
-    // November). A key press goes wherever focus is, and a Block ended question that opens as it's sent takes it
-    // (staging's compat run, 24 November), maybe answering the question. Neither can take an event sent to the ×.
-    await left.first().dispatchEvent('click');
-    await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
+  // Remove from calendar in its popup takes a block from now on off the calendar, and puts a one off picked for the week
+  // back in To schedule. One that has begun or ended has no Remove there, and stays.
+  const blocks = page.getByRole('button', { name: new RegExp(`^${checks}.*, One off\\.`) });
+  const kept = new Set<string>();
+  for (;;) {
+    const name = (await blocks.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label') ?? ''))).find((n) => !kept.has(n));
+    if (!name) break;
+    const title = name.replace(/, [^,]+, [^,]+ to [^,]+, One off\..*$/, '');
+    await page.getByRole('button', { name, exact: true }).first().dispatchEvent('click');
+    const popup = page.getByRole('dialog', { name: title });
+    const section = popup.getByRole('region', { name: 'Time block' });
+    await expect(section).toBeVisible();
+    const remove = section.getByRole('button', { name: 'Remove from calendar', exact: true });
+    if (await remove.count()) {
+      await remove.click();
+      await expect(section).toHaveCount(0);
+    } else kept.add(name);
+    await popup.getByRole('button', { name: 'Cancel' }).click();
+    await expect(popup).toHaveCount(0);
   }
-  await page.getByRole('button', { name: 'Done editing' }).click();
   const lane = page.getByRole('region', { name: 'To schedule' });
   for (let left = lane.getByRole('button', { name: new RegExp(`^${checks}[^,]*, One off, .*, to schedule$`) }); await left.count(); ) {
     const name = (await left.first().getAttribute('aria-label'))!;

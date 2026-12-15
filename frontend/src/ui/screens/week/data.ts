@@ -331,7 +331,7 @@ export function weekModel(d: WeekData, device: Clock) {
     free,
     alerts: week >= current ? weekAlerts(ctx, aims, pushback) : [],
     addGroups,
-    /** The list to add from while editing: addGroups but the tasks with a day, other than the one being placed. */
+    /** The list to add from, in the phone's drawer: addGroups but the tasks with a day, other than the one being placed. */
     addList,
     /** Everything waiting for a time this week, a task with a day too, for Choose a time to find. */
     unscheduled: [...planning, ...unscheduled],

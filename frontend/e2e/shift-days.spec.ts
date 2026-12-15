@@ -1,5 +1,5 @@
 // Shift days: a fire takes Tuesday and Wednesday, so the plan on them moves to the other days in one go, the days stay
-// free with a chip each, and one Undo puts it all back. On desktop from beside Edit this week's plan, in a panel beside
+// free with a chip each, and one Undo puts it all back. On desktop from Week's header, in a panel beside
 // the grid; on phone from Today's strip footer, in a sheet that fits at the largest text with no sideways scroll. The
 // moves themselves are core/shiftDays.test.ts; the panel's words are week/shift.test.tsx.
 

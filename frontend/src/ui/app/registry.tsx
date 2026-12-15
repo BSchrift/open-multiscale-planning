@@ -100,7 +100,7 @@ export function tabLabel(tab: TabId): string {
 
 /**
  * Where an area opens. On phone, Week is Today's: a link to Week, from the app, a widget, a notification or `#/week`,
- * opens Today on that week, with the same params, such as a task to place or editing this week.
+ * opens Today on that week, with the same params, such as a task to place.
  */
 export function areaOn<A extends TabId>(area: A, layout: Layout): A | 'today' {
   return layout === 'phone' && area === 'week' ? 'today' : area;

@@ -39,7 +39,7 @@ async function fire(w: Writer) {
 const open = (options: HarnessOptions = {}) => renderScreen('week', { zone: ZONE, seed: fire, ...options });
 
 describe('Shift days, on desktop', () => {
-  it("sits beside Edit this week's plan, and a panel beside the grid previews the chosen days' moves", async () => {
+  it("sits in Week's header, and a panel beside the grid previews the chosen days' moves", async () => {
     await open();
     await userEvent.click(await screen.findByRole('button', { name: 'Shift days' }));
     const panel = screen.getByRole('region', { name: 'Shift days' });

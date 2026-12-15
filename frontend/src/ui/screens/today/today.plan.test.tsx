@@ -40,11 +40,11 @@ describe('a conflict with the calendar', () => {
     expect(screen.getByText('Quiz night')).toBeVisible();
   });
 
-  it('Edit opens this week ready to change', async () => {
+  it("Edit opens planning on Schedule, to change this week's plan", async () => {
     const t = await open(day);
     await userEvent.click(await screen.findByRole('button', { name: 'Shift rest of today' }));
     await userEvent.click(within(screen.getByRole('region', { name: 'Shift rest of today' })).getByRole('button', { name: 'Edit' }));
-    expect(t.nav().route).toMatchObject({ area: 'week', params: { edit: 'this' } });
+    expect(t.nav().flow).toEqual({ area: 'planning', params: { week: '2026-11-02', step: 'schedule' } });
   });
 
   it('on phone is a warning with the same repair', async () => {

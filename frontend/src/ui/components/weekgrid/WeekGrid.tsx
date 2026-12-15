@@ -23,7 +23,6 @@ import { OutcomeTag } from '../blocks/Outcome';
 import { blockClass, BlockMarks, blockState, LOOK } from '../ds/Block';
 import { columnStyle, laneRows, overlapGroups, overlapNote } from './columns';
 import { bandAt, clearLane, holdToDrag, overLane } from './drop';
-import { useNudge } from './nudge';
 import type { useHoldToCreate } from './holdCreate';
 import './weekgrid.css';
 import { Icon } from '../ds/Icon';
@@ -132,8 +131,6 @@ export interface WeekGridProps {
   lane?: readonly GridLaneItem[];
   /** Taller hours, with drag, resize and × to remove. Each block that can change shows its grip, its bottom edge and ×. */
   editing?: boolean;
-  /** Week's edit mode: as it starts, the first block that can change lifts once and settles, showing that blocks move now. */
-  nudge?: boolean;
   /** How far its hours are zoomed in, as Week's Zoom in and Zoom out step them: a multiple of the usual hour. */
   zoom?: number;
   /** Time before ctx.earliest is greyed, its blocks stay put, and nothing moves into it. */
@@ -232,10 +229,6 @@ export function WeekGrid(props: WeekGridProps) {
     lockPast && (date < ctx.earliest.date || (date === ctx.earliest.date && minute < ctx.earliest.minutes));
   const movable = (b: GridBlock) => editing && !b.fixed && !isPast(b.date, b.start) && !!props.onChange;
   const targets = ghosts.map((g) => ({ date: g.date, start: g.start }));
-  const nudge = useNudge(
-    props.nudge,
-    blocks.filter((b) => movable(b) && !b.draft).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start)[0]?.id,
-  );
 
   const startDrag = (event: ReactPointerEvent, b: GridBlock, mode: 'move' | 'resize') => {
     if (event.button !== 0) return;
@@ -247,10 +240,7 @@ export function WeekGrid(props: WeekGridProps) {
     let last: Slot = b;
     const leaving = (e: PointerEvent) => mode === 'move' && !!live.current.onUnschedule && overLane(e.clientX, e.clientY);
     holdToDrag(event, {
-      lift: () => {
-        nudge.held();
-        setDrag({ id: b.id, slot: b, held: true });
-      },
+      lift: () => setDrag({ id: b.id, slot: b, held: true }),
       drag: (dx, dy, e) => {
         if (leaving(e)) return;
         const next = dragResult(b, mode, Math.round(dx / wide), (dy * 60) / hr, mode === 'move' ? targets : []);
@@ -475,7 +465,7 @@ export function WeekGrid(props: WeekGridProps) {
                       <div
                         key={b.id}
                         data-id={b.id}
-                        className={`${cls}${b.draft ? '' : ' evdrag'}${drag?.id === b.id && drag.held ? ' lifted' : ''}${nudge.cls(b.id)}`}
+                        className={`${cls}${b.draft ? '' : ' evdrag'}${drag?.id === b.id && drag.held ? ' lifted' : ''}`}
                         tabIndex={0}
                         role="group"
                         aria-label={said + help}
@@ -483,7 +473,6 @@ export function WeekGrid(props: WeekGridProps) {
                         style={style}
                         onPointerDown={(e) => startDrag(e, at, 'move')}
                         onKeyDown={(e) => onKey(e, b)}
-                        {...nudge.bind(b.id)}
                       >
                         {/* Before the title, so the title wraps around them. */}
                         {!short && (

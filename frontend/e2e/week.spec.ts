@@ -1,11 +1,11 @@
 // Week: on desktop its grid, and on phone the week Today draws over its day, with the strip's days and the day shown,
-// placing and editing as Week did on phone before Today drew the week.
+// and placing as Week did on phone before Today drew the week.
 
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, grabMouse, openSeeded, overNowLine, textSize, touchDrag } from './seed';
 import type { Seed } from './seed';
-import { isPhone, nowCard, openBlock, openStrip, phoneView, todayRead, waitingSheet } from './today';
+import { isPhone, nowCard, openBlock, openStrip, todayRead, waitingSheet } from './today';
 
 test.use({ timezoneId: 'America/Chicago' });
 
@@ -47,6 +47,18 @@ const weekTitled = (page: Page, phone: boolean, title: string) =>
   phone ? page.getByRole('region', { name: new RegExp(`^${title}, `) }) : page.getByRole('heading', { name: title });
 /** The phone's strip of days, and the title over the day, which names the day shown: Today, Tomorrow or its weekday. */
 const dayShown = (page: Page) => page.getByRole('heading', { level: 1 });
+/**
+ * Move…'s Choose a time in a block's popup, on desktop's Week: the block waits where it was, on its own, to drag or
+ * move with the keys until Move here. Returns it.
+ */
+async function moveByHand(page: Page, block: Locator, title: string) {
+  await block.click();
+  await page.getByRole('dialog', { name: title }).getByRole('button', { name: 'Move…', exact: true }).click();
+  await page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Choose a time…' }).click();
+  const moving = page.getByRole('group', { name: new RegExp(`^${title}, .* Being placed\\.`) });
+  await expect(moving).toBeFocused();
+  return moving;
+}
 
 test('week arrows reach any week and This week comes back', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
@@ -111,23 +123,23 @@ test('the current time passes behind the block under way, with only its dot in f
   expect(errors).toEqual([]);
 });
 
-test('desktop: drag a block to another day and time, then remove it with Undo', async ({ page }, info) => {
+test("desktop: Move…'s Choose a time drags a block to another day and time and lengthens it, and Move here saves it with Undo", async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'The grid is the desktop layout');
   const errors = await openWeek(page);
-  await expect(page.getByRole('button', { name: /^Draft the summary, Tue Nov 3, 6pm to 7pm, Project\. Conflicts with Quiz night\./ })).toBeVisible();
+  const summary = page.getByRole('button', { name: /^Draft the summary, Tue Nov 3, 6pm to 7pm, Project\. Conflicts with Quiz night\./ });
+  await expect(summary).toBeVisible();
   await page.screenshot({ path: info.outputPath('week-desktop.png') });
+  // Planned, so the week's plan changes in planning, on Schedule.
+  await expect(page.getByRole('button', { name: "Change this week's plan" })).toBeVisible();
+  await expect(page.getByRole('button', { name: "Edit this week's plan" })).toHaveCount(0);
 
-  await page.getByRole('button', { name: "Edit this week's plan" }).click();
-  await expect(page.getByRole('heading', { name: 'Editing this week' })).toBeVisible();
-  // A half-hour block keeps its edge to drag, no more than a quarter of it, so most of it still moves the block.
-  const piano = page.getByRole('group', { name: /^Piano practice/ });
-  const [pianoBox, pianoEdge] = [(await piano.boundingBox())!, (await piano.locator('.evh').boundingBox())!];
-  expect(pianoEdge.height).toBeLessThanOrEqual(pianoBox.height / 4);
-  const block = page.getByRole('group', { name: /^Draft the summary/ });
+  const block = await moveByHand(page, summary, 'Draft the summary');
+  // Nothing else moves meanwhile.
+  await expect(page.getByRole('group', { name: /Arrow keys move it/ })).toHaveCount(1);
   const box = (await block.boundingBox())!;
   const column = (await page.locator('.colbody').first().boundingBox())!;
   // One column right and 40px down: a day later and an hour later, at 40px an hour. Held by its left side, where the
-  // grip is: beside Quiz night the block is half a column wide, and × takes its top right corner.
+  // grip is.
   const grab = box.x + box.width / 4;
   await grabMouse(page, { x: grab, y: box.y + 8 });
   await page.mouse.move(grab + column.width / 2, box.y + 30, { steps: 4 });
@@ -136,97 +148,52 @@ test('desktop: drag a block to another day and time, then remove it with Undo', 
   await expect(page.getByRole('group', { name: /^Draft the summary, Wed Nov 4, 7pm to 8pm, Project\./ })).toBeVisible();
 
   // The bottom edge makes it longer.
-  const moved = page.getByRole('group', { name: /^Draft the summary/ });
-  const edge = (await moved.locator('.evh').boundingBox())!;
+  const edge = (await block.locator('.evh').boundingBox())!;
   await grabMouse(page, { x: edge.x + edge.width / 2, y: edge.y + edge.height / 2 });
   await page.mouse.move(edge.x + edge.width / 2, edge.y + 20, { steps: 4 });
   await page.mouse.up();
   await expect(page.getByRole('group', { name: /^Draft the summary, Wed Nov 4, 7pm to 8:30pm, Project\./ })).toBeVisible();
-  await page.screenshot({ path: info.outputPath('week-desktop-edit.png') });
+  await page.screenshot({ path: info.outputPath('week-desktop-move.png') });
 
-  await moved.hover();
-  await page.getByRole('button', { name: 'Remove Draft the summary from the calendar' }).click();
-  await expect(page.getByText('Removed Draft the summary')).toBeVisible();
-  await expect(page.getByRole('group', { name: /^Draft the summary/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Move here' }).click();
+  await expect(page.getByText(/^Moved Draft the summary to /)).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Draft the summary, Wed Nov 4, 7pm to 8:30pm, Project\./ })).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByRole('group', { name: /^Draft the summary, Wed Nov 4/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Draft the summary, Tue Nov 3, 6pm to 7pm/ })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test('while editing, a block from now on shows its grip and its bottom edge, and on desktop ×, with nothing to read; the first lifts once in view, unless motion is reduced', async ({ page }, info) => {
+test('a block moved by hand shows its grip and its bottom edge, with nothing to read, and the rest of the week holds still', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   // Paint the fence later today, and the summary's block this morning, gone by.
   const later: Seed = { type: 'time_block', id: 'b3', fields: { task_id: 't2', start: at(2, '17:00'), end: at(2, '18:00'), tz: 'America/Chicago' } };
   const gone: Seed = { type: 'time_block', id: 'b4', fields: { task_id: 't1', start: at(2, '08:00'), end: at(2, '09:00'), tz: 'America/Chicago' } };
   const errors = await openWeek(page, [...records, later, gone]);
-  await page.evaluate(() => {
-    const w = window as unknown as { nudges: string[] };
-    w.nudges = [];
-    document.addEventListener('animationstart', (e) => void ((e.target as Element).classList.contains('nudge') && w.nudges.push(e.animationName)));
-  });
-  const nudges = () => page.evaluate(() => (window as unknown as { nudges: string[] }).nudges);
-  const edit = () => (phone ? phoneView(page, "Edit this week's plan") : page.getByRole('button', { name: "Edit this week's plan" }).click());
-  const caption = page.getByText('Hold and drag', { exact: true });
-
-  // With reduced motion nothing moves by itself, so on phone three words say that a block is held first. A mouse drags
-  // a block at once, with no hold to say.
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await edit();
-  await expect(weekTitled(page, phone, 'Editing this week')).toBeVisible();
-  await expect(page.getByText(/^Hold anything/)).toHaveCount(0);
-  if (phone) await expect(caption).toBeVisible();
-  else await expect(caption).toBeHidden();
+  await expect(page.getByText('Hold and drag', { exact: true })).toHaveCount(0);
   if (phone) {
-    const fence = page.getByRole('slider', { name: /^Paint the fence\./ });
+    await openBlock(page, page.getByLabel(/^Paint the fence, 5pm to 6pm/), true);
+    await page.getByRole('dialog', { name: 'Paint the fence' }).getByRole('button', { name: 'Move…', exact: true }).click();
+    await page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Choose a time…' }).click();
+    const fence = page.getByRole('slider', { name: /^Time for Paint the fence/ });
+    await fence.evaluate((e) => e.scrollIntoView({ block: 'center' }));
     await expect(fence.locator('[data-icon="drag"]')).toBeVisible();
     // The handle on its bottom edge is a whole tap target.
     const edge = (await fence.locator('.rz').boundingBox())!;
     expect(Math.min(edge.width, edge.height)).toBeGreaterThanOrEqual(44);
-    const past = page.locator('.dragday .cev:not(.dragblock)', { hasText: 'Draft the summary' });
-    await expect(past).toBeVisible();
-    await expect(past.locator('[data-icon="drag"], .rz')).toHaveCount(0);
+    await expect(page.locator('.dragday .dragblock')).toHaveCount(1);
   } else {
+    const fence = await moveByHand(page, page.getByRole('button', { name: /^Paint the fence, Mon Nov 2, 5pm to 6pm/ }), 'Paint the fence');
     // Its name says its keys; the grip and edge are for a pointer, so a screen reader passes over them.
-    const fence = page.getByRole('group', { name: /^Paint the fence, Mon Nov 2, 5pm to 6pm, .* Arrow keys move it, Shift and arrows change its length/ });
+    await expect(fence).toHaveAccessibleName(/Arrow keys move it, Shift and arrows change its length, Enter places it\.$/);
     await expect(fence.locator('.evgrip')).toBeVisible();
     await expect(fence.getByRole('img')).toHaveCount(0);
-    // × and the bar wait for the pointer, which is on the block when they're wanted; the grip shows that editing is on.
-    const remove = fence.getByRole('button', { name: 'Remove Paint the fence from the calendar' });
-    await page.mouse.move(1, 1);
-    await expect(remove).toHaveCSS('opacity', '0');
-    await expect(fence.locator('.evbar')).toHaveCSS('opacity', '0');
-    await fence.hover();
-    await expect(remove).toHaveCSS('opacity', '1');
-    await expect(fence.locator('.evbar')).toHaveCSS('opacity', '1');
-    // × is drawn 16px across but takes a press 24px across, the extra inside the block.
-    const x = (await remove.boundingBox())!;
-    const hit = await page.evaluate(([px, py]) => document.elementFromPoint(px!, py!)?.closest('button')?.getAttribute('aria-label'), [x.x - 6, x.y + x.height + 6]);
-    expect(hit).toBe('Remove Paint the fence from the calendar');
+    await expect(fence.getByRole('button')).toHaveCount(0);
     const past = page.locator('.colbody .ev[title^="Draft the summary, Mon Nov 2, 8am"]');
     await expect(past).toBeVisible();
     await expect(past.locator('[data-icon="drag"], [data-icon="close"], .evh')).toHaveCount(0);
+    await expect(page.getByRole('group', { name: /Arrow keys move it/ })).toHaveCount(1);
   }
-  await page.screenshot({ path: info.outputPath(`week-${info.project.name}-editing.png`) });
-  await expect(page.locator('.nudge')).toHaveCount(0);
-  expect(await nudges()).toEqual([]);
-
-  await page.getByRole('button', { name: 'Done editing' }).click();
-  await expect(weekTitled(page, phone, 'This week')).toBeVisible();
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await edit();
-  await expect(weekTitled(page, phone, 'Editing this week')).toBeVisible();
-  await expect(caption).toBeHidden();
-  if (phone) {
-    // On a phone the first block that can change is further down the day than the screen shows, so it waits to be seen.
-    const fence = page.getByRole('slider', { name: /^Paint the fence\./ });
-    await expect(fence).not.toBeInViewport({ ratio: 1 });
-    await page.waitForTimeout(1000);
-    expect(await nudges()).toEqual([]);
-    await fence.evaluate((e) => e.scrollIntoView({ block: 'center' }));
-  }
-  // Then it lifts and settles once, and lets its motion go.
-  await expect.poll(nudges).toEqual(['wknudge']);
-  await expect(page.locator('.nudge')).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath(`week-${info.project.name}-moving.png`) });
   expect(errors).toEqual([]);
 });
 
@@ -247,15 +214,17 @@ test('phone: at the largest text, a grip grows with its title and leaves room fo
       return { fits: word.getBoundingClientRect().right <= title.getBoundingClientRect().right + 0.5, grip: grip.width ? grip.height : 0, line: parseFloat(getComputedStyle(title).fontSize) };
     });
 
-  await phoneView(page, "Edit this week's plan");
-  const fence = page.getByRole('slider', { name: /^Paint the fence\./ });
+  await openBlock(page, page.getByLabel(/^Paint the fence, 5pm to 6pm/), true);
+  await page.getByRole('dialog', { name: 'Paint the fence' }).getByRole('button', { name: 'Move…', exact: true }).click();
+  await page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Choose a time…' }).click();
+  const fence = page.getByRole('slider', { name: /^Time for Paint the fence/ });
   await fence.evaluate((e) => e.scrollIntoView({ block: 'center' }));
   await expect(fence.locator('.cevgrip')).toBeVisible();
   const hour = await measure(fence);
   expect(hour.fits).toBe(true);
   expect(hour.grip).toBeGreaterThanOrEqual(hour.line * 0.9);
-  await page.screenshot({ path: info.outputPath('week-phone-editing-53pt.png') });
-  await page.getByRole('button', { name: 'Done editing' }).click();
+  await page.screenshot({ path: info.outputPath('week-phone-moving-53pt.png') });
+  await page.getByRole('button', { name: 'Cancel' }).click();
 
   // Being placed over Quiz night, the block floats beside it at half the day's width: the grip gives way, and the
   // title keeps the room.
@@ -299,23 +268,23 @@ test("desktop: zoom draws the week's hours taller and back, as Today's does, blo
   }
   await expect(zoomOut).toBeDisabled();
 
-  // Two steps in, then editing: 96px an hour. One column right and 96px down is a day and an hour later.
+  // Two steps in, then moving a block by hand: 96px an hour. One column right and 96px down is a day and an hour later.
   await zoomIn.click();
   await zoomIn.click();
-  await page.getByRole('button', { name: "Edit this week's plan" }).click();
-  await expect(page.getByRole('heading', { name: 'Editing this week' })).toBeVisible();
-  const block = page.getByRole('group', { name: /^Draft the summary/ });
+  const block = await moveByHand(page, summary, 'Draft the summary');
   await block.scrollIntoViewIfNeeded();
   expect((await drawn(block)).height).toBe(96);
   const box = (await block.boundingBox())!;
   const column = (await tuesday.boundingBox())!;
-  // Held by its left side, clear of × in its top right corner.
+  // Held by its left side, where the grip is.
   const grab = box.x + box.width / 4;
   await grabMouse(page, { x: grab, y: box.y + 8 });
   await page.mouse.move(grab + column.width / 2, box.y + 50, { steps: 4 });
   await page.mouse.move(grab + column.width + 2, box.y + 8 + 96, { steps: 4 });
   await page.mouse.up();
   await expect(page.getByRole('group', { name: /^Draft the summary, Wed Nov 4, 7pm to 8pm, Project\./ })).toBeVisible();
+  await page.getByRole('button', { name: 'Move here' }).click();
+  await expect(page.getByRole('button', { name: /^Draft the summary, Wed Nov 4, 7pm to 8pm, Project\./ })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -390,23 +359,6 @@ test("desktop: what waits above the week shares rows across days, so the strip i
   const heights = await lane.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
   expect(Math.max(...heights)).toBe(3 * 28 + 4);
   await page.screenshot({ path: info.outputPath('week-lane-rows.png') });
-  expect(errors).toEqual([]);
-});
-
-test('desktop: add a task at its suggested time', async ({ page }, info) => {
-  test.skip(info.project.name !== 'desktop', 'The grid is the desktop layout');
-  const errors = await openWeek(page);
-  await page.getByRole('button', { name: "Edit this week's plan" }).click();
-  await page.getByRole('button', { name: /^Paint the fence/ }).click();
-  await expect(page.getByRole('group', { name: /^Paint the fence, .*Enter places it\.$/ })).toBeVisible();
-  const suggestion = page.getByRole('button', { name: /^Suggested .*: use this time$/ }).first();
-  const label = (await suggestion.getAttribute('aria-label'))!.replace(/^Suggested (.*): use this time$/, '$1');
-  await suggestion.click();
-  await expect(page.getByText(new RegExp(`^${label.split(', ')[0]}, `))).toBeVisible();
-  await page.getByRole('button', { name: 'Place here' }).click();
-  await expect(page.getByText(`Placed Paint the fence, ${label}`)).toBeVisible();
-  await page.getByRole('button', { name: 'Done editing' }).click();
-  await expect(page.getByRole('button', { name: new RegExp(`^Paint the fence, ${label.split(', ')[0]}`) })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -655,12 +607,11 @@ test("phone: blocks at the same time past what Today's day has room for go behin
   expect(errors).toEqual([]);
 });
 
-test("phone: Edit this week's plan from Today's menu, and add a task from the drawer", async ({ page }, info) => {
+test("phone: add a task from the drawer, from the sheet of what's waiting", async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'The drawer is the phone layout');
-  const errors = await openWeek(page);
-  await phoneView(page, "Edit this week's plan");
-  await expect(weekTitled(page, true, 'Editing this week')).toBeVisible();
-  await page.getByRole('button', { name: 'Add a task' }).click();
+  const pick = { type: 'week_pick', id: 'pick:2026-11-02:t1', fields: { week_start: '2026-11-02', task_id: 't1', minutes: 180 } } as const;
+  const errors = await openWeek(page, [...records, pick]);
+  await (await waitingSheet(page)).getByRole('button', { name: 'Add a task' }).click();
   const drawer = page.getByRole('dialog', { name: 'Add to this week' });
   await drawer.getByRole('button', { name: /^Paint the fence/ }).click();
   const offer = drawer.getByRole('button', { name: /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) Nov \d+, / }).first();
@@ -669,13 +620,10 @@ test("phone: Edit this week's plan from Today's menu, and add a task from the dr
   await offer.click();
   await expect(page.getByText(/^Placed Paint the fence, /)).toBeVisible();
   await expect(drawer).toHaveCount(0);
-  await expect(page.getByRole('slider', { name: /^Paint the fence\./ })).toBeVisible();
-  await page.getByRole('button', { name: 'Done editing' }).click();
-  await expect(weekTitled(page, true, 'This week')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test('to schedule: picked work waits above the week, a suggestion places it, Undo brings it back, and it drags both ways', async ({ page }, info) => {
+test('to schedule: picked work waits above the week, a suggestion places it, Undo brings it back, and on desktop it drags onto a day', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const pick = { type: 'week_pick', id: 'pick:2026-11-02:t1', fields: { week_start: '2026-11-02', task_id: 't1', minutes: 180 } } as const;
   const errors = await openWeek(page, [...records, pick]);
@@ -706,17 +654,6 @@ test('to schedule: picked work waits above the week, a suggestion places it, Und
     await page.mouse.up();
     await expect(page.getByRole('button', { name: /^Draft the summary, Thu Nov 5, 8am to 10am, Project\./ })).toBeVisible();
     await expect(card).toHaveCount(0);
-
-    // And while editing, dragged back up onto To schedule it comes off the calendar.
-    await page.getByRole('button', { name: "Edit this week's plan" }).click();
-    const placed = page.getByRole('group', { name: /^Draft the summary, Thu Nov 5/ });
-    const box = (await placed.boundingBox())!;
-    const target = (await lane.boundingBox())!;
-    await grabMouse(page, { x: box.x + box.width / 2, y: box.y + 8 });
-    await page.mouse.move(target.x + target.width / 2, target.y + 10, { steps: 8 });
-    await page.mouse.up();
-    await expect(placed).toHaveCount(0);
-    await expect(lane.getByRole('button', { name: 'Draft the summary, Project, 2h of 3h left, to schedule' })).toBeVisible();
   }
   expect(errors).toEqual([]);
 });
@@ -828,13 +765,13 @@ test("a set-day practice taken off its set times waits above its own days: Frida
   // Tuesday's at 7am, then moved to 8:30, kept for Tuesdays only.
   await page.getByRole('button', { name: 'Morning run, Practice, 30 minutes on Tuesday around 7 AM, to schedule' }).click();
   await page.getByRole('group', { name: 'Morning run' }).getByRole('button', { name: 'Tue 7am to 7:30am' }).click();
-  await page.getByRole('button', { name: "Edit this week's plan" }).click();
-  await page.getByRole('group', { name: /^Morning run, Tue Nov 3, 7am/ }).focus();
-  // Each press is saved before the next, and the ask is announced without taking focus from the session.
+  await moveByHand(page, page.getByRole('button', { name: /^Morning run, Tue Nov 3, 7am/ }), 'Morning run');
+  // Each press moves it a quarter hour, keeping focus, and Enter saves it.
   for (const time of ['7:15', '7:30', '7:45', '8', '8:15', '8:30']) {
     await page.keyboard.press('ArrowDown');
     await expect(page.getByRole('group', { name: new RegExp(`^Morning run, Tue Nov 3, ${time}am`) })).toBeFocused();
   }
+  await page.keyboard.press('Enter');
   const ask = page.getByRole('group', { name: 'Use 8:30am in future weeks too?' });
   await expect(ask).toHaveAccessibleDescription('Morning run moved to Tue 8:30am.');
   await expect(ask.getByText("The last one replaces Friday's 9:30am.")).toBeVisible();

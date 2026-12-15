@@ -44,9 +44,6 @@
 @container (max-width: 6em) {
   [data-layout] .cevgrip, [data-layout] .evgrip { display: none; }
 }
-/* Hold and drag, said only with reduced motion, where the first block doesn't lift by itself to show it, and only for a
-   finger: a mouse drags at once. */
-[data-layout] .wkhold { display: none; }
 [data-layout] .wknote { color: var(--warn); }
 [data-layout] .wklegend { margin-top: var(--space-2); }
 [data-layout] .legend i.keyinfo { background: transparent; border: 1px dashed var(--line); }
@@ -68,23 +65,12 @@
 [data-layout='phone'] .wkrange { min-height: var(--tap); }
 /* A line each hour, however tall a pinch draws them (--hour). */
 [data-layout] .day.dragday { background: repeating-linear-gradient(to bottom, var(--hairline) 0, var(--hairline) 1px, var(--card) 1px, var(--card) var(--hour, 48px)); }
-/* As Week's edit mode starts, its first block that can change lifts and settles once, as a held block lifts, to show
-   that blocks move now. With reduced motion it stays still: its grip says the same. */
-@keyframes wknudge {
-  35% { transform: translateY(-3px); box-shadow: var(--shadow-2); }
-  70% { transform: translateY(1px); }
-}
-[data-layout] .nudge { animation: wknudge calc(var(--dur-slow) * 2) var(--ease) var(--dur-slow); }
 /* Pressed, a block darkens over the hold, then lifts (drop.ts, HOLD_MS, 400ms), so a press shows that it's held before
    it moves; under a mouse it lifts once dragged. With reduced motion it darkens at once. */
 [data-layout] .dragblock::after, [data-layout] .evdrag::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--pressed); opacity: 0; pointer-events: none; }
 [data-layout] .dragblock[data-pressing]::after, [data-layout] .evdrag[data-pressing]::after { opacity: 1; transition: opacity calc(var(--dur-medium) * 2) linear; }
 @media (prefers-reduced-motion: reduce) {
   [data-layout] .dragblock, [data-layout] .evdrag { transition: none; }
-  [data-layout] .nudge { animation: none; }
-}
-@media (prefers-reduced-motion: reduce) and (pointer: coarse) {
-  [data-layout] .wkhold { display: block; }
 }
 /* To schedule: cards waiting for a time, above the week. They drag, so text never selects under the pointer. */
 [data-layout] .tosched { padding: var(--space-2) var(--space-3); margin-bottom: var(--space-3); border-radius: var(--radius-control); background: var(--wash); outline: 2px dashed transparent; outline-offset: -2px; }

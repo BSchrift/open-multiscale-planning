@@ -483,6 +483,29 @@ describe('Pick tasks: select mode', () => {
     expect(within(bar()).getByRole('button', { name: 'Add to Nov 2 to 8' })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('removing several from the week asks once about all their blocks still to come', async () => {
+    const t = await openPlanning({
+      step: 1,
+      seed: async (w) => {
+        await seedWeek(w);
+        for (const [task, id] of [['t1', 'k1'], ['b1', 'k2']] as const) {
+          await setWeekPick(w, WEEK, task, 120);
+          await w.create('time_block', { task_id: task, start: localToInstant('2026-11-03', 9 * 60, 'America/Chicago'), end: localToInstant('2026-11-03', 9 * 60 + 30, 'America/Chicago'), tz: 'America/Chicago' }, id);
+        }
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Select' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select Collect the sources, in this week' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select Bake a test loaf, in this week' }));
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Remove from this week' }));
+    const ask = await screen.findByRole('dialog', { name: 'Remove 2 tasks from this week' });
+    expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual(['Take their 2 blocks off too', 'Keep them']);
+    await userEvent.click(within(ask).getByRole('button', { name: 'Take their 2 blocks off too' }));
+    expect(await screen.findByText('Removed 2 tasks from this week, and removed their 2 blocks from the calendar.')).toBeInTheDocument();
+    expect([await minutesOf(t, 't1'), await minutesOf(t, 'b1')]).toEqual([null, null]);
+    expect((await getRecord(t.db, 'time_block', 'k2'))?.cancelled).toBe(true);
+  });
+
   it('removes from the week and finishes together, and Cancel puts focus back on Select', async () => {
     const t = await openPlanning({ step: 1, seed: seedWeek });
     await userEvent.click(await screen.findByRole('button', { name: 'Select' }));
@@ -542,6 +565,27 @@ describe('Pick tasks on phone', () => {
     await waitFor(async () => expect(await minutesOf(t, 'o1')).toBeNull());
     expect(await screen.findByText('Removed Paint the fence from this week.')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Undo' })).toHaveFocus());
+  });
+
+  it("Remove from this week on a task with a block still to come asks in a sheet; Keep it leaves the block", async () => {
+    const t = await openPlanning({
+      step: 1,
+      layout: 'phone',
+      seed: async (w) => {
+        await seedWeek(w);
+        await w.create('time_block', { task_id: 'o1', start: localToInstant('2026-11-04', 9 * 60, 'America/Chicago'), end: localToInstant('2026-11-04', 10 * 60, 'America/Chicago'), tz: 'America/Chicago' }, 'k1');
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Planned, 1 task' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Paint the fence from this week' }));
+    const ask = await screen.findByRole('dialog', { name: 'Remove Paint the fence from this week' });
+    expect(ask).toHaveClass('sheet');
+    expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual(['Take its block off too', 'Keep it']);
+    expect(within(ask).getByRole('button', { name: 'Take its block off too' })).toHaveFocus();
+    await userEvent.click(within(ask).getByRole('button', { name: 'Keep it' }));
+    expect(await screen.findByText('Removed Paint the fence from this week.')).toBeInTheDocument();
+    await waitFor(async () => expect(await minutesOf(t, 'o1')).toBeNull());
+    expect((await getRecord(t.db, 'time_block', 'k1'))?.cancelled).toBeFalsy();
   });
 
   it('asks about overdue work on one line, where Answer opens the three choices in place, and Update date its date editor in a sheet', async () => {
@@ -1026,6 +1070,51 @@ describe('Pick tasks: the row', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBeFalsy());
     expect(await minutesOf(t, 't1')).toBe(120);
+  });
+
+  it('Remove from this week on a task with blocks still to come asks once: take them off too, the default, or keep them, each with Undo', async () => {
+    const half = (id: string, date: string, from: number) =>
+      ({ id, fields: { task_id: 't1', start: localToInstant(date, from, 'America/Chicago'), end: localToInstant(date, from + 30, 'America/Chicago'), tz: 'America/Chicago' } });
+    const t = await openPlanning({
+      step: 1,
+      seed: async (w) => {
+        await seedWeek(w);
+        await setWeekPick(w, WEEK, 't1', 120);
+        // Two half hours still to come this week, and one gone by this morning.
+        for (const b of [half('k0', '2026-11-02', 9 * 60), half('k1', '2026-11-03', 9 * 60), half('k2', '2026-11-04', 9 * 60)]) await w.create('time_block', b.fields, b.id);
+      },
+    });
+    const cancelled = async (id: string) => !!(await getRecord(t.db, 'time_block', id))?.cancelled;
+    await openReport();
+    const remove = async () => {
+      await userEvent.click(await screen.findByRole('button', { name: '2h this week: Collect the sources' }));
+      await userEvent.click(within(screen.getByRole('dialog', { name: 'Collect the sources' })).getByRole('button', { name: 'Remove from this week' }));
+      return screen.findByRole('dialog', { name: 'Remove Collect the sources from this week' });
+    };
+
+    const ask = await remove();
+    expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual(['Take its 2 blocks off too', 'Keep them']);
+    expect(within(ask).getByRole('button', { name: 'Take its 2 blocks off too' })).toHaveClass('pri');
+    expect(within(ask).getByRole('button', { name: 'Take its 2 blocks off too' })).toHaveFocus();
+    // Esc changes nothing.
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /^Remove / })).toBeNull());
+    expect(await minutesOf(t, 't1')).toBe(120);
+
+    await userEvent.click(within(await remove()).getByRole('button', { name: 'Take its 2 blocks off too' }));
+    expect(await screen.findByText('Removed Collect the sources from this week, and removed its 2 blocks from the calendar.')).toBeInTheDocument();
+    expect(await minutesOf(t, 't1')).toBeNull();
+    expect([await cancelled('k0'), await cancelled('k1'), await cancelled('k2')]).toEqual([false, true, true]);
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect(await cancelled('k1')).toBe(false));
+    expect(await minutesOf(t, 't1')).toBe(120);
+
+    await userEvent.click(within(await remove()).getByRole('button', { name: 'Keep them' }));
+    expect(await screen.findByText('Removed Collect the sources from this week.')).toBeInTheDocument();
+    await waitFor(async () => expect(await minutesOf(t, 't1')).toBeNull());
+    expect([await cancelled('k1'), await cancelled('k2')]).toEqual([false, false]);
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect(await minutesOf(t, 't1')).toBe(120));
   });
 
   it('ticking the circle strikes the row through where it is, with a toast that says what it freed, and unticking undoes it', async () => {

@@ -390,7 +390,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
               connect={connect}
               onPlan={() => setPanel({ kind: 'plan' })}
               onWaiting={() => setPanel({ kind: 'waiting', day: w.day, add: w.add })}
-              // This week, once it's planned or put aside: as beside Edit this week's plan on desktop.
+              // This week, once it's planned or put aside: as in Week's header on desktop.
               {...(w.offset === 0 && plan !== 'this' ? { onShift: () => setPanel({ kind: 'shiftDays' }) } : {})}
             />
           ),

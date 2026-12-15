@@ -108,23 +108,22 @@ export const SQL = {
         WHERE c.task_id = t.id AND c.deleted_at IS NULL
           AND julianday(c.done_at) >= julianday(b.start))`,
 
+  // A search reads them all, LIMIT -1, and matches in JavaScript (core/search.ts), as SQL can't fold accents.
   finished: `
-    SELECT c.id, c.task_id, t.title, c.done_at, t.tags,
+    SELECT c.id, c.task_id, t.title, t.notes, t.tags, c.done_at,
            json_extract(t.became, '$.type') AS became_type, json_extract(t.became, '$.id') AS became_id
     FROM task_completion c
     JOIN task t ON t.id = c.task_id
     WHERE c.deleted_at IS NULL
-      AND t.title LIKE '%' || :search || '%'
       AND ${FINISHED_TAGS}
     ORDER BY c.done_at DESC
-    LIMIT 10 OFFSET :offset`,
+    LIMIT :limit OFFSET :offset`,
 
   finishedCount: `
     SELECT COUNT(*) AS n
     FROM task_completion c
     JOIN task t ON t.id = c.task_id
     WHERE c.deleted_at IS NULL
-      AND t.title LIKE '%' || :search || '%'
       AND ${FINISHED_TAGS}`,
 
   taskAttachments: `
@@ -527,7 +526,7 @@ async function withAttachments(sql: Sql, memos: Promise<Memo[]>): Promise<NoteRo
   });
 }
 
-/** Every note, newest first. Search filters these in JavaScript (memos.searchNotes). */
+/** Every note, newest first. Search filters these in JavaScript (core/search.ts). */
 export function notesList(sql: Sql): Promise<NoteRow[]> {
   return withAttachments(sql, sql.all<Memo>(SQL.notes));
 }
@@ -728,6 +727,8 @@ export interface FinishedRow {
   id: string;
   task_id: string;
   title: string;
+  /** Its task's description, which a search finds it by, with its tags. */
+  notes: string | null;
   done_at: Instant;
   /** What an Inbox item became, as Task.became has it. */
   became_type: 'project' | 'practice' | 'objective' | null;
@@ -740,14 +741,14 @@ export interface FinishedRow {
 const tagParams = (filter: TagFilter | null | undefined) =>
   filter?.tags.length ? { tags: JSON.stringify(filter.tags), match: filter.match } : { tags: null, match: 'any' };
 
-/** Completions newest first, ten at a time; with tags chosen, those whose task has them. */
-export async function finishedTasks(sql: Sql, params: { search?: string; offset?: number; tags?: TagFilter | null } = {}): Promise<FinishedRow[]> {
-  const rows = await sql.all<FinishedRow>(SQL.finished, { search: params.search ?? '', offset: params.offset ?? 0, ...tagParams(params.tags) });
+/** Completions newest first, ten at a time, or every one with limit -1; with tags chosen, those whose task has them. */
+export async function finishedTasks(sql: Sql, params: { offset?: number; limit?: number; tags?: TagFilter | null } = {}): Promise<FinishedRow[]> {
+  const rows = await sql.all<FinishedRow>(SQL.finished, { limit: params.limit ?? 10, offset: params.offset ?? 0, ...tagParams(params.tags) });
   return rows.map((row) => ({ ...row, tags: readTags(row.tags) }));
 }
 
-export async function finishedCount(sql: Sql, params: { search?: string; tags?: TagFilter | null } = {}): Promise<number> {
-  return (await sql.get<{ n: number }>(SQL.finishedCount, { search: params.search ?? '', ...tagParams(params.tags) }))?.n ?? 0;
+export async function finishedCount(sql: Sql, params: { tags?: TagFilter | null } = {}): Promise<number> {
+  return (await sql.get<{ n: number }>(SQL.finishedCount, tagParams(params.tags)))?.n ?? 0;
 }
 
 /** One offs still open, or finished since the start of today, as whole records for schedule.oneOffRows. */

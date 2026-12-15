@@ -36,8 +36,21 @@ describe('the iPhone app against staging, .github/workflows/ios-staging.yml', ()
   it('reads staging and its test user from the release environment, and may do nothing else', () => {
     assert.equal(job.environment, 'release');
     assert.deepEqual(workflow.permissions, {});
-    assert.deepEqual(job.permissions, { contents: 'read' });
+    // The token is only for the control account's role, which takes the lease below.
+    assert.deepEqual(job.permissions, { contents: 'read', 'id-token': 'write' });
     assert.match(text, /secrets\.MAC_BUILD_CONFIG/);
+  });
+
+  // The release pipeline's staging step and nightly builds sign in as the same test user.
+  it("runs the tests holding the lease on staging's test users, signed in to the control account just before", () => {
+    const at = (match: (step: Step) => boolean) => job.steps.findIndex(match);
+    const signIn = at((step) => !!step.uses?.startsWith('aws-actions/configure-aws-credentials@'));
+    const test = at((step) => !!step.run?.includes('scripts/test-ios.sh'));
+    assert.ok(signIn >= 0 && signIn === test - 1, `the sign-in is step ${signIn}, the tests ${test}`);
+    assert.equal(job.steps[signIn]!.with?.['role-to-assume'], '${{ secrets.AWS_INBOX_ROLE_ARN || vars.AWS_INBOX_ROLE_ARN }}');
+    assert.match(runs[0]!.run!, /^scripts\/staging-lease\.sh "[^"]+" scripts\/test-ios\.sh$/);
+    // For no longer than the job may run, so a job cut off at its limit leaves no lease behind it.
+    assert.equal(Number(runs[0]!.env?.STAGING_LEASE_SECONDS), 60 * Number((job as { 'timeout-minutes'?: number })['timeout-minutes']));
   });
 
   // Against a deployment, the result bundle holds what XCTest typed, the test user's password included, and a public

@@ -186,7 +186,8 @@ test('plans the week offline, through each step: Inbox, Pick, Schedule and Revie
   }
   await card.getByRole('button', { name: 'Add to Write the report', exact: true }).click();
   await expect(card).toHaveCount(0);
-  await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
+  // That was the last item, so planning moves on to Pick tasks.
+  await expect(page.getByRole('heading', { name: /^Pick tasks/ })).toBeFocused();
 
   // Pick: a task's time button adds it to the week.
   await page.getByRole('button', { name: 'Add 2h to this week: Write chapter one' }).click();

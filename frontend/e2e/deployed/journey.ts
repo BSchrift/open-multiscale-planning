@@ -14,17 +14,19 @@ import { GRAB_PX } from '../../src/ui/components/weekgrid/holdMs';
 /**
  * The time zone the page runs in: the runner's own, unless it's late on Sunday there. The journey asks for a suggested
  * half hour later this week, and suggestions end at the default closed hours from 10pm, so late on Sunday the week has
- * no room left. Then the page runs in Honolulu, 10 hours behind UTC, the runner's zone on CodeBuild, where it's still
- * Sunday morning or early afternoon. A runner so far east that it's late on Sunday in Honolulu too gets Kiritimati, a
- * day ahead of Honolulu, where it's Monday. A zone rather than a page clock, since a zone moves no clock: what the page
- * writes to the shared test user carries the real time.
+ * no room left. It also drags its check to 7pm on the week's last day, and compat leaves checks there for the
+ * clean-up to take off, so on Sunday from 7pm neither can, the time having begun or gone: four compat runs on CI
+ * failed between 7:14pm and 7:32pm UTC on 13 December. Then the page runs in Honolulu, 10 hours behind UTC, the
+ * runner's zone on CodeBuild, where it's still Sunday morning or early afternoon. A runner so far east that it's late
+ * on Sunday in Honolulu too gets Kiritimati, a day ahead of Honolulu, where it's Monday. A zone rather than a page
+ * clock, since a zone moves no clock: what the page writes to the shared test user carries the real time.
  */
 export function timezoneWithRoom(now = new Date()): string | undefined {
-  // From 8pm, since the journey starts some minutes after the page opens, and needs half an hour before 10pm.
+  // From 6pm, since the journey reaches its drag to 7pm some minutes after the page opens, after a first sync.
   const lateSunday = (timeZone?: string) => {
     const parts = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', hour: 'numeric', hourCycle: 'h23' }).formatToParts(now);
     const part = (type: string) => parts.find((p) => p.type === type)?.value;
-    return part('weekday') === 'Sun' && Number(part('hour')) >= 20;
+    return part('weekday') === 'Sun' && Number(part('hour')) >= 18;
   };
   if (!lateSunday()) return undefined;
   return lateSunday('Pacific/Honolulu') ? 'Pacific/Kiritimati' : 'Pacific/Honolulu';
@@ -160,13 +162,14 @@ async function editWeek(page: Page): Promise<void> {
  * is marked done. A check left on the calendar changes what the next run meets: on prod, on 19 November, one left at
  * 7pm on the last day, the time the journey drags to, was drawn beside the journey's own block, and the journey's press
  * landed on that block's ×; this checkout's web app asks before putting a second block there at all. A check that has
- * already ended stays, as Week can't take it off, and putPromptsAway puts its question away.
+ * already ended stays, as Week can't take it off, and putPromptsAway puts its question away. `checks` is how the titles
+ * of the checks to take away start, as a regular expression: by default every run's.
  */
-export async function clearLeftChecks(page: Page): Promise<void> {
+export async function clearLeftChecks(page: Page, checks = '(Deployed|Staging|Compat) check '): Promise<void> {
   const nav = page.getByRole('navigation', { name: 'Main' });
   await nav.getByRole('button', { name: /Inbox/ }).click();
   const process = page.getByRole('dialog', { name: 'Process Inbox' });
-  for (let left = page.getByRole('button', { name: /^Assign (Deployed|Staging|Compat) check / }); await left.count(); ) {
+  for (let left = page.getByRole('button', { name: new RegExp(`^Assign ${checks}`) }); await left.count(); ) {
     const name = (await left.first().getAttribute('aria-label'))!.replace(/^Assign /, '');
     const row = page.getByRole('button', { name: `Assign ${name}`, exact: true });
     await left.first().click();
@@ -203,7 +206,7 @@ export async function clearLeftChecks(page: Page): Promise<void> {
   await nav.getByRole('button', { name: 'Week' }).click();
   // Its × takes a block off the calendar while editing, and puts a one off picked for the week back in To schedule.
   await editWeek(page);
-  for (let left = page.getByRole('button', { name: /^Remove (Deployed|Staging|Compat) check / }); await left.count(); ) {
+  for (let left = page.getByRole('button', { name: new RegExp(`^Remove ${checks}`) }); await left.count(); ) {
     const name = (await left.first().getAttribute('aria-label'))!;
     // Its click event, sent to the × itself: this is clean-up, not the journey under test. Checks left at the same time are
     // drawn side by side, and each one's × sits under the next block, which takes a real click (prod's Test, 20
@@ -214,7 +217,7 @@ export async function clearLeftChecks(page: Page): Promise<void> {
   }
   await page.getByRole('button', { name: 'Done editing' }).click();
   const lane = page.getByRole('region', { name: 'To schedule' });
-  for (let left = lane.getByRole('button', { name: /^(Deployed|Staging|Compat) check [^,]*, (.*, One off(, .*)?|One off, .*), to schedule$/ }); await left.count(); ) {
+  for (let left = lane.getByRole('button', { name: new RegExp(`^${checks}[^,]*, (.*, One off(, .*)?|One off, .*), to schedule$`) }); await left.count(); ) {
     const name = (await left.first().getAttribute('aria-label'))!;
     await left.first().click();
     await page.getByRole('group', { name: name.split(', ')[0] }).getByRole('button', { name: 'Mark done' }).click();

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -28,6 +29,8 @@ const (
 	// costs two per KB, so a transaction far above this is refused however long it waits.
 	maxTransactionBytes = 256 << 10
 	maxReadTries        = 5
+	// maxBatchKeys is the most keys DynamoDB takes in one BatchGetItem.
+	maxBatchKeys = 100
 	// maxThrottleWaits waits out the partition's write rate for about 15 seconds when each throttle comes straight back.
 	// A throttle the SDK retried first has spent its own backoff too, so throttleBudget also stops the waits. Past
 	// either the device tries again later, and what landed stays.
@@ -259,8 +262,10 @@ type storedState struct {
 	mark int64
 	// deleted is set once the person has asked to delete their account (internal/account).
 	deleted bool
-	records map[string]Fields
-	seqs    map[string]int64
+	// blocksIndexed is set once the user's time blocks from before by_block_end have their block_end.
+	blocksIndexed bool
+	records       map[string]Fields
+	seqs          map[string]int64
 }
 
 // read takes the counter before the records. A batch read isn't one snapshot, and the counter is all a write is
@@ -317,6 +322,10 @@ func (s *Store) readKeys(ctx context.Context, keys []map[string]types.AttributeV
 			}
 			if sk.Value == DeletedKey {
 				state.deleted = true
+				continue
+			}
+			if sk.Value == blocksIndexedKey {
+				state.blocksIndexed = true
 				continue
 			}
 			if sk.Value == generationKey {
@@ -828,6 +837,8 @@ const (
 	BlockEndIndex = "by_block_end"
 	// BlockEndAttribute is when a time block ends, as BlockEnd reads it, in epoch milliseconds.
 	BlockEndAttribute = "block_end"
+	// blocksIndexedKey marks a user whose time blocks from before by_block_end have their block_end, where they need one.
+	blocksIndexedKey = "meta#block_end"
 	// The table's generation is one item for every user, absent until the first restore from backup. The restore's last
 	// step writes a new one, which a counter can't stand in for: other devices may have moved it past an old cursor.
 	generationPK  = "meta"
@@ -957,6 +968,143 @@ func (s *Store) Record(ctx context.Context, sub, recordType, id string) (Fields,
 	}
 	fields, found := state.records[recordKey(recordType, id)]
 	return fields, found, nil
+}
+
+// Fetch reads one type's records by id, as stored, deleted ones included. An id with no record is left out.
+func (s *Store) Fetch(ctx context.Context, sub, recordType string, ids []string) (map[string]Fields, error) {
+	pk := &types.AttributeValueMemberS{Value: ddb.UserKey(sub)}
+	state := storedState{records: map[string]Fields{}, seqs: map[string]int64{}}
+	// DynamoDB refuses a batch that names a key twice.
+	for chunk := range slices.Chunk(slices.Compact(slices.Sorted(slices.Values(ids))), maxBatchKeys) {
+		keys := make([]map[string]types.AttributeValue, 0, len(chunk))
+		for _, id := range chunk {
+			keys = append(keys, map[string]types.AttributeValue{"pk": pk, "sk": &types.AttributeValueMemberS{Value: recordKey(recordType, id)}})
+		}
+		if err := s.readKeys(ctx, keys, &state); err != nil {
+			return nil, err
+		}
+	}
+	out := make(map[string]Fields, len(state.records))
+	for _, id := range ids {
+		if fields, ok := state.records[recordKey(recordType, id)]; ok {
+			out[id] = fields
+		}
+	}
+	return out, nil
+}
+
+// BlocksEndingAfter returns the user's time blocks that end at or after from, as stored, and may return some that end
+// before it, for the caller to check. It finds them through by_block_end, then reads them from the table, strongly
+// consistent. The index isn't: a block a device has just moved into the window can be missed for a moment, until the
+// next run.
+//
+// Blocks written before the index carry no block_end, so the first call for a user reads every block once, gives each
+// that ends at or after from its block_end, marks the user, and returns them all. A block that ends before from never
+// needs one: from only moves on, and a write that moves the block gives it its own.
+func (s *Store) BlocksEndingAfter(ctx context.Context, sub string, from time.Time) ([]Change, error) {
+	pk := &types.AttributeValueMemberS{Value: ddb.UserKey(sub)}
+	state := storedState{records: map[string]Fields{}, seqs: map[string]int64{}}
+	if err := s.readKeys(ctx, []map[string]types.AttributeValue{{"pk": pk, "sk": &types.AttributeValueMemberS{Value: blocksIndexedKey}}}, &state); err != nil {
+		return nil, err
+	}
+	if !state.blocksIndexed {
+		return s.indexBlocks(ctx, sub, from)
+	}
+	prefix := recordKey("time_block", "")
+	var ids []string
+	for items, err := range ddb.Pages(ctx, s.DB, &dynamodb.QueryInput{
+		TableName:                aws.String(s.Table),
+		IndexName:                aws.String(BlockEndIndex),
+		KeyConditionExpression:   aws.String("pk = :user AND #end >= :from"),
+		ExpressionAttributeNames: map[string]string{"#end": BlockEndAttribute},
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":user": pk,
+			":from": number(from.UnixMilli()),
+		},
+	}) {
+		if err != nil {
+			return nil, fmt.Errorf("sync: blocks: %w", err)
+		}
+		for _, item := range items {
+			sk, _ := item["sk"].(*types.AttributeValueMemberS)
+			if sk == nil || !strings.HasPrefix(sk.Value, prefix) {
+				return nil, errors.New("sync: blocks: not a time block")
+			}
+			ids = append(ids, strings.TrimPrefix(sk.Value, prefix))
+		}
+	}
+	found, err := s.Fetch(ctx, sub, "time_block", ids)
+	if err != nil {
+		return nil, err
+	}
+	changes := make([]Change, 0, len(found))
+	for _, id := range slices.Sorted(maps.Keys(found)) {
+		changes = append(changes, Change{Type: "time_block", ID: id, Fields: found[id]})
+	}
+	return changes, nil
+}
+
+// indexBlocks gives each of the user's time blocks that ends at or after from, and has no block_end, the one a write
+// would give it, unless a write has changed the block since it was read. Then it marks the user. It returns every block.
+func (s *Store) indexBlocks(ctx context.Context, sub string, from time.Time) ([]Change, error) {
+	pk := &types.AttributeValueMemberS{Value: ddb.UserKey(sub)}
+	prefix := recordKey("time_block", "")
+	var changes []Change
+	for items, err := range ddb.Pages(ctx, s.DB, &dynamodb.QueryInput{
+		TableName:              aws.String(s.Table),
+		ConsistentRead:         aws.Bool(true),
+		KeyConditionExpression: aws.String("pk = :user AND begins_with(sk, :prefix)"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":user":   pk,
+			":prefix": &types.AttributeValueMemberS{Value: prefix},
+		},
+	}) {
+		if err != nil {
+			return nil, fmt.Errorf("sync: index blocks: %w", err)
+		}
+		for _, item := range items {
+			sk, _ := item["sk"].(*types.AttributeValueMemberS)
+			if sk == nil {
+				return nil, errors.New("sync: index blocks: item has no sort key")
+			}
+			fields, err := fieldsFromItem(item)
+			if err != nil {
+				return nil, err
+			}
+			changes = append(changes, Change{Type: "time_block", ID: strings.TrimPrefix(sk.Value, prefix), Fields: fields})
+			end, ok := BlockEnd(fields)
+			if _, has := item[BlockEndAttribute]; has || !ok || end.Before(from) {
+				continue
+			}
+			seq, err := numberAttr(item["seq"])
+			if err != nil {
+				return nil, err
+			}
+			_, err = s.DB.UpdateItem(ctx, &dynamodb.UpdateItemInput{
+				TableName:                 aws.String(s.Table),
+				Key:                       map[string]types.AttributeValue{"pk": pk, "sk": sk},
+				UpdateExpression:          aws.String("SET #end = :end"),
+				ConditionExpression:       aws.String("seq = :seq AND attribute_not_exists(#end)"),
+				ExpressionAttributeNames:  map[string]string{"#end": BlockEndAttribute},
+				ExpressionAttributeValues: map[string]types.AttributeValue{":end": number(end.UnixMilli()), ":seq": number(seq)},
+			})
+			var failed *types.ConditionalCheckFailedException
+			if err != nil && !errors.As(err, &failed) {
+				return nil, fmt.Errorf("sync: index blocks: %w", err)
+			}
+		}
+	}
+	_, err := s.DB.UpdateItem(ctx, &dynamodb.UpdateItemInput{
+		TableName:                 aws.String(s.Table),
+		Key:                       map[string]types.AttributeValue{"pk": pk, "sk": &types.AttributeValueMemberS{Value: blocksIndexedKey}},
+		UpdateExpression:          aws.String("SET #value = :done"),
+		ExpressionAttributeNames:  map[string]string{"#value": "value"},
+		ExpressionAttributeValues: map[string]types.AttributeValue{":done": &types.AttributeValueMemberBOOL{Value: true}},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("sync: index blocks: %w", err)
+	}
+	return changes, nil
 }
 
 // Each calls fn with every record the user has, of every type, in type and id order, and stops at fn's first error. It

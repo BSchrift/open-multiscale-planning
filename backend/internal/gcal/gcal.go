@@ -94,6 +94,8 @@ const spreadOver = 15 * time.Minute
 // Records is the part of the sync store the worker uses.
 type Records interface {
 	List(ctx context.Context, sub, recordType string) ([]sync.Change, error)
+	Fetch(ctx context.Context, sub, recordType string, ids []string) (map[string]sync.Fields, error)
+	BlocksEndingAfter(ctx context.Context, sub string, from time.Time) ([]sync.Change, error)
 	Push(ctx context.Context, sub string, cursor int64, changes []sync.Change) (sync.Stats, error)
 }
 
@@ -186,7 +188,7 @@ func (g *Google) Run(ctx context.Context, sub, trigger, requestID string, calend
 		return nil
 	}
 	if errors.Is(err, errUnreadable) {
-		if peeked, peekErr := g.Connections.Peek(ctx, sub); peekErr == nil && peeked.Revoked {
+		if peeked, peekErr := g.Connections.Peek(ctx, sub); peekErr == nil && (peeked.Revoked || peeked.Disconnected) {
 			conn, err = peeked, nil
 		}
 	}
@@ -201,6 +203,18 @@ func (g *Google) Run(ctx context.Context, sub, trigger, requestID string, calend
 	if err != nil {
 		finish(append(failed(ErrorFailed), awsError(err)...)...)
 		return err
+	}
+	if conn.Disconnected {
+		// They disconnected while Google couldn't remove Time blocks: this run is another try at it, and nothing else. Not a
+		// failure of the worker's while Google still can't: the next run tries again.
+		if err := g.Disconnect(ctx, sub); err != nil {
+			finish(append(failed(ErrorFailed), awsError(err)...)...)
+			return err
+		}
+		finish(append([]any{"outcome", "disconnecting"}, obs.Metrics(g.Env, g.Now(), map[string]int{
+			"CalendarEventsChanged": 0, "CalendarRunFailures": 0,
+		})...)...)
+		return nil
 	}
 	if conn.Revoked {
 		// Already said: Google refused their token, and they've yet to connect again or disconnect. Google isn't asked.
@@ -594,44 +608,63 @@ func fieldString(fields sync.Fields, name string) string {
 
 func isDeleted(fields sync.Fields) bool { return fields["deleted_at"].V != nil }
 
-// desiredEvents returns the event each live block in the window should have, by event id.
-//
-// shortcut: this reads every block, task and practice record, which is fine for a few thousand; add an index by start
-// date if runs get slow.
+// desiredEvents returns the event each live block in the window should have, by event id. It reads only the blocks
+// that end after the window starts, and the tasks and practices those in the window name.
 func (g *Google) desiredEvents(ctx context.Context, sub string, from, to time.Time) (map[string]*calendar.Event, error) {
-	blocks, err := g.Records.List(ctx, sub, "time_block")
+	blocks, err := g.Records.BlocksEndingAfter(ctx, sub, from)
 	if err != nil {
 		return nil, err
 	}
-	titles := map[string]string{}
-	for _, recordType := range []string{"task", "practice"} {
-		records, err := g.Records.List(ctx, sub, recordType)
-		if err != nil {
-			return nil, err
-		}
-		for _, record := range records {
-			titles[record.Type+"#"+record.ID] = fieldString(record.Fields, "title")
-		}
+	type windowBlock struct {
+		id         string
+		task       string
+		practice   string
+		start, end time.Time
 	}
-
-	want := map[string]*calendar.Event{}
+	var live []windowBlock
+	named := map[string][]string{}
 	for _, block := range blocks {
 		start, end, ok := blockTimes(block.Fields)
 		if !ok || isDeleted(block.Fields) || block.Fields["cancelled"].V == true || !end.After(from) || !start.Before(to) {
 			continue
 		}
-		title := titles["task#"+fieldString(block.Fields, "task_id")]
+		b := windowBlock{block.ID, fieldString(block.Fields, "task_id"), fieldString(block.Fields, "practice_id"), start, end}
+		live = append(live, b)
+		if b.task != "" {
+			named["task"] = append(named["task"], b.task)
+		}
+		if b.practice != "" {
+			named["practice"] = append(named["practice"], b.practice)
+		}
+	}
+	titles := map[string]string{}
+	for _, recordType := range []string{"task", "practice"} {
+		if len(named[recordType]) == 0 {
+			continue
+		}
+		records, err := g.Records.Fetch(ctx, sub, recordType, named[recordType])
+		if err != nil {
+			return nil, err
+		}
+		for id, fields := range records {
+			titles[recordType+"#"+id] = fieldString(fields, "title")
+		}
+	}
+
+	want := map[string]*calendar.Event{}
+	for _, b := range live {
+		title := titles["task#"+b.task]
 		if title == "" {
-			title = titles["practice#"+fieldString(block.Fields, "practice_id")]
+			title = titles["practice#"+b.practice]
 		}
 		if title == "" {
 			title = fallbackTitle
 		}
-		id := EventID(block.ID)
+		id := EventID(b.id)
 		want[id] = &calendar.Event{
 			Id: id, Summary: truncate(title, maxTitleRunes), Description: eventText, Status: "confirmed",
-			Start:     &calendar.EventDateTime{DateTime: start.UTC().Format(time.RFC3339)},
-			End:       &calendar.EventDateTime{DateTime: end.UTC().Format(time.RFC3339)},
+			Start:     &calendar.EventDateTime{DateTime: b.start.UTC().Format(time.RFC3339)},
+			End:       &calendar.EventDateTime{DateTime: b.end.UTC().Format(time.RFC3339)},
 			Reminders: &calendar.EventReminders{UseDefault: false, ForceSendFields: []string{"UseDefault"}},
 		}
 	}

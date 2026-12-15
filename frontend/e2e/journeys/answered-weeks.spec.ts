@@ -16,8 +16,8 @@ const nextDay = (day: string) => new Date(Date.parse(`${day}T12:00:00Z`) + 86_40
 /** Plans this week from Today: picks, Place the rest at suggested times, Review, Finish. Returns where they went. */
 async function planWeek(page: Page, phone: boolean, picks: readonly string[]) {
   await tab(page, phone, 'Today');
+  // Nothing in the Inbox, so planning opens on Pick tasks.
   await startPlanningThenUndo(page);
-  await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
   const project = page.getByRole('region', { name: 'Finish the first draft' });
   for (const t of picks) await project.getByRole('button', { name: new RegExp(`^Add .*to this week: ${t}$`) }).click();
   const steps = page.getByRole('navigation', { name: 'Planning steps' });

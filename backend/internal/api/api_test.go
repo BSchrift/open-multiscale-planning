@@ -43,11 +43,12 @@ func (f *fakeSyncer) Sync(_ context.Context, sub string, req sync.Request) (sync
 }
 
 type fakeCalendar struct {
-	sub, state, code string
-	url              string
-	disconnected     bool
-	notified         []Notification
-	err              error
+	sub, state, code, returnTo string
+	// url is the consent's, and back where the callback sends the browser.
+	url, back    string
+	disconnected bool
+	notified     []Notification
+	err          error
 }
 
 func (f *fakeCalendar) Notify(_ context.Context, n Notification) error {
@@ -55,13 +56,18 @@ func (f *fakeCalendar) Notify(_ context.Context, n Notification) error {
 	return f.err
 }
 
-func (f *fakeCalendar) Connect(_ context.Context, sub string) (string, error) {
-	f.sub = sub
+func (f *fakeCalendar) Connect(_ context.Context, sub, returnTo string) (string, error) {
+	f.sub, f.returnTo = sub, returnTo
 	return f.url, f.err
 }
 
-func (f *fakeCalendar) Callback(_ context.Context, state, code string) error {
+func (f *fakeCalendar) Callback(_ context.Context, state, code string) (string, error) {
 	f.state, f.code = state, code
+	return f.back, f.err
+}
+
+func (f *fakeCalendar) Finish(_ context.Context, sub, state, code string) error {
+	f.sub, f.state, f.code = sub, state, code
 	return f.err
 }
 
@@ -219,7 +225,7 @@ func TestNoAnswerIsCached(t *testing.T) {
 
 func TestProtectedRoutesRefuseWithoutASub(t *testing.T) {
 	s, _ := newServer(&fakeSyncer{}, &fakeCalendar{})
-	for _, target := range []string{"/sync", "/calendar/connect", "/calendar/refresh", "/calendar/disconnect"} {
+	for _, target := range []string{"/sync", "/calendar/connect", "/calendar/finish", "/calendar/refresh", "/calendar/disconnect"} {
 		if rec := do(s, "POST", target, "{}", ""); rec.Code != 401 {
 			t.Errorf("%s: %d", target, rec.Code)
 		}
@@ -418,12 +424,28 @@ func TestLogsNeverCarryValuesTitlesOrTokens(t *testing.T) {
 func TestCalendarConnect(t *testing.T) {
 	calendar := &fakeCalendar{url: "https://consent.example.test/start"}
 	s, _ := newServer(&fakeSyncer{}, calendar)
-	rec := do(s, "POST", "/calendar/connect", "", testSub)
+	rec := do(s, "POST", "/calendar/connect", `{"return":"multiscale://auth/callback"}`, testSub)
 	if rec.Code != 200 || strings.TrimSpace(rec.Body.String()) != `{"url":"https://consent.example.test/start"}` {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
-	if calendar.sub != testSub {
-		t.Fatalf("sub %q", calendar.sub)
+	if calendar.sub != testSub || calendar.returnTo != "multiscale://auth/callback" {
+		t.Fatalf("%+v", calendar)
+	}
+}
+
+// An app from before consents came back to it sends no return address, and is refused as any address not the app's is.
+func TestCalendarConnectRefusesAReturnThatIsNotTheApps(t *testing.T) {
+	calendar := &fakeCalendar{err: ErrInvalidReturn}
+	s, logs := newServer(&fakeSyncer{}, calendar)
+	for _, body := range []string{"", "{}", "junk", `{"return":"https://elsewhere.example.test/"}`} {
+		logs.Reset()
+		rec := do(s, "POST", "/calendar/connect", body, testSub)
+		if rec.Code != 400 || strings.TrimSpace(rec.Body.String()) != `{"error":"invalid_return"}` || logLine(t, logs)["error_type"] != "invalid_return" {
+			t.Fatalf("%q: %d %s", body, rec.Code, rec.Body)
+		}
+	}
+	if calendar.returnTo != "https://elsewhere.example.test/" {
+		t.Fatalf("%+v", calendar)
 	}
 }
 
@@ -468,12 +490,13 @@ func TestCalendarNotifyNeedsNoTokenAndAnswersAlikeTakenOrNot(t *testing.T) {
 	}
 }
 
-func TestCalendarCallbackNeedsNoTokenAndChecksItsInput(t *testing.T) {
-	calendar := &fakeCalendar{}
+// The callback only sends the browser back to the app, which finishes the consent signed in.
+func TestCalendarCallbackNeedsNoTokenAndSendsTheBrowserBackToTheApp(t *testing.T) {
+	calendar := &fakeCalendar{back: "multiscale://auth/callback?calendar_code=google-code&calendar_state=signed-state"}
 	s, logs := newServer(&fakeSyncer{}, calendar)
 	rec := do(s, "GET", "/calendar/callback?state=signed-state&code=google-code", "", "")
-	if rec.Code != 200 || calendar.state != "signed-state" || calendar.code != "google-code" {
-		t.Fatalf("%d %+v", rec.Code, calendar)
+	if rec.Code != 302 || rec.Header().Get("Location") != calendar.back || calendar.state != "signed-state" || calendar.code != "google-code" {
+		t.Fatalf("%d %v %+v", rec.Code, rec.Header(), calendar)
 	}
 	if strings.Contains(logs.String(), "google-code") || strings.Contains(logs.String(), "signed-state") {
 		t.Fatalf("leak: %s", logs)
@@ -490,27 +513,57 @@ func TestCalendarCallbackErrors(t *testing.T) {
 		err    error
 		status int
 	}{
-		"forged state":          {ErrInvalidState, 400},
-		"google down":           {errors.New("upstream"), 502},
-		"account taken":         {ErrAccountTaken, 409},
-		"a permission unticked": {ErrScopesMissing, 400},
+		"forged state": {ErrInvalidState, 400},
+		"no state key": {errors.New("ssm down"), 502},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			s, _ := newServer(&fakeSyncer{}, &fakeCalendar{err: c.err})
-			if rec := do(s, "GET", "/calendar/callback?state=s&code=c", "", ""); rec.Code != c.status {
-				t.Fatalf("%d", rec.Code)
+			if rec := do(s, "GET", "/calendar/callback?state=s&code=c", "", ""); rec.Code != c.status || rec.Body.String() != "Calendar not connected." || rec.Header().Get("Location") != "" {
+				t.Fatalf("%d %s", rec.Code, rec.Body)
 			}
 		})
 	}
 }
 
-// A Google account someone else connected is refused in words that say what to do.
-func TestCalendarCallbackSaysWhenTheGoogleAccountIsTaken(t *testing.T) {
-	s, _ := newServer(&fakeSyncer{}, &fakeCalendar{err: ErrAccountTaken})
-	rec := do(s, "GET", "/calendar/callback?state=s&code=c", "", "")
-	if !strings.Contains(rec.Body.String(), "This Google account is connected to another Multiscale account. Disconnect it there, or connect a different Google account.") {
-		t.Fatalf("%s", rec.Body)
+// The app finishes a consent signed in, and the person it's for is the one signed in.
+func TestCalendarFinishPassesTheSubAndWhatTheCallbackSentBack(t *testing.T) {
+	calendar := &fakeCalendar{}
+	s, logs := newServer(&fakeSyncer{}, calendar)
+	rec := do(s, "POST", "/calendar/finish", `{"state":"signed-state","code":"google-code"}`, testSub)
+	if rec.Code != 204 || calendar.sub != testSub || calendar.state != "signed-state" || calendar.code != "google-code" {
+		t.Fatalf("%d %+v", rec.Code, calendar)
+	}
+	if strings.Contains(logs.String(), "google-code") || strings.Contains(logs.String(), "signed-state") {
+		t.Fatalf("leak: %s", logs)
+	}
+	for _, body := range []string{"", "junk", "{}", `{"state":"s"}`, `{"code":"c"}`, `{"state":"","code":"c"}`} {
+		if rec := do(s, "POST", "/calendar/finish", body, testSub); rec.Code != 400 || strings.TrimSpace(rec.Body.String()) != `{"error":"invalid_callback"}` {
+			t.Errorf("%q: %d %s", body, rec.Code, rec.Body)
+		}
+	}
+}
+
+// Each refusal has its code, which the app shows in words that say what to do.
+func TestCalendarFinishErrors(t *testing.T) {
+	cases := map[string]struct {
+		err    error
+		status int
+		code   string
+	}{
+		"forged, used, or another's": {ErrInvalidState, 400, "invalid_state"},
+		"a permission unticked":      {ErrScopesMissing, 400, "google_scopes_missing"},
+		"account taken":              {ErrAccountTaken, 409, "google_account_taken"},
+		"google down":                {errors.New("upstream"), 502, "calendar_failed"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			s, logs := newServer(&fakeSyncer{}, &fakeCalendar{err: c.err})
+			rec := do(s, "POST", "/calendar/finish", `{"state":"s","code":"c"}`, testSub)
+			if rec.Code != c.status || strings.TrimSpace(rec.Body.String()) != `{"error":"`+c.code+`"}` || logLine(t, logs)["error_type"] != c.code {
+				t.Fatalf("%d %s", rec.Code, rec.Body)
+			}
+		})
 	}
 }
 
@@ -526,10 +579,9 @@ func TestCalendarFailuresAndAbsence(t *testing.T) {
 	}
 
 	bare, _ := newServer(&fakeSyncer{}, nil)
-	for method, target := range map[string]string{"POST": "/calendar/connect", "GET": "/calendar/callback?state=s&code=c"} {
-		sub := testSub
-		if rec := do(bare, method, target, "", sub); rec.Code != 501 {
-			t.Errorf("%s: %d", target, rec.Code)
+	for _, route := range [][2]string{{"POST", "/calendar/connect"}, {"POST", "/calendar/finish"}, {"GET", "/calendar/callback?state=s&code=c"}} {
+		if rec := do(bare, route[0], route[1], `{"state":"s","code":"c"}`, testSub); rec.Code != 501 {
+			t.Errorf("%s: %d", route[1], rec.Code)
 		}
 	}
 }

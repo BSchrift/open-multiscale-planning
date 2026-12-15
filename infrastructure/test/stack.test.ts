@@ -159,19 +159,19 @@ describe('API', () => {
     return hit[1].Properties;
   };
 
-  it('has exactly the fourteen routes, the files ones whether or not the environment stores files', () => {
+  it('has exactly the fifteen routes, the files ones whether or not the environment stores files', () => {
     const keys = ofType('AWS::ApiGatewayV2::Route').map(([, r]) => r.Properties.RouteKey).sort();
     assert.deepEqual(keys, [
       'GET /account/export', 'GET /calendar/callback', 'GET /files/usage', 'POST /account/delete', 'POST /account/export', 'POST /account/status',
-      'POST /calendar/connect', 'POST /calendar/disconnect', 'POST /calendar/notify', 'POST /calendar/refresh', 'POST /files/download', 'POST /files/upload',
-      'POST /sync', 'POST /v1/logs',
+      'POST /calendar/connect', 'POST /calendar/disconnect', 'POST /calendar/finish', 'POST /calendar/notify', 'POST /calendar/refresh',
+      'POST /files/download', 'POST /files/upload', 'POST /sync', 'POST /v1/logs',
     ]);
   });
 
   it("protects every route with the JWT authorizer except Google's callback and notifications and a lapsed token's account status", () => {
     for (const key of [
-      'POST /sync', 'POST /calendar/connect', 'POST /calendar/refresh', 'POST /calendar/disconnect', 'POST /v1/logs', 'POST /files/upload',
-      'POST /files/download', 'GET /files/usage', 'POST /account/export', 'GET /account/export', 'POST /account/delete',
+      'POST /sync', 'POST /calendar/connect', 'POST /calendar/finish', 'POST /calendar/refresh', 'POST /calendar/disconnect', 'POST /v1/logs',
+      'POST /files/upload', 'POST /files/download', 'GET /files/usage', 'POST /account/export', 'GET /account/export', 'POST /account/delete',
     ]) {
       assert.equal(route(key).AuthorizationType, 'JWT', key);
       assert.ok(route(key).AuthorizerId, key);
@@ -256,9 +256,11 @@ describe('Lambdas', () => {
     assert.equal(env.SSM_PREFIX, '/multiscale/staging');
     // Exactly what the Go code reads: the metric namespace comes from ENV_NAME there, so it isn't passed twice.
     assert.deepEqual(Object.keys(env).sort(), [
-      'ACCOUNT_FUNCTION_NAME', 'API_URL', 'CALENDAR_QUEUE_URL', 'ENV_NAME', 'GOOGLE_TOKEN_KEY', 'SSM_PREFIX', 'TABLE_NAME',
+      'ACCOUNT_FUNCTION_NAME', 'API_URL', 'APP_RETURN_URLS', 'CALENDAR_QUEUE_URL', 'ENV_NAME', 'GOOGLE_TOKEN_KEY', 'SSM_PREFIX', 'TABLE_NAME',
       'USER_POOL_CLIENT_IDS', 'USER_POOL_ID',
     ]);
+    // A Google consent goes back only to where sign-in does.
+    assert.equal(env.APP_RETURN_URLS, 'multiscale://auth/callback');
     // The app's client and the integration suite's, which a lapsed token may be from.
     assert.equal(env.USER_POOL_CLIENT_IDS['Fn::Join'][1].length, 3);
     assert.ok(env.API_URL);
@@ -1360,6 +1362,8 @@ describe('DNS', () => {
       // The zone's own name, which Cognito needs to resolve, is the app.
       z.hasResourceProperties('AWS::Route53::RecordSet', { Name: `${zone}.`, Type: 'A', AliasTarget: Match.objectLike({}) });
       z.hasResourceProperties('AWS::Cognito::UserPoolClient', { ClientName: 'app', CallbackURLs: Match.arrayWith([`https://${zone}/auth/callback`]) });
+      // And a Google consent started there goes back there.
+      z.hasResourceProperties('AWS::Lambda::Function', { Environment: { Variables: Match.objectLike({ APP_RETURN_URLS: `multiscale://auth/callback,https://${zone}/auth/callback` }) } });
       z.hasOutput('WebUrl', { Value: `https://${zone}` });
     });
 

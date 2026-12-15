@@ -111,6 +111,9 @@ type Google struct {
 	// APIURL is empty for the real Calendar API.
 	AuthURL, TokenURL, RevokeURL, APIURL string
 	RedirectURL                          string
+	// ReturnURLs are the app's own addresses, the ones sign-in returns to, where the callback sends a consent back to be
+	// finished. A loopback one listed without a port takes any port, as a web app run locally has.
+	ReturnURLs []string
 	// Trigger starts one person's run, from the API's side.
 	Trigger func(ctx context.Context, sub string) error
 	// Queue starts many people's runs, from the worker's side: the schedule's and the stream's.

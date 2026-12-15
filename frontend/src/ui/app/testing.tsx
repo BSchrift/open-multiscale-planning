@@ -318,6 +318,7 @@ export function fakeSync({ email = null }: { email?: string | null } = {}) {
     connectCalendar: vi.fn(async () => undefined),
     refreshCalendar: vi.fn(async () => undefined),
     disconnectCalendar: vi.fn(async () => undefined),
+    onCalendarConnect: () => () => {},
     stop: vi.fn(),
     email: vi.fn(async () => email),
     eraseAndSignIn: vi.fn(async () => undefined),

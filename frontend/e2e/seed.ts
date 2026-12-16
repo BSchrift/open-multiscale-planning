@@ -359,3 +359,17 @@ export async function expectNoSideways(popup: Locator) {
   expect(fit.past).toEqual([]);
   expect(fit.scroll).toBeLessThanOrEqual(fit.client);
 }
+
+/**
+ * Opens stretch planning from the Plan page, in scope: the stretch card's one button when it has one, else More for
+ * Plan's Plan the next stretch early, or Plan without a cadence. The last release's page, which compat runs beside this
+ * one, had a button of its own for each way in.
+ */
+export async function planStretch(page: Page, scope: Page | Locator = page, timeout?: number): Promise<void> {
+  const button = scope.getByRole('button', { name: /^(Keep planning the stretch|Plan (the next|your first) stretch|Continue planning|Plan now|Plan without a cadence)$/ });
+  const more = scope.getByRole('button', { name: 'More for Plan' });
+  await expect(button.or(more).first()).toBeVisible(timeout ? { timeout } : {});
+  if (await button.count()) return button.first().click();
+  await more.click();
+  await page.getByRole('menuitem', { name: /^(Plan the next stretch early|Plan without a cadence)$/ }).click();
+}

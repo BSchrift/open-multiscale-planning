@@ -3,7 +3,7 @@ import type { BrowserContext, Page } from '@playwright/test';
 import { deleteFromProcess, goals, tab } from './journeys/journey';
 import { everyScreenLoaded, expectSaved, goOffline, reloadOnline, SCREEN_URLS } from './offline';
 import type { Offline } from './offline';
-import { grabMouse, openSeeded, pane, planPrompt, readRecord, settled, startPlanningOnToday, startPlanningThenUndo } from './seed';
+import { grabMouse, openSeeded, pane, planPrompt, planStretch, readRecord, settled, startPlanningOnToday, startPlanningThenUndo } from './seed';
 import type { Seed } from './seed';
 import { askOnBlock, openStrip, showNow } from './today';
 
@@ -485,20 +485,20 @@ test('plans the next stretch offline: a milestone in, then Finish', async ({ pag
     { type: 'milestone', id: 'm2', fields: { project_id: 'p1', title: 'Share a loaf', due: '2027-05-01' } },
   ]);
   await tab(page, phone, 'Plan');
-  await page.getByRole('button', { name: 'Plan now' }).click();
+  await planStretch(page);
   await steps(page).getByRole('button', { name: /Projects/ }).click();
   await page.getByRole('button', { name: 'Add milestone Share a loaf to this plan' }).click();
   await expect(page.getByRole('button', { name: 'Undo: Added Share a loaf to this plan, by Mar 31.' })).toBeVisible();
   await steps(page).getByRole('button', { name: /Finish/ }).click();
   await (phone ? page.locator('.flowdock').getByRole('button', { name: 'Finish' }) : page.getByRole('button', { name: 'Finish', exact: true })).click();
   await expect(page.getByText('Your plan for Jan 1 to Mar 31 is set.')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Next plan, Jan 1 to Mar 31' })).toContainText('Share a loaf');
+  await expect(page.getByRole('region', { name: 'Next stretch, Jan 1 to Mar 31' })).toContainText('Share a loaf');
   expect(await readRecord(page, 'settings', 'settings')).toMatchObject({ plan_stretch: { last_planned: '2027-01-01' } });
   await expectSaved(page, 'settings', 'settings', { plan_stretch: { last_planned: '2027-01-01' } });
 
   await reloadOnline(page, offline);
   await tab(page, phone, 'Plan');
-  await expect(page.getByRole('region', { name: 'Next plan, Jan 1 to Mar 31' })).toContainText('Share a loaf');
+  await expect(page.getByRole('region', { name: 'Next stretch, Jan 1 to Mar 31' })).toContainText('Share a loaf');
   expectOffline(offline);
 });
 

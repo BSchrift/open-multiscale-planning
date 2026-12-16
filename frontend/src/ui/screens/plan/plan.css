@@ -529,3 +529,303 @@
   flex: none;
   flex-wrap: nowrap;
 }
+
+/* The Plan page's stretch: its card, every project in its plan on one timeline, then one offs and practices. */
+[data-layout] .plantitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+[data-layout] .plantitle h1 {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+[data-layout] .stcard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4);
+}
+
+[data-layout] .stcard > div:last-child:has(.btn) {
+  margin-top: var(--space-2);
+}
+
+[data-layout] .stlabel,
+[data-layout] .sttitle {
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+  font-weight: var(--fw-strong);
+}
+
+[data-layout] .stcard .small {
+  color: var(--ink-2);
+}
+
+[data-layout] .stcard .small .latetext {
+  color: var(--danger);
+}
+
+[data-layout] .stnone {
+  align-items: center;
+  gap: var(--space-2);
+}
+
+[data-layout] .stinfo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink-2);
+}
+
+[data-layout] .stproj,
+[data-layout] .stlist {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-3) var(--space-4) var(--space-1);
+}
+
+[data-layout] .sthead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-bottom: var(--space-1);
+}
+
+/* The months are placed, so they don't size the axis: it takes their line's height, which grows with the text size. */
+[data-layout] .staxis {
+  position: relative;
+  height: var(--lh-caption);
+  color: var(--ink-3);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+}
+
+[data-layout] .staxis span {
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+}
+
+[data-layout] .strow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-3) 0;
+  border: 0;
+  border-top: var(--border-hairline) solid var(--hairline);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+}
+
+[data-layout] .stname {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+[data-layout] .stline,
+[data-layout] .stnext {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+[data-layout] .stline .grow {
+  overflow-wrap: anywhere;
+}
+
+[data-layout] .sttasks {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--accent-text);
+  font-size: var(--fs-label);
+  font-weight: var(--fw-strong);
+  white-space: nowrap;
+}
+
+[data-layout] .sttasks .ico {
+  color: var(--ink-3);
+}
+
+[data-layout] .stnext {
+  font-size: var(--fs-label);
+}
+
+[data-layout] .sttrack {
+  width: 100%;
+  border-radius: var(--radius-block);
+}
+
+/* The project's span: the stretch's edges square off a span that runs on past them. */
+[data-layout] .stbar {
+  position: absolute;
+  top: var(--space-1);
+  bottom: var(--space-1);
+  border: var(--border-hairline) solid var(--project);
+  border-radius: var(--radius-block);
+  background: var(--project-tint);
+}
+
+[data-layout] .stbar.before {
+  border-left: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+[data-layout] .stbar.after {
+  border-right: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+[data-layout] .sttrack .gdia {
+  top: 50%;
+  margin-top: calc(-1 * var(--space-1) - 1px);
+}
+
+[data-layout] .stlegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-2) 0;
+  border-top: var(--border-hairline) solid var(--hairline);
+  color: var(--ink-2);
+}
+
+[data-layout] .stlegend span {
+  display: inline-flex;
+  align-items: center;
+}
+
+[data-layout] .sttodaykey {
+  display: inline-block;
+  width: 2px;
+  height: var(--space-3);
+  margin-right: var(--space-2);
+  background: var(--ink);
+}
+
+[data-layout] .stmore,
+[data-layout] .stitem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-2) 0;
+  border: 0;
+  border-top: var(--border-hairline) solid var(--hairline);
+  background: transparent;
+  color: var(--ink-2);
+  text-align: left;
+  font: inherit;
+}
+
+[data-layout] .stmore .ico,
+[data-layout] .stitem .ico {
+  flex: none;
+  color: var(--ink-3);
+}
+
+[data-layout] .stlist .sttitle + .stitem {
+  border-top: 0;
+}
+
+[data-layout] .stitem {
+  color: var(--ink);
+}
+
+[data-layout] .stitemtext {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+[data-layout] .stdot {
+  flex: none;
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-circle);
+}
+
+[data-layout] .stdot.oo {
+  background: var(--oneoff);
+}
+
+[data-layout] .stdot.pr {
+  background: var(--practice);
+}
+
+[data-layout] .stpair {
+  display: contents;
+}
+
+[data-layout] .stdetail {
+  padding: 0 0 var(--space-3);
+}
+
+/* Desktop: the stretch card takes half the width, a row's name sits beside its track, and one offs beside practices.
+   Narrower, or with large text, they stack as on phone. */
+[data-layout='desktop'] .sttop,
+[data-layout='desktop'] .stpair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+
+[data-layout='desktop'] .sthead,
+[data-layout='desktop'] .strow {
+  display: grid;
+  grid-template-columns: minmax(0, 330px) minmax(0, 1fr);
+  column-gap: var(--space-6);
+  align-items: center;
+}
+
+[data-layout='desktop'] .strow {
+  padding: var(--space-3) var(--space-4);
+  margin: 0 calc(-1 * var(--space-4));
+  width: calc(100% + 2 * var(--space-4));
+}
+
+[data-layout='desktop'] .strow:hover,
+[data-layout='desktop'] .strow.open {
+  background: var(--wash);
+}
+
+[data-layout='desktop'] .strow:focus-visible {
+  outline-offset: -2px;
+}
+
+[data-layout='desktop'] .stitemtext {
+  flex-direction: row;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+@media (max-width: 880px) {
+  [data-layout='desktop'] .sttop,
+  [data-layout='desktop'] .stpair,
+  [data-layout='desktop'] .sthead,
+  [data-layout='desktop'] .strow {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { openSeeded, readRecord, startPlanningThenUndo, textSize } from './seed';
+import { openSeeded, planStretch, readRecord, startPlanningThenUndo, textSize } from './seed';
 import type { Seed } from './seed';
 
 // Tags in weekly planning: the tag filter's slot on the Inbox step, Pick tasks and Schedule, which carries from one
@@ -108,7 +108,7 @@ test('planning ahead: the Inbox step shows only #errands, and Process walks thos
   ]);
   // A tab on both layouts: on phone, Plan took Week's place in the tab bar.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
-  await page.getByRole('button', { name: 'Plan now' }).click();
+  await planStretch(page);
   await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: /Inbox/ }).click();
   await expect(page.locator('.inboxrow')).toHaveCount(3);
   await expect(page.locator('.inboxrow').filter({ hasText: 'Book the car service' }).locator('.tagpill')).toHaveText(['#errands', '#calls']);

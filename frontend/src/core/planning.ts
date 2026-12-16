@@ -34,7 +34,7 @@ import { applyPlanChange, oneOffCandidates, planningDue, planStretch, taskDue } 
 import type { PlanChange, RecordWrite, Stretch } from './plan';
 import { blocksInRange, inboxCount, taskBlocks } from './queries';
 import type { BlockRow } from './queries';
-import { isAway } from './queue';
+import { isAway, missedAfterGap } from './queue';
 import type { QueueItem } from './queue';
 import { recentMissed, REMINDER_ACTION } from './reminders';
 import { getRecord, getSettings, listRecords, SETTINGS_ID, weekPlanId } from './records';
@@ -320,7 +320,7 @@ export interface PlanCardInput {
   inbox: number;
   queue: readonly QueueItem[];
   picks: readonly WeekPick[];
-  /** Recent blocks, for the missed ones. */
+  /** Recent blocks, such as the last 90 days, for the missed ones and time away. */
   blocks: readonly BlockRow[];
   away: readonly AwayPeriod[];
   /** Open tasks, for the one offs due and whether there's anything to plan. */
@@ -339,6 +339,8 @@ export interface PlanCard {
   counts: string[];
   /** Before the week starts, when a time can be chosen for it. */
   before: boolean;
+  /** After time away, the missed blocks Start planning marks Missed. */
+  gap: BlockRow[];
 }
 
 /**
@@ -353,18 +355,22 @@ export function planCard(input: PlanCardInput, clock: Clock): PlanCard | null {
   if (ahead && instantMs(ahead.start) <= clock.now()) return null;
   const on = today(clock);
   const { week } = p;
-  const base = { planning: p, before: on < week };
+  const gap = missedAfterGap(input.blocks, input.away, clock) ?? [];
+  const base = { planning: p, before: on < week, gap };
   if (p.plan?.planning_skipped_at) return { ...base, state: 'skipped', title: `${formatDays(week, addDays(week, 6))} not planned`, counts: [] };
   const title = `Plan ${formatDays(on > week ? on : week, addDays(week, 6))}`;
   if (ahead) return { ...base, state: 'set', title, counts: [] };
 
-  const { need, missed } = weekWaiting(week, { ...input, clock });
+  const waiting = weekWaiting(week, { ...input, clock });
+  const { need } = waiting;
+  // After time away, what Start planning marks, counting each task once, as Needs a new time will.
+  const missed = gap.length ? new Set(gap.map((b) => b.task_id)).size : waiting.missed;
   const ctx = { settings: input.settings, clock, away: input.away };
   const due = oneOffCandidates(input.tasks, { weekStart: week, picks: [], blocks: [] }, ctx).filter((c) => taskDue(c.task, null, week, ctx).dueDay != null).length;
   const work = input.tasks.some((t) => t.kind !== 'planning' && !t.done_at && !t.cancelled_at && !t.deleted_at) || input.practices.some((x) => x.state === 'active' && !x.deleted_at);
   if (!input.inbox && !need && !missed && !work) return null;
-  const waiting = [input.inbox ? `${input.inbox} in your Inbox` : '', need ? `${need} ${need === 1 ? 'needs' : 'need'} a new time` : '', missed ? `${missed} missed` : ''];
-  const counts = on > week ? [plural(diffDays(on, addDays(week, 6)) + 1, 'day left', 'days left'), ...waiting] : [...waiting, due ? `${plural(due, 'one off', 'one offs')} due` : ''];
+  const parts = [input.inbox ? `${input.inbox} in your Inbox` : '', need ? `${need} ${need === 1 ? 'needs' : 'need'} a new time` : '', missed ? `${missed} missed` : ''];
+  const counts = on > week ? [plural(diffDays(on, addDays(week, 6)) + 1, 'day left', 'days left'), ...parts] : [...parts, due ? `${plural(due, 'one off', 'one offs')} due` : ''];
   return { ...base, state: 'card', title, counts: counts.filter(Boolean) };
 }
 

@@ -105,7 +105,7 @@ const rows: Row[] = [
     async open() {
       const t = await goals('phone');
       await userEvent.click(await screen.findByRole('button', { name: /Practices with no goal/ }));
-      await userEvent.click(screen.getByRole('button', { name: '+ Practice' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Add practice' }));
       const form = screen.getByRole('form', { name: 'Add practice' });
       const field = within(form).getByLabelText('Name');
       return { t, field, submit: () => userEvent.click(within(form).getByRole('button', { name: 'Add practice' })), saved: newest('practice', ['pr1']) };

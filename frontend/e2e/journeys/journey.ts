@@ -74,7 +74,7 @@ export function projectScope(page: Page, phone: boolean, name: string): Locator 
 export async function addProject(page: Page, phone: boolean, goal: string, name: string, ends: string) {
   const g = page.getByRole('button', { name: new RegExp(`^${goal}`) }).first();
   if ((await g.getAttribute('aria-expanded')) !== 'true') await g.click();
-  await page.getByRole('button', { name: phone ? '+ Project' : 'Add project' }).click();
+  await page.getByRole('button', { name: 'Add project' }).click();
   const form = page.getByRole('form', { name: 'Add project' });
   await form.getByLabel('Name').fill(name);
   await form.getByLabel('Ends').fill(ends);

@@ -3,12 +3,13 @@
 //   const { data } = useQuery((sql) => inboxTasks(sql), []);
 //   const capture = useMutation(async (w, title: string) => w.create('task', { kind: 'inbox', title }));
 //
-// useQuery re-runs on every database change, whether from this screen, another window or a sync. Pass everything
-// the query depends on in deps. useMutation groups one user action into one transaction and surfaces failures.
+// useQuery re-runs on every database change, whether from this screen, another window or a sync, while its screen is
+// in sight. Pass everything the query depends on in deps. useMutation groups one user action into one transaction and
+// surfaces failures.
 // Read "now" with useNow or useToday rather than Date, so tests can fix it. State that isn't data, such as which
 // row is open, stays in useState; useStickyState keeps it across restarts on this device only.
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { DependencyList, ReactNode } from 'react';
 import type { Clock } from '../../core/clock';
 import { today as todayOf } from '../../core/dates';
@@ -36,11 +37,19 @@ export interface App {
   updates?: Updater;
   /** When the running bundle was built: its commit's time in seconds. What's new dates an update by it. */
   build?: number;
+  /** The public site's privacy policy, for Settings to link to; absent in a build with no site. */
+  privacyUrl?: string;
   /** The changes made in this window, for Undo after their toasts have gone. */
   history: UndoHistory;
 }
 
 const AppContext = createContext<App | null>(null);
+
+/**
+ * Inside a page's pane, whether it's in sight, so what it draws outside itself, such as a sheet, hides with it, and its
+ * queries wait to read until it shows. Null outside the panes: in a flow or an overlay.
+ */
+export const PaneShown = createContext<boolean | null>(null);
 
 export function useApp(): App {
   const app = useContext(AppContext);
@@ -80,13 +89,14 @@ export function AppProvider(props: {
   build?: number;
   /** A test's own history, to undo from after a toast has gone. */
   history?: UndoHistory;
+  privacyUrl?: string | undefined;
   children: ReactNode;
 }) {
-  const { platform, clock, sync, updates, build, children } = props;
+  const { platform, clock, sync, updates, build, privacyUrl, children } = props;
   const layout = useLayout(platform, props.layout);
   const made = useMemo(() => createUndoHistory({ db: platform.db, clock, sync: async () => sync?.syncNow() }), [platform, clock, sync]);
   const history = props.history ?? made;
-  const app = useMemo(() => ({ platform, db: platform.db, clock, layout, sync, updates, build, history }), [platform, clock, layout, sync, updates, build, history]);
+  const app = useMemo(() => ({ platform, db: platform.db, clock, layout, sync, updates, build, privacyUrl, history }), [platform, clock, layout, sync, updates, build, privacyUrl, history]);
   return (
     <AppContext.Provider value={app}>
       <UndoHistoryContext.Provider value={history}>{children}</UndoHistoryContext.Provider>
@@ -132,13 +142,15 @@ function queryStore<T>(run: () => Promise<T>, db: Db, seed: T | undefined) {
   let mixed = false;
   // Set by a sync's changes until a read shows them, which ends sync.pull (core/syncRunner.ts) if one is timing.
   let remote = false;
+  // Out of sight in a pane, a change only marks the rows stale, and they're read once as the pane shows again.
+  let hidden = false;
   const notifiers = new Set<() => void>();
   const publish = (next: QueryResult<T>) => {
     snapshot = next;
     for (const notify of notifiers) notify();
   };
   // A read that finds what the last one did keeps it, and draws nothing. Every change reads every query on every
-  // screen still mounted, so publishing each would draw them all again for one change, which on a long history took
+  // screen in sight, so publishing each would draw them all again for one change, which on a long history took
   // the slowed-down browser seconds for each (e2e/stack/history-journey.spec.ts).
   //
   // One read at a time, and changes made while it runs share the next one. A read is many statements, which on the web
@@ -146,6 +158,10 @@ function queryStore<T>(run: () => Promise<T>, db: Db, seed: T | undefined) {
   // queue behind the others and leave the screen seconds behind. A read a change landed in may mix before and after,
   // so only the next one is shown. A sync's status changes no record, so the read it lands in is still shown.
   const refresh = (change?: DbChange) => {
+    if (hidden) {
+      stale = true;
+      return;
+    }
     if (change?.source === 'remote') remote = true;
     stale = false;
     if (reading) {
@@ -195,16 +211,27 @@ function queryStore<T>(run: () => Promise<T>, db: Db, seed: T | undefined) {
         }
       };
     },
+    show(shown: boolean) {
+      hidden = !shown;
+      if (shown && stale && subscribers > 0) refresh();
+    },
   };
 }
 
-export function useQuery<T>(query: (sql: Sql, clock: Clock) => Promise<T>, deps: DependencyList): QueryResult<T> {
+/**
+ * In a pane out of sight, the query waits to read until the pane shows again. `whileHidden` keeps it reading every
+ * change there, for what shows on every tab, such as Today's prompts.
+ */
+export function useQuery<T>(query: (sql: Sql, clock: Clock) => Promise<T>, deps: DependencyList, opts: { whileHidden?: boolean } = {}): QueryResult<T> {
   const { db, clock } = useApp();
+  const shown = (useContext(PaneShown) ?? true) || !!opts.whileHidden;
   const latest = useRef(query);
   latest.current = query;
   const previous = useRef<T | undefined>(undefined);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const store = useMemo(() => queryStore(() => latest.current(db, clock), db, previous.current), [db, clock, ...deps]);
+  // Before the frame that shows the pane, so its read starts as it draws.
+  useLayoutEffect(() => store.show(shown), [store, shown]);
   const result = useSyncExternalStore(store.subscribe, store.getSnapshot);
   previous.current = result.data;
   return result;

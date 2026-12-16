@@ -116,8 +116,9 @@ runs. `scripts/ci-changes.sh` decides, in CI's changes job, and the run's summar
 - **The native code:** `frontend/ios/`, the app, its extensions and widgets, its UI tests and the test page.
 - **The app shell:** what the iPhone's shell hash is made of (`frontend/scripts/shell-hash.ts`): `frontend/ios/`,
   `capacitor.config.json` and the packages, which hold Capacitor's plugins. And the web app's side of it, which only the
-  iPhone runs: Capacitor's adapter, `frontend/src/platform/capacitor.ts`, and the native checks `make test-ios` bundles
-  into the app, `capacitor-checks.ts`.
+  iPhone runs: Capacitor's adapter, `frontend/src/platform/capacitor.ts`, the native checks `make test-ios` bundles
+  into the app, `capacitor-checks.ts`, and the content security policy the build writes into the iPhone app's page as a
+  meta tag, `frontend/electron/security.ts`.
 - **What runs the tests:** `cap sync`'s scripts, `make test-ios`'s scripts, the Makefile and `ci.yml`.
 
 Everything else skips them: the web app's code in `frontend/src`, its styles, its entry, its build (`vite.config.ts`,

@@ -33,13 +33,13 @@ describe('Mark done or Drop with open tasks', () => {
       await userEvent.click(within(dialog).getByRole('button', { name: button }));
       const ask = within(dialog).getByRole('alert');
       expect(ask).toHaveTextContent('2 tasks are still open, 1h 30m.');
-      const box = within(ask).getByRole('checkbox', { name: 'Move them to the backlog for Learn to bake bread' });
+      const box = within(ask).getByRole('checkbox', { name: 'Move them to Learn to bake bread, No project' });
       // Nothing moves unless you say so.
       expect(box).not.toBeChecked();
       expect(within(ask).getByRole('button', { name: 'Cancel' })).toHaveFocus();
       await userEvent.click(box);
       await userEvent.click(within(ask).getByRole('button', { name: yes }));
-      expect(await screen.findByText(`${done} 2 open tasks moved to the backlog for Learn to bake bread.`)).toBeVisible();
+      expect(await screen.findByText(`${done} 2 open tasks moved to Learn to bake bread, No project.`)).toBeVisible();
       expect((await getRecord(t.db, 'project', 'p1'))?.state).toBe(button === 'Mark done' ? 'finished' : 'dropped');
       expect(await getRecord(t.db, 'task', 't1')).toMatchObject({ project_id: 'backlog:g1', milestone_id: null, moved_from: 'm1' });
       expect((await getRecord(t.db, 'task', 't2'))?.cancelled_at).toBeUndefined();

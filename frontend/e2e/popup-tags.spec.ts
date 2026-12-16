@@ -102,7 +102,7 @@ test("on phone the Tags sheet sits above the popup a Today block opened, so a ro
     // Later today, 4pm to 5pm in Chicago.
     { type: 'time_block', id: 'b1', fields: { task_id: 'i1', start: '2026-11-02T22:00:00Z', end: '2026-11-02T23:00:00Z', tz: 'America/Chicago' } },
   ]);
-  await openBlock(page, page.getByRole('slider', { name: new RegExp(`^${TITLE}, 4pm to 5pm`) }), true);
+  await openBlock(page, page.getByRole('slider', { name: new RegExp(`^${TITLE}, Inbox, 4pm to 5pm`) }), true);
   const popup = popupOf(page);
   await expect(popup).toBeVisible();
   await popup.getByRole('button', { name: 'Add tag' }).click();

@@ -984,8 +984,8 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
         </div>
         <div className="row">
           <div className="editrow addwrap">
-            <Button ref={addRef} type="button" aria-haspopup="dialog" aria-expanded={menu} onClick={() => setMenu(!menu)}>
-              + Add <Icon name="chevron-down" size={16} />
+            <Button ref={addRef} icon="plus" type="button" aria-haspopup="dialog" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+              Add <Icon name="chevron-down" size={16} />
             </Button>
             {menuEl}
           </div>

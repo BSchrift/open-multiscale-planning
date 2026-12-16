@@ -24,7 +24,6 @@ import {
   notesForDay,
   notesList,
   oneOffTasks,
-  placedMinutes,
   projectTasks,
   tagCounts,
   tagList,
@@ -107,12 +106,6 @@ function answers(open: () => Promise<Db>) {
     expect((await blockRow(db, 'b3'))?.result).toBe('partly');
     expect(await blockRow(db, 'b4')).toBeUndefined();
     expect(await blockRow(db, 'nothing')).toBeUndefined();
-  });
-
-  it('placed time counts only what wasn’t picked, and only what is still to come', async () => {
-    expect(await placedMinutes(db, { ...week, week_start: '2026-11-02', now: week.from_utc })).toBe(90);
-    // Halfway through the 30 minute practice session.
-    expect(await placedMinutes(db, { ...week, week_start: '2026-11-02', now: '2026-11-02T20:15:00Z' })).toBe(75);
   });
 
   it('queue is work answered partly or not, open, with no later block', async () => {

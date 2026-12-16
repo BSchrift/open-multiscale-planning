@@ -1,8 +1,8 @@
 // The browser build: the web app on the environment's zone, `vite dev` and Playwright screens. Its database is SQLite on
 // the origin private file system (OPFS), in a worker (opfs.worker.ts), so each change is on disk once it commits. Where
 // the browser can't run that, as in Safari's private windows, it's sql.js in memory, saved whole to IndexedDB after each
-// change, as every browser did before OPFS. Sign-in lives in IndexedDB.
-// shortcut: reminders are in-memory, so the web app never notifies; use the Notifications API if it should.
+// change, as every browser did before OPFS. Sign-in lives in IndexedDB. Notifications come from the open tab
+// (web-notifications.ts).
 
 import initSqlJs from 'sql.js';
 import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
@@ -12,8 +12,9 @@ import { indexedDbFiles } from './attachment-files';
 import { deepLinks, memoryLifecycle, memoryNotifications } from './memory';
 import type { OpfsCall, OpfsResponse } from './opfs.worker';
 import { sqlJsDriver } from './sqljs-driver';
-import type { Platform } from './types';
+import type { Notifications, Platform } from './types';
 import { FILE, get, openStore, put, STORE } from './web-file';
+import { webNotifications } from './web-notifications';
 
 /** SQLite on OPFS, in its worker. Undefined where this browser can't run it. */
 async function openOpfs(): Promise<SqlDriver | undefined> {
@@ -133,6 +134,31 @@ function holdDatabase(): Promise<boolean> {
   });
 }
 
+/**
+ * The tab's notifications, where a page's can show: not in Safari on the iPhone outside a Home Screen app, which has
+ * none, nor in Chrome on Android, which shows them only from a service worker. There they're kept and never shown.
+ */
+function tabNotifications(): Notifications {
+  if (typeof Notification === 'undefined' || /Android/i.test(navigator.userAgent)) return memoryNotifications();
+  const onVisible = (listener: () => void) =>
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') listener();
+    });
+  return webNotifications({
+    Notification,
+    onVisible,
+    onPermissionChange(listener) {
+      navigator.permissions?.query({ name: 'notifications' }).then(
+        (status) => status.addEventListener('change', listener),
+        () => undefined,
+      );
+      // Where the browser doesn't report a change, it's read again as the tab comes back.
+      onVisible(listener);
+    },
+    focus: () => window.focus(),
+  });
+}
+
 /** A phone browser's short vibration, as on Android. Desktop browsers and iPhones have none, and it does nothing there. */
 export async function vibrateOnce(): Promise<void> {
   navigator.vibrate?.(10);
@@ -170,7 +196,7 @@ export async function createWebPlatform(): Promise<Platform> {
     db,
     // The worker can stop later and leave IndexedDB's copy, which the diagnostic log notes as a warning.
     database: opfs ? 'sqlite-wasm on OPFS' : 'sql.js in IndexedDB',
-    notifications: memoryNotifications(),
+    notifications: tabNotifications(),
     tokens: {
       get: async (key) => ((await tokenRequest('readonly', (files) => files.get(`token:${key}`))) as string | undefined) ?? null,
       set: async (key, value) => void (await tokenRequest('readwrite', (files) => files.put(value, `token:${key}`))),

@@ -3,9 +3,12 @@
 // slotContext turns records into that form, and slotInstants turns a chosen time back into instants.
 
 import type { Clock } from './clock';
-import { addDays, formatTimeOfDay, instantMs, isTime, isWeekday, localDate, localMinutes, localToInstant, localToMs, today, weekday, weekDates } from './dates';
+import { addDays, formatTimeOfDay, instantMs, isTime, isWeekday, localDate, localMinutes, localToInstant, localToMs, today, weekday, weekDates, weekRange } from './dates';
+import type { Sql } from './db';
+import { blocksInRange } from './queries';
+import type { BlockRow } from './queries';
 import { busyEvents } from './queue';
-import { sessionDay } from './records';
+import { CALENDAR_ID, getRecord, getSettings, listRecords, sessionDay, weekPlanId } from './records';
 import type {
   AvailabilityBlock,
   AvoidedSlot,
@@ -58,6 +61,8 @@ export interface SlotContext {
   zone?: string;
   /** The week's away dates, where a practice's set days need nothing. */
   away?: readonly LocalDate[];
+  /** Days Shift days keeps free for the rest of the week: nothing is offered there, practice sessions included. */
+  keptFree?: readonly LocalDate[];
 }
 
 export interface Work {
@@ -180,6 +185,7 @@ function offerNote(o: Omit<Offer, 'note'>, index: number, work: Work, ctx: SlotC
 
 /** The best open start on one day: from the evening on weekdays and 9am at weekends, around the clock. */
 export function dayOffer(date: LocalDate, minutes: Minutes, work: Work, ctx: SlotContext): TimeOfDay | null {
+  if (ctx.keptFree?.includes(date)) return null;
   const day = weekday(date);
   const first = isOverdue(work, ctx) ? 0 : day < 5 ? WEEKDAY_FIRST : WEEKEND_FIRST;
   for (let i = 0; i < 1440; i += GRID) {
@@ -240,7 +246,7 @@ export function defaultSlot(minutes: Minutes, work: Work, ctx: SlotContext): Slo
     if (best) return { date: best.date, start: best.start, end: best.end };
   }
   const length = Math.min(minutes, 30);
-  for (const date of weekDates(ctx.week)) {
+  for (const date of weekDates(ctx.week).filter((d) => !ctx.keptFree?.includes(d))) {
     for (let start = DRAWN_DAY.from; start + length <= DRAWN_DAY.to; start += GRID) {
       if (!isPast(date, start, ctx) && !isTaken(date, start, start + length, ctx)) return { date, start, end: start + length };
     }
@@ -352,6 +358,12 @@ export function dropSlot(date: LocalDate, minute: number, length: Minutes, ctx: 
   const hit = targets.find((t) => t.date === date && t.start >= floor && Math.abs(t.start - at) <= SNAP);
   const start = hit ? hit.start : at;
   return { date, start, end: start + length };
+}
+
+/** The first quarter hour from `from` that day where the work fits and ends by `to`, as Move to's Next free time finds it. */
+export function firstFit(date: LocalDate, from: TimeOfDay, minutes: Minutes, kind: WorkKind, ctx: SlotContext, to: TimeOfDay = DRAWN_DAY.to): TimeOfDay | null {
+  for (let at = from; at + minutes <= to; at += GRID) if (fits(date, at, minutes, kind, ctx)) return at;
+  return null;
 }
 
 /** The nearest time to `want` on that day where the work fits, or null. */
@@ -541,7 +553,7 @@ function sessionDays(own: readonly Span[]): Set<LocalDate> {
 function practiceNeed(p: Practice, ctx: SlotContext, skippedSessions: readonly string[]) {
   const own = ctx.placed.filter((s) => s.practice_id === p.id);
   const taken = sessionDays(own);
-  const free = weekDates(ctx.week).filter((d) => d >= ctx.earliest.date && !taken.has(d));
+  const free = weekDates(ctx.week).filter((d) => d >= ctx.earliest.date && !taken.has(d) && !ctx.keptFree?.includes(d));
   const length = sessionLength(p);
   if (p.per === 'day') {
     // Nothing asks on a day away.
@@ -669,9 +681,12 @@ export function slotContext(input: {
   clock: Clock;
   /** Away dates, which a practice's set days skip. */
   away?: readonly { start: LocalDate; end: LocalDate; deleted_at?: Instant | null }[];
+  /** The week plan's kept_free_days. Only the week's own dates count, whatever another device sent. */
+  keptFree?: readonly LocalDate[] | null;
 }): SlotContext {
   const { week, availability, avoided, sources, calendar, blocks, clock } = input;
   const away = weekDates(week).filter((d) => input.away?.some((a) => !a.deleted_at && a.start <= d && d <= a.end));
+  const keptFree = Array.isArray(input.keptFree) ? weekDates(week).filter((d) => input.keptFree!.includes(d)) : [];
   const zone = clock.zone();
   const live = blocks.filter((b) => !b.cancelled && !b.deleted_at);
   const session = (b: PlacedBlock) =>
@@ -698,7 +713,32 @@ export function slotContext(input: {
     earliest: { date: today(clock), minutes: localMinutes(clock.now(), zone) },
     zone,
     ...(away.length ? { away } : {}),
+    ...(keptFree.length ? { keptFree } : {}),
   };
+}
+
+/** A week's free time as slotContext sees it, read from the records, with its blocks: the context Week and planning work from. */
+export async function weekContext(sql: Sql, week: LocalDate, clock: Clock): Promise<{ ctx: SlotContext; blocks: BlockRow[] }> {
+  const [settings, sources, calendar, blocks, away, plan] = await Promise.all([
+    getSettings(sql),
+    listRecords(sql, 'calendar_source'),
+    getRecord(sql, 'calendar', CALENDAR_ID),
+    blocksInRange(sql, weekRange(week, clock.zone())),
+    listRecords(sql, 'away_period'),
+    getRecord(sql, 'week_plan', weekPlanId(week)),
+  ]);
+  const ctx = slotContext({
+    week,
+    availability: settings.availability,
+    avoided: settings.avoided_slots,
+    sources,
+    calendar: calendar ?? null,
+    blocks,
+    clock,
+    away,
+    keptFree: plan?.kept_free_days,
+  });
+  return { ctx, blocks };
 }
 
 /** Events on information-only calendars, for the Week view. Planning leaves them out, and work can go over them. */

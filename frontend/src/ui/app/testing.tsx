@@ -19,7 +19,7 @@ import { transact, updateSettings } from '../../core/records';
 import type { Writer } from '../../core/records';
 import { createTestPlatform } from '../../platform/testing';
 import type { TestPlatform } from '../../platform/testing';
-import type { CaptureShortcut, Platform, PlatformKind, Widgets } from '../../platform/types';
+import type { BrowserPermission, CaptureShortcut, Platform, PlatformKind, Widgets } from '../../platform/types';
 import { HOLD_MS } from '../components/weekgrid';
 import { ToastProvider } from '../components/Toast';
 import { NavProvider, useNav, useOverlay } from './nav';
@@ -47,6 +47,8 @@ export interface HarnessOptions {
   sync?: AppSync;
   /** Over-the-air updates as the page sees them. Absent by default, as in a browser. */
   updates?: Updater;
+  /** The public site's privacy policy. Absent by default, as in a build with no site. */
+  privacyUrl?: string;
   /** The native side of updates, on the platform. */
   nativeUpdates?: NativeUpdates;
   /** The platform the screens think they're on. */
@@ -57,8 +59,14 @@ export interface HarnessOptions {
   filesBlocked?: true;
   /** As in the Mac app, where macOS draws a block's menu. */
   showMenu?: Platform['showMenu'];
+  /** As in the Mac app, whose Edit › Undo asks the page first. */
+  onUndo?: Platform['onUndo'];
+  /** As in the Mac app, whose Edit › Undo names what it would undo. */
+  setUndoItem?: Platform['setUndoItem'];
   /** As on an iPhone with the App Group the widgets read: usually memoryWidgets(). */
   widgets?: Widgets;
+  /** As in a browser that can show a page's notifications. */
+  notificationPermission?: BrowserPermission;
   /** When the running bundle was built, in seconds, as main.tsx passes it. */
   build?: number;
 }
@@ -88,8 +96,11 @@ async function prepare(options: HarnessOptions) {
     options.captureShortcut ? { captureShortcut: options.captureShortcut } : {},
     options.filesBlocked ? { filesBlocked: true as const } : {},
     options.showMenu ? { showMenu: options.showMenu } : {},
+    options.onUndo ? { onUndo: options.onUndo } : {},
+    options.setUndoItem ? { setUndoItem: options.setUndoItem } : {},
     options.widgets ? { widgets: options.widgets } : {},
   );
+  if (options.notificationPermission) Object.assign(platform.notifications, { permission: options.notificationPermission });
   const write = <R,>(fn: (w: Writer) => Promise<R>) => transact(platform.db, clock, fn);
   if (!options.firstRun) await write((w) => updateSettings(w, { setup_done_at: '2026-11-01T00:00:00Z' }));
   if (options.seed) await write(options.seed);
@@ -105,7 +116,7 @@ function harness(
 ): Harness {
   const { platform, clock, write, history } = prepared;
   const result = render(
-    <AppProvider platform={platform} clock={clock} history={history} layout={options.layout ?? 'desktop'} {...(options.sync ? { sync: options.sync } : {})} {...(options.updates ? { updates: options.updates } : {})} {...(options.build ? { build: options.build } : {})}>
+    <AppProvider platform={platform} clock={clock} history={history} layout={options.layout ?? 'desktop'} {...(options.sync ? { sync: options.sync } : {})} {...(options.updates ? { updates: options.updates } : {})} {...(options.build ? { build: options.build } : {})} {...(options.privacyUrl ? { privacyUrl: options.privacyUrl } : {})}>
       {ui}
     </AppProvider>,
   );

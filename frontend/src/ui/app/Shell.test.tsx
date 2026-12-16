@@ -40,7 +40,9 @@ describe('shell on desktop', () => {
     await renderApp();
     await showsPane('Today');
     const labels = within(main()).getAllByRole('button').map((b) => b.textContent);
-    expect(labels.slice(2)).toEqual(['Today', 'Inbox', 'Week', 'Plan', 'Goals', 'One offs', 'Notes', 'Analytics', 'Done', 'Settings']);
+    // The brand, Capture and Search come first.
+    expect(labels[2]).toMatch(/^Search/);
+    expect(labels.slice(3)).toEqual(['Today', 'Inbox', 'Week', 'Plan', 'Goals', 'One offs', 'Notes', 'Analytics', 'Done', 'Settings']);
     expect(tab('Today')).toHaveAttribute('aria-current', 'page');
   });
 
@@ -76,7 +78,8 @@ describe('shell on desktop', () => {
   });
 
   it('names the page showing, and a flow over it, as regions, which the hidden pages are not', async () => {
-    await renderApp();
+    // Something to plan, so Today has its card to plan.
+    await renderApp({ seed: (w) => w.create('task', { kind: 'inbox', title: 'Paint the fence' }) });
     expect(await screen.findByRole('region', { name: 'Today' })).toBe(paneOf('Today'));
     await userEvent.click(tab('Goals'));
     expect(await screen.findByRole('region', { name: 'Goals' })).toBe(paneOf('Goals'));
@@ -94,7 +97,7 @@ describe('shell on desktop', () => {
   });
 
   it('lights the tab a flow belongs to: Week while planning the week, Plan while planning ahead', async () => {
-    await renderApp();
+    await renderApp({ seed: (w) => w.create('task', { kind: 'inbox', title: 'Paint the fence' }) });
     await showsPane('Today');
     await userEvent.click(await screen.findByRole('button', { name: 'Start planning' }));
     await waitFor(() => expect(tab('Week')).toHaveAttribute('aria-current', 'page'));
@@ -194,9 +197,20 @@ describe('block prompts', () => {
     expect(await screen.findByRole('dialog', { name: 'Block ended' })).toBeVisible();
   });
 
+  // Screens out of sight don't read changes, but Today's prompts show on every tab, so what they ask from is read.
+  it('on desktop, asks when a block made while another tab is showing ends', async () => {
+    const t = await renderApp({ layout: 'desktop' });
+    await showsPane('Today');
+    await userEvent.click(tab('Week'));
+    await showsPane('Week');
+    await act(() => t.write(running));
+    await blockEnds(t);
+    expect(await screen.findByRole('dialog', { name: 'Block ended' })).toBeVisible();
+  });
+
   it("on phone, a block that ends asks on itself on Today's day, with no sheet over another tab", async () => {
     const t = await renderApp({ layout: 'phone', seed: running });
-    await screen.findByRole('button', { name: /^Write the report, 1pm to 2:05pm/ });
+    await screen.findByRole('button', { name: /^Now, Write the report, 1pm to 2:05pm/ });
     await userEvent.click(tab('Goals'));
     await showsPane('Goals');
     await blockEnds(t);
@@ -250,7 +264,7 @@ describe('shell on phone', () => {
   it('has exactly five tabs and a Capture button, and no side navigation', async () => {
     await renderApp({ layout: 'phone' });
     await showsPane('Today');
-    expect(within(main()).getAllByRole('button').map((b) => b.textContent)).toEqual(['Today', 'Plan', 'Inbox', 'Goals', 'More']);
+    expect(within(main()).getAllByRole('button').map((b) => b.textContent!.trim())).toEqual(['Today', 'Plan', 'Inbox', 'Goals', 'More']);
     expect(screen.getByRole('button', { name: 'Capture a task' })).toBeInTheDocument();
   });
 

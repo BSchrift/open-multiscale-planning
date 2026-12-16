@@ -97,6 +97,21 @@ describe('Settings', () => {
       expect(link).toHaveAttribute('href', 'https://github.com/BSchrift/open-multiscale-planning');
       expect(link).toHaveAttribute('target', '_blank');
     });
+
+    // App Review asks for the policy inside the app as well as on the store listing (guideline 5.1.1(i)).
+    it('links to the privacy policy, opening outside the app, when the build has the site', async () => {
+      await renderScreen('settings', { layout, privacyUrl: 'https://www.example.com/privacy.html' });
+      const link = await screen.findByRole('link', { name: 'Privacy policy' });
+      expect(link).toHaveAttribute('href', 'https://www.example.com/privacy.html');
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', 'noreferrer');
+    });
+
+    it('has no privacy policy link in a build with no site to link to', async () => {
+      await renderScreen('settings', { layout });
+      await screen.findByRole('link', { name: 'Source code' });
+      expect(screen.queryByRole('link', { name: 'Privacy policy' })).toBeNull();
+    });
   });
 
   it("offers single-key shortcuts in Process on desktop, off until switched on, and keeps the choice on this device's storage", async () => {
@@ -689,6 +704,88 @@ describe('Settings', () => {
       await userEvent.click(within(rem).getByRole('checkbox', { name: "Ask if I've started, unless I already tapped Start" }));
       await waitFor(() => expect(within(rem).queryByRole('slider', { name: 'After' })).toBeNull());
       expect((await stored(t)).reminders).toEqual({ block_start: false, check_in: false, check_in_delay_min: 15, block_end: false });
+    });
+
+    it('has a heads-up switch first, off to begin with and kept on this device, with a lead time of 5, 10 or 15 minutes', async () => {
+      const t = await renderScreen('settings');
+      const rem = await screen.findByRole('region', { name: 'Reminders' });
+      const headsUp = within(rem).getByRole('checkbox', { name: 'Notify before block start and end' });
+      expect(within(rem).getAllByRole('checkbox')[0]).toBe(headsUp);
+      expect(headsUp).not.toBeChecked();
+      expect(within(rem).getByText('For this device only.')).toBeVisible();
+      expect(within(rem).queryByRole('slider', { name: 'Before block start and end' })).toBeNull();
+
+      await userEvent.click(headsUp);
+      const before = within(rem).getByRole('slider', { name: 'Before block start and end' });
+      expect(before).toHaveAttribute('aria-valuetext', '5 minutes');
+      expect(before).toHaveAttribute('min', '5');
+      expect(before).toHaveAttribute('max', '15');
+      expect(before).toHaveAttribute('step', '5');
+      fireEvent.change(before, { target: { value: '15' } });
+      expect(within(rem).getByRole('slider', { name: 'Before block start and end' })).toHaveAttribute('aria-valuetext', '15 minutes');
+      expect(localStorage.getItem('multiscale.headsUp')).toBe('true');
+      expect(localStorage.getItem('multiscale.headsUpMin')).toBe('15');
+      // Nothing synced: the account's reminder settings are as they were.
+      expect((await stored(t)).reminders).toEqual({ block_start: true, check_in: true, check_in_delay_min: 5, block_end: true });
+    });
+
+    describe('in a browser that can show notifications', () => {
+      const browser = (initial: NotificationPermission) => {
+        let state = initial;
+        const listeners = new Set<() => void>();
+        return {
+          state: () => state,
+          ask: vi.fn(async () => {
+            state = 'granted';
+            listeners.forEach((l) => l());
+          }),
+          onChange: (l: () => void) => (listeners.add(l), () => void listeners.delete(l)),
+          /** As when it's changed in the browser's own site settings. */
+          set(next: NotificationPermission) {
+            state = next;
+            listeners.forEach((l) => l());
+          },
+        };
+      };
+
+      it('offers Turn on first, which asks the browser, then goes, with focus on the heads-up switch', async () => {
+        const permission = browser('default');
+        await renderScreen('settings', { kind: 'web', notificationPermission: permission });
+        const rem = await screen.findByRole('region', { name: 'Reminders' });
+        expect(within(rem).getByText('Notifications are off in this browser')).toBeVisible();
+        expect(within(rem).getByRole('checkbox', { name: 'Notify before block start and end' })).toBeVisible();
+        expect(permission.ask).not.toHaveBeenCalled();
+        await userEvent.click(within(rem).getByRole('button', { name: 'Turn on notifications' }));
+        expect(permission.ask).toHaveBeenCalledTimes(1);
+        await waitFor(() => expect(within(rem).queryByText('Notifications are off in this browser')).toBeNull());
+        expect(within(rem).getByRole('checkbox', { name: 'Notify before block start and end' })).toHaveFocus();
+      });
+
+      it("says when they're blocked, with no button, and follows the browser's own settings", async () => {
+        const permission = browser('denied');
+        await renderScreen('settings', { kind: 'web', notificationPermission: permission });
+        const rem = await screen.findByRole('region', { name: 'Reminders' });
+        expect(within(rem).getByText("Notifications are blocked in this browser's settings")).toBeVisible();
+        expect(within(rem).queryByRole('button', { name: 'Turn on notifications' })).toBeNull();
+        act(() => permission.set('granted'));
+        await waitFor(() => expect(within(rem).queryByText("Notifications are blocked in this browser's settings")).toBeNull());
+        act(() => permission.set('default'));
+        expect(await within(rem).findByRole('button', { name: 'Turn on notifications' })).toBeVisible();
+      });
+
+      it('shows no row once allowed', async () => {
+        await renderScreen('settings', { kind: 'web', notificationPermission: browser('granted') });
+        const rem = await screen.findByRole('region', { name: 'Reminders' });
+        expect(within(rem).getAllByRole('checkbox')[0]).toHaveAccessibleName('Notify before block start and end');
+        expect(within(rem).queryByText(/Notifications are/)).toBeNull();
+      });
+    });
+
+    it("has no heads-up switch in a browser that can't show notifications", async () => {
+      await renderScreen('settings', { kind: 'web' });
+      const rem = await screen.findByRole('region', { name: 'Reminders' });
+      expect(within(rem).queryByRole('checkbox', { name: 'Notify before block start and end' })).toBeNull();
+      expect(within(rem).getByRole('checkbox', { name: 'Notify at block start' })).toBeVisible();
     });
 
     it("has a switch for the weekly reminder about next week's planning, on until switched off, kept when another changes", async () => {

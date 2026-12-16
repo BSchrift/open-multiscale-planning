@@ -43,7 +43,8 @@ export async function loadPlan(sql: Sql, clock: Clock, flow = false): Promise<Pl
     listRecords(sql, 'objective'),
     listRecords(sql, 'project'),
     listRecords(sql, 'milestone'),
-    projectTasks(sql),
+    // Read for Later, as One offs are, so a backlog task picked or dated since its mark reads as live (core/later.ts).
+    projectTasks(sql, { this_week: thisWeek(clock), now: nowInstant(clock) }),
     oneOffTasks(sql, { since: dayRange(today(clock), clock.zone()).from_utc, this_week: thisWeek(clock), now: nowInstant(clock) }),
     listRecords(sql, 'practice'),
     listRecords(sql, 'away_period'),

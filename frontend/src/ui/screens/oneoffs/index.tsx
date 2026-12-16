@@ -1,9 +1,12 @@
 // One offs: things to do that don't belong to a project. One-time ones soonest first with undated last, then the
-// repeating ones in their own group, then everything finished. One-time ones ticked today wait behind Show completed
-// until the day changes. The tag filter's slot after the title shows only the one offs with the chosen tags, and
-// Finished tasks only the finished ones with them.
+// repeating ones in their own group, then those set to Later in a closed group of their own, then everything finished.
+// A Later one that came back on its day says Back for a week, first among the undated. One-time ones ticked today wait
+// behind Show completed until the day changes. The tag filter's slot after the title shows only the one offs with the
+// chosen tags, and Finished tasks only the finished ones with them.
 
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { MouseEvent } from 'react';
+import { backSince, isLater } from '../../../core/later';
 import { isRepeating } from '../../../core/schedule';
 import type { OneOffRow as Row } from '../../../core/schedule';
 import { getSettings } from '../../../core/records';
@@ -11,10 +14,15 @@ import { colourOf, hereCounts, matchesFilter, tagsOf, tagsShown } from '../../..
 import { placedMessage, placeSetTimes } from '../../../core/setTimes';
 import type { Fields, Task } from '../../../core/types';
 import { recorded } from '../../../core/undo';
+import { useLater } from '../../app/laterSetting';
 import type { ScreenProps } from '../../app/registry';
 import { useShowCompleted } from '../../app/showCompleted';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import { OneOffForm, OneOffRow, useOneOffTick } from '../../components/oneoff';
+import { LaterDateForm, laterEntries, UNTIL_A_DATE, useLaterActions, useLaterChoices } from '../../components/later/LaterChoices';
+import { LaterFold } from '../../components/later/LaterFold';
+import { BackLine, LaterRow } from '../../components/later/LaterRow';
+import { Menu } from '../../components/Menu';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 import { ShowCompleted } from '../../components/ShowCompleted';
@@ -65,9 +73,76 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
     const shown = tagsShown(tagsOf(row.task.tags), filter);
     return shown.length > 0 && <TagPills tags={shown} colourOf={tagColour} size="meta" />;
   };
-  const list = (group: Row[]) => group.map((row) => <OneOffRow key={row.task.id} row={row} pills={pills(row)} onToggle={(r, box) => void ticks.toggle(r, box)} />);
-  const once = rows.filter((r) => !isRepeating(r.task));
+  const laterOn = useLater();
+  const choices = useLaterChoices();
+  const later = useLaterActions();
+  const laterId = useId();
+  const [laterOpen, setLaterOpen] = useState(false);
+  // A right-click's Later on a row, at the pointer; and Until a date…'s field under the row it's for. el is the row.
+  const [menu, setMenu] = useState<{ row: Row; at: { x: number; y: number }; el: HTMLElement } | null>(null);
+  const [dateFor, setDateFor] = useState<{ row: Row; el: HTMLElement } | null>(null);
+  const foldRef = useRef<HTMLElement>(null);
+  const bringBacks = useRef(new Map<string, HTMLButtonElement>());
+  // After Bring back, focus goes to the next row's Bring back, else the group's heading, else, with the group gone, the
+  // task back among the live ones. It waits for the list to show the task back, so it never lands on a row on its way out.
+  const [focusAfter, setFocusAfter] = useState<{ id: string; after: string[]; title: string } | null>(null);
+  const contextMenu = (row: Row) =>
+    laterOn && !phone && !isRepeating(row.task) && !row.checked
+      ? (event: MouseEvent<HTMLElement>) => {
+          event.preventDefault();
+          setMenu({ row, at: { x: event.clientX, y: event.clientY }, el: event.currentTarget });
+        }
+      : undefined;
+  const list = (group: Row[]) =>
+    group.map((row) => {
+      const since = laterOn ? backSince(row.task, day) : null;
+      return (
+        <OneOffRow
+          key={row.task.id}
+          row={row}
+          pills={pills(row)}
+          line={since && !row.checked ? <BackLine since={since} today={day} estimate={row.task.estimate_min} /> : undefined}
+          under={dateFor?.row.task.id === row.task.id && <LaterDateForm title={row.task.title} onSave={(until) => toLater(dateFor, until)} onClose={() => setDateFor(null)} />}
+          onToggle={(r, box) => void ticks.toggle(r, box)}
+          onContextMenu={contextMenu(row)}
+        />
+      );
+    });
+  const oneTime = rows.filter((r) => !isRepeating(r.task));
   const repeating = rows.filter((r) => isRepeating(r.task));
+  // Those coming back soonest first, then those with no date.
+  const laterRows = laterOn ? oneTime.filter((r) => !r.checked && isLater(r.task, day)).sort(bySoonestBack) : [];
+  const once = backFirst(
+    oneTime.filter((r) => !laterRows.includes(r)),
+    (r) => laterOn && !r.checked && !!backSince(r.task, day),
+  );
+  const laterMinutes = laterRows.reduce((sum, r) => sum + (r.task.estimate_min ?? 0), 0);
+  const bringBack = async (row: Row) => {
+    const after = laterRows.slice(laterRows.indexOf(row) + 1).map((r) => r.task.id);
+    if (await later.bringBack(row.task)) setFocusAfter({ id: row.task.id, after, title: row.task.title });
+  };
+  const goingBack = !!focusAfter && laterRows.some((r) => r.task.id === focusAfter.id);
+  useEffect(() => {
+    if (!focusAfter || goingBack) return;
+    setFocusAfter(null);
+    const next = focusAfter.after.map((id) => bringBacks.current.get(id)).find((b) => b?.isConnected);
+    const back = document.querySelector(`.oneoffs [aria-label="${CSS.escape(`${focusAfter.title} done`)}"]`)?.closest('.maintrow')?.querySelector<HTMLElement>('.taskname');
+    (next ?? foldRef.current?.querySelector<HTMLElement>('.laterfold') ?? back)?.focus();
+  }, [focusAfter, goingBack]);
+  // A row set to Later leaves the list: focus goes to the next row's name, or the Later group's heading.
+  const toLater = async ({ row, el }: { row: Row; el: HTMLElement }, until: string | null) => {
+    const next = el.nextElementSibling?.querySelector<HTMLElement>('.taskname');
+    const saved = await later.later(row.task, until);
+    if (saved) requestAnimationFrame(() => (next?.isConnected ? next : foldRef.current?.querySelector<HTMLElement>('.laterfold'))?.focus());
+    return saved;
+  };
+  const chooseLater = (id: string) => {
+    if (!menu) return;
+    setMenu(null);
+    if (id === UNTIL_A_DATE) return setDateFor(menu);
+    const choice = choices.find((c) => c.id === id);
+    if (choice) void toLater(menu, choice.until);
+  };
 
   const title = (
     <h1 className="mhead" aria-describedby={known.length > 0 || filter ? statusId : undefined}>
@@ -127,11 +202,44 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
             <div className="card">{list(repeating)}</div>
           </section>
         )}
+        {laterRows.length > 0 && (
+          <section ref={foldRef} className="oogroup" aria-label="Later">
+            <LaterFold count={laterRows.length} minutes={laterMinutes} open={laterOpen} controls={laterId} onToggle={() => setLaterOpen(!laterOpen)} />
+            {laterOpen && (
+              <div className="card" id={laterId}>
+                {laterRows.map((row) => (
+                  <LaterRow
+                    key={row.task.id}
+                    task={row.task}
+                    bringBackRef={(b) => {
+                      if (b) bringBacks.current.set(row.task.id, b);
+                      else bringBacks.current.delete(row.task.id);
+                    }}
+                    onToggle={(box) => void ticks.toggle(row, box)}
+                    onBringBack={() => void bringBack(row)}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        )}
         <div className="sr" role="status">
           {ticks.said}
         </div>
         <FinishedTasks filter={filter} colourOf={tagColour} />
       </section>
+      {menu && (
+        <Menu
+          label={menu.row.task.title}
+          entries={[{ id: 'later', label: 'Later', submenu: laterEntries(choices) }]}
+          at={menu.at}
+          onChoose={chooseLater}
+          onClose={() => {
+            menu.el.querySelector<HTMLElement>('.taskname')?.focus();
+            setMenu(null);
+          }}
+        />
+      )}
       {adding && (
         <Sheet label="Add a one off" tall onClose={() => setAdding(false)}>
           <OneOffForm onSave={save} onCancel={() => setAdding(false)} />
@@ -140,3 +248,14 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
     </div>
   );
 }
+
+/** A list with the rows `first` picks moved up to just before its first undated row, the latest back first. */
+function backFirst(rows: Row[], first: (r: Row) => boolean): Row[] {
+  const moved = rows.filter(first).sort((a, b) => (b.task.later_until ?? '').localeCompare(a.task.later_until ?? ''));
+  const rest = rows.filter((r) => !first(r));
+  const at = rest.findIndex((r) => !r.task.next_due && !(r.task.schedule?.type === 'once' && r.task.schedule.from));
+  rest.splice(at < 0 ? rest.length : at, 0, ...moved);
+  return rest;
+}
+
+const bySoonestBack = (a: Row, b: Row) => (a.task.later_until ?? '9999').localeCompare(b.task.later_until ?? '9999');

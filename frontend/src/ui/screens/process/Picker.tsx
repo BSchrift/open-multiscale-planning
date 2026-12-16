@@ -49,7 +49,7 @@ type Foot = 'backlog' | 'note' | HomeKind;
 type Row = { key: string; kind: 'one' } | { key: string; kind: 'project'; dest: Destination } | { key: string; kind: 'foot'; foot: Foot };
 
 /** What the foot rows that aren't a new home say. */
-const SOMEWHERE = { backlog: "A goal's backlog…", note: 'Save as a note…' } as const;
+const SOMEWHERE = { backlog: 'A goal, no project…', note: 'Save as a note…' } as const;
 /** The words each kind of save is found by besides its name, and One offs' (the full-text search spec). */
 const SAVE_WORDS: Record<Foot, string> = { backlog: SOMEWHERE.backlog, note: `${SOMEWHERE.note} notes`, project: 'New project', practice: 'New practice', goal: 'New goal' };
 const ONE_OFFS_WORDS = 'One offs one off oneoff';
@@ -72,6 +72,8 @@ export function Picker(props: {
   item: string;
   /** Whether there's a goal to hold a backlog. */
   backlogs: boolean;
+  /** Whether Later is on this device, so "For later" no longer says what a goal's backlog is. */
+  later?: boolean;
   /** What the lit row adds besides, while the week toggle is on: its tag, and the words a screen reader hears. */
   tag: { text: string; says: string } | null;
   /** Why adding the item to a project would leave its date after the deadline, or null. It only warns. */
@@ -213,7 +215,8 @@ export function Picker(props: {
     const made = homeName(f, typed, props.item);
     return typed ? `New ${f} “${made.name}”` : `New ${f}`;
   };
-  const labelOf = (row: Row) => (!first || row.kind === 'project' ? null : LABELS[row.kind === 'one' ? 'one' : row.foot]);
+  const labelOf = (row: Row) =>
+    !first || row.kind === 'project' ? null : row.kind === 'foot' && row.foot === 'backlog' && props.later ? 'A goal, no project' : LABELS[row.kind === 'one' ? 'one' : row.foot];
   const option = (row: Row) => {
     const i = index.get(row.key)!;
     const on = i === lit;
@@ -400,7 +403,8 @@ export function Picker(props: {
             className="pkfield"
             type="button"
             aria-haspopup="dialog"
-            aria-label={!name ? LABEL : `${LABEL}: ${name}`}
+            // What it shows follows its label, in order (WCAG 2.5.3 Label in Name).
+            aria-label={`${LABEL}: ${!name ? PLACEHOLDER : value?.goal ? `${name}, ${value.goal}` : name}`}
             aria-describedby={carriedSaid ? `${listId}-same` : undefined}
             onClick={openList}
           >

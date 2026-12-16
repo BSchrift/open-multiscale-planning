@@ -317,19 +317,19 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
 
   const addButtons = (goal: string | null, withProject: boolean, backlogGoal?: Objective) => (
     <div className="row">
-      {/* On desktop Add task lives inside the backlog; on phone the backlog is a page away, so the card keeps + Task. */}
+      {/* On desktop Add task lives inside the backlog; on phone the backlog is a page away, so the card keeps Add task. */}
       {phone && backlogGoal && (
-        <Button variant="quiet" type="button" aria-label={`Add task to ${backlogFor(backlogGoal)}`} onClick={() => setAddingTo(backlogGoal)}>
-          + Task
+        <Button variant="quiet" icon="plus" type="button" aria-label={`Add task to ${backlogFor(backlogGoal)}`} onClick={() => setAddingTo(backlogGoal)}>
+          Add task
         </Button>
       )}
       {withProject && (
-        <Button variant={phone ? 'quiet' : 'secondary'} size="compact" type="button" onClick={() => setAdding({ kind: 'project', goal })}>
-          {phone ? '+ Project' : 'Add project'}
+        <Button variant={phone ? 'quiet' : 'secondary'} size="compact" icon="plus" type="button" onClick={() => setAdding({ kind: 'project', goal })}>
+          Add project
         </Button>
       )}
-      <Button variant={phone ? 'quiet' : 'secondary'} size="compact" type="button" onClick={() => setAdding({ kind: 'practice', goal })}>
-        {phone ? '+ Practice' : 'Add practice'}
+      <Button variant={phone ? 'quiet' : 'secondary'} size="compact" icon="plus" type="button" onClick={() => setAdding({ kind: 'practice', goal })}>
+        Add practice
       </Button>
     </div>
   );
@@ -349,10 +349,10 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
     const key = `backlog:${goal.id}`;
     if (phone) {
       return (
-        <button ref={headRef(key)} className="projbtn backlogbtn" type="button" aria-label={`Backlog, ${summary}`} onClick={() => nav.go('goals', { backlog: goal.id })}>
+        <button ref={headRef(key)} className="projbtn backlogbtn" type="button" aria-label={`No project, ${summary}`} onClick={() => nav.go('goals', { backlog: goal.id })}>
           <span className="kring" aria-hidden="true" />
           <span className="grow">
-            <span className="lineblock">Backlog</span>
+            <span className="lineblock">No project</span>
             <span className="small quiet lineblock">{summary}</span>
           </span>
           <Icon name="chevron-right" className="chev" />
@@ -362,13 +362,13 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
     return (
       <div className="prow backlogrow">
         <div className="prowhead">
-          <button ref={headRef(key)} className="pmain" type="button" aria-expanded={!!open[key]} aria-label={`Backlog, ${summary}`} onClick={() => toggle(key)}>
+          <button ref={headRef(key)} className="pmain" type="button" aria-expanded={!!open[key]} aria-label={`No project, ${summary}`} onClick={() => toggle(key)}>
             <span className="qcaret" aria-hidden="true">
               <Icon name={open[key] ? 'chevron-down' : 'chevron-right'} size={16} />
             </span>
             <span className="kring" aria-hidden="true" />
             <span className="row grow">
-              <span className="strong">Backlog</span>
+              <span className="strong">No project</span>
               <span className="small quiet">{summary}</span>
             </span>
           </button>
@@ -399,7 +399,7 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
       .sort((a, b) => b.st.rank - a.st.rank);
     const worst = flagged[0];
     const isOpen = !!open[goal.id];
-    const inBacklog = backlogTasks ? `${plural(backlogTasks, 'task')} in backlog` : '';
+    const inBacklog = backlogTasks ? `${plural(backlogTasks, 'task')} with no project` : '';
     const counts = [own.length ? plural(own.length, 'practice') : '', projects.length ? plural(projects.length, 'project') : '', inBacklog].filter(Boolean).join(', ');
     const idle = inBacklog ? `Nothing active. ${inBacklog.charAt(0).toUpperCase()}${inBacklog.slice(1)}.` : 'Nothing active.';
     const line = notNow ? `Not now. Asking again ${formatDate(goal.not_now_until!)}.` : has ? counts : asks ? `${idle} Still a goal?` : idle;
@@ -552,12 +552,12 @@ export function GoalsPage(props: { data: GoalsData; ctx: PlanContext; show?: str
       {phone && (
         <>
           <div className="row">
-            <Button variant="quiet" type="button" aria-expanded={newGoalOpen} onClick={() => setNewGoalOpen(!newGoalOpen)}>
-              + New goal
+            <Button variant="quiet" icon="plus" type="button" aria-expanded={newGoalOpen} onClick={() => setNewGoalOpen(!newGoalOpen)}>
+              New goal
             </Button>
             {!loosePractices.length && !looseProjects.length && (
-              <Button variant="quiet" type="button" onClick={() => setAdding({ kind: 'practice', goal: null })}>
-                + Practice
+              <Button variant="quiet" icon="plus" type="button" onClick={() => setAdding({ kind: 'practice', goal: null })}>
+                Add practice
               </Button>
             )}
           </div>

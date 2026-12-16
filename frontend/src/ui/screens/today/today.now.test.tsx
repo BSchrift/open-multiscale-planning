@@ -86,6 +86,13 @@ describe('the Now card', () => {
     expect(await within(now).findByText('Now, 2pm to 3pm')).toBeVisible();
     expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ start: NOW, end: at('15:00'), started_at: NOW });
     await waitFor(() => expect(within(now).getByRole('heading', { name: 'Write the report' })).toHaveFocus());
+    // It says where the block now runs, with Undo, which puts its times back and its start away, as it does after the toast.
+    expect(screen.getByText('Started Write the report. It now runs 2pm to 3pm.')).toBeVisible();
+    expect(t.history.next().undo).toBe('Start early');
+    expect(await t.history.undo()).toMatchObject({ kind: 'done', step: { words: 'Started Write the report.' } });
+    const back = await getRecord(t.db, 'time_block', 'b1');
+    expect(back).toMatchObject({ start: at('16:00'), end: at('17:00') });
+    expect(back?.started_at ?? null).toBeNull();
   });
 
   it('says when nothing else is planned', async () => {
@@ -107,6 +114,11 @@ describe('the Now card', () => {
       // The middle shows the percent; the name says both it and the time spent.
       const pause = within(now).getByRole('button', { name: 'Pause, 1 hour spent, 50% of the block' });
       expect(pause).toHaveTextContent(/^50%$/);
+      // Twelve segments, like a clock's hours, so it never looks like the week-fit ring: half the block fills six.
+      const dashes = (cls: string) => pause.querySelector(`.${cls}`)!.getAttribute('stroke-dasharray')!.split(' ').map(Number);
+      expect(dashes('rtrack')).toHaveLength(2);
+      expect(dashes('rtrack')[0]! / dashes('rtrack')[1]!).toBeCloseTo(3);
+      expect(dashes('rfill')).toHaveLength(12);
       await userEvent.click(pause);
       const ring = await within(now).findByRole('button', { name: 'Resume, 1 hour spent, 50% of the block' });
       // Focus stays on the ring, which now resumes, and a toast says what happened.
@@ -381,7 +393,7 @@ describe('the Now card', () => {
     let now = await raisedCard();
     // Not tapped: drawn exactly at its block's times, one line, with no actions, and not yet "Selected" to a screen reader.
     expect(now).toHaveClass('inlane');
-    const block = await screen.findByRole('button', { name: /^Write the report, 1pm to 3pm, Project\. Now\./ });
+    const block = await screen.findByRole('button', { name: /^Now, Write the report, 1pm to 3pm, Project\./ });
     expect(block).not.toHaveAccessibleName(/Selected\./);
     expect(now.style.top).toBe(block.style.top);
     expect(now.style.height).toBe(block.style.height);

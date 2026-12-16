@@ -151,6 +151,8 @@ p {
   inset: 0;
   overflow-y: auto;
   padding: var(--space-6) var(--space-8) calc(var(--space-16) + var(--space-8));
+  /* With the corner card up (BlockPrompts.tsx sets --prompt), room at the foot for it and the gap under it. */
+  padding-bottom: max(calc(var(--space-16) + var(--space-8)), calc(var(--prompt, 0px) + var(--space-6) + var(--space-4)));
 }
 
 [data-layout='desktop'] .flowpane {
@@ -293,16 +295,19 @@ p {
   box-shadow: 0 var(--space-3) 0 var(--space-3) var(--raised);
 }
 
-/* iOS draws a date field as its own control, which kept its width past the field's width: 100%, so a popup holding one
-   grew wider than its sheet and slid sideways. Without that look it's a box like the others, the width of its row. */
-[data-layout='phone'] input[type='date'].field {
+/* iOS draws a date or time field as its own control, which kept its width past the field's width: 100%, so a popup
+   holding one grew wider than its sheet and slid sideways. Without that look it's a box like the others, the width of
+   its row. */
+[data-layout='phone'] input[type='date'].field,
+[data-layout='phone'] input[type='time'].field {
   display: block;
   -webkit-appearance: none;
   appearance: none;
   min-width: 0;
   max-width: 100%;
 }
-[data-layout='phone'] input[type='date'].field::-webkit-date-and-time-value {
+[data-layout='phone'] input[type='date'].field::-webkit-date-and-time-value,
+[data-layout='phone'] input[type='time'].field::-webkit-date-and-time-value {
   text-align: left;
 }
 
@@ -485,6 +490,12 @@ p {
 /* A popover anchors to whichever positioned parent holds it. */
 .popover {
   z-index: calc(var(--z-raised) + 7);
+}
+
+/* With too little room below its anchor, it opens above it (Popover.tsx). */
+[data-layout='desktop'] .qpop.popover.up {
+  top: auto;
+  bottom: 100%;
 }
 
 /* "Schedule both at the same time?", fixed under the block let go or the button pressed (BothAsk.tsx). */

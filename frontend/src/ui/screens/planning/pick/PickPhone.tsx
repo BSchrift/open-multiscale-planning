@@ -1,13 +1,13 @@
 // Pick tasks on phone: the same list as desktop under two tabs: Tasks, and Planned, which holds the week's shape and
 // its tasks. The week's dates are planning's header's, and each project's adder goes to the bottom bar's +, which adds
 // to the project under the sticky name, so four tasks fit on the first screen. A one-line strip over the bottom bar
-// counts what still needs you, at any scroll. Does it fit, in the top bar, shows Planned. ⋯ holds Change aims and
-// Select; Select's bar takes the bottom bar's place, and the strip's.
+// counts what still needs you, at any scroll. ⋯ holds Change aims and Select; Select's bar takes the bottom bar's place,
+// and the strip's.
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { formatMinutes } from '../../../../core/dates';
 import { Sheet } from '../../../components/Sheet';
-import { useFit, useNextName } from '../WeekFit';
+import { useNextName } from '../WeekFit';
 import { AimsPopover } from './Aims';
 import { EmptyCard } from './Cards';
 import { ProjectAdder, useAdding, usePickAddMenu } from './Adders';
@@ -56,10 +56,6 @@ export function PickPhone(props: PickProps) {
   const moreRef = useRef<HTMLButtonElement>(null);
   const empty = view.projects.length === 0 && view.pastEnd.length === 0;
   const n = view.planned.length;
-  useFit(null, () => {
-    setTab('week');
-    root.current?.scrollTo?.({ top: 0 });
-  });
   const rows = selectable(props, out);
   useEffect(() => {
     if (sel.on) root.current?.querySelector<HTMLElement>('.selbox')?.focus();

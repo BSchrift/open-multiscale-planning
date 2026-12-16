@@ -70,7 +70,9 @@ export function cssViolations(file: string, css: string): Violation[] {
   return found;
 }
 
-const GLYPHS = /[›‹▾▸✓×✕]/g;
+const GLYPHS = /[›‹▾▸✓×✕•★]/g;
+// A + before a word is the plus icon typed as text, as in "+ Task"; one before a number is a sign, as in "+3 more".
+const PLUS = /^\s*\+ ?\p{L}/u;
 type Node = { type: string; start: number; [key: string]: unknown };
 const isNode = (x: unknown): x is Node => typeof x === 'object' && x !== null && typeof (x as Node).type === 'string';
 
@@ -98,6 +100,7 @@ export function tsxViolations(file: string, source: string): Violation[] {
       for (const child of node.children as Node[]) {
         const texts = child.type === 'JSXText' ? [String(child.value)] : child.type === 'JSXExpressionContainer' ? strings(child.expression) : [];
         for (const glyph of texts.join('').match(GLYPHS) ?? []) found.push({ file, line: at(child.start), rule: 'glyph', text: glyph, start: child.start });
+        if (texts.some((t) => PLUS.test(t))) found.push({ file, line: at(child.start), rule: 'glyph', text: '+', start: child.start });
       }
     }
     if (node.type === 'JSXOpeningElement' && !buttonsAllowed && (node.name as Node & { name?: string }).name === 'button') {

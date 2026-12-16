@@ -147,11 +147,11 @@ final class OfflineUITests: XCTestCase {
     func testEveryMainScreenOpensOffline() {
         let app = launchApp(seed: "Seed plan", offline: true)
         onToday(app.webText("Today"), in: app)
-        // The week's strip is Today's, over its day, and the week's jobs are Plan's.
+        // The week's strip is Today's, over its day, and the week's jobs are in Today's menu.
         exists(app.webButton("Previous week"))
         // Each tab is opened with `onTab`, as the iOS 26 tree can keep a page's region empty after its tab opens.
         let tabs = [
-            ("Plan", app.webButton("See this week's analytics")),
+            ("Plan", app.webButton("More for Plan")),
             ("Inbox", app.webText("Inbox clear")),
             ("Goals", app.webButton(startingWith: "Learn to bake bread")), ("More", app.webText("More")),
         ]

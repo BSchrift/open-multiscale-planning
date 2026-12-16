@@ -523,7 +523,7 @@ export function PlacingDay(props: { date: LocalDate; placing: DayPlacing; onMovi
   // Time already gone is locked, as on Week.
   const floor = Math.min(DRAWN_DAY.to, Math.max(DRAWN_DAY.from, Math.ceil(localMinutes(clock.now(), clock.zone()) / GRID) * GRID));
   return (
-    <div ref={ref} className="tl card" role="region" aria-label="Today's timeline">
+    <div ref={ref} className="tl card ptday" role="region" aria-label="Today's timeline">
       <DragDay
         date={props.date}
         ctx={lane.model.ctx}

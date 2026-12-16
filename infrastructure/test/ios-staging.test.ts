@@ -24,8 +24,11 @@ describe('the iPhone app against staging, .github/workflows/ios-staging.yml', ()
     assert.equal(job.if, "${{ !github.event.repository.fork && github.ref == 'refs/heads/main' }}");
   });
 
-  it("runs the iPhone tests' signed-in subset against staging, on a Mac, as make test-ios ENV=staging does", () => {
-    assert.match(job['runs-on'], /^macos-/);
+  it("runs the iPhone tests' signed-in subset against staging, on CI's iPhone Mac and Xcode, as make test-ios ENV=staging does", () => {
+    const ci = (parse(readFileSync(join(import.meta.dirname, '../../.github/workflows/ci.yml'), 'utf8')) as typeof workflow).jobs['ios-simulator']!;
+    assert.equal(job['runs-on'], ci['runs-on']);
+    assert.ok(job.env?.DEVELOPER_DIR);
+    assert.equal(job.env?.DEVELOPER_DIR, ci.env?.DEVELOPER_DIR);
     assert.equal(runs.length, 1);
     const env = { ...job.env, ...runs[0]!.env };
     assert.equal(env.ENV, 'staging');

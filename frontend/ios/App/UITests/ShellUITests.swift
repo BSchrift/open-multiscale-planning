@@ -102,6 +102,11 @@ final class ShellUITests: ShellTestCase {
         for tab in ["Today", "Plan"] {
             app.show(tab: tab)
             pageDrawn(app, tab)
+            // Kept for review with the tab bar, since a new SDK or Simulator can change what the system draws around it.
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "\(tab) and the tab bar"
+            shot.lifetime = .keepAlways
+            add(shot)
         }
     }
 }

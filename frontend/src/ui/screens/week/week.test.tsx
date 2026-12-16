@@ -1013,6 +1013,42 @@ describe('To schedule on Week', () => {
 
 });
 
+describe('Since you planned, on desktop Week', () => {
+  // Monday's 7:30 block of Paint the fence ended unanswered. An Inbox item from before the plan, and one from after.
+  const since = async (w: Writer) => {
+    await planned(w);
+    await w.create('task', { kind: 'inbox', title: 'Buy stamps' }, 'old-inbox-item');
+    await w.create('task', { kind: 'inbox', title: 'Call the plumber' });
+  };
+
+  it("the summary card ends with what changed since the week was planned, with Check in and Process", async () => {
+    const t = await open({ seed: since });
+    const used = await screen.findByRole('region', { name: "How this week's time is used" });
+    expect(await within(used).findByText('Since you planned, Mon Nov 2: 1 missed block, 1 new in the Inbox')).toBeVisible();
+    await userEvent.click(within(used).getByRole('button', { name: 'Check in on 1 missed block' }));
+    expect(await screen.findByRole('dialog', { name: '1 missed block' })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '1 missed block' })).toBeNull());
+    await userEvent.click(within(used).getByRole('button', { name: 'Process 1 new' }));
+    const id = (await listRecords(t.db, 'task')).find((x) => x.title === 'Call the plumber')!.id;
+    await waitFor(() => expect(t.nav().overlay).toEqual({ area: 'process', params: { item: id } }));
+  });
+
+  it('says only the counts above zero, and nothing on next week', async () => {
+    await open({
+      seed: async (w) => {
+        await since(w);
+        await w.create('block_outcome', { result: 'done', answered_at: at('09:00') }, outcomeId('b3'));
+      },
+    });
+    const used = await screen.findByRole('region', { name: "How this week's time is used" });
+    expect(await within(used).findByText('Since you planned, Mon Nov 2: 1 new in the Inbox')).toBeVisible();
+    expect(within(used).queryByRole('button', { name: /^Check in/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Next week' }));
+    await waitFor(() => expect(screen.queryByText(/^Since you planned/)).toBeNull());
+  });
+});
+
 describe('an Inbox item’s block on Week, on desktop', () => {
   it('has no kind’s colour yet: Planning’s wash, a dashed edge, the inbox icon and the word Inbox, and it opens the item', async () => {
     await open({

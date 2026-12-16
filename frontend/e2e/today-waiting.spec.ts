@@ -112,6 +112,47 @@ test("work that didn't get done is a To schedule card: a suggested time places i
   expect(errors).toEqual([]);
 });
 
+test("on a planned week, what changed since it was planned leads the phone's To schedule sheet and ends desktop Week's summary card", async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  // A version 7 id, as the app makes them, carries when it was made: one from before the plan was finished, one after.
+  const madeAt = (iso: string) => {
+    const hex = Date.parse(iso).toString(16).padStart(12, '0');
+    return `${hex.slice(0, 8)}-${hex.slice(8)}-7000-8000-000000000000`;
+  };
+  const errors = await open(page, [
+    planned,
+    project,
+    report,
+    notes,
+    // Unanswered: yesterday's, which the phone's check-in row counts, and this morning's, which this week's line counts.
+    block('b5', 't1', at(1, '09:00'), at(1, '10:00')),
+    block('b6', 't3', at(2, '09:00'), at(2, '10:00')),
+    { type: 'task', id: madeAt(at(2, '07:00')), fields: { kind: 'inbox', title: 'Buy stamps' } },
+    { type: 'task', id: madeAt(at(2, '12:00')), fields: { kind: 'inbox', title: 'Call the plumber' } },
+  ]);
+  if (phone) {
+    const group = (await waitingSheet(page)).getByRole('region', { name: 'Since you planned, Mon Nov 2' });
+    await expect(group.getByText('Check in on 1 missed block')).toBeVisible();
+    await expect(group.getByText('1 new in the Inbox')).toBeVisible();
+    const process = group.getByRole('button', { name: 'Process 1 new' });
+    await expectTapTarget(process);
+    await process.click();
+    await expect(page.getByText('Call the plumber')).toBeVisible();
+  } else {
+    // Two missed blocks ask together by themselves, once Today has read them; put off, the line keeps a way back.
+    const asking = page.getByRole('dialog', { name: '2 missed blocks' });
+    await expect(asking).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(asking).toHaveCount(0);
+    await tab(page, 'Week');
+    const used = page.getByRole('region', { name: "How this week's time is used" });
+    await expect(used.getByText('Since you planned, Mon Nov 2: 1 missed block, 1 new in the Inbox')).toBeVisible();
+    await used.getByRole('button', { name: 'Check in on 1 missed block' }).click();
+    await expect(page.getByRole('dialog', { name: '1 missed block' })).toBeVisible();
+  }
+  expect(errors).toEqual([]);
+});
+
 test("on phone, To schedule's count is the week's, on Today's strip footer as on Plan's This week, and its sheet lists the day shown, leaving what has a day to the day's list", async ({ page }, info) => {
   // Desktop's Today keeps the day's To schedule above the day, and its Plan has no This week card.
   test.skip(info.project.name !== 'phone', "the strip footer and Plan's week cards are the phone's");

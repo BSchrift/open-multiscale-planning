@@ -6,7 +6,7 @@ import type { Clock } from './clock';
 import { applyPlanChange } from './plan';
 import type { PlanChange } from './plan';
 import type { BlockRow, QueueRow } from './queries';
-import { getRecord, outcomeId } from './records';
+import { getRecord, idMs, outcomeId } from './records';
 import type { Writer } from './records';
 import { isRepeating } from './schedule';
 import { closeTask } from './tasks';
@@ -94,6 +94,30 @@ export async function dropWork(w: Writer, item: QueueItem, clock: Clock): Promis
       ...(item.result === 'partly' ? [{ type: 'task' as const, id: item.id, fields: { remaining_min: null } }] : []),
     ],
   });
+}
+
+export interface SincePlanned {
+  /** When the week's plan was finished. */
+  at: Instant;
+  /** The missed blocks to check in on, as the check-in counts them. */
+  missed: number;
+  /** The open Inbox items made since, oldest first. */
+  inbox: string[];
+}
+
+/**
+ * What changed since the week was planned: the missed blocks to check in on, and the open Inbox items made after its
+ * plan was finished, as their ids say (idMs), so nothing new is stored. Null for a week not planned through planning:
+ * placing blocks makes no plan, so there's no since.
+ */
+export function sincePlanned(plan: Pick<WeekPlan, 'finished_at' | 'deleted_at'> | null | undefined, missed: number, inboxIds: readonly string[]): SincePlanned | null {
+  if (!plan?.finished_at || plan.deleted_at) return null;
+  const from = instantMs(plan.finished_at);
+  const made = inboxIds.flatMap((id) => {
+    const ms = idMs(id);
+    return ms !== null && ms >= from ? [{ id, ms }] : [];
+  });
+  return { at: plan.finished_at, missed, inbox: made.sort((a, b) => a.ms - b.ms).map((x) => x.id) };
 }
 
 export function isAway(date: LocalDate, periods: readonly AwayPeriod[]): boolean {

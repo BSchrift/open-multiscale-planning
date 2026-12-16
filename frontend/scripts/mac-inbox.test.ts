@@ -460,16 +460,38 @@ describe('the build config for GitHub Actions', () => {
       writeFileSync(join(dir, `${env}.yaml`), `aws:\n  account: "123456789012"\napp:\n  bundleId: net.example.multiscale\n`);
       writeFileSync(join(dir, `${env}.release-key.pub`), 'cHVibGlj');
     }
+    writeFileSync(join(dir, 'control.yaml'), `aws:\n  account: "210987654321"\ndns:\n  domain: example.net\n  hostedZoneId: Z0PRIVATEZONE\n`);
     const files = await buildConfig(dir);
-    expect(JSON.stringify(files)).not.toMatch(/123456789012|private-bucket/);
+    expect(JSON.stringify(files)).not.toMatch(/123456789012|210987654321|private-bucket|Z0PRIVATEZONE/);
     const out = mkdtempSync(join(tmpdir(), 'mac-unpacked-'));
-    const hidden = unpackConfig(Buffer.from(JSON.stringify({ ...files, 'control.yaml': 'not written' })).toString('base64'), out);
+    const hidden = unpackConfig(Buffer.from(JSON.stringify({ ...files, 'prod.release-key.pem': 'not written' })).toString('base64'), out);
     expect(JSON.parse(readFileSync(join(out, 'prod.outputs.json'), 'utf8'))).toEqual({ ApiUrl: 'https://api.prod.example.net', CognitoDomain: 'https://auth.prod.example.net', AppClientId: 'client' });
     expect(parse(readFileSync(join(out, 'staging.yaml'), 'utf8'))).toEqual({ app: { bundleId: 'net.example.multiscale' } });
+    expect(parse(readFileSync(join(out, 'control.yaml'), 'utf8'))).toEqual({ dns: { domain: 'example.net' } });
     expect(readFileSync(join(out, 'staging.release-key.pub'), 'utf8')).toBe('cHVibGlj');
-    expect(() => readFileSync(join(out, 'control.yaml'))).toThrow();
-    expect(hidden).toEqual(expect.arrayContaining(['https://api.prod.example.net', 'api.prod.example.net', 'client', 'net.example.multiscale']));
-    expect(() => unpackConfig(Buffer.from('{}').toString('base64'), out)).toThrow('MAC_BUILD_CONFIG lacks staging.outputs.json');
+    expect(() => readFileSync(join(out, 'prod.release-key.pem'))).toThrow();
+    expect(hidden).toEqual(expect.arrayContaining(['https://api.prod.example.net', 'api.prod.example.net', 'client', 'net.example.multiscale', 'example.net']));
+    expect(() => unpackConfig(Buffer.from('{}').toString('base64'), out)).toThrow('MAC_BUILD_CONFIG lacks control.yaml');
+  });
+
+  // The privacy link's domain, from control.yaml, as the pipeline's build reads it. Before MAC_BUILD_CONFIG carried it,
+  // every Mac app GitHub Actions built lacked the link the pipeline's build has, so all its assets differed.
+  it('gives the same privacy link as the folder it was made from, or none without a domain', async () => {
+    const { loadPrivacyUrl } = await import('../src/core/appConfig');
+    const read = (path: string) => { try { return readFileSync(path, 'utf8'); } catch { return null; } };
+    for (const control of ['dns:\n  domain: example.net\n', 'aws:\n  region: us-west-2\n', null]) {
+      const dir = mkdtempSync(join(tmpdir(), 'mac-config-'));
+      for (const env of ['staging', 'prod']) {
+        writeFileSync(join(dir, `${env}.outputs.json`), JSON.stringify({ ApiUrl: `https://api.${env}.example.net`, CognitoDomain: `https://auth.${env}.example.net`, AppClientId: 'client' }));
+        writeFileSync(join(dir, `${env}.yaml`), '{}');
+        writeFileSync(join(dir, `${env}.release-key.pub`), 'cHVibGlj');
+      }
+      if (control !== null) writeFileSync(join(dir, 'control.yaml'), control);
+      const out = mkdtempSync(join(tmpdir(), 'mac-unpacked-'));
+      unpackConfig(Buffer.from(JSON.stringify(await buildConfig(dir))).toString('base64'), out);
+      expect(loadPrivacyUrl(read, out)).toBe(loadPrivacyUrl(read, dir));
+    }
+    expect(loadPrivacyUrl(read, '/nonexistent')).toBeUndefined();
   });
 
   // Otherwise the Mac app GitHub Actions builds differs from the pipeline's, as it did once attachments added FilesUrl.

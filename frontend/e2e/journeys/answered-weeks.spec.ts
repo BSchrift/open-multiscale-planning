@@ -1,6 +1,6 @@
 import { expect, test } from '../platform';
 import type { Page } from '@playwright/test';
-import { skipPlanningOnToday, startPlanningThenUndo } from '../seed';
+import { startPlanningThenUndo } from '../seed';
 import { askOnBlock, openStrip } from '../today';
 import { addProject, chicago, firstRun, jumpTo, pane, slide, start, tab, TZ } from './journey';
 
@@ -52,7 +52,6 @@ test('weeks of answered blocks add up in Analytics, and a pattern changes Schedu
   const phone = info.project.name === 'phone';
   const errors = await start(page, chicago(MONDAYS[0]!, '08:00'));
   await firstRun(page, 'Write a novel');
-  await skipPlanningOnToday(page);
   await tab(page, phone, 'Goals');
   const project = await addProject(page, phone, 'Write a novel', 'Finish the first draft', '2027-03-26');
   await project.getByRole('button', { name: phone ? '+ Task' : 'Add task', exact: true }).click();

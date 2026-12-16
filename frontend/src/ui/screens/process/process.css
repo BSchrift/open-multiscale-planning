@@ -328,7 +328,6 @@
 }
 
 [data-layout='desktop']:has(.pxwrap) .toast {
-  z-index: calc(var(--z-dialog) + 1);
   box-shadow: var(--shadow-2);
 }
 
@@ -706,6 +705,42 @@
   white-space: nowrap;
 }
 
+/* Later: Until a date's day under the choices, and on phone the sheet's rows, each a whole row to tap. */
+[data-layout] .pxlaterdate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+[data-layout] .pxlaterrows {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-2);
+}
+
+[data-layout] .pxlaterrow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-2) 0;
+  border: 0;
+  border-top: var(--border-hairline) solid var(--hairline);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  text-align: left;
+}
+
+[data-layout] .pxlaterrow .quiet {
+  flex: none;
+  color: var(--ink-3);
+}
+
 /* The card's slots, top to bottom: the question, the place field, the place line with the week at its end, the one filled
    button, then Skip, Mark done and More over the line of keys. */
 [data-layout] .pxask {
@@ -899,6 +934,23 @@
   flex: 1 1 auto;
   padding-inline: var(--space-3);
   white-space: nowrap;
+}
+
+/* With Later there are four choices, two by two beside Undo's icon, so none drops to a row of its own in the pinned
+   bar. At the accessibility text sizes the bar follows the card, and the row wraps as it does without Later. */
+[data-layout='phone'] .pxflow:not(.big) .pxthumb .pxacts.pxacts4 {
+  display: grid;
+  grid-template-columns: auto 1fr 1fr;
+}
+
+[data-layout='phone'] .pxflow:not(.big) .pxthumb .pxacts.pxacts4 .btn-icon {
+  grid-row: span 2;
+  align-self: stretch;
+  height: auto;
+}
+
+[data-layout='phone'] .pxflow:not(.big) .pxthumb .pxacts.pxacts4 .btn:not(.btn-icon) {
+  white-space: normal;
 }
 
 /* While a field on the card has the keyboard up, the bar steps out of the way. */

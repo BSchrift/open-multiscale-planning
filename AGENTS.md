@@ -111,10 +111,11 @@ For contributors and agents alike. None of this needs a deployment or AWS access
 | Sync, queries or storage speed | `HISTORY_REPORT_ONLY=1 make test-history`, and note the numbers in the PR |
 | A large refactor | `make test`, `make test-e2e` and `make test-ios` |
 
-**Code that touches native APIs** (Capacitor, the storage adapter, notifications, widgets, the keyboard or safe area,
-the app's lifecycle) goes in `frontend/scripts/native-boundary.txt` in the same PR: CI runs the iPhone Simulator on a PR
-only for what reaches it. A PR that changes a flow an iPhone test walks gets the `ios` label. To see how CI will decide,
-with the frontend's packages installed:
+**CI runs the iPhone Simulator on a PR only for the iPhone's native code, its app shell and what runs its tests**
+(`frontend/ios/`, `capacitor.config.json`, the packages, Capacitor's adapter, `make test-ios` and `ci.yml`). A PR whose
+web change the iPhone would see differently gets the `ios` label: one that changes a flow an iPhone test walks, code that
+branches on the iPhone (the keyboard, the safe area, the phone's text size), or what native code takes in (the database
+and queries, reminders, the widgets' snapshot, the share queue, app links, updates). To see how CI will decide:
 `git diff --name-only --no-renames origin/main... | scripts/ci-changes.sh pull_request`.
 
 **3. Smoke test it as a person.**
@@ -195,7 +196,7 @@ Then wait for CI. A PR merges only with every check green.
   | Staging | Built once, deployed by a 10-minute canary, tested against the web app it still serves as prod is, then published and tested again | The pipeline, on each main commit |
   | Window before prod | An email says the commit passed staging and when it goes to prod, with a link to send it sooner. No approval: it goes then unless stopped, by `make pipeline-stop` | The pipeline; the owner may stop it |
   | Prod | The same build, by a canary of 10% for 5 minutes. An alarm rolls it back by itself. Then tested, then the web app and the feed are published | The pipeline |
-  | Signed apps | `make release-tag`, then `make release ENV=prod` from the tag | Owner, on the Mac |
+  | Signed apps | GitHub Actions builds the Mac app and uploads the iPhone app to TestFlight; the pipeline publishes each with its feed | The pipeline |
 
   To roll back, revert on main and let it release. `make release-surface` switches the web app or one app's feed back
   to a version kept. `make pipeline-pause` holds main's commits back, and `make promote` starts a run by hand.

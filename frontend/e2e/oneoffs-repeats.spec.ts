@@ -50,8 +50,9 @@ test('adds one offs over a date range, monthly, a set time after last done and w
 
   let form = await addForm(page, phone);
   await form.getByLabel('Title').fill('Paint the shed');
-  await form.getByLabel('Date (optional)').fill('2026-11-10');
-  const end = form.getByRole('button', { name: '+ End date' });
+  await form.getByRole('button', { name: 'Add day' }).click();
+  await form.getByLabel('Day', { exact: true }).fill('2026-11-10');
+  const end = form.getByRole('button', { name: 'Add end date', exact: true });
   if (phone) await expectTapTarget(end);
   await end.click();
   await form.getByLabel('End date').fill('2026-11-13');
@@ -121,7 +122,7 @@ test("changes a one off's date in place to a range and clears it, each with Undo
   await page.keyboard.press('Escape');
   await expect(dates.getByRole('alert')).toHaveText("This date isn't set yet. Set it, or Cancel to drop it.");
   await expect(dates.getByRole('button', { name: 'Set date' })).toBeFocused();
-  await dates.getByRole('button', { name: '+ End date' }).click();
+  await dates.getByRole('button', { name: 'Add end date', exact: true }).click();
   await dates.getByLabel('End date').fill('2026-11-11');
   await dates.getByRole('button', { name: 'Set date' }).click();
   await expect(page.getByText('Return the drill, Nov 9 to Nov 11.')).toBeVisible();
@@ -148,7 +149,8 @@ test('the add form says what it is missing, and its popup deletes a one off with
   await form.getByRole('button', { name: 'Add one off' }).click();
   await expect(form.getByRole('alert')).toHaveText('Give it a title.');
   await form.getByLabel('Title').fill('Paint the shed');
-  await form.getByRole('button', { name: '+ End date' }).click();
+  await form.getByRole('button', { name: 'Add day' }).click();
+  await form.getByRole('button', { name: 'Add end date', exact: true }).click();
   await form.getByLabel('End date').fill('2026-11-13');
   await form.getByRole('button', { name: 'Add one off' }).click();
   await expect(form.getByRole('alert')).toHaveText('Pick a date.');

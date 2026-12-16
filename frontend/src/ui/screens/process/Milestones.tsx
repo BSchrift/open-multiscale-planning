@@ -12,6 +12,7 @@ import { count, mark, optionId, SearchList, step } from '../../components/Search
 import type { Choice } from '../../components/SearchList';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { MAX_TITLE } from '../../../core/captureTitle';
 
 /** Where the item goes in its project: a milestone there is, a new one by its name, made as the item is added, or none. */
 export type MilestoneChoice = { id: string } | { name: string } | null;
@@ -82,6 +83,7 @@ export function Milestones(props: {
     return (
       <span className="pkmsnew">
         <input
+          maxLength={MAX_TITLE}
           ref={field}
           className="field"
           aria-label="New milestone name"

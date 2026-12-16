@@ -28,19 +28,11 @@ type Open = { kind: 'end'; id: string } | { kind: 'sheet' } | null;
 export type PutAway = [ReadonlySet<string>, Dispatch<SetStateAction<ReadonlySet<string>>>];
 export const usePutAway = (): PutAway => useState<ReadonlySet<string>>(() => new Set());
 
-/**
- * opts.quiet: the sheet for several missed blocks doesn't open by itself, since Today's week-end line offers Check in;
- * one block still asks as it ends. checkIn is every missed block the check-in has, while it asks too, for that line.
- */
 export function usePrompts(
   data: TodayData,
   putAway: PutAway,
-  opts: { onItself?: boolean; quiet?: boolean } = {},
-): {
-  prompt: ReactNode;
-  missed: { title: string; count: number; review(): void } | null;
-  checkIn: { count: number; review(): void } | null;
-} {
+  opts: { onItself?: boolean } = {},
+): { prompt: ReactNode; missed: { title: string; count: number; review(): void } | null } {
   const { clock } = useApp();
   const snoozed = useSnoozes();
   const request = usePromptRequest();
@@ -65,7 +57,7 @@ export function usePrompts(
   };
 
   // The sheet opens by itself for two or more, and stays up as they're answered, until none are left.
-  if (!open && !request && !opts.onItself && !opts.quiet && missed.length > 1 && !later.has(sheetKey)) setOpen({ kind: 'sheet' });
+  if (!open && !request && !opts.onItself && missed.length > 1 && !later.has(sheetKey)) setOpen({ kind: 'sheet' });
   if (open?.kind === 'sheet' && missed.length === 0) setOpen(null);
 
   let prompt: ReactNode = null;
@@ -97,9 +89,5 @@ export function usePrompts(
   // app always opens on Today; move the prompts into the Shell if it ever opens elsewhere.
   const host = document.querySelector<HTMLElement>('[data-layout]');
   const shown = prompt && <PaneShown.Provider value>{prompt}</PaneShown.Provider>;
-  return {
-    prompt: shown && host ? createPortal(shown, host) : shown,
-    missed: missed.length > 0 && !askingMissed ? { title, count: missed.length, review } : null,
-    checkIn: missed.length > 0 ? { count: missed.length, review } : null,
-  };
+  return { prompt: shown && host ? createPortal(shown, host) : shown, missed: missed.length > 0 && !askingMissed ? { title, count: missed.length, review } : null };
 }

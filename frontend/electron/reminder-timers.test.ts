@@ -69,6 +69,17 @@ describe('reminder timers', () => {
     expect(shown).toEqual(['a', 'c']);
   });
 
+  it('removeAll stops every pending reminder and closes every one showing', () => {
+    const timers = setup();
+    timers.replaceAll([reminder('a', MINUTE), reminder('b', 2 * MINUTE), reminder('c', 3 * MINUTE)]);
+    vi.advanceTimersByTime(2 * MINUTE);
+    timers.removeAll();
+    expect(closed).toEqual(['a', 'b']);
+    expect(timers.scheduled()).toEqual([]);
+    vi.advanceTimersByTime(DAY);
+    expect(shown).toEqual(['a', 'b']);
+  });
+
   it('closes one still showing a day after its time, which a reloaded page no longer knows to close', () => {
     const timers = setup();
     timers.replaceAll([reminder('a', MINUTE)]);
@@ -113,6 +124,40 @@ describe('reminder timers', () => {
     vi.advanceTimersByTime(0);
     expect(shown).toEqual(['recent']);
     expect(timers.scheduled().map((r) => r.id)).toEqual(['later']);
+  });
+
+  describe('a heads-up', () => {
+    const headsUp = (id: string, offsetMs: number, untilMs: number): Reminder => ({
+      ...reminder(id, offsetMs),
+      kind: 'before_start',
+      until: new Date(NOW + untilMs).toISOString(),
+    });
+
+    it('closes at the start or end it comes before, so none is left showing after', () => {
+      const timers = setup();
+      timers.replaceAll([headsUp('h', 5 * MINUTE, 10 * MINUTE)]);
+      vi.advanceTimersByTime(5 * MINUTE);
+      expect(shown).toEqual(['h']);
+      vi.advanceTimersByTime(5 * MINUTE - 1);
+      expect(closed).toEqual([]);
+      vi.advanceTimersByTime(1);
+      expect(closed).toEqual(['h']);
+      timers.cancel(['h']);
+      expect(closed).toEqual(['h']);
+    });
+
+    it('waking after its moment drops it rather than show it late, and closes one showing', () => {
+      const timers = setup();
+      timers.replaceAll([headsUp('showing', MINUTE, 3 * MINUTE), headsUp('late', 2 * MINUTE, 4 * MINUTE), headsUp('due', 2 * MINUTE, 9 * MINUTE)]);
+      vi.advanceTimersByTime(MINUTE);
+      expect(shown).toEqual(['showing']);
+      // Asleep from just after the first one showed: neither its close nor the others' timers ran.
+      vi.setSystemTime(NOW + 5 * MINUTE);
+      timers.rearm();
+      vi.advanceTimersByTime(0);
+      expect(shown).toEqual(['showing', 'due']);
+      expect(closed).toEqual(['showing']);
+    });
   });
 
   it('a failure showing one reminder does not stop the next', () => {

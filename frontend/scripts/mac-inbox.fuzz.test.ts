@@ -497,7 +497,7 @@ describe('stampLength', () => {
 });
 
 describe('unpackConfig', () => {
-  const ALLOWED = ['staging', 'prod'].flatMap((env) => [`${env}.outputs.json`, `${env}.yaml`, `${env}.release-key.pub`]);
+  const ALLOWED = ['control.yaml', ...['staging', 'prod'].flatMap((env) => [`${env}.outputs.json`, `${env}.yaml`, `${env}.release-key.pub`])];
   const leaf = fc.oneof(
     fc.webUrl().map((u) => u.replace(/^http:/, 'https:')),
     fc.constantFrom('', 'https://', 'https://[x', 'line one\nline two', 'a\r\nb\n'),
@@ -514,7 +514,7 @@ describe('unpackConfig', () => {
   );
   const strings = (value: unknown): string[] => (typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : []);
 
-  it('writes only the six files, and hides every value, URL host and line of them', () => {
+  it('writes only the seven files, and hides every value, URL host and line of them', () => {
     fuzz(fc.oneof({ weight: 9, arbitrary: files.map((f) => Buffer.from(JSON.stringify(f)).toString('base64')) }, { weight: 1, arbitrary: anyText().map((t) => Buffer.from(t).toString('base64')) }), (encoded) => {
       const dir = join(mkdtempSync(join(tmpdir(), 'unpack-config-')), 'config');
       try {

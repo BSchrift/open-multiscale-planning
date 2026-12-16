@@ -147,6 +147,13 @@
   font-weight: var(--fw-strong);
 }
 
+/* Off, as a day gone by: sunk into the page, its words muted. */
+.chip:disabled {
+  background: var(--wash);
+  color: var(--ink-3);
+  cursor: default;
+}
+
 /* A switch: the label, then a track whose thumb slides to the end when it's on. */
 .switch {
   display: inline-flex;

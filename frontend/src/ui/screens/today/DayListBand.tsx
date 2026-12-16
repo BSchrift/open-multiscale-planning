@@ -18,9 +18,8 @@ import { useRowActions } from './useRowActions';
 /** How many open rows show before "N more". */
 export const SHOWN_ROWS = 3;
 
-/** under: the week-end line is pinned above it, which counts in the third of the screen. */
-export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; day: LocalDate; today: LocalDate; big: boolean; under?: boolean }) {
-  const { rows, before = [], day, today, big, under = false } = props;
+export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; day: LocalDate; today: LocalDate; big: boolean }) {
+  const { rows, before = [], day, today, big } = props;
   const titleId = useId();
   const listId = useId();
   const band = useRef<HTMLElement>(null);
@@ -41,8 +40,7 @@ export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; 
     if (!el || !pane) return;
     const measure = () => {
       const fold = parseFloat(getComputedStyle(pane).getPropertyValue('--fold-band')) || 0;
-      const lead = parseFloat(pane.style.getPropertyValue('--week-end')) || 0;
-      const fits = !big && fold + lead + el.offsetHeight <= window.innerHeight / 3;
+      const fits = !big && fold + el.offsetHeight <= window.innerHeight / 3;
       setPinned(fits);
       pane.style.setProperty('--day-list', `${fits ? el.offsetHeight : 0}px`);
     };
@@ -55,7 +53,7 @@ export function DayListBand(props: { rows: DayListRow[]; before?: DayListRow[]; 
       window.removeEventListener('resize', measure);
       pane.style.removeProperty('--day-list');
     };
-  }, [big, under]);
+  }, [big]);
 
   const actions = useRowActions(day);
   const { listed, fading, done, focus, draw } = useDayRows(rows, today, band, head, actions);

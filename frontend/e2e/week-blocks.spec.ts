@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { expectTapTarget, grabMouse, openSeeded, pane, pressOn, release, withClockStill } from './seed';
 import type { Seed } from './seed';
-import { isPhone, openBlock, phoneView, todayRead } from './today';
+import { isPhone, openBlock, todayRead } from './today';
 
 test.use({ timezoneId: 'America/Chicago' });
 
@@ -46,8 +46,18 @@ async function openWeek(page: Page, list = records) {
   return errors;
 }
 
-/** Edits this week: Week's button on desktop, and on phone Today's menu. */
-const editWeek = (page: Page, phone: boolean) => (phone ? phoneView(page, "Edit this week's plan") : page.getByRole('button', { name: "Edit this week's plan" }).click());
+/**
+ * Move…'s Choose a time in a block's popup, on desktop's Week: the block waits where it was, on its own, to drag or
+ * move with the keys until Move here. Returns it.
+ */
+async function moveByHand(page: Page, block: ReturnType<Page['getByRole']>, title: string) {
+  await block.click();
+  await page.getByRole('dialog', { name: title }).getByRole('button', { name: 'Move…', exact: true }).click();
+  await page.getByRole('menu', { name: 'Move to' }).getByRole('menuitem', { name: 'Choose a time…' }).click();
+  const moving = page.getByRole('group', { name: new RegExp(`^${title}, .* Being placed\\.`) });
+  await expect(moving).toBeFocused();
+  return moving;
+}
 /** Today's day on phone, as drawn for the day shown. */
 const todayDay = (page: Page) => page.locator('.tdpager .dppane:not(.dpside) .day');
 
@@ -87,12 +97,10 @@ test("desktop: a practice's block opens its popup and Esc gives focus back, and 
   expect(errors).toEqual([]);
 });
 
-test("desktop: while editing, a block's bottom edge snaps its length to the quarter hour, and Shift and the arrow keys step it, never under 15 minutes", async ({ page }, info) => {
+test("desktop: a block moved by hand has a bottom edge that snaps its length to the quarter hour, and Shift and the arrow keys step it, never under 15 minutes", async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'The grid is the desktop layout');
   const errors = await openWeek(page);
-  await page.getByRole('button', { name: "Edit this week's plan" }).click();
-  await expect(page.getByRole('heading', { name: 'Editing this week' })).toBeVisible();
-  const summary = page.getByRole('group', { name: /^Draft the summary, Tue Nov 3, 6pm to 7pm/ });
+  const summary = await moveByHand(page, page.getByRole('button', { name: /^Draft the summary, Tue Nov 3, 6pm to 7pm/ }), 'Draft the summary');
   // An hour's height, so the drag is about 20 minutes whatever the grid's scale.
   const hour = (await summary.boundingBox())!.height;
   const edge = (await summary.locator('.evh').boundingBox())!;
@@ -102,7 +110,7 @@ test("desktop: while editing, a block's bottom edge snaps its length to the quar
   await page.mouse.move(x, edge.y + edge.height / 2 + (hour * 20) / 60, { steps: 3 });
   await page.mouse.up();
   await expect(page.getByRole('group', { name: /^Draft the summary, Tue Nov 3, 6pm to 7:15pm/ })).toBeVisible();
-  await expect(page.getByRole('status', { name: 'Last change' })).toContainText('Draft the summary, Tue Nov 3, 6pm to 7:15pm');
+  await expect(page.getByRole('group', { name: 'Placing Draft the summary' })).toContainText('Tue Nov 3, 6pm to 7:15pm (1h 15m)');
 
   await page.getByRole('group', { name: /^Draft the summary, Tue Nov 3, 6pm to 7:15pm/ }).focus();
   for (const end of ['7:30pm', '7:15pm', '7pm', '6:45pm', '6:30pm', '6:15pm']) {
@@ -112,20 +120,29 @@ test("desktop: while editing, a block's bottom edge snaps its length to the quar
   // At 15 minutes it stops.
   await page.keyboard.press('Shift+ArrowUp');
   await expect(page.getByRole('group', { name: /^Draft the summary, Tue Nov 3, 6pm to 6:15pm/ })).toBeFocused();
-  await page.getByRole('button', { name: 'Done editing' }).click();
+  await page.getByRole('button', { name: 'Move here' }).click();
   await expect(page.getByRole('button', { name: /^Draft the summary, Tue Nov 3, 6pm to 6:15pm, Project\./ })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test("a task's block made shorter while editing asks what about the rest, and Change the estimate takes it off the task", async ({ page }, info) => {
+test("a task's block made shorter asks what about the rest, and Change the estimate takes it off the task", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await openWeek(page);
-  await editWeek(page, phone);
-  if (phone) await page.getByRole('group', { name: 'Choose a day' }).getByRole('button').nth(1).tap();
-  // Shift and the up arrow take a quarter hour off, on both layouts.
-  const block = phone ? page.getByRole('slider', { name: /^Draft the summary\./ }) : page.getByRole('group', { name: /^Draft the summary, Tue Nov 3, 6pm to 7pm/ });
-  await block.focus();
-  await page.keyboard.press('Shift+ArrowUp');
+  if (phone) {
+    // A quarter hour off on the Length slider in its popup, in 5-minute steps.
+    await page.getByRole('group', { name: 'Choose a day' }).getByRole('button').nth(1).tap();
+    await openBlock(page, page.getByLabel(/^Draft the summary, 6pm to 7pm/), true);
+    const popup = page.getByRole('dialog', { name: 'Draft the summary' });
+    await popup.getByRole('slider', { name: 'Length' }).focus();
+    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft');
+    await expect(popup.getByText('Tue Nov 3, 6pm to 6:45pm')).toBeVisible();
+    await popup.getByRole('button', { name: 'Cancel' }).click();
+  } else {
+    // Moved by hand, Shift and the up arrow take a quarter hour off, and Enter saves it.
+    await moveByHand(page, page.getByRole('button', { name: /^Draft the summary, Tue Nov 3, 6pm to 7pm/ }), 'Draft the summary');
+    await page.keyboard.press('Shift+ArrowUp');
+    await page.keyboard.press('Enter');
+  }
   const ask = page.getByRole('group', { name: 'What about the other 15m?' });
   await expect(ask.getByRole('button', { name: 'Split it' })).toBeVisible();
   await page.screenshot({ path: info.outputPath(`week-split-ask-${info.project.name}.png`) });
@@ -135,17 +152,14 @@ test("a task's block made shorter while editing asks what about the rest, and Ch
   expect(errors).toEqual([]);
 });
 
-test("phone: while editing the week on Today, a task's block changes its length on a slider in the task's popup, and Remove from calendar takes it off with Undo", async ({ page }, info) => {
+test("phone: a task's block on another day of Today's week changes its length on a slider in the task's popup, and Remove from calendar takes it off with Undo", async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'The strip is the phone layout');
   const errors = await openWeek(page);
-  // The popup Today's own day opens moves a block and takes it off; its length changes on the day, from the block's
-  // edge, and here, while editing, on a slider too.
-  await editWeek(page, true);
+  // The popup Today's day opens moves a block and takes it off; its length changes on the day, from the block's edge,
+  // and on a slider in the popup too.
   await page.getByRole('group', { name: 'Choose a day' }).getByRole('button').nth(1).tap();
-  await expect(page.getByRole('heading', { name: 'Tue Nov 3' })).toBeVisible();
-  const block = page.getByRole('slider', { name: /^Draft the summary\./ });
-  await expect(block).toHaveAttribute('aria-valuetext', 'Tue Nov 3, 6pm to 7pm');
-  await block.tap();
+  await expect(page.getByRole('heading', { level: 1, name: 'Tomorrow' })).toBeVisible();
+  await openBlock(page, page.getByLabel(/^Draft the summary, 6pm to 7pm/), true);
   const popup = page.getByRole('dialog', { name: 'Draft the summary' });
   const section = popup.getByRole('region', { name: 'Time block' });
   const length = section.getByRole('slider', { name: 'Length' });
@@ -165,12 +179,12 @@ test("phone: while editing the week on Today, a task's block changes its length 
   await section.getByRole('button', { name: 'Remove from calendar', exact: true }).click();
   await expect(page.getByText('Removed Draft the summary')).toBeVisible();
   await expect(section).toHaveCount(0);
-  await expect(block).toHaveCount(0);
+  await expect(page.getByLabel(/^Draft the summary, 6pm to 6:55pm/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(section.getByText('Tue Nov 3, 6pm to 6:55pm')).toBeVisible();
   await popup.getByRole('button', { name: 'Cancel' }).click();
   await expect(popup).toHaveCount(0);
-  await expect(block).toHaveAttribute('aria-valuetext', 'Tue Nov 3, 6pm to 6:55pm');
+  await expect(page.getByLabel(/^Draft the summary, 6pm to 6:55pm/)).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -185,7 +199,7 @@ test("a past week can be read but not changed: its blocks don't move, open their
   // On phone, the strip on Today, which names its week so.
   await expect(phone ? page.getByRole('region', { name: /^Past week, / }) : page.getByRole('heading', { name: 'Past week' })).toBeVisible();
   await expect(page.getByText('Past weeks can be viewed but not changed.')).toBeVisible();
-  await expect(page.getByRole('button', { name: "Edit this week's plan" })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: "Change this week's plan" })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'To schedule' })).toHaveCount(0);
 
   if (phone) {
@@ -359,7 +373,7 @@ test('a press held on empty time on Week drafts an hour there, and Capture saves
 
   await expect(page.locator('.toast')).toContainText(phone ? 'Saved to Inbox, 5:45pm to 6:45pm' : 'Saved to Inbox, Wed Nov 4, 5:45pm to 6:45pm');
   await expect(draft).toHaveCount(0);
-  const saved = phone ? page.getByRole('slider', { name: 'Book dentist, 5:45pm to 6:45pm, Inbox.' }) : page.getByRole('button', { name: 'Book dentist, Wed Nov 4, 5:45pm to 6:45pm, Inbox.' });
+  const saved = phone ? page.getByRole('slider', { name: 'Book dentist, Inbox, 5:45pm to 6:45pm.' }) : page.getByRole('button', { name: 'Book dentist, Wed Nov 4, 5:45pm to 6:45pm, Inbox.' });
   await expect(saved).toHaveClass(/\bk-inbox\b/);
   await page.screenshot({ path: info.outputPath('week-hold-saved.png') });
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();

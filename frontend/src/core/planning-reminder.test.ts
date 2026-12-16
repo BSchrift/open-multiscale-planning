@@ -14,10 +14,7 @@ const ID = weekPlanningId(WEEK);
 const at = (date: string, time: string) => instantAt(date, time, ZONE);
 const WEDNESDAY = at('2026-11-11', '10:00');
 
-async function remind(
-  seed: (w: Writer) => Promise<unknown> = async () => undefined,
-  options: { on?: boolean; away?: { start: string; end: string }[]; need?: number } = {},
-) {
+async function remind(seed: (w: Writer) => Promise<unknown> = async () => undefined, options: { on?: boolean; away?: { start: string; end: string }[] } = {}) {
   const clock = fixedClock(WEDNESDAY, ZONE);
   const db = await openTestDb();
   await transact(db, clock, seed);
@@ -29,7 +26,6 @@ async function remind(
     clock,
     plans: [],
     inbox: 3,
-    need: options.need ?? 0,
     on: options.on ?? true,
     away: (options.away ?? []).map((a, i) => ({ id: `a${i}`, ...a })),
   });
@@ -46,11 +42,6 @@ describe('the weekly reminder', () => {
       body: 'About 30m. Fri 5pm is free.',
       actions: [{ id: REMINDER_ACTION.choosePlanningTime, title: 'Choose a time', opens_app: true }],
     });
-  });
-
-  it('names how many tasks need a new time, a count only, never their names', async () => {
-    expect((await remind(undefined, { need: 4 }))!.body).toBe('About 30m. 4 tasks need a new time. Fri 5pm is free.');
-    expect((await remind(undefined, { need: 1 }))!.body).toBe('About 30m. 1 task needs a new time. Fri 5pm is free.');
   });
 
   it('goes once planning is scheduled, finished or deleted, with the switch off, or on away dates', async () => {

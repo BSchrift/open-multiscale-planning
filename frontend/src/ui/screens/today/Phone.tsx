@@ -1,5 +1,5 @@
 // Today on phone: the day's calendar is the screen. Above it, the title with a menu for the view and zoom, then a few
-// quiet rows: a conflict, the week's plan, what's waiting for a time, and in the evening what got done. Then what's due
+// quiet rows: a conflict, the card to plan, what's waiting for a time, and in the evening what got done. Then what's due
 // today, as chips, and the day, opening scrolled to an hour before its selected block, the morning above it.
 // The selected block is raised out of its lane as a card with what it can do now: the one in progress, else one that
 // just ended and asks how it went, else the next when it starts within the hour. A tap selects another block, and a
@@ -8,10 +8,10 @@
 
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { currentBlock, nextBlock, timeLeftMs } from '../../../core/blocks';
-import { addDays, addWeeks, formatDate, formatMinutes, formatTime, instantMs, localMinutes, thisWeek, today, weekStart } from '../../../core/dates';
+import { addDays, addWeeks, formatDate, formatMinutes, formatTime, instantMs, localDate, localMinutes, thisWeek, today, weekStart } from '../../../core/dates';
 import type { LocalDate } from '../../../core/types';
 import type { ScreenProps } from '../../app/registry';
-import { blockAhead, coveredWeek, rowState, stretchRow, weekGate, weekRow } from '../../../core/planning';
+import { blockAhead, coveredWeek, stretchRow, weekGate, weekRow } from '../../../core/planning';
 import { DRAWN_DAY, GRID, isOpen } from '../../../core/slots';
 import { notesForDay } from '../../../core/queries';
 import { PaneShown, useNav } from '../../app/nav';
@@ -20,12 +20,8 @@ import { Menu } from '../../components/Menu';
 import type { MenuEntry } from '../../components/Menu';
 import { Sheet } from '../../components/Sheet';
 import { onTaps } from '../../components/Toast';
-import { BothRows } from '../../components/planning/BothRow';
-import { PlanningRow, PlanningSet } from '../../components/planning/PlanningRow';
-import { PlanningTimes } from '../../components/planning/PlanningTimes';
+import { PlanCard } from '../../components/planning/PlanCard';
 import { StretchRow } from '../../components/planning/StretchRow';
-import { About } from '../../components/planning/About';
-import { usePlanningActions, usePlanningRequest, usePlanningTimes } from '../../components/planning/usePlanning';
 import { useFocusLanding } from '../../components/useFocusLanding';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
@@ -40,7 +36,7 @@ import { dayHeading, PhoneWeek } from '../week/Phone';
 import { fitZoom, usePinchZoom } from '../../components/week/pinch';
 import { BAR } from '../../components/week/fold';
 import type { HostWeek } from '../week/Phone';
-import { dayOfWeek } from './data';
+import { dayOfWeek, todayCard } from './data';
 import type { TodayData } from './data';
 import { DayTimeline, PHONE_ZOOM, ZOOM } from './DayTimeline';
 import type { PhoneDay } from './DayTimeline';
@@ -55,10 +51,10 @@ import { beforeThisWeek, dayList } from '../../../core/dayList';
 import { DayListBand } from './DayListBand';
 import { useLanding } from '../week/landing';
 import { useWeekActions } from '../week/useWeekActions';
+import { ShiftDaysSheet } from '../week/shift';
 import { usePrompts } from './usePrompts';
 import type { PutAway } from './usePrompts';
 import { NextUp } from './Views';
-import { useWeekEnd, WeekEndLine } from './WeekEnd';
 import { todayPlace } from './place';
 
 /** Away from Today this long, behind another tab or with the app in the background, it opens again where the day opens. */
@@ -94,9 +90,9 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
   const land = useFocusLanding();
   const day = useToday();
   const shown = useContext(PaneShown);
-  const { prompt, missed, checkIn } = usePrompts(data, props.putAway, { onItself: true });
+  const { prompt, missed } = usePrompts(data, props.putAway, { onItself: true });
   const { call } = useCalendarCall();
-  const [panel, setPanel] = useState<{ kind: 'shift' | 'start' | 'plan' } | { kind: 'waiting'; day: LocalDate; add(): void } | null>(null);
+  const [panel, setPanel] = useState<{ kind: 'shift' | 'start' | 'shiftDays' } | { kind: 'waiting'; day: LocalDate; add(): void } | null>(null);
   const [startUntil, setStartUntil] = useState<string | null>(null);
   const [skippedCalendar, setSkippedCalendar] = useStickyState<string | null>('today.skippedCalendar', null);
   // At the accessibility text sizes the day is a list, where a row grows with its words and a calendar's fixed hours
@@ -142,6 +138,8 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
   const anchorNow = () => {
     const ended = !currentBlock(data.blocks, clock) && !nextBlock(data.blocks, clock);
     const b = data.blocks.find((x) => x.id === chosen) ?? (ended ? data.blocks.at(-1) : undefined);
+    // One under way since before midnight is drawn from midnight, so the day opens there.
+    if (b && localDate(b.start, clock.zone()) < data.date) return 0;
     return openMinute(localMinutes(b ? b.start : clock.now(), clock.zone()), 0);
   };
   const [open, setOpen] = useState(anchorNow);
@@ -180,10 +178,6 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
     document.addEventListener('visibilitychange', check);
     return () => document.removeEventListener('visibilitychange', check);
   }, [shown, clock, panel, menuAt]);
-  // Planning started from the footer's sheet covers Today; the sheet's done once it has.
-  useEffect(() => {
-    if (nav.flow) setPanel((p) => (p?.kind === 'plan' ? null : p));
-  }, [nav.flow]);
   // Today tapped again, where it last landed, goes to the top, as a tab tapped again does; anywhere else, back there.
   // Before the frame is painted, so the top never shows on the way, which is why it's this screen's and not the Shell's
   // (data-own-top).
@@ -206,40 +200,18 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
   useEffect(() => (gap ? onTaps(() => setGap(0)) : undefined), [gap]);
   const clash = shift && `${shift.conflict.block.title} conflicts with ${'event' in shift.conflict ? shift.conflict.event.title : shift.conflict.running.title}.`;
 
-  // One planning row at a time, as Today has always had them: this week's set time, else a stretch's. Planning this
-  // week before it's planned, or next week once that's due, is the strip's footer.
-  const gate = weekGate(data.planning.this, clock) === 'gate';
-  const set = weekGate(data.planning.this, clock) === 'set' ? blockAhead(data.planning.this, clock) : undefined;
+  // One card to plan at a time, as on desktop (index.tsx), else a stretch's row.
   const stretchPlan = data.planning.stretch;
-  const covered = !!stretchPlan && coveredWeek(stretchPlan.task) === data.planning.next.week && !!blockAhead(stretchPlan, clock);
-  const nextRow = !set && !covered && weekRow(data.planning.next, clock);
-  const stretchShown = !set && !nextRow && !!stretchPlan && stretchRow(stretchPlan, clock);
+  const covered = !!stretchPlan && !!blockAhead(stretchPlan, clock) && coveredWeek(stretchPlan.task) === data.planning.next.week;
+  const card = todayCard(data, clock);
+  const shownCard = card && !(covered && card.planning.week === data.planning.next.week) ? card : null;
+  const stretchShown = !shownCard && !!stretchPlan && stretchRow(stretchPlan, clock);
+  // Shift days, in the strip's footer, waits while this week is still to plan: at its gate, or put aside with next week's
+  // planning not yet due.
+  const gate = weekGate(data.planning.this, clock);
+  const nextDue = gate !== 'set' && !covered && weekRow(data.planning.next, clock);
+  const planThis = unplanned && (gate === 'gate' || (!!data.planning.this.plan?.planning_skipped_at && !nextDue));
   const onGone = (after: Element | null) => land(() => firstControl(after));
-  const skipped = !!data.planning.this.plan?.planning_skipped_at;
-  // Skipped, it stays, as a way back to planning, unless next week's planning is already due.
-  const planThis = unplanned && (gate || (skipped && !nextRow));
-  const plan = planThis ? ('this' as const) : nextRow ? ('next' as const) : null;
-  const nextTitle = rowState(data.planning.next, clock) === 'stopped' ? 'Finish planning next week' : 'Plan next week';
-  // The weekly reminder's Choose a time opens next week's planning, whose row then asks when.
-  const request = usePlanningRequest();
-  useEffect(() => {
-    if (request && request === data.planning.next.week && plan === 'next') setPanel({ kind: 'plan' });
-  }, [request, data.planning.next.week, plan]);
-
-  // On Sunday and Monday, once the week is planned, the week-end line, pinned under the strip's day row.
-  const end = useWeekEnd(data);
-  const weekEnd = !!end.week && (end.need > 0 || !!checkIn) && (
-    <WeekEndLine
-      week={end.week}
-      need={end.need}
-      checkIn={checkIn}
-      big={big}
-      onDismiss={(after) => {
-        end.dismiss();
-        onGone(after);
-      }}
-    />
-  );
 
   // Connecting needs a sign-in. Skipped, it asks again the next week.
   const week = thisWeek(clock);
@@ -357,21 +329,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
         ),
         above: evening && <DoneLine />,
         // Today's and the days after: a day gone by has Done on it instead.
-        band: (date) =>
-          date >= data.date && (
-            <>
-              {date === data.date && weekEnd}
-              <DayListBand
-                key={date}
-                rows={listOf(date)}
-                {...(date === data.date ? { before } : {})}
-                day={date}
-                today={data.date}
-                big={big}
-                under={date === data.date && !!weekEnd}
-              />
-            </>
-          ),
+        band: (date) => date >= data.date && <DayListBand key={date} rows={listOf(date)} {...(date === data.date ? { before } : {})} day={date} today={data.date} big={big} />,
         count: (date) => (date >= data.date ? listOf(date).filter((r) => !r.done).length : 0),
         rows: (
           <>
@@ -402,7 +360,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
               </div>
             )}
             {panel?.kind === 'shift' && shift && <ShiftPanel plan={shift} connected={data.connected} onClose={() => setPanel(null)} />}
-            {set && <PlanningSet week={data.planning.this.week} block={set} />}
+            {shownCard && <PlanCard card={shownCard} />}
             {stretchShown && <StretchRow stretch={stretchPlan.stretch} first={stretchPlan.first} onGone={onGone} />}
             <NotesRow />
           </>
@@ -412,12 +370,11 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
             <TodayFoot
               data={data}
               day={w.day}
-              plan={w.offset === 0 && plan ? (plan === 'this' ? 'Plan this week' : nextTitle) : null}
-              // The week-end line says it.
-              missed={weekEnd ? null : missed}
+              missed={missed}
               connect={connect}
-              onPlan={() => setPanel({ kind: 'plan' })}
               onWaiting={() => setPanel({ kind: 'waiting', day: w.day, add: w.add })}
+              // This week, once it's planned or put aside: as in Week's header on desktop.
+              {...(w.offset === 0 && !planThis ? { onShift: () => setPanel({ kind: 'shiftDays' }) } : {})}
             />
           ),
         day: (date, current, weekData, w) =>
@@ -469,20 +426,7 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
                 onClose={() => setPanel(null)}
               />
             )}
-            {panel?.kind === 'plan' && plan === 'this' && <PlanSheet week={week} skipped={!gate} onClose={() => setPanel(null)} />}
-            {panel?.kind === 'plan' && plan === 'next' && (
-              <Sheet label={nextTitle} onClose={() => setPanel(null)} className="tdsheet">
-                <div className="between">
-                  <h2>{nextTitle}</h2>
-                  <Button variant="icon" icon="close" label="Close" type="button" onClick={() => setPanel(null)} />
-                </div>
-                {stretchPlan && !stretchPlan.first && stretchRow(stretchPlan, clock) ? (
-                  <BothRows week={data.planning.next} stretch={stretchPlan.stretch} first={stretchPlan.first} onGone={() => setPanel(null)} />
-                ) : (
-                  <PlanningRow planning={data.planning.next} onGone={() => setPanel(null)} />
-                )}
-              </Sheet>
-            )}
+            {panel?.kind === 'shiftDays' && <ShiftDaysSheet week={week} onClose={() => setPanel(null)} />}
             {panel?.kind === 'start' && (
               <Sheet label="Start something" onClose={() => setPanel(null)} tall className="tdsheet">
                 <div className="between">
@@ -530,19 +474,14 @@ function OtherDay(props: { date: LocalDate; week: WeekData; phoneDay: PhoneDay }
   return <DayTimeline data={data} events={data.events} phoneDay={props.phoneDay} />;
 }
 
-/**
- * The strip footer's actions: planning this week before it's planned, or next week once that's due, then how much of the
- * week is waiting for a time, whichever day is shown, which opens one sheet.
- */
+/** The strip footer's action: how much of the week is waiting for a time, whichever day is shown, which opens one sheet. */
 function TodayFoot(props: {
   data: TodayData;
   day: LocalDate;
-  /** Plan this week, Plan next week or Finish planning next week, when one's due. */
-  plan: string | null;
   missed: { title: string; count: number } | null;
   connect: boolean;
-  onPlan(): void;
   onWaiting(): void;
+  onShift?(): void;
 }) {
   const { data, missed } = props;
   const { clock } = useApp();
@@ -552,11 +491,12 @@ function TodayFoot(props: {
   const count = waiting ? `${waiting} to schedule` : '';
   const rest = missed ? `${missed.count} missed ${missed.count === 1 ? 'block' : 'blocks'} to check in on` : '';
   const label = [count, rest].filter(Boolean).join(', ') || (props.connect ? 'Connect Google Calendar' : '');
+  const week = weekSaid(weekStart(props.day), thisWeek(clock));
   return (
     <>
-      {props.plan && (
-        <Button type="button" aria-haspopup="dialog" onClick={props.onPlan}>
-          {props.plan}
+      {props.onShift && (
+        <Button type="button" aria-haspopup="dialog" onClick={props.onShift}>
+          Shift days
         </Button>
       )}
       {label && (
@@ -564,8 +504,9 @@ function TodayFoot(props: {
           className="link sfwait"
           type="button"
           aria-haspopup="dialog"
-          // The strip shows which week the count is; heard after the day's heading, the count says so.
-          aria-label={count ? [`${count} ${weekSaid(weekStart(props.day), thisWeek(clock))}`, rest].filter(Boolean).join(', ') : undefined}
+          // The strip shows which week the count is; heard after the day's heading, the count says so first, so the words
+          // shown follow in order (WCAG 2.5.3 Label in Name).
+          aria-label={count ? `${week[0]!.toUpperCase()}${week.slice(1)}: ${label}` : undefined}
           onClick={props.onWaiting}
         >
           {label}
@@ -598,52 +539,6 @@ function SelectedHeading(props: { block: TodayData['blocks'][number] | undefined
           ? `Next: ${title}, at ${formatTime(block.start, clock.zone())}`
           : `Selected: ${title}, at ${formatTime(block.start, clock.zone())}`;
   return <h2 className="sr">{text}</h2>;
-}
-
-/**
- * Planning this week, from the strip's footer before it's planned: Start planning, Choose a time, and Skip, saved as
- * Skip for now is. Skipped, the footer still offers it, without Skip.
- */
-function PlanSheet(props: { week: string; skipped: boolean; onClose(): void }) {
-  const { week, onClose } = props;
-  const planning = usePlanningTimes(week);
-  const act = usePlanningActions();
-  const [choosing, setChoosing] = useState(false);
-  const minutes = planning?.estimate.minutes;
-  return (
-    <Sheet label="Plan this week" onClose={onClose} className="tdsheet">
-      <div className="between">
-        <div>
-          <h2>{props.skipped ? "This week isn't planned" : "This week isn't planned yet"}</h2>
-          {minutes !== undefined && (
-            <div className="small quiet">
-              <About minutes={minutes} after=" to plan" />
-            </div>
-          )}
-        </div>
-        <Button variant="icon" icon="close" label="Close" type="button" onClick={onClose} />
-      </div>
-      <Button variant="primary" type="button" disabled={minutes === undefined} onClick={() => minutes !== undefined && void act.start(week, minutes)}>
-        Start planning
-      </Button>
-      <Button type="button" aria-label="Choose a time to plan this week" onClick={() => setChoosing(true)}>
-        Choose a time
-      </Button>
-      {!props.skipped && (
-        <Button
-          type="button"
-          disabled={act.pending}
-          onClick={() => {
-            onClose();
-            void act.skip(week);
-          }}
-        >
-          Skip planning this week
-        </Button>
-      )}
-      {choosing && <PlanningTimes for={week} name="this week" onClose={() => setChoosing(false)} />}
-    </Sheet>
-  );
 }
 
 /**

@@ -1,7 +1,7 @@
 // How the Mac app is signed and notarized. A Developer ID in the keychain signs it, else it's signed ad hoc so anyone
-// can build it; an App Store Connect key in the environment notarizes it. scripts/release.sh reads that key from the
+// can build it; an App Store Connect key in the environment notarizes it. scripts/mac-app.sh reads that key from the
 // config folder:
-//   node scripts/mac-signing.ts env <config folder>   prints the key's exports for release.sh to eval, or nothing
+//   node scripts/mac-signing.ts env <config folder>   prints the key's exports for mac-app.sh to eval, or nothing
 // None of this is in electron/, so none of it is in the Mac app's shell hash (scripts/shell-hash.ts): a signature
 // changes nothing a downloaded bundle can call, so apps signed one way keep taking bundles built on a Mac signed another.
 
@@ -81,7 +81,7 @@ export function signedConfig<T extends { mac: object }>(config: T, identity: str
   };
   const note = notarize
     ? 'Signing with the Developer ID and notarizing the app and its disk image.'
-    : 'Signing with the Developer ID. Not notarizing: APPLE_API_KEY, APPLE_API_KEY_ID and APPLE_API_ISSUER are not set, as scripts/release.sh sets them from the config folder.';
+    : 'Signing with the Developer ID. Not notarizing: APPLE_API_KEY, APPLE_API_KEY_ID and APPLE_API_ISSUER are not set, as scripts/mac-app.sh sets them from the config folder.';
   return { config: signed, notarize, note };
 }
 

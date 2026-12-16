@@ -187,8 +187,8 @@ test("Finish and plan the week sets the plan and opens weekly planning at its In
 
   const toast = page.locator('.toast');
   await expect(toast).toContainText('Your plan for Jan 1 to Mar 31 is set.');
-  // Its Inbox wasn't sorted in this planning, so the week starts there.
-  await expect(steps(page).locator('[aria-current="step"]')).toHaveText(phone ? 'Inbox' : '1. Inbox');
+  // Its Inbox wasn't sorted in this planning, so the week starts there, its tab counting the item.
+  await expect(steps(page).locator('[aria-current="step"]')).toHaveText(phone ? 'Inbox1' : '1. Inbox1');
   await expect(page.getByRole('button', { name: 'Process 1 item' })).toBeVisible();
   await toast.getByRole('button', { name: 'Undo' }).click();
   await expect(toast).toHaveCount(0);

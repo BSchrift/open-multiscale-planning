@@ -14,7 +14,7 @@ import { nowInstant } from '../../../core/dates';
 import { answerOffer, tidyTitle } from '../../../core/linkOffers';
 import type { FoundLink } from '../../../core/linkOffers';
 import { MAX_NOTES } from '../../../core/notes';
-import { onceWhen, setOnceDates } from '../../../core/schedule';
+import { dayWhen, setOnceDates } from '../../../core/schedule';
 import type { RecordWrite } from '../../../core/plan';
 import { taskAttachments } from '../../../core/queries';
 import { tagsOf } from '../../../core/tags';
@@ -125,7 +125,7 @@ export function Item(props: {
   props.pending.current = editing === 'notes' && notes !== (task.notes ?? '') ? () => props.save({ notes: notes.trim() ? notes : null }) : null;
 
   const once = task.schedule?.type === 'once' && task.schedule.from ? task.schedule : null;
-  const when = once ? onceWhen(once) : '';
+  const when = once ? dayWhen(task, once) : '';
   // A date cleared takes its chip, and the focus it may have had, with it: Add details takes it instead.
   const hadDate = useRef(!!once);
   useLayoutEffect(() => {
@@ -324,7 +324,9 @@ export function Item(props: {
       <div className="pxnotes stack8">
         <NotesField value={notes} editing onChange={setNotes} onSubmit={() => void saveNotes()} />
         {props.cut && <p className="pxcutnote">{`The description was cut to ${number.format(MAX_NOTES)} characters.`}</p>}
-        <div className="row">
+        {/* A press keeps the field's focus: on phone the thumb bar, away while the keyboard is up, would come back on the
+            press and move the button out from under the tap. */}
+        <div className="row" onPointerDown={(event) => event.preventDefault()}>
           <Button variant="primary" size="compact" className={phone ? 'grow' : undefined} type="button" onClick={() => void saveNotes()}>
             Save
             {plainCap(saveNotesKey())}

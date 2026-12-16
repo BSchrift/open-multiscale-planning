@@ -1,13 +1,13 @@
 // Pick tasks on phone: the same list as desktop under two tabs: Tasks, and Planned, which holds the week's shape and
-// its tasks. The week's dates sit on the heading's row and each project's adder goes to the bottom bar's +, which adds
+// its tasks. The week's dates are planning's header's, and each project's adder goes to the bottom bar's +, which adds
 // to the project under the sticky name, so four tasks fit on the first screen. A one-line strip over the bottom bar
-// counts what still needs you, at any scroll. Does it fit, in the top bar, shows Planned. ⋯ holds Change aims and
-// Select; Select's bar takes the bottom bar's place, and the strip's.
+// counts what still needs you, at any scroll. ⋯ holds Change aims and Select; Select's bar takes the bottom bar's place,
+// and the strip's.
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { formatMinutes, formatWeekRange } from '../../../../core/dates';
+import { formatMinutes } from '../../../../core/dates';
 import { Sheet } from '../../../components/Sheet';
-import { useFit, useNextName } from '../WeekFit';
+import { useNextName } from '../WeekFit';
 import { AimsPopover } from './Aims';
 import { EmptyCard } from './Cards';
 import { ProjectAdder, useAdding, usePickAddMenu } from './Adders';
@@ -29,7 +29,7 @@ export function PickPhone(props: PickProps) {
   const out = useOutside(view, props.week);
   const descId = useId();
   const namesId = useId();
-  const need = needOf(view);
+  const need = needOf(view, props.next);
   useNextName({ label: need.words.next, ...(need.words.n ? { describedBy: namesId } : {}) });
   // The project in view: the first one still showing at the top of the list as it scrolls. At the accessibility text
   // sizes the flow pane scrolls instead, with the list's top going out of view above the screen's.
@@ -56,10 +56,6 @@ export function PickPhone(props: PickProps) {
   const moreRef = useRef<HTMLButtonElement>(null);
   const empty = view.projects.length === 0 && view.pastEnd.length === 0;
   const n = view.planned.length;
-  useFit(null, () => {
-    setTab('week');
-    root.current?.scrollTo?.({ top: 0 });
-  });
   const rows = selectable(props, out);
   useEffect(() => {
     if (sel.on) root.current?.querySelector<HTMLElement>('.selbox')?.focus();
@@ -73,8 +69,7 @@ export function PickPhone(props: PickProps) {
       <div ref={root} className="scroll pkscroll">
         <div className="pkhead">
           <div className="pkt">
-            <span className="small strong">{formatWeekRange(props.week)}</span>
-            <h2 aria-describedby={props.tags.statusId}>Pick tasks</h2>
+            <h2 tabIndex={-1} aria-describedby={props.tags.statusId}>Pick tasks</h2>
           </div>
           {view.hintMin > 0 && (
             <Button type="button" aria-haspopup="dialog" onClick={() => setSheet('suggest')}>

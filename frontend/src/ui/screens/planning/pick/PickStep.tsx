@@ -6,7 +6,11 @@
 import { useId, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Clock } from '../../../../core/clock';
-import { addWeeks, formatDate, formatMinutes, formatWeekRange, nowInstant, today } from '../../../../core/dates';
+import { addDays, addWeeks, blockMinutes, formatDate, formatMinutes, formatWeekday, formatWeekRange, instantMs, nowInstant, today } from '../../../../core/dates';
+import { removeBlock } from '../../../../core/blocks';
+import { betweenOf, dayFields } from '../../../../core/dayList';
+import { hours } from '../../../../core/dayWords';
+import { numbersWords } from '../../../../core/weekNumbers';
 import { applyPlanChange, dropMilestone, markMilestoneDone, minutesLeft, moveMilestone } from '../../../../core/plan';
 import type { PlanChange, ProjectPlan, RecordWrite } from '../../../../core/plan';
 import { getRecord, newId, setWeekPick, weekPickId, weekPlanId } from '../../../../core/records';
@@ -19,19 +23,22 @@ import { ONE_OFFS_BUCKET } from '../../../../core/types';
 import type { Fields, LocalDate, Milestone, Minutes, Objective, Task } from '../../../../core/types';
 import { recorded } from '../../../../core/undo';
 import type { Recorded } from '../../../../core/undo';
+import { bringBack } from '../../../../core/later';
+import { useLater } from '../../../app/laterSetting';
 import type { WeekChoice } from '../../../components/ds/WeekPills';
 import { placedMessage, placeSetTimes } from '../../../../core/setTimes';
 import type { Layout } from '../../../app/registry';
-import { useApp, useMutation, useQuery } from '../../../app/store';
+import { useApp, useMutation } from '../../../app/store';
 import { useToast } from '../../../components/Toast';
 import type { ToastStep } from '../../../components/Toast';
 import { nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../../components/ds';
-import { loadPlanning, weekModel } from '../model';
-import type { WeekModel } from '../model';
+import type { PlanningData, WeekModel } from '../model';
 import { aimWords, holdOrder, pickModel } from './model';
 import type { PickTask, PickView } from './model';
 import { PickDesktop } from './PickDesktop';
 import { PickPhone } from './PickPhone';
+import { useUnpickAsk } from './UnpickAsk';
+import type { DayChange } from './TimePopover';
 import './pick.css';
 
 interface AimSetting {
@@ -67,9 +74,9 @@ export interface PickProps {
   /** Adds the suggested part, or all that's left, at once. */
   add(row: PickTask): void;
   /** The time popover's Save: this week's share and the time the task takes, its time left when it has some recorded,
-   * else its estimate, as one change with Undo. */
-  saveTime(row: PickTask, week: Minutes, estimate: Minutes): void;
-  /** Takes it out of the week, with Undo; focusUndo when what was pressed has gone. */
+   * else its estimate, and its day and time range where they changed, as one change with Undo. */
+  saveTime(row: PickTask, week: Minutes, estimate: Minutes, when?: DayChange): void;
+  /** Takes it out of the week, and its day in the week with it, with Undo; focusUndo when what was pressed has gone. */
   dropFromWeek(row: PickTask, focusUndo?: boolean): void;
   /** Finished here, so the row stays, struck through. */
   isDone(row: PickTask): boolean;
@@ -106,6 +113,8 @@ export interface PickProps {
   addProject(fields: Fields<'project'>): Promise<string | undefined>;
   addOneOff(fields: Fields<'task'>, week: WeekChoice): Promise<string | undefined>;
   skipPastEnd(projectId: string): void;
+  /** What Continue says: on to Schedule, or to Review once every pick is on the calendar. */
+  next: string;
   onNext(): void;
   /** Back to step 1, where what's still in the Inbox is sorted. */
   onInbox(): void;
@@ -116,15 +125,16 @@ export interface PickProps {
   tags: { filter: Filter | null; slot: ReactNode; statusId: string | undefined; nothing: string | null; colourOf(tag: string): TagColour };
 }
 
-export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): void; onInbox(): void }) {
-  const { week } = props;
+/** data and model: the week as planning read it for every step. next: what Continue says, as it goes on to Schedule or past it. */
+export function PickStep(props: { week: LocalDate; data: PlanningData | undefined; model: WeekModel | undefined; layout: Layout; next: string; onNext(): void; onInbox(): void }) {
+  const { week, data, model } = props;
   const { clock } = useApp();
-  const data = useQuery((sql) => loadPlanning(sql, clock, week), [week]).data;
   const known = useFilterTags(!!data)?.known;
   const { filter, setFilter, notice } = useTagFilter(known);
   const statusId = useId();
   const toast = useToast();
   const [said, setSaid] = useState('');
+  const later = useLater();
 
   const pickWrite = useMutation((w, id: string, minutes: Minutes) => setWeekPick(w, week, id, minutes));
   const planWrite = useMutation((w, fields: Fields<'week_plan'>) => w.create('week_plan', { week_start: week, ...fields }, weekPlanId(week)));
@@ -137,31 +147,31 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
   });
   // Each change comes back with what it wrote, for the undo history.
   const taskWrite = useMutation(async (w, fn: (w: Writer) => Promise<PlanChange>) => recorded(w.sql, await fn(w)));
+  const unpickAsk = useUnpickAsk();
   // What each Mark done here wrote, so Undo puts back the picks and blocks it freed, and a repeating one off's date.
   const [doneHere, setDoneHere] = useState<Record<string, PlanChange>>({});
 
   // Pick as the step was entered: its rows keep that order, and the groups they were in, until it's entered again.
   const entered = useRef<PickView | null>(null);
 
-  // Both read the whole history, so they're worked out only when the data changes, and the lists when the tag filter
-  // does, not on every render: a live region line, a card opening or a save's pending state. On a five-year account each
-  // took about 200 ms.
-  const model = useMemo(() => data && weekModel(data, clock), [data, clock]);
+  // It reads the whole history, so it's worked out only when the data changes or the tag filter does, not on every
+  // render: a live region line, a card opening or a save's pending state. On a five-year account it took about 200 ms.
   const view = useMemo(() => {
     if (!data || !model) return null;
-    const live = pickModel(data, model, clock, filter);
+    const live = pickModel(data, model, clock, filter, later);
     entered.current ??= live;
     return holdOrder(live, entered.current);
-  }, [data, model, clock, filter]);
+  }, [data, model, clock, filter, later]);
   if (!data || !model || !view) return null;
-  const { open, use, weekPlan } = model;
+  const { open, use, weekPlan, numbers } = model;
 
-  // The week's time once a change is made, ending with how far over it goes: '7h 5m of 30h', '25h 20m of 24h, 1h 20m over'.
-  const fitWords = (after: Minutes) => `${formatMinutes(after)} of ${formatMinutes(open)}${after > open ? `, ${formatMinutes(after - open)} over` : ''}`;
+  // The week's time once a change is made, as Does it fit says it: '7h 5m planned, 22h 55m free of 30h', '25h 20m
+  // planned, 1h 20m over'.
+  const fitWords = (after: Minutes) => Object.values(numbersWords({ planned: { total: after }, free: open - after, available: numbers.available })).join(', ');
   // Adding and removing are said aloud, from the time used before. A slider's steps aren't, since the slider says its
   // own value, and a change with a toast isn't, since the toast says it.
   const changeBy = (title: string, delta: Minutes, verb: 'added' | 'removed') => setSaid(`${title} ${verb}. ${fitWords(use.used + delta)}.`);
-  const freeWords = (free: Minutes) => (free < 0 ? `${formatMinutes(-free)} over` : `${formatMinutes(free)} free`);
+  const freeWords = (free: Minutes) => numbersWords({ planned: { total: open - free }, free, available: numbers.available }).rest;
   const undoable = (
     done: Recorded | undefined,
     message: string,
@@ -209,14 +219,53 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
     });
     return id;
   };
+  /** A pick of a task set to Later brings it back: the mark goes in the same change, so Undo puts back both. */
+  const bringingBack = async (w: Writer, t: Task, picked: PlanChange): Promise<PlanChange> =>
+    later && t.later_on && picked.writes.length ? { writes: [...(await bringBack(w, [t.id])).writes, ...picked.writes] } : picked;
+  /** Out of the week, and a day in the week with it: that day is what picked it, and the day's list would keep it. */
+  const unpick = async (w: Writer, row: PickTask): Promise<PlanChange> => {
+    const t = row.c.task;
+    const unpicked = await pickChange(w, week, t.id, null, clock);
+    const s = t.schedule?.type === 'once' ? t.schedule : null;
+    const inWeek = !!s?.from && s.from <= addDays(week, 6) && (s.to ?? s.from) >= week;
+    const dated = inWeek ? await applyPlanChange(w, { writes: [{ type: 'task', id: t.id, fields: dayFields(null) }] }) : { writes: [] };
+    return { writes: [...dated.writes, ...unpicked.writes] };
+  };
   const inWeekWords = (minutes: Minutes, choice: WeekChoice) => (choice ? `, ${formatMinutes(minutes)} in ${choice === 'next' ? afterName : 'this week'}` : '');
   /** A task's minutes into the week after, on top of any it has there: from the week planned, or what adding it adds. */
   const intoNext = async (w: Writer, r: PickTask): Promise<PlanChange> => {
     const had = await getRecord(w.sql, 'week_pick', weekPickId(after, r.c.task.id));
     const there = had && !had.deleted_at ? had.minutes : 0;
-    const added = await pickChange(w, after, r.c.task.id, there + (r.c.picked ? r.c.week : r.adds), clock);
-    const dropped = r.c.picked ? await pickChange(w, week, r.c.task.id, null, clock) : { writes: [] };
+    const added = await bringingBack(w, r.c.task, await pickChange(w, after, r.c.task.id, there + (r.c.picked ? r.c.week : r.adds), clock));
+    const dropped = r.c.picked ? await unpick(w, r) : { writes: [] };
     return { writes: [...dropped.writes, ...added.writes] };
+  };
+
+  /**
+   * Takes tasks out of the week, with Undo. Any with blocks still to come this week asks once whether they go too, as
+   * the Schedule step's Remove from this week takes them; Esc leaves everything as it was.
+   */
+  const outOfWeek = async (rows: readonly PickTask[], focusUndo: boolean) => {
+    const ids = new Set(rows.map((r) => r.c.task.id));
+    const ahead = data.blocks.filter((b) => b.task_id && ids.has(b.task_id) && instantMs(b.start) > clock.now());
+    const what = rows.length === 1 ? rows[0]!.title : tasks(rows.length);
+    const answer = ahead.length ? await unpickAsk.ask(what, ahead.length, rows.length > 1) : 'keep';
+    if (answer === 'cancel') return;
+    const off = answer === 'take' ? ahead : [];
+    const done = await taskWrite.run(async (w) => {
+      const writes: RecordWrite[] = [];
+      for (const b of off) writes.unshift(...(await removeBlock(w, b.id)).writes);
+      for (const r of rows) writes.unshift(...(await unpick(w, r)).writes);
+      return { writes };
+    });
+    // Blocks kept still take their time, as any task's on the calendar does.
+    const kept = answer === 'keep' ? ahead.reduce((s, b) => s + blockMinutes(b), 0) : 0;
+    const freed = rows.reduce((s, r) => s + r.c.week, 0) - kept;
+    const blocks = off.length === 1 ? `${rows.length > 1 ? 'their' : 'its'} block` : `${rows.length > 1 ? 'their' : 'its'} ${off.length} blocks`;
+    undoable(done, `Removed ${what} from this week${off.length ? `, and removed ${blocks} from the calendar` : ''}.`, { name: 'Remove from this week', subject: ofTask(rows[0]!) }, {
+      spoken: `${freeWords(use.free + Math.max(0, freed))}.`,
+      focusUndo,
+    });
   };
 
   const pickProps: PickProps = {
@@ -228,13 +277,19 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
       ...model.ranked.map((p) => aimSetting(p.project.id, p.project.title, p.project.weekly_aim)),
       aimSetting(ONE_OFFS_BUCKET, 'One offs', data.settings.one_offs_weekly_aim),
     ],
-    add: (row) => {
-      changeBy(row.title, row.adds, 'added');
-      void pickWrite.run(row.c.task.id, row.adds);
+    add: async (row) => {
+      if (!(later && row.c.task.later_on)) {
+        changeBy(row.title, row.adds, 'added');
+        void pickWrite.run(row.c.task.id, row.adds);
+        return;
+      }
+      // Back from Later, which only Undo puts back, so it says so with a toast.
+      const done = await taskWrite.run(async (w) => bringingBack(w, row.c.task, await pickChange(w, week, row.c.task.id, row.adds, clock)));
+      undoable(done, `Added ${row.title}, ${formatMinutes(row.adds)}.`, { name: 'Add to this week', subject: ofTask(row) }, { spoken: `${fitWords(use.used + row.adds)}.` });
     },
     pickMany: async (rows) => {
       const sum = rows.reduce((s, r) => s + r.adds, 0);
-      const done = await many(rows, (w, r) => pickChange(w, week, r.c.task.id, r.adds, clock));
+      const done = await many(rows, async (w, r) => bringingBack(w, r.c.task, await pickChange(w, week, r.c.task.id, r.adds, clock)));
       undoable(done, `Added ${rows.length === 1 ? rows[0]!.title : tasks(rows.length)}, ${formatMinutes(sum)}.`, { name: 'Add to this week', subject: ofTask(rows[0]!) }, {
         spoken: `${fitWords(use.used + sum)}.`,
         focusUndo: true,
@@ -252,14 +307,7 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
         focusUndo,
       });
     },
-    dropMany: async (rows) => {
-      const sum = rows.reduce((s, r) => s + r.c.week, 0);
-      const done = await many(rows, (w, r) => pickChange(w, week, r.c.task.id, null, clock));
-      undoable(done, `Removed ${rows.length === 1 ? rows[0]!.title : tasks(rows.length)} from this week.`, { name: 'Remove from this week', subject: ofTask(rows[0]!) }, {
-        spoken: `${freeWords(use.free + sum)}.`,
-        focusUndo: true,
-      });
-    },
+    dropMany: (rows) => outOfWeek(rows, true),
     doneMany: async (rows) => {
       const freed = rows.reduce((s, r) => s + (r.c.picked ? r.c.week : 0), 0);
       const each: Record<string, PlanChange> = {};
@@ -338,7 +386,7 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
       const minutes = fields.estimate_min ?? 0;
       return create('task', fields, choice ? minutes : null, `Added ${fields.title} to One offs${inWeekWords(minutes, choice)}.`, false, choice === 'next' ? after : week);
     },
-    saveTime: async (row, minutes, estimate) => {
+    saveTime: async (row, minutes, estimate, when) => {
       const t = row.c.task;
       const left = t.remaining_min != null;
       const estChanged = estimate !== minutesLeft(t);
@@ -348,19 +396,23 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
         const back = estChanged
           ? await applyPlanChange(w, { writes: [{ type: 'task', id: t.id, fields: left ? { remaining_min: estimate || null } : { estimate_min: estimate || null } }] })
           : { writes: [] };
-        const picked = weekChanged ? await pickChange(w, week, t.id, minutes, clock) : { writes: [] };
-        return { writes: [...picked.writes, ...back.writes] };
+        // A new day keeps its deadline or time range, unless a time range was chosen too; no day takes them with it.
+        const dated = when
+          ? await applyPlanChange(w, { writes: [{ type: 'task', id: t.id, fields: dayFields((when.day ?? (t.schedule?.type === 'once' ? t.schedule.from : null)) || null, null, { deadline: t.deadline === true, between: when.between !== undefined ? when.between : betweenOf(t) }) }] })
+          : { writes: [] };
+        const changed = weekChanged ? await pickChange(w, week, t.id, minutes, clock) : { writes: [] };
+        const picked = minutes > 0 ? await bringingBack(w, t, changed) : changed;
+        return { writes: [...picked.writes, ...dated.writes, ...back.writes] };
       });
       const parts = [
+        when?.day !== undefined && (when.day ? formatWeekday(when.day) : 'no day'),
+        when?.between !== undefined && (when.between ? hours(when.between).shown : 'no time'),
         weekChanged && `${formatMinutes(minutes)} this week`,
         estChanged && (estimate ? `${formatMinutes(estimate)} ${left ? 'left' : 'estimate'}` : 'no estimate'),
       ].filter(Boolean);
       undoable(done, `${t.title}, ${parts.join(', ')}.`, { name: 'Save', subject: ofTask(row) });
     },
-    dropFromWeek: async (row, focusUndo = false) => {
-      const done = await taskWrite.run((w) => pickChange(w, week, row.c.task.id, null, clock));
-      undoable(done, `Removed ${row.title} from this week.`, { name: 'Remove from this week', subject: ofTask(row) }, { spoken: `${freeWords(use.free + row.c.week)}.`, focusUndo });
-    },
+    dropFromWeek: (row, focusUndo = false) => outOfWeek([row], focusUndo),
     isDone: (row) => row.done || !!doneHere[row.c.task.id],
     markDone: async (row, focusUndo = false) => {
       const t = row.c.task;
@@ -383,6 +435,7 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
       if (!(await taskWrite.run((w) => applyPlanChange(w, reverse)))) return;
       setDoneHere(({ [t.id]: _, ...rest }) => rest);
     },
+    next: props.next,
     onNext: props.onNext,
     onInbox: props.onInbox,
     tags: {
@@ -406,5 +459,10 @@ export function PickStep(props: { week: LocalDate; layout: Layout; onNext(): voi
       colourOf: tagColour,
     },
   };
-  return props.layout === 'phone' ? <PickPhone {...pickProps} /> : <PickDesktop {...pickProps} />;
+  return (
+    <>
+      {props.layout === 'phone' ? <PickPhone {...pickProps} /> : <PickDesktop {...pickProps} />}
+      {unpickAsk.asking}
+    </>
+  );
 }

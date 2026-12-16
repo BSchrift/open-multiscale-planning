@@ -31,11 +31,8 @@ const runsIos = (event: string, paths: string[]) => changes(event, paths).ios ==
 const runsWidgets = (event: string, paths: string[]) => changes(event, paths).widgets === 'widgets=true\n';
 
 describe('scripts/ci-changes.sh', () => {
-  it('runs the iPhone job for a pull request that changes what the app is built from', () => {
+  it('runs the iPhone job for a pull request that changes its native code, its app shell or what runs its tests', () => {
     for (const path of [
-      'frontend/src/platform/capacitor.ts',
-      'frontend/src/platform/capacitor-checks.ts',
-      'frontend/src/ui/styles/phone.css',
       'frontend/ios/App/App/AppDelegate.swift',
       'frontend/ios/App/UITests/MultiscaleUITests.swift',
       'frontend/ios/harness/index.html',
@@ -43,20 +40,11 @@ describe('scripts/ci-changes.sh', () => {
       'frontend/capacitor.config.json',
       'frontend/package.json',
       'frontend/package-lock.json',
-      'frontend/index.html',
-      'frontend/public/icon.svg',
-      'frontend/vite.config.ts',
-      'frontend/tsconfig.json',
+      'frontend/src/platform/capacitor.ts',
+      'frontend/src/platform/capacitor-checks.ts',
       'frontend/scripts/ios-sync.mjs',
       'frontend/scripts/build-lock.sh',
       'frontend/scripts/test-target.mjs',
-      'frontend/scripts/shell-hash.ts',
-      'frontend/scripts/sign-release.mjs',
-      'config/app.gen.ts',
-      'config/protocol.yaml',
-      'config/env/local.yaml',
-      'config/retention.yaml',
-      'config/retention.ts',
       'scripts/test-ios.sh',
       'scripts/test-widget-renders.sh',
       'scripts/local-stack.sh',
@@ -109,52 +97,55 @@ describe('scripts/ci-changes.sh', () => {
     assert.equal(r.stdout, r.summary);
   });
 
-  // The web app's code runs the iPhone tests only where it reaches native code (frontend/scripts/native-boundary.txt);
-  // the rest is the browser e2e's phone project's, on WebKit.
-  describe('for the web app, only where its code reaches native code', () => {
-    it('skips it for a change to screens that reach none', () => {
-      for (const paths of [
-        ['frontend/src/ui/screens/inbox/index.tsx'],
-        ['frontend/src/ui/screens/goals/index.tsx', 'frontend/src/ui/screens/week/week.css', 'frontend/src/ui/components/Toast.tsx'],
+  // The web app's code, its build and its config run in the iPhone's WebKit as in the browser e2e's phone project, which
+  // every pull request runs, so they don't run the iPhone tests, even where they branch on the iPhone or feed native
+  // code. Main runs them after the merge, and the ios label asks for them on a pull request.
+  describe('for the web app, its build and its config', () => {
+    it('skips it, even where the code branches on the iPhone or feeds native code', () => {
+      for (const path of [
+        'frontend/src/ui/screens/inbox/index.tsx',
+        'frontend/src/main.tsx',
+        'frontend/src/platform/index.ts',
+        'frontend/src/ui/app/Shell.tsx',
+        'frontend/src/ui/app/keyboard.ts',
+        'frontend/src/ui/app/reminders.ts',
+        'frontend/src/core/db.ts',
+        'frontend/src/core/types.ts',
+        'frontend/src/core/reminders.ts',
+        'frontend/src/core/widgetSnapshot.ts',
+        'frontend/src/core/updates.ts',
+        'frontend/src/core/appConfig.ts',
+        'frontend/src/ui/styles/phone.css',
+        'frontend/src/ui/styles/shell.css',
+        'frontend/src/ui/styles/tokens.css',
+        'frontend/index.html',
+        'frontend/public/icon.svg',
+        'frontend/vite.config.ts',
+        'frontend/tsconfig.json',
+        'frontend/scripts/shell-hash.ts',
+        'frontend/scripts/sign-release.mjs',
+        'config/app.gen.ts',
+        'config/protocol.yaml',
+        'config/env/local.yaml',
+        'config/retention.yaml',
+        'config/retention.ts',
       ]) {
-        const r = changes('pull_request', paths);
-        assert.equal(r.ios, 'ios=false\n', paths.join(' '));
-        assert.match(r.summary, /iPhone tests are skipped: none of the \d changed files/);
+        assert.ok(!runsIos('pull_request', [path]), path);
       }
     });
 
-    it("runs it for a change to Capacitor's adapter, or to anything else listed", () => {
-      for (const path of ['frontend/src/platform/capacitor.ts', 'frontend/src/ui/app/reminders.ts', 'frontend/src/core/widgetSnapshot.ts', 'frontend/src/main.tsx']) {
-        const r = changes('pull_request', ['frontend/src/ui/screens/inbox/index.tsx', path]);
-        assert.equal(r.ios, 'ios=true\n', path);
-        assert.match(r.summary, new RegExp(`changes \`${path}\`, which frontend/scripts/native-boundary\\.txt lists`), path);
-      }
+    it('says why in the summary, and that main runs them after the merge', () => {
+      const r = changes('pull_request', ['frontend/src/ui/screens/goals/index.tsx', 'frontend/src/core/db.ts', 'frontend/src/ui/styles/shell.css']);
+      assert.equal(r.ios, 'ios=false\n');
+      assert.match(r.summary, /iPhone tests are skipped: none of the 3 changed files in this pull request is the iPhone's native code, its app shell or what runs its tests/);
+      assert.match(r.summary, /Main runs them after it merges/);
+      assert.match(r.summary, /ios label/);
     });
 
-    it('runs it for a file the storage adapter imports, directly or through others, and says through which', () => {
-      const direct = changes('pull_request', ['frontend/src/core/db.ts']);
-      assert.equal(direct.ios, 'ios=true\n');
-      assert.match(direct.summary, /changes `frontend\/src\/core\/db\.ts`, which frontend\/src\/platform\/capacitor\.ts imports \(/);
-      const through = changes('pull_request', ['frontend/src/core/types.ts']);
-      assert.equal(through.ios, 'ios=true\n');
-      assert.match(through.summary, /which frontend\/src\/platform\/capacitor\.ts imports, through frontend\/src\/core\/db\.ts \(/);
-    });
-
-    it("runs it for styles with the screen's safe area or the keyboard's height", () => {
-      for (const path of ['frontend/src/ui/styles/shell.css', 'frontend/src/ui/screens/capture/capture.css', 'frontend/src/ui/styles/tokens.css']) {
-        assert.ok(runsIos('pull_request', [path]), path);
-      }
-    });
-
-    it("runs it when it can't work the graph out, and says why", () => {
-      // No node on this PATH.
-      const dir = mkdtempSync(join(tmpdir(), 'ci-changes-'));
-      const output = join(dir, 'output');
-      writeFileSync(output, '');
-      const r = spawnSync('bash', [script, 'pull_request'], { input: 'frontend/src/ui/screens/inbox/index.tsx\n', encoding: 'utf8', env: { PATH: '/usr/bin:/bin', GITHUB_OUTPUT: output } });
-      assert.equal(r.status, 0, r.stderr);
-      assert.match(readFileSync(output, 'utf8'), /^ios=true\n/);
-      assert.match(r.stdout, /couldn't tell whether this pull request's changes reach the iPhone's native code/);
+    it("runs it for Capacitor's adapter and the native checks, which only the iPhone runs", () => {
+      const r = changes('pull_request', ['frontend/src/ui/screens/inbox/index.tsx', 'frontend/src/platform/capacitor.ts']);
+      assert.equal(r.ios, 'ios=true\n');
+      assert.match(r.summary, /changes `frontend\/src\/platform\/capacitor\.ts`/);
     });
   });
 
@@ -243,24 +234,16 @@ describe('scripts/ci-changes.sh', () => {
     }
   });
 
-  // The lists above are samples. These hold the script to what the iPhone build actually reads, so a new input can't
-  // slip past it.
-  it('counts every file the web build imports from the repo, except the Mac-only identity', () => {
-    const vite = readFileSync(join(repo, 'frontend/vite.config.ts'), 'utf8');
-    const imported = [...vite.matchAll(/from '(\.{1,2}\/[^']+)'/g)].map((m) => join('frontend', m[1]!).replace(/\\/g, '/'));
-    assert.ok(imported.length > 3, imported.join(' '));
-    const files = imported.map((path) => (/\.\w+$/.test(path) ? path : `${path}.ts`));
-    // Only the Mac app's half of the shell hash reads it, and the frontend job builds the bundle that imports it.
-    assert.deepEqual(files.filter((path) => !runsIos('pull_request', [path])), ['frontend/electron/identity.ts']);
-    assert.ok(runsIos('pull_request', ['config/app.gen.ts']), "the alias for @multiscale/config");
-  });
-
-  it('counts every tracked file the iPhone project and its shell hash are made of', () => {
-    const tracked = execFileSync('git', ['ls-files', 'frontend/ios', 'frontend/capacitor.config.json'], { cwd: repo, encoding: 'utf8' })
+  // The lists above are samples. These hold the script to the iPhone's app shell as its shell hash counts it, and to
+  // what make test-ios runs, so a new input can't slip past it.
+  it("counts every tracked file the iPhone's shell hash is made of, and the packages that hold its plugins", async () => {
+    const { SHELL_SOURCES } = (await import(join(repo, 'frontend/scripts/shell-hash.ts'))) as { SHELL_SOURCES: { ios: { paths: string[] } } };
+    const tracked = execFileSync('git', ['ls-files', ...SHELL_SOURCES.ios.paths.map((path) => `frontend/${path}`)], { cwd: repo, encoding: 'utf8' })
       .split('\n')
       .filter((path) => path && !path.endsWith('.md'));
     assert.ok(tracked.length > 10);
     assert.deepEqual(tracked.filter((path) => !runsIos('pull_request', [path])), []);
+    for (const path of ['frontend/package.json', 'frontend/package-lock.json']) assert.ok(runsIos('pull_request', [path]), path);
   });
 
   it('counts every script and file make test-ios runs from the repo', () => {
@@ -272,68 +255,7 @@ describe('scripts/ci-changes.sh', () => {
   });
 });
 
-describe('frontend/scripts/native-boundary.txt', () => {
-  // The boundary's lists and the iPhone app's import graph, as native-reach.mjs reads them.
-  const { boundary, graph } = JSON.parse(
-    execFileSync(
-      'node',
-      [
-        '--input-type=module',
-        '-e',
-        `const m = await import(${JSON.stringify(join(repo, 'frontend/scripts/native-reach.mjs'))});
-         const boundary = m.readBoundary();
-         const graph = await m.importGraph(['frontend/src/main.tsx', ...boundary.withImports]);
-         console.log(JSON.stringify({ boundary, graph: Object.fromEntries(graph) }));`,
-      ],
-      { encoding: 'utf8' },
-    ),
-  ) as { boundary: { withImports: string[]; fileOnly: string[]; notOnIphone: string[] }; graph: Record<string, string[]> };
-  const app = Object.keys(graph).filter((path) => path.startsWith('frontend/src/'));
-  const listed = [...boundary.withImports, ...boundary.fileOnly, ...boundary.notOnIphone];
-
-  it('starts from the entry the iPhone loads and the native checks make test-ios bundles', () => {
-    assert.match(readFileSync(join(repo, 'frontend/index.html'), 'utf8'), /<script type="module" src="\/src\/main\.tsx"><\/script>/);
-    assert.match(readFileSync(join(repo, 'scripts/test-ios.sh'), 'utf8'), /npx esbuild src\/platform\/capacitor-checks\.ts --bundle/);
-    assert.ok(boundary.withImports.includes('frontend/src/platform/capacitor-checks.ts'));
-    assert.ok(app.length > 300, `${app.length} files`);
-  });
-
-  // So a new file that touches native code can't be left out: the pull request adding it fails until it's listed, and
-  // listing it runs the iPhone tests.
-  it('lists every file in the iPhone app that touches native code', () => {
-    const native = [
-      /from '@capacitor|@capacitor-community\/|@aparajita\/capacitor|\bCapacitor\./,
-      /kind [!=]== 'ios'|data-platform/,
-      /platform\??\.(notifications|lifecycle|widgets|shareImport|pickDuration|haptic|onAppLink|onDeepLink|updates|diagnostics|energy|setAppearance|openDownload|saveFile|tokens)\b/,
-      /env\(safe-area-inset|var\(--keyboard|var\(--viewport|visualViewport/,
-      /type="file"|\bcapture=/,
-    ];
-    const touches = app.filter((path) => native.some((re) => re.test(readFileSync(join(repo, path), 'utf8'))));
-    assert.ok(touches.length > 20, touches.join(' '));
-    assert.deepEqual(touches.filter((path) => !listed.includes(path)), []);
-  });
-
-  it('lists only files that are in the iPhone app, once', () => {
-    assert.deepEqual(listed.filter((path) => !(path in graph)), []);
-    assert.deepEqual(listed.filter((path, i) => listed.indexOf(path) !== i), []);
-  });
-
-  // A listed file that imported the screens would run the iPhone tests for nearly every change.
-  it("lists no file under [with imports] that reaches the app's screens", () => {
-    const reached = new Set(boundary.withImports);
-    const queue = [...reached];
-    while (queue.length) {
-      for (const next of graph[queue.shift()!] ?? []) {
-        if (!reached.has(next)) {
-          reached.add(next);
-          queue.push(next);
-        }
-      }
-    }
-    assert.ok(!reached.has('frontend/src/ui/app/registry.tsx'));
-    assert.ok(reached.size < app.length / 3, `${reached.size} of ${app.length}`);
-  });
-
+describe('docs/testing/iphone-native.md', () => {
   // A pull request that skips the iPhone tests leans on the browser's phone tests, so the map of which covers which
   // names every iPhone test.
   it('has every iPhone test in the coverage map', () => {
@@ -374,14 +296,10 @@ describe('the iPhone job in .github/workflows/ci.yml', () => {
     assert.equal(simulator?.if, "needs.changes.outputs.ios == 'true'");
   });
 
-  it("installs the frontend's packages for the import graph first, on a pull request", () => {
+  // Its decision reads only the changed paths, so it's ready as soon as the checkout is.
+  it('decides from git alone, with no packages to install', () => {
     const steps = ci.jobs.changes!.steps;
-    const install = steps.findIndex((step) => step.run === 'npm ci --ignore-scripts');
-    const decide = steps.findIndex((step) => step.run?.includes('scripts/ci-changes.sh'));
-    assert.ok(install >= 0 && install < decide);
-    assert.equal((steps[install] as { 'working-directory'?: string })['working-directory'], 'frontend');
-    // The infrastructure job's tests read the same graph.
-    assert.ok(ci.jobs.infrastructure!.steps.some((step) => step.run === 'npm ci --ignore-scripts' && (step as { 'working-directory'?: string })['working-directory'] === 'frontend'));
+    assert.deepEqual(steps.filter((step) => step.uses?.startsWith('actions/setup-node@') || step.run?.startsWith('npm ')), []);
   });
 
   // Adding the label starts a run, which reads the pull request's labels as they are then.
@@ -499,5 +417,17 @@ describe('the iPhone job in .github/workflows/ci.yml', () => {
     assert.deepEqual(conditional, ['ios-simulator', 'ios', 'widgets']);
     assert.deepEqual(ci.jobs.widgets!.needs, ['changes']);
     assert.equal(ci.jobs.widgets!.if, "needs.changes.outputs.widgets == 'true'");
+  });
+});
+
+describe('.github/workflows/ci.yml concurrency', () => {
+  const ci = parse(readFileSync(join(repo, '.github/workflows/ci.yml'), 'utf8'));
+  // GitHub keeps one run going and one waiting per group: a group without cancelling in progress means a newer push
+  // replaces the run still waiting, and the run under way finishes.
+  it("groups a pull request's runs, and main's pushes, so a newer push replaces a run still waiting", () => {
+    assert.equal(ci.concurrency.group, 'ci-${{ github.event.pull_request.number || github.ref }}');
+  });
+  it('cancels a pull request run in progress, but lets a run on main finish', () => {
+    assert.equal(ci.concurrency['cancel-in-progress'], "${{ github.event_name == 'pull_request' }}");
   });
 });

@@ -1,4 +1,3 @@
-import { skipPlanningOnToday } from '../seed';
 import { expect, test } from '../platform';
 import type { Page } from '@playwright/test';
 import { addDetail, addMilestones, addProject, chicago, deleteFromProcess, firstRun, fromPlaceList, jumpTo, openProject, pane, processTo, start, tab, TZ } from './journey';
@@ -24,7 +23,6 @@ test('capture, process each item to its place, then one offs across the week', a
   const phone = info.project.name === 'phone';
   const errors = await start(page, chicago('2026-11-04', '09:00')); // Wednesday morning.
   await firstRun(page, 'Learn to bake bread');
-  await skipPlanningOnToday(page);
   await tab(page, phone, 'Goals');
   await addProject(page, phone, 'Learn to bake bread', 'Bake a sourdough loaf', '2027-01-29');
   await addMilestones(page, [{ name: 'A starter that rises', due: '2026-11-20' }]);

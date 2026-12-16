@@ -97,7 +97,7 @@ export function ToScheduleActions(props: { item: Item; week: LocalDate; onClose(
   );
 }
 
-export function ToSchedule(props: { date: LocalDate; hideEmpty?: boolean }) {
+export function ToSchedule(props: { date: LocalDate }) {
   const { layout } = useApp();
   const nav = useNav();
   const act = useWeekActions();
@@ -105,7 +105,7 @@ export function ToSchedule(props: { date: LocalDate; hideEmpty?: boolean }) {
   const [openId, setOpenId] = useState<string | null>(null);
   // A card let go on a block asks first: keep both, replace it, or leave it.
   const { landing, takeOff, asking } = useLanding(lane?.model.blocks ?? [], lane?.week ?? weekStart(props.date));
-  if (!lane || (props.hideEmpty && !lane.items.length)) return null;
+  if (!lane) return null;
   const { model, items, week } = lane;
   const dropCard = async (x: Item, slot: Slot) => {
     const { go, off } = await landing(x.title, slot);

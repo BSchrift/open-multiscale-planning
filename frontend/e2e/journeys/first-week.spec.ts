@@ -1,5 +1,5 @@
 import { expect, test } from '../platform';
-import { skipPlanningOnToday, startPlanningOnToday } from '../seed';
+import { planCard, startPlanningOnToday } from '../seed';
 import { askOnBlock, showNow } from '../today';
 import { addMilestones, addProject, addTasks, chicago, firstRun, jumpTo, openProject, pane, processTo, slide, start, tab, TZ } from './journey';
 
@@ -13,9 +13,9 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
   const errors = await start(page, chicago('2026-11-02', '07:30')); // Monday morning.
 
   await firstRun(page, 'Write a novel');
-  // A new install with nothing planned opens on the prompt to plan the week: on phone, the strip's footer over today.
-  await expect(phone ? page.getByText('Not planned yet') : page.getByRole('heading', { name: 'Plan your week' })).toBeVisible();
-  await skipPlanningOnToday(page);
+  // A new install with nothing to plan yet has no card to plan.
+  await expect(page.getByRole('heading', { name: 'Today', level: 1 }).first()).toBeVisible();
+  await expect(planCard(page)).toHaveCount(0);
 
   await tab(page, phone, 'Goals');
   await addProject(page, phone, 'Write a novel', 'Finish the first draft', '2026-12-18');
@@ -54,8 +54,8 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
   // Under the project's next milestone, which Process chooses unless another is picked.
   const added = page.getByText('Added Find a title for the novel to Finish the first draft, under Outline done.');
   await expect(added).toBeVisible();
-  await expect(steps.locator('[aria-current="step"]')).toHaveText(/Inbox/);
-  await page.getByRole('button', { name: 'Continue to picking tasks' }).click();
+  // The only item filed, planning has moved on to Pick tasks.
+  await expect(steps.locator('[aria-current="step"]')).toHaveText(/Pick/);
 
   const picks = ['Sketch the chapter list', 'Write the opening scene', 'Draft chapter one'];
   if (phone) {
@@ -165,7 +165,6 @@ test('first run, a project, a planned week, and its Monday', async ({ page }, in
     await page.getByRole('button', { name: 'Place here' }).click();
     const toast = page.getByText(/^Placed Write the opening scene, Thu Nov 5, /);
     const time = (await toast.textContent())!.replace('Placed Write the opening scene, Thu Nov 5, ', '');
-    await page.getByRole('button', { name: 'Done editing' }).click();
     // Still to come, so a slider on Thursday's day.
     await expect(page.getByRole('slider', { name: new RegExp(`^Write the opening scene, ${time} to `) })).toBeVisible();
   } else {

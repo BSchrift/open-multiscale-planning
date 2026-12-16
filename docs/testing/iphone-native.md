@@ -223,7 +223,7 @@ DoneUITests and AnalyticsUITests are both in ReviewUITests.swift.
 | `testOnlyWebAndMailLinksLeaveTheApp` | none | A maps: link and a maps: window from the page open nothing, and a web link after them still reaches Safari, through the app's own check in front of Capacitor's navigation delegate; the browser build has no other apps to hand a link to. |
 | `testCaptureLinkIsNotTreatedAsSignIn` | none | A multiscale://capture link through the URL scheme reaches the page as Capture, not as a sign-in callback. |
 | `testBackgroundThenForegroundIsReported` | `e2e/today-strip.spec.ts` "back on Today after half an hour away…" | iOS sends the app to the Home Screen and back, and the page hears it through the Capacitor App plugin's resume event, where the browser test fakes visibilitychange. |
-| `testShareExtensionQueuesForTheApp` | none | A page shared from Safari through the share extension into the App Group queue, read by the app once; the test skips on iOS 26 and runs on iOS 18. |
+| `testShareExtensionQueuesForTheApp` | none | A page shared from Safari through the share extension into the App Group queue, read by the app once; the test skips on iOS 26 and later, and runs on iOS 18. |
 | `testALongShareReachesTheAppWholeAndItsDescriptionIsCut` | `e2e/process.spec.ts` "a shared description that was cut…" | A 21,000-character share passes whole through the extension's queue and the app cuts it on a word, where the browser test seeds the item already cut and checks only Process's note. |
 | `testControlCenterButtonsIntentOpensCapture` | none | The Control Center button's App Intent, run in the app's process, opens Capture. |
 

@@ -311,9 +311,9 @@ jobs:
   ios-simulator:
     # The Mac and Xcode that TestFlight uploads from (testflight.yml): the SDK an app is built with decides how the
     # system draws around it, so the tests see the app as it ships. The Simulator is the newest that Xcode carries.
-    runs-on: macos-26
+    runs-on: xcode-27
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     needs: [frontend, changes]
     if: needs.changes.outputs.ios == 'true'
     strategy:
@@ -390,9 +390,9 @@ jobs:
   # nothing of the widgets' changed: the package builds from its own folder, so most iPhone changes don't reach it.
   widgets:
     # TestFlight's Mac and Xcode, as the iPhone tests' above.
-    runs-on: macos-26
+    runs-on: xcode-27
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     needs: [changes]
     if: needs.changes.outputs.widgets == 'true'
     timeout-minutes: 30

@@ -26,9 +26,9 @@ jobs:
   signed-in:
     if: ${{ !github.event.repository.fork && github.ref == 'refs/heads/main' }}
     # CI's iPhone job's Mac, Xcode and Simulator, which scripts/test-ios.sh expects.
-    runs-on: macos-26
+    runs-on: xcode-27
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     environment: release
     # About 30 minutes: two builds, as with and without the extensions, and four tests against staging, each waiting
     # up to 3 minutes for the test user's first sync. Plus up to 30 waiting for the test user's lease.

@@ -151,13 +151,14 @@ describe('uploadRefusal', () => {
 });
 
 describe('xcodeRefusal', () => {
-  it('takes Xcode 26 and later, which build with the SDK App Store Connect requires', () => {
-    expect(xcodeRefusal('Xcode 26.6\nBuild version 17F113\n')).toBeNull();
-    expect(xcodeRefusal('Xcode 27.0\nBuild version 18A1\n')).toBeNull();
+  it('takes Xcode 27 and later, which build with the SDK App Store Connect requires', () => {
+    expect(xcodeRefusal('Xcode 27.2\nBuild version 27B52\n')).toBeNull();
+    expect(xcodeRefusal('Xcode 28.0\nBuild version 28A1\n')).toBeNull();
   });
 
   it('refuses an older one before the slow part, and says where else to upload from', () => {
-    expect(xcodeRefusal('Xcode 16.4\nBuild version 16F6\n')).toMatch(/Xcode 26 or later, and this Mac has Xcode 16\.4\..*GitHub Actions/);
+    expect(xcodeRefusal('Xcode 26.6\nBuild version 17F113\n')).toMatch(/Xcode 27 or later, and this Mac has Xcode 26\.6\..*GitHub Actions/);
+    expect(xcodeRefusal('Xcode 16.4\nBuild version 16F6\n')).toMatch(/Xcode 27 or later, and this Mac has Xcode 16\.4\..*GitHub Actions/);
     expect(xcodeRefusal('')).toMatch(/no Xcode it could find/);
   });
 });

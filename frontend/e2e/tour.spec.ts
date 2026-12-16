@@ -226,10 +226,11 @@ test('the planning flows of a lived-in week render cleanly', async ({ page }, in
   await page.clock.install({ time: NOW });
   await openSeeded(page, week);
 
-  // Next week's planning: from Week's next week, and on phone from the Plan tab's Next week card.
+  // Next week's planning: from Week's next week, and on phone from Today's menu.
   if (phone) {
-    await tab(page, phone, 'Plan');
-    await page.getByRole('region', { name: 'Next week' }).getByRole('button', { name: /^Plan next week|^Start planning/ }).click();
+    await tab(page, phone, 'Today');
+    await page.getByRole('button', { name: 'View and week' }).click();
+    await page.getByRole('menuitem', { name: 'Plan next week' }).click();
   } else {
     await tab(page, phone, 'Week');
     await page.getByRole('button', { name: 'Next week' }).first().click();

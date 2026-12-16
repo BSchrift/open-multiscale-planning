@@ -187,22 +187,6 @@ test("at the largest text, an icon button's icon sits in the middle of its box",
   await page.screenshot({ path: info.outputPath('done-chevrons-53.png') });
 });
 
-test("at the largest text, a Plan card's dates drop under its heading rather than squeeze beside it", async ({ page }, info) => {
-  await open(page);
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Plan' }).click();
-  const card = pane(page, 'Plan').getByRole('region', { name: 'This week' });
-  await expect(card).toBeVisible();
-  await textSize(page, 53);
-  const heading = (await card.getByRole('heading', { name: 'This week' }).boundingBox())!;
-  const dates = card.getByText('Nov 2 to Nov 8');
-  const box = (await dates.boundingBox())!;
-  expect(box.y, 'the dates start under the heading').toBeGreaterThanOrEqual(heading.y + heading.height - 0.5);
-  // Its own line, at most two: squeezed beside the heading the dates took three.
-  const lines = await dates.evaluate((el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight));
-  expect(lines).toBeLessThanOrEqual(2.1);
-  await page.screenshot({ path: info.outputPath('plan-card-53.png') });
-});
-
 test("at the largest text, Plan's month labels end above the first project's dividing line", async ({ page }, info) => {
   await page.clock.install({ time: new Date(at(2, '14:10')) });
   await openSeeded(page, [...week, { type: 'milestone', id: 'm', fields: { project_id: 'p', title: 'Draft done', due: '2026-12-10', stretch: '2026-10-01' } }]);

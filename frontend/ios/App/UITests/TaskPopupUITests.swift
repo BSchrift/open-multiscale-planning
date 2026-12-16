@@ -12,10 +12,12 @@ final class TaskPopupUITests: ShellTestCase {
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread")
         // The goal's own, which comes before the one for practices with no goal.
-        let add = app.page.buttons.matching(NSPredicate(format: "label == '+ Practice'")).firstMatch
+        let add = app.page.buttons.matching(NSPredicate(format: "label == 'Add practice'")).firstMatch
         exists(add)
         add.tap()
         app.type("Morning run", into: app.page.textFields["Name"])
+        // The form's button has the same name as the ones that open it, but the form is a modal sheet on phone, which
+        // takes the page out of what iOS reads while it's open, so this is the form's alone.
         // The practice's row opens its popup, so iOS gives it the pop-up button type: matched by label alone.
         app.tapWeb("Add practice", until: app.webElement(startingWith: "Morning run"))
 

@@ -13,7 +13,7 @@ final class DoneUITests: ShellTestCase {
         // Nothing is left on the day, so what got done leads Today, above the week's strip. Shape the dough's block ended
         // with no answer, which it asks on itself on the day, and Done lists it meanwhile.
         let line = app.labeled("Done today: 1 done, 1h worked")
-        onToday(line, in: app)
+        exists(line)
         // Done is under More, so its back button says it's open, and where it goes back to.
         app.tap(line, until: app.labeled("Back to Today"))
         exists(app.labeled(todayTitle))
@@ -45,8 +45,7 @@ final class DoneUITests: ShellTestCase {
         XCTAssertFalse(app.labeled("Next day").isEnabled, "Next day goes past today")
 
         // Back returns to Today, where Done was opened from, whose line now has both.
-        app.tapLabeled("Back to Today")
-        onToday(app.labeled("Done today: 2 done, 2h worked"), in: app)
+        onToday(app.labeled("Done today: 2 done, 2h worked"), in: app) { app.tapLabeled("Back to Today") }
 
         // Week has no tab on the phone: Today's strip is the week, and a day gone by there opens Done on it. Previous week
         // shows the week before on its Monday, which has always gone by, whatever day the test runs. Opened from Today,
@@ -58,9 +57,8 @@ final class DoneUITests: ShellTestCase {
         app.tapLabeled("Back to Today")
 
         // Done lives under More, whose row says the day so far. The tree can hold More as first read, before its lines
-        // arrive; onTab waits through that.
+        // arrive; onTab reads it once they're drawn.
         let row = app.labeled(containing: "2 done today, 2h worked")
-        app.show(tab: "More")
         onTab("More", row, in: app)
         app.tap(row, until: app.labeled("Back to More"))
         exists(app.labeled(todayTitle))
@@ -77,10 +75,9 @@ final class AnalyticsUITests: ShellTestCase {
         let app = launchApp(seed: "Seed analytics", toastsStay: true)
 
         // More's row reads this week so far: this morning's two blocks, one done. show(tab:) taps again if the first tap
-        // after a launch is lost, and the tree can hold More as first read, before its lines arrive; onTab waits through
-        // that.
+        // after a launch is lost, and the tree can hold More as first read, before its lines arrive; onTab reads it once
+        // they're drawn.
         let row = app.labeled(containing: "50% reliable this week, 1h of 2h so far")
-        app.show(tab: "More")
         onTab("More", row, in: app)
         app.tap(row, until: app.labeled("Back to More"))
         exists(app.labeled("Analytics"))

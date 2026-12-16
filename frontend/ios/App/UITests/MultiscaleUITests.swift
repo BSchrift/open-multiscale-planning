@@ -12,8 +12,9 @@ let patience: TimeInterval = 60
 let launchPatience: TimeInterval = 120
 /// Posted by the debug build each time its web view finishes loading a page (BridgeViewController.swift).
 let pageLoaded = "io.github.bschrift.multiscale.page-loaded"
-/// Posted by the debug build, with the KPI's name after it, each time the page measures one (src/core/perf.ts), such as
-/// nav.today once Today is drawn with its data, and with screen.<area> each time the app shows another screen.
+/// Posted by the debug build, with the name after it, each time the page measures a KPI or makes a mark (src/core/perf.ts),
+/// such as <tab>:drawn once a tab has drawn with its data (src/ui/app/drawn.ts), and with screen.<area> each time the app
+/// shows another screen.
 private let measured = "io.github.bschrift.multiscale.measured."
 
 /// Set by scripts/test-ios.sh for its run that builds with the extensions on, which CI runs on a Mac of its own.
@@ -172,14 +173,16 @@ extension XCUIApplication {
         waitForPage(loaded, file: file, line: line)
     }
 
-    /// launchLoaded(), then waits for the page's mark that Today is drawn with its data and taking input
-    /// (src/ui/screens/today). The page loads before its script has drawn anything. On CI, a tap while Today was still
-    /// opening its data was now and then lost: WebKit took the tap, and no click came of it. In one run's logs, 3 of 38
-    /// first taps after a launch were lost that way, and none of the 131 taps after them.
+    /// launchLoaded(), then waits for the page's marks that Today is drawn with its data and taking input
+    /// (src/ui/screens/today), and that its day and the week's strip over it are drawn too (today:drawn, which onTab
+    /// explains), so a test reads Today only once it has drawn. The page loads before its script has drawn anything. On
+    /// CI, a tap while Today was still opening its data was now and then lost: WebKit took the tap, and no click came of
+    /// it. In one run's logs, 3 of 38 first taps after a launch were lost that way, and none of the 131 taps after them.
     func launchToToday(file: StaticString = #filePath, line: UInt = #line) {
         let interactive = XCTDarwinNotificationExpectation(notificationName: measured + "today:interactive")
+        let drawn = XCTDarwinNotificationExpectation(notificationName: measured + "today:drawn")
         launchLoaded(file: file, line: line)
-        XCTAssertEqual(XCTWaiter.wait(for: [interactive], timeout: launchPatience), .completed, "Today never drew with its data", file: file, line: line)
+        XCTAssertEqual(XCTWaiter.wait(for: [interactive, drawn], timeout: launchPatience), .completed, "Today never drew with its data", file: file, line: line)
     }
 }
 
@@ -258,25 +261,34 @@ func seedTime(now: Date, calendar: Calendar = .current) -> Date {
 }
 
 /**
- * Waits for something on a tab's page. On iOS 26.2, under Xcode 16.4 and 26.3 alike, when XCUITest first reads a page
- * before its content has arrived, the tree keeps that part of the page as it was, while the screen shows the rest: CI's
- * screen recordings show Today drawn, its countdown ticking, as the tree reports Today's region empty for a minute, and
- * Goals did the same. Waiting longer, tapping, swiping, rotating, backgrounding the app and the app posting layout or
- * screen changes didn't bring the content in reliably. Hiding the page and showing it again did, every time: so the
- * test goes to another tab and back, each time waiting for the app to say it shows it, so a lost tap can't leave the
- * page as it was. The app must already show the tab, as `show(tab:)` makes sure: the app says so only when its screen
- * changes, so after a lost tap on Goals, a tap on Today, the screen it was still on, said nothing, and the test waited
- * out both tries.
+ * Does `open`, then waits for the tab's mark that it has drawn with its data, <tab>:drawn (src/ui/app/drawn.ts), before
+ * anything reads it. On iOS 26.2, under Xcode 16.4 and 26.3 alike, when XCUITest first reads a page before its content
+ * has arrived, the tree keeps that part of the page as it was, while the screen shows the rest: CI's screen recordings
+ * show Today drawn, its countdown ticking, as the tree reports Today's region empty for a minute, and Goals did the same.
+ * Waiting longer, tapping, swiping, rotating, backgrounding the app and the app posting layout or screen changes didn't
+ * bring the content in; hiding the page and showing it again did. The app's screen.<area> word comes before the tab has
+ * its data, so the wait is for the mark, by the app's word alone, and the tab is first read once it has drawn. A tab
+ * makes it each time it shows, as its page is drawn afresh then, and Today also each time its data changes, as an answer
+ * to a notification changes it. The expectation is made before `open`, so a mark made at once is still heard.
  */
+func drawn(_ tab: String, file: StaticString = #filePath, line: UInt = #line, by open: () -> Void) {
+    let mark = XCTDarwinNotificationExpectation(notificationName: measured + tab.lowercased() + ":drawn")
+    open()
+    XCTAssertEqual(XCTWaiter.wait(for: [mark], timeout: patience), .completed, "\(tab) never drew with its data", file: file, line: line)
+}
+
+/// Opens a tab by show(tab:), waits for it to draw, then waits for something on it. A tab whose name goes on with a count,
+/// such as "Inbox, 1 to sort", passes it as its label.
 func onTab(_ tab: String, label: String? = nil, _ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-    if element.waitForExistence(timeout: 10) { return }
-    app.show(tab: tab == "Today" ? "Goals" : "Today", file: file, line: line)
-    app.show(tab: tab, label: label, file: file, line: line)
+    drawn(tab, file: file, line: line) { app.show(tab: tab, label: label, file: file, line: line) }
     exists(element, file: file, line: line)
 }
 
-func onToday(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-    onTab("Today", element, in: app, file: file, line: line)
+/// Does `change`, which brings Today back or changes what it shows, such as Back from Done or an answer to a
+/// notification, then waits for something on Today once it has drawn.
+func onToday(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line, after change: () -> Void) {
+    drawn("Today", file: file, line: line, by: change)
+    exists(element, file: file, line: line)
 }
 
 /// Set on a launch so the debug build brings the app's soonest reminder forward to two seconds after the app leaves the

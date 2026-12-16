@@ -45,7 +45,6 @@ final class HistoryUITests: XCTestCase {
         XCTAssertTrue(app.webButton("Today").exists)
 
         // Today and Week once the first sync has finished, on the check page, which opens the database the app does.
-        app.show(tab: "More")
         onTab("More", app.webButton(startingWith: "Settings"), in: app)
         app.tapWeb(startingWith: "Settings")
         exists(app.webText("Synced"), timeout: 25 * 60)

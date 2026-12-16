@@ -8,7 +8,6 @@ final class TaskUITests: ShellTestCase {
         // Each toast stays until a tap, for the two Undos: on CI's Simulator, reaching Undo has taken longer than a toast
         // stays by itself.
         let app = launchApp(seed: "Seed to schedule", toastsStay: true)
-        app.show(tab: "Goals")
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton(startingWith: "Bake a sourdough loaf"))
         app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webButton("Edit task Mix the dough, 30m"))

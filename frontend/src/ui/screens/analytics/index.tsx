@@ -11,7 +11,7 @@ import { getSettings, listRecords, SETTINGS_ID, updateSettings } from '../../../
 import type { AvoidedSlot, LocalDate } from '../../../core/types';
 import { ONE_OFFS_BUCKET } from '../../../core/types';
 import { recorded } from '../../../core/undo';
-import { useDrawn } from '../../app/drawn';
+import { useDrawn, useDrawnMark } from '../../app/drawn';
 import type { Layout, ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import { useToast } from '../../components/Toast';
@@ -69,6 +69,7 @@ export default function Screen({ params, layout }: ScreenProps) {
 
   // Same root and header while loading, so focus and the heading survive the first read.
   useDrawn('nav.analytics', !!data);
+  useDrawnMark('analytics', !!data);
   if (!data) return <div className={wrapClass}>{header}</div>;
   // While a new view loads, data still holds the last one, so draw what it holds.
   const { figures, stretch, week, now } = data;

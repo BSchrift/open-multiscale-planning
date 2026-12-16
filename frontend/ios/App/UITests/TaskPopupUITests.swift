@@ -8,7 +8,6 @@ final class TaskPopupUITests: ShellTestCase {
     func testAPracticeOnMondayTuesdayAndFridaySavesWithUndo() {
         // Its toast stays for Undo, which on CI's Simulator has taken longer to reach than a toast stays by itself.
         let app = launchApp(seed: "Seed plan", toastsStay: true)
-        app.show(tab: "Goals")
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread")
         // The goal's own, which comes before the one for practices with no goal.
@@ -44,7 +43,6 @@ final class TaskPopupUITests: ShellTestCase {
 
     func testATaskOpensWithTheKeyboardDownThenItsDescriptionTakesBoldFromTheBarWithTheKeyboardUp() {
         let app = launchApp(seed: "Seed to schedule")
-        app.show(tab: "Goals")
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread")
         app.tapWeb(startingWith: "Bake a sourdough loaf")
@@ -82,7 +80,6 @@ final class TaskPopupUITests: ShellTestCase {
     func testATaskPopupWithADateFitsThePhoneAndNeverSlidesSideways() {
         let app = launchApp(seed: "Seed dated one off")
         // The first tap after a launch is now and then lost on CI's Simulator, which show(tab:) taps again.
-        app.show(tab: "More")
         onTab("More", app.webButton(startingWith: "One offs"), in: app)
         app.tapWeb(startingWith: "One offs")
         app.tapWeb("Return the drill", until: app.webButton("Start now"))
@@ -111,7 +108,6 @@ final class TaskPopupUITests: ShellTestCase {
     /// tap on each, with the keyboard still up, does what it says. Both once sat under the keyboard or its bar.
     func testWithTheKeyboardUpTheTaskPopupsSaveAndAddTasksAddAreInReach() {
         let app = launchApp(seed: "Seed to schedule")
-        app.show(tab: "Goals")
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread")
         app.tapWeb(startingWith: "Bake a sourdough loaf")
@@ -144,7 +140,6 @@ final class TaskPopupUITests: ShellTestCase {
 
     func testATimeEstimatesValueOpensTheSystemsWheelInAPopoverThatSetsTheTimeAsItTurns() {
         let app = launchApp(seed: "Seed to schedule")
-        app.show(tab: "Goals")
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread")
         app.tapWeb(startingWith: "Bake a sourdough loaf")
@@ -176,7 +171,6 @@ final class TaskPopupUITests: ShellTestCase {
 
     func testTheTimeEstimatesWheelFitsTheScreenAtTheLargestText() {
         let app = launchApp(seed: "Seed to schedule", arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
-        app.show(tab: "Goals")
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread")
         app.tapWeb(startingWith: "Bake a sourdough loaf")

@@ -9,7 +9,7 @@ final class TodayUITests: ShellTestCase {
         // To schedule waits in the sheet behind the strip footer's count of what's waiting for a time.
         // A button that opens a sheet, which iOS types as a pop-up button: matched by its label alone.
         let waiting = app.webElement(startingWith: "This week: 1 to schedule")
-        onToday(waiting, in: app)
+        exists(waiting)
         // Today opens scrolled down its day, the footer gone up under the folded strip: back at the top, it's in reach.
         scrollTodayToTop(app)
         let day = app.page.otherElements.matching(NSPredicate(format: "label BEGINSWITH %@", "Today's timeline")).firstMatch
@@ -36,7 +36,7 @@ final class TodayUITests: ShellTestCase {
         // The seeded app's clock reads 10am, so the afternoon and evening are still to come.
         let app = launchApp(seed: "Seed plan")
         let day = app.page.otherElements.matching(NSPredicate(format: "label BEGINSWITH %@", "Today's timeline")).firstMatch
-        onToday(day, in: app)
+        exists(day)
         // Today opens with the hour before now at the top of its day, under the week's strip folded into its slim bar, so
         // the time after now is already on screen below the current time's line. Held there, an hour and a half on at the
         // usual zoom, where the day is clear of the strip and the Capture button, and let go after the hold. No swipe up
@@ -106,7 +106,7 @@ final class TodayUITests: ShellTestCase {
         let app = launchApp(seed: "Seed later")
         // Any kind of element: a block still to come is a slider, which iOS may type by its popup instead.
         let block = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Shape the loaf, '")).firstMatch
-        onToday(block, in: app)
+        exists(block)
         let before = block.label
 
         // The block is scrolled to where its press, near its top, and the time `drop` below it, where it's let go, are
@@ -133,7 +133,7 @@ final class TodayUITests: ShellTestCase {
     func testAHoldOnTheFreeTimeAfterABlockOnTodaysDayDraftsAnHourAndCaptureSavesItThereAsAnInboxItem() throws {
         let app = launchApp(seed: "Seed later")
         let block = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Shape the loaf, '")).firstMatch
-        onToday(block, in: app)
+        exists(block)
 
         // The free time an hour and a half after the block's end, below the card it's raised as, scrolled clear of the
         // week's strip and the Capture button.
@@ -154,7 +154,7 @@ final class TodayUITests: ShellTestCase {
     func testPinchingTodaysDayDrawsItsHoursTallerAndANewLaunchKeepsThem() throws {
         let app = launchApp(seed: "Seed later")
         let block = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Shape the loaf, '")).firstMatch
-        onToday(block, in: app)
+        exists(block)
         let before = block.frame.height
         // Two fingers on the block spread apart: a pinch, which a hold on the block gives way to.
         block.pinch(withScale: 2.5, velocity: 1)
@@ -164,9 +164,9 @@ final class TodayUITests: ShellTestCase {
 
         // The zoom is the phone's, kept as Today's: the app opened again draws the day as tall.
         app.terminate()
-        app.launchLoaded()
+        app.launchToToday()
         let again = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Shape the loaf, '")).firstMatch
-        onToday(again, in: app)
+        exists(again)
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: taller(again), object: nil)], timeout: patience), .completed,
                        "Shape the loaf is \(again.frame.height)pt tall after a new launch, from \(before)pt")
     }
@@ -175,7 +175,7 @@ final class TodayUITests: ShellTestCase {
         let app = launchApp(seed: "Seed later")
         // Today's block, which is drawn only while today is the day shown, and the title that names the day.
         let block = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Shape the loaf, '")).firstMatch
-        onToday(block, in: app)
+        exists(block)
         exists(app.webText("Today"))
 
         // The block is scrolled to where its middle is clear of the week's strip and the Capture button.
@@ -328,7 +328,7 @@ final class TodayUITests: ShellTestCase {
         // Free time is a row of its own, where a tap adds a task then, only in the list: the calendar draws it so only on
         // a day with nothing left to do, and this one has a block to come.
         let free = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Free until ' AND label ENDSWITH '. Add a task then'")).firstMatch
-        onToday(free, in: app)
+        exists(free)
         let block = app.webElement(startingWith: "Shape the loaf, ")
         exists(block)
         // The words wrap rather than run off the screen, and the title's menu, the way to the calendar at these sizes,
@@ -346,7 +346,7 @@ final class TodayUITests: ShellTestCase {
         let app = launchApp(seed: "Seed day list")
         let slim = app.page.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH '. Show the week'")).firstMatch
         let heading = app.webButton(startingWith: "For today, 4 tasks")
-        onToday(heading, in: app)
+        exists(heading)
         exists(slim)
         let more = app.webButton("1 more")
         exists(more)
@@ -373,7 +373,7 @@ final class TodayUITests: ShellTestCase {
     func testAtTheLargestTextTodaysListOpensFolded() throws {
         let app = launchApp(seed: "Seed day list", arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         let heading = app.webButton(startingWith: "For today, 4 tasks")
-        onToday(heading, in: app)
+        exists(heading)
         XCTAssertFalse(app.webElement("Buy flour done").exists, "the list opened rather than folded")
         heading.tap()
         exists(app.webElement("Buy flour done"))
@@ -388,7 +388,7 @@ final class TodayUITests: ShellTestCase {
     func testWhatsLeftFromLastWeekIsOneRowThatOpensPlanning() throws {
         let app = launchApp(seed: "Seed left from last week")
         let heading = app.webButton(startingWith: "For today, 2 tasks")
-        onToday(heading, in: app)
+        exists(heading)
         let row = app.webButton("1 needs a new time. Open Needs a new time in planning")
         exists(row)
         XCTAssertGreaterThanOrEqual(row.frame.height, 44, "the row is under 44pt")
@@ -399,43 +399,42 @@ final class TodayUITests: ShellTestCase {
     func testABlocksNotificationActionAnswersItInToday() {
         let app = launchApp(seed: "Seed soon", remindingOnLeave: true)
         // The block in progress, on the day within its own times.
-        onToday(app.startedNow("Proof the loaf"), in: app)
+        exists(app.startedNow("Proof the loaf"))
 
         // The block's end notification, brought forward. Mark done says what it does where a bare Done read as dismissing it.
-        answerNotification(with: "Not done", alsoOffering: ["Still going", "Mark done", "Partly"], notOffering: ["Done"])
-
-        app.activate()
         // A task's block opens its popup, so iOS gives it the pop-up button type rather than button: match by label alone.
         let answered = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Not done, Proof the loaf, '")).firstMatch
-        onToday(answered, in: app)
+        onToday(answered, in: app) {
+            answerNotification(with: "Not done", alsoOffering: ["Still going", "Mark done", "Partly"], notOffering: ["Done"])
+            app.activate()
+        }
     }
 
     /// Mark done on the end notification marks the task done without bringing the app forward, and the app says so, with
     /// an Undo, when it's next open.
     func testABlocksNotificationMarkDoneMarksItDoneWithAnUndoToast() {
         let app = launchApp(seed: "Seed soon", remindingOnLeave: true)
-        onToday(app.startedNow("Proof the loaf"), in: app)
+        exists(app.startedNow("Proof the loaf"))
 
-        answerNotification(with: "Mark done", alsoOffering: ["Still going", "Partly", "Not done"])
-
-        app.activate()
         let toast = app.webText("Marked Proof the loaf done.")
-        exists(toast)
+        onToday(toast, in: app) {
+            answerNotification(with: "Mark done", alsoOffering: ["Still going", "Partly", "Not done"])
+            app.activate()
+        }
         exists(app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Proof the loaf, ' AND label ENDSWITH '. Done.'")).firstMatch)
-        app.tapWeb("Undo")
+        onToday(app.startedNow("Proof the loaf"), in: app) { app.tapWeb("Undo") }
         XCTAssertTrue(toast.waitForNonExistence(timeout: patience), "the toast stayed after Undo")
-        onToday(app.startedNow("Proof the loaf"), in: app)
     }
 
     /// A check-in offers Do next block instead only when a block comes after it that day: alone, it offers the rest.
     func testACheckInWithNothingAfterItThatDayOffersNoTradeAndYesStartedStartsIt() {
         let app = launchApp(seed: "Seed under way", remindingOnLeave: true)
-        onToday(app.webElement(startingWith: "Now, Knead the dough, "), in: app)
+        exists(app.webElement(startingWith: "Now, Knead the dough, "))
 
-        answerNotification(with: "Yes, started", alsoOffering: ["Ask again in 10 minutes", "Skip, choose a new time later"], notOffering: ["Do next block instead"])
-
-        app.activate()
-        onToday(app.startedNow("Knead the dough"), in: app)
+        onToday(app.startedNow("Knead the dough"), in: app) {
+            answerNotification(with: "Yes, started", alsoOffering: ["Ask again in 10 minutes", "Skip, choose a new time later"], notOffering: ["Do next block instead"])
+            app.activate()
+        }
     }
 
     /// With a block later that day, the check-in offers Do next block instead, which trades the two blocks' work, each
@@ -443,13 +442,13 @@ final class TodayUITests: ShellTestCase {
     func testACheckInWithABlockLaterThatDayOffersDoNextBlockInsteadWhichTradesTheirWork() {
         let app = launchApp(seed: "Seed under way then later", remindingOnLeave: true)
         let first = app.webElement(startingWith: "Now, Knead the dough, ")
-        onToday(first, in: app)
+        exists(first)
         // The block's times, as the timeline reads them: "Now, Knead the dough, 9:59 to 10:29am, Goal."
         let times = first.label.components(separatedBy: ", ")[2]
 
-        answerNotification(with: "Do next block instead", alsoOffering: ["Yes, started", "Ask again in 10 minutes", "Skip, choose a new time later"])
-
-        app.activate()
-        onToday(app.webElement(startingWith: "Now, Shape the loaf, \(times), "), in: app)
+        onToday(app.webElement(startingWith: "Now, Shape the loaf, \(times), "), in: app) {
+            answerNotification(with: "Do next block instead", alsoOffering: ["Yes, started", "Ask again in 10 minutes", "Skip, choose a new time later"])
+            app.activate()
+        }
     }
 }

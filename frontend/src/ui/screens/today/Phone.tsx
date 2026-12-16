@@ -14,6 +14,7 @@ import type { ScreenProps } from '../../app/registry';
 import { blockAhead, coveredWeek, stretchRow, weekGate, weekRow } from '../../../core/planning';
 import { DRAWN_DAY, GRID, isOpen } from '../../../core/slots';
 import { notesForDay } from '../../../core/queries';
+import { useDrawnMark } from '../../app/drawn';
 import { PaneShown, useNav } from '../../app/nav';
 import { useApp, useQuery, useStickyState, useToday } from '../../app/store';
 import { Menu } from '../../components/Menu';
@@ -229,6 +230,8 @@ export function PhoneToday(props: { screen: ScreenProps; data: TodayData; unplan
     return evening && !chosen && !openLeft ? addDays(data.date, 1) : undefined;
   });
   const weekProps = useWeekScreen(props.screen, 'today', start);
+  // Drawn once the week's read is in, which the strip and the day wait for, after Today's own data.
+  useDrawnMark('today', !!weekProps, data);
 
   // The page scrolled so where the day opens is at the top of the day under the strip, folded into its slim bar, the
   // morning above, and held there as the page fills in (place.ts). Late in the day the page ends short of that, with the

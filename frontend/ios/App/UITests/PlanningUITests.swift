@@ -99,7 +99,6 @@ final class PlanningUITests: ShellTestCase {
         let on = appToday()
         // Every six weeks, this stretch planned and ending in four days, so planning the next, 5 to 46 days out, is due.
         // Plan opens on the stretch's card, which names this stretch and offers the next.
-        app.open("Plan")
         onTab("Plan", app.webButton("Plan the next stretch"), in: app)
         exists(app.labeled("This stretch · Every 6 weeks"))
         exists(app.labeled("\(md(days(on, -37))) to \(md(days(on, 4)))"))
@@ -150,7 +149,6 @@ final class PlanningUITests: ShellTestCase {
 
         // Never planned, the first stretch runs from today to the end of this calendar quarter.
         let first = "\(md(on)) to \(md(quarterEnd(on)))"
-        app.open("Plan")
         onTab("Plan", app.webButton("Plan your first stretch"), in: app)
         inFlow(drawn: "stretch:drawn") { app.tapWeb("Plan your first stretch") }
         exists(app.labeled(containing: "Your first stretch"))
@@ -201,7 +199,7 @@ private extension PlanningUITests {
      */
     func startPlanningNextWeek(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let menu = app.labeled("View and week")
-        onToday(menu, in: app, file: file, line: line)
+        exists(menu, file: file, line: line)
         scrollTodayToTop(app, file: file, line: line)
         app.tap(menu, until: app.labeled("Plan next week"), file: file, line: line)
         app.tap(app.labeled("Plan next week"), showing: "planning", file: file, line: line)

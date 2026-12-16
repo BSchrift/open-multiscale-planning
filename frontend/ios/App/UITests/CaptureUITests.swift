@@ -16,8 +16,7 @@ final class CaptureUITests: ShellTestCase {
 
         // Straight after Capture closes, as its sheet and the keyboard go, a tap on the tab can be lost, so show(tab:)
         // taps again when the Inbox didn't open.
-        // The Inbox's page, read before its rows arrive, can stay empty in the tree; onTab brings it in.
-        app.show(tab: "Inbox", label: "Inbox, 2 to sort")
+        // The Inbox's page, read before its rows arrive, can stay empty in the tree; onTab reads it once drawn.
         onTab("Inbox", label: "Inbox, 2 to sort", app.webButton("Process 2 items"), in: app)
         app.tapWeb("Process 2 items")
         // The card's title is a button, which edits it.
@@ -42,12 +41,10 @@ final class CaptureUITests: ShellTestCase {
         // Each landed where it was sent: the project's task under its Project end, which opens folded behind its
         // milestone. Each tap waits for what it brings and is made again if it brought nothing, as OfflineUITests'
         // landed() explains.
-        app.show(tab: "Goals")
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton(startingWith: "Bake a sourdough loaf"))
         app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webElement(startingWith: "Project end tasks"))
         app.tapWeb(anyStartingWith: "Project end tasks", until: app.webButton(startingWith: "Edit task Buy a proofing basket"))
-        app.show(tab: "More")
         onTab("More", app.webButton(startingWith: "One offs"), in: app)
         app.tapWeb(startingWith: "One offs", until: app.webElement("Return the library books done"))
     }
@@ -60,8 +57,7 @@ final class CaptureUITests: ShellTestCase {
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
 
         // At the foot of the place list, in its sheet; Process closes itself on the last item, and its toast shows.
-        // The Inbox's page, read before its rows arrive, can stay empty in the tree; onTab brings it in.
-        app.show(tab: "Inbox", label: "Inbox, 1 to sort")
+        // The Inbox's page, read before its rows arrive, can stay empty in the tree; onTab reads it once drawn.
         onTab("Inbox", label: "Inbox, 1 to sort", app.webButton("Process 1 item"), in: app)
         app.tapWeb("Process 1 item")
         exists(app.webButton("Gate code at the allotment"))
@@ -85,7 +81,6 @@ final class CaptureUITests: ShellTestCase {
         exists(app.webText("Saved Gate code at the allotment in Notes."))
 
         // Notes is a row under More, and the note opens in its popup.
-        app.show(tab: "More")
         onTab("More", app.webButton(startingWith: "Notes"), in: app)
         app.tapWeb(startingWith: "Notes")
         app.tapWeb(startingWith: "Gate code at the allotment")
@@ -283,8 +278,7 @@ final class CaptureUITests: ShellTestCase {
         app.tapWeb("Capture a task", until: field)
         app.type("Fix the gate\n", into: field)
         XCTAssertTrue(field.waitForNonExistence(timeout: patience), "Capture is still open")
-        // The Inbox's page, read before its rows arrive, can stay empty in the tree; onTab brings it in.
-        app.show(tab: "Inbox", label: "Inbox, 1 to sort")
+        // The Inbox's page, read before its rows arrive, can stay empty in the tree; onTab reads it once drawn.
         onTab("Inbox", label: "Inbox, 1 to sort", app.webButton("Process 1 item"), in: app)
         app.tapWeb("Process 1 item")
         exists(app.webButton("Fix the gate"))

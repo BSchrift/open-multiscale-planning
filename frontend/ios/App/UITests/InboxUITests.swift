@@ -9,8 +9,7 @@ final class InboxUITests: ShellTestCase {
         // the Undos: on CI's Simulator, reaching Undo has taken longer than a toast stays by itself.
         let app = launchApp(seed: "Seed inbox items", toastsStay: true)
         // The tab carries the Inbox's count. The Inbox's page, read before its rows arrive, can stay empty in the tree;
-        // onTab brings it in.
-        app.show(tab: "Inbox", label: "Inbox, 4 to sort")
+        // onTab reads it once drawn.
         onTab("Inbox", label: "Inbox, 4 to sort", app.webButton("Process 4 items"), in: app)
         app.tapWeb("Process 4 items", until: app.webElement(startingWith: "Where it goes"))
 
@@ -90,7 +89,6 @@ final class InboxUITests: ShellTestCase {
         exists(app.webText("Inbox clear"))
 
         // Each landed where it was sent: both goals, the practice under its goal, and the item under its milestone.
-        app.show(tab: "Goals")
         onTab("Goals", app.webButton(startingWith: "Keep the house"), in: app)
         // A practice's row opens its popup, so iOS gives it the pop-up button type: matched by label alone.
         app.tapWeb(startingWith: "Fix up the house", until: app.webElement(startingWith: "Water the plants"))
@@ -102,7 +100,6 @@ final class InboxUITests: ShellTestCase {
     func testProcessEditsTheItemOnItsCardThenUndoPutsItBackAsItArrivedAndItGoesToOneOffsAndThisWeek() {
         // The toast's Undo is tapped, so toasts stay until a tap.
         let app = launchApp(seed: "Seed inbox items", toastsStay: true)
-        app.show(tab: "Inbox", label: "Inbox, 4 to sort")
         onTab("Inbox", label: "Inbox, 4 to sort", app.webButton("Fix the gate"), in: app)
         // The row opens the item's popup, whose Process opens Process on that item first: the row's own Process is for
         // screen readers alone.
@@ -167,8 +164,7 @@ final class InboxUITests: ShellTestCase {
 
         // It left the Inbox for One offs, and waits this week for a time to be chosen: the count at the foot of Today's
         // strip, which nothing else in the seed adds to, and which names the week first.
-        app.show(tab: "Today")
-        onToday(app.webElement(startingWith: "This week: 1 to schedule"), in: app)
+        onTab("Today", app.webElement(startingWith: "This week: 1 to schedule"), in: app)
         app.open("One offs")
         exists(app.labeled("Fix the gate done"))
     }
@@ -176,7 +172,6 @@ final class InboxUITests: ShellTestCase {
     func testAnInboxRowOpensItsPopupWhichRenamesItThenSelectModeAddsDeletesAndMakesOneOffsOfMany() {
         // The toasts' Undo is tapped, so toasts stay until a tap.
         let app = launchApp(seed: "Seed inbox items", toastsStay: true)
-        app.show(tab: "Inbox", label: "Inbox, 4 to sort")
         onTab("Inbox", label: "Inbox, 4 to sort", app.webButton("Fix the gate"), in: app)
 
         // The row's name opens the item's popup, which knows it's in the Inbox.
@@ -227,7 +222,6 @@ final class InboxUITests: ShellTestCase {
         exists(app.labeled("Inbox, 1 to sort"))
 
         // Each landed where it was sent: the project's tasks under its Project end, which opens folded, and the one off.
-        app.show(tab: "Goals")
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton(startingWith: "Bake a sourdough loaf"))
         app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webElement(startingWith: "Project end tasks"))
@@ -270,7 +264,6 @@ final class InboxUITests: ShellTestCase {
         gone(sending)
 
         // It's under the milestone, its description formatted.
-        app.show(tab: "Goals")
         onTab("Goals", app.webButton(startingWith: "Learn to bake bread"), in: app)
         app.tapWeb(startingWith: "Learn to bake bread", until: app.webButton(startingWith: "Bake a sourdough loaf"))
         app.tapWeb(startingWith: "Bake a sourdough loaf", until: app.webButton(startingWith: "Edit task Draft the summary"))

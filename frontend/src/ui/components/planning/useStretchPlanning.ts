@@ -20,6 +20,8 @@ export function useStretchPlanning() {
   const ahead = data ? blockAhead(data, clock) : undefined;
   const zone = clock.zone();
   return {
+    /** Read, once there's an answer to whether planning is due. */
+    loaded: data !== undefined,
     due: data?.due ?? null,
     /** 'Planning: Sat Dec 26, 9am', once it has a time still to come. */
     at: ahead && instantMs(ahead.start) > clock.now() ? `Planning: ${dayName(localDate(ahead.start, zone))}, ${formatTime(ahead.start, zone)}` : null,

@@ -14,13 +14,12 @@ private let measured = "io.github.bschrift.multiscale.measured."
 final class RemindersUITests: ShellTestCase {
     func testStartNotificationsTradeThenStartPlanningAndWorkThenAnEndAnswersPartlyAndACheckInSkipsOnceStartsAreOff() {
         let app = launchApp(seed: "Seed reminders start", remindingOnLeave: true)
-        seen(app.labeled(startingWith: "Shape the dough, 10:10am to 10:40am, Project."), in: app)
+        exists(app.labeled(startingWith: "Shape the dough, 10:10am to 10:40am, Project."))
 
         // Shape the dough's start comes first. Do next block instead trades its work with the next block's, next week's
         // planning, and each block keeps its times.
-        answer("Do next block instead", alsoOffering: ["Start"], notOffering: ["Yes, started"], in: app)
-        app.activate()
-        seen(planning(at: "10:10am to 10:40am", in: app), in: app)
+        back(after: answer("Do next block instead", alsoOffering: ["Start"], notOffering: ["Yes, started"], in: app), in: app)
+        exists(planning(at: "10:10am to 10:40am", in: app))
         exists(app.labeled(startingWith: "Shape the dough, 10:50am to 11:20am, Project."))
         // Until the app has set its reminders again, Shape the dough's check-in at 10:15 is still the soonest.
         settle(app)
@@ -32,7 +31,7 @@ final class RemindersUITests: ShellTestCase {
         app.activate()
         XCTAssertEqual(XCTWaiter.wait(for: [planningDrawn], timeout: patience), .completed, "Start never opened planning")
         saveAndExitPlanning(app)
-        seen(app.labeled(startingWith: "Shape the dough, 10:50am to 11:20am, Project."), in: app)
+        exists(app.labeled(startingWith: "Shape the dough, 10:50am to 11:20am, Project."))
 
         // Shape the dough's start, at its new time, starts it. Today can't show that before 10:50, but its end coming next,
         // rather than "Have you started?", does.
@@ -42,23 +41,20 @@ final class RemindersUITests: ShellTestCase {
         // the time the app takes to hear the answer as it comes back to the front, and to set its reminders again.
         app.open("Settings")
         toggle("Notify at block start", in: app)
-        app.open("Today")
-        seen(app.labeled(startingWith: "Shape the dough, 10:50am to 11:20am, Project."), in: app)
+        onTab("Today", app.labeled(startingWith: "Shape the dough, 10:50am to 11:20am, Project."), in: app)
 
         // Partly opens the app to ask how much is left.
         answer("Partly", alsoOffering: ["Still going", "Not done"], notOffering: ["Done", "Yes, started"], in: app)
         app.activate()
         exists(app.labeled("How much is left?"))
-        app.tapWeb("Save")
-        seen(app.labeled(startingWith: "Partly, Shape the dough, 10:50am to 11:20am, Project."), in: app)
+        onToday(app.labeled(startingWith: "Partly, Shape the dough, 10:50am to 11:20am, Project."), in: app) { app.tapWeb("Save") }
 
         // Bake the loaf's check-in, with no block after it that day to trade with. Skip takes its block off the day, and
         // the task waits in To schedule for a new time: the sheet behind the count at the foot of the week's strip. The
         // count is 2, as what's left of Shape the dough after its Partly waits there too, as a card of its own. Its name
         // says first which week it counts, as the strip above it shows.
-        answer("Skip, choose a new time later", alsoOffering: ["Yes, started", "Ask again in 10 minutes"], notOffering: ["Start", "Do next block instead"], in: app)
-        app.activate()
-        goneFromToday(app.labeled(startingWith: "Bake the loaf, 11:30am to 12pm, Project."), in: app)
+        back(after: answer("Skip, choose a new time later", alsoOffering: ["Yes, started", "Ask again in 10 minutes"], notOffering: ["Start", "Do next block instead"], in: app), in: app)
+        gone(app.labeled(startingWith: "Bake the loaf, 11:30am to 12pm, Project."))
         scrollTodayToTop(app)
         let waiting = app.page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Bake the loaf, ' AND label ENDSWITH ', to schedule'")).firstMatch
         app.tapWeb(anyStartingWith: "This week: 2 to schedule", until: waiting)
@@ -92,73 +88,64 @@ final class RemindersUITests: ShellTestCase {
         origin.withOffset(CGVector(dx: track.minX + track.width * 0.04, dy: track.midY))
             .press(forDuration: 0.2, thenDragTo: origin.withOffset(CGVector(dx: track.maxX - 1, dy: track.midY)))
         reads(delay, "15 minutes")
-        app.open("Today")
         let shape = app.labeled(startingWith: "Now, Shape the dough, 9:54am to 10:24am, Project.")
-        seen(shape, in: app)
+        onTab("Today", shape, in: app)
 
         // So the check-in comes first. With 5 minutes it was already past, and the block's end at 10:24 would have come.
         answer("Ask again in 10 minutes", alsoOffering: ["Yes, started", "Do next block instead", "Skip, choose a new time later"], notOffering: ["Start"], in: app)
         app.activate()
         // Nothing on screen shows a snooze, so there's nothing to wait for before the app sets its reminders again.
         settle(app)
-        seen(shape, in: app)
+        exists(shape)
 
         // Asked again. Do next block instead trades the work with Bake the loaf's, and each block keeps its times.
-        answer("Do next block instead", alsoOffering: ["Yes, started", "Ask again in 10 minutes"], notOffering: ["Start"], in: app)
-        app.activate()
-        seen(app.labeled(startingWith: "Now, Bake the loaf, 9:54am to 10:24am, Project."), in: app)
+        back(after: answer("Do next block instead", alsoOffering: ["Yes, started", "Ask again in 10 minutes"], notOffering: ["Start"], in: app), in: app)
+        exists(app.labeled(startingWith: "Now, Bake the loaf, 9:54am to 10:24am, Project."))
         exists(app.labeled(startingWith: "Shape the dough, 10:40am to 11:10am, Project."))
         // Until the app has set its reminders again, the check-in still waiting is the one about Shape the dough, which
         // the app would now find out of date and not act on.
         settle(app)
 
         // The block's snoozed check-in, now about Bake the loaf. Yes, started puts it under way, its time left said.
-        answer("Yes, started", alsoOffering: ["Ask again in 10 minutes", "Skip, choose a new time later"], in: app)
-        app.activate()
-        seen(app.startedNow("Bake the loaf"), in: app)
+        back(after: answer("Yes, started", alsoOffering: ["Ask again in 10 minutes", "Skip, choose a new time later"], in: app), in: app)
+        exists(app.startedNow("Bake the loaf"))
 
         // Started, so its end comes next, with Mark done rather than a bare Done, as the app's verbs say it. Still going
         // adds half an hour.
-        answer("Still going", alsoOffering: ["Mark done", "Partly", "Not done"], notOffering: ["Done"], in: app)
-        app.activate()
-        seen(app.labeled(startingWith: "Now, Bake the loaf, 9:54am to 10:54am, Project."), in: app)
+        back(after: answer("Still going", alsoOffering: ["Mark done", "Partly", "Not done"], notOffering: ["Done"], in: app), in: app)
+        exists(app.labeled(startingWith: "Now, Bake the loaf, 9:54am to 10:54am, Project."))
     }
 
     func testAPausedBlocksResumeThenAPracticesAllAndSkipThenResumeFromItsEndOnceCheckInsAreOff() {
         let app = launchApp(seed: "Seed reminders paused", remindingOnLeave: true)
         // The block under way, paused: its card, which a tap on the block grows it into, has the ring, whose name says a
         // tap resumes it.
-        seen(app.startedNow("Proof the loaf"), in: app)
+        exists(app.startedNow("Proof the loaf"))
         ring("Resume", of: "Proof the loaf", in: app)
 
         // Paused at 9:50, Proof the loaf's one reminder comes at 10:20, before anything else, and offers only Resume.
-        answer("Resume", alsoOffering: [], notOffering: ["Partly", "Not done"], in: app)
-        app.activate()
+        back(after: answer("Resume", alsoOffering: [], notOffering: ["Partly", "Not done"], in: app), in: app)
         ring("Pause", of: "Proof the loaf", in: app)
 
         // Starts and check-ins off, so the practices' ends come next, and a pause gets no reminder of its own.
         app.open("Settings")
         toggle("Notify at block start", in: app)
         toggle("Ask if I've started, unless I already tapped Start", in: app)
-        app.open("Today")
-        seen(app.labeled(startingWith: "Stretch, 10:30am to 10:45am, Practice."), in: app)
+        onTab("Today", app.labeled(startingWith: "Stretch, 10:30am to 10:45am, Practice."), in: app)
 
         // A practice's end logs time rather than judging it: All logs the whole session.
-        answer("All 15m", alsoOffering: ["Skip"], notOffering: ["Still going", "Partly"], in: app)
-        app.activate()
-        seen(app.labeled(startingWith: "Stretch, 10:30am to 10:45am, Practice. Done."), in: app)
+        back(after: answer("All 15m", alsoOffering: ["Skip"], notOffering: ["Still going", "Partly"], in: app), in: app)
+        exists(app.labeled(startingWith: "Stretch, 10:30am to 10:45am, Practice. Done."))
 
         // Skip, answered before the session is over, takes it off the day.
-        answer("Skip", alsoOffering: ["All 10m"], in: app)
-        app.activate()
-        goneFromToday(app.labeled(startingWith: "Walk, 10:50am to 11am, Practice."), in: app)
+        back(after: answer("Skip", alsoOffering: ["All 10m"], in: app), in: app)
+        gone(app.labeled(startingWith: "Walk, 10:50am to 11am, Practice."))
 
         // Paused again from its ring. With check-ins off, its end is what comes, offering Resume with the time left in place
         // of Still going. Until the app has set its reminders again, the end still waiting is the one from before the pause.
         app.tap(ring("Pause", of: "Proof the loaf", in: app), until: ring("Resume", of: "Proof the loaf", in: app, growing: false))
         settle(app)
-        answer("Resume, ", startingWith: true, alsoOffering: ["Partly", "Not done"], notOffering: ["Still going"], in: app)
-        app.activate()
+        back(after: answer("Resume, ", startingWith: true, alsoOffering: ["Partly", "Not done"], notOffering: ["Still going"], in: app), in: app)
         ring("Pause", of: "Proof the loaf", in: app)
     }
 
@@ -170,10 +157,12 @@ final class RemindersUITests: ShellTestCase {
      * in the middle of that, the debug build finds nothing to bring forward, or brings one forward that the app then
      * takes off and puts back at its own time, and no banner comes. Back in the app, that finishes, and leaving again
      * brings the soonest forward. With `startingWith`, the action is matched by the start of its title, for one that goes
-     * on with a time, such as "Resume, 1h 5m left".
+     * on with a time, such as "Resume, 1h 5m left". It returns the expectation of Today's mark that it has drawn, for
+     * back(after:), made just before the answer's tap: after leaving again, whose return to Today makes one of its own.
      */
+    @discardableResult
     private func answer(_ action: String, startingWith: Bool = false, alsoOffering others: [String], notOffering absent: [String] = [],
-                        in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+                        in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) -> XCTestExpectation {
         let banner = springboard.descendants(matching: .any)["NotificationShortLookView"]
         XCUIDevice.shared.press(.home)
         if !banner.waitForExistence(timeout: 10) {
@@ -187,17 +176,29 @@ final class RemindersUITests: ShellTestCase {
         exists(button, in: springboard, file: file, line: line)
         for other in others { XCTAssertTrue(springboard.buttons[other].exists, "\(other) isn't offered", file: file, line: line) }
         for other in absent { XCTAssertFalse(springboard.buttons[other].exists, "\(other) is offered", file: file, line: line) }
+        let drawn = XCTDarwinNotificationExpectation(notificationName: measured + "today:drawn")
         button.tap()
+        return drawn
     }
 
     /**
-     * Goes to Goals and back to Today, the time the app takes to set its reminders again after a change, before the app
-     * leaves the screen. Nothing on screen shows that it has, and leaving first brings forward a reminder from the list
+     * Back in the app after an answer that changes Today, waits for Today's mark that it has drawn the change, from
+     * answer(), before anything reads Today. Back from the Home Screen, the tree often held Today as it was before the
+     * answer, as onTab says of a page read before its content arrives, so Today is first read once it has the answer.
+     */
+    private func back(after answered: XCTestExpectation, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        app.activate()
+        XCTAssertEqual(XCTWaiter.wait(for: [answered], timeout: patience), .completed, "Today never drew the answer", file: file, line: line)
+    }
+
+    /**
+     * Goes to Goals and back to Today, once drawn, the time the app takes to set its reminders again after a change,
+     * before the app leaves the screen. Nothing on screen shows that it has, and leaving first brings forward a reminder from the list
      * as it was.
      */
     private func settle(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         app.show(tab: "Goals", file: file, line: line)
-        app.show(tab: "Today", file: file, line: line)
+        drawn("Today", file: file, line: line) { app.show(tab: "Today", file: file, line: line) }
     }
 
     /**
@@ -213,7 +214,7 @@ final class RemindersUITests: ShellTestCase {
         guard growing else { return ring }
         let either = app.page.buttons.matching(NSPredicate(format: "label CONTAINS ' spent, ' AND label CONTAINS '% of the block'")).firstMatch
         if !either.waitForExistence(timeout: 4) { app.tapWeb(anyStartingWith: "Now, \(title), ", until: ring, file: file, line: line) }
-        seen(ring, in: app, file: file, line: line)
+        exists(ring, file: file, line: line)
         return ring
     }
 
@@ -228,26 +229,16 @@ final class RemindersUITests: ShellTestCase {
     }
 
     /**
-     * Waits for something on Today, as onToday does, but gives Today only a few seconds before hiding it and showing it
-     * again. Back from the Home Screen, the tree often holds Today as it was, and onToday's ten seconds every round add up.
-     * The round trip also gives the app time to set its reminders again.
-     */
-    private func seen(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        if element.waitForExistence(timeout: 4) { return }
-        settle(app, file: file, line: line)
-        exists(element, file: file, line: line)
-    }
-
-    /**
-     * Save and exit on planning, once the app has said it's drawn, then the app's word that Today shows again. On CI's
+     * Save and exit on planning, once the app has said it's drawn, then the app's word that Today shows again, drawn. On CI's
      * iOS 26.2 the tree can keep the flow's region as XCUITest first read it, empty while the flow loads its data, as
      * PlanningUITests.inFlow says: one run's recording showed planning drawn while the tree held its region bare for a
      * minute. So nothing in the flow is read, and Save and exit is tapped where every flow draws it, at the top left.
      */
     private func saveAndExitPlanning(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let today = XCTDarwinNotificationExpectation(notificationName: measured + "screen.today")
+        let drawn = XCTDarwinNotificationExpectation(notificationName: measured + "today:drawn")
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 69, dy: 89)).tap()
-        XCTAssertEqual(XCTWaiter.wait(for: [today], timeout: patience), .completed, "planning never closed. On screen:\n\(app.debugDescription)", file: file, line: line)
+        XCTAssertEqual(XCTWaiter.wait(for: [today, drawn], timeout: patience), .completed, "planning never closed. On screen:\n\(app.debugDescription)", file: file, line: line)
     }
 
     /// Next week's planning block on Today, at these times. Its title names the week's Monday.
@@ -285,12 +276,5 @@ final class RemindersUITests: ShellTestCase {
                                                                                    withVelocity: .slow, thenHoldForDuration: 0.3)
         }
         XCTAssertTrue(element.isHittable && element.frame.maxY < clear, "\(element) never came clear on screen. On screen:\n\(app.debugDescription)", file: file, line: line)
-    }
-
-    /// Waits for something to leave Today, hiding Today and showing it again after a few seconds, as seen does.
-    private func goneFromToday(_ element: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        if element.waitForNonExistence(timeout: 4) { return }
-        settle(app, file: file, line: line)
-        gone(element, file: file, line: line)
     }
 }

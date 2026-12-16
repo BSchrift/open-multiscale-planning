@@ -156,7 +156,6 @@ final class SignedInUITests: XCTestCase {
         app.tapWeb("Skip")
         app.tapWeb("Next")
         app.tapWeb("Skip")
-        app.show(tab: "More")
         onTab("More", app.webButton(startingWith: "Settings"), in: app)
         app.tapWeb(startingWith: "Settings")
         app.tapWeb("Sign in")
@@ -191,7 +190,6 @@ final class SignedInUITests: XCTestCase {
         let tab = app.webButton(startingWith: "Inbox")
         exists(tab, file: file, line: line)
         let label = tab.label
-        app.show(tab: "Inbox", label: label, file: file, line: line)
         onTab("Inbox", label: label, element, in: app, file: file, line: line)
     }
 

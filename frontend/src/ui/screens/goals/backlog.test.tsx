@@ -295,7 +295,7 @@ describe('A goal backlog on Goals, phone', () => {
     const heading = await screen.findByRole('heading', { level: 1, name: 'Learn to bake bread No project' });
     await waitFor(() => expect(heading).toHaveFocus());
     expect(screen.getByRole('checkbox', { name: 'Ask Sam for his focaccia recipe done' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Add task to Learn to bake bread, No project' })).toHaveTextContent('+ Task');
+    expect(screen.getByRole('button', { name: 'Add task to Learn to bake bread, No project' })).toHaveTextContent('Add task');
   });
 
   it("adds from the goal card's + Task, in a sheet", async () => {

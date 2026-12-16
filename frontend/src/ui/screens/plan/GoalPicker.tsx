@@ -16,6 +16,7 @@ import { useApp } from '../../app/store';
 import { Popover } from '../../components/Popover';
 import type { Act } from './model';
 import { Button } from '../../components/ds/Button';
+import { Icon } from '../../components/ds/Icon';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../../components/ds/Controls';
 
@@ -175,7 +176,8 @@ export function GoalPicker(props: { item: Linked; goals: readonly Objective[]; a
       ) : (
         <div>
           <button className={newGoalClass(layout)} type="button" onClick={() => setAdding(true)}>
-            + New goal
+            <Icon name="plus" size={16} />
+            New goal
           </button>
         </div>
       )}
@@ -230,7 +232,8 @@ export function GoalField(props: { item: Linked; goals: readonly Objective[]; ac
       ) : (
         <div>
           <button className={newGoalClass(layout)} type="button" aria-label={`New goal for ${item.title}`} onClick={() => setAdding(true)}>
-            + New goal
+            <Icon name="plus" size={16} />
+            New goal
           </button>
         </div>
       )}

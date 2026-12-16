@@ -51,12 +51,6 @@ export function pushbackLately(weekPlans: readonly WeekPlan[], data: AnalyticsDa
   return recentPushback(weeksTime(data, clock, finished).map((t) => ({ planned: t.planned_min, done: t.delivered_min })));
 }
 
-/** `placed` is time placed that wasn't picked, from placedMinutes. Share is what the capacity ring draws. */
-export function weekUse({ open, placed, picked }: { open: Minutes; placed: Minutes; picked: Minutes }) {
-  const used = placed + picked;
-  return { used, free: open - used, over: Math.max(0, used - open), share: used / (open || 1) };
-}
-
 /** The theme's blue to its red, squared so that a half-full ring still looks calm. */
 export function ringColor(share: number): string {
   const t = Math.max(0, Math.min(1, share)) ** 2;

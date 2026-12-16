@@ -116,6 +116,56 @@ describe('reminders', () => {
     });
   });
 
+  describe('a heads-up, turned on for this device', () => {
+    const withHeadsUp = async (min = 10) => {
+      localStorage.setItem('multiscale.headsUp', 'true');
+      localStorage.setItem('multiscale.headsUpMin', String(min));
+      const t = await renderApp({ now: NOW, zone: ZONE, seed });
+      await waitFor(async () => expect((await t.platform.notifications.scheduled()).map((r) => r.kind)).toContain('before_start'));
+      return t;
+    };
+
+    it('comes before the start at the lead time kept on this device, and is off unless turned on', async () => {
+      const t = await withHeadsUp(10);
+      const first = (await t.platform.notifications.scheduled())[0]!;
+      expect(first).toMatchObject({ kind: 'before_start', block_id: 'b1', at: at(14, 50), until: at(15), title: 'Write the report', body: 'Starts at 3pm' });
+      cleanup();
+      localStorage.clear();
+      const off = await open();
+      expect((await off.scheduled()).map((r) => r.kind)).toEqual(['block_start', 'check_in', 'block_end']);
+    });
+
+    it('closes once its block starts, and once the start it came before has passed', async () => {
+      const t = await withHeadsUp();
+      const headsUp = (await t.platform.notifications.scheduled())[0]!;
+      const cancel = vi.spyOn(t.platform.notifications, 'cancel');
+      t.clock.set(at(14, 52));
+      await act(() => t.write((w) => startBlock(w, 'b1', t.clock)));
+      await waitFor(() => expect(cancel).toHaveBeenCalledWith([headsUp.id]));
+
+      cleanup();
+      const again = await withHeadsUp();
+      const cancelAgain = vi.spyOn(again.platform.notifications, 'cancel');
+      again.clock.set(at(15, 1));
+      await act(() => again.write((w) => w.create('time_block', { task_id: 't1', start: at(17), end: at(18), tz: ZONE }, 'b2')));
+      await waitFor(() => expect(cancelAgain).toHaveBeenCalledWith([headsUp.id]));
+    });
+
+    it('says the time where the device is now, as the list is rebuilt on waking after travel', async () => {
+      const t = await withHeadsUp();
+      vi.spyOn(t.clock, 'zone').mockReturnValue('America/New_York');
+      act(() => t.platform.wake());
+      await waitFor(async () => expect((await t.platform.notifications.scheduled())[0]).toMatchObject({ kind: 'before_start', body: 'Starts at 4pm' }));
+    });
+
+    it('clicked, opens Today with focus on its block', async () => {
+      const t = await withHeadsUp();
+      const headsUp = (await t.platform.notifications.scheduled())[0]!;
+      await act(() => t.platform.notifications.respond({ reminder_id: headsUp.id, block_id: 'b1', action_id: null }));
+      await waitFor(() => expect(document.activeElement).toHaveAttribute('data-block', 'b1'));
+    });
+  });
+
   it('records Start and Still going from the notification', async () => {
     const t = await open();
     await respond(t, REMINDER_ACTION.start, 'start');

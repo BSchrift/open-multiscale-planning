@@ -4,7 +4,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { NOW, SAMPLE } from './pick-sample';
-import { expectOnTop, expectTapTarget, openSeeded, startPlanningOnToday } from './seed';
+import { expectOnTop, expectTapTarget, openSeeded, readRecord, startPlanningOnToday } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -197,7 +197,7 @@ test('on desktop, Need you, Change aims and + Add draw over the sticky Does it f
 
   await page.locator('.flowpane').evaluate((el) => el.scrollTo(0, 0));
   // The header's, first on the page; a task with no estimate has its own.
-  await page.getByRole('button', { name: '+ Add', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Add', exact: true }).first().click();
   const add = page.getByRole('dialog', { name: 'Add' });
   for (const item of await add.getByRole('button').all()) await expectOnTop(item);
 });
@@ -226,6 +226,24 @@ test('Change aims fits the window, and Save stays in reach while its aims scroll
   await aims.evaluate((e) => e.scrollTo(0, e.scrollHeight));
   expect(await reachable(), 'Save in reach with the aims scrolled').toBe(true);
   await page.screenshot({ path: info.outputPath(`pick-aims-${info.project.name}.png`) });
+});
+
+test('on desktop, a task near the bottom of the window opens its time popover above it, Save and all in the window', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'The popover hangs from its row on desktop; phone opens a sheet');
+  await openPick(page);
+  // Already in the week, so its time button opens the popover.
+  const time = page.getByRole('button', { name: /^2h this week: Collect the sources/ });
+  await expect(time).toBeVisible();
+  // The row at the foot of the window, as a list scrolled down leaves it.
+  await time.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+  await time.click();
+  const popover = page.getByRole('dialog', { name: 'Collect the sources' });
+  await expect(popover).toBeVisible();
+  const box = (await popover.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+  await expect(popover.getByRole('button', { name: 'Save' })).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath('pick-time-popover-bottom.png') });
 });
 
 test('until this stretch is planned, every project shows and one line says why', async ({ page }) => {
@@ -273,9 +291,15 @@ test("a task's time popover starts with no day, and Add day and Add time give it
   }
   await pop.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Collect the sources, Wed, 2pm to 4pm.')).toBeVisible();
+  // Undo takes the day and time off the task. Read from the database: the popover takes the row as it was when opened, and
+  // opened at once after Undo, on a slow runner, before Pick had read the change back.
   await page.getByRole('button', { name: 'Undo' }).click();
-  await open();
-  await expect(page.getByRole('dialog', { name: 'Collect the sources' }).getByRole('button', { name: 'Add day' })).toBeVisible();
+  await expect
+    .poll(async () => {
+      const t = await readRecord(page, 'task', 'r1');
+      return [t?.schedule, t?.next_due, t?.between_from, t?.between_to].map((v) => v ?? null);
+    })
+    .toEqual([null, null, null, null]);
 });
 
 test('at the largest text the days and times fit the popover', async ({ page }, info) => {

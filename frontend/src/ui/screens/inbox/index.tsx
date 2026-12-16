@@ -2,7 +2,8 @@
 // cards over the page; a single row opens them on that item. The tag filter's slot after the title shows only the items
 // with the chosen tags, and Process then walks only those.
 
-import { useId, useRef } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { inboxTasks } from '../../../core/queries';
 import { getSettings } from '../../../core/records';
 import { colourOf, hereCounts, matchesFilter } from '../../../core/tags';
@@ -28,6 +29,16 @@ export default function Screen(props: ScreenProps) {
   const start = useRef<HTMLButtonElement>(null);
   const shown = data?.rows.filter((r) => matchesFilter(r.tags, filter));
   useHeadingAfterProcess(heading, shown?.length === 0, start);
+  // The docked Process button grows with the text, so the list keeps room under its last row for all of it.
+  const [tray, setTray] = useState<number>();
+  const docked = props.layout === 'phone' && !!shown?.length;
+  useLayoutEffect(() => {
+    const button = start.current;
+    if (!docked || !button || typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(() => setTray(button.offsetHeight));
+    watch.observe(button);
+    return () => watch.disconnect();
+  }, [docked]);
   if (!data || !shown) return null;
   const { rows, settings } = data;
   const known = tags ?? [];
@@ -61,7 +72,7 @@ export default function Screen(props: ScreenProps) {
 
   if (phone) {
     return (
-      <div className={rows.length ? 'stack inboxdocked' : 'stack inboxempty'}>
+      <div className={rows.length ? 'stack inboxdocked' : 'stack inboxempty'} style={tray ? ({ '--tray': `${tray}px` } as CSSProperties) : undefined}>
         {title}
         {slot}
         {rows.length === 0 && <InboxClear />}

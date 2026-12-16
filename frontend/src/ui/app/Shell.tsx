@@ -345,11 +345,13 @@ function PhoneNav() {
               aria-label={tab === 'inbox' && count > 0 ? `Inbox, ${count} to sort` : undefined}
               onClick={(e) => selectTab(nav, tab, e)}
             >
+              {/* The word before the icon and its count, drawn under them, so the name holds what's shown in order:
+                  "Inbox, 3 to sort" (WCAG 2.5.3 Label in Name). */}
+              <span>{tabLabel(tab)}</span>{' '}
               <span className="ticon" aria-hidden="true">
                 {TAB_ICON[tab] && <Icon name={TAB_ICON[tab]} size={24} />}
                 {tab === 'inbox' && count > 0 && <span className="tbadge">{count}</span>}
               </span>
-              <span>{tabLabel(tab)}</span>
             </button>
           );
         })}

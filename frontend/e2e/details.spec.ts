@@ -192,10 +192,13 @@ test('an Inbox item opens in its popup to be renamed and described, and still go
   await expect(popupOf(page, 'Fix the side gate').locator('.notes strong')).toHaveText('shed');
   await page.keyboard.press('Escape');
 
-  // Process is still reached from the row: Assign on desktop, › on phone.
-  const process = inbox.getByRole('button', { name: phone ? 'Process Fix the side gate' : 'Assign Fix the side gate' });
-  if (phone) await expectTapTarget(process);
-  await process.click();
+  // Process is still reached from the popup, and on desktop from the row's own Process.
+  if (phone) {
+    await renamed.click();
+    await popupOf(page, 'Fix the side gate').getByRole('region', { name: 'Actions' }).getByRole('button', { name: 'Process' }).click();
+  } else {
+    await inbox.getByRole('button', { name: 'Process Fix the side gate' }).click();
+  }
   await expect(page.getByText('Fix the side gate', { exact: true }).last()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Choose where it goes' })).toBeVisible();
 });
@@ -218,7 +221,7 @@ test("the Now card, or on phone a selected block's Details, a To schedule card a
 
   // On phone, To schedule is behind the waiting row.
   if (phone) await waitingSheet(page);
-  await page.getByRole('button', { name: /^Check the totals, Project, .*to schedule$/ }).click();
+  await page.getByRole('button', { name: /^Check the totals, .*, Project(, .*)?, to schedule$/ }).click();
   const actions = phone ? page.getByRole('dialog', { name: 'Check the totals' }) : page.getByRole('group', { name: 'Check the totals' });
   await actions.getByRole('button', { name: 'Check the totals', exact: true }).click();
   await expect(popupOf(page, 'Check the totals')).toBeVisible();

@@ -150,7 +150,7 @@ word. Answer badges are round, in ink rather than the kind's colour: 16px on Tod
 | Not done | The card with a hairline, a cross-in-a-ring badge and the words Not done. Never struck, never amber. |
 | Gone by, no answer yet | A dashed outline and a dashed-ring badge. |
 | Being placed | The placing tint with a 2px placing frame, lifted with `--shadow-2`. |
-| Can change, while editing Week | Its state's look, with the `drag` grip before its title and a bar in its bottom right corner, in the block's ink, shown rather than explained. On phone the bar is the 44pt handle in that corner. On desktop × sits in the top corner and takes a press 24px across; with a pointer that hovers, × and the bar show while it's on the block, and the grip always. Under two lines tall, or too narrow for the grip and a word of its title, it drops the grip, and on desktop the bar. A press darkens it with `--pressed` over the 400ms hold, then it lifts. Once the first of them is in full view as editing starts, it lifts and settles once: the first three times on a device, and never after a block has been held. With reduced motion nothing moves and "Hold and drag" is said instead. A block gone by shows none of this. |
+| Can change, in planning's Schedule step or moved by hand | Its state's look, with the `drag` grip before its title and a bar in its bottom right corner, in the block's ink, shown rather than explained. On phone the bar is the 44pt handle in that corner. On desktop × sits in the top corner and takes a press 24px across; with a pointer that hovers, × and the bar show while it's on the block, and the grip always. Under two lines tall, or too narrow for the grip and a word of its title, it drops the grip, and on desktop the bar. A press darkens it with `--pressed` over the 400ms hold, then it lifts. Once the first of them is in full view as editing starts, it lifts and settles once: the first three times on a device, and never after a block has been held. With reduced motion nothing moves and "Hold and drag" is said instead. A block gone by shows none of this. |
 | Drop target | A 2px dashed accent outline over a faint accent wash. |
 | Suggested | No fill, a dashed outline in the kind's colour. |
 | Planning | A wash with an ink-3 edge. |
@@ -169,7 +169,7 @@ Only Done is ever struck through. The current-time line passes behind blocks, wi
 
 One SVG set on a 24px grid, stroked in `currentColor` at `--icon-stroke` with round caps and joins, drawn at 16, 20 or
 24px in a fixed slot so icons line up with each other and with text. Filled only where a state needs it: the selected
-tab, the live dot, the Done badge. No text glyph is ever an icon: not ›, ‹, ▾, ▸, ✓, × or ✕. An icon-only button is
+tab, the live dot, the Done badge. No text glyph is ever an icon: not ›, ‹, ▾, ▸, ✓, ×, ✕, • or ★, and not a + typed before a button's words. An icon-only button is
 named in full for screen readers.
 
 A project's mark is the filled `--project` dot Process picks a project by: `<span className="projmark" aria-hidden="true" />`
@@ -303,6 +303,8 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 | Take it out of your plans and history | **Delete** | Deleted | Deleted {name}. | a task, goal, note (kept 30 days in Recently deleted), Inbox item, planning task, tag or account |
 | Take it out of a place; it stays | **Remove from {place}** | | Removed {name} from {place}. | a block from the calendar, a task from this week, a milestone from this plan, a tag, an attachment, away dates |
 | Put it somewhere else | **Move to…**, **Move here** | | Moved {name} to {where}. | a block to another time, a task to another milestone |
+| Clear days something has taken, and keep them clear | **Shift days** | Kept free | Moved {n} blocks. {n} to schedule. | days of this week |
+| Let a day kept free take work again | **Stop keeping {day} free** | | Stopped keeping {day} free. | a day kept free |
 | Change when it's due | **Update date**, **Update end date** | | {name} due {date}. {Project} ends {date}. | a milestone, project or one off |
 | Not this time; it carries on | **Skip**, **Skip for now** | Skipped | Skipped {name} on {day}. | a day of a repeating task, a practice or aim this week, a step, a prompt |
 | Yes to Still want this? | **Keep** | | Kept {name}. | work in Needs a new time, an untouched task with no project |

@@ -6,7 +6,7 @@
 
 import { aimBucket, tickedMinutes } from './capacity';
 import type { Clock } from './clock';
-import { weekDates } from './dates';
+import { formatMinutes, weekDates } from './dates';
 import { bandRows } from './dayList';
 import type { DayBlock } from './dayList';
 import { minutesLeft } from './plan';
@@ -15,6 +15,13 @@ import type { SlotContext, Span } from './slots';
 import type { Instant, LocalDate, Minutes, Practice, Task, TaskCompletion, WeekPick, WeekPlan } from './types';
 
 export type NumberKind = 'project' | 'practice' | 'one_off';
+
+/** The kinds as every screen names them, in this order. */
+export const KIND_LABELS: readonly { kind: NumberKind; label: string }[] = [
+  { kind: 'project', label: 'Projects' },
+  { kind: 'practice', label: 'Practices' },
+  { kind: 'one_off', label: 'One offs' },
+];
 
 /** Minutes by kind, in the order every screen names them: Projects, Practices, One offs. */
 export type KindMinutes = Record<NumberKind, Minutes> & { total: Minutes };
@@ -144,4 +151,23 @@ export function aimMinutes(input: {
   const ticked = tickedMinutes({ tasks: input.done, completions: input.completions, blocks: input.blocks, from: input.from, to: input.to });
   for (const [bucket, minutes] of Object.entries(ticked)) add(bucket, minutes);
   return got;
+}
+
+/** The week's numbers in words, as every screen says them: "15h 45m planned" and "74h 15m free of 98h", or "2h over". */
+export function numbersWords(n: { planned: { total: Minutes }; free: Minutes; available: Minutes }): { planned: string; rest: string } {
+  return {
+    planned: `${formatMinutes(n.planned.total)} planned`,
+    rest: n.free < 0 ? `${formatMinutes(-n.free)} over` : `${formatMinutes(n.free)} free of ${formatMinutes(n.available)}`,
+  };
+}
+
+/** From this share of the week's open time used, planning's meter reads Nearly full. */
+export const NEARLY_FULL = 0.85;
+
+export type FitState = 'calm' | 'nearly' | 'over';
+
+/** How the week-fit meter reads: over past full everywhere; nearly full from NEARLY_FULL only where `nearly` asks. */
+export function fitState(n: Pick<WeekNumbers, 'free' | 'share'>, nearly: boolean): FitState {
+  if (n.free < 0) return 'over';
+  return nearly && n.share >= NEARLY_FULL ? 'nearly' : 'calm';
 }

@@ -151,6 +151,8 @@ p {
   inset: 0;
   overflow-y: auto;
   padding: var(--space-6) var(--space-8) calc(var(--space-16) + var(--space-8));
+  /* With the corner card up (BlockPrompts.tsx sets --prompt), room at the foot for it and the gap under it. */
+  padding-bottom: max(calc(var(--space-16) + var(--space-8)), calc(var(--prompt, 0px) + var(--space-6) + var(--space-4)));
 }
 
 [data-layout='desktop'] .flowpane {
@@ -488,6 +490,12 @@ p {
 /* A popover anchors to whichever positioned parent holds it. */
 .popover {
   z-index: calc(var(--z-raised) + 7);
+}
+
+/* With too little room below its anchor, it opens above it (Popover.tsx). */
+[data-layout='desktop'] .qpop.popover.up {
+  top: auto;
+  bottom: 100%;
 }
 
 /* "Schedule both at the same time?", fixed under the block let go or the button pressed (BothAsk.tsx). */

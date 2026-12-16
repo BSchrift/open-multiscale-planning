@@ -432,6 +432,7 @@ const ERRORS = [
   'invalid_deadline',
   'invalid_between',
   'invalid_later',
+  'invalid_kept_free_days',
 ];
 const TOO_LONG = ERRORS.slice(3);
 const NO_BODY = new Set([204, 205, 304]);

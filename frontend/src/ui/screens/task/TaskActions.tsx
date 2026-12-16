@@ -3,7 +3,8 @@
 // repeating one off for this time only; and Schedule…, the times To schedule suggests for it this week, then Choose a
 // time… to place it by hand on Week, as a block's Move… offers new times. A one off without a repeat, or a task in a
 // goal's backlog, has Later, with its choices of when it comes back, and Bring back once it's Later. Each saves at once with Undo, as the popup's
-// attachments do, rather than on Save. An Inbox item has only Mark done: it gets a time once it has a home.
+// attachments do, rather than on Save. An Inbox item has Process, which opens Process on it in the popup's place, and
+// Mark done: it gets a time once it has a home.
 
 import { useContext, useEffect, useRef, useState } from 'react';
 import { addDays, formatTimeOfDay, instantMs, localDate, nowInstant, thisWeek } from '../../../core/dates';
@@ -138,9 +139,14 @@ export function TaskActions(props: { task: Task }) {
   return (
     <section ref={ref} className="taskacts" aria-label="Actions" tabIndex={-1}>
       <div className="row blocksecacts">
+        {task.kind === 'inbox' && (
+          <Button size="compact" type="button" onClick={() => (leave?.() ?? true) && nav.openOverlay('process', { item: task.id })}>
+            Process
+          </Button>
+        )}
         {timed && !counting && (
+          // Outlined, as the other actions are: Save is the popup's one filled button.
           <Button
-            variant="primary"
             size="compact"
             type="button"
             disabled={blocks.pending}

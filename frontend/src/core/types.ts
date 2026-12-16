@@ -233,6 +233,8 @@ export interface WeekPlan extends BaseRecord {
   /** Single practice sessions skipped this week, as `${practiceId}:${date}` (skippedSessionKey). */
   skipped_sessions?: string[];
   skipped_past_end?: string[];
+  /** Days Shift days keeps free for the rest of this week, so no suggestion puts work there. Written whole. */
+  kept_free_days?: LocalDate[] | null;
   /** Skip for now on this week's prompt to plan, on every device. */
   planning_skipped_at?: Instant | null;
   /** Minutes active in planning this week, added each time the flow closes. Written whole. */
@@ -510,7 +512,7 @@ export interface RecordChange {
   fields: Record<string, FieldChange>;
 }
 
-export type ReminderKind = 'block_start' | 'check_in' | 'block_end' | 'still_paused' | 'planning_unscheduled';
+export type ReminderKind = 'block_start' | 'check_in' | 'block_end' | 'still_paused' | 'planning_unscheduled' | 'before_start' | 'before_end';
 
 export interface ReminderAction {
   id: string;
@@ -527,6 +529,8 @@ export interface Reminder {
   /** The block it's about, or for planning_unscheduled the week's planning task. */
   block_id: string;
   at: Instant;
+  /** A heads-up's: the start or end it comes before. It isn't shown from then on, and one showing then closes. */
+  until?: Instant;
   title: string;
   body?: string;
   actions: ReminderAction[];

@@ -42,6 +42,16 @@ export interface Notifications {
   scheduled(): Promise<Reminder[]>;
   /** Called when the user responds to a notification. Returns an unsubscribe function. */
   onResponse(listener: (response: ReminderResponse) => void): () => void;
+  /** Only in a browser that can show a page's notifications: whether this site may, which the person decides. */
+  readonly permission?: BrowserPermission;
+}
+
+export interface BrowserPermission {
+  state(): NotificationPermission;
+  /** Asks the browser, which it allows only from a click. */
+  ask(): Promise<void>;
+  /** Called when the state may have changed, here or in the browser's own site settings. Returns an unsubscribe function. */
+  onChange(listener: () => void): () => void;
 }
 
 /** Sign-in tokens, in the OS keychain or its equivalent. Only ever store them here. */

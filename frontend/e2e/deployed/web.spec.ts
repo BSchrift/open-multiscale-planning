@@ -338,7 +338,7 @@ test('stretch planning walks Goals, Practices, Projects, the Inbox and Finish, w
     await expect(page.getByRole('heading', { name: heading })).toBeVisible(NETWORK);
     await expect(page.getByRole('region', { name: 'Does it fit?' })).toBeVisible();
   }
-  const add = page.getByRole('button', phone ? { name: 'Add a goal, practice, project or Inbox task' } : { name: '+ Add', exact: true });
+  const add = page.getByRole('button', phone ? { name: 'Add a goal, practice, project or Inbox task' } : { name: /^(\+ Add|Add)$/ });
   await add.click();
   await expect(page.getByRole('dialog', { name: 'Add' }).getByRole('button', { name: 'Task to Inbox' })).toBeVisible();
   await page.keyboard.press('Escape');

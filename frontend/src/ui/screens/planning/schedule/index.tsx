@@ -50,8 +50,8 @@ import { useFocusLanding } from '../../../components/useFocusLanding';
 import { dayName, slotRange } from '../../../components/weekgrid';
 import { HoldWeekGrid } from '../../../components/weekgrid/HoldWeekGrid';
 import type { GridBlock, GridGhost, PlacedBlock } from '../../../components/weekgrid';
-import { DayStrip, PackedDay, weekFree } from '../../../components/week/DayStrip';
-import { DragDay } from '../../week/Phone';
+import { DayStrip, PackedDay } from '../../../components/week/DayStrip';
+import { DragDay } from '../../week/DragDay';
 import type { PlanningData, WeekModel } from '../model';
 import { useNewTask } from '../WeekFit';
 import { pickChange } from '../pick/PickStep';
@@ -68,6 +68,8 @@ interface ScheduleStepProps {
   data: PlanningData | undefined;
   model: WeekModel | undefined;
   layout: Layout;
+  /** Phone: the day to show first, when Review opened it on one. */
+  day?: LocalDate;
   /** Moves on to Review. */
   onContinue(): void;
 }
@@ -105,7 +107,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
   // A task's block made shorter asks what about the rest, until answered or another block is chosen.
   const [split, setSplit] = useState<Shortened | null>(null);
   /** Phone: the day looked at, while it differs from the current block's. */
-  const [look, setLook] = useState<{ key: string; date: LocalDate } | null>(null);
+  const [look, setLook] = useState<{ key: string; date: LocalDate } | null>(props.day ? { key: 'review', date: props.day } : null);
   const [listOpen, setListOpen] = useState(false);
   const [practicesOpen, setPracticesOpen] = useState(false);
   /** The sessions at their set times, listed one by one. */
@@ -187,7 +189,8 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const others = !b ? [] : usual ? found.filter((x) => !same(x, b)).slice(0, 4) : otherOffers(b, work, ctxOut);
   const curKey = editB ? `b${editB.id}` : cur ? `c${cur.id}` : 'none';
   const firstDay = ctx.earliest.date > week ? ctx.earliest.date : week;
-  const day = look?.key === curKey ? look.date : (b?.date ?? look?.date ?? (firstDay > addDays(week, 6) ? week : firstDay));
+  // The day Review opened it on holds until another day or block is chosen.
+  const day = look?.key === curKey || look?.key === 'review' ? look.date : (b?.date ?? look?.date ?? (firstDay > addDays(week, 6) ? week : firstDay));
   const rest = s.rows.filter((r) => r.toPlace > 0 && !skipped.includes(r.id));
   const placedCount = s.rows.filter((r) => r.toPlace <= 0).length;
   const progress = s.atSetTimes ? `${rest.length ? `${rest.length} to place` : 'Nothing left to place'} · ${s.atSetTimes} at their set times` : `${placedCount} of ${s.rows.length} placed`;
@@ -754,7 +757,6 @@ export function ScheduleStep(props: ScheduleStepProps) {
 
   // Phone
   const kind = work.kind;
-  const planned = ctx.placed.reduce((sum, p) => sum + p.end - p.start, 0);
   const floorOf = (date: LocalDate) =>
     date > ctx.earliest.date ? DAY_FROM : date < ctx.earliest.date ? DAY_TO : Math.max(DAY_FROM, Math.ceil(ctx.earliest.minutes / GRID) * GRID);
   const away = !!b && b.date !== day;
@@ -792,11 +794,6 @@ export function ScheduleStep(props: ScheduleStepProps) {
           {slot}
           <div className="weektop">
             <div className="card stack8">
-              <div className="small">
-                <span className="strong">{formatMinutes(weekFree(week, ctx))} free</span>
-                <span className="quiet"> of {formatMinutes(model.open)} available, </span>
-                {formatMinutes(planned)} planned
-              </div>
               {/* Each key keeps its words together when the legend wraps. */}
               <div className="small wkkeys" aria-hidden="true">
                 {[

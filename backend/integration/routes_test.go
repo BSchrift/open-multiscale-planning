@@ -137,6 +137,7 @@ func TestSyncRefusesBadRequests(t *testing.T) {
 		{"deadline not true or false", changeBody("task", fresh("r"), fmt.Sprintf(`{"deadline":{"v":"2026-12-11","c":%q}}`, nowClock())), 400, "invalid_deadline"},
 		{"time range past the day", changeBody("task", fresh("r"), fmt.Sprintf(`{"between_from":{"v":900,"c":%[1]q},"between_to":{"v":1500,"c":%[1]q}}`, nowClock())), 400, "invalid_between"},
 		{"Later until not a day", changeBody("task", fresh("r"), fmt.Sprintf(`{"later_on":{"v":"2026-12-09","c":%[1]q},"later_until":{"v":"soon","c":%[1]q}}`, nowClock())), 400, "invalid_later"},
+		{"kept-free day not a date", changeBody("week_plan", fresh("r"), fmt.Sprintf(`{"kept_free_days":{"v":["2026-11-17T09:00:00Z"],"c":%q}}`, nowClock())), 400, "invalid_kept_free_days"},
 	}
 	before := a.startCursor()
 	for _, c := range cases {

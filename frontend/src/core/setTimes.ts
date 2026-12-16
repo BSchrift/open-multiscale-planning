@@ -196,7 +196,7 @@ export async function placeSetTimes(w: Writer, clock: Clock, only?: Practice | T
       const had = new Set(sessions.filter((s) => s.practice_id === p.id).flatMap((s) => [sessionDay(s.id, p.id) ?? localDate(s.start, zone), localDate(s.start, zone)]));
       for (const date of days.filter((d) => weekStart(d) === week)) {
         const id = practiceSessionId(p.id, date);
-        if (existing.has(id) || had.has(date) || ctx.away?.includes(date) || plan?.skipped_sessions?.includes(skippedSessionKey(p.id, date))) continue;
+        if (existing.has(id) || had.has(date) || ctx.away?.includes(date) || ctx.keptFree?.includes(date) || plan?.skipped_sessions?.includes(skippedSessionKey(p.id, date))) continue;
         const fit = setTimeFit(p, date, ctx);
         if (!fit || !('start' in fit)) continue;
         const span = sessionSpan(p, id, date, fit.start);

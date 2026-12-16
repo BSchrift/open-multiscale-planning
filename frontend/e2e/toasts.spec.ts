@@ -116,7 +116,7 @@ test('Inbox clear holds a moment and fades quickly; a tap on it puts it away at 
     const add = card(page).getByRole('button', { name: 'Add to One offs', exact: true });
     const picker = page.getByRole('combobox', { name: 'Where it goes' });
     if (phone) {
-      await card(page).getByRole('button', { name: 'Where it goes', exact: true }).click();
+      await card(page).getByRole('button', { name: 'Where it goes: Search projects or One offs', exact: true }).click();
       await page.getByRole('dialog', { name: 'Where it goes' }).getByRole('option', { name: 'One offs' }).click();
     } else {
       await picker.fill('One offs');

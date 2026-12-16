@@ -114,6 +114,11 @@ describe('the Now card', () => {
       // The middle shows the percent; the name says both it and the time spent.
       const pause = within(now).getByRole('button', { name: 'Pause, 1 hour spent, 50% of the block' });
       expect(pause).toHaveTextContent(/^50%$/);
+      // Twelve segments, like a clock's hours, so it never looks like the week-fit ring: half the block fills six.
+      const dashes = (cls: string) => pause.querySelector(`.${cls}`)!.getAttribute('stroke-dasharray')!.split(' ').map(Number);
+      expect(dashes('rtrack')).toHaveLength(2);
+      expect(dashes('rtrack')[0]! / dashes('rtrack')[1]!).toBeCloseTo(3);
+      expect(dashes('rfill')).toHaveLength(12);
       await userEvent.click(pause);
       const ring = await within(now).findByRole('button', { name: 'Resume, 1 hour spent, 50% of the block' });
       // Focus stays on the ring, which now resumes, and a toast says what happened.
@@ -388,7 +393,7 @@ describe('the Now card', () => {
     let now = await raisedCard();
     // Not tapped: drawn exactly at its block's times, one line, with no actions, and not yet "Selected" to a screen reader.
     expect(now).toHaveClass('inlane');
-    const block = await screen.findByRole('button', { name: /^Write the report, 1pm to 3pm, Project\. Now\./ });
+    const block = await screen.findByRole('button', { name: /^Now, Write the report, 1pm to 3pm, Project\./ });
     expect(block).not.toHaveAccessibleName(/Selected\./);
     expect(now.style.top).toBe(block.style.top);
     expect(now.style.height).toBe(block.style.height);

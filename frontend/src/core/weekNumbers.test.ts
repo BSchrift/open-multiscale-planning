@@ -5,7 +5,7 @@ import { practicesLeft, slotContext } from './slots';
 import type { Span } from './slots';
 import { ONE_OFFS_BUCKET } from './types';
 import type { AvailabilityBlock, Practice, Task, TaskKind } from './types';
-import { aimMinutes, weekNumbers } from './weekNumbers';
+import { aimMinutes, fitState, numbersWords, weekNumbers } from './weekNumbers';
 
 // The week of Monday Dec 7, in UTC. Awake 7am to 10pm: 15 hours a day, 105 a week.
 const MON = '2026-12-07';
@@ -156,5 +156,24 @@ describe('aimMinutes', () => {
       { task_id: 'water', done_at: '2026-12-14T08:00:00Z', deleted_at: null },
     ];
     expect(aimMinutes({ placed: [], blocks: [], tasks: [], done: [water], completions, ...range })).toEqual({ [ONE_OFFS_BUCKET]: 10 });
+  });
+});
+
+describe('numbersWords', () => {
+  it('says planned, then free of the available hours, or how far over', () => {
+    const planned = { project: 0, practice: 0, one_off: 0, total: 465 };
+    expect(numbersWords({ planned, free: 4935, available: 5880 })).toEqual({ planned: '7h 45m planned', rest: '82h 15m free of 98h' });
+    expect(numbersWords({ planned, free: -120, available: 5880 })).toEqual({ planned: '7h 45m planned', rest: '2h over' });
+  });
+});
+
+describe('fitState', () => {
+  it('reads over past full everywhere, and nearly full from 85% only where asked', () => {
+    expect(fitState({ free: 100, share: 0.84 }, true)).toBe('calm');
+    expect(fitState({ free: 60, share: 0.85 }, true)).toBe('nearly');
+    expect(fitState({ free: 60, share: 0.85 }, false)).toBe('calm');
+    expect(fitState({ free: 0, share: 1 }, true)).toBe('nearly');
+    expect(fitState({ free: -30, share: 1.05 }, true)).toBe('over');
+    expect(fitState({ free: -30, share: 1.05 }, false)).toBe('over');
   });
 });

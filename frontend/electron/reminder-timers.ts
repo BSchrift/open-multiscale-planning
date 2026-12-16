@@ -19,19 +19,29 @@ export interface ShownReminder {
 export function createReminderTimers(show: (reminder: Reminder) => ShownReminder) {
   const pending = new Map<string, { reminder: Reminder; timer: ReturnType<typeof setTimeout> }>();
   // Also keeps each notification alive: a collected one stops reporting clicks.
-  const showing = new Map<string, { at: number; shown: ShownReminder }>();
+  const showing = new Map<string, { at: number; until?: number; closer?: ReturnType<typeof setTimeout>; shown: ShownReminder }>();
+  // A heads-up says what's about to happen, so from its start or end on it's stale, and the reminder then takes its place.
+  const over = (reminder: Reminder) => !!reminder.until && Date.parse(reminder.until) <= Date.now();
 
   const close = (id: string) => {
-    showing.get(id)?.shown.close();
+    const entry = showing.get(id);
+    clearTimeout(entry?.closer);
+    entry?.shown.close();
     showing.delete(id);
+  };
+  const closeOver = () => {
+    for (const [id, { until }] of showing) if (until !== undefined && until <= Date.now()) close(id);
   };
 
   const fire = (reminder: Reminder) => {
     pending.delete(reminder.id);
     // One shown again, such as a check-in after Ask again, replaces the earlier one, which nothing could close after.
     close(reminder.id);
+    if (over(reminder)) return;
     try {
-      showing.set(reminder.id, { at: Date.parse(reminder.at), shown: show(reminder) });
+      const until = reminder.until ? Date.parse(reminder.until) : undefined;
+      const closer = until === undefined ? undefined : setTimeout(() => close(reminder.id), until - Date.now());
+      showing.set(reminder.id, { at: Date.parse(reminder.at), until, closer, shown: show(reminder) });
     } catch (err) {
       console.error('Showing a reminder failed', err);
     }
@@ -41,7 +51,7 @@ export function createReminderTimers(show: (reminder: Reminder) => ShownReminder
     // A reminder replaces any earlier one for its id, even one that won't show, so no timer is left to fire it.
     clearTimeout(pending.get(reminder.id)?.timer);
     const delay = Date.parse(reminder.at) - Date.now();
-    if (delay < -LATE_LIMIT_MS || !Number.isFinite(delay)) return void pending.delete(reminder.id);
+    if (delay < -LATE_LIMIT_MS || !Number.isFinite(delay) || over(reminder)) return void pending.delete(reminder.id);
     const timer = setTimeout(() => (delay > MAX_DELAY_MS ? arm(reminder) : fire(reminder)), Math.min(Math.max(delay, 0), MAX_DELAY_MS));
     pending.set(reminder.id, { reminder, timer });
   };
@@ -76,6 +86,7 @@ export function createReminderTimers(show: (reminder: Reminder) => ShownReminder
     scheduled: () => [...pending.values()].map((p) => p.reminder),
     /** Timers stop while the machine sleeps, so call this on waking. */
     rearm() {
+      closeOver();
       clear().forEach(arm);
     },
   };

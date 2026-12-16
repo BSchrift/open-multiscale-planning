@@ -33,8 +33,8 @@ async function openSchedule(page: Page, phone: boolean, seeded: readonly Seed[] 
   await startPlanningThenUndo(page);
   await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: phone ? 'Schedule' : '3. Schedule' }).click();
   // Does it fit reads the week on its own, so it can draw after the step has, as a line above it that moves the step down.
-  // Once it's in, a box measured on the step stays put.
-  await expect(page.getByRole('region', { name: 'Does it fit?' })).toBeVisible();
+  // Once it's in, a box measured on the step stays put. On phone it's the line that opens its sheet.
+  await expect(page.getByRole(phone ? 'button' : 'region', { name: /^Does it fit\?/ })).toBeVisible();
   return errors;
 }
 
@@ -176,7 +176,7 @@ test('phone: compare days, move the task to another day, place it, and place the
   await popup.getByRole('button', { name: 'Cancel' }).click();
   await expect(popup).toHaveCount(0);
 
-  await strip.getByRole('button', { name: /^Tue Nov 3, .*suggested 7:30am$/ }).click();
+  await strip.getByRole('button', { name: /^Tue Nov 3, .*, 7:30am suggested(,|$)/ }).click();
   await expect(page.getByRole('heading', { name: 'Tue Nov 3' })).toBeVisible();
   const moveHere = page.getByRole('button', { name: 'Move to Tue Nov 3' });
   await expectTapTarget(moveHere);

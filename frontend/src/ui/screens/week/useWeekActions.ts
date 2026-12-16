@@ -16,8 +16,23 @@ import type { KeepChoice } from '../../components/editors/PracticeSchedule';
 import { useToast } from '../../components/Toast';
 import { useUndoable } from '../../components/useUndoable';
 import { dayName } from '../../components/blocks/describe';
+import { applyShiftDays, keepDaysFree } from '../../../core/shiftDays';
+import type { ShiftChoices, ShiftCounts, ShiftPreview } from '../../../core/shiftDays';
+import { plural } from '../../../core/words';
 import { resetWeek } from '../../../core/weekReset';
 import type { Placeable } from './data';
+
+/** "Moved 2 blocks. 1 to schedule.", or with nothing to move, "Kept 2 days free." */
+export function shiftMessage(c: ShiftCounts, days: number): string {
+  return [
+    c.moved ? `Moved ${plural(c.moved, 'block')}.` : `Kept ${plural(days, 'day')} free.`,
+    c.toSchedule ? `${c.toSchedule} to schedule.` : '',
+    c.nextWeek ? `${c.nextWeek} to next week.` : '',
+    c.dropped ? `Dropped ${c.dropped}.` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
 
 /** A placed block as both layouts hold it. */
 interface Placed extends Slot {
@@ -111,6 +126,23 @@ export function useWeekActions() {
         ...(choice.done ? { words: choice.done } : {}),
       });
     },
+    /** Shift days, in one write with one Undo. The panel that did it closes, so focus moves to Undo. */
+    shiftDays: (week: LocalDate, days: readonly LocalDate[], preview: ShiftPreview, choices: ShiftChoices) => {
+      let counts: ShiftCounts | undefined;
+      return withUndo(
+        async (w) => {
+          const done = await applyShiftDays(w, week, days, preview, choices, clock);
+          counts = done.counts;
+          return done.reverse;
+        },
+        () => shiftMessage(counts!, days.length),
+        { name: 'Shift days', subject: { type: 'week_plan', id: weekPlanId(week) } },
+        { focusUndo: true },
+      );
+    },
+    /** A day kept free goes back to taking suggestions. Its chip goes, so focus moves to Undo. */
+    stopKeepingFree: (week: LocalDate, date: LocalDate) =>
+      withUndo((w) => keepDaysFree(w, week, [date], false), `Stopped keeping ${dayName(date)} free.`, { name: 'Stop keeping free', subject: { type: 'week_plan', id: weekPlanId(week) } }, { focusUndo: true }),
     /** Resets a week's plan, with one Undo. The button that did it goes, so focus moves to Undo. */
     reset: (week: LocalDate, message: (reverse: PlanChange) => string, undone?: () => void) =>
       withUndo((w) => resetWeek(w, week, clock), message, { name: 'Reset', subject: { type: 'week_plan', id: weekPlanId(week) }, after: undone }, { focusUndo: true }),

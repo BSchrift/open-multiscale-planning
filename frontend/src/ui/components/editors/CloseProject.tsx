@@ -142,7 +142,7 @@ export function CloseProject(props: { plan: ProjectPlan; ctx: PlanContext; onClo
   const [changing, setChanging] = useState(false);
   const [moving, setMoving] = useState(false);
   const close = useMutation(async (w, state: 'finished' | 'dropped', moveToBacklog: boolean) =>
-    recorded(w.sql, await closeProject(w, plan.project.id, state, clock, { moveToBacklog })),
+    recorded(w.sql, await closeProject(w, plan.project.id, state, clock, { rest: moveToBacklog ? 'backlog' : 'drop' })),
   );
   const left = status(plan, ctx).leftMin;
   const goalId = plan.project.objective_id ?? '';

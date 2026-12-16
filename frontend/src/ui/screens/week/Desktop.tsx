@@ -1,12 +1,13 @@
 // Week on desktop: the header with week arrows, how the week's time is used, and the grid with To schedule above
 // it. Its cards drag onto a day, or open with suggested times. A block opens its popup, its task's, practice's or
-// planning's, with the block's section at its top, while editing too. Editing adds a list of tasks
-// to place on the left, and the grid's blocks drag, resize, come off with ×, or drag back to To schedule. Planning
-// from Choose another time waits on the grid with Place here above it, and the week arrows carry it to another week.
-// Zoom out and Zoom in above the grid step its hours as Today's calendar does.
+// planning's, with the block's section at its top. A planned week's plan changes in planning, opened on Schedule. One
+// thing at a time waits on the grid to drag, resize or move with the keys, with Place here or Move here above it: a
+// task from Find a time, a card's Choose a time, a block's Move… Choose a time, or planning from Choose another time,
+// which the week arrows carry to another week. Zoom out and Zoom in above the grid step its hours as Today's calendar
+// does.
 
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
-import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import { addDays, addWeeks, diffDays, formatMinutes, formatTimeOfDay, localMinutes, today, weekStart } from '../../../core/dates';
 import { FIRST_BLOCK_MIN } from '../../../core/plan';
 import { defaultSlot, DRAWN_DAY, GRID, otherOffers, slotNotes } from '../../../core/slots';
@@ -14,34 +15,36 @@ import type { Slot, Work } from '../../../core/slots';
 import { onceWhen } from '../../../core/schedule';
 import type { Minutes } from '../../../core/types';
 import { useNav } from '../../app/nav';
-import { useApp } from '../../app/store';
+import { useApp, useQuery } from '../../app/store';
 import { opensPopup, popFor } from '../../components/blocks/BlockName';
 import type { PopFor } from '../../components/blocks/BlockName';
 import { BlockSection } from '../../components/blocks/BlockSection';
-import { PlanPrompt } from '../../components/PlanPrompt';
-import { PlanningSet } from '../../components/planning/PlanningRow';
+import { PlanCard } from '../../components/planning/PlanCard';
 import { PlanningTimes } from '../../components/planning/PlanningTimes';
-import { planningWeekOf } from '../../../core/planning';
+import { cardWeek, planCard, planningWeekOf } from '../../../core/planning';
 import { isTaskBlock, KIND_WORD } from '../../components/blocks/describe';
 import { usePlanningActions } from '../../components/planning/usePlanning';
 import { TimeUse } from '../../components/week/TimeUse';
+import { loadPlanCard } from '../today/data';
 import { dayName, dragCard, slotRange } from '../../components/weekgrid';
 import { HoldWeekGrid } from '../../components/weekgrid/HoldWeekGrid';
 import type { GridBlock, GridGhost } from '../../components/weekgrid';
 import { landOn, rowItem } from './data';
-import type { AddRow, LaneItem, Placeable } from './data';
+import type { LaneItem, Placeable } from './data';
 import { LaneActions, LaneCard, laneCount, laneWords } from './lane';
 import type { WeekProps } from './index';
 import { useWeekActions } from './useWeekActions';
 import { WeekArrows } from '../../components/WeekArrows';
 import { PracticeAsk } from './parts';
-import { ResetWeek } from './reset';
+import { ResetWeek, resetShown } from './reset';
+import { KeptFree, ShiftDays } from './shift';
+import type { ShiftShown } from './shift';
+import { Menu } from '../../components/Menu';
 import { useLanding } from './landing';
 import { shortened, SplitAsk } from '../../components/editors/SplitAsk';
 import type { Shortened } from '../../components/editors/SplitAsk';
 import { BlockPopup } from '../practice';
 import { Button } from '../../components/ds/Button';
-import { Icon } from '../../components/ds/Icon';
 import { ZoomButtons } from '../../components/CalendarZoom';
 import { DayChip } from '../../components/day/DayRow';
 import { DaySheet } from '../../components/day/DaySheet';
@@ -53,24 +56,32 @@ import { RangeRail } from '../../components/day/RangeRail';
 import { rowWords } from '../../../core/dayWords';
 import type { LocalDate } from '../../../core/types';
 
-/** The grid's id for the planning block being placed. */
+/** The grid's ids for the planning block being placed and a block being moved. */
 const PLANNING = 'planning';
+const MOVE = 'move';
 
 export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: number): void }) {
-  const { data, model, offset, editing } = props;
+  const { data, model, offset } = props;
   const { clock, platform } = useApp();
   const nav = useNav();
   const act = useWeekActions();
   const planning = usePlanningActions();
+  // What the card to plan reads, as Today has it.
+  const cardInput = useQuery((sql, c) => loadPlanCard(sql, c), []).data;
   /** A block opened in its popup. */
   const [pop, setPop] = useState<PopFor | null>(null);
-  /** A block Move took from its popup, which takes focus once editing draws it, ready for the arrow keys. */
-  const moving = useRef<string | null>(null);
+  /** A block being moved by hand, from Move…'s Choose a time, and where it waits; nothing is saved until Move here. */
+  const [moving, setMoving] = useState<{ id: string; at: Slot } | null>(() => {
+    const b = props.move ? model.blocks.find((x) => x.id === props.move && !x.past) : undefined;
+    return b ? { id: b.id, at: { date: b.date, start: b.start, end: b.end } } : null;
+  });
+  const movingBlock = moving ? model.blocks.find((b) => b.id === moving.id) : undefined;
+  // Once drawn, it takes focus, ready for the arrow keys.
+  const focusMove = useRef(!!moving);
   useEffect(() => {
-    const id = moving.current;
-    const el = id && right.current?.querySelector<HTMLElement>(`[data-id="${id}"]`);
+    const el = focusMove.current && right.current?.querySelector<HTMLElement>(`[data-id="${MOVE}"]`);
     if (!el) return;
-    moving.current = null;
+    focusMove.current = false;
     el.focus();
   });
   const [openItem, setOpenItem] = useState<string | null>(null);
@@ -88,18 +99,20 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
   const { landing, takeOff, asking } = useLanding(model.blocks, data.week);
   // A task's block made shorter asks what about the rest, until answered or another block is chosen.
   const [split, setSplit] = useState<Shortened | null>(null);
-  const [moved, setMoved] = useState<string | null>(null);
-  // Edit and Done editing each go once pressed, so focus moves to the other one rather than the page.
-  const editBtn = useRef<HTMLButtonElement>(null);
-  const doneBtn = useRef<HTMLButtonElement>(null);
-  const swapFocus = useRef(false);
-  useEffect(() => {
-    if (!swapFocus.current) return;
-    swapFocus.current = false;
-    (editing ? doneBtn : editBtn).current?.focus();
-  }, [editing]);
   const right = useRef<HTMLDivElement>(null);
   const isThis = offset === 0;
+  // Shift days, in a panel beside the grid, and what it would do, which the grid draws.
+  const [shifting, setShifting] = useState(false);
+  const [shown, setShown] = useState<ShiftShown | null>(null);
+  const shiftBtn = useRef<HTMLButtonElement>(null);
+  const closeShift = useCallback(() => {
+    setShifting(false);
+    shiftBtn.current?.focus();
+  }, []);
+  // The header's ⋯ menu, which holds Reset, and Reset's confirm opened from it.
+  const [moreAt, setMoreAt] = useState<{ x: number; y: number } | null>(null);
+  const moreBtn = useRef<HTMLButtonElement>(null);
+  const [resetAsking, setResetAsking] = useState(false);
 
   // Choose another time for planning: its block waits at the time it was given or carried to, on today if that day has
   // gone, beside the week's blocks, which stay put meanwhile. Focus goes to it, so keys move it at once.
@@ -120,6 +133,8 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
   const placePlanning = async () => {
     if (!plan || !planAt || late || !(await planning.place(plan, planAt))) return;
     setPlanAt(null);
+    // Its place param chose it, which would draft it again from To schedule once an Undo puts it back there.
+    setSelected(null);
     props.donePlacing();
     if (plan.flow) props.close();
   };
@@ -129,9 +144,10 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
   };
 
   const rows = model.addGroups.flatMap((g) => g.rows);
-  const cur = editing && selected ? rows.find((r) => r.task.id === selected) : undefined;
-  // Choose a time on a card with no row to add it from, such as a practice's session.
-  const curCard = editing && selected && !cur ? model.unscheduled.find((x) => x.id === selected) : undefined;
+  // A task from Find a time, at its best time; else Choose a time on a card, such as a practice's session. Planning has
+  // its own block, below.
+  const cur = selected && !plan ? rows.find((r) => r.task.id === selected) : undefined;
+  const curCard = selected && !plan && !cur ? model.unscheduled.find((x) => x.id === selected) : undefined;
   const drafted: Placeable | undefined = cur ? rowItem(cur) : curCard;
   // A new pick starts at its best time, which never overlaps an event or another block; a card, at its first suggested
   // time.
@@ -145,32 +161,26 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
 
   const choose = (id: string | null) => {
     setOpenItem(null);
+    setMoving(null);
     setSelected(id);
     setDraft(null);
     setAsk(null);
     setSplit(null);
   };
-  // The same function on every render, so the list's rows draw again only when they change.
-  const chosen = useRef(choose);
-  chosen.current = choose;
-  const chooseLive = useCallback((id: string | null) => chosen.current(id), []);
-  const stopEditing = () => {
-    choose(null);
-    setMoved(null);
-    props.donePlacing();
-    swapFocus.current = true;
-    props.setEditing(false);
-  };
 
-  const onChange = async (id: string, slot: Slot) => {
+  const onChange = (id: string, slot: Slot) => {
     if (id === 'draft') return setDraft(slot);
     if (id === PLANNING) return setPlanAt(slot);
-    const b = model.blocks.find((x) => x.id === id);
-    if (!b) return;
-    // A day with another of a practice's sessions refuses it before anything asks. Cancelled, the save resolves to
-    // nothing, and the grid puts the block back.
+    if (id === MOVE) return setMoving((m) => m && { ...m, at: slot });
+  };
+  /**
+   * Saves a block's new time, asking first when it lands on another. Resolves to nothing when it was cancelled, refused
+   * or failed, and nothing else changes.
+   */
+  const saveMove = async (b: (typeof model.blocks)[number], slot: Slot) => {
+    // A day with another of a practice's sessions refuses it before anything asks.
     const refused = !!b.practice_id && slot.date !== b.date && model.blocks.some((x) => x.id !== b.id && x.practice_id === b.practice_id && x.date === slot.date);
-    const { go, off } = refused ? { go: true, off: [] } : await landing(b.title, slot, id, b);
+    const { go, off } = refused ? { go: true, off: [] } : await landing(b.title, slot, b.id, b);
     if (!go) return undefined;
     // A session moved to another day is for this week only, so nothing asks about future weeks.
     if (b.practice_id && slot.date !== b.date) {
@@ -179,14 +189,22 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
       if (moved) takeOff(off);
       return moved;
     }
-    const saved = await act.move(id, slot);
-    // A failed save resolves to nothing, and the grid puts the block back; nothing else changes.
+    const saved = await act.moveWithUndo(b.id, b.title, slot);
     if (!saved) return undefined;
-    setMoved(id);
-    setAsk(b.practice_id ? { blockId: id, wasMin: ask?.blockId === id ? ask.wasMin : b.end - b.start } : null);
+    setAsk(b.practice_id ? { blockId: b.id, wasMin: b.end - b.start } : null);
     takeOff(off);
     setSplit(shortened(b, slot, { task: isTaskBlock(b.kind), underWay: !!b.now, week: data.week, title: b.title, open: split }));
     return saved;
+  };
+  const moveHere = async () => {
+    if (!moving || !movingBlock || !(await saveMove(movingBlock, moving.at))) return;
+    setMoving(null);
+    props.donePlacing();
+  };
+  const startMoving = (b: (typeof model.blocks)[number]) => {
+    choose(null);
+    focusMove.current = true;
+    setMoving({ id: b.id, at: { date: b.date, start: b.start, end: b.end } });
   };
   const place = async (what: Placeable, slot: Slot) => {
     const { go, off } = await landing(what.title, slot);
@@ -220,8 +238,26 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
   };
   const dragItem = (item: LaneItem) => ({ preview: (slot: Slot | null) => setDropAt(slot && { item, slot }), drop: (slot: Slot) => placeItem(item, slot), haptic: platform.haptic });
 
-  const gridBlocks: GridBlock[] = plan ? model.blocks.map((b) => ({ ...b, fixed: true })) : model.blocks.map((b) => ({ ...b, popup: true }));
+  // One thing is placed or moved at a time, and the rest of the week holds still meanwhile.
+  const placing = !!plan || !!drafted || !!movingBlock;
+  const shiftOpen = shifting && isThis && !placing && !props.planning;
+  // The card to plan, over this week or the week it plans.
+  const card = cardInput && !placing && !props.planning && (offset === 0 || data.week === cardWeek(clock)) ? planCard(cardInput, clock) : null;
+  // While Shift days is open, what it would move is drawn dashed where it would go, and what leaves its days isn't drawn.
+  const preview = shiftOpen ? shown?.preview : undefined;
+  const leaving = new Set(preview ? [...preview.moves, ...preview.stuck].map((x) => x.block.id).concat(preview.sessions.map((s) => s.id)) : []);
+  const gridBlocks: GridBlock[] = [
+    ...model.blocks.flatMap((b) => (b.id === movingBlock?.id || leaving.has(b.id) ? [] : [placing ? { ...b, fixed: true } : { ...b, popup: true }])),
+    ...(preview?.moves ?? []).flatMap((m) => {
+      const b = model.blocks.find((x) => x.id === m.block.id);
+      return b ? [{ ...b, ...m.to, moving: true, fixed: true }] : [];
+    }),
+  ];
+  // From today on: a day kept free that has gone by shows what happened, as any other.
+  const kept = (model.ctx.keptFree ?? []).filter((d) => d >= model.ctx.earliest.date);
+  const keeping = shiftOpen ? (shown?.days ?? []) : [];
   if (plan && planAt) gridBlocks.push({ ...planAt, id: PLANNING, title: plan.title, kind: 'planning', draft: true });
+  if (movingBlock && moving) gridBlocks.push({ ...moving.at, id: MOVE, title: movingBlock.title, kind: movingBlock.kind, draft: true });
   let ghosts: GridGhost[] = [];
   const item = model.unscheduled.find((x) => x.id === openItem);
   if (item && isThis) {
@@ -243,8 +279,8 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
 
   const popRow = pop && data.blocks.find((b) => b.id === pop.block);
   const popPlaced = pop && model.blocks.find((b) => b.id === pop.block);
-  // As on phone: from now on, this week or later, it can come off; this week, it moves, and Choose a time places it while
-  // editing.
+  // As on phone: from now on, this week or later, it can come off; this week, it moves, and Choose a time moves it by
+  // hand.
   const popActions =
     popPlaced && offset >= 0 && !popPlaced.past
       ? {
@@ -254,15 +290,14 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
                 move: {
                   ctx: model.ctx,
                   choose: () => {
-                    moving.current = popPlaced.id;
-                    props.setEditing(true);
+                    setPop(null);
+                    startMoving(popPlaced);
                   },
                 },
               }
             : {}),
         }
       : {};
-  const lastMoved = moved ? model.blocks.find((b) => b.id === moved) : undefined;
   const anyDay = model.cards.filter((x) => !x.dates);
   const on = today(clock);
   // Ticked, a chip goes, and focus goes to the next circle on its day's band, else the band's first.
@@ -317,101 +352,73 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
           </div>
         </div>
         <div className="row">
-          {offset <= 0 && !editing && (
+          {offset <= 0 && !placing && (
             <button className="link" type="button" onClick={() => nav.go('analytics', { week: data.week })}>
               See this week's analytics
             </button>
           )}
-          {isThis && !editing && !props.gated && !plan && (
-            <Button
-              ref={editBtn}
-              variant="primary"
-              type="button"
-              onClick={() => {
-                swapFocus.current = true;
-                props.setEditing(true);
-              }}
-            >
-              Edit this week's plan
+          {/* A planned week changes in planning, on Schedule, which places nothing for planning itself. */}
+          {isThis && model.thisPlanned && !placing && (
+            <Button type="button" onClick={() => nav.openFlow('planning', { week: data.week, step: 'schedule' })}>
+              Change this week's plan
+            </Button>
+          )}
+          {isThis && !props.gated && !placing && (
+            <Button ref={shiftBtn} type="button" aria-expanded={shiftOpen} onClick={() => (shiftOpen ? closeShift() : setShifting(true))}>
+              Shift days
             </Button>
           )}
           {/* On next week it plans next week, even with this week's plan left part-way, which waits as it was. */}
-          {(offset === 0 || offset === 1) && !editing && !props.gated && !plan && (
+          {/* The card's Start planning stands in for it, except while its planning is set for later. */}
+          {(offset === 0 || offset === 1) && (!card || card.state === 'set') && !placing && (
             <Button type="button" onClick={() => void planning.start(isThis && !model.thisPlanned ? model.current : addWeeks(model.current, 1))}>
               {model.thisPlanned ? 'Plan next week' : 'Start planning'}
             </Button>
           )}
-          {/* Last, apart from the button to edit: it takes the plan out, after asking. */}
-          {!editing && !plan && <ResetWeek data={data} offset={offset} />}
+          {/* Last, in ⋯: Reset takes the plan out, after asking. */}
+          {!placing && resetShown(data, offset, clock.now()) && (
+            <Button
+              ref={moreBtn}
+              variant="icon"
+              icon="more"
+              label="More"
+              aria-haspopup="menu"
+              aria-expanded={!!moreAt}
+              type="button"
+              onClick={(e) => {
+                const r = e.currentTarget.getBoundingClientRect();
+                setMoreAt({ x: r.right - 240, y: r.bottom + 8 });
+              }}
+            />
+          )}
+          {moreAt && (
+            <Menu
+              label="More"
+              at={moreAt}
+              entries={[{ id: 'reset', label: `Reset ${offset === 0 ? 'this' : 'next'} week's plan`, icon: 'undo', tone: 'danger' }]}
+              onChoose={() => {
+                // The confirm gives focus back to ⋯, as the item that opened it goes with the menu.
+                moreBtn.current?.focus();
+                setMoreAt(null);
+                setResetAsking(true);
+              }}
+              onClose={() => {
+                setMoreAt(null);
+                moreBtn.current?.focus();
+              }}
+            />
+          )}
+          {!placing && <ResetWeek data={data} offset={offset} asking={{ open: resetAsking, set: setResetAsking }} menu={moreBtn} />}
         </div>
       </div>
-      {props.gated && <PlanPrompt week={data.week} />}
-      {props.planningSet && <PlanningSet week={data.week} block={props.planningSet} />}
+      {card && <PlanCard card={card} />}
       {planningFor && <PlanningTimes for={planningFor} name={planningFor === model.current ? 'this week' : 'next week'} onClose={() => setPlanningFor(null)} />}
       {offset < 0 && <p className="small quiet">Past weeks can be viewed but not changed.</p>}
 
-      {!editing && <TimeUse open={model.open} planned={model.planned} free={model.free} alerts={model.alerts} />}
+      {/* A week gone by has no time ahead to count: its analytics say what happened. */}
+      {!placing && offset >= 0 && <TimeUse numbers={model.numbers} alerts={model.alerts} />}
 
       <div className="planlay">
-        {editing && (
-          <div className="planleft stack">
-            {/* No sentence on how to edit: each block that can change shows it, with a grip, its bottom edge and ×, and a
-                press shows it's held before it lifts. With reduced motion the first block doesn't lift by itself, so
-                three words say it instead, for a finger: a mouse drags at once (week.css). */}
-            <div className="stack8">
-              <p className="small quiet wkhold">Hold and drag</p>
-              <div>
-                <Button ref={doneBtn} variant="primary" type="button" onClick={stopEditing}>
-                  Done editing
-                </Button>
-              </div>
-            </div>
-            {ask && <PracticeAsk ask={ask} model={model} onDone={() => setAsk(null)} />}
-            {split && <SplitAsk ask={split} onDone={() => setSplit(null)} />}
-            {lastMoved && !drafted && (
-              <div className="stack8" role="status" aria-label="Last change">
-                <div className="small strong">
-                  {lastMoved.title}, {dayName(lastMoved.date)}, {slotRange(lastMoved)}
-                </div>
-                {slotNotes(lastMoved, { kind: lastMoved.kind === 'one_off' ? 'one_off' : 'project' }, model.ctx).map((n) => (
-                  <div key={n} className="small wknote">
-                    {n}
-                  </div>
-                ))}
-              </div>
-            )}
-            <div className="card stack">
-              <div className="small quiet">Add a task to this week</div>
-              {model.addList(cur?.task.id).map((g) => (
-                <div key={g.name} className="stack8">
-                  <h3>{g.name}</h3>
-                  <ol className="schedlist">
-                    {g.rows.map((r) =>
-                      r === cur ? (
-                        <AddRowItem key={r.task.id} row={r} on onChoose={chooseLive}>
-                          {draft && (
-                            <Placing
-                              context={r.context}
-                              draft={draft}
-                              work={r.work}
-                              model={model}
-                              left={r.left}
-                              hint="Hold the block, then drag it anywhere, or click a suggested time. Hold its bottom edge and drag to change the time."
-                              onPlace={() => void place(rowItem(r), draft)}
-                              onCancel={() => choose(null)}
-                            />
-                          )}
-                        </AddRowItem>
-                      ) : (
-                        <AddRowItem key={r.task.id} row={r} on={false} onChoose={chooseLive} />
-                      ),
-                    )}
-                  </ol>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
         <div className="planright" ref={right}>
           {plan && planAt && (
             <div className="panel wkpanel" role="group" aria-label={`Placing ${plan.title}`}>
@@ -427,15 +434,16 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
               />
             </div>
           )}
-          {curCard && draft && (
-            <div className="panel wkpanel" role="group" aria-label={`Placing ${curCard.title}`}>
+          {drafted && draft && (
+            <div className="panel wkpanel" role="group" aria-label={`Placing ${drafted.title}`}>
               <Placing
-                context={curCard.title}
+                context={cur ? cur.context : drafted.title}
                 draft={draft}
-                work={curCard.work}
+                work={drafted.work}
                 model={model}
+                {...(cur ? { left: cur.left } : {})}
                 hint="Hold the block, then drag it anywhere, or click a suggested time. Hold its bottom edge and drag to change the time."
-                onPlace={() => void place(curCard, draft)}
+                onPlace={() => void place(drafted, draft)}
                 onCancel={() => {
                   choose(null);
                   props.donePlacing();
@@ -443,16 +451,32 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
               />
             </div>
           )}
+          {movingBlock && moving && (
+            <div className="panel wkpanel" role="group" aria-label={`Placing ${movingBlock.title}`}>
+              <Placing
+                context={movingBlock.title}
+                draft={moving.at}
+                work={{ kind: movingBlock.kind === 'one_off' ? 'one_off' : 'project' }}
+                model={model}
+                verb="Move here"
+                hint="Hold the block, then drag it anywhere, or use the arrow keys and Enter. Hold its bottom edge and drag to change its length."
+                onPlace={() => void moveHere()}
+                onCancel={() => {
+                  setMoving(null);
+                  props.donePlacing();
+                }}
+              />
+            </div>
+          )}
+          {ask && <PracticeAsk ask={ask} model={model} onDone={() => setAsk(null)} />}
+          {split && <SplitAsk ask={split} onDone={() => setSplit(null)} />}
           {item && (
             <div className="panel stack8 wkpanel" role="group" aria-label={item.title}>
               <LaneActions
                 item={item}
                 canPlace={isThis}
                 onPlace={(slot) => placeItem(item, slot)}
-                onChoose={() => {
-                  props.setEditing(true);
-                  choose(item.id);
-                }}
+                onChoose={() => choose(item.id)}
                 onSkipDay={() => {
                   setOpenItem(null);
                   void act.skipDay(item, data.week);
@@ -520,11 +544,12 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
               // Read on each of the screen's ticks, so the line moves with the time.
               now={{ date: today(clock), minutes: localMinutes(clock.now(), clock.zone()) }}
               ghosts={ghosts}
-              editing={editing || !!plan}
-              nudge={editing}
-              lockPast={editing || !!plan}
+              washed={[...kept, ...keeping]}
+              dayNote={(date) => (keeping.includes(date) ? <span className="keptfree">Kept free</span> : kept.includes(date) ? <KeptFree date={date} week={data.week} release={!placing} /> : null)}
+              editing={placing}
+              lockPast={placing}
               // Hold to create: never while a block is open or being placed, or a card's suggested times are showing.
-              holdOff={!!plan || !!drafted || !!pop || !!openItem}
+              holdOff={placing || !!pop || !!openItem}
               lane={[
                 ...model.cards.flatMap((x) =>
                 // The planning being placed is the block, not a card waiting above its days.
@@ -581,14 +606,14 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
                 const row = data.blocks.find((x) => x.id === id);
                 if (id === 'draft' && drafted && draft) void place(drafted, draft);
                 else if (id === PLANNING) void placePlanning();
-                // While editing too, as on phone.
+                else if (id === MOVE) void moveHere();
                 else if (row && opensPopup(row)) setPop(popFor(row));
               }}
             />
             {asking}
             {moreDay && <DaySheet day={moreDay} rows={model.days[moreDay] ?? []} today={on} onClose={() => setMoreDay(null)} />}
             {pop && <BlockPopup pop={pop} close={() => setPop(null)} section={popRow && <BlockSection block={popRow} {...popActions} />} />}
-            {!editing && (
+            {!placing && (
               <div className="legend wklegend">
                 <span>
                   <i className="blk k-project" />
@@ -626,39 +651,20 @@ export function DesktopWeek(props: WeekProps & { zoom: number; onZoom(zoom: numb
             )}
           </div>
         </div>
+        {shiftOpen && (
+          <div className="wkshiftcol">
+            <ShiftDays data={data} model={model} onClose={closeShift} onDone={() => setShifting(false)} onShown={setShown} />
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
 /**
- * A task in the list to add to the week, open with what's in it when it's the one being placed. Memoised: a long
- * history lists hundreds, and Week draws again for every toast and every change elsewhere, while a row changes only
- * with Week's data.
- */
-const AddRowItem = memo(function AddRowItem(props: { row: AddRow; on: boolean; onChoose(id: string | null): void; children?: ReactNode }) {
-  const { row: r, on } = props;
-  const last = r.placed[r.placed.length - 1];
-  const sub = last ? `${dayName(last.date).slice(0, 3)} ${formatTimeOfDay(last.start)}${r.placed.length > 1 ? `, and ${r.placed.length - 1} more` : ''}` : formatMinutes(r.left);
-  return (
-    <li className={`schedrow${on ? ' cur' : ''}${r.work.kind === 'one_off' ? ' is-maint' : ''}`}>
-      <button className="schedbtn" type="button" aria-current={on ? 'step' : undefined} aria-expanded={on} onClick={() => props.onChoose(on ? null : r.task.id)}>
-        <span className="schedmark" aria-hidden="true">
-          <Icon name={on ? 'chevron-right' : last ? 'done' : 'plus'} size={16} />
-        </span>
-        <span>
-          <span className={`subline${on ? ' strong' : ''}`}>{r.task.title}</span>
-          {!on && <span className="subline small">{sub}</span>}
-        </span>
-      </button>
-      {props.children}
-    </li>
-  );
-});
-
-/**
- * A task or planning being placed: where its block sits, what's off about that spot, and Place here. left: a task's
- * minutes still to place. problem: why it can't go there, in place of the notes.
+ * A task, planning or a block being placed: where its block sits, what's off about that spot, and Place here, or Move
+ * here for a block already on the calendar. left: a task's minutes still to place. problem: why it can't go there, in
+ * place of the notes.
  */
 function Placing(props: {
   context: string;
@@ -667,6 +673,7 @@ function Placing(props: {
   model: WeekProps['model'];
   left?: Minutes;
   problem?: string | undefined;
+  verb?: 'Place here' | 'Move here';
   hint: string;
   onPlace(): void;
   onCancel(): void;
@@ -688,7 +695,7 @@ function Placing(props: {
       ))}
       <div className="row">
         <Button variant="primary" size="compact" type="button" disabled={!!props.problem} onClick={props.onPlace}>
-          Place here
+          {props.verb ?? 'Place here'}
         </Button>
         <Button size="compact" type="button" onClick={props.onCancel}>
           Cancel

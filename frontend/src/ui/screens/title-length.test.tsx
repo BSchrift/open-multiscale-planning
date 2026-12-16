@@ -74,7 +74,7 @@ const rows: Row[] = [
     name: 'a new goal in planning',
     async open() {
       const t = await flow('goals');
-      await userEvent.click(await screen.findByRole('button', { name: '+ New goal' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'New goal' }));
       const field = screen.getByRole('textbox', { name: 'New goal' });
       return { t, field, submit: () => userEvent.type(field, '{Enter}'), saved: newest('objective', ['g1']) };
     },

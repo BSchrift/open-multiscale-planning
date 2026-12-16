@@ -69,7 +69,7 @@ export async function workJourney(page: Page, title: string): Promise<void> {
   // Process: a practice made from the card takes the item with it, in one change that one Undo takes back. The release
   // before, which the prod Test step meets, has had the picker since Nov 13, so both take the same steps.
   await nav.getByRole('button', { name: /Inbox/ }).click();
-  await page.getByRole('button', { name: `Assign ${title}`, exact: true }).click();
+  await page.getByRole('button', { name: rowButton(title) }).click();
   // New practice is at the foot of the place list now; the release before has it on the card.
   await expect(page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('heading', { level: 1 })).toBeVisible();
   const onCard = page.getByRole('button', { name: 'New practice from this item' });
@@ -103,7 +103,9 @@ export async function workJourney(page: Page, title: string): Promise<void> {
   // Week: it waits in To schedule; a suggestion places it, and Undo brings it back.
   await nav.getByRole('button', { name: 'Week' }).click();
   const lane = page.getByRole('region', { name: 'To schedule' });
-  const card = lane.getByRole('button', { name: `${title}, One off, 30m, to schedule` });
+  // The card's name as this release says it, its line before its kind, or as the release before does, after it: prod's
+  // Test step takes the journey on the web app prod still serves.
+  const card = lane.getByRole('button', { name: new RegExp(`^${title}, (30m, One off|One off, 30m), to schedule$`) });
   await expect(card).toBeVisible();
   await card.click();
   await page.getByRole('group', { name: title }).getByRole('group', { name: 'Suggested times' }).getByRole('button').first().click();
@@ -126,15 +128,10 @@ export async function workJourney(page: Page, title: string): Promise<void> {
   const placed = page.getByRole('button', { name: new RegExp(`^${title}, .* One off\\.`) });
   await expect(placed).toBeVisible();
 
-  // While editing, dragged back onto To schedule, it comes off the calendar.
-  await editWeek(page);
-  const block = page.getByRole('group', { name: new RegExp(`^${title}, `) });
-  // Pressed near its left end: its × to take it off sits at the top right, and takes a press for itself. Beside another
-  // block at the same time, it's half as wide, and its middle is under the ×.
-  await dragTo(page, block, () => ({ x: 8, y: 6 }), lane, (l) => ({ x: l.x + l.width / 2, y: l.y + 12 }));
-  await expect(block).toHaveCount(0);
+  // Remove from calendar in its popup takes it off, back to To schedule.
+  await removeFromCalendar(page, placed, title);
+  await expect(placed).toHaveCount(0);
   await expect(card).toBeVisible();
-  await page.getByRole('button', { name: 'Done editing' }).click();
 
   // Marked done, it leaves.
   await card.click();
@@ -142,17 +139,23 @@ export async function workJourney(page: Page, title: string): Promise<void> {
   await expect(card).toHaveCount(0);
 }
 
-/** Week's editing, from this week: Skip for now first, while the week still asks to be planned. */
-async function editWeek(page: Page): Promise<void> {
-  const edit = page.getByRole('button', { name: "Edit this week's plan" });
-  // Skip for now is × on desktop, and is kept on the week's plan for every device.
-  const skip = page.getByRole('button', { name: /^Skip (for now|planning this week)$/ });
-  // Week draws one or the other once it has loaded. Counted before then, it has neither, and waiting on Skip for now
-  // waits for good on a week that doesn't ask: every staging run from 19 November did, as staging's Week drew late.
-  await expect(edit.or(skip).first()).toBeVisible();
-  if (!(await edit.count())) await skip.click();
-  await edit.click();
+/**
+ * Remove from calendar in a block's popup on Week, which both releases have: the block comes off the calendar, and a one
+ * off picked for the week goes back to To schedule. The popup stays open, with the block's section gone, so it's closed.
+ * Its click event is sent to the block itself: blocks at the same time are drawn side by side, each half as wide, and a
+ * real click can land on the one beside it.
+ */
+async function removeFromCalendar(page: Page, block: Locator, title: string): Promise<void> {
+  await block.dispatchEvent('click');
+  const popup = page.getByRole('dialog', { name: title });
+  await popup.getByRole('region', { name: 'Time block' }).getByRole('button', { name: 'Remove from calendar', exact: true }).click();
+  await expect(popup.getByRole('region', { name: 'Time block' })).toHaveCount(0);
+  await popup.getByRole('button', { name: 'Cancel' }).click();
+  await expect(popup).toHaveCount(0);
 }
+
+/** An Inbox row's button to Process: "Process" now, "Assign" on the release before, which compat runs this on. */
+const rowButton = (title: string) => new RegExp(`^(Assign|Process) ${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
 
 /**
  * Takes away the checks a journey leaves, which a run that fails part way leaves for the next: Inbox items are
@@ -167,9 +170,9 @@ export async function clearLeftChecks(page: Page, checks = '(Deployed|Staging|Co
   const nav = page.getByRole('navigation', { name: 'Main' });
   await nav.getByRole('button', { name: /Inbox/ }).click();
   const process = page.getByRole('dialog', { name: 'Process Inbox' });
-  for (let left = page.getByRole('button', { name: new RegExp(`^Assign ${checks}`) }); await left.count(); ) {
-    const name = (await left.first().getAttribute('aria-label'))!.replace(/^Assign /, '');
-    const row = page.getByRole('button', { name: `Assign ${name}`, exact: true });
+  for (let left = page.getByRole('button', { name: new RegExp(`^(Assign|Process) ${checks}`) }); await left.count(); ) {
+    const name = (await left.first().getAttribute('aria-label'))!.replace(/^(Assign|Process) /, '');
+    const row = page.getByRole('button', { name: rowButton(name) });
     await left.first().click();
     // Delete is in More now; it was on the card before, as "Delete/done" before that, which a deployment may still be
     // serving. Process can open with its delete question already showing, so answer it if it's there.
@@ -181,7 +184,7 @@ export async function clearLeftChecks(page: Page, checks = '(Deployed|Staging|Co
     // Process open). Process then opens on the rest of the Inbox, or not at all on an Inbox left empty, so only the
     // item's own card is answered, and Process is closed wherever it opened.
     const card = process.getByRole('heading', { name, exact: true });
-    const elsewhere = async () => !(await row.count()) && ((await process.isVisible()) || !(await page.getByRole('button', { name: /^Assign / }).count()));
+    const elsewhere = async () => !(await row.count()) && ((await process.isVisible()) || !(await page.getByRole('button', { name: /^(Assign |Process (?!\d+ items?$))/ }).count()));
     await expect.poll(async () => (await card.isVisible()) || (await elsewhere()), { timeout: 15_000 }).toBe(true);
     if (await card.isVisible()) {
       if (await more.isVisible()) {
@@ -202,23 +205,33 @@ export async function clearLeftChecks(page: Page, checks = '(Deployed|Staging|Co
     await expect(row).toHaveCount(0);
   }
   await nav.getByRole('button', { name: 'Week' }).click();
-  // Its × takes a block off the calendar while editing, and puts a one off picked for the week back in To schedule.
-  await editWeek(page);
-  for (let left = page.getByRole('button', { name: new RegExp(`^Remove ${checks}`) }); await left.count(); ) {
-    const name = (await left.first().getAttribute('aria-label'))!;
-    // Its click event, sent to the × itself: this is clean-up, not the journey under test. Checks left at the same time are
-    // drawn side by side, and each one's × sits under the next block, which takes a real click (prod's Test, 20
-    // November). A key press goes wherever focus is, and a Block ended question that opens as it's sent takes it
-    // (staging's compat run, 24 November), maybe answering the question. Neither can take an event sent to the ×.
-    await left.first().dispatchEvent('click');
-    await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
+  // Week draws its heading with its blocks, once it has read the week. Read before then, there's nothing to take off.
+  await expect(page.getByRole('heading', { name: 'This week', level: 1 })).toBeVisible();
+  // Remove from calendar in its popup takes a block from now on off the calendar, and puts a one off picked for the week
+  // back in To schedule. One that has begun or ended has no Remove there, and stays.
+  const blocks = page.getByRole('button', { name: new RegExp(`^${checks}.*, One off\\.`) });
+  const kept = new Set<string>();
+  for (;;) {
+    const name = (await blocks.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label') ?? ''))).find((n) => !kept.has(n));
+    if (!name) break;
+    const title = name.replace(/, [^,]+, [^,]+ to [^,]+, One off\..*$/, '');
+    await page.getByRole('button', { name, exact: true }).first().dispatchEvent('click');
+    const popup = page.getByRole('dialog', { name: title });
+    const section = popup.getByRole('region', { name: 'Time block' });
+    await expect(section).toBeVisible();
+    const remove = section.getByRole('button', { name: 'Remove from calendar', exact: true });
+    if (await remove.count()) {
+      await remove.click();
+      await expect(section).toHaveCount(0);
+    } else kept.add(name);
+    await popup.getByRole('button', { name: 'Cancel' }).click();
+    await expect(popup).toHaveCount(0);
   }
-  await page.getByRole('button', { name: 'Done editing' }).click();
   const lane = page.getByRole('region', { name: 'To schedule' });
-  for (let left = lane.getByRole('button', { name: new RegExp(`^${checks}[^,]*, One off, .*, to schedule$`) }); await left.count(); ) {
+  for (let left = lane.getByRole('button', { name: new RegExp(`^${checks}[^,]*, (.*, One off(, .*)?|One off, .*), to schedule$`) }); await left.count(); ) {
     const name = (await left.first().getAttribute('aria-label'))!;
     await left.first().click();
-    await page.getByRole('group', { name: name.replace(/, One off, .*$/, '') }).getByRole('button', { name: 'Mark done' }).click();
+    await page.getByRole('group', { name: name.split(', ')[0] }).getByRole('button', { name: 'Mark done' }).click();
     await expect(lane.getByRole('button', { name, exact: true })).toHaveCount(0);
   }
 }

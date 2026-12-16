@@ -77,10 +77,12 @@ What the runs showed beside the numbers:
   (`loadWidgetData`), which is written on every change while the app is open, and the More page's line. They now read
   the same way, which on this account took Plan your week from 29,202 rows to 4,340 for each change, each stop of Pick's
   estimate slider too, the widget from 9,939 to 2,191 and the More line from 24,584 to 2,084, and
-  `src/platform/history-checks.test.ts` checks each works out the same as from every record. Every query on a screen still mounted reads again on every change;
-  since 19 November 2026 a read that finds what the last one did draws nothing (`useQuery` in
-  `frontend/src/ui/app/store.tsx`), where before each one drew its screen again, which on a long history took a
-  slowed-down browser seconds for one change.
+  `src/platform/history-checks.test.ts` checks each works out the same as from every record. Every query on a screen in
+  sight reads again on every change; since 19 November 2026 a read that finds what the last one did draws nothing
+  (`useQuery` in `frontend/src/ui/app/store.tsx`), where before each one drew its screen again, which on a long history
+  took a slowed-down browser seconds for one change. Since 15 December 2026 a screen behind another tab reads a change
+  only once it shows again, except Today's own read, which its prompts on every tab need. Before, every screen still
+  mounted read every change, which on the five-year account doubled the statements each change waited behind.
 
 The baseline run took 5 minutes 11 seconds: about a minute to start the stack and build the app, a minute and a half
 to seed the account (35 s) and time the browser and the Mac app, and under three for the iPhone, two of them its first

@@ -377,8 +377,8 @@ describe("Pick: Does it fit and the week's shape", () => {
       await w.create('practice', { title: 'Morning run', target_min: 30, per: 'day', days: [2, 3, 4], preferred_times: [7 * 60], state: 'active' }, 'run');
       await w.create('away_period', { start: '2026-11-19', end: '2026-11-20' });
     });
-    expect(weekFit(await loadFit(db, clock, WEEK), clock).repeating).toBe(30);
-    expect(weekModel(await loadPlanning(db, clock, WEEK), clock).repeating).toBe(30);
+    expect(weekFit(await loadFit(db, clock, WEEK), clock).numbers.planned.practice).toBe(30);
+    expect(weekModel(await loadPlanning(db, clock, WEEK), clock).numbers.planned.practice).toBe(30);
   });
 });
 

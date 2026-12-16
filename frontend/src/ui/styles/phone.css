@@ -25,7 +25,7 @@
 :where([data-layout='phone']) .tabs button{flex:1 1 0;min-width:0;min-height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-1);padding:var(--space-1) 0;border:0;border-radius:var(--radius-card);background:transparent;color:var(--ink-3);font-size:var(--fs-caption);font-weight:var(--fw-strong);line-height:1.2}
 :where([data-layout='phone']) .tabs button.on{background:var(--accent-tint);color:var(--accent-text);font-weight:var(--fw-strong)}
 :where([data-layout='phone']) .tabs button:focus-visible{outline-offset:-2px}
-:where([data-layout='phone']) .ticon{position:relative;display:block;width:24px;height:24px}
+:where([data-layout='phone']) .ticon{order:-1;position:relative;display:block;width:24px;height:24px}
 :where([data-layout='phone']) .ticon svg{display:block;width:var(--icon-lg);height:var(--icon-lg)}
 :where([data-layout='phone']) .tbadge{position:absolute;top:-4px;left:calc(100% - 8px);min-width:18px;min-height:18px;padding:1px var(--space-1);border-radius:var(--radius-control);background:var(--accent);color:var(--on-accent);font-size:var(--fs-caption);font-weight:var(--fw-strong);line-height:var(--lh-caption);text-align:center;box-shadow:0 0 0 2px var(--card)}
 :where([data-layout='phone']) .tabs button.on .tbadge{box-shadow:0 0 0 2px var(--accent-tint)}

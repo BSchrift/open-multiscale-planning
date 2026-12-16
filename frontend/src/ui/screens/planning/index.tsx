@@ -7,11 +7,13 @@
 // and with every pick on the calendar Pick tasks continues to Review. Each is worked out as planning shows, never
 // stored, so an item captured later, on any device, brings its step back.
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { addWeeks, formatMinutes, formatTime, formatWeekRange, formatWeekday, localDate, weekStart } from '../../../core/dates';
 import { autoPickedOneOffs, minutesLeft } from '../../../core/plan';
-import { addPlanningMinutes, finishWeek, stopPlanning, weekPlanningId } from '../../../core/planning';
+import { addPlanningMinutes, finishWeek, schedulePlanning, stopPlanning, weekPlanningId } from '../../../core/planning';
 import { inboxCount } from '../../../core/queries';
+import { slotInstants } from '../../../core/slots';
+import type { Slot } from '../../../core/slots';
 import { getRecord, listRecords, setWeekPick, weekPickId } from '../../../core/records';
 import type { LocalDate } from '../../../core/types';
 import { recorded } from '../../../core/undo';
@@ -25,7 +27,7 @@ import type { Layout, ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useQuery, useStickyState, useToday } from '../../app/store';
 import { InboxStep } from './inbox/InboxStep';
 import { PickStep } from './pick/PickStep';
-import { ReviewStep } from './review/ReviewStep';
+import { planningWhen, ReviewStep } from './review/ReviewStep';
 import { ScheduleStep } from './schedule';
 import { scheduleModel } from './schedule/model';
 import { loadPlanning, weekModel } from './model';
@@ -86,9 +88,10 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
   // Set when Process has filed the last item, so the step moved to takes focus at its heading, which names it.
   const arrived = useRef(false);
   const root = useRef<HTMLDivElement>(null);
-  // What the current step previews on Does it fit, and what the phone's fit line opens there.
+  // What the current step previews on Does it fit.
   const [preview, setPreview] = useState<FitPreview | null>(null);
-  const [onShow, setOnShow] = useState<(() => void) | null>(null);
+  // The day Review opened Schedule on, until another step is opened.
+  const [scheduleDay, setScheduleDay] = useState<LocalDate | undefined>(undefined);
   // What + Add offers on this step, and whether its menu is open.
   const [addItems, setAddItems] = useState<readonly AddItem[] | null>(null);
   const [menu, setMenu] = useState(false);
@@ -100,7 +103,6 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
   const fitHooks = useMemo(
     () => ({
       preview: setPreview,
-      show: (open: (() => void) | null) => setOnShow(() => open),
       add: setAddItems,
       newTask: (open: (() => void) | null) => setNewTask(() => open),
       next: setNextName,
@@ -131,18 +133,25 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
   }, [autoPickRun]);
 
   const time = usePlanningTime((w, minutes, began) => addPlanningMinutes(w, week, minutes, began));
-  // Finishing the plan finishes its planning task, and frees what's left of its block, with Undo for all of it.
-  const finish = useMutation(async (w) => {
+  // Finishing the plan finishes its planning task, frees what's left of its block, and makes the next planning that
+  // Review shows, with one Undo for all of it.
+  const nextPlanning = useRef<Slot | null>(null);
+  const onNextPlanning = useCallback((slot: Slot | null) => void (nextPlanning.current = slot), []);
+  const finish = useMutation(async (w, next: Slot | null) => {
     const done = await finishWeek(w, week, clock);
-    return { ...done, ...(await recorded(w.sql, done.reverse)) };
+    const made = next ? await schedulePlanning(w, addWeeks(week, 1), slotInstants(next, clock.zone()), clock) : null;
+    const reverse = { writes: [...(made?.writes ?? []), ...done.reverse.writes] };
+    return { ...done, ...(await recorded(w.sql, reverse)) };
   });
   const onFinish = async () => {
     await time.flush();
-    const done = await finish.run();
+    const next = nextPlanning.current;
+    const done = await finish.run(next);
     if (!done) return;
     const zone = clock.zone();
     const freed = done.freed && `${formatWeekday(localDate(done.freed, zone))} ${formatTime(done.freed, zone)}`;
-    const message = freed ? `Week planned. ${freed} is free again.` : done.minutes ? `Week planned in ${formatMinutes(done.minutes)}.` : 'Week planned.';
+    const planned = freed ? `Week planned. ${freed} is free again.` : done.minutes && !next ? `Week planned in ${formatMinutes(done.minutes)}.` : 'Week planned.';
+    const message = next ? `${planned} Next planning ${planningWhen(next)}.` : planned;
     toast.show(message, {
       step: { name: 'Finish plan', subject: { type: 'task', id: weekPlanningId(week) }, ...(freed ? { words: 'Week planned.' } : {}), reverse: done.reverse, wrote: done.wrote },
     });
@@ -152,7 +161,10 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
   const stop = useMutation((w) => stopPlanning(w, week, clock));
   const exit = () => void time.flush().then(() => stop.run()).then(close);
 
-  const go = (n: number) => setStep(Math.max(0, Math.min(STEPS.length - 1, n)));
+  const go = (n: number) => {
+    if (n !== 2) setScheduleDay(undefined);
+    setStep(Math.max(0, Math.min(STEPS.length - 1, n)));
+  };
   const pickNext = toSchedule ? NEXT[1] : 'Continue to review';
   const next = (n: number) => (n === 1 ? pickNext : NEXT[n]);
   const onNext = (n: number) => go(n === 1 && !toSchedule ? 3 : n + 1);
@@ -168,13 +180,24 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
         [
           <InboxStep key="inbox" week={week} layout={layout} onNext={() => go(1)} onEmptied={emptied} />,
           <PickStep key="pick" {...shared} layout={layout} next={pickNext} onNext={() => onNext(1)} onInbox={() => go(0)} />,
-          <ScheduleStep key="schedule" {...shared} layout={layout} onContinue={() => go(3)} />,
-          <ReviewStep key="review" {...shared} began={time.began} layout={layout} onFinish={onFinish} />,
+          <ScheduleStep key="schedule" {...shared} layout={layout} day={scheduleDay} onContinue={() => go(3)} />,
+          <ReviewStep
+            key="review"
+            {...shared}
+            began={time.began}
+            layout={layout}
+            onFinish={onFinish}
+            onNextPlanning={onNextPlanning}
+            onSchedule={(day) => {
+              setScheduleDay(day);
+              go(2);
+            }}
+          />,
         ][step]
       }
     </FitContext.Provider>
   );
-  const fit = <WeekFit week={week} phone={layout === 'phone'} preview={preview} onShow={onShow} />;
+  const fit = <WeekFit week={week} phone={layout === 'phone'} preview={preview} />;
   // The menu item that was picked goes with the menu, so focus goes back to + Add once its form closes.
   const menuEl = menu && addItems && (
     <AddMenu
@@ -274,8 +297,8 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
         <div className="row">
           {addItems && (
             <div className="editrow addwrap">
-              <Button ref={addRef} type="button" aria-haspopup="dialog" aria-expanded={menu} onClick={() => setMenu(!menu)}>
-                + Add <Icon name="chevron-down" size={16} />
+              <Button ref={addRef} icon="plus" type="button" aria-haspopup="dialog" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+                Add <Icon name="chevron-down" size={16} />
               </Button>
               {menuEl}
             </div>

@@ -161,7 +161,13 @@ export function ProjectBody(props: {
   if (nextOpen === undefined && firstOpen !== undefined) setNextOpen(firstOpen);
   const isOpen = (key: string) => fold[key] ?? key === nextOpen;
   const close = () => setEditing(null);
-  const plus = (what: string) => (layout === 'phone' ? `+ ${what}` : `Add ${what.toLowerCase()}`);
+  // The same words on phone and desktop, so a screen reader and Voice Control hear the same command on both.
+  const plus = (what: string) => (
+    <>
+      <Icon name="plus" />
+      Add {what.toLowerCase()}
+    </>
+  );
 
   const undo = useMutation((w, p: ProjectPlan) => undoProjectChange(w, p, clock));
   const tick = useMutation(async (w, task: Task, done: boolean) => {

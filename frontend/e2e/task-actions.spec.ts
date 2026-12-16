@@ -74,7 +74,7 @@ test('from a list: Start now, Mark done and Schedule… save at once with Undo, 
   // A date range, with the rules One offs uses, saved with the rest of the popup and its Undo.
   await expect(popup.getByLabel('Repeats')).toHaveValue('once');
   await popup.getByLabel('Day', { exact: true }).fill('2026-11-04');
-  await popup.getByRole('button', { name: '+ End date' }).click();
+  await popup.getByRole('button', { name: 'Add end date', exact: true }).click();
   await popup.getByLabel('End date').fill('2026-11-06');
   await shoot(page, popup, shot('dates'));
   await popup.getByRole('button', { name: 'Save' }).click();
@@ -118,11 +118,11 @@ test('from a list: Start now, Mark done and Schedule… save at once with Undo, 
   await actions.getByRole('button', { name: 'Schedule…' }).click();
   await menu.getByRole('menuitem', { name: 'Choose a time…' }).click();
   await expect(popup).toHaveCount(0);
-  await expect(phone ? page.getByRole('region', { name: /^Editing this week, / }) : page.getByRole('heading', { name: 'Editing this week' })).toBeVisible();
+  await expect(phone ? page.getByText(/^Placing Return the drill, /) : page.getByRole('group', { name: 'Placing Return the drill' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test('from Inbox: only Mark done, and a day, which it keeps as Belongs to gives it a home', async ({ page }, info) => {
+test('from Inbox: Process and Mark done, and a day, which it keeps as Belongs to gives it a home', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await open(page);
   // Inbox carries its count.
@@ -130,7 +130,7 @@ test('from Inbox: only Mark done, and a day, which it keeps as Belongs to gives 
   await pane(page, 'Inbox').getByRole('button', { name: 'Call the bank', exact: true }).click();
   const popup = popupOf(page, 'Call the bank');
   const actions = popup.getByRole('region', { name: 'Actions' });
-  await expect(actions.getByRole('button')).toHaveText(['Mark done']);
+  await expect(actions.getByRole('button')).toHaveText(['Process', 'Mark done']);
   await popup.getByRole('button', { name: 'Add day' }).click();
   await popup.getByLabel('Day', { exact: true }).fill('2026-11-05');
   await shoot(page, popup, (theme) => info.outputPath(`task-popup-inbox-${info.project.name}-${theme}.png`));
@@ -186,7 +186,7 @@ test("phone: no popup scrolls sideways, whatever its fields, from a list or a bl
   await pane(page, 'One offs').getByRole('button', { name: 'Return the drill', exact: true }).tap();
   popup = popupOf(page, 'Return the drill');
   await expectNoSideways(popup);
-  await popup.getByRole('button', { name: '+ End date' }).tap();
+  await popup.getByRole('button', { name: 'Add end date', exact: true }).tap();
   await expectNoSideways(popup);
   await popup.getByRole('button', { name: 'Cancel' }).tap();
   await pane(page, 'One offs').getByRole('button', { name: 'Put the bins out', exact: true }).tap();

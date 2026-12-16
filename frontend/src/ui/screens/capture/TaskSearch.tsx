@@ -15,6 +15,7 @@ import { listRecords } from '../../../core/records';
 import { useNav, useOverlay } from '../../app/nav';
 import { useQuery } from '../../app/store';
 import { LOOK } from '../../components/ds/Block';
+import { Icon } from '../../components/ds/Icon';
 import { cellId, count, isGrid, mark, optionId, SearchList, step } from '../../components/SearchList';
 import type { Choice, ChoiceGroup } from '../../components/SearchList';
 import { openFindable, search } from './existing';
@@ -36,6 +37,8 @@ export interface FoundChip {
   /** Already in: tinted, and not a button. */
   on?: boolean;
   oneOff?: boolean;
+  /** Text after a plus icon, as Pick's time button shows it. */
+  plus?: boolean;
   run?(): void;
 }
 
@@ -124,7 +127,12 @@ export function useTaskSearch(o: {
       ...(chip && {
         cell: {
           said: chip.said,
-          body: <span className={`tp${chip.on ? ' on' : ''}${chip.oneOff ? ' oo' : ''}`}>{chip.text}</span>,
+          body: (
+            <span className={`tp${chip.on ? ' on' : ''}${chip.oneOff ? ' oo' : ''}`}>
+              {chip.plus && <Icon name="plus" size={16} />}
+              {chip.text}
+            </span>
+          ),
           ...(chip.run && { run: chip.run }),
         },
       }),

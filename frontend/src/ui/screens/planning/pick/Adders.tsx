@@ -22,6 +22,7 @@ import type { FoundChip } from '../../capture/TaskSearch';
 import { Button } from '../../../components/ds/Button';
 import { WeekPills } from '../../../components/ds/WeekPills';
 import type { WeekChoice } from '../../../components/ds/WeekPills';
+import { Icon } from '../../../components/ds/Icon';
 import { MAX_TITLE } from '../../../../core/captureTitle';
 import { useFieldError } from '../../../components/ds/Controls';
 
@@ -37,7 +38,7 @@ function weekChip(props: PickProps) {
     if (!r || props.isDone(r)) return undefined;
     const time = timeWords(r);
     if (r.c.picked) return { text: time.text, said: time.name, on: true, oneOff: r.oneOff };
-    return time.opens || time.full ? undefined : { text: time.text, said: time.name, oneOff: r.oneOff, run: () => props.add(r) };
+    return time.opens || time.full ? undefined : { text: time.text, said: time.name, oneOff: r.oneOff, plus: 'plus' in time, run: () => props.add(r) };
   };
 }
 
@@ -130,13 +131,15 @@ export function CardAdder(
   return (
     <div className="pkadd">
       <button id={taskId} className="addlink" type="button" aria-label={`Add task to ${project.title}`} onClick={() => add.setAdding({ kind: 'task', project: project.id })}>
-        + Task
+        <Icon name="plus" size={16} />
+        Add task
       </button>
       <span className="dot" aria-hidden="true">
         ·
       </span>
       <button id={msId} className="addlink" type="button" aria-label={`Add milestone to ${project.title}`} onClick={() => add.setAdding({ kind: 'milestone', project: project.id })}>
-        + Milestone
+        <Icon name="plus" size={16} />
+        Add milestone
       </button>
     </div>
   );
@@ -225,7 +228,8 @@ export function OneOffAdder(props: PickProps & { phone: boolean; adder: AddingSt
   return (
     <div className="pkadd">
       <button id="addoneoff" className="addlink oo" type="button" aria-label="Add one off" onClick={() => add.setAdding({ kind: 'oneoff' })}>
-        + One off
+        <Icon name="plus" size={16} />
+        Add one off
       </button>
     </div>
   );
@@ -264,7 +268,8 @@ export function ProjectAdder(props: PickProps & { adder: AddingState; onAdded(id
         add.setAdding({ kind: 'project' });
       }}
     >
-      + Add project
+      <Icon name="plus" />
+      Add project
     </Button>
   );
 }

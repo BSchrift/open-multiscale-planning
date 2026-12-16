@@ -147,11 +147,12 @@ final class OfflineUITests: XCTestCase {
     func testEveryMainScreenOpensOffline() {
         let app = launchApp(seed: "Seed plan", offline: true)
         onToday(app.webText("Today"), in: app)
-        // The week's strip is Today's, over its day, and the week's jobs are Plan's.
+        // The week's strip is Today's, over its day, and the week's jobs are in Today's menu.
         exists(app.webButton("Previous week"))
         // Each tab is opened with `onTab`, as the iOS 26 tree can keep a page's region empty after its tab opens.
         let tabs = [
-            ("Plan", app.webButton("See this week's analytics")),
+            // iOS reports Plan's menu button as an Other element, not a Button.
+            ("Plan", app.webElement("More for Plan")),
             ("Inbox", app.webText("Inbox clear")),
             ("Goals", app.webButton(startingWith: "Learn to bake bread")), ("More", app.webText("More")),
         ]
@@ -188,8 +189,10 @@ extension SignedInUITests {
         // Offline: captured, and one sent to One offs. Sync now can't reach the server, and says so.
         app.relaunch(offline: true)
         for title in [kept, oneOff] { app.capture(title) }
-        openInbox(app, until: app.webButton("Process \(oneOff)"))
-        app.tapWeb("Process \(oneOff)")
+        // The row opens the item's popup, whose Process opens Process on that item first.
+        openInbox(app, until: app.webButton(oneOff))
+        app.tapWeb(oneOff, until: app.webButton("Process"))
+        app.tapWeb("Process", until: app.webElement(startingWith: "Where it goes"))
         app.tapWeb(anyStartingWith: "Where it goes")
         app.tapWeb(anyStartingWith: "One offs")
         app.tapWeb("Add to One offs")
@@ -244,8 +247,8 @@ extension SignedInUITests {
         app.terminate()
         app.launchLoaded()
         // Still here, once, and the launch's sync sends it.
-        openInbox(app, until: app.webButton("Process \(title)"))
-        XCTAssertEqual(app.page.buttons.matching(NSPredicate(format: "label == %@", "Process \(title)")).count, 1)
+        openInbox(app, until: app.webButton(title))
+        XCTAssertEqual(app.page.buttons.matching(NSPredicate(format: "label == %@", title)).count, 1)
         _ = try once([title], on: other)
         delete(title, in: app, from: other)
     }

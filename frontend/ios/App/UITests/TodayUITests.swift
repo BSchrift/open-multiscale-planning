@@ -226,10 +226,11 @@ final class TodayUITests: ShellTestCase {
         XCTAssertTrue(["30m", "35m", "40m", "45m", "50m", "55m"].contains(set), "the slider reads \(set)")
         app.tapWeb("Save")
 
-        // The rest of it waits for a new time, in the sheet behind the strip footer's count, at the top of the page.
+        // The rest of it waits as a card in To schedule, in the sheet behind the strip footer's count, at the top of the
+        // page. The card's name says why: its line is part of the name, not text of its own.
         scrollTodayToTop(app)
         app.tapWeb(anyStartingWith: "This week: 1 to schedule")
-        exists(app.webText("Partly done today, \(set) left"))
+        exists(app.webButton(startingWith: "Feed the starter, Partly done today, \(set) left, "))
     }
 
     func testATapOnTodaysDaySelectsABlockAndASecondOpensIt() throws {

@@ -42,38 +42,62 @@ export async function openSeeded(page: Page, records: readonly Seed[] = []): Pro
   await seed(page, [{ type: 'settings', id: 'settings', fields: { setup_done_at: '2026-01-01T00:00:00.000Z' } }, ...records]);
 }
 
-/** How long a change may take to reach the database file the browser build keeps in IndexedDB. */
+/** How long a change may take to reach the database file the browser build keeps. */
 export const SAVED_TIMEOUT_MS = 15_000;
 
 /**
- * Waits until the database file the browser build keeps in IndexedDB has this text in it, so a reload keeps it. Without
- * OPFS, as in phone's WebKit here, the browser build saves the whole file there 200ms after the last change, and a
- * reload sooner loses it (a shortcut in platform/web.ts); with OPFS, a copy follows once 2 seconds pass without a change
- * (platform/opfs.worker.ts). The app's own writes after a launch or a sync, such as its planning tasks and the sync that
- * sends them, can keep changing it for several seconds before that.
+ * The database file the browser build keeps, as a reload would read it now. On OPFS, as desktop Chromium has here, it is
+ * the file in the worker's pool (platform/opfs.worker.ts), on disk as each change commits, with the pool's 4096-byte
+ * header taken off. Without OPFS, as in phone's WebKit here, it is the whole file the page saves to IndexedDB 200ms
+ * after the last change, and a reload sooner loses it (a shortcut in platform/web.ts). Null before there is one.
+ */
+export async function savedFile(page: Page): Promise<Buffer | null> {
+  const base64 = await page.evaluate(
+    async ({ store, file }) => {
+      const encode = (bytes: Uint8Array) => {
+        let text = '';
+        for (const byte of bytes) text += String.fromCharCode(byte);
+        return btoa(text);
+      };
+      let pool: FileSystemDirectoryHandle | undefined;
+      try {
+        pool = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('.opfs-sahpool')).getDirectoryHandle('.opaque');
+      } catch {
+        // No OPFS here, or none in use.
+      }
+      if (pool) {
+        // Each file in the pool names the file it holds at its start.
+        for await (const handle of (pool as unknown as { values(): AsyncIterable<FileSystemFileHandle> }).values()) {
+          const bytes = new Uint8Array(await (await handle.getFile()).arrayBuffer());
+          if (new TextDecoder().decode(bytes.subarray(0, 512)).split('\0')[0] === '/multiscale.sqlite') return encode(bytes.subarray(4096));
+        }
+        return null;
+      }
+      return new Promise<string | null>((resolve, reject) => {
+        // The database web-file.ts opens. Never made here: one without its store would break the app's.
+        const open = indexedDB.open('multiscale-dev');
+        open.onupgradeneeded = () => open.transaction!.abort();
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const read = open.result.transaction(store).objectStore(store).get(file);
+          read.onerror = () => reject(read.error);
+          read.onsuccess = () => resolve(read.result ? encode(read.result as Uint8Array) : null);
+          open.result.close();
+        };
+      });
+    },
+    { store: STORE, file: FILE },
+  );
+  return base64 === null ? null : Buffer.from(base64, 'base64');
+}
+
+/**
+ * Waits until the database file the browser build keeps has this text in it, so a reload keeps it. The app's own writes
+ * after a launch or a sync, such as its planning tasks and the sync that sends them, can keep changing it for several
+ * seconds.
  */
 export async function saved(page: Page, text: string): Promise<void> {
-  await expect
-    .poll(() =>
-      page.evaluate(
-        ({ store, file, text }) =>
-          new Promise<boolean>((resolve, reject) => {
-            // The database web-file.ts opens. Never made here: one without its store would break the app's.
-            const open = indexedDB.open('multiscale-dev');
-            open.onupgradeneeded = () => open.transaction!.abort();
-            open.onerror = () => reject(open.error);
-            open.onsuccess = () => {
-              const read = open.result.transaction(store).objectStore(store).get(file);
-              read.onerror = () => reject(read.error);
-              read.onsuccess = () => resolve(new TextDecoder().decode(read.result as Uint8Array | undefined).includes(text));
-              open.result.close();
-            };
-          }),
-        { store: STORE, file: FILE, text },
-      ),
-      { timeout: SAVED_TIMEOUT_MS },
-    )
-    .toBe(true);
+  await expect.poll(async () => (await savedFile(page))?.toString('utf8').includes(text) ?? false, { timeout: SAVED_TIMEOUT_MS }).toBe(true);
 }
 
 /**
@@ -358,4 +382,18 @@ export async function expectNoSideways(popup: Locator) {
   });
   expect(fit.past).toEqual([]);
   expect(fit.scroll).toBeLessThanOrEqual(fit.client);
+}
+
+/**
+ * Opens stretch planning from the Plan page, in scope: the stretch card's one button when it has one, else More for
+ * Plan's Plan the next stretch early, or Plan without a cadence. The last release's page, which compat runs beside this
+ * one, had a button of its own for each way in.
+ */
+export async function planStretch(page: Page, scope: Page | Locator = page, timeout?: number): Promise<void> {
+  const button = scope.getByRole('button', { name: /^(Keep planning the stretch|Plan (the next|your first) stretch|Continue planning|Plan now|Plan without a cadence)$/ });
+  const more = scope.getByRole('button', { name: 'More for Plan' });
+  await expect(button.or(more).first()).toBeVisible(timeout ? { timeout } : {});
+  if (await button.count()) return button.first().click();
+  await more.click();
+  await page.getByRole('menuitem', { name: /^(Plan the next stretch early|Plan without a cadence)$/ }).click();
 }

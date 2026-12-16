@@ -55,15 +55,8 @@ final class NativeUITests: XCTestCase {
     }
 
     func testNotificationPermissionThenCancelThenActionReachesTheApp() {
-        // The script gives each run a new Simulator, so the dialog shows, unless a test that ran first already allowed
-        // it. Tapped once only: a second tap could land with the dialog up.
-        app.webButton("Ask").tap()
-        let allow = springboard.alerts.buttons["Allow"]
-        let granted = app.webText("permission:true")
-        let answered = NSPredicate { _, _ in allow.exists || granted.exists }
-        _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: answered, object: nil)], timeout: patience)
-        if allow.exists { allow.tap() }
-        exists(granted)
+        // The script gives each run a new Simulator, so the dialog shows, unless a test that ran first already allowed it.
+        allowNotifications(on: app)
 
         // An hour out, so it's still waiting when Cancel comes, however slow the Simulator. One due in seconds could
         // arrive first, and then Cancel took back a notification already shown.
@@ -81,10 +74,7 @@ final class NativeUITests: XCTestCase {
     /// A reminder in both the old list and the new stays scheduled while the list is replaced, and when scheduling the
     /// new list fails. Replacing once cancelled every pending reminder first, so a suspension or a failure there lost them.
     func testReplacingTheRemindersNeverLeavesOneThatStaysUnscheduled() {
-        // Tapped once only, as in the permission test: a second tap could land with the dialog up.
-        app.webButton("Ask").tap()
-        allowNotificationsIfAsked()
-        exists(app.webText("permission:true"))
+        allowNotifications(on: app)
         run("Replace", expect: "replace:ok")
     }
 
@@ -134,9 +124,44 @@ final class NativeUITests: XCTestCase {
         XCTAssertTrue(wait(for: browser, hittable: true), "the browser sheet is still in front. On screen:\n\(app.debugDescription)")
     }
 
+    /// Settings > Export diagnostic log offers the file in the share sheet, since the web view can't download one.
+    func testAFileToSaveGoesToTheShareSheetByItsName() {
+        // Tapped once only: the sheet hides the page from the tree, so tap(_:) couldn't see that it heard.
+        app.webButton("Share file").tap()
+        let sheet = app.otherElements["ActivityListView"]
+        exists(sheet)
+        // By the name the app gave it, and with Save to Files, which is where a person keeps it to send on.
+        exists(sheet.descendants(matching: .any)["multiscale-diagnostics-check"].firstMatch)
+        exists(sheet.descendants(matching: .any)["Save to Files"].firstMatch)
+        sheet.buttons["Close"].tap()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: patience), "the share sheet didn't close. On screen:\n\(app.debugDescription)")
+        exists(app.webText("sharefile:shown"))
+    }
+
     private func wait(for element: XCUIElement, hittable: Bool) -> Bool {
         let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == %@", NSNumber(value: hittable)), object: element)
         return XCTWaiter.wait(for: [expectation], timeout: patience) == .completed
+    }
+
+    /// Nothing on the phone sends the page a header, so the page the app loads carries its content security policy itself.
+    func testTheAppsPageCarriesItsContentSecurityPolicy() {
+        run("Page policy", expect: "policy:ok")
+    }
+
+    /// Only web and mail links leave the app: a maps: link and a maps: window open nothing, and the web link the page sends
+    /// after them still reaches Safari, by which time iOS has had all three.
+    func testOnlyWebAndMailLinksLeaveTheApp() {
+        let maps = XCUIApplication(bundleIdentifier: "com.apple.Maps")
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        // The maps: ones leave the page in front, so tap(_:) can see the page heard. Sent with the web link in one tap,
+        // Safari's first launch on CI's Simulator took longer than a tap the page never heard would, and the page, going
+        // behind Safari, couldn't be read to tell the two apart.
+        run("Links", expect: "links:sent")
+        // Tapped once only: Safari covers the page, so tap(_:) couldn't see that it heard. It's not the first tap after the
+        // launch, the one CI's Simulator now and then loses.
+        app.webButton("Web link").tap()
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: patience), "the web link never reached Safari")
+        XCTAssertEqual(maps.state, .notRunning, "a maps: link opened Maps")
     }
 
     func testCaptureLinkIsNotTreatedAsSignIn() {

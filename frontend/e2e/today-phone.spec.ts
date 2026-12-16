@@ -5,7 +5,7 @@
 
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { expectTapTarget, openSeeded, touchDrag } from './seed';
+import { expectTapTarget, openSeeded, planCard, touchDrag } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -52,7 +52,7 @@ test('the block in progress stays within its own times and right of the hour lab
   await expect(now).toContainText('Write chapter two');
   await expect(now).toContainText('50 min left');
   // Not tapped: exactly its block's times, its left edge clear of the hour labels and ticks, a little wider to the right.
-  const lane = (await page.getByRole('button', { name: /^Write chapter two, 1:30pm to 3pm/ }).boundingBox())!;
+  const lane = (await page.getByRole('button', { name: /^Now, Write chapter two, 1:30pm to 3pm/ }).boundingBox())!;
   const gutter = (await page.locator('.day').boundingBox())!;
   let raised = (await now.boundingBox())!;
   expect(Math.abs(raised.y - lane.y)).toBeLessThan(1);
@@ -174,7 +174,7 @@ test("a next block beside another calendar's event keeps to its own lane, drawn 
     block('b4', 't4', '14:00', '14:30'),
     { type: 'calendar', id: 'calendar', fields: { connected: true, events: [{ id: 'e1', calendar: 'work', title: 'Team sync', start: at('14:00'), end: at('15:00') }] } },
   ]);
-  const lane = page.getByRole('slider', { name: /^Call the bank, 2pm to 2:30pm/ });
+  const lane = page.getByRole('slider', { name: /^Call the bank, Inbox, 2pm to 2:30pm/ });
   const early = card(page).getByRole('button', { name: 'Start early' });
   // Scrolled to 2pm: the conflict's banner above the day holds it below the tab bar as Today opens.
   await lane.scrollIntoViewIfNeeded();
@@ -234,7 +234,7 @@ test("what's waiting for a time is one row and one sheet; a card held there lift
   ]);
   await page.getByRole('button', { name: '1 to schedule' }).click();
   const sheet = page.getByRole('dialog', { name: 'To schedule' });
-  const report = sheet.getByRole('button', { name: /^Read the Q4 report, Project/ });
+  const report = sheet.getByRole('button', { name: /^Read the Q4 report, .*, Project/ });
   await expect(report).toBeVisible();
   // Held and dragged over the day at 7pm, where nothing is.
   const hour = page.locator('.dayhr', { hasText: /^7pm$/ });
@@ -245,16 +245,15 @@ test("what's waiting for a time is one row and one sheet; a card held there lift
   await expect(sheet).toHaveCount(0);
 });
 
-test("an unplanned week's prompt is the strip's footer over today's calendar; its sheet's Skip is the saved skip", async ({ page }) => {
+test("an unplanned week's card to plan stands over today's calendar; its Skip for now is the saved skip", async ({ page }) => {
   await open(page, '09:40', [settings, project, task('t1', 'Write chapter two')]);
-  await expect(page.getByText('Not planned yet')).toBeVisible();
-  await page.getByRole('button', { name: 'Plan this week' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Plan this week' });
-  await expect(sheet.getByText("This week isn't planned yet")).toBeVisible();
-  await expect(sheet.getByRole('button', { name: 'Start planning' })).toBeVisible();
-  await sheet.getByRole('button', { name: 'Skip planning this week' }).click();
+  const card = planCard(page);
+  await expect(card).toHaveAccessibleName('Plan Nov 2 to 8');
+  for (const name of ['Start planning', 'Skip for now']) await expectTapTarget(card.getByRole('button', { name }));
+  await expect(page.getByRole('button', { name: 'Plan this week' })).toHaveCount(0);
+  await card.getByRole('button', { name: 'Skip for now' }).click();
   await expect(page.getByText('Skipped planning this week.')).toBeVisible();
-  await expect(sheet).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Nov 2 to 8 not planned' })).toBeVisible();
   // Nothing on the day: the free time you're in offers Start something.
   await page.getByRole('button', { name: 'Start something' }).click();
   await expect(page.getByRole('dialog', { name: 'Start something' }).getByRole('button', { name: 'Start Write chapter two' })).toBeVisible();

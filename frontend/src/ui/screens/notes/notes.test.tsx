@@ -78,6 +78,28 @@ describe('Notes', () => {
     expect(row(/^Paint for the hall/)).toBeInTheDocument();
   });
 
+  it('finds each word from the start of a word, in any order, in the title, description or a tag', async () => {
+    await renderScreen('notes', {
+      seed: async (w) => {
+        await seed(w);
+        await w.create('memo', { title: 'Gate code', body: 'Ask the fence shop', saved_on: '2026-11-01', tags: ['allotment'] }, 'note:gate');
+      },
+    });
+    const search = await screen.findByRole('searchbox', { name: 'Search notes' });
+    await screen.findByRole('heading', { level: 3, name: 'November' });
+    const titles = () => screen.getAllByRole('button').filter((b) => b.classList.contains('nrow')).map((b) => b.querySelector('.ntitle')?.textContent);
+    await userEvent.type(search, 'shop gate');
+    expect(titles()).toEqual(['Gate code']);
+    // Marked from each word's start only.
+    expect(within(row(/^Gate code/)).getByText('Gate', { selector: 'mark' })).toBeInTheDocument();
+    await userEvent.clear(search);
+    await userEvent.type(search, 'allot');
+    expect(titles()).toEqual(['Gate code']);
+    await userEvent.clear(search);
+    await userEvent.type(search, 'ence');
+    expect(screen.getAllByText('No notes match “ence”.').length).toBeGreaterThan(0);
+  });
+
   it('shows 100 notes, then 100 more on request, with focus on the first new one', async () => {
     await renderScreen('notes', {
       seed: async (w) => {
@@ -201,6 +223,29 @@ describe('a note open', () => {
     expect(await screen.findByText('Saved Bike tyres.')).toBeInTheDocument();
     expect(await getRecord(t.db, 'memo', noteId('tyres'))).toMatchObject({ home: { type: 'project', id: 'p1' }, show_on: '2026-11-20' });
     expect(screen.getByRole('button', { name: /^Bike tyres/ })).toHaveAccessibleDescription('700x28c, 85 psi Saved Dec 1 · Kitchen redo · On Today Nov 20');
+  });
+
+  it("finds a home in Belongs to by each word's start, ignoring accents, never from inside a word", async () => {
+    await renderScreen('notes', {
+      seed: async (w) => {
+        await seed(w);
+        await w.create('objective', { title: 'Home', state: 'active' }, 'g1');
+        await w.create('project', { objective_id: 'g1', title: 'Kitchen redo', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'p1');
+        await w.create('practice', { title: 'Café French', target_min: 20, per: 'day', state: 'active' }, 'pr');
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: /^Bike tyres/ }));
+    await userEvent.click(within(popup()).getByRole('button', { name: /^Belongs to/ }));
+    const search = screen.getByRole('combobox', { name: 'Belongs to' });
+    const homes = () => screen.getAllByRole('option').map((o) => o.getAttribute('aria-label')).filter((n) => !/^(Notes|Inbox),/.test(n!));
+    await userEvent.type(search, 'redo kit');
+    expect(homes()).toEqual(['Kitchen redo, Project · Home']);
+    await userEvent.clear(search);
+    await userEvent.type(search, 'cafe');
+    expect(homes()).toEqual([expect.stringMatching(/^Café French, Practice/)]);
+    await userEvent.clear(search);
+    await userEvent.type(search, 'itchen');
+    expect(homes()).toEqual([]);
   });
 
   it('Esc while searching Belongs to goes back to the field, and keeps the popup open', async () => {

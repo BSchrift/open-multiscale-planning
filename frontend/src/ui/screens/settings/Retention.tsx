@@ -67,9 +67,10 @@ export function RetentionPage(props: { layout: Layout }) {
         <h2 id={`${id}always`}>Kept until you delete it</h2>
         <div className="card stack8">
           <p className={text}>
-            Open tasks and Inbox items, active and paused projects and their milestones, goals you haven't dropped, practices, your settings
-            and your calendars.
+            Open tasks and Inbox items, active and paused projects and their milestones, goals you haven't dropped, practices and your
+            settings.
           </p>
+          <p className={text}>Google Calendar: the calendars and events copied from it, until you disconnect or remove access in Google.</p>
           <p className={text}>Notes: kept until you delete them, even once what they belong to is done or gone.</p>
           <p className={text}>Photos and files on notes: kept with the note, and counted in your storage while kept.</p>
         </div>

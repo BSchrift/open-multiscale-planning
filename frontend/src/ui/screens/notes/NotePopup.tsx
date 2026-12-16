@@ -6,7 +6,6 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { MAX_TITLE } from '../../../core/captureTitle';
 import { formatDate } from '../../../core/dates';
 import { deleteNote, editNote, toTask } from '../../../core/memos';
 import type { NoteEdit } from '../../../core/memos';
@@ -18,15 +17,14 @@ import type { Memo, Settings } from '../../../core/types';
 import { recorded } from '../../../core/undo';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import { Attachments } from '../../components/attachments/Attachments';
-import { UNSAVED, useLeave } from '../../components/editors/useLeave';
+import { useLeave } from '../../components/editors/useLeave';
 import { NotesField } from '../../components/notes/NotesField';
-import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 import { Button, Icon, TagField, useTagList } from '../../components/ds';
 import '../task/task.css';
+import { PopupShell } from '../task/PopupShell';
 import { HomeList, homeKey, useHomes } from './HomePicker';
 import type { HomeOption } from './HomePicker';
-import { useFieldError } from '../../components/ds/Controls';
 
 const ON_ITS_OWN: HomeOption = { key: 'own', label: 'Notes', type: 'On its own', home: null };
 const INBOX: HomeOption = { key: 'inbox', label: 'Inbox', type: 'Make it a task', home: null, inbox: true };
@@ -53,7 +51,6 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
   const toast = useToast();
   const phone = layout === 'phone';
   const [title, setTitle] = useState(memo.title);
-  const [renaming, setRenaming] = useState(false);
   const homes = useHomes();
   const day = useToday();
   const homeAt = homeKey(memo.home);
@@ -67,8 +64,6 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
   const tagsReadable = memo.tags == null || Array.isArray(memo.tags);
   const known = useTagList();
   const [error, setError] = useState('');
-  const tie = useFieldError(error !== UNSAVED && error);
-  const head = useRef<HTMLHeadingElement>(null);
   const belongsRef = useRef<HTMLButtonElement>(null);
   const ids = { belongs: useId(), value: useId() };
   // Tags go on and off by name, so a tag changed on another device while the popup was open stays as that left it.
@@ -87,9 +82,6 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
   });
   const remove = useMutation(async (w) => recorded(w.sql, await deleteNote(w, memo.id, clock)));
   const subject = { type: 'memo' as const, id: memo.id };
-
-  // After the dialog takes focus, which its own effect does first.
-  useEffect(() => head.current?.focus(), []);
 
   const name = title.trim();
   const bodyValue = body.trim() ? body : null;
@@ -149,123 +141,89 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
   );
 
   return (
-    <Sheet label={`Note: ${memo.title}`} className="taskpop notepop" onClose={() => (picking ? closePicking() : leave())}>
-      {/* On phone, Belongs to searches in the sheet itself, full height, its field at the top, and Close goes back. */}
-      {picking && phone && homes && (
-        <div className="nbelongsview stack8">
-          <div className="between">
-            <h2>Belongs to</h2>
-            <Button type="button" onClick={closePicking}>
-              Close
-            </Button>
+    <PopupShell
+      label={`Note: ${memo.title}`}
+      name={title}
+      rename={(value) => {
+        setTitle(value);
+        setError('');
+      }}
+      leave={leave}
+      close={() => close()}
+      className="notepop"
+      onClose={() => (picking ? closePicking() : leave())}
+      // On phone, Belongs to searches in the sheet itself, full height, its field at the top, and Close goes back.
+      before={
+        picking &&
+        phone &&
+        homes && (
+          <div className="nbelongsview stack8">
+            <div className="between">
+              <h2>Belongs to</h2>
+              <Button type="button" onClick={closePicking}>
+                Close
+              </Button>
+            </div>
+            <HomeList label="Belongs to" homes={homes} first={[ON_ITS_OWN]} last={[INBOX]} value={current.key} onChoose={choose} onCancel={closePicking} />
           </div>
-          <HomeList label="Belongs to" homes={homes} first={[ON_ITS_OWN]} last={[INBOX]} value={current.key} onChoose={choose} onCancel={closePicking} />
+        )
+      }
+      hideForm={picking && phone}
+      top={<p className="small quiet">{memo.saved_on ? `Note · saved ${formatDate(memo.saved_on)}` : 'Note'}</p>}
+      error={error}
+      remove={{ label: 'Delete note', run: deleteIt }}
+      save={{ ref: saveRef, submit }}
+    >
+      <div className="popfield">
+        <span id={ids.belongs}>Belongs to</span>
+        {picking && !phone && homes ? (
+          <div className="nbelongs">
+            <HomeList label="Belongs to" homes={homes} first={[ON_ITS_OWN]} last={[INBOX]} value={current.key} onChoose={choose} onCancel={closePicking} />
+          </div>
+        ) : (
+          <button
+            ref={belongsRef}
+            className="pkfield"
+            type="button"
+            aria-haspopup={phone ? 'dialog' : 'listbox'}
+            aria-expanded={phone ? undefined : false}
+            aria-labelledby={`${ids.belongs} ${ids.value}`}
+            onClick={() => setPicking(true)}
+          >
+            <Icon name="search" size={16} />
+            <span className="pkval" id={ids.value}>
+              <span className="strong">{current.label}</span>
+              {current.type && (
+                <>
+                  {' '}
+                  <span className="pkgoal">· {current.type}</span>
+                </>
+              )}
+            </span>
+          </button>
+        )}
+      </div>
+      {!toInbox && (
+        <label className="popfield">
+          <span>
+            Show it on Today on <span className="quiet">(optional)</span>
+          </span>
+          <input className="field" type="date" min={day} value={showOn} onChange={(event) => setShowOn(event.target.value)} />
+        </label>
+      )}
+      {tagsReadable && (
+        // The tag list is read on first reaching the field, by pointer or by Tab.
+        <div onFocus={known.load} onPointerDown={known.load}>
+          <TagField tags={tags} onChange={setTagsHere} known={known.known} colourOf={(tag) => colourOf(tag, props.settings)} phone={phone} />
         </div>
       )}
-      <form className="taskpopform" onSubmit={submit} noValidate hidden={picking && phone}>
-        <div className="taskpoptop">
-          {phone && <div className="taskpopgrab" aria-hidden="true" />}
-          <div className="taskpophead">
-            {renaming ? (
-              <input
-                className="field taskpopnamefield"
-                {...tie.field()}
-                aria-label="Name"
-                autoFocus
-                maxLength={MAX_TITLE}
-                value={title}
-                onChange={(event) => {
-                  setTitle(event.target.value);
-                  setError('');
-                }}
-              />
-            ) : (
-              <h2 ref={head} tabIndex={-1}>
-                <button className="taskpopname" type="button" aria-label={`Rename ${title}`} onClick={() => setRenaming(true)}>
-                  <span>{title}</span>
-                  <span className="pen" aria-hidden="true">
-                    <Icon name="pen" />
-                  </span>
-                </button>
-              </h2>
-            )}
-            {!phone && (
-              <button className="taskpopclose" type="button" aria-label="Close" onClick={leave}>
-                <Icon name="close" />
-              </button>
-            )}
-          </div>
-          <p className="small quiet">{memo.saved_on ? `Note · saved ${formatDate(memo.saved_on)}` : 'Note'}</p>
-        </div>
-        <div className="taskpopbody">
-          <div className="popfield">
-            <span id={ids.belongs}>Belongs to</span>
-            {picking && !phone && homes ? (
-              <div className="nbelongs">
-                <HomeList label="Belongs to" homes={homes} first={[ON_ITS_OWN]} last={[INBOX]} value={current.key} onChoose={choose} onCancel={closePicking} />
-              </div>
-            ) : (
-              <button
-                ref={belongsRef}
-                className="pkfield"
-                type="button"
-                aria-haspopup={phone ? 'dialog' : 'listbox'}
-                aria-expanded={phone ? undefined : false}
-                aria-labelledby={`${ids.belongs} ${ids.value}`}
-                onClick={() => setPicking(true)}
-              >
-                <Icon name="search" size={16} />
-                <span className="pkval" id={ids.value}>
-                  <span className="strong">{current.label}</span>
-                  {current.type && (
-                    <>
-                      {' '}
-                      <span className="pkgoal">· {current.type}</span>
-                    </>
-                  )}
-                </span>
-              </button>
-            )}
-          </div>
-          {!toInbox && (
-            <label className="popfield">
-              <span>
-                Show it on Today on <span className="quiet">(optional)</span>
-              </span>
-              <input className="field" type="date" min={day} value={showOn} onChange={(event) => setShowOn(event.target.value)} />
-            </label>
-          )}
-          {tagsReadable && (
-            // The tag list is read on first reaching the field, by pointer or by Tab.
-            <div onFocus={known.load} onPointerDown={known.load}>
-              <TagField tags={tags} onChange={setTagsHere} known={known.known} colourOf={(tag) => colourOf(tag, props.settings)} phone={phone} />
-            </div>
-          )}
-          <NotesField value={body} onChange={setBody} />
-          <Attachments memoId={memo.id} />
-          {share && <div className="row">{share}</div>}
-          <p className="small quiet">
-            Notes are stored on your devices and, once you sign in, on Amazon Web Services, encrypted there but not end to end. Use a password manager
-            for passwords and codes.
-          </p>
-          {error && (
-            <div className="fielderr" {...tie.message} role="alert">
-              {error}
-            </div>
-          )}
-        </div>
-        <div className="taskpopbar">
-          <button className="link taskpopdelete" type="button" onClick={deleteIt}>
-            Delete note
-          </button>
-          <Button type="button" onClick={() => close()}>
-            Cancel
-          </Button>
-          <Button ref={saveRef} variant="primary" type="submit">
-            Save
-          </Button>
-        </div>
-      </form>
-    </Sheet>
+      <NotesField value={body} onChange={setBody} />
+      <Attachments memoId={memo.id} />
+      {share && <div className="row">{share}</div>}
+      <p className="small quiet">
+        Notes are stored on your devices and, once you sign in, on Amazon Web Services, encrypted there but not end to end. Use a password manager
+        for passwords and codes.
+      </p>
+    </PopupShell>
   );
 }

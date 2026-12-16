@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appFilePath, cleanCapture, contentSecurityPolicy, isDeepLink, isExternalUrl, isOwnDbSql, isSqlValues, isWebUrl, menuItems } from './security';
+import { appFilePath, cleanCapture, contentSecurityPolicy, isDeepLink, isExternalUrl, isOwnDbSql, isSqlValues, isWebUrl, menuItems, undoItem } from './security';
 
 describe('appFilePath', () => {
   it('maps paths inside the root, with / as the page', () => {
@@ -115,6 +115,20 @@ describe('menuItems', () => {
     expect(menuItems(Array.from({ length: 41 }, (_, i) => ({ id: `i${i}`, label: 'Item' })))).toBeNull();
     // A submenu inside a submenu.
     expect(menuItems([{ id: 'a', label: 'A', submenu: [{ id: 'b', label: 'B', submenu: [{ id: 'c', label: 'C' }] }] }])).toBeNull();
+  });
+});
+
+describe('undoItem', () => {
+  it('accepts what Edit › Undo says and whether it is on, and nothing else', () => {
+    expect(undoItem({ label: 'Undo Mark Done', enabled: true })).toEqual({ label: 'Undo Mark Done', enabled: true });
+    expect(undoItem({ label: 'Undo', enabled: false })).toEqual({ label: 'Undo', enabled: false });
+    expect(undoItem({ label: 'Undo' })).toBeNull();
+    expect(undoItem({ label: '', enabled: true })).toBeNull();
+    expect(undoItem({ label: 'x'.repeat(201), enabled: true })).toBeNull();
+    expect(undoItem({ label: 'Undo', enabled: 'yes' })).toBeNull();
+    expect(undoItem({ label: 'Undo', enabled: true, role: 'quit' })).toBeNull();
+    expect(undoItem('Undo')).toBeNull();
+    expect(undoItem(null)).toBeNull();
   });
 });
 

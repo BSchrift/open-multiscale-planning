@@ -43,6 +43,7 @@ import {
   progressOf,
   readFlow,
   resetFlow,
+  savedNote,
   settleNote,
   stepOf,
   unlogChange,
@@ -62,6 +63,7 @@ import { StepHead } from './StepHead';
 import type { Head } from './StepHead';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
+import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../../components/ds/Controls';
 
 const STEPS: StepKey[] = ['goals', 'practices', 'projects', 'inbox', 'finish'];
@@ -444,6 +446,7 @@ function FinishStep(props: {
           Anything to do differently this stretch? (optional)
         </label>
         <textarea
+          maxLength={MAX_TITLE}
           id={noteId}
           className="field"
           rows={2}
@@ -670,7 +673,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     // With no cadence the next stretch counts from today, so the one just planned is pinned to keep its dates. A first
     // plan's held dates are already in data.settings, and save writes its milestones.
     const pinnedStretch = data.settings.plan_cadence ? data.settings.plan_stretch : pinStretch(data.settings, [], st, st).settings.plan_stretch;
-    const note = flow.note.trim();
+    const note = savedNote(flow.note);
     await time.flush();
     const done = await save.run(
       {
@@ -981,8 +984,8 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
         </div>
         <div className="row">
           <div className="editrow addwrap">
-            <Button ref={addRef} type="button" aria-haspopup="dialog" aria-expanded={menu} onClick={() => setMenu(!menu)}>
-              + Add <Icon name="chevron-down" size={16} />
+            <Button ref={addRef} icon="plus" type="button" aria-haspopup="dialog" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+              Add <Icon name="chevron-down" size={16} />
             </Button>
             {menuEl}
           </div>

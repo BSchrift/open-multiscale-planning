@@ -27,33 +27,32 @@ jobs:
           # A phone cold start over slow 4G takes 15 to 30 seconds, so fewer of them.
           - { platform: web-phone, scenario: one-year, launches: "10" }
     runs-on: ubuntu-latest
+    # The browser's rows in Playwright's image, which holds Chromium and its system libraries
+    # (scripts/playwright-image.sh), with the runner's shared memory, not Docker's 64 MB, which slowed Chromium. The Mac
+    # app's drive Electron, which brings its own Chromium, on the runner: an empty image runs a row there.
+    container:
+      image: ${{ matrix.platform != 'mac' && 'mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f' || '' }}
+      options: --ipc=host
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      # The checkout belongs to the runner's user, not the container's root, so git would refuse to read it.
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 25
+          node-version: 26
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --ignore-scripts
         working-directory: frontend
       - id: versions
-        run: |
-          echo "playwright=$(node -p "require('playwright-core/package.json').version")" >>"$GITHUB_OUTPUT"
-          echo "electron=$(node -p "require('electron/package.json').version")" >>"$GITHUB_OUTPUT"
-          . /etc/os-release && echo "os=$ID-$VERSION_ID" >>"$GITHUB_OUTPUT"
-        working-directory: frontend
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ steps.versions.outputs.os }}-${{ steps.versions.outputs.playwright }}-chromium
-      - run: npx playwright install --with-deps chromium
+        run: echo "electron=$(node -p "require('electron/package.json').version")" >>"$GITHUB_OUTPUT"
         working-directory: frontend
       # The Mac app's Electron, fetched with retries as CI's Electron job does.
       - if: matrix.platform == 'mac'
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/electron
           key: electron-${{ runner.os }}-${{ steps.versions.outputs.electron }}
@@ -70,7 +69,7 @@ jobs:
           PERF_SAMPLES: ${{ matrix.samples }}
           PERF_LAUNCHES: ${{ matrix.launches }}
       - run: cat frontend/test-results/perf/comparison.md >>"$GITHUB_STEP_SUMMARY" 2>/dev/null || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: perf-main-${{ matrix.platform }}-${{ matrix.scenario }}
@@ -86,11 +85,11 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 25
-      - uses: actions/download-artifact@v4
+          node-version: 26
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: perf-main-*
           path: results

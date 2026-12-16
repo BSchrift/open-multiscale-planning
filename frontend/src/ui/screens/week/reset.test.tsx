@@ -1,7 +1,7 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
-import { localToInstant } from '../../../core/dates';
+import { instantAt } from '../../../core/time-testing';
 import { getRecord, listRecords, weekPickId, weekPlanId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { renderScreen } from '../../app/testing';
@@ -14,10 +14,7 @@ afterEach(() => localStorage.clear());
 const ZONE = 'America/Chicago';
 const WEEK = '2026-11-02';
 const NEXT = '2026-11-09';
-const at = (date: string, time: string) => {
-  const [h, m] = time.split(':').map(Number);
-  return localToInstant(date, h! * 60 + (m ?? 0), ZONE);
-};
+const at = (date: string, time: string) => instantAt(date, time, ZONE);
 
 /** Two tasks and a practice, with this morning's block gone by and two blocks still to come, one a practice session. */
 async function base(w: Writer) {
@@ -38,29 +35,35 @@ async function planned(w: Writer) {
 }
 
 const open = (options: HarnessOptions = {}) => renderScreen('week', { zone: ZONE, seed: planned, ...options });
-const resetButton = () => screen.findByRole('button', { name: "Reset this week's plan" });
+const more = () => screen.findByRole('button', { name: 'More' });
+/** Reset is in the header's ⋯. */
+async function reset(name = "Reset this week's plan") {
+  await userEvent.click(await more());
+  await userEvent.click(screen.getByRole('menuitem', { name }));
+}
 
 // On phone the week is Today's, whose menu resets it: those are in today/weekOnToday.test.tsx.
 describe("Reset this week's plan, on desktop", () => {
-  it('shows only while the week has something to reset, and never on a past week', async () => {
+  it("is in the header's ⋯ only while the week has something to reset, and never on a past week", async () => {
     await open();
-    await userEvent.click(await resetButton());
+    expect(screen.queryByRole('button', { name: /^Reset/ })).toBeNull();
+    await reset();
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
     await userEvent.click(screen.getByRole('button', { name: 'Previous week' }));
     await screen.findByText('Past weeks can be viewed but not changed.');
-    expect(screen.queryByRole('button', { name: /^Reset/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
   });
 
   it('is not there with nothing planned: only what has already happened', async () => {
     await open({ seed: async (w) => w.create('task', { kind: 'one_off', title: 'Paint the fence' }, 't1').then(() => w.create('time_block', { task_id: 't1', start: at(WEEK, '07:30'), end: at(WEEK, '08:30'), tz: ZONE })) });
-    await screen.findByText(/This week isn't planned yet/);
-    expect(screen.queryByRole('button', { name: /^Reset/ })).toBeNull();
+    await screen.findByRole('region', { name: 'Plan Nov 2 to 8' });
+    expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
   });
 
   it('asks first, saying what goes and what stays, and Cancel changes nothing', async () => {
     const t = await open();
-    const button = await resetButton();
-    await userEvent.click(button);
+    const button = await more();
+    await reset();
     const dialog = screen.getByRole('dialog', { name: "Reset this week's plan?" });
     expect(dialog).toHaveAccessibleDescription(
       'This takes out: 2 tasks picked for this week. 2 blocks still to come, 1 of them a practice session. ' +
@@ -77,7 +80,7 @@ describe("Reset this week's plan, on desktop", () => {
   it('takes the plan out on Reset plan, says so with Undo, and Undo puts it all back', async () => {
     localStorage.setItem(`multiscale.planning.step.${WEEK}`, '3');
     const t = await open();
-    await userEvent.click(await resetButton());
+    await reset();
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reset plan' }));
 
     expect(await screen.findByText("Reset this week's plan: 2 tasks and 2 blocks removed.")).toBeVisible();
@@ -90,8 +93,8 @@ describe("Reset this week's plan, on desktop", () => {
     expect((await getRecord(t.db, 'time_block', 'past'))?.deleted_at ?? null).toBeNull();
     expect((await getRecord(t.db, 'week_plan', weekPlanId(WEEK)))?.finished_at ?? null).toBeNull();
     // The week asks to be planned again, and planning opens on its first step.
-    expect((await screen.findAllByText(/This week isn't planned yet/))[0]).toBeVisible();
-    expect(screen.queryByRole('button', { name: /^Reset/ })).toBeNull();
+    expect(await screen.findByRole('region', { name: 'Plan Nov 2 to 8' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
     expect(localStorage.getItem(`multiscale.planning.step.${WEEK}`)).toBe('0');
 
     await userEvent.click(undo);
@@ -100,8 +103,8 @@ describe("Reset this week's plan, on desktop", () => {
     expect((await getRecord(t.db, 'time_block', 'wed'))?.deleted_at ?? null).toBeNull();
     expect(await getRecord(t.db, 'week_plan', weekPlanId(WEEK))).toMatchObject({ finished_at: at(WEEK, '08:00') });
     expect(localStorage.getItem(`multiscale.planning.step.${WEEK}`)).toBe('3');
-    // The button comes back, with focus.
-    await waitFor(() => expect(screen.getByRole('button', { name: "Reset this week's plan" })).toHaveFocus());
+    // ⋯ comes back, with focus.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'More' })).toHaveFocus());
   });
 
   it("offers Reset next week's plan on next week, which leaves this week alone", async () => {
@@ -112,9 +115,9 @@ describe("Reset this week's plan, on desktop", () => {
         await w.create('week_pick', { week_start: NEXT, task_id: 't2', minutes: 60 }, weekPickId(NEXT, 't2'));
       },
     });
-    await resetButton();
+    await more();
     await userEvent.click(screen.getByRole('button', { name: 'Next week' }));
-    await userEvent.click(await screen.findByRole('button', { name: "Reset next week's plan" }));
+    await reset("Reset next week's plan");
     const dialog = screen.getByRole('dialog', { name: "Reset next week's plan?" });
     expect(dialog).toHaveAccessibleDescription(
       'This takes out: 1 task picked for next week. It keeps: Your tasks and practices themselves. ' +

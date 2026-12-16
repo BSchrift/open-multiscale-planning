@@ -53,6 +53,7 @@ async function plannedWeek(w: Writer) {
       skipped_practices: ['some-practice'],
       skipped_sessions: [`${run}:2026-11-20`],
       skipped_past_end: ['ended-project'],
+      kept_free_days: ['2026-11-19'],
       planning_min: 25,
       planning_started_at: SUNDAY_BEFORE,
     },
@@ -128,8 +129,9 @@ describe('resetting a week', () => {
     for (const field of ['finished_at', 'aims', 'skipped_aims', 'skipped_practices', 'skipped_sessions', 'skipped_past_end'] as const) {
       expect(plan?.[field] ?? null).toBeNull();
     }
-    // The time already spent planning stays: the estimate and your usual time learn from it.
-    expect(plan).toMatchObject({ planning_min: 25, planning_started_at: SUNDAY_BEFORE });
+    // The time already spent planning stays: the estimate and your usual time learn from it. So do days Shift days kept
+    // free: whatever took them is still there, and their chip releases them.
+    expect(plan).toMatchObject({ planning_min: 25, planning_started_at: SUNDAY_BEFORE, kept_free_days: ['2026-11-19'] });
     const planning = await loadWeekPlanning(t.db, WEEK);
     expect(isPlanned(planning)).toBe(false);
     expect(weekGate(planning, t.clock)).toBe('gate');

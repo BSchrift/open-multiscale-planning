@@ -110,7 +110,7 @@ export function ProjectTimeline(props: { plan: ProjectPlan; ctx: PlanContext; st
             <div className="glabel">
               <span className={r.late ? 'latetext' : r.key === 'whole' ? 'strong' : undefined}>
                 {r.diamond && <MilestoneDiamond state={r.diamond} />}
-                {r.diamond ? `Milestone: ${r.label}` : r.label}
+                {r.label}
               </span>
               <span className="quiet gstate">{r.state}</span>
             </div>

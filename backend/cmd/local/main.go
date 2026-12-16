@@ -138,6 +138,7 @@ func build(cfg config, logs io.Writer) (http.Handler, error) {
 	// The same route table the deployed gateway has: only the callback goes without a token.
 	mux.Handle("POST /sync", gateway.Require(server))
 	mux.Handle("POST /calendar/connect", gateway.Require(server))
+	mux.Handle("POST /calendar/finish", gateway.Require(server))
 	mux.Handle("POST /calendar/refresh", gateway.Require(server))
 	mux.Handle("POST /calendar/disconnect", gateway.Require(server))
 	mux.Handle("POST /v1/logs", gateway.Require(server))
@@ -203,7 +204,7 @@ func buildAccount(cfg config, client *dynamodb.Client, store *sync.Store, clock 
 		Now: clock.Now, Log: logger, Env: cfg.Env,
 	}
 	if service, ok := server.Files.(*files.Service); ok {
-		svc.Sign = service.SignURL
+		svc.Sign, svc.Downloads = service.SignURL, service
 	}
 	svc.Start = func(_ context.Context, job account.Job) error {
 		go func() {

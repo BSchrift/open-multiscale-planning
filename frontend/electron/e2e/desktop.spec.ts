@@ -1,7 +1,7 @@
 // Drives the real app: real main process, real preload, real SQLite file. A launch with an empty folder is a first
 // run, and a second launch on the same folder is a restart.
 
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron as electron, expect, test } from '@playwright/test';
@@ -85,7 +85,24 @@ test('launches to first-run setup with the page isolated from Node', async () =>
   // Its SQL reaches only the app's own database, not another file.
   const attach = page.evaluate(() => (window.multiscaleElectron as ElectronBridge).db.exec("ATTACH DATABASE ':memory:' AS other"));
   await expect(attach).rejects.toThrow(/Bad SQL call/);
+  // It uses nothing a browser asks permission for, so every request and check is refused.
+  expect(await page.evaluate(() => Notification.requestPermission())).toBe('denied');
+  expect(await page.evaluate(() => navigator.permissions.query({ name: 'geolocation' }).then((s) => s.state))).toBe('denied');
   expect(errors).toEqual([]);
+});
+
+test('runs a downloaded web bundle only when its signed release checks out', async () => {
+  // The next build for this app's native code, written to the downloads folder with no signed release beside it.
+  const info = JSON.parse(readFileSync(join(ROOT, 'dist', 'version.json'), 'utf8')) as { build: number };
+  const dropped = join(dataDir, 'web', String(info.build + 1));
+  mkdirSync(dropped, { recursive: true });
+  writeFileSync(join(dropped, 'version.json'), JSON.stringify({ ...info, build: info.build + 1 }));
+  // Its page says it started, which would end its trial, so only the check at launch keeps it from running.
+  writeFileSync(join(dropped, 'index.html'), '<!doctype html><title>Dropped</title><script src="app.js" defer></script>');
+  writeFileSync(join(dropped, 'app.js'), "multiscaleElectron.updates.ready(); document.body.innerHTML = '<div id=\"root\"><p>Dropped</p></div>';");
+  const { page } = await launch();
+  await expect(page.getByRole('heading', { name: 'Welcome' })).toBeVisible();
+  expect(await page.title()).not.toBe('Dropped');
 });
 
 test('data survives a restart', async () => {
@@ -125,6 +142,15 @@ test('the shortcut opens a one-field window that saves to the Inbox, and it surv
   // This window gets no database of its own.
   expect(await capture.evaluate(() => Object.keys((window as unknown as { multiscaleCapture: object }).multiscaleCapture))).toEqual(['save', 'dismiss']);
   expect(await capture.evaluate(() => 'multiscaleElectron' in window)).toBe(false);
+  // Served by the app's own scheme, as the main page is, from a folder of its own, and its CSP still holds.
+  expect(capture.url()).toBe('multiscale-app://capture/capture.html');
+  expect(await capture.evaluate(() => document.styleSheets[0]?.cssRules.length)).toBeGreaterThan(0);
+  const inlineRan = await capture.evaluate(() => {
+    const script = Object.assign(document.createElement('script'), { textContent: 'window.inlineRan = true' });
+    document.head.append(script);
+    return 'inlineRan' in window;
+  });
+  expect(inlineRan).toBe(false);
 
   await field.fill('   ');
   await field.press('Enter');
@@ -275,6 +301,38 @@ test('a reminder fires from the main process, its action reaches the page, and t
   expect(await running.evaluate(() => globalThis.closedNotifications)).toEqual([]);
   await page.evaluate(() => (window.multiscaleElectron as ElectronBridge).notifications.cancel(['r1']));
   expect(await running.evaluate(() => globalThis.closedNotifications)).toEqual(['Paint the fence']);
+});
+
+test('a heads-up shows with no buttons and a softer sound, and closes at the start it came before', async () => {
+  const { app: running, page } = await launch();
+  await running.evaluate(({ Notification }) => {
+    globalThis.firedNotifications = [];
+    globalThis.closedNotifications = [];
+    const shared = (new Notification({ title: '' }) as unknown as { __proto__: Electron.Notification }).__proto__;
+    const show = shared.show;
+    shared.show = function (this: Electron.Notification) {
+      globalThis.firedNotifications.push(this);
+      show.call(this);
+    };
+    const close = shared.close;
+    shared.close = function (this: Electron.Notification) {
+      globalThis.closedNotifications.push(this.title);
+      close.call(this);
+    };
+  });
+  // As core/reminders.ts writes it: the block's name, then the time it starts.
+  await page.evaluate(
+    ([at, until]) =>
+      (window.multiscaleElectron as ElectronBridge).notifications.replaceAll([
+        { id: 'h1', kind: 'before_start', block_id: 'b1', at: at!, until, title: 'Write chapter one', body: 'Starts at 2pm', actions: [] },
+      ]),
+    [new Date(Date.now() + 500).toISOString(), new Date(Date.now() + 2500).toISOString()],
+  );
+  await expect
+    .poll(() => running.evaluate(() => globalThis.firedNotifications.map((n) => [n.title, n.body, n.actions.length, n.sound])))
+    .toEqual([['Write chapter one', 'Starts at 2pm', 0, 'Tink']]);
+  expect(await running.evaluate(() => globalThis.closedNotifications)).toEqual([]);
+  await expect.poll(() => running.evaluate(() => globalThis.closedNotifications)).toEqual(['Write chapter one']);
 });
 
 test("a block's end reminder keeps Mark done off the button beside Close, and answering it leaves the window shut", async () => {
@@ -459,6 +517,30 @@ test('Appearance in Settings sets the native theme and the window background, an
   expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
 });
 
+test("Export diagnostic log in Settings saves the file where it's put, as a download Electron asks about", async () => {
+  const { app: running, page } = await launch();
+  await pastSetup(page);
+  const saveTo = join(dataDir, 'diagnostics.json');
+  // Electron asks where with a save dialog for any download whose place the app doesn't set. A test can't answer a
+  // native dialog, so it sets the place, as the person would pick it.
+  const saved = running.evaluate(
+    ({ session }, path) =>
+      new Promise<string>((resolve) => {
+        session.defaultSession.once('will-download', (_event, item) => {
+          item.setSavePath(path);
+          item.once('done', (_done, state) => resolve(`${item.getFilename()} ${state}`));
+        });
+      }),
+    saveTo,
+  );
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('region', { name: 'Diagnostics' }).getByRole('button', { name: 'Export diagnostic log' }).click();
+  expect(await saved).toMatch(/^multiscale-diagnostics-\d{4}-\d{2}-\d{2}\.json completed$/);
+  const file = JSON.parse(readFileSync(saveTo, 'utf8'));
+  expect(file).toMatchObject({ file: 'multiscale-diagnostic-log', device: { platform: 'electron', database: 'better-sqlite3 in the main process' } });
+  expect(file.entries).toContainEqual(expect.objectContaining({ source: 'app', message: expect.stringMatching(/^Started version /) }));
+});
+
 test('a new capture shortcut from Settings replaces the old one, shows in the tray menu, and a restart keeps it', async () => {
   let { app: running, page } = await launch();
   await pastSetup(page);
@@ -545,13 +627,75 @@ test('the menu bar is the app menu, Edit, View and Window, with no reload or dev
   });
   expect(menu.top).toEqual([menu.name, 'Edit', 'View', 'Window']);
   expect(menu.app).toEqual(['about', 'services', 'hide', 'hideothers', 'unhide', 'quit']);
-  // Without these, ⌘Z, ⌘X, ⌘C, ⌘V and ⌘A do nothing in a field on the Mac.
-  expect(menu.edit).toEqual(expect.arrayContaining(['undo', 'redo', 'cut', 'copy', 'paste', 'selectall']));
+  // Without these, ⌘Z, ⌘X, ⌘C, ⌘V and ⌘A do nothing in a field on the Mac. Undo is the app's own, below.
+  expect(menu.edit).toEqual(expect.arrayContaining(['redo', 'cut', 'copy', 'paste', 'selectall']));
   // Zoom stays, for larger text, as Electron's own menu had it.
   expect(menu.view).toEqual(['resetzoom', 'zoomin', 'zoomout', 'togglefullscreen']);
   expect(menu.window).toEqual(['minimize', 'zoom', 'close', 'front']);
   // A release build, as this e2e build is: only a build against the dev server has them.
   for (const role of ['reload', 'forcereload', 'toggledevtools']) expect(menu.all).not.toContain(role);
+});
+
+test('Edit › Undo undoes typing in a text field, and outside one the newest change', async () => {
+  const { app: running, page } = await launch();
+  await pastSetup(page);
+  // Today drawn with its data before typing: Chromium ends a field's undo step when anything leaves the page, as Today's
+  // empty placeholder does once its data arrives, and Undo then took back only what was typed after it.
+  await expect(page.getByRole('region', { name: 'Today' }).getByRole('heading', { name: 'Today' })).toBeVisible();
+  // As chosen from the menu, or by ⌘Z where the page leaves it alone, which names the window in front.
+  const undo = () => running.evaluate(({ BrowserWindow, Menu }) => void Menu.getApplicationMenu()!.getMenuItemById('undo')!.click(undefined, BrowserWindow.fromId(1)));
+  const items = () => page.evaluate(() => (window.multiscaleElectron as ElectronBridge).db.all("SELECT title FROM task WHERE kind = 'inbox' AND deleted_at IS NULL", []));
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /Capture/ }).click();
+  const field = page.getByRole('dialog', { name: 'Capture' }).getByRole('combobox', { name: 'Capture to Inbox' });
+  await field.pressSequentially('Return the books');
+  await undo();
+  await expect(field).toHaveValue('');
+
+  await field.pressSequentially('Return the books');
+  await page.keyboard.press('Enter');
+  await expect.poll(items).toEqual([{ title: 'Return the books' }]);
+  // Capture says it saved once the save is done, and only then does closing it hand the save to the app's toast. The
+  // row is in the database a moment before that, so Escape as soon as it's there could close Capture with no toast.
+  await expect(page.getByRole('dialog', { name: 'Capture' }).getByRole('status')).toContainText('Saved to Inbox');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Capture' })).toHaveCount(0);
+  // Capture's toast, which puts the save in the undo history as Capture goes. Undo before it, on a slow runner, found
+  // nothing to undo.
+  await expect(page.locator('.toast')).toContainText('Saved to Inbox');
+  await undo();
+  await expect.poll(items).toEqual([]);
+});
+
+test('Edit › Undo names the change it would undo, is greyed out with none, and is plain Undo in a text field', async () => {
+  const { app: running, page } = await launch();
+  await pastSetup(page);
+  const item = () =>
+    running.evaluate(({ Menu }) => {
+      const undo = Menu.getApplicationMenu()!.getMenuItemById('undo')!;
+      return { label: undo.label, enabled: undo.enabled };
+    });
+  await expect.poll(item).toEqual({ label: 'Undo', enabled: false });
+
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'One offs' }).click();
+  const form = page.getByRole('form', { name: 'Add a one off' });
+  await form.getByLabel('Title').fill('Return the drill');
+  await expect.poll(item).toEqual({ label: 'Undo', enabled: true });
+  await form.getByRole('button', { name: 'Add one off' }).click();
+  await page.getByRole('checkbox', { name: 'Return the drill done' }).click();
+  await expect(page.locator('.toast')).toContainText('Marked Return the drill done.');
+  await expect.poll(item).toEqual({ label: 'Undo Mark Done', enabled: true });
+  await page.screenshot({ path: test.info().outputPath('edit-undo-named.png') });
+
+  // The capture window's field has its own undo, whatever the page has.
+  await expect.poll(() => running.windows().some((w) => w.url().endsWith('capture.html'))).toBe(true);
+  await running.evaluate(({ BrowserWindow }) => void BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('capture.html'))!.emit('focus'));
+  await expect.poll(item).toEqual({ label: 'Undo', enabled: true });
+  await running.evaluate(({ BrowserWindow }) => void BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith('capture.html'))!.emit('blur'));
+  await expect.poll(item).toEqual({ label: 'Undo Mark Done', enabled: true });
+
+  await running.evaluate(({ BrowserWindow, Menu }) => void Menu.getApplicationMenu()!.getMenuItemById('undo')!.click(undefined, BrowserWindow.fromId(1)));
+  await expect(page.getByRole('checkbox', { name: 'Return the drill done' })).not.toBeChecked();
+  await expect.poll(item).toEqual({ label: 'Undo', enabled: false });
 });
 
 test('a reminder clicked, not one of its buttons, brings the window back and tells the page', async () => {

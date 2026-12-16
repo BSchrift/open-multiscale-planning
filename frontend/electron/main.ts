@@ -2,14 +2,14 @@
 
 import { randomUUID } from 'node:crypto';
 import { accessSync, existsSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { app, autoUpdater as squirrel, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeTheme, net, Notification, powerMonitor, protocol, safeStorage, shell, Tray } from 'electron';
-import type { IpcMainEvent, IpcMainInvokeEvent, MenuItemConstructorOptions } from 'electron';
+import { app, autoUpdater as squirrel, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeTheme, net, Notification, powerMonitor, protocol, safeStorage, session, shell, Tray } from 'electron';
+import type { BaseWindow, IpcMainEvent, IpcMainInvokeEvent, MenuItemConstructorOptions } from 'electron';
 import Database from 'better-sqlite3';
 import type { Reminder } from '../src/core/types';
 import type { DownloadedRelease, SignedRelease } from '../src/core/updates';
-import type { NativeMenuItem, ReminderResponse } from '../src/platform/types';
+import type { NativeMenuItem, ReminderResponse, UndoItem } from '../src/platform/types';
 import { afterMove, appUpdates, MOVED_FILE, readOnlyPlace, setsLoginItem } from './appUpdates';
 import type { Updater } from './appUpdates';
 import { processEnergy } from './energy';
@@ -17,10 +17,10 @@ import { captureHotkey } from './hotkey';
 import { pageCalls } from './pageCalls';
 import { quitAfterSave } from './quitAfterSave';
 import { createReminderTimers } from './reminder-timers';
-import { appFilePath, cleanCapture, contentSecurityPolicy, isDeepLink, isExternalUrl, isOwnDbSql, isSqlValues, isWebUrl, menuItems } from './security';
+import { appFilePath, cleanCapture, contentSecurityPolicy, isDeepLink, isExternalUrl, isOwnDbSql, isSqlValues, isWebUrl, menuItems, undoItem } from './security';
 import { betterSqliteDriver } from './sqlite-driver';
 import { fileTokens } from './tokens';
-import { webBundles } from './updates';
+import { checkFile, webBundles } from './updates';
 
 declare const __BUILD__: { name: string; scheme: string; backendOrigins: string[]; downloadsOrigin: string | null; devUrl: string | null };
 /** Only an e2e build, which runs unpackaged, stands in for where the app is and for electron-updater (e2e/desktop.spec.ts). */
@@ -31,6 +31,7 @@ const CAPTURE_EVENT = 'capture-shortcut';
 const APP_SCHEME = 'multiscale-app';
 const SAVE_TIMEOUT_MS = 15_000;
 const WEB_ROOT = join(__dirname, '../dist');
+const CAPTURE_ROOT = join(__dirname, 'capture');
 /** How long a newly downloaded web bundle has to start and draw the app before it's rolled back. */
 const TRIAL_MS = 20_000;
 /** How long after a right-click's menu closes its chosen item still counts. */
@@ -107,15 +108,25 @@ function checkedSql(sql: unknown, values: unknown = []): asserts sql is string {
   if (!isOwnDbSql(sql) || !isSqlValues(values)) throw new Error('Bad SQL call');
 }
 
+/** The web bundle at app/, and the capture window's page at capture/. */
 function registerAppScheme() {
   const csp = contentSecurityPolicy(__BUILD__.backendOrigins);
   protocol.handle(APP_SCHEME, async (request) => {
-    const path = appFilePath(web.root, new URL(request.url).pathname);
+    const { host, pathname } = new URL(request.url);
+    const bundle = web;
+    const root = host === 'capture' ? CAPTURE_ROOT : bundle.root;
+    const path = appFilePath(root, pathname);
     if (!path) return new Response('Not found', { status: 404 });
     const file = await net.fetch(pathToFileURL(path).href);
+    const body = new Uint8Array(await file.arrayBuffer());
+    // A downloaded bundle's file is served only if the bytes read here match its signed release, so one changed after
+    // launch isn't either. A changed file rolls the bundle back, so the page loads again from the newest that checks out.
+    const check = host === 'capture' ? 'ok' : checkFile(bundle, relative(root, path), body);
+    if (check === 'changed' && bundle === web) rollBack('has a file that changed since it was installed');
+    if (check !== 'ok') return new Response('Not found', { status: 404 });
     const headers = new Headers(file.headers);
     headers.set('Content-Security-Policy', csp);
-    return new Response(file.body, { status: file.status, headers });
+    return new Response(body, { status: file.status, headers });
   });
 }
 
@@ -130,8 +141,8 @@ function loadPage() {
   void mainWindow.loadURL(__BUILD__.devUrl ?? `${APP_SCHEME}://app/`);
 }
 
-function rollBack() {
-  console.error(`Web bundle ${web.build} didn't start, so it's rolled back`);
+function rollBack(why = "didn't start") {
+  console.error(`Web bundle ${web.build} ${why}, so it's rolled back`);
   rolledBack = web.build;
   bundles?.reject(web.build);
   loadPage();
@@ -146,7 +157,11 @@ function lockDown(window: BrowserWindow) {
   window.webContents.on('will-navigate', (event) => event.preventDefault());
 }
 
-/** --ground in each theme, so a resize or a reload never shows white around a dark page. */
+/**
+ * --ground in each theme, so a resize or a reload never shows white around a dark page. A copy, since this process can't
+ * read the stylesheet: tokens.test.ts keeps it the same as tokens.css. Settings › Appearance reaches it through
+ * nativeTheme.themeSource, which shouldUseDarkColors follows.
+ */
 const pageBackground = () => (nativeTheme.shouldUseDarkColors ? '#0d0e10' : '#efefea');
 
 function createMainWindow(rollbackOpenTransaction: () => void, startHidden: boolean) {
@@ -205,6 +220,11 @@ function createMainWindow(rollbackOpenTransaction: () => void, startHidden: bool
   mainWindow.webContents.on('did-start-navigation', (details) => {
     if (!details.isMainFrame || details.isSameDocument) return;
     pageReady = false;
+    // The next page sets Edit › Undo afresh, and one from before the app's own Undo never does.
+    if (pageUndo !== TEXT_UNDO) {
+      pageUndo = TEXT_UNDO;
+      setAppMenu();
+    }
     // No rollback here: the page keeps running until the next one commits, and its statements after a rollback would
     // each save alone. The next page's first call rolls back what this one leaves open (pageCalls.ts).
   });
@@ -243,7 +263,15 @@ function createCaptureWindow() {
   // A press while it's still loading shows it once it has drawn, rather than blank.
   captureDrawn = new Promise((resolve) => captureWindow!.once('ready-to-show', resolve));
   // Stays loaded with its text, so clicking elsewhere doesn't lose what was typed.
-  captureWindow.on('blur', () => captureWindow?.hide());
+  captureWindow.on('blur', () => {
+    captureWindow?.hide();
+    captureKey = false;
+    setAppMenu();
+  });
+  captureWindow.on('focus', () => {
+    captureKey = true;
+    setAppMenu();
+  });
   captureWindow.on('close', (event) => {
     if (quitting) return;
     event.preventDefault();
@@ -254,7 +282,7 @@ function createCaptureWindow() {
   captureWindow.on('closed', () => {
     captureWindow = undefined;
   });
-  void captureWindow.loadFile(join(__dirname, 'capture.html'));
+  void captureWindow.loadURL(`${APP_SCHEME}://capture/capture.html`);
 }
 
 function openCapture() {
@@ -317,6 +345,23 @@ function trayMenu(hotkey: string) {
 }
 
 /**
+ * Edit › Undo, chosen or pressed. In the app's window the page has it (preload.ts): outside a text field it undoes the
+ * newest change, as Cmd+Z there does, and a text field gets its own undo back. Any other window, such as Capture's, has
+ * only its field's undo.
+ */
+function undo(_item: unknown, window: BaseWindow | undefined) {
+  if (window === mainWindow) mainWindow.webContents.send('edit:undo');
+  else if (window instanceof BrowserWindow) window.webContents.undo();
+}
+
+/** Edit › Undo for a text field alone: as a page from before the app's own Undo leaves it, and in the capture window. */
+const TEXT_UNDO: UndoItem = { label: 'Undo', enabled: true };
+/** Edit › Undo as the app's page last set it: "Undo Mark Done", or greyed out with nothing to undo. */
+let pageUndo = TEXT_UNDO;
+/** Whether the capture window has the keyboard, whose field has its own undo whatever the page's is. */
+let captureKey = false;
+
+/**
  * The menu bar: the app's menu, Edit, whose roles give text fields undo, cut, copy and paste, View, with zoom for larger
  * text and full screen, and Window. Not Electron's default, whose View menu also reloads the page and opens developer
  * tools: only a build against the dev server keeps those.
@@ -340,7 +385,23 @@ function setAppMenu() {
         { role: 'quit' },
       ],
     },
-    { role: 'editMenu' },
+    // Electron's own Edit menu on the Mac, but for Undo.
+    {
+      role: 'editMenu',
+      submenu: [
+        { id: 'undo', ...(captureKey ? TEXT_UNDO : pageUndo), accelerator: 'CmdOrCtrl+Z', click: undo },
+        { role: 'redo' },
+        { type: 'separator' },
+        { role: 'cut' },
+        { role: 'copy' },
+        { role: 'paste' },
+        { role: 'pasteAndMatchStyle' },
+        { role: 'delete' },
+        { role: 'selectAll' },
+        { type: 'separator' },
+        { label: 'Speech', submenu: [{ role: 'startSpeaking' }, { role: 'stopSpeaking' }] },
+      ],
+    },
     {
       label: 'View',
       submenu: [...develop, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }],
@@ -399,6 +460,8 @@ function showReminder(reminder: Reminder) {
     title: reminder.title,
     body: reminder.body ?? '',
     actions: reminder.actions.map((action) => ({ type: 'button' as const, text: action.title })),
+    // A heads-up's softer sound, one of macOS's own, tells "soon" from the reminder's "now".
+    ...(reminder.until ? { sound: 'Tink' } : {}),
   });
   const respond = (action_id: string | null) => {
     const response: ReminderResponse = { reminder_id: reminder.id, block_id: reminder.block_id, action_id };
@@ -470,6 +533,7 @@ function start() {
   handleFrom(main, 'notifications:permission', () => Notification.isSupported());
   handleFrom(main, 'notifications:replace', (reminders: Reminder[]) => timers.replaceAll(reminders));
   handleFrom(main, 'notifications:cancel', (ids: string[]) => timers.cancel(ids));
+  handleFrom(main, 'notifications:clear', () => timers.removeAll());
   handleFrom(main, 'notifications:scheduled', () => timers.scheduled());
 
   // The page's Settings > Appearance. The theme source also sets the menus, the capture window and the page's
@@ -582,6 +646,18 @@ function start() {
     // After the page, so it doesn't slow the app's own start.
     if (!captureWindow) createCaptureWindow();
   });
+  // Edit › Undo that the page left to the focused text field.
+  ipcMain.on('edit:text-undo', (event) => {
+    if (event.sender === mainWindow.webContents) mainWindow.webContents.undo();
+  });
+  // What Edit › Undo says, as the page's undo history and focus change. A label can't change on a menu macOS has drawn,
+  // so the menu bar is made again.
+  ipcMain.on('edit:undo-item', (event, item: unknown) => {
+    const checked = undoItem(item);
+    if (event.sender !== mainWindow.webContents || !checked) return;
+    pageUndo = checked;
+    setAppMenu();
+  });
 
   const saveThroughPage = savesThroughPage();
   handleFrom(capture, 'capture:save', async (text: unknown) => {
@@ -592,6 +668,10 @@ function start() {
   });
   handleFrom(capture, 'capture:dismiss', () => captureWindow?.hide());
 
+  // The pages use nothing a browser asks permission for: reminders notify from this process, and copy and paste go
+  // through the Edit menu. Electron grants every request and check unless told otherwise, so each is refused.
+  session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
+  session.defaultSession.setPermissionCheckHandler(() => false);
   registerAppScheme();
   setAppMenu();
   const { wasOpenedAtLogin } = app.getLoginItemSettings();

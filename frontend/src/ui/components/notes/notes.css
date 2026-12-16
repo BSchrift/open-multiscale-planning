@@ -49,6 +49,9 @@
 }
 
 [data-layout] .notestool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: 36px;
   min-height: 32px;
   padding: 0 var(--space-2);
@@ -62,18 +65,6 @@
   [data-layout] .notestool:hover {
     background: var(--wash);
   }
-}
-
-[data-layout] .notestool.b {
-  font-weight: var(--fw-strong);
-}
-
-[data-layout] .notestool.i {
-  font-style: italic;
-}
-
-[data-layout] .notestool.l {
-  font-size: var(--fs-heading);
 }
 
 [data-layout='phone'] .notestool {

@@ -41,7 +41,9 @@ function ruleFor(prop: string, value: string): string | null {
   }
   // calc(var(--z-raised) + 1) lifts one thing over its neighbour within a layer.
   if (prop === 'z-index') return /^(var\(--z-[\w-]+\)|calc\(var\(--z-[\w-]+\) [+-] \d{1,2}\)|0|auto)$/.test(v) ? null : 'layer';
-  if (/^(transition|animation)(-duration|-delay)?$/.test(prop)) {
+  if (/^(transition|animation)(-duration|-delay|-timing-function)?$/.test(prop)) {
+    // One curve, the token: a keyword or a curve of its own moves unlike everything else. Linear, as a loop's, is none.
+    if (/(?<![\w-])(ease(-in|-out|-in-out)?|cubic-bezier\()/.test(v)) return 'motion';
     // A loop, such as the spinner, has a period rather than a duration. Reduced motion turns movement off with an
     // all-but-zero duration.
     if (/\binfinite\b/.test(v)) return null;
@@ -68,7 +70,9 @@ export function cssViolations(file: string, css: string): Violation[] {
   return found;
 }
 
-const GLYPHS = /[›‹▾▸✓×✕]/g;
+const GLYPHS = /[›‹▾▸✓×✕•★]/g;
+// A + before a word is the plus icon typed as text, as in "+ Task"; one before a number is a sign, as in "+3 more".
+const PLUS = /^\s*\+ ?\p{L}/u;
 type Node = { type: string; start: number; [key: string]: unknown };
 const isNode = (x: unknown): x is Node => typeof x === 'object' && x !== null && typeof (x as Node).type === 'string';
 
@@ -96,6 +100,7 @@ export function tsxViolations(file: string, source: string): Violation[] {
       for (const child of node.children as Node[]) {
         const texts = child.type === 'JSXText' ? [String(child.value)] : child.type === 'JSXExpressionContainer' ? strings(child.expression) : [];
         for (const glyph of texts.join('').match(GLYPHS) ?? []) found.push({ file, line: at(child.start), rule: 'glyph', text: glyph, start: child.start });
+        if (texts.some((t) => PLUS.test(t))) found.push({ file, line: at(child.start), rule: 'glyph', text: '+', start: child.start });
       }
     }
     if (node.type === 'JSXOpeningElement' && !buttonsAllowed && (node.name as Node & { name?: string }).name === 'button') {

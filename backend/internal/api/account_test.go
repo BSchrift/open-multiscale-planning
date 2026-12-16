@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/account"
+	"github.com/BSchrift/open-multiscale-planning/backend/internal/files"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/obs"
 	"github.com/BSchrift/open-multiscale-planning/backend/internal/sync"
 )
@@ -145,6 +146,11 @@ func TestExportRoutes(t *testing.T) {
 	if rec := do(s, "POST", "/account/export", "", testSub); rec.Code != 501 || !strings.Contains(rec.Body.String(), "export_not_configured") {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
+	// Once the hour's downloads are used up, as the attachments' download links answer.
+	a.exportErr = &files.Refusal{Status: 429, Code: "download_rate", RetryAt: time.Date(2027, 1, 15, 9, 0, 0, 0, time.UTC)}
+	if rec := do(s, "POST", "/account/export", "", testSub); rec.Code != 429 || strings.TrimSpace(rec.Body.String()) != `{"error":"download_rate","retry_at":"2027-01-15T09:00:00Z"}` {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
 	s.Account = nil
 	if rec := do(s, "GET", "/account/export", "", testSub); rec.Code != 501 {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
@@ -156,7 +162,7 @@ func TestADeletedAccountIsRefusedEverywhereItCouldWrite(t *testing.T) {
 	a := &fakeAccount{deleted: map[string]bool{testSub: true}}
 	s := accountServer(a)
 	for _, route := range [][2]string{
-		{"POST", "/calendar/connect"}, {"POST", "/calendar/refresh"}, {"POST", "/calendar/disconnect"},
+		{"POST", "/calendar/connect"}, {"POST", "/calendar/finish"}, {"POST", "/calendar/refresh"}, {"POST", "/calendar/disconnect"},
 		{"POST", "/files/upload"}, {"POST", "/files/download"}, {"GET", "/files/usage"},
 		{"POST", "/account/export"}, {"GET", "/account/export"},
 	} {

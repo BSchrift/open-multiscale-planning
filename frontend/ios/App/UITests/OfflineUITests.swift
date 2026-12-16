@@ -151,7 +151,8 @@ final class OfflineUITests: XCTestCase {
         exists(app.webButton("Previous week"))
         // Each tab is opened with `onTab`, as the iOS 26 tree can keep a page's region empty after its tab opens.
         let tabs = [
-            ("Plan", app.webButton("More for Plan")),
+            // iOS reports Plan's menu button as an Other element, not a Button.
+            ("Plan", app.webElement("More for Plan")),
             ("Inbox", app.webText("Inbox clear")),
             ("Goals", app.webButton(startingWith: "Learn to bake bread")), ("More", app.webText("More")),
         ]

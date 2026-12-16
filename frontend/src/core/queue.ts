@@ -1,5 +1,5 @@
-// What needs attention after plans meet the day: Needs a new time, Still want this?, Welcome back, and Shift rest of
-// today. All computed from records and never stored, so they can't drift from what happened.
+// What needs attention after plans meet the day: Needs a new time, Still want this?, the missed blocks after time away,
+// and Shift rest of today. All computed from records and never stored, so they can't drift from what happened.
 
 import { addDays, blockMinutes, formatDate, formatMinutes, instantMs, localDate, localToMs, nowInstant, today, toInstant, weekday } from './dates';
 import type { Clock } from './clock';
@@ -32,7 +32,7 @@ const MINUTE_MS = 60_000;
 const DAY_MS = 1440 * MINUTE_MS;
 
 /** Unanswered blocks older than this, with nothing answered since, mean time away rather than a bad day. */
-const WELCOME_BACK_DAYS = 7;
+const GAP_DAYS = 7;
 const WELCOME_OPTIONS = 3;
 
 export interface QueueItem extends QueueRow {
@@ -240,29 +240,47 @@ export function applyShift(w: Writer, moves: readonly ShiftMove[]): Promise<Plan
 }
 
 /**
- * The missed blocks to return, when you've been gone: oldest first, or null if this isn't time away. Pass recent
- * blocks, such as the last 90 days. Waits until away dates have passed, so opening the app on holiday doesn't nag.
+ * The missed blocks after time away, oldest first, which Start planning marks Missed; or null if this isn't time away.
+ * Pass recent blocks, such as the last 90 days. Waits until away dates have passed, so opening the app on holiday doesn't
+ * nag. Planning blocks are left out: planning isn't work to place again.
  */
-export function welcomeBack(blocks: readonly BlockRow[], away: readonly AwayPeriod[], clock: Clock): { blocks: BlockRow[] } | null {
+export function missedAfterGap(blocks: readonly BlockRow[], away: readonly AwayPeriod[], clock: Clock): BlockRow[] | null {
   const now = clock.now();
   if (isAway(today(clock), away)) return null;
 
   const unanswered = blocks
-    .filter((b) => b.task_id && !b.result && !b.ended_at && instantMs(b.end) <= now)
+    .filter((b) => b.task_id && b.task_kind !== 'planning' && !b.result && !b.ended_at && instantMs(b.end) <= now)
     .sort((a, b) => instantMs(a.start) - instantMs(b.start));
   // Records, not a last-opened time, so using the app on one device counts on the other.
   const lastActive = Math.max(0, ...blocks.filter((b) => b.result || b.started_at || b.ended_at).map((b) => instantMs(b.end)));
   const firstMissed = unanswered.find((b) => instantMs(b.end) > lastActive);
-  if (!firstMissed || now - instantMs(firstMissed.end) < WELCOME_BACK_DAYS * DAY_MS) return null;
-  return { blocks: unanswered };
+  if (!firstMissed || now - instantMs(firstMissed.end) < GAP_DAYS * DAY_MS) return null;
+  return unanswered;
 }
 
-/** Sends missed blocks back: the work stays open in its project or One offs, and they aren't counted in analytics. */
-export async function returnMissedBlocks(w: Writer, blocks: readonly BlockRow[]): Promise<void> {
-  for (const block of blocks) await w.set('time_block', block.id, { cancelled: true });
+/**
+ * Answers missed blocks Missed, as the check-in's Not done does: analytics counts them as misses, and their work needs
+ * a new time. A block that already has an answer is skipped. The answer is written as automatic, so any answer written
+ * on another device that hasn't synced yet wins over it. Returns the reverse, for Undo.
+ */
+export async function markMissed(w: Writer, blocks: readonly BlockRow[], clock: Clock): Promise<PlanChange> {
+  const now = nowInstant(clock);
+  const reverse: PlanChange['writes'] = [];
+  for (const block of blocks) {
+    const id = outcomeId(block.id);
+    const had = await getRecord(w.sql, 'block_outcome', id);
+    if (had && !had.deleted_at) continue;
+    const fields = { result: 'not' as const, remaining_min: null, logged_min: null, answered_at: now, deleted_at: null };
+    if (had) reverse.push({ type: 'block_outcome', id, fields: await w.automatic.set('block_outcome', id, fields) });
+    else {
+      await w.automatic.create('block_outcome', fields, id);
+      reverse.push({ type: 'block_outcome', id, fields: { deleted_at: now } });
+    }
+  }
+  return { writes: reverse };
 }
 
-/** The few things to offer as "Pick one thing for today": soonest date first, one from each project or One offs. */
+/** The few things Next up offers: soonest date first, one from each project or One offs. */
 export function welcomeOptions(tasks: readonly Task[], milestones: readonly Milestone[], projects: readonly Project[], clock: Clock): Task[] {
   const date = today(clock);
   const running = new Set(projects.filter((p) => p.state === 'active' && !p.deleted_at && p.start <= date).map((p) => p.id));

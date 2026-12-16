@@ -15,7 +15,7 @@ import type { LocalDate, Task, WeekPick, WeekPlan } from '../../../core/types';
 import type { WeekData } from '../week/data';
 
 const DAY_MS = 86_400_000;
-/** Welcome back looks this far back for missed blocks. */
+/** The card to plan looks this far back for missed blocks after time away. */
 const RECENT_DAYS = 90;
 /** Past any block's start. */
 const FAR_AHEAD = '9999-12-31T00:00:00Z';
@@ -40,8 +40,8 @@ export async function loadToday(sql: Sql, clock: Clock) {
     ahead: await blocksInRange(sql, { from_utc: day.to_utc, to_utc: FAR_AHEAD }),
     settings: await getSettings(sql),
     // Open tasks, every task of an active project, those finished today and those today's blocks name, and the active
-    // projects' milestones: what Pick one thing, Next up, One offs, the timeline, the queue and the prompt to plan look
-    // up, not five years of finished work.
+    // projects' milestones: what Next up, One offs, the timeline, the queue and the card to plan look up,
+    // and not five years of finished work.
     tasks,
     projects: await listRecords(sql, 'project'),
     milestones: await activeMilestones(sql),
@@ -97,8 +97,7 @@ export async function loadPlanCard(sql: Sql, clock: Clock): Promise<PlanCardInpu
     needsNewTime(sql),
     loadWeekPlanning(sql, cardWeek(clock)),
     inboxCount(sql),
-    // The missed blocks are the check-in's, of the last week.
-    blocksInRange(sql, { from_utc: toInstant(clock.now() - 7 * DAY_MS), to_utc: day.to_utc }),
+    blocksInRange(sql, { from_utc: toInstant(clock.now() - RECENT_DAYS * DAY_MS), to_utc: day.to_utc }),
     listRecords(sql, 'away_period'),
     listRecords(sql, 'practice'),
     getSettings(sql),

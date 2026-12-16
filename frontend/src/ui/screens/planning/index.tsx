@@ -118,6 +118,13 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
     if (heading) heading.focus({ preventScroll: true });
     else if (!root.current?.contains(document.activeElement)) root.current?.querySelector<HTMLElement>('[aria-current="step"]')?.focus({ preventScroll: true });
   }, [step, opened]);
+  // Drawn, a mark the debug build passes on to XCUITest (BridgeViewController.swift), which waits for it before it
+  // reads or taps the flow: the tree can keep a flow it read before it drew. Cleared first, so the page holds one.
+  useEffect(() => {
+    if (!opened) return;
+    performance.clearMarks('planning:drawn');
+    performance.mark('planning:drawn');
+  }, [opened]);
 
   // A one off dated inside the week starts picked, as does a project task or an Inbox item given a day in it. One taken
   // out keeps its removed pick, so it stays out. Nothing is placed for you: practices wait in Schedule with the rest.

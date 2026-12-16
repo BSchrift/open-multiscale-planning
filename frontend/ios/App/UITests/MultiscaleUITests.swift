@@ -338,7 +338,8 @@ func openLink(_ link: String, until opened: @escaping () -> Bool) {
     if open.exists { open.tap() }
 }
 
-/// The real app, through its web view: what ShellUITests, CaptureUITests, TaskPopupUITests and TodayUITests share.
+/// The real app, through its web view: what ShellUITests, CaptureUITests, TaskPopupUITests, TodayUITests and each
+/// feature's tests share.
 /// Nothing in them touches what the extensions add, so each runs once: with them on, as the released app has them, or
 /// with them off, where a file says so, to even out the two builds' runs, which CI gives a Mac each. With them off,
 /// OfflineUITests also runs the app as a free personal team's.

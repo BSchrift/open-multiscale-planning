@@ -558,6 +558,9 @@ test("at the largest text, Pick's project names keep their words inside them and
   await startPlanningOnToday(page);
   await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: 'Pick', exact: true }).click();
   await textSize(page, 53);
+  // Planning answers the size a moment later by letting the names wrap. Measured before then, a name is still on one
+  // line held to 44pt, which its larger words spill out of.
+  await expect(page.locator('.flowpane.big')).toBeVisible();
   const names = page.locator('.planning .pph');
   await expect(names.first()).toBeVisible();
   /** The project names, each a box over a task row, by the name. */

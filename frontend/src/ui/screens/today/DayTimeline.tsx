@@ -613,7 +613,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         {isToday && nowMin >= from && nowMin <= to && <NowLine top={y(nowMin)} minutes={nowMin} />}
         {nextTagged && nextUp && nowMin >= from && nowMin <= to && (
           <span className="nowfree" style={{ top: y(nowMin) }}>
-            Free until {formatTime(nextUp.start, zone)}
+            {`Free until ${formatTime(nextUp.start, zone)}`}
           </span>
         )}
         {gaps.map((g) =>
